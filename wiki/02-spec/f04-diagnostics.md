@@ -12,11 +12,7 @@ stainless_keys: [diagnostics, diagnostics.ignored, "diagnostics.ignored.*", "dia
 
 **Area: core · Phase 1 · Stainless parity: full**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. A **diagnostic** is a coded finding about the spec, the config or the build. This feature
-defines the diagnostic object, how every stage reports one, how a user suppresses one, and how a build
-decides to fail. The CLI ([F42](f42-stainlex-cli.md)), the Studio ([F43](f43-studio.md)) and the language
-server ([F44](f44-language-server.md)) all show the same diagnostics, produced by this one mechanism (P8).
+Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml` natively. A **diagnostic** is a coded finding about the spec, the config or the build. This feature defines the diagnostic object, how every stage reports one, how a user suppresses one, and how a build decides to fail. The CLI ([F42](f42-stainlex-cli.md)), the Studio ([F43](f43-studio.md)) and the language server ([F44](f44-language-server.md)) all show the same diagnostics, produced by this one mechanism (P8).
 
 **Must do**
 - **One diagnostic shape.** Each diagnostic carries:
@@ -103,9 +99,7 @@ server ([F44](f44-language-server.md)) all show the same diagnostics, produced b
 
 ### Stainlex-only codes
 
-These codes do not exist in Stainless. They are the complete set used anywhere in this wiki; a new one is
-added here before any page uses it. Each is suppressible through `diagnostics.ignored` like a Stainless
-code, except at Fatal severity.
+These codes do not exist in Stainless. They are the complete set used anywhere in this wiki; a new one is added here before any page uses it. Each is suppressible through `diagnostics.ignored` like a Stainless code, except at Fatal severity.
 
 | Code | Severity | Raised when | Specified on |
 |---|---|---|---|
@@ -256,6 +250,19 @@ code, except at Fatal severity.
 | `Monitor/DenoDownloadMismatch` | Error | `monitor setup`: a downloaded Deno archive's sha256 differs from the pinned digest | [F48](f48-stainlex-monitor.md) |
 | `Monitor/DenoLibraryMismatch` | Error | `monitor setup`: a package's integrity differs from the pinned lock, or the frozen cache refused it | [F48](f48-stainlex-monitor.md) |
 | `Monitor/DenoSetupFailed` | Error | `monitor setup`: a download or `deno cache` failed, or a target path exists that setup did not create (not a directory, or a directory without its marker) and was left untouched; names the URL, the exit or the path | [F48](f48-stainlex-monitor.md) |
+| `Monitor/HistoryUnwritable` | Warning | a run record or failure detail cannot be written to the history store | [F48](f48-stainlex-monitor.md) |
+| `Monitor/HistoryConflict` | Warning | the history summary changed since the run read it | [F48](f48-stainlex-monitor.md) |
+| `Monitor/HistoryUnreadable` | Warning | `monitor dashboard` or the quorum cannot read a history summary | [F48](f48-stainlex-monitor.md) |
+| `Monitor/DashboardUnwritable` | Warning | the dashboard cannot be written | [F48](f48-stainlex-monitor.md) |
+| `Monitor/AlertChannelUnknown` | Error | a check's `alerts:` names a channel `monitors/config.yml` lacks | [F48](f48-stainlex-monitor.md) |
+| `Monitor/AlertSecretMissing` | Error | a channel's `{{env.NAME}}` is unset | [F48](f48-stainlex-monitor.md) |
+| `Monitor/AlertDeliveryFailed` | Error | a channel did not accept a message after its retries | [F48](f48-stainlex-monitor.md) |
+| `Monitor/BundleChannelUnsupported` | Error | `monitor bundle` finds an email channel in a Workers bundle | [F48](f48-stainlex-monitor.md) |
+| `Monitor/HeartbeatFailed` | Warning | a heartbeat ping failed | [F48](f48-stainlex-monitor.md) |
+| `Monitor/QuorumUnavailable` | Warning | the quorum could not be read or claimed; the location alerts alone | [F48](f48-stainlex-monitor.md) |
+| `Monitor/StepUnconverted` | Warning | a check holds an `unconverted` step | [F48](f48-stainlex-monitor.md) |
+| `Monitor/CheckUnconverted` | Note | a check holds an `unconverted` list | [F48](f48-stainlex-monitor.md) |
+| `Monitor/ConditionUnresolved` | Error | a condition's template has no value | [F48](f48-stainlex-monitor.md) |
 | `Postman/ConverterMissing` | Error | `postman generate`: the pinned converter is not set up (no marker matching the pinned lock in the converter directory); names `stainlex postman setup`; exit 2 | [F49](f49-postman-collection.md) |
 | `Postman/ConversionFailed` | Error | `postman generate`: the converter refused the OpenAPI document (`result: false`, or an error naming a document fault); names the converter's reason; exit 1 | [F49](f49-postman-collection.md) |
 | `Postman/ConverterSetupFailed` | Error | `postman setup`: `npm ci` did not start, timed out or failed (an integrity that differs from the lock among them), the installed converter is not the pin, `NPM_CONFIG_REGISTRY` is not an http or https URL, or the target exists and setup did not create it (left untouched); names npm's exit and first error line, never a credential; exit 1 | [F49](f49-postman-collection.md) |
@@ -275,14 +282,15 @@ code, except at Fatal severity.
 
 2026-12-12: five serverless-runner codes added (M16, task 1003).
 
-2026-12-12 (import hardening, the maintainer's ruling on Runscope subtests): `Monitor/UsedCheckUnknown` and
-`Monitor/UsedCheckCycle` added, raised by the check-file loader for the new `use` step; names provisional.
+2026-12-12 (import hardening, the maintainer's ruling on Runscope subtests): `Monitor/UsedCheckUnknown` and `Monitor/UsedCheckCycle` added, raised by the check-file loader for the new `use` step; names provisional.
 
 2026-12-12 (M16 task 1011, review fix round 1): `Monitor/BundleRuntimeMissing` added; `Monitor/LiteralSecret` widened to Warning, Error for `monitor bundle`; the raise sites of `Monitor/BundleScriptUnsupported`, `Monitor/BundleTooLarge` and `Monitor/ImportTargetExists` widened.
 
 2026-12-13 (release 0.1, task 1112): four `monitor setup` codes added, `Monitor/DenoPlatformUnsupported`, `Monitor/DenoDownloadMismatch`, `Monitor/DenoLibraryMismatch` and `Monitor/DenoSetupFailed`, specified on F48; names to confirm (1153).
 
 2026-12-17 and 2026-12-18 (F49, tasks 1404–1418): the `Postman/*` codes added, specified on [F49](f49-postman-collection.md) and raised by `postman setup`, `generate` and `push` (design §2.5, §3; design 2 §4–§6); every name was confirmed by the maintainer on 2026-12-17 and 2026-12-18 and applied in code (see the [names page](../07-implementation/phase-3/f49-postman-names-to-confirm-v1.md)).
+
+2026-12-18 (M17, task 1201): thirteen monitor-gap codes added, specified on F48 (M17 design appendix §E), the rows from `Monitor/HistoryUnwritable` to `Monitor/ConditionUnresolved`; names confirmed by the maintainer on 2026-12-15 (see the [names page](../07-implementation/phase-3/m17-monitor-gaps-names-to-confirm-v1.md)). The appendix's Info for `Monitor/CheckUnconverted` is the catalogue's Note.
 
 **Dated 2026-12-11 (F48).** The Monitor/* family: the 16 rows at the end of the table above, from the M13 design appendix §E; **dated 2026-12-11 (task 951)** `Monitor/RunscopeRequestFailed` and `Monitor/RunscopeTokenMissing` follow them, raised by the Runscope bucket pull; **dated 2026-12-11 (task 970)** `Monitor/GenerateMethodSkipped` follows, raised by `monitor generate` (the name is provisional, on the names page, task 990). **Dated 2026-12-11 (task 941)** `Monitor/ReportFileUnwritable` follows, raised by `monitor run` when the `--report-file` cannot be written (name provisional, task 990). **Dated 2026-12-11 (final review)** `Monitor/EnvironmentUnknown` follows, raised by `monitor run` pre-flight when a named environment resolves nowhere, instead of falling back to the spec's first server (name provisional, task 990).
 
@@ -304,12 +312,7 @@ code, except at Fatal severity.
 4. `--format json` output for the same inputs is byte-identical across two runs.
 5. An attempt to ignore `OpenAPISpecFatalError` is itself an Error.
 
-**Note, 2026-11-07 (M2a × M2b integration fix-ups, ruling N6).** `Config/KeyNotApplicable` may also be
-raised as a **Warning**, at a client option's `send_as_body_param`, when some written method sends its
-body whole as binary or text: that body is not an object, so the option is never sent there (P1). The
-key still applies to every other method, so the run is not failed, which an Error would do. The code is
-D49's; the Warning severity is stainlex's own choice and awaits the user's confirmation
-([F10](f10-client-and-environments.md) note of the same date).
+**Note, 2026-11-07 (M2a × M2b integration fix-ups, ruling N6).** `Config/KeyNotApplicable` may also be raised as a **Warning**, at a client option's `send_as_body_param`, when some written method sends its body whole as binary or text: that body is not an object, so the option is never sent there (P1). The key still applies to every other method, so the run is not failed, which an Error would do. The code is D49's; the Warning severity is stainlex's own choice and awaits the user's confirmation ([F10](f10-client-and-environments.md) note of the same date).
 
 **Note, 2026-11-11 (M6 task 550, the M6b diagnostics).** The `Repo/*` (F37), `Release/*` (F38), `Publish/*` (F39) and `Action/*` (F40) rows above are the codes M6b raises; each is Stainlex-only, with the wording and severities fixed in the [M6 design](../07-implementation/phase-2/m6-design-v1.md). `Migration/HostedServiceKey` now also covers the F40 action inputs.
 
