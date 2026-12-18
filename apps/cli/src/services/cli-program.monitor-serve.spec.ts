@@ -41,6 +41,7 @@ import {
 } from '@stainlex/monitor-runners';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { ExitCode } from '../enums/exit-code.enum.js';
 import { CliProgramService } from './cli-program.service.js';
 import { CapturingReporter, FakeHostProcess } from './cli-program.spec-support.js';
 import { ExitCodeService } from './exit-code.service.js';
@@ -229,6 +230,30 @@ describe('stainlex monitor serve (F48, M16 task 1041)', () => {
     expect(gcs.namesUnder('bucket', 'reports/')).toHaveLength(1);
     hostProcess.emit('SIGTERM');
     await exitCode;
+  });
+
+  it('names the location after the runner on the run report, and refuses a bad one', async () => {
+    const target = await startTarget();
+    const { core, gcs } = await startCore();
+    const hostProcess = new FakeHostProcess();
+    const { origin, exitCode } = await startServe(
+      core,
+      writeChecks(`${target.origin}/ok`),
+      hostProcess,
+      ['--location', 'eu-west'],
+    );
+    await fetch(`${origin}/run`, { method: 'POST' });
+    const [reportName = ''] = gcs.namesUnder('bucket', 'reports/');
+    expect(gcs.textOf('bucket', reportName)).toContain('(eu-west)');
+    hostProcess.emit('SIGTERM');
+    await exitCode;
+    const refused = await new CliProgramService(
+      () => core,
+      new CapturingReporter(),
+      new ExitCodeService(),
+      new FakeHostProcess(),
+    ).run(['node', 'stainlex', 'monitor', 'serve', '--location', 'EU West'], process.cwd());
+    expect(refused).toBe(ExitCode.usage);
   });
 
   it('runs every check in the environment the deploy names', async () => {

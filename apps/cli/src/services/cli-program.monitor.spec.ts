@@ -11,6 +11,7 @@ import {
   MonitorCheckUnknownException,
   monitorCheckFileSchema,
   monitorRunReportSchema,
+  monitorSettingsFileSchema,
 } from '@stainlex/monitor';
 import { describe, expect, it } from 'vitest';
 
@@ -84,6 +85,7 @@ async function runCli(
   const monitor: IMonitorCore = {
     checkFileSchema: monitorCheckFileSchema,
     runReportSchema: monitorRunReportSchema,
+    settingsFileSchema: monitorSettingsFileSchema,
     run: () => Promise.resolve(passingReport),
     runOnce: () => Promise.resolve(passingReport),
     daemon: (request) => {
@@ -143,6 +145,15 @@ describe('stainlex monitor', () => {
     expect(daemonRequests[0]?.checkDirectory).toBe('monitors');
   });
 
+  it('passes --location to the daemon, else default, and refuses one outside the pattern', async () => {
+    const located = await runCli(['monitor', 'daemon', '--location', 'eu-west']);
+    expect(located.daemonRequests[0]?.location).toBe('eu-west');
+    expect((await runCli(['monitor', 'daemon'])).daemonRequests[0]?.location).toBe('default');
+    const refused = await runCli(['monitor', 'daemon', '--location', 'EU West']);
+    expect(refused.exitCode).toBe(ExitCode.usage);
+    expect(refused.daemonRequests).toHaveLength(0);
+  });
+
   it('prints one jsonl line per daemon run', async () => {
     const { exitCode, stdout } = await runCli(['--format', 'jsonl', 'monitor', 'daemon'], {
       daemon: (_request, onRun) => {
@@ -191,6 +202,19 @@ describe('stainlex monitor', () => {
     const { stdout } = await runCli(['monitor', 'schema', '--report']);
 
     expect(JSON.parse(stdout)).toEqual(monitorRunReportSchema);
+  });
+
+  it('prints the settings schema', async () => {
+    const { exitCode, stdout } = await runCli(['monitor', 'schema', '--settings']);
+
+    expect(exitCode).toBe(ExitCode.success);
+    expect(JSON.parse(stdout)).toEqual(monitorSettingsFileSchema);
+  });
+
+  it('exits 2 for monitor schema with both --report and --settings', async () => {
+    const { exitCode } = await runCli(['monitor', 'schema', '--report', '--settings']);
+
+    expect(exitCode).toBe(ExitCode.usage);
   });
 
   it('exits 2 for a domain exception with exit code 2', async () => {

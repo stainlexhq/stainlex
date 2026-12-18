@@ -1,3 +1,4 @@
+import { defaultMonitorLocation } from '../constants/monitor-defaults.constant.js';
 import {
   ciFlagOn,
   githubRunVariables,
@@ -92,7 +93,7 @@ export class SlackRunContextService {
         ]),
       editCheckPaths: this.resolveRepositoryPaths(request, checks),
       reportPath: request.reportPath,
-      runnerLabel: this.resolveRunnerLabel(request),
+      runnerLabel: this.appendLocation(this.resolveRunnerLabel(request), request.location),
       environmentName: request.environmentName ?? this.resolveSharedEnvironment(checks),
       redactionSet,
     };
@@ -166,6 +167,11 @@ export class SlackRunContextService {
     return hostVariable === undefined
       ? runnerLabels.unknownHost
       : (environment[hostVariable] ?? '');
+  }
+
+  /** The runner's label, with the location after it unless it is `default`, so a one-location card is unchanged. */
+  private appendLocation(runnerLabel: string, location: string): string {
+    return location === defaultMonitorLocation ? runnerLabel : `${runnerLabel} (${location})`;
   }
 
   /** The environment every check names, when they all name the same one; else `null`. */

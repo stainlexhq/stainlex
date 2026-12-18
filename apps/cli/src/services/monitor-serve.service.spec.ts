@@ -6,6 +6,7 @@ import { MonitorServeService } from './monitor-serve.service.js';
 const request: IMonitorRunOnceRequest = {
   checkDirectory: 'monitors',
   statePath: 'gs://bucket/state.json',
+  location: 'default',
   reportDirectory: null,
   environment: {},
   runnerLabel: 'Google Cloud Run',

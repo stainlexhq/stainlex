@@ -190,6 +190,14 @@ describe('diagnosticCatalogue', () => {
     });
   });
 
+  it('catalogues Monitor/QuorumUnavailable at Warning, owner F48', () => {
+    expect(diagnosticCatalogue).toContainEqual({
+      code: 'Monitor/QuorumUnavailable',
+      allowedSeverities: [DiagnosticSeverity.warning],
+      owner: 'F48',
+    });
+  });
+
   it('catalogues Monitor/LiteralSecret at Warning and Error (Error when monitor bundle refuses it), owner F48', () => {
     expect(diagnosticCatalogue).toContainEqual({
       code: 'Monitor/LiteralSecret',

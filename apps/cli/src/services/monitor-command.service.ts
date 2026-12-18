@@ -4,9 +4,11 @@ import type { Command } from 'commander';
 
 import { EnvService } from '@stainlex/core';
 import {
+  defaultMonitorLocation,
   githubRunVariables,
   gitlabRunVariables,
   type IMonitorBuildSource,
+  requireMonitorLocation,
 } from '@stainlex/monitor';
 
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
@@ -86,6 +88,10 @@ export class MonitorCommandService {
       toBuildSource: (globals) =>
         MonitorCommandService.toBuildSource(globals, commandRun.startDirectory),
       resolveEnvironment: () => this.resolveEnvironment(),
+      resolveLocation: (flag) =>
+        requireMonitorLocation(
+          flag ?? this.envService.resolveMonitorLocation() ?? defaultMonitorLocation,
+        ),
       resolveRepositoryRoot: () => this.resolveRepositoryRoot(commandRun.startDirectory),
     };
     new MonitorRunCommandService(this.monitorRunReporterService, this.exitCodeService).register(

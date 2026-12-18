@@ -1,7 +1,9 @@
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { SchemaObject } from 'ajv';
 
+import { ComparisonOperator } from '../enums/comparison-operator.enum.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
+import { HeartbeatStatus } from '../enums/heartbeat-status.enum.js';
 import { MonitorFailureKind } from '../enums/monitor-failure-kind.enum.js';
 import { MonitorNotificationStatus } from '../enums/monitor-notification-status.enum.js';
 import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
@@ -10,12 +12,16 @@ import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
  * A closed object whose every key is required, because the report writes every key, `null` included.
  *
  * @param properties - the keys and their schemas, in the report's key order.
+ * @param optionalKeys - the keys a report may leave out: the M17 additions, so a report written before them validates.
  * @returns the object schema.
  */
-const closedObject = (properties: Record<string, SchemaObject>): SchemaObject => ({
+const closedObject = (
+  properties: Record<string, SchemaObject>,
+  optionalKeys: readonly string[] = [],
+): SchemaObject => ({
   type: 'object',
   additionalProperties: false,
-  required: Object.keys(properties),
+  required: Object.keys(properties).filter((key) => !optionalKeys.includes(key)),
   properties,
 });
 
@@ -50,27 +56,54 @@ const assertionResultSchema = closedObject({
   actual: text,
 });
 
-/** `IMonitorStepResult`. */
-const stepResultSchema = closedObject({
-  index: { type: 'integer', minimum: 1 },
-  label: text,
-  status: { enum: Object.values(MonitorStepStatus) },
-  failure: orNull(stepFailureSchema),
-  request: orNull(closedObject({ method: text, url: text })),
-  response: orNull(
-    closedObject({
-      status: { type: 'integer' },
-      timeMs: milliseconds,
-      sizeBytes: count,
-      excerpt: text,
-    }),
-  ),
-  assertions: { type: 'array', items: assertionResultSchema },
-  extracted: { type: 'array', items: text },
-  logLines: { type: 'array', items: text },
-  scriptsRun: count,
-  scriptsPassed: count,
+/** `IConditionEvidence` (M17 appendix §A.5). */
+const conditionEvidenceSchema = closedObject({
+  left: text,
+  right: orNull(text),
+  is: { enum: Object.values(ComparisonOperator) },
+  isMet: { type: 'boolean' },
 });
+
+/**
+ * `IMonitorStepResult`. `condition` is written on a condition block's own step only (M17 appendix §A.2), so it is
+ * the one key not required.
+ */
+const stepResultSchema = {
+  ...closedObject({
+    index: { type: 'integer', minimum: 1 },
+    label: text,
+    status: { enum: Object.values(MonitorStepStatus) },
+    failure: orNull(stepFailureSchema),
+    request: orNull(closedObject({ method: text, url: text })),
+    response: orNull(
+      closedObject({
+        status: { type: 'integer' },
+        timeMs: milliseconds,
+        sizeBytes: count,
+        excerpt: text,
+      }),
+    ),
+    assertions: { type: 'array', items: assertionResultSchema },
+    extracted: { type: 'array', items: text },
+    logLines: { type: 'array', items: text },
+    scriptsRun: count,
+    scriptsPassed: count,
+    condition: orNull(conditionEvidenceSchema),
+  }),
+  required: [
+    'index',
+    'label',
+    'status',
+    'failure',
+    'request',
+    'response',
+    'assertions',
+    'extracted',
+    'logLines',
+    'scriptsRun',
+    'scriptsPassed',
+  ],
+};
 
 /** `IMonitorCheckResult`, with `maxAttempts` (appendix 2 §K.1): retries 0 to 3 allow 1 to 4 attempts. */
 const checkResultSchema = closedObject({
@@ -90,6 +123,13 @@ const checkResultSchema = closedObject({
 const notificationResultSchema = closedObject({
   webhook: text,
   status: { enum: Object.values(MonitorNotificationStatus) },
+  reason: orNull(text),
+});
+
+/** `IHeartbeatResult`: `url` is the `{{env.NAME}}` reference, never the URL. */
+const heartbeatResultSchema = closedObject({
+  status: { enum: Object.values(HeartbeatStatus) },
+  url: text,
   reason: orNull(text),
 });
 
@@ -113,6 +153,9 @@ const diagnosticSchema: SchemaObject = {
   },
 };
 
+/** The report's keys M17 added under `schemaVersion: 1` (appendix §A.2); a report may omit each. */
+const reportAdditionKeys: readonly string[] = ['runId', 'location', 'heartbeat'];
+
 /**
  * The JSON Schema of the run report, `IMonitorRunReport` (F48, appendix C.2 and appendix 2 §K.1), which
  * `monitor schema --report` prints and every `--format json` run report validates against.
@@ -122,13 +165,19 @@ const diagnosticSchema: SchemaObject = {
  * `ajv.compile<IMonitorRunReport>` is the type guard. Every object of the report is closed and lists its keys in
  * the report's order.
  */
-export const monitorRunReportSchema: SchemaObject = closedObject({
-  schemaVersion: { const: 1 },
-  label: text,
-  startedAt: text,
-  finishedAt: text,
-  isFailing: { type: 'boolean' },
-  checks: { type: 'array', items: checkResultSchema },
-  notifications: { type: 'array', items: notificationResultSchema },
-  diagnostics: { type: 'array', items: diagnosticSchema },
-});
+export const monitorRunReportSchema: SchemaObject = closedObject(
+  {
+    schemaVersion: { const: 1 },
+    runId: text,
+    location: text,
+    label: text,
+    startedAt: text,
+    finishedAt: text,
+    isFailing: { type: 'boolean' },
+    checks: { type: 'array', items: checkResultSchema },
+    notifications: { type: 'array', items: notificationResultSchema },
+    diagnostics: { type: 'array', items: diagnosticSchema },
+    heartbeat: orNull(heartbeatResultSchema),
+  },
+  reportAdditionKeys,
+);

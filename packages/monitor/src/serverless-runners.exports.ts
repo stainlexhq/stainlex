@@ -6,7 +6,8 @@
  */
 export { createMonitorRunner } from './monitor-run.wiring.js';
 export { runMonitorOnce } from './run-monitor-once.function.js';
-export { runLeaseHeldCode } from './constants/monitor-defaults.constant.js';
+export { defaultMonitorLocation, runLeaseHeldCode } from './constants/monitor-defaults.constant.js';
+export { requireMonitorLocation } from './services/monitor-location.function.js';
 export { summariseRunOnce } from './services/run-once-summary.function.js';
 export { NoRunLease } from './services/no.run-lease.js';
 export type { IRunLease } from './ports/run-lease.port.js';

@@ -2,6 +2,7 @@ import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { MonitorNotificationStatus } from '../enums/monitor-notification-status.enum.js';
+import type { IConditionEvidence } from '../interfaces/i-condition-evidence.js';
 import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import type { IMonitorStepResult } from '../interfaces/i-monitor-step-result.js';
@@ -37,6 +38,8 @@ export class RunReportService {
     );
     return {
       schemaVersion: 1,
+      ...(input.runId === undefined ? {} : { runId: input.runId }),
+      ...(input.location === undefined ? {} : { location: input.location }),
       label: input.label,
       startedAt: input.startedAt.toISOString(),
       finishedAt: input.finishedAt.toISOString(),
@@ -80,13 +83,9 @@ export class RunReportService {
   redact(input: IRunReportInput, set: IRedactionSet): IRunReportInput {
     const redact = (text: string): string => this.redaction.redact(text, set);
     return {
+      ...input,
       label: redact(input.label),
-      startedAt: input.startedAt,
-      finishedAt: input.finishedAt,
-      results: input.results.map((result) => ({
-        ...result,
-        steps: result.steps.map((step) => this.redactStep(step, redact)),
-      })),
+      results: input.results.map((result) => this.redactCheck(result, set)),
       notifications: input.notifications.map((notification) => ({
         ...notification,
         webhook: redact(notification.webhook),
@@ -96,7 +95,20 @@ export class RunReportService {
     };
   }
 
-  /** One step's strings, redacted. */
+  /**
+   * Redacts one check result's strings: every step's label, reason, URL, excerpt, assertion text, extracted name,
+   * log line and condition evidence. The check's `name` and `file` are kept, as {@link redact} keeps them.
+   *
+   * @param result - the check result as the run produced it.
+   * @param set - the run's redaction set.
+   * @returns the same result with its steps redacted.
+   */
+  redactCheck(result: IMonitorCheckResult, set: IRedactionSet): IMonitorCheckResult {
+    const redact = (text: string): string => this.redaction.redact(text, set);
+    return { ...result, steps: result.steps.map((step) => this.redactStep(step, redact)) };
+  }
+
+  /** One step's strings, redacted; `condition` only where the step has it. */
   private redactStep(
     step: IMonitorStepResult,
     redact: (text: string) => string,
@@ -127,6 +139,24 @@ export class RunReportService {
       logLines: step.logLines.map(redact),
       scriptsRun: step.scriptsRun,
       scriptsPassed: step.scriptsPassed,
+      ...(step.condition === undefined
+        ? {}
+        : { condition: this.redactCondition(step.condition, redact) }),
+    };
+  }
+
+  /** A condition block's evidence, its resolved sides redacted; kept only on the block's own step (M17). */
+  private redactCondition(
+    condition: IConditionEvidence | null,
+    redact: (text: string) => string,
+  ): IConditionEvidence | null {
+    if (condition === null) {
+      return null;
+    }
+    return {
+      ...condition,
+      left: redact(condition.left),
+      right: condition.right === null ? null : redact(condition.right),
     };
   }
 

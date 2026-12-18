@@ -467,6 +467,7 @@ describe('f48-acceptance-7', () => {
         const request: IMonitorDaemonRequest = {
           checkDirectory: join(root, 'monitors'),
           statePath,
+          location: 'default',
           environmentName: null,
           label: null,
           runnerIntervalMs: null,

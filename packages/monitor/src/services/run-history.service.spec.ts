@@ -1,13 +1,15 @@
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { historyLatencyBucketBoundsMs } from '../constants/run-history.constant.js';
+import { HeartbeatStatus } from '../enums/heartbeat-status.enum.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { MonitorFailureKind } from '../enums/monitor-failure-kind.enum.js';
 import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
+import type { IHeartbeatResult } from '../interfaces/i-heartbeat-result.js';
 import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import type { IMonitorStateWriteOutcome } from '../interfaces/i-monitor-state-write-outcome.js';
@@ -80,6 +82,27 @@ const failedCheck: IMonitorCheckResult = {
   overlapSkipped: 0,
 };
 
+/** A failed check whose excerpt, URL, assertion value and log line hold the raw sentinel secret. */
+const leakyCheck: IMonitorCheckResult = {
+  ...failedCheck,
+  steps: failedCheck.steps.map((step) => ({
+    ...step,
+    label: `GET /cards ${secret}`,
+    request: { method: 'GET', url: `https://api.example.test/cards?key=${secret}` },
+    response: { status: 500, timeMs: 400, sizeBytes: 35, excerpt: `{"token":"${secret}"}` },
+    assertions: [
+      { description: 'status', status: MonitorStepStatus.failed, expected: '200', actual: secret },
+    ],
+    logLines: [`Authorization: Bearer ${secret}`],
+  })),
+};
+
+const heartbeat: IHeartbeatResult = {
+  status: HeartbeatStatus.failed,
+  url: '{{env.HEARTBEAT_URL}}',
+  reason: null,
+};
+
 const passedCheck: IMonitorCheckResult = {
   ...failedCheck,
   name: 'accounts',
@@ -149,7 +172,10 @@ describe('RunHistoryService (F48 M17, task 1210)', () => {
       const startedAt = new Date(Date.UTC(2026, 11, 18, 0, minute)).toISOString();
       const check =
         minute % 10 === 0 ? failedCheck : { ...failedCheck, status: MonitorCheckStatus.passed };
-      const record = history.mapToRecord(source(report(startedAt, [check]), `run${minute}`));
+      const record = history.mapToRecord(
+        source(report(startedAt, [check]), `run${minute}`),
+        redactionSet,
+      );
       summary = summaries.foldRecordIntoSummary(summary, record, 30);
     }
     const [cards] = summary?.checks ?? [];
@@ -180,12 +206,18 @@ describe('RunHistoryService (F48 M17, task 1210)', () => {
       (folded, day) =>
         summaries.foldRecordIntoSummary(
           folded,
-          history.mapToRecord(source(report(`${day}T00:00:00.000Z`, [failedCheck]), day)),
+          history.mapToRecord(
+            source(report(`${day}T00:00:00.000Z`, [failedCheck]), day),
+            redactionSet,
+          ),
           2,
         ),
       summaries.foldRecordIntoSummary(
         null,
-        history.mapToRecord(source(report('2026-11-30T00:00:00.000Z', [passedCheck]), 'first')),
+        history.mapToRecord(
+          source(report('2026-11-30T00:00:00.000Z', [passedCheck]), 'first'),
+          redactionSet,
+        ),
         2,
       ),
     );
@@ -213,7 +245,7 @@ describe('RunHistoryService (F48 M17, task 1210)', () => {
   it('keeps no response excerpt in a record', () => {
     const history = new RunHistoryService();
     const runSource = source(report('2026-12-18T10:00:00.000Z', [failedCheck, passedCheck]), 'r1');
-    const record = history.mapToRecord(runSource);
+    const record = history.mapToRecord(runSource, redactionSet);
     expect(JSON.stringify(record)).not.toContain('response-excerpt-marker');
     expect(record.checks.map((check) => check.name)).toEqual(['accounts', 'cards']);
     expect(record.checks[1]?.failure).toEqual({
@@ -221,9 +253,9 @@ describe('RunHistoryService (F48 M17, task 1210)', () => {
       stepLabel: 'GET /cards?key={{env.API_KEY}}',
       summary: 'status: expected 200, got 500',
     });
-    expect(history.mapToFailureDetails(runSource).map((detail) => detail.check.name)).toEqual([
-      'cards',
-    ]);
+    expect(
+      history.mapToFailureDetails(runSource, redactionSet).map((detail) => detail.check.name),
+    ).toEqual(['cards']);
   });
 
   it('cuts a long failure summary to 300 characters', () => {
@@ -236,6 +268,7 @@ describe('RunHistoryService (F48 M17, task 1210)', () => {
     };
     const record = new RunHistoryService().mapToRecord(
       source(report('2026-12-18T10:00:00.000Z', [longFailure]), 'r1'),
+      redactionSet,
     );
     expect(record.checks[0]?.failure?.summary).toHaveLength(300);
   });
@@ -243,11 +276,53 @@ describe('RunHistoryService (F48 M17, task 1210)', () => {
   it('writes a record, a detail and a summary with no sentinel in any of them', async () => {
     const directory = historyDirectory();
     const store = new FileRunHistoryStore(directory);
-    const runSource = source(report('2026-12-18T10:00:00.000Z', [failedCheck, passedCheck]), 'r1');
-    expect(await new RunHistoryService().record(runSource, scope(store))).toEqual([]);
+    const runSource = source(
+      {
+        ...report('2026-12-18T10:00:00.000Z', [leakyCheck, passedCheck]),
+        label: `nightly ${secret}`,
+      },
+      'r1',
+    );
+    const leakyRecord = await new RunHistoryService().record(
+      { ...runSource, heartbeat: { ...heartbeat, reason: `refused ${secret}` } },
+      scope(store),
+    );
+    expect(leakyRecord).toEqual([]);
     const files = listFiles(directory);
     expect(files).toHaveLength(3);
     expect(await sentinels.scanFiles(files)).toEqual([]);
+    const [detail] = await store.readFailureDetails('eu-west', 'cards', 1);
+    expect(detail?.check.steps[0]?.response?.excerpt).toBe('{"token":"{{env.API_KEY}}"}');
+  });
+
+  it('raises HistoryUnreadable and starts afresh when the summary is corrupt', async () => {
+    const directory = historyDirectory();
+    const store = new FileRunHistoryStore(directory);
+    mkdirSync(join(directory, 'history', 'summary'), { recursive: true });
+    writeFileSync(join(directory, 'history', 'summary', 'eu-west.json'), '{"schemaVersion":');
+    const runSource = source(report('2026-12-18T10:00:00.000Z', [passedCheck]), 'r1');
+    const diagnostics = await new RunHistoryService().record(runSource, scope(store));
+    expect(diagnostics.map((diagnostic) => [diagnostic.code, diagnostic.message])).toEqual([
+      [
+        'Monitor/HistoryUnreadable',
+        'The run history summary cannot be read, so it starts afresh: it is not valid JSON.',
+      ],
+    ]);
+    expect((await store.readSummary('eu-west')).summary?.checks.map((check) => check.name)).toEqual(
+      ['accounts'],
+    );
+  });
+
+  it('raises HistoryUnreadable and leaves the summary alone when it cannot be read', async () => {
+    const directory = historyDirectory();
+    const store = new FileRunHistoryStore(directory);
+    const summaryPath = join(directory, 'history', 'summary', 'eu-west.json');
+    mkdirSync(summaryPath, { recursive: true });
+    const runSource = source(report('2026-12-18T10:00:00.000Z', [passedCheck]), 'r1');
+    const diagnostics = await new RunHistoryService().record(runSource, scope(store));
+    expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual(['Monitor/HistoryUnreadable']);
+    expect(diagnostics[0]?.message).toContain('so it was not updated');
+    expect(statSync(summaryPath).isDirectory()).toBe(true);
   });
 
   it('raises HistoryConflict, redacted, and skips only the summary when it changed', async () => {

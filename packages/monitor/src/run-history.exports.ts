@@ -18,11 +18,9 @@ export type { IRunHistorySummaryRead } from './interfaces/i-run-history-summary-
 export type { IRunHistorySource } from './interfaces/i-run-history-source.js';
 export type { IRunHistoryScope } from './interfaces/i-run-history-scope.js';
 export type { IDeliveryResult } from './interfaces/i-delivery-result.js';
-export type { IHeartbeatResult } from './interfaces/i-heartbeat-result.js';
 export { AlertChannelKind } from './enums/alert-channel-kind.enum.js';
 export { AlertEventKind } from './enums/alert-event-kind.enum.js';
 export { DeliveryStatus } from './enums/delivery-status.enum.js';
-export { HeartbeatStatus } from './enums/heartbeat-status.enum.js';
 export {
   defaultFailureDetailKept,
   defaultHistoryKeepDays,
