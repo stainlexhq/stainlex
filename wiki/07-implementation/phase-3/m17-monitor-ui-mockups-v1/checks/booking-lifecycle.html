@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>booking-lifecycle: failing</title>
+<style>
+:root{
+--color-secondary:#0f9d6e;--color-accent:#b8f25c;
+--color-surface:#ffffff;--color-surface-raised:#fafbfa;--color-line:#e9ece9;--color-line-strong:#d3d9d4;
+--color-text:#0e1a14;--color-text-muted:#56615b;--color-link:#0a7a55;--color-danger:#b42318;
+--font-sans:ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;--font-mono:ui-monospace,monospace;
+--fs-2xs:.6875rem;--fs-xs:.75rem;--fs-sm:.875rem;--fs-base:1rem;--fs-md:1.125rem;--fs-lg:1.25rem;--fs-xl:1.5rem;
+--fs-page-title:clamp(2.25rem,1.6rem + 2.6vw,3.25rem);--lh-snug:1.15;--lh-normal:1.55;--tracking-title:-.03em;
+--space-1:.25rem;--space-2:.5rem;--space-3:.75rem;--space-4:1rem;--space-6:1.5rem;--space-8:2rem;--space-10:2.5rem;
+--space-12:3rem;--container:72rem;--gutter:clamp(1rem,.5rem + 2.5vw,2rem);--grid-cell:56px;
+--radius:6px;--radius-lg:10px;
+--pass-text:var(--color-link);--pass-mark:var(--color-secondary);--fail:var(--color-danger);
+--fail-tint:color-mix(in srgb,var(--color-danger) 5%,var(--color-surface));
+color-scheme:light}
+@media (prefers-color-scheme:dark){:root{
+--color-secondary:#34c38f;--color-surface:#0a110d;--color-surface-raised:#0f1813;--color-line:#1c2620;
+--color-line-strong:#2a3830;--color-text:#e8f2ec;--color-text-muted:#9aaba1;--color-link:#34c38f;--color-danger:#ff8a7a;
+--fail-tint:color-mix(in srgb,var(--color-danger) 7%,var(--color-surface));color-scheme:dark}}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--color-surface);color:var(--color-text);font:var(--fs-base)/var(--lh-normal) var(--font-sans);
+font-variant-numeric:tabular-nums}
+a{color:var(--color-link);text-underline-offset:.2em}
+a:focus-visible,summary:focus-visible{outline:2px solid var(--color-text);outline-offset:2px;border-radius:2px;
+box-shadow:0 0 0 5px color-mix(in srgb,var(--color-accent) 45%,transparent)}
+code,.mono{font-family:var(--font-mono);font-size:.8125rem}
+.wrap{max-width:var(--container);margin:0 auto;padding:0 var(--gutter)}
+.skip{position:absolute;left:-999px;top:0}.skip:focus{left:var(--space-4);top:var(--space-4);background:var(--color-surface);padding:var(--space-2)}
+.vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.top{border-bottom:1px solid var(--color-line);background-color:var(--color-surface-raised);
+background-image:linear-gradient(var(--color-line) 1px,transparent 1px),linear-gradient(90deg,var(--color-line) 1px,transparent 1px);
+background-size:var(--grid-cell) var(--grid-cell);background-position:-1px -1px}
+.top .wrap{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:var(--space-2) var(--space-6);
+padding-top:var(--space-4);padding-bottom:var(--space-4)}
+.brand{margin:0;font-weight:600;letter-spacing:var(--tracking-title);font-size:var(--fs-lg)}
+.brand span{color:var(--color-text-muted);font-weight:400}
+.top dl{display:flex;flex-wrap:wrap;gap:var(--space-1) var(--space-6);margin:0;font-size:var(--fs-sm)}
+.top dl div{display:flex;gap:var(--space-2)}
+.top dt{color:var(--color-text-muted)}.top dd{margin:0}
+main.wrap{padding-top:var(--space-10);padding-bottom:var(--space-12)}
+h1{font-size:var(--fs-page-title);line-height:var(--lh-snug);letter-spacing:var(--tracking-title);font-weight:600;margin:0 0 var(--space-3)}
+h1.failing{color:var(--fail)}
+h2{font-size:var(--fs-xl);letter-spacing:var(--tracking-title);font-weight:600;line-height:var(--lh-snug);margin:var(--space-12) 0 var(--space-2)}
+h3{font-size:var(--fs-md);font-weight:600;margin:var(--space-8) 0 var(--space-2)}
+.lede{font-size:var(--fs-md);max-width:46rem;margin:0}
+.note{color:var(--color-text-muted);font-size:var(--fs-sm);max-width:46rem}
+.crumb{font-size:var(--fs-sm);margin-bottom:var(--space-4)}
+/* status: a word always, a colour and a mark shape as well */
+.st{display:inline-flex;align-items:center;gap:.4em;font-weight:600;font-size:var(--fs-sm);white-space:nowrap}
+.st::before{content:"";width:.6em;height:.6em;flex:none}
+.st.pass{color:var(--pass-text)}.st.pass::before{background:var(--pass-mark);border-radius:50%}
+.st.fail{color:var(--fail)}.st.fail::before{background:var(--fail)}
+.st.muted{color:var(--color-text-muted)}.st.muted::before{border:1.5px solid currentColor;border-radius:50%}
+/* tables */
+.tbl{width:100%;border-collapse:collapse;font-size:var(--fs-sm)}
+.tbl th{font-weight:500;color:var(--color-text-muted);text-align:left;padding:var(--space-2) var(--space-3);
+border-bottom:1px solid var(--color-line-strong);white-space:nowrap;vertical-align:bottom}
+.tbl td,.tbl tbody th{padding:var(--space-3);border-bottom:1px solid var(--color-line);vertical-align:top;text-align:left}
+.tbl .num{text-align:right}
+.tbl tbody th{color:var(--color-text);font-weight:600}
+.scroll{overflow-x:auto}
+.foot{color:var(--color-text-muted);font-size:var(--fs-xs);padding-bottom:var(--space-8)}
+.foot p{margin:0;border-top:1px solid var(--color-line);padding-top:var(--space-4)}
+details>summary{cursor:pointer;color:var(--color-link);font-size:var(--fs-sm)}
+pre{font-family:var(--font-mono);font-size:var(--fs-xs);line-height:1.6;background:var(--color-surface-raised);
+border:1px solid var(--color-line);border-radius:var(--radius);padding:var(--space-3);margin:var(--space-2) 0 0;
+white-space:pre-wrap;word-break:break-word}
+
+@media (max-width:640px){
+.stack thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.stack,.stack tbody,.stack tr,.stack td,.stack tbody th{display:block}
+.stack tr{border-bottom:1px solid var(--color-line);padding:var(--space-2) 0}
+.stack td,.stack tbody th{border:0;padding:var(--space-1) 0;white-space:normal;text-align:left}
+.stack td.num{text-align:left}
+.stack td[data-label]::before{content:attr(data-label);display:inline-block;min-width:6.5rem;color:var(--color-text-muted);font-size:var(--fs-xs)}
+}
+
+.facts{display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-8);margin:var(--space-4) 0 0;font-size:var(--fs-sm)}
+.facts div{display:flex;gap:var(--space-2)}.facts dt{color:var(--color-text-muted)}.facts dd{margin:0}
+.incident{margin:var(--space-6) 0 0;padding:var(--space-3) var(--space-4);border:1px solid var(--color-line-strong);
+border-left:3px solid var(--fail);border-radius:var(--radius);background:var(--fail-tint);max-width:46rem;font-size:var(--fs-sm)}
+.incident strong{color:var(--fail)}
+.days{margin-top:var(--space-4)}
+.days .lrow{display:grid;grid-template-columns:5rem 1fr;gap:var(--space-3);align-items:end;margin-bottom:var(--space-3)}
+.days .lname{font-size:var(--fs-sm);color:var(--color-text-muted)}
+.bars{display:flex;gap:3px;height:32px;align-items:stretch}
+.bars .d{flex:1;display:flex;flex-direction:column;position:relative}
+.bars .f{background:var(--fail)}.bars .p{background:color-mix(in srgb,var(--pass-mark) 45%,var(--color-surface));flex:1}
+.bars .m{position:absolute;left:50%;bottom:-9px;width:5px;height:5px;margin-left:-2.5px;border:1.5px solid var(--color-text-muted);border-radius:50%}
+.axis{display:flex;justify-content:space-between;font-size:var(--fs-xs);color:var(--color-text-muted);margin:var(--space-3) 0 0 calc(5rem + var(--space-3))}
+.lat{position:relative;margin:var(--space-8) 0 0 4.75rem;height:180px}
+.lat svg{width:100%;height:100%;display:block;overflow:visible}
+.lat .grid line{stroke:var(--color-line)}
+.lat .l1{stroke:var(--color-text);fill:none;stroke-width:2}
+.lat .l2{stroke:var(--color-link);fill:none;stroke-width:2;stroke-dasharray:6 4}
+.lat .yl{position:absolute;left:-4.75rem;width:4.25rem;white-space:nowrap;text-align:right;font-size:var(--fs-xs);color:var(--color-text-muted);transform:translateY(-50%)}
+.lat+.axis{margin-left:4.75rem}
+.key{display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-6);list-style:none;padding:0;margin:var(--space-4) 0 0;font-size:var(--fs-sm)}
+.key svg{vertical-align:middle;margin-right:var(--space-2)}
+.key .l1{stroke:var(--color-text);stroke-width:2}.key .l2{stroke:var(--color-link);stroke-width:2;stroke-dasharray:6 4}
+.fails td{white-space:nowrap}
+@media (max-width:640px){.fails tr.ex td{display:block}}.fails td.wrap-ok{white-space:normal;min-width:14rem}
+.fails tr.ex td{border-top:0;padding-top:0}
+.fails .act{color:var(--fail);font-weight:600}
+.deliv{margin-top:var(--space-6)}
+.deliv h3{margin-top:var(--space-6)}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+<p class="brand">stainlex <span>monitor</span></p>
+<dl><div><dt>History</dt><dd><code>s3://example-monitor-history/booking-api</code></dd></div><div><dt>Locations</dt><dd>default, eu-west</dd></div><div><dt>Updated</dt><dd>2026-12-18 09:20 UTC</dd></div></dl>
+</div></header>
+<main id="main" class="wrap">
+
+<nav class="crumb" aria-label="Breadcrumb"><a href="../index.html">All checks</a></nav>
+<h1>booking-lifecycle</h1>
+<p class="lede">Full CRUD workflow on restful-booker with chained variables.</p>
+<dl class="facts">
+<div><dt>File</dt><dd><code>monitors/booking-lifecycle.monitor.yml</code></dd></div>
+<div><dt>Schedule</dt><dd>every 5m, 1 retry</dd></div>
+<div><dt>Alerts</dt><dd>team-slack, oncall, api-team-mail, incident-hook</dd></div>
+</dl>
+<p class="incident"><strong>Incident open</strong> since 2026-12-18 09:05 UTC. Claimed by eu-west (claim 7): 2 of 2 locations failing, quorum 2.
+Every run since has failed at step 3, read booking back.</p>
+
+<h2 id="now">Now</h2>
+<div class="scroll"><table class="tbl stack" aria-labelledby="now">
+<thead><tr><th scope="col">Location</th><th scope="col">Status</th><th scope="col" class="num">Uptime 24 h</th><th scope="col" class="num">7 d</th>
+<th scope="col" class="num">30 d</th><th scope="col" class="num">p50</th><th scope="col" class="num">p95</th></tr></thead>
+<tbody><tr><th scope="row">default</th><td data-label="Status"><span class="st fail">Failing</span></td><td class="num" data-label="Uptime 24 h">98.61%</td><td class="num" data-label="7 d">99.78%</td><td class="num" data-label="30 d">99.85%</td><td class="num" data-label="p50">&le;&nbsp;2,048&nbsp;ms</td><td class="num" data-label="p95">&le;&nbsp;4,096&nbsp;ms</td></tr><tr><th scope="row">eu-west</th><td data-label="Status"><span class="st fail">Failing</span></td><td class="num" data-label="Uptime 24 h">98.61%</td><td class="num" data-label="7 d">99.78%</td><td class="num" data-label="30 d">99.83%</td><td class="num" data-label="p50">&le;&nbsp;2,048&nbsp;ms</td><td class="num" data-label="p95">&le;&nbsp;8,192&nbsp;ms</td></tr></tbody></table></div>
+<p class="note">p50 and p95 are the latency bucket reached, so each is an upper bound.</p>
+
+<h2>Daily results, last 30 days</h2>
+<p class="note">One bar per day. The red top is the share of runs that failed, drawn at least a quarter high so a single failure shows; a ring under a bar marks missed runs.</p>
+<div class="days"><div class="lrow"><span class="lname">default</span><div class="bars" role="img" aria-label="default: 30 days, 2 with failures; see the list below."><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="f" style="height:25.0%"></span><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span><span class="m"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="f" style="height:25.0%"></span><span class="p"></span></span></div></div><div class="lrow"><span class="lname">eu-west</span><div class="bars" role="img" aria-label="eu-west: 30 days, 3 with failures; see the list below."><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="f" style="height:25.0%"></span><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="f" style="height:25.0%"></span><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="p"></span></span><span class="d"><span class="f" style="height:25.0%"></span><span class="p"></span></span></div></div></div>
+<div class="axis" aria-hidden="true"><span>2026-11-19</span><span>2026-12-18</span></div>
+<h3>Days with failures or missed runs</h3>
+<ul class="note"><li><time>2026-12-18</time>, default: 4 of 112 runs failed</li><li><time>2026-12-18</time>, eu-west: 4 of 112 runs failed</li><li><time>2026-12-09</time>, default: 3 runs missed</li><li><time>2026-12-03</time>, default: 9 of 288 runs failed</li><li><time>2026-12-03</time>, eu-west: 9 of 288 runs failed</li><li><time>2026-11-26</time>, eu-west: 1 of 288 runs failed</li></ul>
+
+<h2>Latency, p95 per day</h2>
+<ul class="key" aria-label="Lines">
+<li><svg width="28" height="8" aria-hidden="true"><line class="l1" x1="0" x2="28" y1="4" y2="4"/></svg>default, solid</li>
+<li><svg width="28" height="8" aria-hidden="true"><line class="l2" x1="0" x2="28" y1="4" y2="4"/></svg>eu-west, dashed</li>
+</ul>
+<div class="lat" role="img" aria-label="p95 per day: 4,096 ms on most days in both locations; 16,384 ms on 2026-12-03 in both; 8,192 ms on 2026-12-11 in default and on 2026-11-30 and 2026-12-14 in eu-west."><span class="yl" style="top:100.00%">1,024 ms</span><span class="yl" style="top:75.00%">2,048 ms</span><span class="yl" style="top:50.00%">4,096 ms</span><span class="yl" style="top:25.00%">8,192 ms</span><span class="yl" style="top:0.00%">16,384 ms</span><svg viewBox="0 0 300 100" preserveAspectRatio="none" aria-hidden="true"><g class="grid"><line x1="0" x2="300" y1="100.00" y2="100.00" vector-effect="non-scaling-stroke"/><line x1="0" x2="300" y1="75.00" y2="75.00" vector-effect="non-scaling-stroke"/><line x1="0" x2="300" y1="50.00" y2="50.00" vector-effect="non-scaling-stroke"/><line x1="0" x2="300" y1="25.00" y2="25.00" vector-effect="non-scaling-stroke"/><line x1="0" x2="300" y1="0.00" y2="0.00" vector-effect="non-scaling-stroke"/></g><polyline class="l1" points="0,50.00 10,50.00 10,50.00 20,50.00 20,50.00 30,50.00 30,50.00 40,50.00 40,50.00 50,50.00 50,50.00 60,50.00 60,50.00 70,50.00 70,50.00 80,50.00 80,50.00 90,50.00 90,50.00 100,50.00 100,50.00 110,50.00 110,50.00 120,50.00 120,50.00 130,50.00 130,50.00 140,50.00 140,0.00 150,0.00 150,50.00 160,50.00 160,50.00 170,50.00 170,50.00 180,50.00 180,50.00 190,50.00 190,50.00 200,50.00 200,50.00 210,50.00 210,50.00 220,50.00 220,25.00 230,25.00 230,50.00 240,50.00 240,50.00 250,50.00 250,50.00 260,50.00 260,50.00 270,50.00 270,50.00 280,50.00 280,50.00 290,50.00 290,50.00 300,50.00" vector-effect="non-scaling-stroke"/><polyline class="l2" points="0,50.00 10,50.00 10,50.00 20,50.00 20,50.00 30,50.00 30,50.00 40,50.00 40,50.00 50,50.00 50,50.00 60,50.00 60,50.00 70,50.00 70,50.00 80,50.00 80,50.00 90,50.00 90,50.00 100,50.00 100,50.00 110,50.00 110,25.00 120,25.00 120,50.00 130,50.00 130,50.00 140,50.00 140,0.00 150,0.00 150,50.00 160,50.00 160,50.00 170,50.00 170,50.00 180,50.00 180,50.00 190,50.00 190,50.00 200,50.00 200,50.00 210,50.00 210,50.00 220,50.00 220,50.00 230,50.00 230,50.00 240,50.00 240,50.00 250,50.00 250,25.00 260,25.00 260,50.00 270,50.00 270,50.00 280,50.00 280,50.00 290,50.00 290,50.00 300,50.00" vector-effect="non-scaling-stroke"/></svg></div>
+<div class="axis" aria-hidden="true"><span>2026-11-19</span><span>2026-12-18</span></div>
+
+<h2 id="fails">Failures</h2>
+<p class="note">Newest first, from the failure details kept in the history (the newest 100 per check).</p>
+<div class="scroll"><table class="tbl stack fails" aria-labelledby="fails">
+<thead><tr><th scope="col">Started (UTC)</th><th scope="col">Location</th><th scope="col">Run</th><th scope="col">Step</th>
+<th scope="col">Assertion</th><th scope="col">Expected</th><th scope="col">Actual</th></tr></thead>
+<tbody><tr><td data-label="Started (UTC)">2026-12-18 09:20</td><td data-label="Location">eu-west</td><td data-label="Run"><code>…R4ZP2W8E</code></td><td data-label="Step">3, read booking back</td><td class="wrap-ok" data-label="Assertion"><code>json $.bookingdates.checkin equals "2026-12-25"</code></td><td data-label="Expected"><code>equals "2026-12-25"</code></td><td class="act" data-label="Actual"><code>"2026-12-24"</code></td></tr><tr class="ex"><td colspan="7"><details><summary>Response excerpt</summary><pre>{"firstname":"Stainlex","lastname":"run-1797600300412","totalprice":245,"depositpaid":true,"bookingdates":{"checkin":"2026-12-24","checkout":"2026-12-27"},"additionalneeds":"Breakfast"}</pre></details></td></tr><tr><td data-label="Started (UTC)">2026-12-18 09:20</td><td data-label="Location">default</td><td data-label="Run"><code>…H6C1QY3S</code></td><td data-label="Step">3, read booking back</td><td class="wrap-ok" data-label="Assertion"><code>json $.bookingdates.checkin equals "2026-12-25"</code></td><td data-label="Expected"><code>equals "2026-12-25"</code></td><td class="act" data-label="Actual"><code>"2026-12-24"</code></td></tr><tr><td data-label="Started (UTC)">2026-12-18 09:15</td><td data-label="Location">eu-west</td><td data-label="Run"><code>…B2K9TF5A</code></td><td data-label="Step">3, read booking back</td><td class="wrap-ok" data-label="Assertion"><code>json $.bookingdates.checkin equals "2026-12-25"</code></td><td data-label="Expected"><code>equals "2026-12-25"</code></td><td class="act" data-label="Actual"><code>"2026-12-24"</code></td></tr><tr><td data-label="Started (UTC)">2026-12-18 09:15</td><td data-label="Location">default</td><td data-label="Run"><code>…N8D3XV7M</code></td><td data-label="Step">3, read booking back</td><td class="wrap-ok" data-label="Assertion"><code>json $.bookingdates.checkin equals "2026-12-25"</code></td><td data-label="Expected"><code>equals "2026-12-25"</code></td><td class="act" data-label="Actual"><code>"2026-12-24"</code></td></tr><tr><td data-label="Started (UTC)">2026-12-18 09:10</td><td data-label="Location">eu-west</td><td data-label="Run"><code>…W1G6PJ4R</code></td><td data-label="Step">3, read booking back</td><td class="wrap-ok" data-label="Assertion"><code>json $.bookingdates.checkin equals "2026-12-25"</code></td><td data-label="Expected"><code>equals "2026-12-25"</code></td><td class="act" data-label="Actual"><code>"2026-12-24"</code></td></tr><tr><td data-label="Started (UTC)">2026-12-18 09:10</td><td data-label="Location">default</td><td data-label="Run"><code>…E5S8LC2H</code></td><td data-label="Step">3, read booking back</td><td class="wrap-ok" data-label="Assertion"><code>json $.bookingdates.checkin equals "2026-12-25"</code></td><td data-label="Expected"><code>equals "2026-12-25"</code></td><td class="act" data-label="Actual"><code>"2026-12-24"</code></td></tr><tr><td data-label="Started (UTC)">2026-12-18 09:05</td><td data-label="Location">eu-west</td><td data-label="Run"><a href="../run-report.html"><code>…6V9X0C1D</code></a></td><td data-label="Step">3, read booking back</td><td class="wrap-ok" data-label="Assertion"><code>json $.bookingdates.checkin equals "2026-12-25"</code></td><td data-label="Expected"><code>equals "2026-12-25"</code></td><td class="act" data-label="Actual"><code>"2026-12-24"</code></td></tr><tr><td data-label="Started (UTC)">2026-12-18 09:05</td><td data-label="Location">default</td><td data-label="Run"><code>…7G2J6K8L</code></td><td data-label="Step">3, read booking back</td><td class="wrap-ok" data-label="Assertion"><code>json $.bookingdates.checkin equals "2026-12-25"</code></td><td data-label="Expected"><code>equals "2026-12-25"</code></td><td class="act" data-label="Actual"><code>"2026-12-24"</code></td></tr><tr><td data-label="Started (UTC)">2026-12-03 14:20</td><td data-label="Location">default</td><td data-label="Run"><code>…T7QK2P1V</code></td><td data-label="Step">2, create booking</td><td class="wrap-ok" data-label="Assertion"><code>no response</code></td><td data-label="Expected"><code>a response within 20000 ms</code></td><td class="act" data-label="Actual"><code>no response in 20000 ms</code></td></tr></tbody></table></div>
+
+<h2>Alerts sent</h2>
+<p class="note">The deliveries of each run that alerted.</p>
+<div class="deliv"><h3>2026-12-18 09:05 UTC, eu-west, run <a href="../run-report.html"><code>01JFRB3W5Q8K2M7T4N6V9X0C1D</code></a></h3><p class="note">This location won the claim and sent the change to every channel. 1 of 4 deliveries failed.</p><div class="scroll"><table class="tbl stack"><caption class="vh">Deliveries of run 01JFRB3W5Q8K2M7T4N6V9X0C1D</caption><thead><tr><th scope="col">Channel</th><th scope="col">Kind</th><th scope="col">Event</th><th scope="col">Status</th><th scope="col" class="num">Attempts</th><th scope="col" class="num">HTTP</th><th scope="col">Reason</th></tr></thead><tbody><tr><th scope="row">team-slack</th><td data-label="Kind">slack</td><td data-label="Event">failed</td><td data-label="Status"><span class="st pass">Sent</span></td><td class="num" data-label="Attempts">1</td><td class="num" data-label="HTTP">200</td><td data-label="Reason">&ndash;</td></tr><tr><th scope="row">oncall</th><td data-label="Kind">pagerduty</td><td data-label="Event">trigger</td><td data-label="Status"><span class="st pass">Sent</span></td><td class="num" data-label="Attempts">1</td><td class="num" data-label="HTTP">202</td><td data-label="Reason">&ndash;</td></tr><tr><th scope="row">api-team-mail</th><td data-label="Kind">email</td><td data-label="Event">failed</td><td data-label="Status"><span class="st pass">Sent</span></td><td class="num" data-label="Attempts">1</td><td class="num" data-label="HTTP">&ndash;</td><td data-label="Reason">&ndash;</td></tr><tr><th scope="row">incident-hook</th><td data-label="Kind">webhook</td><td data-label="Event">failed</td><td data-label="Status"><span class="st fail">Failed</span></td><td class="num" data-label="Attempts">3</td><td class="num" data-label="HTTP">503</td><td data-label="Reason">the endpoint answered 503 on every attempt</td></tr></tbody></table></div><h3>2026-12-18 09:05 UTC, default, run <code>01JFRB3W4H1A9S3D5F7G2J6K8L</code></h3><p class="note">eu-west claimed the incident first, so this location recorded each delivery as deduplicated.</p><div class="scroll"><table class="tbl stack"><caption class="vh">Deliveries of run 01JFRB3W4H1A9S3D5F7G2J6K8L</caption><thead><tr><th scope="col">Channel</th><th scope="col">Kind</th><th scope="col">Event</th><th scope="col">Status</th><th scope="col" class="num">Attempts</th><th scope="col" class="num">HTTP</th><th scope="col">Reason</th></tr></thead><tbody><tr><th scope="row">team-slack</th><td data-label="Kind">slack</td><td data-label="Event">failed</td><td data-label="Status"><span class="st muted">Deduplicated</span></td><td class="num" data-label="Attempts">0</td><td class="num" data-label="HTTP">&ndash;</td><td data-label="Reason">claimed by eu-west</td></tr><tr><th scope="row">oncall</th><td data-label="Kind">pagerduty</td><td data-label="Event">trigger</td><td data-label="Status"><span class="st muted">Deduplicated</span></td><td class="num" data-label="Attempts">0</td><td class="num" data-label="HTTP">&ndash;</td><td data-label="Reason">claimed by eu-west</td></tr><tr><th scope="row">api-team-mail</th><td data-label="Kind">email</td><td data-label="Event">failed</td><td data-label="Status"><span class="st muted">Deduplicated</span></td><td class="num" data-label="Attempts">0</td><td class="num" data-label="HTTP">&ndash;</td><td data-label="Reason">claimed by eu-west</td></tr><tr><th scope="row">incident-hook</th><td data-label="Kind">webhook</td><td data-label="Event">failed</td><td data-label="Status"><span class="st muted">Deduplicated</span></td><td class="num" data-label="Attempts">0</td><td class="num" data-label="HTTP">&ndash;</td><td data-label="Reason">claimed by eu-west</td></tr></tbody></table></div></div>
+
+</main>
+<footer class="wrap foot"><p>Mockup for task 1217. Written by <code>stainlex monitor dashboard</code> from the run history; every value on this page is inline, so it opens from a file, a bucket download or any static host.</p></footer>
+</body>
+</html>
