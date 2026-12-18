@@ -31,6 +31,7 @@ export { GlobalMonotonicClock } from './services/global.monotonic-clock.js';
 export { GlobalRandom } from './services/global.random.js';
 export { GlobalTimer } from './services/global.timer.js';
 export { RefusingScriptSandbox } from './services/refusing.script-sandbox.js';
+export { RefusingMailTransport } from './services/refusing.mail-transport.js';
 export { FileRunReportStore } from './services/file.run-report-store.js';
 export { ApiModelSnapshotService } from './services/api-model-snapshot.service.js';
 export { BundledApiModelLoader } from './services/bundled-api-model-loader.service.js';
