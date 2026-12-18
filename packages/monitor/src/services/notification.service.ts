@@ -4,8 +4,8 @@ import {
   slackMaxRetryAfterMs,
   slackPostSpacingMs,
   slackTooManyRequestsStatus,
-  slackWebhookReferencePattern,
 } from '../constants/slack-delivery.constant.js';
+import { envReferencePattern } from '../constants/monitor-literal.constant.js';
 import { MonitorNotificationStatus } from '../enums/monitor-notification-status.enum.js';
 import type { IMonitorNotificationResult } from '../interfaces/i-monitor-notification-result.js';
 import type { IRedactionSet } from '../interfaces/i-redaction-set.js';
@@ -70,7 +70,7 @@ export class NotificationService {
     signal: AbortSignal,
   ): Promise<IMonitorNotificationResult> {
     const webhook = message.webhookReference;
-    const name = slackWebhookReferencePattern.exec(webhook)?.[1] ?? '';
+    const name = envReferencePattern.exec(webhook)?.[1] ?? '';
     const webhookUrl = environment[name] ?? '';
     if (webhookUrl === '') {
       const cause =

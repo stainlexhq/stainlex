@@ -1,5 +1,6 @@
 import type { IDiagnostic } from '@stainlex/diagnostics';
 
+import type { IHeartbeatResult } from './i-heartbeat-result.js';
 import type { IMonitorCheckResult } from './i-monitor-check-result.js';
 import type { IMonitorNotificationResult } from './i-monitor-notification-result.js';
 
@@ -13,6 +14,10 @@ import type { IMonitorNotificationResult } from './i-monitor-notification-result
 export interface IMonitorRunReport {
   /** The format's version; `1` is the only one. */
   schemaVersion: 1;
+  /** The run's sortable id (`createRunId`); absent from a report written before M17. */
+  runId?: string;
+  /** Where the run ran: `--location`, else `default` (design 2 §7.3); absent from a report written before M17. */
+  location?: string;
   /** The run's label: `--label`, else the default the runner chooses (design §6). */
   label: string;
   /** When the run started, ISO 8601 UTC from `IClock`. */
@@ -27,4 +32,6 @@ export interface IMonitorRunReport {
   notifications: IMonitorNotificationResult[];
   /** Every `Monitor/*` diagnostic the run raised; a failed check is a result, never a diagnostic. */
   diagnostics: IDiagnostic[];
+  /** The run's heartbeat outcome; unset until the heartbeat is built (task 1230). */
+  heartbeat?: IHeartbeatResult | null;
 }

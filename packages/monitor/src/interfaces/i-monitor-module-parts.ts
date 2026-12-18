@@ -5,8 +5,10 @@ import type { YamlSourceService } from '@stainlex/source-positions';
 import type { IClock, IProcessRunner } from '@stainlex/writer-kit';
 
 import type { IHttpRequester } from '../ports/http-requester.port.js';
+import type { IMailTransport } from '../ports/mail-transport.port.js';
 import type { IMonitorFileSource } from '../ports/monitor-file-source.port.js';
 import type { IMonitorStateStore } from '../ports/monitor-state-store.port.js';
+import type { IRunHistoryStore } from '../ports/run-history-store.port.js';
 import type { IRunReportStore } from '../ports/run-report-store.port.js';
 import type { ISchemaValidatorSource } from '../ports/schema-validator-source.port.js';
 import type { IScriptSandbox } from '../ports/script-sandbox.port.js';
@@ -31,10 +33,21 @@ export interface IMonitorModuleParts {
   httpRequester: IHttpRequester;
   /** Posts each run's Slack messages. */
   slackNotifier: ISlackNotifier;
+  /**
+   * Builds the mail transport of one email channel over the environment variable that channel names for its SMTP URL
+   * (M17 design §5.5). Core binds `NodemailerMailTransport`; a runner with no raw TCP binds `RefusingMailTransport`.
+   */
+  createMailTransport: (smtpUrlEnvName: string) => IMailTransport;
   /** Reads and writes the state file. */
   stateStore: IMonitorStateStore;
   /** Writes each run's HTML report and keeps the daemon's newest few. */
   reportStore: IRunReportStore;
+  /**
+   * Builds the run history store of one `--history` value (M17 design §4.4, appendix §C.1). Core binds
+   * `FileRunHistoryStore` over a directory; the object stores are routed by URL scheme in task 1213. Called only when
+   * `--history` is given: without it nothing is written or read.
+   */
+  createRunHistoryStore: (history: string) => IRunHistoryStore;
   /** Runs `deno cache` for `monitor setup`; production binds core's one `ChildProcessService`. */
   processRunner: IProcessRunner;
   /** Where `monitor setup` downloads from and writes to, resolved by core's `EnvService`. */

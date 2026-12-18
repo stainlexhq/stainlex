@@ -7,6 +7,7 @@ import {
   DenoScriptSandbox,
   GlobalMonotonicClock,
   GlobalTimer,
+  FileRunHistoryStore,
   FileRunReportStore,
   type IMonitorApiModel,
   type IMonitorBuildSource,
@@ -31,6 +32,7 @@ import type { IPipelineParts } from './interfaces/i-pipeline-parts.js';
 import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
 import type { BuildService } from './services/build.service.js';
 import { EnvService } from './services/env.service.js';
+import { NodemailerMailTransport } from './services/nodemailer.mail-transport.js';
 import { ToolchainService } from './services/toolchain.service.js';
 
 /**
@@ -66,10 +68,13 @@ export function createMonitorMethods(
     monotonicClock,
     httpRequester,
     slackNotifier: new WebhookSlackNotifier(httpRequester),
+    createMailTransport: (smtpUrlEnvName) =>
+      new NodemailerMailTransport(smtpUrlEnvName, envService),
     stateStore: new RoutingMonitorStateStore(
       new GcsMonitorStateStore(gcsClient, validatorSource),
       new JsonFileMonitorStateStore(validatorSource),
     ),
+    createRunHistoryStore: (history) => new FileRunHistoryStore(history),
     reportStore: new RoutingRunReportStore(
       new GcsRunReportStore(gcsClient),
       new FileRunReportStore(),

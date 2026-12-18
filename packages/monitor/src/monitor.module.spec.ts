@@ -13,6 +13,8 @@ import type { IMonitorRunReport } from './interfaces/i-monitor-run-report.js';
 import { createMonitorModule } from './monitor.module.js';
 import { monitorCheckFileSchema } from './schemas/monitor-check-file.schema.js';
 import { monitorRunReportSchema } from './schemas/monitor-run-report.schema.js';
+import { RefusingMailTransport } from './services/refusing.mail-transport.js';
+import { FileRunHistoryStore } from './services/file.run-history-store.js';
 import { FileRunReportStore } from './services/file.run-report-store.js';
 import { JsonFileMonitorStateStore } from './services/json-file.monitor-state-store.js';
 import { NodeHttpRequester } from './services/node.http-requester.js';
@@ -39,6 +41,8 @@ describe('createMonitorModule (F48, task 912)', () => {
       monotonicClock: { nowMs: () => 0 },
       httpRequester: new NodeHttpRequester({ nowMs: () => 0 }),
       slackNotifier: { post: () => Promise.reject(new Error('no Slack post here')) },
+      createMailTransport: () => new RefusingMailTransport(),
+      createRunHistoryStore: (history) => new FileRunHistoryStore(history),
       stateStore: new JsonFileMonitorStateStore(new AjvCompilingValidatorSource()),
       reportStore: new FileRunReportStore(),
       processRunner: { run: () => Promise.reject(new Error('no process runs here')) },
@@ -100,6 +104,8 @@ describe('createMonitorModule (F48, task 912)', () => {
         },
       },
       slackNotifier: { post: () => Promise.reject(new Error('no Slack post here')) },
+      createMailTransport: () => new RefusingMailTransport(),
+      createRunHistoryStore: (history) => new FileRunHistoryStore(history),
       stateStore: {
         read: () =>
           Promise.resolve({
@@ -142,6 +148,7 @@ describe('createMonitorModule (F48, task 912)', () => {
       {
         checkDirectory: 'monitors',
         statePath: 'state.json',
+        location: 'default',
         reportDirectory: null,
         environment: {},
         environmentName: null,

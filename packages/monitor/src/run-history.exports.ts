@@ -1,0 +1,49 @@
+/**
+ * The run history part of `@stainlex/monitor`'s public surface (F48 M17, task 1210), re-exported whole by `index.ts`:
+ * the store port and its file adapter, the record and summary shapes, the key and text rules every store shares, and
+ * the services that build records and fold summaries. Kept in its own file so the package barrel stays under the
+ * file-size cap.
+ */
+export type { IRunHistoryStore } from './ports/run-history-store.port.js';
+export type { IRunHistoryRecord } from './interfaces/i-run-history-record.js';
+export type { IRunHistoryCheck } from './interfaces/i-run-history-check.js';
+export type { IRunHistoryCheckFailure } from './interfaces/i-run-history-check-failure.js';
+export type { IRunFailureDetail } from './interfaces/i-run-failure-detail.js';
+export type { IRunHistorySummary } from './interfaces/i-run-history-summary.js';
+export type { IRunHistoryCheckSummary } from './interfaces/i-run-history-check-summary.js';
+export type { IRunHistoryResult } from './interfaces/i-run-history-result.js';
+export type { IRunHistoryDay } from './interfaces/i-run-history-day.js';
+export type { IRunHistoryLastFailure } from './interfaces/i-run-history-last-failure.js';
+export type { IRunHistorySummaryRead } from './interfaces/i-run-history-summary-read.js';
+export type { IRunHistorySource } from './interfaces/i-run-history-source.js';
+export type { IRunHistoryScope } from './interfaces/i-run-history-scope.js';
+export type { IDeliveryResult } from './interfaces/i-delivery-result.js';
+export { AlertChannelKind } from './enums/alert-channel-kind.enum.js';
+export { AlertEventKind } from './enums/alert-event-kind.enum.js';
+export { DeliveryStatus } from './enums/delivery-status.enum.js';
+export {
+  defaultFailureDetailKept,
+  defaultHistoryKeepDays,
+  historyConflictCode,
+  historyLatencyBucketBoundsMs,
+  historyRecentKept,
+  historyUnreadableCode,
+  historyUnwritableCode,
+} from './constants/run-history.constant.js';
+export {
+  toFailureDetailKey,
+  toFailureDetailPrefix,
+  toFailureLocationPrefix,
+  toRunDayPrefix,
+  toRunRecordKey,
+  toSummaryKey,
+  toSummaryPrefix,
+} from './services/run-history-key.function.js';
+export {
+  parseRunFailureDetailText,
+  parseRunHistorySummaryText,
+  toRunHistoryText,
+} from './services/run-history-text.function.js';
+export { RunHistoryService } from './services/run-history.service.js';
+export { RunHistorySummaryService } from './services/run-history-summary.service.js';
+export { FileRunHistoryStore } from './services/file.run-history-store.js';

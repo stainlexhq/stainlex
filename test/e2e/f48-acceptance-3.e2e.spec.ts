@@ -131,6 +131,7 @@ describe('f48-acceptance-3', () => {
       const request: IMonitorDaemonRequest = {
         checkDirectory: directory,
         statePath,
+        location: 'default',
         environmentName: null,
         label: null,
         runnerIntervalMs: null,

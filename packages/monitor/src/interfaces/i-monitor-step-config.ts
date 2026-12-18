@@ -1,12 +1,13 @@
 import type { JsonValue } from '@stainlex/config';
 
 import type { IMonitorAssertionConfig } from './i-monitor-assertion-config.js';
+import type { IMonitorConditionConfig } from './i-monitor-condition-config.js';
 import type { IMonitorExtractionConfig } from './i-monitor-extraction-config.js';
 import type { IMonitorRequestConfig } from './i-monitor-request-config.js';
 import type { IMonitorStepScriptsConfig } from './i-monitor-step-scripts-config.js';
 
 /**
- * One step of a check (F48, appendix A.2). Exactly one of `request`, `call`, `pause` and `use` is set.
+ * One step of a check (F48, appendix A.2). Exactly one of `request`, `call`, `pause`, `use` and `if` is set.
  */
 export interface IMonitorStepConfig {
   /** A label for reports. */
@@ -31,6 +32,13 @@ export interface IMonitorStepConfig {
    * `ownerMail: "{{mailFromResult}}"` makes a value the used check extracted visible under another name.
    */
   variables?: Record<string, string>;
+  /**
+   * A condition block (M17 appendix §A.5): `steps` run only when this comparison holds, decided once per attempt when
+   * the block is reached. A block carries only `if`, `steps`, `name` and `note`.
+   */
+  if?: IMonitorConditionConfig;
+  /** On an `if` step only: 1 to 100 steps of any kind but another `if`, run when the condition holds. */
+  steps?: IMonitorStepConfig[];
   /** This step's timeout in milliseconds, replacing the check's. */
   timeoutMs?: number;
   /** Assertions on the response. */

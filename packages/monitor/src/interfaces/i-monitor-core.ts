@@ -27,6 +27,9 @@ export interface IMonitorCore {
   /** The JSON Schema of the run report (`monitor schema --report`). */
   readonly runReportSchema: SchemaObject;
 
+  /** The JSON Schema of `monitors/config.yml` (`monitor schema --settings`, M17 appendix §B). */
+  readonly settingsFileSchema: SchemaObject;
+
   /**
    * Runs the selected checks once, posts to Slack and writes the state (`monitor run`, design §5).
    *

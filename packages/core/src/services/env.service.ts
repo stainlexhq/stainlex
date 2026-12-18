@@ -131,6 +131,17 @@ export class EnvService {
   }
 
   /**
+   * Reads the SMTP URL an email channel names (`smtp: "{{env.NAME}}"`, M17 design §5.5).
+   *
+   * @param variableName - the environment variable the channel names.
+   * @returns the variable's value, which carries credentials and is never logged or reported, or `null` when it is
+   *   unset or empty.
+   */
+  resolveSmtpUrl(variableName: string): string | null {
+    return this.readSetVariable(variableName);
+  }
+
+  /**
    * Reads the named environment every check of a serverless deploy runs against (`STAINLEX_MONITOR_ENVIRONMENT`).
    *
    * @returns the variable's value, or `null` when it is unset or empty, so each check uses its own.
@@ -138,6 +149,16 @@ export class EnvService {
   resolveMonitorEnvironmentName(): string | null {
     const name = process.env[runnerEnvironmentVariables.environment];
     return name === undefined || name === '' ? null : name;
+  }
+
+  /**
+   * Reads the location a monitor run reports (`STAINLEX_MONITOR_LOCATION`).
+   *
+   * @returns the variable's value, or `null` when it is unset or empty, so the run reports `default`.
+   */
+  resolveMonitorLocation(): string | null {
+    const location = process.env[runnerEnvironmentVariables.location];
+    return location === undefined || location === '' ? null : location;
   }
 
   /**

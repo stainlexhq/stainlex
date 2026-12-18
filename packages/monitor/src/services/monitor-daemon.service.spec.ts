@@ -24,6 +24,7 @@ import { AjvCompilingValidatorSource } from './ajv-compiling.validator-source.js
 import { buildCheckFileLoader, writeMonitorDirectory } from './check-file-loader.spec-support.js';
 import { CheckRunService } from './check-run.service.js';
 import { FileRunReportStore } from './file.run-report-store.js';
+import { GlobalRandom } from './global.random.js';
 import { JsonFileMonitorStateStore } from './json-file.monitor-state-store.js';
 import { MonitorDaemonService } from './monitor-daemon.service.js';
 import { MonitorRunService } from './monitor-run.service.js';
@@ -215,6 +216,7 @@ async function runDaemon(
     new NotificationService(harness.notifier, timer, new SecretRedactionService()),
     {
       clock: harness.clock,
+      random: new GlobalRandom(),
       stateStore,
       reportStore,
       validatorSource: new AjvCompilingValidatorSource(),
@@ -230,6 +232,7 @@ async function runDaemon(
   const request: IMonitorDaemonRequest = {
     checkDirectory: harness.directory,
     statePath: harness.statePath,
+    location: 'default',
     environmentName: null,
     label: null,
     runnerIntervalMs: null,

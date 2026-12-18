@@ -1,7 +1,7 @@
 ---
 title: M17 monitor dashboard and run report mockups (v1)
 version: 1
-status: draft, for the maintainer's approval (tasks 1215 and 1218 wait on it)
+status: approved 2026-12-18, with one change (fonts)
 milestone: M17
 ---
 
@@ -47,6 +47,13 @@ run report are those of the guide's real run, re-timed. The story:
 The shapes are appendix §A.2 (`runId`, `location`, `deliveries`, `heartbeat`), §A.3 (the failure detail) and §A.4
 (the summary: `recent` 50, `days` with `latencyBuckets`, `lastFailure`). p50 and p95 are shown as `≤` the bucket
 bound reached, since §A.4 makes them approximate.
+
+Uptime is over the rolling 24 h, 7 d and 30 d before 09:20 UTC: 288, 2,016 and 8,640 scheduled runs per location,
+less the missed ones (a missed run did not run, so it is not counted), with a skipped run counted as failing. For
+booking-lifecycle: 4 failed of 288 (98.61%) and 4 of 2,016 (99.80%) in each location; over 30 d, default 13 of 8,637
+(99.85%, 3 missed on 2026-12-09) and eu-west 14 of 8,640 (99.84%); the index's combined figures are 8 of 576, 8 of
+4,032 and 27 of 17,277. Run ids are valid ULIDs whose time part decodes to the run's start (`01MA46BG…` is
+2026-12-18 09:05 UTC).
 
 ## The look
 
@@ -127,3 +134,15 @@ check fails when that copy drifts. The mockups inline the same values by hand, o
 3. **A skipped run counts against uptime**, as it fails the run today (`check-transition.service.ts`). Alternative:
    leave skipped runs out of uptime.
 4. **Index order.** Failing checks first, then by name. Alternative: by name only.
+
+## Approved by the maintainer on 2026-12-18
+
+The three pages are approved, with one change: use the website's fonts, Host Grotesk and Martian Mono, instead of the
+system fallbacks. The build tasks 1215 and 1218 embed them as ruling R7 sets out: vendored OFL woff2 latin subsets,
+inlined as `@font-face` data URIs, so the pages stay self-contained.
+
+The answers to the questions above:
+
+1. One uptime figure per check across locations on the index, as mocked.
+2. Skipped runs count against uptime.
+3. Failing checks first, then by name.

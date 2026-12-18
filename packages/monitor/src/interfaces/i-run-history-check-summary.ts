@@ -1,0 +1,19 @@
+import type { IRunHistoryDay } from './i-run-history-day.js';
+import type { IRunHistoryLastFailure } from './i-run-history-last-failure.js';
+import type { IRunHistoryResult } from './i-run-history-result.js';
+
+/**
+ * One check of a location's summary (F48 M17, appendix §A.4).
+ */
+export interface IRunHistoryCheckSummary {
+  /** The check's name. */
+  name: string;
+  /** The newest `historyRecentKept` results, oldest first. */
+  recent: IRunHistoryResult[];
+  /** The newest `keepDays` UTC days with a result, oldest first. */
+  days: IRunHistoryDay[];
+  /** The newest failure; `null` when none is recorded. */
+  lastFailure: IRunHistoryLastFailure | null;
+  /** The sequence of the open quorum claim (design 2 §7.5); `null` when none is open. */
+  openClaim: number | null;
+}

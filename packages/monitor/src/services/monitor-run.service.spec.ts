@@ -15,6 +15,7 @@ import { SpecPointerService } from '@stainlex/openapi';
 
 import { runnerLabels } from '../constants/monitor-run-links.constant.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
+import { MonitorLocationInvalidException } from '../exceptions/monitor-location-invalid.exception.js';
 import type { IApiModelLoader } from '../interfaces/i-api-model-loader.js';
 import type { IMonitorApiModel } from '../interfaces/i-monitor-api-model.js';
 import type { IMonitorHttpExchange } from '../interfaces/i-monitor-http-exchange.js';
@@ -35,6 +36,7 @@ import { CheckRunService } from './check-run.service.js';
 import { FileRunReportStore } from './file.run-report-store.js';
 import { MonitorRunService } from './monitor-run.service.js';
 import { JsonFileMonitorStateStore } from './json-file.monitor-state-store.js';
+import { GlobalRandom } from './global.random.js';
 import { NodeHttpRequester } from './node.http-requester.js';
 import { NotificationService } from './notification.service.js';
 import { SecretRedactionService } from './secret-redaction.service.js';
@@ -214,6 +216,7 @@ async function runMonitor(
     new NotificationService(new WebhookSlackNotifier(sender), timer, new SecretRedactionService()),
     {
       clock,
+      random: new GlobalRandom(),
       stateStore:
         overrides.stateStore ?? new JsonFileMonitorStateStore(new AjvCompilingValidatorSource()),
       reportStore: new FileRunReportStore(),
@@ -234,6 +237,7 @@ async function runMonitor(
     repositoryRoot: directory,
     reportPath: null,
     overlapSkippedByName: new Map(),
+    location: 'default',
     environment,
     buildSource: {
       startDirectory: directory,
@@ -250,6 +254,20 @@ async function runMonitor(
 }
 
 describe('MonitorRunService (F48, task 936)', () => {
+  it('stamps the report with the run id and the location, and refuses a bad location', async () => {
+    const directory = writeMonitorDirectory({});
+    const report = await runMonitor(directory, {}, new CountingApiModelLoader(null), {
+      request: { location: 'eu-west' },
+    });
+    expect(report.location).toBe('eu-west');
+    expect(report.runId).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/u);
+    await expect(
+      runMonitor(directory, {}, new CountingApiModelLoader(null), {
+        request: { location: 'EU West' },
+      }),
+    ).rejects.toThrow(MonitorLocationInvalidException);
+  });
+
   it('skips a check whose env var is unset and fails the run', async () => {
     const handle = await startServer([routeOf('/ok', 200, 1)]);
     const directory = writeMonitorDirectory({

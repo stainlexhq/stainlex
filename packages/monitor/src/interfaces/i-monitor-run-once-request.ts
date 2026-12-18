@@ -20,6 +20,8 @@ export interface IMonitorRunOnceRequest {
   environmentName: string | null;
   /** The Slack card's and the report's `Runner` value, such as `AWS Lambda`. */
   runnerLabel: string;
+  /** The `STAINLEX_MONITOR_LOCATION` or `--location` this run reports as, else `default` (design 2 §7.3). */
+  location: string;
   /** The `--label` the report and the Slack header carry, or `null` for the default. */
   label: string | null;
   /** A fixed placeholder on the bundled runners, whose model comes from `BundledApiModelLoader`. */

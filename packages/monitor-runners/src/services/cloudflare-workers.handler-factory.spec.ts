@@ -139,6 +139,27 @@ describe('createWorkersModule (F48, M16 task 1031)', () => {
     expect(errorLog).not.toHaveBeenCalled();
   });
 
+  it('m17-condition-acceptance-1: runs a block in the Workers bundle', async () => {
+    const errorLog = vi.spyOn(console, 'error');
+    const rig = createRig();
+    const check = [
+      'name: blocks',
+      'schedule: { every: 1h }',
+      'steps:',
+      '  - if: { left: "a", is: equals, right: a }',
+      '    steps: [{ request: { method: GET, url: "https://example.test/yes" } }]',
+      '  - if: { left: "a", is: equals, right: b }',
+      '    steps: [{ request: { method: GET, url: "https://example.test/no" } }]',
+      '',
+    ].join('\n');
+
+    await invoke(createWorkersModule(bundleData([check]), createRequester(rig)), rig.env);
+
+    expect(rig.sent.map(({ url }) => url)).toEqual(['https://example.test/yes']);
+    expect(rig.database.document).toContain('"blocks"');
+    expect(errorLog).not.toHaveBeenCalled();
+  });
+
   it('runs every check in the environment the deploy names', async () => {
     const rig = createRig({ STAINLEX_MONITOR_ENVIRONMENT: 'staging' });
     const environments = 'environments:\n  staging:\n    baseUrl: https://staging.example.test\n';

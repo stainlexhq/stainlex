@@ -4,7 +4,7 @@ import { AssertionSource } from '../enums/assertion-source.enum.js';
 import { ComparisonOperator } from '../enums/comparison-operator.enum.js';
 
 /** The operators that take no `value` (appendix A.3). */
-const valuelessOperators: readonly ComparisonOperator[] = [
+export const valuelessOperators: readonly ComparisonOperator[] = [
   ComparisonOperator.empty,
   ComparisonOperator.notEmpty,
   ComparisonOperator.isNull,
@@ -12,12 +12,12 @@ const valuelessOperators: readonly ComparisonOperator[] = [
 ];
 
 /** The operators that need a `value`: every other one. */
-const valuedOperators: readonly ComparisonOperator[] = Object.values(ComparisonOperator).filter(
-  (operator: ComparisonOperator) => !valuelessOperators.includes(operator),
-);
+export const valuedOperators: readonly ComparisonOperator[] = Object.values(
+  ComparisonOperator,
+).filter((operator: ComparisonOperator) => !valuelessOperators.includes(operator));
 
 /** An `if` that holds when `is` is present and one of `operators`. */
-const operatorIn = (operators: readonly ComparisonOperator[]): SchemaObject => ({
+export const operatorIn = (operators: readonly ComparisonOperator[]): SchemaObject => ({
   type: 'object',
   required: ['is'],
   properties: { is: { enum: operators } },

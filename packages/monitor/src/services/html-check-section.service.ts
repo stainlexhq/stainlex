@@ -12,6 +12,7 @@ import type { IMonitorAssertionResult } from '../interfaces/i-monitor-assertion-
 import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.js';
 import type { IMonitorStepResult } from '../interfaces/i-monitor-step-result.js';
 import type { IRedactionSet } from '../interfaces/i-redaction-set.js';
+import { describeSkippedBlocks } from './condition-skip-text.function.js';
 import { HtmlMarkupService } from './html-markup.service.js';
 import { SlackCardService } from './slack-card.service.js';
 
@@ -85,7 +86,10 @@ export class HtmlCheckSectionService {
     );
   }
 
-  /** A passed retry's note and the skipped scheduled runs (design §8.3); nothing when neither applies. */
+  /**
+   * A passed retry's note, the skipped scheduled runs (design §8.3) and a line per condition block that did not hold
+   * (M17 design 2 §8.3, as the Slack card and `monitor explain` print it); nothing when none applies.
+   */
   private renderNotes(check: IMonitorCheckResult, redactionSet: IRedactionSet): string[] {
     const notes: string[] = [];
     if (check.status === MonitorCheckStatus.passed && check.attempts > 1) {
@@ -99,6 +103,9 @@ export class HtmlCheckSectionService {
       notes.push(
         `<p class="retry">${this.markup.escape(`This check ${overlap}.`, redactionSet)}</p>`,
       );
+    }
+    for (const line of describeSkippedBlocks(check.steps)) {
+      notes.push(`<p class="retry">${this.markup.escape(line, redactionSet)}</p>`);
     }
     return notes;
   }
@@ -225,9 +232,30 @@ export class HtmlCheckSectionService {
     );
   }
 
+  /**
+   * A condition block's own step: how its `if` was decided, as `left is right` and whether it held, or that a
+   * template in it had no value (M17 appendix §A.5); nothing on any other step.
+   */
+  private renderCondition(step: IMonitorStepResult, redactionSet: IRedactionSet): string[] {
+    if (step.condition === undefined) {
+      return [];
+    }
+    if (step.condition === null) {
+      return [
+        '<p class="extra"><span>Condition</span> not decided: a template in it had no value</p>',
+      ];
+    }
+    const { left, is, right, isMet } = step.condition;
+    const comparison = right === null ? `${left} ${is}` : `${left} ${is} ${right}`;
+    const verdict = isMet ? 'held, so its steps ran' : 'did not hold, so its steps were skipped';
+    return [
+      `<p class="extra"><span>Condition</span> <code>${this.markup.escape(comparison, redactionSet)}</code> ${verdict}</p>`,
+    ];
+  }
+
   /** The extracted variable names, the scripts, a failed step's response excerpt and the log lines. */
   private renderExtras(step: IMonitorStepResult, redactionSet: IRedactionSet): string[] {
-    const extras: string[] = [];
+    const extras = this.renderCondition(step, redactionSet);
     if (step.extracted.length > 0) {
       const names = step.extracted.map(
         (name) => `<code>${this.markup.escape(name, redactionSet)}</code>`,

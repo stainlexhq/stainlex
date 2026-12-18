@@ -177,6 +177,7 @@ function buildParts(
 const request: IMonitorRunOnceRequest = {
   checkDirectory: 'monitors',
   statePath: 'state/monitor-state.json',
+  location: 'default',
   reportDirectory: 'state/reports',
   environment: {},
   environmentName: null,
