@@ -9,6 +9,7 @@ import { createRunscopeImportService } from './runscope-import.wiring.js';
 import { runMonitorOnce } from './run-monitor-once.function.js';
 import { monitorCheckFileSchema } from './schemas/monitor-check-file.schema.js';
 import { monitorRunReportSchema } from './schemas/monitor-run-report.schema.js';
+import { monitorSettingsFileSchema } from './schemas/monitor-settings.schema.js';
 import { DenoSetupService } from './services/deno-setup.service.js';
 import { GenerateChainService } from './services/generate-chain.service.js';
 import { GenerateStepBuilderService } from './services/generate-step-builder.service.js';
@@ -56,6 +57,7 @@ export function createMonitorModule(parts: IMonitorModuleParts): IMonitorCore {
   return {
     checkFileSchema: monitorCheckFileSchema,
     runReportSchema: monitorRunReportSchema,
+    settingsFileSchema: monitorSettingsFileSchema,
     run: (request, signal) => monitorRunService.run(request, signal),
     runOnce: (request, signal) => runMonitorOnce(request, runnerParts, signal),
     daemon: (request, onRun, signal) => monitorDaemonService.run(request, onRun, signal),

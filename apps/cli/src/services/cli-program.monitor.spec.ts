@@ -11,6 +11,7 @@ import {
   MonitorCheckUnknownException,
   monitorCheckFileSchema,
   monitorRunReportSchema,
+  monitorSettingsFileSchema,
 } from '@stainlex/monitor';
 import { describe, expect, it } from 'vitest';
 
@@ -84,6 +85,7 @@ async function runCli(
   const monitor: IMonitorCore = {
     checkFileSchema: monitorCheckFileSchema,
     runReportSchema: monitorRunReportSchema,
+    settingsFileSchema: monitorSettingsFileSchema,
     run: () => Promise.resolve(passingReport),
     runOnce: () => Promise.resolve(passingReport),
     daemon: (request) => {
@@ -191,6 +193,19 @@ describe('stainlex monitor', () => {
     const { stdout } = await runCli(['monitor', 'schema', '--report']);
 
     expect(JSON.parse(stdout)).toEqual(monitorRunReportSchema);
+  });
+
+  it('prints the settings schema', async () => {
+    const { exitCode, stdout } = await runCli(['monitor', 'schema', '--settings']);
+
+    expect(exitCode).toBe(ExitCode.success);
+    expect(JSON.parse(stdout)).toEqual(monitorSettingsFileSchema);
+  });
+
+  it('exits 2 for monitor schema with both --report and --settings', async () => {
+    const { exitCode } = await runCli(['monitor', 'schema', '--report', '--settings']);
+
+    expect(exitCode).toBe(ExitCode.usage);
   });
 
   it('exits 2 for a domain exception with exit code 2', async () => {

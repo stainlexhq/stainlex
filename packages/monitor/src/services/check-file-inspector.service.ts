@@ -5,6 +5,7 @@ import type { ICheckUseFailure } from '../interfaces/i-check-use-failure.js';
 import type { ILoadedCheck } from '../interfaces/i-loaded-check.js';
 import type { IMonitorCheckFile } from '../interfaces/i-monitor-check-file.js';
 import type { IMonitorEnvironmentsFile } from '../interfaces/i-monitor-environments-file.js';
+import type { IMonitorSettingsFile } from '../interfaces/i-monitor-settings-file.js';
 import type { CheckFileDiagnosticService } from './check-file-diagnostic.service.js';
 import type { CheckFileSemanticService } from './check-file-semantic.service.js';
 import type { LiteralSecretScannerService } from './literal-secret-scanner.service.js';
@@ -28,11 +29,17 @@ export class CheckFileInspectorService {
    * @param path - the file's path.
    * @param positions - the parsed file.
    * @param file - the validated document.
-   * @returns the Errors of cron and JSONPath and the literal-secret Warnings.
+   * @param channelNames - the channels `monitors/config.yml` declares; empty without the file.
+   * @returns the Errors of cron, JSONPath and `alerts:` names, and the literal-secret Warnings.
    */
-  inspect(path: string, positions: IParsedYaml, file: IMonitorCheckFile): IDiagnostic[] {
+  inspect(
+    path: string,
+    positions: IParsedYaml,
+    file: IMonitorCheckFile,
+    channelNames: ReadonlySet<string>,
+  ): IDiagnostic[] {
     return [
-      ...this.checkFileSemanticService.inspect(path, positions, file),
+      ...this.checkFileSemanticService.inspect(path, positions, file, channelNames),
       ...this.literalSecretScannerService.scan(path, positions, file),
     ];
   }
@@ -51,6 +58,22 @@ export class CheckFileInspectorService {
     file: IMonitorEnvironmentsFile,
   ): IDiagnostic[] {
     return this.literalSecretScannerService.scanEnvironments(path, positions, file);
+  }
+
+  /**
+   * Inspects a validated `monitors/config.yml` (M17 appendix §B).
+   *
+   * @param path - the file's path.
+   * @param positions - the parsed file.
+   * @param settings - the validated document.
+   * @returns a `Monitor/LiteralSecret` Error for each secret-bearing value that is not exactly `{{env.NAME}}`.
+   */
+  inspectSettings(
+    path: string,
+    positions: IParsedYaml,
+    settings: IMonitorSettingsFile,
+  ): IDiagnostic[] {
+    return this.checkFileSemanticService.inspectSettings(path, positions, settings);
   }
 
   /**

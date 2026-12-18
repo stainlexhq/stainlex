@@ -80,7 +80,7 @@ Wrote dist/monitor-aws-lambda/function/monitor-data.mjs
 Wrote dist/monitor-aws-lambda/layer/bin/deno
 Wrote dist/monitor-aws-lambda/layer/deno-dir
 Wrote dist/monitor-aws-lambda/layer/sandbox/runscope-shim.ts
-Bundled 4 checks (18 steps, 5 scripts, 3 validators) for aws-lambda: 5 files, 197.2 MiB unzipped; one run makes at most 153 outbound requests.
+Bundled 4 checks (18 steps, 5 scripts, 4 validators) for aws-lambda: 5 files, 197.2 MiB unzipped; one run makes at most 153 outbound requests.
 Script fetches are not bounded and are not included in that count.
 ```
 

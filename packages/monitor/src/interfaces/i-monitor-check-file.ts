@@ -19,6 +19,11 @@ export interface IMonitorCheckFile {
   notify?: MonitorNotifyMode;
   /** Where to post. */
   slack?: IMonitorSlackRouteConfig;
+  /**
+   * The `monitors/config.yml` channels the check alerts, by name (M17 appendix §A.5, G-9); each must exist. Without it
+   * the check alerts every `default: true` channel. A `slack:` route and `alerts:` both apply.
+   */
+  alerts?: string[];
   /** Retries of a failed run, 0 to 3; defaults to 0. */
   retries?: number;
   /** The per-step timeout in milliseconds, 1 to 120000; defaults to 30000. */

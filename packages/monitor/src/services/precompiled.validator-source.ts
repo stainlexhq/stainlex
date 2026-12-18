@@ -1,6 +1,7 @@
 import type { IDocumentValidator } from '../interfaces/i-document-validator.js';
 import type { IMonitorCheckFile } from '../interfaces/i-monitor-check-file.js';
 import type { IMonitorEnvironmentsFile } from '../interfaces/i-monitor-environments-file.js';
+import type { IMonitorSettingsFile } from '../interfaces/i-monitor-settings-file.js';
 import type { IMonitorState } from '../interfaces/i-monitor-state.js';
 import type { IPrecompiledValidators } from '../interfaces/i-precompiled-validators.js';
 import type { IResolvedResponseSchema } from '../interfaces/i-resolved-response-schema.js';
@@ -26,6 +27,11 @@ export class PrecompiledValidatorSource implements ISchemaValidatorSource {
   /** @inheritdoc */
   environmentsFile(): IDocumentValidator<IMonitorEnvironmentsFile> {
     return this.validators.environmentsFile;
+  }
+
+  /** @inheritdoc */
+  settingsFile(): IDocumentValidator<IMonitorSettingsFile> {
+    return this.validators.settingsFile;
   }
 
   /** @inheritdoc */

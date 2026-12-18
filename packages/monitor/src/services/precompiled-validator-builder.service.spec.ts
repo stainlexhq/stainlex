@@ -75,11 +75,13 @@ describe('PrecompiledValidatorBuilderService', () => {
     const build = builder.build([cardSchema]);
     const validators = await loadValidators(build.factorySource, 'cards.mjs');
 
-    expect(build.validatorCount).toBe(4);
+    expect(build.validatorCount).toBe(5);
     expect(validators.checkFile({ name: 'a', steps: [{ pause: '1s' }] })).toBe(true);
     expect(validators.checkFile({ name: 'a' })).toBe(false);
     expect(validators.checkFile.errors?.[0]?.message).toContain('steps');
     expect(validators.environmentsFile({ environments: {} })).toBe(true);
+    expect(validators.settingsFile({ quorum: { minFailingLocations: 2 } })).toBe(true);
+    expect(validators.settingsFile({ quorum: { minFailingLocations: 20 } })).toBe(false);
     expect(validators.state({})).toBe(false);
     const card = validators.responses[cardSchema.pointer];
     expect(card?.({ id: 'ab', kind: { brand: 'visa' }, owner: null })).toBe(true);
@@ -106,7 +108,7 @@ describe('PrecompiledValidatorBuilderService', () => {
     const build = builder.build([broken, cardSchema]);
     const validators = await loadValidators(build.factorySource, 'broken.mjs');
 
-    expect(build.validatorCount).toBe(4);
+    expect(build.validatorCount).toBe(5);
     expect(Object.keys(validators.responses)).toEqual([cardSchema.pointer]);
   });
 

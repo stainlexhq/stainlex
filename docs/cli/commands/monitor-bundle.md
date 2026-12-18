@@ -57,7 +57,7 @@ $ stainlex monitor bundle --dir monitors/generated --target cloudflare-workers
 Wrote dist/monitor-cloudflare-workers/bundle-summary.json
 Wrote dist/monitor-cloudflare-workers/index.mjs
 Wrote dist/monitor-cloudflare-workers/monitor-data.mjs
-Bundled 1 check (1 step, 0 scripts, 8 validators) for cloudflare-workers: 1 file, 0.6 MiB unzipped; one run makes at most 6 outbound requests.
+Bundled 1 check (1 step, 0 scripts, 9 validators) for cloudflare-workers: 1 file, 0.6 MiB unzipped; one run makes at most 6 outbound requests.
 ```
 
 Bundle for AWS Lambda into another directory:
@@ -67,7 +67,7 @@ $ stainlex monitor bundle --dir monitors/generated --target aws-lambda --out dis
 Wrote dist/lambda/bundle-summary.json
 Wrote dist/lambda/function/index.mjs
 Wrote dist/lambda/function/monitor-data.mjs
-Bundled 1 check (1 step, 0 scripts, 8 validators) for aws-lambda: 1 file, 2.3 MiB unzipped; one run makes at most 6 outbound requests.
+Bundled 1 check (1 step, 0 scripts, 9 validators) for aws-lambda: 1 file, 2.3 MiB unzipped; one run makes at most 6 outbound requests.
 ```
 
 Bundle again into the same directory:

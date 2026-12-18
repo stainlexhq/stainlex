@@ -11,6 +11,7 @@ import type { IPrecompiledValidatorBuild } from '../interfaces/i-precompiled-val
 import type { IResolvedResponseSchema } from '../interfaces/i-resolved-response-schema.js';
 import { monitorCheckFileSchema } from '../schemas/monitor-check-file.schema.js';
 import { monitorEnvironmentsFileSchema } from '../schemas/monitor-environments-file.schema.js';
+import { monitorSettingsFileSchema } from '../schemas/monitor-settings.schema.js';
 import { monitorStateSchema } from '../schemas/monitor-state.schema.js';
 import { resolveCommonJsDefault } from './common-js-default.function.js';
 import { OpenApiSchemaTranslatorService } from './openapi-schema-translator.service.js';
@@ -30,10 +31,11 @@ const helperRequirePattern = /require\("ajv\/dist\/runtime\/([a-z0-9_]+)"\)\.def
 /** Any `require` call left after the helpers are rewritten. */
 const remainingRequirePattern = /\brequire\s*\(/;
 
-/** The three document validators, by export name, which is also the key each schema is added under. */
+/** The four document validators, by export name, which is also the key each schema is added under. */
 const documentSchemas = {
   checkFile: monitorCheckFileSchema,
   environmentsFile: monitorEnvironmentsFileSchema,
+  settingsFile: monitorSettingsFileSchema,
   state: monitorStateSchema,
 };
 
@@ -80,7 +82,7 @@ export class PrecompiledValidatorBuilderService {
       this.toScope(documentCode, 'documents'),
       'const responses = {};',
       ...responseBlocks.map((block) => this.toScope(block, 'responses')),
-      'return { checkFile: documents.checkFile, environmentsFile: documents.environmentsFile, state: documents.state, responses: Object.freeze(responses) };',
+      'return { checkFile: documents.checkFile, environmentsFile: documents.environmentsFile, settingsFile: documents.settingsFile, state: documents.state, responses: Object.freeze(responses) };',
       '}',
     ].join('\n');
     return {
