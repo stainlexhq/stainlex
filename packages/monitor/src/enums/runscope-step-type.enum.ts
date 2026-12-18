@@ -8,10 +8,12 @@ export enum RunscopeStepType {
   request = 'request',
   /** A wait. */
   pause = 'pause',
-  /** A conditional or loop; no phase 1 equivalent. */
+  /** A condition: its embedded steps run when a comparison holds; a condition block. */
   condition = 'condition',
   /** A call to another test; no phase 1 equivalent. */
   subtest = 'subtest',
   /** A Ghost Inspector step; needs a connected account. */
   ghost = 'ghost',
+  /** A Ghost Inspector step as RS-API spells it (design §1.3); no phase 1 equivalent. */
+  ghostInspector = 'ghost-inspector',
 }

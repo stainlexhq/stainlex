@@ -69,9 +69,10 @@ const scriptListSchema = (isLenient: boolean): SchemaObject => ({
 
 /**
  * @param isLenient - see `objectSchema`.
+ * @param isEmbedded - `true` for a step inside a condition: it lists no `steps`, as a condition holds no condition.
  * @returns the schema of one step (`IRunscopeStep`).
  */
-const stepSchema = (isLenient: boolean): SchemaObject =>
+const stepSchema = (isLenient: boolean, isEmbedded = false): SchemaObject =>
   objectSchema(
     isLenient,
     {
@@ -93,6 +94,10 @@ const stepSchema = (isLenient: boolean): SchemaObject =>
       fragment: text,
       skipped: { type: 'boolean' },
       duration: { type: 'number' },
+      left_value: text,
+      comparison: text,
+      right_value: nullableText,
+      ...(!isEmbedded && { steps: { type: 'array', items: stepSchema(isLenient, true) } }),
       variables: {
         type: 'array',
         items: objectSchema(isLenient, { source: text, property: text, name: nullableText }, [
