@@ -54,3 +54,9 @@ export const serverlessRunnerIntervalMs = 60_000;
 
 /** The report's label when `--label` is not given. */
 export const defaultRunLabel = 'monitor';
+
+/** The location of a run that names none: `--location` and `STAINLEX_MONITOR_LOCATION` unset (design 2 §7.3). */
+export const defaultMonitorLocation = 'default';
+
+/** What a location id may be: the check-name shape, lower case, at most 32 characters (design 2 §7.3). */
+export const monitorLocationPattern = /^[a-z0-9][a-z0-9-]{0,31}$/u;

@@ -64,9 +64,12 @@ export type { IScriptRequestView } from './interfaces/i-script-request-view.js';
 export type { IScriptResponseView } from './interfaces/i-script-response-view.js';
 export type { IScriptRunOutcome } from './interfaces/i-script-run-outcome.js';
 export type { IScriptRunRequest } from './interfaces/i-script-run-request.js';
+export type { IMailMessage } from './interfaces/i-mail-message.js';
+export type { IMailSendOutcome } from './interfaces/i-mail-send-outcome.js';
 export type { ISlackDeliveryOutcome } from './interfaces/i-slack-delivery-outcome.js';
 export type { ISlackDelivery } from './interfaces/i-slack-delivery.js';
 export type { IHttpRequester } from './ports/http-requester.port.js';
+export type { IMailTransport } from './ports/mail-transport.port.js';
 export type { IMonitorStateStore } from './ports/monitor-state-store.port.js';
 export type { IScriptSandbox } from './ports/script-sandbox.port.js';
 export type { ISlackNotifier } from './ports/slack-notifier.port.js';
@@ -75,6 +78,12 @@ export { monitorCheckFileSchema } from './schemas/monitor-check-file.schema.js';
 export { monitorEnvironmentsFileSchema } from './schemas/monitor-environments-file.schema.js';
 export { daemonReportsKept, defaultStepTimeoutMs } from './constants/monitor-defaults.constant.js';
 export { isRunReportName } from './services/run-report-name.function.js';
+export {
+  buildWebhookHeaders,
+  deriveWebhookId,
+  signStandardWebhook,
+} from './services/standard-webhook-signature.function.js';
+export type { IWebhookHeaders } from './interfaces/i-webhook-headers.js';
 export {
   credentialShapePattern,
   jwtShapePattern,
@@ -257,6 +266,9 @@ export { SlackMessageService } from './services/slack-message.service.js';
 export { SlackTextService } from './services/slack-text.service.js';
 export { WebhookSlackNotifier } from './services/webhook.slack-notifier.js';
 export { NotificationService } from './services/notification.service.js';
+export { MonitorLocationInvalidException } from './exceptions/monitor-location-invalid.exception.js';
+export { HeartbeatStatus } from './enums/heartbeat-status.enum.js';
+export type { IHeartbeatResult } from './interfaces/i-heartbeat-result.js';
 export { MonitorCheckUnknownException } from './exceptions/monitor-check-unknown.exception.js';
 export { CheckDirectoryMissingException } from './exceptions/check-directory-missing.exception.js';
 export type { IRunCompletionScope } from './interfaces/i-run-completion-scope.js';

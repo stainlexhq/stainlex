@@ -3,6 +3,7 @@ import type { Command } from 'commander';
 import {
   monitorDefaultCheckDirectory,
   monitorDefaultStatePath,
+  monitorLocationHelp,
 } from '../constants/monitor-command-defaults.constant.js';
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
@@ -24,7 +25,7 @@ export class MonitorDaemonCommandService {
   constructor(private readonly monitorRunReporterService: MonitorRunReporterService) {}
 
   /**
-   * Adds `daemon` with `--dir`, `--state`, `--environment` and `--label`: runs every check when it is due, until the
+   * Adds `daemon` with `--dir`, `--state`, `--environment`, `--label` and `--location`: runs every check when it is due, until the
    * first SIGINT or SIGTERM.
    *
    * @param monitor - the `monitor` command.
@@ -43,6 +44,7 @@ export class MonitorDaemonCommandService {
       )
       .option('--environment <name>', "the environment to run in (default: each check's own)")
       .option('--label <text>', 'the label the report and the Slack header carry')
+      .option('--location <id>', monitorLocationHelp)
       .action(async (options: IMonitorDaemonCommandOptions, command: Command) => {
         const globals = command.optsWithGlobals<ICliOptions>();
         await commandRun.stainlexCore.monitor.daemon(
@@ -50,6 +52,7 @@ export class MonitorDaemonCommandService {
             checkDirectory: options.dir,
             statePath: options.state,
             environmentName: options.environment ?? null,
+            location: inputs.resolveLocation(options.location),
             label: options.label ?? null,
             runnerIntervalMs: null,
             runnerLabel: null,

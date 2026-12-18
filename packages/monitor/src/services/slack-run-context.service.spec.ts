@@ -31,6 +31,7 @@ function buildRequest(startDirectory: string, repositoryRoot: string): IMonitorR
   return {
     checkDirectory: 'monitors',
     statePath: 'state.json',
+    location: 'default',
     names: [],
     isDueOnly: false,
     environmentName: null,
@@ -102,5 +103,21 @@ describe('SlackRunContextService', () => {
       'monitors/a.monitor.yml',
       'monitors/sub/b.monitor.yml',
     ]);
+  });
+
+  it('keeps the Slack card unchanged for location default', () => {
+    const request = { ...buildRequest('api', 'api'), runnerLabel: 'AWS Lambda' };
+    const links = service.resolveLinks(request, [], redactionSet);
+    expect(links.runnerLabel).toBe('AWS Lambda');
+  });
+
+  it('names a location other than default after the runner', () => {
+    const request = {
+      ...buildRequest('api', 'api'),
+      runnerLabel: 'AWS Lambda',
+      location: 'eu-west',
+    };
+    const links = service.resolveLinks(request, [], redactionSet);
+    expect(links.runnerLabel).toBe('AWS Lambda (eu-west)');
   });
 });

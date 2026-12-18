@@ -5,6 +5,7 @@ import {
   monitorDefaultCheckDirectory,
   monitorDefaultReportPath,
   monitorDefaultStatePath,
+  monitorLocationHelp,
 } from '../constants/monitor-command-defaults.constant.js';
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
@@ -32,7 +33,7 @@ export class MonitorRunCommandService {
   ) {}
 
   /**
-   * Adds `run [names...]` with `--dir`, `--state`, `--due`, `--environment`, `--label`, `--runner-interval`,
+   * Adds `run [names...]` with `--dir`, `--state`, `--due`, `--environment`, `--label`, `--location`, `--runner-interval`,
    * `--no-notify`, `--report-file` and `--no-report-file`: runs the selected checks once; the first SIGINT or SIGTERM
    * interrupts the run, which then sends nothing and writes no file.
    *
@@ -54,6 +55,7 @@ export class MonitorRunCommandService {
       .option('--due', 'run only the checks whose schedule is due', false)
       .option('--environment <name>', "the environment to run in (default: each check's own)")
       .option('--label <text>', 'the label the report and the Slack header carry')
+      .option('--location <id>', monitorLocationHelp)
       .addOption(
         new Option(
           '--runner-interval <duration>',
@@ -76,6 +78,7 @@ export class MonitorRunCommandService {
             checkDirectory: options.dir,
             statePath: options.state,
             environmentName: options.environment ?? null,
+            location: inputs.resolveLocation(options.location),
             label: options.label ?? null,
             runnerIntervalMs: options.runnerInterval ?? null,
             runnerLabel: null,
