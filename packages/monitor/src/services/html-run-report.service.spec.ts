@@ -2,11 +2,15 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { MonitorFailureKind } from '../enums/monitor-failure-kind.enum.js';
+import { MonitorNotificationStatus } from '../enums/monitor-notification-status.enum.js';
 import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
+import type { ICheckTransition } from '../interfaces/i-check-transition.js';
+import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import type { ISlackRunLinks } from '../interfaces/i-slack-run-links.js';
 import { SecretSentinelScanner } from '../test-support/secret-sentinel.spec-support.js';
@@ -101,13 +105,14 @@ describe('HtmlRunReportService (F48, task 941)', () => {
     expect(html.startsWith('<!DOCTYPE html>\n')).toBe(true);
     expect(html.endsWith('</body>\n</html>\n')).toBe(true);
     expect(html.toLowerCase()).not.toContain('<script');
-    expect(html).not.toMatch(/<(?:img|link|iframe|object|embed)\b|<[^>]*\s(?:src|href)=/i);
+    expect(html).not.toMatch(/<(?:img|link|iframe|object|embed)\b|<[^>]*\s(?:src|href)=(?!"#)/i);
     expect(html).toContain('&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;');
     expect(html).toContain('&lt;img src=x onerror=alert(1)&gt; {{env.API_KEY}}');
     expect(html).toContain('&quot;quoted&quot; &amp; &#39;single&#39; {{env.API_KEY}}');
     expect(html).toContain('<dt>Scripts passed</dt><dd>0 of 1</dd>');
     expect(html).toContain('<dt>Environment</dt><dd>staging {{env.API_KEY}}</dd>');
-    expect(html).toContain('<tr><td>1</td><td>failed</td><td>42</td>');
+    expect(html).toContain('<li class="step failed"><header><span class="ix">1</span>');
+    expect(html).toContain('<dt>Time</dt><dd>42 ms</dd>');
     expect(html).not.toContain('\r');
     expect(sentinels.scanTexts([html])).toEqual([]);
   });
@@ -132,14 +137,172 @@ describe('HtmlRunReportService (F48, task 941)', () => {
     };
     const html = [...new HtmlRunReportService().render(schemaReport, [], links)].join('');
     expect(html).toContain(
-      '<li><code>matchesSchema</code>: at /total: expected number, got &quot;84.00&quot;</li>',
+      '<td data-label="Assertion"><code>matchesSchema</code></td><td data-label="Expected">&ndash;</td>' +
+        '<td data-label="Actual" class="actual-fail"><code>at /total: expected number, got &quot;84.00&quot;</code></td>',
     );
-    expect(html).not.toContain('expected <code>matchesSchema</code>');
+    expect(html).not.toContain('<td data-label="Expected"><code>matchesSchema</code>');
   });
 
   it('writes identical HTML bytes for the same run report', async () => {
     const first = await writeReport();
     const second = await writeReport();
     expect(first.equals(second)).toBe(true);
+  });
+});
+
+/** A passed check, recovered on its second attempt, with a step that extracted names and one that never ran. */
+const recoveredCheck: IMonitorCheckResult = {
+  name: 'orders',
+  file: 'monitors/orders.monitor.yml',
+  status: MonitorCheckStatus.passed,
+  attempts: 2,
+  maxAttempts: 3,
+  durationMs: 310.6,
+  steps: [
+    {
+      index: 1,
+      label: 'create order',
+      status: MonitorStepStatus.passed,
+      failure: null,
+      request: { method: 'POST', url: `https://api.example.test/orders?token=${secret}` },
+      response: { status: 201, timeMs: 88, sizeBytes: 512, excerpt: `{"token":"${secret}"}` },
+      assertions: [
+        {
+          description: 'status equals 201',
+          status: MonitorStepStatus.passed,
+          expected: 'equals 201',
+          actual: '201',
+        },
+      ],
+      extracted: ['orderId', 'etag'],
+      logLines: [],
+      scriptsRun: 0,
+      scriptsPassed: 0,
+    },
+    {
+      index: 2,
+      label: 'pause',
+      status: MonitorStepStatus.notRun,
+      failure: null,
+      request: null,
+      response: null,
+      assertions: [],
+      extracted: [],
+      logLines: [],
+      scriptsRun: 0,
+      scriptsPassed: 0,
+    },
+  ],
+  recovered: false,
+  missedRuns: 0,
+  overlapSkipped: 2,
+};
+
+/** The fixture report plus the recovered check, a skipped check, a failed Slack message and a diagnostic. */
+const fullReport: IMonitorRunReport = {
+  ...report,
+  checks: [
+    ...report.checks,
+    recoveredCheck,
+    {
+      ...recoveredCheck,
+      name: 'skipped-one',
+      status: MonitorCheckStatus.skipped,
+      attempts: 0,
+      steps: [],
+    },
+  ],
+  notifications: [
+    {
+      webhook: '{{env.SLACK_WEBHOOK}}',
+      status: MonitorNotificationStatus.failed,
+      reason: `channel_not_found ${secret}`,
+    },
+  ],
+  diagnostics: [
+    {
+      code: 'Monitor/CheckFileInvalid',
+      severity: DiagnosticSeverity.error,
+      message: `monitors/bad.monitor.yml is not valid ${secret}`,
+      location: { spec: null, config: null, surface: null },
+      target: null,
+      fix: null,
+    },
+  ],
+};
+
+/** The recovered check's transition: it failed the 3 runs before this one. */
+const transitions: ICheckTransition[] = [
+  {
+    checkName: 'orders',
+    isRecovered: true,
+    failedRuns: 3,
+    failingSince: null,
+    missedRuns: 0,
+    lastRunAt: null,
+    gapMs: null,
+    intervalMs: null,
+  },
+];
+
+describe('HtmlRunReportService in the stainlex theme (F48, task 1218)', () => {
+  const html = [...new HtmlRunReportService().render(fullReport, transitions, links)].join('');
+
+  it('renders the same content in the new layout', () => {
+    for (const fact of [
+      '<dt>Label</dt><dd>nightly &lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;</dd>',
+      '<dt>Started</dt><dd>2026-12-11T10:00:00.000Z</dd>',
+      '<dt>Finished</dt><dd>2026-12-11T10:00:01.000Z</dd>',
+      '<dt>Runner</dt><dd>runner &lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;</dd>',
+      '<dt>Environment</dt><dd>staging {{env.API_KEY}}</dd>',
+      '<dt>Checks</dt><dd>1 passed, 1 failed, 1 skipped of 3</dd>',
+      '<dt>Slack messages</dt><dd>0 sent, 1 failed</dd>',
+      '<dt>Result</dt><dd>Failing</dd>',
+      '<dt>Requests executed</dt><dd>1</dd>',
+      '<dt>Assertions passed</dt><dd>1 of 1</dd>',
+      '<dt>Total response time (ms)</dt><dd>88</dd>',
+    ]) {
+      expect(html).toContain(fact);
+    }
+    expect(html).toContain('<h1 class="failing">Run failed</h1>');
+    expect(html).toContain('<span class="st pass">Recovered (after 3 failed runs)</span>');
+    expect(html).toContain('<span class="st muted">Skipped</span>');
+    expect(html).toContain('attempt 2 of 3, 311 ms. <code>monitors/orders.monitor.yml</code>');
+    expect(html).toContain(
+      'This check skipped 2 scheduled runs while the previous run was still going.',
+    );
+    expect(html).toContain('<b>POST</b> https://api.example.test/orders?token={{env.API_KEY}}');
+    expect(html).toContain('<span>Extracted</span> <code>orderId</code>, <code>etag</code>');
+    expect(html).toContain('<code>equals 201</code></td><td data-label="Actual"><code>201</code>');
+    expect(html).toContain(
+      '<li class="step notRun"><header><span class="ix">2</span><h3>pause</h3>',
+    );
+    expect(html).toContain(
+      '<span class="st muted">Not run</span><p class="req">No request sent</p>',
+    );
+    expect(html).toContain('<summary>Show 2 steps</summary>');
+    expect(html).toContain('channel_not_found {{env.API_KEY}}');
+    expect(html).toContain(
+      '<li>Monitor/CheckFileInvalid (error): monitors/bad.monitor.yml is not valid {{env.API_KEY}}</li>',
+    );
+    expect(html).toContain('<a href="#check-2">orders</a>');
+    expect(html).toContain(
+      '<section class="check passed" id="check-2" aria-labelledby="check-2-title">',
+    );
+    expect(html).toContain('@media (prefers-color-scheme:dark)');
+    expect(sentinels.scanTexts([html])).toEqual([]);
+  });
+
+  it('requests nothing when opened', () => {
+    expect(html.toLowerCase()).not.toMatch(
+      /<script|<link|<img|<iframe|<object|<embed|@import|fetch\(/,
+    );
+    expect(html).not.toMatch(/<[a-z][^>]*\ssrc=/i);
+    const hrefs = [...html.matchAll(/\shref="([^"]*)"/g)].map((match) => match[1] ?? '');
+    expect(hrefs.length).toBeGreaterThan(0);
+    expect(hrefs.filter((href) => !href.startsWith('#'))).toEqual([]);
+    const urls = [...html.matchAll(/url\(([^)]{0,40})/g)].map((match) => match[1] ?? '');
+    expect(urls).toHaveLength(2);
+    expect(urls.filter((url) => !url.startsWith('data:font/woff2;base64,'))).toEqual([]);
   });
 });

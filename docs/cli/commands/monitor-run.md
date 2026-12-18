@@ -77,6 +77,17 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - The only command that accepts `--format junit`. `--format jsonl` is refused.
 - The first SIGINT or SIGTERM sends nothing and writes no file.
 
+## The HTML report
+
+The report is one self-contained file in the stainlex theme. Its styles and the Host Grotesk and Martian Mono fonts (SIL Open Font License 1.1) are inline, and it has no script, so it opens from a file, a bucket download or any static host and requests nothing. It follows the reader's light or dark setting.
+
+- The top of the page gives the verdict, the label, when the run started and finished, the runner, the environment, the check counts, the Slack message counts and the result.
+- A table lists every check with its status, its attempts, its steps passed and its duration, and links to the check's section.
+- Each check's section shows one card per step of its last attempt: the request's method and URL, the response's status, time and size, every assertion with its expected and actual value, the names of the variables it extracted (never their values), its scripts and its log lines. A failed step also shows the start of its response body. A passed check's steps are folded; a failed or skipped check's are open.
+- The Slack messages and the diagnostics close the page.
+
+Every value is redacted the same way as in the JSON report: a secret shows as its `{{env.NAME}}` reference.
+
 ## Examples
 
 Run two checks. `health` passes and `orders` fails:

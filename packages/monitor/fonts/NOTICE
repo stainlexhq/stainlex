@@ -1,0 +1,23 @@
+The monitor's HTML pages (the run report and the dashboard) embed two typefaces, base64-encoded in
+packages/monitor/src/constants/monitor-theme-fonts.constant.ts, so a page requests nothing when it is opened.
+
+Host Grotesk, latin subset, variable woff2, weights 400 to 600
+Source:    https://fonts.gstatic.com/s/hostgrotesk/v5/co3BmWBnlCJ3U42vbbfdwMjZpFjm.woff2
+           (the `latin` face of https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400..600)
+Project:   https://github.com/Element-Type/HostGrotesk
+Copyright: 2023 The Host Grotesk Project Authors
+Licence:   SIL Open Font License 1.1, OFL-HostGrotesk.txt
+           (from https://raw.githubusercontent.com/google/fonts/main/ofl/hostgrotesk/OFL.txt)
+SHA-256:   ce9c9db8a488852eb7e4a52f51fd8ce0c93ef61a8d3bfa054b509ec92958dcfe (20,296 bytes)
+
+Martian Mono, latin subset, variable woff2, weights 400 to 600
+Source:    https://fonts.gstatic.com/s/martianmono/v6/2V0PKIcADoYhV6w87xrTKjs4CYElh_VS9YA4TlTnaTq9wQ.woff2
+           (the `latin` face of https://fonts.googleapis.com/css2?family=Martian+Mono:wght@400..600)
+Project:   https://github.com/evilmartians/mono
+Copyright: 2021 The Martian Mono Project Authors
+Licence:   SIL Open Font License 1.1, OFL-MartianMono.txt
+           (from https://raw.githubusercontent.com/google/fonts/main/ofl/martianmono/OFL.txt)
+SHA-256:   d0be3a78a854bcea53a9dc26b6620ba322eaa515ccbd92bb4b6ec20a3c91b291 (23,556 bytes)
+
+Retrieved 2026-12-18. The font files are embedded unchanged; stainlex has made no modification to them. Each
+embedded face's CSS carries its copyright line and the licence name, so a written page names them too.
