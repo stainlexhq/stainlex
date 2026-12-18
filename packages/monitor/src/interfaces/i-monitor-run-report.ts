@@ -16,7 +16,7 @@ export interface IMonitorRunReport {
   schemaVersion: 1;
   /** The run's sortable id (`createRunId`); absent from a report written before M17. */
   runId?: string;
-  /** Where the run ran: `--location`, else `default` (design 2 �7.3); absent from a report written before M17. */
+  /** Where the run ran: `--location`, else `default` (design 2 §7.3); absent from a report written before M17. */
   location?: string;
   /** The run's label: `--label`, else the default the runner chooses (design §6). */
   label: string;

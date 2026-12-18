@@ -44,7 +44,7 @@ export async function runMonitorOnce(
   requireMonitorLocation(request.location);
   const holder = `${request.runnerLabel}-${draw()}${draw()}`;
   if (!(await parts.runLease.take(holder, startedAt))) {
-    return buildLeaseHeldReport(request, startedAt, createRunId(parts.clock, parts.random));
+    return buildLeaseHeldReport(request, startedAt, createRunId(startedAt, parts.random));
   }
   try {
     const { reportDirectory } = request;

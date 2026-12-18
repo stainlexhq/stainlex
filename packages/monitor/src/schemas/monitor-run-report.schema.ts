@@ -125,7 +125,7 @@ const diagnosticSchema: SchemaObject = {
   },
 };
 
-/** The report's keys M17 added under `schemaVersion: 1` (appendix �A.2); a report may omit each. */
+/** The report's keys M17 added under `schemaVersion: 1` (appendix §A.2); a report may omit each. */
 const reportAdditionKeys: readonly string[] = ['runId', 'location', 'heartbeat'];
 
 /**

@@ -14,7 +14,7 @@ export interface IMonitorDaemonRequest {
   statePath: string;
   /** The `--environment` to run in, or `null` for each check's own. */
   environmentName: string | null;
-  /** The `--location` or `STAINLEX_MONITOR_LOCATION` this run reports as, else `default` (design 2 ง7.3). */
+  /** The `--location` or `STAINLEX_MONITOR_LOCATION` this run reports as, else `default` (design 2 ยง7.3). */
   location: string;
   /** The `--label` the report and the Slack header carry, or `null` for the default. */
   label: string | null;

@@ -18,19 +18,19 @@ describe('createRunId', () => {
   it('gives two runs sortable distinct ids under a fake clock', () => {
     const clock = new FakeClock();
     const random = new CountingRandom();
-    const first = createRunId(clock, random);
+    const first = createRunId(clock.now(), random);
     clock.advance(1);
-    const second = createRunId(clock, random);
+    const second = createRunId(clock.now(), random);
     clock.advance(86_400_000);
-    const third = createRunId(clock, random);
+    const third = createRunId(clock.now(), random);
     expect(new Set([first, second, third]).size).toBe(3);
     expect([third, first, second].sort()).toEqual([first, second, third]);
     expect(first).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/u);
   });
 
   it('gives the same id for the same instant and draws', () => {
-    expect(createRunId(new FakeClock(), new CountingRandom())).toBe(
-      createRunId(new FakeClock(), new CountingRandom()),
+    expect(createRunId(new FakeClock().now(), new CountingRandom())).toBe(
+      createRunId(new FakeClock().now(), new CountingRandom()),
     );
   });
 });

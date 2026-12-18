@@ -99,7 +99,7 @@ export class MonitorRunService {
   async run(request: IMonitorRunRequest, signal: AbortSignal): Promise<IMonitorRunReport> {
     requireMonitorLocation(request.location);
     const startedAt = this.parts.clock.now();
-    const runId = createRunId(this.parts.clock, this.parts.random);
+    const runId = createRunId(startedAt, this.parts.random);
     const load = this.loader.load(request.checkDirectory);
     const named = this.selectNamed(load.checks, request.names);
     const stateRead = await this.parts.stateStore.read(request.statePath);
