@@ -33,6 +33,7 @@ import type { ILambdaRunnerAdapters } from '../interfaces/i-lambda-runner-adapte
 import type { ILambdaRunnerConfig } from '../interfaces/i-lambda-runner-config.js';
 import type { IRunnerEnvironment } from '../ports/runner-environment.port.js';
 import { EnvToolchain } from './env.toolchain.js';
+import { readMonitorLocation } from './location.function.js';
 import { readLambdaRunnerConfig } from './lambda-runner-config.function.js';
 import { S3MonitorStateStore } from './s3.monitor-state-store.js';
 import { S3RunReportStore } from './s3.run-report-store.js';
@@ -124,6 +125,7 @@ export function createLambdaHandler(
     reportDirectory: config.reportDirectory,
     environment: variables,
     environmentName: config.environmentName,
+    location: readMonitorLocation(variables),
     runnerLabel: runnerLabels.awsLambda,
     label: null,
     buildSource: bundledBuildSource,

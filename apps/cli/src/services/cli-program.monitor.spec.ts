@@ -143,6 +143,15 @@ describe('stainlex monitor', () => {
     expect(daemonRequests[0]?.checkDirectory).toBe('monitors');
   });
 
+  it('passes --location to the daemon, else default, and refuses one outside the pattern', async () => {
+    const located = await runCli(['monitor', 'daemon', '--location', 'eu-west']);
+    expect(located.daemonRequests[0]?.location).toBe('eu-west');
+    expect((await runCli(['monitor', 'daemon'])).daemonRequests[0]?.location).toBe('default');
+    const refused = await runCli(['monitor', 'daemon', '--location', 'EU West']);
+    expect(refused.exitCode).toBe(ExitCode.usage);
+    expect(refused.daemonRequests).toHaveLength(0);
+  });
+
   it('prints one jsonl line per daemon run', async () => {
     const { exitCode, stdout } = await runCli(['--format', 'jsonl', 'monitor', 'daemon'], {
       daemon: (_request, onRun) => {

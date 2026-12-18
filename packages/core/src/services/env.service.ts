@@ -152,6 +152,16 @@ export class EnvService {
   }
 
   /**
+   * Reads the location a monitor run reports (`STAINLEX_MONITOR_LOCATION`).
+   *
+   * @returns the variable's value, or `null` when it is unset or empty, so the run reports `default`.
+   */
+  resolveMonitorLocation(): string | null {
+    const location = process.env[runnerEnvironmentVariables.location];
+    return location === undefined || location === '' ? null : location;
+  }
+
+  /**
    * Reads stainlex's own environment, for a front end whose inputs arrive there, such as the CI
    * action's `INPUT_*` variables (F40).
    *

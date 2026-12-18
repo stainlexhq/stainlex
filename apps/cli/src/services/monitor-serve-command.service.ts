@@ -6,6 +6,7 @@ import type { EnvService } from '@stainlex/core';
 import {
   monitorDefaultCheckDirectory,
   monitorDefaultStatePath,
+  monitorLocationHelp,
 } from '../constants/monitor-command-defaults.constant.js';
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
@@ -23,7 +24,7 @@ import { MonitorServeService } from './monitor-serve.service.js';
  */
 export class MonitorServeCommandService {
   /**
-   * @param envService - reads `PORT` and `STAINLEX_MONITOR_ENVIRONMENT`.
+   * @param envService - reads `PORT`, `STAINLEX_MONITOR_ENVIRONMENT` and `STAINLEX_MONITOR_LOCATION`.
    * @param monitorRunReporterService - prints a failed run's line, as the daemon prints a failed pass.
    */
   constructor(
@@ -32,7 +33,7 @@ export class MonitorServeCommandService {
   ) {}
 
   /**
-   * Adds `serve` with `--dir`, `--state`, `--report-prefix`, `--port` and `--label`: answers `POST /run` by running
+   * Adds `serve` with `--dir`, `--state`, `--report-prefix`, `--port`, `--label` and `--location`: answers `POST /run` by running
    * the due checks once, until the first SIGINT or SIGTERM.
    *
    * @param monitor - the `monitor` command.
@@ -59,6 +60,7 @@ export class MonitorServeCommandService {
         ),
       )
       .option('--label <text>', 'the label the report and the Slack header carry')
+      .option('--location <id>', monitorLocationHelp)
       .action(async (options: IMonitorServeCommandOptions, command: Command) => {
         const globals = command.optsWithGlobals<ICliOptions>();
         await new MonitorServeService(
@@ -70,6 +72,7 @@ export class MonitorServeCommandService {
             environment: inputs.resolveEnvironment(),
             runnerLabel: runnerLabels.gcpCloudRun,
             environmentName: this.envService.resolveMonitorEnvironmentName(),
+            location: inputs.resolveLocation(options.location),
             label: options.label ?? null,
             buildSource: inputs.toBuildSource(globals),
           },

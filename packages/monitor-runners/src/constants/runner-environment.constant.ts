@@ -21,6 +21,8 @@ export const runnerEnvironmentVariables = {
   statePath: 'STAINLEX_MONITOR_STATE',
   /** Cloud Run: the `gs://` prefix of the reports (D.3). */
   reportPrefix: 'STAINLEX_MONITOR_REPORTS',
+  /** Every runner: where the run reports it ran from, a location id; unset for `default` (design 2 §7.3). */
+  location: 'STAINLEX_MONITOR_LOCATION',
   /** Every runner: the named environment all checks run against; unset for each check's own. */
   environment: 'STAINLEX_MONITOR_ENVIRONMENT',
 } as const;

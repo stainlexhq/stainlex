@@ -21,3 +21,7 @@ export const monitorDefaultImportDirectory = 'monitors';
 
 /** The variable that holds the Runscope token when `--token-env` is not given (F48, appendix F.1). */
 export const monitorDefaultTokenVariable = 'RUNSCOPE_ACCESS_TOKEN';
+
+/** The help of `--location` on `monitor run`, `daemon` and `serve` (F48 M17, design 2 §7.3). */
+export const monitorLocationHelp =
+  'where this run reports it ran, 1 to 32 lower-case letters, digits or hyphens (default: STAINLEX_MONITOR_LOCATION, else default)';

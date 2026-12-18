@@ -176,6 +176,7 @@ async function runImported(
     {
       checkDirectory: join(directory, folder, 'monitors'),
       statePath: join(directory, folder, 'state.json'),
+      location: 'default',
       names,
       isDueOnly: false,
       environmentName: null,
