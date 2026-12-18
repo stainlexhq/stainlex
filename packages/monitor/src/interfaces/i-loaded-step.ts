@@ -16,6 +16,12 @@ export interface ILoadedStep {
    * first), set once this step has passed.
    */
   useVariables?: ReadonlyArray<Readonly<Record<string, string>>>;
+  /**
+   * On a step inside a condition block that ends a `use` written inside that block: how many of `useVariables`, from
+   * the first, belong to uses inside the block. When the block did not hold, those uses never ran, so only the
+   * entries after them are set (M17).
+   */
+  useVariablesInBlock?: number;
   /** On a step inside a condition block: the block's step and its `if`; the step is skipped when it did not hold. */
   guard?: ILoadedStepGuard;
 }

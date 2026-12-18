@@ -202,7 +202,13 @@ export class LoadedCheckBuilderService {
       if (resolved.some((each) => each.config.if !== undefined)) {
         return refuseNested(config.use ?? '');
       }
-      steps.push(...resolved.map((each) => ({ ...each, guard })));
+      steps.push(
+        ...resolved.map((each) =>
+          each.useVariables === undefined
+            ? { ...each, guard }
+            : { ...each, guard, useVariablesInBlock: each.useVariables.length },
+        ),
+      );
     }
     return steps;
   }

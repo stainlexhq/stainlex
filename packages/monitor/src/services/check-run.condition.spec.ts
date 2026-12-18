@@ -338,6 +338,42 @@ describe('a condition block (F48, M17 task 1241)', () => {
     );
   });
 
+  it('skips a use inside a block that did not hold, never failing on its variables', async () => {
+    const requests: IMonitorHttpRequest[] = [];
+    const report = await runChecks(
+      [
+        fileOf('login', [
+          'steps:',
+          '  - request: { method: POST, url: "https://api.example.test/token" }',
+          '    extract: [{ from: json, path: $.token, as: token }]',
+        ]),
+        fileOf('caller', [
+          'steps:',
+          '  - if: { left: "a", is: equals, right: b }',
+          '    steps:',
+          '      - use: login',
+          '        variables: { owner: "{{token}}" }',
+          '  - request: { method: GET, url: "https://api.example.test/orders" }',
+        ]),
+      ],
+      () => respond(200, '{"token":"t-42"}'),
+      requests,
+    );
+    const caller = requireCheck(report, 'caller');
+
+    expect(caller.status).toBe(MonitorCheckStatus.passed);
+    expect(caller.steps.map(({ status, failure }) => [status, failure])).toEqual([
+      [MonitorStepStatus.passed, null],
+      [MonitorStepStatus.skipped, null],
+      [MonitorStepStatus.passed, null],
+    ]);
+    expect(
+      requests
+        .filter(({ headers }) => headers['x-stainlex-monitor-check'] === 'caller')
+        .map(({ url }) => url),
+    ).toEqual(['https://api.example.test/orders']);
+  });
+
   it("sets a use step's variables when the used check ends in a block that did not hold", async () => {
     const requests: IMonitorHttpRequest[] = [];
     const report = await runChecks(

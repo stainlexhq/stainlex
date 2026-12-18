@@ -217,7 +217,7 @@ export class CheckRunService {
 
   /**
    * After the last step a `use` expanded to passes, or is skipped because the used check ends in a condition block
-   * that did not hold (M17), resolves that `use` step's `variables` (innermost `use` first)
+   * that did not hold (M17; a use inside that block never ran, so its own `variables` are left unset), resolves that `use` step's `variables` (innermost `use` first)
    * against the variables so far, this step's extractions included; a name with no value fails the step as
    * `unresolvedVariable`.
    *
@@ -232,12 +232,7 @@ export class CheckRunService {
     scope: IVariableScope,
   ): Pick<IStepExecution, 'result' | 'extracted'> {
     let extracted = { ...execution.extracted };
-    const { status } = execution.result;
-    const isSettable = status === MonitorStepStatus.passed || status === MonitorStepStatus.skipped;
-    if (step.useVariables === undefined || !isSettable) {
-      return { result: execution.result, extracted };
-    }
-    for (const variables of step.useVariables) {
+    for (const variables of this.listRanUseVariables(step, execution.result.status)) {
       for (const [name, template] of Object.entries(variables)) {
         const resolved = this.templates.resolve(template, {
           ...scope,
@@ -267,6 +262,22 @@ export class CheckRunService {
       blockIndex !== undefined &&
       attempt.steps.find(({ index }) => index === blockIndex)?.condition?.isMet === false
     );
+  }
+
+  /**
+   * The `variables` of the uses that ran, innermost first: every one after a passed step; after a step skipped by a
+   * condition block, only those of the uses around that block, since a use inside it never ran (M17); none after a
+   * failure.
+   */
+  private listRanUseVariables(
+    step: ILoadedStep,
+    status: MonitorStepStatus,
+  ): ReadonlyArray<Readonly<Record<string, string>>> {
+    const useVariables = step.useVariables ?? [];
+    if (status === MonitorStepStatus.skipped) {
+      return useVariables.slice(step.useVariablesInBlock ?? 0);
+    }
+    return status === MonitorStepStatus.passed ? useVariables : [];
   }
 
   /** Whether no step of the attempt so far has failed. */
