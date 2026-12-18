@@ -1,8 +1,10 @@
 import {
   runscopeComparisons,
+  runscopeNumberEqualName,
   valuelessOperators,
 } from '../constants/runscope-assertion-names.constant.js';
 import { runscopeConfirmNameAction } from '../constants/runscope-environment-names.constant.js';
+import { ImportConversion } from '../enums/import-conversion.enum.js';
 import { RunscopeStepType } from '../enums/runscope-step-type.enum.js';
 import type { ComparisonOperator } from '../enums/comparison-operator.enum.js';
 import type { IImportItem } from '../interfaces/i-import-item.js';
@@ -47,27 +49,37 @@ export class RunscopeConditionMapperService {
   ): IMappedValue<IMonitorStepConfig> {
     const condition = this.mapIf(step, site);
     const embedded = this.mapEmbeddedSteps(step, site, mapEmbedded);
-    const items = [
-      this.itemBuilder.exact(
-        this.itemBuilder.child(site, 'step_type'),
-        'A condition step is a condition block: its steps run only when the comparison holds.',
-      ),
-      ...condition.items,
-      ...embedded.items,
-    ];
+    const hasNote = step.note !== undefined && step.note !== '';
+    const noteItems = hasNote
+      ? [
+          this.itemBuilder.exact(
+            this.itemBuilder.child(site, 'note'),
+            'The note is kept as the step note.',
+          ),
+        ]
+      : [];
+    const items = this.collectItems(
+      [
+        this.itemBuilder.exact(
+          this.itemBuilder.child(site, 'step_type'),
+          'A condition step is a condition block: its steps run only when the comparison holds.',
+        ),
+        ...condition.items,
+        ...embedded.items,
+        ...noteItems,
+      ],
+      condition.value !== null && embedded.value !== null,
+    );
     if (condition.value === null || embedded.value === null) {
       return { value: null, items };
     }
-    const note = step.note === undefined || step.note === '' ? {} : { note: step.note };
-    if (step.note !== undefined && step.note !== '') {
-      items.push(
-        this.itemBuilder.exact(
-          this.itemBuilder.child(site, 'note'),
-          'The note is kept as the step note.',
-        ),
-      );
-    }
+    const note = hasNote ? { note: step.note } : {};
     return { value: { ...note, if: condition.value, steps: embedded.value }, items };
+  }
+
+  /** A block that is not written has nothing converted, so it reports no `exact` item. */
+  private collectItems(items: IImportItem[], isWritten: boolean): IImportItem[] {
+    return isWritten ? items : items.filter((item) => item.conversion !== ImportConversion.exact);
   }
 
   private mapIf(step: IRunscopeStep, site: IImportSite): IMappedValue<IMonitorConditionConfig> {
@@ -109,6 +121,10 @@ export class RunscopeConditionMapperService {
           : `The comparison "${name}" is not on the mapping page.`;
       const manual = this.itemBuilder.manual(at, reason, 'Add the condition by hand.');
       return { value: null, items: [manual] };
+    }
+    if (name === runscopeNumberEqualName) {
+      const reason = `"${name}" is ${mapping.target}, compared as text: both sides of a condition are text, so "5" does not equal "5.0" or "05", where Runscope's equal_number may compare numbers.`;
+      return { value: mapping.target, items: [this.itemBuilder.withChanges(at, reason)] };
     }
     if (mapping.confirmed) {
       return {

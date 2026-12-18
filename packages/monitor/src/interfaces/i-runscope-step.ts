@@ -14,7 +14,10 @@ import type { IRunscopeVariable } from './i-runscope-variable.js';
  * listed is kept on the parsed object and reported by JSON Pointer (`IRunscopeImportSource.unknownFields`).
  */
 export interface IRunscopeStep {
-  /** The step type: `request`, and per raw 10 section 1.2 `pause`, `condition`, `subtest` and `ghost` (`ghost-inspector` in RS-API). */
+  /**
+   * The step type: `request`, and per raw 10 section 1.2 `pause`, `condition`, `subtest` and `ghost`
+   * (`ghost-inspector` in RS-API).
+   */
   step_type: string;
   /** The HTTP method; request steps. */
   method?: string;
@@ -50,13 +53,25 @@ export interface IRunscopeStep {
   skipped?: boolean;
   /** The pause length in seconds. UNCONFIRMED (`step.field:duration`). */
   duration?: number;
-  /** A condition's left value, with `{{var}}` references. From RS-API; UNCONFIRMED by an export (`step.field:left_value`). */
+  /**
+   * A condition's left value, with `{{var}}` references.
+   * From RS-API; UNCONFIRMED by an export (`step.field:left_value`).
+   */
   left_value?: string;
-  /** A condition's comparison name, as an assertion's. From RS-API; UNCONFIRMED by an export (`step.field:comparison`). */
+  /**
+   * A condition's comparison name, as an assertion's.
+   * From RS-API; UNCONFIRMED by an export (`step.field:comparison`).
+   */
   comparison?: string;
-  /** A condition's right value; `null` is read as absent. From RS-API; UNCONFIRMED by an export (`step.field:right_value`). */
+  /**
+   * A condition's right value; `null` is read as absent.
+   * From RS-API; UNCONFIRMED by an export (`step.field:right_value`).
+   */
   right_value?: string | null;
-  /** A condition's embedded steps, any type but another condition. From RS-API; UNCONFIRMED (`step.field:steps`). */
+  /**
+   * A condition's embedded steps, any type but another condition. From RS-API; UNCONFIRMED
+   * (`step.field:steps`).
+   */
   steps?: IRunscopeStep[];
   /** The variable extractions. */
   variables?: IRunscopeVariable[];

@@ -304,6 +304,20 @@ describe('RunscopeStepMapperService, condition steps (M17 design 2 section 8.4)'
     expect(item?.action).toBe(runscopeConfirmNameAction);
   });
 
+  it('grades equal_number with changes: a condition compares text, not numbers', () => {
+    const mapped = map({ ...condition, comparison: 'equal_number', right_value: '5' });
+    expect(mapped.value?.if).toEqual({ left: '{{userId}}', is: 'equals', right: '5' });
+    const item = mapped.items.find((entry) => entry.sourcePath === '/steps/0/comparison');
+    expect(item?.conversion).toBe(ImportConversion.withChanges);
+    expect(item?.reason).toContain('compared as text');
+  });
+
+  it('reports no exact item for a block that is not written', () => {
+    const mapped = map({ ...condition, comparison: 'matches_regex' });
+    expect(mapped.value).toBeNull();
+    expect(mapped.items.every((item) => item.conversion === ImportConversion.manual)).toBe(true);
+  });
+
   it('drops the right value of an operator that takes none', () => {
     const mapped = map({ ...condition, comparison: 'not_empty' });
     expect(mapped.value?.if).toEqual({ left: '{{userId}}', is: 'notEmpty' });

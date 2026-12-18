@@ -61,9 +61,10 @@ export class RunscopeStepMapperService {
   }
 
   /**
-   * Maps a step. A `subtest` becomes a `use` step (`RunscopeSubtestMapperService`) and a `condition` a condition block
-   * (`RunscopeConditionMapperService`); step types other than `request`, `pause`, `subtest` and `condition` are `manual` and not written; so is a request that cannot be written. Script text is mapped
-   * by `RunscopeScriptMapperService`.
+   * Maps a step. A `subtest` becomes a `use` step (`RunscopeSubtestMapperService`) and a `condition` a condition
+   * block (`RunscopeConditionMapperService`); step types other than `request`, `pause`, `subtest` and `condition`
+   * are `manual` and not written; so is a request that cannot be written. Script text is mapped by
+   * `RunscopeScriptMapperService`.
    *
    * @param step - the Runscope step.
    * @param site - the step's site; its `stepIndex` is the step's index.
