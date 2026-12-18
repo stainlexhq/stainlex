@@ -13,8 +13,8 @@ export interface ICheckFileLoad {
   /** Every `{{env.NAME}}` `environments.yml` reads, sorted and without repeats; empty when `environments` is `null`. */
   environmentNames: string[];
   /**
-   * `monitors/config.yml` (M17 appendix §B); `{}`, today's behaviour, when it is absent or has an Error, in which case
-   * every `alerts:` name is unknown.
+   * `monitors/config.yml` (M17 appendix §B); `{}`, today's behaviour, when it is absent or has an Error. With an
+   * Error the file's diagnostics stand and `alerts:` names are not checked, so every check still loads.
    */
   settings: IMonitorSettingsFile;
   /** Every `Monitor/*` finding raised while loading, invalid files included. */

@@ -157,6 +157,53 @@ describe('CheckFileLoaderService and monitors/config.yml', () => {
     ]);
   });
 
+  it.each([
+    [
+      'a schema error',
+      'channels:\n  x: { slack: { webhook: "{{env.A}}" } }\nhistory: { keepDays: 401 }\n',
+      'Monitor/CheckFileInvalid',
+    ],
+    [
+      'a literal secret',
+      'channels:\n  x: { slack: { webhook: https://hooks.example.com/x } }\n',
+      'Monitor/LiteralSecret',
+    ],
+    ['a YAML syntax error', 'channels: [oops\n', 'Monitor/CheckFileInvalid'],
+  ])(
+    'keeps a check with alerts loaded when config.yml has %s, with no AlertChannelUnknown',
+    (_case, settings, code) => {
+      const load = loader.load(
+        writeMonitorDirectory({
+          'config.yml': settings,
+          'a.monitor.yml': minimalCheck('a', 'alerts: [x]\n'),
+        }),
+      );
+
+      expect(load.settings).toEqual({});
+      expect(load.checks.map((check) => check.file.name)).toEqual(['a']);
+      expect(new Set(load.diagnostics.map((diagnostic) => diagnostic.code))).toEqual(
+        new Set([code]),
+      );
+      expect(
+        load.diagnostics.every(
+          (diagnostic) => diagnostic.location.config?.file.endsWith('config.yml') === true,
+        ),
+      ).toBe(true);
+    },
+  );
+
+  it('loads alerts: [] as no channel, not even a default one', () => {
+    const load = loader.load(
+      writeMonitorDirectory({
+        'config.yml': appendixSettings,
+        'a.monitor.yml': minimalCheck('a', 'alerts: []\n'),
+      }),
+    );
+
+    expect(load.diagnostics).toEqual([]);
+    expect(load.checks[0]?.file.alerts).toEqual([]);
+  });
+
   it('keeps both a slack route and alerts on one check', () => {
     const load = loader.load(
       writeMonitorDirectory({

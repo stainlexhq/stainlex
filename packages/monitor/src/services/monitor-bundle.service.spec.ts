@@ -266,7 +266,7 @@ describe('MonitorBundleService (F48, M16 task 1011)', () => {
       files: 2,
       scripts: 0,
       steps: 2,
-      validators: 4,
+      validators: 3,
     });
   });
 

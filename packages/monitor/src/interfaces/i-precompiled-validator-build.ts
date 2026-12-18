@@ -8,6 +8,6 @@ export interface IPrecompiledValidatorBuild {
    * `new Function`.
    */
   factorySource: string;
-  /** The validators it builds: the four document validators and each response schema that compiled. */
+  /** The validators it builds: the three document validators and each response schema that compiled. */
   validatorCount: number;
 }

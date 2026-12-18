@@ -1,7 +1,7 @@
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 import type { IParsedYaml } from '@stainlex/source-positions';
 
-import { settingsSecretReferencePattern } from '../constants/monitor-settings.constant.js';
+import { envReferencePattern } from '../constants/monitor-literal.constant.js';
 import { JsonPathUnsupportedException } from '../exceptions/json-path-unsupported.exception.js';
 import type { IJsonPathSite } from '../interfaces/i-json-path-site.js';
 import type { IMonitorCheckFile } from '../interfaces/i-monitor-check-file.js';
@@ -33,16 +33,18 @@ export class CheckFileSemanticService {
    * @param path - the file's path.
    * @param positions - the parsed file.
    * @param file - the validated document.
-   * @param channelNames - the channels `monitors/config.yml` declares; empty without the file.
+   * @param channelNames - the channels `monitors/config.yml` declares; empty without the file; `null` when the
+   *   file has an Error, which skips the `alerts:` check.
    * @returns `Monitor/ScheduleInvalid` for a cron that is not five numeric fields or never fires,
    *   `Monitor/JsonPathUnsupported` for an assertion or extraction path outside the subset, and
-   *   `Monitor/AlertChannelUnknown` for each `alerts:` name not in `channelNames`; all are Errors.
+   *   `Monitor/AlertChannelUnknown` for each `alerts:` name not in `channelNames` (none when it is `null`); all are
+   *   Errors.
    */
   inspect(
     path: string,
     positions: IParsedYaml,
     file: IMonitorCheckFile,
-    channelNames: ReadonlySet<string>,
+    channelNames: ReadonlySet<string> | null,
   ): IDiagnostic[] {
     return [
       ...this.inspectCron(path, positions, file),
@@ -69,7 +71,7 @@ export class CheckFileSemanticService {
     settings: IMonitorSettingsFile,
   ): IDiagnostic[] {
     return this.listSecretSites(settings)
-      .filter(({ value }) => value !== undefined && !settingsSecretReferencePattern.test(value))
+      .filter(({ value }) => value !== undefined && !envReferencePattern.test(value))
       .map(({ segments }) => {
         const location = this.diagnosticService.locate(path, positions, segments);
         return this.diagnosticService.build(
@@ -107,8 +109,11 @@ export class CheckFileSemanticService {
     path: string,
     positions: IParsedYaml,
     file: IMonitorCheckFile,
-    channelNames: ReadonlySet<string>,
+    channelNames: ReadonlySet<string> | null,
   ): IDiagnostic[] {
+    if (channelNames === null) {
+      return [];
+    }
     return (file.alerts ?? []).flatMap((name, index) =>
       channelNames.has(name)
         ? []

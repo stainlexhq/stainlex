@@ -25,8 +25,8 @@ import { OpenApiSchemaTranslatorService } from './openapi-schema-translator.serv
  * source, and the only file on the run path that imports Ajv at run time.
  *
  * @remarks
- * The check-file, environments-file, settings-file and state validators are compiled once, on construction. A response schema is
- * translated for Ajv and compiled on each call, on its own Ajv instance for the spec's OpenAPI version (Ajv's
+ * The check-file, environments-file, settings-file and state validators are compiled once, on construction. A
+ * response schema is translated for Ajv and compiled on each call, on its own Ajv instance for the spec's OpenAPI version (Ajv's
  * 2020-12 build for 3.1, the draft-07 build for 3.0; both read `nullable` natively, spike 901), so a long-lived
  * daemon keeps nothing between runs; the run's lookup cache keeps each pointer's result for the run.
  */

@@ -29,14 +29,15 @@ export class CheckFileInspectorService {
    * @param path - the file's path.
    * @param positions - the parsed file.
    * @param file - the validated document.
-   * @param channelNames - the channels `monitors/config.yml` declares; empty without the file.
+   * @param channelNames - the channels `monitors/config.yml` declares; empty without the file; `null` when the
+   *   file has an Error, which skips the `alerts:` check.
    * @returns the Errors of cron, JSONPath and `alerts:` names, and the literal-secret Warnings.
    */
   inspect(
     path: string,
     positions: IParsedYaml,
     file: IMonitorCheckFile,
-    channelNames: ReadonlySet<string>,
+    channelNames: ReadonlySet<string> | null,
   ): IDiagnostic[] {
     return [
       ...this.checkFileSemanticService.inspect(path, positions, file, channelNames),

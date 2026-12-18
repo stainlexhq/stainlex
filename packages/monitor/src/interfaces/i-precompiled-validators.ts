@@ -15,8 +15,11 @@ export interface IPrecompiledValidators {
   readonly checkFile: IDocumentValidator<IMonitorCheckFile>;
   /** Validates `environments.yml`. */
   readonly environmentsFile: IDocumentValidator<IMonitorEnvironmentsFile>;
-  /** Validates `config.yml`. */
-  readonly settingsFile: IDocumentValidator<IMonitorSettingsFile>;
+  /**
+   * Validates `config.yml`; present only in a bundle that holds the file (task 1224), so a bundle without it is
+   * unchanged.
+   */
+  readonly settingsFile?: IDocumentValidator<IMonitorSettingsFile>;
   /** Validates the state. */
   readonly state: IDocumentValidator<IMonitorState>;
   /** One validator per response schema a `matchesSchema` step can reach, by the schema's spec pointer. */

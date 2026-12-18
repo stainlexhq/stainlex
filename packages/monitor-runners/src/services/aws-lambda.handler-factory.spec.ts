@@ -45,7 +45,6 @@ function fakeData(checks: readonly string[], hasScripts = false): IMonitorDataMo
     createPrecompiledValidators: () => ({
       checkFile: validators.checkFile(),
       environmentsFile: validators.environmentsFile(),
-      settingsFile: validators.settingsFile(),
       state: validators.state(),
       responses: {},
     }),

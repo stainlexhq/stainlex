@@ -49,7 +49,8 @@ export class CheckFileLoaderService {
    *   (exit `2`); a directory that cannot be read for another reason throws the file system's error.
    * @returns the valid checks sorted by path, the environments (or `null`), the settings (`{}` without a valid
    *   `config.yml`), and every diagnostic raised. A check whose `alerts:` names a channel the settings lack raises
-   *   `Monitor/AlertChannelUnknown`; like any check file with an Error it is left out. A file
+   *   `Monitor/AlertChannelUnknown` and is left out; when `config.yml` is present but has an Error, that Error stands
+   *   and `alerts:` names are not checked, so no check is left out for it (fail open, ruling R10). A file
    *   with an Error is left out of `checks`; a second file with a name already taken raises
    *   `Monitor/CheckNameDuplicate` and is left out. Each `use` step is replaced by the steps it names; a check whose
    *   `use` names no loaded check, or runs in a cycle, raises `Monitor/UsedCheckUnknown` or `Monitor/UsedCheckCycle`
@@ -59,8 +60,10 @@ export class CheckFileLoaderService {
     const root = directory.replace(/[\\/]+$/, '');
     const diagnostics: IDiagnostic[] = [];
     const checks: ILoadedCheck[] = [];
-    const settings = this.loadSettings(`${root}/${settingsFileName}`, diagnostics);
-    const channelNames = new Set(Object.keys(settings.channels ?? {}));
+    const loadedSettings = this.loadSettings(`${root}/${settingsFileName}`, diagnostics);
+    const settings = loadedSettings ?? absentSettings;
+    const channelNames =
+      loadedSettings === null ? null : new Set(Object.keys(loadedSettings.channels ?? {}));
     for (const path of this.listCheckPaths(root)) {
       const check = this.loadCheck(path, channelNames, diagnostics);
       if (check !== null && !this.isNameTaken(check, checks, diagnostics)) {
@@ -115,7 +118,7 @@ export class CheckFileLoaderService {
 
   private loadCheck(
     path: string,
-    channelNames: ReadonlySet<string>,
+    channelNames: ReadonlySet<string> | null,
     diagnostics: IDiagnostic[],
   ): ILoadedCheck | null {
     const positions = this.checkFileReaderService.read(path, diagnostics);
@@ -145,19 +148,21 @@ export class CheckFileLoaderService {
    *
    * @param path - the file's path.
    * @param diagnostics - receives its `Monitor/CheckFileInvalid` and `Monitor/LiteralSecret` Errors.
-   * @returns the settings, or {@link absentSettings} when the file is absent or has an Error.
+   * @returns the settings; {@link absentSettings} when the file is absent; `null` when it is present but has an
+   *   Error (not YAML, a schema fault or a literal secret).
    */
-  private loadSettings(path: string, diagnostics: IDiagnostic[]): IMonitorSettingsFile {
-    const positions = this.checkFileReaderService.exists(path)
-      ? this.checkFileReaderService.read(path, diagnostics)
-      : null;
-    if (positions === null) {
+  private loadSettings(path: string, diagnostics: IDiagnostic[]): IMonitorSettingsFile | null {
+    if (!this.checkFileReaderService.exists(path)) {
       return absentSettings;
+    }
+    const positions = this.checkFileReaderService.read(path, diagnostics);
+    if (positions === null) {
+      return null;
     }
     const validated = this.checkFileSchemaService.validateSettings(path, positions);
     diagnostics.push(...validated.diagnostics);
     if (validated.document === null) {
-      return absentSettings;
+      return null;
     }
     const findings = this.checkFileInspectorService.inspectSettings(
       path,
@@ -166,7 +171,7 @@ export class CheckFileLoaderService {
     );
     diagnostics.push(...findings);
     const hasError = findings.some((finding) => finding.severity === DiagnosticSeverity.error);
-    return hasError ? absentSettings : validated.document;
+    return hasError ? null : validated.document;
   }
 
   private loadEnvironments(

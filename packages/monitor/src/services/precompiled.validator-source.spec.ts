@@ -19,7 +19,6 @@ import type { IPrecompiledValidators } from '../interfaces/i-precompiled-validat
 import type { ISchemaValidatorSource } from '../ports/schema-validator-source.port.js';
 import { monitorCheckFileSchema } from '../schemas/monitor-check-file.schema.js';
 import { monitorEnvironmentsFileSchema } from '../schemas/monitor-environments-file.schema.js';
-import { monitorSettingsFileSchema } from '../schemas/monitor-settings.schema.js';
 import { monitorStateSchema } from '../schemas/monitor-state.schema.js';
 import { AjvCompilingValidatorSource } from './ajv-compiling.validator-source.js';
 import { CheckFileDiagnosticService } from './check-file-diagnostic.service.js';
@@ -84,8 +83,6 @@ function isValidatorModule(value: unknown): value is IPrecompiledValidators {
     typeof value.checkFile === 'function' &&
     'environmentsFile' in value &&
     typeof value.environmentsFile === 'function' &&
-    'settingsFile' in value &&
-    typeof value.settingsFile === 'function' &&
     'state' in value &&
     typeof value.state === 'function'
   );
@@ -106,12 +103,10 @@ beforeAll(async () => {
   const documents = new Ajv(documentOptions);
   documents.addSchema(monitorCheckFileSchema, 'checkFile');
   documents.addSchema(monitorEnvironmentsFileSchema, 'environmentsFile');
-  documents.addSchema(monitorSettingsFileSchema, 'settingsFile');
   documents.addSchema(monitorStateSchema, 'state');
   const loadedDocuments = await importStandalone(documents, {
     checkFile: 'checkFile',
     environmentsFile: 'environmentsFile',
-    settingsFile: 'settingsFile',
     state: 'state',
   });
   const resolved = new ResponseSchemaService(new SpecPointerService()).resolve(

@@ -87,7 +87,7 @@ $ npx --yes @stainlex/cli monitor bundle --target cloudflare-workers
 Wrote dist/monitor-cloudflare-workers/bundle-summary.json
 Wrote dist/monitor-cloudflare-workers/index.mjs
 Wrote dist/monitor-cloudflare-workers/monitor-data.mjs
-Bundled 3 checks (12 steps, 0 scripts, 4 validators) for cloudflare-workers: 4 files, 0.6 MiB unzipped; one run makes at most 117 outbound requests.
+Bundled 3 checks (12 steps, 0 scripts, 3 validators) for cloudflare-workers: 4 files, 0.6 MiB unzipped; one run makes at most 117 outbound requests.
 ```
 
 - `index.mjs` is the Worker; `monitor-data.mjs` holds your checks, compiled.

@@ -29,8 +29,17 @@ export class PrecompiledValidatorSource implements ISchemaValidatorSource {
     return this.validators.environmentsFile;
   }
 
-  /** @inheritdoc */
+  /**
+   * The bundle's `config.yml` validator.
+   *
+   * @returns the validator. The loader asks only when the bundle holds `config.yml`, and a bundle that holds it
+   *   pre-compiles the validator (task 1224).
+   * @throws Error when the bundle holds no settings validator: a fault in stainlex's bundling.
+   */
   settingsFile(): IDocumentValidator<IMonitorSettingsFile> {
+    if (this.validators.settingsFile === undefined) {
+      throw new Error('The bundle holds config.yml but no pre-compiled settings validator.');
+    }
     return this.validators.settingsFile;
   }
 

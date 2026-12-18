@@ -15,7 +15,10 @@ const checkFileInvalid = 'Monitor/CheckFileInvalid';
 const scheduleInvalid = 'Monitor/ScheduleInvalid';
 const slackWebhookMissing = 'Monitor/SlackWebhookMissing';
 
-/** Validates parsed check files, environments files and the settings file, and turns each schema error into a located diagnostic. */
+/**
+ * Validates parsed check files, environments files and the settings file, and turns each schema error into a located
+ * diagnostic.
+ */
 export class CheckFileSchemaService {
   /**
    * @param diagnosticService - locates and builds the diagnostics.
