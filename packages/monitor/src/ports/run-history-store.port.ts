@@ -43,7 +43,8 @@ export interface IRunHistoryStore {
   /**
    * Reads every location's summary, for the dashboard and the quorum.
    *
-   * @returns one read per stored summary, sorted by location; empty when there is none.
+   * @returns one read per stored summary, sorted by location; empty when there is none; one read with no summary and
+   *   `isAccessFailure` when the summaries cannot be listed.
    */
   listSummaries(): Promise<IRunHistorySummaryRead[]>;
 
@@ -65,7 +66,8 @@ export interface IRunHistoryStore {
    * @param location - the location.
    * @param check - the check's name.
    * @param kept - how many of the newest to read.
-   * @returns up to `kept` details, newest first; a detail that cannot be parsed is left out.
+   * @returns up to `kept` details, newest first; a detail that cannot be read or parsed is left out, and none when
+   *   they cannot be listed.
    */
   readFailureDetails(location: string, check: string, kept: number): Promise<IRunFailureDetail[]>;
 

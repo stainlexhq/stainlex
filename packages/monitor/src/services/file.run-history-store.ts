@@ -49,7 +49,8 @@ function describeError(error: unknown): string {
  * A record or failure detail is written to `<file>.tmp` and hard-linked into place, which fails when the file exists:
  * create-only and never half a file. The summary is written to `<file>.tmp` and renamed. A file has no revision, so the
  * one passed is ignored (each location is the only writer of its summary, design §4.5). Writes answer their outcome
- * and never reject, so history never fails a run.
+ * and reads answer what they could read; neither rejects, so history never fails a run or the dashboard. Only `prune`
+ * rejects, with the file system's error, for retention (task 1214) to report.
  */
 export class FileRunHistoryStore implements IRunHistoryStore {
   /** @param directory - the `--history` directory; the `history/` folder is created below it when missing. */
@@ -84,7 +85,13 @@ export class FileRunHistoryStore implements IRunHistoryStore {
 
   /** {@inheritDoc IRunHistoryStore.listSummaries} */
   async listSummaries(): Promise<IRunHistorySummaryRead[]> {
-    const names = await this.listNames(toSummaryPrefix());
+    let names: string[];
+    try {
+      names = await this.listNames(toSummaryPrefix());
+    } catch (error) {
+      const problem = `the summaries cannot be listed: ${describeError(error)}`;
+      return [{ summary: null, problem, revision: null, isAccessFailure: true }];
+    }
     return Promise.all(
       names
         .filter((name) => name.endsWith(jsonExtension))
@@ -114,12 +121,15 @@ export class FileRunHistoryStore implements IRunHistoryStore {
     kept: number,
   ): Promise<IRunFailureDetail[]> {
     const prefix = toFailureDetailPrefix(location, check);
-    const newest = (await this.listNames(prefix))
+    const names = await this.listNames(prefix).catch((): string[] => []);
+    const newest = names
       .filter((name) => name.endsWith(jsonExtension))
       .reverse()
       .slice(0, kept);
     const texts = await Promise.all(
-      newest.map((name) => readFile(this.toPath(`${prefix}${name}`), 'utf8')),
+      newest.map((name) =>
+        readFile(this.toPath(`${prefix}${name}`), 'utf8').catch((): string => ''),
+      ),
     );
     return texts
       .map(parseRunFailureDetailText)
@@ -161,7 +171,8 @@ export class FileRunHistoryStore implements IRunHistoryStore {
       const problem = isConflict ? `${key} already exists` : describeError(error);
       return { isWritten: false, problem, isConflict };
     } finally {
-      await rm(temporaryPath, { force: true });
+      // A leftover temporary file never undoes a written record: the next create-only write replaces it.
+      await rm(temporaryPath, { force: true }).catch(() => undefined);
     }
   }
 

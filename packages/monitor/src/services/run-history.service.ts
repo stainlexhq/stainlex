@@ -20,13 +20,15 @@ import type { IRunHistoryRecord } from '../interfaces/i-run-history-record.js';
 import type { IRunHistoryScope } from '../interfaces/i-run-history-scope.js';
 import type { IRunHistorySource } from '../interfaces/i-run-history-source.js';
 import type { IRunHistorySummaryRead } from '../interfaces/i-run-history-summary-read.js';
+import type { IRedactionSet } from '../interfaces/i-redaction-set.js';
 import { CheckFileDiagnosticService } from './check-file-diagnostic.service.js';
 import { RunHistorySummaryService } from './run-history-summary.service.js';
+import { RunReportService } from './run-report.service.js';
 import { SecretRedactionService } from './secret-redaction.service.js';
 
 /**
  * Keeps a run in its history (F48 M17, design §4.4 and §4.5, G-3 (a), G-4 (c)): builds the compact run record and the
- * failed checks' details from the redacted report, and writes them and the location's folded summary through
+ * failed checks' details from the run report, and writes them and the location's folded summary through
  * `IRunHistoryStore`.
  *
  * @remarks
@@ -34,11 +36,17 @@ import { SecretRedactionService } from './secret-redaction.service.js';
  * `Monitor/HistoryUnwritable`, a summary that changed since it was read `Monitor/HistoryConflict` and one that cannot
  * be read `Monitor/HistoryUnreadable`, all Warnings, so history never fails a run or blocks an alert. Every message is
  * redacted against the run's set.
+ *
+ * Every string copied into a record or a failure detail is redacted here against the run's set, whatever the caller
+ * passed, so the summary, which is folded from the record, holds none either. Check names are kept as written: they
+ * are schema-constrained keys, as the run report keeps them.
  */
 export class RunHistoryService {
   private readonly diagnostics = new CheckFileDiagnosticService(new KeyPathService());
 
   private readonly redaction = new SecretRedactionService();
+
+  private readonly reports = new RunReportService(this.redaction);
 
   /** @param summaries - folds a record into its location's summary. */
   constructor(private readonly summaries = new RunHistorySummaryService()) {}
@@ -48,7 +56,7 @@ export class RunHistoryService {
    * the folded summary over the revision read. A record that is not written stops there, so a summary never counts a
    * run whose record is missing and a repeated run is never counted twice.
    *
-   * @param source - the run's redacted report and identity.
+   * @param source - the run's report and identity.
    * @param scope - the store, the `--history` value, the summary's `keepDays` and the run's secrets.
    * @returns the Warnings raised, empty when everything was written; never rejects.
    */
@@ -66,26 +74,40 @@ export class RunHistoryService {
   /**
    * Builds a run's record (appendix §A.3): no step, request or response excerpt.
    *
-   * @param source - the run's redacted report and identity.
+   * @param source - the run's report and identity.
+   * @param redactionSet - the run's secrets, removed from every string the record copies.
    * @returns the record, checks sorted by name and diagnostic codes unique and sorted.
    */
-  mapToRecord(source: IRunHistorySource): IRunHistoryRecord {
+  mapToRecord(source: IRunHistorySource, redactionSet: IRedactionSet): IRunHistoryRecord {
     const { report } = source;
+    const redact = (text: string): string => this.redaction.redact(text, redactionSet);
     return {
       schemaVersion: 1,
       runId: source.runId,
       location: source.location,
-      label: report.label,
+      label: redact(report.label),
       startedAt: report.startedAt,
       finishedAt: report.finishedAt,
       isFailing: report.isFailing,
-      deliveries: [...source.deliveries],
-      heartbeat: source.heartbeat,
+      deliveries: source.deliveries.map((delivery) => ({
+        ...delivery,
+        channel: redact(delivery.channel),
+        checks: [...delivery.checks],
+        reason: delivery.reason === null ? null : redact(delivery.reason),
+      })),
+      heartbeat:
+        source.heartbeat === null
+          ? null
+          : {
+              ...source.heartbeat,
+              url: redact(source.heartbeat.url),
+              reason: source.heartbeat.reason === null ? null : redact(source.heartbeat.reason),
+            },
       diagnosticCodes: [...new Set(report.diagnostics.map((diagnostic) => diagnostic.code))].sort(
         (left, right) => (left < right ? -1 : 1),
       ),
       checks: report.checks
-        .map((check) => this.mapToRecordCheck(check))
+        .map((check) => this.mapToRecordCheck(check, redactionSet))
         .sort((left, right) => (left.name < right.name ? -1 : 1)),
     };
   }
@@ -93,17 +115,18 @@ export class RunHistoryService {
   /**
    * Builds the details of a run's failed checks (appendix §A.3, G-4 (c)): each check's full redacted result.
    *
-   * @param source - the run's redacted report and identity.
+   * @param source - the run's report and identity.
+   * @param redactionSet - the run's secrets, removed from every step string of each check.
    * @returns one detail per failed check, in the report's order (by name); empty when none failed.
    */
-  mapToFailureDetails(source: IRunHistorySource): IRunFailureDetail[] {
+  mapToFailureDetails(source: IRunHistorySource, redactionSet: IRedactionSet): IRunFailureDetail[] {
     return source.report.checks
       .filter((check) => check.status === MonitorCheckStatus.failed)
       .map((check) => ({
         runId: source.runId,
         location: source.location,
         startedAt: source.report.startedAt,
-        check,
+        check: this.reports.redactCheck(check, redactionSet),
       }));
   }
 
@@ -112,14 +135,14 @@ export class RunHistoryService {
     source: IRunHistorySource,
     scope: IRunHistoryScope,
   ): Promise<IDiagnostic[]> {
-    const record = this.mapToRecord(source);
+    const record = this.mapToRecord(source, scope.redactionSet);
     const recordOutcome = await scope.store.writeRecord(record);
     if (!recordOutcome.isWritten) {
       const cause = this.describeProblem(recordOutcome);
       const message = `The run record cannot be written, so this run is not in the history: ${cause}.`;
       return [this.warn(historyUnwritableCode, message, scope)];
     }
-    const details = this.mapToFailureDetails(source);
+    const details = this.mapToFailureDetails(source, scope.redactionSet);
     const [detailOutcomes, summaryRead] = await Promise.all([
       Promise.all(details.map((detail) => scope.store.writeFailureDetail(detail))),
       scope.store.readSummary(record.location),
@@ -192,8 +215,11 @@ export class RunHistoryService {
     return [this.warn(historyUnwritableCode, message, scope)];
   }
 
-  /** A check of the record: its outcome, and for a failed check where and why. */
-  private mapToRecordCheck(check: IMonitorCheckResult): IRunHistoryCheck {
+  /** A check of the record: its outcome, and for a failed check where and why, redacted. */
+  private mapToRecordCheck(
+    check: IMonitorCheckResult,
+    redactionSet: IRedactionSet,
+  ): IRunHistoryCheck {
     return {
       name: check.name,
       status: check.status,
@@ -201,11 +227,17 @@ export class RunHistoryService {
       durationMs: check.durationMs,
       recovered: check.recovered,
       missedRuns: check.missedRuns,
-      failure: check.status === MonitorCheckStatus.failed ? this.mapToCheckFailure(check) : null,
+      failure:
+        check.status === MonitorCheckStatus.failed
+          ? this.mapToCheckFailure(this.reports.redactCheck(check, redactionSet))
+          : null,
     };
   }
 
-  /** The first failed step, which ended the attempt, and one line saying what did not hold. */
+  /**
+   * The first failed step, which ended the attempt, and one line saying what did not hold; the check is already
+   * redacted, so the line is cut after redaction and a secret is never left half matched.
+   */
   private mapToCheckFailure(check: IMonitorCheckResult): IRunHistoryCheckFailure {
     const step = check.steps.find((candidate) => candidate.status === MonitorStepStatus.failed);
     if (step === undefined) {
