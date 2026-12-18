@@ -13,8 +13,8 @@ import type { IMonitorAssertionResult } from '../interfaces/i-monitor-assertion-
 import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import type { IMonitorStepResult } from '../interfaces/i-monitor-step-result.js';
-import { describeSkippedBlocks } from './condition-skip-text.function.js';
 import type { ISlackRunLinks } from '../interfaces/i-slack-run-links.js';
+import { describeSkippedBlocks } from './condition-skip-text.function.js';
 import { SecretRedactionService } from './secret-redaction.service.js';
 import { SlackCardService } from './slack-card.service.js';
 

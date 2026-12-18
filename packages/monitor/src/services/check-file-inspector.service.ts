@@ -83,7 +83,7 @@ export class CheckFileInspectorService {
       return this.checkFileDiagnosticService.build(
         'Monitor/CheckFileInvalid',
         DiagnosticSeverity.error,
-        `Step ${position + 1} is an if block that uses the check "${chain.at(-1) ?? ''}", which holds an if block of its own; an if cannot hold another if. Move the use out of the block, or remove the inner block.`,
+        `Step ${position + 1} brings an if block inside another: "${chain.at(-1) ?? ''}" holds an if block and is used inside one (${chain.join(' -> ')}); an if cannot hold another if. Move the use out of the block, or remove the inner block.`,
         this.checkFileDiagnosticService.locate(check.path, check.positions, [
           'steps',
           String(position),

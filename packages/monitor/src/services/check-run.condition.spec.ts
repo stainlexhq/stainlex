@@ -290,17 +290,88 @@ describe('a condition block (F48, M17 task 1241)', () => {
           '  - if: { left: "a", is: empty }',
           '    steps: [{ use: guarded }]',
         ]),
+        fileOf('middle', ['steps: [{ use: guarded }]']),
+        fileOf('deep', [
+          'steps:',
+          '  - if: { left: "a", is: empty }',
+          '    steps: [{ use: middle }]',
+        ]),
       ],
       () => respond(200),
     );
 
-    expect(report.checks.map(({ name }) => name)).toEqual(['guarded']);
+    expect(report.checks.map(({ name }) => name)).toEqual(['guarded', 'middle']);
     const invalid = report.diagnostics.filter(({ code }) => code === 'Monitor/CheckFileInvalid');
     expect([...new Set(invalid.map(({ location }) => location.config?.file))]).toEqual([
       'monitors/written.monitor.yml',
       'monitors/caller.monitor.yml',
+      'monitors/deep.monitor.yml',
     ]);
-    expect(invalid.at(-1)?.message).toContain('an if cannot hold another if');
+    expect(invalid.at(-2)?.message).toContain('an if cannot hold another if');
+    expect(invalid.at(-1)?.message).toContain(
+      '"guarded" holds an if block and is used inside one (deep -> middle -> guarded)',
+    );
+  });
+
+  it("scans a block's condition and steps for literal secrets", async () => {
+    const report = await runChecks(
+      [
+        fileOf('probe', [
+          'steps:',
+          '  - if: { left: "{{who}}", is: equals, right: sk_live_9f86d081884c7d659a2feaa0c55ad016 }',
+          '    steps:',
+          '      - request:',
+          '          method: GET',
+          '          url: https://api.example.test/a',
+          '          headers: { x-functions-key: 9f86d081884c7d659a2feaa0c55ad015 }',
+        ]),
+      ],
+      () => respond(200),
+    );
+
+    const warned = report.diagnostics
+      .filter(({ code }) => code === 'Monitor/LiteralSecret')
+      .map(({ location }) => location.config?.keyPath);
+    expect(warned.sort()).toEqual(
+      ['steps[0].if.right', 'steps[0].steps[0].request.headers.x-functions-key'].sort(),
+    );
+  });
+
+  it("sets a use step's variables when the used check ends in a block that did not hold", async () => {
+    const requests: IMonitorHttpRequest[] = [];
+    const report = await runChecks(
+      [
+        fileOf('login', [
+          'steps:',
+          '  - request: { method: POST, url: "https://api.example.test/token" }',
+          '    extract: [{ from: json, path: $.token, as: token }]',
+          '  - if: { left: "{{token}}", is: equals, right: never }',
+          '    steps: [{ request: { method: POST, url: "https://api.example.test/refresh" } }]',
+        ]),
+        fileOf('caller', [
+          'steps:',
+          '  - use: login',
+          '    variables: { owner: "{{token}}" }',
+          '  - request: { method: GET, url: "https://api.example.test/orders/{{owner}}" }',
+        ]),
+      ],
+      () => respond(200, '{"token":"t-42"}'),
+      requests,
+    );
+    const caller = requireCheck(report, 'caller');
+
+    expect(caller.status).toBe(MonitorCheckStatus.passed);
+    expect(caller.steps.map(({ status }) => status)).toEqual([
+      MonitorStepStatus.passed,
+      MonitorStepStatus.passed,
+      MonitorStepStatus.skipped,
+      MonitorStepStatus.passed,
+    ]);
+    expect(
+      requests
+        .filter(({ headers }) => headers['x-stainlex-monitor-check'] === 'caller')
+        .map(({ url }) => url),
+    ).toContain('https://api.example.test/orders/t-42');
   });
 
   it("counts a block's steps against the check's 100-step limit", async () => {

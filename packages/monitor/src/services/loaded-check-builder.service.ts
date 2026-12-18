@@ -122,8 +122,15 @@ export class LoadedCheckBuilderService {
     const { if: condition, use: usedName } = step.config;
     if (condition !== undefined) {
       const guard = { blockIndex: step.index, condition };
-      return this.resolveBlock(step, guard, chain, (inner) =>
-        this.resolveStep(inner, byName, chain, used),
+      return this.resolveBlock(
+        step,
+        guard,
+        (inner) => this.resolveStep(inner, byName, chain, used),
+        (usedName) => ({
+          chain: [...chain, ...this.traceBlockHolder(usedName, byName)],
+          isCycle: false,
+          isNestedCondition: true,
+        }),
       );
     }
     return usedName === undefined ? [step] : this.resolveUse(step, byName, chain, used);
@@ -169,16 +176,16 @@ export class LoadedCheckBuilderService {
    *
    * @param block - the block's step.
    * @param guard - its `if`, and its index until the steps are numbered.
-   * @param chain - the checks being expanded, outermost first.
    * @param resolveInner - resolves one inner step as {@link resolveStep} does.
+   * @param refuseNested - the problem for an inner `use` of the named check, which brings a block in.
    * @returns the steps, or why one cannot be expanded: an inner `use` of a check that holds a block of its own is an
    *   `if` inside an `if`.
    */
   private resolveBlock(
     block: ILoadedStep,
     guard: ILoadedStepGuard,
-    chain: readonly string[],
     resolveInner: (inner: ILoadedStep) => ILoadedStep[] | ICheckUseProblem,
+    refuseNested: (usedName: string) => ICheckUseProblem,
   ): ILoadedStep[] | ICheckUseProblem {
     const steps: ILoadedStep[] = [block];
     for (const config of block.config.steps ?? []) {
@@ -193,11 +200,30 @@ export class LoadedCheckBuilderService {
         return resolved;
       }
       if (resolved.some((each) => each.config.if !== undefined)) {
-        return { chain: [...chain, config.use ?? ''], isCycle: false, isNestedCondition: true };
+        return refuseNested(config.use ?? '');
       }
       steps.push(...resolved.map((each) => ({ ...each, guard })));
     }
     return steps;
+  }
+
+  /**
+   * The uses from a check to the one that holds a condition block itself, such as `a`, `b` when `a` uses `b` and `b`
+   * holds the block; called only for a check whose expansion brought a block in, so one is found, and the uses form
+   * no cycle, since they expanded.
+   */
+  private traceBlockHolder(name: string, byName: ReadonlyMap<string, ILoadedCheck>): string[] {
+    const steps = byName.get(name)?.file.steps ?? [];
+    if (steps.some((step) => step.if !== undefined)) {
+      return [name];
+    }
+    for (const step of steps) {
+      const trace = step.use === undefined ? [] : this.traceBlockHolder(step.use, byName);
+      if (trace.length > 0) {
+        return [name, ...trace];
+      }
+    }
+    return [];
   }
 
   /** The used steps with the `use` step's `variables` added to the last one, set once it has passed. */

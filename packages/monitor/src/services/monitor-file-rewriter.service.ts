@@ -1,6 +1,7 @@
 import { formBodyPattern, formContentType } from '../constants/monitor-literal.constant.js';
 import type { ILiteralCandidate } from '../interfaces/i-literal-candidate.js';
 import type { IMonitorAssertionConfig } from '../interfaces/i-monitor-assertion-config.js';
+import type { IMonitorConditionConfig } from '../interfaces/i-monitor-condition-config.js';
 import type { IMonitorCheckFile } from '../interfaces/i-monitor-check-file.js';
 import type { IMonitorEnvironmentConfig } from '../interfaces/i-monitor-environment-config.js';
 import type { IMonitorEnvironmentsFile } from '../interfaces/i-monitor-environments-file.js';
@@ -26,7 +27,7 @@ export class MonitorFileRewriterService {
    * @param replace - returns the text a literal is written as.
    * @returns a copy with `variables`; each step's request URL and path, headers, query, form, multipart values,
    *   `json` and `text` (pair by pair when form-encoded); `with`; string assertion values; and every script literal
-   *   rewritten, a condition block's steps included. Each literal is named
+   *   rewritten, a condition block's `if` and steps included. Each literal is named
    *   by its key, header, variable, parameter or part name, or `''` when it has none, and filed at its JSON Pointer
    *   segments.
    */
@@ -93,12 +94,25 @@ export class MonitorFileRewriterService {
     if (step.variables !== undefined) {
       rewritten.variables = this.rewriteMap(step.variables, [...at, 'variables'], replace);
     }
+    this.rewriteBlock(step, rewritten, at, replace);
+    return rewritten;
+  }
+
+  /** Writes a condition block's rewritten `if` and steps into `rewritten`; nothing for any other step (M17). */
+  private rewriteBlock(
+    step: IMonitorStepConfig,
+    rewritten: IMonitorStepConfig,
+    at: readonly string[],
+    replace: (candidate: ILiteralCandidate) => string,
+  ): void {
+    if (step.if !== undefined) {
+      rewritten.if = this.rewriteCondition(step.if, [...at, 'if'], replace);
+    }
     if (step.steps !== undefined) {
       rewritten.steps = step.steps.map((inner, index) =>
         this.rewriteStep(inner, [...at, 'steps', String(index)], replace),
       );
     }
-    return rewritten;
   }
 
   private rewriteRequest(
@@ -200,6 +214,20 @@ export class MonitorFileRewriterService {
       ...assertion,
       value: replace({ name: assertion.name ?? '', value: assertion.value, segments }),
     };
+  }
+
+  /** A condition block's `left` and a string `right`, each filed under `if` (M17). */
+  private rewriteCondition(
+    condition: IMonitorConditionConfig,
+    at: readonly string[],
+    replace: (candidate: ILiteralCandidate) => string,
+  ): IMonitorConditionConfig {
+    const left = replace({ name: '', value: condition.left, segments: [...at, 'left'] });
+    if (typeof condition.right !== 'string') {
+      return { ...condition, left };
+    }
+    const right = replace({ name: '', value: condition.right, segments: [...at, 'right'] });
+    return { ...condition, left, right };
   }
 
   private rewriteScripts(
