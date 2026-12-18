@@ -35,6 +35,7 @@ import {
   copySideAssets,
   copyWorkspaceAssets,
   createAssetTreePlugin,
+  monitorFontsWorkspacePath,
   postmanConverterWorkspacePath,
   postmanSchemasWorkspacePath,
   shippedTreeDirectory,
@@ -43,7 +44,8 @@ import {
 /**
  * The workspace paths the CLI's packages read from `import.meta.url`: the action's, plus the monitor's
  * script sandbox, its deploy templates and the prebuilt runner runtimes `monitor bundle` copies, and the pinned
- * Postman converter's manifest and lock (F49, D161) and the vendored collection schema (F49, D160).
+ * Postman converter's manifest and lock (F49, D161), the vendored collection schema (F49, D160) and the licences of
+ * the fonts the monitor's HTML pages embed (F48, task 1218).
  */
 const cliWorkspacePaths = [
   ...actionWorkspacePaths,
@@ -52,6 +54,7 @@ const cliWorkspacePaths = [
   'packages/monitor-runners/dist/runtime',
   postmanConverterWorkspacePath,
   postmanSchemasWorkspacePath,
+  monitorFontsWorkspacePath,
 ];
 
 /**

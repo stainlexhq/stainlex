@@ -18,6 +18,12 @@ export const postmanConverterWorkspacePath: string;
 /** The vendored Postman collection v2.1 schema and its NOTICE, shipped whole in the CLI's tree (F49, D160). */
 export const postmanSchemasWorkspacePath: string;
 
+/** The embedded fonts' OFL texts and NOTICE, shipped whole in the CLI's tree (F48, task 1218). */
+export const monitorFontsWorkspacePath: string;
+
+/** The files under `monitorFontsWorkspacePath` every CLI tarball must carry. */
+export const monitorFontLicenceFiles: readonly string[];
+
 /** The bundle banner's lines, defining `require`, `__filename` and `__dirname` for CommonJS dependencies. */
 export const commonJsShim: readonly string[];
 

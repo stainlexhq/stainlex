@@ -1,0 +1,241 @@
+#!/usr/bin/env node
+// Generates the monitor theme's two GENERATED constants (F48, task 1218, G-27 (a)):
+// - `packages/monitor/src/constants/monitor-theme-tokens.constant.ts`, from the stainlex website's
+//   `app/assets/css/tokens.css` (the website is a separate repository, so its path is an argument);
+// - `packages/monitor/src/constants/monitor-theme-fonts.constant.ts`, from the latin woff2 files of the website's two
+//   typefaces, downloaded unchanged from the URLs in `fonts` below into a directory given as an argument.
+//
+// The website stays the source of the tokens; stainlex keeps this generated copy so its HTML pages open with no
+// request. `--check` exits 1 when a committed constant no longer matches what its source would generate. It is not
+// part of `pnpm harness`, because the website is not in this repository.
+//
+// Usage: node tools/generate-monitor-theme.mjs --tokens <tokens.css> [--fonts <dir>] [--check]
+// Writes the tokens constant (and the fonts constant when --fonts is given), or with --check compares them.
+
+import { createHash } from 'node:crypto';
+import { readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import process from 'node:process';
+
+import { format, resolveConfig } from 'prettier';
+
+import { resolveProjectRoot } from './lib/source-walk.mjs';
+
+const projectRoot = resolveProjectRoot();
+const tokensOutputPath = 'packages/monitor/src/constants/monitor-theme-tokens.constant.ts';
+const fontsOutputPath = 'packages/monitor/src/constants/monitor-theme-fonts.constant.ts';
+
+/** The custom properties the monitor's pages use, in the order the constant lists them. */
+const usedTokens = [
+  '--color-secondary',
+  '--color-accent',
+  '--color-surface',
+  '--color-surface-raised',
+  '--color-line',
+  '--color-line-strong',
+  '--color-text',
+  '--color-text-muted',
+  '--color-link',
+  '--color-danger',
+  '--font-sans',
+  '--font-mono',
+  '--fs-2xs',
+  '--fs-xs',
+  '--fs-sm',
+  '--fs-base',
+  '--fs-md',
+  '--fs-lg',
+  '--fs-xl',
+  '--fs-page-title',
+  '--lh-snug',
+  '--lh-normal',
+  '--tracking-title',
+  '--fw-regular',
+  '--fw-medium',
+  '--fw-semibold',
+  '--space-1',
+  '--space-2',
+  '--space-3',
+  '--space-4',
+  '--space-6',
+  '--space-8',
+  '--space-10',
+  '--space-12',
+  '--container',
+  '--container-narrow',
+  '--gutter',
+  '--grid-cell',
+  '--radius',
+  '--radius-lg',
+];
+
+/** The embedded typefaces: each woff2 file's name in the `--fonts` directory, and where it was downloaded from. */
+const fonts = [
+  {
+    family: 'Host Grotesk',
+    file: 'host-grotesk-latin.woff2',
+    sourceUrl: 'https://fonts.gstatic.com/s/hostgrotesk/v5/co3BmWBnlCJ3U42vbbfdwMjZpFjm.woff2',
+    copyright:
+      'Copyright 2023 The Host Grotesk Project Authors (https://github.com/Element-Type/HostGrotesk)',
+  },
+  {
+    family: 'Martian Mono',
+    file: 'martian-mono-latin.woff2',
+    sourceUrl:
+      'https://fonts.gstatic.com/s/martianmono/v6/2V0PKIcADoYhV6w87xrTKjs4CYElh_VS9YA4TlTnaTq9wQ.woff2',
+    copyright:
+      'Copyright 2021 The Martian Mono Project Authors (https://github.com/evilmartians/mono)',
+  },
+];
+
+/**
+ * Reads the value of each custom property declared in one block of the stylesheet.
+ *
+ * @param {string} css the stylesheet, comments removed
+ * @param {RegExp} blockPattern the block's pattern; its first group is the block's body
+ * @returns {Map<string, string>} each property to its value, whitespace collapsed
+ */
+function readBlock(css, blockPattern) {
+  const body = css.match(blockPattern)?.[1];
+  if (body === undefined) {
+    throw new Error(`tokens.css has no block matching ${blockPattern}`);
+  }
+  const values = new Map();
+  for (const [, name, value] of body.matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/g)) {
+    values.set(name, value.replace(/\s+/g, ' ').trim());
+  }
+  return values;
+}
+
+/**
+ * One property as an object-literal line, quoted the way Prettier quotes it.
+ *
+ * @param {string} name the custom property
+ * @param {string} value its value
+ * @returns {string} the line
+ */
+function formatEntry(name, value) {
+  const quoted = value.includes("'") ? JSON.stringify(value) : `'${value}'`;
+  return `  '${name}': ${quoted},`;
+}
+
+/**
+ * The tokens constant: the light values of every used token, and the dark values that differ from light.
+ *
+ * @param {string} tokensCss the website's tokens.css
+ * @returns {string} the constant's source
+ */
+function renderTokens(tokensCss) {
+  const css = tokensCss.replace(/\/\*[\s\S]*?\*\//g, '');
+  const light = readBlock(css, /:root\s*\{([\s\S]*?)\n\}/);
+  const dark = readBlock(css, /\.dark,\s*\.theme-dark\s*\{([\s\S]*?)\n\}/);
+  const missing = usedTokens.filter((name) => !light.has(name));
+  if (missing.length > 0) {
+    throw new Error(`tokens.css has no ${missing.join(', ')}`);
+  }
+  const darkNames = usedTokens.filter(
+    (name) => dark.has(name) && dark.get(name) !== light.get(name),
+  );
+  return `/*
+ * GENERATED by \`tools/generate-monitor-theme.mjs\` from the stainlex website's \`app/assets/css/tokens.css\`
+ * (G-27 (a)). Do not edit by hand: change the website's tokens, then re-run the tool. The website's
+ * \`sync-stainlex-data\` check compares every entry here with the custom property of the same name there (\`:root\` for
+ * the light set, \`.dark\` for the dark set). Only the tokens the monitor's pages use are copied; a dark entry exists
+ * only where the value differs from light.
+ */
+
+/** The light theme tokens, the website's \`:root\` values: applied by default. */
+export const monitorThemeLightTokens = {
+${usedTokens.map((name) => formatEntry(name, light.get(name))).join('\n')}
+} as const;
+
+/** The dark theme tokens, the website's \`.dark\` values that differ from light: applied under \`prefers-color-scheme: dark\`. */
+export const monitorThemeDarkTokens = {
+${darkNames.map((name) => formatEntry(name, dark.get(name))).join('\n')}
+} as const;
+`;
+}
+
+/**
+ * The fonts constant: each typeface's woff2, base64-encoded, with its source and hash.
+ *
+ * @param {string} fontsDirectory where the downloaded woff2 files are
+ * @returns {Promise<string>} the constant's source
+ */
+async function renderFonts(fontsDirectory) {
+  const entries = await Promise.all(
+    fonts.map(async (font) => {
+      const bytes = await readFile(join(fontsDirectory, font.file));
+      const sha256 = createHash('sha256').update(bytes).digest('hex');
+      return `  {
+    family: '${font.family}',
+    copyright: '${font.copyright}',
+    sourceUrl: '${font.sourceUrl}',
+    sha256: '${sha256}',
+    woff2Base64:
+      '${bytes.toString('base64')}',
+  },`;
+    }),
+  );
+  return `import type { IMonitorThemeFont } from '../interfaces/i-monitor-theme-font.js';
+
+/*
+ * GENERATED by \`tools/generate-monitor-theme.mjs\`: the latin subset of each typeface of the stainlex website
+ * (\`--font-sans\`, \`--font-mono\`), as variable woff2 covering weights 400 to 600, base64-encoded so a monitor page
+ * embeds it and requests nothing (G-7, design §4.11). Downloaded unchanged from Google Fonts' CSS2 API
+ * (\`https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400..600&family=Martian+Mono:wght@400..600\`, its
+ * \`latin\` faces), retrieved 2026-12-18. Do not edit by hand; each entry's \`sha256\` is that of the decoded bytes, and
+ * \`monitor-theme-fonts.constant.spec.ts\` checks it against the entry and \`packages/monitor/fonts/NOTICE\`.
+ *
+ * Both typefaces are under the SIL Open Font License 1.1; the licence texts are in \`packages/monitor/fonts/\`.
+ */
+
+/** The embedded typefaces: Host Grotesk for text, Martian Mono for code. */
+export const monitorThemeFonts: readonly IMonitorThemeFont[] = [
+${entries.join('\n')}
+];
+`;
+}
+
+/**
+ * The value following a flag on the command line.
+ *
+ * @param {string} flag such as `--tokens`
+ * @returns {string | undefined} its value, or `undefined` when the flag is absent
+ */
+function readOption(flag) {
+  const index = process.argv.indexOf(flag);
+  return index === -1 ? undefined : process.argv[index + 1];
+}
+
+const tokensPath = readOption('--tokens');
+const fontsDirectory = readOption('--fonts');
+if (tokensPath === undefined) {
+  console.error(
+    'Usage: node tools/generate-monitor-theme.mjs --tokens <tokens.css> [--fonts <dir>] [--check]',
+  );
+  process.exit(2);
+}
+
+const outputs = [
+  { path: tokensOutputPath, source: renderTokens(await readFile(tokensPath, 'utf8')) },
+];
+if (fontsDirectory !== undefined) {
+  outputs.push({ path: fontsOutputPath, source: await renderFonts(fontsDirectory) });
+}
+
+let stale = 0;
+for (const output of outputs) {
+  const target = join(projectRoot, output.path);
+  const source = await format(output.source, {
+    ...(await resolveConfig(target)),
+    filepath: target,
+  });
+  if (!process.argv.includes('--check')) {
+    await writeFile(target, source);
+  } else if ((await readFile(target, 'utf8')) !== source) {
+    console.error(`${output.path} is stale: re-run node tools/generate-monitor-theme.mjs`);
+    stale += 1;
+  }
+}
+process.exit(stale === 0 ? 0 : 1);

@@ -57,10 +57,13 @@ export class HtmlCheckSectionService {
   ): string {
     const id = this.sectionId(position);
     const state = this.cards.isFailed(check) ? 'failed' : 'passed';
-    const status = this.markup.renderStatus({
-      text: this.markup.escape(this.cards.describeStatus(check, transition), redactionSet),
-      markClass: htmlCheckStatusMarkClasses[check.status],
-    });
+    const status = this.markup.renderStatus(
+      {
+        text: this.cards.describeStatus(check, transition),
+        markClass: htmlCheckStatusMarkClasses[check.status],
+      },
+      redactionSet,
+    );
     return this.markup.joinLines([
       `<section class="check ${state}" id="${id}" aria-labelledby="${id}-title">`,
       `<h2 id="${id}-title">${this.markup.escape(check.name, redactionSet)} ${status}</h2>`,
@@ -148,7 +151,7 @@ export class HtmlCheckSectionService {
     return [
       `<li class="step ${step.status}"><header><span class="ix">${step.index}</span>`,
       `<h3>${this.markup.escape(step.label, redactionSet)}</h3>`,
-      this.markup.renderStatus(htmlStepStatusMarks[step.status]),
+      this.markup.renderStatus(htmlStepStatusMarks[step.status], redactionSet),
       `<p class="req">${this.renderRequest(step, redactionSet)}</p></header>`,
       body.length === 0 ? '' : `<div class="body">${body.join('')}</div>`,
       '</li>',
@@ -215,7 +218,7 @@ export class HtmlCheckSectionService {
       : `<code>${this.markup.escape(assertion.expected, redactionSet)}</code>`;
     const actualClass = isFailed ? ' class="actual-fail"' : '';
     return (
-      `<tr><td data-label="">${this.markup.renderStatus(htmlStepStatusMarks[assertion.status])}</td>` +
+      `<tr><td data-label="">${this.markup.renderStatus(htmlStepStatusMarks[assertion.status], redactionSet)}</td>` +
       `<td data-label="Assertion"><code>${this.markup.escape(assertion.description, redactionSet)}</code></td>` +
       `<td data-label="Expected">${expected}</td>` +
       `<td data-label="Actual"${actualClass}><code>${this.markup.escape(assertion.actual, redactionSet)}</code></td></tr>`

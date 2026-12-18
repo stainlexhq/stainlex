@@ -63,15 +63,6 @@ const runReportRules = [
  */
 export const htmlReportStyle = [monitorThemeStyle, ...runReportRules].join('\n');
 
-/** The characters HTML text and attribute values must not hold raw, with their entities. */
-export const htmlEntities: ReadonlyMap<string, string> = new Map([
-  ['&', '&amp;'],
-  ['<', '&lt;'],
-  ['>', '&gt;'],
-  ['"', '&quot;'],
-  ["'", '&#39;'],
-]);
-
 /** What a step or an assertion status reads as on the page. */
 export const htmlStepStatusMarks: Readonly<Record<MonitorStepStatus, IHtmlStatusMark>> = {
   [MonitorStepStatus.passed]: { text: 'Passed', markClass: 'pass' },

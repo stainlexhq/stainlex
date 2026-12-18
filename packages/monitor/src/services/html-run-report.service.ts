@@ -160,10 +160,13 @@ export class HtmlRunReportService {
   ): string {
     const set = links.redactionSet;
     const passed = check.steps.filter((step) => step.status === MonitorStepStatus.passed).length;
-    const status = this.markup.renderStatus({
-      text: this.markup.escape(this.cards.describeStatus(check, transition), set),
-      markClass: htmlCheckStatusMarkClasses[check.status],
-    });
+    const status = this.markup.renderStatus(
+      {
+        text: this.cards.describeStatus(check, transition),
+        markClass: htmlCheckStatusMarkClasses[check.status],
+      },
+      set,
+    );
     return (
       `<tr><th scope="row"><a href="#${this.checks.sectionId(position)}">${this.markup.escape(check.name, set)}</a></th>` +
       `<td data-label="Status">${status}</td>` +
@@ -186,7 +189,7 @@ export class HtmlRunReportService {
       ...report.notifications.map(
         (notification) =>
           `<tr><th scope="row"><code>${this.markup.escape(notification.webhook, set)}</code></th>` +
-          `<td data-label="Status">${this.markup.renderStatus(htmlNotificationStatusMarks[notification.status])}</td>` +
+          `<td data-label="Status">${this.markup.renderStatus(htmlNotificationStatusMarks[notification.status], set)}</td>` +
           `<td data-label="Reason">${notification.reason === null ? htmlEmptyCell : this.markup.escape(notification.reason, set)}</td></tr>`,
       ),
       '</tbody></table></div>',

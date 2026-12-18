@@ -49,6 +49,16 @@ export const postmanConverterWorkspacePath = 'packages/postman/converter';
 export const postmanSchemasWorkspacePath = 'packages/postman/schemas';
 
 /**
+ * The licences of the fonts the monitor's HTML pages embed (F48, task 1218): the SIL OFL 1.1 text of each typeface
+ * and the NOTICE naming their sources, shipped in the CLI's tree because the bundle carries the fonts (OFL §2). The
+ * tarball check requires every file of {@link monitorFontLicenceFiles} under this path.
+ */
+export const monitorFontsWorkspacePath = 'packages/monitor/fonts';
+
+/** The files under {@link monitorFontsWorkspacePath} every CLI tarball must carry. */
+export const monitorFontLicenceFiles = ['NOTICE', 'OFL-HostGrotesk.txt', 'OFL-MartianMono.txt'];
+
+/**
  * The bundle's banner lines. A CommonJS dependency (TypeScript's compiler among them) calls `require`
  * and reads `__filename` and `__dirname`, none of which an ES module has, so the banner defines them.
  * The imports are aliased, because a bundled module may import `createRequire` or `fileURLToPath`

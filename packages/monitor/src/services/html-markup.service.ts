@@ -1,10 +1,7 @@
-import { htmlEntities } from '../constants/html-run-report.constant.js';
+import { htmlEntities, htmlSpecialCharacters } from '../constants/html-markup.constant.js';
 import type { IHtmlStatusMark } from '../interfaces/i-html-status-mark.js';
 import type { IRedactionSet } from '../interfaces/i-redaction-set.js';
 import { SecretRedactionService } from './secret-redaction.service.js';
-
-/** The pattern of every character {@link htmlEntities} replaces. */
-const htmlSpecialCharacters = /[&<>"']/g;
 
 /**
  * The markup pieces every monitor HTML page writes the same way (design §4.11): redacted and escaped text, a fact,
@@ -40,13 +37,14 @@ export class HtmlMarkupService {
   }
 
   /**
-   * A status as its word beside its mark; the word is written from a constant or escaped by the caller.
+   * A status as its word beside its mark, the word redacted and escaped like any other value.
    *
    * @param mark - the word and the mark's class.
+   * @param redactionSet - the run's secrets.
    * @returns `<span class="st <class>">word</span>`.
    */
-  renderStatus(mark: IHtmlStatusMark): string {
-    return `<span class="st ${mark.markClass}">${mark.text}</span>`;
+  renderStatus(mark: IHtmlStatusMark, redactionSet: IRedactionSet): string {
+    return `<span class="st ${mark.markClass}">${this.escape(mark.text, redactionSet)}</span>`;
   }
 
   /**
