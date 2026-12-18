@@ -256,6 +256,7 @@ code, except at Fatal severity.
 | `Monitor/DenoDownloadMismatch` | Error | `monitor setup`: a downloaded Deno archive's sha256 differs from the pinned digest | [F48](f48-stainlex-monitor.md) |
 | `Monitor/DenoLibraryMismatch` | Error | `monitor setup`: a package's integrity differs from the pinned lock, or the frozen cache refused it | [F48](f48-stainlex-monitor.md) |
 | `Monitor/DenoSetupFailed` | Error | `monitor setup`: a download or `deno cache` failed, or a target path exists that setup did not create (not a directory, or a directory without its marker) and was left untouched; names the URL, the exit or the path | [F48](f48-stainlex-monitor.md) |
+| `Monitor/ConditionUnresolved` | Error | `monitor run`: a condition block's `if` names a `{{variable}}` with no value when the block is reached; the block's step fails as `unresolvedVariable` and the check fails there (M17 design 2 §8.3) | [F48](f48-stainlex-monitor.md) |
 | `Postman/ConverterMissing` | Error | `postman generate`: the pinned converter is not set up (no marker matching the pinned lock in the converter directory); names `stainlex postman setup`; exit 2 | [F49](f49-postman-collection.md) |
 | `Postman/ConversionFailed` | Error | `postman generate`: the converter refused the OpenAPI document (`result: false`, or an error naming a document fault); names the converter's reason; exit 1 | [F49](f49-postman-collection.md) |
 | `Postman/ConverterSetupFailed` | Error | `postman setup`: `npm ci` did not start, timed out or failed (an integrity that differs from the lock among them), the installed converter is not the pin, `NPM_CONFIG_REGISTRY` is not an http or https URL, or the target exists and setup did not create it (left untouched); names npm's exit and first error line, never a credential; exit 1 | [F49](f49-postman-collection.md) |
@@ -281,6 +282,8 @@ code, except at Fatal severity.
 2026-12-12 (M16 task 1011, review fix round 1): `Monitor/BundleRuntimeMissing` added; `Monitor/LiteralSecret` widened to Warning, Error for `monitor bundle`; the raise sites of `Monitor/BundleScriptUnsupported`, `Monitor/BundleTooLarge` and `Monitor/ImportTargetExists` widened.
 
 2026-12-13 (release 0.1, task 1112): four `monitor setup` codes added, `Monitor/DenoPlatformUnsupported`, `Monitor/DenoDownloadMismatch`, `Monitor/DenoLibraryMismatch` and `Monitor/DenoSetupFailed`, specified on F48; names to confirm (1153).
+
+2026-12-18 (M17 task 1241): `Monitor/ConditionUnresolved` added, raised by `monitor run` for the condition step (M17 appendix §E; the name is confirmed on the M17 names page).
 
 2026-12-17 and 2026-12-18 (F49, tasks 1404–1418): the `Postman/*` codes added, specified on [F49](f49-postman-collection.md) and raised by `postman setup`, `generate` and `push` (design §2.5, §3; design 2 §4–§6); every name was confirmed by the maintainer on 2026-12-17 and 2026-12-18 and applied in code (see the [names page](../07-implementation/phase-3/f49-postman-names-to-confirm-v1.md)).
 

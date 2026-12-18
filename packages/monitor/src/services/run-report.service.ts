@@ -2,6 +2,7 @@ import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { MonitorNotificationStatus } from '../enums/monitor-notification-status.enum.js';
+import type { IConditionEvidence } from '../interfaces/i-condition-evidence.js';
 import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import type { IMonitorStepResult } from '../interfaces/i-monitor-step-result.js';
@@ -96,7 +97,7 @@ export class RunReportService {
     };
   }
 
-  /** One step's strings, redacted. */
+  /** One step's strings, redacted; `condition` only where the step has it. */
   private redactStep(
     step: IMonitorStepResult,
     redact: (text: string) => string,
@@ -127,6 +128,24 @@ export class RunReportService {
       logLines: step.logLines.map(redact),
       scriptsRun: step.scriptsRun,
       scriptsPassed: step.scriptsPassed,
+      ...(step.condition === undefined
+        ? {}
+        : { condition: this.redactCondition(step.condition, redact) }),
+    };
+  }
+
+  /** A condition block's evidence, its resolved sides redacted; kept only on the block's own step (M17). */
+  private redactCondition(
+    condition: IConditionEvidence | null,
+    redact: (text: string) => string,
+  ): IConditionEvidence | null {
+    if (condition === null) {
+      return null;
+    }
+    return {
+      ...condition,
+      left: redact(condition.left),
+      right: condition.right === null ? null : redact(condition.right),
     };
   }
 

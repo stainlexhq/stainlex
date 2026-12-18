@@ -13,6 +13,7 @@ import type { IMonitorAssertionResult } from '../interfaces/i-monitor-assertion-
 import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import type { IMonitorStepResult } from '../interfaces/i-monitor-step-result.js';
+import { describeSkippedBlocks } from './condition-skip-text.function.js';
 import type { ISlackRunLinks } from '../interfaces/i-slack-run-links.js';
 import { SecretRedactionService } from './secret-redaction.service.js';
 import { SlackCardService } from './slack-card.service.js';
@@ -100,7 +101,10 @@ export class HtmlRunReportService {
     ]);
   }
 
-  /** One check: its card fields, a row per step, and the detail of each failed or logging step. */
+  /**
+   * One check: its card fields, a line per condition block that did not hold (M17), a row per step, and the detail of
+   * each failed or logging step.
+   */
   private renderCheck(
     check: IMonitorCheckResult,
     transition: ICheckTransition | undefined,
@@ -114,6 +118,7 @@ export class HtmlRunReportService {
       `<h2>${this.escape(`${label}: ${check.name}`, links)}</h2>`,
       `<p>${this.escape(check.file, links)} · attempt ${check.attempts} of ${check.maxAttempts} · ${Math.round(check.durationMs)} ms</p>`,
       ...this.renderOverlap(check, links),
+      ...describeSkippedBlocks(check.steps).map((line) => `<p>${this.escape(line, links)}</p>`),
       '<dl>',
       this.renderField(
         slackFieldTitles.status,

@@ -27,6 +27,7 @@ import type { IStepContext } from '../interfaces/i-step-context.js';
 import type { IStepExecution } from '../interfaces/i-step-execution.js';
 import type { IVariableScope } from '../interfaces/i-variable-scope.js';
 import type { ITimer } from '../ports/timer.port.js';
+import { ConditionEvaluatorService } from './condition-evaluator.service.js';
 import { DurationParserService } from './duration-parser.service.js';
 import { TemplateResolverService } from './template-resolver.service.js';
 import type { StepExecutorService } from './step-executor.service.js';
@@ -48,6 +49,8 @@ export class CheckRunService {
   private readonly durations = new DurationParserService();
 
   private readonly templates = new TemplateResolverService();
+
+  private readonly conditions = new ConditionEvaluatorService();
 
   constructor(
     private readonly executor: StepExecutorService,
@@ -127,7 +130,10 @@ export class CheckRunService {
     );
   }
 
-  /** Runs every step of one attempt from fresh variables; the first failure leaves the rest `notRun`. */
+  /**
+   * Runs every step of one attempt from fresh variables; the first failure leaves the rest `notRun`. A condition block
+   * is decided anew in each attempt, and its steps are `skipped` when it did not hold.
+   */
   private async runAttempt(
     check: ILoadedCheck,
     context: ICheckRunContext,
@@ -138,7 +144,9 @@ export class CheckRunService {
     const attempt: ICheckAttempt = { steps: [], diagnostics: [] };
     let extracted: Readonly<Record<string, string>> = {};
     for (const step of check.steps) {
-      if (this.isPassing(attempt)) {
+      if (this.isPassing(attempt) && this.isGuardUnmet(step, attempt)) {
+        attempt.steps.push(this.toStepResult(step, MonitorStepStatus.skipped));
+      } else if (this.isPassing(attempt)) {
         const execution = await this.runStep(
           step,
           {
@@ -181,7 +189,7 @@ export class CheckRunService {
       await this.timer.wait(remainingMs, signal);
       return this.toCheckTimeoutExecution(step);
     }
-    const execution = await this.executor.execute(
+    const execution = await this.executeStep(
       { ...step, timeoutMs: Math.min(step.timeoutMs, remainingMs) },
       stepContext,
       signal,
@@ -190,6 +198,20 @@ export class CheckRunService {
       execution.result.failure?.kind === MonitorFailureKind.timeout &&
       this.remainingMs(deadlineMs) <= 0;
     return isTimedOutAtDeadline ? this.toCheckTimeoutExecution(step) : execution;
+  }
+
+  /**
+   * Hands a step to the executor, or decides a condition block's own step here: it sends nothing (M17 design 2 §8.3).
+   */
+  private executeStep(
+    step: ILoadedStep,
+    stepContext: IStepContext,
+    signal: AbortSignal,
+  ): Promise<IStepExecution> {
+    const condition = step.config.if;
+    return condition === undefined
+      ? this.executor.execute(step, stepContext, signal)
+      : Promise.resolve(this.conditions.evaluate(step, condition, stepContext));
   }
 
   /**
@@ -229,6 +251,18 @@ export class CheckRunService {
       }
     }
     return { result: execution.result, extracted };
+  }
+
+  /**
+   * Whether the step sits in a condition block whose `if` did not hold in this attempt (M17 design 2 §8.3): the
+   * block's own step ran just before, so its result holds the outcome. Such a step is `skipped`, never failed.
+   */
+  private isGuardUnmet(step: ILoadedStep, attempt: ICheckAttempt): boolean {
+    const blockIndex = step.guard?.blockIndex;
+    return (
+      blockIndex !== undefined &&
+      attempt.steps.find(({ index }) => index === blockIndex)?.condition?.isMet === false
+    );
   }
 
   /** Whether no step of the attempt so far has failed. */

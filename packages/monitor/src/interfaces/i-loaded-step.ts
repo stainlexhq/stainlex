@@ -1,3 +1,4 @@
+import type { ILoadedStepGuard } from './i-loaded-step-guard.js';
 import type { IMonitorStepConfig } from './i-monitor-step-config.js';
 
 /** One step of a loaded check, with what the loader works out for it (appendix 2 §J.1). */
@@ -15,4 +16,6 @@ export interface ILoadedStep {
    * first), set once this step has passed.
    */
   useVariables?: ReadonlyArray<Readonly<Record<string, string>>>;
+  /** On a step inside a condition block: the block's step and its `if`; the step is skipped when it did not hold. */
+  guard?: ILoadedStepGuard;
 }

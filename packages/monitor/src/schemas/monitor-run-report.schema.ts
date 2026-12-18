@@ -1,6 +1,7 @@
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { SchemaObject } from 'ajv';
 
+import { ComparisonOperator } from '../enums/comparison-operator.enum.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { MonitorFailureKind } from '../enums/monitor-failure-kind.enum.js';
 import { MonitorNotificationStatus } from '../enums/monitor-notification-status.enum.js';
@@ -50,27 +51,54 @@ const assertionResultSchema = closedObject({
   actual: text,
 });
 
-/** `IMonitorStepResult`. */
-const stepResultSchema = closedObject({
-  index: { type: 'integer', minimum: 1 },
-  label: text,
-  status: { enum: Object.values(MonitorStepStatus) },
-  failure: orNull(stepFailureSchema),
-  request: orNull(closedObject({ method: text, url: text })),
-  response: orNull(
-    closedObject({
-      status: { type: 'integer' },
-      timeMs: milliseconds,
-      sizeBytes: count,
-      excerpt: text,
-    }),
-  ),
-  assertions: { type: 'array', items: assertionResultSchema },
-  extracted: { type: 'array', items: text },
-  logLines: { type: 'array', items: text },
-  scriptsRun: count,
-  scriptsPassed: count,
+/** `IConditionEvidence` (M17 appendix §A.5). */
+const conditionEvidenceSchema = closedObject({
+  left: text,
+  right: orNull(text),
+  is: { enum: Object.values(ComparisonOperator) },
+  isMet: { type: 'boolean' },
 });
+
+/**
+ * `IMonitorStepResult`. `condition` is written on a condition block's own step only (M17 appendix §A.2), so it is
+ * the one key not required.
+ */
+const stepResultSchema = {
+  ...closedObject({
+    index: { type: 'integer', minimum: 1 },
+    label: text,
+    status: { enum: Object.values(MonitorStepStatus) },
+    failure: orNull(stepFailureSchema),
+    request: orNull(closedObject({ method: text, url: text })),
+    response: orNull(
+      closedObject({
+        status: { type: 'integer' },
+        timeMs: milliseconds,
+        sizeBytes: count,
+        excerpt: text,
+      }),
+    ),
+    assertions: { type: 'array', items: assertionResultSchema },
+    extracted: { type: 'array', items: text },
+    logLines: { type: 'array', items: text },
+    scriptsRun: count,
+    scriptsPassed: count,
+    condition: orNull(conditionEvidenceSchema),
+  }),
+  required: [
+    'index',
+    'label',
+    'status',
+    'failure',
+    'request',
+    'response',
+    'assertions',
+    'extracted',
+    'logLines',
+    'scriptsRun',
+    'scriptsPassed',
+  ],
+};
 
 /** `IMonitorCheckResult`, with `maxAttempts` (appendix 2 §K.1): retries 0 to 3 allow 1 to 4 attempts. */
 const checkResultSchema = closedObject({

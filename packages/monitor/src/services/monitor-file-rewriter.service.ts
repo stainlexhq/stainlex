@@ -26,7 +26,7 @@ export class MonitorFileRewriterService {
    * @param replace - returns the text a literal is written as.
    * @returns a copy with `variables`; each step's request URL and path, headers, query, form, multipart values,
    *   `json` and `text` (pair by pair when form-encoded); `with`; string assertion values; and every script literal
-   *   rewritten. Each literal is named
+   *   rewritten, a condition block's steps included. Each literal is named
    *   by its key, header, variable, parameter or part name, or `''` when it has none, and filed at its JSON Pointer
    *   segments.
    */
@@ -92,6 +92,11 @@ export class MonitorFileRewriterService {
     }
     if (step.variables !== undefined) {
       rewritten.variables = this.rewriteMap(step.variables, [...at, 'variables'], replace);
+    }
+    if (step.steps !== undefined) {
+      rewritten.steps = step.steps.map((inner, index) =>
+        this.rewriteStep(inner, [...at, 'steps', String(index)], replace),
+      );
     }
     return rewritten;
   }

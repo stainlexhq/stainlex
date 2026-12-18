@@ -1,6 +1,9 @@
 /** A step's timeout when neither the step nor its check sets one (appendix A.1). */
 export const defaultStepTimeoutMs = 30_000;
 
+/** The most steps a check holds, a condition block's steps counted (appendix A.1, M17 design 2 §8.3). */
+export const maxCheckSteps = 100;
+
 /** The longest `expected` or `actual` text an assertion result carries (appendix A.4). */
 export const maxTextLength = 200;
 
