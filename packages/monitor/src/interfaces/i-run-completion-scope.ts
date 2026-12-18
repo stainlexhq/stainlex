@@ -1,5 +1,6 @@
 import type { ILoadedCheck } from './i-loaded-check.js';
 import type { IMonitorRunRequest } from './i-monitor-run-request.js';
+import type { IMonitorSettingsFile } from './i-monitor-settings-file.js';
 import type { IMonitorState } from './i-monitor-state.js';
 import type { ISlackRunLinks } from './i-slack-run-links.js';
 
@@ -21,6 +22,8 @@ export interface IRunCompletionScope {
    * than overwrite it with one built on nothing.
    */
   isStateUnreadable: boolean;
+  /** `monitors/config.yml`, whose channels the checks alert besides their own `slack:` route; `{}` without one. */
+  settings: IMonitorSettingsFile;
   /** The run's links, runner and environment, and its redaction set: every resolved secret of the selected checks. */
   links: ISlackRunLinks;
 }

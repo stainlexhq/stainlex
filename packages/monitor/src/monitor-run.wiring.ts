@@ -3,7 +3,6 @@ import type { IMonitorRunnerParts } from './interfaces/i-monitor-runner-parts.js
 import { CheckRunService } from './services/check-run.service.js';
 import { MonitorRunService } from './services/monitor-run.service.js';
 import { NotificationService } from './services/notification.service.js';
-import { SecretRedactionService } from './services/secret-redaction.service.js';
 import { StepExecutorService } from './services/step-executor.service.js';
 
 /**
@@ -11,7 +10,7 @@ import { StepExecutorService } from './services/step-executor.service.js';
  * `createMonitorModule` and `runMonitorOnce` both call.
  *
  * @param parts - the bound ports; none is a Node built-in, and this file imports nothing from `node:*`.
- * @returns the service that runs the selected checks, posts to Slack and writes the state and the report.
+ * @returns the service that runs the selected checks, delivers the alerts and writes the state and the report.
  */
 export function createMonitorRunner(parts: IMonitorRunnerParts): MonitorRunService {
   return new MonitorRunService(
@@ -27,7 +26,7 @@ export function createMonitorRunner(parts: IMonitorRunnerParts): MonitorRunServi
       parts.monotonicClock,
       parts.generatorVersion,
     ),
-    new NotificationService(parts.slackNotifier, parts.timer, new SecretRedactionService()),
+    new NotificationService(parts.alertChannels, parts.timer),
     parts,
   );
 }

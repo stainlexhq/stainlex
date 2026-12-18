@@ -67,6 +67,7 @@ const projectRoot = resolveProjectRoot();
  * `process.runner-environment.ts` and `worker-binding.runner-environment.ts` (the serverless runners'
  * `IRunnerEnvironment`, M16 task 1009).
  * `openapi-to-postman.collection-converter.ts` (the `ICollectionConverter` adapter of `@stainlex/postman`, F49 task 1401).
+ * `slack.alert-channel.ts` (an `IAlertChannel` adapter of the monitor's alert fan-out, M17 task 1204).
  * `*.spec-support.ts` holds fixtures shared by specs, and sits in `services/` beside the specs that
  * load it.
  */
@@ -94,6 +95,7 @@ const folderBySuffix = [
   { suffix: '.merge-grammar.ts', folder: 'services' },
   { suffix: '.http-requester.ts', folder: 'services' },
   { suffix: '.slack-notifier.ts', folder: 'services' },
+  { suffix: '.alert-channel.ts', folder: 'services' },
   { suffix: '.monitor-state-store.ts', folder: 'services' },
   { suffix: '.monitor-file-source.ts', folder: 'services' },
   { suffix: '.run-report-store.ts', folder: 'services' },

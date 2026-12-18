@@ -9,6 +9,7 @@ import {
   RefusingScriptSandbox,
   WebhookSlackNotifier,
   bundledCheckDirectory,
+  createAlertChannel,
   runLeaseHeldCode,
   runMonitorOnce,
   runnerLabels,
@@ -73,11 +74,13 @@ function createWorkersRunnerParts(
     data.createPrecompiledValidators(ajvRuntimeHelpers),
   );
   const noApiModelLoader: IApiModelLoader = { load: () => Promise.resolve(null) };
+  const slackNotifier = new WebhookSlackNotifier(httpRequester);
   return {
     clock,
     monotonicClock: new GlobalMonotonicClock(),
     httpRequester,
-    slackNotifier: new WebhookSlackNotifier(httpRequester),
+    slackNotifier,
+    alertChannels: (name, config) => createAlertChannel(name, config, { slackNotifier }),
     stateStore: new D1MonitorStateStore(database, validatorSource, clock),
     reportStore: new R2RunReportStore(bucket),
     scriptSandbox: new RefusingScriptSandbox(),

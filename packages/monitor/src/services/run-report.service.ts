@@ -1,5 +1,6 @@
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 
+import { DeliveryStatus } from '../enums/delivery-status.enum.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { MonitorNotificationStatus } from '../enums/monitor-notification-status.enum.js';
 import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.js';
@@ -26,7 +27,7 @@ export class RunReportService {
    *
    * @remarks
    * The input's strings must already be redacted ({@link redact}). The run fails when a check `failed` or was
-   * `skipped`, a diagnostic is an Error, or a notification `failed`.
+   * `skipped`, a diagnostic is an Error, or a notification or a delivery `failed`.
    *
    * @param input - the label, the two instants, the results, the notifications and the diagnostics.
    * @returns the report: instants as ISO 8601 UTC, checks sorted by name, keys in appendix C.2's order.
@@ -42,14 +43,22 @@ export class RunReportService {
       label: input.label,
       startedAt: input.startedAt.toISOString(),
       finishedAt: input.finishedAt.toISOString(),
-      isFailing:
-        checks.some(({ status }) => status !== MonitorCheckStatus.passed) ||
-        input.diagnostics.some(({ severity }) => severity === DiagnosticSeverity.error) ||
-        input.notifications.some(({ status }) => status === MonitorNotificationStatus.failed),
+      isFailing: this.isFailing(checks, input),
       checks,
       notifications: [...input.notifications],
+      ...(input.deliveries === undefined ? {} : { deliveries: [...input.deliveries] }),
       diagnostics: [...input.diagnostics],
     };
+  }
+
+  /** Whether a check did not pass, a diagnostic is an Error, or a notification or a delivery failed. */
+  private isFailing(checks: readonly IMonitorCheckResult[], input: IRunReportInput): boolean {
+    return (
+      checks.some(({ status }) => status !== MonitorCheckStatus.passed) ||
+      input.diagnostics.some(({ severity }) => severity === DiagnosticSeverity.error) ||
+      input.notifications.some(({ status }) => status === MonitorNotificationStatus.failed) ||
+      (input.deliveries ?? []).some(({ status }) => status === DeliveryStatus.failed)
+    );
   }
 
   /**

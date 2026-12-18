@@ -1,6 +1,9 @@
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { SchemaObject } from 'ajv';
 
+import { AlertChannelKind } from '../enums/alert-channel-kind.enum.js';
+import { AlertEventKind } from '../enums/alert-event-kind.enum.js';
+import { DeliveryStatus } from '../enums/delivery-status.enum.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { HeartbeatStatus } from '../enums/heartbeat-status.enum.js';
 import { MonitorFailureKind } from '../enums/monitor-failure-kind.enum.js';
@@ -98,6 +101,19 @@ const notificationResultSchema = closedObject({
   reason: orNull(text),
 });
 
+/** `IDeliveryResult` (M17 appendix §A.2): `channel` is a name or a `{{env.NAME}}` reference, never a URL. */
+const deliveryResultSchema = closedObject({
+  channel: text,
+  kind: { enum: Object.values(AlertChannelKind) },
+  event: { enum: Object.values(AlertEventKind) },
+  checks: { type: 'array', items: text },
+  status: { enum: Object.values(DeliveryStatus) },
+  attempts: count,
+  httpStatus: orNull({ type: 'integer' }),
+  reason: orNull(text),
+  claimedBy: orNull(text),
+});
+
 /** `IHeartbeatResult`: `url` is the `{{env.NAME}}` reference, never the URL. */
 const heartbeatResultSchema = closedObject({
   status: { enum: Object.values(HeartbeatStatus) },
@@ -126,7 +142,7 @@ const diagnosticSchema: SchemaObject = {
 };
 
 /** The report's keys M17 added under `schemaVersion: 1` (appendix §A.2); a report may omit each. */
-const reportAdditionKeys: readonly string[] = ['runId', 'location', 'heartbeat'];
+const reportAdditionKeys: readonly string[] = ['runId', 'location', 'deliveries', 'heartbeat'];
 
 /**
  * The JSON Schema of the run report, `IMonitorRunReport` (F48, appendix C.2 and appendix 2 §K.1), which
@@ -148,6 +164,7 @@ export const monitorRunReportSchema: SchemaObject = closedObject(
     isFailing: { type: 'boolean' },
     checks: { type: 'array', items: checkResultSchema },
     notifications: { type: 'array', items: notificationResultSchema },
+    deliveries: { type: 'array', items: deliveryResultSchema },
     diagnostics: { type: 'array', items: diagnosticSchema },
     heartbeat: orNull(heartbeatResultSchema),
   },

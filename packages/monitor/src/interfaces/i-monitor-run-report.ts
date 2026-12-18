@@ -1,5 +1,6 @@
 import type { IDiagnostic } from '@stainlex/diagnostics';
 
+import type { IDeliveryResult } from './i-delivery-result.js';
 import type { IHeartbeatResult } from './i-heartbeat-result.js';
 import type { IMonitorCheckResult } from './i-monitor-check-result.js';
 import type { IMonitorNotificationResult } from './i-monitor-notification-result.js';
@@ -24,12 +25,20 @@ export interface IMonitorRunReport {
   startedAt: string;
   /** When the run finished, ISO 8601 UTC from `IClock`. */
   finishedAt: string;
-  /** Whether the run fails: a check failed, a message was not delivered, or a `Monitor/*` Error was raised. */
+  /**
+   * Whether the run fails: a check failed, a message on any channel was not delivered, or a `Monitor/*` Error was
+   * raised.
+   */
   isFailing: boolean;
   /** One result per selected check, sorted by name. */
   checks: IMonitorCheckResult[];
   /** One result per Slack route of the run. */
   notifications: IMonitorNotificationResult[];
+  /**
+   * One result per channel message (M17 appendix §A.2, G-24); its Slack entries are `notifications` again. Absent
+   * from a report written before M17 or by a run interrupted before its alerts.
+   */
+  deliveries?: IDeliveryResult[];
   /** Every `Monitor/*` diagnostic the run raised; a failed check is a result, never a diagnostic. */
   diagnostics: IDiagnostic[];
   /** The run's heartbeat outcome; unset until the heartbeat is built (task 1230). */

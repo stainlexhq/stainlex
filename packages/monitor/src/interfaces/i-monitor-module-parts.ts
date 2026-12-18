@@ -4,6 +4,7 @@ import type { SpecPointerService } from '@stainlex/openapi';
 import type { YamlSourceService } from '@stainlex/source-positions';
 import type { IClock, IProcessRunner } from '@stainlex/writer-kit';
 
+import type { IAlertChannel } from '../ports/alert-channel.port.js';
 import type { IHttpRequester } from '../ports/http-requester.port.js';
 import type { IMailTransport } from '../ports/mail-transport.port.js';
 import type { IMonitorFileSource } from '../ports/monitor-file-source.port.js';
@@ -15,6 +16,7 @@ import type { ISlackNotifier } from '../ports/slack-notifier.port.js';
 import type { ITimer } from '../ports/timer.port.js';
 import type { IApiModelLoader } from './i-api-model-loader.js';
 import type { IDenoSetupEnvironment } from './i-deno-setup-environment.js';
+import type { IMonitorChannelConfig } from './i-monitor-channel-config.js';
 
 /**
  * Everything `createMonitorModule` is built from (F48, appendix D.2): the ports bound to their adapters and the
@@ -32,6 +34,13 @@ export interface IMonitorModuleParts {
   httpRequester: IHttpRequester;
   /** Posts each run's Slack messages. */
   slackNotifier: ISlackNotifier;
+  /**
+   * Builds the alert channel of one route: a `monitors/config.yml` channel by its name and config, or a check's own
+   * `slack:` route by its `{{env.NAME}}` reference and `{ slack: { webhook } }` (M17 design §5.3–§5.4). `null` when
+   * this runtime has no adapter for the kind; the fan-out records that channel as `notSent`. Core and the runners bind
+   * `createAlertChannel` over their parts.
+   */
+  alertChannels: (name: string, config: IMonitorChannelConfig) => IAlertChannel | null;
   /**
    * Builds the mail transport of one email channel over the environment variable that channel names for its SMTP URL
    * (M17 design §5.5). Core binds `NodemailerMailTransport`; a runner with no raw TCP binds `RefusingMailTransport`.

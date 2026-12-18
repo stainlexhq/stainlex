@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { FailOnThreshold } from '@stainlex/diagnostics';
 import {
   AjvCompilingValidatorSource,
+  createAlertChannel,
   createMonitorModule,
   DenoScriptSandbox,
   GlobalMonotonicClock,
@@ -45,7 +46,8 @@ import { ToolchainService } from './services/toolchain.service.js';
  * @returns the pipeline field.
  * @remarks
  * Each port is bound to its adapter; the state and report stores route a `gs://` path to Cloud Storage and any other path to disk (M16 design §8). `monitorPartOverrides` is spread over the bound parts, so a spec's part wins; the Slack notifier
- * and the Runscope API client are built over the effective `httpRequester`, so an overriding requester reaches them.
+ * and the Runscope API client are built over the effective `httpRequester`, so an overriding requester reaches them; `alertChannels` builds each channel over the
+ * final parts, so an overriding Slack notifier reaches it.
  */
 export function createMonitorMethods(
   pipelineParts: IPipelineParts,
@@ -67,6 +69,7 @@ export function createMonitorMethods(
     monotonicClock,
     httpRequester,
     slackNotifier: new WebhookSlackNotifier(httpRequester),
+    alertChannels: (name, config) => createAlertChannel(name, config, parts),
     createMailTransport: (smtpUrlEnvName) =>
       new NodemailerMailTransport(smtpUrlEnvName, envService),
     stateStore: new RoutingMonitorStateStore(
