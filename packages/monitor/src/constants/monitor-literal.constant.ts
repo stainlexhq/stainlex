@@ -30,6 +30,12 @@ export const formBodyPattern = /^[\w.~%+[\]-]+=[^&]*(?:&[\w.~%+[\]-]+=[^&]*)*$/u
 export const formContentType = 'application/x-www-form-urlencoded';
 
 /**
+ * The one form a secret reference takes: exactly one `{{env.NAME}}`; group 1 is the variable name. A check's Slack
+ * webhook and every secret-bearing value of `monitors/config.yml` (M17 appendix §B) are written this way.
+ */
+export const envReferencePattern = /^\{\{env\.([A-Za-z_][A-Za-z0-9_]*)\}\}$/;
+
+/**
  * A value that is exactly one `{{name}}` or `{{env.NAME}}` template. The Runscope importer uses it to keep a templated
  * `equal_number` value as written, graded with changes; the runner gives it no special meaning.
  */

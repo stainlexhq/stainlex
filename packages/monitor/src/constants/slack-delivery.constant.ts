@@ -18,6 +18,3 @@ export const slackTooManyRequestsStatus = 429;
 
 /** How long one POST to a webhook may take, in milliseconds. */
 export const slackPostTimeoutMs = 10_000;
-
-/** The one form a webhook reference takes: exactly one `{{env.NAME}}`; group 1 is the variable name. */
-export const slackWebhookReferencePattern = /^\{\{env\.([A-Za-z_][A-Za-z0-9_]*)\}\}$/;
