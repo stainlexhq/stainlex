@@ -53,6 +53,11 @@ export const monitorCheckFileSchema: SchemaObject = {
     schedule: scheduleSchema,
     notify: { enum: Object.values(MonitorNotifyMode) },
     slack: slackSchema,
+    alerts: {
+      type: 'array',
+      uniqueItems: true,
+      items: { type: 'string', pattern: checkNamePattern },
+    },
     retries: { type: 'integer', minimum: 0, maximum: 3 },
     timeoutMs: timeoutMsSchema,
     variables: stringMapSchema,
