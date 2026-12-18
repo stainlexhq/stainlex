@@ -84,6 +84,7 @@ export const uncalledWorkspaceWatchAndConformanceMethods: Pick<
   monitor: {
     checkFileSchema: {},
     runReportSchema: {},
+    settingsFileSchema: {},
     run: failUncalled,
     runOnce: failUncalled,
     daemon: failUncalled,

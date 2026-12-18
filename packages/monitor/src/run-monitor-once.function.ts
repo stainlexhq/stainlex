@@ -13,7 +13,9 @@ import type { IMonitorRunReport } from './interfaces/i-monitor-run-report.js';
 import type { IMonitorRunnerParts } from './interfaces/i-monitor-runner-parts.js';
 import { createMonitorRunner } from './monitor-run.wiring.js';
 import { CheckFileDiagnosticService } from './services/check-file-diagnostic.service.js';
+import { requireMonitorLocation } from './services/monitor-location.function.js';
 import { RunReportService } from './services/run-report.service.js';
+import { createRunId } from './services/run-id.function.js';
 import { toRunReportName } from './services/run-report-name.function.js';
 
 /**
@@ -28,6 +30,7 @@ import { toRunReportName } from './services/run-report-name.function.js';
  * @remarks
  * A `giveBack` that fails is ignored, so it never replaces the run's error or discards a finished report.
  *
+ * @throws MonitorLocationInvalidException when the request's location is outside the pattern; nothing has run then.
  * @throws what the run throws (`MonitorCheckUnknownException` aside, which `names: []` rules out); the lease is given
  *   back first.
  */
@@ -38,9 +41,10 @@ export async function runMonitorOnce(
 ): Promise<IMonitorRunReport> {
   const startedAt = parts.clock.now();
   const draw = (): string => Math.floor(parts.random.nextFloat() * 2 ** 32).toString(16);
+  requireMonitorLocation(request.location);
   const holder = `${request.runnerLabel}-${draw()}${draw()}`;
   if (!(await parts.runLease.take(holder, startedAt))) {
-    return buildLeaseHeldReport(request, startedAt);
+    return buildLeaseHeldReport(request, startedAt, createRunId(startedAt, parts.random));
   }
   try {
     const { reportDirectory } = request;
@@ -49,6 +53,7 @@ export async function runMonitorOnce(
         checkDirectory: request.checkDirectory,
         statePath: request.statePath,
         environmentName: request.environmentName,
+        location: request.location,
         label: request.label,
         runnerIntervalMs: serverlessRunnerIntervalMs,
         isNotifying: true,
@@ -78,8 +83,14 @@ export async function runMonitorOnce(
 }
 
 /** The report of a run another run's lease kept from starting: no results, and the one Warning naming the lease. */
-function buildLeaseHeldReport(request: IMonitorRunOnceRequest, startedAt: Date): IMonitorRunReport {
+function buildLeaseHeldReport(
+  request: IMonitorRunOnceRequest,
+  startedAt: Date,
+  runId: string,
+): IMonitorRunReport {
   return new RunReportService().buildReport({
+    runId,
+    location: request.location,
     label: request.label ?? defaultRunLabel,
     startedAt,
     finishedAt: startedAt,

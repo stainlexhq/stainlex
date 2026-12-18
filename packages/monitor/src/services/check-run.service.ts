@@ -27,6 +27,7 @@ import type { IStepContext } from '../interfaces/i-step-context.js';
 import type { IStepExecution } from '../interfaces/i-step-execution.js';
 import type { IVariableScope } from '../interfaces/i-variable-scope.js';
 import type { ITimer } from '../ports/timer.port.js';
+import { ConditionEvaluatorService } from './condition-evaluator.service.js';
 import { DurationParserService } from './duration-parser.service.js';
 import { TemplateResolverService } from './template-resolver.service.js';
 import type { StepExecutorService } from './step-executor.service.js';
@@ -48,6 +49,8 @@ export class CheckRunService {
   private readonly durations = new DurationParserService();
 
   private readonly templates = new TemplateResolverService();
+
+  private readonly conditions = new ConditionEvaluatorService();
 
   constructor(
     private readonly executor: StepExecutorService,
@@ -127,7 +130,10 @@ export class CheckRunService {
     );
   }
 
-  /** Runs every step of one attempt from fresh variables; the first failure leaves the rest `notRun`. */
+  /**
+   * Runs every step of one attempt from fresh variables; the first failure leaves the rest `notRun`. A condition block
+   * is decided anew in each attempt, and its steps are `skipped` when it did not hold.
+   */
   private async runAttempt(
     check: ILoadedCheck,
     context: ICheckRunContext,
@@ -138,24 +144,27 @@ export class CheckRunService {
     const attempt: ICheckAttempt = { steps: [], diagnostics: [] };
     let extracted: Readonly<Record<string, string>> = {};
     for (const step of check.steps) {
-      if (this.isPassing(attempt)) {
-        const execution = await this.runStep(
-          step,
-          {
-            ...stepContext,
-            defaultHeaders: this.buildIdentifyingHeaders(check, step, plan.attempt),
-            scope: { ...stepContext.scope, extracted },
-          },
-          plan.deadlineMs,
-          signal,
-        );
-        const set = this.setUseVariables(step, execution, { ...stepContext.scope, extracted });
-        extracted = { ...extracted, ...execution.extracted, ...set.extracted };
-        attempt.steps.push(set.result);
-        attempt.diagnostics.push(...execution.diagnostics);
-      } else {
+      if (!this.isPassing(attempt)) {
         attempt.steps.push(this.toStepResult(step, MonitorStepStatus.notRun));
+        continue;
       }
+      const scope = { ...stepContext.scope, extracted };
+      const execution = this.isGuardUnmet(step, attempt)
+        ? this.toSkippedExecution(step)
+        : await this.runStep(
+            step,
+            {
+              ...stepContext,
+              defaultHeaders: this.buildIdentifyingHeaders(check, step, plan.attempt),
+              scope,
+            },
+            plan.deadlineMs,
+            signal,
+          );
+      const set = this.setUseVariables(step, execution, scope);
+      extracted = { ...extracted, ...execution.extracted, ...set.extracted };
+      attempt.steps.push(set.result);
+      attempt.diagnostics.push(...execution.diagnostics);
     }
     return attempt;
   }
@@ -181,7 +190,7 @@ export class CheckRunService {
       await this.timer.wait(remainingMs, signal);
       return this.toCheckTimeoutExecution(step);
     }
-    const execution = await this.executor.execute(
+    const execution = await this.executeStep(
       { ...step, timeoutMs: Math.min(step.timeoutMs, remainingMs) },
       stepContext,
       signal,
@@ -193,9 +202,24 @@ export class CheckRunService {
   }
 
   /**
-   * After the last step a `use` expanded to passes, resolves that `use` step's `variables` (innermost `use` first)
-   * against the variables so far, this step's extractions included; a name with no value fails the step as
-   * `unresolvedVariable`.
+   * Hands a step to the executor, or decides a condition block's own step here: it sends nothing (M17 design 2 §8.3).
+   */
+  private executeStep(
+    step: ILoadedStep,
+    stepContext: IStepContext,
+    signal: AbortSignal,
+  ): Promise<IStepExecution> {
+    const condition = step.config.if;
+    return condition === undefined
+      ? this.executor.execute(step, stepContext, signal)
+      : Promise.resolve(this.conditions.evaluate(step, condition, stepContext));
+  }
+
+  /**
+   * After the last step a `use` expanded to passes, or is skipped because the used check ends in a condition block
+   * that did not hold (M17; a use inside that block never ran, so its own `variables` are left unset), resolves that
+   * `use` step's `variables` (innermost `use` first) against the variables so far, this step's extractions included;
+   * a name with no value fails the step as `unresolvedVariable`.
    *
    * @param step - the step that ran.
    * @param execution - what it gave.
@@ -208,10 +232,7 @@ export class CheckRunService {
     scope: IVariableScope,
   ): Pick<IStepExecution, 'result' | 'extracted'> {
     let extracted = { ...execution.extracted };
-    if (step.useVariables === undefined || execution.result.status !== MonitorStepStatus.passed) {
-      return { result: execution.result, extracted };
-    }
-    for (const variables of step.useVariables) {
+    for (const variables of this.listRanUseVariables(step, execution.result.status)) {
       for (const [name, template] of Object.entries(variables)) {
         const resolved = this.templates.resolve(template, {
           ...scope,
@@ -229,6 +250,34 @@ export class CheckRunService {
       }
     }
     return { result: execution.result, extracted };
+  }
+
+  /**
+   * Whether the step sits in a condition block whose `if` did not hold in this attempt (M17 design 2 §8.3): the
+   * block's own step ran just before, so its result holds the outcome. Such a step is `skipped`, never failed.
+   */
+  private isGuardUnmet(step: ILoadedStep, attempt: ICheckAttempt): boolean {
+    const blockIndex = step.guard?.blockIndex;
+    return (
+      blockIndex !== undefined &&
+      attempt.steps.find(({ index }) => index === blockIndex)?.condition?.isMet === false
+    );
+  }
+
+  /**
+   * The `variables` of the uses that ran, innermost first: every one after a passed step; after a step skipped by a
+   * condition block, only those of the uses around that block, since a use inside it never ran (M17); none after a
+   * failure.
+   */
+  private listRanUseVariables(
+    step: ILoadedStep,
+    status: MonitorStepStatus,
+  ): ReadonlyArray<Readonly<Record<string, string>>> {
+    const useVariables = step.useVariables ?? [];
+    if (status === MonitorStepStatus.skipped) {
+      return useVariables.slice(step.useVariablesInBlock ?? 0);
+    }
+    return status === MonitorStepStatus.passed ? useVariables : [];
   }
 
   /** Whether no step of the attempt so far has failed. */
@@ -278,6 +327,16 @@ export class CheckRunService {
       apiModel: context.apiModel,
       validatorSource: context.validatorSource,
       schemaCache: context.schemaCache,
+    };
+  }
+
+  /** A step of a condition block that did not hold: `skipped`, never sent (M17 design 2 §8.3). */
+  private toSkippedExecution(step: ILoadedStep): IStepExecution {
+    return {
+      result: this.toStepResult(step, MonitorStepStatus.skipped),
+      extracted: {},
+      diagnostics: [],
+      exchange: null,
     };
   }
 

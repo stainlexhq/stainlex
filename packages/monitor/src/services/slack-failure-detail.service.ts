@@ -6,6 +6,7 @@ import type { IRedactionSet } from '../interfaces/i-redaction-set.js';
 import type { IMonitorAssertionResult } from '../interfaces/i-monitor-assertion-result.js';
 import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.js';
 import type { IMonitorStepResult } from '../interfaces/i-monitor-step-result.js';
+import { describeSkippedBlocks } from './condition-skip-text.function.js';
 import { SlackTextService } from './slack-text.service.js';
 
 const codeFence = '```';
@@ -27,7 +28,7 @@ export class SlackFailureDetailService {
    * @param check - the failed or skipped check.
    * @param set - the secrets to remove; every value from the check or the server is redacted, then escaped for Slack.
    * @returns LF-separated mrkdwn: the headline, one `•` line per failed assertion (at most 5) or the failure, the
-   *   response line and the excerpt in a code block.
+   *   response line and the excerpt in a code block, then one `•` line per condition block that did not hold (M17).
    */
   render(check: IMonitorCheckResult, set: IRedactionSet): string {
     const name = this.text.escape(check.name);
@@ -39,7 +40,8 @@ export class SlackFailureDetailService {
     }
     const label = this.text.sanitize(step.label, set);
     const headline = `*${name}* failed at step ${step.index} of ${check.steps.length}: ${label} (attempt ${check.attempts} of ${check.maxAttempts})`;
-    return [headline, ...this.listEvidence(step, set)].join('\n');
+    const skippedBlocks = describeSkippedBlocks(check.steps).map((line) => `• ${line}`);
+    return [headline, ...this.listEvidence(step, set), ...skippedBlocks].join('\n');
   }
 
   /** The bullet lines, the response line and the excerpt block of a failed step. */

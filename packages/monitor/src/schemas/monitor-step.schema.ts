@@ -1,6 +1,14 @@
 import type { SchemaObject } from 'ajv';
 
-import { monitorAssertionSchema } from './monitor-assertion.schema.js';
+import { maxCheckSteps } from '../constants/monitor-defaults.constant.js';
+import { ComparisonOperator } from '../enums/comparison-operator.enum.js';
+import {
+  forbid,
+  monitorAssertionSchema,
+  operatorIn,
+  valuedOperators,
+  valuelessOperators,
+} from './monitor-assertion.schema.js';
 import { monitorExtractionSchema } from './monitor-extraction.schema.js';
 
 /** A map of strings, as headers, query and form bodies are. */
@@ -79,34 +87,88 @@ const monitorRequestSchema: SchemaObject = {
 /** The keys a `use` step may carry: it runs another check's steps, so it asserts, extracts and scripts nothing. */
 const useStepKeys: readonly string[] = ['use', 'variables', 'name', 'note'];
 
+/** The keys a condition block may carry (M17 appendix §A.5): its steps hold the requests. */
+const blockStepKeys: readonly string[] = ['if', 'steps', 'name', 'note'];
+
+/** The step kinds a block may hold: every kind but another `if` (M17 design 2 §8.3, Runscope's rule). */
+const innerStepKinds: readonly string[] = ['request', 'call', 'pause', 'use'];
+
 /**
- * The schema of one step (appendix A.2): exactly one of `request`, `call`, `pause` and `use`. `pause` is 1s to 180s.
- * `use` names another check whose steps run in its place (2026-12-12); it takes only `variables`, `name` and `note`,
- * and `variables` is refused on any other step (`dependencies`, draft-07's form of `dependentRequired`).
+ * The `if` of a condition block (M17 appendix §A.5): `left` and `is`, and `right` absent exactly for the operators
+ * an assertion takes no `value` for.
  */
-export const monitorStepSchema: SchemaObject = {
+const monitorConditionSchema: SchemaObject = {
   type: 'object',
   additionalProperties: false,
+  required: ['left', 'is'],
   properties: {
-    name: { type: 'string' },
-    note: { type: 'string' },
-    request: monitorRequestSchema,
-    call: { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$' },
-    with: { type: 'object' },
-    pause: { type: 'string', pattern: '^(?:[1-9]\\d?|1[0-7]\\d|180)s$' },
-    use: { type: 'string', pattern: checkNamePattern },
-    variables: stringMapSchema,
-    timeoutMs: timeoutMsSchema,
-    assert: { type: 'array', items: monitorAssertionSchema },
-    extract: { type: 'array', items: monitorExtractionSchema },
-    scripts: {
-      type: 'object',
-      additionalProperties: false,
-      properties: { before: { type: 'string' }, after: { type: 'string' } },
-    },
+    left: { type: 'string' },
+    is: { enum: Object.values(ComparisonOperator) },
+    right: { type: ['string', 'number', 'boolean', 'null'] },
   },
-  oneOf: exactlyOneOf(['request', 'call', 'pause', 'use']),
+  allOf: [
+    { if: operatorIn(valuelessOperators), then: forbid(['right']) },
+    { if: operatorIn(valuedOperators), then: { type: 'object', required: ['right'] } },
+  ],
+};
+
+/** The properties every step kind but the block shares. */
+const stepProperties: Record<string, SchemaObject> = {
+  name: { type: 'string' },
+  note: { type: 'string' },
+  request: monitorRequestSchema,
+  call: { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$' },
+  with: { type: 'object' },
+  pause: { type: 'string', pattern: '^(?:[1-9]\\d?|1[0-7]\\d|180)s$' },
+  use: { type: 'string', pattern: checkNamePattern },
+  variables: stringMapSchema,
+  timeoutMs: timeoutMsSchema,
+  assert: { type: 'array', items: monitorAssertionSchema },
+  extract: { type: 'array', items: monitorExtractionSchema },
+  scripts: {
+    type: 'object',
+    additionalProperties: false,
+    properties: { before: { type: 'string' }, after: { type: 'string' } },
+  },
+};
+
+/** A step of one of the given kinds, with the rules of a `use` step. */
+const stepOfKinds = (
+  properties: Record<string, SchemaObject>,
+  kinds: readonly string[],
+): SchemaObject => ({
+  type: 'object',
+  additionalProperties: false,
+  properties,
+  oneOf: exactlyOneOf(kinds),
   if: { required: ['use'] },
   then: { propertyNames: { enum: useStepKeys } },
   dependencies: { variables: ['use'] },
+});
+
+/** A step inside a condition block: any kind but `if`, which its `additionalProperties` refuses. */
+const innerStepSchema: SchemaObject = stepOfKinds(stepProperties, innerStepKinds);
+
+/**
+ * The schema of one step (appendix A.2): exactly one of `request`, `call`, `pause`, `use` and `if`. `pause` is 1s to
+ * 180s. `use` names another check whose steps run in its place (2026-12-12); it takes only `variables`, `name` and
+ * `note`, and `variables` is refused on any other step (`dependencies`, draft-07's form of `dependentRequired`). `if`
+ * is a condition block (M17 appendix §A.5): it takes only `steps` (1 to 100, no `if` among them), `name` and `note`.
+ */
+export const monitorStepSchema: SchemaObject = {
+  ...stepOfKinds(
+    {
+      ...stepProperties,
+      if: monitorConditionSchema,
+      steps: { type: 'array', minItems: 1, maxItems: maxCheckSteps, items: innerStepSchema },
+    },
+    [...innerStepKinds, 'if'],
+  ),
+  allOf: [
+    {
+      if: { required: ['if'] },
+      then: { required: ['steps'], propertyNames: { enum: blockStepKeys } },
+    },
+  ],
+  dependencies: { variables: ['use'], steps: ['if'] },
 };

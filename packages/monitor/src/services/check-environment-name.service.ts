@@ -51,9 +51,10 @@ export class CheckEnvironmentNameService {
     return [...new Set(names)].sort();
   }
 
-  /** Every text of one step that can hold a template. */
+  /** Every text of one step that can hold a template, a condition block's `if` and steps included. */
   private listStepTexts(step: IMonitorStepConfig): string[] {
     return [
+      ...this.listBlockTexts(step),
       ...(step.request === undefined ? [] : this.listRequestTexts(step.request)),
       ...this.listJsonTexts(step.with),
       ...(step.assert ?? [])
@@ -62,6 +63,18 @@ export class CheckEnvironmentNameService {
       ...this.listMapValues(step.variables),
       step.scripts?.before ?? '',
       step.scripts?.after ?? '',
+    ];
+  }
+
+  /** A condition block's `left`, a string `right` and every text of its steps; empty for any other step. */
+  private listBlockTexts(step: IMonitorStepConfig): string[] {
+    if (step.if === undefined) {
+      return [];
+    }
+    return [
+      step.if.left,
+      ...[step.if.right].filter((right) => typeof right === 'string'),
+      ...(step.steps ?? []).flatMap((inner) => this.listStepTexts(inner)),
     ];
   }
 

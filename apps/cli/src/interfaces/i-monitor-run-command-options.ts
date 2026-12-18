@@ -10,6 +10,8 @@ export interface IMonitorRunCommandOptions {
   due: boolean;
   /** `--environment <name>`: the environment to run in; absent for each check's own. */
   environment?: string;
+  /** `--location <id>`: where the run reports it ran; absent for `STAINLEX_MONITOR_LOCATION`, else `default`. */
+  location?: string;
   /** `--label <text>`: the label the report and the Slack header carry; absent for the default. */
   label?: string;
   /** `--runner-interval <d>`: the CI runner's interval in milliseconds, already parsed; absent when there is none. */
