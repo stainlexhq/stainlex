@@ -217,9 +217,9 @@ export class CheckRunService {
 
   /**
    * After the last step a `use` expanded to passes, or is skipped because the used check ends in a condition block
-   * that did not hold (M17; a use inside that block never ran, so its own `variables` are left unset), resolves that `use` step's `variables` (innermost `use` first)
-   * against the variables so far, this step's extractions included; a name with no value fails the step as
-   * `unresolvedVariable`.
+   * that did not hold (M17; a use inside that block never ran, so its own `variables` are left unset), resolves that
+   * `use` step's `variables` (innermost `use` first) against the variables so far, this step's extractions included;
+   * a name with no value fails the step as `unresolvedVariable`.
    *
    * @param step - the step that ran.
    * @param execution - what it gave.
