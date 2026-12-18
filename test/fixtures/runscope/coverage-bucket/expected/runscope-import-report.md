@@ -6,7 +6,7 @@ Imported 2026-12-11 by stainlex __STAINLEX_VERSION__ from coverage-bucket/tests.
 |---|---|---|---|---|---|
 | assertions-and-extractions | 3 | 2 | 0 | 1 | 66.7% |
 | auth-body-flags | 10 | 5 | 1 | 4 | 50.0% |
-| every-step-type | 9 | 2 | 0 | 7 | 22.2% |
+| every-step-type | 9 | 3 | 0 | 6 | 33.3% |
 
 ## Converted
 
@@ -114,12 +114,22 @@ Imported 2026-12-11 by stainlex __STAINLEX_VERSION__ from coverage-bucket/tests.
 - `assertions-and-extractions` step 1: The url is kept. — `/steps/1/url`
 - `auth-body-flags` step 1: The url is kept. — `/steps/1/url`
 - `assertions-and-extractions` step 2: "equal" is equals. — `/steps/2/assertions/0/comparison`
+- `every-step-type` step 2: "equal" is equals. — `/steps/2/comparison`
 - `assertions-and-extractions` step 2: The method is GET. — `/steps/2/method`
 - `auth-body-flags` step 2: The method is GET. — `/steps/2/method`
 - `assertions-and-extractions` step 2: The note is kept as the step note. — `/steps/2/note`
 - `auth-body-flags` step 2: The note is kept as the step note. — `/steps/2/note`
+- `every-step-type` step 2: The note is kept as the step note. — `/steps/2/note`
 - `assertions-and-extractions` step 2: A request step is a request step. — `/steps/2/step_type`
 - `auth-body-flags` step 2: A request step is a request step. — `/steps/2/step_type`
+- `every-step-type` step 2: A condition step is a condition block: its steps run only when the comparison holds. — `/steps/2/step_type`
+- `every-step-type` step 2: "equal" is equals. — `/steps/2/steps/0/assertions/0/comparison`
+- `every-step-type` step 2: "response_status" is status. — `/steps/2/steps/0/assertions/0/source`
+- `every-step-type` step 2: The value "200" is written as the number 200. — `/steps/2/steps/0/assertions/0/value`
+- `every-step-type` step 2: The method is GET. — `/steps/2/steps/0/method`
+- `every-step-type` step 2: A request step is a request step. — `/steps/2/steps/0/step_type`
+- `every-step-type` step 2: The url is kept. — `/steps/2/steps/0/url`
+- `every-step-type` step 2: The pause is written as 2s, the same wait. Runscope's limit is 1 to 180 s in the guide and 1 to 120 s in the API reference; stainlex accepts 1 to 180 s. — `/steps/2/steps/1/duration`
 - `assertions-and-extractions` step 2: The url is kept. — `/steps/2/url`
 - `auth-body-flags` step 2: The url is kept. — `/steps/2/url`
 - `auth-body-flags` step 3: The method is GET. — `/steps/3/method`
@@ -239,7 +249,6 @@ Imported 2026-12-11 by stainlex __STAINLEX_VERSION__ from coverage-bucket/tests.
 - `/steps/1/auth` (`auth-body-flags` step 1): OAuth 1.0 is not supported. The auth type "oauth1" is UNCONFIRMED (auth.type:oauth1). Credentials are never copied. Sign the requests another way, or keep the test in Runscope.
 - `/steps/2/assertions/0/source` (`assertions-and-extractions` step 2): An XML body source has no stainlex equivalent. Assert on the body by hand, for example in a script.
 - `/steps/2/auth` (`auth-body-flags` step 2): OAuth 2.0 is reported in phase 1. The auth type "oauth2" is UNCONFIRMED (auth.type:oauth2). Credentials are never copied. Fetch the token in an earlier request step, extract it, and send it as an Authorization header.
-- `/steps/2/step_type` (`every-step-type` step 2): A condition step has no equivalent in phase 1. Rebuild the step by hand, or run it in Runscope until it has an equivalent.
 - `/steps/3/auth` (`auth-body-flags` step 3): Client certificates are not supported in phase 1. The auth type "client_certificate" is UNCONFIRMED (auth.type:client_certificate). Credentials are never copied. Keep the test in Runscope until stainlex supports client certificates.
 - `/steps/3/test_uuid` (`every-step-type` step 3): The subtest names no test (no test_uuid). Add a use step naming the check it should run, by hand.
 - `/steps/4/request/headers/Authorization` (`auth-body-flags` step 4): A secret-shaped value moved to {{env.RUNSCOPE_AUTHORIZATION}}. Set the environment variable RUNSCOPE_AUTHORIZATION where the check runs.

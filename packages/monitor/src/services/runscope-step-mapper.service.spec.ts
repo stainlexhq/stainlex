@@ -40,7 +40,7 @@ describe('RunscopeStepMapperService, step types (mapping page section 1)', () =>
     expect(map({ step_type: 'pause', duration: 0 }).value).toBeNull();
   });
 
-  it.each(['condition', 'ghost'])(
+  it.each(['ghost', 'ghost-inspector'])(
     'reports step_type %s as manual and writes nothing',
     (stepType) => {
       const mapped = map({ step_type: stepType });
@@ -50,6 +50,11 @@ describe('RunscopeStepMapperService, step types (mapping page section 1)', () =>
       expect(mapped.items[0]?.sourcePath).toBe('/steps/0/step_type');
     },
   );
+
+  it('maps ghost-inspector as a Ghost Inspector step', () => {
+    const mapped = map({ step_type: 'ghost-inspector' });
+    expect(mapped.items[0]?.reason).toBe('A ghost-inspector step has no equivalent in phase 1.');
+  });
 
   it('reports a subtest with no target test as manual and writes nothing', () => {
     const mapped = map({ step_type: 'subtest' });
@@ -266,5 +271,81 @@ describe('RunscopeStepMapperService, request fields (mapping page section 1)', (
     expect(
       mapped.items.find((item) => item.sourcePath === '/steps/0/assertions/1/source')?.conversion,
     ).toBe(ImportConversion.manual);
+  });
+});
+
+describe('RunscopeStepMapperService, condition steps (M17 design 2 section 8.4)', () => {
+  const condition: IRunscopeStep = {
+    step_type: 'condition',
+    note: 'only for the test user',
+    left_value: '{{userId}}',
+    comparison: 'equal',
+    right_value: '12345',
+    steps: [request, { step_type: 'pause', duration: 2 }],
+  };
+
+  it('converts a condition with a confirmed comparison as exact', () => {
+    const mapped = map(condition);
+    expect(mapped.value).toEqual({
+      note: 'only for the test user',
+      if: { left: '{{userId}}', is: 'equals', right: '12345' },
+      steps: [{ request: { method: 'GET', url: '{{baseUrl}}/health' } }, { pause: '2s' }],
+    });
+    expect(conversions(condition).every((kind) => kind === ImportConversion.exact)).toBe(true);
+    expect(mapped.items.map((item) => item.sourcePath)).toContain('/steps/0/steps/1/duration');
+  });
+
+  it('marks the comparison name UNCONFIRMED when it is not confirmed', () => {
+    const mapped = map({ ...condition, comparison: 'is_greater_than', right_value: '3' });
+    expect(mapped.value?.if).toEqual({ left: '{{userId}}', is: 'greaterThan', right: '3' });
+    const item = mapped.items.find((entry) => entry.sourcePath === '/steps/0/comparison');
+    expect(item?.conversion).toBe(ImportConversion.withChanges);
+    expect(item?.reason).toContain('UNCONFIRMED (assertion.comparison:is_greater_than)');
+    expect(item?.action).toBe(runscopeConfirmNameAction);
+  });
+
+  it('drops the right value of an operator that takes none', () => {
+    const mapped = map({ ...condition, comparison: 'not_empty' });
+    expect(mapped.value?.if).toEqual({ left: '{{userId}}', is: 'notEmpty' });
+    expect(
+      mapped.items.find((entry) => entry.sourcePath === '/steps/0/right_value')?.conversion,
+    ).toBe(ImportConversion.withChanges);
+  });
+
+  it.each([
+    ['an unknown comparison', { comparison: 'matches_regex' }],
+    ['no comparison', { comparison: undefined }],
+    ['no left_value', { left_value: undefined }],
+    ['no right_value', { right_value: undefined }],
+    ['no steps', { steps: undefined }],
+  ])('reports %s as manual and writes nothing', (_label, change) => {
+    const mapped = map({ ...condition, ...change });
+    expect(mapped.value).toBeNull();
+    expect(conversions({ ...condition, ...change })).toContain(ImportConversion.manual);
+  });
+
+  it('leaves out an embedded step that cannot convert and a condition inside the condition', () => {
+    const mapped = map({
+      ...condition,
+      steps: [{ step_type: 'curl' }, condition, request],
+    });
+    expect(mapped.value?.steps).toEqual([
+      { request: { method: 'GET', url: '{{baseUrl}}/health' } },
+    ]);
+    const manual = mapped.items.filter((item) => item.conversion === ImportConversion.manual);
+    expect(manual.map((item) => item.sourcePath)).toEqual([
+      '/steps/0/steps/0/step_type',
+      '/steps/0/steps/1/step_type',
+    ]);
+  });
+
+  it('reports the scripts of an embedded step as manual', () => {
+    const mapped = map({ ...condition, steps: [{ ...request, scripts: ['log(1)'] }] });
+    expect(
+      mapped.items.some(
+        (item) =>
+          item.sourcePath === '/steps/0/steps/0' && item.conversion === ImportConversion.manual,
+      ),
+    ).toBe(true);
   });
 });

@@ -26,3 +26,17 @@ steps:
         log("post");
   - note: pause step
     pause: 5s
+  - note: condition step
+    if:
+      left: "{{userId}}"
+      is: equals
+      right: "12345"
+    steps:
+      - request:
+          method: GET
+          url: "{{baseUrl}}/users/{{userId}}"
+        assert:
+          - source: status
+            is: equals
+            value: 200
+      - pause: 2s
