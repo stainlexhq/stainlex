@@ -131,7 +131,7 @@ export class EnvService {
   }
 
   /**
-   * Reads the SMTP URL an email channel names (`smtp: "{{env.NAME}}"`, M17 design ง5.5).
+   * Reads the SMTP URL an email channel names (`smtp: "{{env.NAME}}"`, M17 design ยง5.5).
    *
    * @param variableName - the environment variable the channel names.
    * @returns the variable's value, which carries credentials and is never logged or reported, or `null` when it is

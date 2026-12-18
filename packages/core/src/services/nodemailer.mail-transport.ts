@@ -1,5 +1,5 @@
 import type { IMailMessage, IMailSendOutcome, IMailTransport } from '@stainlex/monitor';
-import { createTransport } from 'nodemailer';
+import { createTransport, type SMTPTransportOptions } from 'nodemailer';
 
 import type { EnvService } from './env.service.js';
 
@@ -41,13 +41,15 @@ export class NodemailerMailTransport implements IMailTransport {
         reason: `the environment variable ${this.smtpUrlEnvName} is not set`,
       };
     }
-    const transport = createTransport({
-      url: smtpUrl,
-      requireTLS: true,
-      connectionTimeout: smtpTimeoutMs,
-      greetingTimeout: smtpTimeoutMs,
-      socketTimeout: smtpTimeoutMs,
-    });
+    const options = this.buildTransportOptions(smtpUrl);
+    if (options === null) {
+      return {
+        isDelivered: false,
+        replyCode: null,
+        reason: `the environment variable ${this.smtpUrlEnvName} is not a plain smtp:// or smtps:// URL without a query string`,
+      };
+    }
+    const transport = createTransport(options);
     try {
       await transport.sendMail({
         from: message.from,
@@ -86,15 +88,63 @@ export class NodemailerMailTransport implements IMailTransport {
   }
 
   /**
+   * Builds the transport options from the URL's parts, so nothing in the URL can weaken TLS, the timeouts or logging.
+   *
+   * @param smtpUrl - the resolved URL.
+   * @returns the options, with `requireTLS`, the timeouts and `logger`/`debug` off applied last; `null` when the URL
+   *   does not parse, is not `smtp:` or `smtps:`, or carries a query string (nodemailer turns query keys into options).
+   */
+  private buildTransportOptions(smtpUrl: string): SMTPTransportOptions | null {
+    if (!URL.canParse(smtpUrl)) {
+      return null;
+    }
+    const url = new URL(smtpUrl);
+    const isSecure = url.protocol === 'smtps:';
+    if ((!isSecure && url.protocol !== 'smtp:') || url.search !== '') {
+      return null;
+    }
+    return {
+      host: url.hostname.replace(/^\[|\]$/g, ''),
+      port: url.port === '' ? (isSecure ? 465 : 587) : Number(url.port),
+      secure: isSecure,
+      ...(url.username === ''
+        ? {}
+        : { auth: { user: this.decodeOrRaw(url.username), pass: this.decodeOrRaw(url.password) } }),
+      requireTLS: true,
+      connectionTimeout: smtpTimeoutMs,
+      greetingTimeout: smtpTimeoutMs,
+      socketTimeout: smtpTimeoutMs,
+      logger: false,
+      debug: false,
+    };
+  }
+
+  /**
+   * Percent-decodes a URL component, keeping it as written when it is not valid percent-encoding (a raw `%`).
+   *
+   * @param component - the username or password as the URL parser returns it.
+   * @returns the decoded value, or `component` itself when decoding fails.
+   */
+  private decodeOrRaw(component: string): string {
+    try {
+      return decodeURIComponent(component);
+    } catch {
+      return component;
+    }
+  }
+
+  /**
    * Removes the SMTP URL and its password from a failure message.
    *
    * @param text - the failure message.
    * @param smtpUrl - the resolved URL.
-   * @returns the text with each occurrence of the URL and of its password replaced.
+   * @returns the text with each occurrence of the URL and of its password (as written and decoded) replaced.
    */
   private redactCredentials(text: string, smtpUrl: string): string {
-    const password = URL.canParse(smtpUrl) ? decodeURIComponent(new URL(smtpUrl).password) : '';
-    const withoutUrl = text.replaceAll(smtpUrl, '[smtp url]');
-    return password === '' ? withoutUrl : withoutUrl.replaceAll(password, '[redacted]');
+    const rawPassword = URL.canParse(smtpUrl) ? new URL(smtpUrl).password : '';
+    const secrets = [smtpUrl, rawPassword, this.decodeOrRaw(rawPassword)].filter(
+      (secret) => secret !== '',
+    );
+    return secrets.reduce((redacted, secret) => redacted.replaceAll(secret, '[redacted]'), text);
   }
 }

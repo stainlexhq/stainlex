@@ -34,7 +34,7 @@ export interface IMonitorModuleParts {
   slackNotifier: ISlackNotifier;
   /**
    * Builds the mail transport of one email channel over the environment variable that channel names for its SMTP URL
-   * (M17 design ง5.5). Core binds `NodemailerMailTransport`; a runner with no raw TCP binds `RefusingMailTransport`.
+   * (M17 design ยง5.5). Core binds `NodemailerMailTransport`; a runner with no raw TCP binds `RefusingMailTransport`.
    */
   createMailTransport: (smtpUrlEnvName: string) => IMailTransport;
   /** Reads and writes the state file. */

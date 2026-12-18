@@ -92,16 +92,40 @@ describe('NodemailerMailTransport', () => {
   });
 
   it('never prints the SMTP URL', async () => {
-    const fake = await startSmtpFake('554 refused');
+    const fake = await startSmtpFake(`554 denied for relay-user with ${smtpPassword}`);
     const printed = [
       vi.spyOn(console, 'log'),
       vi.spyOn(console, 'error'),
       vi.spyOn(console, 'warn'),
     ];
     const outcome = await transportTo(fake.port).send(message);
+    expect(outcome.replyCode).toBe(554);
     const everything = JSON.stringify([outcome, ...printed.map((spy) => spy.mock.calls)]);
     expect(everything).not.toContain(smtpPassword);
-    expect(everything).not.toContain('relay-user');
+  });
+
+  it('keeps requireTLS and refuses a URL whose query string tries to switch it off', async () => {
+    const fake = await startSmtpFake('220 fake ESMTP');
+    vi.stubEnv(
+      smtpUrlEnvName,
+      `smtp://relay-user:${smtpPassword}@127.0.0.1:${fake.port}?requireTLS=false&socketTimeout=0&tls.rejectUnauthorized=false&logger=true`,
+    );
+    const outcome = await new NodemailerMailTransport(smtpUrlEnvName, new EnvService()).send(
+      message,
+    );
+    expect(outcome.isDelivered).toBe(false);
+    expect(outcome.reason).toContain(smtpUrlEnvName);
+    expect(outcome.reason).not.toContain(smtpPassword);
+    expect(fake.received).toEqual([]);
+  });
+
+  it('returns an outcome, never a rejection, for a password with a raw percent sign', async () => {
+    const fake = await startSmtpFake('554 refused');
+    vi.stubEnv(smtpUrlEnvName, `smtp://relay-user:p%zz-${smtpPassword}@127.0.0.1:${fake.port}`);
+    const outcome = await new NodemailerMailTransport(smtpUrlEnvName, new EnvService()).send(
+      message,
+    );
+    expect(outcome).toMatchObject({ isDelivered: false, replyCode: 554 });
   });
 
   it('refuses a relay that offers no STARTTLS and sends nothing in clear', async () => {
