@@ -3,6 +3,9 @@ import type { IS3Location } from '../interfaces/i-s3-location.js';
 import type { IS3ObjectClient } from '../interfaces/i-s3-object-client.js';
 import { ObjectRunHistoryStore } from './object.run-history-store.js';
 
+/** The most deletes in flight at once, so a first prune after a long gap cannot flood the Lambda's connections. */
+const deleteBatchSize = 20;
+
 /** The media type of every history object. */
 const jsonContentType = 'application/json';
 
@@ -60,6 +63,12 @@ export class S3RunHistoryStore extends ObjectRunHistoryStore {
 
   /** @inheritdoc */
   protected async deleteObjects(keys: string[]): Promise<void> {
-    await Promise.all(keys.map((key) => this.client.deleteObject(this.location.bucket, key)));
+    for (let start = 0; start < keys.length; start += deleteBatchSize) {
+      await Promise.all(
+        keys
+          .slice(start, start + deleteBatchSize)
+          .map((key) => this.client.deleteObject(this.location.bucket, key)),
+      );
+    }
   }
 }

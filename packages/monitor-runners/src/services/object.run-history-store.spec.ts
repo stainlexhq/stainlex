@@ -62,6 +62,7 @@ interface IRig {
   keys(): string[];
   put(key: string, text: string): Promise<void>;
   text(key: string): string | undefined;
+  breakStore(): void;
 }
 
 function s3Rig(): IRig {
@@ -71,6 +72,9 @@ function s3Rig(): IRig {
     keys: () => [...client.objects.keys()].map((key) => key.slice('hist/'.length)),
     put: (key, text) => client.putObject('hist', key, text, 'application/json'),
     text: (key) => client.objects.get(`hist/${key}`),
+    breakStore: (): void => {
+      client.failure = new Error('AccessDenied');
+    },
   };
 }
 
@@ -83,6 +87,9 @@ function r2Rig(): IRig {
       await bucket.put(key, text, { httpMetadata: { contentType: 'application/json' } });
     },
     text: (key) => bucket.objects.get(key),
+    breakStore: (): void => {
+      bucket.failure = new Error('AccessDenied');
+    },
   };
 }
 
@@ -140,6 +147,30 @@ describe.each([
     ]);
   });
 
+  it('lists one access-failure read and no failure details when the store cannot be listed', async () => {
+    const rig = build();
+    await rig.store.writeFailureDetail(detail('2026-12-18T10:00:00.000Z', 'r1'));
+    rig.breakStore();
+    const reads = await rig.store.listSummaries();
+    expect(reads).toHaveLength(1);
+    expect(reads[0]?.summary).toBeNull();
+    expect(reads[0]?.isAccessFailure).toBe(true);
+    expect(reads[0]?.problem).toContain('AccessDenied');
+    expect(await rig.store.readFailureDetails('eu-west', 'cards', 5)).toEqual([]);
+  });
+
+  it('leaves out a failure detail that cannot be read', async () => {
+    const rig = build();
+    await rig.store.writeFailureDetail(detail('2026-12-18T10:00:00.000Z', 'r1'));
+    await rig.store.writeFailureDetail(detail('2026-12-18T11:00:00.000Z', 'r2'));
+    await rig.put(
+      'monitor/history/failures/eu-west/cards/2026-12-18T12-00-00.000Z-r3.json',
+      '{"runId":',
+    );
+    const details = await rig.store.readFailureDetails('eu-west', 'cards', 5);
+    expect(details.map((entry) => entry.runId)).toEqual(['r2', 'r1']);
+  });
+
   it('reads the newest failure details and prunes old days and details', async () => {
     const rig = build();
     for (const [day, runId] of [
@@ -156,9 +187,15 @@ describe.each([
     expect(newest.map((entry) => entry.runId)).toEqual(['c', 'b']);
 
     await rig.store.prune('eu-west', '2026-12-17', 2);
-    expect(rig.keys().filter((key) => key.includes('/runs/')).length).toBe(2);
-    expect(rig.keys().filter((key) => key.includes('/failures/')).length).toBe(2);
-    expect(rig.keys()).toContain(summaryKey);
+    expect(rig.keys().sort()).toEqual(
+      [
+        'monitor/history/failures/eu-west/cards/2026-12-17T10-00-00.000Z-b.json',
+        'monitor/history/failures/eu-west/cards/2026-12-18T10-00-00.000Z-c.json',
+        'monitor/history/runs/eu-west/2026-12-17/2026-12-17T10-00-00.000Z-b.json',
+        'monitor/history/runs/eu-west/2026-12-18/2026-12-18T10-00-00.000Z-c.json',
+        summaryKey,
+      ].sort(),
+    );
   });
 });
 

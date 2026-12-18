@@ -118,7 +118,13 @@ export abstract class ObjectRunHistoryStore implements IRunHistoryStore {
   /** {@inheritDoc IRunHistoryStore.listSummaries} */
   async listSummaries(): Promise<IRunHistorySummaryRead[]> {
     const prefix = toSummaryPrefix();
-    const keys = (await this.listRelativeKeys(prefix)).filter((key) => key.endsWith(jsonSuffix));
+    let keys: string[];
+    try {
+      keys = (await this.listRelativeKeys(prefix)).filter((key) => key.endsWith(jsonSuffix));
+    } catch (error) {
+      const problem = `the summaries cannot be listed: ${describeFailure(error)}`;
+      return [{ summary: null, problem, revision: null, isAccessFailure: true }];
+    }
     return Promise.all(
       keys.sort().map((key) => this.readSummary(key.slice(prefix.length, -jsonSuffix.length))),
     );
@@ -150,13 +156,19 @@ export abstract class ObjectRunHistoryStore implements IRunHistoryStore {
     check: string,
     kept: number,
   ): Promise<IRunFailureDetail[]> {
-    const newest = (await this.listRelativeKeys(toFailureDetailPrefix(location, check)))
+    let listed: string[];
+    try {
+      listed = await this.listRelativeKeys(toFailureDetailPrefix(location, check));
+    } catch {
+      return [];
+    }
+    const newest = listed
       .filter((key) => key.endsWith(jsonSuffix))
       .sort()
       .reverse()
       .slice(0, kept);
     const reads = await Promise.all(
-      newest.map((key) => this.readObjectText(this.toObjectKey(key))),
+      newest.map((key) => this.readObjectText(this.toObjectKey(key)).catch(() => null)),
     );
     return reads
       .map((read) => (read === null ? null : parseRunFailureDetailText(read.text)))
