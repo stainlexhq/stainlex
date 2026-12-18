@@ -468,7 +468,7 @@ describe('MonitorRunService (F48, task 936)', () => {
     });
 
     expect(report.notifications).toEqual([]);
-    expect(readFileSync(reportPath, 'utf8')).toContain('<h1>Monitor run: monitor</h1>');
+    expect(readFileSync(reportPath, 'utf8')).toContain('<title>Monitor run: monitor</title>');
   });
 
   it('raises StateUnwritable and keeps the report when the state write fails', async () => {
