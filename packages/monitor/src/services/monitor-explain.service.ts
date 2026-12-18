@@ -17,6 +17,7 @@ import type { IMonitorExplanation } from '../interfaces/i-monitor-explanation.js
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import type { IMonitorStepResult } from '../interfaces/i-monitor-step-result.js';
 import { describeAssertionFailure } from './assertion-failure-text.function.js';
+import { describeSkippedBlocks } from './condition-skip-text.function.js';
 
 /** The failure kinds a step reports before or instead of its assertions, and the class each maps to. */
 const classByFailureKind: Readonly<Record<MonitorFailureKind, FailureClass>> = {
@@ -87,7 +88,10 @@ export class MonitorExplainService {
     };
   }
 
-  /** Explains a check that failed, from the first step that failed. */
+  /**
+   * Explains a check that failed, from the first step that failed; its evidence ends with a line per condition block
+   * that did not hold (M17), so the steps it skipped are not taken for missing.
+   */
   private explainFailed(check: IMonitorCheckResult): ICheckExplanation {
     const step = check.steps.find(({ status }) => status === MonitorStepStatus.failed);
     if (step === undefined) {
@@ -105,7 +109,7 @@ export class MonitorExplainService {
       check: check.name,
       failureClass,
       summary: `step ${step.index} "${step.label}" failed: ${this.describeFailure(step, assertion)}`,
-      evidence: this.collectEvidence(step, assertion),
+      evidence: [...this.collectEvidence(step, assertion), ...describeSkippedBlocks(check.steps)],
       nextCommand: this.rerun(check),
     };
   }

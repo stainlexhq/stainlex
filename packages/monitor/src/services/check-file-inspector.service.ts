@@ -97,11 +97,23 @@ export class CheckFileInspectorService {
    * Builds the finding for a check left out because a `use` step cannot be expanded (F48, 2026-12-12).
    *
    * @param failure - the check, the step and the chain of uses that failed.
-   * @returns a `Monitor/UsedCheckCycle` Error for a cycle, else a `Monitor/UsedCheckUnknown` Error, at the step's
-   *   `use`.
+   * @returns a `Monitor/CheckFileInvalid` Error at the step for a condition block that uses a check holding a block
+   *   of its own (M17), else a `Monitor/UsedCheckCycle` Error for a cycle, else a `Monitor/UsedCheckUnknown` Error, at
+   *   the step's `use`.
    */
   useFailure(failure: ICheckUseFailure): IDiagnostic {
     const { check, position, chain, isCycle } = failure;
+    if (failure.isNestedCondition) {
+      return this.checkFileDiagnosticService.build(
+        'Monitor/CheckFileInvalid',
+        DiagnosticSeverity.error,
+        `Step ${position + 1} brings an if block inside another: "${chain.at(-1) ?? ''}" holds an if block and is used inside one (${chain.join(' -> ')}); an if cannot hold another if. Move the use out of the block, or remove the inner block.`,
+        this.checkFileDiagnosticService.locate(check.path, check.positions, [
+          'steps',
+          String(position),
+        ]),
+      );
+    }
     const step = `Step ${position + 1} uses the check "${chain[1] ?? ''}"`;
     const path = chain.join(' -> ');
     const message = isCycle

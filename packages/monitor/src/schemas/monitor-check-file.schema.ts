@@ -1,5 +1,6 @@
 import type { SchemaObject } from 'ajv';
 
+import { maxCheckSteps } from '../constants/monitor-defaults.constant.js';
 import { MonitorNotifyMode } from '../enums/monitor-notify-mode.enum.js';
 import {
   checkNamePattern,
@@ -60,6 +61,6 @@ export const monitorCheckFileSchema: SchemaObject = {
     retries: { type: 'integer', minimum: 0, maximum: 3 },
     timeoutMs: timeoutMsSchema,
     variables: stringMapSchema,
-    steps: { type: 'array', minItems: 1, maxItems: 100, items: monitorStepSchema },
+    steps: { type: 'array', minItems: 1, maxItems: maxCheckSteps, items: monitorStepSchema },
   },
 };

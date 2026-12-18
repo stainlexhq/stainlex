@@ -262,7 +262,7 @@ These codes do not exist in Stainless. They are the complete set used anywhere i
 | `Monitor/QuorumUnavailable` | Warning | the quorum could not be read or claimed; the location alerts alone | [F48](f48-stainlex-monitor.md) |
 | `Monitor/StepUnconverted` | Warning | a check holds an `unconverted` step | [F48](f48-stainlex-monitor.md) |
 | `Monitor/CheckUnconverted` | Note | a check holds an `unconverted` list | [F48](f48-stainlex-monitor.md) |
-| `Monitor/ConditionUnresolved` | Error | a condition's template has no value | [F48](f48-stainlex-monitor.md) |
+| `Monitor/ConditionUnresolved` | Error | `monitor run`: a condition block's `if` names a `{{variable}}` with no value when the block is reached; the block's step fails as `unresolvedVariable` and the check fails there (M17 design 2 §8.3) | [F48](f48-stainlex-monitor.md) |
 | `Postman/ConverterMissing` | Error | `postman generate`: the pinned converter is not set up (no marker matching the pinned lock in the converter directory); names `stainlex postman setup`; exit 2 | [F49](f49-postman-collection.md) |
 | `Postman/ConversionFailed` | Error | `postman generate`: the converter refused the OpenAPI document (`result: false`, or an error naming a document fault); names the converter's reason; exit 1 | [F49](f49-postman-collection.md) |
 | `Postman/ConverterSetupFailed` | Error | `postman setup`: `npm ci` did not start, timed out or failed (an integrity that differs from the lock among them), the installed converter is not the pin, `NPM_CONFIG_REGISTRY` is not an http or https URL, or the target exists and setup did not create it (left untouched); names npm's exit and first error line, never a credential; exit 1 | [F49](f49-postman-collection.md) |
