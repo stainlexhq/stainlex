@@ -6,6 +6,7 @@ import {
   htmlReportStyle,
   htmlReportTail,
 } from '../constants/html-run-report.constant.js';
+import { defaultMonitorLocation } from '../constants/monitor-defaults.constant.js';
 import { slackFieldTitles, slackNotAvailable } from '../constants/slack-message.constant.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { MonitorNotificationStatus } from '../enums/monitor-notification-status.enum.js';
@@ -13,6 +14,7 @@ import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
 import type { ICheckTransition } from '../interfaces/i-check-transition.js';
 import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
+import type { IRedactionSet } from '../interfaces/i-redaction-set.js';
 import type { ISlackRunLinks } from '../interfaces/i-slack-run-links.js';
 import { HtmlCheckSectionService } from './html-check-section.service.js';
 import { HtmlMarkupService } from './html-markup.service.js';
@@ -72,7 +74,6 @@ export class HtmlRunReportService {
   private renderHeader(report: IMonitorRunReport, links: ISlackRunLinks): string {
     const set = links.redactionSet;
     const label = this.markup.escape(report.label, set);
-    // Slot for task 1203: the band also shows `Location` when the report carries one other than `default`.
     return this.markup.joinLines([
       '<!DOCTYPE html>',
       '<html lang="en">',
@@ -87,7 +88,7 @@ export class HtmlRunReportService {
       '<a class="skip" href="#main">Skip to content</a>',
       '<header class="top"><div class="wrap">',
       '<p class="brand">stainlex <span>monitor</span></p>',
-      `<dl>${this.markup.renderFact('Label', report.label, set)}</dl>`,
+      `<dl>${this.markup.renderFact('Label', report.label, set)}${this.renderLocation(report, set)}</dl>`,
       '</div></header>',
       '<main id="main" class="wrap">',
       report.isFailing ? '<h1 class="failing">Run failed</h1>' : '<h1>Run passed</h1>',
@@ -108,8 +109,9 @@ export class HtmlRunReportService {
     const set = links.redactionSet;
     const sentOf = (status: MonitorNotificationStatus): number =>
       report.notifications.filter((notification) => notification.status === status).length;
-    // Slot for task 1203: `Run` (the `runId`) and `Location` facts go first here once the report carries them.
     const facts = [
+      report.runId === undefined ? '' : this.markup.renderFact('Run', report.runId, set),
+      this.renderLocation(report, set),
       this.markup.renderFact('Label', report.label, set),
       this.markup.renderFact('Started', report.startedAt, set),
       this.markup.renderFact('Finished', report.finishedAt, set),
@@ -128,6 +130,17 @@ export class HtmlRunReportService {
       this.markup.renderFact('Result', report.isFailing ? 'Failing' : 'Passing', set),
     ];
     return `<dl class="facts">${facts.join('')}</dl>`;
+  }
+
+  /**
+   * The `Location` fact, only for a location other than `default`, so a one-location report reads as before (the
+   * Slack runner label's rule); nothing for a report written before M17, which has no location.
+   */
+  private renderLocation(report: IMonitorRunReport, redactionSet: IRedactionSet): string {
+    const location = report.location ?? defaultMonitorLocation;
+    return location === defaultMonitorLocation
+      ? ''
+      : this.markup.renderFact('Location', location, redactionSet);
   }
 
   /** The check table: one row per check, linking to its section; nothing when the run selected no check. */
