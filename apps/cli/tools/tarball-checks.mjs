@@ -1,5 +1,6 @@
 // Checks the packed `@stainlex/cli` tarball before anything ships it (release 0.1, R1, task 1107): its
-// size, the files it may not carry, secret-shaped strings and hosted-Stainless names.
+// size, the files it may not carry, the font licences it must carry, secret-shaped strings and hosted-Stainless
+// names.
 //
 // The tarball is read in memory, never extracted, so a check can never write outside a scratch
 // directory or follow a link. A file with a NUL byte is binary (WebAssembly) and is not read as text,
@@ -20,7 +21,12 @@ import { gunzipSync } from 'node:zlib';
 import { transformSync } from 'esbuild';
 
 import { hostedStainlessIdentifiers } from '../../../packages/repo/src/constants/hosted-stainless-identifiers.constant.ts';
-import { actionWorkspacePaths, shippedTreeDirectory } from '../../../tools/lib/ship-assets.mjs';
+import {
+  actionWorkspacePaths,
+  monitorFontLicenceFiles,
+  monitorFontsWorkspacePath,
+  shippedTreeDirectory,
+} from '../../../tools/lib/ship-assets.mjs';
 
 /**
  * The tarball's size budget (decision D-17): the tarball measured 10,371,073 bytes on 2026-12-13
@@ -254,6 +260,23 @@ export function findHostedNames(entries) {
 }
 
 /**
+ * Finds the font licence files the tarball lacks: the bundle embeds the monitor's fonts, so each OFL text and the
+ * NOTICE must travel with it (SIL OFL 1.1 §2, F48 task 1218).
+ *
+ * @param {readonly import('./tarball-checks.mjs').ITarballEntry[]} entries the tarball's files
+ * @returns {readonly string[]} one `<path>: missing font licence` problem per absent file
+ */
+export function findMissingFontLicences(entries) {
+  const paths = new Set(entries.map((entry) => entry.path));
+  return monitorFontLicenceFiles
+    .map(
+      (file) => `${tarballRoot}dist/${shippedTreeDirectory}/${monitorFontsWorkspacePath}/${file}`,
+    )
+    .filter((path) => !paths.has(path))
+    .map((path) => `${path}: missing font licence`);
+}
+
+/**
  * Runs every check on a packed tarball.
  *
  * @param {string} tarballPath the `.tgz` `npm pack` wrote
@@ -269,6 +292,7 @@ export function checkTarball(tarballPath) {
   return [
     ...sizeProblems,
     ...findStrayFiles(entries),
+    ...findMissingFontLicences(entries),
     ...findSecrets(entries),
     ...findHostedNames(entries),
   ];

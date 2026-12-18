@@ -1,4 +1,4 @@
-import { htmlEntities } from '../constants/html-run-report.constant.js';
+import { htmlEntities } from '../constants/html-markup.constant.js';
 import { maxSlackFailedAssertions } from '../constants/slack-message.constant.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
