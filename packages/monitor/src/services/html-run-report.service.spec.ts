@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { ComparisonOperator } from '../enums/comparison-operator.enum.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { MonitorFailureKind } from '../enums/monitor-failure-kind.enum.js';
 import { MonitorNotificationStatus } from '../enums/monitor-notification-status.enum.js';
@@ -304,5 +305,92 @@ describe('HtmlRunReportService in the stainlex theme (F48, task 1218)', () => {
     const urls = [...html.matchAll(/url\(([^)]{0,40})/g)].map((match) => match[1] ?? '');
     expect(urls).toHaveLength(2);
     expect(urls.filter((url) => !url.startsWith('data:font/woff2;base64,'))).toEqual([]);
+  });
+});
+
+describe('HtmlRunReportService with M17 run fields (F48, tasks 1203 and 1241)', () => {
+  /** Renders a report and joins its chunks. */
+  const renderHtml = (runReport: IMonitorRunReport): string =>
+    [...new HtmlRunReportService().render(runReport, [], links)].join('');
+
+  it('shows the run id, and the location only when it is not default', () => {
+    const away = renderHtml({
+      ...report,
+      runId: '01JFRB3W5Q8K2M7T4N6V9X0C1D',
+      location: 'eu-west',
+    });
+    expect(away).toContain(
+      '<dl class="facts"><div><dt>Run</dt><dd>01JFRB3W5Q8K2M7T4N6V9X0C1D</dd></div>',
+    );
+    expect(away).toContain('<div><dt>Location</dt><dd>eu-west</dd></div></dl>\n</div></header>');
+    expect(away.match(/<dt>Location<\/dt>/g)).toHaveLength(2);
+
+    const home = renderHtml({
+      ...report,
+      runId: '01JFRB3W5Q8K2M7T4N6V9X0C1D',
+      location: 'default',
+    });
+    expect(home).toContain('<dt>Run</dt>');
+    expect(home).not.toContain('<dt>Location</dt>');
+
+    const older = renderHtml(report);
+    expect(older).not.toContain('<dt>Run</dt>');
+    expect(older).not.toContain('<dt>Location</dt>');
+  });
+
+  it('shows a condition block that did not hold, its evidence and its skipped steps', () => {
+    const [failedCheck] = report.checks;
+    const [firstStep] = failedCheck?.steps ?? [];
+    if (failedCheck === undefined || firstStep === undefined) {
+      throw new Error('the fixture has a check with a step');
+    }
+    const blockStep = {
+      ...firstStep,
+      index: 2,
+      label: 'if plan is pro',
+      status: MonitorStepStatus.passed,
+      failure: null,
+      request: null,
+      response: null,
+      assertions: [],
+      logLines: [],
+      scriptsRun: 0,
+      scriptsPassed: 0,
+      condition: {
+        left: `free ${secret}`,
+        right: 'pro',
+        is: ComparisonOperator.equals,
+        isMet: false,
+      },
+    };
+    const skippedStep = {
+      ...blockStep,
+      index: 3,
+      label: 'pro feature',
+      status: MonitorStepStatus.skipped,
+    };
+    const { condition: _evidence, ...skippedWithoutEvidence } = skippedStep;
+    const html = renderHtml({
+      ...report,
+      checks: [
+        {
+          ...failedCheck,
+          steps: [
+            firstStep,
+            blockStep,
+            skippedWithoutEvidence,
+            { ...skippedWithoutEvidence, index: 4 },
+          ],
+        },
+      ],
+    });
+    expect(html).toContain('<p class="retry">condition false: steps 3–4 skipped</p>');
+    expect(html).toContain(
+      '<span>Condition</span> <code>free {{env.API_KEY}} equals pro</code> did not hold, so its steps were skipped',
+    );
+    expect(html).toContain(
+      '<span class="ix">3</span><h3>pro feature</h3><span class="st muted">Skipped</span>',
+    );
+    expect(sentinels.scanTexts([html])).toEqual([]);
   });
 });
