@@ -23,3 +23,43 @@ CREATE TABLE IF NOT EXISTS _stainlex_monitor_lease (
 );
 
 INSERT OR IGNORE INTO _stainlex_monitor_lease (id, holder, expiresAt) VALUES ('run', '', 0);
+
+-- The run history (F48 M17, `--history`), kept only when a run is given a history. _stainlex_monitor_run holds one
+-- immutable record per run and _stainlex_monitor_failure one detail per failed check. _stainlex_monitor_summary holds a
+-- location's summary header, its `version` raised by each write so a stale writer is refused, and
+-- _stainlex_monitor_summary_check one row per check, because a whole summary can pass D1's 2,000,000-byte row limit
+-- (100 checks with 400 days kept is 17 MB). A run writes 1 run row, 1 header row, 1 row per check it ran, and 1 failure
+-- row per failed check: 3 rows for a one-check run in which nothing failed.
+
+CREATE TABLE IF NOT EXISTS _stainlex_monitor_run (
+  runId TEXT PRIMARY KEY,
+  location TEXT NOT NULL,
+  startedAt TEXT NOT NULL,
+  document TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS _stainlex_monitor_run_location_startedAt ON _stainlex_monitor_run (location, startedAt);
+
+CREATE TABLE IF NOT EXISTS _stainlex_monitor_failure (
+  runId TEXT NOT NULL,
+  location TEXT NOT NULL,
+  checkName TEXT NOT NULL,
+  startedAt TEXT NOT NULL,
+  document TEXT NOT NULL,
+  PRIMARY KEY (runId, checkName)
+);
+
+CREATE INDEX IF NOT EXISTS _stainlex_monitor_failure_location_check_startedAt ON _stainlex_monitor_failure (location, checkName, startedAt);
+
+CREATE TABLE IF NOT EXISTS _stainlex_monitor_summary (
+  location TEXT PRIMARY KEY,
+  version INTEGER NOT NULL,
+  document TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS _stainlex_monitor_summary_check (
+  location TEXT NOT NULL,
+  checkName TEXT NOT NULL,
+  document TEXT NOT NULL,
+  PRIMARY KEY (location, checkName)
+);

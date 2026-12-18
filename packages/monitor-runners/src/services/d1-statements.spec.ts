@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { d1Statements } from '../constants/d1-statements.constant.js';
+import { d1HistoryStatements, d1Statements } from '../constants/d1-statements.constant.js';
 
 /** The schema template the `init` command writes, read by path so no monitor spec imports this package. */
 const schema = readFileSync(
@@ -20,7 +20,7 @@ const readSchemaColumns = (): Map<string, string[]> => {
     const columns = (match[2] ?? '')
       .split('\n')
       .map((line) => /^\s*(\w+) /u.exec(line)?.[1])
-      .filter((column): column is string => column !== undefined);
+      .filter((column): column is string => column !== undefined && column !== 'PRIMARY');
     tables.set(match[1] ?? '', columns);
   }
   return tables;
@@ -30,8 +30,12 @@ describe('the D1 schema template', () => {
   it('matches the D1 statements the store runs', () => {
     const tables = readSchemaColumns();
     expect([...tables.keys()].sort()).toEqual([
+      '_stainlex_monitor_failure',
       '_stainlex_monitor_lease',
+      '_stainlex_monitor_run',
       '_stainlex_monitor_state',
+      '_stainlex_monitor_summary',
+      '_stainlex_monitor_summary_check',
     ]);
     expect(tables.get('_stainlex_monitor_state')).toEqual(['id', 'document', 'updatedAt']);
     expect(tables.get('_stainlex_monitor_lease')).toEqual(['id', 'holder', 'expiresAt']);
@@ -59,5 +63,42 @@ describe('the D1 schema template', () => {
     expect(schema).toMatch(
       /INSERT OR IGNORE INTO _stainlex_monitor_lease \(id, holder, expiresAt\) VALUES \('run', '', 0\);/u,
     );
+  });
+
+  it('matches the D1 history statements the run history store runs', () => {
+    const tables = readSchemaColumns();
+    expect(tables.get('_stainlex_monitor_run')).toEqual([
+      'runId',
+      'location',
+      'startedAt',
+      'document',
+    ]);
+    expect(tables.get('_stainlex_monitor_failure')).toEqual([
+      'runId',
+      'location',
+      'checkName',
+      'startedAt',
+      'document',
+    ]);
+    expect(tables.get('_stainlex_monitor_summary')).toEqual(['location', 'version', 'document']);
+    expect(tables.get('_stainlex_monitor_summary_check')).toEqual([
+      'location',
+      'checkName',
+      'document',
+    ]);
+
+    expect(d1HistoryStatements.insertRun).toContain(
+      'INTO _stainlex_monitor_run (runId, location, startedAt, document)',
+    );
+    expect(d1HistoryStatements.insertFailure).toContain(
+      'INTO _stainlex_monitor_failure (runId, location, checkName, startedAt, document)',
+    );
+    expect(d1HistoryStatements.updateSummaryHeader).toContain('version = version + 1');
+    expect(d1HistoryStatements.updateSummaryHeader).toContain('AND version = ?3');
+    expect(d1HistoryStatements.writeSummaryCheck).toContain('ON CONFLICT(location, checkName)');
+    expect(schema).toMatch(/PRIMARY KEY \(runId, checkName\)/u);
+    expect(schema).toMatch(/PRIMARY KEY \(location, checkName\)/u);
+    expect(schema).toMatch(/_stainlex_monitor_summary \(\s*location TEXT PRIMARY KEY,/u);
+    expect(schema).toMatch(/_stainlex_monitor_run \(\s*runId TEXT PRIMARY KEY,/u);
   });
 });
