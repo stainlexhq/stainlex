@@ -63,6 +63,7 @@ async function runChecks(
   const request: IMonitorRunOnceRequest = {
     checkDirectory: 'monitors',
     statePath: 'state/monitor-state.json',
+    location: 'default',
     reportDirectory: null,
     environment: {},
     environmentName: null,
