@@ -7,6 +7,10 @@ import type { IMonitorNotificationResult } from './i-monitor-notification-result
  * What `RunReportService.buildReport` turns into a run report (F48, appendix C.2).
  */
 export interface IRunReportInput {
+  /** The run's id; unset for a report that carries none. */
+  runId?: string;
+  /** The run's location; unset for a report that carries none. */
+  location?: string;
   /** The run's label. */
   label: string;
   /** When the run started, from `IClock`. */

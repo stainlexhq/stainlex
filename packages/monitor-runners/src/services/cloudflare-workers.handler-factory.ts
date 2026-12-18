@@ -34,6 +34,7 @@ import { D1MonitorStateStore } from './d1.monitor-state-store.js';
 import { D1RunLease } from './d1.run-lease.js';
 import { R2RunReportStore } from './r2.run-report-store.js';
 import { readEnvironmentName } from './environment-name.function.js';
+import { readMonitorLocation } from './location.function.js';
 import { WorkerBindingRunnerEnvironment } from './worker-binding.runner-environment.js';
 
 /**
@@ -136,6 +137,7 @@ async function runScheduled(
       reportDirectory: readReportDirectory(variables),
       environment: variables,
       environmentName: readEnvironmentName(variables),
+      location: readMonitorLocation(variables),
       runnerLabel: runnerLabels.cloudflareWorkers,
       label: null,
       buildSource: bundledBuildSource,

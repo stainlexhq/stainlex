@@ -13,6 +13,7 @@ import type { ILoadedCheck } from '../interfaces/i-loaded-check.js';
 import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.js';
 import type { IMonitorModuleParts } from '../interfaces/i-monitor-module-parts.js';
 import type { IMonitorNotificationResult } from '../interfaces/i-monitor-notification-result.js';
+import type { IMonitorRunnerParts } from '../interfaces/i-monitor-runner-parts.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import type { IMonitorRunRequest } from '../interfaces/i-monitor-run-request.js';
 import type { IMonitorStateRead } from '../interfaces/i-monitor-state-read.js';
@@ -25,8 +26,10 @@ import { CheckPreflightService } from './check-preflight.service.js';
 import type { CheckRunService } from './check-run.service.js';
 import { CheckTransitionService } from './check-transition.service.js';
 import type { NotificationService } from './notification.service.js';
+import { requireMonitorLocation } from './monitor-location.function.js';
 import { RunPersistenceService } from './run-persistence.service.js';
 import { RunReportService } from './run-report.service.js';
+import { createRunId } from './run-id.function.js';
 import { ScheduleService } from './schedule.service.js';
 import { SecretRedactionService } from './secret-redaction.service.js';
 import { SlackMessageService } from './slack-message.service.js';
@@ -66,7 +69,7 @@ export class MonitorRunService {
    * @param loader - reads the check files.
    * @param checkRunner - runs each check.
    * @param notifications - delivers the run's Slack messages.
-   * @param parts - the clock that stamps the report and the state, the state and report stores, the SDK model loader
+   * @param parts - the clock that stamps the report and the state, the random source of the run id, the state and report stores, the SDK model loader
    *   and the validator source.
    */
   constructor(
@@ -76,7 +79,8 @@ export class MonitorRunService {
     private readonly parts: Pick<
       IMonitorModuleParts,
       'clock' | 'stateStore' | 'reportStore' | 'loadApiModel' | 'validatorSource'
-    >,
+    > &
+      Pick<IMonitorRunnerParts, 'random'>,
   ) {
     this.persistence = new RunPersistenceService(parts);
   }
@@ -90,9 +94,12 @@ export class MonitorRunService {
    *   sent or written, after one is the run still writes its state and report, so a restart does not alert again.
    * @returns the run's report, every string redacted; a failed check is a result in it, never a rejection.
    * @throws MonitorCheckUnknownException when a named check is not loaded; nothing runs then.
+   * @throws MonitorLocationInvalidException when the request's location is outside the pattern; nothing runs then.
    */
   async run(request: IMonitorRunRequest, signal: AbortSignal): Promise<IMonitorRunReport> {
+    requireMonitorLocation(request.location);
     const startedAt = this.parts.clock.now();
+    const runId = createRunId(this.parts.clock, this.parts.random);
     const load = this.loader.load(request.checkDirectory);
     const named = this.selectNamed(load.checks, request.names);
     const stateRead = await this.parts.stateStore.read(request.statePath);
@@ -110,6 +117,8 @@ export class MonitorRunService {
     const executions = await this.runChecks(contexts, signal);
     const input = this.reports.redact(
       {
+        runId,
+        location: request.location,
         label: request.label ?? defaultRunLabel,
         startedAt,
         finishedAt: this.parts.clock.now(),

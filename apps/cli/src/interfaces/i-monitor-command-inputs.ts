@@ -22,6 +22,15 @@ export interface IMonitorCommandInputs {
   resolveEnvironment(): Readonly<Record<string, string>>;
 
   /**
+   * Resolves the location a run reports, and refuses one outside the location pattern.
+   *
+   * @param flag - the `--location` value; `undefined` when the flag is not given.
+   * @returns the flag, else `STAINLEX_MONITOR_LOCATION`, else `default`.
+   * @throws MonitorLocationInvalidException, a usage error (exit `2`), when it is outside the pattern.
+   */
+  resolveLocation(flag: string | undefined): string;
+
+  /**
    * Resolves the repository root that Slack's Edit check links are relative to.
    *
    * @returns `GITHUB_WORKSPACE`, else `CI_PROJECT_DIR`, else the start directory, resolved against the start directory.

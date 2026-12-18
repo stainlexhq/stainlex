@@ -42,6 +42,10 @@ stainlex monitor run [names...] [flags]
 
   the label the report and the Slack header carry
 
+- `--location <id>`
+
+  where this run reports it ran, 1 to 32 lower-case letters, digits or hyphens (default: STAINLEX_MONITOR_LOCATION, else default)
+
 - `--runner-interval <duration>`
 
   the CI runner's interval, a whole number and one of s, m, h or d, such as 15m

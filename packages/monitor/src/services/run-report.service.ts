@@ -37,6 +37,8 @@ export class RunReportService {
     );
     return {
       schemaVersion: 1,
+      ...(input.runId === undefined ? {} : { runId: input.runId }),
+      ...(input.location === undefined ? {} : { location: input.location }),
       label: input.label,
       startedAt: input.startedAt.toISOString(),
       finishedAt: input.finishedAt.toISOString(),
@@ -80,9 +82,8 @@ export class RunReportService {
   redact(input: IRunReportInput, set: IRedactionSet): IRunReportInput {
     const redact = (text: string): string => this.redaction.redact(text, set);
     return {
+      ...input,
       label: redact(input.label),
-      startedAt: input.startedAt,
-      finishedAt: input.finishedAt,
       results: input.results.map((result) => ({
         ...result,
         steps: result.steps.map((step) => this.redactStep(step, redact)),
