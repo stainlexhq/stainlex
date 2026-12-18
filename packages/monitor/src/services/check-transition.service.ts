@@ -7,6 +7,7 @@ import type { ITransitionInput } from '../interfaces/i-transition-input.js';
 import type { IPagerDutyIncidentOutcome } from '../interfaces/i-pagerduty-incident-outcome.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { PagerDutyEventAction } from '../enums/pagerduty-event-action.enum.js';
+import { PagerDutyEventStatus } from '../enums/pagerduty-event-status.enum.js';
 
 /** A check misses runs when the gap exceeds this many intervals (design §8.2). */
 const missedRunGapFactor = 2;
@@ -75,8 +76,8 @@ export class CheckTransitionService {
    * @param previous - the check's entry in the state the previous run left; `undefined` when it has none.
    * @param channelName - the PagerDuty channel's name.
    * @returns `trigger` when failing and the channel holds no open incident for the check (the change to failing,
-   *   or a trigger the previous run did not deliver); `resolve` when passing and it holds one (a resolve not
-   *   delivered is decided again on the next passing run); otherwise `null`.
+   *   or a trigger the previous run did not deliver, retryable or refused); `resolve` when passing and it holds one
+   *   (a resolve that failed retryably is decided again on the next passing run); otherwise `null`.
    */
   decideIncidentAction(
     result: IMonitorCheckResult,
@@ -92,9 +93,10 @@ export class CheckTransitionService {
   }
 
   /**
-   * Folds what came of this run's PagerDuty events into the state (M17 design §5.6, appendix §A.6): a delivered
-   * trigger opens the channel's incident on the check, a delivered resolve closes it, and an event not delivered
-   * changes nothing, so the next run decides it again.
+   * Folds what came of this run's PagerDuty events into the state (M17 design §5.6, appendix §A.6, ruling R18): a
+   * delivered trigger opens the channel's incident on the check; a resolve closes it when delivered and also when
+   * refused (`400`), as the same body would be refused on every later run. A retryable failure, and a refused
+   * trigger (the incident never opened), change nothing, so the next run decides them again.
    *
    * @param state - the next state, from `toNextState`.
    * @param outcomes - one per event sent this run.
@@ -104,31 +106,38 @@ export class CheckTransitionService {
     state: IMonitorState,
     outcomes: readonly IPagerDutyIncidentOutcome[],
   ): IMonitorState {
-    const deliveredByCheck = new Map<string, IPagerDutyIncidentOutcome[]>();
-    for (const outcome of outcomes.filter((candidate) => candidate.isDelivered)) {
-      deliveredByCheck.set(outcome.checkName, [
-        ...(deliveredByCheck.get(outcome.checkName) ?? []),
-        outcome,
-      ]);
+    const settledByCheck = new Map<string, IPagerDutyIncidentOutcome[]>();
+    for (const outcome of outcomes) {
+      if (outcome.status === PagerDutyEventStatus.retryable) {
+        continue;
+      }
+      const settled = settledByCheck.get(outcome.checkName);
+      if (settled === undefined) {
+        settledByCheck.set(outcome.checkName, [outcome]);
+      } else {
+        settled.push(outcome);
+      }
     }
     const checks = state.checks.map((check) => {
-      const delivered = deliveredByCheck.get(check.name);
-      return delivered === undefined ? check : this.withIncidentOutcomes(check, delivered);
+      const settled = settledByCheck.get(check.name);
+      return settled === undefined ? check : this.withIncidentOutcomes(check, settled);
     });
     return { schemaVersion: 1, checks };
   }
 
   private withIncidentOutcomes(
     check: IMonitorCheckState,
-    delivered: readonly IPagerDutyIncidentOutcome[],
+    settled: readonly IPagerDutyIncidentOutcome[],
   ): IMonitorCheckState {
     const { openIncidents = [], ...entry } = check;
     const open = new Set(openIncidents);
-    for (const outcome of delivered) {
-      if (outcome.action === PagerDutyEventAction.trigger) {
-        open.add(outcome.channelName);
-      } else {
+    for (const outcome of settled) {
+      const isResolve = outcome.action === PagerDutyEventAction.resolve;
+      const isDelivered = outcome.status === PagerDutyEventStatus.delivered;
+      if (isResolve) {
         open.delete(outcome.channelName);
+      } else if (isDelivered) {
+        open.add(outcome.channelName);
       }
     }
     if (open.size === 0) {

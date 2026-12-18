@@ -1,4 +1,6 @@
 import {
+  pagerDutyAcceptedStatusCeiling,
+  pagerDutyAcceptedStatusFloor,
   pagerDutyDedupKeyMaxLength,
   pagerDutyDefaultDedupKeyPrefix,
   pagerDutyDefaultSeverity,
@@ -7,12 +9,13 @@ import {
   pagerDutyTooManyRequestsStatus,
 } from '../constants/pagerduty.constant.js';
 import { PagerDutyEventAction } from '../enums/pagerduty-event-action.enum.js';
+import { PagerDutyEventStatus } from '../enums/pagerduty-event-status.enum.js';
 import type { PagerDutySeverity } from '../enums/pagerduty-severity.enum.js';
 import type { IPagerDutyEvent } from '../interfaces/i-pagerduty-event.js';
 import type { IPagerDutyIncidentSource } from '../interfaces/i-pagerduty-incident-source.js';
 
 /**
- * Builds the Events API v2 bodies a PagerDuty channel posts, and says which answers are worth retrying (F48, M17
+ * Builds the Events API v2 bodies a PagerDuty channel posts, and classifies PagerDuty's answers (F48, M17
  * design §5.6, appendix §D.1; PD-SEND, PD-REF, PD-OVR).
  *
  * @remarks
@@ -76,17 +79,25 @@ export class PagerDutyEventService {
   }
 
   /**
-   * Says whether an undelivered event is worth sending again (PD-OVR): `429`, any `5xx` and a network error (no
-   * status) are; `400` and every other status are not, as the same body would be refused again.
+   * Classifies PagerDuty's answer to one event (PD-OVR, ruling R18): `2xx` is delivered; `429`, any `5xx` and a
+   * network error (no status) are retryable; `400` and every other status are refused for good, as the same body
+   * would be refused again.
    *
    * @param status - the HTTP status PagerDuty answered; `null` when no response arrived.
-   * @returns `true` to retry.
+   * @returns how the event ended, for `IPagerDutyIncidentOutcome.status`.
    */
-  isRetryableStatus(status: number | null): boolean {
+  toEventStatus(status: number | null): PagerDutyEventStatus {
     if (status === null) {
-      return true;
+      return PagerDutyEventStatus.retryable;
     }
-    return status === pagerDutyTooManyRequestsStatus || status >= pagerDutyServerErrorStatus;
+    const isAccepted =
+      status >= pagerDutyAcceptedStatusFloor && status < pagerDutyAcceptedStatusCeiling;
+    const isRetryable =
+      status === pagerDutyTooManyRequestsStatus || status >= pagerDutyServerErrorStatus;
+    if (isAccepted) {
+      return PagerDutyEventStatus.delivered;
+    }
+    return isRetryable ? PagerDutyEventStatus.retryable : PagerDutyEventStatus.refused;
   }
 
   private toDedupKey(dedupKeyPrefix: string | undefined, checkName: string): string {

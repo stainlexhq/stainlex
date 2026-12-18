@@ -15,6 +15,12 @@ export const pagerDutyDefaultDedupKeyPrefix = 'stainlex';
 /** The severity of a channel that sets none (M17 design §5.6). */
 export const pagerDutyDefaultSeverity = PagerDutySeverity.error;
 
+/** The lowest status that means PagerDuty accepted an event (`202` in practice; PD-REF). */
+export const pagerDutyAcceptedStatusFloor = 200;
+
+/** The first status above the accepted range. */
+export const pagerDutyAcceptedStatusCeiling = 300;
+
 /** The status PagerDuty answers when events for a routing key arrive too fast; retried (PD-OVR). */
 export const pagerDutyTooManyRequestsStatus = 429;
 

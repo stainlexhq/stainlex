@@ -40,6 +40,30 @@ const state: IMonitorState = {
   ],
 };
 
+/** A state file as a pre-M17 CLI wrote it: no `openIncidents` anywhere. */
+const preM17StateText = `{
+  "schemaVersion": 1,
+  "checks": [
+    {
+      "name": "a",
+      "lastRunAt": "2026-12-10T09:15:00.000Z",
+      "lastStatus": "passed",
+      "consecutiveFailures": 0,
+      "failingSince": null,
+      "scheduleIntervalMs": null
+    },
+    {
+      "name": "b",
+      "lastRunAt": "2026-12-10T09:15:00.000Z",
+      "lastStatus": "failed",
+      "consecutiveFailures": 3,
+      "failingSince": "2026-12-10T09:05:00.000Z",
+      "scheduleIntervalMs": 300000
+    }
+  ]
+}
+`;
+
 afterEach(() => {
   for (const directory of directories.splice(0)) {
     rmSync(directory, { recursive: true, force: true });
@@ -91,13 +115,15 @@ describe('JsonFileMonitorStateStore (F48, task 937)', () => {
   it('reads a state without openIncidents', async () => {
     const path = statePath();
     const store = new JsonFileMonitorStateStore(new AjvCompilingValidatorSource());
-    await store.write(path, state, null);
-    expect(readFileSync(path, 'utf8')).not.toContain('openIncidents');
+    await store.write(path, { schemaVersion: 1, checks: [] }, null);
+    writeFileSync(path, preM17StateText);
     expect(await store.read(path)).toEqual({
       state: { schemaVersion: 1, checks: [state.checks[1], state.checks[0]] },
       problem: null,
       revision: null,
     });
+    await store.write(path, (await store.read(path)).state, null);
+    expect(readFileSync(path, 'utf8')).toBe(preM17StateText);
   });
 
   it('round-trips openIncidents and refuses a repeated channel (M17 task 1221)', async () => {

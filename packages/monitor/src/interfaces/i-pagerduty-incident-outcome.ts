@@ -1,7 +1,8 @@
 import type { PagerDutyEventAction } from '../enums/pagerduty-event-action.enum.js';
+import type { PagerDutyEventStatus } from '../enums/pagerduty-event-status.enum.js';
 
 /**
- * What came of one PagerDuty event a run sent for one check (F48, M17 design §5.6, G-11): what
+ * What came of one PagerDuty event a run sent for one check (F48, M17 design §5.6, G-11, ruling R18): what
  * `CheckTransitionService.applyIncidentOutcomes` folds into the check's `openIncidents`.
  */
 export interface IPagerDutyIncidentOutcome {
@@ -11,6 +12,6 @@ export interface IPagerDutyIncidentOutcome {
   channelName: string;
   /** The event that was sent. */
   action: PagerDutyEventAction;
-  /** Whether PagerDuty accepted it; an event not accepted leaves `openIncidents` as it was. */
-  isDelivered: boolean;
+  /** How it ended, from `PagerDutyEventService.toEventStatus`. */
+  status: PagerDutyEventStatus;
 }

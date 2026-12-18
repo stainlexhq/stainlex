@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { PagerDutyEventAction } from '../enums/pagerduty-event-action.enum.js';
+import { PagerDutyEventStatus } from '../enums/pagerduty-event-status.enum.js';
 import { PagerDutySeverity } from '../enums/pagerduty-severity.enum.js';
 import type { IPagerDutyIncidentSource } from '../interfaces/i-pagerduty-incident-source.js';
 import { PagerDutyEventService } from './pagerduty-event.service.js';
@@ -85,11 +86,12 @@ describe('PagerDutyEventService (F48, M17 task 1221)', () => {
   });
 
   it('does not retry a 400', () => {
-    expect(service.isRetryableStatus(400)).toBe(false);
-    expect(service.isRetryableStatus(404)).toBe(false);
-    expect(service.isRetryableStatus(429)).toBe(true);
-    expect(service.isRetryableStatus(500)).toBe(true);
-    expect(service.isRetryableStatus(503)).toBe(true);
-    expect(service.isRetryableStatus(null)).toBe(true);
+    expect(service.toEventStatus(202)).toBe(PagerDutyEventStatus.delivered);
+    expect(service.toEventStatus(400)).toBe(PagerDutyEventStatus.refused);
+    expect(service.toEventStatus(404)).toBe(PagerDutyEventStatus.refused);
+    expect(service.toEventStatus(429)).toBe(PagerDutyEventStatus.retryable);
+    expect(service.toEventStatus(500)).toBe(PagerDutyEventStatus.retryable);
+    expect(service.toEventStatus(503)).toBe(PagerDutyEventStatus.retryable);
+    expect(service.toEventStatus(null)).toBe(PagerDutyEventStatus.retryable);
   });
 });
