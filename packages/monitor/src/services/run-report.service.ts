@@ -85,10 +85,7 @@ export class RunReportService {
     return {
       ...input,
       label: redact(input.label),
-      results: input.results.map((result) => ({
-        ...result,
-        steps: result.steps.map((step) => this.redactStep(step, redact)),
-      })),
+      results: input.results.map((result) => this.redactCheck(result, set)),
       notifications: input.notifications.map((notification) => ({
         ...notification,
         webhook: redact(notification.webhook),
@@ -96,6 +93,19 @@ export class RunReportService {
       })),
       diagnostics: input.diagnostics.map((diagnostic) => this.redactDiagnostic(diagnostic, redact)),
     };
+  }
+
+  /**
+   * Redacts one check result's strings: every step's label, reason, URL, excerpt, assertion text, extracted name,
+   * log line and condition evidence. The check's `name` and `file` are kept, as {@link redact} keeps them.
+   *
+   * @param result - the check result as the run produced it.
+   * @param set - the run's redaction set.
+   * @returns the same result with its steps redacted.
+   */
+  redactCheck(result: IMonitorCheckResult, set: IRedactionSet): IMonitorCheckResult {
+    const redact = (text: string): string => this.redaction.redact(text, set);
+    return { ...result, steps: result.steps.map((step) => this.redactStep(step, redact)) };
   }
 
   /** One step's strings, redacted; `condition` only where the step has it. */

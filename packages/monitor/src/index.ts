@@ -10,6 +10,7 @@ export { createMonitorModule } from './monitor.module.js';
 export * from './serverless-runners.exports.js';
 export * from './alert-channels.exports.js';
 export * from './monitor-settings.exports.js';
+export * from './run-history.exports.js';
 export { AssertionSource } from './enums/assertion-source.enum.js';
 export { ComparisonOperator } from './enums/comparison-operator.enum.js';
 export { ExtractionSource } from './enums/extraction-source.enum.js';

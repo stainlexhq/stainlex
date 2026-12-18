@@ -7,6 +7,7 @@ import {
   DenoScriptSandbox,
   GlobalMonotonicClock,
   GlobalTimer,
+  FileRunHistoryStore,
   FileRunReportStore,
   type IMonitorApiModel,
   type IMonitorBuildSource,
@@ -73,6 +74,7 @@ export function createMonitorMethods(
       new GcsMonitorStateStore(gcsClient, validatorSource),
       new JsonFileMonitorStateStore(validatorSource),
     ),
+    createRunHistoryStore: (history) => new FileRunHistoryStore(history),
     reportStore: new RoutingRunReportStore(
       new GcsRunReportStore(gcsClient),
       new FileRunReportStore(),

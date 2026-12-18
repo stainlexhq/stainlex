@@ -61,6 +61,7 @@ const projectRoot = resolveProjectRoot();
  * `node.http-requester.ts`, `node.slack-notifier.ts`, `file.monitor-state-store.ts`, `deno.script-sandbox.ts` and
  * `node.timer.ts` (the monitor's adapters behind its ports, F48 task 905) and
  * `file.run-report-store.ts` (the `IRunReportStore` adapter, M16 task 1005).
+ * `file.run-history-store.ts` (the `IRunHistoryStore` adapter, M17 task 1210).
  * `no.run-lease.ts` (the `IRunLease` that always grants, M16 task 1008).
  * `ajv-compiling.validator-source.ts` and `precompiled.validator-source.ts` (the monitor's `ISchemaValidatorSource`,
  * M16 task 1006).
@@ -97,6 +98,7 @@ const folderBySuffix = [
   { suffix: '.monitor-state-store.ts', folder: 'services' },
   { suffix: '.monitor-file-source.ts', folder: 'services' },
   { suffix: '.run-report-store.ts', folder: 'services' },
+  { suffix: '.run-history-store.ts', folder: 'services' },
   { suffix: '.run-lease.ts', folder: 'services' },
   { suffix: '.script-sandbox.ts', folder: 'services' },
   { suffix: '.timer.ts', folder: 'services' },
