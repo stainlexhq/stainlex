@@ -79,6 +79,12 @@ export { monitorEnvironmentsFileSchema } from './schemas/monitor-environments-fi
 export { daemonReportsKept, defaultStepTimeoutMs } from './constants/monitor-defaults.constant.js';
 export { isRunReportName } from './services/run-report-name.function.js';
 export {
+  buildWebhookHeaders,
+  deriveWebhookId,
+  signStandardWebhook,
+} from './services/standard-webhook-signature.function.js';
+export type { IWebhookHeaders } from './interfaces/i-webhook-headers.js';
+export {
   credentialShapePattern,
   jwtShapePattern,
   minSecretEntropyBits,
