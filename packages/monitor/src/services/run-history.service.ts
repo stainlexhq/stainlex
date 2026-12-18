@@ -1,0 +1,256 @@
+import { KeyPathService } from '@stainlex/config';
+import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
+
+import {
+  historyConflictCode,
+  historyFailureSummaryMaxLength,
+  historyUnreadableCode,
+  historyUnwritableCode,
+} from '../constants/run-history.constant.js';
+import { matchesSchemaDescription } from '../constants/monitor-defaults.constant.js';
+import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
+import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
+import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.js';
+import type { IMonitorStateWriteOutcome } from '../interfaces/i-monitor-state-write-outcome.js';
+import type { IMonitorStepResult } from '../interfaces/i-monitor-step-result.js';
+import type { IRunFailureDetail } from '../interfaces/i-run-failure-detail.js';
+import type { IRunHistoryCheck } from '../interfaces/i-run-history-check.js';
+import type { IRunHistoryCheckFailure } from '../interfaces/i-run-history-check-failure.js';
+import type { IRunHistoryRecord } from '../interfaces/i-run-history-record.js';
+import type { IRunHistoryScope } from '../interfaces/i-run-history-scope.js';
+import type { IRunHistorySource } from '../interfaces/i-run-history-source.js';
+import type { IRunHistorySummaryRead } from '../interfaces/i-run-history-summary-read.js';
+import { CheckFileDiagnosticService } from './check-file-diagnostic.service.js';
+import { RunHistorySummaryService } from './run-history-summary.service.js';
+import { SecretRedactionService } from './secret-redaction.service.js';
+
+/**
+ * Keeps a run in its history (F48 M17, design §4.4 and §4.5, G-3 (a), G-4 (c)): builds the compact run record and the
+ * failed checks' details from the redacted report, and writes them and the location's folded summary through
+ * `IRunHistoryStore`.
+ *
+ * @remarks
+ * History fails open: {@link record} never rejects. A record or detail that cannot be written is
+ * `Monitor/HistoryUnwritable`, a summary that changed since it was read `Monitor/HistoryConflict` and one that cannot
+ * be read `Monitor/HistoryUnreadable`, all Warnings, so history never fails a run or blocks an alert. Every message is
+ * redacted against the run's set.
+ */
+export class RunHistoryService {
+  private readonly diagnostics = new CheckFileDiagnosticService(new KeyPathService());
+
+  private readonly redaction = new SecretRedactionService();
+
+  /** @param summaries - folds a record into its location's summary. */
+  constructor(private readonly summaries = new RunHistorySummaryService()) {}
+
+  /**
+   * Writes a run's history: the record first, create-only; then the failure details while the summary is read; then
+   * the folded summary over the revision read. A record that is not written stops there, so a summary never counts a
+   * run whose record is missing and a repeated run is never counted twice.
+   *
+   * @param source - the run's redacted report and identity.
+   * @param scope - the store, the `--history` value, the summary's `keepDays` and the run's secrets.
+   * @returns the Warnings raised, empty when everything was written; never rejects.
+   */
+  async record(source: IRunHistorySource, scope: IRunHistoryScope): Promise<IDiagnostic[]> {
+    try {
+      return await this.writeHistory(source, scope);
+    } catch (error) {
+      const cause = error instanceof Error ? error.message : String(error);
+      return [
+        this.warn(historyUnwritableCode, `The run history cannot be written: ${cause}.`, scope),
+      ];
+    }
+  }
+
+  /**
+   * Builds a run's record (appendix §A.3): no step, request or response excerpt.
+   *
+   * @param source - the run's redacted report and identity.
+   * @returns the record, checks sorted by name and diagnostic codes unique and sorted.
+   */
+  mapToRecord(source: IRunHistorySource): IRunHistoryRecord {
+    const { report } = source;
+    return {
+      schemaVersion: 1,
+      runId: source.runId,
+      location: source.location,
+      label: report.label,
+      startedAt: report.startedAt,
+      finishedAt: report.finishedAt,
+      isFailing: report.isFailing,
+      deliveries: [...source.deliveries],
+      heartbeat: source.heartbeat,
+      diagnosticCodes: [...new Set(report.diagnostics.map((diagnostic) => diagnostic.code))].sort(
+        (left, right) => (left < right ? -1 : 1),
+      ),
+      checks: report.checks
+        .map((check) => this.mapToRecordCheck(check))
+        .sort((left, right) => (left.name < right.name ? -1 : 1)),
+    };
+  }
+
+  /**
+   * Builds the details of a run's failed checks (appendix §A.3, G-4 (c)): each check's full redacted result.
+   *
+   * @param source - the run's redacted report and identity.
+   * @returns one detail per failed check, in the report's order (by name); empty when none failed.
+   */
+  mapToFailureDetails(source: IRunHistorySource): IRunFailureDetail[] {
+    return source.report.checks
+      .filter((check) => check.status === MonitorCheckStatus.failed)
+      .map((check) => ({
+        runId: source.runId,
+        location: source.location,
+        startedAt: source.report.startedAt,
+        check,
+      }));
+  }
+
+  /** Writes the record, then the details and the summary; see {@link record}. */
+  private async writeHistory(
+    source: IRunHistorySource,
+    scope: IRunHistoryScope,
+  ): Promise<IDiagnostic[]> {
+    const record = this.mapToRecord(source);
+    const recordOutcome = await scope.store.writeRecord(record);
+    if (!recordOutcome.isWritten) {
+      const cause = this.describeProblem(recordOutcome);
+      const message = `The run record cannot be written, so this run is not in the history: ${cause}.`;
+      return [this.warn(historyUnwritableCode, message, scope)];
+    }
+    const details = this.mapToFailureDetails(source);
+    const [detailOutcomes, summaryRead] = await Promise.all([
+      Promise.all(details.map((detail) => scope.store.writeFailureDetail(detail))),
+      scope.store.readSummary(record.location),
+    ]);
+    const detailWarnings = this.toDetailWarnings(details, detailOutcomes, scope);
+    return [...detailWarnings, ...(await this.writeSummary(record, summaryRead, scope))];
+  }
+
+  /**
+   * Folds the record into the summary read and writes it. A summary the store could not reach is left alone; one
+   * whose content is unreadable starts afresh, which heals it.
+   */
+  private async writeSummary(
+    record: IRunHistoryRecord,
+    read: IRunHistorySummaryRead,
+    scope: IRunHistoryScope,
+  ): Promise<IDiagnostic[]> {
+    const cause = read.problem ?? 'the store gave no reason';
+    if (read.isAccessFailure) {
+      const message = `The run history summary cannot be read, so it was not updated: ${cause}.`;
+      return [this.warn(historyUnreadableCode, message, scope)];
+    }
+    const readWarnings =
+      read.problem === null
+        ? []
+        : [
+            this.warn(
+              historyUnreadableCode,
+              `The run history summary cannot be read, so it starts afresh: ${cause}.`,
+              scope,
+            ),
+          ];
+    const summary = this.summaries.foldRecordIntoSummary(read.summary, record, scope.keepDays);
+    const outcome = await scope.store.writeSummary(summary, read.revision);
+    return [...readWarnings, ...this.toSummaryWarnings(outcome, scope)];
+  }
+
+  /** One `Monitor/HistoryUnwritable` naming every failure detail that was not written, or none. */
+  private toDetailWarnings(
+    details: readonly IRunFailureDetail[],
+    outcomes: readonly IMonitorStateWriteOutcome[],
+    scope: IRunHistoryScope,
+  ): IDiagnostic[] {
+    const unwritten = outcomes
+      .map((outcome, index) => ({ outcome, name: details[index]?.check.name ?? '' }))
+      .filter(({ outcome }) => !outcome.isWritten);
+    const [first] = unwritten;
+    if (first === undefined) {
+      return [];
+    }
+    const names = unwritten.map(({ name }) => name).join(', ');
+    const message = `The failure details of ${names} cannot be written: ${this.describeProblem(first.outcome)}.`;
+    return [this.warn(historyUnwritableCode, message, scope)];
+  }
+
+  /** The summary write's Warning: `Monitor/HistoryConflict` for a conflict, else `Monitor/HistoryUnwritable`. */
+  private toSummaryWarnings(
+    outcome: IMonitorStateWriteOutcome,
+    scope: IRunHistoryScope,
+  ): IDiagnostic[] {
+    if (outcome.isWritten) {
+      return [];
+    }
+    const cause = this.describeProblem(outcome);
+    if (outcome.isConflict) {
+      const message = `The run history summary changed since this run read it, so it was not written: ${cause}.`;
+      return [this.warn(historyConflictCode, message, scope)];
+    }
+    const message = `The run history summary cannot be written: ${cause}.`;
+    return [this.warn(historyUnwritableCode, message, scope)];
+  }
+
+  /** A check of the record: its outcome, and for a failed check where and why. */
+  private mapToRecordCheck(check: IMonitorCheckResult): IRunHistoryCheck {
+    return {
+      name: check.name,
+      status: check.status,
+      attempts: check.attempts,
+      durationMs: check.durationMs,
+      recovered: check.recovered,
+      missedRuns: check.missedRuns,
+      failure: check.status === MonitorCheckStatus.failed ? this.mapToCheckFailure(check) : null,
+    };
+  }
+
+  /** The first failed step, which ended the attempt, and one line saying what did not hold. */
+  private mapToCheckFailure(check: IMonitorCheckResult): IRunHistoryCheckFailure {
+    const step = check.steps.find((candidate) => candidate.status === MonitorStepStatus.failed);
+    if (step === undefined) {
+      return { stepIndex: 0, stepLabel: '', summary: 'failed before any step ran' };
+    }
+    const summary = this.describeStepFailure(step);
+    return {
+      stepIndex: step.index,
+      stepLabel: step.label,
+      summary:
+        summary.length > historyFailureSummaryMaxLength
+          ? `${summary.slice(0, historyFailureSummaryMaxLength - 1)}…`
+          : summary,
+    };
+  }
+
+  /** The step's failure, else its first failed assertion, as one line; never its response excerpt. */
+  private describeStepFailure(step: IMonitorStepResult): string {
+    if (step.failure !== null) {
+      return `${step.failure.kind}: ${step.failure.reason}`;
+    }
+    const assertion = step.assertions.find(
+      (candidate) => candidate.status === MonitorStepStatus.failed,
+    );
+    if (assertion === undefined) {
+      return 'the step failed';
+    }
+    if (assertion.description === matchesSchemaDescription) {
+      return `${assertion.description}: ${assertion.actual}`;
+    }
+    return `${assertion.description}: expected ${assertion.expected}, got ${assertion.actual}`;
+  }
+
+  /** A write's problem, or a stand-in when the store gave none. */
+  private describeProblem(outcome: IMonitorStateWriteOutcome): string {
+    return outcome.problem ?? 'the store gave no reason';
+  }
+
+  /** A redacted Warning located at the `--history` value. */
+  private warn(code: string, message: string, scope: IRunHistoryScope): IDiagnostic {
+    return this.diagnostics.build(
+      code,
+      DiagnosticSeverity.warning,
+      this.redaction.redact(message, scope.redactionSet),
+      { file: scope.history, line: 1, column: 1, keyPath: '' },
+    );
+  }
+}
