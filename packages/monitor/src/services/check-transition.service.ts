@@ -4,7 +4,9 @@ import type { IMonitorState } from '../interfaces/i-monitor-state.js';
 import type { ICheckTransition } from '../interfaces/i-check-transition.js';
 import type { IScheduleInterval } from '../interfaces/i-schedule-interval.js';
 import type { ITransitionInput } from '../interfaces/i-transition-input.js';
+import type { IPagerDutyIncidentOutcome } from '../interfaces/i-pagerduty-incident-outcome.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
+import { PagerDutyEventAction } from '../enums/pagerduty-event-action.enum.js';
 
 /** A check misses runs when the gap exceeds this many intervals (design §8.2). */
 const missedRunGapFactor = 2;
@@ -14,6 +16,8 @@ const missedRunGapFactor = 2;
  *
  * @remarks
  * Pure: the run's time arrives as `now`. A skipped check counts as failing, as it fails the run (design §5).
+ * PagerDuty incidents (M17 design §5.6, G-11) are opt-in: a state no PagerDuty channel touched has no
+ * `openIncidents`, and every other result is as before.
  */
 export class CheckTransitionService {
   /**
@@ -64,6 +68,78 @@ export class CheckTransitionService {
     return { schemaVersion: 1, checks };
   }
 
+  /**
+   * Decides which PagerDuty event, if any, one check sends to one channel this run (M17 design §5.6, G-11).
+   *
+   * @param result - how the check ended this run; anything but `passed` counts as failing.
+   * @param previous - the check's entry in the state the previous run left; `undefined` when it has none.
+   * @param channelName - the PagerDuty channel's name.
+   * @returns `trigger` when failing and the channel holds no open incident for the check (the change to failing,
+   *   or a trigger the previous run did not deliver); `resolve` when passing and it holds one (a resolve not
+   *   delivered is decided again on the next passing run); otherwise `null`.
+   */
+  decideIncidentAction(
+    result: IMonitorCheckResult,
+    previous: IMonitorCheckState | undefined,
+    channelName: string,
+  ): PagerDutyEventAction | null {
+    const isOpen = previous?.openIncidents?.includes(channelName) ?? false;
+    const isPassing = result.status === MonitorCheckStatus.passed;
+    if (isPassing) {
+      return isOpen ? PagerDutyEventAction.resolve : null;
+    }
+    return isOpen ? null : PagerDutyEventAction.trigger;
+  }
+
+  /**
+   * Folds what came of this run's PagerDuty events into the state (M17 design §5.6, appendix §A.6): a delivered
+   * trigger opens the channel's incident on the check, a delivered resolve closes it, and an event not delivered
+   * changes nothing, so the next run decides it again.
+   *
+   * @param state - the next state, from `toNextState`.
+   * @param outcomes - one per event sent this run.
+   * @returns the state with each touched check's `openIncidents` sorted, and removed when it is empty.
+   */
+  applyIncidentOutcomes(
+    state: IMonitorState,
+    outcomes: readonly IPagerDutyIncidentOutcome[],
+  ): IMonitorState {
+    const deliveredByCheck = new Map<string, IPagerDutyIncidentOutcome[]>();
+    for (const outcome of outcomes.filter((candidate) => candidate.isDelivered)) {
+      deliveredByCheck.set(outcome.checkName, [
+        ...(deliveredByCheck.get(outcome.checkName) ?? []),
+        outcome,
+      ]);
+    }
+    const checks = state.checks.map((check) => {
+      const delivered = deliveredByCheck.get(check.name);
+      return delivered === undefined ? check : this.withIncidentOutcomes(check, delivered);
+    });
+    return { schemaVersion: 1, checks };
+  }
+
+  private withIncidentOutcomes(
+    check: IMonitorCheckState,
+    delivered: readonly IPagerDutyIncidentOutcome[],
+  ): IMonitorCheckState {
+    const { openIncidents = [], ...entry } = check;
+    const open = new Set(openIncidents);
+    for (const outcome of delivered) {
+      if (outcome.action === PagerDutyEventAction.trigger) {
+        open.add(outcome.channelName);
+      } else {
+        open.delete(outcome.channelName);
+      }
+    }
+    if (open.size === 0) {
+      return entry;
+    }
+    return {
+      ...entry,
+      openIncidents: [...open].sort((left, right) => this.compareNames(left, right)),
+    };
+  }
+
   private transitionOf(
     result: IMonitorCheckResult,
     previous: IMonitorCheckState,
@@ -104,13 +180,17 @@ export class CheckTransitionService {
   ): IMonitorCheckState {
     const instant = now.toISOString();
     const isPassing = result.status === MonitorCheckStatus.passed;
-    return {
+    const entry: IMonitorCheckState = {
       name: result.name,
       lastRunAt: instant,
       lastStatus: result.status,
       ...this.nextFailureRun(isPassing, previous, instant),
       scheduleIntervalMs: intervalMs ?? previous?.scheduleIntervalMs ?? null,
     };
+    if (previous?.openIncidents !== undefined) {
+      entry.openIncidents = previous.openIncidents;
+    }
+    return entry;
   }
 
   private nextFailureRun(

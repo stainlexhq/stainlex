@@ -88,6 +88,32 @@ describe('JsonFileMonitorStateStore (F48, task 937)', () => {
     expect(echoed.problem).not.toContain('secret-body-text');
   });
 
+  it('reads a state without openIncidents', async () => {
+    const path = statePath();
+    const store = new JsonFileMonitorStateStore(new AjvCompilingValidatorSource());
+    await store.write(path, state, null);
+    expect(readFileSync(path, 'utf8')).not.toContain('openIncidents');
+    expect(await store.read(path)).toEqual({
+      state: { schemaVersion: 1, checks: [state.checks[1], state.checks[0]] },
+      problem: null,
+      revision: null,
+    });
+  });
+
+  it('round-trips openIncidents and refuses a repeated channel (M17 task 1221)', async () => {
+    const path = statePath();
+    const store = new JsonFileMonitorStateStore(new AjvCompilingValidatorSource());
+    const [failing] = state.checks;
+    const withIncident: IMonitorState = {
+      schemaVersion: 1,
+      checks: failing === undefined ? [] : [{ ...failing, openIncidents: ['oncall'] }],
+    };
+    await store.write(path, withIncident, null);
+    expect((await store.read(path)).state).toEqual(withIncident);
+    writeFileSync(path, readFileSync(path, 'utf8').replace('"oncall"', '"oncall", "oncall"'));
+    expect((await store.read(path)).problem).toContain('state format');
+  });
+
   it('never writes a response body or a secret', async () => {
     const path = statePath();
     const scanner = new SecretSentinelScanner();
