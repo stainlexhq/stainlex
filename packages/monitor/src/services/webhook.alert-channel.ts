@@ -1,12 +1,17 @@
 import type { IClock } from '@stainlex/writer-kit';
 
 import { envReferencePattern } from '../constants/monitor-literal.constant.js';
-import { webhookPostTimeoutMs, webhookRunCheckKey } from '../constants/webhook-alert.constant.js';
+import {
+  webhookNothingToReportReason,
+  webhookPostTimeoutMs,
+  webhookRunCheckKey,
+} from '../constants/webhook-alert.constant.js';
 import { AlertChannelKind } from '../enums/alert-channel-kind.enum.js';
 import { AlertEventKind } from '../enums/alert-event-kind.enum.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { MonitorNotifyMode } from '../enums/monitor-notify-mode.enum.js';
 import type { IAlertEvent } from '../interfaces/i-alert-event.js';
+import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.js';
 import type { IAlertScope } from '../interfaces/i-alert-scope.js';
 import type { IDeliveryOutcome } from '../interfaces/i-delivery-outcome.js';
 import type { IWebhookCredentials } from '../interfaces/i-webhook-credentials.js';
@@ -21,6 +26,9 @@ import {
 } from './standard-webhook-signature.function.js';
 import { WebhookEventBodyService } from './webhook-event-body.service.js';
 import { toWebhookOutcome } from './webhook-delivery-outcome.function.js';
+
+/** Encodes each body once, for the POST and the signature alike. */
+const encoder = new TextEncoder();
 
 /**
  * The signed webhook alert channel (F48, M17 appendix §D.3, design §5.7): one Standard Webhooks v1 POST per event to
@@ -61,25 +69,37 @@ export class WebhookAlertChannel implements IAlertChannel {
    * Plans one event per check change, then `run.completed` under every-run.
    *
    * @param scope - the run and the checks routed to the channel.
-   * @returns the events: per check, by name, `failed`, `recovered` and `missedRuns`; then the `run` event.
+   * @returns the events: per check, by name, `failed` on the change to failing (the first failing run; a repeat
+   *   failing run sends none, like PagerDuty's trigger), `recovered` and `missedRuns`; then the `run` event.
    */
   planEvents(scope: IAlertScope): IAlertEvent[] {
-    const events = scope.checkNames.flatMap((name) => {
-      const check = scope.report.checks.find((candidate) => candidate.name === name);
-      const transition = scope.transitions.find(({ checkName }) => checkName === name);
-      const kinds = [
-        ...(check !== undefined && check.status !== MonitorCheckStatus.passed
-          ? [AlertEventKind.failed]
-          : []),
-        ...(transition?.isRecovered === true ? [AlertEventKind.recovered] : []),
-        ...((transition?.missedRuns ?? 0) > 0 ? [AlertEventKind.missedRuns] : []),
-      ];
-      return kinds.map((kind) => ({ kind, checks: [name], scope }));
-    });
+    const events = scope.checkNames.flatMap((name) =>
+      this.planCheckKinds(scope, name).map((kind) => ({ kind, checks: [name], scope })),
+    );
     const isEveryRun = scope.notifyModes.includes(MonitorNotifyMode.everyRun);
     return isEveryRun
       ? [...events, { kind: AlertEventKind.run, checks: scope.checkNames, scope }]
       : events;
+  }
+
+  /** The kinds of event one check calls for, in send order. */
+  private planCheckKinds(scope: IAlertScope, name: string): AlertEventKind[] {
+    const check = scope.report.checks.find((candidate) => candidate.name === name);
+    const transition = scope.transitions.find(({ checkName }) => checkName === name);
+    return [
+      ...(this.isNewlyFailing(scope, check) ? [AlertEventKind.failed] : []),
+      ...(transition?.isRecovered === true ? [AlertEventKind.recovered] : []),
+      ...((transition?.missedRuns ?? 0) > 0 ? [AlertEventKind.missedRuns] : []),
+    ];
+  }
+
+  /** Whether the check fails now after a run that did not: no state entry, or none failing in it. */
+  private isNewlyFailing(scope: IAlertScope, check: IMonitorCheckResult | undefined): boolean {
+    if (check === undefined || check.status === MonitorCheckStatus.passed) {
+      return false;
+    }
+    const previous = scope.previousChecks.find((entry) => entry.name === check.name);
+    return (previous?.consecutiveFailures ?? 0) === 0;
   }
 
   /**
@@ -105,7 +125,7 @@ export class WebhookAlertChannel implements IAlertChannel {
     );
     const eventBody = this.bodies.build(event, webhookId);
     if (eventBody === null) {
-      return this.toNotAttempted('nothing to report');
+      return this.toNotAttempted(webhookNothingToReportReason);
     }
     const body = JSON.stringify(eventBody);
     const headers = await buildWebhookHeaders(credentials.secret, webhookId, body, this.clock);
@@ -114,7 +134,7 @@ export class WebhookAlertChannel implements IAlertChannel {
         method: 'POST',
         url: credentials.url,
         headers: { ...headers },
-        body: new TextEncoder().encode(body),
+        body: encoder.encode(body),
         timeoutMs: webhookPostTimeoutMs,
         allowedHosts: [],
       },
@@ -144,8 +164,14 @@ export class WebhookAlertChannel implements IAlertChannel {
     };
   }
 
-  /** Why the credentials cannot be used, naming the variable and never its value; `null` when they can. */
+  /** Why the credentials cannot be used, naming the variable or config field and never a value; `null` when they can. */
   private describeUnusableCredentials(credentials: IWebhookCredentials): string | null {
+    if (credentials.urlName === '') {
+      return 'webhook url is not an {{env.NAME}} reference';
+    }
+    if (credentials.secretName === '') {
+      return 'webhook secret is not an {{env.NAME}} reference';
+    }
     if (credentials.url === '') {
       return `webhook url names ${credentials.urlName}, which is not set`;
     }

@@ -112,6 +112,7 @@ function buildScope(
     MonitorNotifyMode.failures,
     MonitorNotifyMode.failures,
   ],
+  previousChecks: IAlertScope['previousChecks'] = [],
 ): IAlertScope {
   const report: IMonitorRunReport = {
     schemaVersion: 1,
@@ -150,6 +151,7 @@ function buildScope(
       },
       { ...quiet, checkName: 'c', isRecovered: false, missedRuns: 2 },
     ],
+    previousChecks,
     checkNames: ['a', 'b', 'c', 'd'],
     notifyModes: modes,
     links: {
@@ -199,6 +201,30 @@ describe('WebhookAlertChannel (F48, M17 task 1222)', () => {
     ]);
   });
 
+  it('sends check.failed on the change to failing only, not on a repeat failing run', () => {
+    const channel = buildChannel();
+    const failingBefore = [
+      {
+        name: 'a',
+        lastRunAt: '2026-12-19T08:59:00.000Z',
+        lastStatus: MonitorCheckStatus.failed,
+        consecutiveFailures: 2,
+        failingSince: '2026-12-19T07:59:00.000Z',
+        scheduleIntervalMs: null,
+      },
+    ];
+    const repeat = channel.planEvents(buildScope({}, undefined, failingBefore));
+    expect(repeat.map(({ kind }) => kind)).toEqual([
+      AlertEventKind.recovered,
+      AlertEventKind.missedRuns,
+    ]);
+    const first = channel.planEvents(buildScope({}));
+    expect(first.map(({ kind, checks }) => [kind, checks])[0]).toEqual([
+      AlertEventKind.failed,
+      ['a'],
+    ]);
+  });
+
   it('signs id.timestamp.body so a reference verifier accepts what is posted', async () => {
     const receiver = await startReceiver([200]);
     const channel = buildChannel();
@@ -236,7 +262,7 @@ describe('WebhookAlertChannel (F48, M17 task 1222)', () => {
         failureSummary: 'status: expected 200, got 503',
         step: 'GET /health',
         attempts: 1,
-        failingSince: null,
+        failingSince: '2026-12-19T09:59:00.000Z',
         missedRuns: 0,
       },
       reportLocation: 'https://ci.example.test/run/1',
@@ -333,6 +359,20 @@ describe('WebhookAlertChannel (F48, M17 task 1222)', () => {
       'webhook secret SIGNING is not whsec_ followed by base64',
       'webhook secret SIGNING is not whsec_ followed by base64',
     ]);
+  });
+
+  it('names the config field when the url or the secret is not an env reference', async () => {
+    const clock = new FakeClock();
+    const channel = new WebhookAlertChannel(
+      'ops',
+      { url: 'https://x.example.test', secret: '{{env.SIGNING}}' },
+      new LoopbackOnlyHttpRequester(new NodeHttpRequester(clock)),
+      clock,
+    );
+    const event = requireEvent(channel.planEvents(buildScope({ SIGNING: secret })));
+    expect((await channel.deliver(event, signal)).reason).toBe(
+      'webhook url is not an {{env.NAME}} reference',
+    );
   });
 
   it('never puts the url or the secret in a reason', async () => {

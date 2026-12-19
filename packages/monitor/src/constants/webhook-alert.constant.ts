@@ -16,6 +16,9 @@ export const webhookTooManyRequestsStatus = 429;
 /** The lowest server-error status; this and every status above it is retried. */
 export const webhookServerErrorStatus = 500;
 
+/** The reason of a delivery whose event has no check in the report. */
+export const webhookNothingToReportReason = 'nothing to report';
+
 /**
  * The `check` value `deriveWebhookId` takes for `run.completed`, which has no check: it cannot equal a check event's
  * value, which is `<type>:<check name>`, so the run's message never shares an id with a check's.

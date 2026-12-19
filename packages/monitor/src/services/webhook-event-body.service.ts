@@ -68,13 +68,14 @@ export class WebhookEventBodyService {
       return null;
     }
     const transition = event.scope.transitions.find(({ checkName }) => checkName === name);
-    return this.toCheckData(check, transition);
+    return this.toCheckData(check, transition, this.resolveFailingSince(event, transition));
   }
 
   /** The check's part of the body. */
   private toCheckData(
     check: IMonitorCheckResult,
     transition: ICheckTransition | undefined,
+    failingSince: string | null,
   ): IWebhookCheckData {
     const step = check.steps.find(({ status }) => status === MonitorStepStatus.failed);
     return {
@@ -83,9 +84,23 @@ export class WebhookEventBodyService {
       failureSummary: this.summarizeFailure(step),
       step: step?.label ?? null,
       attempts: check.attempts,
-      failingSince: transition?.failingSince?.toISOString() ?? null,
+      failingSince,
       missedRuns: transition?.missedRuns ?? check.missedRuns,
     };
+  }
+
+  /**
+   * When the current run of failures began: this run's start for the change to failing (the state records the same
+   * instant), the transition's for a recovery, none otherwise.
+   */
+  private resolveFailingSince(
+    event: IAlertEvent,
+    transition: ICheckTransition | undefined,
+  ): string | null {
+    if (event.kind === AlertEventKind.failed) {
+      return event.scope.report.startedAt;
+    }
+    return transition?.failingSince?.toISOString() ?? null;
   }
 
   /** The first failure of a step in one line: why it failed, else its first failed assertion. */

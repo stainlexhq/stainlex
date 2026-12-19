@@ -15,7 +15,7 @@ export interface IWebhookCheckData {
   step: string | null;
   /** The attempts made. */
   attempts: number;
-  /** When the current run of failures began, ISO 8601; `null` unless the check recovered. */
+  /** When the current run of failures began, ISO 8601; set on `check.failed` and `check.recovered`, else `null`. */
   failingSince: string | null;
   /** Runs missed since the previous one. */
   missedRuns: number;

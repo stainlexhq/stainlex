@@ -89,6 +89,7 @@ export class NotificationService {
       const alertScope: IAlertScope = {
         report: draft,
         transitions: transitions.filter(({ checkName }) => route.checkNames.includes(checkName)),
+        previousChecks: scope.previous.checks,
         checkNames: route.checkNames,
         notifyModes: route.notifyModes,
         links: scope.links,
