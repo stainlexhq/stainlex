@@ -156,6 +156,7 @@ async function runImported(
     alertChannels: (name, config) =>
       createAlertChannel(name, config, {
         slackNotifier: { post: () => Promise.reject(new Error('no Slack post here')) },
+        httpRequester: { send: () => Promise.reject(new Error('no PagerDuty post here')) },
       }),
     stateStore: {
       read: () =>

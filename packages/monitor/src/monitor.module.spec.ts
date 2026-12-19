@@ -45,6 +45,7 @@ describe('createMonitorModule (F48, task 912)', () => {
       alertChannels: (name, config) =>
         createAlertChannel(name, config, {
           slackNotifier: { post: () => Promise.reject(new Error('no Slack post here')) },
+          httpRequester: { send: () => Promise.reject(new Error('no PagerDuty post here')) },
         }),
       createMailTransport: () => new RefusingMailTransport(),
       createRunHistoryStore: (history) => new FileRunHistoryStore(history),
@@ -112,6 +113,7 @@ describe('createMonitorModule (F48, task 912)', () => {
       alertChannels: (name, config) =>
         createAlertChannel(name, config, {
           slackNotifier: { post: () => Promise.reject(new Error('no Slack post here')) },
+          httpRequester: { send: () => Promise.reject(new Error('no PagerDuty post here')) },
         }),
       createMailTransport: () => new RefusingMailTransport(),
       createRunHistoryStore: (history) => new FileRunHistoryStore(history),

@@ -3,6 +3,9 @@ import { PagerDutySeverity } from '../enums/pagerduty-severity.enum.js';
 /** The Events API v2 endpoint every PagerDuty event is posted to (F48, M17 design §5.6, appendix §D.1; PD-REF). */
 export const pagerDutyEventsUrl = 'https://events.pagerduty.com/v2/enqueue';
 
+/** How long one POST to PagerDuty may take, in milliseconds. */
+export const pagerDutyPostTimeoutMs = 10_000;
+
 /** The longest `dedup_key` PagerDuty takes, in characters (PD-SEND). */
 export const pagerDutyDedupKeyMaxLength = 255;
 

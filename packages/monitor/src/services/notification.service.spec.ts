@@ -58,12 +58,11 @@ async function startSlack(
 function buildService(): { service: NotificationService; timer: FakeTimer } {
   const clock = new FakeClock();
   const timer = new FakeTimer(clock);
-  const slackNotifier = new WebhookSlackNotifier(
-    new LoopbackOnlyHttpRequester(new NodeHttpRequester(clock)),
-  );
+  const httpRequester = new LoopbackOnlyHttpRequester(new NodeHttpRequester(clock));
+  const slackNotifier = new WebhookSlackNotifier(httpRequester);
   return {
     service: new NotificationService(
-      (name, config) => createAlertChannel(name, config, { slackNotifier }),
+      (name, config) => createAlertChannel(name, config, { slackNotifier, httpRequester }),
       timer,
     ),
     timer,
@@ -333,7 +332,7 @@ describe('NotificationService (F48, task 940)', () => {
 describe('NotificationService as the alert fan-out (F48 M17, task 1204)', () => {
   const settings = `channels:
   team: { slack: { webhook: "{{env.HOOK_TEAM}}" }, default: true }
-  oncall: { pagerduty: { routingKey: "{{env.PD_KEY}}" } }
+  oncall: { webhook: { url: "{{env.WH_URL}}", secret: "{{env.WH_SECRET}}" } }
 `;
 
   it('records one delivery per channel', async () => {
@@ -365,7 +364,7 @@ describe('NotificationService as the alert fan-out (F48 M17, task 1204)', () => 
       },
       {
         channel: 'oncall',
-        kind: AlertChannelKind.pagerduty,
+        kind: AlertChannelKind.webhook,
         event: AlertEventKind.run,
         checks: [],
         status: DeliveryStatus.notSent,

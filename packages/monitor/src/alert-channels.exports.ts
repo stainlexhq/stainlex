@@ -24,4 +24,5 @@ export type { IDeliveryOutcome } from './interfaces/i-delivery-outcome.js';
 export type { IDeliveryResult } from './interfaces/i-delivery-result.js';
 export type { IRunDeliveries } from './interfaces/i-run-deliveries.js';
 export type { IAlertChannel } from './ports/alert-channel.port.js';
+export { PagerDutyAlertChannel } from './services/pagerduty.alert-channel.js';
 export { SlackAlertChannel } from './services/slack.alert-channel.js';

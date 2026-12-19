@@ -138,4 +138,29 @@ describe('CheckTransitionService PagerDuty incidents (F48, M17 task 1221)', () =
     expect(service.applyIncidentOutcomes(next, [])).toEqual(next);
     expect(next.checks[0]).not.toHaveProperty('openIncidents');
   });
+  it('drops an incident for a channel no longer routed', () => {
+    const entry = (name: string, openIncidents: string[]): IMonitorState['checks'][number] => ({
+      name,
+      lastRunAt: now.toISOString(),
+      lastStatus: MonitorCheckStatus.failed,
+      consecutiveFailures: 1,
+      failingSince: now.toISOString(),
+      scheduleIntervalMs: null,
+      openIncidents,
+    });
+    const state: IMonitorState = {
+      schemaVersion: 1,
+      checks: [entry('a', ['gone', 'oncall']), entry('b', ['gone']), entry('c', ['gone'])],
+    };
+    const trimmed = service.dropUnroutedIncidents(
+      state,
+      new Map([
+        ['a', ['oncall']],
+        ['b', []],
+      ]),
+    );
+    expect(trimmed.checks[0]?.openIncidents).toEqual(['oncall']);
+    expect(trimmed.checks[1]).not.toHaveProperty('openIncidents');
+    expect(trimmed.checks[2]?.openIncidents).toEqual(['gone']);
+  });
 });

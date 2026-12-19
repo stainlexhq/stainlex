@@ -14,9 +14,11 @@ import type { IMonitorModuleParts } from '../interfaces/i-monitor-module-parts.j
 import type { IMonitorRunnerParts } from '../interfaces/i-monitor-runner-parts.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import type { IMonitorRunRequest } from '../interfaces/i-monitor-run-request.js';
+import type { IMonitorState } from '../interfaces/i-monitor-state.js';
 import type { IMonitorStateRead } from '../interfaces/i-monitor-state-read.js';
 import type { IPreflightScope } from '../interfaces/i-preflight-scope.js';
 import type { IRunCompletionScope } from '../interfaces/i-run-completion-scope.js';
+import type { IRunDeliveries } from '../interfaces/i-run-deliveries.js';
 import type { IRunReportInput } from '../interfaces/i-run-report-input.js';
 import type { CheckFileLoaderService } from './check-file-loader.service.js';
 import { CheckFileDiagnosticService } from './check-file-diagnostic.service.js';
@@ -176,7 +178,11 @@ export class MonitorRunService {
       scope,
       signal,
     );
-    const notified = { ...transitioned, ...delivered };
+    const notified = {
+      ...transitioned,
+      deliveries: delivered.deliveries,
+      notifications: delivered.notifications,
+    };
     const report = this.reports.buildReport(notified);
     const isMessageAccepted = delivered.deliveries.some(
       ({ status }) => status === DeliveryStatus.sent,
@@ -186,9 +192,20 @@ export class MonitorRunService {
     }
     return this.persistence.persist(
       notified,
-      this.transitions.toNextState(scope.previous, report.checks, now, intervals),
+      this.foldIncidents(
+        this.transitions.toNextState(scope.previous, report.checks, now, intervals),
+        delivered,
+      ),
       transitions,
       scope,
+    );
+  }
+
+  /** Folds what the PagerDuty events came to into the next state, then drops the channels no longer routed. */
+  private foldIncidents(nextState: IMonitorState, delivered: IRunDeliveries): IMonitorState {
+    return this.transitions.dropUnroutedIncidents(
+      this.transitions.applyIncidentOutcomes(nextState, delivered.incidentOutcomes),
+      delivered.routedChannels,
     );
   }
 

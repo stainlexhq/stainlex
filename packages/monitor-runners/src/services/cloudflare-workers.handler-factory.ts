@@ -80,7 +80,11 @@ function createWorkersRunnerParts(
     monotonicClock: new GlobalMonotonicClock(),
     httpRequester,
     slackNotifier,
-    alertChannels: (name, config) => createAlertChannel(name, config, { slackNotifier }),
+    alertChannels: (name, config) =>
+      createAlertChannel(name, config, {
+        slackNotifier,
+        httpRequester,
+      }),
     stateStore: new D1MonitorStateStore(database, validatorSource, clock),
     reportStore: new R2RunReportStore(bucket),
     scriptSandbox: new RefusingScriptSandbox(),

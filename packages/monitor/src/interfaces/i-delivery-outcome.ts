@@ -1,3 +1,5 @@
+import type { PagerDutyEventStatus } from '../enums/pagerduty-event-status.enum.js';
+
 /**
  * What one attempt of one alert message came to (F48, M17 appendix §A.1, design §5.4): the channel's answer, from
  * which `NotificationService` decides whether to retry and records the delivery.
@@ -18,4 +20,9 @@ export interface IDeliveryOutcome {
   httpStatus: number | null;
   /** Why it was not delivered, already redacted by the channel; `null` when it was. */
   reason: string | null;
+  /**
+   * How a PagerDuty event ended, for the incident the check holds on the channel (M17 design §5.6); set by the
+   * PagerDuty channel when it posted, absent for every other kind and for a message never sent.
+   */
+  incidentStatus?: PagerDutyEventStatus;
 }

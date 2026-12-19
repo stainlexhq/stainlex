@@ -10,6 +10,7 @@ import { AlertEventKind } from '../enums/alert-event-kind.enum.js';
 import { DeliveryStatus } from '../enums/delivery-status.enum.js';
 import { MonitorNotificationStatus } from '../enums/monitor-notification-status.enum.js';
 import { MonitorNotifyMode } from '../enums/monitor-notify-mode.enum.js';
+import { PagerDutyEventAction } from '../enums/pagerduty-event-action.enum.js';
 import type { IAlertEvent } from '../interfaces/i-alert-event.js';
 import type { IAlertRoute } from '../interfaces/i-alert-route.js';
 import type { IAlertScope } from '../interfaces/i-alert-scope.js';
@@ -22,6 +23,7 @@ import type { IMonitorModuleParts } from '../interfaces/i-monitor-module-parts.j
 import type { IMonitorNotificationResult } from '../interfaces/i-monitor-notification-result.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import type { IMonitorSettingsFile } from '../interfaces/i-monitor-settings-file.js';
+import type { IPagerDutyIncidentOutcome } from '../interfaces/i-pagerduty-incident-outcome.js';
 import type { IRunCompletionScope } from '../interfaces/i-run-completion-scope.js';
 import type { IRunDeliveries } from '../interfaces/i-run-deliveries.js';
 import type { IAlertChannel } from '../ports/alert-channel.port.js';
@@ -78,9 +80,15 @@ export class NotificationService {
     scope: IRunCompletionScope,
     signal: AbortSignal,
   ): Promise<IRunDeliveries> {
-    const outcome: IRunDeliveries = { deliveries: [], notifications: [] };
-    const context: IAlertSendContext = { sentTo: new Set(), signal };
-    for (const route of this.buildRoutes(scope.selected, scope.settings)) {
+    const routes = this.buildRoutes(scope.selected, scope.settings);
+    const outcome: IRunDeliveries = {
+      deliveries: [],
+      notifications: [],
+      incidentOutcomes: [],
+      routedChannels: this.indexRoutedChannels(scope.selected, routes),
+    };
+    const context: IAlertSendContext = { sentTo: new Set(), incidentOutcomes: [], signal };
+    for (const route of routes) {
       const channel = this.createChannel(route.name, route.config);
       if (channel === null) {
         outcome.deliveries.push(this.toNotSent(route, notSentReasons.channelUnavailable));
@@ -92,6 +100,7 @@ export class NotificationService {
         checkNames: route.checkNames,
         notifyModes: route.notifyModes,
         links: scope.links,
+        previous: scope.previous,
         environment: scope.request.environment,
       };
       const deliveries = scope.request.isNotifying
@@ -104,7 +113,21 @@ export class NotificationService {
         );
       }
     }
+    outcome.incidentOutcomes = context.incidentOutcomes;
     return outcome;
+  }
+
+  /** Each selected check's name to the names of the routes that carry it, `[]` when none does. */
+  private indexRoutedChannels(
+    checks: readonly ILoadedCheck[],
+    routes: readonly IAlertRoute[],
+  ): Map<string, string[]> {
+    return new Map(
+      checks.map(({ file }) => [
+        file.name,
+        routes.filter(({ checkNames }) => checkNames.includes(file.name)).map(({ name }) => name),
+      ]),
+    );
   }
 
   /**
@@ -168,7 +191,7 @@ export class NotificationService {
         await this.timer.wait(alertPostSpacingMs[channel.kind], context.signal);
       }
       context.sentTo.add(destination);
-      deliveries.push(await this.deliverEvent(channel, route, event, context.signal));
+      deliveries.push(await this.deliverEvent(channel, route, event, context));
     }
     return deliveries;
   }
@@ -182,7 +205,7 @@ export class NotificationService {
     channel: IAlertChannel,
     route: IAlertRoute,
     event: IAlertEvent,
-    signal: AbortSignal,
+    { signal, incidentOutcomes }: IAlertSendContext,
   ): Promise<IDeliveryResult> {
     let outcome = await channel.deliver(event, signal);
     let attempts = Number(outcome.isAttempted);
@@ -204,7 +227,29 @@ export class NotificationService {
       outcome = await channel.deliver(event, signal);
       attempts += Number(outcome.isAttempted);
     }
+    this.recordIncident(incidentOutcomes, route, event, outcome);
     return this.toDelivery(route, event, outcome, attempts);
+  }
+
+  /** Notes how a PagerDuty event ended, for the state's `openIncidents`; other kinds set no `incidentStatus`. */
+  private recordIncident(
+    incidentOutcomes: IPagerDutyIncidentOutcome[],
+    route: IAlertRoute,
+    event: IAlertEvent,
+    outcome: IDeliveryOutcome,
+  ): void {
+    if (outcome.incidentStatus === undefined) {
+      return;
+    }
+    incidentOutcomes.push({
+      checkName: event.checks[0] ?? '',
+      channelName: route.name,
+      action:
+        event.kind === AlertEventKind.trigger
+          ? PagerDutyEventAction.trigger
+          : PagerDutyEventAction.resolve,
+      status: outcome.incidentStatus,
+    });
   }
 
   /** The delivery of an event's last outcome. */
