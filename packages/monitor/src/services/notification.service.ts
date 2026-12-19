@@ -1,129 +1,256 @@
+import { alertPostSpacingMs, alertProviderNames } from '../constants/alert-delivery.constant.js';
+import { notSentReasons } from '../constants/monitor-run-links.constant.js';
 import {
   slackDefaultRetryAfterMs,
   slackMaxRetries,
   slackMaxRetryAfterMs,
-  slackPostSpacingMs,
-  slackTooManyRequestsStatus,
 } from '../constants/slack-delivery.constant.js';
-import { envReferencePattern } from '../constants/monitor-literal.constant.js';
+import { AlertChannelKind } from '../enums/alert-channel-kind.enum.js';
+import { AlertEventKind } from '../enums/alert-event-kind.enum.js';
+import { DeliveryStatus } from '../enums/delivery-status.enum.js';
 import { MonitorNotificationStatus } from '../enums/monitor-notification-status.enum.js';
+import { MonitorNotifyMode } from '../enums/monitor-notify-mode.enum.js';
+import type { IAlertEvent } from '../interfaces/i-alert-event.js';
+import type { IAlertRoute } from '../interfaces/i-alert-route.js';
+import type { IAlertScope } from '../interfaces/i-alert-scope.js';
+import type { IAlertSendContext } from '../interfaces/i-alert-send-context.js';
+import type { ICheckTransition } from '../interfaces/i-check-transition.js';
+import type { IDeliveryOutcome } from '../interfaces/i-delivery-outcome.js';
+import type { IDeliveryResult } from '../interfaces/i-delivery-result.js';
+import type { ILoadedCheck } from '../interfaces/i-loaded-check.js';
+import type { IMonitorModuleParts } from '../interfaces/i-monitor-module-parts.js';
 import type { IMonitorNotificationResult } from '../interfaces/i-monitor-notification-result.js';
-import type { IRedactionSet } from '../interfaces/i-redaction-set.js';
-import type { ISlackDelivery } from '../interfaces/i-slack-delivery.js';
-import type { ISlackDeliveryOutcome } from '../interfaces/i-slack-delivery-outcome.js';
-import type { ISlackMessage } from '../interfaces/i-slack-message.js';
-import type { ISlackNotifier } from '../ports/slack-notifier.port.js';
+import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
+import type { IMonitorSettingsFile } from '../interfaces/i-monitor-settings-file.js';
+import type { IRunCompletionScope } from '../interfaces/i-run-completion-scope.js';
+import type { IRunDeliveries } from '../interfaces/i-run-deliveries.js';
+import type { IAlertChannel } from '../ports/alert-channel.port.js';
 import type { ITimer } from '../ports/timer.port.js';
-import type { SecretRedactionService } from './secret-redaction.service.js';
+import { SlackRunContextService } from './slack-run-context.service.js';
+
+/** Code-unit order, so routes and checks never depend on the host's locale. */
+const compareText = (left: string, right: string): number =>
+  left < right ? -1 : Number(left > right);
+
+/** A delivery's status as a notification's: a delivery another location sent was not sent from here. */
+const notificationStatusByDelivery: Readonly<Record<DeliveryStatus, MonitorNotificationStatus>> = {
+  [DeliveryStatus.sent]: MonitorNotificationStatus.sent,
+  [DeliveryStatus.failed]: MonitorNotificationStatus.failed,
+  [DeliveryStatus.notSent]: MonitorNotificationStatus.notSent,
+  [DeliveryStatus.deduplicated]: MonitorNotificationStatus.notSent,
+};
 
 /**
- * Delivers a run's Slack messages (F48, design §6): resolves each webhook, spaces the posts to one webhook, retries a
- * `429` and turns every failure into a result.
+ * Delivers a run's alerts (F48, design §6, M17 design §5.3–§5.4): routes the checks to their channels, then per
+ * channel plans its messages, spaces the messages to one destination, retries what the provider asks to have again
+ * and turns every outcome into one delivery.
  *
  * @remarks
- * The webhook URL comes from the environment at delivery and joins the redaction set, so no result holds it.
+ * The fan-out knows no channel kind: each channel comes from the `alertChannels` part and renders and sends its own
+ * messages. A check's own `slack:` route comes first, as today, then the `config.yml` channels by name. The Slack
+ * deliveries are also returned as today's `notifications`.
  */
 export class NotificationService {
+  private readonly slackContext = new SlackRunContextService();
+
   /**
-   * @param slackNotifier - makes one POST.
+   * @param createChannel - builds the channel of one route; `null` for a kind this runtime cannot send.
    * @param timer - the only way to wait.
-   * @param secretRedactionService - redacts each failure's reason.
    */
   constructor(
-    private readonly slackNotifier: ISlackNotifier,
+    private readonly createChannel: IMonitorModuleParts['alertChannels'],
     private readonly timer: ITimer,
-    private readonly secretRedactionService: SecretRedactionService,
   ) {}
 
   /**
-   * Posts each message to its webhook, one after another.
+   * Delivers the run's messages, channel after channel, unless `--no-notify`.
    *
-   * @param messages - the run's messages, one per webhook.
-   * @param environment - the environment core passes in, where each webhook URL lives.
-   * @param redaction - the secrets to remove from a reason; the webhook URLs are added to it.
-   * @param signal - stops the waits and the posts.
-   * @returns one result per message, in order; a failure is a `failed` result with its reason, never a throw.
+   * @param draft - the run's report, redacted, with the transitions applied.
+   * @param transitions - what changed for each check since the previous run.
+   * @param scope - the request (environment, `--no-notify`), the selected checks, the settings and the links.
+   * @param signal - stops the waits and the sends.
+   * @returns one delivery per channel message (a channel with none gets one `notSent`), and the Slack ones as
+   *   notifications; a failure is a `failed` delivery with its reason, never a throw.
    */
   async deliver(
-    messages: readonly ISlackMessage[],
-    environment: Readonly<Record<string, string>>,
-    redaction: IRedactionSet,
+    draft: IMonitorRunReport,
+    transitions: readonly ICheckTransition[],
+    scope: IRunCompletionScope,
     signal: AbortSignal,
-  ): Promise<IMonitorNotificationResult[]> {
-    const results: IMonitorNotificationResult[] = [];
-    const postedWebhooks = new Set<string>();
-    for (const message of messages) {
-      if (postedWebhooks.has(message.webhookReference)) {
-        await this.timer.wait(slackPostSpacingMs, signal);
+  ): Promise<IRunDeliveries> {
+    const outcome: IRunDeliveries = { deliveries: [], notifications: [] };
+    const context: IAlertSendContext = { sentTo: new Set(), signal };
+    for (const route of this.buildRoutes(scope.selected, scope.settings)) {
+      const channel = this.createChannel(route.name, route.config);
+      if (channel === null) {
+        outcome.deliveries.push(this.toNotSent(route, notSentReasons.channelUnavailable));
+        continue;
       }
-      postedWebhooks.add(message.webhookReference);
-      results.push(await this.deliverOne(message, environment, redaction, signal));
-    }
-    return results;
-  }
-
-  /** Delivers one message: resolves its URL, posts, and retries a `429` at most `slackMaxRetries` times. */
-  private async deliverOne(
-    message: ISlackMessage,
-    environment: Readonly<Record<string, string>>,
-    redaction: IRedactionSet,
-    signal: AbortSignal,
-  ): Promise<IMonitorNotificationResult> {
-    const webhook = message.webhookReference;
-    const name = envReferencePattern.exec(webhook)?.[1] ?? '';
-    const webhookUrl = environment[name] ?? '';
-    if (webhookUrl === '') {
-      const cause =
-        name === '' ? 'is not an {{env.NAME}} reference' : `names ${name}, which is not set`;
-      return { webhook, status: MonitorNotificationStatus.failed, reason: `webhook ${cause}` };
-    }
-    const outcome = await this.postWithRetries({ webhookUrl, body: message.body }, signal);
-    const secrets = [{ name, value: webhookUrl }, ...redaction.secrets];
-    return this.toResult(webhook, outcome, {
-      secrets: secrets.sort((a, b) => b.value.length - a.value.length),
-    });
-  }
-
-  /**
-   * Posts, then retries a `429` after its `Retry-After` (else 30 s) at most `slackMaxRetries` times; a `Retry-After`
-   * over `slackMaxRetryAfterMs` is not waited for: that `429` is the outcome, with the reason saying so.
-   */
-  private async postWithRetries(
-    delivery: ISlackDelivery,
-    signal: AbortSignal,
-  ): Promise<ISlackDeliveryOutcome> {
-    let outcome = await this.slackNotifier.post(delivery, signal);
-    for (
-      let retry = 0;
-      retry < slackMaxRetries && outcome.status === slackTooManyRequestsStatus;
-      retry += 1
-    ) {
-      const waitMs = outcome.retryAfterMs ?? slackDefaultRetryAfterMs;
-      if (waitMs > slackMaxRetryAfterMs) {
-        return {
-          ...outcome,
-          reason: `Slack asked to retry after ${waitMs / 1000} s, over the ${slackMaxRetryAfterMs / 1000} s limit`,
-        };
+      const alertScope: IAlertScope = {
+        report: draft,
+        transitions: transitions.filter(({ checkName }) => route.checkNames.includes(checkName)),
+        checkNames: route.checkNames,
+        notifyModes: route.notifyModes,
+        links: scope.links,
+        environment: scope.request.environment,
+      };
+      const deliveries = scope.request.isNotifying
+        ? await this.deliverToChannel(channel, route, alertScope, context)
+        : [this.toNotSent(route, notSentReasons.notNotifying)];
+      outcome.deliveries.push(...deliveries);
+      if (channel.kind === AlertChannelKind.slack) {
+        outcome.notifications.push(
+          ...deliveries.map((delivery) => this.toNotification(channel, delivery)),
+        );
       }
-      await this.timer.wait(waitMs, signal);
-      outcome = await this.slackNotifier.post(delivery, signal);
     }
     return outcome;
   }
 
-  /** The result of the last outcome, its reason redacted against the set that holds the webhook URL. */
-  private toResult(
-    webhook: string,
-    outcome: ISlackDeliveryOutcome,
-    set: IRedactionSet,
-  ): IMonitorNotificationResult {
-    if (outcome.isDelivered) {
-      return { webhook, status: MonitorNotificationStatus.sent, reason: null };
+  /**
+   * The run's routes: each check's own `slack:` webhook, grouped as today (appendix 2 §J.5), then each `config.yml`
+   * channel by name with the checks that name it in `alerts:`, or that have no `alerts:` when it is `default: true`.
+   * `alerts: []` routes a check to no channel of `config.yml`. A channel no selected check routes to is left out.
+   */
+  private buildRoutes(
+    checks: readonly ILoadedCheck[],
+    settings: IMonitorSettingsFile,
+  ): IAlertRoute[] {
+    const own = this.slackContext.buildRoutes(checks).map((route): IAlertRoute => ({
+      name: route.webhookReference,
+      kind: AlertChannelKind.slack,
+      config: { slack: { webhook: route.webhookReference } },
+      checkNames: route.checkNames,
+      notifyModes: route.notifyModes,
+    }));
+    const named = Object.entries(settings.channels ?? {})
+      .sort(([left], [right]) => compareText(left, right))
+      .flatMap(([name, config]): IAlertRoute[] => {
+        const routed = checks
+          .filter(({ file }) =>
+            file.alerts === undefined ? config.default === true : file.alerts.includes(name),
+          )
+          .sort((left, right) => compareText(left.file.name, right.file.name));
+        const kind = Object.values(AlertChannelKind).find(
+          (candidate) => config[candidate] !== undefined,
+        );
+        if (routed.length === 0 || kind === undefined) {
+          return [];
+        }
+        return [
+          {
+            name,
+            kind,
+            config,
+            checkNames: routed.map(({ file }) => file.name),
+            notifyModes: routed.map(({ file }) => file.notify ?? MonitorNotifyMode.failures),
+          },
+        ];
+      });
+    return [...own, ...named];
+  }
+
+  /** Plans the channel's events and delivers each, spacing two messages to one destination by the kind's gap. */
+  private async deliverToChannel(
+    channel: IAlertChannel,
+    route: IAlertRoute,
+    alertScope: IAlertScope,
+    context: IAlertSendContext,
+  ): Promise<IDeliveryResult[]> {
+    const events = channel.planEvents(alertScope);
+    if (events.length === 0) {
+      return [this.toNotSent(route, notSentReasons.nothingToReport)];
     }
+    const destination = `${channel.kind} ${channel.destination}`;
+    const deliveries: IDeliveryResult[] = [];
+    for (const event of events) {
+      if (context.sentTo.has(destination) && alertPostSpacingMs[channel.kind] > 0) {
+        await this.timer.wait(alertPostSpacingMs[channel.kind], context.signal);
+      }
+      context.sentTo.add(destination);
+      deliveries.push(await this.deliverEvent(channel, route, event, context.signal));
+    }
+    return deliveries;
+  }
+
+  /**
+   * Delivers one event: sends, then retries what the provider asks to have again after its `Retry-After` (else
+   * 30 s) at most `slackMaxRetries` times; a `Retry-After` over `slackMaxRetryAfterMs` is not waited for, and the
+   * reason says so.
+   */
+  private async deliverEvent(
+    channel: IAlertChannel,
+    route: IAlertRoute,
+    event: IAlertEvent,
+    signal: AbortSignal,
+  ): Promise<IDeliveryResult> {
+    let outcome = await channel.deliver(event, signal);
+    let attempts = Number(outcome.isAttempted);
+    for (
+      let retry = 0;
+      retry < slackMaxRetries && outcome.isRetryable && !outcome.isDelivered;
+      retry += 1
+    ) {
+      const waitMs = outcome.retryAfterMs ?? slackDefaultRetryAfterMs;
+      if (waitMs > slackMaxRetryAfterMs) {
+        const provider = alertProviderNames[channel.kind];
+        outcome = {
+          ...outcome,
+          reason: `${provider} asked to retry after ${waitMs / 1000} s, over the ${slackMaxRetryAfterMs / 1000} s limit`,
+        };
+        break;
+      }
+      await this.timer.wait(waitMs, signal);
+      outcome = await channel.deliver(event, signal);
+      attempts += Number(outcome.isAttempted);
+    }
+    return this.toDelivery(route, event, outcome, attempts);
+  }
+
+  /** The delivery of an event's last outcome. */
+  private toDelivery(
+    route: IAlertRoute,
+    event: IAlertEvent,
+    outcome: IDeliveryOutcome,
+    attempts: number,
+  ): IDeliveryResult {
     return {
-      webhook,
-      status: MonitorNotificationStatus.failed,
-      reason: this.secretRedactionService.redact(outcome.reason ?? 'not delivered', set),
+      channel: route.name,
+      kind: route.kind,
+      event: event.kind,
+      checks: [...event.checks],
+      status: outcome.isDelivered ? DeliveryStatus.sent : DeliveryStatus.failed,
+      attempts,
+      httpStatus: outcome.httpStatus,
+      reason: outcome.isDelivered ? null : (outcome.reason ?? 'not delivered'),
+      claimedBy: null,
+    };
+  }
+
+  /** A route's `notSent` delivery: nothing was attempted, so it is about no check. */
+  private toNotSent(route: IAlertRoute, reason: string): IDeliveryResult {
+    return {
+      channel: route.name,
+      kind: route.kind,
+      event: AlertEventKind.run,
+      checks: [],
+      status: DeliveryStatus.notSent,
+      attempts: 0,
+      httpStatus: null,
+      reason,
+      claimedBy: null,
+    };
+  }
+
+  /** A Slack delivery as today's notification: its webhook reference, status and reason. */
+  private toNotification(
+    channel: IAlertChannel,
+    delivery: IDeliveryResult,
+  ): IMonitorNotificationResult {
+    return {
+      webhook: channel.destination,
+      status: notificationStatusByDelivery[delivery.status],
+      reason: delivery.reason,
     };
   }
 }

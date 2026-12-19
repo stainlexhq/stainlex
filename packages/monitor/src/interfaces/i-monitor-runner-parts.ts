@@ -17,6 +17,7 @@ export interface IMonitorRunnerParts extends Pick<
   | 'monotonicClock'
   | 'httpRequester'
   | 'slackNotifier'
+  | 'alertChannels'
   | 'stateStore'
   | 'reportStore'
   | 'createRunHistoryStore'

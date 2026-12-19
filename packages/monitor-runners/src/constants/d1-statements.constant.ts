@@ -22,3 +22,65 @@ export const d1Statements = {
 
 /** How long a taken lease lasts: 15 minutes, the Worker's wall limit (appendix §C.2). */
 export const d1LeaseDurationMs = 900_000;
+
+/** The most bytes of summary text in one chunk row: under D1's 100,000-byte statement limit whether or not a bound value counts toward it (facts G4). */
+export const d1SummaryChunkMaxBytes = 90_000;
+
+/**
+ * The SQL the D1 run history store runs (F48 M17, appendix §C.2 and its amendment of 2026-12-18): the one copy
+ * `monitor-d1-schema.sql` is checked against.
+ *
+ * @remarks
+ * A summary is compact JSON split into chunk rows of at most `d1SummaryChunkMaxBytes`, each stamped with a version,
+ * because a whole summary can pass D1's 2,000,000-byte row limit (facts G4). The header row names the committed version
+ * and its chunk count, so a reader reads only complete, committed chunks. A write inserts the new version's chunks,
+ * commits by a conditional header update, then deletes older chunks. A create-only write is `INSERT OR IGNORE`, whose
+ * zero changes mean the row exists. `ON CONFLICT ... DO UPDATE` is not used; the row-value `IN`, `ROW_NUMBER()` and
+ * subquery forms below are SQLite features whose support in D1 is UNCONFIRMED (raw 14 is silent).
+ */
+export const d1HistoryStatements = {
+  /** Creates a run row: `?1` runId, `?2` location, `?3` startedAt, `?4` the record's text. */
+  insertRun:
+    'INSERT OR IGNORE INTO _stainlex_monitor_run (runId, location, startedAt, document) VALUES (?1, ?2, ?3, ?4)',
+  /** Creates a failure row: `?1` runId, `?2` location, `?3` checkName, `?4` startedAt, `?5` the detail's text. */
+  insertFailure:
+    'INSERT OR IGNORE INTO _stainlex_monitor_failure (runId, location, checkName, startedAt, document) VALUES (?1, ?2, ?3, ?4, ?5)',
+  /** Reads one location's summary header. */
+  readSummaryHeader:
+    'SELECT location, version, chunkCount FROM _stainlex_monitor_summary WHERE location = ?1',
+  /** Reads every location's summary header. */
+  listSummaryHeaders:
+    'SELECT location, version, chunkCount FROM _stainlex_monitor_summary ORDER BY location',
+  /** Reads the chunks of one version of a location's summary: `?1` location, `?2` version. */
+  readSummaryChunks:
+    'SELECT location, version, chunkIndex, document FROM _stainlex_monitor_summary_chunk WHERE location = ?1 AND version = ?2 ORDER BY chunkIndex',
+  /** Reads the committed version's chunks of every location. */
+  listSummaryChunks:
+    'SELECT c.location AS location, c.version AS version, c.chunkIndex AS chunkIndex, c.document AS document FROM _stainlex_monitor_summary_chunk c JOIN _stainlex_monitor_summary s ON s.location = c.location AND s.version = c.version ORDER BY c.location, c.chunkIndex',
+  /** Clears the chunks a failed write left above the version a write read, never the committed one: `?1` location, `?2` the version read. */
+  deleteSummaryChunksAbove:
+    'DELETE FROM _stainlex_monitor_summary_chunk WHERE location = ?1 AND version > ?2 AND version <> COALESCE((SELECT version FROM _stainlex_monitor_summary WHERE location = ?1), 0)',
+  /** Inserts one chunk of a new version: `?1` location, `?2` version, `?3` chunkIndex, `?4` the text. */
+  insertSummaryChunk:
+    'INSERT INTO _stainlex_monitor_summary_chunk (location, version, chunkIndex, document) VALUES (?1, ?2, ?3, ?4)',
+  /** Commits a location's first summary at version 1: `?1` location, `?2` chunkCount. */
+  insertSummaryHeader:
+    'INSERT OR IGNORE INTO _stainlex_monitor_summary (location, version, chunkCount) VALUES (?1, 1, ?2)',
+  /** Commits the next version only while the version read is current: `?1` location, `?2` chunkCount, `?3` the version read. */
+  updateSummaryHeader:
+    'UPDATE _stainlex_monitor_summary SET version = ?3 + 1, chunkCount = ?2 WHERE location = ?1 AND version = ?3',
+  /** Deletes the chunks of versions before a committed one: `?1` location, `?2` the committed version. */
+  deleteSummaryChunksBefore:
+    'DELETE FROM _stainlex_monitor_summary_chunk WHERE location = ?1 AND version < ?2',
+  /** Deletes a location's chunks of every version but the committed one, which prune sweeps: `?1` location. */
+  deleteSummaryChunksStale:
+    'DELETE FROM _stainlex_monitor_summary_chunk WHERE location = ?1 AND version <> (SELECT version FROM _stainlex_monitor_summary WHERE location = ?1)',
+  /** Reads a check's newest failure details: `?1` location, `?2` checkName, `?3` how many. */
+  readFailureDetails:
+    'SELECT document FROM _stainlex_monitor_failure WHERE location = ?1 AND checkName = ?2 ORDER BY startedAt DESC, runId DESC LIMIT ?3',
+  /** Deletes a location's run rows that started before a UTC day: `?1` location, `?2` the day, `yyyy-mm-dd`. */
+  deleteRunsBefore: 'DELETE FROM _stainlex_monitor_run WHERE location = ?1 AND startedAt < ?2',
+  /** Deletes each check's failure rows beyond its newest: `?1` location, `?2` how many to keep. */
+  deleteFailuresBeyond:
+    'DELETE FROM _stainlex_monitor_failure WHERE location = ?1 AND (runId, checkName) IN (SELECT runId, checkName FROM (SELECT runId, checkName, ROW_NUMBER() OVER (PARTITION BY checkName ORDER BY startedAt DESC, runId DESC) AS position FROM _stainlex_monitor_failure WHERE location = ?1) WHERE position > ?2)',
+} as const;

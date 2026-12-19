@@ -14,6 +14,7 @@ import type { ImportItemBuilderService } from './import-item-builder.service.js'
 import type { RunscopeAssertionMapperService } from './runscope-assertion-mapper.service.js';
 import type { RunscopeExtractionMapperService } from './runscope-extraction-mapper.service.js';
 import type { RunscopePayloadMapperService } from './runscope-payload-mapper.service.js';
+import { RunscopeConditionMapperService } from './runscope-condition-mapper.service.js';
 import { RunscopeSubtestMapperService } from './runscope-subtest-mapper.service.js';
 
 /** The methods a request may use (appendix A.2). */
@@ -40,6 +41,9 @@ export class RunscopeStepMapperService {
   /** Maps a subtest step to a `use` step; built here, as it needs only the item builder. */
   private readonly subtestMapper: RunscopeSubtestMapperService;
 
+  /** Maps a condition step to a block; built here for the same reason. */
+  private readonly conditionMapper: RunscopeConditionMapperService;
+
   /**
    * @param itemBuilder - builds the items.
    * @param payloadMapper - maps headers, query and body.
@@ -53,12 +57,14 @@ export class RunscopeStepMapperService {
     private readonly extractionMapper: RunscopeExtractionMapperService,
   ) {
     this.subtestMapper = new RunscopeSubtestMapperService(itemBuilder);
+    this.conditionMapper = new RunscopeConditionMapperService(itemBuilder);
   }
 
   /**
-   * Maps a step. A `subtest` becomes a `use` step (`RunscopeSubtestMapperService`); step types other than `request`,
-   * `pause` and `subtest` are `manual` and not written; so is a request that cannot be written. Script text is mapped
-   * by `RunscopeScriptMapperService`.
+   * Maps a step. A `subtest` becomes a `use` step (`RunscopeSubtestMapperService`) and a `condition` a condition
+   * block (`RunscopeConditionMapperService`); step types other than `request`, `pause`, `subtest` and `condition`
+   * are `manual` and not written; so is a request that cannot be written. Script text is mapped by
+   * `RunscopeScriptMapperService`.
    *
    * @param step - the Runscope step.
    * @param site - the step's site; its `stepIndex` is the step's index.
@@ -80,6 +86,11 @@ export class RunscopeStepMapperService {
     }
     if (stepType === RunscopeStepType.subtest) {
       return this.subtestMapper.mapSubtest(step, site, subtestTargets);
+    }
+    if (stepType === RunscopeStepType.condition) {
+      return this.conditionMapper.mapCondition(step, site, (embedded, embeddedSite) =>
+        this.mapStep(embedded, embeddedSite, subtestTargets),
+      );
     }
     return { value: null, items: [this.reportUnsupportedType(step.step_type, at)] };
   }

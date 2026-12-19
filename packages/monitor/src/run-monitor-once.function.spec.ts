@@ -6,6 +6,7 @@ import { SpecPointerService } from '@stainlex/openapi';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { createAlertChannel } from './alert-channel.wiring.js';
 import { MonitorCheckStatus } from './enums/monitor-check-status.enum.js';
 import type { IMonitorHttpExchange } from './interfaces/i-monitor-http-exchange.js';
 import type { IMonitorRunOnceRequest } from './interfaces/i-monitor-run-once-request.js';
@@ -158,6 +159,7 @@ function buildParts(
         return Promise.reject(new Error('no Slack post here'));
       },
     },
+    alertChannels: (name, config) => createAlertChannel(name, config, parts),
     stateStore: new MemoryStateStore(),
     createRunHistoryStore: (history) => new FileRunHistoryStore(history),
     reportStore: new MemoryReportStore(),

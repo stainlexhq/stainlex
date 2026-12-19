@@ -35,7 +35,29 @@
       },
       {
         "step_type": "condition",
-        "note": "condition step"
+        "note": "condition step",
+        "left_value": "{{userId}}",
+        "comparison": "equal",
+        "right_value": "12345",
+        "steps": [
+          {
+            "step_type": "request",
+            "method": "GET",
+            "url": "{{baseUrl}}/users/{{userId}}",
+            "assertions": [
+              {
+                "source": "response_status",
+                "comparison": "equal",
+                "property": "",
+                "value": "200"
+              }
+            ]
+          },
+          {
+            "step_type": "pause",
+            "duration": 2
+          }
+        ]
       },
       {
         "step_type": "subtest",
