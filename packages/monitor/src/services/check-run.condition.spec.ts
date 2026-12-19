@@ -3,6 +3,7 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { Ajv } from 'ajv';
 import { describe, expect, it } from 'vitest';
 
+import { createAlertChannel } from '../alert-channel.wiring.js';
 import { AssertionSource } from '../enums/assertion-source.enum.js';
 import { ComparisonOperator } from '../enums/comparison-operator.enum.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
@@ -91,6 +92,10 @@ async function runChecks(
         },
       },
       slackNotifier: { post: () => Promise.reject(new Error('no Slack post here')) },
+      alertChannels: (name, config) =>
+        createAlertChannel(name, config, {
+          slackNotifier: { post: () => Promise.reject(new Error('no Slack post here')) },
+        }),
       stateStore: {
         read: () =>
           Promise.resolve({

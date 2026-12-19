@@ -62,4 +62,5 @@ export const ciFlagOn = 'true';
 export const notSentReasons = {
   notNotifying: 'not sent: --no-notify',
   nothingToReport: 'not sent: no check routed here called for a message',
+  channelUnavailable: 'not sent: this runtime has no adapter for the channel kind',
 } as const;

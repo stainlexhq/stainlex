@@ -29,7 +29,7 @@ import { JsonFileMonitorStateStore } from './json-file.monitor-state-store.js';
 import { MonitorDaemonService } from './monitor-daemon.service.js';
 import { MonitorRunService } from './monitor-run.service.js';
 import { NotificationService } from './notification.service.js';
-import { SecretRedactionService } from './secret-redaction.service.js';
+import { createAlertChannel } from '../alert-channel.wiring.js';
 import { StepExecutorService } from './step-executor.service.js';
 
 const minuteMs = 60_000;
@@ -213,7 +213,10 @@ async function runDaemon(
       harness.clock,
       '1.2.3',
     ),
-    new NotificationService(harness.notifier, timer, new SecretRedactionService()),
+    new NotificationService(
+      (name, config) => createAlertChannel(name, config, { slackNotifier: harness.notifier }),
+      timer,
+    ),
     {
       clock: harness.clock,
       random: new GlobalRandom(),

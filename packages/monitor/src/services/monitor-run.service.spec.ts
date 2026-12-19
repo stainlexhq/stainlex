@@ -14,7 +14,11 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { SpecPointerService } from '@stainlex/openapi';
 
 import { runnerLabels } from '../constants/monitor-run-links.constant.js';
+import { AlertChannelKind } from '../enums/alert-channel-kind.enum.js';
+import { AlertEventKind } from '../enums/alert-event-kind.enum.js';
+import { DeliveryStatus } from '../enums/delivery-status.enum.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
+import { MonitorNotificationStatus } from '../enums/monitor-notification-status.enum.js';
 import { MonitorLocationInvalidException } from '../exceptions/monitor-location-invalid.exception.js';
 import type { IApiModelLoader } from '../interfaces/i-api-model-loader.js';
 import type { IMonitorApiModel } from '../interfaces/i-monitor-api-model.js';
@@ -39,7 +43,7 @@ import { JsonFileMonitorStateStore } from './json-file.monitor-state-store.js';
 import { GlobalRandom } from './global.random.js';
 import { NodeHttpRequester } from './node.http-requester.js';
 import { NotificationService } from './notification.service.js';
-import { SecretRedactionService } from './secret-redaction.service.js';
+import { createAlertChannel } from '../alert-channel.wiring.js';
 import { WebhookSlackNotifier } from './webhook.slack-notifier.js';
 import { buildCardsApiModel } from './operation-model.spec-support.js';
 import { StepExecutorService } from './step-executor.service.js';
@@ -213,7 +217,11 @@ async function runMonitor(
       clock,
       '1.2.3',
     ),
-    new NotificationService(new WebhookSlackNotifier(sender), timer, new SecretRedactionService()),
+    new NotificationService(
+      (name, config) =>
+        createAlertChannel(name, config, { slackNotifier: new WebhookSlackNotifier(sender) }),
+      timer,
+    ),
     {
       clock,
       random: new GlobalRandom(),
@@ -468,7 +476,7 @@ describe('MonitorRunService (F48, task 936)', () => {
     });
 
     expect(report.notifications).toEqual([]);
-    expect(readFileSync(reportPath, 'utf8')).toContain('<h1>Monitor run: monitor</h1>');
+    expect(readFileSync(reportPath, 'utf8')).toContain('<title>Monitor run: monitor</title>');
   });
 
   it('raises StateUnwritable and keeps the report when the state write fails', async () => {
@@ -559,5 +567,46 @@ describe('MonitorRunService (F48, task 936)', () => {
     const html = readFileSync(reportPath, 'utf8');
     expect(html).toContain('AWS Lambda');
     expect(html).not.toContain(runnerLabels.github);
+  });
+
+  it('fills notifications exactly as before for a Slack-only run', async () => {
+    const handle = await startServer([
+      routeOf('/ok', 200, 1),
+      {
+        method: 'POST',
+        path: '/hooks/a',
+        responses: [{ action: ScriptedAction.respond, status: 200, rawBody: 'ok' }],
+      },
+    ]);
+    const directory = writeMonitorDirectory({
+      'open.monitor.yml': requestCheck('open', `${handle.origin}/ok`).replace(
+        'steps:',
+        ['notify: every-run', 'slack: { webhook: "{{env.HOOK_A}}" }', 'steps:'].join('\n'),
+      ),
+    });
+    const report = await runMonitor(
+      directory,
+      { HOOK_A: `${handle.origin}/hooks/a` },
+      new CountingApiModelLoader(null),
+      { request: { isNotifying: true } },
+    );
+
+    expect(report.notifications).toEqual([
+      { webhook: '{{env.HOOK_A}}', status: MonitorNotificationStatus.sent, reason: null },
+    ]);
+    expect(report.deliveries).toEqual([
+      {
+        channel: '{{env.HOOK_A}}',
+        kind: AlertChannelKind.slack,
+        event: AlertEventKind.run,
+        checks: ['open'],
+        status: DeliveryStatus.sent,
+        attempts: 1,
+        httpStatus: 200,
+        reason: null,
+        claimedBy: null,
+      },
+    ]);
+    expect(report.isFailing).toBe(false);
   });
 });
