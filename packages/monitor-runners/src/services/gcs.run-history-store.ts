@@ -1,50 +1,38 @@
-import {
-  parseRunFailureDetailText,
-  parseRunHistorySummaryText,
-  toFailureDetailKey,
-  toFailureDetailPrefix,
-  toFailureLocationPrefix,
-  toRunDayPrefix,
-  toRunHistoryText,
-  toRunRecordKey,
-  toSummaryKey,
-  toSummaryPrefix,
-  type IMonitorStateWriteOutcome,
-  type IRunFailureDetail,
-  type IRunHistoryRecord,
-  type IRunHistoryStore,
-  type IRunHistorySummary,
-  type IRunHistorySummaryRead,
-} from '@stainlex/monitor';
-
 import { gcsAbsentGeneration } from '../constants/gcp-endpoint.constant.js';
 import type { IGcsLocation } from '../interfaces/i-gcs-location.js';
 import type { IGcsObjectClient } from '../interfaces/i-gcs-object-client.js';
+import type { IObjectRead } from '../interfaces/i-object-read.js';
 import { parseGcsPath } from './gcs-path.function.js';
-
-/** A stored history object's name ending. */
-const jsonExtension = '.json';
+import { ObjectRunHistoryStore } from './object.run-history-store.js';
 
 /** The problem of a `--history` that is not a `gs://` bucket path. */
 const notGcsPathProblem = 'the history path is not a gs:// path of a bucket';
 
-/** How many objects one prune deletes at a time, so a day of runs is not 1,440 calls at once. */
+/** The most deletes in flight at once, so a first prune after a long gap is not thousands of calls at once. */
 const deleteBatchSize = 20;
 
+/** The media type of every history object. */
+const jsonContentType = 'application/json';
+
+/** The object-name prefix of a `--history` path: empty, or the path's folder with its slash. */
+function toKeyPrefix(history: string): string {
+  const root = parseGcsPath(history);
+  return root === null || root.name === '' ? '' : `${root.name}/`;
+}
+
 /**
- * Keeps the run history as Cloud Storage objects (F48 M17, task 1212, appendix §C.1), for the Cloud Run runner.
+ * Keeps the run history as Cloud Storage objects (F48 M17, task 1212, appendix §C.1), for the Cloud Run runner, under
+ * the `--history` path `gs://<bucket>/<prefix>`.
  *
  * @remarks
- * The history sits at `gs://<bucket>/<prefix>/history/...`, the keys of `run-history-key.function.ts`, so the bytes
- * equal the file store's. A record or failure detail is written with `ifGenerationMatch=0`, create-only; the summary
- * carries the generation it was read at as `ifGenerationMatch`, as `GcsMonitorStateStore` does, so a run that lost a race
- * writes nothing and answers `isConflict`. Nothing rejects into the run: a failed call is a problem, or an access
- * failure on a read.
+ * The layout and outcomes are `ObjectRunHistoryStore`'s. The preconditions are Cloud Storage's generations, as
+ * `GcsMonitorStateStore` uses them: a record or failure detail is written with `ifGenerationMatch=0` (create-only), the
+ * summary with the generation read as `ifGenerationMatch` (`0` when none existed), and a refused precondition (412)
+ * answers `isConflict`. The revision is the generation. A path that is not a `gs://` bucket path fails every call with a
+ * problem, which the base answers as an outcome, never a rejection.
  */
-export class GcsRunHistoryStore implements IRunHistoryStore {
+export class GcsRunHistoryStore extends ObjectRunHistoryStore {
   private readonly root: IGcsLocation | null;
-  /** What every object name starts with: the `--history` prefix and its slash, or nothing. */
-  private readonly namePrefix: string;
 
   /**
    * @param client - makes the Cloud Storage calls.
@@ -54,170 +42,69 @@ export class GcsRunHistoryStore implements IRunHistoryStore {
     private readonly client: IGcsObjectClient,
     history: string,
   ) {
+    super(toKeyPrefix(history));
     this.root = parseGcsPath(history);
-    this.namePrefix = this.root === null || this.root.name === '' ? '' : `${this.root.name}/`;
   }
 
-  /** {@inheritDoc IRunHistoryStore.writeRecord} */
-  writeRecord(record: IRunHistoryRecord): Promise<IMonitorStateWriteOutcome> {
-    return this.write(toRunRecordKey(record), toRunHistoryText(record), gcsAbsentGeneration);
+  /** @inheritdoc */
+  protected createObject(key: string, text: string): Promise<boolean> {
+    return this.write(key, text, gcsAbsentGeneration);
   }
 
-  /** {@inheritDoc IRunHistoryStore.writeFailureDetail} */
-  writeFailureDetail(detail: IRunFailureDetail): Promise<IMonitorStateWriteOutcome> {
-    return this.write(toFailureDetailKey(detail), toRunHistoryText(detail), gcsAbsentGeneration);
+  /** @inheritdoc */
+  protected replaceObject(key: string, text: string, revision: string | null): Promise<boolean> {
+    return this.write(key, text, revision ?? gcsAbsentGeneration);
   }
 
-  /** {@inheritDoc IRunHistoryStore.readSummary} */
-  async readSummary(location: string): Promise<IRunHistorySummaryRead> {
-    if (this.root === null) {
-      return this.toAccessFailure(notGcsPathProblem);
-    }
-    const object = await this.client.read(this.root.bucket, this.toName(toSummaryKey(location)));
+  /** @inheritdoc */
+  protected async readObjectText(key: string): Promise<IObjectRead | null> {
+    const object = await this.client.read(this.requireBucket(), key);
     if (object.problem !== null) {
-      return this.toAccessFailure(object.problem);
+      throw new Error(object.problem);
     }
-    if (object.text === null) {
-      return { summary: null, problem: null, revision: null, isAccessFailure: false };
-    }
-    return { ...parseRunHistorySummaryText(object.text, location), revision: object.generation };
+    return object.text === null || object.generation === null
+      ? null
+      : { text: object.text, etag: object.generation };
   }
 
-  /** {@inheritDoc IRunHistoryStore.listSummaries} */
-  async listSummaries(): Promise<IRunHistorySummaryRead[]> {
-    const prefix = toSummaryPrefix();
-    const names = await this.listNamesOrNone(prefix);
-    return Promise.all(
-      names
-        .filter((name) => name.endsWith(jsonExtension))
-        .map((name) => this.readSummary(name.slice(prefix.length, -jsonExtension.length))),
-    );
+  /** @inheritdoc */
+  protected listObjectKeys(prefix: string): Promise<string[]> {
+    return this.client.list(this.requireBucket(), prefix);
   }
 
-  /** {@inheritDoc IRunHistoryStore.writeSummary} */
-  writeSummary(
-    summary: IRunHistorySummary,
-    revision: string | null,
-  ): Promise<IMonitorStateWriteOutcome> {
-    return this.write(
-      toSummaryKey(summary.location),
-      toRunHistoryText(summary),
-      revision ?? gcsAbsentGeneration,
-    );
-  }
-
-  /** {@inheritDoc IRunHistoryStore.readFailureDetails} */
-  async readFailureDetails(
-    location: string,
-    check: string,
-    kept: number,
-  ): Promise<IRunFailureDetail[]> {
-    const names = await this.listNamesOrNone(toFailureDetailPrefix(location, check));
-    const newest = names
-      .filter((name) => name.endsWith(jsonExtension))
-      .reverse()
-      .slice(0, kept);
-    const objects = await Promise.all(newest.map((name) => this.readText(name)));
-    return objects
-      .map((text) => (text === null ? null : parseRunFailureDetailText(text)))
-      .filter((detail): detail is IRunFailureDetail => detail !== null);
-  }
-
-  /** {@inheritDoc IRunHistoryStore.prune} */
-  async prune(location: string, before: string, failureDetailKept: number): Promise<void> {
-    const dayPrefix = toRunDayPrefix(location);
-    const oldRuns = (await this.listNames(dayPrefix)).filter(
-      (name) => name.slice(dayPrefix.length, dayPrefix.length + before.length) < before,
-    );
-    const failurePrefix = toFailureLocationPrefix(location);
-    const failures = await this.listNames(failurePrefix);
-    const byCheck = new Map<string, string[]>();
-    for (const name of failures) {
-      const check = name.slice(failurePrefix.length).split('/')[0] ?? '';
-      byCheck.set(check, [...(byCheck.get(check) ?? []), name]);
-    }
-    const oldFailures = [...byCheck.values()].flatMap((names) =>
-      names.slice(0, Math.max(0, names.length - failureDetailKept)),
-    );
-    await this.deleteAll([...oldRuns, ...oldFailures]);
-  }
-
-  /** Writes one object under a precondition on its generation; a failed precondition is a conflict. */
-  private async write(
-    key: string,
-    body: string,
-    ifGenerationMatch: string,
-  ): Promise<IMonitorStateWriteOutcome> {
-    if (this.root === null) {
-      return { isWritten: false, problem: notGcsPathProblem, isConflict: false };
-    }
-    const result = await this.client.write({
-      bucket: this.root.bucket,
-      name: this.toName(key),
-      body,
-      contentType: 'application/json',
-      ifGenerationMatch,
-    });
-    return {
-      isWritten: result.isWritten,
-      problem: result.problem,
-      isConflict: result.isPreconditionFailed,
-    };
-  }
-
-  /** The history keys under a key prefix, sorted oldest first; rejects when the listing fails. */
-  private async listNames(keyPrefix: string): Promise<string[]> {
-    if (this.root === null) {
-      return [];
-    }
-    const names = await this.client.list(this.root.bucket, this.toName(keyPrefix));
-    return names.map((name) => this.toKey(name)).sort();
-  }
-
-  /** As `listNames`, but a failed listing gives none, so a read for the dashboard never rejects. */
-  private async listNamesOrNone(keyPrefix: string): Promise<string[]> {
-    try {
-      return await this.listNames(keyPrefix);
-    } catch {
-      return [];
-    }
-  }
-
-  /** The text of a history object by key; `null` when it is missing or cannot be read. */
-  private async readText(key: string): Promise<string | null> {
-    if (this.root === null) {
-      return null;
-    }
-    const object = await this.client.read(this.root.bucket, this.toName(key));
-    return object.problem === null ? object.text : null;
-  }
-
-  /** Deletes history objects by key, a few at a time; rejects when one cannot be deleted. */
-  private async deleteAll(keys: string[]): Promise<void> {
-    const root = this.root;
-    if (root === null) {
-      return;
-    }
+  /** @inheritdoc */
+  protected async deleteObjects(keys: string[]): Promise<void> {
+    const bucket = this.requireBucket();
     for (let start = 0; start < keys.length; start += deleteBatchSize) {
       await Promise.all(
-        keys
-          .slice(start, start + deleteBatchSize)
-          .map((key) => this.client.delete(root.bucket, this.toName(key))),
+        keys.slice(start, start + deleteBatchSize).map((key) => this.client.delete(bucket, key)),
       );
     }
   }
 
-  private toAccessFailure(problem: string): IRunHistorySummaryRead {
-    return { summary: null, problem, revision: null, isAccessFailure: true };
+  /** Writes an object under a generation precondition; `false` when the precondition failed. */
+  private async write(key: string, text: string, ifGenerationMatch: string): Promise<boolean> {
+    const result = await this.client.write({
+      bucket: this.requireBucket(),
+      name: key,
+      body: text,
+      contentType: jsonContentType,
+      ifGenerationMatch,
+    });
+    if (result.isWritten) {
+      return true;
+    }
+    if (result.isPreconditionFailed) {
+      return false;
+    }
+    throw new Error(result.problem ?? 'Cloud Storage did not write the object');
   }
 
-  /** The object name of a history key. */
-  private toName(key: string): string {
-    return `${this.namePrefix}${key}`;
-  }
-
-  /** The history key of an object name. */
-  private toKey(name: string): string {
-    return name.slice(this.namePrefix.length);
+  /** The bucket; throws the problem of a history path that is not a `gs://` bucket path. */
+  private requireBucket(): string {
+    if (this.root === null) {
+      throw new Error(notGcsPathProblem);
+    }
+    return this.root.bucket;
   }
 }

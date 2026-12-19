@@ -23,16 +23,20 @@ export const d1Statements = {
 /** How long a taken lease lasts: 15 minutes, the Worker's wall limit (appendix §C.2). */
 export const d1LeaseDurationMs = 900_000;
 
+/** The most bytes of summary text in one chunk row: under D1's 100,000-byte statement limit whether or not a bound value counts toward it (facts G4). */
+export const d1SummaryChunkMaxBytes = 90_000;
+
 /**
- * The SQL the D1 run history store runs (F48 M17, appendix §C.2): the one copy `monitor-d1-schema.sql` is checked
- * against.
+ * The SQL the D1 run history store runs (F48 M17, appendix §C.2 and its amendment of 2026-12-18): the one copy
+ * `monitor-d1-schema.sql` is checked against.
  *
  * @remarks
- * A run writes a run row, the summary's header row (its `version` raised) and one row per check the run selected, so
- * 3 rows for a one-check run in which nothing failed, plus one failure row per failed check. The summary is split into a
- * header and one row per check because a whole summary can pass D1's 2,000,000-byte row limit (facts G4): at 100
- * checks it is 1.9 MB with the default 30 days and 17 MB at 400. A create-only write is `INSERT OR IGNORE`, whose
- * zero changes mean the row exists.
+ * A summary is compact JSON split into chunk rows of at most `d1SummaryChunkMaxBytes`, each stamped with a version,
+ * because a whole summary can pass D1's 2,000,000-byte row limit (facts G4). The header row names the committed version
+ * and its chunk count, so a reader reads only complete, committed chunks. A write inserts the new version's chunks,
+ * commits by a conditional header update, then deletes older chunks. A create-only write is `INSERT OR IGNORE`, whose
+ * zero changes mean the row exists. `ON CONFLICT ... DO UPDATE` is not used; the row-value `IN`, `ROW_NUMBER()` and
+ * subquery forms below are SQLite features whose support in D1 is UNCONFIRMED (raw 14 is silent).
  */
 export const d1HistoryStatements = {
   /** Creates a run row: `?1` runId, `?2` location, `?3` startedAt, `?4` the record's text. */
@@ -43,25 +47,34 @@ export const d1HistoryStatements = {
     'INSERT OR IGNORE INTO _stainlex_monitor_failure (runId, location, checkName, startedAt, document) VALUES (?1, ?2, ?3, ?4, ?5)',
   /** Reads one location's summary header. */
   readSummaryHeader:
-    'SELECT location, version, document FROM _stainlex_monitor_summary WHERE location = ?1',
+    'SELECT location, version, chunkCount FROM _stainlex_monitor_summary WHERE location = ?1',
   /** Reads every location's summary header. */
   listSummaryHeaders:
-    'SELECT location, version, document FROM _stainlex_monitor_summary ORDER BY location',
-  /** Reads one location's check rows. */
-  readSummaryChecks:
-    'SELECT location, checkName, document FROM _stainlex_monitor_summary_check WHERE location = ?1 ORDER BY checkName',
-  /** Reads every location's check rows. */
-  listSummaryChecks:
-    'SELECT location, checkName, document FROM _stainlex_monitor_summary_check ORDER BY location, checkName',
-  /** Creates a location's first header at version 1: `?1` location, `?2` the header's text. */
+    'SELECT location, version, chunkCount FROM _stainlex_monitor_summary ORDER BY location',
+  /** Reads the chunks of one version of a location's summary: `?1` location, `?2` version. */
+  readSummaryChunks:
+    'SELECT location, version, chunkIndex, document FROM _stainlex_monitor_summary_chunk WHERE location = ?1 AND version = ?2 ORDER BY chunkIndex',
+  /** Reads the committed version's chunks of every location. */
+  listSummaryChunks:
+    'SELECT c.location AS location, c.version AS version, c.chunkIndex AS chunkIndex, c.document AS document FROM _stainlex_monitor_summary_chunk c JOIN _stainlex_monitor_summary s ON s.location = c.location AND s.version = c.version ORDER BY c.location, c.chunkIndex',
+  /** Clears the chunks a failed write left above the version a write read, never the committed one: `?1` location, `?2` the version read. */
+  deleteSummaryChunksAbove:
+    'DELETE FROM _stainlex_monitor_summary_chunk WHERE location = ?1 AND version > ?2 AND version <> COALESCE((SELECT version FROM _stainlex_monitor_summary WHERE location = ?1), 0)',
+  /** Inserts one chunk of a new version: `?1` location, `?2` version, `?3` chunkIndex, `?4` the text. */
+  insertSummaryChunk:
+    'INSERT INTO _stainlex_monitor_summary_chunk (location, version, chunkIndex, document) VALUES (?1, ?2, ?3, ?4)',
+  /** Commits a location's first summary at version 1: `?1` location, `?2` chunkCount. */
   insertSummaryHeader:
-    'INSERT OR IGNORE INTO _stainlex_monitor_summary (location, version, document) VALUES (?1, 1, ?2)',
-  /** Replaces a header only at the version read: `?1` location, `?2` the header's text, `?3` the version read. */
+    'INSERT OR IGNORE INTO _stainlex_monitor_summary (location, version, chunkCount) VALUES (?1, 1, ?2)',
+  /** Commits the next version only while the version read is current: `?1` location, `?2` chunkCount, `?3` the version read. */
   updateSummaryHeader:
-    'UPDATE _stainlex_monitor_summary SET version = version + 1, document = ?2 WHERE location = ?1 AND version = ?3',
-  /** Replaces one check row: `?1` location, `?2` checkName, `?3` the check's text. */
-  writeSummaryCheck:
-    'INSERT INTO _stainlex_monitor_summary_check (location, checkName, document) VALUES (?1, ?2, ?3) ON CONFLICT(location, checkName) DO UPDATE SET document = excluded.document',
+    'UPDATE _stainlex_monitor_summary SET version = ?3 + 1, chunkCount = ?2 WHERE location = ?1 AND version = ?3',
+  /** Deletes the chunks of versions before a committed one: `?1` location, `?2` the committed version. */
+  deleteSummaryChunksBefore:
+    'DELETE FROM _stainlex_monitor_summary_chunk WHERE location = ?1 AND version < ?2',
+  /** Deletes a location's chunks of every version but the committed one, which prune sweeps: `?1` location. */
+  deleteSummaryChunksStale:
+    'DELETE FROM _stainlex_monitor_summary_chunk WHERE location = ?1 AND version <> (SELECT version FROM _stainlex_monitor_summary WHERE location = ?1)',
   /** Reads a check's newest failure details: `?1` location, `?2` checkName, `?3` how many. */
   readFailureDetails:
     'SELECT document FROM _stainlex_monitor_failure WHERE location = ?1 AND checkName = ?2 ORDER BY startedAt DESC, runId DESC LIMIT ?3',

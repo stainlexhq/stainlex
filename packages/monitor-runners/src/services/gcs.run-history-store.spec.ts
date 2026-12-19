@@ -123,7 +123,10 @@ describe('GcsRunHistoryStore (F48 M17, task 1212)', () => {
       problem: expect.stringContaining('metadata server') as string,
       isConflict: false,
     });
-    expect(await failing.listSummaries()).toEqual([]);
+    const listed = await failing.listSummaries();
+    expect(listed).toHaveLength(1);
+    expect(listed[0]?.isAccessFailure).toBe(true);
+    expect(listed[0]?.summary).toBeNull();
     expect(await failing.readFailureDetails(specLocation, 'cards', 5)).toEqual([]);
   });
 

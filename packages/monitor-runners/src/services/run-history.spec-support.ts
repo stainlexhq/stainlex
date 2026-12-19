@@ -95,3 +95,35 @@ export function buildSummary(checkNames: string[], keepDays = 1): IRunHistorySum
     checks: [...checkNames].sort().map((name) => buildCheckSummary(name, keepDays)),
   };
 }
+
+/**
+ * @param name - the check's name.
+ * @param keepDays - how many days the check holds.
+ * @returns a check summary as a busy production check leaves it: a pass a minute, a few failures, usual latencies.
+ */
+export function buildRealisticCheckSummary(
+  name: string,
+  keepDays: number,
+): IRunHistoryCheckSummary {
+  return {
+    name,
+    recent: Array.from({ length: 50 }, (_unused, index) => ({
+      startedAt: `2026-12-18T23:${String(10 + index).padStart(2, '0')}:00.000Z`,
+      status: MonitorCheckStatus.passed,
+      durationMs: 120 + index,
+    })),
+    days: Array.from({ length: keepDays }, (_unused, index) => ({
+      date: `2026-11-${String(index + 1).padStart(2, '0')}`,
+      runs: 1440,
+      failures: 3,
+      missedRuns: 0,
+      latencyBuckets: [0, 0, 0, 0, 0, 0, 1190, 247, 3, 0, 0, 0, 0, 0, 0, 0],
+    })),
+    lastFailure: {
+      startedAt: '2026-12-17T03:12:00.000Z',
+      runId: 'r'.repeat(26),
+      summary: 'status: expected 200, got 503',
+    },
+    openClaim: null,
+  };
+}

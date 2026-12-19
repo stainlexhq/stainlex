@@ -4,7 +4,6 @@ import {
   toRunHistoryText,
   type IMonitorStateWriteOutcome,
   type IRunFailureDetail,
-  type IRunHistoryCheckSummary,
   type IRunHistoryRecord,
   type IRunHistoryStore,
   type IRunHistorySummary,
@@ -15,8 +14,9 @@ import { d1HistoryStatements } from '../constants/d1-statements.constant.js';
 import type { ID1Database } from '../interfaces/i-d1-database.js';
 import type { ID1DocumentRow } from '../interfaces/i-d1-document-row.js';
 import type { ID1RunResult } from '../interfaces/i-d1-run-result.js';
-import type { ID1SummaryCheckRow } from '../interfaces/i-d1-summary-check-row.js';
+import type { ID1SummaryChunkRow } from '../interfaces/i-d1-summary-chunk-row.js';
 import type { ID1SummaryHeaderRow } from '../interfaces/i-d1-summary-header-row.js';
+import { splitSummaryText } from './d1-summary-chunk.function.js';
 
 /** The error's message: D1's errors name the constraint or the cause, never a bound value. */
 function describeError(error: unknown): string {
@@ -24,14 +24,17 @@ function describeError(error: unknown): string {
 }
 
 /**
- * Keeps the run history in D1 (F48 M17, task 1212, appendix §C.2), for the Cloudflare Workers runner.
+ * Keeps the run history in D1 (F48 M17, task 1212, appendix §C.2 and its amendment of 2026-12-18), for the Cloudflare
+ * Workers runner.
  *
  * @remarks
  * A record and a failure detail are one create-only row each (`INSERT OR IGNORE`, zero changes meaning it exists). A
- * summary is a header row, whose `version` is the revision, and one row per check, since a whole summary can pass
- * D1's 2,000,000-byte row limit (facts G4). A write claims the header first, `UPDATE ... WHERE version = <read>`, so
- * a stale writer changes nothing and answers `isConflict`; then the check rows go in one `batch`. A crash between the two
- * leaves the new header over the old checks, which the next run's fold overwrites. Nothing rejects into the run.
+ * summary is compact JSON in version-stamped chunk rows of at most `d1SummaryChunkMaxBytes`, and a header row naming
+ * the committed version and its chunk count. A write (a) reads the header, refusing at once when its version is not the one read, and clears the chunks a failed write left
+ * above the version read, (b) inserts the new version's chunks, (c) commits with `UPDATE ... WHERE version = <read>`, whose zero changes
+ * answer `isConflict`, and (d) deletes the older versions' chunks, ignoring a failure. A reader reads the header and only
+ * that version's chunks, so a write that failed before (c) is invisible and the old summary stays whole. `batch` is not
+ * relied on to be a transaction (UNCONFIRMED). Nothing rejects into the run.
  */
 export class D1RunHistoryStore implements IRunHistoryStore {
   /** @param database - the Worker's D1 binding. */
@@ -61,20 +64,19 @@ export class D1RunHistoryStore implements IRunHistoryStore {
   /** {@inheritDoc IRunHistoryStore.readSummary} */
   async readSummary(location: string): Promise<IRunHistorySummaryRead> {
     try {
-      const [headers, checks] = await Promise.all([
-        this.database
-          .prepare(d1HistoryStatements.readSummaryHeader)
-          .bind(location)
-          .all<ID1SummaryHeaderRow>(),
-        this.database
-          .prepare(d1HistoryStatements.readSummaryChecks)
-          .bind(location)
-          .all<ID1SummaryCheckRow>(),
-      ]);
+      const headers = await this.database
+        .prepare(d1HistoryStatements.readSummaryHeader)
+        .bind(location)
+        .all<ID1SummaryHeaderRow>();
       const [header] = headers.results;
-      return header === undefined
-        ? { summary: null, problem: null, revision: null, isAccessFailure: false }
-        : this.assembleSummary(header, checks.results);
+      if (header === undefined) {
+        return { summary: null, problem: null, revision: null, isAccessFailure: false };
+      }
+      const chunks = await this.database
+        .prepare(d1HistoryStatements.readSummaryChunks)
+        .bind(location, header.version)
+        .all<ID1SummaryChunkRow>();
+      return this.assembleSummary(header, chunks.results);
     } catch (error) {
       return {
         summary: null,
@@ -88,18 +90,19 @@ export class D1RunHistoryStore implements IRunHistoryStore {
   /** {@inheritDoc IRunHistoryStore.listSummaries} */
   async listSummaries(): Promise<IRunHistorySummaryRead[]> {
     try {
-      const [headers, checks] = await Promise.all([
+      const [headers, chunks] = await Promise.all([
         this.database.prepare(d1HistoryStatements.listSummaryHeaders).all<ID1SummaryHeaderRow>(),
-        this.database.prepare(d1HistoryStatements.listSummaryChecks).all<ID1SummaryCheckRow>(),
+        this.database.prepare(d1HistoryStatements.listSummaryChunks).all<ID1SummaryChunkRow>(),
       ]);
       return headers.results.map((header) =>
         this.assembleSummary(
           header,
-          checks.results.filter((check) => check.location === header.location),
+          chunks.results.filter((chunk) => chunk.location === header.location),
         ),
       );
-    } catch {
-      return [];
+    } catch (error) {
+      const problem = `the summaries cannot be listed: ${describeError(error)}`;
+      return [{ summary: null, problem, revision: null, isAccessFailure: true }];
     }
   }
 
@@ -108,36 +111,43 @@ export class D1RunHistoryStore implements IRunHistoryStore {
     summary: IRunHistorySummary,
     revision: string | null,
   ): Promise<IMonitorStateWriteOutcome> {
-    const header = toRunHistoryText({ ...summary, checks: [] });
+    const read = revision === null ? 0 : Number(revision);
+    const chunks = splitSummaryText(JSON.stringify(summary));
     try {
-      const claim =
+      const headers = await this.database
+        .prepare(d1HistoryStatements.readSummaryHeader)
+        .bind(summary.location)
+        .all<ID1SummaryHeaderRow>();
+      if ((headers.results[0]?.version ?? 0) !== read) {
+        return this.toSummaryConflict();
+      }
+      await this.database
+        .prepare(d1HistoryStatements.deleteSummaryChunksAbove)
+        .bind(summary.location, read)
+        .run();
+      await this.database.batch(
+        chunks.map((chunk, index) =>
+          this.database
+            .prepare(d1HistoryStatements.insertSummaryChunk)
+            .bind(summary.location, read + 1, index, chunk),
+        ),
+      );
+      const commit =
         revision === null
           ? this.database
               .prepare(d1HistoryStatements.insertSummaryHeader)
-              .bind(summary.location, header)
+              .bind(summary.location, chunks.length)
           : this.database
               .prepare(d1HistoryStatements.updateSummaryHeader)
-              .bind(summary.location, header, Number(revision));
-      if ((await claim.run()).meta.changes === 0) {
-        return {
-          isWritten: false,
-          problem: 'the summary changed since it was read',
-          isConflict: true,
-        };
+              .bind(summary.location, chunks.length, read);
+      if ((await commit.run()).meta.changes === 0) {
+        return this.toSummaryConflict();
       }
-      if (summary.checks.length > 0) {
-        await this.database.batch(
-          summary.checks.map((check) =>
-            this.database
-              .prepare(d1HistoryStatements.writeSummaryCheck)
-              .bind(summary.location, check.name, JSON.stringify(check)),
-          ),
-        );
-      }
-      return { isWritten: true, problem: null, isConflict: false };
     } catch (error) {
       return { isWritten: false, problem: describeError(error), isConflict: false };
     }
+    await this.deleteOlderChunks(summary.location, read + 1);
+    return { isWritten: true, problem: null, isConflict: false };
   }
 
   /** {@inheritDoc IRunHistoryStore.readFailureDetails} */
@@ -166,6 +176,7 @@ export class D1RunHistoryStore implements IRunHistoryStore {
       .prepare(d1HistoryStatements.deleteFailuresBeyond)
       .bind(location, failureDetailKept)
       .run();
+    await this.database.prepare(d1HistoryStatements.deleteSummaryChunksStale).bind(location).run();
   }
 
   /** Inserts one row create-only: zero changes means a row of that key exists. */
@@ -190,30 +201,38 @@ export class D1RunHistoryStore implements IRunHistoryStore {
     };
   }
 
+  /** The outcome of a summary that changed since the run read it, which is left as it is. */
+  private toSummaryConflict(): IMonitorStateWriteOutcome {
+    return { isWritten: false, problem: 'the summary changed since it was read', isConflict: true };
+  }
+
+  /** Deletes the chunks of versions before a committed one; a failure leaves them for the next write or prune. */
+  private async deleteOlderChunks(location: string, committed: number): Promise<void> {
+    try {
+      await this.database
+        .prepare(d1HistoryStatements.deleteSummaryChunksBefore)
+        .bind(location, committed)
+        .run();
+    } catch {
+      // The committed version is already in place, and the next write or prune sweeps these.
+    }
+  }
+
   /**
-   * Joins a header and its check rows into the summary the file store would read, validated as that store's text is.
-   * An unparseable row is the same problem as an invalid summary: the next write replaces it.
+   * Joins the committed version's chunks into the summary the file store would read, validated as that store's text is.
+   * Fewer chunks than the header counts is not content that is wrong but a read that raced a commit: an access
+   * failure, so the stored summary is not written over.
    */
   private assembleSummary(
     header: ID1SummaryHeaderRow,
-    rows: ID1SummaryCheckRow[],
+    chunks: ID1SummaryChunkRow[],
   ): IRunHistorySummaryRead {
     const revision = String(header.version);
-    try {
-      const headerRead = parseRunHistorySummaryText(header.document, header.location);
-      if (headerRead.summary === null) {
-        return { ...headerRead, revision };
-      }
-      const checks = rows.map((row) => JSON.parse(row.document) as IRunHistoryCheckSummary);
-      const whole = toRunHistoryText({ ...headerRead.summary, checks });
-      return { ...parseRunHistorySummaryText(whole, header.location), revision };
-    } catch {
-      return {
-        summary: null,
-        problem: 'it is not valid JSON',
-        revision,
-        isAccessFailure: false,
-      };
+    if (chunks.length !== header.chunkCount) {
+      const problem = 'the summary is incomplete, its chunks are missing';
+      return { summary: null, problem, revision, isAccessFailure: true };
     }
+    const text = chunks.map((chunk) => chunk.document).join('');
+    return { ...parseRunHistorySummaryText(text, header.location), revision };
   }
 }

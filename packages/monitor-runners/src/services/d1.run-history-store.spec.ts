@@ -1,20 +1,21 @@
 import { toRunHistoryText } from '@stainlex/monitor';
 import { describe, expect, it } from 'vitest';
 
+import {
+  d1HistoryStatements,
+  d1SummaryChunkMaxBytes,
+} from '../constants/d1-statements.constant.js';
+import { splitSummaryText } from './d1-summary-chunk.function.js';
 import { D1RunHistoryStore } from './d1.run-history-store.js';
 import { InMemoryD1HistoryDatabase } from './in-memory-d1-history.spec-support.js';
 import {
   buildCheckSummary,
+  buildRealisticCheckSummary,
   buildDetail,
   buildRecord,
   buildSummary,
   specLocation,
 } from './run-history.spec-support.js';
-
-/** D1's limit for a string or a row, in bytes (facts G4). */
-const d1RowLimitBytes = 2_000_000;
-/** D1's limit for a statement, in bytes (facts G4). */
-const d1StatementLimitBytes = 100_000;
 
 function build(): { database: InMemoryD1HistoryDatabase; store: D1RunHistoryStore } {
   const database = new InMemoryD1HistoryDatabase();
@@ -22,20 +23,104 @@ function build(): { database: InMemoryD1HistoryDatabase; store: D1RunHistoryStor
 }
 
 describe('D1RunHistoryStore (F48 M17, task 1212)', () => {
-  it('writes 3 rows a run at most when no check failed', async () => {
+  it('writes 4 rows a run when a small summary fits one chunk and nothing failed', async () => {
     const { database, store } = build();
-    const first = await store.writeRecord(buildRecord('2026-12-18T10:00:00.000Z', 'r1'));
-    const read = await store.readSummary(specLocation);
-    const second = await store.writeSummary(buildSummary(['cards']), read.revision);
+    await store.writeRecord(buildRecord('2026-12-18T10:00:00.000Z', 'r1'));
+    await store.writeSummary(buildSummary(['cards']), null);
+    const rowsAfterFirst = database.rowsWritten;
+    expect(rowsAfterFirst).toBe(3);
 
-    expect(first.isWritten && second.isWritten).toBe(true);
-    expect(database.rowsWritten).toBe(3);
-
-    const third = await store.writeRecord(buildRecord('2026-12-18T10:01:00.000Z', 'r2'));
     const next = await store.readSummary(specLocation);
+    await store.writeRecord(buildRecord('2026-12-18T10:01:00.000Z', 'r2'));
     await store.writeSummary(buildSummary(['cards']), next.revision);
-    expect(third.isWritten).toBe(true);
-    expect(database.rowsWritten).toBe(6);
+
+    // 1 run + 1 chunk + 1 header + the old version's 1 chunk deleted.
+    expect(database.rowsWritten - rowsAfterFirst).toBe(4);
+  });
+
+  it('writes the rows of a realistic 100-check summary in chunks of at most 90 KB a run', async () => {
+    const { database, store } = build();
+    const names = Array.from({ length: 100 }, (_unused, index) => `check-${String(index)}`);
+    const summary = {
+      ...buildSummary([]),
+      checks: names.map((name) => buildRealisticCheckSummary(name, 30)),
+    };
+    await store.writeSummary(summary, null);
+    const read = await store.readSummary(specLocation);
+    const rowsBefore = database.rowsWritten;
+
+    await store.writeRecord(buildRecord('2026-12-18T10:00:00.000Z', 'r1'));
+    await store.writeSummary(summary, read.revision);
+
+    const textBytes = Buffer.byteLength(JSON.stringify(summary));
+    const chunkCount = Math.ceil(textBytes / d1SummaryChunkMaxBytes);
+    const sizes = database.summaryChunks.map((chunk) => Buffer.byteLength(chunk.document));
+    expect(Math.max(...sizes)).toBeLessThanOrEqual(d1SummaryChunkMaxBytes);
+    expect(database.summaryChunks).toHaveLength(chunkCount);
+    // 1 run row, the new chunks, the header, and the old version's chunks deleted.
+    expect(database.rowsWritten - rowsBefore).toBe(2 + 2 * chunkCount);
+    expect(chunkCount).toBeLessThan(15);
+    expect((await store.readSummary(specLocation)).summary).toEqual(summary);
+  });
+
+  it('keeps every chunk of the worst case, 100 checks of 400 saturated days, under the statement limit', async () => {
+    const { database, store } = build();
+    const checks = Array.from({ length: 100 }, (_unused, index) =>
+      buildCheckSummary(`check-${String(index)}`, 400),
+    );
+
+    await store.writeSummary({ ...buildSummary([]), checks }, null);
+
+    const sizes = database.summaryChunks.map((chunk) => Buffer.byteLength(chunk.document));
+    expect(Math.max(...sizes)).toBeLessThanOrEqual(d1SummaryChunkMaxBytes);
+    expect(sizes.reduce((total, size) => total + size, 0)).toBeGreaterThan(6_000_000);
+    expect((await store.readSummary(specLocation)).summary?.checks).toHaveLength(100);
+  });
+
+  it('splits at the byte limit without cutting a character and joins back exactly', () => {
+    const text = `${'é'.repeat(d1SummaryChunkMaxBytes)}${'😀'.repeat(30_000)}`;
+
+    const chunks = splitSummaryText(text);
+
+    expect(chunks.join('')).toBe(text);
+    expect(chunks.every((chunk) => Buffer.byteLength(chunk) <= d1SummaryChunkMaxBytes)).toBe(true);
+    expect(chunks.length).toBeGreaterThan(3);
+  });
+
+  it('leaves the old version whole when the header commit fails, and heals on the next write', async () => {
+    const { database, store } = build();
+    const old = buildSummary(['cards']);
+    await store.writeSummary(old, null);
+    const read = await store.readSummary(specLocation);
+    database.failingSql = d1HistoryStatements.updateSummaryHeader;
+
+    const torn = await store.writeSummary(
+      { ...buildSummary(['newer']), updatedAt: 'x' },
+      read.revision,
+    );
+
+    expect(torn.isWritten).toBe(false);
+    expect(database.summaryChunks.some((chunk) => chunk.version === 2)).toBe(true);
+    const after = await store.readSummary(specLocation);
+    expect(after.summary).toEqual(old);
+    expect(after.revision).toBe(read.revision);
+
+    database.failingSql = null;
+    const healed = await store.writeSummary(buildSummary(['cards']), read.revision);
+    expect(healed.isWritten).toBe(true);
+    expect(database.summaryChunks.map((chunk) => chunk.version)).toEqual([2]);
+  });
+
+  it('reads a summary whose chunks are missing as an access failure, not content to replace', async () => {
+    const { database, store } = build();
+    await store.writeSummary(buildSummary(['cards']), null);
+    database.summaryChunks.length = 0;
+
+    const read = await store.readSummary(specLocation);
+
+    expect(read.summary).toBeNull();
+    expect(read.isAccessFailure).toBe(true);
+    expect(read.revision).toBe('1');
   });
 
   it('creates a record and a failure detail once, as the stored text', async () => {
@@ -104,35 +189,12 @@ describe('D1RunHistoryStore (F48 M17, task 1212)', () => {
     expect((await store.readSummary(specLocation)).revision).toBe('2');
   });
 
-  it('keeps each row under D1 limits at 100 checks, 30 days in the worst case', async () => {
-    const { database, store } = build();
-    const names = Array.from({ length: 100 }, (_unused, index) => `check-${String(index)}`);
-    const summary = buildSummary(names, 30);
-
-    await store.writeSummary(summary, null);
-
-    const wholeBytes = Buffer.byteLength(toRunHistoryText(summary));
-    const widest = Math.max(
-      ...database.summaryChecks.map((row) => Buffer.byteLength(String(row.document))),
-    );
-    expect(wholeBytes).toBeGreaterThan(d1RowLimitBytes - 100_000);
-    expect(widest).toBeLessThan(d1StatementLimitBytes);
-    expect(Buffer.byteLength(String(database.summaries[0]?.document))).toBeLessThan(1000);
-    expect(database.batchCalls).toBe(1);
-    expect((await store.readSummary(specLocation)).summary).toEqual(summary);
-  });
-
-  it('keeps one check row under the statement limit at the 400 days the most keepDays allows', () => {
-    const row = JSON.stringify(buildCheckSummary('c'.repeat(63), 400));
-    expect(Buffer.byteLength(row)).toBeLessThan(d1StatementLimitBytes);
-  });
-
-  it('reads an unparseable check row as an invalid summary with its revision', async () => {
+  it('reads an unparseable chunk as an invalid summary with its revision', async () => {
     const { database, store } = build();
     await store.writeSummary(buildSummary(['cards']), null);
-    const [row] = database.summaryChecks;
-    if (row !== undefined) {
-      row.document = 'secret-body-text';
+    const [chunk] = database.summaryChunks;
+    if (chunk !== undefined) {
+      chunk.document = 'secret-body-text';
     }
 
     const read = await store.readSummary(specLocation);
@@ -169,7 +231,9 @@ describe('D1RunHistoryStore (F48 M17, task 1212)', () => {
     });
     expect(summaryOutcome.isWritten).toBe(false);
     expect(read.isAccessFailure).toBe(true);
-    expect(await store.listSummaries()).toEqual([]);
+    const listed = await store.listSummaries();
+    expect(listed).toHaveLength(1);
+    expect(listed[0]?.isAccessFailure).toBe(true);
     expect(await store.readFailureDetails(specLocation, 'cards', 3)).toEqual([]);
   });
 

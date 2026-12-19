@@ -5,7 +5,7 @@ import type { ID1FailureRow } from '../interfaces/i-d1-failure-row.js';
 import type { ID1RunResult } from '../interfaces/i-d1-run-result.js';
 import type { ID1RunRow } from '../interfaces/i-d1-run-row.js';
 import type { ID1Statement } from '../interfaces/i-d1-statement.js';
-import type { ID1SummaryCheckRow } from '../interfaces/i-d1-summary-check-row.js';
+import type { ID1SummaryChunkRow } from '../interfaces/i-d1-summary-chunk-row.js';
 import type { ID1SummaryHeaderRow } from '../interfaces/i-d1-summary-header-row.js';
 
 /** What a bound statement runs with: its values, as text. */
@@ -21,7 +21,8 @@ function byColumn<R>(column: keyof R): (left: R, right: R) => number {
  * a drift between the store and the SQL constant fails a spec (F48 M17, task 1212).
  *
  * @remarks
- * It counts the rows each write changes, as D1 bills them, and a `batch` runs its statements in order.
+ * It counts the rows each write changes, deletes included (the conservative reading of D1's billing), and a `batch`
+ * runs its statements in order and stops at the first that rejects, leaving the earlier ones applied.
  */
 export class InMemoryD1HistoryDatabase implements ID1Database {
   /** Rows written so far, the free tier's counter. */
@@ -37,8 +38,10 @@ export class InMemoryD1HistoryDatabase implements ID1Database {
   readonly failures: ID1FailureRow[] = [];
   /** `_stainlex_monitor_summary` rows. */
   readonly summaries: ID1SummaryHeaderRow[] = [];
-  /** `_stainlex_monitor_summary_check` rows. */
-  readonly summaryChecks: ID1SummaryCheckRow[] = [];
+  /** `_stainlex_monitor_summary_chunk` rows. */
+  readonly summaryChunks: ID1SummaryChunkRow[] = [];
+  /** A statement's SQL that rejects while set, as D1 does when a call fails midway; `null` for none. */
+  failingSql: string | null = null;
 
   /**
    * @param sql - one of `d1HistoryStatements`.
@@ -69,21 +72,25 @@ export class InMemoryD1HistoryDatabase implements ID1Database {
     return {
       bind: (...bound) => this.statement(sql, bound.map(String)),
       first: () => Promise.reject(new Error('InMemoryD1HistoryDatabase has no first()')),
-      all: <T>() => this.guard(() => this.select(sql, values) as ID1AllResult<T>),
-      run: () => this.guard(() => this.execute(sql, values)),
+      all: <T>() => this.guard(sql, () => this.select(sql, values) as ID1AllResult<T>),
+      run: () => this.guard(sql, () => this.execute(sql, values)),
     };
   }
 
-  private guard<T>(action: () => T): Promise<T> {
-    return this.isFailing
+  private guard<T>(sql: string, action: () => T): Promise<T> {
+    return this.isFailing || this.failingSql === sql
       ? Promise.reject(new Error('D1_ERROR: unavailable'))
       : Promise.resolve(action());
   }
 
   private select(
     sql: string,
-    [location = '', checkName = '', kept = '0']: D1Values,
+    [location = '', second = '', kept = '0']: D1Values,
   ): ID1AllResult<object> {
+    const committed = (chunk: ID1SummaryChunkRow): boolean =>
+      this.summaries.some(
+        (row) => row.location === chunk.location && row.version === chunk.version,
+      );
     const rowsBySql = new Map<string, () => object[]>([
       [
         d1HistoryStatements.readSummaryHeader,
@@ -94,20 +101,25 @@ export class InMemoryD1HistoryDatabase implements ID1Database {
         (): object[] => [...this.summaries].sort(byColumn('location')),
       ],
       [
-        d1HistoryStatements.readSummaryChecks,
+        d1HistoryStatements.readSummaryChunks,
         (): object[] =>
-          this.summaryChecks.filter((row) => row.location === location).sort(byColumn('checkName')),
+          this.summaryChunks
+            .filter((row) => row.location === location && row.version === Number(second))
+            .sort((left, right) => left.chunkIndex - right.chunkIndex),
       ],
       [
-        d1HistoryStatements.listSummaryChecks,
+        d1HistoryStatements.listSummaryChunks,
         (): object[] =>
-          [...this.summaryChecks].sort(byColumn('checkName')).sort(byColumn('location')),
+          this.summaryChunks
+            .filter(committed)
+            .sort((left, right) => left.chunkIndex - right.chunkIndex)
+            .sort(byColumn('location')),
       ],
       [
         d1HistoryStatements.readFailureDetails,
         (): object[] =>
           this.failures
-            .filter((row) => row.location === location && row.checkName === checkName)
+            .filter((row) => row.location === location && row.checkName === second)
             .sort(byColumn('startedAt'))
             .reverse()
             .slice(0, Number(kept)),
@@ -121,8 +133,21 @@ export class InMemoryD1HistoryDatabase implements ID1Database {
   }
 
   private execute(sql: string, values: D1Values): ID1RunResult {
-    const [first = '', second = '', third = '', fourth = '', fifth = ''] = values;
     const writes = new Map<string, () => ID1RunResult>([
+      ...this.recordWrites(values),
+      ...this.summaryWrites(values),
+      ...this.deleteWrites(values),
+    ]);
+    const write = writes.get(sql);
+    if (write === undefined) {
+      throw new Error(`InMemoryD1HistoryDatabase cannot run: ${sql}`);
+    }
+    return write();
+  }
+
+  private recordWrites(values: D1Values): Array<[string, () => ID1RunResult]> {
+    const [first = '', second = '', third = '', fourth = '', fifth = ''] = values;
+    return [
       [
         d1HistoryStatements.insertRun,
         (): ID1RunResult =>
@@ -139,30 +164,64 @@ export class InMemoryD1HistoryDatabase implements ID1Database {
             document: fifth,
           }),
       ],
+    ];
+  }
+
+  private summaryWrites(values: D1Values): Array<[string, () => ID1RunResult]> {
+    const [first = '', second = '', third = '', fourth = ''] = values;
+    return [
+      [
+        d1HistoryStatements.insertSummaryChunk,
+        (): ID1RunResult =>
+          this.insertChunk({
+            location: first,
+            version: Number(second),
+            chunkIndex: Number(third),
+            document: fourth,
+          }),
+      ],
       [
         d1HistoryStatements.insertSummaryHeader,
-        (): ID1RunResult => this.insertHeader({ location: first, version: 1, document: second }),
+        (): ID1RunResult =>
+          this.insertHeader({ location: first, version: 1, chunkCount: Number(second) }),
       ],
       [
         d1HistoryStatements.updateSummaryHeader,
-        (): ID1RunResult => this.updateHeader(first, second, Number(third)),
+        (): ID1RunResult => this.updateHeader(first, Number(second), Number(third)),
+      ],
+    ];
+  }
+
+  private deleteWrites(values: D1Values): Array<[string, () => ID1RunResult]> {
+    const [first = '', second = ''] = values;
+    return [
+      [
+        d1HistoryStatements.deleteSummaryChunksAbove,
+        (): ID1RunResult =>
+          this.deleteChunks(
+            first,
+            (version) => version > Number(second) && version !== this.committedVersion(first),
+          ),
       ],
       [
-        d1HistoryStatements.writeSummaryCheck,
+        d1HistoryStatements.deleteSummaryChunksBefore,
+        (): ID1RunResult => this.deleteChunks(first, (version) => version < Number(second)),
+      ],
+      [
+        d1HistoryStatements.deleteSummaryChunksStale,
         (): ID1RunResult =>
-          this.upsertCheck({ location: first, checkName: second, document: third }),
+          this.deleteChunks(
+            first,
+            (version) =>
+              this.committedVersion(first) !== null && version !== this.committedVersion(first),
+          ),
       ],
       [d1HistoryStatements.deleteRunsBefore, (): ID1RunResult => this.deleteRuns(first, second)],
       [
         d1HistoryStatements.deleteFailuresBeyond,
         (): ID1RunResult => this.deleteFailuresBeyond(first, Number(second)),
       ],
-    ]);
-    const write = writes.get(sql);
-    if (write === undefined) {
-      throw new Error(`InMemoryD1HistoryDatabase cannot run: ${sql}`);
-    }
-    return write();
+    ];
   }
 
   private insertRun(row: ID1RunRow): ID1RunResult {
@@ -192,7 +251,21 @@ export class InMemoryD1HistoryDatabase implements ID1Database {
     return this.result(1);
   }
 
-  private updateHeader(location: string, document: string, version: number): ID1RunResult {
+  private insertChunk(row: ID1SummaryChunkRow): ID1RunResult {
+    const exists = this.summaryChunks.some(
+      (stored) =>
+        stored.location === row.location &&
+        stored.version === row.version &&
+        stored.chunkIndex === row.chunkIndex,
+    );
+    if (exists) {
+      throw new Error('D1_ERROR: UNIQUE constraint failed');
+    }
+    this.summaryChunks.push(row);
+    return this.result(1);
+  }
+
+  private updateHeader(location: string, chunkCount: number, version: number): ID1RunResult {
     const header = this.summaries.find(
       (row) => row.location === location && row.version === version,
     );
@@ -200,20 +273,22 @@ export class InMemoryD1HistoryDatabase implements ID1Database {
       return { meta: { changes: 0 } };
     }
     header.version = version + 1;
-    header.document = document;
+    header.chunkCount = chunkCount;
     return this.result(1);
   }
 
-  private upsertCheck(row: ID1SummaryCheckRow): ID1RunResult {
-    const stored = this.summaryChecks.find(
-      (check) => check.location === row.location && check.checkName === row.checkName,
+  private committedVersion(location: string): number | null {
+    return this.summaries.find((row) => row.location === location)?.version ?? null;
+  }
+
+  private deleteChunks(
+    location: string,
+    isVersionDeleted: (version: number) => boolean,
+  ): ID1RunResult {
+    return this.deleteFrom(
+      this.summaryChunks,
+      (row) => row.location === location && isVersionDeleted(row.version),
     );
-    if (stored === undefined) {
-      this.summaryChecks.push(row);
-    } else {
-      stored.document = row.document;
-    }
-    return this.result(1);
   }
 
   private deleteRuns(location: string, day: string): ID1RunResult {

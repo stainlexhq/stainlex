@@ -25,11 +25,14 @@ CREATE TABLE IF NOT EXISTS _stainlex_monitor_lease (
 INSERT OR IGNORE INTO _stainlex_monitor_lease (id, holder, expiresAt) VALUES ('run', '', 0);
 
 -- The run history (F48 M17, `--history`), kept only when a run is given a history. _stainlex_monitor_run holds one
--- immutable record per run and _stainlex_monitor_failure one detail per failed check. _stainlex_monitor_summary holds a
--- location's summary header, its `version` raised by each write so a stale writer is refused, and
--- _stainlex_monitor_summary_check one row per check, because a whole summary can pass D1's 2,000,000-byte row limit
--- (100 checks with 400 days kept is 17 MB). A run writes 1 run row, 1 header row, 1 row per check it ran, and 1 failure
--- row per failed check: 3 rows for a one-check run in which nothing failed.
+-- immutable record per run and _stainlex_monitor_failure one detail per failed check. A location's summary is compact
+-- JSON split into chunk rows of at most 90,000 bytes in _stainlex_monitor_summary_chunk, each stamped with a version,
+-- because a whole summary can pass D1's 2,000,000-byte row limit and a statement is held to 100,000 bytes. A write
+-- inserts the new version's chunks, then commits with a conditional update of the one row of _stainlex_monitor_summary,
+-- which names the committed version and its chunk count, so a reader never sees a half-written summary and a stale
+-- writer is refused. The chunks of older versions are then deleted. A run writes 1 run row, the new chunks, 1 header row
+-- and 1 failure row per failed check, and deletes the old chunks: 2 + 2 x chunks rows at most when nothing failed, 4
+-- for a small summary.
 
 CREATE TABLE IF NOT EXISTS _stainlex_monitor_run (
   runId TEXT PRIMARY KEY,
@@ -54,12 +57,13 @@ CREATE INDEX IF NOT EXISTS _stainlex_monitor_failure_location_check_startedAt ON
 CREATE TABLE IF NOT EXISTS _stainlex_monitor_summary (
   location TEXT PRIMARY KEY,
   version INTEGER NOT NULL,
-  document TEXT NOT NULL
+  chunkCount INTEGER NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS _stainlex_monitor_summary_check (
+CREATE TABLE IF NOT EXISTS _stainlex_monitor_summary_chunk (
   location TEXT NOT NULL,
-  checkName TEXT NOT NULL,
+  version INTEGER NOT NULL,
+  chunkIndex INTEGER NOT NULL,
   document TEXT NOT NULL,
-  PRIMARY KEY (location, checkName)
+  PRIMARY KEY (location, version, chunkIndex)
 );

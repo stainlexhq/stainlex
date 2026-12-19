@@ -35,7 +35,7 @@ describe('the D1 schema template', () => {
       '_stainlex_monitor_run',
       '_stainlex_monitor_state',
       '_stainlex_monitor_summary',
-      '_stainlex_monitor_summary_check',
+      '_stainlex_monitor_summary_chunk',
     ]);
     expect(tables.get('_stainlex_monitor_state')).toEqual(['id', 'document', 'updatedAt']);
     expect(tables.get('_stainlex_monitor_lease')).toEqual(['id', 'holder', 'expiresAt']);
@@ -80,10 +80,11 @@ describe('the D1 schema template', () => {
       'startedAt',
       'document',
     ]);
-    expect(tables.get('_stainlex_monitor_summary')).toEqual(['location', 'version', 'document']);
-    expect(tables.get('_stainlex_monitor_summary_check')).toEqual([
+    expect(tables.get('_stainlex_monitor_summary')).toEqual(['location', 'version', 'chunkCount']);
+    expect(tables.get('_stainlex_monitor_summary_chunk')).toEqual([
       'location',
-      'checkName',
+      'version',
+      'chunkIndex',
       'document',
     ]);
 
@@ -93,11 +94,13 @@ describe('the D1 schema template', () => {
     expect(d1HistoryStatements.insertFailure).toContain(
       'INTO _stainlex_monitor_failure (runId, location, checkName, startedAt, document)',
     );
-    expect(d1HistoryStatements.updateSummaryHeader).toContain('version = version + 1');
+    expect(d1HistoryStatements.updateSummaryHeader).toContain('SET version = ?3 + 1');
     expect(d1HistoryStatements.updateSummaryHeader).toContain('AND version = ?3');
-    expect(d1HistoryStatements.writeSummaryCheck).toContain('ON CONFLICT(location, checkName)');
+    expect(d1HistoryStatements.insertSummaryChunk).toContain(
+      'INTO _stainlex_monitor_summary_chunk (location, version, chunkIndex, document)',
+    );
     expect(schema).toMatch(/PRIMARY KEY \(runId, checkName\)/u);
-    expect(schema).toMatch(/PRIMARY KEY \(location, checkName\)/u);
+    expect(schema).toMatch(/PRIMARY KEY \(location, version, chunkIndex\)/u);
     expect(schema).toMatch(/_stainlex_monitor_summary \(\s*location TEXT PRIMARY KEY,/u);
     expect(schema).toMatch(/_stainlex_monitor_run \(\s*runId TEXT PRIMARY KEY,/u);
   });
