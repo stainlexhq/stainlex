@@ -1,4 +1,5 @@
 import {
+  historyDeliveryKept,
   historyLatencyBucketBoundsMs,
   historyRecentKept,
 } from '../constants/run-history.constant.js';
@@ -6,6 +7,7 @@ import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import type { IRunHistoryCheck } from '../interfaces/i-run-history-check.js';
 import type { IRunHistoryCheckSummary } from '../interfaces/i-run-history-check-summary.js';
 import type { IRunHistoryDay } from '../interfaces/i-run-history-day.js';
+import type { IRunHistoryDelivery } from '../interfaces/i-run-history-delivery.js';
 import type { IRunHistoryRecord } from '../interfaces/i-run-history-record.js';
 import type { IRunHistorySummary } from '../interfaces/i-run-history-summary.js';
 
@@ -27,8 +29,9 @@ export class RunHistorySummaryService {
    * @remarks
    * Each of the record's checks gains a result in `recent` (the newest `historyRecentKept` kept, oldest first) and is
    * counted in its UTC day; days older than `keepDays` before the record's day are dropped. A failed check becomes the
-   * `lastFailure`. A check the run did not select (the daemon runs only the due ones) keeps its entry unchanged, and
-   * `openClaim` is carried over for the quorum to set.
+   * `lastFailure`, and the run's deliveries that name a check are kept with it (ruling R29). A check the run did
+   * not select (the daemon runs only the due ones) keeps its entry unchanged, and `openClaim` is carried over for the
+   * quorum to set.
    *
    * @param summary - the location's summary, or `null` when it has none.
    * @param record - the run's record.
@@ -95,13 +98,34 @@ export class RunHistorySummaryService {
       check.failure === null
         ? base.lastFailure
         : { startedAt: record.startedAt, runId: record.runId, summary: check.failure.summary };
+    const deliveries = this.foldDeliveries(previous?.deliveries ?? [], check.name, record);
     return {
       name: check.name,
       recent: [...base.recent, result].slice(-historyRecentKept),
       days: this.foldDay(base.days, check, record.startedAt.slice(0, 10), keepDays),
       lastFailure,
       openClaim: base.openClaim,
+      ...(deliveries.length > 0 ? { deliveries } : {}),
     };
+  }
+
+  /**
+   * The check's kept deliveries with this run's that name it put first: the newest `historyDeliveryKept`, newest
+   * first (ruling R29).
+   */
+  private foldDeliveries(
+    kept: readonly IRunHistoryDelivery[],
+    checkName: string,
+    record: IRunHistoryRecord,
+  ): IRunHistoryDelivery[] {
+    const added = record.deliveries
+      .filter((delivery) => delivery.checks.includes(checkName))
+      .map(({ checks: _checks, ...delivery }) => ({
+        ...delivery,
+        startedAt: record.startedAt,
+        runId: record.runId,
+      }));
+    return [...added, ...kept].slice(0, historyDeliveryKept);
   }
 
   /** The check's days with this result counted in its UTC day, those before the kept window dropped, oldest first. */

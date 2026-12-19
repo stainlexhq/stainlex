@@ -1,4 +1,5 @@
 import type { IRunHistoryDay } from './i-run-history-day.js';
+import type { IRunHistoryDelivery } from './i-run-history-delivery.js';
 import type { IRunHistoryLastFailure } from './i-run-history-last-failure.js';
 import type { IRunHistoryResult } from './i-run-history-result.js';
 
@@ -16,4 +17,9 @@ export interface IRunHistoryCheckSummary {
   lastFailure: IRunHistoryLastFailure | null;
   /** The sequence of the open quorum claim (design 2 §7.5); `null` when none is open. */
   openClaim: number | null;
+  /**
+   * The newest `historyDeliveryKept` alert deliveries that named the check, newest first (ruling R29). Absent in a
+   * summary written before it was added, and while no delivery has named the check.
+   */
+  deliveries?: IRunHistoryDelivery[];
 }

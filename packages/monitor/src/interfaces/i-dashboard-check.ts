@@ -1,3 +1,4 @@
+import type { IDashboardAlertRun } from './i-dashboard-alert-run.js';
 import type { IDashboardCheckLocation } from './i-dashboard-check-location.js';
 import type { IDashboardLastFailure } from './i-dashboard-last-failure.js';
 import type { IDashboardUptime } from './i-dashboard-uptime.js';
@@ -23,4 +24,9 @@ export interface IDashboardCheck {
   openClaim: number | null;
   /** The newest `dashboardFailureDetailKept` failure details over every location, newest first. */
   failures: IRunFailureDetail[];
+  /**
+   * The runs whose kept deliveries named the check, over every location, newest first; empty when the summaries hold
+   * none, such as a summary written before deliveries were kept.
+   */
+  alertRuns: IDashboardAlertRun[];
 }

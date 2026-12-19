@@ -7,7 +7,10 @@ import {
   htmlDashboardStyle,
 } from '../constants/html-dashboard.constant.js';
 import { htmlReportTail } from '../constants/html-run-report.constant.js';
-import { historyLatencyBucketBoundsMs } from '../constants/run-history.constant.js';
+import {
+  historyLatencyBucketBoundsMs,
+  historyRecentKept,
+} from '../constants/run-history.constant.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import type { IDashboardCheck } from '../interfaces/i-dashboard-check.js';
 import type { IDashboardCheckLocation } from '../interfaces/i-dashboard-check-location.js';
@@ -15,6 +18,8 @@ import type { IDashboardModel } from '../interfaces/i-dashboard-model.js';
 import type { IDashboardPage } from '../interfaces/i-dashboard-page.js';
 import {
   countNoun,
+  describeFailingSpan,
+  describeSkippedSpan,
   joinNames,
   toDashboardTime,
   toLatencyText,
@@ -151,7 +156,10 @@ export class HtmlDashboardService {
       verdict,
       `<p class="lede">${this.escape(this.describeChecks(model.checks, everywhere))}</p>`,
       '<h2 id="checks-title">Checks</h2>',
-      `<p class="note">Status and the last runs per location, newest on the right. Uptime counts every run ${this.escape(everywhere)} by UTC day: 24 h is the newest day of the history, 7 d and 30 d the newest 7 and 30. A skipped run counts against it, as it fails the run; a missed run, which did not run, is not counted.</p>`,
+      `<p class="note">Status and the last ${historyRecentKept} runs per location, newest on the right. Uptime ` +
+        `counts every run ${this.escape(everywhere)} by UTC day: 24 h is the newest day of the history, 7 d and ` +
+        '30 d the newest 7 and 30. A skipped run counts against it, as it fails the run; a missed run, which did ' +
+        'not run, is not counted.</p>',
       this.renderCheckTable(model),
       '<ul class="legend note" aria-label="How to read the run strips">',
       ...this.charts
@@ -186,24 +194,20 @@ export class HtmlDashboardService {
     return sentences.join(' ');
   }
 
-  /** `<check> has failed in <locations> since <time>`, and whether an incident is open. */
+  /** `<check> has failed in <locations> since <time>` (or for at least the kept runs), and any open incident. */
   private describeFailing(
     check: IDashboardCheck,
     failing: readonly IDashboardCheckLocation[],
   ): string {
-    const since = failing.map(({ streakSince }) => streakSince ?? '').sort()[0] ?? '';
     const incident = check.openClaim === null ? '' : ', and an incident is open';
     const names = joinNames(failing.map(({ location }) => location));
-    return `${check.name} has failed in ${names} since ${toDashboardTime(since)}${incident}.`;
+    return `${check.name} has failed in ${names} ${describeFailingSpan(failing)}${incident}.`;
   }
 
-  /** `<check> was skipped in <location> in the last <n> runs`, the count only for one location skipped more than once. */
+  /** `<check> was skipped in <locations> in the last <n> runs`, `n` holding for every one of them. */
   private describeSkipped(name: string, skipped: readonly IDashboardCheckLocation[]): string {
-    const [only] = skipped;
-    if (skipped.length === 1 && only !== undefined && only.streak > 1) {
-      return `${name} was skipped in ${only.location} in the last ${countNoun(only.streak, 'run')}.`;
-    }
-    return `${name} was skipped in ${joinNames(skipped.map(({ location }) => location))} in its last run.`;
+    const names = joinNames(skipped.map(({ location }) => location));
+    return `${name} was skipped in ${names} ${describeSkippedSpan(skipped)}.`;
   }
 
   /** The table of checks: per location the newest status and the strip, the uptimes, p95 and the last failure. */
@@ -233,7 +237,8 @@ export class HtmlDashboardService {
       const strip =
         entry.summary === null ? '' : this.charts.renderStrip(entry.location, entry.summary.recent);
       const label = this.escape(entry.location);
-      return `<td class="loc" data-label="${label}">${this.markup.renderStatus(mark, htmlDashboardRedactionSet)}${strip}</td>`;
+      const status = this.markup.renderStatus(mark, htmlDashboardRedactionSet);
+      return `<td class="loc" data-label="${label}">${status}${strip}</td>`;
     });
     const figures = [
       ['24 h', toUptimeText(check.uptime.lastDay), 'up'],

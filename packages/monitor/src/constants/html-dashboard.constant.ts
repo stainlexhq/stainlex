@@ -1,9 +1,13 @@
+import { DeliveryStatus } from '../enums/delivery-status.enum.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import type { IHtmlStatusMark } from '../interfaces/i-html-status-mark.js';
 import type { IRedactionSet } from '../interfaces/i-redaction-set.js';
 import { monitorThemeStyle } from './monitor-theme.constant.js';
 
-/** The index's rules: the visually hidden text, the breadcrumb, the run strips, the check rows and the legend. */
+/**
+ * The index's rules: the visually hidden text (the alerts' table captions), the breadcrumb, the run strips, the check
+ * rows and the legend.
+ */
 const indexRules = [
   '.vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}',
   '.crumb{font-size:var(--fs-sm);margin-bottom:var(--space-4)}',
@@ -38,11 +42,12 @@ const indexRules = [
   '.checks td[data-label]::before{content:attr(data-label);display:block;color:var(--color-text-muted);',
   'font-size:var(--fs-xs);font-weight:var(--fw-medium)}',
   '.checks .num{text-align:left}',
-  '.checks tr.lf{display:block}.checks tr.lf td{display:block;border:0;padding:var(--space-2) var(--space-3) var(--space-3)}',
+  '.checks tr.lf{display:block}',
+  '.checks tr.lf td{display:block;border:0;padding:var(--space-2) var(--space-3) var(--space-3)}',
   '}',
 ];
 
-/** The check page's rules: the incident box, the daily bars, the latency chart and the failure list. */
+/** The check page's rules: the incident box, the daily bars, the latency chart, the failures and the alerts sent. */
 const checkPageRules = [
   '.incident{margin:var(--space-6) 0 0;padding:var(--space-3) var(--space-4);border:1px solid var(--color-line-strong);',
   'border-left:3px solid var(--fail);border-radius:var(--radius);background:var(--fail-tint);',
@@ -79,6 +84,7 @@ const checkPageRules = [
   '.fails tr.ex td{border-top:0;padding-top:0}',
   '.fails .act{color:var(--fail);font-weight:var(--fw-semibold)}',
   '@media (max-width:640px){.fails tr.ex td{display:block}}',
+  '.deliv{margin-top:var(--space-6)}.deliv h3{margin-top:var(--space-6)}',
 ];
 
 /** The dashboard's one inline style: the shared stainlex theme first, then the index's and the check page's rules. */
@@ -89,6 +95,14 @@ export const htmlDashboardStatusMarks: Readonly<Record<MonitorCheckStatus, IHtml
   [MonitorCheckStatus.passed]: { text: 'Passed', markClass: 'pass' },
   [MonitorCheckStatus.failed]: { text: 'Failing', markClass: 'fail' },
   [MonitorCheckStatus.skipped]: { text: 'Skipped', markClass: 'muted' },
+};
+
+/** How a delivery's status reads in "Alerts sent" (the approved mockup: Sent, Failed, Deduplicated). */
+export const htmlDashboardDeliveryMarks: Readonly<Record<DeliveryStatus, IHtmlStatusMark>> = {
+  [DeliveryStatus.sent]: { text: 'Sent', markClass: 'pass' },
+  [DeliveryStatus.failed]: { text: 'Failed', markClass: 'fail' },
+  [DeliveryStatus.notSent]: { text: 'Not sent', markClass: 'muted' },
+  [DeliveryStatus.deduplicated]: { text: 'Deduplicated', markClass: 'muted' },
 };
 
 /** A location with no result for the check. */

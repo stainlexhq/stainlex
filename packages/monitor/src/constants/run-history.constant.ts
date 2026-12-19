@@ -11,6 +11,9 @@ export const historyLatencyBucketBoundsMs: readonly number[] = Array.from(
 /** How many of a check's newest results its location's summary keeps (appendix §A.4 `recent`). */
 export const historyRecentKept = 50;
 
+/** How many of a check's newest alert deliveries its location's summary keeps (ruling R29, Alerts sent). */
+export const historyDeliveryKept = 10;
+
 /** Whole UTC days of history kept when `history.keepDays` is not set (design §4.6, G-5). */
 export const defaultHistoryKeepDays = 30;
 

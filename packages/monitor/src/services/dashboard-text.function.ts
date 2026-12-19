@@ -1,3 +1,6 @@
+import { historyRecentKept } from '../constants/run-history.constant.js';
+import type { IDashboardCheckLocation } from '../interfaces/i-dashboard-check-location.js';
+
 /** Every run of three digits before the end of the whole part of a number, for its thousands separators. */
 const thousands = /\B(?=(\d{3})+(?!\d))/g;
 
@@ -76,4 +79,40 @@ export function joinNames(names: readonly string[]): string {
  */
 export function countNoun(count: number, noun: string): string {
   return `${toGroupedNumber(count)} ${noun}${count === 1 ? '' : 's'}`;
+}
+
+/**
+ * How long a check has failed in some locations, never claiming a start the kept results do not show: "since <time>"
+ * when every streak began inside them, "for at least the last 50 runs" when a streak fills them.
+ *
+ * @param failing - the locations whose newest run failed, each with its streak.
+ * @returns such as `since 2026-12-18 09:05 UTC`, `for at least the last 50 runs`, or `for at least the last 50 runs
+ *   in eu-west` when only some streaks fill the kept results.
+ */
+export function describeFailingSpan(failing: readonly IDashboardCheckLocation[]): string {
+  const openEnded = failing.filter(({ isStreakOpenEnded }) => isStreakOpenEnded);
+  const atLeast = `for at least the last ${countNoun(historyRecentKept, 'run')}`;
+  if (openEnded.length === failing.length) {
+    return atLeast;
+  }
+  if (openEnded.length > 0) {
+    return `${atLeast} in ${joinNames(openEnded.map(({ location }) => location))}`;
+  }
+  const since = failing.map(({ streakSince }) => streakSince ?? '').sort()[0] ?? '';
+  return `since ${toDashboardTime(since)}`;
+}
+
+/**
+ * How many of the newest runs a check was skipped in, in every given location: the shortest streak, so the count holds
+ * for each, and "at least" when every streak fills the kept results.
+ *
+ * @param skipped - the locations whose newest run was skipped, each with its streak.
+ * @returns such as `in its last run`, `in the last 3 runs` or `for at least the last 50 runs`.
+ */
+export function describeSkippedSpan(skipped: readonly IDashboardCheckLocation[]): string {
+  if (skipped.every(({ isStreakOpenEnded }) => isStreakOpenEnded)) {
+    return `for at least the last ${countNoun(historyRecentKept, 'run')}`;
+  }
+  const shortest = Math.min(...skipped.map(({ streak }) => streak));
+  return shortest === 1 ? 'in its last run' : `in the last ${countNoun(shortest, 'run')}`;
 }

@@ -1,17 +1,25 @@
 import { htmlEmptyCell } from '../constants/html-run-report.constant.js';
 import {
+  htmlDashboardDeliveryMarks,
   htmlDashboardNoRunsMark,
   htmlDashboardRedactionSet,
   htmlDashboardStatusMarks,
 } from '../constants/html-dashboard.constant.js';
-import { historyLatencyBucketBoundsMs } from '../constants/run-history.constant.js';
+import {
+  historyDeliveryKept,
+  historyLatencyBucketBoundsMs,
+} from '../constants/run-history.constant.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
+import type { IDashboardAlertRun } from '../interfaces/i-dashboard-alert-run.js';
 import type { IDashboardCheck } from '../interfaces/i-dashboard-check.js';
 import type { IDashboardCheckLocation } from '../interfaces/i-dashboard-check-location.js';
 import type { IMonitorStepResult } from '../interfaces/i-monitor-step-result.js';
 import type { IRunFailureDetail } from '../interfaces/i-run-failure-detail.js';
+import type { IRunHistoryDelivery } from '../interfaces/i-run-history-delivery.js';
 import {
+  countNoun,
+  describeFailingSpan,
   joinNames,
   toDashboardTime,
   toLatencyText,
@@ -26,7 +34,7 @@ const dayMs = 86_400_000;
 /** The last latency bucket bound, which a percentile in the over bucket is past. */
 const lastBoundMs = historyLatencyBucketBoundsMs.at(-1) ?? 0;
 
-/** Orders UTC days newest first; equal days keep their order. */
+/** Orders UTC days newest first; `0` for the same day, so equal days keep their order. */
 function compareDatesNewestFirst(left: string, right: string): number {
   if (left === right) {
     return 0;
@@ -42,8 +50,8 @@ const shownRunIdLength = 8;
  * status and uptime per location, daily bars, the p95 trend and the newest failures with step, assertion and excerpt.
  *
  * @remarks
- * The history holds no check file, schedule or alert routing, so the page has none of them; the deliveries of each
- * alerting run live in run records, which the dashboard does not read (task 1215 report).
+ * The history holds no check file, schedule or alert routing, so the page has none of them. The deliveries of each
+ * alerting run come from the summaries' kept deliveries (ruling R29).
  */
 export class HtmlDashboardCheckService {
   constructor(
@@ -80,7 +88,53 @@ export class HtmlDashboardCheckService {
       this.charts.renderLatencyChart(check.locations, dates),
       '<h2 id="fails">Failures</h2>',
       ...this.renderFailures(check.failures, includesExcerpts),
+      ...this.renderAlertRuns(check.alertRuns),
     ];
+  }
+
+  /**
+   * "Alerts sent": one table per alerting run, newest first, from the deliveries the summaries keep (ruling R29);
+   * nothing when they keep none, as a summary written before deliveries were kept.
+   */
+  private renderAlertRuns(alertRuns: readonly IDashboardAlertRun[]): string[] {
+    if (alertRuns.length === 0) {
+      return [];
+    }
+    const sections = alertRuns.map((run) => {
+      const runId = this.escape(run.runId);
+      const rows = run.deliveries.map((delivery) => this.renderDeliveryRow(delivery));
+      return [
+        `<h3>${this.escape(`${toDashboardTime(run.startedAt)}, ${run.location}`)}, run <code>${runId}</code></h3>`,
+        `<div class="scroll"><table class="tbl stack"><caption class="vh">Deliveries of run ${runId}</caption>`,
+        '<thead><tr><th scope="col">Channel</th><th scope="col">Kind</th><th scope="col">Event</th>',
+        '<th scope="col">Status</th><th scope="col" class="num">Attempts</th><th scope="col" class="num">HTTP</th>',
+        `<th scope="col">Reason</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`,
+      ].join('');
+    });
+    return [
+      '<h2>Alerts sent</h2>',
+      `<p class="note">The deliveries of each run that alerted: the newest ${historyDeliveryKept} kept per location.</p>`,
+      `<div class="deliv">${sections.join('\n')}</div>`,
+    ];
+  }
+
+  /** One delivery's row: channel, kind, event, status, attempts, HTTP status and reason. */
+  private renderDeliveryRow(delivery: IRunHistoryDelivery): string {
+    const mark = htmlDashboardDeliveryMarks[delivery.status];
+    const claimed = delivery.claimedBy === null ? null : `claimed by ${delivery.claimedBy}`;
+    const reason = delivery.reason ?? claimed;
+    const cells = [
+      ['Kind', this.escape(delivery.kind)],
+      ['Event', this.escape(delivery.event)],
+      ['Status', this.markup.renderStatus(mark, htmlDashboardRedactionSet)],
+      ['Attempts', String(delivery.attempts), 'num'],
+      ['HTTP', delivery.httpStatus === null ? htmlEmptyCell : String(delivery.httpStatus), 'num'],
+      ['Reason', reason === null ? htmlEmptyCell : this.escape(reason)],
+    ].map(
+      ([title = '', value = '', kind = '']) =>
+        `<td${kind === '' ? '' : ` class="${kind}"`} data-label="${title}">${value}</td>`,
+    );
+    return `<tr><th scope="row">${this.escape(delivery.channel)}</th>${cells.join('')}</tr>`;
   }
 
   /** The open incident's box, when a location's summary holds an open quorum claim. */
@@ -89,11 +143,9 @@ export class HtmlDashboardCheckService {
       return [];
     }
     const failing = check.locations.filter(({ status }) => status === MonitorCheckStatus.failed);
-    const since = failing.map(({ streakSince }) => streakSince ?? '').sort()[0];
+    const names = joinNames(failing.map(({ location }) => location));
     const where =
-      failing.length === 0 || since === undefined
-        ? ''
-        : ` Failing in ${joinNames(failing.map(({ location }) => location))} since ${toDashboardTime(since)}.`;
+      failing.length === 0 ? '' : ` Failing in ${names} ${describeFailingSpan(failing)}.`;
     return [
       `<p class="incident"><strong>Incident open</strong>, claim ${check.openClaim}.${this.escape(where)}</p>`,
     ];
@@ -141,10 +193,10 @@ export class HtmlDashboardCheckService {
           .map((day) => {
             const parts: string[] = [];
             if (day.failures > 0) {
-              parts.push(`${day.failures} of ${day.runs} runs failed`);
+              parts.push(`${day.failures} of ${countNoun(day.runs, 'run')} failed`);
             }
             if (day.missedRuns > 0) {
-              parts.push(`${day.missedRuns} runs missed`);
+              parts.push(`${countNoun(day.missedRuns, 'run')} missed`);
             }
             return { date: day.date, text: `${location}: ${parts.join(', ')}` };
           }),

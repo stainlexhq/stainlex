@@ -2,11 +2,14 @@ import {
   dashboardFailureDetailKept,
   dashboardUptimeWindowDays,
 } from '../constants/dashboard.constant.js';
+import { historyRecentKept } from '../constants/run-history.constant.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
+import type { IDashboardAlertRun } from '../interfaces/i-dashboard-alert-run.js';
 import type { IDashboardCheck } from '../interfaces/i-dashboard-check.js';
 import type { IDashboardCheckLocation } from '../interfaces/i-dashboard-check-location.js';
 import type { IDashboardLastFailure } from '../interfaces/i-dashboard-last-failure.js';
 import type { IDashboardModel } from '../interfaces/i-dashboard-model.js';
+import type { IDashboardPresentCheck } from '../interfaces/i-dashboard-present-check.js';
 import type { IDashboardSummarySource } from '../interfaces/i-dashboard-summary-source.js';
 import type { IDashboardUnavailableHistory } from '../interfaces/i-dashboard-unavailable-history.js';
 import type { IDashboardUptime } from '../interfaces/i-dashboard-uptime.js';
@@ -14,21 +17,32 @@ import type { IRunFailureDetail } from '../interfaces/i-run-failure-detail.js';
 import type { IRunHistoryCheckSummary } from '../interfaces/i-run-history-check-summary.js';
 import type { IRunHistoryDay } from '../interfaces/i-run-history-day.js';
 import type { IRunHistoryResult } from '../interfaces/i-run-history-result.js';
+import type { IRunHistorySummary } from '../interfaces/i-run-history-summary.js';
 import type { IRunHistoryStore } from '../ports/run-history-store.port.js';
+import { checkNamePattern } from '../schemas/monitor-step.schema.js';
 import { RunHistorySummaryService } from './run-history-summary.service.js';
 
 /** One UTC day in milliseconds. */
 const dayMs = 86_400_000;
 
-/** Orders failures newest first, then by run id so equal start times keep one order. */
+/** A check name that is safe as a page path (the check file's own pattern): nothing can leave `--out`. */
+const checkNameExpression = new RegExp(checkNamePattern);
+
+/** Orders two texts ascending; `0` when they are equal. */
+function compareText(left: string, right: string): number {
+  if (left === right) {
+    return 0;
+  }
+  return left < right ? -1 : 1;
+}
+
+/** Orders failures newest first, then by run id so equal start times keep one order; `0` for the same run. */
 function compareNewestFirst(
   left: IRunFailureDetail | IDashboardLastFailure,
   right: IRunFailureDetail | IDashboardLastFailure,
 ): number {
-  if (left.startedAt !== right.startedAt) {
-    return left.startedAt > right.startedAt ? -1 : 1;
-  }
-  return left.runId > right.runId ? -1 : 1;
+  const byStart = compareText(right.startedAt, left.startedAt);
+  return byStart === 0 ? compareText(right.runId, left.runId) : byStart;
 }
 
 /**
@@ -66,7 +80,11 @@ export class DashboardModelService {
     for (const { history, store, summaryReads } of reads) {
       for (const { summary, problem } of summaryReads) {
         if (summary !== null) {
-          sources.push({ history, store, summary });
+          sources.push({
+            history,
+            store,
+            summary: this.keepSafeChecks(history, summary, unavailable),
+          });
         } else if (problem !== null) {
           unavailable.push({ history, problem });
         }
@@ -75,6 +93,25 @@ export class DashboardModelService {
     const newestSources = this.keepNewestPerLocation(sources);
     const failures = await this.readFailures(newestSources);
     return { histories, unavailable, ...this.buildChecks(newestSources, failures) };
+  }
+
+  /**
+   * The summary without the checks whose name is not a check name, each left out as unavailable: a name becomes a page
+   * path, and a hand-edited or foreign summary must not write outside `--out`.
+   */
+  private keepSafeChecks(
+    history: string,
+    summary: IRunHistorySummary,
+    unavailable: IDashboardUnavailableHistory[],
+  ): IRunHistorySummary {
+    const checks = summary.checks.filter(({ name }) => checkNameExpression.test(name));
+    for (const { name } of summary.checks.filter((check) => !checks.includes(check))) {
+      const problem =
+        `the summary of ${summary.location} holds a check named ${JSON.stringify(name)}, ` +
+        'which is not a check name, so it is left out';
+      unavailable.push({ history, problem });
+    }
+    return { ...summary, checks };
   }
 
   /**
@@ -91,7 +128,7 @@ export class DashboardModelService {
       }
     }
     return [...byLocation.values()].sort((left, right) =>
-      left.summary.location < right.summary.location ? -1 : 1,
+      compareText(left.summary.location, right.summary.location),
     );
   }
 
@@ -141,7 +178,7 @@ export class DashboardModelService {
       if (left.isFailing !== right.isFailing) {
         return left.isFailing ? -1 : 1;
       }
-      return left.name < right.name ? -1 : 1;
+      return compareText(left.name, right.name);
     });
     return { locations: sources.map(({ summary }) => summary.location), updatedAt, checks };
   }
@@ -160,7 +197,7 @@ export class DashboardModelService {
     const locations = summaries.map(({ location, check }) =>
       this.buildLocation(location, check, referenceDay),
     );
-    const present = summaries.flatMap(({ location, check }) =>
+    const present = summaries.flatMap(({ location, check }): IDashboardPresentCheck[] =>
       check === null ? [] : [{ location, check }],
     );
     const lastFailures = present.flatMap(({ location, check }): IDashboardLastFailure[] =>
@@ -176,7 +213,27 @@ export class DashboardModelService {
       lastFailure: lastFailures.sort(compareNewestFirst)[0] ?? null,
       openClaim: present.find(({ check }) => check.openClaim !== null)?.check.openClaim ?? null,
       failures,
+      alertRuns: this.groupAlertRuns(present),
     };
+  }
+
+  /**
+   * The kept deliveries of a check at every location, one entry per alerting run, newest first, then by location.
+   */
+  private groupAlertRuns(present: readonly IDashboardPresentCheck[]): IDashboardAlertRun[] {
+    const runs = new Map<string, IDashboardAlertRun>();
+    for (const { location, check } of present) {
+      for (const { startedAt, runId, ...delivery } of check.deliveries ?? []) {
+        const key = `${location}/${runId}`;
+        const run = runs.get(key) ?? { location, startedAt, runId, deliveries: [] };
+        run.deliveries.push({ startedAt, runId, ...delivery });
+        runs.set(key, run);
+      }
+    }
+    return [...runs.values()].sort((left, right) => {
+      const byStart = compareText(right.startedAt, left.startedAt);
+      return byStart === 0 ? compareText(left.location, right.location) : byStart;
+    });
   }
 
   /** One check at one location: its newest status and streak, uptime and newest day's percentiles. */
@@ -194,6 +251,7 @@ export class DashboardModelService {
       status: recent.at(-1)?.status ?? null,
       streak,
       streakSince: recent[recent.length - streak]?.startedAt ?? null,
+      isStreakOpenEnded: streak === historyRecentKept,
       uptime: this.measureUptime(days, referenceDay),
       p50Ms: this.readNewestDayPercentile(days, referenceDay, 0.5),
       p95Ms: this.readNewestDayPercentile(days, referenceDay, 0.95),

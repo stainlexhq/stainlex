@@ -15,11 +15,19 @@ export interface IDashboardCheckLocation {
   status: MonitorCheckStatus | null;
   /** How many of the newest results in a row ended as `status`; `0` with no result. */
   streak: number;
-  /** When the newest run of that streak started, ISO 8601 UTC; `null` with no result. */
+  /** When the oldest kept run of that streak started, ISO 8601 UTC; `null` with no result. */
   streakSince: string | null;
+  /**
+   * Whether the streak fills every kept result (`historyRecentKept`), so it may have begun before `streakSince`: the
+   * pages then say "for at least the last 50 runs", never "since".
+   */
+  isStreakOpenEnded: boolean;
   /** The uptime there. */
   uptime: IDashboardUptime;
-  /** The p50 over the newest UTC day, the latency bucket bound reached; `Infinity` over the last bound; `null` when none. */
+  /**
+   * The p50 over the newest UTC day, the latency bucket bound reached; `Infinity` over the last bound; `null` when
+   * none is counted.
+   */
   p50Ms: number | null;
   /** The p95 over the newest UTC day, as `p50Ms`. */
   p95Ms: number | null;

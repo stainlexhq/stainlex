@@ -44,7 +44,9 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - Reads each location's summary under every `--history`, and the newest 5 failure details of each check that failed. A `--history` value is a directory today; `s3://` and `gs://` store URLs come with run history routing.
 - Writes `index.html` and `checks/<check>.html` under `--out`. Each page is written whole, or not at all.
 - The index lists failing checks first, then the rest by name. For each check it shows the newest status and a strip of the newest runs per location, one uptime figure over every location for 24 h, 7 d and 30 d, the p95, and the last failure.
-- A check page shows the status, uptime, p50 and p95 per location, one bar per day, the p95 per day, and the newest failures, each with its step, its failed assertion and its response excerpt.
+- A check page shows the status, uptime, p50 and p95 per location, one bar per day, the p95 per day, and the newest failures, each with its step, its failed assertion and its response excerpt. It also shows the alerts sent: the deliveries of each alerting run, the newest 10 per location. A summary written before deliveries were kept has no such section.
+- "Failing since" names a time only when the failure began within the 50 runs the summary keeps. A longer failure reads "for at least the last 50 runs", and so does a longer skipped streak.
+- A check whose name in the summary is not a valid check name is left out, with a `Monitor/HistoryUnreadable` warning, so no page is written outside `--out`.
 - Uptime is counted by UTC day, ending with the day of the newest run in the history: 24 h is that day, and 7 d and 30 d are the newest 7 and 30 days. A skipped run counts against uptime, because it fails the run. A missed run did not run, so it is not counted.
 - p50 and p95 are the latency bucket the percentile reaches, so each is an upper bound.
 - The same history always writes the same bytes. "Updated" is when the newest recorded run finished, not when the dashboard was written.

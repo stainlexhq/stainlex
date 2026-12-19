@@ -1,13 +1,18 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { AlertChannelKind } from '../enums/alert-channel-kind.enum.js';
+import { AlertEventKind } from '../enums/alert-event-kind.enum.js';
+import { DeliveryStatus } from '../enums/delivery-status.enum.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
+import type { IDeliveryResult } from '../interfaces/i-delivery-result.js';
 import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
+import type { IRunHistoryRecord } from '../interfaces/i-run-history-record.js';
 import type { IRunReportStore } from '../ports/run-report-store.port.js';
 import { SecretSentinelScanner } from '../test-support/secret-sentinel.spec-support.js';
 import { FileRunHistoryStore } from './file.run-history-store.js';
@@ -145,6 +150,56 @@ async function recordHistory(history: string): Promise<void> {
   }
 }
 
+/**
+ * Records `count` runs a minute apart from 10:00 on 2026-12-18 at one location, each with the same checks and
+ * deliveries.
+ */
+async function recordRuns(
+  history: string,
+  location: string,
+  count: number,
+  run: Pick<IMonitorRunReport, 'checks'> & Pick<IRunHistoryRecord, 'deliveries'>,
+): Promise<void> {
+  const { checks, deliveries } = run;
+  const service = new RunHistoryService();
+  const scope = { store: new FileRunHistoryStore(history), history, keepDays: 30, redactionSet };
+  for (let minute = 0; minute < count; minute += 1) {
+    const startedAt = new Date(Date.UTC(2026, 11, 18, 10, minute)).toISOString();
+    const runId = `${location}-${String(minute).padStart(3, '0')}`;
+    const source = {
+      report: report(startedAt, checks),
+      runId,
+      location,
+      deliveries,
+      heartbeat: null,
+    };
+    expect(await service.record(source, scope)).toEqual([]);
+  }
+}
+
+/** A delivery of a failing run's alert. */
+function delivery(
+  channel: string,
+  status: DeliveryStatus,
+  httpStatus: number,
+  reason: string | null,
+): IDeliveryResult {
+  const kind = channel === 'team-slack' ? AlertChannelKind.slack : AlertChannelKind.webhook;
+  const attempts = status === DeliveryStatus.failed ? 3 : 1;
+  const event = AlertEventKind.failed;
+  return {
+    channel,
+    kind,
+    event,
+    checks: ['cards'],
+    status,
+    attempts,
+    httpStatus,
+    reason,
+    claimedBy: null,
+  };
+}
+
 /** Writes the dashboard of the given histories into a new directory. */
 async function writeDashboard(
   histories: string[],
@@ -190,6 +245,7 @@ describe('MonitorDashboardService (F48 M17, task 1215)', () => {
     expect(cards).toContain('<code>&quot;closed {{env.API_KEY}}&quot;</code>');
     expect(cards).toContain(excerptMarker);
     expect(cards).toContain('<a href="../index.html">All checks</a>');
+    expect(cards).not.toContain('Alerts sent');
   });
 
   it('renders the same bytes twice from the same history', async () => {
@@ -307,5 +363,78 @@ describe('MonitorDashboardService (F48 M17, task 1215)', () => {
     expect(outcome.writtenPaths).toEqual([]);
     expect(outcome.isFailing).toBe(true);
     expect(outcome.diagnostics.map(({ code }) => code)).toEqual(['Monitor/DashboardUnwritable']);
+  });
+
+  it('says "for at least the last 50 runs" when a failing or skipped streak fills the kept results', async () => {
+    const history = createDirectory();
+    await recordRuns(history, 'default', 60, {
+      checks: [failedCheck, skippedCheck],
+      deliveries: [],
+    });
+    const index = readPage((await writeDashboard([history])).out, 'index.html');
+    expect(index).toContain('cards has failed in default for at least the last 50 runs.');
+    expect(index).toContain('partner was skipped in default for at least the last 50 runs.');
+    expect(index).not.toContain(' since ');
+  });
+
+  it('counts the skipped runs every location shares', async () => {
+    const history = createDirectory();
+    await recordRuns(history, 'default', 3, {
+      checks: [passedCheck, skippedCheck],
+      deliveries: [],
+    });
+    await recordRuns(history, 'eu-west', 2, {
+      checks: [passedCheck, skippedCheck],
+      deliveries: [],
+    });
+    const index = readPage((await writeDashboard([history])).out, 'index.html');
+    expect(index).toContain('partner was skipped in default and eu-west in the last 2 runs.');
+  });
+
+  it('shows the deliveries of each alerting run, and no Alerts sent for a summary without them', async () => {
+    const history = createDirectory();
+    await recordHistory(history);
+    const before = readPage((await writeDashboard([history])).out, 'checks/cards.html');
+    expect(before).not.toContain('Alerts sent');
+    await recordRuns(history, 'eu-west', 1, {
+      checks: [failedCheck],
+      deliveries: [
+        delivery('team-slack', DeliveryStatus.sent, 200, null),
+        delivery(
+          'incident-hook',
+          DeliveryStatus.failed,
+          503,
+          `the endpoint answered 503 ${secret}`,
+        ),
+      ],
+    });
+
+    const { out } = await writeDashboard([history]);
+    const cards = readPage(out, 'checks/cards.html');
+    expect(cards).toContain('<h2>Alerts sent</h2>');
+    expect(cards).toContain('<h3>2026-12-18 10:00 UTC, eu-west, run <code>eu-west-000</code></h3>');
+    expect(cards).toContain(
+      '<tr><th scope="row">incident-hook</th><td data-label="Kind">webhook</td>',
+    );
+    expect(cards).toContain(
+      '<span class="st fail">Failed</span></td><td class="num" data-label="Attempts">3</td>',
+    );
+    expect(cards).toContain(
+      '<td data-label="Reason">the endpoint answered 503 {{env.API_KEY}}</td>',
+    );
+    expect(await sentinels.scanFiles(listFiles(out))).toEqual([]);
+  });
+
+  it('writes no page outside --out for a check name that is not a check name', async () => {
+    const root = createDirectory();
+    const history = join(root, 'history');
+    await recordRuns(history, 'default', 1, { checks: [passedCheck], deliveries: [] });
+    const summaryPath = join(history, 'history', 'summary', 'default.json');
+    const summary = readFileSync(summaryPath, 'utf8');
+    writeFileSync(summaryPath, summary.replace('"name": "accounts"', '"name": "../../escaped"'));
+    const { out, outcome } = await writeDashboard([history]);
+    expect(listFiles(join(out, '..')).filter((path) => path.includes('escaped'))).toEqual([]);
+    expect(outcome.writtenPaths.map((path) => path.slice(out.length + 1))).toEqual(['index.html']);
+    expect(outcome.diagnostics.map(({ code }) => code)).toEqual(['Monitor/HistoryUnreadable']);
   });
 });

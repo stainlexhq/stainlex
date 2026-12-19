@@ -131,7 +131,7 @@ export class HtmlDashboardChartService {
         `<line x1="0" x2="${width}" y1="${toY(index)}" y2="${toY(index)}" vector-effect="non-scaling-stroke"/>`,
     );
     const lines = series.flatMap((points, position) => this.renderLine(points, position, toY));
-    const label = `p95 per day, the latency bucket reached, from ${this.describeBucket(Math.min(...indexes))} to ${this.describeBucket(Math.max(...indexes))}.`;
+    const label = this.describeRange(indexes);
     return [
       this.renderKey(locations),
       `<div class="lat" role="img" aria-label="${this.escape(label)}">${labels.join('')}`,
@@ -220,6 +220,13 @@ export class HtmlDashboardChartService {
     }
     const index = historyLatencyBucketBoundsMs.indexOf(p95);
     return index === -1 ? historyLatencyBucketBoundsMs.length : index;
+  }
+
+  /** The latency chart's text alternative: the lowest and highest p95 bucket reached. */
+  private describeRange(indexes: readonly number[]): string {
+    const lowest = this.describeBucket(Math.min(...indexes));
+    const highest = this.describeBucket(Math.max(...indexes));
+    return `p95 per day, the latency bucket reached, from ${lowest} to ${highest}.`;
   }
 
   /** A bucket index as its bound, such as `≤ 1,024 ms`, or `> 262,144 ms` for the over bucket. */
