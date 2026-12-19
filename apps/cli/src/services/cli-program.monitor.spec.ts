@@ -4,6 +4,7 @@ import {
   type IMonitorBundleRequest,
   type IMonitorCore,
   type IMonitorDaemonRequest,
+  type IMonitorDashboardRequest,
   type IMonitorInitRequest,
   type IMonitorRunReport,
   type IMonitorWriteOutcome,
@@ -98,6 +99,7 @@ async function runCli(
     bundle: () => Promise.resolve({ ...writtenOutcome, summary: null }),
     setUpDeno: () => Promise.reject(new Error('unexpected')),
     explain: () => ({ checks: [] }),
+    dashboard: () => Promise.resolve(writtenOutcome),
     ...overrides,
   };
   const stainlexCore: IStainlexCore = {
@@ -382,5 +384,36 @@ describe('stainlex monitor', () => {
     );
     expect(refused.exitCode).toBe(ExitCode.failed);
     expect(refused.stdout).not.toContain('Bundled');
+  });
+
+  it('passes every --history, --out and --no-excerpts to monitor dashboard', async () => {
+    const requests: IMonitorDashboardRequest[] = [];
+    const dashboard: IMonitorCore['dashboard'] = (request) => {
+      requests.push(request);
+      return Promise.resolve(writtenOutcome);
+    };
+    const args = ['monitor', 'dashboard', '--history', 'h/default', '--history', 'h/eu-west'];
+
+    const withExcerpts = await runCli([...args, '--out', 'site'], { dashboard });
+    await runCli([...args, '--out', 'site', '--no-excerpts'], { dashboard });
+
+    expect(withExcerpts.exitCode).toBe(ExitCode.success);
+    expect(requests).toEqual([
+      { histories: ['h/default', 'h/eu-west'], outputPrefix: 'site', includesExcerpts: true },
+      { histories: ['h/default', 'h/eu-west'], outputPrefix: 'site', includesExcerpts: false },
+    ]);
+  });
+
+  it('requires --history and --out for monitor dashboard, and exits 1 when a page is not written', async () => {
+    const noHistory = await runCli(['monitor', 'dashboard', '--out', 'site']);
+    const noOut = await runCli(['monitor', 'dashboard', '--history', 'h']);
+    const unwritten = await runCli(['monitor', 'dashboard', '--history', 'h', '--out', 'site'], {
+      dashboard: () => Promise.resolve({ ...writtenOutcome, isFailing: true }),
+    });
+
+    expect(noHistory.exitCode).toBe(ExitCode.usage);
+    expect(noHistory.stderr).toBe("error: required option '--history <store>' not specified\n");
+    expect(noOut.exitCode).toBe(ExitCode.usage);
+    expect(unwritten.exitCode).toBe(ExitCode.failed);
   });
 });

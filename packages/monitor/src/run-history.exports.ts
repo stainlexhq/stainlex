@@ -1,8 +1,8 @@
 /**
  * The run history part of `@stainlex/monitor`'s public surface (F48 M17, task 1210), re-exported whole by `index.ts`:
  * the store port and its file adapter, the record and summary shapes, the key and text rules every store shares, and
- * the services that build records and fold summaries. Kept in its own file so the package barrel stays under the
- * file-size cap.
+ * the services that build records and fold summaries, and the dashboard built from them (task 1215). Kept in its own
+ * file so the package barrel stays under the file-size cap.
  */
 export type { IRunHistoryStore } from './ports/run-history-store.port.js';
 export type { IRunHistoryRecord } from './interfaces/i-run-history-record.js';
@@ -47,3 +47,20 @@ export {
 export { RunHistoryService } from './services/run-history.service.js';
 export { RunHistorySummaryService } from './services/run-history-summary.service.js';
 export { FileRunHistoryStore } from './services/file.run-history-store.js';
+export type { IMonitorDashboardRequest } from './interfaces/i-monitor-dashboard-request.js';
+export type { IDashboardModel } from './interfaces/i-dashboard-model.js';
+export type { IDashboardCheck } from './interfaces/i-dashboard-check.js';
+export type { IDashboardCheckLocation } from './interfaces/i-dashboard-check-location.js';
+export type { IDashboardLastFailure } from './interfaces/i-dashboard-last-failure.js';
+export type { IDashboardUptime } from './interfaces/i-dashboard-uptime.js';
+export type { IDashboardUnavailableHistory } from './interfaces/i-dashboard-unavailable-history.js';
+export type { IDashboardPage } from './interfaces/i-dashboard-page.js';
+export {
+  dashboardCheckDirectory,
+  dashboardFailureDetailKept,
+  dashboardIndexPath,
+  dashboardUnwritableCode,
+} from './constants/dashboard.constant.js';
+export { DashboardModelService } from './services/dashboard-model.service.js';
+export { HtmlDashboardService } from './services/html-dashboard.service.js';
+export { MonitorDashboardService } from './services/monitor-dashboard.service.js';

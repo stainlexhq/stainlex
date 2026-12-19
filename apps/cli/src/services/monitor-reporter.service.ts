@@ -29,7 +29,8 @@ export class MonitorReporterService {
   constructor(private readonly diagnosticsReporterService: DiagnosticsReporterService) {}
 
   /**
-   * Prints what a command that writes files did: `monitor init`, `monitor import runscope` and `monitor generate`.
+   * Prints what a command that writes files did: `monitor init`, `monitor import runscope`, `monitor generate` and
+   * `monitor dashboard`.
    *
    * @param outcome - the paths planned and written, and the diagnostics; for `import runscope`, also the report text.
    * @param isDryRun - whether the command ran under `--dry-run`: `pretty` then lists the planned paths as ones it

@@ -28,6 +28,7 @@ stainlex monitor <command>
 - [`stainlex monitor setup`](monitor-setup.md): Download the pinned Deno and cache the script libraries, so monitor run works offline.
 - [`stainlex monitor explain`](monitor-explain.md): Explain each failed check of a run report and say what to run next.
 - [`stainlex monitor schema`](monitor-schema.md): Print the bundled check-file JSON schema.
+- [`stainlex monitor dashboard`](monitor-dashboard.md): Write a static dashboard site from the run history.
 
 **Global flags**
 
