@@ -141,6 +141,7 @@ function scopeOf(
     previous: { schemaVersion: 1, checks: [] },
     previousRevision: null,
     isStateUnreadable: false,
+    isSettingsInvalid: false,
     settings: load.settings,
     links: new SlackRunContextService().resolveLinks(request, load.checks, { secrets: [] }),
   };

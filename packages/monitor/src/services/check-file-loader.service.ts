@@ -80,6 +80,7 @@ export class CheckFileLoaderService {
       environments,
       environmentNames: this.loadedCheckBuilderService.buildEnvironmentNames(environments),
       settings,
+      isSettingsInvalid: loadedSettings === null,
       diagnostics,
     };
   }

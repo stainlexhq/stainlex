@@ -1,3 +1,5 @@
+import { defaultMonitorLocation } from '../constants/monitor-defaults.constant.js';
+import { notSentReasons } from '../constants/monitor-run-links.constant.js';
 import { envReferencePattern } from '../constants/monitor-literal.constant.js';
 import { pagerDutyEventsUrl, pagerDutyPostTimeoutMs } from '../constants/pagerduty.constant.js';
 import { AlertChannelKind } from '../enums/alert-channel-kind.enum.js';
@@ -94,7 +96,7 @@ export class PagerDutyAlertChannel implements IAlertChannel {
     const variable = envReferencePattern.exec(this.destination)?.[1] ?? '';
     const routingKey = scope.environment[variable] ?? '';
     if (result === undefined) {
-      return this.toNotAttempted('nothing to report');
+      return this.toNotAttempted(notSentReasons.nothingToReport);
     }
     if (routingKey === '') {
       const cause =
@@ -170,7 +172,7 @@ export class PagerDutyAlertChannel implements IAlertChannel {
       stepLabel,
       failure,
       runId: scope.report.runId ?? '',
-      location: scope.report.location ?? 'default',
+      location: scope.report.location ?? defaultMonitorLocation,
       label: scope.report.label,
       startedAt: scope.report.startedAt,
     };

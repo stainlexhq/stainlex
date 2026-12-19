@@ -9,6 +9,8 @@ export interface IAlertSendContext {
   sentTo: Set<string>;
   /** What came of each PagerDuty event sent so far in the run. */
   incidentOutcomes: IPagerDutyIncidentOutcome[];
+  /** The channels one of whose events ended retryable in this run: their later events are not retried. */
+  stalledChannels: Set<string>;
   /** Stops the waits and the sends. */
   signal: AbortSignal;
 }

@@ -144,6 +144,7 @@ export class MonitorRunService {
         previousRevision: stateRead.revision,
         isStateUnreadable: stateRead.isAccessFailure === true,
         settings: load.settings,
+        isSettingsInvalid: load.isSettingsInvalid,
         links: this.slackContext.resolveLinks(request, selected, redactionSet),
       },
       signal,

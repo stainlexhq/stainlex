@@ -17,6 +17,8 @@ export interface ICheckFileLoad {
    * Error the file's diagnostics stand and `alerts:` names are not checked, so every check still loads.
    */
   settings: IMonitorSettingsFile;
+  /** Whether `config.yml` is present but has an Error, so `settings` is the stand-in `{}`, not what the file says. */
+  isSettingsInvalid: boolean;
   /** Every `Monitor/*` finding raised while loading, invalid files included. */
   diagnostics: IDiagnostic[];
 }

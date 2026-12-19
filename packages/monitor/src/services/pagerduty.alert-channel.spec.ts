@@ -6,7 +6,7 @@ import {
 } from '@stainlex/conformance';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { SpecPointerService } from '@stainlex/openapi';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -65,6 +65,7 @@ async function startFixture(
   const handle = await scriptedServer.start([
     { method: 'GET', path: '/svc', responses: respond(apiAnswers) },
     { method: 'POST', path: '/v2/enqueue', responses: respond(pagerDutyAnswers) },
+    { method: 'POST', path: '/hooks/team', responses: respond(Array(10).fill({ status: 200 })) },
   ]);
   stops.push(() => handle.stop());
   return handle;
@@ -80,9 +81,9 @@ async function runOnce(
   directory: string,
   fixture: IScriptedServerHandle,
   environment: Readonly<Record<string, string>>,
+  timer: FakeTimer = new FakeTimer(new FakeClock()),
 ): Promise<IMonitorRunReport> {
   const clock = new FakeClock();
-  const timer = new FakeTimer(clock);
   const sender = new LoopbackOnlyHttpRequester(new NodeHttpRequester(clock));
   const loader: IApiModelLoader = { load: () => Promise.resolve(null) };
   const service = new MonitorRunService(
@@ -308,5 +309,56 @@ describe('PagerDutyAlertChannel (F48, M17 task 1221)', () => {
     );
     expect(channel).toBeInstanceOf(PagerDutyAlertChannel);
     expect(channel?.destination).toBe('{{env.PD_KEY}}');
+  });
+
+  it('keeps open incidents when config.yml has an Error', async () => {
+    const fixture = await startFixture(
+      [{ status: 500 }, { status: 500 }, { status: 200 }],
+      [{ status: 202 }, { status: 202 }],
+    );
+    const directory = writeMonitorDirectory({
+      'config.yml': configText,
+      'a.monitor.yml': serviceCheck('a', fixture.origin),
+    });
+    await runOnce(directory, fixture, environment);
+    writeFileSync(`${directory}/config.yml`, 'channels:\n  oncall: { bogus: 1 }\n');
+    await runOnce(directory, fixture, environment);
+    expect(readState(directory).checks[0]?.openIncidents).toEqual(['oncall']);
+    writeFileSync(`${directory}/config.yml`, configText);
+    await runOnce(directory, fixture, environment);
+
+    expect(postedBodies(fixture).map((body) => body.event_action)).toEqual(['trigger', 'resolve']);
+    expect(readState(directory).checks[0]).not.toHaveProperty('openIncidents');
+  });
+
+  it('spends one retry budget on a PagerDuty outage and does not delay the next channel', async () => {
+    const names = ['a', 'b', 'c', 'd', 'e'];
+    const fixture = await startFixture(
+      names.map(() => ({ status: 500 })),
+      Array(7).fill({ status: 500 }),
+    );
+    const directory = writeMonitorDirectory({
+      'config.yml': `${configText}  team: { slack: { webhook: "{{env.HOOK_TEAM}}" }, default: true }\n`,
+      ...Object.fromEntries(
+        names.map((name) => [`${name}.monitor.yml`, serviceCheck(name, fixture.origin)]),
+      ),
+    });
+    const timer = new FakeTimer(new FakeClock());
+    const report = await runOnce(
+      directory,
+      fixture,
+      { ...environment, HOOK_TEAM: `${fixture.origin}/hooks/team` },
+      timer,
+    );
+
+    expect(timer.waits).toEqual([30_000, 30_000]);
+    const pagerDuty = report.deliveries?.filter(({ kind }) => kind === AlertChannelKind.pagerduty);
+    expect(pagerDuty?.map(({ attempts }) => attempts)).toEqual([3, 1, 1, 1, 1]);
+    expect(pagerDuty?.every(({ status }) => status === DeliveryStatus.failed)).toBe(true);
+    const slack = report.deliveries?.filter(({ kind }) => kind === AlertChannelKind.slack);
+    expect(slack?.map(({ status }) => status)).toEqual([DeliveryStatus.sent]);
+    expect(readState(directory).checks.every((check) => check.openIncidents === undefined)).toBe(
+      true,
+    );
   });
 });
