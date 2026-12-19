@@ -298,61 +298,6 @@ describe('MonitorRunService (F48, task 936)', () => {
     ).rejects.toThrow(MonitorLocationInvalidException);
   });
 
-  it('writes a record and a summary through the file store when the run names a history directory', async () => {
-    const handle = await startServer([routeOf('/ok', 200, 1)]);
-    const directory = writeMonitorDirectory({
-      'open.monitor.yml': requestCheck('open', `${handle.origin}/ok`),
-    });
-    const history = join(directory, 'run-history');
-    const report = await runMonitor(directory, {}, new CountingApiModelLoader(null), {
-      request: { history },
-    });
-    const files = listRelativeFiles(history);
-    expect(files).toHaveLength(2);
-    expect(files[0]?.startsWith(`history/runs/default/${report.startedAt.slice(0, 10)}/`)).toBe(
-      true,
-    );
-    expect(files[0]?.endsWith(`-${report.runId ?? 'no-run-id'}.json`)).toBe(true);
-    expect(files[1]).toBe('history/summary/default.json');
-    const summary = await new FileRunHistoryStore(history).readSummary('default');
-    expect(summary.summary?.checks.map((check) => check.name)).toEqual(['open']);
-    expect(report.diagnostics).toEqual([]);
-  });
-
-  it('writes no history and builds no store when the run names none', async () => {
-    const handle = await startServer([routeOf('/ok', 200, 1)]);
-    const directory = writeMonitorDirectory({
-      'open.monitor.yml': requestCheck('open', `${handle.origin}/ok`),
-    });
-    const histories: string[] = [];
-    await runMonitor(directory, {}, new CountingApiModelLoader(null), {
-      createRunHistoryStore: (history) => {
-        histories.push(history);
-        return new FileRunHistoryStore(history);
-      },
-    });
-    expect(histories).toEqual([]);
-    expect(existsSync(join(directory, 'history'))).toBe(false);
-  });
-
-  it('warns and keeps the run when the record cannot be written', async () => {
-    const handle = await startServer([routeOf('/ok', 200, 1)]);
-    const directory = writeMonitorDirectory({
-      'open.monitor.yml': requestCheck('open', `${handle.origin}/ok`),
-    });
-    const report = await runMonitor(directory, {}, new CountingApiModelLoader(null), {
-      request: { history: join(directory, 'run-history') },
-      createRunHistoryStore: (history) => new RecordRefusingHistoryStore(history),
-    });
-    expect(report.checks.map(({ status }) => status)).toEqual([MonitorCheckStatus.passed]);
-    expect(report.diagnostics.map(({ code, severity }) => [code, severity])).toEqual([
-      ['Monitor/HistoryUnwritable', 'warning'],
-    ]);
-    expect(report.diagnostics[0]?.message).toContain('the disk is full');
-    expect(report.isFailing).toBe(false);
-    expect(existsSync(`${directory}/state.json`)).toBe(true);
-  });
-
   it('skips a check whose env var is unset and fails the run', async () => {
     const handle = await startServer([routeOf('/ok', 200, 1)]);
     const directory = writeMonitorDirectory({
@@ -685,5 +630,131 @@ describe('MonitorRunService (F48, task 936)', () => {
       },
     ]);
     expect(report.isFailing).toBe(false);
+  });
+});
+
+describe('MonitorRunService run history (F48 M17, task 1210)', () => {
+  it('writes a record and a summary through the file store when the run names a history directory', async () => {
+    const handle = await startServer([routeOf('/ok', 200, 1)]);
+    const directory = writeMonitorDirectory({
+      'open.monitor.yml': requestCheck('open', `${handle.origin}/ok`),
+    });
+    const history = join(directory, 'run-history');
+    const report = await runMonitor(directory, {}, new CountingApiModelLoader(null), {
+      request: { history },
+    });
+    const files = listRelativeFiles(history);
+    expect(files).toHaveLength(2);
+    expect(files[0]?.startsWith(`history/runs/default/${report.startedAt.slice(0, 10)}/`)).toBe(
+      true,
+    );
+    expect(files[0]?.endsWith(`-${report.runId ?? 'no-run-id'}.json`)).toBe(true);
+    expect(files[1]).toBe('history/summary/default.json');
+    const summary = await new FileRunHistoryStore(history).readSummary('default');
+    expect(summary.summary?.checks.map((check) => check.name)).toEqual(['open']);
+    expect(report.diagnostics).toEqual([]);
+  });
+
+  it('writes no history and builds no store when the run names none', async () => {
+    const handle = await startServer([routeOf('/ok', 200, 1)]);
+    const directory = writeMonitorDirectory({
+      'open.monitor.yml': requestCheck('open', `${handle.origin}/ok`),
+    });
+    const histories: string[] = [];
+    await runMonitor(directory, {}, new CountingApiModelLoader(null), {
+      createRunHistoryStore: (history) => {
+        histories.push(history);
+        return new FileRunHistoryStore(history);
+      },
+    });
+    expect(histories).toEqual([]);
+    expect(existsSync(join(directory, 'history'))).toBe(false);
+  });
+
+  it('warns and keeps the run when the history store cannot be built, and the HTML report names it', async () => {
+    const handle = await startServer([routeOf('/ok', 200, 1)]);
+    const directory = writeMonitorDirectory({
+      'open.monitor.yml': requestCheck('open', `${handle.origin}/ok`),
+    });
+    const reportPath = join(directory, 'report.html');
+    const report = await runMonitor(directory, {}, new CountingApiModelLoader(null), {
+      request: { history: 'not-a-store', reportPath },
+      createRunHistoryStore: (): IRunHistoryStore => {
+        throw new Error('not an s3:// location');
+      },
+    });
+    expect(report.checks.map(({ status }) => status)).toEqual([MonitorCheckStatus.passed]);
+    expect(
+      report.diagnostics.map(({ code, severity, message }) => [code, severity, message]),
+    ).toEqual([
+      [
+        'Monitor/HistoryUnwritable',
+        'warning',
+        'The run history store cannot be built: not an s3:// location.',
+      ],
+    ]);
+    expect(report.isFailing).toBe(false);
+    expect(existsSync(`${directory}/state.json`)).toBe(true);
+    expect(readFileSync(reportPath, 'utf8')).toContain('Monitor/HistoryUnwritable');
+  });
+
+  it('keeps the summary days config.yml history.keepDays names', async () => {
+    const handle = await startServer([routeOf('/ok', 200, 1)]);
+    const directory = writeMonitorDirectory({
+      'config.yml': 'history: { keepDays: 1 }\n',
+      'open.monitor.yml': requestCheck('open', `${handle.origin}/ok`),
+    });
+    const history = join(directory, 'run-history');
+    const store = new FileRunHistoryStore(history);
+    await store.writeSummary(
+      {
+        schemaVersion: 1,
+        location: 'default',
+        updatedAt: '2025-12-30T00:00:00.000Z',
+        checks: [
+          {
+            name: 'open',
+            recent: [],
+            days: [
+              {
+                date: '2025-12-30',
+                runs: 1,
+                failures: 0,
+                missedRuns: 0,
+                latencyBuckets: Array.from({ length: 16 }, () => 0),
+              },
+            ],
+            lastFailure: null,
+            openClaim: null,
+          },
+        ],
+      },
+      null,
+    );
+    const report = await runMonitor(directory, {}, new CountingApiModelLoader(null), {
+      request: { history },
+    });
+    const summary = await store.readSummary('default');
+    expect(summary.summary?.checks[0]?.days.map(({ date }) => date)).toEqual([
+      report.startedAt.slice(0, 10),
+    ]);
+  });
+
+  it('warns and keeps the run when the record cannot be written', async () => {
+    const handle = await startServer([routeOf('/ok', 200, 1)]);
+    const directory = writeMonitorDirectory({
+      'open.monitor.yml': requestCheck('open', `${handle.origin}/ok`),
+    });
+    const report = await runMonitor(directory, {}, new CountingApiModelLoader(null), {
+      request: { history: join(directory, 'run-history') },
+      createRunHistoryStore: (history) => new RecordRefusingHistoryStore(history),
+    });
+    expect(report.checks.map(({ status }) => status)).toEqual([MonitorCheckStatus.passed]);
+    expect(report.diagnostics.map(({ code, severity }) => [code, severity])).toEqual([
+      ['Monitor/HistoryUnwritable', 'warning'],
+    ]);
+    expect(report.diagnostics[0]?.message).toContain('the disk is full');
+    expect(report.isFailing).toBe(false);
+    expect(existsSync(`${directory}/state.json`)).toBe(true);
   });
 });

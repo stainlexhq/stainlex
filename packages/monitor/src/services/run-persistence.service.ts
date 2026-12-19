@@ -2,7 +2,10 @@ import { KeyPathService } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 
 import { reportFileUnwritableCode } from '../constants/monitor-defaults.constant.js';
-import { defaultHistoryKeepDays } from '../constants/run-history.constant.js';
+import {
+  defaultHistoryKeepDays,
+  historyUnwritableCode,
+} from '../constants/run-history.constant.js';
 import type { ICheckTransition } from '../interfaces/i-check-transition.js';
 import type { IMonitorModuleParts } from '../interfaces/i-monitor-module-parts.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
@@ -10,8 +13,10 @@ import type { IMonitorState } from '../interfaces/i-monitor-state.js';
 import type { IMonitorStateWriteOutcome } from '../interfaces/i-monitor-state-write-outcome.js';
 import type { IRedactionSet } from '../interfaces/i-redaction-set.js';
 import type { IRunCompletionScope } from '../interfaces/i-run-completion-scope.js';
+import type { IRunHistorySource } from '../interfaces/i-run-history-source.js';
 import type { IRunReportInput } from '../interfaces/i-run-report-input.js';
 import type { ISlackRunLinks } from '../interfaces/i-slack-run-links.js';
+import type { IRunHistoryStore } from '../ports/run-history-store.port.js';
 import { CheckFileDiagnosticService } from './check-file-diagnostic.service.js';
 import { HtmlRunReportService } from './html-run-report.service.js';
 import { RunHistoryService } from './run-history.service.js';
@@ -84,9 +89,14 @@ export class RunPersistenceService {
       stateFailure === null
         ? input
         : { ...input, diagnostics: [...input.diagnostics, stateFailure] };
-    const historyWarnings = await this.recordHistory(this.reports.buildReport(withState), scope);
+    const stateReport = this.reports.buildReport(withState);
+    const historyWarnings = await this.recordHistory(stateReport, scope);
     const persisted = { ...withState, diagnostics: [...withState.diagnostics, ...historyWarnings] };
-    const report = this.reports.buildReport(persisted);
+    // Warnings never change whether the run fails, so the report gains them without being built again.
+    const report = {
+      ...stateReport,
+      diagnostics: [...stateReport.diagnostics, ...historyWarnings],
+    };
     if (reportPath === null) {
       return report;
     }
@@ -106,7 +116,8 @@ export class RunPersistenceService {
    * @param report - the run's report, its state diagnostic included.
    * @param scope - the request's history value and location, the settings' `history.keepDays` and the run's secrets.
    * @returns the history's Warnings; none when the request names no history (no store is built) or the report has no
-   *   run id, which `MonitorRunService` stamps on every run.
+   *   run id, which `MonitorRunService` stamps on every run. A store that cannot be built is one
+   *   `Monitor/HistoryUnwritable`: history never fails the run.
    */
   private async recordHistory(
     report: IMonitorRunReport,
@@ -117,21 +128,44 @@ export class RunPersistenceService {
     if (history === null || runId === undefined) {
       return [];
     }
-    return this.history.record(
-      {
-        report,
-        runId,
-        location: report.location ?? location,
-        deliveries: report.deliveries ?? [],
-        heartbeat: report.heartbeat ?? null,
-      },
-      {
-        store: this.parts.createRunHistoryStore(history),
-        history,
-        keepDays: scope.settings.history?.keepDays ?? defaultHistoryKeepDays,
-        redactionSet: scope.links.redactionSet,
-      },
-    );
+    let store: IRunHistoryStore;
+    try {
+      store = this.parts.createRunHistoryStore(history);
+    } catch (error) {
+      const cause = error instanceof Error ? error.message : String(error);
+      return [
+        this.diagnostics.build(
+          historyUnwritableCode,
+          DiagnosticSeverity.warning,
+          this.redaction.redact(
+            `The run history store cannot be built: ${cause}.`,
+            scope.links.redactionSet,
+          ),
+          { file: history, line: 1, column: 1, keyPath: '' },
+        ),
+      ];
+    }
+    return this.history.record(this.mapToHistorySource(report, runId, location), {
+      store,
+      history,
+      keepDays: scope.settings.history?.keepDays ?? defaultHistoryKeepDays,
+      redactionSet: scope.links.redactionSet,
+    });
+  }
+
+  /** The history source of a stamped report: its identity, deliveries and heartbeat read from the report. */
+  private mapToHistorySource(
+    report: IMonitorRunReport,
+    runId: string,
+    requestLocation: string,
+  ): IRunHistorySource {
+    return {
+      report,
+      runId,
+      location: report.location ?? requestLocation,
+      deliveries: report.deliveries ?? [],
+      heartbeat: report.heartbeat ?? null,
+    };
   }
 
   /**
