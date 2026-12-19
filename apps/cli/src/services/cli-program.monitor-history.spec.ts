@@ -27,7 +27,10 @@ interface IHistoryRun {
   root: string;
 }
 
-/** `stainlex monitor run` over an empty check directory with extra flags, on the real core and a fake clock. */
+/**
+ * `stainlex monitor run` over an empty check directory with extra flags, on the real core and a fake clock. Whatever
+ * the history value, the history is kept in `<root>/history-store`, so no spec writes outside its own directory.
+ */
 async function runMonitor(flags: readonly string[]): Promise<IHistoryRun> {
   const root = mkdtempSync(join(tmpdir(), 'stainlex-monitor-history-'));
   directories.push(root);
@@ -45,7 +48,7 @@ async function runMonitor(flags: readonly string[]): Promise<IHistoryRun> {
         timer: new FakeTimer(clock),
         createRunHistoryStore: (history) => {
           historiesBuilt.push(history);
-          return new FileRunHistoryStore(history);
+          return new FileRunHistoryStore(join(root, 'history-store'));
         },
       },
     });
@@ -101,6 +104,15 @@ describe('stainlex monitor run --history (F48 M17, task 1213)', () => {
     expect(run.requests.map(({ history }) => history)).toEqual([null]);
     expect(run.historiesBuilt).toEqual([]);
     expect(readdirSync(run.root).sort()).toEqual(['monitors', 'state.json']);
+  });
+
+  it('m17-history-acceptance-1 end to end: a run with --history writes its record and summary', async () => {
+    const run = await runMonitor(['--history', 'team-history']);
+    expect(run.exitCode).toBe(ExitCode.success);
+    expect(run.historiesBuilt).toEqual(['team-history']);
+    const historyRoot = join(run.root, 'history-store', 'history');
+    expect(readdirSync(join(historyRoot, 'runs', 'default'))).toHaveLength(1);
+    expect(existsSync(join(historyRoot, 'summary', 'default.json'))).toBe(true);
   });
 
   it('runs with the --history given, else STAINLEX_MONITOR_HISTORY', async () => {

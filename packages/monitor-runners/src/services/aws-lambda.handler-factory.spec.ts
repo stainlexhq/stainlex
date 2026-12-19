@@ -203,6 +203,23 @@ describe('createLambdaHandler (F48, M16 task 1021)', () => {
     expect([...s3Client.objects.keys()].filter((key) => key.includes('history/'))).toEqual([]);
   });
 
+  it('m17-history-acceptance-1 end to end: a run under STAINLEX_MONITOR_HISTORY writes its record and summary to S3', async () => {
+    const { adapters, s3Client } = fakeAdapters();
+    const summary = await createLambdaHandler(
+      fakeData([buildSpecCheckFile({ name: 'a' })]),
+      fakeEnvironment({ ...baseVariables, STAINLEX_MONITOR_HISTORY: `s3://${bucket}/team` }),
+      adapters,
+    )();
+
+    expect(summary.checks).toBe(1);
+    const historyKeys = [...s3Client.objects.keys()].filter((key) => key.includes('history/'));
+    expect(historyKeys).toHaveLength(2);
+    expect(
+      historyKeys.filter((key) => key.startsWith(`${bucket}/team/history/runs/default/`)),
+    ).toHaveLength(1);
+    expect(historyKeys).toContain(`${bucket}/team/history/summary/default.json`);
+  });
+
   it('fails the cold start without echoing it when STAINLEX_MONITOR_HISTORY is not an s3:// path (F48 M17, task 1213)', () => {
     const { adapters } = fakeAdapters();
     const build =
