@@ -16,10 +16,9 @@ import { Ajv } from 'ajv';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { ImportConversion } from '../enums/import-conversion.enum.js';
-import type { IMonitorStepConfig } from '../interfaces/i-monitor-step-config.js';
 import type { IRunscopeImportRun } from '../interfaces/i-runscope-import-run.js';
-import type { IUnconvertedStep } from '../interfaces/i-unconverted-step.js';
 import { monitorCheckFileSchema } from '../schemas/monitor-check-file.schema.js';
+import { listStepMarkers, toMarkerKey } from './runscope-marker.function.js';
 import {
   readExpectedImportFile,
   runImportPipeline,
@@ -116,21 +115,14 @@ describe('F48 acceptance 1: the fidelity of the representative buckets', () => {
 describe('m17-import-acceptance-1: every item the importer cannot convert is marked in a check file', () => {
   it.each(buckets)('gives each manual item of %s exactly one marker', async (bucket) => {
     const run = await runImportPipeline(join(fixturesRoot, bucket), fixedClock);
-    const markers = run.plannedFiles.flatMap(({ check }) => {
-      const listSteps = (steps: readonly IMonitorStepConfig[]): IUnconvertedStep[] =>
-        steps.flatMap((step) => [
-          ...(step.unconverted === undefined ? [] : [step.unconverted]),
-          ...listSteps(step.steps ?? []),
-        ]);
-      return [...listSteps(check?.steps ?? []), ...(check?.unconverted ?? [])].map(
-        ({ sourcePath, reason }) => `${sourcePath} ${reason}`,
-      );
-    });
+    const markers = run.plannedFiles.flatMap(({ check }) =>
+      [...listStepMarkers(check?.steps ?? []), ...(check?.unconverted ?? [])].map(toMarkerKey),
+    );
     const manual = [
       ...new Set(
         run.items
           .filter(({ conversion }) => conversion === ImportConversion.manual)
-          .map(({ sourcePath, reason }) => `${sourcePath} ${reason}`),
+          .map(toMarkerKey),
       ),
     ];
 

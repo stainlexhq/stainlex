@@ -8,16 +8,12 @@ import type { IMappedTest } from '../interfaces/i-mapped-test.js';
 import type { IMonitorCheckFile } from '../interfaces/i-monitor-check-file.js';
 import type { IMonitorEnvironmentsFile } from '../interfaces/i-monitor-environments-file.js';
 import type { IPlannedFile } from '../interfaces/i-planned-file.js';
+import type { IRunscopeImportPlannerParts } from '../interfaces/i-runscope-import-planner-parts.js';
 import type { IRunscopeImportRun } from '../interfaces/i-runscope-import-run.js';
 import type { IRunscopeImportScope } from '../interfaces/i-runscope-import-scope.js';
 import type { IRunscopeImportSource } from '../interfaces/i-runscope-import-source.js';
 import type { IRunscopeSubtestTarget } from '../interfaces/i-runscope-subtest-target.js';
 import type { ISecretMoveOutcome } from '../interfaces/i-secret-move-outcome.js';
-import type { CheckFileWriterService } from './check-file-writer.service.js';
-import type { RunscopeBucketMapperService } from './runscope-bucket-mapper.service.js';
-import type { RunscopeCheckAssemblerService } from './runscope-check-assembler.service.js';
-import type { RunscopeImportReportService } from './runscope-import-report.service.js';
-import { RunscopeMarkerService } from './runscope-marker.service.js';
 
 /** The report's path under `--out` (appendix F.1 step 5). */
 const reportPath = 'runscope-import-report.md';
@@ -37,23 +33,10 @@ const reportPath = 'runscope-import-report.md';
  */
 export class RunscopeImportPlannerService {
   /**
-   * Places each check's `unconverted:` markers and finds every marker's line (M17 design 2 §8.6); built here, as it
-   * needs nothing.
+   * @param parts - the bucket mapper, the check assembler, the report service, the check writer and the marker
+   *   service.
    */
-  private readonly markers = new RunscopeMarkerService();
-
-  /**
-   * @param bucketMapper - maps the environments, schedules and unknown keys.
-   * @param checkAssembler - builds each check and moves its secrets.
-   * @param reportService - counts the fidelity and renders the report.
-   * @param checkWriter - renders each check as YAML.
-   */
-  constructor(
-    private readonly bucketMapper: RunscopeBucketMapperService,
-    private readonly checkAssembler: RunscopeCheckAssemblerService,
-    private readonly reportService: RunscopeImportReportService,
-    private readonly checkWriter: CheckFileWriterService,
-  ) {}
+  constructor(private readonly parts: IRunscopeImportPlannerParts) {}
 
   /**
    * Plans the import.
@@ -64,13 +47,13 @@ export class RunscopeImportPlannerService {
    *   the report names beside the findings. No secret value is in any of them.
    */
   plan(source: IRunscopeImportSource, scope: IRunscopeImportScope): IRunscopeImportRun {
-    const bucket = this.bucketMapper.mapBucket(source);
+    const bucket = this.parts.bucketMapper.mapBucket(source);
     const environments: IMonitorEnvironmentsFile = {
       environments: Object.fromEntries(
         bucket.environments.map(({ mapped }) => [mapped.name, mapped.environment]),
       ),
     };
-    const environmentsMove = this.checkAssembler.moveEnvironmentSecrets(
+    const environmentsMove = this.parts.checkAssembler.moveEnvironmentSecrets(
       environments,
       scope.bucketSlug,
       this.nameBucketSecrets(source, bucket, environments, scope.bucketSlug),
@@ -82,13 +65,13 @@ export class RunscopeImportPlannerService {
       ...bucket.items,
       ...environmentsMove.items,
       ...mappedTests.flatMap(({ items: found, moved }) => [...found, ...moved.items]),
-      ...this.bucketMapper.reportUnusedSchedules(bucket, used),
+      ...this.parts.bucketMapper.reportUnusedSchedules(bucket, used),
     ];
     const subtestStubs = [...bucket.subtestTargets.values()].filter(
       ({ isImported }) => !isImported,
     );
-    const fidelity = this.reportService.countFidelity(items);
-    const checks = this.markers.markChecks(
+    const fidelity = this.parts.reportService.countFidelity(items);
+    const checks = this.parts.markers.markChecks(
       mappedTests.map(({ moved }) => moved.file).filter((file) => file.steps.length > 0),
       items,
       bucket,
@@ -108,13 +91,13 @@ export class RunscopeImportPlannerService {
       movedSecrets: moves.flatMap((moved) => moved.movedSecrets),
       keptValues: moves.flatMap((moved) => moved.keptValues),
       subtestStubs,
-      markers: this.markers.locateMarkers(renderedFiles),
+      markers: this.parts.markers.locateMarkers(renderedFiles),
     };
     const plannedFiles = [
       ...renderedFiles,
       {
         path: reportPath,
-        text: this.reportService.toMarkdown(items, fidelity, context),
+        text: this.parts.reportService.toMarkdown(items, fidelity, context),
         check: null,
       },
     ];
@@ -136,7 +119,11 @@ export class RunscopeImportPlannerService {
     environments: IMonitorEnvironmentsFile,
     bucketSlug: string,
   ): ReadonlyMap<string, string> {
-    const first = this.checkAssembler.moveEnvironmentSecrets(environments, bucketSlug, new Map());
+    const first = this.parts.checkAssembler.moveEnvironmentSecrets(
+      environments,
+      bucketSlug,
+      new Map(),
+    );
     const mappedTests = this.assembleChecks(source, bucket, first, new Set());
     return mappedTests.at(-1)?.moved.secretNames ?? first.secretNames;
   }
@@ -159,11 +146,11 @@ export class RunscopeImportPlannerService {
     const mappedTests: IMappedTest[] = [];
     let previous = first;
     for (const test of source.tests) {
-      const schedule = this.bucketMapper.pickSchedule(test, bucket.schedules);
+      const schedule = this.parts.bucketMapper.pickSchedule(test, bucket.schedules);
       if (schedule !== null) {
         used.add(schedule);
       }
-      const mappedTest = this.checkAssembler.assembleCheck(test, schedule, bucket, previous);
+      const mappedTest = this.parts.checkAssembler.assembleCheck(test, schedule, bucket, previous);
       previous = mappedTest.moved;
       mappedTests.push(mappedTest);
     }
@@ -200,7 +187,7 @@ export class RunscopeImportPlannerService {
     ].join('\n');
     return {
       path: `${checkName}.monitor.yml`,
-      text: this.checkWriter.toYaml(check, header),
+      text: this.parts.checkWriter.toYaml(check, header),
       check,
     };
   }
@@ -220,7 +207,7 @@ export class RunscopeImportPlannerService {
     return [
       ...checks.map((check) => ({
         path: `${check.name}.monitor.yml`,
-        text: this.checkWriter.toYaml(check, header),
+        text: this.parts.checkWriter.toYaml(check, header),
         check,
       })),
       {

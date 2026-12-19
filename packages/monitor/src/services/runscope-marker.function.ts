@@ -4,6 +4,7 @@ import type { IImportItem } from '../interfaces/i-import-item.js';
 import type { IMonitorStepConfig } from '../interfaces/i-monitor-step-config.js';
 import type { IRunscopeStep } from '../interfaces/i-runscope-step.js';
 import type { IUnconvertedSetting } from '../interfaces/i-unconverted-setting.js';
+import type { IUnconvertedStep } from '../interfaces/i-unconverted-step.js';
 
 /** An array index among a JSON Pointer's segments. */
 const indexSegmentPattern = /^\d+$/;
@@ -61,14 +62,25 @@ export function toSettingMarker(item: IImportItem): IUnconvertedSetting {
 }
 
 /**
- * The pointers the marker steps of some steps hold, those inside condition blocks included.
+ * The markers of some steps, in order, those inside condition blocks included.
  *
  * @param steps - written steps.
- * @returns each `unconverted` step's `sourcePath`.
+ * @returns each `unconverted` step's marker.
  */
-export function listStepMarkerPaths(steps: readonly IMonitorStepConfig[]): string[] {
+export function listStepMarkers(steps: readonly IMonitorStepConfig[]): IUnconvertedStep[] {
   return steps.flatMap((step) => [
-    ...(step.unconverted === undefined ? [] : [step.unconverted.sourcePath]),
-    ...listStepMarkerPaths(step.steps ?? []),
+    ...(step.unconverted === undefined ? [] : [step.unconverted]),
+    ...listStepMarkers(step.steps ?? []),
   ]);
+}
+
+/**
+ * The key one finding or marker is known by: its pointer and its reason, as the report lists it once.
+ *
+ * @param marked - a finding or a marker.
+ * @returns the key.
+ */
+export function toMarkerKey(marked: Pick<IUnconvertedStep, 'sourcePath' | 'reason'>): string {
+  return `${marked.sourcePath}
+${marked.reason}`;
 }

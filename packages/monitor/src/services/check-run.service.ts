@@ -22,19 +22,20 @@ import type { ICheckRunContext } from '../interfaces/i-check-run-context.js';
 import type { ILoadedCheck } from '../interfaces/i-loaded-check.js';
 import type { ILoadedStep } from '../interfaces/i-loaded-step.js';
 import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.js';
-import type { IMonitorStepResult } from '../interfaces/i-monitor-step-result.js';
 import type { IStepContext } from '../interfaces/i-step-context.js';
 import type { IStepExecution } from '../interfaces/i-step-execution.js';
 import type { IVariableScope } from '../interfaces/i-variable-scope.js';
 import type { ITimer } from '../ports/timer.port.js';
 import { ConditionEvaluatorService } from './condition-evaluator.service.js';
 import { DurationParserService } from './duration-parser.service.js';
+import {
+  toCheckTimeoutExecution,
+  toSkippedExecution,
+  toStepResult,
+} from './step-execution-result.function.js';
 import { TemplateResolverService } from './template-resolver.service.js';
 import { describeUnconvertedSteps } from './unconverted-step-text.function.js';
 import type { StepExecutorService } from './step-executor.service.js';
-
-/** The reason a step that starts after the check's limit fails with. */
-const checkTimeoutReason = 'the check reached its 10-minute limit';
 
 /**
  * Runs one check (F48, design §5 step 5): its attempts and retries, each attempt's steps in order, within the
@@ -64,7 +65,8 @@ export class CheckRunService {
    * Runs one check.
    *
    * @remarks
-   * A check whose pre-flight raised an Error is `skipped` with no attempt. Otherwise a failed attempt is retried
+   * A check whose pre-flight raised an Error, or whose every step is an importer marker (it would run nothing, M17
+   * ruling R32), is `skipped` with no attempt. Otherwise a failed attempt is retried
    * from step 1 with fresh variables, up to `retries` times, 1 000 ms apart on the timer; the check passes when any
    * attempt passes. The 10-minute limit is a deadline fixed when the check starts: no attempt starts within
    * 1 000 ms of it, each request's timeout and each pause are cut to the time left, and a step that would start
@@ -84,8 +86,11 @@ export class CheckRunService {
     const startedMs = this.monotonicClock.nowMs();
     const maxAttempts = (check.file.retries ?? 0) + 1;
     const diagnostics = [...context.preflight.diagnostics, ...describeUnconvertedSteps(check)];
-    if (diagnostics.some(({ severity }) => severity === DiagnosticSeverity.error)) {
-      const steps = check.steps.map((step) => this.toStepResult(step, MonitorStepStatus.skipped));
+    if (
+      diagnostics.some(({ severity }) => severity === DiagnosticSeverity.error) ||
+      check.steps.every(({ config }) => config.unconverted !== undefined)
+    ) {
+      const steps = check.steps.map((step) => toStepResult(step, MonitorStepStatus.skipped));
       return {
         result: this.toCheckResult(check, {
           status: MonitorCheckStatus.skipped,
@@ -146,22 +151,24 @@ export class CheckRunService {
     let extracted: Readonly<Record<string, string>> = {};
     for (const step of check.steps) {
       if (!this.isPassing(attempt)) {
-        attempt.steps.push(this.toStepResult(step, MonitorStepStatus.notRun));
+        attempt.steps.push(toStepResult(step, MonitorStepStatus.notRun));
         continue;
       }
       const scope = { ...stepContext.scope, extracted };
-      const execution = this.isSkipped(step, attempt)
-        ? this.toSkippedExecution(step)
-        : await this.runStep(
-            step,
-            {
-              ...stepContext,
-              defaultHeaders: this.buildIdentifyingHeaders(check, step, plan.attempt),
-              scope,
-            },
-            plan.deadlineMs,
-            signal,
-          );
+      const isGuardUnmet = this.isGuardUnmet(step, attempt);
+      const execution =
+        isGuardUnmet || step.config.unconverted !== undefined
+          ? toSkippedExecution(step, !isGuardUnmet)
+          : await this.runStep(
+              step,
+              {
+                ...stepContext,
+                defaultHeaders: this.buildIdentifyingHeaders(check, step, plan.attempt),
+                scope,
+              },
+              plan.deadlineMs,
+              signal,
+            );
       const set = this.setUseVariables(step, execution, scope);
       extracted = { ...extracted, ...execution.extracted, ...set.extracted };
       attempt.steps.push(set.result);
@@ -185,11 +192,11 @@ export class CheckRunService {
     const pauseMs =
       step.config.pause === undefined ? null : this.durations.parse(step.config.pause);
     if (remainingMs <= 0) {
-      return this.toCheckTimeoutExecution(step);
+      return toCheckTimeoutExecution(step);
     }
     if (pauseMs !== null && pauseMs > remainingMs) {
       await this.timer.wait(remainingMs, signal);
-      return this.toCheckTimeoutExecution(step);
+      return toCheckTimeoutExecution(step);
     }
     const execution = await this.executeStep(
       { ...step, timeoutMs: Math.min(step.timeoutMs, remainingMs) },
@@ -199,7 +206,7 @@ export class CheckRunService {
     const isTimedOutAtDeadline =
       execution.result.failure?.kind === MonitorFailureKind.timeout &&
       this.remainingMs(deadlineMs) <= 0;
-    return isTimedOutAtDeadline ? this.toCheckTimeoutExecution(step) : execution;
+    return isTimedOutAtDeadline ? toCheckTimeoutExecution(step) : execution;
   }
 
   /**
@@ -254,16 +261,15 @@ export class CheckRunService {
   }
 
   /**
-   * Whether the step is `skipped`, never sent nor failed: an importer's `unconverted` marker (M17 design 2 §8.6), or a
-   * step in a condition block whose `if` did not hold in this attempt (§8.3), where the block's own step ran just
-   * before, so its result holds the outcome.
+   * Whether the step sits in a condition block whose `if` did not hold in this attempt (M17 design 2 §8.3): the
+   * block's own step ran just before, so its result holds the outcome.
    */
-  private isSkipped(step: ILoadedStep, attempt: ICheckAttempt): boolean {
+  private isGuardUnmet(step: ILoadedStep, attempt: ICheckAttempt): boolean {
     const blockIndex = step.guard?.blockIndex;
-    const isGuardUnmet =
+    return (
       blockIndex !== undefined &&
-      attempt.steps.find(({ index }) => index === blockIndex)?.condition?.isMet === false;
-    return isGuardUnmet || step.config.unconverted !== undefined;
+      attempt.steps.find(({ index }) => index === blockIndex)?.condition?.isMet === false
+    );
   }
 
   /**
@@ -329,46 +335,6 @@ export class CheckRunService {
       apiModel: context.apiModel,
       validatorSource: context.validatorSource,
       schemaCache: context.schemaCache,
-    };
-  }
-
-  /** A step of a condition block that did not hold, or a marker: `skipped`, never sent (M17 design 2 §8.3, §8.6). */
-  private toSkippedExecution(step: ILoadedStep): IStepExecution {
-    return {
-      result: this.toStepResult(step, MonitorStepStatus.skipped),
-      extracted: {},
-      diagnostics: [],
-      exchange: null,
-    };
-  }
-
-  /** A step the check's deadline ended. */
-  private toCheckTimeoutExecution(step: ILoadedStep): IStepExecution {
-    return {
-      result: {
-        ...this.toStepResult(step, MonitorStepStatus.failed),
-        failure: { kind: MonitorFailureKind.checkTimeout, reason: checkTimeoutReason },
-      },
-      extracted: {},
-      diagnostics: [],
-      exchange: null,
-    };
-  }
-
-  /** A step result with no evidence: one never run, or skipped with its check. */
-  private toStepResult(step: ILoadedStep, status: MonitorStepStatus): IMonitorStepResult {
-    return {
-      index: step.index,
-      label: step.label,
-      status,
-      failure: null,
-      request: null,
-      response: null,
-      assertions: [],
-      extracted: [],
-      logLines: [],
-      scriptsRun: 0,
-      scriptsPassed: 0,
     };
   }
 

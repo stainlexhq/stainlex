@@ -8,7 +8,7 @@ import type { IMonitorStepConfig } from '../interfaces/i-monitor-step-config.js'
 import type { IPlannedFile } from '../interfaces/i-planned-file.js';
 import type { IRunscopeEnvironment } from '../interfaces/i-runscope-environment.js';
 import type { IWrittenMarker } from '../interfaces/i-written-marker.js';
-import { listStepMarkerPaths, toSettingMarker } from './runscope-marker.function.js';
+import { listStepMarkers, toMarkerKey, toSettingMarker } from './runscope-marker.function.js';
 
 /** The environment index a pointer such as `/environments/7/verify_ssl` starts with. */
 const environmentPointerPattern = /^\/environments\/(\d+)(?:\/|$)/;
@@ -42,11 +42,11 @@ export class RunscopeMarkerService {
   ): IMonitorCheckFile[] {
     const environmentOwners = this.assignEnvironmentOwners(checks, bucket, environments);
     const markedPaths = new Map(
-      checks.map((check) => [check.name, new Set(listStepMarkerPaths(check.steps))]),
+      checks.map((check) => [check.name, new Set(listStepMarkers(check.steps).map(toMarkerKey))]),
     );
     const settings = new Map<string, Map<string, IImportItem>>();
     for (const item of items.filter(({ conversion }) => conversion === ImportConversion.manual)) {
-      if (markedPaths.get(item.testName)?.has(item.sourcePath) !== true) {
+      if (markedPaths.get(item.testName)?.has(toMarkerKey(item)) !== true) {
         const owner = this.resolveOwner(item, checks, environmentOwners);
         const owned = settings.get(owner) ?? new Map<string, IImportItem>();
         owned.set(`${item.sourcePath}\n${item.reason}`, item);
@@ -78,7 +78,7 @@ export class RunscopeMarkerService {
         line: lineAt(this.offsetOfNode(document, ['unconverted', index])),
         sourcePath: setting.sourcePath,
       }));
-      const steps = this.listStepMarkers(check.steps, ['steps'], (at, sourcePath) => ({
+      const steps = this.locateStepMarkers(check.steps, ['steps'], (at, sourcePath) => ({
         path,
         line: lineAt(this.offsetOfKey(document, at, 'unconverted')),
         sourcePath,
@@ -141,7 +141,7 @@ export class RunscopeMarkerService {
    * @param toMarker - builds the entry of the marker step at a node path.
    * @returns one entry per marker step.
    */
-  private listStepMarkers(
+  private locateStepMarkers(
     steps: readonly IMonitorStepConfig[],
     at: ReadonlyArray<string | number>,
     toMarker: (stepAt: ReadonlyArray<string | number>, sourcePath: string) => IWrittenMarker,
@@ -150,7 +150,7 @@ export class RunscopeMarkerService {
       ...(step.unconverted === undefined
         ? []
         : [toMarker([...at, index], step.unconverted.sourcePath)]),
-      ...this.listStepMarkers(step.steps ?? [], [...at, index, 'steps'], toMarker),
+      ...this.locateStepMarkers(step.steps ?? [], [...at, index, 'steps'], toMarker),
     ]);
   }
 

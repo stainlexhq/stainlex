@@ -24,6 +24,7 @@ import { AjvCompilingValidatorSource } from './ajv-compiling.validator-source.js
 import { AssertionEvaluatorService } from './assertion-evaluator.service.js';
 import { ConditionEvaluatorService } from './condition-evaluator.service.js';
 import { GlobalRandom } from './global.random.js';
+import { HtmlRunReportService } from './html-run-report.service.js';
 import { InMemoryMonitorFileSource } from './in-memory.monitor-file-source.js';
 import { MonitorExplainService } from './monitor-explain.service.js';
 import { NoRunLease } from './no.run-lease.js';
@@ -508,6 +509,85 @@ describe('an importer marker (F48, M17 task 1243)', () => {
 
     expect(check.attempts).toBe(3);
     expect(check.status).toBe(MonitorCheckStatus.failed);
+    expect(
+      report.diagnostics.filter(({ code }) => code === 'Monitor/StepUnconverted'),
+    ).toHaveLength(1);
+  });
+
+  it('never reads a top-level marker after a false block as skipped by the block', async () => {
+    const report = await runChecks(
+      [
+        fileOf('after-block', [
+          'steps:',
+          ...statusStep,
+          '  - if: { left: "{{state}}", is: equals, right: gone }',
+          '    steps:',
+          '      - request: { method: POST, url: "https://api.example.test/refund" }',
+          ...markerStep('      ', 'mcp'),
+          ...markerStep('  ', 'ghost'),
+          '  - request: { method: GET, url: "https://api.example.test/end" }',
+          '    assert: [{ source: status, is: equals, value: 200 }]',
+        ]),
+      ],
+      ({ url }) => respond(url.endsWith('/end') ? 500 : 200, '{"state":"ready"}'),
+    );
+    const check = requireCheck(report, 'after-block');
+
+    expect(check.steps.map(({ status, isUnconverted }) => [status, isUnconverted])).toEqual([
+      [MonitorStepStatus.passed, undefined],
+      [MonitorStepStatus.passed, undefined],
+      [MonitorStepStatus.skipped, undefined],
+      [MonitorStepStatus.skipped, undefined],
+      [MonitorStepStatus.skipped, true],
+      [MonitorStepStatus.failed, undefined],
+    ]);
+    const line = 'condition false: steps 3–4 skipped';
+    const slack = new SlackFailureDetailService().render(check, { secrets: [] });
+    expect(slack).toContain(`• ${line}`);
+    expect(slack).not.toContain('steps 3–5');
+    const [explanation] = new MonitorExplainService().explain(report).checks;
+    expect(explanation?.evidence).toContain(line);
+    const html = [
+      ...new HtmlRunReportService().render(report, [], {
+        viewRunUrl: null,
+        editCheckBaseUrl: null,
+        editCheckPaths: new Map(),
+        reportPath: null,
+        runnerLabel: 'test',
+        environmentName: null,
+        redactionSet: { secrets: [] },
+      }),
+    ].join('');
+    expect(html).toContain(`<p class="retry">${line}</p>`);
+    expect(html).not.toContain('steps 3–5');
+    const validate = new Ajv({ allErrors: true, allowUnionTypes: true }).compile(
+      monitorRunReportSchema,
+    );
+    expect(validate(report), JSON.stringify(validate.errors)).toBe(true);
+  });
+
+  it('reports a check whose every step is a marker as skipped: it ran nothing', async () => {
+    const requests: IMonitorHttpRequest[] = [];
+    const report = await runChecks(
+      [
+        fileOf('only-markers', [
+          'steps:',
+          ...markerStep('  ', 'ghost'),
+          ...markerStep('  ', 'mcp'),
+        ]),
+      ],
+      () => respond(200),
+      requests,
+    );
+    const check = requireCheck(report, 'only-markers');
+
+    expect(check.status).toBe(MonitorCheckStatus.skipped);
+    expect(check.attempts).toBe(0);
+    expect(check.steps.map(({ status }) => status)).toEqual([
+      MonitorStepStatus.skipped,
+      MonitorStepStatus.skipped,
+    ]);
+    expect(requests).toEqual([]);
     expect(
       report.diagnostics.filter(({ code }) => code === 'Monitor/StepUnconverted'),
     ).toHaveLength(1);
