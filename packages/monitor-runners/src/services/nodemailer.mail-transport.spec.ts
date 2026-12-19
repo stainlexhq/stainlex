@@ -3,8 +3,9 @@ import { createServer, type AddressInfo, type Server, type Socket } from 'node:n
 import type { IMailMessage } from '@stainlex/monitor';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { EnvService } from './env.service.js';
+import { startLoopbackSmtpRelay } from './loopback-smtp-relay.spec-support.js';
 import { NodemailerMailTransport } from './nodemailer.mail-transport.js';
+import { testOnlySmtpCertificate } from './test-only-smtp-tls.spec-support.js';
 
 /** The variable the specs' channel names for its SMTP URL. */
 const smtpUrlEnvName = 'STAINLEX_SPEC_SMTP_URL';
@@ -18,6 +19,14 @@ const message: IMailMessage = {
   subject: 'acme-orders failed',
   text: 'step 2 failed',
 };
+
+/** The variables the specs' transport reads, cleared after each spec. */
+const environment = new Map<string, string>();
+
+/** Reads the specs' environment, as the runtime binds its own reader. */
+function readEnvironment(variableName: string): string | null {
+  return environment.get(variableName) ?? null;
+}
 
 /** The servers a spec started, closed after it. */
 const openServers: Server[] = [];
@@ -70,12 +79,12 @@ async function startSmtpFake(
  * @returns the transport.
  */
 function transportTo(port: number): NodemailerMailTransport {
-  vi.stubEnv(smtpUrlEnvName, `smtp://relay-user:${smtpPassword}@127.0.0.1:${port}`);
-  return new NodemailerMailTransport(smtpUrlEnvName, new EnvService());
+  environment.set(smtpUrlEnvName, `smtp://relay-user:${smtpPassword}@127.0.0.1:${port}`);
+  return new NodemailerMailTransport(smtpUrlEnvName, readEnvironment);
 }
 
 afterEach(async () => {
-  vi.unstubAllEnvs();
+  environment.clear();
   vi.restoreAllMocks();
   await Promise.all(
     openServers.splice(0).map((server) => new Promise((resolve) => server.close(resolve))),
@@ -88,6 +97,7 @@ describe('NodemailerMailTransport', () => {
     const outcome = await transportTo(fake.port).send(message);
     expect(outcome.isDelivered).toBe(false);
     expect(outcome.replyCode).toBe(554);
+    expect(outcome.isPermanent).toBe(true);
     expect(outcome.reason).toContain('no service for you');
   });
 
@@ -106,14 +116,14 @@ describe('NodemailerMailTransport', () => {
 
   it('keeps requireTLS and refuses a URL whose query string tries to switch it off', async () => {
     const fake = await startSmtpFake('220 fake ESMTP');
-    vi.stubEnv(
+    environment.set(
       smtpUrlEnvName,
       `smtp://relay-user:${smtpPassword}@127.0.0.1:${fake.port}?requireTLS=false&socketTimeout=0&tls.rejectUnauthorized=false&logger=true`,
     );
-    const outcome = await new NodemailerMailTransport(smtpUrlEnvName, new EnvService()).send(
+    const outcome = await new NodemailerMailTransport(smtpUrlEnvName, readEnvironment).send(
       message,
     );
-    expect(outcome.isDelivered).toBe(false);
+    expect(outcome).toMatchObject({ isDelivered: false, isPermanent: true });
     expect(outcome.reason).toContain(smtpUrlEnvName);
     expect(outcome.reason).not.toContain(smtpPassword);
     expect(fake.received).toEqual([]);
@@ -121,8 +131,11 @@ describe('NodemailerMailTransport', () => {
 
   it('returns an outcome, never a rejection, for a password with a raw percent sign', async () => {
     const fake = await startSmtpFake('554 refused');
-    vi.stubEnv(smtpUrlEnvName, `smtp://relay-user:p%zz-${smtpPassword}@127.0.0.1:${fake.port}`);
-    const outcome = await new NodemailerMailTransport(smtpUrlEnvName, new EnvService()).send(
+    environment.set(
+      smtpUrlEnvName,
+      `smtp://relay-user:p%zz-${smtpPassword}@127.0.0.1:${fake.port}`,
+    );
+    const outcome = await new NodemailerMailTransport(smtpUrlEnvName, readEnvironment).send(
       message,
     );
     expect(outcome).toMatchObject({ isDelivered: false, replyCode: 554 });
@@ -132,18 +145,77 @@ describe('NodemailerMailTransport', () => {
     const fake = await startSmtpFake('220 fake ESMTP');
     const outcome = await transportTo(fake.port).send(message);
     expect(outcome.isDelivered).toBe(false);
+    expect(outcome.isPermanent).toBe(true);
     expect(fake.received.some((command) => command.startsWith('MAIL FROM'))).toBe(false);
     expect(fake.received.some((command) => command.startsWith('AUTH'))).toBe(false);
   });
 
   it('names the variable, not a value, when the SMTP URL is not set', async () => {
-    const outcome = await new NodemailerMailTransport(smtpUrlEnvName, new EnvService()).send(
+    const outcome = await new NodemailerMailTransport(smtpUrlEnvName, readEnvironment).send(
       message,
     );
     expect(outcome).toEqual({
       isDelivered: false,
       replyCode: null,
+      isPermanent: true,
       reason: `the environment variable ${smtpUrlEnvName} is not set`,
     });
+  });
+
+  it('delivers one plain-text message over STARTTLS to every recipient', async () => {
+    const relay = await startLoopbackSmtpRelay();
+    environment.set(smtpUrlEnvName, `smtp://relay-user:${smtpPassword}@127.0.0.1:${relay.port}`);
+    const transport = new NodemailerMailTransport(
+      smtpUrlEnvName,
+      readEnvironment,
+      testOnlySmtpCertificate,
+    );
+    const outcome = await transport.send({
+      ...message,
+      to: ['oncall@acme.test', 'lead@acme.test'],
+    });
+    await relay.close();
+    expect(outcome).toEqual({
+      isDelivered: true,
+      replyCode: null,
+      isPermanent: false,
+      reason: null,
+    });
+    expect(relay.commands).toEqual(
+      expect.arrayContaining([
+        'STARTTLS',
+        'MAIL FROM:<monitor@acme.test>',
+        'RCPT TO:<oncall@acme.test>',
+        'RCPT TO:<lead@acme.test>',
+      ]),
+    );
+    expect(relay.messages).toHaveLength(1);
+    const [received = ''] = relay.messages;
+    expect(received).toContain('Subject: acme-orders failed');
+    expect(received).toMatch(/Content-Type: text\/plain/i);
+    expect(received).not.toMatch(/text\/html/i);
+    expect(received).toContain('step 2 failed');
+    expect(received).not.toContain(smtpPassword);
+  });
+
+  it('does not trust a self-signed relay, whatever the URL says', async () => {
+    const relay = await startLoopbackSmtpRelay();
+    environment.set(
+      smtpUrlEnvName,
+      `smtp://relay-user:${smtpPassword}@127.0.0.1:${relay.port}?tls.rejectUnauthorized=false&ignoreTLS=true`,
+    );
+    const withQuery = await new NodemailerMailTransport(smtpUrlEnvName, readEnvironment).send(
+      message,
+    );
+    environment.set(smtpUrlEnvName, `smtp://relay-user:${smtpPassword}@127.0.0.1:${relay.port}`);
+    const withoutCa = await new NodemailerMailTransport(smtpUrlEnvName, readEnvironment).send(
+      message,
+    );
+    await relay.close();
+    expect(withQuery).toMatchObject({ isDelivered: false, isPermanent: true });
+    expect(withoutCa.isDelivered).toBe(false);
+    expect(relay.messages).toEqual([]);
+    expect(relay.commands.some((command) => command.startsWith('MAIL FROM'))).toBe(false);
+    expect(relay.commands).not.toContain('AUTH');
   });
 });

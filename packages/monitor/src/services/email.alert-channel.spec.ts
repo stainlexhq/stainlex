@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { MonitorNotifyMode } from '../enums/monitor-notify-mode.enum.js';
@@ -29,7 +29,12 @@ class RecordingMailTransport implements IMailTransport {
   }
 }
 
-const delivered: IMailSendOutcome = { isDelivered: true, replyCode: null, reason: null };
+const delivered: IMailSendOutcome = {
+  isDelivered: true,
+  replyCode: null,
+  isPermanent: false,
+  reason: null,
+};
 
 function failedStep(excerpt: string): IMonitorStepResult {
   return {
@@ -117,6 +122,10 @@ async function deliverRun(
 }
 
 describe('EmailAlertChannel (F48, task 1220)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('sends the failure text as plain text', async () => {
     const transport = new RecordingMailTransport(delivered);
     const outcome = await deliverRun(transport, scopeOf([failedCheck('orders')]));
@@ -124,7 +133,7 @@ describe('EmailAlertChannel (F48, task 1220)', () => {
     const [message] = transport.sent;
     expect(message?.from).toBe('monitor@acme.test');
     expect(message?.to).toEqual(['oncall@acme.test']);
-    expect(message?.subject).toBe('Monitor run completed. View full run');
+    expect(message?.subject).toBe('Monitor run completed.');
     expect(message?.text).toContain('View full run (https://ci.example.test/acme/runs/42)');
     expect(message?.text).toContain('nightly: orders');
     expect(message?.text).toContain('Runner: GitHub Actions');
@@ -147,6 +156,7 @@ describe('EmailAlertChannel (F48, task 1220)', () => {
     const transport = new RecordingMailTransport({
       isDelivered: false,
       replyCode: 554,
+      isPermanent: true,
       reason: 'no service for you',
     });
     const outcome = await deliverRun(transport, scopeOf([failedCheck('orders')]));
@@ -154,9 +164,32 @@ describe('EmailAlertChannel (F48, task 1220)', () => {
     expect(outcome.reason).toBe('SMTP 554: no service for you');
   });
 
+  it('does not retry a permanent failure, such as an unusable SMTP URL', async () => {
+    const transport = new RecordingMailTransport({
+      isDelivered: false,
+      replyCode: null,
+      isPermanent: true,
+      reason: 'not a plain smtp:// URL',
+    });
+    const outcome = await deliverRun(transport, scopeOf([failedCheck('orders')]));
+    expect(outcome).toMatchObject({ isAttempted: true, isRetryable: false });
+  });
+
+  it('keeps asterisks of an excerpt and turns the card marks into plain text', async () => {
+    const transport = new RecordingMailTransport(delivered);
+    await deliverRun(transport, scopeOf([failedCheck('orders', '{"a*b*c": "x"}')]));
+    expect(transport.sent[0]?.text).toContain('{"a*b*c": "x"}');
+    expect(transport.sent[0]?.text).toContain('orders failed at step');
+  });
+
   it('retries a 4xx reply and a network error', async () => {
     for (const replyCode of [451, null]) {
-      const transport = new RecordingMailTransport({ isDelivered: false, replyCode, reason: 'x' });
+      const transport = new RecordingMailTransport({
+        isDelivered: false,
+        replyCode,
+        isPermanent: false,
+        reason: 'x',
+      });
       const outcome = await deliverRun(transport, scopeOf([failedCheck('orders')]));
       expect(outcome.isRetryable).toBe(true);
     }
@@ -174,6 +207,7 @@ describe('EmailAlertChannel (F48, task 1220)', () => {
     const transport = new RecordingMailTransport({
       isDelivered: false,
       replyCode: 535,
+      isPermanent: true,
       reason: `auth failed for ${smtpUrl}`,
     });
     const printed = [vi.spyOn(console, 'log'), vi.spyOn(console, 'error')];

@@ -18,11 +18,14 @@ import { SlackMessageService } from './slack-message.service.js';
 /** The longest subject line, in characters (appendix §D.2). */
 const maxSubjectLength = 200;
 
+/** The line that opens and closes a code block. */
+const codeFence = '```';
+
+/** `*bold*` as the card writes it: after a space, a bracket or the line's start, and before a space or punctuation. */
+const boldPattern = /(^|[\s(])\*([^*\n]+)\*(?=[\s).,:;]|$)/g;
+
 /** A Slack `<url|label>` link. */
 const slackLinkPattern = /<([^|>]*)\|([^>]*)>/g;
-
-/** The first SMTP reply code of a refusal that is final: a `5xx` is never retried. */
-const firstPermanentReplyCode = 500;
 
 /**
  * The email alert channel (F48, M17 appendix §D.2, design §5.5): the Slack card's content as one plain-text message
@@ -118,7 +121,7 @@ export class EmailAlertChannel implements IAlertChannel {
     return `SMTP URL ${cause}`;
   }
 
-  /** A refused send: a `5xx` reply is final, a `4xx` reply or no reply (a network error) is retryable. */
+  /** A refused send: retryable unless the transport says it is permanent (a `5xx`, an unusable URL, no STARTTLS). */
   private toFailure(sent: IMailSendOutcome, set: IRedactionSet): IDeliveryOutcome {
     const reason = this.redaction.redact(sent.reason ?? 'not delivered', set);
     return {
@@ -127,7 +130,7 @@ export class EmailAlertChannel implements IAlertChannel {
         isDelivered: false,
         reason: sent.replyCode === null ? reason : `SMTP ${sent.replyCode}: ${reason}`,
       }),
-      isRetryable: (sent.replyCode ?? 0) < firstPermanentReplyCode,
+      isRetryable: !sent.isPermanent,
     };
   }
 
@@ -155,6 +158,7 @@ export class EmailAlertChannel implements IAlertChannel {
   /** The card as one plain-text email, redacted as a whole, last of all. */
   private toMailMessage(body: ISlackWebhookBody, set: IRedactionSet): IMailMessage {
     const [topLine = ''] = body.text.split('\n');
+    const subjectLine = topLine.replace(/ <.*$/, '');
     const sections = body.attachments.map((attachment) =>
       [
         attachment.title,
@@ -164,8 +168,8 @@ export class EmailAlertChannel implements IAlertChannel {
         .filter((line): line is string => line !== undefined)
         .join('\n'),
     );
-    const text = [body.text, ...sections].map((part) => this.toPlainText(part, true)).join('\n\n');
-    const subject = this.toPlainText(topLine, false).slice(0, maxSubjectLength);
+    const text = [body.text, ...sections].map((part) => this.toPlainText(part)).join('\n\n');
+    const subject = Array.from(this.toPlainText(subjectLine)).slice(0, maxSubjectLength).join('');
     return {
       from: this.config.from,
       to: this.config.to,
@@ -175,19 +179,31 @@ export class EmailAlertChannel implements IAlertChannel {
   }
 
   /**
-   * Turns Slack mrkdwn into plain text: links become `label (url)` or just the label, emphasis and code marks are
-   * dropped, and the three escaped characters are restored.
+   * Turns Slack mrkdwn into plain text: links become `label (url)`, emphasis and inline code marks are dropped outside
+   * code blocks, the fences go and the block's text is kept as it is, and the three escaped characters are restored.
    */
-  private toPlainText(mrkdwn: string, withUrls: boolean): string {
-    return mrkdwn
-      .replace(slackLinkPattern, (_link, url: string, label: string) =>
-        withUrls ? `${label} (${url})` : label,
-      )
-      .replaceAll(/^```.*$\n?/gm, '')
-      .replaceAll(/\*([^*\n]+)\*/g, '$1')
-      .replaceAll('`', '')
+  private toPlainText(mrkdwn: string): string {
+    let isInFence = false;
+    const lines: string[] = [];
+    for (const line of mrkdwn.split('\n')) {
+      if (line.startsWith(codeFence)) {
+        isInFence = !isInFence;
+      } else {
+        lines.push(isInFence ? line : this.stripMarks(line));
+      }
+    }
+    return lines
+      .join('\n')
       .replaceAll('&lt;', '<')
       .replaceAll('&gt;', '>')
       .replaceAll('&amp;', '&');
+  }
+
+  /** One line outside a code block: links as `label (url)`, `*bold*` at word edges and backticks removed. */
+  private stripMarks(line: string): string {
+    return line
+      .replace(slackLinkPattern, '$2 ($1)')
+      .replaceAll(boldPattern, '$1$2')
+      .replaceAll('`', '');
   }
 }

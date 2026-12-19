@@ -1,7 +1,11 @@
 import type { IMailMessage, IMailSendOutcome, IMailTransport } from '@stainlex/monitor';
 import { createTransport, type SMTPTransportOptions } from 'nodemailer';
 
-import type { EnvService } from './env.service.js';
+/** The smtp error code of a relay that offers no STARTTLS while TLS is required. */
+const missingTlsErrorCode = 'EREQUIRETLS';
+
+/** The first SMTP reply code of a final refusal: a `5xx` is never retried. */
+const firstPermanentReplyCode = 500;
 
 /** Every SMTP timeout of one send, in milliseconds: connecting, the greeting and an idle socket (design §5.5). */
 const smtpTimeoutMs = 30_000;
@@ -18,11 +22,15 @@ const smtpTimeoutMs = 30_000;
 export class NodemailerMailTransport implements IMailTransport {
   /**
    * @param smtpUrlEnvName - the environment variable the channel names for its SMTP URL (`smtp: "{{env.NAME}}"`).
-   * @param envService - the one reader of the process environment.
+   * @param readSmtpUrl - reads an environment variable's value: core binds its `EnvService`, the Lambda its function
+   *   environment. An empty value counts as unset.
+   * @param trustedCa - a PEM certificate authority to trust for the relay's STARTTLS certificate, for a spec's
+   *   self-signed relay. Only the constructor can set it: nothing in the SMTP URL can change TLS.
    */
   constructor(
     private readonly smtpUrlEnvName: string,
-    private readonly envService: EnvService,
+    private readonly readSmtpUrl: (variableName: string) => string | null,
+    private readonly trustedCa?: string,
   ) {}
 
   /**
@@ -33,11 +41,12 @@ export class NodemailerMailTransport implements IMailTransport {
    *   and a reason with the SMTP URL removed. An unset variable names the variable, never a value.
    */
   async send(message: IMailMessage): Promise<IMailSendOutcome> {
-    const smtpUrl = this.envService.resolveSmtpUrl(this.smtpUrlEnvName);
-    if (smtpUrl === null) {
+    const smtpUrl = this.readSmtpUrl(this.smtpUrlEnvName);
+    if (smtpUrl === null || smtpUrl === '') {
       return {
         isDelivered: false,
         replyCode: null,
+        isPermanent: true,
         reason: `the environment variable ${this.smtpUrlEnvName} is not set`,
       };
     }
@@ -46,6 +55,7 @@ export class NodemailerMailTransport implements IMailTransport {
       return {
         isDelivered: false,
         replyCode: null,
+        isPermanent: true,
         reason: `the environment variable ${this.smtpUrlEnvName} is not a plain smtp:// or smtps:// URL without a query string`,
       };
     }
@@ -57,7 +67,7 @@ export class NodemailerMailTransport implements IMailTransport {
         subject: message.subject,
         text: message.text,
       });
-      return { isDelivered: true, replyCode: null, reason: null };
+      return { isDelivered: true, replyCode: null, isPermanent: false, reason: null };
     } catch (failure) {
       return this.toFailureOutcome(failure, smtpUrl);
     } finally {
@@ -70,19 +80,22 @@ export class NodemailerMailTransport implements IMailTransport {
    *
    * @param failure - what `nodemailer` threw.
    * @param smtpUrl - the resolved URL, scrubbed from the reason.
-   * @returns the outcome that is not delivered, with the SMTP reply code when the relay sent one.
+   * @returns the outcome that is not delivered, with the SMTP reply code when the relay sent one; permanent for a `5xx`
+   *   reply or a relay without STARTTLS.
    */
   private toFailureOutcome(failure: unknown, smtpUrl: string): IMailSendOutcome {
     if (!(failure instanceof Error)) {
-      return { isDelivered: false, replyCode: null, reason: 'the send failed' };
+      return { isDelivered: false, replyCode: null, isPermanent: false, reason: 'the send failed' };
     }
     const replyCode =
       'responseCode' in failure && typeof failure.responseCode === 'number'
         ? failure.responseCode
         : null;
+    const isMissingTls = 'code' in failure && failure.code === missingTlsErrorCode;
     return {
       isDelivered: false,
       replyCode,
+      isPermanent: isMissingTls || (replyCode ?? 0) >= firstPermanentReplyCode,
       reason: this.redactCredentials(failure.message, smtpUrl),
     };
   }
@@ -107,16 +120,36 @@ export class NodemailerMailTransport implements IMailTransport {
       host: url.hostname.replace(/^\[|\]$/g, ''),
       port: url.port === '' ? (isSecure ? 465 : 587) : Number(url.port),
       secure: isSecure,
-      ...(url.username === ''
-        ? {}
-        : { auth: { user: this.decodeOrRaw(url.username), pass: this.decodeOrRaw(url.password) } }),
+      ...this.buildAuthOption(url),
       requireTLS: true,
+      ...this.buildTrustOption(),
       connectionTimeout: smtpTimeoutMs,
       greetingTimeout: smtpTimeoutMs,
       socketTimeout: smtpTimeoutMs,
       logger: false,
       debug: false,
     };
+  }
+
+  /**
+   * The `tls` option that trusts the constructor's certificate authority, when it has one.
+   *
+   * @returns the option, or nothing so the system's authorities apply.
+   */
+  private buildTrustOption(): Pick<SMTPTransportOptions, 'tls'> {
+    return this.trustedCa === undefined ? {} : { tls: { ca: this.trustedCa } };
+  }
+
+  /**
+   * The `auth` option of a URL that carries a username.
+   *
+   * @param url - the parsed SMTP URL.
+   * @returns the decoded credentials, or nothing when the URL has no username.
+   */
+  private buildAuthOption(url: URL): Pick<SMTPTransportOptions, 'auth'> {
+    return url.username === ''
+      ? {}
+      : { auth: { user: this.decodeOrRaw(url.username), pass: this.decodeOrRaw(url.password) } };
   }
 
   /**

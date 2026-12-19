@@ -10,7 +10,6 @@ import {
   InMemoryMonitorFileSource,
   NoRunLease,
   PrecompiledValidatorSource,
-  RefusingMailTransport,
   RefusingScriptSandbox,
   WebhookSlackNotifier,
   bundledCheckDirectory,
@@ -81,7 +80,6 @@ function createLambdaRunnerParts(
     data.createPrecompiledValidators(ajvRuntimeHelpers),
   );
   const noApiModelLoader: IApiModelLoader = { load: () => Promise.resolve(null) };
-  const createMailTransport = (): RefusingMailTransport => new RefusingMailTransport();
   const slackNotifier = new WebhookSlackNotifier(adapters.httpRequester);
   return {
     clock: new GlobalClock(),
@@ -89,7 +87,10 @@ function createLambdaRunnerParts(
     httpRequester: adapters.httpRequester,
     slackNotifier,
     alertChannels: (name, config) =>
-      createAlertChannel(name, config, { slackNotifier, createMailTransport }),
+      createAlertChannel(name, config, {
+        slackNotifier,
+        createMailTransport: adapters.createMailTransport,
+      }),
     stateStore: new S3MonitorStateStore(adapters.s3Client, validatorSource),
     reportStore: new S3RunReportStore(adapters.s3Client),
     scriptSandbox: createScriptSandbox(config, adapters),

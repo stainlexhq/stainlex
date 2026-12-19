@@ -1,4 +1,4 @@
-import type { IHttpRequester } from '@stainlex/monitor';
+import type { IHttpRequester, IMailTransport } from '@stainlex/monitor';
 import type { IProcessRunner } from '@stainlex/writer-kit';
 
 import type { IS3ObjectClient } from './i-s3-object-client.js';
@@ -12,6 +12,8 @@ export interface ILambdaRunnerAdapters {
   s3Client: IS3ObjectClient;
   /** Makes every check step's request and the Slack posts. */
   httpRequester: IHttpRequester;
+  /** Builds the mail transport of one email channel over the variable that channel names for its SMTP URL. */
+  createMailTransport: (smtpUrlEnvName: string) => IMailTransport;
   /** Starts the Deno process of a script. */
   processRunner: IProcessRunner;
 }
