@@ -1,0 +1,23 @@
+import type { MonitorNotifyMode } from '../enums/monitor-notify-mode.enum.js';
+import type { ICheckTransition } from './i-check-transition.js';
+import type { IMonitorRunReport } from './i-monitor-run-report.js';
+import type { ISlackRunLinks } from './i-slack-run-links.js';
+
+/**
+ * What one channel is told about one run (F48, M17 design §5.4): the run, the changes of the checks routed to the
+ * channel, and the links. `NotificationService` builds one per channel; the channel plans its messages from it.
+ */
+export interface IAlertScope {
+  /** The run's report, redacted, with each check's `recovered` and `missedRuns` set. */
+  report: IMonitorRunReport;
+  /** What changed since the previous run, for the checks routed to the channel only. */
+  transitions: readonly ICheckTransition[];
+  /** The checks routed to the channel, sorted by name. */
+  checkNames: readonly string[];
+  /** Each check's `notify`, parallel to `checkNames`. */
+  notifyModes: readonly MonitorNotifyMode[];
+  /** The run's links, runner and environment, and its redaction set. */
+  links: ISlackRunLinks;
+  /** The environment core passes in, where each `{{env.NAME}}` of the channel resolves. */
+  environment: Readonly<Record<string, string>>;
+}

@@ -22,6 +22,7 @@ import { AjvCompilingValidatorSource } from './ajv-compiling.validator-source.js
 import { GlobalRandom } from './global.random.js';
 import { NodeMonitorFileSource } from './node.monitor-file-source.js';
 import { NoRunLease } from './no.run-lease.js';
+import { createAlertChannel } from '../alert-channel.wiring.js';
 
 /**
  * An imported Runscope subtest runs as imported (F48, import hardening fix round 1, 2026-12-12): the caller reads the
@@ -152,6 +153,10 @@ async function runImported(
       },
     },
     slackNotifier: { post: () => Promise.reject(new Error('no Slack post here')) },
+    alertChannels: (name, config) =>
+      createAlertChannel(name, config, {
+        slackNotifier: { post: () => Promise.reject(new Error('no Slack post here')) },
+      }),
     stateStore: {
       read: () =>
         Promise.resolve({

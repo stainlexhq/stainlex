@@ -126,3 +126,9 @@ This amends the §1 table; the text above stays as written. One adapter suffix g
 `*.collection-converter.ts` (the `ICollectionConverter` of `@stainlex/postman`, e.g.
 `openapi-to-postman.collection-converter.ts`, [F49 design §2.2](../phase-3/f49-postman-design-v1.md)). The placement
 checker has the row. The new package declares `"sideEffects": false`, like the monitor's.
+
+## Amendment, 2026-12-18 (F48, M17 task 1204)
+
+This amends the §1 table; the text above stays as written. One adapter suffix goes in `services/`:
+`*.alert-channel.ts` (the monitor's `IAlertChannel`, e.g. `slack.alert-channel.ts`,
+[M17 design §5.4](../phase-3/m17-monitor-gaps-design-v1.md)). The placement checker has the row.

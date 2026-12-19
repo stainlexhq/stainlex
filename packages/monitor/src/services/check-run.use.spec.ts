@@ -17,6 +17,7 @@ import { AjvCompilingValidatorSource } from './ajv-compiling.validator-source.js
 import { GlobalRandom } from './global.random.js';
 import { InMemoryMonitorFileSource } from './in-memory.monitor-file-source.js';
 import { NoRunLease } from './no.run-lease.js';
+import { createAlertChannel } from '../alert-channel.wiring.js';
 
 /** The `login` check: it reads `{{userId}}` from its caller and extracts `token`. */
 const loginCheck = [
@@ -104,6 +105,10 @@ async function runChecks(
         },
       },
       slackNotifier: { post: () => Promise.reject(new Error('no Slack post here')) },
+      alertChannels: (name, config) =>
+        createAlertChannel(name, config, {
+          slackNotifier: { post: () => Promise.reject(new Error('no Slack post here')) },
+        }),
       stateStore: {
         read: () =>
           Promise.resolve({
