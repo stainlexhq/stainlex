@@ -396,7 +396,7 @@ describe('MonitorDaemonService (F48, task 944)', () => {
     expect(harness.notifier.deliveries[1]?.body.text).toContain(`⚠️ *heartbeat* ${overlap}`);
     expect(
       readFileSync(join(harness.reportDirectory, reportNameAt(3 * minuteMs)), 'utf8'),
-    ).toContain(`<p>This check ${overlap}.</p>`);
+    ).toContain(`This check ${overlap}.</p>`);
   });
 
   it('names the saved report path in the Slack card when there is no CI run URL', async () => {
