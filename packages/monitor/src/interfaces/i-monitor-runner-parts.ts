@@ -20,6 +20,7 @@ export interface IMonitorRunnerParts extends Pick<
   | 'alertChannels'
   | 'stateStore'
   | 'reportStore'
+  | 'createRunHistoryStore'
   | 'scriptSandbox'
   | 'fileSource'
   | 'timer'

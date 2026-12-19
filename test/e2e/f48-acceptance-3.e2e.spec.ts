@@ -132,6 +132,7 @@ describe('f48-acceptance-3', () => {
         checkDirectory: directory,
         statePath,
         location: 'default',
+        history: null,
         environmentName: null,
         label: null,
         runnerIntervalMs: null,

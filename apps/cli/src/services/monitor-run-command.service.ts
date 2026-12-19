@@ -79,6 +79,7 @@ export class MonitorRunCommandService {
             statePath: options.state,
             environmentName: options.environment ?? null,
             location: inputs.resolveLocation(options.location),
+            history: null,
             label: options.label ?? null,
             runnerIntervalMs: options.runnerInterval ?? null,
             runnerLabel: null,
