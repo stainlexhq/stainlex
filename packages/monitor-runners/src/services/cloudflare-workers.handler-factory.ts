@@ -6,6 +6,7 @@ import {
   GlobalTimer,
   InMemoryMonitorFileSource,
   PrecompiledValidatorSource,
+  RefusingMailTransport,
   RefusingScriptSandbox,
   WebhookSlackNotifier,
   bundledCheckDirectory,
@@ -74,13 +75,15 @@ function createWorkersRunnerParts(
     data.createPrecompiledValidators(ajvRuntimeHelpers),
   );
   const noApiModelLoader: IApiModelLoader = { load: () => Promise.resolve(null) };
+  const createMailTransport = (): RefusingMailTransport => new RefusingMailTransport();
   const slackNotifier = new WebhookSlackNotifier(httpRequester);
   return {
     clock,
     monotonicClock: new GlobalMonotonicClock(),
     httpRequester,
     slackNotifier,
-    alertChannels: (name, config) => createAlertChannel(name, config, { slackNotifier }),
+    alertChannels: (name, config) =>
+      createAlertChannel(name, config, { slackNotifier, createMailTransport }),
     stateStore: new D1MonitorStateStore(database, validatorSource, clock),
     reportStore: new R2RunReportStore(bucket),
     scriptSandbox: new RefusingScriptSandbox(),
