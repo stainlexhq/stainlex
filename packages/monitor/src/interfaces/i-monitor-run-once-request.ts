@@ -24,6 +24,11 @@ export interface IMonitorRunOnceRequest {
   location: string;
   /** The `--label` the report and the Slack header carry, or `null` for the default. */
   label: string | null;
+  /**
+   * Where the run keeps its history (M17 appendix §C.1), a value the runner parts' `createRunHistoryStore` takes:
+   * `--history` or `STAINLEX_MONITOR_HISTORY`, or on Workers the name of the R2 binding; `null` keeps none.
+   */
+  history: string | null;
   /** A fixed placeholder on the bundled runners, whose model comes from `BundledApiModelLoader`. */
   buildSource: IMonitorBuildSource;
 }

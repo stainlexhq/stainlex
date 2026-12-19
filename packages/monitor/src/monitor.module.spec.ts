@@ -158,6 +158,7 @@ describe('createMonitorModule (F48, task 912)', () => {
         checkDirectory: 'monitors',
         statePath: 'state.json',
         location: 'default',
+        history: null,
         reportDirectory: null,
         environment: {},
         environmentName: null,

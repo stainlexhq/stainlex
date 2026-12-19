@@ -19,6 +19,7 @@ import { createRunscopeImportService } from '../runscope-import.wiring.js';
 import { FakeClock, FakeTimer } from '../test-support/fake-time.spec-support.js';
 import { RefusingScriptSandbox } from '../test-support/refusing-script-sandbox.spec-support.js';
 import { AjvCompilingValidatorSource } from './ajv-compiling.validator-source.js';
+import { FileRunHistoryStore } from './file.run-history-store.js';
 import { GlobalRandom } from './global.random.js';
 import { NodeMonitorFileSource } from './node.monitor-file-source.js';
 import { NoRunLease } from './no.run-lease.js';
@@ -166,6 +167,7 @@ async function runImported(
         }),
       write: () => Promise.resolve({ isWritten: true, problem: null, isConflict: false }),
     },
+    createRunHistoryStore: (history) => new FileRunHistoryStore(history),
     reportStore: { write: () => Promise.resolve(), prune: () => Promise.resolve() },
     scriptSandbox: new RefusingScriptSandbox(),
     fileSource: new NodeMonitorFileSource(),
@@ -182,6 +184,7 @@ async function runImported(
       checkDirectory: join(directory, folder, 'monitors'),
       statePath: join(directory, folder, 'state.json'),
       location: 'default',
+      history: null,
       names,
       isDueOnly: false,
       environmentName: null,

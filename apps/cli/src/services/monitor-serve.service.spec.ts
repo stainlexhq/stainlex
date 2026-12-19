@@ -7,6 +7,7 @@ const request: IMonitorRunOnceRequest = {
   checkDirectory: 'monitors',
   statePath: 'gs://bucket/state.json',
   location: 'default',
+  history: null,
   reportDirectory: null,
   environment: {},
   runnerLabel: 'Google Cloud Run',

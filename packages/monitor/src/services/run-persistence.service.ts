@@ -2,6 +2,7 @@ import { KeyPathService } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 
 import { reportFileUnwritableCode } from '../constants/monitor-defaults.constant.js';
+import { defaultHistoryKeepDays } from '../constants/run-history.constant.js';
 import type { ICheckTransition } from '../interfaces/i-check-transition.js';
 import type { IMonitorModuleParts } from '../interfaces/i-monitor-module-parts.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
@@ -13,19 +14,23 @@ import type { IRunReportInput } from '../interfaces/i-run-report-input.js';
 import type { ISlackRunLinks } from '../interfaces/i-slack-run-links.js';
 import { CheckFileDiagnosticService } from './check-file-diagnostic.service.js';
 import { HtmlRunReportService } from './html-run-report.service.js';
+import { RunHistoryService } from './run-history.service.js';
 import { RunReportService } from './run-report.service.js';
 import { SecretRedactionService } from './secret-redaction.service.js';
 
 /**
- * Keeps what a run decided (F48, design §5 step 8 and the report file; M16 design §10 and §13.9): the state through
- * `IMonitorStateStore`, then the HTML report through `IRunReportStore`.
+ * Keeps what a run decided (F48, design §5 step 8 and the report file; M16 design §10 and §13.9; M17 design §4.5): the
+ * state through `IMonitorStateStore`, then the run history through `IRunHistoryStore` when the request names one, then
+ * the HTML report through `IRunReportStore`.
  *
  * @remarks
  * Neither failure loses the run. A state write the store refuses as a conflict is `Monitor/StateConflict` (Warning),
  * any other refusal `Monitor/StateUnwritable` (Error); a report that cannot be written is
  * `Monitor/ReportFileUnwritable` (Error). Each is added to the run report, the state's before the HTML report is
  * rendered, so the saved report names it. A store that rejects rather than answering (the JSON file store) rejects
- * the run, as before M16. Every message is redacted against the run's set.
+ * the run, as before M16. History fails open: its `Monitor/HistoryUnwritable`, `Monitor/HistoryConflict` and
+ * `Monitor/HistoryUnreadable` are Warnings, added before the HTML report is rendered. Every message is redacted against
+ * the run's set.
  */
 export class RunPersistenceService {
   private readonly diagnostics = new CheckFileDiagnosticService(new KeyPathService());
@@ -36,20 +41,29 @@ export class RunPersistenceService {
 
   private readonly redaction = new SecretRedactionService();
 
-  /**
-   * @param parts - the state store and the report store.
-   */
-  constructor(private readonly parts: Pick<IMonitorModuleParts, 'stateStore' | 'reportStore'>) {}
+  private readonly history = new RunHistoryService();
 
   /**
-   * Writes the state, then the HTML report when the request names a report path. A run whose store could not
-   * be read writes no state: the stored one stays, and the run's `Monitor/StateUnreadable` diagnostic says why.
+   * @param parts - the state store, the report store and the factory of the run history store.
+   */
+  constructor(
+    private readonly parts: Pick<
+      IMonitorModuleParts,
+      'stateStore' | 'reportStore' | 'createRunHistoryStore'
+    >,
+  ) {}
+
+  /**
+   * Writes the state, then the run history when the request names one, then the HTML report when the request names a
+   * report path. A run whose store could not be read writes no state: the stored one stays, and the run's
+   * `Monitor/StateUnreadable` diagnostic says why. A request with no history builds no history store and writes and
+   * reads no history.
    *
    * @param input - the run's redacted report input, transitions and notifications applied.
    * @param nextState - the state to keep.
    * @param transitions - what changed for each check, for the HTML report.
    * @param scope - the run's request (the state and report paths), the revision it read and its links.
-   * @returns the final run report, with any `Monitor/StateConflict`, `Monitor/StateUnwritable` or
+   * @returns the final run report, with any `Monitor/StateConflict`, `Monitor/StateUnwritable`, `Monitor/History*` or
    *   `Monitor/ReportFileUnwritable` diagnostic added.
    */
   async persist(
@@ -66,10 +80,12 @@ export class RunPersistenceService {
           statePath,
           scope.links.redactionSet,
         );
-    const persisted =
+    const withState =
       stateFailure === null
         ? input
         : { ...input, diagnostics: [...input.diagnostics, stateFailure] };
+    const historyWarnings = await this.recordHistory(this.reports.buildReport(withState), scope);
+    const persisted = { ...withState, diagnostics: [...withState.diagnostics, ...historyWarnings] };
     const report = this.reports.buildReport(persisted);
     if (reportPath === null) {
       return report;
@@ -81,6 +97,41 @@ export class RunPersistenceService {
           ...persisted,
           diagnostics: [...persisted.diagnostics, reportFailure],
         });
+  }
+
+  /**
+   * Writes the run's history when the request names where it is kept (M17 design §4.5): the record, the failure details
+   * and the location's summary, through the store `createRunHistoryStore` builds for it.
+   *
+   * @param report - the run's report, its state diagnostic included.
+   * @param scope - the request's history value and location, the settings' `history.keepDays` and the run's secrets.
+   * @returns the history's Warnings; none when the request names no history (no store is built) or the report has no
+   *   run id, which `MonitorRunService` stamps on every run.
+   */
+  private async recordHistory(
+    report: IMonitorRunReport,
+    scope: IRunCompletionScope,
+  ): Promise<IDiagnostic[]> {
+    const { history, location } = scope.request;
+    const { runId } = report;
+    if (history === null || runId === undefined) {
+      return [];
+    }
+    return this.history.record(
+      {
+        report,
+        runId,
+        location: report.location ?? location,
+        deliveries: report.deliveries ?? [],
+        heartbeat: report.heartbeat ?? null,
+      },
+      {
+        store: this.parts.createRunHistoryStore(history),
+        history,
+        keepDays: scope.settings.history?.keepDays ?? defaultHistoryKeepDays,
+        redactionSet: scope.links.redactionSet,
+      },
+    );
   }
 
   /**

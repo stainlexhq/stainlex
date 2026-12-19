@@ -64,7 +64,7 @@ export class MonitorRunService {
    * @param loader - reads the check files.
    * @param checkRunner - runs each check.
    * @param notifications - routes the checks to their alert channels and delivers the run's messages.
-   * @param parts - the clock that stamps the report and the state, the random source of the run id, the state and report stores, the SDK model loader
+   * @param parts - the clock that stamps the report and the state, the random source of the run id, the state and report stores, the run history store's factory, the SDK model loader
    *   and the validator source.
    */
   constructor(
@@ -73,7 +73,12 @@ export class MonitorRunService {
     private readonly notifications: NotificationService,
     private readonly parts: Pick<
       IMonitorModuleParts,
-      'clock' | 'stateStore' | 'reportStore' | 'loadApiModel' | 'validatorSource'
+      | 'clock'
+      | 'stateStore'
+      | 'reportStore'
+      | 'createRunHistoryStore'
+      | 'loadApiModel'
+      | 'validatorSource'
     > &
       Pick<IMonitorRunnerParts, 'random'>,
   ) {
