@@ -164,7 +164,7 @@ describe('the AWS SAM template', () => {
     const text = writeTemplate();
     expect(runnerEnvironmentConstant).toContain("'STAINLEX_MONITOR_HISTORY'");
     expect(text).toContain(
-      '# STAINLEX_MONITOR_HISTORY:\n          #   Fn::Sub: s3://${MonitorBucket}/',
+      `# STAINLEX_MONITOR_HISTORY:\n          #   Fn::Sub: s3://\${MonitorBucket}/`,
     );
     expect(text).toContain('REPLACE-WITH-THE-HISTORY-BUCKET/*');
     const template = parseTemplate(text);

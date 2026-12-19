@@ -9,13 +9,15 @@ import {
 } from '@stainlex/monitor';
 
 import type { IRunHistoryStoreSources } from '../interfaces/i-run-history-store-sources.js';
+import { GcsRunHistoryStore } from './gcs.run-history-store.js';
+import { isGcsPath } from './gcs-path.function.js';
 import { isS3HistoryLocation } from './run-history-location.function.js';
 import { parseS3Location } from './s3-location.function.js';
 import { S3RunHistoryStore } from './s3.run-history-store.js';
 
 /**
  * Keeps the run history of one `--history` in the store its form names (F48 M17, appendix §C.1): an
- * `s3://<bucket>/<prefix>` path in S3, any other value on disk. Core binds it as `createRunHistoryStore`, so the CLI's
+ * `s3://<bucket>/<prefix>` path in S3, a `gs://<bucket>/<prefix>` path in Cloud Storage, any other value on disk. Core binds it as `createRunHistoryStore`, so the CLI's
  * `run`, `daemon` and `serve` (Cloud Run) all route the same way.
  *
  * @remarks
@@ -30,9 +32,24 @@ export class RoutingRunHistoryStore implements IRunHistoryStore {
    * @param sources - the clients an object store is built over.
    */
   constructor(history: string, sources: IRunHistoryStoreSources) {
-    this.target = isS3HistoryLocation(history)
-      ? new S3RunHistoryStore(sources.s3Client, parseS3Location(history))
-      : new FileRunHistoryStore(history);
+    this.target = RoutingRunHistoryStore.selectStore(history, sources);
+  }
+
+  /**
+   * Builds the store a history value's form names.
+   *
+   * @param history - the checked history value.
+   * @param sources - the clients an object store is built over.
+   * @returns the S3, Cloud Storage or file store.
+   */
+  private static selectStore(history: string, sources: IRunHistoryStoreSources): IRunHistoryStore {
+    if (isS3HistoryLocation(history)) {
+      return new S3RunHistoryStore(sources.s3Client, parseS3Location(history));
+    }
+    if (isGcsPath(history)) {
+      return new GcsRunHistoryStore(sources.gcsClient, history);
+    }
+    return new FileRunHistoryStore(history);
   }
 
   /** @inheritdoc */

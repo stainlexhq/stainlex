@@ -4,28 +4,31 @@ import { describe, expect, it } from 'vitest';
 import { isS3HistoryLocation, requireRunHistoryLocation } from './run-history-location.function.js';
 
 describe('requireRunHistoryLocation (F48 M17, task 1213)', () => {
-  it('takes a directory and an s3://<bucket>/<prefix> path', () => {
+  it('takes a directory, an s3://<bucket>/<prefix> path and a gs://<bucket>/<prefix> path', () => {
     for (const history of [
       '.stainlex/history',
       'C:\\monitor\\history',
       's3://hist/',
       's3://hist/team',
+      'gs://hist',
+      'gs://hist/team',
     ]) {
       expect(requireRunHistoryLocation(history)).toBe(history);
     }
   });
 
-  it('refuses an empty value, an S3 path with no bucket or prefix slash, and any other scheme, as a usage error', () => {
+  it('refuses an empty value, an S3 path with no bucket or prefix slash, a Cloud Storage path with no bucket, and any other scheme, as a usage error', () => {
     for (const history of [
       '',
       '  ',
       's3://hist',
       's3:///team',
-      'gs://hist/team',
+      'gs://',
+      'gs:///team',
       'r2://hist',
       'https://hist.example.test/',
     ]) {
-      const refusal = (() => {
+      const refusal = ((): unknown => {
         try {
           requireRunHistoryLocation(history);
           return null;
@@ -40,7 +43,7 @@ describe('requireRunHistoryLocation (F48 M17, task 1213)', () => {
 
   it('never echoes the value', () => {
     expect(() => requireRunHistoryLocation('https://user:pass@hist.example.test/')).toThrow(
-      'The history location is not usable: give a directory or s3://<bucket>/<prefix>.',
+      'The history location is not usable: give a directory, s3://<bucket>/<prefix> or gs://<bucket>/<prefix>.',
     );
   });
 

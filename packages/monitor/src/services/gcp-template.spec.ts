@@ -175,6 +175,22 @@ describe('the Cloud Run deploy files', () => {
     expect(names).not.toContain('STAINLEX_MONITOR_ENVIRONMENT');
   });
 
+  it('offers the run history commented out: the variable, and a grant for a bucket of its own (F48 M17, task 1213)', () => {
+    const { service, script } = writeFiles();
+    expect(runnerEnvironmentConstant).toContain("'STAINLEX_MONITOR_HISTORY'");
+    expect(service).toContain(
+      '# - name: STAINLEX_MONITOR_HISTORY\n            #   value: gs://__STAINLEX_MONITOR_DEPLOY_BUCKET__',
+    );
+    const names = (parseService(service).spec.template.spec.containers[0]?.env ?? []).map(
+      (variable) => variable.name,
+    );
+    expect(names).not.toContain('STAINLEX_MONITOR_HISTORY');
+    expect(script).toContain(
+      '# retry gcloud storage buckets add-iam-policy-binding "gs://REPLACE-WITH-THE-HISTORY-BUCKET"',
+    );
+    expect(scriptCode(script).join('\n')).not.toContain('HISTORY');
+  });
+
   it('never hard-codes a port, and marks unconfirmed fields', () => {
     const { service, script, dockerfile } = writeFiles();
     expect(service + script + dockerfile).not.toMatch(/\b(containerPort|--port|EXPOSE|PORT=)/u);

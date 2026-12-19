@@ -57,7 +57,7 @@ export class MonitorRunCommandService {
       .option('--environment <name>', "the environment to run in (default: each check's own)")
       .option('--label <text>', 'the label the report and the Slack header carry')
       .option('--location <id>', monitorLocationHelp)
-      .option('--history <dir|s3://bucket/prefix>', monitorHistoryHelp)
+      .option('--history <dir|s3://bucket/prefix|gs://bucket/prefix>', monitorHistoryHelp)
       .addOption(
         new Option(
           '--runner-interval <duration>',

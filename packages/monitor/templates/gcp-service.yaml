@@ -45,6 +45,10 @@ spec:
             # Optional: run every check against one named environment, as `--env` does on the command line.
             # - name: STAINLEX_MONITOR_ENVIRONMENT
             #   value: production
+            # Optional: keep the run history (a record per run, a summary per location) under `history/` in this
+            # bucket, as `--history` does on the command line. The run account's object role already reaches it.
+            # - name: STAINLEX_MONITOR_HISTORY
+            #   value: gs://__STAINLEX_MONITOR_DEPLOY_BUCKET__
             # __ENVIRONMENT_NAMES_BEGIN__
             - name: __ENVIRONMENT_NAME__
               valueFrom:

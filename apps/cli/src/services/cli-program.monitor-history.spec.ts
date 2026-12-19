@@ -3,7 +3,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { createStainlexCore, type IStainlexCore } from '@stainlex/core';
-import { FileRunHistoryStore, type IMonitorRunRequest } from '@stainlex/monitor';
+import {
+  FileRunHistoryStore,
+  type IMonitorRunReport,
+  type IMonitorRunRequest,
+} from '@stainlex/monitor';
 import { FakeClock, FakeTimer } from '@stainlex/monitor/test-support';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -49,7 +53,7 @@ async function runMonitor(flags: readonly string[]): Promise<IHistoryRun> {
       ...core,
       monitor: {
         ...core.monitor,
-        run: (request, signal) => {
+        run: (request, signal): Promise<IMonitorRunReport> => {
           requests.push(request);
           return core.monitor.run(request, signal);
         },

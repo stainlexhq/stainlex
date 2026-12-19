@@ -14,6 +14,8 @@ export class MonitorHistoryInvalidException extends DomainException {
   readonly exitCode = 2;
 
   constructor() {
-    super('The history location is not usable: give a directory or s3://<bucket>/<prefix>.');
+    super(
+      'The history location is not usable: give a directory, s3://<bucket>/<prefix> or gs://<bucket>/<prefix>.',
+    );
   }
 }

@@ -62,7 +62,7 @@ export class MonitorServeCommandService {
       )
       .option('--label <text>', 'the label the report and the Slack header carry')
       .option('--location <id>', monitorLocationHelp)
-      .option('--history <dir|s3://bucket/prefix>', monitorHistoryHelp)
+      .option('--history <dir|s3://bucket/prefix|gs://bucket/prefix>', monitorHistoryHelp)
       .action(async (options: IMonitorServeCommandOptions, command: Command) => {
         const globals = command.optsWithGlobals<ICliOptions>();
         await new MonitorServeService(

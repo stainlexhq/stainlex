@@ -1,3 +1,4 @@
+import type { IGcsObjectClient } from './i-gcs-object-client.js';
 import type { IS3ObjectClient } from './i-s3-object-client.js';
 
 /**
@@ -7,4 +8,6 @@ import type { IS3ObjectClient } from './i-s3-object-client.js';
 export interface IRunHistoryStoreSources {
   /** The S3 client an `s3://` history is kept through. */
   s3Client: IS3ObjectClient;
+  /** The Cloud Storage client a `gs://` history is kept through. */
+  gcsClient: IGcsObjectClient;
 }

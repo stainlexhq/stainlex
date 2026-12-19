@@ -1,5 +1,6 @@
 import { MonitorHistoryInvalidException } from '@stainlex/monitor';
 
+import { parseGcsPath } from './gcs-path.function.js';
 import { parseS3Location } from './s3-location.function.js';
 
 /** The scheme of an S3 history location. */
@@ -37,12 +38,13 @@ export function isS3HistoryLocation(history: string): boolean {
  * @param history - the `--history` or `STAINLEX_MONITOR_HISTORY` value.
  * @returns the same value.
  * @throws MonitorHistoryInvalidException, a usage error (exit `2`), when it is empty, an S3 path with no bucket or no
- *   `/` after it, or a URL of another scheme. `gs://` is refused until the Cloud Storage history store is routed.
+ *   `/` after it, a Cloud Storage path with no bucket, or a URL of another scheme.
  */
 export function requireRunHistoryLocation(history: string): string {
   const hasScheme = urlSchemePattern.test(history);
   const isDirectory = !hasScheme && history.trim() !== '';
-  if (!isDirectory && !isS3HistoryLocation(history)) {
+  const isGcsLocation = parseGcsPath(history) !== null;
+  if (!isDirectory && !isS3HistoryLocation(history) && !isGcsLocation) {
     throw new MonitorHistoryInvalidException();
   }
   return history;

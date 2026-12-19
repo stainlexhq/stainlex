@@ -16,3 +16,9 @@ export const workersStatePath = `d1://${runnerEnvironmentVariables.stateDatabase
  * binding does not know its bucket's name, so the value names the binding.
  */
 export const workersHistoryLocation = `r2://${runnerEnvironmentVariables.historyBucket}`;
+
+/**
+ * The `STAINLEX_MONITOR_HISTORY` value that keeps a Workers run's history in the D1 binding the state already uses
+ * (F48 M17, appendix §C.2), in the form `workersStatePath` names that binding. The D1 store ignores it beyond that.
+ */
+export const workersD1HistoryLocation = `d1://${runnerEnvironmentVariables.stateDatabase}`;

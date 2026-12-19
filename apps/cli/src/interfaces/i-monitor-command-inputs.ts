@@ -35,8 +35,8 @@ export interface IMonitorCommandInputs {
    *
    * @param flag - the `--history` value; `undefined` when the flag is not given.
    * @returns the flag, else `STAINLEX_MONITOR_HISTORY`, else `null`: no history is written or read.
-   * @throws MonitorHistoryInvalidException, a usage error (exit `2`), when it is not a directory or an
-   *   `s3://<bucket>/<prefix>` path.
+   * @throws MonitorHistoryInvalidException, a usage error (exit `2`), when it is not a directory, an
+   *   `s3://<bucket>/<prefix>` path or a `gs://<bucket>/<prefix>` path.
    */
   resolveHistory(flag: string | undefined): string | null;
 

@@ -14,8 +14,8 @@
 # start while a secret has no version.
 #
 # UNCONFIRMED, not pinned to a provider page (raw 12):
-# - G17: that `roles/storage.objectUser` carries every permission the state and report stores use (read, write,
-#   delete, list objects), and the `gcloud storage buckets create` and `add-iam-policy-binding` flags.
+# - G17: that `roles/storage.objectUser` carries every permission the state, report and history stores use (read,
+#   write, delete, list objects), and the `gcloud storage buckets create` and `add-iam-policy-binding` flags.
 # - G19: `--attempt-deadline` (named by raw 12 G19; its `300s` spelling and Cloud Scheduler's HTTP maximum are not
 #   pinned), `gcloud scheduler jobs update http` taking the flags of `create http`, `--time-zone`, the Secret Manager
 #   `secrets create` and `versions add` flags, and `gcloud run services replace`.
@@ -79,6 +79,10 @@ if ! gcloud storage buckets describe "gs://${STAINLEX_MONITOR_DEPLOY_BUCKET}" --
 fi
 retry gcloud storage buckets add-iam-policy-binding "gs://${STAINLEX_MONITOR_DEPLOY_BUCKET}" \
   --member="serviceAccount:${STAINLEX_MONITOR_DEPLOY_RUN_ACCOUNT_EMAIL}" --role=roles/storage.objectUser
+# Optional: to keep the run history in a bucket of its own, such as one several locations share, set
+# STAINLEX_MONITOR_HISTORY in service.yaml to gs://<that bucket>/<prefix> and grant the run account the same object
+# role on it (the history reads, writes, lists and deletes objects, nothing more):
+# retry gcloud storage buckets add-iam-policy-binding "gs://REPLACE-WITH-THE-HISTORY-BUCKET" #   --member="serviceAccount:${STAINLEX_MONITOR_DEPLOY_RUN_ACCOUNT_EMAIL}" --role=roles/storage.objectUser
 
 # __ENVIRONMENT_NAMES_BEGIN__
 ensure_secret __ENVIRONMENT_NAME__ "${__ENVIRONMENT_NAME__:-}"
