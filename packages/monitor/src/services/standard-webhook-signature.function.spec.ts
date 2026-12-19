@@ -1,8 +1,11 @@
+import { createHmac } from 'node:crypto';
+
 import { describe, expect, it } from 'vitest';
 
 import {
   buildWebhookHeaders,
   deriveWebhookId,
+  isWebhookSecret,
   signStandardWebhook,
 } from './standard-webhook-signature.function.js';
 
@@ -23,6 +26,24 @@ describe('standard webhook signature (F48, appendix D.3)', () => {
     expect(await signStandardWebhook(secret, messageId, timestampSeconds, body)).toBe(
       expectedSignature,
     );
+  });
+
+  it('signs a multi-byte body over its UTF-8 bytes', async () => {
+    const text = '{"label":"caf\u00e9 \u2713 \u{1F680}"}';
+    const reference = createHmac('sha256', Buffer.from(secret.slice('whsec_'.length), 'base64'))
+      .update(Buffer.from(`${messageId}.${timestampSeconds}.${text}`, 'utf8'))
+      .digest('base64');
+    expect(await signStandardWebhook(secret, messageId, timestampSeconds, text)).toBe(
+      `v1,${reference}`,
+    );
+  });
+
+  it('accepts only whsec_ followed by non-empty base64 as a secret', () => {
+    expect(isWebhookSecret(secret)).toBe(true);
+    expect(isWebhookSecret('MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw')).toBe(false);
+    expect(isWebhookSecret('whsec_')).toBe(false);
+    expect(isWebhookSecret('whsec_not base64!')).toBe(false);
+    expect(isWebhookSecret('')).toBe(false);
   });
 
   it('stamps the headers from the clock in whole seconds', async () => {

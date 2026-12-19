@@ -219,7 +219,11 @@ async function runMonitor(
     ),
     new NotificationService(
       (name, config) =>
-        createAlertChannel(name, config, { slackNotifier: new WebhookSlackNotifier(sender) }),
+        createAlertChannel(name, config, {
+          slackNotifier: new WebhookSlackNotifier(sender),
+          httpRequester: sender,
+          clock,
+        }),
       timer,
     ),
     {

@@ -42,10 +42,7 @@ describe('createMonitorModule (F48, task 912)', () => {
       monotonicClock: { nowMs: () => 0 },
       httpRequester: new NodeHttpRequester({ nowMs: () => 0 }),
       slackNotifier: { post: () => Promise.reject(new Error('no Slack post here')) },
-      alertChannels: (name, config) =>
-        createAlertChannel(name, config, {
-          slackNotifier: { post: () => Promise.reject(new Error('no Slack post here')) },
-        }),
+      alertChannels: (name, config) => createAlertChannel(name, config, parts),
       createMailTransport: () => new RefusingMailTransport(),
       createRunHistoryStore: (history) => new FileRunHistoryStore(history),
       stateStore: new JsonFileMonitorStateStore(new AjvCompilingValidatorSource()),
@@ -109,10 +106,7 @@ describe('createMonitorModule (F48, task 912)', () => {
         },
       },
       slackNotifier: { post: () => Promise.reject(new Error('no Slack post here')) },
-      alertChannels: (name, config) =>
-        createAlertChannel(name, config, {
-          slackNotifier: { post: () => Promise.reject(new Error('no Slack post here')) },
-        }),
+      alertChannels: (name, config) => createAlertChannel(name, config, parts),
       createMailTransport: () => new RefusingMailTransport(),
       createRunHistoryStore: (history) => new FileRunHistoryStore(history),
       stateStore: {
