@@ -104,6 +104,14 @@ describe('the Cloudflare Workers files', () => {
     expect(wrangler).not.toMatch(/^STAINLEX_MONITOR_ENVIRONMENT/mu);
   });
 
+  it('offers the run history bucket binding commented out (F48 M17, task 1213)', () => {
+    const { wrangler } = writeFiles();
+    expect(runnerEnvironmentConstant).toContain("'STAINLEX_MONITOR_HISTORY_BUCKET'");
+    expect(wrangler).toMatch(/^# binding = "STAINLEX_MONITOR_HISTORY_BUCKET"$/mu);
+    expect(wrangler).not.toMatch(/^binding = "STAINLEX_MONITOR_HISTORY_BUCKET"$/mu);
+    expect(wrangler).toContain('wrangler r2 bucket create stainlex-monitor-history');
+  });
+
   it('names the reports bucket in [vars] as the bucket it binds, for the Slack card', () => {
     const { wrangler } = writeFiles();
     expect(runnerEnvironmentConstant).toContain("'STAINLEX_MONITOR_REPORT_BUCKET_NAME'");

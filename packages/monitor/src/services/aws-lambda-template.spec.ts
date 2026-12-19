@@ -160,6 +160,20 @@ describe('the AWS SAM template', () => {
     expect(variables).toHaveProperty('STAINLEX_MONITOR_BUCKET');
   });
 
+  it('offers the run history commented out: the variable, and a statement for a bucket of its own (F48 M17, task 1213)', () => {
+    const text = writeTemplate();
+    expect(runnerEnvironmentConstant).toContain("'STAINLEX_MONITOR_HISTORY'");
+    expect(text).toContain(
+      '# STAINLEX_MONITOR_HISTORY:\n          #   Fn::Sub: s3://${MonitorBucket}/',
+    );
+    expect(text).toContain('REPLACE-WITH-THE-HISTORY-BUCKET/*');
+    const template = parseTemplate(text);
+    expect(template.Resources.MonitorFunction.Properties.Environment.Variables).not.toHaveProperty(
+      'STAINLEX_MONITOR_HISTORY',
+    );
+    expect(JSON.stringify(template)).not.toContain('HISTORY');
+  });
+
   it('tells the user to delete the layer block, and says Lambda holds no lease', () => {
     const text = writeTemplate();
     expect(text).toMatch(/delete.*layer/i);

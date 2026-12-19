@@ -50,6 +50,13 @@ database_id = "REPLACE-WITH-THE-ID-FROM-D1-CREATE" # replace with the id `wrangl
 binding = "STAINLEX_MONITOR_REPORT_BUCKET"
 bucket_name = "stainlex-monitor-reports"
 
+# Optional: keep the run history (a record per run, a summary per location) in an R2 bucket, as `--history` does on
+# the CLI. Create it with `wrangler r2 bucket create stainlex-monitor-history`, then uncomment the binding; unbound,
+# no history is kept.
+# [[r2_buckets]]
+# binding = "STAINLEX_MONITOR_HISTORY_BUCKET"
+# bucket_name = "stainlex-monitor-history"
+
 [vars]
 # The reports bucket's name, which the Slack card shows in a failed run's report path. Keep it equal to `bucket_name` above; removed, the card names the binding instead.
 STAINLEX_MONITOR_REPORT_BUCKET_NAME = "stainlex-monitor-reports"

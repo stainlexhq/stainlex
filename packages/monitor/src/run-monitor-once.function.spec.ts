@@ -19,6 +19,7 @@ import type { IRunLease } from './ports/run-lease.port.js';
 import type { IRunReportStore } from './ports/run-report-store.port.js';
 import { runMonitorOnce } from './run-monitor-once.function.js';
 import { AjvCompilingValidatorSource } from './services/ajv-compiling.validator-source.js';
+import { FileRunHistoryStore } from './services/file.run-history-store.js';
 import { GlobalRandom } from './services/global.random.js';
 import { InMemoryMonitorFileSource } from './services/in-memory.monitor-file-source.js';
 import { MonitorRunService } from './services/monitor-run.service.js';
@@ -158,6 +159,7 @@ function buildParts(
       },
     },
     stateStore: new MemoryStateStore(),
+    createRunHistoryStore: (history) => new FileRunHistoryStore(history),
     reportStore: new MemoryReportStore(),
     scriptSandbox: new RefusingScriptSandbox(),
     fileSource: new InMemoryMonitorFileSource(files),
@@ -178,6 +180,7 @@ const request: IMonitorRunOnceRequest = {
   checkDirectory: 'monitors',
   statePath: 'state/monitor-state.json',
   location: 'default',
+  history: null,
   reportDirectory: 'state/reports',
   environment: {},
   environmentName: null,

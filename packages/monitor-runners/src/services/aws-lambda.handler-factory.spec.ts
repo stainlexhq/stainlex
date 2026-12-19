@@ -192,6 +192,38 @@ describe('createLambdaHandler (F48, M16 task 1021)', () => {
     );
   });
 
+  it('writes no history when STAINLEX_MONITOR_HISTORY is not set', async () => {
+    const { adapters, s3Client } = fakeAdapters();
+    await createLambdaHandler(
+      fakeData([buildSpecCheckFile({ name: 'a' })]),
+      fakeEnvironment(baseVariables),
+      adapters,
+    )();
+
+    expect([...s3Client.objects.keys()].filter((key) => key.includes('history/'))).toEqual([]);
+  });
+
+  it('fails the cold start without echoing it when STAINLEX_MONITOR_HISTORY is not an s3:// path (F48 M17, task 1213)', () => {
+    const { adapters } = fakeAdapters();
+    const build =
+      (history: string): (() => unknown) =>
+      () =>
+        createLambdaHandler(
+          fakeData([]),
+          fakeEnvironment({ ...baseVariables, STAINLEX_MONITOR_HISTORY: history }),
+          adapters,
+        );
+
+    for (const history of ['/tmp/secret-history', 'gs://secret-history/x', 's3://secret-history']) {
+      expect(build(history)).toThrow(
+        'STAINLEX_MONITOR_HISTORY is not an s3://<bucket>/<prefix> path',
+      );
+      expect(build(history)).not.toThrow(/secret-history/);
+    }
+    expect(build('s3://hist/team')).not.toThrow();
+    expect(build('')).not.toThrow();
+  });
+
   it('runs a script on the layer mounted at /opt', async () => {
     const { adapters, processRequests } = fakeAdapters();
     const handler = createLambdaHandler(

@@ -19,6 +19,7 @@ export interface IMonitorRunnerParts extends Pick<
   | 'slackNotifier'
   | 'stateStore'
   | 'reportStore'
+  | 'createRunHistoryStore'
   | 'scriptSandbox'
   | 'fileSource'
   | 'timer'

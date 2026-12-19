@@ -162,6 +162,16 @@ export class EnvService {
   }
 
   /**
+   * Reads where a monitor run keeps its history when `--history` is not given (`STAINLEX_MONITOR_HISTORY`, M17
+   * appendix §C.1): how Cloud Run's `monitor serve` is given it.
+   *
+   * @returns the variable's value, or `null` when it is unset or empty, so no history is kept.
+   */
+  resolveMonitorHistory(): string | null {
+    return this.readSetVariable(runnerEnvironmentVariables.history);
+  }
+
+  /**
    * Reads stainlex's own environment, for a front end whose inputs arrive there, such as the CI
    * action's `INPUT_*` variables (F40).
    *

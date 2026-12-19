@@ -25,13 +25,14 @@ import { YamlSourceService } from '@stainlex/source-positions';
 import { ajvRuntimeHelpers } from '../constants/ajv-runtime-helpers.constant.js';
 import { bundledBuildSource, bundledReportsPrefix } from '../constants/bundled-runner.constant.js';
 import { runnerEnvironmentVariables } from '../constants/runner-environment.constant.js';
-import { workersStatePath } from '../constants/workers-runner.constant.js';
+import { workersHistoryLocation, workersStatePath } from '../constants/workers-runner.constant.js';
 import type { ID1Database } from '../interfaces/i-d1-database.js';
 import type { IMonitorWorkerEnv } from '../interfaces/i-monitor-worker-env.js';
-import type { IR2Bucket } from '../interfaces/i-r2-bucket.js';
+import type { IWorkersBuckets } from '../interfaces/i-workers-buckets.js';
 import type { IWorkersScheduledModule } from '../interfaces/i-workers-scheduled-module.js';
 import { D1MonitorStateStore } from './d1.monitor-state-store.js';
 import { D1RunLease } from './d1.run-lease.js';
+import { R2RunHistoryStore } from './r2.run-history-store.js';
 import { R2RunReportStore } from './r2.run-report-store.js';
 import { readEnvironmentName } from './environment-name.function.js';
 import { readMonitorLocation } from './location.function.js';
@@ -57,15 +58,15 @@ function requireBinding<T>(binding: T | undefined, name: string): T {
  *
  * @param data - the bundle's data module.
  * @param database - the D1 binding, for the state and the run lease.
- * @param bucket - the R2 binding, for the reports.
+ * @param buckets - the R2 bindings: the reports', and the history's or `undefined` when it is not bound.
  * @param httpRequester - makes every check step's request and the Slack posts.
- * @returns the parts: the D1 state store and lease, the R2 report store, the pre-compiled validators only, and the
- *   refusing script sandbox, as a Workers bundle never holds a script.
+ * @returns the parts: the D1 state store and lease, the R2 report store, the R2 history store, the pre-compiled
+ *   validators only, and the refusing script sandbox, as a Workers bundle never holds a script.
  */
 function createWorkersRunnerParts(
   data: IMonitorDataModule,
   database: ID1Database,
-  bucket: IR2Bucket,
+  buckets: IWorkersBuckets,
   httpRequester: IHttpRequester,
 ): IMonitorRunnerParts {
   const clock = new GlobalClock();
@@ -79,7 +80,12 @@ function createWorkersRunnerParts(
     httpRequester,
     slackNotifier: new WebhookSlackNotifier(httpRequester),
     stateStore: new D1MonitorStateStore(database, validatorSource, clock),
-    reportStore: new R2RunReportStore(bucket),
+    reportStore: new R2RunReportStore(buckets.reportBucket),
+    createRunHistoryStore: () =>
+      new R2RunHistoryStore(
+        requireBinding(buckets.historyBucket, runnerEnvironmentVariables.historyBucket),
+        '',
+      ),
     scriptSandbox: new RefusingScriptSandbox(),
     fileSource: new InMemoryMonitorFileSource(data.files),
     timer: new GlobalTimer(),
@@ -126,9 +132,12 @@ async function runScheduled(
   env: IMonitorWorkerEnv,
   httpRequester: IHttpRequester,
 ): Promise<IRunOnceSummary> {
-  const { stateDatabase, reportBucket } = runnerEnvironmentVariables;
+  const { stateDatabase, reportBucket, historyBucket } = runnerEnvironmentVariables;
   const database = requireBinding(env[stateDatabase], stateDatabase);
-  const bucket = requireBinding(env[reportBucket], reportBucket);
+  const buckets: IWorkersBuckets = {
+    reportBucket: requireBinding(env[reportBucket], reportBucket),
+    historyBucket: env[historyBucket],
+  };
   const variables = new WorkerBindingRunnerEnvironment(env).read();
   const report = await runMonitorOnce(
     {
@@ -138,11 +147,12 @@ async function runScheduled(
       environment: variables,
       environmentName: readEnvironmentName(variables),
       location: readMonitorLocation(variables),
+      history: buckets.historyBucket === undefined ? null : workersHistoryLocation,
       runnerLabel: runnerLabels.cloudflareWorkers,
       label: null,
       buildSource: bundledBuildSource,
     },
-    createWorkersRunnerParts(data, database, bucket, httpRequester),
+    createWorkersRunnerParts(data, database, buckets, httpRequester),
     new AbortController().signal,
   );
   return summariseRunOnce(report);

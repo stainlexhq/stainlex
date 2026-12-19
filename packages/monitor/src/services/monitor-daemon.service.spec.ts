@@ -233,6 +233,7 @@ async function runDaemon(
     checkDirectory: harness.directory,
     statePath: harness.statePath,
     location: 'default',
+    history: null,
     environmentName: null,
     label: null,
     runnerIntervalMs: null,

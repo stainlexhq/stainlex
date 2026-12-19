@@ -1,0 +1,126 @@
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { createStainlexCore, type IStainlexCore } from '@stainlex/core';
+import { FileRunHistoryStore, type IMonitorRunRequest } from '@stainlex/monitor';
+import { FakeClock, FakeTimer } from '@stainlex/monitor/test-support';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { ExitCode } from '../enums/exit-code.enum.js';
+import { CliProgramService } from './cli-program.service.js';
+import { CapturingReporter, FakeHostProcess } from './cli-program.spec-support.js';
+import { ExitCodeService } from './exit-code.service.js';
+
+const directories: string[] = [];
+
+/** What one `monitor run` handed the monitor, and every history store the run built. */
+interface IHistoryRun {
+  exitCode: ExitCode;
+  stderr: string;
+  requests: IMonitorRunRequest[];
+  historiesBuilt: string[];
+  root: string;
+}
+
+/** `stainlex monitor run` over an empty check directory with extra flags, on the real core and a fake clock. */
+async function runMonitor(flags: readonly string[]): Promise<IHistoryRun> {
+  const root = mkdtempSync(join(tmpdir(), 'stainlex-monitor-history-'));
+  directories.push(root);
+  mkdirSync(join(root, 'monitors'));
+  const requests: IMonitorRunRequest[] = [];
+  const historiesBuilt: string[] = [];
+  const buildCore = (): IStainlexCore => {
+    const clock = new FakeClock();
+    const core = createStainlexCore({
+      clock,
+      random: { nextFloat: () => 0.5 },
+      monitorPartOverrides: {
+        clock,
+        monotonicClock: new FakeClock(),
+        timer: new FakeTimer(clock),
+        createRunHistoryStore: (history) => {
+          historiesBuilt.push(history);
+          return new FileRunHistoryStore(history);
+        },
+      },
+    });
+    return {
+      ...core,
+      monitor: {
+        ...core.monitor,
+        run: (request, signal) => {
+          requests.push(request);
+          return core.monitor.run(request, signal);
+        },
+      },
+    };
+  };
+  const reporter = new CapturingReporter();
+  const exitCode = await new CliProgramService(
+    buildCore,
+    reporter,
+    new ExitCodeService(),
+    new FakeHostProcess(),
+  ).run(
+    [
+      'node',
+      'stainlex',
+      '--format',
+      'json',
+      'monitor',
+      'run',
+      '--dir',
+      join(root, 'monitors'),
+      '--state',
+      join(root, 'state.json'),
+      '--no-report-file',
+      '--no-notify',
+      ...flags,
+    ],
+    process.cwd(),
+  );
+  return { exitCode, stderr: reporter.stderr, requests, historiesBuilt, root };
+}
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  for (const directory of directories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+describe('stainlex monitor run --history (F48 M17, task 1213)', () => {
+  it('writes no history when --history is not given', async () => {
+    const run = await runMonitor([]);
+    expect(run.exitCode).toBe(ExitCode.success);
+    expect(run.requests.map(({ history }) => history)).toEqual([null]);
+    expect(run.historiesBuilt).toEqual([]);
+    expect(readdirSync(run.root).sort()).toEqual(['monitors', 'state.json']);
+  });
+
+  it('runs with the --history given, else STAINLEX_MONITOR_HISTORY', async () => {
+    const given = await runMonitor(['--history', 's3://hist/team']);
+    expect(given.requests.map(({ history }) => history)).toEqual(['s3://hist/team']);
+    vi.stubEnv('STAINLEX_MONITOR_HISTORY', '.stainlex/history');
+    expect((await runMonitor([])).requests.map(({ history }) => history)).toEqual([
+      '.stainlex/history',
+    ]);
+    expect((await runMonitor(['--history', 'h'])).requests.map(({ history }) => history)).toEqual([
+      'h',
+    ]);
+  });
+
+  it('exits 2, running nothing, for a history of no form --history takes', async () => {
+    for (const flags of [
+      ['--history', 'r2://hist'],
+      ['--history', 's3://hist'],
+    ]) {
+      const refused = await runMonitor(flags);
+      expect(refused.exitCode).toBe(ExitCode.usage);
+      expect(refused.requests).toEqual([]);
+      expect(refused.stderr).toContain('The history location is not usable');
+      expect(existsSync(join(refused.root, 'state.json'))).toBe(false);
+    }
+  });
+});

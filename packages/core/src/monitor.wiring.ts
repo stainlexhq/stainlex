@@ -1,5 +1,7 @@
 import { resolve } from 'node:path';
 
+import { S3Client } from '@aws-sdk/client-s3';
+
 import { FailOnThreshold } from '@stainlex/diagnostics';
 import {
   AjvCompilingValidatorSource,
@@ -7,7 +9,6 @@ import {
   DenoScriptSandbox,
   GlobalMonotonicClock,
   GlobalTimer,
-  FileRunHistoryStore,
   FileRunReportStore,
   type IMonitorApiModel,
   type IMonitorBuildSource,
@@ -17,11 +18,14 @@ import {
   WebhookSlackNotifier,
 } from '@stainlex/monitor';
 import {
+  AwsSdkS3ObjectClient,
   GcpMetadataTokenProvider,
   GcsMonitorStateStore,
   GcsRunReportStore,
+  type IRunHistoryStoreSources,
   JsonApiGcsObjectClient,
   RoutingMonitorStateStore,
+  RoutingRunHistoryStore,
   RoutingRunReportStore,
 } from '@stainlex/monitor-runners';
 import type { YamlSourceService } from '@stainlex/source-positions';
@@ -45,7 +49,7 @@ import { ToolchainService } from './services/toolchain.service.js';
  * @param options - the front end's clock and the spec-only `monitorPartOverrides`.
  * @returns the pipeline field.
  * @remarks
- * Each port is bound to its adapter; the state and report stores route a `gs://` path to Cloud Storage and any other path to disk (M16 design §8). `monitorPartOverrides` is spread over the bound parts, so a spec's part wins; the Slack notifier
+ * Each port is bound to its adapter; the state and report stores route a `gs://` path to Cloud Storage and any other path to disk (M16 design §8), and the history store an `s3://` path to S3 and any other path to disk (M17 appendix §C.1); the S3 client reads the AWS credentials and region of the environment when a history call first needs them. `monitorPartOverrides` is spread over the bound parts, so a spec's part wins; the Slack notifier
  * and the Runscope API client are built over the effective `httpRequester`, so an overriding requester reaches them.
  */
 export function createMonitorMethods(
@@ -63,6 +67,9 @@ export function createMonitorMethods(
     new GcpMetadataTokenProvider(httpRequester, pipelineParts.clock),
   );
   const envService = new EnvService();
+  const historySources: IRunHistoryStoreSources = {
+    s3Client: new AwsSdkS3ObjectClient(new S3Client({})),
+  };
   const parts: IMonitorModuleParts = {
     clock: pipelineParts.clock,
     monotonicClock,
@@ -74,7 +81,7 @@ export function createMonitorMethods(
       new GcsMonitorStateStore(gcsClient, validatorSource),
       new JsonFileMonitorStateStore(validatorSource),
     ),
-    createRunHistoryStore: (history) => new FileRunHistoryStore(history),
+    createRunHistoryStore: (history) => new RoutingRunHistoryStore(history, historySources),
     reportStore: new RoutingRunReportStore(
       new GcsRunReportStore(gcsClient),
       new FileRunReportStore(),

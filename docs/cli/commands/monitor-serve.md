@@ -42,6 +42,10 @@ stainlex monitor serve [flags]
 
   where this run reports it ran, 1 to 32 lower-case letters, digits or hyphens (default: STAINLEX_MONITOR_LOCATION, else default)
 
+- `--history <dir|s3://bucket/prefix>`
+
+  where the run history is kept: a directory or s3://bucket/prefix (default: STAINLEX_MONITOR_HISTORY, else none)
+
 **Global flags**
 
 Every command also takes the [global flags](../global-flags.md): `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.

@@ -10,6 +10,7 @@ import {
   type IMonitorBuildSource,
   requireMonitorLocation,
 } from '@stainlex/monitor';
+import { requireRunHistoryLocation } from '@stainlex/monitor-runners';
 
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
@@ -92,6 +93,7 @@ export class MonitorCommandService {
         requireMonitorLocation(
           flag ?? this.envService.resolveMonitorLocation() ?? defaultMonitorLocation,
         ),
+      resolveHistory: (flag) => this.resolveHistory(flag),
       resolveRepositoryRoot: () => this.resolveRepositoryRoot(commandRun.startDirectory),
     };
     new MonitorRunCommandService(this.monitorRunReporterService, this.exitCodeService).register(
@@ -144,6 +146,14 @@ export class MonitorCommandService {
     return Object.fromEntries(
       variables.filter((variable): variable is [string, string] => variable[1] !== undefined),
     );
+  }
+
+  /**
+   * Resolves the `--history` value, else `STAINLEX_MONITOR_HISTORY`, and checks it before anything runs.
+   */
+  private resolveHistory(flag: string | undefined): string | null {
+    const history = flag ?? this.envService.resolveMonitorHistory();
+    return history === null ? null : requireRunHistoryLocation(history);
   }
 
   /**

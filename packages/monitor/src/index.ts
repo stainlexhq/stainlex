@@ -261,6 +261,7 @@ export { SlackTextService } from './services/slack-text.service.js';
 export { WebhookSlackNotifier } from './services/webhook.slack-notifier.js';
 export { NotificationService } from './services/notification.service.js';
 export { MonitorLocationInvalidException } from './exceptions/monitor-location-invalid.exception.js';
+export { MonitorHistoryInvalidException } from './exceptions/monitor-history-invalid.exception.js';
 export { HeartbeatStatus } from './enums/heartbeat-status.enum.js';
 export type { IHeartbeatResult } from './interfaces/i-heartbeat-result.js';
 export { MonitorCheckUnknownException } from './exceptions/monitor-check-unknown.exception.js';

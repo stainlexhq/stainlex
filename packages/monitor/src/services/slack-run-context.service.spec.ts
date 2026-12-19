@@ -32,6 +32,7 @@ function buildRequest(startDirectory: string, repositoryRoot: string): IMonitorR
     checkDirectory: 'monitors',
     statePath: 'state.json',
     location: 'default',
+    history: null,
     names: [],
     isDueOnly: false,
     environmentName: null,
