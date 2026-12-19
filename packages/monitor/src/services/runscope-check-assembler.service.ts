@@ -17,6 +17,7 @@ import type { ImportSecretService } from './import-secret.service.js';
 import type { RunscopeScriptMapperService } from './runscope-script-mapper.service.js';
 import type { RunscopeStepMapperService } from './runscope-step-mapper.service.js';
 import { toSlug } from './check-name.function.js';
+import { toStepMarkers } from './runscope-marker.function.js';
 
 /**
  * @param sources - script sources in the order they run; `null` and empty ones are skipped.
@@ -161,8 +162,9 @@ export class RunscopeCheckAssemblerService {
   }
 
   /**
-   * Maps the steps in order, filing their findings under the check's name; an unwritable step is left out. A subtest's
-   * scripts are reported by the subtest mapper, so none is attached to its `use` step.
+   * Maps the steps in order, filing their findings under the check's name; an unwritable step is replaced by one marker
+   * step per `manual` finding, where it was (M17 design 2 §8.6). A subtest's scripts are reported by the subtest
+   * mapper, so none is attached to its `use` step.
    */
   private mapSteps(
     test: IRunscopeTestExport,
@@ -185,6 +187,7 @@ export class RunscopeCheckAssemblerService {
           : this.scriptMapper.mapStepScripts(step, site);
       items.push(...mapped.items, ...own.items);
       if (mapped.value === null) {
+        steps.push(...toStepMarkers(step, [...mapped.items, ...own.items]));
         return;
       }
       const isRequest = mapped.value.request !== undefined;

@@ -426,6 +426,110 @@ describe('a condition block (F48, M17 task 1241)', () => {
   });
 });
 
+/** The lines of an importer marker step, indented as a step of `steps:` (`  `) or of a block (`      `). */
+const markerStep = (indent: string, stepType: string): string[] => [
+  `${indent}- note: imported ${stepType} step`,
+  `${indent}  unconverted:`,
+  `${indent}    from: runscope`,
+  `${indent}    stepType: ${stepType}`,
+  `${indent}    sourcePath: /steps/1/step_type`,
+  `${indent}    reason: A ${stepType} step has no equivalent in phase 1.`,
+  `${indent}    action: Rebuild the step by hand.`,
+];
+
+/** A check with a request, a marker step, a condition block holding a marker, and a last request. */
+const markedCheck = fileOf('imported', [
+  'steps:',
+  ...statusStep,
+  ...markerStep('  ', 'ghost-inspector'),
+  '  - if: { left: "{{state}}", is: equals, right: ready }',
+  '    steps:',
+  '      - request: { method: POST, url: "https://api.example.test/capture" }',
+  ...markerStep('      ', 'mcp'),
+  '  - request: { method: GET, url: "https://api.example.test/end" }',
+  'unconverted:',
+  '  - from: runscope',
+  '    field: environments.verify_ssl',
+  '    sourcePath: /environments/0/verify_ssl',
+  '    reason: verify_ssl is false and stainlex has no option to skip TLS verification.',
+  '    action: Give the host a valid certificate.',
+]);
+
+describe('an importer marker (F48, M17 task 1243)', () => {
+  it('never runs an unconverted step', async () => {
+    const requests: IMonitorHttpRequest[] = [];
+    const report = await runChecks(
+      [markedCheck],
+      ({ url }) => respond(200, url.endsWith('/status') ? '{"state":"ready"}' : '{}'),
+      requests,
+    );
+    const check = requireCheck(report, 'imported');
+
+    expect(check.steps.map(({ index, label, status }) => [index, label, status])).toEqual([
+      [1, 'GET https://api.example.test/status', MonitorStepStatus.passed],
+      [2, 'unconverted ghost-inspector', MonitorStepStatus.skipped],
+      [3, 'if {{state}} equals "ready"', MonitorStepStatus.passed],
+      [4, 'POST https://api.example.test/capture', MonitorStepStatus.passed],
+      [5, 'unconverted mcp', MonitorStepStatus.skipped],
+      [6, 'GET https://api.example.test/end', MonitorStepStatus.passed],
+    ]);
+    expect(requests.map(({ url }) => url.replace('https://api.example.test', ''))).toEqual([
+      '/status',
+      '/capture',
+      '/end',
+    ]);
+    const warnings = report.diagnostics.filter(({ code }) => code === 'Monitor/StepUnconverted');
+    expect(warnings.map(({ severity, message }) => [severity, message])).toEqual([
+      [
+        'warning',
+        'The check "imported" has 2 unconverted step(s), skipped: step 2 (/steps/1/step_type): A ghost-inspector step has no equivalent in phase 1; step 5 (/steps/1/step_type): A mcp step has no equivalent in phase 1. Rebuild each by hand, then delete its unconverted step.',
+      ],
+    ]);
+    const notes = report.diagnostics.filter(({ code }) => code === 'Monitor/CheckUnconverted');
+    expect(notes.map(({ severity, location }) => [severity, location.config?.line])).toEqual([
+      ['note', 24],
+    ]);
+  });
+
+  it('keeps the check passing when only a marker is skipped', async () => {
+    const report = await runChecks([markedCheck], ({ url }) =>
+      respond(200, url.endsWith('/status') ? '{"state":"ready"}' : '{}'),
+    );
+
+    expect(requireCheck(report, 'imported').status).toBe(MonitorCheckStatus.passed);
+  });
+
+  it('raises the marker Warning once per run, not once per attempt', async () => {
+    const report = await runChecks(
+      [fileOf('retried', ['retries: 2', 'steps:', ...statusStep, ...markerStep('  ', 'ghost')])],
+      () => respond(500),
+    );
+    const check = requireCheck(report, 'retried');
+
+    expect(check.attempts).toBe(3);
+    expect(check.status).toBe(MonitorCheckStatus.failed);
+    expect(
+      report.diagnostics.filter(({ code }) => code === 'Monitor/StepUnconverted'),
+    ).toHaveLength(1);
+  });
+
+  it('refuses a marker step that also sends a request', async () => {
+    const report = await runChecks(
+      [
+        fileOf('mixed', [
+          'steps:',
+          ...markerStep('  ', 'ghost'),
+          '    request: { method: GET, url: "https://api.example.test/x" }',
+        ]),
+      ],
+      () => respond(200),
+    );
+
+    expect(report.checks).toEqual([]);
+    expect(report.diagnostics.map(({ code }) => code)).toContain('Monitor/CheckFileInvalid');
+  });
+});
+
 /** The values a condition's left side and an assertion's actual body take in the operator table. */
 const actuals: readonly string[] = ['', 'ready', 'rea', '5', '12.5', '-3', 'null', '{"a":1}'];
 

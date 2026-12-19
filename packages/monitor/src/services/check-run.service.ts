@@ -30,6 +30,7 @@ import type { ITimer } from '../ports/timer.port.js';
 import { ConditionEvaluatorService } from './condition-evaluator.service.js';
 import { DurationParserService } from './duration-parser.service.js';
 import { TemplateResolverService } from './template-resolver.service.js';
+import { describeUnconvertedSteps } from './unconverted-step-text.function.js';
 import type { StepExecutorService } from './step-executor.service.js';
 
 /** The reason a step that starts after the check's limit fails with. */
@@ -82,7 +83,7 @@ export class CheckRunService {
   ): Promise<ICheckExecution> {
     const startedMs = this.monotonicClock.nowMs();
     const maxAttempts = (check.file.retries ?? 0) + 1;
-    const { diagnostics } = context.preflight;
+    const diagnostics = [...context.preflight.diagnostics, ...describeUnconvertedSteps(check)];
     if (diagnostics.some(({ severity }) => severity === DiagnosticSeverity.error)) {
       const steps = check.steps.map((step) => this.toStepResult(step, MonitorStepStatus.skipped));
       return {
@@ -149,7 +150,7 @@ export class CheckRunService {
         continue;
       }
       const scope = { ...stepContext.scope, extracted };
-      const execution = this.isGuardUnmet(step, attempt)
+      const execution = this.isSkipped(step, attempt)
         ? this.toSkippedExecution(step)
         : await this.runStep(
             step,
@@ -253,15 +254,16 @@ export class CheckRunService {
   }
 
   /**
-   * Whether the step sits in a condition block whose `if` did not hold in this attempt (M17 design 2 §8.3): the
-   * block's own step ran just before, so its result holds the outcome. Such a step is `skipped`, never failed.
+   * Whether the step is `skipped`, never sent nor failed: an importer's `unconverted` marker (M17 design 2 §8.6), or a
+   * step in a condition block whose `if` did not hold in this attempt (§8.3), where the block's own step ran just
+   * before, so its result holds the outcome.
    */
-  private isGuardUnmet(step: ILoadedStep, attempt: ICheckAttempt): boolean {
+  private isSkipped(step: ILoadedStep, attempt: ICheckAttempt): boolean {
     const blockIndex = step.guard?.blockIndex;
-    return (
+    const isGuardUnmet =
       blockIndex !== undefined &&
-      attempt.steps.find(({ index }) => index === blockIndex)?.condition?.isMet === false
-    );
+      attempt.steps.find(({ index }) => index === blockIndex)?.condition?.isMet === false;
+    return isGuardUnmet || step.config.unconverted !== undefined;
   }
 
   /**
@@ -330,7 +332,7 @@ export class CheckRunService {
     };
   }
 
-  /** A step of a condition block that did not hold: `skipped`, never sent (M17 design 2 §8.3). */
+  /** A step of a condition block that did not hold, or a marker: `skipped`, never sent (M17 design 2 §8.3, §8.6). */
   private toSkippedExecution(step: ILoadedStep): IStepExecution {
     return {
       result: this.toStepResult(step, MonitorStepStatus.skipped),

@@ -7,6 +7,7 @@ import type { IKeptValue } from '../interfaces/i-kept-value.js';
 import type { IMovedSecret } from '../interfaces/i-moved-secret.js';
 import type { IRunscopeSubtestTarget } from '../interfaces/i-runscope-subtest-target.js';
 import type { IRunscopeTestFidelity } from '../interfaces/i-runscope-test-fidelity.js';
+import type { IWrittenMarker } from '../interfaces/i-written-marker.js';
 
 /** The engine note the report states once (design decision U-5). */
 const engineNote =
@@ -99,6 +100,7 @@ export class RunscopeImportReportService {
         this.renderItems(attentionFree, (item) => item.conversion === ImportConversion.withChanges),
       ),
       ...this.renderSection('Needs attention', this.renderAttention(needsAttention)),
+      ...this.renderSection('Markers written', this.renderMarkers(context.markers)),
       ...this.renderSection('Subtest targets to import', this.renderStubs(context.subtestStubs)),
       ...this.renderSection('Secrets moved to env', this.renderSecrets(context.movedSecrets)),
       ...this.renderSection(
@@ -175,6 +177,16 @@ export class RunscopeImportReportService {
         `- \`${item.sourcePath}\`${this.testSuffix(item)}: ${this.oneLine(item.reason)} ${this.oneLine(item.action ?? '')}`,
     );
     return [...new Set(lines)];
+  }
+
+  /**
+   * Each `unconverted` marker written (M17 design 2 §8.6), in file and line order: where it is and the pointer it
+   * stands for. Deleting a marker is how a user says it is handled.
+   */
+  private renderMarkers(markers: readonly IWrittenMarker[]): string[] {
+    return markers.map(
+      ({ path, line, sourcePath }) => `- \`${path}\` line ${line}: \`${sourcePath}\``,
+    );
   }
 
   /** Each subtest target not in the import: its uuid, its bucket and the stub check written for it. */

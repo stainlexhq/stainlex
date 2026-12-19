@@ -17,6 +17,7 @@ import type { CheckFileWriterService } from './check-file-writer.service.js';
 import type { RunscopeBucketMapperService } from './runscope-bucket-mapper.service.js';
 import type { RunscopeCheckAssemblerService } from './runscope-check-assembler.service.js';
 import type { RunscopeImportReportService } from './runscope-import-report.service.js';
+import { RunscopeMarkerService } from './runscope-marker.service.js';
 
 /** The report's path under `--out` (appendix F.1 step 5). */
 const reportPath = 'runscope-import-report.md';
@@ -31,9 +32,16 @@ const reportPath = 'runscope-import-report.md';
  * secret names is kept; the real pass then moves every file again seeded with that registry, so a value first flagged
  * by a later check is moved out of the environments and the earlier checks too (final review B-I1). Each pass threads
  * the moved environments and the secret names, so one value keeps one name bucket-wide and no finding repeats per
- * check. A check whose every step was left out is not written; its findings stay in the report.
+ * check. A step left out is written as a marker; every other `manual` finding is marked in one check's `unconverted:`
+ * list (M17 design 2 §8.6), and the report lists each marker with its file and line.
  */
 export class RunscopeImportPlannerService {
+  /**
+   * Places each check's `unconverted:` markers and finds every marker's line (M17 design 2 §8.6); built here, as it
+   * needs nothing.
+   */
+  private readonly markers = new RunscopeMarkerService();
+
   /**
    * @param bucketMapper - maps the environments, schedules and unknown keys.
    * @param checkAssembler - builds each check and moves its secrets.
@@ -76,24 +84,34 @@ export class RunscopeImportPlannerService {
       ...mappedTests.flatMap(({ items: found, moved }) => [...found, ...moved.items]),
       ...this.bucketMapper.reportUnusedSchedules(bucket, used),
     ];
-    const context: IImportReportContext = {
-      source: scope.source,
-      version: scope.version,
-      movedSecrets: moves.flatMap((moved) => moved.movedSecrets),
-      keptValues: moves.flatMap((moved) => moved.keptValues),
-      subtestStubs: [...bucket.subtestTargets.values()].filter(({ isImported }) => !isImported),
-    };
+    const subtestStubs = [...bucket.subtestTargets.values()].filter(
+      ({ isImported }) => !isImported,
+    );
     const fidelity = this.reportService.countFidelity(items);
-    const checks = mappedTests
-      .map(({ moved }) => moved.file)
-      .filter((file) => file.steps.length > 0);
-    const plannedFiles = [
+    const checks = this.markers.markChecks(
+      mappedTests.map(({ moved }) => moved.file).filter((file) => file.steps.length > 0),
+      items,
+      bucket,
+      source.environments,
+    );
+    const renderedFiles = [
       ...this.renderFiles(
         scope.bucketSlug,
         checks,
         moves.at(-1)?.environments ?? environmentsMove.environments,
       ),
-      ...context.subtestStubs.map((target) => this.renderStub(scope.bucketSlug, target)),
+      ...subtestStubs.map((target) => this.renderStub(scope.bucketSlug, target)),
+    ];
+    const context: IImportReportContext = {
+      source: scope.source,
+      version: scope.version,
+      movedSecrets: moves.flatMap((moved) => moved.movedSecrets),
+      keptValues: moves.flatMap((moved) => moved.keptValues),
+      subtestStubs,
+      markers: this.markers.locateMarkers(renderedFiles),
+    };
+    const plannedFiles = [
+      ...renderedFiles,
       {
         path: reportPath,
         text: this.reportService.toMarkdown(items, fidelity, context),

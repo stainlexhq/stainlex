@@ -4,6 +4,7 @@ import { maxCheckSteps } from '../constants/monitor-defaults.constant.js';
 import { MonitorNotifyMode } from '../enums/monitor-notify-mode.enum.js';
 import {
   checkNamePattern,
+  markerSchema,
   monitorStepSchema,
   stringMapSchema,
   timeoutMsSchema,
@@ -62,5 +63,6 @@ export const monitorCheckFileSchema: SchemaObject = {
     timeoutMs: timeoutMsSchema,
     variables: stringMapSchema,
     steps: { type: 'array', minItems: 1, maxItems: maxCheckSteps, items: monitorStepSchema },
+    unconverted: { type: 'array', minItems: 1, items: markerSchema('field') },
   },
 };
