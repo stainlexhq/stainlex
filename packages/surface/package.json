@@ -19,6 +19,6 @@
     "@stainlex/diagnostics": "workspace:*",
     "@stainlex/repo": "workspace:*",
     "@stainlex/writer-kit": "workspace:*",
-    "typescript": "^5.7.3"
+    "typescript": "^6.0.3"
   }
 }
