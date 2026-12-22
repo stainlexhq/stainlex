@@ -3,6 +3,7 @@ import type { SchemaObject } from 'ajv';
 
 import { AlertChannelKind } from '../enums/alert-channel-kind.enum.js';
 import { AlertEventKind } from '../enums/alert-event-kind.enum.js';
+import { DeliveryFailureCause } from '../enums/delivery-failure-cause.enum.js';
 import { DeliveryStatus } from '../enums/delivery-status.enum.js';
 import { ComparisonOperator } from '../enums/comparison-operator.enum.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
@@ -149,8 +150,9 @@ const deliveryResultSchema = closedObject({
   attempts: count,
   httpStatus: orNull({ type: 'integer' }),
   reason: orNull(text),
+  failureCause: { enum: Object.values(DeliveryFailureCause) },
   claimedBy: orNull(text),
-});
+}, ['failureCause']);
 
 /** `IHeartbeatResult`: `url` is the `{{env.NAME}}` reference, never the URL. */
 const heartbeatResultSchema = closedObject({

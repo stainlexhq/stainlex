@@ -1,5 +1,6 @@
 import type { AlertChannelKind } from '../enums/alert-channel-kind.enum.js';
 import type { AlertEventKind } from '../enums/alert-event-kind.enum.js';
+import type { DeliveryFailureCause } from '../enums/delivery-failure-cause.enum.js';
 import type { DeliveryStatus } from '../enums/delivery-status.enum.js';
 
 /**
@@ -26,6 +27,8 @@ export interface IDeliveryResult {
   httpStatus: number | null;
   /** Why it failed or was not sent, redacted; `null` when it was sent. */
   reason: string | null;
+  /** Why it failed, when a channel found the cause (an unset secret); absent otherwise. */
+  failureCause?: DeliveryFailureCause;
   /** The location whose quorum claim sent it; `null` when this location decided alone. */
   claimedBy: string | null;
 }

@@ -104,6 +104,7 @@ async function runOnce(
   directory: string,
   fixture: IScriptedServerHandle,
   mailbox: RecordingMailTransport,
+  unsetNames: readonly string[] = [],
 ): Promise<IMonitorRunReport> {
   const clock = new FakeClock(new Date('2026-12-21T10:00:00.000Z'));
   const timer = new FakeTimer(clock);
@@ -161,13 +162,15 @@ async function runOnce(
     overlapSkippedByName: new Map(),
     location: 'default',
     history: null,
-    environment: {
-      HOOK_TEAM: `${fixture.origin}/hooks/team`,
-      SMTP_URL: 'smtp://relay.example.test:587',
-      PD_KEY: routingKey,
-      AUDIT_URL: `${fixture.origin}/audit`,
-      AUDIT_SECRET: signingSecret,
-    },
+    environment: Object.fromEntries(
+      Object.entries({
+        HOOK_TEAM: `${fixture.origin}/hooks/team`,
+        SMTP_URL: 'smtp://relay.example.test:587',
+        PD_KEY: routingKey,
+        AUDIT_URL: `${fixture.origin}/audit`,
+        AUDIT_SECRET: signingSecret,
+      }).filter(([name]) => !unsetNames.includes(name)),
+    ),
     buildSource: {
       startDirectory: directory,
       configOverride: null,
@@ -258,9 +261,14 @@ describe('M17 alert channels end to end (F48, task 1223)', () => {
       },
     );
     expect(readState(directory).checks[0]).not.toHaveProperty('openIncidents');
+    const deliveryErrors = first.diagnostics.filter(({ code }) => code.startsWith('Monitor/Alert'));
+    expect(deliveryErrors.map(({ code }) => code)).toEqual(['Monitor/AlertDeliveryFailed']);
+    expect(deliveryErrors[0]?.message).toContain('oncall');
+    expect(JSON.stringify(first)).not.toContain(routingKey);
 
     const second = await runOnce(directory, fixture, mailbox);
     expect(summariseRunOnce(second).deliveriesFailed).toBe(0);
+    expect(second.diagnostics.some(({ code }) => code.startsWith('Monitor/Alert'))).toBe(false);
     expect(
       second.deliveries?.find(({ kind }) => kind === AlertChannelKind.pagerduty),
     ).toMatchObject({
@@ -268,5 +276,35 @@ describe('M17 alert channels end to end (F48, task 1223)', () => {
       attempts: 1,
     });
     expect(readState(directory).checks[0]?.openIncidents).toEqual(['oncall']);
+  });
+
+  it('m17-alerts-acceptance-3: a channel whose secret is unset raises one AlertSecretMissing naming the variable, never a value', async () => {
+    const fixture = await startFixture([{ status: 500 }], Array(1).fill({ status: 202 }));
+    const directory = writeDirectory(fixture);
+
+    const report = await runOnce(directory, fixture, new RecordingMailTransport(), ['PD_KEY']);
+
+    const alertErrors = report.diagnostics.filter(({ code }) => code.startsWith('Monitor/Alert'));
+    expect(alertErrors.map(({ code }) => code)).toEqual(['Monitor/AlertSecretMissing']);
+    expect(alertErrors[0]?.message).toContain('PD_KEY');
+    expect(alertErrors[0]?.message).toContain('oncall');
+    expect(report.isFailing).toBe(true);
+    expect(JSON.stringify(report)).not.toContain(routingKey);
+    expect(
+      report.deliveries?.find(({ kind }) => kind === AlertChannelKind.pagerduty)?.failureCause,
+    ).toBe('secretMissing');
+  });
+
+  it('m17-alerts-acceptance-4: a run with nothing to report for any channel is not failing and raises no alert diagnostic', async () => {
+    const fixture = await startFixture([{ status: 200 }], []);
+    const directory = writeDirectory(fixture);
+
+    const report = await runOnce(directory, fixture, new RecordingMailTransport());
+
+    expect(report.isFailing).toBe(false);
+    expect(report.diagnostics.some(({ code }) => code.startsWith('Monitor/Alert'))).toBe(false);
+    expect((report.deliveries ?? []).every(({ status }) => status !== DeliveryStatus.failed)).toBe(
+      true,
+    );
   });
 });
