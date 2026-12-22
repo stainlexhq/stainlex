@@ -78,7 +78,10 @@ export class CheckFileLoaderService {
     return {
       checks: expansion.checks,
       environments,
-      environmentNames: this.loadedCheckBuilderService.buildEnvironmentNames(environments),
+      environmentNames: this.loadedCheckBuilderService.buildEnvironmentNames(
+        environments,
+        settings,
+      ),
       settings,
       isSettingsInvalid: loadedSettings === null,
       diagnostics,
