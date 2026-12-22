@@ -255,8 +255,8 @@ These codes do not exist in Stainless. They are the complete set used anywhere i
 | `Monitor/HistoryUnreadable` | Warning | `monitor dashboard` or the quorum cannot read a history summary | [F48](f48-stainlex-monitor.md) |
 | `Monitor/DashboardUnwritable` | Warning | the dashboard cannot be written | [F48](f48-stainlex-monitor.md) |
 | `Monitor/AlertChannelUnknown` | Error | a check's `alerts:` names a channel `monitors/config.yml` lacks | [F48](f48-stainlex-monitor.md) |
-| `Monitor/AlertSecretMissing` | Error | a channel's `{{env.NAME}}` is unset | [F48](f48-stainlex-monitor.md) |
-| `Monitor/AlertDeliveryFailed` | Error | a channel did not accept a message after its retries | [F48](f48-stainlex-monitor.md) |
+| `Monitor/AlertSecretMissing` | Error | a channel's `{{env.NAME}}` secret is unset, so nothing was sent | [F48](f48-stainlex-monitor.md) |
+| `Monitor/AlertDeliveryFailed` | Error | a channel did not deliver a message for any reason but an unset secret; the delivery's reason says why | [F48](f48-stainlex-monitor.md) |
 | `Monitor/BundleChannelUnsupported` | Error | `monitor bundle` finds an email channel in a Workers bundle | [F48](f48-stainlex-monitor.md) |
 | `Monitor/HeartbeatFailed` | Warning | a heartbeat ping failed | [F48](f48-stainlex-monitor.md) |
 | `Monitor/QuorumUnavailable` | Warning | the quorum could not be read or claimed; the location alerts alone | [F48](f48-stainlex-monitor.md) |

@@ -33,7 +33,11 @@ const stepsPagePath = fileURLToPath(new URL('../../docs/agents/monitor-steps.md'
 const historyPagePath = fileURLToPath(
   new URL('../../docs/agents/monitor-history-alerts-conditions.md', import.meta.url),
 );
+const heartbeatGuidePath = fileURLToPath(
+  new URL('../../docs/cli/guides/monitor-heartbeat.md', import.meta.url),
+);
 const guide = readFileSync(guidePath, 'utf8');
+const heartbeatGuide = readFileSync(heartbeatGuidePath, 'utf8');
 const stepsPage = readFileSync(stepsPagePath, 'utf8');
 const historyPage = readFileSync(historyPagePath, 'utf8');
 const serverlessPage = readFileSync(serverlessPagePath, 'utf8');
@@ -138,6 +142,21 @@ describe('the monitor agent guide (F48, task 972)', () => {
     const pages = `${guide}${serverlessPage}${stepsPage}${historyPage}`;
     const unnamed = codes.filter((code) => !pages.includes(`\`${code}\``));
     expect(unnamed).toEqual([]);
+  });
+
+  it('names no heartbeat provider as a default', () => {
+    const providerHosts =
+      /betterstack|better stack|healthchecks|hc-ping|cronitor|uptimerobot|deadmansnitch|pingdom/iu;
+    const heartbeatSection = /## The heartbeat[\s\S]*?(?=\n## )/u.exec(historyPage)?.[0] ?? '';
+    const urls = [...heartbeatGuide.matchAll(/https?:\/\/\S+/gu)].map((match) => match[0]);
+
+    expect(heartbeatSection).not.toBe('');
+    expect(heartbeatSection).not.toMatch(providerHosts);
+    expect(heartbeatGuide).not.toMatch(providerHosts);
+    expect(urls).toEqual([]);
+    expect(heartbeatGuide).toContain('no default URL');
+    expect(heartbeatSection).toContain('no default URL');
+    expect(heartbeatGuide).toContain('{{env.HEARTBEAT_URL}}');
   });
 
   it('names every --target value', () => {

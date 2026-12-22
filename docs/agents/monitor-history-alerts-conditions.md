@@ -52,14 +52,44 @@ not defined raises `Monitor/AlertChannelUnknown`.
   base64.
 - A message that the provider asks to have again is retried twice, after its `Retry-After` or 30 s; over 60 s is not
   waited for. After one message on a channel ends retryable, the rest of that channel's messages this run are sent once.
-- Every message is in the report's `deliveries[]` (`channel`, `kind`, `event`, `checks`, `status` `sent`, `failed` or
-  `notSent`, `attempts`, `httpStatus`, redacted `reason`). A failed delivery exits `monitor run` with 1 and writes one
+- Every message is in the report's `deliveries[]` (`channel`, `kind`, `event`, `checks`, `status` `sent`, `failed`,
+  `notSent` or `deduplicated` (another location sent it), `attempts`, `httpStatus`, redacted `reason`). A failed delivery exits `monitor run` with 1 and writes one
   stderr line `error: delivery failed: channel <name>, kind <kind>, status failed, reason: <reason>`. `monitor serve`
   keeps 200 and counts them in `deliveriesFailed`. `--no-notify` sends nothing on any channel.
 
 The guide is [Send API monitor alerts](../cli/guides/monitor-alert-channels.md).
 
-<!-- TODO(1260 part 2): the heartbeat, `--dashboard` on every run, channels in `monitor bundle` and `monitor init`, the importer writing channels, and several locations with quorum. -->
+Every failed delivery is also an Error diagnostic: `Monitor/AlertSecretMissing` for an unset `{{env.NAME}}` secret,
+`Monitor/AlertDeliveryFailed` for every other failure. `monitor bundle` copies `config.yml`, and `monitor init` lists the
+`{{env.NAME}}` of every channel and of the heartbeat as secret slots, with no value. `monitor bundle --target
+cloudflare-workers` refuses an email channel (`Monitor/BundleChannelUnsupported`) and writes nothing. `monitor import
+runscope` writes webhook and PagerDuty channels into a new `config.yml` (an existing one is never changed; the report
+prints a block to add) with secrets read from `{{env.RUNSCOPE_...}}`; it writes no email channel, because Runscope holds
+no sender, and reports the recipients as a manual item. A channel no written check routes to is skipped.
+
+## The heartbeat
+
+`monitors/config.yml` may set `heartbeat: { url: "{{env.NAME}}", failUrl: "{{env.NAME}}" }` (`url` required, `failUrl`
+optional, each exactly one reference). After every finished run stainlex sends one `GET` (no body, 10 s, one retry on a
+network error or `5xx`, `2xx` is a ping) to `url`, or to `failUrl` when the monitor is impaired: a failed delivery, a
+`Monitor/*` Error or `Monitor/HistoryUnwritable`. A failing check is not an impairment. Without `failUrl` an impaired run
+pings nothing. A failed ping is the Warning `Monitor/HeartbeatFailed` plus one stderr line, and never changes the exit
+code. `run`, each `daemon` pass (a quiet one too), `serve`'s `POST /run` and the serverless runners ping. The URL is yours:
+create the check at a heartbeat service you choose, with a period equal to the runner's interval and a grace of about two.
+stainlex names no service and has no default URL. The guide is
+[Watch the monitor with a heartbeat](../cli/guides/monitor-heartbeat.md).
+
+## Several locations and the quorum
+
+Give each runner `--location <id>` and the same `--history` store. `config.yml` `quorum: { minFailingLocations: n }` (1 to
+19, default 1 = each location alerts alone) makes a location, after its run, read every location's summary, count the
+fresh results (younger than twice the larger of the check's and the runner's interval), and decide per check: failing at
+`n` failed, passing below `n` with one passed, else unknown (nothing done). A change is sent by the one location that
+creates the next claim `history/claims/<check>/<seq>.json` create-only; the others record the delivery `deduplicated`.
+It fails open: a store fault, an unreadable summary, a failed claim write, no `--history` or no answer in 10 s makes the
+location alert alone and raises `Monitor/QuorumUnavailable` (Warning). A Worker's R2 binding cannot create a claim, so that
+location alerts alone. The dashboard's check page has "Incidents across locations". The guide is
+[Run checks from several locations](../cli/guides/monitor-locations.md).
 
 ## History and the dashboard
 
@@ -69,7 +99,11 @@ or `gs://<bucket>[/<prefix>]` (on Workers an R2 binding or D1). Any other value 
 names where the run ran, and each location keeps its own summary. A run writes a redacted record, a detail for each
 failed check, and the location's summary. History fails open: `Monitor/HistoryUnwritable`, `Monitor/HistoryConflict`
 and `Monitor/HistoryUnreadable` are Warnings and never fail a run or hold back an alert. `monitors/config.yml` may set
-`history: { keepDays: 1..400, failureDetailKept: 0..1000 }`.
+`history: { keepDays: 1..400, failureDetailKept: 0..1000 }`. The first run of each UTC day at a location prunes that
+location's run records older than `keepDays - 1` days before today and failure details beyond the newest
+`failureDetailKept` per check; a failed prune is `Monitor/HistoryUnwritable`. `--dashboard <prefix>` (or
+`STAINLEX_MONITOR_DASHBOARD`) on `run`, `daemon` and `serve` rewrites the dashboard after each run; without a history it
+exits 2.
 
 ```sh
 stainlex monitor dashboard --history ./history --out ./site
@@ -98,8 +132,8 @@ Errors fail the run (exit 1); warnings are reported and the run goes on.
 | `Monitor/HistoryUnreadable` | Warning | `monitor dashboard` or the quorum could not read a history summary. Check the store and its location. |
 | `Monitor/DashboardUnwritable` | Warning | The dashboard could not be written. Make its output directory writable. |
 | `Monitor/AlertChannelUnknown` | Error | A check's `alerts:` names a channel that `monitors/config.yml` does not define. Define the channel there, or fix the name. |
-| `Monitor/AlertSecretMissing` | Error | A channel's `{{env.NAME}}` is unset. Export it, or add the CI secret. |
-| `Monitor/AlertDeliveryFailed` | Error | A channel did not accept a message after its retries. Check the channel's address and secret, and the network. |
+| `Monitor/AlertSecretMissing` | Error | A channel's `{{env.NAME}}` secret is unset, so nothing was sent. Export it, or add the CI secret. |
+| `Monitor/AlertDeliveryFailed` | Error | A channel did not deliver a message, for any reason but an unset secret; the delivery's reason says why. Check the channel's address and secret, and the network. |
 | `Monitor/BundleChannelUnsupported` | Error | `monitor bundle` found an email channel in a Workers bundle. Use another channel type for that bundle. |
 | `Monitor/HeartbeatFailed` | Warning | A heartbeat ping failed. The run goes on. Check the heartbeat URL and the network. |
 | `Monitor/QuorumUnavailable` | Warning | The quorum could not be read or claimed, so the location alerts alone. Check the history store. |

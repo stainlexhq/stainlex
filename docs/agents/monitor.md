@@ -333,7 +333,7 @@ One long-running process runs each check at its fire time, until the first SIGIN
 Missed runs are reported by the next run that happens. If the scheduler stops for good, nothing runs and **nothing is
 sent**: stainlex cannot alert on its own silence. GitHub, for one, disables scheduled workflows in a public repository
 after 60 days without repository activity. Watch for the schedule itself stopping (for example, by checking the
-workflow's last run date), and do not read silence as health. An external heartbeat is planned, not built.
+workflow's last run date), and do not read silence as health. Set a `heartbeat` in `monitors/config.yml` so a service you choose alerts when the pings stop ([the heartbeat](monitor-history-alerts-conditions.md#the-heartbeat)).
 
 ## 8. Import from Runscope, and generate starter checks
 

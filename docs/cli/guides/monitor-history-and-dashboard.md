@@ -54,7 +54,15 @@ history/summary/<location>.json
 
 `<startedAt>` has its `:` written as `-`, so a key is a valid file name everywhere. The layout is the one in [M17 appendix §C.1 and §C.2](../../../wiki/07-implementation/phase-3/m17-monitor-gaps-design-appendix-v1.md).
 
-<!-- TODO(1260 part 2): retention. Run history prunes old days and failure details once the prune trigger of task 1214 is wired into a run; document `history.keepDays` and `history.failureDetailKept` pruning, and the optional bucket lifecycle rule, then. Until then a run only bounds the summary. -->
+## Retention
+
+History does not grow forever. The first run of each UTC day at a location prunes that location's old history, once a day, when the summary it read was last written on an earlier day or is missing. A summary that could not be reached says nothing about the day, so nothing is pruned then.
+
+- **Run records** of UTC days older than `history.keepDays` are deleted: the oldest day kept is `keepDays - 1` days before today, today included, the same days the summary keeps. The default is 30; the range is 1 to 400.
+- **Failure details** beyond the newest `history.failureDetailKept` per check are deleted. The default is 100; 0 keeps none, and the range is 0 to 1000.
+- The **summary** is never deleted, and a location prunes only its own keys.
+
+A prune that fails raises `Monitor/HistoryUnwritable` as a Warning and the run goes on. Pruning works on every store, a folder and D1 included, so you need no bucket rule. A bucket lifecycle rule that expires old objects is an optional extra of your own, not something stainlex relies on or sets: if you add one, keep it longer than `keepDays` so the dashboard never reads a record it expects.
 
 ## Locations
 
@@ -64,7 +72,7 @@ Each location keeps its own summary, so two locations that share one history sto
 
 The report and the Slack card name the location when it is not `default`.
 
-<!-- TODO(1260 part 2): several locations, quorum and alert claims: how several locations share one store and alert once. Do not write it before tasks 1251 and 1252 merge. -->
+Several locations share one store and can alert once, through a quorum. That is a guide of its own: [Run checks from several locations and alert once](monitor-locations.md).
 
 ## Settings in `config.yml`
 
@@ -108,7 +116,17 @@ How the figures are counted:
 
 An empty history writes an index that says no runs are recorded; that is not an error. A summary that cannot be read is shown as unavailable with a `Monitor/HistoryUnreadable` warning, and the other locations still show. A page that cannot be written raises `Monitor/DashboardUnwritable` and the command exits 1. The command's [reference page](../commands/monitor-dashboard.md) lists the exit codes.
 
-<!-- TODO(1260 part 2): `--dashboard <prefix>` on `monitor run`, `daemon` and `serve`: rewrite the site after every run, and its cost at several locations (design 2 §9.3). -->
+## Rewrite the dashboard after every run
+
+`monitor run`, `monitor daemon` and `monitor serve` can rewrite the site themselves, from the history they just wrote:
+
+```sh
+stainlex monitor run --history ./history --dashboard ./site
+```
+
+`--dashboard <prefix>` (or `STAINLEX_MONITOR_DASHBOARD`; the flag wins) is a folder or a store prefix; on AWS Lambda, Cloudflare Workers and Cloud Run the variable is how the runner is told. Add `--no-excerpts` to leave response excerpts out. A dashboard is built from the history, so `--dashboard` without a history (`--history` or `STAINLEX_MONITOR_HISTORY`) is a usage error that exits 2 before anything runs: `A dashboard is built from the run history: give --history (or STAINLEX_MONITOR_HISTORY) with --dashboard (or STAINLEX_MONITOR_DASHBOARD).`
+
+The rewrite happens after the history is written and never changes the run: a page that cannot be written is the Warning `Monitor/DashboardUnwritable`, not a failure. It reads the summaries again on every run and writes every page, so at a scale of 100 checks on one-minute schedules and several locations it is a lot of reads and writes per run. Use it from one location, or on a less frequent schedule, and run `monitor dashboard` on a timer for the rest (M17 design 2 §9.3).
 
 ### Publishing the site
 

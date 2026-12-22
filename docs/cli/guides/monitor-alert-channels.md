@@ -97,7 +97,7 @@ Each channel also has a breaker for the run. Once one message on a channel ends 
 
 ## See every failed delivery
 
-Each message is recorded as a delivery in the run report (`deliveries[]`): the channel, its kind, the event, the checks it was about, a status (`sent`, `failed` or `notSent`), the attempts, the HTTP status and a redacted reason. The HTML report shows them, they go into the run history, and the check page of the dashboard lists the newest alerts sent.
+Each message is recorded as a delivery in the run report (`deliveries[]`): the channel, its kind, the event, the checks it was about, a status (`sent`, `failed`, `notSent` or `deduplicated`, which means another location sent it under a [quorum](monitor-locations.md)), the attempts, the HTTP status and a redacted reason. The HTML report shows them, they go into the run history, and the check page of the dashboard lists the newest alerts sent.
 
 A failed delivery also writes one line to stderr, whatever `--format` is, so it reaches Cloud Logging and Lambda logs:
 
@@ -115,7 +115,21 @@ A reason names a missing variable, never its value.
 
 `--no-notify` sends nothing on any channel. Exit codes are in the [`monitor run` reference](../commands/monitor-run.md).
 
-<!-- TODO(1260 part 2): the heartbeat (`heartbeat:` in config.yml and its fail ping on a failed delivery), channels in `monitor bundle` and `monitor init` (Monitor/BundleChannelUnsupported for email on Workers), and the Runscope importer writing channels. -->
+## Failed deliveries raise a diagnostic
+
+Every failed delivery is also an Error diagnostic, so it fails `monitor run` with exit 1. `Monitor/AlertSecretMissing` is raised only when a channel's `{{env.NAME}}` secret names a variable that is not set, so nothing was sent. `Monitor/AlertDeliveryFailed` is raised for every other failed delivery, and its reason says why. A message sent on purpose to nobody (`--no-notify`, or nothing to report) is `notSent`, not a failure.
+
+## Channels in bundles and deploy files
+
+`monitor bundle` copies `config.yml` into the bundle with the check files, and `monitor init` lists every `{{env.NAME}}` of its channels, and of the [heartbeat](monitor-heartbeat.md), among the secret slots of the deploy files, with no value: a masked parameter in the Lambda template, for one, and a `secrets.NAME` reference in a GitHub workflow. Set each in the platform's own way.
+
+Cloudflare Workers has no raw TCP, so it cannot send SMTP. `monitor bundle --target cloudflare-workers` refuses a `config.yml` that holds an email channel with `Monitor/BundleChannelUnsupported`, names the channel, and writes nothing. Use a Slack, PagerDuty or webhook channel for that bundle, or bundle for `aws-lambda`.
+
+## Channels from a Runscope import
+
+`monitor import runscope` turns a bucket's notification settings into channels. A webhook becomes a webhook channel, with its URL and a signing secret read from `{{env.RUNSCOPE_...}}` variables you set, and a PagerDuty integration becomes a PagerDuty channel with its routing key read from a variable. The first Slack integration stays the check's own `slack:` route. The channels go into a new `monitors/config.yml`; when one exists it is never changed, and the report prints the block to add under "Add to config.yml". The checks that run in the environment list the channels in `alerts:`, and a channel no written check uses is left out. See [`monitor import runscope`](../commands/monitor-import-runscope.md).
+
+Runscope holds no sender address, so no email channel is written. The recipients are a manual item in the report: add an email channel to `config.yml` by hand with your own SMTP URL as `{{env.NAME}}`, your sender as `from`, and those recipients, then list it in `alerts:`. The shapes of Runscope's webhook, PagerDuty and email fields are UNCONFIRMED until a real export is checked.
 
 ## See also
 

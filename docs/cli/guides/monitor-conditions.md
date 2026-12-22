@@ -84,4 +84,6 @@ Rebuild the step by hand and delete its marker. Deleting a marker is how you say
 - [Send monitor alerts to Slack, email, PagerDuty and webhooks](monitor-alert-channels.md)
 - [Reusing steps with `use`](../../agents/monitor-steps.md)
 
-<!-- TODO(1260 part 2): the importer writing alert channels into config.yml, and the `regions` / `remote_agents` markers that point at the several-locations guide. -->
+## Locations and alert channels
+
+The importer reports an environment's `regions` and `remote_agents` as manual items and converts neither: a check runs from one location, where it is run. To run from several places, run the checks from several runners and give each a location, as in [Run checks from several locations and alert once](monitor-locations.md). A remote agent's equivalent is the stainlex daemon run in the same network. The importer also writes alert channels into `config.yml`; see [Send API monitor alerts](monitor-alert-channels.md#channels-from-a-runscope-import).

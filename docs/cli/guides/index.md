@@ -27,6 +27,8 @@ The example checks are in [`monitors/`](monitors/), and the script-free set for 
 |---|---|
 | [Keep API monitor run history and write a dashboard](monitor-history-and-dashboard.md) | where the history is kept (a folder, S3, Cloud Storage, R2 or D1), what it holds, and the static dashboard with uptime, latency and failures |
 | [Send API monitor alerts to Slack, email, PagerDuty and webhooks](monitor-alert-channels.md) | named channels in `monitors/config.yml`, what each sends, retries, failed deliveries and exit codes |
+| [Watch the API monitor itself with a heartbeat](monitor-heartbeat.md) | pairing a ping URL with a service you choose, `url` and `failUrl`, and what counts as the monitor being impaired |
+| [Run API monitor checks from several locations and alert once](monitor-locations.md) | one location per runner, one shared history, a quorum of failing locations, claims, and failing open |
 | [Skip API monitor steps with conditions](monitor-conditions.md) | condition blocks, what a false one skips, and the markers the Runscope importer leaves |
 
 ## Postman

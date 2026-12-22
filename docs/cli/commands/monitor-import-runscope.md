@@ -128,6 +128,19 @@ It exits 2 and writes nothing.
 | 2 | Invalid usage: no files and no `--bucket`, or a missing token. |
 | 3 | An internal fault in stainlex. |
 
+## Alert channels
+
+The import turns an environment's notification settings into alert channels in `monitors/config.yml`:
+
+- A webhook becomes a signed webhook channel and a PagerDuty integration a PagerDuty channel. Each secret is a `{{env.RUNSCOPE_<ENVIRONMENT>_...}}` reference; the URL and routing key are never copied. The report names the variables to set.
+- The first Slack integration stays the check's `slack:` route, as before.
+- Email recipients are never turned into a channel: Runscope holds no sender address, so they are a `manual` item, and you add the email channel by hand with your own SMTP URL as `{{env.NAME}}`.
+- A channel is written only when a written check runs in its environment, and that check lists it in `alerts:`. An unused channel is reported and left out.
+- When `monitors/config.yml` exists it is never overwritten: the report has an "Add to config.yml" block to paste under `channels:`. Two environments of one name that define a channel differently keep the first, and the report says so.
+- `regions` and `remote_agents` are `manual` items, as a check runs from one location.
+
+The field shapes of Runscope's emails, webhooks and PagerDuty integrations are UNCONFIRMED until a real export is checked. See [Send API monitor alerts](../guides/monitor-alert-channels.md#channels-from-a-runscope-import).
+
 ## JSON output
 
 `--format json` prints the write outcome `{plannedPaths, writtenPaths, diagnostics, isFailing}`, plus `reportText` and `fidelity`, a list of `{test, steps, unchanged, withChanges, manual}`. Paths carry the `--out` prefix as you gave it. There is no published schema.
@@ -139,4 +152,4 @@ It exits 2 and writes nothing.
 - [What each Runscope field becomes](../../../wiki/04-migration/runscope-mapping.md)
 - [Skip API monitor steps with conditions](../guides/monitor-conditions.md)
 - [`monitor run`](monitor-run.md), [`monitor init`](monitor-init.md)
-<!-- TODO(1260 part 2): the importer writing alert channels into config.yml (task 1244). -->
+
