@@ -7,10 +7,12 @@ import { type IToolchain, ToolchainKind } from '@stainlex/writer-kit';
 import { denoLambdaPlatform } from '../constants/deno-setup.constant.js';
 import {
   bundleRefusedWarningCodes,
+  bundledCheckDirectory,
   bundleRuntimeFileName,
   bundleTargetLayouts,
   linuxX64ElfHeader,
 } from '../constants/monitor-bundle.constant.js';
+import { settingsFileName } from '../constants/monitor-settings.constant.js';
 import { BundleApiModelNeed } from '../enums/bundle-api-model-need.enum.js';
 import type { MonitorBundleTarget } from '../enums/monitor-bundle-target.enum.js';
 import type { ICheckFileLoad } from '../interfaces/i-check-file-load.js';
@@ -97,6 +99,26 @@ export class MonitorBundleRefusalService {
           ),
       ),
     );
+  }
+
+  /**
+   * @param target - the runner.
+   * @param load - the loaded checks and `config.yml`.
+   * @returns one `Monitor/BundleChannelUnsupported` per email channel when the target has no raw TCP to send SMTP
+   *   (Workers), as it refuses scripts; otherwise none.
+   */
+  findChannelRefusals(target: MonitorBundleTarget, load: ICheckFileLoad): IDiagnostic[] {
+    if (bundleTargetLayouts[target].isEmailSupported) {
+      return [];
+    }
+    return Object.entries(load.settings.channels ?? {})
+      .filter(([, channel]) => channel.email !== undefined)
+      .map(([name]) =>
+        this.toError(
+          'Monitor/BundleChannelUnsupported',
+          `${bundledCheckDirectory}/${settingsFileName}: channel "${name}" is an email channel, which ${target} cannot send: it has no raw TCP for SMTP. Use a Slack, PagerDuty or webhook channel for this bundle, or bundle for aws-lambda.`,
+        ),
+      );
   }
 
   /**
