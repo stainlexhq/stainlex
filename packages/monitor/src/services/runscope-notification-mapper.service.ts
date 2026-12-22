@@ -240,9 +240,8 @@ export class RunscopeNotificationMapperService {
    * Maps the webhooks and PagerDuty integrations of one environment to channels, and reports its email recipients.
    *
    * @param ownerOf - the environment that supplies a field: the test environment when it sets it, else the shared one.
-   * @returns the channels by name, or `null` when there is none, with one `withChanges` item per channel (a `manual` item
-   *   for the recipients). A check
-   *   running in the environment lists the names in `alerts:`.
+   * @returns the channels by name, or `null` when there is none, with one `withChanges` item per channel (a
+   *   `manual` item for the recipients). A check running in the environment lists the names in `alerts:`.
    */
   mapChannels(
     ownerOf: (field: keyof IRunscopeEnvironment) => IRunscopeEnvironmentSource,
@@ -298,8 +297,8 @@ export class RunscopeNotificationMapperService {
       const url = this.toVariableName(source.environment, 'webhook url', index);
       const secret = this.toVariableName(source.environment, 'webhook secret', index);
       channels[name] = { webhook: { url: `{{env.${url}}}`, secret: `{{env.${secret}}}` } };
-      const reason = `The webhook URL (shape:environment.webhooks is UNCONFIRMED) becomes the webhook channel "${name}": the URL is never copied, and the payload differs from Runscope's (a Standard Webhooks signed JSON event, sent when a check changes to failing and when it recovers).`;
-      const action = `Set ${url} to the webhook URL and ${secret} to a signing secret you choose; the receiver verifies the signature with it. ${runscopeConfirmNameAction}`;
+      const reason = `The webhook URL (shape:environment.webhooks is UNCONFIRMED) becomes the webhook channel "${name}", written only when a written check runs in this environment (else it is reported as not written): the URL is never copied, and the payload differs from Runscope's (a Standard Webhooks signed JSON event, sent when a check changes to failing and when it recovers).`;
+      const action = `If the channel is written, set ${url} to the webhook URL and ${secret} to a signing secret you choose; the receiver verifies the signature with it. ${runscopeConfirmNameAction}`;
       items.push(
         this.itemBuilder.withChanges(
           this.itemBuilder.child(source.site, 'webhooks', index),
@@ -326,8 +325,8 @@ export class RunscopeNotificationMapperService {
       const key = this.toVariableName(source.environment, 'pagerduty routing key', ordinal);
       ordinal += 1;
       channels[name] = { pagerduty: { routingKey: `{{env.${key}}}` } };
-      const reason = `The PagerDuty integration (integration.type:pagerduty and its fields are UNCONFIRMED, G7) becomes the PagerDuty channel "${name}", reading its routing key from {{env.${key}}}; no key is copied. An incident opens when a check changes to failing and resolves when it recovers.`;
-      const action = `Set ${key} to the Events API v2 integration's routing key. ${runscopeConfirmNameAction}`;
+      const reason = `The PagerDuty integration (integration.type:pagerduty and its fields are UNCONFIRMED, G7) becomes the PagerDuty channel "${name}", written only when a written check runs in this environment (else it is reported as not written), reading its routing key from {{env.${key}}}; no key is copied. An incident opens when a check changes to failing and resolves when it recovers.`;
+      const action = `If the channel is written, set ${key} to the Events API v2 integration's routing key. ${runscopeConfirmNameAction}`;
       items.push(
         this.itemBuilder.withChanges(
           this.itemBuilder.child(source.site, 'integrations', index),

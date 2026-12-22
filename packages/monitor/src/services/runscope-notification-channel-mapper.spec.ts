@@ -34,7 +34,7 @@ describe('RunscopeNotificationMapperService alert channels (M17 task 1244, appen
           recipients: [
             { email: 'ops@example.com' },
             { email: 'ops@example.com' },
-            { name: 'no address' },
+            {},
             { email: 'dev@example.com' },
           ],
         },
