@@ -188,6 +188,9 @@ describe('the AWS SAM template', () => {
       'STAINLEX_MONITOR_HISTORY',
     );
     expect(JSON.stringify(template)).not.toContain('HISTORY');
+    expect(text).toContain('# STAINLEX_MONITOR_S3_ENDPOINT: https://REPLACE-WITH-THE-STORE-ENDPOINT');
+    expect(text).toContain('# STAINLEX_MONITOR_S3_ACCESS_KEY_ID: REPLACE-WITH-THE-STORE-ACCESS-KEY-ID');
+    expect(JSON.stringify(template)).not.toContain('S3_ENDPOINT');
   });
 
   it('tells the user to delete the layer block, and says Lambda holds no lease', () => {
