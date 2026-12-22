@@ -98,7 +98,7 @@ export class WebhookAlertChannel implements IAlertChannel {
     if (check === undefined || check.status === MonitorCheckStatus.passed) {
       return false;
     }
-    const previous = scope.previousChecks.find((entry) => entry.name === check.name);
+    const previous = scope.previous.checks.find((entry) => entry.name === check.name);
     return (previous?.consecutiveFailures ?? 0) === 0;
   }
 

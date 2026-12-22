@@ -46,7 +46,6 @@ function scopeTo(smtpUrl: string): IAlertScope {
       diagnostics: [],
     },
     transitions: [],
-    previousChecks: [],
     previous: { schemaVersion: 1, checks: [] },
     checkNames: ['orders'],
     notifyModes: [MonitorNotifyMode.failures],

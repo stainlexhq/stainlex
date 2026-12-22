@@ -69,7 +69,7 @@ HTTP/1.1 404 Not Found
 $ curl -s -i -X POST http://127.0.0.1:4602/run
 HTTP/1.1 200 OK
 Content-Type: application/json
-{"checks":1,"failed":0,"messagesSent":0,"isLeaseHeld":false}
+{"checks":1,"failed":0,"messagesSent":0,"deliveriesFailed":0,"isLeaseHeld":false}
 ```
 
 Pass a port that does not exist:
@@ -90,7 +90,7 @@ error: option '--port <n>' argument '99999' is invalid. Expected a whole number 
 
 ## JSON output
 
-`POST /run` answers `{"checks":N,"failed":N,"messagesSent":N,"isLeaseHeld":bool}`. There is no published schema.
+`POST /run` answers `{"checks":N,"failed":N,"messagesSent":N,"deliveriesFailed":N,"isLeaseHeld":bool}`. `deliveriesFailed` counts the alert messages, of every channel kind, that were not delivered. The status stays 200 when it is above 0, and each failed delivery writes one line to stderr. There is no published schema.
 
 ## See also
 

@@ -77,7 +77,7 @@ $ stainlex --format jsonl monitor daemon
 | 3 | An internal fault in stainlex. |
 | 130, 143 | Stopped by SIGINT or SIGTERM. This is how a normal run ends. |
 
-The daemon never exits 0 or 1 by itself.
+The daemon never exits 0 or 1 by itself. Each failed alert delivery writes one line to stderr (`error: delivery failed: channel <name>, kind <kind>, status failed, reason: <reason>`), whatever `--format` is.
 
 ## JSON output
 

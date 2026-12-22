@@ -6,6 +6,8 @@ import { AlertEventKind } from '../enums/alert-event-kind.enum.js';
 import { DeliveryStatus } from '../enums/delivery-status.enum.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { MonitorNotificationStatus } from '../enums/monitor-notification-status.enum.js';
+import type { IAlertEvent } from '../interfaces/i-alert-event.js';
+import type { IDeliveryOutcome } from '../interfaces/i-delivery-outcome.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import type { IMonitorRunRequest } from '../interfaces/i-monitor-run-request.js';
 import type { IRunCompletionScope } from '../interfaces/i-run-completion-scope.js';
@@ -447,5 +449,52 @@ describe('NotificationService as the alert fan-out (F48 M17, task 1204)', () => 
       },
     ]);
     expect(slack.listRecordedRequests()).toEqual([]);
+  });
+});
+
+describe('NotificationService when a channel throws (F48 M17, task 1223)', () => {
+  const settings = `channels:
+  broken: { slack: { webhook: "{{env.HOOK_BROKEN}}" } }
+  team: { slack: { webhook: "{{env.HOOK_TEAM}}" } }
+`;
+
+  it('records a failed delivery and still sends the other channels', async () => {
+    const slack = await startSlack({ '/hooks/team': [{ status: 200 }] });
+    const clock = new FakeClock();
+    const httpRequester = new LoopbackOnlyHttpRequester(new NodeHttpRequester(clock));
+    const slackNotifier = new WebhookSlackNotifier(httpRequester);
+    const service = new NotificationService((name, config) => {
+      const channel = createAlertChannel(name, config, { slackNotifier, httpRequester, clock });
+      if (channel === null || name !== 'broken') {
+        return channel;
+      }
+      return {
+        kind: channel.kind,
+        destination: channel.destination,
+        planEvents: (alertScope): IAlertEvent[] => channel.planEvents(alertScope),
+        deliver: (): Promise<IDeliveryOutcome> =>
+          Promise.reject(new Error('boom with https://secret.example.test/token')),
+      };
+    }, new FakeTimer(clock));
+    const { deliveries } = await deliverRun(
+      service,
+      {
+        'config.yml': settings,
+        'a.monitor.yml': checkText('a', 'alerts: [broken, team]\n'),
+      },
+      { HOOK_BROKEN: `${slack.origin}/hooks/broken`, HOOK_TEAM: `${slack.origin}/hooks/team` },
+    );
+    expect(
+      deliveries.map(({ channel, status, attempts, reason }) => [
+        channel,
+        status,
+        attempts,
+        reason,
+      ]),
+    ).toEqual([
+      ['broken', DeliveryStatus.failed, 1, 'Slack delivery threw: Error'],
+      ['team', DeliveryStatus.sent, 1, null],
+    ]);
+    expect(slack.listRecordedRequests().map(({ path }) => path)).toEqual(['/hooks/team']);
   });
 });

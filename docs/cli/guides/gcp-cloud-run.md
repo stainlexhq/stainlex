@@ -343,12 +343,12 @@ Before the deploy, the same image was run locally with Docker, as Cloud Run runs
 HTTP/1.1 200 OK
 Content-Type: application/json
 
-{"checks":3,"failed":1,"messagesSent":0,"isLeaseHeld":false}
+{"checks":3,"failed":1,"messagesSent":0,"deliveriesFailed":0,"isLeaseHeld":false}
 ```
 
 - **200, not 500.** The status says whether the run completed. `"failed":1` says one check failed. So the Scheduler job stays green while your API is failing: Slack is where the failure shows.
-- **`messagesSent`.** The Slack messages delivered. It was 0 because that test had no webhook. With `SLACK_WEBHOOK_URL` set, the message carries the same fields as the one in the [Cloudflare Workers guide](cloudflare-workers.md#step-8-what-a-failed-check-looks-like); on Cloud Run, its Runner field names Google Cloud Run and its report path is `gs://my-project-stainlex-monitor/reports/<time>.html`.
-- **Nothing on stdout.** The container printed nothing for the failed check, so Cloud Logging shows only the 200 request. If the Slack post itself fails, the count in the response body is the only trace, and Cloud Scheduler does not log the body.
+- **`messagesSent`.** The Slack messages delivered. `deliveriesFailed` counts the alert messages of every channel kind that were not delivered. It was 0 because that test had no webhook. With `SLACK_WEBHOOK_URL` set, the message carries the same fields as the one in the [Cloudflare Workers guide](cloudflare-workers.md#step-8-what-a-failed-check-looks-like); on Cloud Run, its Runner field names Google Cloud Run and its report path is `gs://my-project-stainlex-monitor/reports/<time>.html`.
+- **Nothing on stdout.** The container printed nothing for the failed check, so Cloud Logging shows only the 200 request. If an alert message is not delivered, `deliveriesFailed` in the response body counts it (Cloud Scheduler does not log the body) and the container writes one line per failure to stderr, which Cloud Logging keeps.
 
 ## Limits and cost of Cloud Run API monitoring
 

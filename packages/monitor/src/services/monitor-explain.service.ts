@@ -6,6 +6,7 @@ import {
 } from '../constants/environment-variable-missing.constant.js';
 import { matchesSchemaDescription } from '../constants/monitor-defaults.constant.js';
 import { AssertionSource } from '../enums/assertion-source.enum.js';
+import { DeliveryStatus } from '../enums/delivery-status.enum.js';
 import { FailureClass } from '../enums/failure-class.enum.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { MonitorFailureKind } from '../enums/monitor-failure-kind.enum.js';
@@ -45,7 +46,7 @@ export class MonitorExplainService {
    * A report whose checks all passed explains nothing.
    *
    * @param report - a `--format json` run report.
-   * @returns one explanation per check that did not pass, in the report's order.
+   * @returns one explanation per check that did not pass, in the report's order, and the deliveries that failed.
    */
   explain(report: IMonitorRunReport): IMonitorExplanation {
     return {
@@ -56,6 +57,9 @@ export class MonitorExplainService {
             ? this.explainSkipped(check, report.diagnostics)
             : this.explainFailed(check),
         ),
+      failedDeliveries: (report.deliveries ?? []).filter(
+        ({ status }) => status === DeliveryStatus.failed,
+      ),
     };
   }
 

@@ -1,3 +1,5 @@
+import { DomainException } from '@stainlex/diagnostics';
+
 import { alertPostSpacingMs, alertProviderNames } from '../constants/alert-delivery.constant.js';
 import { notSentReasons } from '../constants/monitor-run-links.constant.js';
 import {
@@ -103,7 +105,6 @@ export class NotificationService {
       const alertScope: IAlertScope = {
         report: draft,
         transitions: transitions.filter(({ checkName }) => route.checkNames.includes(checkName)),
-        previousChecks: scope.previous.checks,
         checkNames: route.checkNames,
         notifyModes: route.notifyModes,
         links: scope.links,
@@ -198,9 +199,49 @@ export class NotificationService {
         await this.timer.wait(alertPostSpacingMs[channel.kind], context.signal);
       }
       context.sentTo.add(destination);
-      deliveries.push(await this.deliverEvent(channel, route, event, context));
+      deliveries.push(await this.deliverGuarded(channel, route, event, context));
     }
     return deliveries;
+  }
+
+  /**
+   * Delivers one event, turning a channel that throws into a `failed` delivery so the run's other events and channels
+   * are still sent. A throw while the run is aborted is the interruption itself and is rethrown. The reason names the
+   * error's code or name, never its message, which a channel may have built from a secret.
+   */
+  private async deliverGuarded(
+    channel: IAlertChannel,
+    route: IAlertRoute,
+    event: IAlertEvent,
+    context: IAlertSendContext,
+  ): Promise<IDeliveryResult> {
+    try {
+      return await this.deliverEvent(channel, route, event, context);
+    } catch (error) {
+      if (context.signal.aborted) {
+        throw error;
+      }
+      let cause = 'Error';
+      if (error instanceof DomainException) {
+        cause = error.code;
+      } else if (error instanceof Error) {
+        cause = error.name;
+      }
+      context.stalledChannels.add(route.name);
+      return this.toDelivery(
+        route,
+        event,
+        {
+          isDelivered: false,
+          isAttempted: true,
+          isRetryable: false,
+          retryAfterMs: null,
+          httpStatus: null,
+          reason: `${alertProviderNames[channel.kind]} delivery threw: ${cause}`,
+        },
+        1,
+      );
+    }
   }
 
   /**

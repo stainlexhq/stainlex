@@ -5,12 +5,16 @@ import { join } from 'node:path';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { AlertChannelKind } from '../enums/alert-channel-kind.enum.js';
+import { AlertEventKind } from '../enums/alert-event-kind.enum.js';
 import { ComparisonOperator } from '../enums/comparison-operator.enum.js';
+import { DeliveryStatus } from '../enums/delivery-status.enum.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { MonitorFailureKind } from '../enums/monitor-failure-kind.enum.js';
 import { MonitorNotificationStatus } from '../enums/monitor-notification-status.enum.js';
 import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
 import type { ICheckTransition } from '../interfaces/i-check-transition.js';
+import type { IDeliveryResult } from '../interfaces/i-delivery-result.js';
 import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import type { ISlackRunLinks } from '../interfaces/i-slack-run-links.js';
@@ -392,5 +396,40 @@ describe('HtmlRunReportService with M17 run fields (F48, tasks 1203 and 1241)', 
       '<span class="ix">3</span><h3>pro feature</h3><span class="st muted">Skipped</span>',
     );
     expect(sentinels.scanTexts([html])).toEqual([]);
+  });
+});
+
+describe('HtmlRunReportService deliveries (F48 M17, task 1223)', () => {
+  const failedEmail: IDeliveryResult = {
+    channel: 'oncall',
+    kind: AlertChannelKind.email,
+    event: AlertEventKind.run,
+    checks: ['orders'],
+    status: DeliveryStatus.failed,
+    attempts: 3,
+    httpStatus: null,
+    reason: `the SMTP relay refused ${secret}`,
+    claimedBy: null,
+  };
+  const html = [
+    ...new HtmlRunReportService().render(
+      { ...fullReport, deliveries: [failedEmail] },
+      transitions,
+      links,
+    ),
+  ].join('');
+
+  it('lists every delivery with its status and redacted reason', () => {
+    expect(html).toContain('<h2 id="deliveries">Deliveries</h2>');
+    expect(html).toContain('<dt>Deliveries</dt><dd>0 sent, 1 failed</dd>');
+    expect(html).toContain('<td data-label="Kind">email</td>');
+    expect(html).toContain('<span class="st fail">Failed</span>');
+    expect(html).toContain('the SMTP relay refused {{env.API_KEY}}');
+    expect(sentinels.scanTexts([html])).toEqual([]);
+  });
+
+  it('shows no Deliveries section when the run made none', () => {
+    const plain = [...new HtmlRunReportService().render(fullReport, transitions, links)].join('');
+    expect(plain).not.toContain('id="deliveries"');
   });
 });

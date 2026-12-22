@@ -4,6 +4,8 @@ import { dirname, join, relative } from 'node:path';
 
 import { createStainlexCore, type IStainlexCore, stainlexVersion } from '@stainlex/core';
 import {
+  AlertChannelKind,
+  DeliveryStatus,
   type IMonitorRunReport,
   type IMonitorState,
   type ISlackWebhookBody,
@@ -729,6 +731,48 @@ describe('stainlex monitor with a missing --dir (release 0.1)', () => {
     expect(stdout).toBe('');
     expect(stderr).toBe(
       `error: No checks directory at ${missing}. Create it, or name another with --dir.\n`,
+    );
+  });
+});
+
+describe('stainlex monitor run with an undelivered email (M17 task 1223)', () => {
+  const channels = [
+    'channels:',
+    '  oncall:',
+    '    email: { smtp: "{{env.SMTP_URL}}", from: "monitor@example.test", to: ["team@example.test"] }',
+    '',
+  ].join('\n');
+
+  /** A passing check that mails after every run, to an SMTP relay that refuses the connection. */
+  async function runWithRefusedEmail(): Promise<IRunCliOutcome> {
+    const target = await startTarget();
+    vi.stubEnv('SMTP_URL', 'smtp://127.0.0.1:1');
+    const workspace = writeWorkspace({
+      'config.yml': channels,
+      'ok.monitor.yml': checkText('ok', `${target.origin}/ok`, [
+        'notify: every-run',
+        'alerts: [oncall]',
+      ]),
+    });
+    return runMonitor(workspace);
+  }
+
+  it('exits 1 when an email was not delivered', async () => {
+    const { exitCode, stdout } = await runWithRefusedEmail();
+    const report = JSON.parse(stdout) as IMonitorRunReport;
+    expect(report.checks[0]?.status).toBe(MonitorCheckStatus.passed);
+    expect(report.deliveries?.map(({ kind, status }) => [kind, status])).toEqual([
+      [AlertChannelKind.email, DeliveryStatus.failed],
+    ]);
+    expect(exitCode).toBe(ExitCode.failed);
+  });
+
+  it('writes one stderr line per failed delivery', async () => {
+    const { stderr } = await runWithRefusedEmail();
+    const lines = stderr.split('\n').filter((line) => line !== '');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(
+      /^error: delivery failed: channel oncall, kind email, status failed, reason: .+/,
     );
   });
 });

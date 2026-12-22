@@ -223,6 +223,7 @@ describe('stainlex monitor serve (F48, M16 task 1041)', () => {
       checks: 1,
       failed: 0,
       messagesSent: 0,
+      deliveriesFailed: 0,
       isLeaseHeld: false,
     });
     expect(target.listRecordedRequests()).toHaveLength(1);
@@ -448,6 +449,7 @@ describe('stainlex monitor serve, Cloud Run acceptance (F48, M16 task 1043)', ()
       checks: 1,
       failed: 1,
       messagesSent: 1,
+      deliveriesFailed: 0,
       isLeaseHeld: false,
     });
     expect(stateAfterFailure).toEqual([
@@ -465,6 +467,7 @@ describe('stainlex monitor serve, Cloud Run acceptance (F48, M16 task 1043)', ()
       checks: 1,
       failed: 0,
       messagesSent: 1,
+      deliveriesFailed: 0,
       isLeaseHeld: false,
     });
     expect(readStoredState(gcs).state.checks).toEqual([
@@ -603,6 +606,7 @@ describe('stainlex monitor serve, Cloud Run acceptance (F48, M16 task 1043)', ()
       checks: 2,
       failed: 0,
       messagesSent: 0,
+      deliveriesFailed: 0,
       isLeaseHeld: false,
     });
     expect(
