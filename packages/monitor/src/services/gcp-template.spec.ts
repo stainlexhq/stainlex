@@ -198,6 +198,17 @@ describe('the Cloud Run deploy files', () => {
     expect(scriptCode(script).join('\n')).not.toContain('HISTORY');
   });
 
+  it('offers the dashboard prefix commented out beside the history', () => {
+    const { service } = writeFiles();
+    expect(service).toContain(
+      '# - name: STAINLEX_MONITOR_DASHBOARD\n            #   value: gs://__STAINLEX_MONITOR_DEPLOY_BUCKET__/dashboard',
+    );
+    const names = (parseService(service).spec.template.spec.containers[0]?.env ?? []).map(
+      (variable) => variable.name,
+    );
+    expect(names).not.toContain('STAINLEX_MONITOR_DASHBOARD');
+  });
+
   it('never hard-codes a port, and marks unconfirmed fields', () => {
     const { service, script, dockerfile } = writeFiles();
     expect(service + script + dockerfile).not.toMatch(/\b(containerPort|--port|EXPOSE|PORT=)/u);

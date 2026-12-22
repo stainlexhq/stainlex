@@ -61,6 +61,10 @@ spec:
             #     secretKeyRef:
             #       name: REPLACE-WITH-THE-SECRET-MANAGER-SECRET
             #       key: latest
+            # Optional, and only with the history above: rewrite the dashboard site under this prefix after each run, as
+            # `--dashboard` does on the command line.
+            # - name: STAINLEX_MONITOR_DASHBOARD
+            #   value: gs://__STAINLEX_MONITOR_DEPLOY_BUCKET__/dashboard
             # __ENVIRONMENT_NAMES_BEGIN__
             - name: __ENVIRONMENT_NAME__
               valueFrom:

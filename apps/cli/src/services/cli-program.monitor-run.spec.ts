@@ -7,6 +7,7 @@ import {
   AlertChannelKind,
   DeliveryStatus,
   type IMonitorRunReport,
+  type IMonitorRunRequest,
   type IMonitorState,
   type ISlackWebhookBody,
   MonitorCheckStatus,
@@ -302,6 +303,12 @@ function ranNames(stdout: string): string[] {
   return (JSON.parse(stdout) as IMonitorRunReport).checks.map(({ name }) => name);
 }
 
+/** The request fields of a run that rebuilds no dashboard. */
+const noDashboard: Pick<IMonitorRunRequest, 'dashboard' | 'includesDashboardExcerpts'> = {
+  dashboard: null,
+  includesDashboardExcerpts: true,
+};
+
 describe('stainlex monitor run (F48, task 941)', () => {
   it('runs the valid checks and reports the invalid file', async () => {
     const target = await startTarget();
@@ -349,6 +356,7 @@ describe('stainlex monitor run (F48, task 941)', () => {
           statePath: workspace.statePath,
           location: 'default',
           history: null,
+          ...noDashboard,
           reportPath: null,
           overlapSkippedByName: new Map(),
           environmentName: null,

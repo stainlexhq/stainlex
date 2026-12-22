@@ -5,6 +5,8 @@ import type { EnvService } from '@stainlex/core';
 
 import {
   monitorDefaultCheckDirectory,
+  monitorDashboardHelp,
+  monitorNoExcerptsHelp,
   monitorDefaultStatePath,
   monitorHistoryHelp,
   monitorLocationHelp,
@@ -34,7 +36,7 @@ export class MonitorServeCommandService {
   ) {}
 
   /**
-   * Adds `serve` with `--dir`, `--state`, `--report-prefix`, `--port`, `--label`, `--location` and `--history`: answers `POST /run` by running
+   * Adds `serve` with `--dir`, `--state`, `--report-prefix`, `--port`, `--label`, `--location`, `--history` and `--dashboard`: answers `POST /run` by running
    * the due checks once, until the first SIGINT or SIGTERM.
    *
    * @param monitor - the `monitor` command.
@@ -63,8 +65,11 @@ export class MonitorServeCommandService {
       .option('--label <text>', 'the label the report and the Slack header carry')
       .option('--location <id>', monitorLocationHelp)
       .option('--history <dir|s3://bucket/prefix|gs://bucket/prefix>', monitorHistoryHelp)
+      .option('--dashboard <prefix>', monitorDashboardHelp)
+      .option('--no-excerpts', monitorNoExcerptsHelp)
       .action(async (options: IMonitorServeCommandOptions, command: Command) => {
         const globals = command.optsWithGlobals<ICliOptions>();
+        const history = inputs.resolveHistory(options.history);
         await new MonitorServeService(
           commandRun.stainlexCore.monitor,
           {
@@ -75,7 +80,9 @@ export class MonitorServeCommandService {
             runnerLabel: runnerLabels.gcpCloudRun,
             environmentName: this.envService.resolveMonitorEnvironmentName(),
             location: inputs.resolveLocation(options.location),
-            history: inputs.resolveHistory(options.history),
+            history,
+            dashboard: inputs.resolveDashboard(options.dashboard, history),
+            includesDashboardExcerpts: options.excerpts,
             label: options.label ?? null,
             buildSource: inputs.toBuildSource(globals),
           },

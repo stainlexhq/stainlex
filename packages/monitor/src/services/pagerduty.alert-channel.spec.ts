@@ -138,6 +138,8 @@ async function runOnce(
     overlapSkippedByName: new Map(),
     location: 'default',
     history: null,
+    dashboard: null,
+    includesDashboardExcerpts: true,
     environment,
     buildSource: {
       startDirectory: directory,

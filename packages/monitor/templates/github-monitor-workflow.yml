@@ -23,6 +23,9 @@ on:
 
 permissions:
   contents: read
+  # To keep the run history and the dashboard in your own S3 bucket (see the commented steps below), uncomment this
+  # so the job can ask GitHub for an OIDC token; no long-lived AWS key is stored.
+  # id-token: write
 
 concurrency:
   group: stainlex-monitor
@@ -50,8 +53,20 @@ jobs:
       # time. `monitor setup` installs both once, before the monitors run; delete this step if no check has a script.
       - name: Set up Deno for scripted checks
         run: __INSTALL_COMMAND__ monitor setup
+      # Optional: keep the run history and the dashboard site in an S3 bucket of yours. Uncomment this step (and
+      # `id-token: write` above), replace the role ARN and region with yours (the role's trust policy must allow this
+      # repository's OIDC subject), then add `--history` and `--dashboard` to the run line below. UNCONFIRMED, like the
+      # other action versions here.
+      # - uses: aws-actions/configure-aws-credentials@v4
+      #   with:
+      #     role-to-assume: REPLACE-WITH-THE-ROLE-ARN
+      #     aws-region: REPLACE-WITH-THE-REGION
       - name: Run the due monitors
         run: __INSTALL_COMMAND__ monitor run --due --runner-interval 5m --state .stainlex/monitor-state.json
+        # With the credentials step above, the run line becomes (every run rewrites the dashboard; use it for one
+        # location, or a less frequent schedule):
+        #   monitor run --due --runner-interval 5m --state .stainlex/monitor-state.json
+        #     --history s3://REPLACE-WITH-THE-BUCKET/history --dashboard s3://REPLACE-WITH-THE-BUCKET/dashboard
         # __ENVIRONMENT_BLOCK__
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()

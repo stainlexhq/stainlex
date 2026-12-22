@@ -192,6 +192,16 @@ export class EnvService {
   }
 
   /**
+   * Reads where a monitor run rewrites the dashboard site when `--dashboard` is not given
+   * (`STAINLEX_MONITOR_DASHBOARD`, M17 design §4.7): how Cloud Run's `monitor serve` is given it.
+   *
+   * @returns the variable's value, or `null` when it is unset or empty, so no dashboard is written.
+   */
+  resolveMonitorDashboard(): string | null {
+    return this.readSetVariable(runnerEnvironmentVariables.dashboard);
+  }
+
+  /**
    * Reads stainlex's own environment, for a front end whose inputs arrive there, such as the CI
    * action's `INPUT_*` variables (F40).
    *

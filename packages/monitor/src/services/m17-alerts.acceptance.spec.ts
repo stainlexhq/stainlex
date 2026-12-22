@@ -162,6 +162,8 @@ async function runOnce(
     overlapSkippedByName: new Map(),
     location: 'default',
     history: null,
+    dashboard: null,
+    includesDashboardExcerpts: true,
     environment: Object.fromEntries(
       Object.entries({
         HOOK_TEAM: `${fixture.origin}/hooks/team`,

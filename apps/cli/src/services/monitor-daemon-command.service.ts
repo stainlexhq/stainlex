@@ -2,6 +2,8 @@ import type { Command } from 'commander';
 
 import {
   monitorDefaultCheckDirectory,
+  monitorDashboardHelp,
+  monitorNoExcerptsHelp,
   monitorDefaultStatePath,
   monitorHistoryHelp,
   monitorLocationHelp,
@@ -26,7 +28,7 @@ export class MonitorDaemonCommandService {
   constructor(private readonly monitorRunReporterService: MonitorRunReporterService) {}
 
   /**
-   * Adds `daemon` with `--dir`, `--state`, `--environment`, `--label`, `--location` and `--history`: runs every check when it is due, until the
+   * Adds `daemon` with `--dir`, `--state`, `--environment`, `--label`, `--location`, `--history` and `--dashboard`: runs every check when it is due, until the
    * first SIGINT or SIGTERM.
    *
    * @param monitor - the `monitor` command.
@@ -47,15 +49,20 @@ export class MonitorDaemonCommandService {
       .option('--label <text>', 'the label the report and the Slack header carry')
       .option('--location <id>', monitorLocationHelp)
       .option('--history <dir|s3://bucket/prefix|gs://bucket/prefix>', monitorHistoryHelp)
+      .option('--dashboard <prefix>', monitorDashboardHelp)
+      .option('--no-excerpts', monitorNoExcerptsHelp)
       .action(async (options: IMonitorDaemonCommandOptions, command: Command) => {
         const globals = command.optsWithGlobals<ICliOptions>();
+        const history = inputs.resolveHistory(options.history);
         await commandRun.stainlexCore.monitor.daemon(
           {
             checkDirectory: options.dir,
             statePath: options.state,
             environmentName: options.environment ?? null,
             location: inputs.resolveLocation(options.location),
-            history: inputs.resolveHistory(options.history),
+            history,
+            dashboard: inputs.resolveDashboard(options.dashboard, history),
+            includesDashboardExcerpts: options.excerpts,
             label: options.label ?? null,
             runnerIntervalMs: null,
             runnerLabel: null,

@@ -143,6 +143,8 @@ async function runOnce(
     overlapSkippedByName: new Map(),
     location: 'default',
     history: null,
+    dashboard: null,
+    includesDashboardExcerpts: true,
     environment: {
       HOOK_TEAM: `${fixture.origin}/hooks/team`,
       HB_URL: `${fixture.origin}/hb/${sentinels.values[0]}`,

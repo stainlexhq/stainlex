@@ -469,6 +469,8 @@ describe('f48-acceptance-7', () => {
           statePath,
           location: 'default',
           history: null,
+          dashboard: null,
+          includesDashboardExcerpts: true,
           environmentName: null,
           label: null,
           runnerIntervalMs: null,

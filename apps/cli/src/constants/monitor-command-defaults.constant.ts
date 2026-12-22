@@ -26,6 +26,13 @@ export const monitorDefaultTokenVariable = 'RUNSCOPE_ACCESS_TOKEN';
 export const monitorLocationHelp =
   'where this run reports it ran, 1 to 32 lower-case letters, digits or hyphens (default: STAINLEX_MONITOR_LOCATION, else default)';
 
+/** The help of `--dashboard` on `monitor run`, `daemon` and `serve` (F48 M17, design §4.7). */
+export const monitorDashboardHelp =
+  'rewrite the dashboard site under this directory or store prefix after each run; it reads the run history, so it needs one (default: STAINLEX_MONITOR_DASHBOARD, else none)';
+
+/** The help of `--no-excerpts` on `monitor run`, `daemon` and `serve`, where it applies to `--dashboard` (F48 M17). */
+export const monitorNoExcerptsHelp = 'leave response excerpts out of the dashboard that --dashboard rebuilds';
+
 /** The help of `--history` on `monitor run`, `daemon` and `serve` (F48 M17, appendix §C.1). */
 export const monitorHistoryHelp =
   'where the run history is kept: a directory, s3://bucket[/prefix] or gs://bucket[/prefix] (default: STAINLEX_MONITOR_HISTORY, else none)';

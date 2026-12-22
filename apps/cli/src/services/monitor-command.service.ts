@@ -12,6 +12,7 @@ import {
 } from '@stainlex/monitor';
 import { requireRunHistoryLocation } from '@stainlex/monitor-runners';
 
+import { MonitorDashboardNeedsHistoryException } from '../exceptions/monitor-dashboard-needs-history.exception.js';
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
 import type { IMonitorCommandInputs } from '../interfaces/i-monitor-command-inputs.js';
@@ -86,17 +87,7 @@ export class MonitorCommandService {
     const monitor = program
       .command('monitor')
       .description('Run API checks against your SDK and its API.');
-    const inputs: IMonitorCommandInputs = {
-      toBuildSource: (globals) =>
-        MonitorCommandService.toBuildSource(globals, commandRun.startDirectory),
-      resolveEnvironment: () => this.resolveEnvironment(),
-      resolveLocation: (flag) =>
-        requireMonitorLocation(
-          flag ?? this.envService.resolveMonitorLocation() ?? defaultMonitorLocation,
-        ),
-      resolveHistory: (flag) => this.resolveHistory(flag),
-      resolveRepositoryRoot: () => this.resolveRepositoryRoot(commandRun.startDirectory),
-    };
+    const inputs = this.buildInputs(commandRun);
     new MonitorRunCommandService(this.monitorRunReporterService, this.exitCodeService).register(
       monitor,
       commandRun,
@@ -144,6 +135,25 @@ export class MonitorCommandService {
   }
 
   /**
+   * Builds what every `monitor` subcommand takes from the group: the build source, the environment and the resolved
+   * location, history, dashboard and repository root.
+   */
+  private buildInputs(commandRun: ICommandRun): IMonitorCommandInputs {
+    return {
+      toBuildSource: (globals) =>
+        MonitorCommandService.toBuildSource(globals, commandRun.startDirectory),
+      resolveEnvironment: () => this.resolveEnvironment(),
+      resolveLocation: (flag) =>
+        requireMonitorLocation(
+          flag ?? this.envService.resolveMonitorLocation() ?? defaultMonitorLocation,
+        ),
+      resolveHistory: (flag) => this.resolveHistory(flag),
+      resolveDashboard: (flag, history) => this.resolveDashboard(flag, history),
+      resolveRepositoryRoot: () => this.resolveRepositoryRoot(commandRun.startDirectory),
+    };
+  }
+
+  /**
    * Reads stainlex's own environment through core's `EnvService`, keeping the variables that are set.
    */
   private resolveEnvironment(): Readonly<Record<string, string>> {
@@ -159,6 +169,17 @@ export class MonitorCommandService {
   private resolveHistory(flag: string | undefined): string | null {
     const history = flag ?? this.envService.resolveMonitorHistory();
     return history === null ? null : requireRunHistoryLocation(history);
+  }
+
+  /**
+   * Resolves the `--dashboard` value, else `STAINLEX_MONITOR_DASHBOARD`, and refuses one with no history to build from.
+   */
+  private resolveDashboard(flag: string | undefined, history: string | null): string | null {
+    const dashboard = flag ?? this.envService.resolveMonitorDashboard();
+    if (dashboard !== null && history === null) {
+      throw new MonitorDashboardNeedsHistoryException();
+    }
+    return dashboard;
   }
 
   /**
