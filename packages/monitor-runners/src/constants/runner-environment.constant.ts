@@ -33,4 +33,10 @@ export const runnerEnvironmentVariables = {
   history: 'STAINLEX_MONITOR_HISTORY',
   /** Workers: the R2 binding that holds the run history (M17 appendix §C.1), instead of `STAINLEX_MONITOR_HISTORY`. */
   historyBucket: 'STAINLEX_MONITOR_HISTORY_BUCKET',
+  /**
+   * Every runner: the prefix the dashboard site is rewritten under after each run, as `--dashboard` is on the CLI
+   * (M17 design §4.7): the report store's own form of a path (an `s3://`, `gs://` or `r2://` prefix); unset, no
+   * dashboard is written. It reads the run history, so it takes effect only with one.
+   */
+  dashboard: 'STAINLEX_MONITOR_DASHBOARD',
 } as const;

@@ -183,6 +183,7 @@ const request: IMonitorRunOnceRequest = {
   statePath: 'state/monitor-state.json',
   location: 'default',
   history: null,
+  dashboard: null,
   reportDirectory: 'state/reports',
   environment: {},
   environmentName: null,

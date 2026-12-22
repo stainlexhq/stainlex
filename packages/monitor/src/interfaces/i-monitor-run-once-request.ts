@@ -29,6 +29,11 @@ export interface IMonitorRunOnceRequest {
    * `--history` or `STAINLEX_MONITOR_HISTORY`, or on Workers the name of the R2 binding; `null` keeps none.
    */
   history: string | null;
+  /**
+   * The `STAINLEX_MONITOR_DASHBOARD` prefix the dashboard site is rewritten under after each run (M17 design §4.7), in
+   * the report store's form of a path; `null` writes none. It reads `history`, so it does nothing without one.
+   */
+  dashboard: string | null;
   /** A fixed placeholder on the bundled runners, whose model comes from `BundledApiModelLoader`. */
   buildSource: IMonitorBuildSource;
 }

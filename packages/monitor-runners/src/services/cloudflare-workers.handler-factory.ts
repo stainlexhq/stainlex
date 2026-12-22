@@ -39,6 +39,7 @@ import type { IWorkersScheduledModule } from '../interfaces/i-workers-scheduled-
 import { D1MonitorStateStore } from './d1.monitor-state-store.js';
 import { D1RunHistoryStore } from './d1.run-history-store.js';
 import { D1RunLease } from './d1.run-lease.js';
+import { readDashboardPrefix } from './dashboard-prefix.function.js';
 import { R2RunHistoryStore } from './r2.run-history-store.js';
 import { R2RunReportStore } from './r2.run-report-store.js';
 import { readEnvironmentName } from './environment-name.function.js';
@@ -200,6 +201,7 @@ async function runScheduled(
       environmentName: readEnvironmentName(variables),
       location: readMonitorLocation(variables),
       history: readWorkersHistory(buckets, variables),
+      dashboard: readDashboardPrefix(variables),
       runnerLabel: runnerLabels.cloudflareWorkers,
       label: null,
       buildSource: bundledBuildSource,

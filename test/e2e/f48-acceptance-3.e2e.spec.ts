@@ -133,6 +133,7 @@ describe('f48-acceptance-3', () => {
         statePath,
         location: 'default',
         history: null,
+        dashboard: null,
         environmentName: null,
         label: null,
         runnerIntervalMs: null,

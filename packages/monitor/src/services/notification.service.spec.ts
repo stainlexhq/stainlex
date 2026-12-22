@@ -127,6 +127,7 @@ function scopeOf(
     overlapSkippedByName: new Map(),
     location: 'default',
     history: null,
+    dashboard: null,
     environment,
     buildSource: {
       startDirectory: directory,

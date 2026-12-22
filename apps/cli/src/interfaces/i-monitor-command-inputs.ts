@@ -41,6 +41,14 @@ export interface IMonitorCommandInputs {
   resolveHistory(flag: string | undefined): string | null;
 
   /**
+   * Resolves where a run rewrites the dashboard site.
+   *
+   * @param flag - the `--dashboard` value; `undefined` when the flag is not given.
+   * @returns the flag, else `STAINLEX_MONITOR_DASHBOARD`, else `null`: no dashboard is written.
+   */
+  resolveDashboard(flag: string | undefined): string | null;
+
+  /**
    * Resolves the repository root that Slack's Edit check links are relative to.
    *
    * @returns `GITHUB_WORKSPACE`, else `CI_PROJECT_DIR`, else the start directory, resolved against the start directory.

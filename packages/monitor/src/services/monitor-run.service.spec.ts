@@ -6,7 +6,7 @@ import {
 } from '@stainlex/conformance';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { Ajv } from 'ajv';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -272,6 +272,7 @@ async function runMonitor(
     overlapSkippedByName: new Map(),
     location: 'default',
     history: null,
+    dashboard: null,
     environment,
     buildSource: {
       startDirectory: directory,
@@ -700,6 +701,46 @@ describe('MonitorRunService run history (F48 M17, task 1210)', () => {
     expect(report.isFailing).toBe(false);
     expect(existsSync(`${directory}/state.json`)).toBe(true);
     expect(readFileSync(reportPath, 'utf8')).toContain('Monitor/HistoryUnwritable');
+  });
+
+  it('rebuilds the dashboard after the run and keeps the run when it cannot', async () => {
+    const handle = await startServer([routeOf('/ok', 200, 2)]);
+    const directory = writeMonitorDirectory({
+      'open.monitor.yml': requestCheck('open', `${handle.origin}/ok`),
+    });
+    const history = join(directory, 'run-history');
+    const dashboard = join(directory, 'site');
+    const written = await runMonitor(directory, {}, new CountingApiModelLoader(null), {
+      request: { history, dashboard },
+    });
+    expect(listRelativeFiles(dashboard)).toEqual(['checks/open.html', 'index.html']);
+    expect(readFileSync(join(dashboard, 'index.html'), 'utf8')).toContain('open');
+    expect(written.diagnostics).toEqual([]);
+    const blocker = join(directory, 'blocker');
+    writeFileSync(blocker, 'a file, not a directory');
+    const refused = await runMonitor(directory, {}, new CountingApiModelLoader(null), {
+      request: { history, dashboard: join(blocker, 'site') },
+    });
+    expect(refused.checks.map(({ status }) => status)).toEqual([MonitorCheckStatus.passed]);
+    expect(refused.diagnostics.map(({ code, severity }) => [code, severity])).toEqual([
+      ['Monitor/DashboardUnwritable', 'warning'],
+    ]);
+    expect(refused.isFailing).toBe(false);
+  });
+
+  it('writes no dashboard without the flag', async () => {
+    const handle = await startServer([routeOf('/ok', 200, 1)]);
+    const directory = writeMonitorDirectory({
+      'open.monitor.yml': requestCheck('open', `${handle.origin}/ok`),
+    });
+    const history = join(directory, 'run-history');
+    await runMonitor(directory, {}, new CountingApiModelLoader(null), { request: { history } });
+    expect(listRelativeFiles(directory).some((file) => file.endsWith('index.html'))).toBe(false);
+    const noHistory = join(directory, 'site');
+    await runMonitor(directory, {}, new CountingApiModelLoader(null), {
+      request: { dashboard: noHistory },
+    });
+    expect(existsSync(noHistory)).toBe(false);
   });
 
   it('keeps the summary days config.yml history.keepDays names', async () => {

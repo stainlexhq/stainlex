@@ -245,6 +245,7 @@ async function runDaemon(
     statePath: harness.statePath,
     location: 'default',
     history: null,
+    dashboard: null,
     environmentName: null,
     label: null,
     runnerIntervalMs: null,

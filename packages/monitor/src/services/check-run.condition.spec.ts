@@ -69,6 +69,7 @@ async function runChecks(
     statePath: 'state/monitor-state.json',
     location: 'default',
     history: null,
+    dashboard: null,
     reportDirectory: null,
     environment: {},
     environmentName: null,

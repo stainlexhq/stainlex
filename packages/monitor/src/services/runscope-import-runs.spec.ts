@@ -184,6 +184,7 @@ async function runImported(
       statePath: join(directory, folder, 'state.json'),
       location: 'default',
       history: null,
+      dashboard: null,
       names,
       isDueOnly: false,
       environmentName: null,

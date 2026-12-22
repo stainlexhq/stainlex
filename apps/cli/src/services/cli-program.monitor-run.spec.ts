@@ -347,6 +347,7 @@ describe('stainlex monitor run (F48, task 941)', () => {
           statePath: workspace.statePath,
           location: 'default',
           history: null,
+          dashboard: null,
           reportPath: null,
           overlapSkippedByName: new Map(),
           environmentName: null,

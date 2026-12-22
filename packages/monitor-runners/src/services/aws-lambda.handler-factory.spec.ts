@@ -231,6 +231,30 @@ describe('createLambdaHandler (F48, M16 task 1021)', () => {
     expect(historyKeys).toContain(`${bucket}/team/history/summary/default.json`);
   });
 
+  it('rewrites the dashboard under STAINLEX_MONITOR_DASHBOARD after the history, and writes none without it', async () => {
+    const { adapters, s3Client } = fakeAdapters();
+    await createLambdaHandler(
+      fakeData([buildSpecCheckFile({ name: 'a' })]),
+      fakeEnvironment({
+        ...baseVariables,
+        STAINLEX_MONITOR_HISTORY: `s3://${bucket}/team`,
+        STAINLEX_MONITOR_DASHBOARD: `s3://${bucket}/site`,
+      }),
+      adapters,
+    )();
+    const siteKeys = [...s3Client.objects.keys()].filter((key) => key.startsWith(`${bucket}/site/`));
+    expect(siteKeys).toEqual(expect.arrayContaining([`${bucket}/site/index.html`]));
+    const without = fakeAdapters();
+    await createLambdaHandler(
+      fakeData([buildSpecCheckFile({ name: 'a' })]),
+      fakeEnvironment({ ...baseVariables, STAINLEX_MONITOR_HISTORY: `s3://${bucket}/team` }),
+      without.adapters,
+    )();
+    expect([...without.s3Client.objects.keys()].filter((key) => key.includes('/site/'))).toEqual(
+      [],
+    );
+  });
+
   it('fails the cold start without echoing it when STAINLEX_MONITOR_HISTORY is not an s3:// path (F48 M17, task 1213)', () => {
     const { adapters } = fakeAdapters();
     const build =

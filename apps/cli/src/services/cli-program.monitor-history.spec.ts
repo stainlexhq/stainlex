@@ -145,3 +145,28 @@ describe('stainlex monitor run --history (F48 M17, task 1213)', () => {
     expect(run.requests.map(({ history }) => history)).toEqual(['s3://hist']);
   });
 });
+
+describe('stainlex monitor run --dashboard (F48 M17, task 1216)', () => {
+  it('runs with no dashboard when --dashboard and STAINLEX_MONITOR_DASHBOARD are not given', async () => {
+    const run = await runMonitor(['--history', 'team-history']);
+    expect(run.requests.map(({ dashboard }) => dashboard)).toEqual([null]);
+    expect(existsSync(join(run.root, 'site'))).toBe(false);
+  });
+
+  it('runs with the --dashboard given, else STAINLEX_MONITOR_DASHBOARD, and rebuilds the site after the history', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'stainlex-monitor-dashboard-'));
+    directories.push(root);
+    const site = join(root, 'site');
+    const given = await runMonitor(['--history', 'team-history', '--dashboard', site]);
+    expect(given.exitCode).toBe(ExitCode.success);
+    expect(given.requests.map(({ dashboard }) => dashboard)).toEqual([site]);
+    expect(existsSync(join(site, 'index.html'))).toBe(true);
+    vi.stubEnv('STAINLEX_MONITOR_DASHBOARD', 'from-environment');
+    expect((await runMonitor([])).requests.map(({ dashboard }) => dashboard)).toEqual([
+      'from-environment',
+    ]);
+    expect(
+      (await runMonitor(['--dashboard', 'flag-wins'])).requests.map(({ dashboard }) => dashboard),
+    ).toEqual(['flag-wins']);
+  });
+});

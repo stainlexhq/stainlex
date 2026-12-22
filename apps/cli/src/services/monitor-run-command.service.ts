@@ -2,6 +2,7 @@ import { DurationParserService } from '@stainlex/monitor';
 import { type Command, InvalidArgumentError, Option } from 'commander';
 
 import {
+  monitorDashboardHelp,
   monitorDefaultCheckDirectory,
   monitorDefaultReportPath,
   monitorDefaultStatePath,
@@ -34,7 +35,7 @@ export class MonitorRunCommandService {
   ) {}
 
   /**
-   * Adds `run [names...]` with `--dir`, `--state`, `--due`, `--environment`, `--label`, `--location`, `--history`, `--runner-interval`,
+   * Adds `run [names...]` with `--dir`, `--state`, `--due`, `--environment`, `--label`, `--location`, `--history`, `--dashboard`, `--runner-interval`,
    * `--no-notify`, `--report-file` and `--no-report-file`: runs the selected checks once; the first SIGINT or SIGTERM
    * interrupts the run, which then sends nothing and writes no file.
    *
@@ -58,6 +59,7 @@ export class MonitorRunCommandService {
       .option('--label <text>', 'the label the report and the Slack header carry')
       .option('--location <id>', monitorLocationHelp)
       .option('--history <dir|s3://bucket/prefix|gs://bucket/prefix>', monitorHistoryHelp)
+      .option('--dashboard <prefix>', monitorDashboardHelp)
       .addOption(
         new Option(
           '--runner-interval <duration>',
@@ -82,6 +84,7 @@ export class MonitorRunCommandService {
             environmentName: options.environment ?? null,
             location: inputs.resolveLocation(options.location),
             history: inputs.resolveHistory(options.history),
+            dashboard: inputs.resolveDashboard(options.dashboard),
             label: options.label ?? null,
             runnerIntervalMs: options.runnerInterval ?? null,
             runnerLabel: null,
