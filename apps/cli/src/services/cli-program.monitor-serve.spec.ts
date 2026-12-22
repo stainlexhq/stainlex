@@ -175,11 +175,12 @@ async function startServe(
   directory: string,
   hostProcess: FakeHostProcess,
   extra: readonly string[] = [],
-): Promise<{ origin: string; exitCode: Promise<number> }> {
+): Promise<{ origin: string; exitCode: Promise<number>; reporter: CapturingReporter }> {
   const port = await pickFreePort();
+  const reporter = new CapturingReporter();
   const exitCode = new CliProgramService(
     () => core,
-    new CapturingReporter(),
+    reporter,
     new ExitCodeService(),
     hostProcess,
   ).run(
@@ -204,7 +205,7 @@ async function startServe(
   await vi.waitFor(async () => {
     expect((await fetch(`${origin}/nothing`)).status).toBe(404);
   });
-  return { origin, exitCode };
+  return { origin, exitCode, reporter };
 }
 
 describe('stainlex monitor serve (F48, M16 task 1041)', () => {
@@ -295,6 +296,38 @@ describe('stainlex monitor serve (F48, M16 task 1041)', () => {
     expect(gcs.textOf('bucket', 'state.json')).toBeUndefined();
     expect(gcs.namesUnder('bucket', 'reports/')).toEqual([]);
     expect(gcs.requests.filter(({ method }) => method === 'POST' || method === 'PUT')).toEqual([]);
+  });
+
+  it('writes one stderr line per failed delivery, with no secret in it (M17 sentinel sweep)', async () => {
+    const target = await startTarget();
+    const { core, gcs } = await startCore();
+    vi.stubEnv('SMTP_URL', `smtp://monitor:${apiToken}@127.0.0.1:1`);
+    const channels = [
+      'channels:',
+      '  oncall:',
+      '    email: { smtp: "{{env.SMTP_URL}}", from: "monitor@example.test", to: ["team@example.test"] }',
+      '    default: true',
+      '',
+    ].join('\n');
+    const directory = writeChecks(`${target.origin}/ok`, { 'config.yml': channels });
+    const directoryCheck = join(directory, 'one.monitor.yml');
+    writeFileSync(
+      directoryCheck,
+      readFileSync(directoryCheck, 'utf8').replace('name: one\n', 'name: one\nnotify: every-run\n'),
+    );
+    const hostProcess = new FakeHostProcess();
+    const { origin, exitCode, reporter } = await startServe(core, directory, hostProcess);
+    const response = await fetch(`${origin}/run`, { method: 'POST' });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ deliveriesFailed: 1 });
+    hostProcess.emit('SIGTERM');
+    await exitCode;
+    expect(reporter.stderr).toMatch(
+      /^error: delivery failed: channel oncall, kind email, status failed, reason: .+\n$/,
+    );
+    expect(scanner.scanTexts([reporter.stderr, reporter.stdout, ...readStoredTexts(gcs)])).toEqual(
+      [],
+    );
   });
 });
 

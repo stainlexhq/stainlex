@@ -64,6 +64,8 @@ interface IFixtureAnswers {
 interface IRunOverrides {
   /** Replaces the JSON file state store. */
   stateStore?: IMonitorStateStore;
+  /** Where the run keeps its history; none when unset. */
+  history?: string;
 }
 
 /** One scripted server: the monitored API, Slack and the two heartbeat URLs of the user's service. */
@@ -142,7 +144,7 @@ async function runOnce(
     reportPath: null,
     overlapSkippedByName: new Map(),
     location: 'default',
-    history: null,
+    history: overrides.history ?? null,
     dashboard: null,
     includesDashboardExcerpts: true,
     environment: {
@@ -245,7 +247,9 @@ describe('M17 heartbeat (F48, task 1230)', () => {
 
   it('keeps the exit code when the ping fails', async () => {
     const fixture = await startFixture({ api: [200], slack: [], ok: [503, 503] });
-    const report = await runOnce(writeDirectory(fixture, heartbeatText), fixture);
+    const directory = writeDirectory(fixture, heartbeatText);
+    const history = join(directory, 'history');
+    const report = await runOnce(directory, fixture, { history });
     expect(listPings(fixture)).toEqual(['url', 'url']);
     expect(report.isFailing).toBe(false);
     expect(report.heartbeat).toEqual({
@@ -257,6 +261,8 @@ describe('M17 heartbeat (F48, task 1230)', () => {
       [heartbeatFailedCode, 'warning'],
     ]);
     expect(sentinels.scanTexts([JSON.stringify(report)])).toEqual([]);
+    expect(listFiles(history).length).toBeGreaterThan(0);
+    expect(await sentinels.scanFiles(listFiles(directory))).toEqual([]);
   });
 
   it('ships no default heartbeat URL', () => {

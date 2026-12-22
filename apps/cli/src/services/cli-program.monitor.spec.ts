@@ -1,5 +1,8 @@
 import type { IStainlexCore } from '@stainlex/core';
 import {
+  AlertChannelKind,
+  AlertEventKind,
+  DeliveryStatus,
   HeartbeatStatus,
   type IMonitorBundleOutcome,
   type IMonitorBundleRequest,
@@ -191,6 +194,38 @@ describe('stainlex monitor', () => {
       'warning: heartbeat failed: url {{env.HB_URL}}, reason: the heartbeat URL answered HTTP 404\n',
     );
     expect(stdout).toBe('');
+  });
+
+  it('prints one stderr line per failed delivery of a daemon run (M17 task 1223)', async () => {
+    const undelivered: IMonitorRunReport = {
+      ...passingReport,
+      isFailing: true,
+      deliveries: [
+        {
+          channel: 'oncall',
+          kind: AlertChannelKind.email,
+          event: AlertEventKind.run,
+          checks: [],
+          status: DeliveryStatus.failed,
+          attempts: 1,
+          httpStatus: null,
+          reason: 'connect ECONNREFUSED 127.0.0.1:1',
+          claimedBy: null,
+        },
+      ],
+    };
+    const { exitCode, stdout, stderr } = await runCli(['--format', 'jsonl', 'monitor', 'daemon'], {
+      daemon: (_request, onRun) => {
+        onRun.onRun(undelivered);
+        return Promise.resolve();
+      },
+    });
+
+    expect(exitCode).toBe(ExitCode.success);
+    expect(stderr).toBe(
+      'error: delivery failed: channel oncall, kind email, status failed, reason: connect ECONNREFUSED 127.0.0.1:1\n',
+    );
+    expect(stdout).toBe(`${JSON.stringify(undelivered)}\n`);
   });
 
   it('prints a failed daemon pass to stderr and keeps stdout for runs', async () => {
