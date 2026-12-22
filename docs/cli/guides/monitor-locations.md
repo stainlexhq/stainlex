@@ -7,7 +7,7 @@ group: Monitor guides
 
 # Run API monitor checks from several locations and alert once
 
-<!-- 1260 part 2, locations and quorum: every fact below is from task 1251's report (lane m17-lane-1251, in final review, commit 536dcedc3). Re-check this page against that report if its review changes anything. -->
+<!-- 1260 part 2, locations and quorum: every fact below was written from task 1251's report and re-checked against the merged code (feat/m17-monitor-gaps, 2026-12-22, after 1251 and 1252 merged). -->
 
 You can run the same checks from several runners, for example AWS Lambda in one region and Cloudflare Workers, or a CI job and a daemon, so that one runner's outage or one region's network fault is not mistaken for your API being down. Each runner is a **location**. Without more setup every location alerts on its own, so a real outage is reported once per location. With a **quorum**, the locations share one history store and send an alert only when enough of them agree.
 
@@ -59,7 +59,9 @@ Each location keeps the newest claim number it has seen (`lastClaimSeq`) in its 
 
 A fault in the coordination never suppresses an alert. If the store cannot be read, a summary is unreadable, the claim write fails for any reason but "it already exists", or the store does not answer within **10 seconds**, the location alerts alone, as with `minFailingLocations: 1`, and the run reports one `Monitor/QuorumUnavailable` Warning naming the checks and the first cause. It never changes the run's exit code. At worst you get a duplicate alert, never a missing one.
 
-One case is a channel fault, not a store fault: if the winner's delivery then fails (a provider error after its retries), the others do not send the change again, because the claim exists. The winner reports `Monitor/AlertDeliveryFailed`, and its next failing run retries a PagerDuty event.
+## A limitation: the page has one owner
+
+The location that creates a claim owns that page. It is the only one that retries a failed PagerDuty event and repeats Slack on each failing run. If it cannot deliver the page (the provider keeps refusing) or it stops running (its schedule or account died), no other location sends that page again: the claim exists, so the others stay quiet and record `deduplicated`. The owner reports `Monitor/AlertDeliveryFailed` for a delivery it could not make, and your [heartbeat](monitor-heartbeat.md) for that runner is what tells you it stopped. This is a channel or runner fault, not a store fault, so the fail-open rule above does not cover it.
 
 ## See it on the dashboard
 
