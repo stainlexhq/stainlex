@@ -186,6 +186,8 @@ class Locations {
         overlapSkippedByName: new Map(),
         location,
         history: 'shared-history',
+        dashboard: null,
+        includesDashboardExcerpts: true,
         environment: { HOOK_TEAM: `${this.fixture.origin}/hooks/team`, PD_KEY: routingKey },
         buildSource: {
           startDirectory: directory,
