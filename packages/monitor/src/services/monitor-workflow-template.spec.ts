@@ -142,6 +142,17 @@ ${lines.join('')}`,
     expect(text).toContain('API_KEY, BASE_URL, BASIC_AUTH');
   });
 
+  it("maps config.yml's heartbeat URL variables as secret slots", () => {
+    const settings = 'heartbeat: { url: "{{env.HB_URL}}", failUrl: "{{env.HB_FAIL_URL}}" }\n';
+    const { root } = run({ ...quiet, 'config.yml': settings });
+    const lines = ['ALPHA_KEY', 'HB_FAIL_URL', 'HB_URL', 'ZED_KEY'].map(
+      (name) => `          ${name}: \${{ secrets.${name} }}\n`,
+    );
+    expect(readFileSync(join(root, githubPath), 'utf8')).toContain(
+      `        env:\n${lines.join('')}`,
+    );
+  });
+
   it('restores and saves the state cache with a run-unique key', () => {
     const { root } = run(quiet);
     const text = readFileSync(join(root, githubPath), 'utf8');

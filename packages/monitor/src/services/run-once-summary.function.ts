@@ -12,7 +12,8 @@ import type { IRunOnceSummary } from '../interfaces/i-run-once-summary.js';
  * @param report - the run's report.
  * @returns the check count, the failed count (`failed` only; a skipped check is not counted, so `failed: 0` does not
  *   mean the run passed: see `report.isFailing`), the delivered Slack
- *   messages, the failed deliveries of every channel, and whether the lease was held.
+ *   messages, the failed deliveries of every channel, whether the lease was held, and the heartbeat's status when
+ *   the report has one.
  */
 export function summariseRunOnce(report: IMonitorRunReport): IRunOnceSummary {
   return {
@@ -25,5 +26,6 @@ export function summariseRunOnce(report: IMonitorRunReport): IRunOnceSummary {
       ({ status }) => status === DeliveryStatus.failed,
     ).length,
     isLeaseHeld: report.diagnostics.some(({ code }) => code === runLeaseHeldCode),
+    ...(report.heartbeat === undefined || report.heartbeat === null ? {} : { heartbeat: report.heartbeat.status }),
   };
 }

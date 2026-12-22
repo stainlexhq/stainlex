@@ -1,5 +1,6 @@
 import type { IStainlexCore } from '@stainlex/core';
 import {
+  HeartbeatStatus,
   type IMonitorBundleOutcome,
   type IMonitorBundleRequest,
   type IMonitorCore,
@@ -171,6 +172,25 @@ describe('stainlex monitor', () => {
       JSON.stringify(passingReport),
       '',
     ]);
+  });
+
+  it("prints a quiet pass's failed heartbeat to stderr", async () => {
+    const { exitCode, stdout, stderr } = await runCli(['--format', 'jsonl', 'monitor', 'daemon'], {
+      daemon: (_request, onRun) => {
+        onRun.onHeartbeatFailed({
+          status: HeartbeatStatus.failed,
+          url: '{{env.HB_URL}}',
+          reason: 'the heartbeat URL answered HTTP 404',
+        });
+        return Promise.resolve();
+      },
+    });
+
+    expect(exitCode).toBe(ExitCode.success);
+    expect(stderr).toBe(
+      'warning: heartbeat failed: url {{env.HB_URL}}, reason: the heartbeat URL answered HTTP 404\n',
+    );
+    expect(stdout).toBe('');
   });
 
   it('prints a failed daemon pass to stderr and keeps stdout for runs', async () => {

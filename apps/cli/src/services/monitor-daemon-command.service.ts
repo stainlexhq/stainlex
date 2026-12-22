@@ -67,6 +67,8 @@ export class MonitorDaemonCommandService {
           {
             onRun: (report) => this.monitorRunReporterService.reportRunLine(report, globals.format),
             onPassFailed: (message) => this.monitorRunReporterService.reportPassFailure(message),
+            onHeartbeatFailed: (heartbeat) =>
+              this.monitorRunReporterService.reportHeartbeatFailure(heartbeat),
           },
           commandRun.interruptSignal,
         );
