@@ -203,19 +203,7 @@ export class MonitorRunService {
       { ...scope, quorum },
       signal,
     );
-    const notified = {
-      ...transitioned,
-      deliveries: delivered.deliveries,
-      notifications: delivered.notifications,
-      diagnostics: [
-        ...transitioned.diagnostics,
-        ...buildDeliveryDiagnostics(
-          delivered.deliveries,
-          this.diagnostics,
-          `${scope.request.checkDirectory}/${settingsFileName}`,
-        ),
-      ],
-    };
+    const notified = this.applyDeliveries(transitioned, delivered, scope);
     const report = this.reports.buildReport(notified);
     const isMessageAccepted = delivered.deliveries.some(
       ({ status }) => status === DeliveryStatus.sent,
@@ -237,6 +225,35 @@ export class MonitorRunService {
       scope,
     );
     return this.heartbeats.recordHeartbeat(persisted, scope, signal);
+  }
+
+  /**
+   * Adds what the alert delivery came to onto the run's input: its deliveries, its notifications, and one diagnostic
+   * per delivery that failed or whose secret was missing (M17 design §5.8).
+   *
+   * @param input - the run's input after the transitions and the quorum.
+   * @param delivered - the notification service's outcome.
+   * @param scope - the request, whose check directory locates `config.yml` in the diagnostics.
+   * @returns a new input; `input` is left as it was.
+   */
+  private applyDeliveries(
+    input: IRunReportInput,
+    delivered: IRunDeliveries,
+    scope: IRunCompletionScope,
+  ): IRunReportInput {
+    return {
+      ...input,
+      deliveries: delivered.deliveries,
+      notifications: delivered.notifications,
+      diagnostics: [
+        ...input.diagnostics,
+        ...buildDeliveryDiagnostics(
+          delivered.deliveries,
+          this.diagnostics,
+          `${scope.request.checkDirectory}/${settingsFileName}`,
+        ),
+      ],
+    };
   }
 
   /**

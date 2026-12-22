@@ -509,6 +509,9 @@ describe('f48-acceptance-7', () => {
               passFailures.push(message);
               runReporter.reportPassFailure(message);
             },
+            onHeartbeatFailed: (heartbeat) => {
+              runReporter.reportHeartbeatFailure(heartbeat);
+            },
           },
           controller.signal,
         );
