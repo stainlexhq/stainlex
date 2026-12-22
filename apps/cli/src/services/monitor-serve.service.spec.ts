@@ -9,6 +9,7 @@ const request: IMonitorRunOnceRequest = {
   location: 'default',
   history: null,
   dashboard: null,
+  includesDashboardExcerpts: true,
   reportDirectory: null,
   environment: {},
   runnerLabel: 'Google Cloud Run',

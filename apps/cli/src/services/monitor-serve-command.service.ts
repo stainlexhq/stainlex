@@ -6,6 +6,7 @@ import type { EnvService } from '@stainlex/core';
 import {
   monitorDefaultCheckDirectory,
   monitorDashboardHelp,
+  monitorNoExcerptsHelp,
   monitorDefaultStatePath,
   monitorHistoryHelp,
   monitorLocationHelp,
@@ -65,8 +66,10 @@ export class MonitorServeCommandService {
       .option('--location <id>', monitorLocationHelp)
       .option('--history <dir|s3://bucket/prefix|gs://bucket/prefix>', monitorHistoryHelp)
       .option('--dashboard <prefix>', monitorDashboardHelp)
+      .option('--no-excerpts', monitorNoExcerptsHelp)
       .action(async (options: IMonitorServeCommandOptions, command: Command) => {
         const globals = command.optsWithGlobals<ICliOptions>();
+        const history = inputs.resolveHistory(options.history);
         await new MonitorServeService(
           commandRun.stainlexCore.monitor,
           {
@@ -77,8 +80,9 @@ export class MonitorServeCommandService {
             runnerLabel: runnerLabels.gcpCloudRun,
             environmentName: this.envService.resolveMonitorEnvironmentName(),
             location: inputs.resolveLocation(options.location),
-            history: inputs.resolveHistory(options.history),
-            dashboard: inputs.resolveDashboard(options.dashboard),
+            history,
+            dashboard: inputs.resolveDashboard(options.dashboard, history),
+            includesDashboardExcerpts: options.excerpts,
             label: options.label ?? null,
             buildSource: inputs.toBuildSource(globals),
           },

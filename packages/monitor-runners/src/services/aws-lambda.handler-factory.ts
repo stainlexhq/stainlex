@@ -142,6 +142,7 @@ export function createLambdaHandler(
     location: readMonitorLocation(variables),
     history: config.history,
     dashboard: config.dashboard,
+    includesDashboardExcerpts: true,
     runnerLabel: runnerLabels.awsLambda,
     label: null,
     buildSource: bundledBuildSource,

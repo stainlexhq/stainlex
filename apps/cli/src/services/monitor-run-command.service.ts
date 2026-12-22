@@ -1,8 +1,9 @@
-import { DurationParserService } from '@stainlex/monitor';
+import { DurationParserService, type IMonitorRunRequest } from '@stainlex/monitor';
 import { type Command, InvalidArgumentError, Option } from 'commander';
 
 import {
   monitorDashboardHelp,
+  monitorNoExcerptsHelp,
   monitorDefaultCheckDirectory,
   monitorDefaultReportPath,
   monitorDefaultStatePath,
@@ -60,6 +61,7 @@ export class MonitorRunCommandService {
       .option('--location <id>', monitorLocationHelp)
       .option('--history <dir|s3://bucket/prefix|gs://bucket/prefix>', monitorHistoryHelp)
       .option('--dashboard <prefix>', monitorDashboardHelp)
+      .option('--no-excerpts', monitorNoExcerptsHelp)
       .addOption(
         new Option(
           '--runner-interval <duration>',
@@ -76,30 +78,51 @@ export class MonitorRunCommandService {
       .action(async (names: string[], options: IMonitorRunCommandOptions, command: Command) => {
         const globals = command.optsWithGlobals<ICliOptions>();
         const report = await commandRun.stainlexCore.monitor.run(
-          {
-            names,
-            isDueOnly: options.due,
-            checkDirectory: options.dir,
-            statePath: options.state,
-            environmentName: options.environment ?? null,
-            location: inputs.resolveLocation(options.location),
-            history: inputs.resolveHistory(options.history),
-            dashboard: inputs.resolveDashboard(options.dashboard),
-            label: options.label ?? null,
-            runnerIntervalMs: options.runnerInterval ?? null,
-            runnerLabel: null,
-            isNotifying: options.notify,
-            reportPath: options.reportFile === false ? null : options.reportFile,
-            overlapSkippedByName: new Map(),
-            repositoryRoot: inputs.resolveRepositoryRoot(),
-            environment: inputs.resolveEnvironment(),
-            buildSource: inputs.toBuildSource(globals),
-          },
+          this.buildRunRequest(names, options, globals, inputs),
           commandRun.interruptSignal,
         );
         this.monitorRunReporterService.reportRun(report, globals.format);
         commandRun.exitCode = this.exitCodeService.resolveMonitorRunExitCode(report);
       });
+  }
+
+  /**
+   * Builds what `run` asks the monitor for from the flags and the environment.
+   *
+   * @param names - the checks named on the command line.
+   * @param options - the flags, as commander parsed them.
+   * @param globals - the global flags.
+   * @param inputs - fills the build source, the environment, the location, the history and the dashboard.
+   * @returns the request.
+   * @throws what `inputs` throws for a location, history or dashboard it refuses, a usage error (exit `2`).
+   */
+  private buildRunRequest(
+    names: string[],
+    options: IMonitorRunCommandOptions,
+    globals: ICliOptions,
+    inputs: IMonitorCommandInputs,
+  ): IMonitorRunRequest {
+    const history = inputs.resolveHistory(options.history);
+    return {
+      names,
+      isDueOnly: options.due,
+      checkDirectory: options.dir,
+      statePath: options.state,
+      environmentName: options.environment ?? null,
+      location: inputs.resolveLocation(options.location),
+      history,
+      dashboard: inputs.resolveDashboard(options.dashboard, history),
+      includesDashboardExcerpts: options.excerpts,
+      label: options.label ?? null,
+      runnerIntervalMs: options.runnerInterval ?? null,
+      runnerLabel: null,
+      isNotifying: options.notify,
+      reportPath: options.reportFile === false ? null : options.reportFile,
+      overlapSkippedByName: new Map(),
+      repositoryRoot: inputs.resolveRepositoryRoot(),
+      environment: inputs.resolveEnvironment(),
+      buildSource: inputs.toBuildSource(globals),
+    };
   }
 
   /**

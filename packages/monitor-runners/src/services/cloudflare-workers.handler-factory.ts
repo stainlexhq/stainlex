@@ -202,6 +202,7 @@ async function runScheduled(
       location: readMonitorLocation(variables),
       history: readWorkersHistory(buckets, variables),
       dashboard: readDashboardPrefix(variables),
+      includesDashboardExcerpts: true,
       runnerLabel: runnerLabels.cloudflareWorkers,
       label: null,
       buildSource: bundledBuildSource,

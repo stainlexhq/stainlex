@@ -75,6 +75,10 @@ Resources:
           # bucket, as `--history` does on the command line. The role below already reaches it. Unset, none is kept.
           # STAINLEX_MONITOR_HISTORY:
           #   Fn::Sub: s3://${MonitorBucket}/
+          # Optional, and only with the history above: rewrite the dashboard site under this prefix after each run, as
+          # `--dashboard` does on the command line.
+          # STAINLEX_MONITOR_DASHBOARD:
+          #   Fn::Sub: s3://${MonitorBucket}/dashboard
           # __ENVIRONMENT_NAMES_BEGIN__
           __ENVIRONMENT_NAME__:
             Ref: __ENVIRONMENT_PARAMETER_ID__

@@ -34,6 +34,11 @@ export interface IMonitorRunOnceRequest {
    * the report store's form of a path; `null` writes none. It reads `history`, so it does nothing without one.
    */
   dashboard: string | null;
+  /**
+   * Whether the rebuilt dashboard's failure details show response excerpts; `false` under `--no-excerpts` (M17 names
+   * page). Read only when `dashboard` is set.
+   */
+  includesDashboardExcerpts: boolean;
   /** A fixed placeholder on the bundled runners, whose model comes from `BundledApiModelLoader`. */
   buildSource: IMonitorBuildSource;
 }

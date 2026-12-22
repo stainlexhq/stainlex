@@ -134,6 +134,7 @@ describe('f48-acceptance-3', () => {
         location: 'default',
         history: null,
         dashboard: null,
+        includesDashboardExcerpts: true,
         environmentName: null,
         label: null,
         runnerIntervalMs: null,

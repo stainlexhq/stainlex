@@ -138,6 +138,7 @@ async function runOnce(
     location: 'default',
     history: null,
     dashboard: null,
+    includesDashboardExcerpts: true,
     environment,
     buildSource: {
       startDirectory: directory,

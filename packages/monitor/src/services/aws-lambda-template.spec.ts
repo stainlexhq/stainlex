@@ -175,6 +175,14 @@ describe('the AWS SAM template', () => {
     expect(JSON.stringify(template)).not.toContain('HISTORY');
   });
 
+  it('offers the dashboard prefix commented out beside the history', () => {
+    const text = writeTemplate();
+    expect(text).toContain(
+      `# STAINLEX_MONITOR_DASHBOARD:\n          #   Fn::Sub: s3://\${MonitorBucket}/dashboard`,
+    );
+    expect(JSON.stringify(parseTemplate(text))).not.toContain('DASHBOARD');
+  });
+
   it('tells the user to delete the layer block, and says Lambda holds no lease', () => {
     const text = writeTemplate();
     expect(text).toMatch(/delete.*layer/i);

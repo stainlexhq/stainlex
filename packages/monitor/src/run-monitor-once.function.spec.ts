@@ -184,6 +184,7 @@ const request: IMonitorRunOnceRequest = {
   location: 'default',
   history: null,
   dashboard: null,
+  includesDashboardExcerpts: true,
   reportDirectory: 'state/reports',
   environment: {},
   environmentName: null,

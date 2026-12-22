@@ -12,6 +12,7 @@ import {
 } from '@stainlex/monitor';
 import { requireRunHistoryLocation } from '@stainlex/monitor-runners';
 
+import { MonitorDashboardNeedsHistoryException } from '../exceptions/monitor-dashboard-needs-history.exception.js';
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
 import type { IMonitorCommandInputs } from '../interfaces/i-monitor-command-inputs.js';
@@ -147,7 +148,7 @@ export class MonitorCommandService {
           flag ?? this.envService.resolveMonitorLocation() ?? defaultMonitorLocation,
         ),
       resolveHistory: (flag) => this.resolveHistory(flag),
-      resolveDashboard: (flag) => this.resolveDashboard(flag),
+      resolveDashboard: (flag, history) => this.resolveDashboard(flag, history),
       resolveRepositoryRoot: () => this.resolveRepositoryRoot(commandRun.startDirectory),
     };
   }
@@ -171,10 +172,14 @@ export class MonitorCommandService {
   }
 
   /**
-   * Resolves the `--dashboard` value, else `STAINLEX_MONITOR_DASHBOARD`; `null` writes no dashboard.
+   * Resolves the `--dashboard` value, else `STAINLEX_MONITOR_DASHBOARD`, and refuses one with no history to build from.
    */
-  private resolveDashboard(flag: string | undefined): string | null {
-    return flag ?? this.envService.resolveMonitorDashboard();
+  private resolveDashboard(flag: string | undefined, history: string | null): string | null {
+    const dashboard = flag ?? this.envService.resolveMonitorDashboard();
+    if (dashboard !== null && history === null) {
+      throw new MonitorDashboardNeedsHistoryException();
+    }
+    return dashboard;
   }
 
   /**

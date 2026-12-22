@@ -179,7 +179,7 @@ export class RunPersistenceService {
     const outcome = await this.dashboards.write({
       histories: [history],
       outputPrefix: dashboard,
-      includesExcerpts: true,
+      includesExcerpts: scope.request.includesDashboardExcerpts,
     });
     return outcome.diagnostics.map((diagnostic) => ({
       ...diagnostic,

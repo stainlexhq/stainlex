@@ -84,6 +84,7 @@ async function runChecks(
     location: 'default',
     history: null,
     dashboard: null,
+    includesDashboardExcerpts: true,
     reportDirectory: null,
     environment: {},
     environmentName: null,

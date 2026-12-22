@@ -3,6 +3,7 @@ import type { Command } from 'commander';
 import {
   monitorDefaultCheckDirectory,
   monitorDashboardHelp,
+  monitorNoExcerptsHelp,
   monitorDefaultStatePath,
   monitorHistoryHelp,
   monitorLocationHelp,
@@ -49,16 +50,19 @@ export class MonitorDaemonCommandService {
       .option('--location <id>', monitorLocationHelp)
       .option('--history <dir|s3://bucket/prefix|gs://bucket/prefix>', monitorHistoryHelp)
       .option('--dashboard <prefix>', monitorDashboardHelp)
+      .option('--no-excerpts', monitorNoExcerptsHelp)
       .action(async (options: IMonitorDaemonCommandOptions, command: Command) => {
         const globals = command.optsWithGlobals<ICliOptions>();
+        const history = inputs.resolveHistory(options.history);
         await commandRun.stainlexCore.monitor.daemon(
           {
             checkDirectory: options.dir,
             statePath: options.state,
             environmentName: options.environment ?? null,
             location: inputs.resolveLocation(options.location),
-            history: inputs.resolveHistory(options.history),
-            dashboard: inputs.resolveDashboard(options.dashboard),
+            history,
+            dashboard: inputs.resolveDashboard(options.dashboard, history),
+            includesDashboardExcerpts: options.excerpts,
             label: options.label ?? null,
             runnerIntervalMs: null,
             runnerLabel: null,

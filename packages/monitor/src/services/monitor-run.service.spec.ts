@@ -273,6 +273,7 @@ async function runMonitor(
     location: 'default',
     history: null,
     dashboard: null,
+    includesDashboardExcerpts: true,
     environment,
     buildSource: {
       startDirectory: directory,
@@ -726,6 +727,31 @@ describe('MonitorRunService run history (F48 M17, task 1210)', () => {
       ['Monitor/DashboardUnwritable', 'warning'],
     ]);
     expect(refused.isFailing).toBe(false);
+  });
+
+  it('leaves response excerpts out of the rebuilt dashboard when the request says so', async () => {
+    const handle = await startServer([routeOf('/bad', 500, 2)]);
+    const directory = writeMonitorDirectory({
+      'bad.monitor.yml': requestCheck('bad', `${handle.origin}/bad`),
+    });
+    const pagesOf = (site: string): string =>
+      listRelativeFiles(site)
+        .map((file) => readFileSync(join(site, file), 'utf8'))
+        .join('');
+    const shown = join(directory, 'shown');
+    await runMonitor(directory, {}, new CountingApiModelLoader(null), {
+      request: { history: join(directory, 'shown-history'), dashboard: shown },
+    });
+    expect(pagesOf(shown)).toContain('Response excerpt');
+    const hidden = join(directory, 'hidden');
+    await runMonitor(directory, {}, new CountingApiModelLoader(null), {
+      request: {
+        history: join(directory, 'hidden-history'),
+        dashboard: hidden,
+        includesDashboardExcerpts: false,
+      },
+    });
+    expect(pagesOf(hidden)).not.toContain('Response excerpt');
   });
 
   it('writes no dashboard without the flag', async () => {

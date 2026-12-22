@@ -154,6 +154,7 @@ describe('createMonitorModule (F48, task 912)', () => {
         location: 'default',
         history: null,
         dashboard: null,
+        includesDashboardExcerpts: true,
         reportDirectory: null,
         environment: {},
         environmentName: null,

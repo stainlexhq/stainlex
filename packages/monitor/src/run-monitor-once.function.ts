@@ -57,6 +57,7 @@ export async function runMonitorOnce(
         label: request.label,
         history: request.history,
         dashboard: request.dashboard,
+        includesDashboardExcerpts: request.includesDashboardExcerpts,
         runnerIntervalMs: serverlessRunnerIntervalMs,
         isNotifying: true,
         repositoryRoot: request.checkDirectory,

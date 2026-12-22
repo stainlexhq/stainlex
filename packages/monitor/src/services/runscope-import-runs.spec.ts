@@ -185,6 +185,7 @@ async function runImported(
       location: 'default',
       history: null,
       dashboard: null,
+      includesDashboardExcerpts: true,
       names,
       isDueOnly: false,
       environmentName: null,

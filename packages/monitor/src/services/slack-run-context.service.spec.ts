@@ -34,6 +34,7 @@ function buildRequest(startDirectory: string, repositoryRoot: string): IMonitorR
     location: 'default',
     history: null,
     dashboard: null,
+    includesDashboardExcerpts: true,
     names: [],
     isDueOnly: false,
     environmentName: null,

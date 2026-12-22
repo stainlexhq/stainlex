@@ -61,4 +61,5 @@ bucket_name = "stainlex-monitor-reports"
 # The reports bucket's name, which the Slack card shows in a failed run's report path. Keep it equal to `bucket_name` above; removed, the card names the binding instead.
 STAINLEX_MONITOR_REPORT_BUCKET_NAME = "stainlex-monitor-reports"
 # STAINLEX_MONITOR_HISTORY = "d1://STAINLEX_MONITOR_DB" # Uncomment to keep the run history in the D1 database above (the history tables of monitor-d1-schema.sql) instead of the R2 bucket; set one of the two, not both.
+# STAINLEX_MONITOR_DASHBOARD = "r2://stainlex-monitor-reports/dashboard" # Uncomment, with a history above, to rewrite the dashboard site under this R2 prefix after each run, as `--dashboard` does on the CLI.
 # STAINLEX_MONITOR_ENVIRONMENT = "production" # Uncomment to run every check against this one named environment, as `--env` does on the CLI; left unset, each check uses its own.

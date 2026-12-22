@@ -161,12 +161,43 @@ describe('stainlex monitor run --dashboard (F48 M17, task 1216)', () => {
     expect(given.exitCode).toBe(ExitCode.success);
     expect(given.requests.map(({ dashboard }) => dashboard)).toEqual([site]);
     expect(existsSync(join(site, 'index.html'))).toBe(true);
-    vi.stubEnv('STAINLEX_MONITOR_DASHBOARD', 'from-environment');
-    expect((await runMonitor([])).requests.map(({ dashboard }) => dashboard)).toEqual([
-      'from-environment',
+    vi.stubEnv('STAINLEX_MONITOR_DASHBOARD', join(root, 'from-environment'));
+    const fromEnvironment = await runMonitor(['--history', 'h']);
+    expect(fromEnvironment.requests.map(({ dashboard }) => dashboard)).toEqual([
+      join(root, 'from-environment'),
     ]);
+    const flagWins = await runMonitor(['--history', 'h', '--dashboard', join(root, 'flag-wins')]);
+    expect(flagWins.requests.map(({ dashboard }) => dashboard)).toEqual([join(root, 'flag-wins')]);
+  });
+
+  it('carries --no-excerpts on the request, on by default, and leaves excerpts out of the rebuilt site', async () => {
+    const run = await runMonitor(['--history', 'h']);
+    expect(run.requests.map(({ includesDashboardExcerpts }) => includesDashboardExcerpts)).toEqual([
+      true,
+    ]);
+    const root = mkdtempSync(join(tmpdir(), 'stainlex-monitor-excerpts-'));
+    directories.push(root);
+    const refused = await runMonitor([
+      '--history',
+      'h',
+      '--dashboard',
+      join(root, 'site'),
+      '--no-excerpts',
+    ]);
+    expect(refused.exitCode).toBe(ExitCode.success);
     expect(
-      (await runMonitor(['--dashboard', 'flag-wins'])).requests.map(({ dashboard }) => dashboard),
-    ).toEqual(['flag-wins']);
+      refused.requests.map(({ includesDashboardExcerpts }) => includesDashboardExcerpts),
+    ).toEqual([false]);
+  });
+
+  it('exits 2, running nothing, for a dashboard with no history, from the flag or the variable', async () => {
+    for (const command of ['run', 'daemon', 'serve'] as const) {
+      const refused = await runMonitor(['--dashboard', 'site'], command);
+      expect(refused.exitCode).toBe(ExitCode.usage);
+      expect(refused.requests).toEqual([]);
+      expect(refused.stderr).toContain('A dashboard is built from the run history');
+    }
+    vi.stubEnv('STAINLEX_MONITOR_DASHBOARD', 'site');
+    expect((await runMonitor([])).exitCode).toBe(ExitCode.usage);
   });
 });
