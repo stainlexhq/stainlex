@@ -41,7 +41,8 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 
 ## Rules
 
-- Reads each location's summary under every `--history`, and the newest 5 failure details of each check that failed. A `--history` value is a directory today; `s3://` and `gs://` store URLs come with run history routing.
+- Reads each location's summary under every `--history`, and the newest 5 failure details of each check that failed. A `--history` value is a directory, `s3://<bucket>[/<prefix>]` or `gs://<bucket>[/<prefix>]`, as `monitor run` takes them. One store that several locations share is given once: every location's summary in it is read. The Workers R2 and D1 stores are bound inside a Worker, so the command does not read them.
+- `--out` is a directory or a `gs://` prefix. The command only reads the history.
 - Writes `index.html` and `checks/<check>.html` under `--out`. Each page is written whole, or not at all.
 - The index lists failing checks first, then the rest by name. For each check it shows the newest status and a strip of the newest runs per location, one uptime figure over every location for 24 h, 7 d and 30 d, the p95, and the last failure.
 - A check page shows the status, uptime, p50 and p95 per location, one bar per day, the p95 per day, and the newest failures, each with its step, its failed assertion and its response excerpt. It also shows the alerts sent: the deliveries of each alerting run, the newest 10 per location. A summary written before deliveries were kept has no such section.
@@ -99,4 +100,5 @@ warning Monitor/HistoryUnreadable
 
 - [`monitor run`](monitor-run.md)
 - [`monitor daemon`](monitor-daemon.md)
+- [Keep API monitor run history and write a dashboard](../guides/monitor-history-and-dashboard.md)
 - [API monitoring CLI quickstart](../quickstarts/monitor.md)
