@@ -19,6 +19,12 @@ export interface IRunHistoryCheckSummary extends IRunHistoryCheckFacts {
   /** The sequence of the open quorum claim (design 2 §7.5); `null` when none is open. */
   openClaim: number | null;
   /**
+   * The `seq` of the newest quorum claim this location has seen (design 2 §7.5 step 3): a location whose own is older
+   * lists the claims, so no location keeps acting on a claim another has replaced. Absent until a quorum claims or reads
+   * one.
+   */
+  lastClaimSeq?: number;
+  /**
    * The newest `historyDeliveryKept` alert deliveries that named the check, newest first (ruling R29). Absent in a
    * summary written before it was added, and while no delivery has named the check.
    */

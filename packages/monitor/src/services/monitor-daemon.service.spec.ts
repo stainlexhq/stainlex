@@ -19,7 +19,6 @@ import type { ISlackDelivery } from '../interfaces/i-slack-delivery.js';
 import type { ISlackDeliveryOutcome } from '../interfaces/i-slack-delivery-outcome.js';
 import type { IHttpRequester } from '../ports/http-requester.port.js';
 import type { IMonitorStateStore } from '../ports/monitor-state-store.port.js';
-import type { IRunHistoryStore } from '../ports/run-history-store.port.js';
 import type { ISlackNotifier } from '../ports/slack-notifier.port.js';
 import type { ITimer } from '../ports/timer.port.js';
 import { FakeClock, FakeTimer } from '../test-support/fake-time.spec-support.js';
@@ -243,10 +242,11 @@ async function runDaemon(
     {
       clock: harness.clock,
       httpRequester: requester,
+      timer,
       random: new GlobalRandom(),
       stateStore,
       reportStore,
-      createRunHistoryStore: (history): IRunHistoryStore => new FileRunHistoryStore(history),
+      createRunHistoryStore: (history): FileRunHistoryStore => new FileRunHistoryStore(history),
       validatorSource: new AjvCompilingValidatorSource(),
       loadApiModel: { load: (): Promise<null> => Promise.resolve(null) },
     },

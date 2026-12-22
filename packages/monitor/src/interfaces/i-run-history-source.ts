@@ -20,4 +20,10 @@ export interface IRunHistorySource {
   deliveries: readonly IDeliveryResult[];
   /** The run's heartbeat outcome; `null` when none was attempted. */
   heartbeat: IHeartbeatResult | null;
+  /**
+   * The `seq` of the newest quorum claim the run's state has seen, per check (M17 appendix §A.4 `openClaim`, design 2
+   * §7.5): the summary keeps it as `lastClaimSeq`, so the other locations learn of a claim they have not seen, and its
+   * `openClaim` follows from it. A check absent here keeps the summary's; absent with no quorum.
+   */
+  lastClaimSeqs?: ReadonlyMap<string, number>;
 }

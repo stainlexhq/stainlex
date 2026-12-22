@@ -18,6 +18,7 @@ import type { IMonitorRunRequest } from '../interfaces/i-monitor-run-request.js'
 import type { IMonitorState } from '../interfaces/i-monitor-state.js';
 import type { IMonitorStateRead } from '../interfaces/i-monitor-state-read.js';
 import type { IPreflightScope } from '../interfaces/i-preflight-scope.js';
+import type { IQuorumOutcome } from '../interfaces/i-quorum-outcome.js';
 import type { IRunCompletionScope } from '../interfaces/i-run-completion-scope.js';
 import type { IRunDeliveries } from '../interfaces/i-run-deliveries.js';
 import type { IRunReportInput } from '../interfaces/i-run-report-input.js';
@@ -30,6 +31,7 @@ import { buildDeliveryDiagnostics } from './delivery-diagnostics.function.js';
 import { HeartbeatService } from './heartbeat.service.js';
 import type { NotificationService } from './notification.service.js';
 import { requireMonitorLocation } from './monitor-location.function.js';
+import { QuorumService } from './quorum.service.js';
 import { RunPersistenceService } from './run-persistence.service.js';
 import { RunReportService } from './run-report.service.js';
 import { createRunId } from './run-id.function.js';
@@ -65,6 +67,8 @@ export class MonitorRunService {
 
   private readonly persistence: RunPersistenceService;
 
+  private readonly quorum: QuorumService;
+
   private readonly heartbeats: HeartbeatService;
 
   /**
@@ -81,6 +85,7 @@ export class MonitorRunService {
     private readonly parts: Pick<
       IMonitorModuleParts,
       | 'clock'
+      | 'timer'
       | 'httpRequester'
       | 'stateStore'
       | 'reportStore'
@@ -91,6 +96,7 @@ export class MonitorRunService {
       Pick<IMonitorRunnerParts, 'random'>,
   ) {
     this.persistence = new RunPersistenceService(parts);
+    this.quorum = new QuorumService(parts.createRunHistoryStore, parts.clock, parts.timer);
     this.heartbeats = new HeartbeatService(parts.httpRequester);
   }
 
@@ -164,9 +170,9 @@ export class MonitorRunService {
   }
 
   /**
-   * Design §5 steps 6–8 and the report file: transitions, notify, then the state and the HTML report through
-   * {@link RunPersistenceService}, then the heartbeat (M17 design 2 §6.3), after every write so it sees whether
-   * one failed.
+   * Design §5 steps 6–8 and the report file: transitions, the quorum across locations (M17 design 2 §7.5), notify,
+   * then the state and the HTML report through {@link RunPersistenceService}, then the heartbeat (M17 design 2 §6.3),
+   * after every write so it sees whether one failed.
    *
    * @returns the final report, with `recovered`, `missedRuns`, the notifications, the deliveries and the heartbeat
    *   set; any accepted message is the commit point, as a Slack one was. A run abandoned before that pings nothing.
@@ -185,11 +191,16 @@ export class MonitorRunService {
       runnerIntervalMs: scope.request.runnerIntervalMs,
       intervals,
     });
-    const transitioned = { ...input, results: this.applyTransitions(input.results, transitions) };
+    const settled = { ...input, results: this.applyTransitions(input.results, transitions) };
+    const quorum = await this.quorum.settle(settled, scope, intervals, signal);
+    const transitioned = {
+      ...settled,
+      diagnostics: [...settled.diagnostics, ...(quorum?.diagnostics ?? [])],
+    };
     const delivered = await this.notifications.deliver(
       this.reports.buildReport(transitioned),
       transitions,
-      scope,
+      { ...scope, quorum },
       signal,
     );
     const notified = {
@@ -214,9 +225,13 @@ export class MonitorRunService {
     }
     const persisted = await this.persistence.persist(
       notified,
-      this.foldIncidents(
-        this.transitions.toNextState(scope.previous, report.checks, now, intervals),
-        delivered,
+      this.quorum.applyClaimsToState(
+        this.foldIncidents(
+          this.transitions.toNextState(scope.previous, report.checks, now, intervals),
+          delivered,
+          quorum,
+        ),
+        quorum,
       ),
       transitions,
       scope,
@@ -224,11 +239,22 @@ export class MonitorRunService {
     return this.heartbeats.recordHeartbeat(persisted, scope, signal);
   }
 
-  /** Folds what the PagerDuty events came to into the next state, then drops the channels no longer routed. */
-  private foldIncidents(nextState: IMonitorState, delivered: IRunDeliveries): IMonitorState {
+  /**
+   * Folds what the PagerDuty events came to into the next state, a resolve this location claimed held open until a
+   * channel takes it, then drops the channels no longer routed.
+   */
+  private foldIncidents(
+    nextState: IMonitorState,
+    delivered: IRunDeliveries,
+    quorum: IQuorumOutcome | null,
+  ): IMonitorState {
+    const { incidentOutcomes, routedChannels } = delivered;
     return this.transitions.dropUnroutedIncidents(
-      this.transitions.applyIncidentOutcomes(nextState, delivered.incidentOutcomes),
-      delivered.routedChannels,
+      this.transitions.applyIncidentOutcomes(
+        this.quorum.holdResolvesOpen(nextState, quorum, incidentOutcomes),
+        incidentOutcomes,
+      ),
+      routedChannels,
     );
   }
 

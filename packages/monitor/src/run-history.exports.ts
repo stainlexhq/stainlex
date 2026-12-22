@@ -5,6 +5,11 @@
  * file so the package barrel stays under the file-size cap.
  */
 export type { IRunHistoryStore } from './ports/run-history-store.port.js';
+export type { IAlertClaimStore } from './ports/alert-claim-store.port.js';
+export type { IAlertClaim } from './interfaces/i-alert-claim.js';
+export { AlertClaimKind } from './enums/alert-claim-kind.enum.js';
+export { ClaimCreateOutcome } from './enums/claim-create-outcome.enum.js';
+export { alertClaimsKept } from './constants/quorum.constant.js';
 export type { IRunHistoryRecord } from './interfaces/i-run-history-record.js';
 export type { IRunHistoryCheck } from './interfaces/i-run-history-check.js';
 export type { IRunHistoryCheckFailure } from './interfaces/i-run-history-check-failure.js';
@@ -31,6 +36,9 @@ export {
   historyUnwritableCode,
 } from './constants/run-history.constant.js';
 export {
+  toClaimKey,
+  toClaimPrefix,
+  toClaimsPrefix,
   toFailureDetailKey,
   toFailureDetailPrefix,
   toFailureLocationPrefix,
@@ -40,6 +48,7 @@ export {
   toSummaryPrefix,
 } from './services/run-history-key.function.js';
 export {
+  parseAlertClaimText,
   parseRunFailureDetailText,
   parseRunHistorySummaryText,
   toRunHistoryText,

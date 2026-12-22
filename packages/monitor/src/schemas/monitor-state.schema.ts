@@ -5,7 +5,10 @@ import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 /** An ISO 8601 UTC instant as `Date.prototype.toISOString` writes it. */
 const instantPattern = '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$';
 
-/** The schema of one check's entry (appendix C.1; `openIncidents` optional, M17 appendix §A.6, G-25). */
+/**
+ * The schema of one check's entry (appendix C.1; `openIncidents` optional, M17 appendix §A.6, G-25; `lastClaimSeq`
+ * optional, M17 appendix §C.3).
+ */
 const checkStateSchema: SchemaObject = {
   type: 'object',
   additionalProperties: false,
@@ -25,6 +28,7 @@ const checkStateSchema: SchemaObject = {
     failingSince: { type: ['string', 'null'], pattern: instantPattern },
     scheduleIntervalMs: { type: ['integer', 'null'], minimum: 1 },
     openIncidents: { type: 'array', items: { type: 'string', minLength: 1 }, uniqueItems: true },
+    lastClaimSeq: { type: 'integer', minimum: 1 },
   },
 };
 

@@ -67,3 +67,14 @@ CREATE TABLE IF NOT EXISTS _stainlex_monitor_summary_chunk (
   document TEXT NOT NULL,
   PRIMARY KEY (location, version, chunkIndex)
 );
+
+-- The quorum's claims across locations (M17 design 2 §7.5), written only under `quorum.minFailingLocations` above 1:
+-- one row per change of a check, created with INSERT OR IGNORE, so of several locations claiming one seq exactly one
+-- inserts the row and sends the change.
+
+CREATE TABLE IF NOT EXISTS _stainlex_monitor_claim (
+  checkName TEXT NOT NULL,
+  seq INTEGER NOT NULL,
+  document TEXT NOT NULL,
+  PRIMARY KEY (checkName, seq)
+);
