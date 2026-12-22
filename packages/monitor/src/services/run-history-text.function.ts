@@ -1,4 +1,7 @@
 import { historyLatencyBucketBoundsMs } from '../constants/run-history.constant.js';
+import { AlertChannelKind } from '../enums/alert-channel-kind.enum.js';
+import { AlertEventKind } from '../enums/alert-event-kind.enum.js';
+import { DeliveryStatus } from '../enums/delivery-status.enum.js';
 import type { IRunFailureDetail } from '../interfaces/i-run-failure-detail.js';
 import type { IRunHistoryRecord } from '../interfaces/i-run-history-record.js';
 import type { IRunHistorySummary } from '../interfaces/i-run-history-summary.js';
@@ -18,8 +21,58 @@ function isStoredDay(day: unknown): boolean {
   );
 }
 
+/** Whether a value is a string. */
+function isText(value: unknown): boolean {
+  return typeof value === 'string';
+}
+
+/** Whether a value is a string, or `null`. */
+function isTextOrNull(value: unknown): boolean {
+  return value === null || isText(value);
+}
+
+/** The values of an enum, to test a stored value against. */
+const deliveryEnumValues: Readonly<Record<string, readonly unknown[]>> = {
+  kind: Object.values(AlertChannelKind),
+  event: Object.values(AlertEventKind),
+  status: Object.values(DeliveryStatus),
+};
+
+/** Whether a stored delivery holds the strings and enum values the dashboard prints. */
+function isStoredDelivery(delivery: unknown): boolean {
+  if (typeof delivery !== 'object' || delivery === null) {
+    return false;
+  }
+  const isEnumsValid = Object.entries(deliveryEnumValues).every(([key, values]) =>
+    values.includes(Reflect.get(delivery, key)),
+  );
+  return (
+    isEnumsValid &&
+    ['channel', 'startedAt', 'runId'].every((key) => isText(Reflect.get(delivery, key))) &&
+    ['reason', 'claimedBy'].every((key) => isTextOrNull(Reflect.get(delivery, key)))
+  );
+}
+
+/** Whether a stored check's optional `deliveries` is absent or a list of valid deliveries (ruling R29). */
+function hasValidDeliveries(check: object): boolean {
+  const deliveries: unknown = Reflect.get(check, 'deliveries');
+  return deliveries === undefined || (Array.isArray(deliveries) && deliveries.every(isStoredDelivery));
+}
+
+/** Whether a stored check's optional facts (ruling R35) are absent or of the right type. */
+function hasValidFacts(check: object): boolean {
+  const alerts: unknown = Reflect.get(check, 'alerts');
+  return (
+    ['file', 'description', 'schedule'].every((key) => {
+      const value: unknown = Reflect.get(check, key);
+      return value === undefined || isText(value);
+    }) &&
+    (alerts === undefined || (Array.isArray(alerts) && alerts.every(isText)))
+  );
+}
+
 /** Whether a stored check summary holds the lists the fold reads. */
-function isStoredCheckSummary(check: unknown): boolean {
+function hasStoredLists(check: unknown): check is object {
   return (
     typeof check === 'object' &&
     check !== null &&
@@ -29,6 +82,11 @@ function isStoredCheckSummary(check: unknown): boolean {
     Array.isArray(check.days) &&
     check.days.every(isStoredDay)
   );
+}
+
+/** Whether a stored check summary holds the lists the fold reads, and valid optional deliveries and facts. */
+function isStoredCheckSummary(check: unknown): boolean {
+  return hasStoredLists(check) && hasValidDeliveries(check) && hasValidFacts(check);
 }
 
 /** Whether a parsed document is a version-1 summary whose lists the fold can read. */

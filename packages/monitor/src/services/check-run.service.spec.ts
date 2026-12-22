@@ -237,4 +237,47 @@ describe('CheckRunService (F48, task 936)', () => {
     expect(result.steps[0]?.status).toBe(MonitorStepStatus.skipped);
     expect(diagnostics).toEqual([diagnostic]);
   });
+
+  it('copies the check file description, schedule and alerts into its result, and leaves them out when absent', async () => {
+    const runner = new CheckRunService(
+      new StepExecutorService(
+        { send: (): Promise<never> => Promise.reject(new Error('nothing is sent')) },
+        new FakeTimer(new FakeClock()),
+        new RefusingScriptSandbox(),
+        new SpecPointerService(),
+      ),
+      new FakeTimer(new FakeClock()),
+      new FakeClock(),
+      '1.2.3',
+    );
+    const newline = String.fromCharCode(10);
+    const bare = loadCheck(['name: facts', 'steps:', '  - pause: 1s', ''].join(newline));
+    const described = loadCheck(
+      [
+        'name: facts',
+        'description: Facts API',
+        'schedule: { every: 5m }',
+        'steps:',
+        '  - pause: 1s',
+        '',
+      ].join(newline),
+    );
+    const cron = loadCheck(
+      ['name: facts', 'schedule: { cron: "*/10 * * * *" }', 'steps:', '  - pause: 1s', ''].join(
+        newline,
+      ),
+    );
+    const alerting = { ...bare, file: { ...bare.file, alerts: ['oncall'] } };
+
+    const [bareRun, describedRun, cronRun, alertingRun] = await Promise.all(
+      [bare, described, cron, alerting].map((check) => runner.runCheck(check, contextOf(), signal)),
+    );
+
+    expect(bareRun?.result).not.toHaveProperty('description');
+    expect(bareRun?.result).not.toHaveProperty('schedule');
+    expect(bareRun?.result).not.toHaveProperty('alerts');
+    expect(describedRun?.result).toMatchObject({ description: 'Facts API', schedule: 'every 5m' });
+    expect(cronRun?.result.schedule).toBe('cron */10 * * * *');
+    expect(alertingRun?.result.alerts).toEqual(['oncall']);
+  });
 });

@@ -14,6 +14,7 @@ import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.j
 import type { IMonitorStateWriteOutcome } from '../interfaces/i-monitor-state-write-outcome.js';
 import type { IMonitorStepResult } from '../interfaces/i-monitor-step-result.js';
 import type { IRunFailureDetail } from '../interfaces/i-run-failure-detail.js';
+import type { IRunHistoryCheckFacts } from '../interfaces/i-run-history-check-facts.js';
 import type { IRunHistoryCheck } from '../interfaces/i-run-history-check.js';
 import type { IRunHistoryCheckFailure } from '../interfaces/i-run-history-check-failure.js';
 import type { IRunHistoryRecord } from '../interfaces/i-run-history-record.js';
@@ -231,6 +232,21 @@ export class RunHistoryService {
         check.status === MonitorCheckStatus.failed
           ? this.mapToCheckFailure(this.reports.redactCheck(check, redactionSet))
           : null,
+      ...this.mapToCheckFacts(check, redactionSet),
+    };
+  }
+
+  /** The check file's path, description, schedule and alert names the result carries, redacted (ruling R35). */
+  private mapToCheckFacts(
+    check: IMonitorCheckResult,
+    redactionSet: IRedactionSet,
+  ): IRunHistoryCheckFacts {
+    const redact = (text: string): string => this.redaction.redact(text, redactionSet);
+    return {
+      file: redact(check.file),
+      ...(check.description === undefined ? {} : { description: redact(check.description) }),
+      ...(check.schedule === undefined ? {} : { schedule: redact(check.schedule) }),
+      ...(check.alerts === undefined ? {} : { alerts: check.alerts.map(redact) }),
     };
   }
 

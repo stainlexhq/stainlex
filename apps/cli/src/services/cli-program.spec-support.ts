@@ -94,6 +94,7 @@ export const uncalledWorkspaceWatchAndConformanceMethods: Pick<
     bundle: failUncalled,
     setUpDeno: failUncalled,
     explain: failUncalled,
+    dashboard: failUncalled,
   },
   postman: {
     setUpConverter: failUncalled,

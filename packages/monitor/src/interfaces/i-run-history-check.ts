@@ -1,10 +1,11 @@
 import type { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
+import type { IRunHistoryCheckFacts } from './i-run-history-check-facts.js';
 import type { IRunHistoryCheckFailure } from './i-run-history-check-failure.js';
 
 /**
  * One check of a run record (F48 M17, appendix §A.3, design §4.4): its outcome without steps, requests or responses.
  */
-export interface IRunHistoryCheck {
+export interface IRunHistoryCheck extends IRunHistoryCheckFacts {
   /** The check's name. */
   name: string;
   /** How the check ended. */

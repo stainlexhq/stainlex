@@ -17,6 +17,7 @@ import { MonitorExplainService } from './services/monitor-explain.service.js';
 import { MonitorGenerateService } from './services/monitor-generate.service.js';
 import { GlobalRandom } from './services/global.random.js';
 import { MonitorDaemonService } from './services/monitor-daemon.service.js';
+import { MonitorDashboardService } from './services/monitor-dashboard.service.js';
 import { NoRunLease } from './services/no.run-lease.js';
 
 /**
@@ -26,7 +27,8 @@ import { NoRunLease } from './services/no.run-lease.js';
  * @returns the monitor `IStainlexCore.monitor` exposes.
  * @remarks
  * The two schemas, `run` (with its state store, transitions and Slack notification, task 941), `daemon` (task 944),
- * `init`, `import runscope`, `generate`, `bundle` (M16), `setUpDeno` (R2) and `explain` are all served (pre-flight C3).
+ * `init`, `import runscope`, `generate`, `bundle` (M16), `setUpDeno` (R2), `explain` and `dashboard` (M17) are all
+ * served (pre-flight C3).
  */
 export function createMonitorModule(parts: IMonitorModuleParts): IMonitorCore {
   const initService = createMonitorInitService(parts);
@@ -54,6 +56,10 @@ export function createMonitorModule(parts: IMonitorModuleParts): IMonitorCore {
     parts.denoSetupEnvironment,
   );
   const monitorDaemonService = new MonitorDaemonService(monitorRunService, checkFileLoader, parts);
+  const monitorDashboardService = new MonitorDashboardService(
+    parts.createRunHistoryStore,
+    parts.reportStore,
+  );
   return {
     checkFileSchema: monitorCheckFileSchema,
     runReportSchema: monitorRunReportSchema,
@@ -67,5 +73,6 @@ export function createMonitorModule(parts: IMonitorModuleParts): IMonitorCore {
     bundle: (request) => monitorBundleService.bundle(request),
     setUpDeno: (request, listener, signal) => denoSetupService.setUp(request, listener, signal),
     explain: (report) => monitorExplainService.explain(report),
+    dashboard: (request) => monitorDashboardService.write(request),
   };
 }

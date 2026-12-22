@@ -39,6 +39,7 @@ export const cliCommandGroups: readonly ICliCommandGroup[] = [
       'monitor bundle',
       'monitor explain',
       'monitor schema',
+      'monitor dashboard',
     ],
   },
   {

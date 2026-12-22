@@ -25,4 +25,10 @@ export interface IMonitorCheckResult {
   missedRuns: number;
   /** Runs the daemon skipped because the previous one was still running. */
   overlapSkipped: number;
+  /** The check file's `description`; absent when the file has none, and from a report written before R35. */
+  description?: string;
+  /** The check's schedule as written, `every 5m` or `cron <expression>`; absent when it has none. */
+  schedule?: string;
+  /** The `alerts:` channel names the check file lists; absent when it lists none (the default channels apply). */
+  alerts?: string[];
 }

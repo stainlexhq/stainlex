@@ -1,0 +1,185 @@
+import { describe, expect, it } from 'vitest';
+
+import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
+import type { IDashboardModel } from '../interfaces/i-dashboard-model.js';
+import type { IMonitorStateWriteOutcome } from '../interfaces/i-monitor-state-write-outcome.js';
+import type { IRunFailureDetail } from '../interfaces/i-run-failure-detail.js';
+import type { IRunHistoryRecord } from '../interfaces/i-run-history-record.js';
+import type { IRunHistorySummary } from '../interfaces/i-run-history-summary.js';
+import type { IRunHistorySummaryRead } from '../interfaces/i-run-history-summary-read.js';
+import type { IRunHistoryStore } from '../ports/run-history-store.port.js';
+import { DashboardModelService } from './dashboard-model.service.js';
+import { RunHistorySummaryService } from './run-history-summary.service.js';
+
+const written: IMonitorStateWriteOutcome = { isWritten: true, problem: null, isConflict: false };
+
+/** A store that holds only the given summaries and no failure detail. */
+class SummaryOnlyStore implements IRunHistoryStore {
+  constructor(private readonly summaries: readonly IRunHistorySummary[]) {}
+
+  writeRecord(): Promise<IMonitorStateWriteOutcome> {
+    return Promise.resolve(written);
+  }
+
+  writeFailureDetail(): Promise<IMonitorStateWriteOutcome> {
+    return Promise.resolve(written);
+  }
+
+  readSummary(): Promise<IRunHistorySummaryRead> {
+    return Promise.reject(new Error('not read by the dashboard'));
+  }
+
+  listSummaries(): Promise<IRunHistorySummaryRead[]> {
+    return Promise.resolve(
+      this.summaries.map((summary) => ({
+        summary,
+        problem: null,
+        revision: null,
+        isAccessFailure: false,
+      })),
+    );
+  }
+
+  writeSummary(): Promise<IMonitorStateWriteOutcome> {
+    return Promise.resolve(written);
+  }
+
+  readFailureDetails(): Promise<IRunFailureDetail[]> {
+    return Promise.resolve([]);
+  }
+
+  prune(): Promise<void> {
+    return Promise.resolve();
+  }
+}
+
+/** Folds `count` runs of one check at a location, a minute apart from 09:00, each with the given status and time. */
+function foldRuns(
+  location: string,
+  count: number,
+  status: MonitorCheckStatus,
+  durationMs: number,
+): IRunHistorySummary {
+  const service = new RunHistorySummaryService();
+  let summary: IRunHistorySummary | null = null;
+  for (let minute = 0; minute < count; minute += 1) {
+    const startedAt = new Date(Date.UTC(2026, 11, 18, 9, minute)).toISOString();
+    const record: IRunHistoryRecord = {
+      schemaVersion: 1,
+      runId: `${location}-${minute}`,
+      location,
+      label: 'nightly',
+      startedAt,
+      finishedAt: startedAt,
+      isFailing: status === MonitorCheckStatus.failed,
+      deliveries: [],
+      heartbeat: null,
+      diagnosticCodes: [],
+      checks: [
+        {
+          name: 'cards',
+          status,
+          attempts: 1,
+          durationMs,
+          recovered: false,
+          missedRuns: 0,
+          failure: null,
+        },
+      ],
+    };
+    summary = service.foldRecordIntoSummary(summary, record, 30);
+  }
+  if (summary === null) {
+    throw new Error('no run folded');
+  }
+  return summary;
+}
+
+/** The model of histories, each held by its own store. */
+function readModel(histories: Record<string, IRunHistorySummary[]>): Promise<IDashboardModel> {
+  return new DashboardModelService().readModel(Object.keys(histories), (history) => {
+    return new SummaryOnlyStore(histories[history] ?? []);
+  });
+}
+
+describe('DashboardModelService (F48 M17, task 1215)', () => {
+  it('keeps the summary updated last when two histories hold the same location', async () => {
+    const older = foldRuns('eu-west', 3, MonitorCheckStatus.passed, 100);
+    const newer = foldRuns('eu-west', 5, MonitorCheckStatus.failed, 100);
+
+    const model = await readModel({ first: [newer], second: [older] });
+    const swapped = await readModel({ first: [older], second: [newer] });
+
+    expect(model.locations).toEqual(['eu-west']);
+    expect(model.checks[0]?.locations[0]?.summary?.recent).toHaveLength(5);
+    expect(swapped.checks[0]?.locations[0]?.summary?.recent).toHaveLength(5);
+    expect(model.checks[0]?.isFailing).toBe(true);
+  });
+
+  it('reads the check p95 from every location summed, not from the slowest one', async () => {
+    const fast = foldRuns('default', 19, MonitorCheckStatus.passed, 100);
+    const slow = foldRuns('eu-west', 1, MonitorCheckStatus.passed, 3000);
+
+    const [check] = (await readModel({ history: [fast, slow] })).checks;
+
+    expect(check?.locations.map(({ p95Ms }) => p95Ms)).toEqual([128, 4096]);
+    expect(check?.p95Ms).toBe(128);
+  });
+
+  it('marks a streak that fills the kept results as open-ended, and one inside them as not', async () => {
+    const longOutage = foldRuns('default', 60, MonitorCheckStatus.failed, 100);
+    const shortOutage = foldRuns('eu-west', 30, MonitorCheckStatus.failed, 100);
+
+    const [check] = (await readModel({ history: [longOutage, shortOutage] })).checks;
+
+    expect(
+      check?.locations.map(({ streak, isStreakOpenEnded }) => `${streak} ${isStreakOpenEnded}`),
+    ).toEqual(['50 true', '30 false']);
+  });
+
+  it('takes the check facts from the newest summary that holds it, and has none for an old summary', async () => {
+    const withFacts = (summary: IRunHistorySummary, description: string): IRunHistorySummary => ({
+      ...summary,
+      checks: summary.checks.map((check) => ({
+        ...check,
+        file: 'monitors/cards.monitor.yml',
+        description,
+        schedule: 'every 5m',
+        alerts: ['oncall'],
+      })),
+    });
+    const older = withFacts(foldRuns('default', 3, MonitorCheckStatus.passed, 100), 'stale');
+    const newer = withFacts(foldRuns('eu-west', 5, MonitorCheckStatus.passed, 100), 'fresh');
+
+    const [check] = (await readModel({ history: [older, newer] })).checks;
+    const [unfactored] = (
+      await readModel({ history: [foldRuns('default', 3, MonitorCheckStatus.passed, 100)] })
+    ).checks;
+
+    expect(check?.facts).toEqual({
+      file: 'monitors/cards.monitor.yml',
+      description: 'fresh',
+      schedule: 'every 5m',
+      alerts: ['oncall'],
+    });
+    expect(unfactored?.facts).toEqual({});
+  });
+
+  it('leaves out a check whose name is not a check name, as unavailable', async () => {
+    const summary = foldRuns('default', 1, MonitorCheckStatus.passed, 100);
+    const escaped = summary.checks.map((check) => ({ ...check, name: '../../escaped' }));
+
+    const model = await readModel({
+      history: [{ ...summary, checks: [...escaped, ...summary.checks] }],
+    });
+
+    expect(model.checks.map(({ name }) => name)).toEqual(['cards']);
+    expect(model.unavailable).toEqual([
+      {
+        history: 'history',
+        problem:
+          'the summary of default holds a check named "../../escaped", which is not a check name, so it is left out',
+      },
+    ]);
+  });
+});

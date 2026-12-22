@@ -109,19 +109,28 @@ const stepResultSchema = {
   ],
 };
 
-/** `IMonitorCheckResult`, with `maxAttempts` (appendix 2 §K.1): retries 0 to 3 allow 1 to 4 attempts. */
-const checkResultSchema = closedObject({
-  name: text,
-  file: text,
-  status: { enum: Object.values(MonitorCheckStatus) },
-  attempts: count,
-  maxAttempts: { type: 'integer', minimum: 1, maximum: 4 },
-  durationMs: milliseconds,
-  steps: { type: 'array', items: stepResultSchema },
-  recovered: { type: 'boolean' },
-  missedRuns: count,
-  overlapSkipped: count,
-});
+/**
+ * `IMonitorCheckResult`, with `maxAttempts` (appendix 2 §K.1): retries 0 to 3 allow 1 to 4 attempts. `description`,
+ * `schedule` and `alerts` are optional (ruling R35, G-24 (a)): a report written before them validates.
+ */
+const checkResultSchema = closedObject(
+  {
+    name: text,
+    file: text,
+    status: { enum: Object.values(MonitorCheckStatus) },
+    attempts: count,
+    maxAttempts: { type: 'integer', minimum: 1, maximum: 4 },
+    durationMs: milliseconds,
+    steps: { type: 'array', items: stepResultSchema },
+    recovered: { type: 'boolean' },
+    missedRuns: count,
+    overlapSkipped: count,
+    description: text,
+    schedule: text,
+    alerts: { type: 'array', items: text },
+  },
+  ['description', 'schedule', 'alerts'],
+);
 
 /** `IMonitorNotificationResult`: `webhook` is the `{{env.NAME}}` reference, never the URL. */
 const notificationResultSchema = closedObject({

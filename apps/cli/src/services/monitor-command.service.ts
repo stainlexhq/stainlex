@@ -18,6 +18,7 @@ import type { DiagnosticsReporterService } from './diagnostics-reporter.service.
 import type { ExitCodeService } from './exit-code.service.js';
 import { MonitorBundleCommandService } from './monitor-bundle-command.service.js';
 import { MonitorDaemonCommandService } from './monitor-daemon-command.service.js';
+import { MonitorDashboardCommandService } from './monitor-dashboard-command.service.js';
 import { MonitorExplainCommandService } from './monitor-explain-command.service.js';
 import { MonitorGenerateCommandService } from './monitor-generate-command.service.js';
 import { MonitorImportCommandService } from './monitor-import-command.service.js';
@@ -75,7 +76,7 @@ export class MonitorCommandService {
   }
 
   /**
-   * Adds `monitor` and its ten subcommands to the program.
+   * Adds `monitor` and its eleven subcommands to the program.
    *
    * @param program - the program with its global flags.
    * @param commandRun - the run the subcommands call the monitor for and record their exit code on.
@@ -134,6 +135,10 @@ export class MonitorCommandService {
     );
     new MonitorExplainCommandService(this.monitorReporterService).register(monitor, commandRun);
     new MonitorSchemaCommandService(this.monitorReporterService).register(monitor, commandRun);
+    new MonitorDashboardCommandService(this.monitorReporterService, this.exitCodeService).register(
+      monitor,
+      commandRun,
+    );
   }
 
   /**
