@@ -34,7 +34,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 ## Rules
 
 - `--report` prints the run report's schema. It is what `monitor run --format json` prints and `monitor explain` reads.
-- `--settings` prints the schema of `monitors/config.yml`: named alert `channels` (each exactly one of `slack`, `email`, `pagerduty` or `webhook`, plus `default`), `heartbeat`, `history` and `quorum`. Every secret-bearing value (`webhook`, `smtp`, `routingKey`, `url`, `secret`, the heartbeat URLs) must be exactly `{{env.NAME}}`; the loader refuses anything else with `Monitor/LiteralSecret`. A check picks channels with `alerts:`.
+- `--settings` prints the schema of `monitors/config.yml`: named alert `channels` (each exactly one of `slack`, `email`, `pagerduty` or `webhook`, plus `default`), `heartbeat`, `history` and `quorum`. Every secret-bearing value (`webhook`, `smtp`, `routingKey`, `url`, `secret`, the heartbeat URLs) must be exactly `{{env.NAME}}`; the loader refuses anything else with `Monitor/LiteralSecret`. A check picks channels with `alerts:`. `history.keepDays` is 1 to 400, `history.failureDetailKept` is 0 to 1000 and `quorum.minFailingLocations` is 1 to 19. Every object is closed: a misspelt key is an error, not ignored. See [Send API monitor alerts](../guides/monitor-alert-channels.md).
 - `--report` and `--settings` cannot be given together (exit 2).
 - `--format` has no effect. The output is always JSON.
 
@@ -74,4 +74,5 @@ The output is JSON Schema.
 
 - [`monitor run`](monitor-run.md)
 - [`monitor explain`](monitor-explain.md)
+- [Keep API monitor run history and write a dashboard](../guides/monitor-history-and-dashboard.md)
 - [stainlex monitor, a guide for AI agents](../../agents/monitor.md)

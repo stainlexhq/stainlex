@@ -69,7 +69,8 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - Runs one run at a time. A second call while one runs gets 429 and `{"error":"A run is already in flight."}`.
 - A failed run gets 500 and `{"error":"The run failed."}`, and the reason goes to stderr.
 - Reads the environment name from `STAINLEX_MONITOR_ENVIRONMENT`. It takes no environment flag.
-- Posts to Slack when a check has a webhook. There is no opt-out. It prints nothing at startup.
+- Sends alerts through a check's `slack.webhook` and the channels of `monitors/config.yml` (Slack, email, PagerDuty and signed webhook). There is no opt-out. Email cannot be sent from Cloudflare Workers. A failed delivery writes one line to stderr and is counted in `deliveriesFailed`. It prints nothing at startup.
+- `--location` and `--history` (or `STAINLEX_MONITOR_LOCATION` and `STAINLEX_MONITOR_HISTORY`) are checked once at startup: a bad value is a usage error (exit 2). Each call then records its run in the history, which fails open. Keep a Cloud Run history in a `gs://` path: a directory does not outlive the instance. See [Keep API monitor run history](../guides/monitor-history-and-dashboard.md).
 
 ## Examples
 
@@ -108,4 +109,5 @@ error: option '--port <n>' argument '99999' is invalid. Expected a whole number 
 
 - [`monitor init`](monitor-init.md)
 - [`monitor daemon`](monitor-daemon.md)
+- [Send API monitor alerts to Slack, email, PagerDuty and webhooks](../guides/monitor-alert-channels.md)
 - [Run your monitor off your production cloud](../../agents/monitor-off-production-cloud.md)

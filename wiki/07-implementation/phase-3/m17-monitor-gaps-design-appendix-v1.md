@@ -55,6 +55,12 @@ latencyBuckets: number[16] }`), `lastFailure` (`{ startedAt, runId, summary }` o
 the claim's sequence). Latency bucket bounds: `historyLatencyBucketBoundsMs` (constant), powers of two from 16 ms to
 over 262,144 ms; p50 and p95 are the bucket bound reached, so they are approximate.
 
+**Amendment 2026-12-22 (task 1251, ruling R49).** `IRunHistoryCheckSummary` gains the optional `lastClaimSeq` (a number): the
+newest alert-claim sequence the location has seen for the check, folded from its state. A location lists a check's
+claims when another location's summary has seen a newer one, so steady runs cost no extra reads. `openClaim` now follows
+from it (odd sequences are `open`; claims alternate from `open` at 1). It is absent until a quorum claims or reads a
+claim, so a summary written without a quorum is unchanged. Source: the 1251 lane's `i-run-history-check-summary.ts`.
+
 ### A.5 Condition step
 
 `IMonitorConditionConfig`: `left: string`, `is: ComparisonOperator`, `right?: string | number | boolean | null`.
