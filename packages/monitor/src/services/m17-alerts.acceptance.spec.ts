@@ -136,6 +136,7 @@ async function runOnce(
     ),
     {
       clock,
+      httpRequester: sender,
       random: new GlobalRandom(),
       stateStore: new JsonFileMonitorStateStore(new AjvCompilingValidatorSource()),
       createRunHistoryStore: (history): FileRunHistoryStore => new FileRunHistoryStore(history),

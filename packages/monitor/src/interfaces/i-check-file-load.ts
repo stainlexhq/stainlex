@@ -10,7 +10,7 @@ export interface ICheckFileLoad {
   checks: ILoadedCheck[];
   /** `monitors/environments.yml`; `null` when it is absent or invalid. */
   environments: IMonitorEnvironmentsFile | null;
-  /** Every `{{env.NAME}}` `environments.yml` reads, sorted and without repeats; empty when `environments` is `null`. */
+  /** Every `{{env.NAME}}` `environments.yml` and `config.yml` read, sorted and without repeats. */
   environmentNames: string[];
   /**
    * `monitors/config.yml` (M17 appendix §B); `{}`, today's behaviour, when it is absent or has an Error. With an

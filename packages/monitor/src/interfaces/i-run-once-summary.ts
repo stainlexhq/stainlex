@@ -1,3 +1,5 @@
+import type { HeartbeatStatus } from '../enums/heartbeat-status.enum.js';
+
 /**
  * What a runner entry returns for one scheduled run (F48, M16 appendix §A.4): the totals of its report.
  */
@@ -15,4 +17,6 @@ export interface IRunOnceSummary {
   deliveriesFailed: number;
   /** Whether the run did nothing because another run held the lease. */
   isLeaseHeld: boolean;
+  /** What happened to the run's heartbeat ping (M17 design 2 §6.3); absent when `config.yml` sets no heartbeat. */
+  heartbeat?: HeartbeatStatus;
 }

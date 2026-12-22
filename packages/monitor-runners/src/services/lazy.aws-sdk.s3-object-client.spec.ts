@@ -56,4 +56,22 @@ describe('LazyAwsSdkS3ObjectClient endpoint (F48 M17, task 1250)', () => {
       },
     ]);
   });
+
+  it('refuses a half-set key pair, naming the missing variable, and sends nothing', async () => {
+    const store = await startLoopbackStore();
+    const client = new LazyAwsSdkS3ObjectClient({
+      read: (): Record<string, string> => ({
+        STAINLEX_MONITOR_S3_ENDPOINT: store.url,
+        STAINLEX_MONITOR_S3_ACCESS_KEY_ID: 'spec-key-value',
+      }),
+    });
+    vi.stubEnv('AWS_REGION', 'auto');
+
+    const refusal = client.putObject('shared-history', 'k', '{}', 'application/json');
+
+    await expect(refusal).rejects.toThrow('STAINLEX_MONITOR_S3_SECRET_ACCESS_KEY is not set');
+    await expect(refusal).rejects.not.toThrow('spec-key-value');
+    await expect(client.listKeys('shared-history', '')).rejects.toThrow('is not set');
+    expect(store.received).toEqual([]);
+  });
 });

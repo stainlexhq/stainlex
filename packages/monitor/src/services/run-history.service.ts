@@ -6,6 +6,7 @@ import {
   historyFailureSummaryMaxLength,
   historyUnreadableCode,
   historyUnwritableCode,
+  utcDayLength,
 } from '../constants/run-history.constant.js';
 import { matchesSchemaDescription } from '../constants/monitor-defaults.constant.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
@@ -149,10 +150,44 @@ export class RunHistoryService {
       scope.store.readSummary(record.location),
     ]);
     const detailWarnings = this.toDetailWarnings(details, detailOutcomes, scope);
-    return [
-      ...detailWarnings,
-      ...(await this.writeSummary(record, summaryRead, scope, source.openClaims)),
-    ];
+    const summaryWarnings = await this.writeSummary(record, summaryRead, scope, source.openClaims);
+    const pruneWarnings = await this.pruneOnFirstRunOfDay(record.location, summaryRead, scope);
+    return [...detailWarnings, ...summaryWarnings, ...pruneWarnings];
+  }
+
+  /**
+   * Prunes the location's old history (design §4.6, G-5 (a)) on the first run of each UTC day: when the summary this run
+   * read was last written on an earlier UTC day, or is missing. A summary that could not be reached says nothing about
+   * the day, so nothing is pruned. The oldest day kept is `keepDays - 1` days before today, today included, as the
+   * summary keeps its days.
+   *
+   * @returns one `Monitor/HistoryUnwritable` Warning when the prune fails, else none; never rejects.
+   */
+  private async pruneOnFirstRunOfDay(
+    location: string,
+    read: IRunHistorySummaryRead,
+    scope: IRunHistoryScope,
+  ): Promise<IDiagnostic[]> {
+    const now = scope.clock.now();
+    const today = now.toISOString().slice(0, utcDayLength);
+    if (read.isAccessFailure || read.summary?.updatedAt.slice(0, utcDayLength) === today) {
+      return [];
+    }
+    const oldestKept = new Date(now);
+    oldestKept.setUTCDate(oldestKept.getUTCDate() - (scope.keepDays - 1));
+    try {
+      await scope.store.prune(
+        location,
+        oldestKept.toISOString().slice(0, utcDayLength),
+        scope.failureDetailKept,
+      );
+      return [];
+    } catch (error) {
+      const cause = error instanceof Error ? error.message : String(error);
+      return [
+        this.warn(historyUnwritableCode, `The old run history cannot be pruned: ${cause}.`, scope),
+      ];
+    }
   }
 
   /**

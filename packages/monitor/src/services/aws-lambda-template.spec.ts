@@ -38,8 +38,14 @@ const runnerEnvironmentConstant = readFileSync(
   'utf8',
 );
 
+/** A `config.yml` whose PagerDuty routing key is an `{{env.NAME}}` reference. */
+const settings = `channels:
+  pager:
+    pagerduty: { routingKey: '{{env.PD_ROUTING_KEY}}' }
+`;
+
 /** Runs `init --target aws-lambda` over a one-check directory and returns the written `template.yaml` text. */
-const writeTemplate = (): string => {
+const writeTemplate = (files: Readonly<Record<string, string>> = {}): string => {
   const root = mkdtempSync(join(tmpdir(), 'stainlex-aws-template-'));
   new MonitorInitService(
     buildCheckFileLoader(),
@@ -48,7 +54,7 @@ const writeTemplate = (): string => {
     '1.2.3',
   ).init({
     ci: MonitorRunnerTarget.awsLambda,
-    checkDirectory: writeMonitorDirectory({ 'a.monitor.yml': check }),
+    checkDirectory: writeMonitorDirectory({ 'a.monitor.yml': check, ...files }),
     outputPath: null,
   });
   return readFileSync(join(root, 'template.yaml'), 'utf8');
@@ -90,6 +96,15 @@ describe('the AWS SAM template', () => {
       ALPHA_KEY: { Ref: 'ALPHAKEY' },
       CARDS_TOKEN: { Ref: 'CARDSTOKEN' },
       ZED_KEY: { Ref: 'ZEDKEY' },
+    });
+  });
+
+  it('lists the routing key as a secret slot in template.yaml', () => {
+    const template = parseTemplate(writeTemplate({ 'config.yml': settings }));
+
+    expect(template.Parameters.PDROUTINGKEY).toMatchObject({ Type: 'String', NoEcho: true });
+    expect(template.Resources.MonitorFunction.Properties.Environment.Variables).toMatchObject({
+      PD_ROUTING_KEY: { Ref: 'PDROUTINGKEY' },
     });
   });
 

@@ -19,7 +19,7 @@ import type { MonitorBundleRefusalService } from './monitor-bundle-refusal.servi
  *
  * @remarks
  * Every refusal (`MonitorBundleRefusalService`) is decided before anything is written: a check-file Error or a literal
- * secret, a script on Workers, a missing runtime, Deno or `DENO_DIR`, a Deno for another platform, an SDK model a check
+ * secret, a script or an email channel on Workers, a missing runtime, Deno or `DENO_DIR`, a Deno for another platform, an SDK model a check
  * needs in its own environment but that cannot be built, a bundle over the runner's size limit, or an output directory
  * that is not absent or empty. Then the text files go through `CheckFileWriterService.writeAll`, which never
  * overwrites a file, and the runtime and the Lambda layer are copied with `cpSync`, which never overwrites either. No
@@ -59,6 +59,7 @@ export class MonitorBundleService {
       ? []
       : [
           ...this.monitorBundleRefusalService.findScriptRefusals(request.target, load),
+          ...this.monitorBundleRefusalService.findChannelRefusals(request.target, load),
           ...this.monitorBundleRefusalService.findSourceRefusals(request, load),
         ];
     if (isLoadFailing || loadRefusals.length > 0) {

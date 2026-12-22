@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import type { IClock } from '@stainlex/writer-kit';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { AlertChannelKind } from '../enums/alert-channel-kind.enum.js';
@@ -20,6 +21,9 @@ import { FileRunHistoryStore } from './file.run-history-store.js';
 import { FileRunReportStore } from './file.run-report-store.js';
 import { MonitorDashboardService } from './monitor-dashboard.service.js';
 import { RunHistoryService } from './run-history.service.js';
+
+/** A clock fixed on the day the runs are recorded. */
+const fixedClock: IClock = { now: () => new Date('2026-12-18T12:00:00.000Z') };
 
 const directories: string[] = [];
 const sentinels = new SecretSentinelScanner(1);
@@ -123,7 +127,14 @@ function report(startedAt: string, checks: IMonitorCheckResult[]): IMonitorRunRe
 async function recordHistory(history: string): Promise<void> {
   const service = new RunHistoryService();
   const store = new FileRunHistoryStore(history);
-  const scope = { store, history, keepDays: 30, redactionSet };
+  const scope = {
+    store,
+    history,
+    keepDays: 30,
+    failureDetailKept: 100,
+    clock: fixedClock,
+    redactionSet,
+  };
   const allPassing = [
     passedCheck,
     { ...failedCheck, status: MonitorCheckStatus.passed },
@@ -163,7 +174,14 @@ async function recordRuns(
 ): Promise<void> {
   const { checks, deliveries } = run;
   const service = new RunHistoryService();
-  const scope = { store: new FileRunHistoryStore(history), history, keepDays: 30, redactionSet };
+  const scope = {
+    store: new FileRunHistoryStore(history),
+    history,
+    keepDays: 30,
+    failureDetailKept: 100,
+    clock: fixedClock,
+    redactionSet,
+  };
   for (let minute = 0; minute < count; minute += 1) {
     const startedAt = new Date(Date.UTC(2026, 11, 18, 10, minute)).toISOString();
     const runId = `${location}-${String(minute).padStart(3, '0')}`;

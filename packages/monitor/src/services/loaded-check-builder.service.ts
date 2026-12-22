@@ -10,6 +10,7 @@ import type { ILoadedStep } from '../interfaces/i-loaded-step.js';
 import type { ILoadedStepGuard } from '../interfaces/i-loaded-step-guard.js';
 import type { IMonitorCheckFile } from '../interfaces/i-monitor-check-file.js';
 import type { IMonitorEnvironmentsFile } from '../interfaces/i-monitor-environments-file.js';
+import type { IMonitorSettingsFile } from '../interfaces/i-monitor-settings-file.js';
 import type { IMonitorStepConfig } from '../interfaces/i-monitor-step-config.js';
 import type { CheckEnvironmentNameService } from './check-environment-name.service.js';
 import type { DurationParserService } from './duration-parser.service.js';
@@ -72,13 +73,22 @@ export class LoadedCheckBuilderService {
   }
 
   /**
-   * Lists the environment variables an environments file reads.
+   * Lists the environment variables an environments file and a settings file read.
    *
    * @param environments - the validated environments file, or `null` when the directory has none.
+   * @param settings - the validated `config.yml`; `{}` when the directory has none.
    * @returns the names without repeats, sorted.
    */
-  buildEnvironmentNames(environments: IMonitorEnvironmentsFile | null): string[] {
-    return this.checkEnvironmentNameService.collectFromEnvironments(environments);
+  buildEnvironmentNames(
+    environments: IMonitorEnvironmentsFile | null,
+    settings: IMonitorSettingsFile,
+  ): string[] {
+    return [
+      ...new Set([
+        ...this.checkEnvironmentNameService.collectFromEnvironments(environments),
+        ...this.checkEnvironmentNameService.collectFromSettings(settings),
+      ]),
+    ].sort();
   }
 
   /**

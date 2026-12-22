@@ -103,6 +103,7 @@ async function runAt(
     ),
     {
       clock,
+      httpRequester: sender,
       random: new GlobalRandom(),
       stateStore: new JsonFileMonitorStateStore(new AjvCompilingValidatorSource()),
       createRunHistoryStore: (): FileRunHistoryStore => store,

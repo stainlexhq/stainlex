@@ -33,7 +33,8 @@ export class MonitorServeService {
    * @param request - what every call runs: the same due checks of one directory.
    * @param onRunFailed - told, with one secret-free line, of a run that rejected without being aborted (the daemon's
    *   `reportPassFailure` path).
-   * @param onRunCompleted - told of the report of each run that completed, to write its failed deliveries to stderr.
+   * @param onRunCompleted - told of the report of each run that completed, to write its failed deliveries and a failed
+   *   heartbeat to stderr.
    */
   constructor(
     private readonly monitor: Pick<IMonitorCore, 'runOnce'>,

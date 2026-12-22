@@ -11,6 +11,7 @@ import { readS3ClientConfig } from './s3-client-config.function.js';
  * @remarks
  * The SDK client is built with the credentials and region of the environment, as the Lambda entry builds its own, and
  * with the S3-compatible endpoint when `STAINLEX_MONITOR_S3_ENDPOINT` is set (G-21).
+ * A half-set key pair is refused the same way, naming the missing variable, before any request is built or sent.
  * When the import fails, the first call rejects and so does every later one, which the history service reads as an
  * unwritable history and fails open.
  */
@@ -64,7 +65,10 @@ export class LazyAwsSdkS3ObjectClient implements IS3ObjectClient {
     this.loaded ??= Promise.all([
       import('@aws-sdk/client-s3'),
       import('./aws-sdk.s3-object-client.js'),
-    ]).then(([sdk, adapter]) => new adapter.AwsSdkS3ObjectClient(new sdk.S3Client(readS3ClientConfig(this.environment.read()))));
+    ]).then(([sdk, adapter]) => {
+      const config = readS3ClientConfig(this.environment.read());
+      return new adapter.AwsSdkS3ObjectClient(new sdk.S3Client(config));
+    });
     return this.loaded;
   }
 }

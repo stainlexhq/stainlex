@@ -226,11 +226,10 @@ export class InMemoryD1HistoryDatabase implements ID1Database {
       [
         d1HistoryStatements.deleteSummaryChunksStale,
         (): ID1RunResult =>
-          this.deleteChunks(
-            first,
-            (version) =>
-              this.committedVersion(first) !== null && version !== this.committedVersion(first),
-          ),
+          this.deleteChunks(first, (version) => {
+            const committed = this.committedVersion(first);
+            return committed !== null && version < committed;
+          }),
       ],
       [d1HistoryStatements.deleteRunsBefore, (): ID1RunResult => this.deleteRuns(first, second)],
       [

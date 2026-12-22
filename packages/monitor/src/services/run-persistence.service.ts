@@ -3,6 +3,7 @@ import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 
 import { reportFileUnwritableCode } from '../constants/monitor-defaults.constant.js';
 import {
+  defaultFailureDetailKept,
   defaultHistoryKeepDays,
   historyUnwritableCode,
 } from '../constants/run-history.constant.js';
@@ -13,6 +14,7 @@ import type { IMonitorState } from '../interfaces/i-monitor-state.js';
 import type { IMonitorStateWriteOutcome } from '../interfaces/i-monitor-state-write-outcome.js';
 import type { IRedactionSet } from '../interfaces/i-redaction-set.js';
 import type { IRunCompletionScope } from '../interfaces/i-run-completion-scope.js';
+import type { IRunHistoryScope } from '../interfaces/i-run-history-scope.js';
 import type { IRunHistorySource } from '../interfaces/i-run-history-source.js';
 import type { IRunReportInput } from '../interfaces/i-run-report-input.js';
 import type { ISlackRunLinks } from '../interfaces/i-slack-run-links.js';
@@ -55,7 +57,7 @@ export class RunPersistenceService {
   constructor(
     private readonly parts: Pick<
       IMonitorModuleParts,
-      'stateStore' | 'reportStore' | 'createRunHistoryStore'
+      'stateStore' | 'reportStore' | 'createRunHistoryStore' | 'clock'
     >,
   ) {}
 
@@ -148,12 +150,26 @@ export class RunPersistenceService {
         ),
       ];
     }
-    return this.history.record(this.mapToHistorySource(report, runId, location, nextState), {
+    return this.history.record(
+      this.mapToHistorySource(report, runId, location, nextState),
+      this.mapToHistoryScope(store, history, scope),
+    );
+  }
+
+  /** Where and how the run's history is written: the store, the settings' retention and the run's secrets. */
+  private mapToHistoryScope(
+    store: IRunHistoryStore,
+    history: string,
+    scope: IRunCompletionScope,
+  ): IRunHistoryScope {
+    return {
       store,
       history,
       keepDays: scope.settings.history?.keepDays ?? defaultHistoryKeepDays,
+      failureDetailKept: scope.settings.history?.failureDetailKept ?? defaultFailureDetailKept,
+      clock: this.parts.clock,
       redactionSet: scope.links.redactionSet,
-    });
+    };
   }
 
   /**

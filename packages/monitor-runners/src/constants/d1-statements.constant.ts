@@ -72,9 +72,9 @@ export const d1HistoryStatements = {
   /** Deletes the chunks of versions before a committed one: `?1` location, `?2` the committed version. */
   deleteSummaryChunksBefore:
     'DELETE FROM _stainlex_monitor_summary_chunk WHERE location = ?1 AND version < ?2',
-  /** Deletes a location's chunks of every version but the committed one, which prune sweeps: `?1` location. */
+  /** Deletes a location's chunks of versions below the committed one, which prune sweeps; a higher, uncommitted version belongs to a writer mid-commit and stays: `?1` location. */
   deleteSummaryChunksStale:
-    'DELETE FROM _stainlex_monitor_summary_chunk WHERE location = ?1 AND version <> (SELECT version FROM _stainlex_monitor_summary WHERE location = ?1)',
+    'DELETE FROM _stainlex_monitor_summary_chunk WHERE location = ?1 AND version < (SELECT version FROM _stainlex_monitor_summary WHERE location = ?1)',
   /** Reads a check's newest failure details: `?1` location, `?2` checkName, `?3` how many. */
   readFailureDetails:
     'SELECT document FROM _stainlex_monitor_failure WHERE location = ?1 AND checkName = ?2 ORDER BY startedAt DESC, runId DESC LIMIT ?3',
