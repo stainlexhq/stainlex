@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import type { IClock } from '@stainlex/writer-kit';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { historyLatencyBucketBoundsMs } from '../constants/run-history.constant.js';
@@ -159,8 +160,35 @@ function source(runReport: IMonitorRunReport, runId: string): IRunHistorySource 
   return { report: runReport, runId, location: 'eu-west', deliveries: [], heartbeat: null };
 }
 
-function scope(store: IRunHistoryStore): IRunHistoryScope {
-  return { store, history: 'history-dir', keepDays: 30, redactionSet };
+/** A clock fixed at `iso`. */
+function clockAt(iso: string): IClock {
+  return { now: () => new Date(iso) };
+}
+
+function scope(store: IRunHistoryStore, today = '2026-12-18T12:00:00.000Z'): IRunHistoryScope {
+  return {
+    store,
+    history: 'history-dir',
+    keepDays: 30,
+    failureDetailKept: 100,
+    clock: clockAt(today),
+    redactionSet,
+  };
+}
+
+/** A file store that counts the prunes it is asked for, and fails them when told to. */
+class PruneCountingStore extends FileRunHistoryStore {
+  readonly prunes: Array<[string, string, number]> = [];
+
+  isFailing = false;
+
+  override async prune(location: string, before: string, kept: number): Promise<void> {
+    this.prunes.push([location, before, kept]);
+    if (this.isFailing) {
+      throw new Error(`prune refused ${secret}`);
+    }
+    await super.prune(location, before, kept);
+  }
 }
 
 describe('RunHistoryService (F48 M17, task 1210)', () => {
@@ -373,5 +401,64 @@ describe('RunHistoryService (F48 M17, task 1210)', () => {
     expect(refused?.code).toBe('Monitor/HistoryUnwritable');
     expect(refused?.message).toContain('denied');
     expect(rest).toEqual([]);
+  });
+
+  it('deletes the day prefixes older than keepDays once a day', async () => {
+    const directory = historyDirectory();
+    const store = new PruneCountingStore(directory);
+    const service = new RunHistoryService();
+    for (const day of ['2026-11-01', '2026-11-18', '2026-11-19']) {
+      const runSource = source(report(`${day}T10:00:00.000Z`, [passedCheck]), `old${day}`);
+      await store.writeRecord(service.mapToRecord(runSource, redactionSet));
+    }
+    const runSource = source(report('2026-12-18T10:00:00.000Z', [passedCheck]), 'r1');
+    expect(await service.record(runSource, scope(store))).toEqual([]);
+    expect(store.prunes).toEqual([['eu-west', '2026-11-19', 100]]);
+    expect(readdirSync(join(directory, 'history', 'runs', 'eu-west'))).toEqual([
+      '2026-11-19',
+      '2026-12-18',
+    ]);
+  });
+
+  it('keeps the newest 100 failure details per check', async () => {
+    const store = new PruneCountingStore(historyDirectory());
+    const service = new RunHistoryService();
+    for (let minute = 0; minute < 105; minute += 1) {
+      const startedAt = new Date(Date.UTC(2026, 11, 10, 0, minute)).toISOString();
+      const seed = source(report(startedAt, [failedCheck]), `seed${minute}`);
+      for (const detail of service.mapToFailureDetails(seed, redactionSet)) {
+        await store.writeFailureDetail(detail);
+      }
+    }
+    const runSource = source(report('2026-12-18T10:00:00.000Z', [failedCheck]), 'r1');
+    await service.record(runSource, scope(store));
+    const kept = await store.readFailureDetails('eu-west', 'cards', 1000);
+    expect(kept).toHaveLength(100);
+    expect(kept[0]?.runId).toBe('r1');
+    expect(kept.at(-1)?.runId).toBe('seed6');
+  });
+
+  it('prunes nothing on the second run of a day', async () => {
+    const store = new PruneCountingStore(historyDirectory());
+    const service = new RunHistoryService();
+    const first = source(report('2026-12-18T10:00:00.000Z', [passedCheck]), 'r1');
+    const second = source(report('2026-12-18T10:01:00.000Z', [passedCheck]), 'r2');
+    const nextDay = source(report('2026-12-19T10:00:00.000Z', [passedCheck]), 'r3');
+    await service.record(first, scope(store));
+    await service.record(second, scope(store));
+    expect(store.prunes).toHaveLength(1);
+    await service.record(nextDay, scope(store, '2026-12-19T12:00:00.000Z'));
+    expect(store.prunes).toHaveLength(2);
+  });
+
+  it('fails open: a prune that throws is one redacted HistoryUnwritable Warning', async () => {
+    const store = new PruneCountingStore(historyDirectory());
+    store.isFailing = true;
+    const runSource = source(report('2026-12-18T10:00:00.000Z', [passedCheck]), 'r1');
+    const diagnostics = await new RunHistoryService().record(runSource, scope(store));
+    expect(diagnostics.map((diagnostic) => [diagnostic.code, diagnostic.severity])).toEqual([
+      ['Monitor/HistoryUnwritable', 'warning'],
+    ]);
+    expect(sentinels.scanTexts(diagnostics.map((diagnostic) => diagnostic.message))).toEqual([]);
   });
 });
