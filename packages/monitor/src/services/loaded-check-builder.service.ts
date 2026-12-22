@@ -331,13 +331,19 @@ export class LoadedCheckBuilderService {
     return this.labelOfWork(config);
   }
 
-  /** A request's `METHOD` and path (or URL), else `use` and the check, else the `call` name, else the pause. */
+  /**
+   * A request's `METHOD` and path (or URL), else `use` and the check, else `unconverted` and the source step type, else
+   * the `call` name, else the pause.
+   */
   private labelOfWork(config: IMonitorStepConfig): string {
     if (config.request !== undefined) {
       return `${config.request.method} ${config.request.path ?? config.request.url ?? ''}`;
     }
     if (config.use !== undefined) {
       return `use ${config.use}`;
+    }
+    if (config.unconverted !== undefined) {
+      return `unconverted ${config.unconverted.stepType}`;
     }
     return config.call ?? `pause ${config.pause ?? ''}`;
   }

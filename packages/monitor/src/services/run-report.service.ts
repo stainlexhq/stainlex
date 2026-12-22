@@ -117,7 +117,7 @@ export class RunReportService {
     return { ...result, steps: result.steps.map((step) => this.redactStep(step, redact)) };
   }
 
-  /** One step's strings, redacted; `condition` only where the step has it. */
+  /** One step's strings, redacted; `condition` and `isUnconverted` only where the step has them. */
   private redactStep(
     step: IMonitorStepResult,
     redact: (text: string) => string,
@@ -151,6 +151,7 @@ export class RunReportService {
       ...(step.condition === undefined
         ? {}
         : { condition: this.redactCondition(step.condition, redact) }),
+      ...(step.isUnconverted === undefined ? {} : { isUnconverted: step.isUnconverted }),
     };
   }
 

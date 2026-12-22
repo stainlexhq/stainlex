@@ -33,6 +33,7 @@ import type { IR2Bucket } from '../interfaces/i-r2-bucket.js';
 import type { IWorkersScheduledModule } from '../interfaces/i-workers-scheduled-module.js';
 import { D1MonitorStateStore } from './d1.monitor-state-store.js';
 import { D1RunLease } from './d1.run-lease.js';
+import { R2RunHistoryStore } from './r2.run-history-store.js';
 import { R2RunReportStore } from './r2.run-report-store.js';
 import { readEnvironmentName } from './environment-name.function.js';
 import { readMonitorLocation } from './location.function.js';
@@ -84,9 +85,12 @@ function createWorkersRunnerParts(
       createAlertChannel(name, config, {
         slackNotifier,
         httpRequester,
+        clock,
       }),
     stateStore: new D1MonitorStateStore(database, validatorSource, clock),
     reportStore: new R2RunReportStore(bucket),
+    // Never called until task 1213 binds the history bucket: this runner's request keeps no history yet.
+    createRunHistoryStore: (history) => new R2RunHistoryStore(bucket, history),
     scriptSandbox: new RefusingScriptSandbox(),
     fileSource: new InMemoryMonitorFileSource(data.files),
     timer: new GlobalTimer(),
@@ -145,6 +149,7 @@ async function runScheduled(
       environment: variables,
       environmentName: readEnvironmentName(variables),
       location: readMonitorLocation(variables),
+      history: null,
       runnerLabel: runnerLabels.cloudflareWorkers,
       label: null,
       buildSource: bundledBuildSource,

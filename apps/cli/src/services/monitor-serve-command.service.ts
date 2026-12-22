@@ -73,6 +73,7 @@ export class MonitorServeCommandService {
             runnerLabel: runnerLabels.gcpCloudRun,
             environmentName: this.envService.resolveMonitorEnvironmentName(),
             location: inputs.resolveLocation(options.location),
+            history: null,
             label: options.label ?? null,
             buildSource: inputs.toBuildSource(globals),
           },

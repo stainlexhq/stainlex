@@ -1,5 +1,6 @@
 import { d1Statements } from '../constants/d1-statements.constant.js';
 import type { ID1Database } from '../interfaces/i-d1-database.js';
+import type { ID1AllResult } from '../interfaces/i-d1-all-result.js';
 import type { ID1RunResult } from '../interfaces/i-d1-run-result.js';
 import type { ID1Statement } from '../interfaces/i-d1-statement.js';
 
@@ -35,10 +36,19 @@ export class InMemoryD1Database implements ID1Database {
     return this.statement(sql, []);
   }
 
+  /**
+   * @throws Error always: the state store and the lease never batch.
+   */
+  batch(): Promise<ID1RunResult[]> {
+    return Promise.reject(new Error('InMemoryD1Database does not batch'));
+  }
+
   private statement(sql: string, values: Array<string | number>): ID1Statement {
     return {
       bind: (...bound) => this.statement(sql, bound),
       first: <T>(column: string) => this.readColumn<T>(sql, column),
+      all: <T>(): Promise<ID1AllResult<T>> =>
+        Promise.reject(new Error(`InMemoryD1Database cannot read rows with: ${sql}`)),
       run: () => this.execute(sql, values),
     };
   }

@@ -68,8 +68,8 @@ const conditionEvidenceSchema = closedObject({
 });
 
 /**
- * `IMonitorStepResult`. `condition` is written on a condition block's own step only (M17 appendix §A.2), so it is
- * the one key not required.
+ * `IMonitorStepResult`. `condition` is written on a condition block's own step only (M17 appendix §A.2), and
+ * `isUnconverted` on an importer marker only (M17 design 2 §8.6), so they are the keys not required.
  */
 const stepResultSchema = {
   ...closedObject({
@@ -92,6 +92,7 @@ const stepResultSchema = {
     scriptsRun: count,
     scriptsPassed: count,
     condition: orNull(conditionEvidenceSchema),
+    isUnconverted: { type: 'boolean' },
   }),
   required: [
     'index',

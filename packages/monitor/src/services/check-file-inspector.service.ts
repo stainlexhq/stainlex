@@ -31,7 +31,8 @@ export class CheckFileInspectorService {
    * @param file - the validated document.
    * @param channelNames - the channels `monitors/config.yml` declares; empty without the file; `null` when the
    *   file has an Error, which skips the `alerts:` check.
-   * @returns the Errors of cron, JSONPath and `alerts:` names, and the literal-secret Warnings.
+   * @returns the Errors of cron, JSONPath and `alerts:` names, the literal-secret Warnings, and one
+   *   `Monitor/CheckUnconverted` Note when the file has an `unconverted:` list (M17 design 2 §8.6).
    */
   inspect(
     path: string,
@@ -42,6 +43,36 @@ export class CheckFileInspectorService {
     return [
       ...this.checkFileSemanticService.inspect(path, positions, file, channelNames),
       ...this.literalSecretScannerService.scan(path, positions, file),
+      ...this.describeUnconvertedSettings(path, positions, file),
+    ];
+  }
+
+  /**
+   * The one Note of a check whose `unconverted:` lists settings the importer could not convert (M17 design 2 §8.6).
+   *
+   * @param path - the file's path.
+   * @param positions - the parsed file.
+   * @param file - the validated document.
+   * @returns a `Monitor/CheckUnconverted` Note at `unconverted`, naming each entry's source pointer; empty without the
+   *   list.
+   */
+  private describeUnconvertedSettings(
+    path: string,
+    positions: IParsedYaml,
+    file: IMonitorCheckFile,
+  ): IDiagnostic[] {
+    const settings = file.unconverted ?? [];
+    if (settings.length === 0) {
+      return [];
+    }
+    const pointers = settings.map(({ sourcePath }) => sourcePath).join(', ');
+    return [
+      this.checkFileDiagnosticService.build(
+        'Monitor/CheckUnconverted',
+        DiagnosticSeverity.note,
+        `The check "${file.name}" lists ${settings.length} imported setting(s) that did not convert (${pointers}). Apply each by hand, then delete its entry under unconverted.`,
+        this.checkFileDiagnosticService.locate(path, positions, ['unconverted']),
+      ),
     ];
   }
 

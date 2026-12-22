@@ -40,3 +40,231 @@ steps:
             is: equals
             value: 200
       - pause: 2s
+  - note: subtest step
+    unconverted:
+      from: runscope
+      stepType: subtest
+      sourcePath: /steps/3/test_uuid
+      reason: The subtest names no test (no test_uuid).
+      action: Add a use step naming the check it should run, by hand.
+  - note: ghost inspector step
+    unconverted:
+      from: runscope
+      stepType: ghost
+      sourcePath: /steps/4/step_type
+      reason: A ghost step has no equivalent in phase 1.
+      action: Rebuild the step by hand, or run it in Runscope until it has an equivalent.
+  - note: newer MCP step
+    unconverted:
+      from: runscope
+      stepType: mcp
+      sourcePath: /steps/5/step_type
+      reason: The step type "mcp" is a newer type, UNCONFIRMED (step_type:mcp), and not supported in phase 1.
+      action: Rebuild the step by hand, or run it in Runscope until it has an equivalent.
+  - note: newer WebSocket step
+    unconverted:
+      from: runscope
+      stepType: websocket
+      sourcePath: /steps/6/step_type
+      reason: The step type "websocket" is a newer type, UNCONFIRMED (step_type:websocket), and not supported in phase 1.
+      action: Rebuild the step by hand, or run it in Runscope until it has an equivalent.
+  - note: newer cURL step
+    unconverted:
+      from: runscope
+      stepType: curl
+      sourcePath: /steps/7/step_type
+      reason: The step type "curl" is a newer type, UNCONFIRMED (step_type:curl), and not supported in phase 1.
+      action: Rebuild the step by hand, or run it in Runscope until it has an equivalent.
+  - note: newer incoming request step
+    unconverted:
+      from: runscope
+      stepType: incoming
+      sourcePath: /steps/8/step_type
+      reason: The step type "incoming" is a newer type, UNCONFIRMED (step_type:incoming), and not supported in phase 1.
+      action: Rebuild the step by hand, or run it in Runscope until it has an equivalent.
+unconverted:
+  - from: runscope
+    field: environments.integrations
+    sourcePath: /environments/0/integrations/0
+    reason: "The datadog integration (integration.type:datadog is UNCONFIRMED) is not converted: Datadog is a historical integration and is not converted."
+    action: Set the alert up outside stainlex, or rely on the Slack route until stainlex supports it.
+  - from: runscope
+    field: environments.integrations
+    sourcePath: /environments/0/integrations/1
+    reason: "The splunk-on-call integration (integration.type:splunk-on-call is UNCONFIRMED) is not converted: Splunk On-Call is a historical integration and is not converted."
+    action: Set the alert up outside stainlex, or rely on the Slack route until stainlex supports it.
+  - from: runscope
+    field: environments.integrations
+    sourcePath: /environments/0/integrations/2
+    reason: "The hipchat integration (integration.type:hipchat is UNCONFIRMED) is not converted: Whether HipChat still exists is UNCONFIRMED; it is not converted."
+    action: Set the alert up outside stainlex, or rely on the Slack route until stainlex supports it.
+  - from: runscope
+    field: environments.integrations
+    sourcePath: /environments/0/integrations/3
+    reason: "The newrelic integration (integration.type:newrelic is UNCONFIRMED) is not converted: Whether New Relic still exists is UNCONFIRMED; it is not converted."
+    action: Set the alert up outside stainlex, or rely on the Slack route until stainlex supports it.
+  - from: runscope
+    field: environments.integrations
+    sourcePath: /environments/0/integrations/4
+    reason: "The jira integration (integration.type:jira is UNCONFIRMED) is not converted: Whether Jira still exists is UNCONFIRMED; it is not converted."
+    action: Set the alert up outside stainlex, or rely on the Slack route until stainlex supports it.
+  - from: runscope
+    field: environments.stop_on_failure
+    sourcePath: /environments/0/stop_on_failure
+    reason: stop_on_failure is false; its Runscope behaviour is UNCONFIRMED. stainlex always ends an attempt at the first failed step.
+    action: Check the step order still makes sense when the first failed step ends the run.
+  - from: runscope
+    field: environments.integrations
+    sourcePath: /environments/1/integrations/0
+    reason: "The pagerduty integration (integration.type:pagerduty is UNCONFIRMED) is not converted: PagerDuty is a later phase."
+    action: Set the alert up outside stainlex, or rely on the Slack route until stainlex supports it.
+  - from: runscope
+    field: environments.integrations
+    sourcePath: /environments/1/integrations/1
+    reason: "The victorops integration (integration.type:victorops is UNCONFIRMED) is not converted: VictorOps is a later phase."
+    action: Set the alert up outside stainlex, or rely on the Slack route until stainlex supports it.
+  - from: runscope
+    field: environments.integrations
+    sourcePath: /environments/1/integrations/2
+    reason: "The opsgenie integration (integration.type:opsgenie is UNCONFIRMED) is not converted: OpsGenie is a later phase."
+    action: Set the alert up outside stainlex, or rely on the Slack route until stainlex supports it.
+  - from: runscope
+    field: environments.integrations
+    sourcePath: /environments/1/integrations/3
+    reason: "The servicenow integration (integration.type:servicenow is UNCONFIRMED) is not converted: ServiceNow is a later phase."
+    action: Set the alert up outside stainlex, or rely on the Slack route until stainlex supports it.
+  - from: runscope
+    field: environments.integrations
+    sourcePath: /environments/1/integrations/4
+    reason: "The msteams integration (integration.type:msteams is UNCONFIRMED) is not converted: Microsoft Teams (Preview) is a later phase."
+    action: Set the alert up outside stainlex, or rely on the Slack route until stainlex supports it.
+  - from: runscope
+    field: environments.integrations
+    sourcePath: /environments/1/integrations/5
+    reason: "The grove integration (integration.type:grove is UNCONFIRMED) is not converted: Grove is not converted."
+    action: Set the alert up outside stainlex, or rely on the Slack route until stainlex supports it.
+  - from: runscope
+    field: environments.integrations
+    sourcePath: /environments/1/integrations/6
+    reason: "The zapier integration (integration.type:zapier is UNCONFIRMED) is not converted: Zapier is not converted."
+    action: Set the alert up outside stainlex, or rely on the Slack route until stainlex supports it.
+  - from: runscope
+    field: environments.stop_on_failure
+    sourcePath: /environments/1/stop_on_failure
+    reason: stop_on_failure is false; its Runscope behaviour is UNCONFIRMED. stainlex always ends an attempt at the first failed step.
+    action: Check the step order still makes sense when the first failed step ends the run.
+  - from: runscope
+    field: environments.stop_on_failure
+    sourcePath: /environments/2/stop_on_failure
+    reason: stop_on_failure is false; its Runscope behaviour is UNCONFIRMED. stainlex always ends an attempt at the first failed step.
+    action: Check the step order still makes sense when the first failed step ends the run.
+  - from: runscope
+    field: environments.emails
+    sourcePath: /environments/3/emails
+    reason: "Email notifications (notify_on, notify_threshold, notify_all) are not sent: email is a later phase."
+    action: Use the Slack route, or keep the email alert in Runscope.
+  - from: runscope
+    field: environments.stop_on_failure
+    sourcePath: /environments/3/stop_on_failure
+    reason: stop_on_failure is false; its Runscope behaviour is UNCONFIRMED. stainlex always ends an attempt at the first failed step.
+    action: Check the step order still makes sense when the first failed step ends the run.
+  - from: runscope
+    field: environments.emails.notify_on
+    sourcePath: /environments/4/emails/notify_on
+    reason: 'The email trigger "threshold" (emails.notify_on:threshold is UNCONFIRMED), N consecutive failures at one location, is not converted: failure thresholds are a later phase.'
+    action: "Choose notify: every-run or failures by hand."
+  - from: runscope
+    field: environments.emails
+    sourcePath: /environments/4/emails
+    reason: "Email notifications (notify_on, notify_threshold, notify_all) are not sent: email is a later phase."
+    action: Use the Slack route, or keep the email alert in Runscope.
+  - from: runscope
+    field: environments.stop_on_failure
+    sourcePath: /environments/4/stop_on_failure
+    reason: stop_on_failure is false; its Runscope behaviour is UNCONFIRMED. stainlex always ends an attempt at the first failed step.
+    action: Check the step order still makes sense when the first failed step ends the run.
+  - from: runscope
+    field: environments.emails
+    sourcePath: /environments/5/emails
+    reason: "Email notifications (notify_on, notify_threshold, notify_all) are not sent: email is a later phase."
+    action: Use the Slack route, or keep the email alert in Runscope.
+  - from: runscope
+    field: environments.stop_on_failure
+    sourcePath: /environments/5/stop_on_failure
+    reason: stop_on_failure is false; its Runscope behaviour is UNCONFIRMED. stainlex always ends an attempt at the first failed step.
+    action: Check the step order still makes sense when the first failed step ends the run.
+  - from: runscope
+    field: environments.emails
+    sourcePath: /environments/6/emails
+    reason: "Email notifications (notify_on, notify_threshold, notify_all) are not sent: email is a later phase."
+    action: Use the Slack route, or keep the email alert in Runscope.
+  - from: runscope
+    field: environments.stop_on_failure
+    sourcePath: /environments/6/stop_on_failure
+    reason: stop_on_failure is false; its Runscope behaviour is UNCONFIRMED. stainlex always ends an attempt at the first failed step.
+    action: Check the step order still makes sense when the first failed step ends the run.
+  - from: runscope
+    field: environments.webhooks
+    sourcePath: /environments/7/webhooks
+    reason: "1 webhook(s) are not converted: webhooks are a later phase (shape:environment.webhooks is UNCONFIRMED)."
+    action: Send the run result to the webhook another way, or keep it in Runscope.
+  - from: runscope
+    field: environments.stop_on_failure
+    sourcePath: /environments/7/stop_on_failure
+    reason: stop_on_failure is true; its Runscope behaviour is UNCONFIRMED. stainlex always ends an attempt at the first failed step.
+    action: Check the step order still makes sense when the first failed step ends the run.
+  - from: runscope
+    field: environments.verify_ssl
+    sourcePath: /environments/7/verify_ssl
+    reason: verify_ssl is false and stainlex has no option to skip TLS verification.
+    action: Give the host a valid certificate.
+  - from: runscope
+    field: environments.preserve_cookies
+    sourcePath: /environments/7/preserve_cookies
+    reason: preserve_cookies is true and stainlex carries no cookies across steps.
+    action: Extract the Set-Cookie header and send it as a Cookie header in later steps.
+  - from: runscope
+    field: environments.client_certificate
+    sourcePath: /environments/7/client_certificate
+    reason: A client certificate is not supported in phase 1; it is a secret and is never copied (shape:environment.client_certificate is UNCONFIRMED).
+    action: Keep the test in Runscope until stainlex supports client certificates.
+  - from: runscope
+    field: environments.regions
+    sourcePath: /environments/7/regions
+    reason: "The regions us1, eu1 are not converted: a check runs from one location, where it is run. Multi-region is a later phase."
+    action: Run the check where you want it to run from, in CI or the daemon.
+  - from: runscope
+    field: environments.remote_agents
+    sourcePath: /environments/7/remote_agents
+    reason: 1 remote agent(s) are not converted (shape:environment.remote_agents is UNCONFIRMED).
+    action: Run the stainlex daemon in the same network as the agent.
+  - from: runscope
+    field: environments.stop_on_failure
+    sourcePath: /environments/8/stop_on_failure
+    reason: stop_on_failure is false; its Runscope behaviour is UNCONFIRMED. stainlex always ends an attempt at the first failed step.
+    action: Check the step order still makes sense when the first failed step ends the run.
+  - from: runscope
+    field: environments.script_library
+    sourcePath: /environments/8/script_library
+    reason: The environment has uploaded script libraries (shape:environment.script_library is UNCONFIRMED). The importer cannot fetch code it was not given.
+    action: Copy the library code into the scripts that use it, or rewrite them without it.
+  - from: runscope
+    field: schedules
+    sourcePath: /schedules/1
+    reason: "The schedule is not written: a check takes one schedule, and an earlier one was taken."
+    action: Copy the check file with this schedule, or drop the schedule.
+  - from: runscope
+    field: schedules
+    sourcePath: /schedules/2
+    reason: "The schedule is not written: a check takes one schedule, and an earlier one was taken."
+    action: Copy the check file with this schedule, or drop the schedule.
+  - from: runscope
+    field: schedules
+    sourcePath: /schedules/3
+    reason: "The schedule is not written: a check takes one schedule, and an earlier one was taken."
+    action: Copy the check file with this schedule, or drop the schedule.
+  - from: runscope
+    field: schedules
+    sourcePath: /schedules/4
+    reason: "The schedule is not written: a check takes one schedule, and an earlier one was taken."
+    action: Copy the check file with this schedule, or drop the schedule.

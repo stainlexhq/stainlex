@@ -62,7 +62,7 @@ function buildService(): { service: NotificationService; timer: FakeTimer } {
   const slackNotifier = new WebhookSlackNotifier(httpRequester);
   return {
     service: new NotificationService(
-      (name, config) => createAlertChannel(name, config, { slackNotifier, httpRequester }),
+      (name, config) => createAlertChannel(name, config, { slackNotifier, httpRequester, clock }),
       timer,
     ),
     timer,
@@ -126,6 +126,7 @@ function scopeOf(
     reportPath: null,
     overlapSkippedByName: new Map(),
     location: 'default',
+    history: null,
     environment,
     buildSource: {
       startDirectory: directory,
@@ -330,10 +331,34 @@ describe('NotificationService (F48, task 940)', () => {
   });
 });
 
+describe('NotificationService with a webhook channel (F48 M17, task 1222)', () => {
+  it('keeps webhook-id across retries', async () => {
+    const receiver = await startSlack({ '/hook': [{ status: 500 }, { status: 200 }] });
+    const { service, timer } = buildService();
+    const { deliveries } = await deliverRun(
+      service,
+      {
+        'config.yml':
+          'channels:\n  ops: { webhook: { url: "{{env.HOOK}}", secret: "{{env.SIGNING}}" }, default: true }\n',
+        'a.monitor.yml': checkText('a', ''),
+      },
+      { HOOK: `${receiver.origin}/hook`, SIGNING: 'whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw' },
+    );
+    const posts = receiver.listRecordedRequests();
+    expect(posts).toHaveLength(2);
+    expect(posts[0]?.headers['webhook-id']).toBe(posts[1]?.headers['webhook-id']);
+    expect(JSON.parse(posts[1]?.body ?? '')).toMatchObject({ id: posts[1]?.headers['webhook-id'] });
+    expect(timer.waits).toEqual([30_000]);
+    expect(
+      deliveries.map(({ kind, event, status, attempts }) => [kind, event, status, attempts]),
+    ).toEqual([[AlertChannelKind.webhook, AlertEventKind.failed, DeliveryStatus.sent, 2]]);
+  });
+});
+
 describe('NotificationService as the alert fan-out (F48 M17, task 1204)', () => {
   const settings = `channels:
   team: { slack: { webhook: "{{env.HOOK_TEAM}}" }, default: true }
-  oncall: { webhook: { url: "{{env.WH_URL}}", secret: "{{env.WH_SECRET}}" } }
+  oncall: { email: { smtp: "{{env.SMTP_URL}}", from: "a@example.test", to: ["b@example.test"] } }
 `;
 
   it('records one delivery per channel', async () => {
@@ -365,7 +390,7 @@ describe('NotificationService as the alert fan-out (F48 M17, task 1204)', () => 
       },
       {
         channel: 'oncall',
-        kind: AlertChannelKind.webhook,
+        kind: AlertChannelKind.email,
         event: AlertEventKind.run,
         checks: [],
         status: DeliveryStatus.notSent,

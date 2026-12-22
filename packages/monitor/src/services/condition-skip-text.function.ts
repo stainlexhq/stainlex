@@ -7,8 +7,9 @@ import type { IMonitorStepResult } from '../interfaces/i-monitor-step-result.js'
  *
  * @remarks
  * A block's steps follow its own step, and a block holds no block, so the steps it skipped are the `skipped` run right
- * after a block step whose evidence says it did not hold. A check skipped by its pre-flight has no evidence, so it
- * gets no line.
+ * after a block step whose evidence says it did not hold, up to the first importer marker skipped for being one: a
+ * top-level marker after the block is not the block's (M17 design 2 §8.6). A check skipped by its pre-flight has no
+ * evidence, so it gets no line.
  *
  * @param steps - the steps of the check's last attempt, in order.
  * @returns `condition false: step <n> skipped` or `condition false: steps <first>–<last> skipped` per such block, in
@@ -20,7 +21,9 @@ export function describeSkippedBlocks(steps: readonly IMonitorStepResult[]): str
       return [];
     }
     const following = steps.slice(position + 1);
-    const ended = following.findIndex(({ status }) => status !== MonitorStepStatus.skipped);
+    const ended = following.findIndex(
+      ({ status, isUnconverted }) => status !== MonitorStepStatus.skipped || isUnconverted === true,
+    );
     const skipped = ended === -1 ? following : following.slice(0, ended);
     return [`condition false: ${describeRange(skipped.map(({ index }) => index))} skipped`];
   });

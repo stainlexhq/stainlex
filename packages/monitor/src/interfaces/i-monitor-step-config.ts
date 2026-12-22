@@ -5,9 +5,11 @@ import type { IMonitorConditionConfig } from './i-monitor-condition-config.js';
 import type { IMonitorExtractionConfig } from './i-monitor-extraction-config.js';
 import type { IMonitorRequestConfig } from './i-monitor-request-config.js';
 import type { IMonitorStepScriptsConfig } from './i-monitor-step-scripts-config.js';
+import type { IUnconvertedStep } from './i-unconverted-step.js';
 
 /**
- * One step of a check (F48, appendix A.2). Exactly one of `request`, `call`, `pause`, `use` and `if` is set.
+ * One step of a check (F48, appendix A.2). Exactly one of `request`, `call`, `pause`, `use`, `if` and `unconverted` is
+ * set.
  */
 export interface IMonitorStepConfig {
   /** A label for reports. */
@@ -39,6 +41,11 @@ export interface IMonitorStepConfig {
   if?: IMonitorConditionConfig;
   /** On an `if` step only: 1 to 100 steps of any kind but another `if`, run when the condition holds. */
   steps?: IMonitorStepConfig[];
+  /**
+   * An importer marker (M17 design 2 §8.6, appendix §A.5): a source step that did not convert, written where it was.
+   * It never runs; the step is `skipped`. It carries only `name` and `note` beside it.
+   */
+  unconverted?: IUnconvertedStep;
   /** This step's timeout in milliseconds, replacing the check's. */
   timeoutMs?: number;
   /** Assertions on the response. */

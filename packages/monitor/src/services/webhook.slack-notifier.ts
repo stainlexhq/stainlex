@@ -67,7 +67,7 @@ export class WebhookSlackNotifier implements ISlackNotifier {
  * @param exchange - the `429` response.
  * @returns the wait in milliseconds, or `null`.
  */
-function readRetryAfterMs(exchange: IMonitorHttpExchange): number | null {
+export function readRetryAfterMs(exchange: IMonitorHttpExchange): number | null {
   const header = Object.entries(exchange.headers).find(
     ([name]) => name.toLowerCase() === 'retry-after',
   );

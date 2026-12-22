@@ -37,7 +37,9 @@ import { EnvToolchain } from './env.toolchain.js';
 import { readMonitorLocation } from './location.function.js';
 import { readLambdaRunnerConfig } from './lambda-runner-config.function.js';
 import { S3MonitorStateStore } from './s3.monitor-state-store.js';
+import { S3RunHistoryStore } from './s3.run-history-store.js';
 import { S3RunReportStore } from './s3.run-report-store.js';
+import { parseS3Location } from './s3-location.function.js';
 
 /**
  * Builds the script sandbox: Deno from the layer when the bundle has scripts, else the refusing sandbox.
@@ -80,9 +82,10 @@ function createLambdaRunnerParts(
     data.createPrecompiledValidators(ajvRuntimeHelpers),
   );
   const noApiModelLoader: IApiModelLoader = { load: () => Promise.resolve(null) };
+  const clock = new GlobalClock();
   const slackNotifier = new WebhookSlackNotifier(adapters.httpRequester);
   return {
-    clock: new GlobalClock(),
+    clock,
     monotonicClock: new GlobalMonotonicClock(),
     httpRequester: adapters.httpRequester,
     slackNotifier,
@@ -90,9 +93,12 @@ function createLambdaRunnerParts(
       createAlertChannel(name, config, {
         slackNotifier,
         httpRequester: adapters.httpRequester,
+        clock,
       }),
     stateStore: new S3MonitorStateStore(adapters.s3Client, validatorSource),
     reportStore: new S3RunReportStore(adapters.s3Client),
+    createRunHistoryStore: (history) =>
+      new S3RunHistoryStore(adapters.s3Client, parseS3Location(history)),
     scriptSandbox: createScriptSandbox(config, adapters),
     fileSource: new InMemoryMonitorFileSource(data.files),
     timer: new GlobalTimer(),
@@ -133,6 +139,7 @@ export function createLambdaHandler(
     environment: variables,
     environmentName: config.environmentName,
     location: readMonitorLocation(variables),
+    history: null,
     runnerLabel: runnerLabels.awsLambda,
     label: null,
     buildSource: bundledBuildSource,

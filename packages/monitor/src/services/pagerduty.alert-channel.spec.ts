@@ -17,6 +17,8 @@ import type { IPagerDutyEvent } from '../interfaces/i-pagerduty-event.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import type { IMonitorRunRequest } from '../interfaces/i-monitor-run-request.js';
 import type { IMonitorState } from '../interfaces/i-monitor-state.js';
+import type { IRunHistoryStore } from '../ports/run-history-store.port.js';
+import { FileRunHistoryStore } from './file.run-history-store.js';
 import { FakeClock, FakeTimer } from '../test-support/fake-time.spec-support.js';
 import { LoopbackOnlyHttpRequester } from '../test-support/loopback-only.spec-support.js';
 import { RefusingScriptSandbox } from '../test-support/refusing-script-sandbox.spec-support.js';
@@ -100,6 +102,7 @@ async function runOnce(
           ? createAlertChannel(name, config, {
               slackNotifier: new WebhookSlackNotifier(sender),
               httpRequester: sender,
+              clock,
             })
           : new PagerDutyAlertChannel(
               name,
@@ -113,6 +116,7 @@ async function runOnce(
       clock,
       random: new GlobalRandom(),
       stateStore: new JsonFileMonitorStateStore(new AjvCompilingValidatorSource()),
+      createRunHistoryStore: (history): IRunHistoryStore => new FileRunHistoryStore(history),
       reportStore: new FileRunReportStore(),
       loadApiModel: loader,
       validatorSource: new AjvCompilingValidatorSource(),
@@ -132,6 +136,7 @@ async function runOnce(
     reportPath: null,
     overlapSkippedByName: new Map(),
     location: 'default',
+    history: null,
     environment,
     buildSource: {
       startDirectory: directory,
@@ -305,7 +310,11 @@ describe('PagerDutyAlertChannel (F48, M17 task 1221)', () => {
     const channel = createAlertChannel(
       'oncall',
       { pagerduty: { routingKey: '{{env.PD_KEY}}' } },
-      { slackNotifier: new WebhookSlackNotifier(sender), httpRequester: sender },
+      {
+        slackNotifier: new WebhookSlackNotifier(sender),
+        httpRequester: sender,
+        clock: new FakeClock(),
+      },
     );
     expect(channel).toBeInstanceOf(PagerDutyAlertChannel);
     expect(channel?.destination).toBe('{{env.PD_KEY}}');

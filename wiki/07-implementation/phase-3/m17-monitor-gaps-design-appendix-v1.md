@@ -113,6 +113,20 @@ A check with `slack:` and `alerts:` gets both. `severity` is one of PagerDuty's 
 `_stainlex_monitor_claim (checkName TEXT, seq INTEGER, document TEXT, PRIMARY KEY (checkName, seq))`. Per run: 1 run
 row, ≤100 failure rows in an outage, 1 summary row. Added to `monitor-d1-schema.sql`.
 
+**Amendment (2026-12-18, task 1212, ruling R25): the D1 summary is chunked.** Raw 14 G4 (CONFIRMED) holds a D1 string, BLOB
+or row to 2,000,000 bytes and a statement to 100,000 bytes. A whole summary at the plan's 100 checks is 0.75 MB as
+compact JSON for a busy check at the default 30 days (worst case, every count saturated: 0.95 MB) and 5.1 MB at 400 days (worst case 7 MB), so one `document` row cannot hold it.
+`_stainlex_monitor_summary` is therefore `(location TEXT PRIMARY KEY, version INTEGER, chunkCount INTEGER)`, the commit record, and
+`_stainlex_monitor_summary_chunk (location TEXT, version INTEGER, chunkIndex INTEGER, document TEXT, PRIMARY KEY (location,
+version, chunkIndex))` holds the summary as compact JSON in pieces of at most 90,000 bytes (under the statement limit whether or
+not a bound value counts toward it, UNCONFIRMED). A run inserts the new version's chunks, commits with `UPDATE ... SET version =
+new WHERE location = ? AND version = old` (the first write is `INSERT OR IGNORE`; zero changes is `Monitor/HistoryConflict`), then
+deletes the older versions' chunks, ignoring a failure. A reader reads the header and only that version's chunks, so a write that
+failed before the commit is invisible; prune sweeps chunks of non-current versions. Rows written per run: 1 run row, N new
+chunks, 1 header, N old chunks deleted (if deletes bill as writes, UNCONFIRMED), plus 1 per failed check: 2 + 2N, which is 4 for a
+small summary and 20 at 100 checks and 30 days (N = 9), 28,800 a day at a 1-minute schedule (40,320 at 60 days, 169,920 at 400 days), against 100,000 free.
+Whether D1's `batch` is a transaction is UNCONFIRMED, so the write does not rely on it.
+
 ### C.3 Claim
 
 `IAlertClaim`: `check`, `seq` (1, 2, …), `kind` (`open` or `resolve`), `location` (the winner), `claimedAt`, `runId`,
@@ -142,6 +156,18 @@ Body `{ type, id, timestamp, data }`, `type` one of `check.failed`, `check.recov
 hash of `runId`, channel and check, stable across retries), `webhook-timestamp` (Unix seconds),
 `webhook-signature: v1,<base64 HMAC-SHA256 of "id.timestamp.body">` with the base64-decoded secret after `whsec_`
 (SW-SPEC).
+
+**Amendment 2026-12-19 (task 1222b, ruling R33).**
+
+- `check.failed` is sent once per change to failing, on the first failing run, with `failingSince` set to that run's
+  start; a repeat failing run sends none, like PagerDuty's trigger. `check.recovered` (with `failingSince`) and
+  `check.missedRuns` are as before, and `run.completed` is sent under `notify: every-run` only.
+- The `webhook-id` hashes `runId`, the channel's name and a `check` value that is `<type>:<check name>` for a check
+  event and the fixed `run.completed` for the run event, so no two events of one run on one channel share an id. It is
+  still stable across retries.
+- The signing secret is validated when the delivery is made, because it is only known once `{{env.NAME}}` is resolved:
+  anything but `whsec_` followed by non-empty base64 fails the delivery without sending, and the reason names the
+  variable, never the value.
 
 ## §E New `Monitor/*` rows and acceptance tests
 

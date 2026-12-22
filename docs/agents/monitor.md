@@ -388,6 +388,19 @@ Every `Monitor/*` code, with its fix. Errors fail the run (exit 1); warnings are
 | `Monitor/RunscopeTokenMissing` | Error | `--bucket` found no token in the `--token-env` variable. Export the token in that variable. |
 | `Monitor/ReportFileUnwritable` | Error | The HTML run report could not be written. Make the `--report-file` directory writable, or pass `--no-report-file`. The results and state are kept. |
 | `Monitor/GenerateMethodSkipped` | Warning | `generate` left out a `list` or `retrieve` method it could not write a step for. Write that check by hand. |
+| `Monitor/HistoryUnwritable` | Warning | A run record or failure detail could not be written to the history store. The run goes on. Check the store is reachable and writable. |
+| `Monitor/HistoryConflict` | Warning | The history summary changed between the run reading it and writing it. The run goes on. Run again. |
+| `Monitor/HistoryUnreadable` | Warning | `monitor dashboard` or the quorum could not read a history summary. Check the store and its location. |
+| `Monitor/DashboardUnwritable` | Warning | The dashboard could not be written. Make its output directory writable. |
+| `Monitor/AlertChannelUnknown` | Error | A check's `alerts:` names a channel that `monitors/config.yml` does not define. Define the channel there, or fix the name. |
+| `Monitor/AlertSecretMissing` | Error | A channel's `{{env.NAME}}` is unset. Export it, or add the CI secret. |
+| `Monitor/AlertDeliveryFailed` | Error | A channel did not accept a message after its retries. Check the channel's address and secret, and the network. |
+| `Monitor/BundleChannelUnsupported` | Error | `monitor bundle` found an email channel in a Workers bundle. Use another channel type for that bundle. |
+| `Monitor/HeartbeatFailed` | Warning | A heartbeat ping failed. The run goes on. Check the heartbeat URL and the network. |
+| `Monitor/QuorumUnavailable` | Warning | The quorum could not be read or claimed, so the location alerts alone. Check the history store. |
+| `Monitor/StepUnconverted` | Warning | A check holds an `unconverted` step. Write that step by hand. |
+| `Monitor/CheckUnconverted` | Note | A check holds an `unconverted` list. Write that check by hand. |
+| `Monitor/ConditionUnresolved` | Error | A condition block's `if` names a `{{variable}}` with no value when the block is reached. The check fails at that step. Set the variable before the block. |
 
 ## 10. The whole loop, in order
 

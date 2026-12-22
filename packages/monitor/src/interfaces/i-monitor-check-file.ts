@@ -2,6 +2,7 @@ import type { MonitorNotifyMode } from '../enums/monitor-notify-mode.enum.js';
 import type { IMonitorScheduleConfig } from './i-monitor-schedule-config.js';
 import type { IMonitorSlackRouteConfig } from './i-monitor-slack-route-config.js';
 import type { IMonitorStepConfig } from './i-monitor-step-config.js';
+import type { IUnconvertedSetting } from './i-unconverted-setting.js';
 
 /**
  * A check file, `monitors/<name>.monitor.yml` (F48, appendix A.1).
@@ -33,4 +34,9 @@ export interface IMonitorCheckFile {
   variables?: Record<string, string>;
   /** The steps, 1 to 100. */
   steps: IMonitorStepConfig[];
+  /**
+   * The importer's markers for settings that did not convert (M17 design 2 §8.6, appendix §A.5), one entry each; the
+   * loader raises one `Monitor/CheckUnconverted` Note for the list.
+   */
+  unconverted?: IUnconvertedSetting[];
 }
