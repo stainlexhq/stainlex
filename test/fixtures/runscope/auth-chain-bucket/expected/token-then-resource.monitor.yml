@@ -61,3 +61,14 @@ steps:
       - source: status
         is: equals
         value: 200
+unconverted:
+  - from: runscope
+    field: environments.stop_on_failure
+    sourcePath: /environments/0/stop_on_failure
+    reason: stop_on_failure is false; its Runscope behaviour is UNCONFIRMED. stainlex always ends an attempt at the first failed step.
+    action: Check the step order still makes sense when the first failed step ends the run.
+  - from: runscope
+    field: environments.stop_on_failure
+    sourcePath: /environments/1/stop_on_failure
+    reason: stop_on_failure is false; its Runscope behaviour is UNCONFIRMED. stainlex always ends an attempt at the first failed step.
+    action: Check the step order still makes sense when the first failed step ends the run.

@@ -39,4 +39,9 @@ export interface IMonitorStepResult {
    * had no value. Absent on every other step.
    */
   condition?: IConditionEvidence | null;
+  /**
+   * On an importer marker the run skipped because it is one (M17 design 2 §8.6): `true`. Absent on every other step,
+   * a marker inside a condition block that did not hold included, since that block skipped it.
+   */
+  isUnconverted?: boolean;
 }

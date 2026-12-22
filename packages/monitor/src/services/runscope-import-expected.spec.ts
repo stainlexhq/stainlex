@@ -15,8 +15,10 @@ import type { IClock } from '@stainlex/writer-kit';
 import { Ajv } from 'ajv';
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { ImportConversion } from '../enums/import-conversion.enum.js';
 import type { IRunscopeImportRun } from '../interfaces/i-runscope-import-run.js';
 import { monitorCheckFileSchema } from '../schemas/monitor-check-file.schema.js';
+import { listStepMarkers, toMarkerKey } from './runscope-marker.function.js';
 import {
   readExpectedImportFile,
   runImportPipeline,
@@ -107,6 +109,38 @@ describe('F48 acceptance 1: the fidelity of the representative buckets', () => {
 
     expect(run.items.length).toBeGreaterThan(0);
     expect(missing).toEqual([]);
+  });
+});
+
+describe('m17-import-acceptance-1: every item the importer cannot convert is marked in a check file', () => {
+  it.each(buckets)('gives each manual item of %s exactly one marker', async (bucket) => {
+    const run = await runImportPipeline(join(fixturesRoot, bucket), fixedClock);
+    const markers = run.plannedFiles.flatMap(({ check }) =>
+      [...listStepMarkers(check?.steps ?? []), ...(check?.unconverted ?? [])].map(toMarkerKey),
+    );
+    const manual = [
+      ...new Set(
+        run.items
+          .filter(({ conversion }) => conversion === ImportConversion.manual)
+          .map(toMarkerKey),
+      ),
+    ];
+
+    expect(manual.length).toBeGreaterThan(0);
+    expect(manual.filter((key) => markers.filter((marker) => marker === key).length !== 1)).toEqual(
+      [],
+    );
+    expect(markers.filter((marker) => !manual.includes(marker))).toEqual([]);
+    expect(run.context.markers).toHaveLength(markers.length);
+  });
+
+  it('converts a condition with known fields, so it holds no marker', async () => {
+    const run = await runImportPipeline(join(fixturesRoot, 'coverage-bucket'), fixedClock);
+    const check = run.plannedFiles.find(({ path }) => path === 'every-step-type.monitor.yml');
+    const block = check?.check?.steps.find((step) => step.if !== undefined);
+
+    expect(block?.if).toEqual({ left: '{{userId}}', is: 'equals', right: '12345' });
+    expect(block?.steps?.some((step) => step.unconverted !== undefined)).toBe(false);
   });
 });
 

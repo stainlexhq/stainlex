@@ -14,6 +14,7 @@ import type { IMonitorConditionConfig } from '../interfaces/i-monitor-condition-
 import type { IMonitorStepConfig } from '../interfaces/i-monitor-step-config.js';
 import type { IRunscopeStep } from '../interfaces/i-runscope-step.js';
 import type { ImportItemBuilderService } from './import-item-builder.service.js';
+import { toStepMarkers } from './runscope-marker.function.js';
 
 /** Maps one embedded step, as `RunscopeStepMapperService.mapStep` does. */
 type MapEmbeddedStep = (step: IRunscopeStep, site: IImportSite) => IMappedValue<IMonitorStepConfig>;
@@ -170,21 +171,29 @@ export class RunscopeConditionMapperService {
     return { value: { right }, items: [] };
   }
 
-  /** Each embedded step, left out when it cannot be written; a block holds 1 to 100 and no other condition. */
+  /**
+   * Each embedded step; one that cannot be written becomes its marker steps in its place (M17 design 2 §8.6). A block
+   * holds 1 to 100 steps, markers included, at least one of them convertible, and no other condition.
+   */
   private mapEmbeddedSteps(
     step: IRunscopeStep,
     site: IImportSite,
     mapEmbedded: MapEmbeddedStep,
   ): IMappedValue<IMonitorStepConfig[]> {
     const sources = step.steps ?? [];
-    const mapped = sources.map((source, index) =>
-      this.mapEmbeddedStep(source, this.itemBuilder.child(site, 'steps', index), mapEmbedded),
-    );
+    const mapped = sources.map((source, index) => ({
+      source,
+      ...this.mapEmbeddedStep(source, this.itemBuilder.child(site, 'steps', index), mapEmbedded),
+    }));
     const items = mapped.flatMap((entry) => entry.items);
-    const steps = mapped.flatMap((entry) => (entry.value === null ? [] : [entry.value]));
+    const convertible = mapped.filter((entry) => entry.value !== null).length;
+    const steps = mapped.flatMap((entry) =>
+      entry.value === null ? toStepMarkers(entry.source, entry.items) : [entry.value],
+    );
     const at = this.itemBuilder.child(site, 'steps');
-    if (sources.length > blockStepLimit.max || steps.length < blockStepLimit.min) {
-      const reason = `The condition holds ${sources.length} steps, ${steps.length} of them convertible; a block holds ${blockStepLimit.min} to ${blockStepLimit.max}.`;
+    const count = Math.max(sources.length, steps.length);
+    if (count > blockStepLimit.max || convertible < blockStepLimit.min) {
+      const reason = `The condition holds ${sources.length} steps, ${convertible} of them convertible; a block holds ${blockStepLimit.min} to ${blockStepLimit.max}.`;
       const manual = this.itemBuilder.manual(at, reason, 'Rebuild the block by hand.');
       return { value: null, items: [...items, manual] };
     }

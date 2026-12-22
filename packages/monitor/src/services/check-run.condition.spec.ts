@@ -27,6 +27,7 @@ import { AssertionEvaluatorService } from './assertion-evaluator.service.js';
 import { ConditionEvaluatorService } from './condition-evaluator.service.js';
 import { FileRunHistoryStore } from './file.run-history-store.js';
 import { GlobalRandom } from './global.random.js';
+import { HtmlRunReportService } from './html-run-report.service.js';
 import { InMemoryMonitorFileSource } from './in-memory.monitor-file-source.js';
 import { MonitorExplainService } from './monitor-explain.service.js';
 import { NoRunLease } from './no.run-lease.js';
@@ -426,6 +427,189 @@ describe('a condition block (F48, M17 task 1241)', () => {
     expect(report.diagnostics.map(({ message }) => message)).toEqual([
       'monitors/long.monitor.yml: the check has 101 steps counting the steps inside its if blocks; a check holds at most 100.',
     ]);
+  });
+});
+
+/** The lines of an importer marker step, indented as a step of `steps:` (`  `) or of a block (`      `). */
+const markerStep = (indent: string, stepType: string): string[] => [
+  `${indent}- note: imported ${stepType} step`,
+  `${indent}  unconverted:`,
+  `${indent}    from: runscope`,
+  `${indent}    stepType: ${stepType}`,
+  `${indent}    sourcePath: /steps/1/step_type`,
+  `${indent}    reason: A ${stepType} step has no equivalent in phase 1.`,
+  `${indent}    action: Rebuild the step by hand.`,
+];
+
+/** A check with a request, a marker step, a condition block holding a marker, and a last request. */
+const markedCheck = fileOf('imported', [
+  'steps:',
+  ...statusStep,
+  ...markerStep('  ', 'ghost-inspector'),
+  '  - if: { left: "{{state}}", is: equals, right: ready }',
+  '    steps:',
+  '      - request: { method: POST, url: "https://api.example.test/capture" }',
+  ...markerStep('      ', 'mcp'),
+  '  - request: { method: GET, url: "https://api.example.test/end" }',
+  'unconverted:',
+  '  - from: runscope',
+  '    field: environments.verify_ssl',
+  '    sourcePath: /environments/0/verify_ssl',
+  '    reason: verify_ssl is false and stainlex has no option to skip TLS verification.',
+  '    action: Give the host a valid certificate.',
+]);
+
+describe('an importer marker (F48, M17 task 1243)', () => {
+  it('never runs an unconverted step', async () => {
+    const requests: IMonitorHttpRequest[] = [];
+    const report = await runChecks(
+      [markedCheck],
+      ({ url }) => respond(200, url.endsWith('/status') ? '{"state":"ready"}' : '{}'),
+      requests,
+    );
+    const check = requireCheck(report, 'imported');
+
+    expect(check.steps.map(({ index, label, status }) => [index, label, status])).toEqual([
+      [1, 'GET https://api.example.test/status', MonitorStepStatus.passed],
+      [2, 'unconverted ghost-inspector', MonitorStepStatus.skipped],
+      [3, 'if {{state}} equals "ready"', MonitorStepStatus.passed],
+      [4, 'POST https://api.example.test/capture', MonitorStepStatus.passed],
+      [5, 'unconverted mcp', MonitorStepStatus.skipped],
+      [6, 'GET https://api.example.test/end', MonitorStepStatus.passed],
+    ]);
+    expect(requests.map(({ url }) => url.replace('https://api.example.test', ''))).toEqual([
+      '/status',
+      '/capture',
+      '/end',
+    ]);
+    const warnings = report.diagnostics.filter(({ code }) => code === 'Monitor/StepUnconverted');
+    expect(warnings.map(({ severity, message }) => [severity, message])).toEqual([
+      [
+        'warning',
+        'The check "imported" has 2 unconverted step(s), skipped: step 2 (/steps/1/step_type): A ghost-inspector step has no equivalent in phase 1; step 5 (/steps/1/step_type): A mcp step has no equivalent in phase 1. Rebuild each by hand, then delete its unconverted step.',
+      ],
+    ]);
+    const notes = report.diagnostics.filter(({ code }) => code === 'Monitor/CheckUnconverted');
+    expect(notes.map(({ severity, location }) => [severity, location.config?.line])).toEqual([
+      ['note', 24],
+    ]);
+  });
+
+  it('keeps the check passing when only a marker is skipped', async () => {
+    const report = await runChecks([markedCheck], ({ url }) =>
+      respond(200, url.endsWith('/status') ? '{"state":"ready"}' : '{}'),
+    );
+
+    expect(requireCheck(report, 'imported').status).toBe(MonitorCheckStatus.passed);
+  });
+
+  it('raises the marker Warning once per run, not once per attempt', async () => {
+    const report = await runChecks(
+      [fileOf('retried', ['retries: 2', 'steps:', ...statusStep, ...markerStep('  ', 'ghost')])],
+      () => respond(500),
+    );
+    const check = requireCheck(report, 'retried');
+
+    expect(check.attempts).toBe(3);
+    expect(check.status).toBe(MonitorCheckStatus.failed);
+    expect(
+      report.diagnostics.filter(({ code }) => code === 'Monitor/StepUnconverted'),
+    ).toHaveLength(1);
+  });
+
+  it('never reads a top-level marker after a false block as skipped by the block', async () => {
+    const report = await runChecks(
+      [
+        fileOf('after-block', [
+          'steps:',
+          ...statusStep,
+          '  - if: { left: "{{state}}", is: equals, right: gone }',
+          '    steps:',
+          '      - request: { method: POST, url: "https://api.example.test/refund" }',
+          ...markerStep('      ', 'mcp'),
+          ...markerStep('  ', 'ghost'),
+          '  - request: { method: GET, url: "https://api.example.test/end" }',
+          '    assert: [{ source: status, is: equals, value: 200 }]',
+        ]),
+      ],
+      ({ url }) => respond(url.endsWith('/end') ? 500 : 200, '{"state":"ready"}'),
+    );
+    const check = requireCheck(report, 'after-block');
+
+    expect(check.steps.map(({ status, isUnconverted }) => [status, isUnconverted])).toEqual([
+      [MonitorStepStatus.passed, undefined],
+      [MonitorStepStatus.passed, undefined],
+      [MonitorStepStatus.skipped, undefined],
+      [MonitorStepStatus.skipped, undefined],
+      [MonitorStepStatus.skipped, true],
+      [MonitorStepStatus.failed, undefined],
+    ]);
+    const line = 'condition false: steps 3–4 skipped';
+    const slack = new SlackFailureDetailService().render(check, { secrets: [] });
+    expect(slack).toContain(`• ${line}`);
+    expect(slack).not.toContain('steps 3–5');
+    const [explanation] = new MonitorExplainService().explain(report).checks;
+    expect(explanation?.evidence).toContain(line);
+    const html = [
+      ...new HtmlRunReportService().render(report, [], {
+        viewRunUrl: null,
+        editCheckBaseUrl: null,
+        editCheckPaths: new Map(),
+        reportPath: null,
+        runnerLabel: 'test',
+        environmentName: null,
+        redactionSet: { secrets: [] },
+      }),
+    ].join('');
+    expect(html).toContain(`<p class="retry">${line}</p>`);
+    expect(html).not.toContain('steps 3–5');
+    const validate = new Ajv({ allErrors: true, allowUnionTypes: true }).compile(
+      monitorRunReportSchema,
+    );
+    expect(validate(report), JSON.stringify(validate.errors)).toBe(true);
+  });
+
+  it('reports a check whose every step is a marker as skipped: it ran nothing', async () => {
+    const requests: IMonitorHttpRequest[] = [];
+    const report = await runChecks(
+      [
+        fileOf('only-markers', [
+          'steps:',
+          ...markerStep('  ', 'ghost'),
+          ...markerStep('  ', 'mcp'),
+        ]),
+      ],
+      () => respond(200),
+      requests,
+    );
+    const check = requireCheck(report, 'only-markers');
+
+    expect(check.status).toBe(MonitorCheckStatus.skipped);
+    expect(check.attempts).toBe(0);
+    expect(check.steps.map(({ status }) => status)).toEqual([
+      MonitorStepStatus.skipped,
+      MonitorStepStatus.skipped,
+    ]);
+    expect(requests).toEqual([]);
+    expect(
+      report.diagnostics.filter(({ code }) => code === 'Monitor/StepUnconverted'),
+    ).toHaveLength(1);
+  });
+
+  it('refuses a marker step that also sends a request', async () => {
+    const report = await runChecks(
+      [
+        fileOf('mixed', [
+          'steps:',
+          ...markerStep('  ', 'ghost'),
+          '    request: { method: GET, url: "https://api.example.test/x" }',
+        ]),
+      ],
+      () => respond(200),
+    );
+
+    expect(report.checks).toEqual([]);
+    expect(report.diagnostics.map(({ code }) => code)).toContain('Monitor/CheckFileInvalid');
   });
 });
 

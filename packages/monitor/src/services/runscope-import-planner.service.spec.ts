@@ -257,3 +257,60 @@ describe('RunscopeImportPlannerService (final review B-I1 to B-I3)', () => {
     expect(run.fidelity.map(({ test }) => test).sort()).toEqual(['health', 'health-2', 'test-3']);
   });
 });
+
+describe('RunscopeImportPlannerService, markers (M17 task 1243)', () => {
+  /** A value only a Ghost Inspector step's own JSON holds; no marker may copy it. */
+  const ghostValue = 'ghost-suite-7f3a9c';
+
+  /** Puts a Ghost Inspector step, with a key the importer does not read, after the first step of the first test. */
+  const addGhostStep = (tests: IRunscopeTestExport[]): void => {
+    tests[0]?.steps.splice(
+      1,
+      0,
+      Object.assign(
+        { step_type: 'ghost-inspector', note: 'checkout UI' },
+        { suite_id: ghostValue },
+      ),
+    );
+  };
+
+  it('writes a step marker where a Ghost Inspector step was', async () => {
+    const run = await planEditedBucket(addGhostStep);
+    const check = run.plannedFiles.find(({ path }) => path === 'token-then-resource.monitor.yml');
+
+    expect(check?.check?.steps[1]).toEqual({
+      note: 'checkout UI',
+      unconverted: {
+        from: 'runscope',
+        stepType: 'ghost-inspector',
+        sourcePath: '/steps/1/step_type',
+        reason: 'A ghost-inspector step has no equivalent in phase 1.',
+        action: 'Rebuild the step by hand, or run it in Runscope until it has an equivalent.',
+      },
+    });
+    expect(check?.check?.steps[2]?.request).toBeDefined();
+    const line = check?.text.split('\n').indexOf('    unconverted:') ?? -1;
+    expect(plannedText(run, 'runscope-import-report.md')).toContain(
+      `- \`token-then-resource.monitor.yml\` line ${line + 1}: \`/steps/1/step_type\``,
+    );
+  });
+
+  it('copies no source JSON into a marker', async () => {
+    const run = await planEditedBucket(addGhostStep);
+    const checks = run.plannedFiles.filter(({ check }) => check !== null);
+    const markers = checks.flatMap(({ check }) => [
+      ...(check?.steps ?? []).flatMap((step) =>
+        step.unconverted === undefined ? [] : [step.unconverted],
+      ),
+      ...(check?.unconverted ?? []),
+    ]);
+
+    expect(markers.map(({ sourcePath }) => sourcePath)).toContain('/0/steps/1/suite_id');
+    for (const marker of markers) {
+      const text = Object.values(marker).join('\n');
+      expect(text).not.toContain(ghostValue);
+      expect(text).not.toMatch(/[{[]\s*"/);
+    }
+    expect(checks.filter(({ text }) => text.includes(ghostValue))).toEqual([]);
+  });
+});

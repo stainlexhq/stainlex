@@ -338,14 +338,26 @@ describe('RunscopeStepMapperService, condition steps (M17 design 2 section 8.4)'
     expect(conversions({ ...condition, ...change })).toContain(ImportConversion.manual);
   });
 
-  it('leaves out an embedded step that cannot convert and a condition inside the condition', () => {
+  it('writes a marker where an embedded step that cannot convert was, a condition inside the condition included', () => {
     const mapped = map({
       ...condition,
       steps: [{ step_type: 'curl' }, condition, request],
     });
-    expect(mapped.value?.steps).toEqual([
-      { request: { method: 'GET', url: '{{baseUrl}}/health' } },
+    expect(mapped.value?.steps?.map((step) => step.unconverted?.sourcePath ?? 'request')).toEqual([
+      '/steps/0/steps/0/step_type',
+      '/steps/0/steps/1/step_type',
+      'request',
     ]);
+    expect(mapped.value?.steps?.[1]).toEqual({
+      note: 'only for the test user',
+      unconverted: {
+        from: 'runscope',
+        stepType: 'condition',
+        sourcePath: '/steps/0/steps/1/step_type',
+        reason: 'A condition inside a condition has no equivalent: a block holds no other block.',
+        action: 'Flatten the conditions by hand.',
+      },
+    });
     const manual = mapped.items.filter((item) => item.conversion === ImportConversion.manual);
     expect(manual.map((item) => item.sourcePath)).toEqual([
       '/steps/0/steps/0/step_type',

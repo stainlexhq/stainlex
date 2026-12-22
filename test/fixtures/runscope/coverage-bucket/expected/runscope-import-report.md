@@ -263,6 +263,58 @@ Imported 2026-12-11 by stainlex __STAINLEX_VERSION__ from coverage-bucket/tests.
 - `/steps/8/skipped` (`auth-body-flags` step 8): The meaning of skipped is UNCONFIRMED (shape:step.skipped); the step is converted and will run. Delete the step if Runscope did not run it.
 - `/steps/8/step_type` (`every-step-type` step 8): The step type "incoming" is a newer type, UNCONFIRMED (step_type:incoming), and not supported in phase 1. Rebuild the step by hand, or run it in Runscope until it has an equivalent.
 
+## Markers written
+
+- `every-step-type.monitor.yml` line 44: `/steps/3/test_uuid`
+- `every-step-type.monitor.yml` line 51: `/steps/4/step_type`
+- `every-step-type.monitor.yml` line 58: `/steps/5/step_type`
+- `every-step-type.monitor.yml` line 65: `/steps/6/step_type`
+- `every-step-type.monitor.yml` line 72: `/steps/7/step_type`
+- `every-step-type.monitor.yml` line 79: `/steps/8/step_type`
+- `every-step-type.monitor.yml` line 86: `/environments/0/integrations/0`
+- `every-step-type.monitor.yml` line 91: `/environments/0/integrations/1`
+- `every-step-type.monitor.yml` line 96: `/environments/0/integrations/2`
+- `every-step-type.monitor.yml` line 101: `/environments/0/integrations/3`
+- `every-step-type.monitor.yml` line 106: `/environments/0/integrations/4`
+- `every-step-type.monitor.yml` line 111: `/environments/0/stop_on_failure`
+- `every-step-type.monitor.yml` line 116: `/environments/1/integrations/0`
+- `every-step-type.monitor.yml` line 121: `/environments/1/integrations/1`
+- `every-step-type.monitor.yml` line 126: `/environments/1/integrations/2`
+- `every-step-type.monitor.yml` line 131: `/environments/1/integrations/3`
+- `every-step-type.monitor.yml` line 136: `/environments/1/integrations/4`
+- `every-step-type.monitor.yml` line 141: `/environments/1/integrations/5`
+- `every-step-type.monitor.yml` line 146: `/environments/1/integrations/6`
+- `every-step-type.monitor.yml` line 151: `/environments/1/stop_on_failure`
+- `every-step-type.monitor.yml` line 156: `/environments/2/stop_on_failure`
+- `every-step-type.monitor.yml` line 161: `/environments/3/emails`
+- `every-step-type.monitor.yml` line 166: `/environments/3/stop_on_failure`
+- `every-step-type.monitor.yml` line 171: `/environments/4/emails/notify_on`
+- `every-step-type.monitor.yml` line 176: `/environments/4/emails`
+- `every-step-type.monitor.yml` line 181: `/environments/4/stop_on_failure`
+- `every-step-type.monitor.yml` line 186: `/environments/5/emails`
+- `every-step-type.monitor.yml` line 191: `/environments/5/stop_on_failure`
+- `every-step-type.monitor.yml` line 196: `/environments/6/emails`
+- `every-step-type.monitor.yml` line 201: `/environments/6/stop_on_failure`
+- `every-step-type.monitor.yml` line 206: `/environments/7/webhooks`
+- `every-step-type.monitor.yml` line 211: `/environments/7/stop_on_failure`
+- `every-step-type.monitor.yml` line 216: `/environments/7/verify_ssl`
+- `every-step-type.monitor.yml` line 221: `/environments/7/preserve_cookies`
+- `every-step-type.monitor.yml` line 226: `/environments/7/client_certificate`
+- `every-step-type.monitor.yml` line 231: `/environments/7/regions`
+- `every-step-type.monitor.yml` line 236: `/environments/7/remote_agents`
+- `every-step-type.monitor.yml` line 241: `/environments/8/stop_on_failure`
+- `every-step-type.monitor.yml` line 246: `/environments/8/script_library`
+- `every-step-type.monitor.yml` line 251: `/schedules/1`
+- `every-step-type.monitor.yml` line 256: `/schedules/2`
+- `every-step-type.monitor.yml` line 261: `/schedules/3`
+- `every-step-type.monitor.yml` line 266: `/schedules/4`
+- `assertions-and-extractions.monitor.yml` line 117: `/steps/2/assertions/0/source`
+- `auth-body-flags.monitor.yml` line 130: `/steps/1/auth`
+- `auth-body-flags.monitor.yml` line 135: `/steps/2/auth`
+- `auth-body-flags.monitor.yml` line 140: `/steps/3/auth`
+- `auth-body-flags.monitor.yml` line 145: `/steps/8/fragment`
+- `auth-body-flags.monitor.yml` line 150: `/steps/8/skipped`
+
 ## Subtest targets to import
 
 None.
