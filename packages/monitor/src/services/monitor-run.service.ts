@@ -27,6 +27,7 @@ import type { CheckRunService } from './check-run.service.js';
 import { CheckTransitionService } from './check-transition.service.js';
 import type { NotificationService } from './notification.service.js';
 import { requireMonitorLocation } from './monitor-location.function.js';
+import { QuorumService } from './quorum.service.js';
 import { RunPersistenceService } from './run-persistence.service.js';
 import { RunReportService } from './run-report.service.js';
 import { createRunId } from './run-id.function.js';
@@ -62,6 +63,8 @@ export class MonitorRunService {
 
   private readonly persistence: RunPersistenceService;
 
+  private readonly quorum: QuorumService;
+
   /**
    * @param loader - reads the check files.
    * @param checkRunner - runs each check.
@@ -85,6 +88,7 @@ export class MonitorRunService {
       Pick<IMonitorRunnerParts, 'random'>,
   ) {
     this.persistence = new RunPersistenceService(parts);
+    this.quorum = new QuorumService(parts.createRunHistoryStore, parts.clock);
   }
 
   /**
@@ -157,8 +161,8 @@ export class MonitorRunService {
   }
 
   /**
-   * Design §5 steps 6–8 and the report file: transitions, notify, then the state and the HTML report through
-   * {@link RunPersistenceService}.
+   * Design §5 steps 6–8 and the report file: transitions, the quorum across locations (M17 design 2 §7.5), notify,
+   * then the state and the HTML report through {@link RunPersistenceService}.
    *
    * @returns the final report, with `recovered`, `missedRuns`, the notifications and the deliveries set; any
    *   accepted message is the commit point, as a Slack one was.
@@ -177,11 +181,16 @@ export class MonitorRunService {
       runnerIntervalMs: scope.request.runnerIntervalMs,
       intervals,
     });
-    const transitioned = { ...input, results: this.applyTransitions(input.results, transitions) };
+    const settled = { ...input, results: this.applyTransitions(input.results, transitions) };
+    const quorum = await this.quorum.settle(settled, scope, intervals);
+    const transitioned = {
+      ...settled,
+      diagnostics: [...settled.diagnostics, ...(quorum?.diagnostics ?? [])],
+    };
     const delivered = await this.notifications.deliver(
       this.reports.buildReport(transitioned),
       transitions,
-      scope,
+      { ...scope, quorum },
       signal,
     );
     const notified = {
@@ -198,9 +207,12 @@ export class MonitorRunService {
     }
     return this.persistence.persist(
       notified,
-      this.foldIncidents(
-        this.transitions.toNextState(scope.previous, report.checks, now, intervals),
-        delivered,
+      this.quorum.applyClaimsToState(
+        this.foldIncidents(
+          this.transitions.toNextState(scope.previous, report.checks, now, intervals),
+          delivered,
+        ),
+        quorum,
       ),
       transitions,
       scope,

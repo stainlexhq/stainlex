@@ -30,6 +30,7 @@ describe('the D1 schema template', () => {
   it('matches the D1 statements the store runs', () => {
     const tables = readSchemaColumns();
     expect([...tables.keys()].sort()).toEqual([
+      '_stainlex_monitor_claim',
       '_stainlex_monitor_failure',
       '_stainlex_monitor_lease',
       '_stainlex_monitor_run',
@@ -103,5 +104,18 @@ describe('the D1 schema template', () => {
     expect(schema).toMatch(/PRIMARY KEY \(location, version, chunkIndex\)/u);
     expect(schema).toMatch(/_stainlex_monitor_summary \(\s*location TEXT PRIMARY KEY,/u);
     expect(schema).toMatch(/_stainlex_monitor_run \(\s*runId TEXT PRIMARY KEY,/u);
+  });
+
+  it('matches the D1 claim statements, create-only by the (checkName, seq) primary key (F48 M17, task 1251)', () => {
+    expect(readSchemaColumns().get('_stainlex_monitor_claim')).toEqual([
+      'checkName',
+      'seq',
+      'document',
+    ]);
+    expect(d1HistoryStatements.insertClaim).toContain(
+      'INSERT OR IGNORE INTO _stainlex_monitor_claim (checkName, seq, document)',
+    );
+    expect(d1HistoryStatements.readLatestClaim).toContain('ORDER BY seq DESC LIMIT 1');
+    expect(schema).toMatch(/PRIMARY KEY \(checkName, seq\)/u);
   });
 });

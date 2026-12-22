@@ -80,6 +80,12 @@ export const d1HistoryStatements = {
     'SELECT document FROM _stainlex_monitor_failure WHERE location = ?1 AND checkName = ?2 ORDER BY startedAt DESC, runId DESC LIMIT ?3',
   /** Deletes a location's run rows that started before a UTC day: `?1` location, `?2` the day, `yyyy-mm-dd`. */
   deleteRunsBefore: 'DELETE FROM _stainlex_monitor_run WHERE location = ?1 AND startedAt < ?2',
+  /** Creates a quorum claim, create-only by the `(checkName, seq)` primary key: `?1` checkName, `?2` seq, `?3` the claim's text. */
+  insertClaim:
+    'INSERT OR IGNORE INTO _stainlex_monitor_claim (checkName, seq, document) VALUES (?1, ?2, ?3)',
+  /** Reads a check's newest quorum claim: `?1` checkName. */
+  readLatestClaim:
+    'SELECT document FROM _stainlex_monitor_claim WHERE checkName = ?1 ORDER BY seq DESC LIMIT 1',
   /** Deletes each check's failure rows beyond its newest: `?1` location, `?2` how many to keep. */
   deleteFailuresBeyond:
     'DELETE FROM _stainlex_monitor_failure WHERE location = ?1 AND (runId, checkName) IN (SELECT runId, checkName FROM (SELECT runId, checkName, ROW_NUMBER() OVER (PARTITION BY checkName ORDER BY startedAt DESC, runId DESC) AS position FROM _stainlex_monitor_failure WHERE location = ?1) WHERE position > ?2)',

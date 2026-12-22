@@ -1,7 +1,9 @@
 import { historyLatencyBucketBoundsMs } from '../constants/run-history.constant.js';
 import { AlertChannelKind } from '../enums/alert-channel-kind.enum.js';
+import { AlertClaimKind } from '../enums/alert-claim-kind.enum.js';
 import { AlertEventKind } from '../enums/alert-event-kind.enum.js';
 import { DeliveryStatus } from '../enums/delivery-status.enum.js';
+import type { IAlertClaim } from '../interfaces/i-alert-claim.js';
 import type { IRunFailureDetail } from '../interfaces/i-run-failure-detail.js';
 import type { IRunHistoryRecord } from '../interfaces/i-run-history-record.js';
 import type { IRunHistorySummary } from '../interfaces/i-run-history-summary.js';
@@ -56,7 +58,9 @@ function isStoredDelivery(delivery: unknown): boolean {
 /** Whether a stored check's optional `deliveries` is absent or a list of valid deliveries (ruling R29). */
 function hasValidDeliveries(check: object): boolean {
   const deliveries: unknown = Reflect.get(check, 'deliveries');
-  return deliveries === undefined || (Array.isArray(deliveries) && deliveries.every(isStoredDelivery));
+  return (
+    deliveries === undefined || (Array.isArray(deliveries) && deliveries.every(isStoredDelivery))
+  );
 }
 
 /** Whether a stored check's optional facts (ruling R35) are absent or of the right type. */
@@ -115,15 +119,37 @@ function isRunFailureDetail(document: unknown): document is IRunFailureDetail {
   );
 }
 
+/** Whether a claim's `seq` is a whole number from 1. */
+function isClaimSeq(seq: unknown): boolean {
+  return typeof seq === 'number' && Number.isInteger(seq) && seq >= 1;
+}
+
+/** Whether a parsed document is a claim of the check it was read for, with the fields the quorum reads. */
+function isAlertClaim(document: unknown, check: string): document is IAlertClaim {
+  if (typeof document !== 'object' || document === null) {
+    return false;
+  }
+  const lists = ['failingLocations', 'freshLocations'].map((key): unknown =>
+    Reflect.get(document, key),
+  );
+  return (
+    Reflect.get(document, 'check') === check &&
+    isClaimSeq(Reflect.get(document, 'seq')) &&
+    Object.values<unknown>(AlertClaimKind).includes(Reflect.get(document, 'kind')) &&
+    ['location', 'claimedAt', 'runId'].every((key) => isText(Reflect.get(document, key))) &&
+    lists.every((list) => Array.isArray(list) && list.every(isText))
+  );
+}
+
 /**
  * Writes a history object as the bytes every store keeps (F48 M17, appendix §C.1): LF, two-space indent, keys in the
  * order the run history service builds them, so the file, S3, R2, Cloud Storage and D1 stores hold identical text.
  *
- * @param document - a run record, a failure detail or a summary.
+ * @param document - a run record, a failure detail, a summary or a quorum claim.
  * @returns the JSON text, ending in one line feed.
  */
 export function toRunHistoryText(
-  document: IRunHistoryRecord | IRunFailureDetail | IRunHistorySummary,
+  document: IRunHistoryRecord | IRunFailureDetail | IRunHistorySummary | IAlertClaim,
 ): string {
   return `${JSON.stringify(document, null, 2)}
 `;
@@ -171,6 +197,22 @@ export function parseRunFailureDetailText(text: string): IRunFailureDetail | nul
   try {
     const document: unknown = JSON.parse(text);
     return isRunFailureDetail(document) ? document : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Reads the text of a stored quorum claim (appendix §C.3).
+ *
+ * @param text - the stored text.
+ * @param check - the check it was read for.
+ * @returns the claim; `null` when the text is not a claim of that check.
+ */
+export function parseAlertClaimText(text: string, check: string): IAlertClaim | null {
+  try {
+    const document: unknown = JSON.parse(text);
+    return isAlertClaim(document, check) ? document : null;
   } catch {
     return null;
   }

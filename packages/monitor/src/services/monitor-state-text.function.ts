@@ -18,6 +18,9 @@ function orderCheckKeys(check: IMonitorCheckState): IMonitorCheckState {
   if (check.openIncidents !== undefined) {
     ordered.openIncidents = check.openIncidents;
   }
+  if (check.lastClaimSeq !== undefined) {
+    ordered.lastClaimSeq = check.lastClaimSeq;
+  }
   return ordered;
 }
 

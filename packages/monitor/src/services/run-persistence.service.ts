@@ -19,6 +19,7 @@ import type { ISlackRunLinks } from '../interfaces/i-slack-run-links.js';
 import type { IRunHistoryStore } from '../ports/run-history-store.port.js';
 import { CheckFileDiagnosticService } from './check-file-diagnostic.service.js';
 import { HtmlRunReportService } from './html-run-report.service.js';
+import { toOpenClaim } from './open-claim.function.js';
 import { RunHistoryService } from './run-history.service.js';
 import { RunReportService } from './run-report.service.js';
 import { SecretRedactionService } from './secret-redaction.service.js';
@@ -90,7 +91,7 @@ export class RunPersistenceService {
         ? input
         : { ...input, diagnostics: [...input.diagnostics, stateFailure] };
     const stateReport = this.reports.buildReport(withState);
-    const historyWarnings = await this.recordHistory(stateReport, scope);
+    const historyWarnings = await this.recordHistory(stateReport, nextState, scope);
     const persisted = { ...withState, diagnostics: [...withState.diagnostics, ...historyWarnings] };
     // Warnings never change whether the run fails, so the report gains them without being built again.
     const report = {
@@ -114,6 +115,7 @@ export class RunPersistenceService {
    * and the location's summary, through the store `createRunHistoryStore` builds for it.
    *
    * @param report - the run's report, its state diagnostic included.
+   * @param nextState - the state kept, whose `lastClaimSeq` gives each check's open quorum claim.
    * @param scope - the request's history value and location, the settings' `history.keepDays` and the run's secrets.
    * @returns the history's Warnings; none when the request names no history (no store is built) or the report has no
    *   run id, which `MonitorRunService` stamps on every run. A store that cannot be built is one
@@ -121,6 +123,7 @@ export class RunPersistenceService {
    */
   private async recordHistory(
     report: IMonitorRunReport,
+    nextState: IMonitorState,
     scope: IRunCompletionScope,
   ): Promise<IDiagnostic[]> {
     const { history, location } = scope.request;
@@ -145,7 +148,7 @@ export class RunPersistenceService {
         ),
       ];
     }
-    return this.history.record(this.mapToHistorySource(report, runId, location), {
+    return this.history.record(this.mapToHistorySource(report, runId, location, nextState), {
       store,
       history,
       keepDays: scope.settings.history?.keepDays ?? defaultHistoryKeepDays,
@@ -153,11 +156,15 @@ export class RunPersistenceService {
     });
   }
 
-  /** The history source of a stamped report: its identity, deliveries and heartbeat read from the report. */
+  /**
+   * The history source of a stamped report: its identity, deliveries and heartbeat read from the report, and the open
+   * quorum claim of each check whose state has seen a claim.
+   */
   private mapToHistorySource(
     report: IMonitorRunReport,
     runId: string,
     requestLocation: string,
+    nextState: IMonitorState,
   ): IRunHistorySource {
     return {
       report,
@@ -165,6 +172,11 @@ export class RunPersistenceService {
       location: report.location ?? requestLocation,
       deliveries: report.deliveries ?? [],
       heartbeat: report.heartbeat ?? null,
+      openClaims: new Map(
+        nextState.checks.flatMap(({ name, lastClaimSeq }): Array<[string, number | null]> =>
+          lastClaimSeq === undefined ? [] : [[name, toOpenClaim(lastClaimSeq)]],
+        ),
+      ),
     };
   }
 

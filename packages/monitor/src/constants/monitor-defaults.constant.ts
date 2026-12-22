@@ -60,3 +60,9 @@ export const defaultMonitorLocation = 'default';
 
 /** What a location id may be: the check-name shape, lower case, at most 32 characters (design 2 §7.3). */
 export const monitorLocationPattern = /^[a-z0-9][a-z0-9-]{0,31}$/u;
+
+/**
+ * A check misses runs when the gap exceeds this many intervals (design §8.2); the quorum counts a location's result
+ * fresh while it is younger than this many intervals (M17 design 2 §7.5, the same missed-run rule).
+ */
+export const missedRunGapFactor = 2;

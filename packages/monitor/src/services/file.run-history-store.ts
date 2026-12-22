@@ -1,14 +1,19 @@
 import { link, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
+import { ClaimCreateOutcome } from '../enums/claim-create-outcome.enum.js';
+import type { IAlertClaim } from '../interfaces/i-alert-claim.js';
 import type { IMonitorStateWriteOutcome } from '../interfaces/i-monitor-state-write-outcome.js';
 import type { IRunFailureDetail } from '../interfaces/i-run-failure-detail.js';
 import type { IRunHistoryRecord } from '../interfaces/i-run-history-record.js';
 import type { IRunHistorySummary } from '../interfaces/i-run-history-summary.js';
 import type { IRunHistorySummaryRead } from '../interfaces/i-run-history-summary-read.js';
+import type { IAlertClaimStore } from '../ports/alert-claim-store.port.js';
 import type { IRunHistoryStore } from '../ports/run-history-store.port.js';
 import { writeFileAtomically } from './atomic-file-write.function.js';
 import {
+  toClaimKey,
+  toClaimPrefix,
   toFailureDetailKey,
   toFailureDetailPrefix,
   toFailureLocationPrefix,
@@ -18,6 +23,7 @@ import {
   toSummaryPrefix,
 } from './run-history-key.function.js';
 import {
+  parseAlertClaimText,
   parseRunFailureDetailText,
   parseRunHistorySummaryText,
   toRunHistoryText,
@@ -51,8 +57,12 @@ function describeError(error: unknown): string {
  * one passed is ignored (each location is the only writer of its summary, design §4.5). Writes answer their outcome
  * and reads answer what they could read; neither rejects, so history never fails a run or the dashboard. Only `prune`
  * rejects, with the file system's error, for retention (task 1214) to report.
+ *
+ * It is also the CLI's and the daemon's `IAlertClaimStore` (design 2 §7.5): a claim is created with the same
+ * create-only hard link, which fails with `EEXIST` when another location created that `seq` first, as an `O_EXCL`
+ * (`wx`) open would, and a reader never sees half a claim.
  */
-export class FileRunHistoryStore implements IRunHistoryStore {
+export class FileRunHistoryStore implements IRunHistoryStore, IAlertClaimStore {
   /** @param directory - the `--history` directory; the `history/` folder is created below it when missing. */
   constructor(private readonly directory: string) {}
 
@@ -157,10 +167,49 @@ export class FileRunHistoryStore implements IRunHistoryStore {
     );
   }
 
-  /** Writes a file create-only: to `<file>.tmp`, then hard-linked into place, failing when the file exists. */
-  private async createFile(key: string, text: string): Promise<IMonitorStateWriteOutcome> {
+  /** {@inheritDoc IAlertClaimStore.latestClaim} */
+  async latestClaim(check: string): Promise<IAlertClaim | null> {
+    const prefix = toClaimPrefix(check);
+    const newest = (await this.listNames(prefix))
+      .filter((name) => name.endsWith(jsonExtension))
+      .at(-1);
+    if (newest === undefined) {
+      return null;
+    }
+    const claim = parseAlertClaimText(
+      await readFile(this.toPath(`${prefix}${newest}`), 'utf8'),
+      check,
+    );
+    if (claim === null) {
+      throw new Error(`${prefix}${newest} is not a claim of ${check}`);
+    }
+    return claim;
+  }
+
+  /** {@inheritDoc IAlertClaimStore.createClaim} */
+  async createClaim(claim: IAlertClaim): Promise<ClaimCreateOutcome> {
+    const outcome = await this.createFile(
+      toClaimKey(claim),
+      toRunHistoryText(claim),
+      `.${claim.runId}.tmp`,
+    );
+    if (outcome.isWritten) {
+      return ClaimCreateOutcome.created;
+    }
+    return outcome.isConflict ? ClaimCreateOutcome.exists : ClaimCreateOutcome.unavailable;
+  }
+
+  /**
+   * Writes a file create-only: to `<file><temporarySuffix>`, then hard-linked into place, failing when the file exists.
+   * Writers racing for one key each pass their own suffix, so no writer removes another's temporary file.
+   */
+  private async createFile(
+    key: string,
+    text: string,
+    temporarySuffix = '.tmp',
+  ): Promise<IMonitorStateWriteOutcome> {
     const path = this.toPath(key);
-    const temporaryPath = `${path}.tmp`;
+    const temporaryPath = `${path}${temporarySuffix}`;
     try {
       await mkdir(dirname(path), { recursive: true });
       await writeFile(temporaryPath, text, { encoding: 'utf8' });

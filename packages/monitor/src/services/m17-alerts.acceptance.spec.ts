@@ -21,7 +21,6 @@ import type { IMonitorRunRequest } from '../interfaces/i-monitor-run-request.js'
 import type { IMonitorState } from '../interfaces/i-monitor-state.js';
 import type { IPagerDutyEvent } from '../interfaces/i-pagerduty-event.js';
 import type { IMailTransport } from '../ports/mail-transport.port.js';
-import type { IRunHistoryStore } from '../ports/run-history-store.port.js';
 import { FakeClock, FakeTimer } from '../test-support/fake-time.spec-support.js';
 import { LoopbackOnlyHttpRequester } from '../test-support/loopback-only.spec-support.js';
 import { RefusingScriptSandbox } from '../test-support/refusing-script-sandbox.spec-support.js';
@@ -139,7 +138,7 @@ async function runOnce(
       clock,
       random: new GlobalRandom(),
       stateStore: new JsonFileMonitorStateStore(new AjvCompilingValidatorSource()),
-      createRunHistoryStore: (history): IRunHistoryStore => new FileRunHistoryStore(history),
+      createRunHistoryStore: (history): FileRunHistoryStore => new FileRunHistoryStore(history),
       reportStore: new FileRunReportStore(),
       loadApiModel: loader,
       validatorSource: new AjvCompilingValidatorSource(),

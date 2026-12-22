@@ -31,6 +31,7 @@ import type { IMonitorStateRead } from '../interfaces/i-monitor-state-read.js';
 import type { IMonitorStateWriteOutcome } from '../interfaces/i-monitor-state-write-outcome.js';
 import type { IHttpRequester } from '../ports/http-requester.port.js';
 import type { IMonitorStateStore } from '../ports/monitor-state-store.port.js';
+import type { IAlertClaimStore } from '../ports/alert-claim-store.port.js';
 import type { IRunHistoryStore } from '../ports/run-history-store.port.js';
 import { monitorRunReportSchema } from '../schemas/monitor-run-report.schema.js';
 import { FakeClock, FakeTimer } from '../test-support/fake-time.spec-support.js';
@@ -105,7 +106,7 @@ interface IRunMonitorOverrides {
   requester?: IHttpRequester;
   stateStore?: IMonitorStateStore;
   request?: Partial<IMonitorRunRequest>;
-  createRunHistoryStore?: (history: string) => IRunHistoryStore;
+  createRunHistoryStore?: (history: string) => IRunHistoryStore & IAlertClaimStore;
 }
 
 /** A file history store that refuses every run record. */
@@ -252,7 +253,7 @@ async function runMonitor(
       reportStore: new FileRunReportStore(),
       createRunHistoryStore:
         overrides.createRunHistoryStore ??
-        ((history): IRunHistoryStore => new FileRunHistoryStore(history)),
+        ((history): FileRunHistoryStore => new FileRunHistoryStore(history)),
       loadApiModel: loader,
       validatorSource: new AjvCompilingValidatorSource(),
     },
@@ -683,7 +684,7 @@ describe('MonitorRunService run history (F48 M17, task 1210)', () => {
     const reportPath = join(directory, 'report.html');
     const report = await runMonitor(directory, {}, new CountingApiModelLoader(null), {
       request: { history: 'not-a-store', reportPath },
-      createRunHistoryStore: (): IRunHistoryStore => {
+      createRunHistoryStore: (): IRunHistoryStore & IAlertClaimStore => {
         throw new Error('not an s3:// location');
       },
     });

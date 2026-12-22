@@ -1,3 +1,5 @@
+import { ClaimCreateOutcome, type IAlertClaim } from '@stainlex/monitor';
+
 import type { IObjectRead } from '../interfaces/i-object-read.js';
 import type { IR2Bucket } from '../interfaces/i-r2-bucket.js';
 import { ObjectRunHistoryStore } from './object.run-history-store.js';
@@ -19,6 +21,11 @@ const httpMetadata = { contentType: 'application/json' };
  * is last-writer-wins. Records and failure details are written unconditionally for the same reason: create-only
  * cannot be shown through the binding (raw 14 G3, UNCONFIRMED), and their keys are unique per run id and location,
  * so no two writers collide.
+ *
+ * For the same reason a quorum claim cannot be created through the binding: `createClaim` answers `unavailable`
+ * without writing, so a Workers run on R2 alerts alone with `Monitor/QuorumUnavailable` (raw 14 G3, the brief's
+ * fallback). Pointing every location's S3 store at the bucket's S3-compatible endpoint keeps the quorum (R2-S3,
+ * `If-None-Match: *` CONFIRMED).
  */
 export class R2RunHistoryStore extends ObjectRunHistoryStore {
   /**
@@ -30,6 +37,11 @@ export class R2RunHistoryStore extends ObjectRunHistoryStore {
     keyPrefix: string,
   ) {
     super(keyPrefix);
+  }
+
+  /** Answers `unavailable`: the binding's create-only form is UNCONFIRMED (raw 14 G3). */
+  override createClaim(_claim: IAlertClaim): Promise<ClaimCreateOutcome> {
+    return Promise.resolve(ClaimCreateOutcome.unavailable);
   }
 
   /** @inheritdoc */

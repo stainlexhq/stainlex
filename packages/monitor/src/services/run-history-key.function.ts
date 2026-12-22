@@ -1,4 +1,6 @@
+import { alertClaimSeqDigits } from '../constants/quorum.constant.js';
 import { historyKeyRoot } from '../constants/run-history.constant.js';
+import type { IAlertClaim } from '../interfaces/i-alert-claim.js';
 import type { IRunFailureDetail } from '../interfaces/i-run-failure-detail.js';
 import type { IRunHistoryRecord } from '../interfaces/i-run-history-record.js';
 
@@ -80,4 +82,24 @@ export function toSummaryPrefix(): string {
  */
 export function toSummaryKey(location: string): string {
   return `${toSummaryPrefix()}${location}.json`;
+}
+
+/**
+ * The prefix of a check's quorum claims (appendix §C.3).
+ *
+ * @param check - the check's name.
+ * @returns `history/claims/<check>/`.
+ */
+export function toClaimPrefix(check: string): string {
+  return `${historyKeyRoot}/claims/${check}/`;
+}
+
+/**
+ * The key of a quorum claim (appendix §C.3): its `seq` zero-padded, so a check's claims sort oldest first.
+ *
+ * @param claim - the claim.
+ * @returns `history/claims/<check>/<seq>.json`, `seq` padded to `alertClaimSeqDigits` digits.
+ */
+export function toClaimKey(claim: IAlertClaim): string {
+  return `${toClaimPrefix(claim.check)}${String(claim.seq).padStart(alertClaimSeqDigits, '0')}.json`;
 }

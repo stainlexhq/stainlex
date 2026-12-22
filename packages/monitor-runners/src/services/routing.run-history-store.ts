@@ -1,5 +1,8 @@
 import {
   FileRunHistoryStore,
+  type ClaimCreateOutcome,
+  type IAlertClaim,
+  type IAlertClaimStore,
   type IMonitorStateWriteOutcome,
   type IRunFailureDetail,
   type IRunHistoryRecord,
@@ -23,8 +26,8 @@ import { S3RunHistoryStore } from './s3.run-history-store.js';
  * The store is chosen once, when the run builds it from its history value; every call then goes to that store. The
  * value was checked by `requireRunHistoryLocation` before the run started, so building never throws in a run.
  */
-export class RoutingRunHistoryStore implements IRunHistoryStore {
-  private readonly target: IRunHistoryStore;
+export class RoutingRunHistoryStore implements IRunHistoryStore, IAlertClaimStore {
+  private readonly target: IRunHistoryStore & IAlertClaimStore;
 
   /**
    * @param history - the checked `--history` or `STAINLEX_MONITOR_HISTORY` value.
@@ -41,7 +44,10 @@ export class RoutingRunHistoryStore implements IRunHistoryStore {
    * @param sources - the clients an object store is built over.
    * @returns the S3, Cloud Storage or file store.
    */
-  private static selectStore(history: string, sources: IRunHistoryStoreSources): IRunHistoryStore {
+  private static selectStore(
+    history: string,
+    sources: IRunHistoryStoreSources,
+  ): IRunHistoryStore & IAlertClaimStore {
     if (isS3HistoryLocation(history)) {
       return new S3RunHistoryStore(sources.s3Client, parseS3HistoryLocation(history));
     }
@@ -87,5 +93,15 @@ export class RoutingRunHistoryStore implements IRunHistoryStore {
   /** @inheritdoc */
   prune(location: string, before: string, failureDetailKept: number): Promise<void> {
     return this.target.prune(location, before, failureDetailKept);
+  }
+
+  /** @inheritdoc */
+  latestClaim(check: string): Promise<IAlertClaim | null> {
+    return this.target.latestClaim(check);
+  }
+
+  /** @inheritdoc */
+  createClaim(claim: IAlertClaim): Promise<ClaimCreateOutcome> {
+    return this.target.createClaim(claim);
   }
 }

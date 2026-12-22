@@ -29,6 +29,7 @@ import type { IRunCompletionScope } from '../interfaces/i-run-completion-scope.j
 import type { IRunDeliveries } from '../interfaces/i-run-deliveries.js';
 import type { IAlertChannel } from '../ports/alert-channel.port.js';
 import type { ITimer } from '../ports/timer.port.js';
+import { QuorumAlertScopeService } from './quorum-alert-scope.service.js';
 import { SlackRunContextService } from './slack-run-context.service.js';
 
 /** Code-unit order, so routes and checks never depend on the host's locale. */
@@ -56,6 +57,8 @@ const notificationStatusByDelivery: Readonly<Record<DeliveryStatus, MonitorNotif
 export class NotificationService {
   private readonly slackContext = new SlackRunContextService();
 
+  private readonly quorum = new QuorumAlertScopeService();
+
   /**
    * @param createChannel - builds the channel of one route; `null` for a kind this runtime cannot send.
    * @param timer - the only way to wait.
@@ -70,7 +73,8 @@ export class NotificationService {
    *
    * @param draft - the run's report, redacted, with the transitions applied.
    * @param transitions - what changed for each check since the previous run.
-   * @param scope - the request (environment, `--no-notify`), the selected checks, the settings and the links.
+   * @param scope - the request (environment, `--no-notify`), the selected checks, the settings, the links and the
+   *   quorum's verdicts, which decide what each channel is told (M17 design 2 §7.5).
    * @param signal - stops the waits and the sends.
    * @returns one delivery per channel message (a channel with none gets one `notSent`), and the Slack ones as
    *   notifications; a failure is a `failed` delivery with its reason, never a throw.
@@ -102,7 +106,7 @@ export class NotificationService {
         outcome.deliveries.push(this.toNotSent(route, notSentReasons.channelUnavailable));
         continue;
       }
-      const alertScope: IAlertScope = {
+      const alertScope = this.quorum.scopeRoute(route.name, scope.quorum, {
         report: draft,
         transitions: transitions.filter(({ checkName }) => route.checkNames.includes(checkName)),
         checkNames: route.checkNames,
@@ -110,11 +114,11 @@ export class NotificationService {
         links: scope.links,
         previous: scope.previous,
         environment: scope.request.environment,
-      };
+      });
       const deliveries = scope.request.isNotifying
         ? await this.deliverToChannel(channel, route, alertScope, context)
         : [this.toNotSent(route, notSentReasons.notNotifying)];
-      outcome.deliveries.push(...deliveries);
+      outcome.deliveries.push(...this.quorum.stampDeliveries(deliveries, route, scope.quorum));
       if (channel.kind === AlertChannelKind.slack) {
         outcome.notifications.push(
           ...deliveries.map((delivery) => this.toNotification(channel, delivery)),
