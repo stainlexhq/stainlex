@@ -4,6 +4,8 @@ description: Every assertion source, every comparison, every extraction source.
 environment: Production
 schedule:
   every: 1m
+alerts:
+  - production-webhook
 retries: 1
 steps:
   - note: json assertions

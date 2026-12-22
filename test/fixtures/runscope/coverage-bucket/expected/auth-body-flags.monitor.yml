@@ -4,6 +4,8 @@ description: Four auth kinds, body kinds, query args and the flag fields.
 environment: Production
 schedule:
   every: 1m
+alerts:
+  - production-webhook
 retries: 1
 steps:
   - note: basic auth
