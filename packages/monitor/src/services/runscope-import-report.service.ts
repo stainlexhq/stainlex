@@ -100,6 +100,7 @@ export class RunscopeImportReportService {
         this.renderItems(attentionFree, (item) => item.conversion === ImportConversion.withChanges),
       ),
       ...this.renderSection('Needs attention', this.renderAttention(needsAttention)),
+      ...this.renderChannelSection(context.channelBlock),
       ...this.renderSection('Markers written', this.renderMarkers(context.markers)),
       ...this.renderSection('Subtest targets to import', this.renderStubs(context.subtestStubs)),
       ...this.renderSection('Secrets moved to env', this.renderSecrets(context.movedSecrets)),
@@ -187,6 +188,23 @@ export class RunscopeImportReportService {
     return markers.map(
       ({ path, line, sourcePath }) => `- \`${path}\` line ${line}: \`${sourcePath}\``,
     );
+  }
+
+  /**
+   * The alert channels to add to the `config.yml` that already exists: it is never changed. Each check's `alerts:`
+   * names its channels. Nothing is rendered when there is no block, so an import without channels reads as before.
+   */
+  private renderChannelSection(block: string | null): string[] {
+    if (block === null) {
+      return [];
+    }
+    return this.renderSection('Add to config.yml', [
+      'config.yml already exists and was not changed. Add these channels under `channels:`; the checks list them in `alerts:`.',
+      '',
+      '```yaml',
+      block.trimEnd(),
+      '```',
+    ]);
   }
 
   /** Each subtest target not in the import: its uuid, its bucket and the stub check written for it. */

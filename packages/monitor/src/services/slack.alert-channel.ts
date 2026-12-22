@@ -1,3 +1,4 @@
+import { DeliveryFailureCause } from '../enums/delivery-failure-cause.enum.js';
 import { envReferencePattern } from '../constants/monitor-literal.constant.js';
 import { slackTooManyRequestsStatus } from '../constants/slack-delivery.constant.js';
 import { AlertChannelKind } from '../enums/alert-channel-kind.enum.js';
@@ -79,9 +80,9 @@ export class SlackAlertChannel implements IAlertChannel {
       return this.toNotAttempted('nothing to report');
     }
     if (webhookUrl === '') {
-      const cause =
-        name === '' ? 'is not an {{env.NAME}} reference' : `names ${name}, which is not set`;
-      return this.toNotAttempted(`webhook ${cause}`);
+      return name === ''
+        ? this.toNotAttempted('webhook is not an {{env.NAME}} reference')
+        : this.toNotAttempted(`webhook names ${name}, which is not set`, DeliveryFailureCause.secretMissing);
     }
     const outcome = await this.slackNotifier.post({ webhookUrl, body: message.body }, signal);
     const secrets = [{ name, value: webhookUrl }, ...scope.links.redactionSet.secrets];
@@ -100,7 +101,7 @@ export class SlackAlertChannel implements IAlertChannel {
   }
 
   /** An outcome for a message that was never posted. */
-  private toNotAttempted(reason: string): IDeliveryOutcome {
+  private toNotAttempted(reason: string, failureCause?: DeliveryFailureCause): IDeliveryOutcome {
     return {
       isDelivered: false,
       isAttempted: false,
@@ -108,6 +109,7 @@ export class SlackAlertChannel implements IAlertChannel {
       retryAfterMs: null,
       httpStatus: null,
       reason,
+      ...(failureCause === undefined ? {} : { failureCause }),
     };
   }
 

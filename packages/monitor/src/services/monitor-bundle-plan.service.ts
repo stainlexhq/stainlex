@@ -11,6 +11,7 @@ import {
   lambdaLayerPaths,
 } from '../constants/monitor-bundle.constant.js';
 import { maxRedirects } from '../constants/monitor-defaults.constant.js';
+import { settingsFileName } from '../constants/monitor-settings.constant.js';
 import { slackMaxRetries } from '../constants/slack-delivery.constant.js';
 import type { IBundleCopy } from '../interfaces/i-bundle-copy.js';
 import type { IBundledFile } from '../interfaces/i-bundled-file.js';
@@ -77,8 +78,12 @@ export class MonitorBundlePlanService {
     const layout = bundleTargetLayouts[request.target];
     const scripts = load.checks.reduce((total, check) => total + this.countScripts(check), 0);
     const files = this.collectFiles(request.checkDirectory, load);
+    const isHoldingSettings = files.some(
+      ({ path }) => path === `${bundledCheckDirectory}/${settingsFileName}`,
+    );
     const validators = this.precompiledValidatorBuilderService.build(
       this.collectResponseSchemas(load, apiModel),
+      isHoldingSettings,
     );
     const dataModule = renderMonitorDataModule({
       target: request.target,
@@ -126,14 +131,15 @@ export class MonitorBundlePlanService {
    *
    * @param checkDirectory - `--dir`, as the loader read it.
    * @param load - the loaded checks.
-   * @returns every check file and `environments.yml` when present, with its text, sorted by path.
+   * @returns every check file, and `environments.yml` and `config.yml` when present, with its text, sorted by path.
    */
   private collectFiles(checkDirectory: string, load: ICheckFileLoad): IBundledFile[] {
     const root = checkDirectory.replace(/[\\/]+$/, '');
-    const environmentsPath = `${root}/${environmentsFileName}`;
     const paths = [
       ...load.checks.map((check) => check.path),
-      ...(this.fileSource.exists(environmentsPath) ? [environmentsPath] : []),
+      ...[environmentsFileName, settingsFileName]
+        .map((fileName) => `${root}/${fileName}`)
+        .filter((path) => this.fileSource.exists(path)),
     ];
     const decoder = new TextDecoder();
     return paths

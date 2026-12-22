@@ -195,4 +195,19 @@ describe('EnvService', () => {
     vi.stubEnv('STAINLEX_MONITOR_ENVIRONMENT', 'production');
     expect(new EnvService().resolveMonitorEnvironmentName()).toBe('production');
   });
+
+  it('resolves the S3 endpoint and key variables that are set, leaving out empty ones', () => {
+    vi.stubEnv('STAINLEX_MONITOR_S3_ENDPOINT', 'https://store.example.test');
+    vi.stubEnv('STAINLEX_MONITOR_S3_ACCESS_KEY_ID', '');
+    vi.stubEnv('STAINLEX_MONITOR_S3_SECRET_ACCESS_KEY', 'secret');
+
+    expect(new EnvService().resolveMonitorS3Variables()).toEqual({
+      STAINLEX_MONITOR_S3_ENDPOINT: 'https://store.example.test',
+      STAINLEX_MONITOR_S3_SECRET_ACCESS_KEY: 'secret',
+    });
+
+    vi.stubEnv('STAINLEX_MONITOR_S3_ENDPOINT', '');
+    vi.stubEnv('STAINLEX_MONITOR_S3_SECRET_ACCESS_KEY', '');
+    expect(new EnvService().resolveMonitorS3Variables()).toEqual({});
+  });
 });

@@ -42,6 +42,14 @@ stainlex monitor daemon [flags]
 
   where the run history is kept: a directory, s3://bucket[/prefix] or gs://bucket[/prefix] (default: STAINLEX_MONITOR_HISTORY, else none)
 
+- `--dashboard <prefix>`
+
+  rewrite the dashboard site under this directory or store prefix after each run; it reads the run history, so it needs one (default: STAINLEX_MONITOR_DASHBOARD, else none)
+
+- `--no-excerpts`
+
+  leave response excerpts out of the dashboard that --dashboard rebuilds
+
 **Global flags**
 
 Every command also takes the [global flags](../global-flags.md): `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.

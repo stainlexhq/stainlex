@@ -6,6 +6,8 @@ import {
   type IMonitorStepResult,
   JunitReportService,
   DeliveryStatus,
+  HeartbeatStatus,
+  type IHeartbeatResult,
   MonitorCheckStatus,
   MonitorNotificationStatus,
   MonitorStepStatus,
@@ -49,6 +51,7 @@ export class MonitorRunReporterService {
    */
   reportRun(report: IMonitorRunReport, format: OutputFormat): void {
     this.reportFailedDeliveries(report);
+    this.reportHeartbeatFailure(report.heartbeat);
     if (format === OutputFormat.json) {
       this.diagnosticsReporterService.writeOut(
         `${JSON.stringify(this.toDocument(report), null, 2)}\n`,
@@ -81,6 +84,7 @@ export class MonitorRunReporterService {
    */
   reportRunLine(report: IMonitorRunReport, format: OutputFormat): void {
     this.reportFailedDeliveries(report);
+    this.reportHeartbeatFailure(report.heartbeat);
     const line =
       format === OutputFormat.jsonl
         ? JSON.stringify(this.toDocument(report))
@@ -102,6 +106,22 @@ export class MonitorRunReporterService {
 `,
         );
       }
+    }
+  }
+
+  /**
+   * Writes one stderr line for a heartbeat ping that failed, whatever `--format` (M17 design 2 §6.3): its
+   * `{{env.NAME}}` reference and its redacted reason, never the URL. Nothing for a heartbeat that was pinged, not
+   * configured or not set.
+   *
+   * @param heartbeat - the run's or the quiet daemon pass's heartbeat outcome.
+   */
+  reportHeartbeatFailure(heartbeat: IHeartbeatResult | null | undefined): void {
+    if (heartbeat?.status === HeartbeatStatus.failed) {
+      this.diagnosticsReporterService.writeErr(
+        `warning: heartbeat failed: url ${heartbeat.url}, reason: ${heartbeat.reason ?? 'not pinged'}
+`,
+      );
     }
   }
 

@@ -2,6 +2,7 @@ import { KeyPathService } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 
 import { defaultRunLabel, maxConcurrentChecks } from '../constants/monitor-defaults.constant.js';
+import { settingsFileName } from '../constants/monitor-settings.constant.js';
 import { DeliveryStatus } from '../enums/delivery-status.enum.js';
 import { MonitorCheckUnknownException } from '../exceptions/monitor-check-unknown.exception.js';
 import type { ICheckExecution } from '../interfaces/i-check-execution.js';
@@ -25,6 +26,8 @@ import { CheckFileDiagnosticService } from './check-file-diagnostic.service.js';
 import { CheckPreflightService } from './check-preflight.service.js';
 import type { CheckRunService } from './check-run.service.js';
 import { CheckTransitionService } from './check-transition.service.js';
+import { buildDeliveryDiagnostics } from './delivery-diagnostics.function.js';
+import { HeartbeatService } from './heartbeat.service.js';
 import type { NotificationService } from './notification.service.js';
 import { requireMonitorLocation } from './monitor-location.function.js';
 import { RunPersistenceService } from './run-persistence.service.js';
@@ -62,11 +65,13 @@ export class MonitorRunService {
 
   private readonly persistence: RunPersistenceService;
 
+  private readonly heartbeats: HeartbeatService;
+
   /**
    * @param loader - reads the check files.
    * @param checkRunner - runs each check.
    * @param notifications - routes the checks to their alert channels and delivers the run's messages.
-   * @param parts - the clock that stamps the report and the state, the random source of the run id, the state and report stores, the run history store's factory, the SDK model loader
+   * @param parts - the clock that stamps the report and the state, the requester of the heartbeat ping, the random source of the run id, the state and report stores, the run history store's factory, the SDK model loader
    *   and the validator source.
    */
   constructor(
@@ -76,6 +81,7 @@ export class MonitorRunService {
     private readonly parts: Pick<
       IMonitorModuleParts,
       | 'clock'
+      | 'httpRequester'
       | 'stateStore'
       | 'reportStore'
       | 'createRunHistoryStore'
@@ -85,6 +91,7 @@ export class MonitorRunService {
       Pick<IMonitorRunnerParts, 'random'>,
   ) {
     this.persistence = new RunPersistenceService(parts);
+    this.heartbeats = new HeartbeatService(parts.httpRequester);
   }
 
   /**
@@ -158,10 +165,11 @@ export class MonitorRunService {
 
   /**
    * Design §5 steps 6–8 and the report file: transitions, notify, then the state and the HTML report through
-   * {@link RunPersistenceService}.
+   * {@link RunPersistenceService}, then the heartbeat (M17 design 2 §6.3), after every write so it sees whether
+   * one failed.
    *
-   * @returns the final report, with `recovered`, `missedRuns`, the notifications and the deliveries set; any
-   *   accepted message is the commit point, as a Slack one was.
+   * @returns the final report, with `recovered`, `missedRuns`, the notifications, the deliveries and the heartbeat
+   *   set; any accepted message is the commit point, as a Slack one was. A run abandoned before that pings nothing.
    */
   private async completeRun(
     input: IRunReportInput,
@@ -188,6 +196,14 @@ export class MonitorRunService {
       ...transitioned,
       deliveries: delivered.deliveries,
       notifications: delivered.notifications,
+      diagnostics: [
+        ...transitioned.diagnostics,
+        ...buildDeliveryDiagnostics(
+          delivered.deliveries,
+          this.diagnostics,
+          `${scope.request.checkDirectory}/${settingsFileName}`,
+        ),
+      ],
     };
     const report = this.reports.buildReport(notified);
     const isMessageAccepted = delivered.deliveries.some(
@@ -196,7 +212,7 @@ export class MonitorRunService {
     if (signal.aborted && !isMessageAccepted) {
       return report;
     }
-    return this.persistence.persist(
+    const persisted = await this.persistence.persist(
       notified,
       this.foldIncidents(
         this.transitions.toNextState(scope.previous, report.checks, now, intervals),
@@ -205,6 +221,7 @@ export class MonitorRunService {
       transitions,
       scope,
     );
+    return this.heartbeats.recordHeartbeat(persisted, scope, signal);
   }
 
   /** Folds what the PagerDuty events came to into the next state, then drops the channels no longer routed. */

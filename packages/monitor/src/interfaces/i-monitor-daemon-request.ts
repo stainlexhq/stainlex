@@ -23,6 +23,17 @@ export interface IMonitorDaemonRequest {
    * `s3://<bucket>/<prefix>` or `gs://<bucket>/<prefix>`, checked by the caller; `null` writes and reads no history.
    */
   history: string | null;
+  /**
+   * The `--dashboard` or `STAINLEX_MONITOR_DASHBOARD` prefix the dashboard site is rewritten under after each run
+   * (M17 design §4.7), in the report store's form of a path; `null` writes none. It reads `history`, so it does
+   * nothing without one.
+   */
+  dashboard: string | null;
+  /**
+   * Whether the rebuilt dashboard's failure details show response excerpts; `false` under `--no-excerpts` (M17 names
+   * page). Read only when `dashboard` is set.
+   */
+  includesDashboardExcerpts: boolean;
   /** The CI runner's interval (`--runner-interval`) in milliseconds, or `null` when there is none. */
   runnerIntervalMs: number | null;
   /** Whether to post to Slack; `false` under `--no-notify`. */

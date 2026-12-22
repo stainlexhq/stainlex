@@ -4,6 +4,7 @@ import {
   GlobalMonotonicClock,
   GlobalRandom,
   GlobalTimer,
+  HeartbeatStatus,
   InMemoryMonitorFileSource,
   PrecompiledValidatorSource,
   RefusingMailTransport,
@@ -11,6 +12,7 @@ import {
   WebhookSlackNotifier,
   bundledCheckDirectory,
   createAlertChannel,
+  heartbeatFailedCode,
   runLeaseHeldCode,
   runMonitorOnce,
   runnerLabels,
@@ -39,6 +41,7 @@ import type { IWorkersScheduledModule } from '../interfaces/i-workers-scheduled-
 import { D1MonitorStateStore } from './d1.monitor-state-store.js';
 import { D1RunHistoryStore } from './d1.run-history-store.js';
 import { D1RunLease } from './d1.run-lease.js';
+import { readDashboardPrefix } from './dashboard-prefix.function.js';
 import { R2RunHistoryStore } from './r2.run-history-store.js';
 import { R2RunReportStore } from './r2.run-report-store.js';
 import { readEnvironmentName } from './environment-name.function.js';
@@ -200,6 +203,8 @@ async function runScheduled(
       environmentName: readEnvironmentName(variables),
       location: readMonitorLocation(variables),
       history: readWorkersHistory(buckets, variables),
+      dashboard: readDashboardPrefix(variables),
+      includesDashboardExcerpts: true,
       runnerLabel: runnerLabels.cloudflareWorkers,
       label: null,
       buildSource: bundledBuildSource,
@@ -212,7 +217,8 @@ async function runScheduled(
 
 /**
  * Runs the due checks and logs an anomaly no Slack card reports: one `console.error` line, which Workers keeps in the
- * Worker's logs, holding only `Monitor/RunLeaseHeld` or the failed run's error name, never a message or a value.
+ * Worker's logs, holding only `Monitor/RunLeaseHeld`, `Monitor/HeartbeatFailed` or the failed run's error name, never
+ * a message or a value.
  *
  * @param data - the bundle's data module.
  * @param env - the Worker's bindings and variables.
@@ -229,6 +235,9 @@ async function runAndLogAnomaly(
     const summary = await runScheduled(data, env, httpRequester);
     if (summary.isLeaseHeld) {
       console.error(runLeaseHeldCode);
+    }
+    if (summary.heartbeat === HeartbeatStatus.failed) {
+      console.error(heartbeatFailedCode);
     }
     return summary;
   } catch (error) {

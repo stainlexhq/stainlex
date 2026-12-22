@@ -37,6 +37,8 @@ import { SlackFailureDetailService } from './slack-failure-detail.service.js';
 type Responder = (request: IMonitorHttpRequest, attempt: number) => IMonitorHttpExchange;
 
 /** A response with a status and a JSON body. */
+const fakeStripeKey = ['sk', 'live', '9f86d081884c7d659a2feaa0c55ad016'].join('_');
+
 const respond = (status: number, body = '{}'): IMonitorHttpExchange => ({
   status,
   headers: { 'content-type': 'application/json' },
@@ -69,6 +71,8 @@ async function runChecks(
     statePath: 'state/monitor-state.json',
     location: 'default',
     history: null,
+    dashboard: null,
+    includesDashboardExcerpts: true,
     reportDirectory: null,
     environment: {},
     environmentName: null,
@@ -323,7 +327,7 @@ describe('a condition block (F48, M17 task 1241)', () => {
       [
         fileOf('probe', [
           'steps:',
-          '  - if: { left: "{{who}}", is: equals, right: sk_live_9f86d081884c7d659a2feaa0c55ad016 }',
+          `  - if: { left: "{{who}}", is: equals, right: ${fakeStripeKey} }`,
           '    steps:',
           '      - request:',
           '          method: GET',

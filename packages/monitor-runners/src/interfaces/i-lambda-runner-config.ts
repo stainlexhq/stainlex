@@ -10,6 +10,8 @@ export interface ILambdaRunnerConfig {
   environmentName: string | null;
   /** Where the run history is kept, `s3://<bucket>/<prefix>` from `STAINLEX_MONITOR_HISTORY`; `null` keeps none. */
   history: string | null;
+  /** Where the dashboard site is rewritten after each run, from `STAINLEX_MONITOR_DASHBOARD`; `null` writes none. */
+  dashboard: string | null;
   /** The Deno binary in the layer, from `STAINLEX_TOOLCHAIN_DENO`; `null` when the bundle has no scripts. */
   denoPath: string | null;
 }

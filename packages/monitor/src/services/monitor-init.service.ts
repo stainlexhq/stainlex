@@ -14,6 +14,7 @@ import {
   monitorWorkflowTargets,
   runnerMinimumIntervalMs,
 } from '../constants/monitor-workflow.constant.js';
+import { envReferencePattern } from '../constants/monitor-literal.constant.js';
 import { MonitorRunnerTarget } from '../enums/monitor-runner-target.enum.js';
 import type { ICheckFileLoad } from '../interfaces/i-check-file-load.js';
 import type { ILoadedCheck } from '../interfaces/i-loaded-check.js';
@@ -30,8 +31,8 @@ import type { ScheduleService } from './schedule.service.js';
  * CI workflow, or a serverless runner's files.
  *
  * @remarks
- * The output is a pure function of the templates, the stainlex version and the environment names of the checks and
- * `environments.yml`, sorted,
+ * The output is a pure function of the templates, the stainlex version and the environment names of the checks,
+ * `environments.yml` and the `config.yml` heartbeat, sorted,
  * so two runs write the same bytes. No secret value is ever read or written: each name appears only as a
  * `secrets.NAME` reference (GitHub) or in a comment (GitLab); the serverless templates fill only names too.
  */
@@ -127,11 +128,19 @@ export class MonitorInitService {
     return isServerless ? posix.join(outputPath, defaultPath) : outputPath;
   }
 
-  /** @returns every environment name the checks and `environments.yml` use, sorted and without repeats. */
+  /**
+   * @returns every environment name the checks, `environments.yml` and `config.yml`'s heartbeat URLs use, sorted and
+   *   without repeats: each becomes a secret slot.
+   */
   private collectEnvironmentNames(load: ICheckFileLoad): string[] {
+    const { heartbeat } = load.settings;
+    const heartbeatNames = [heartbeat?.url, heartbeat?.failUrl].flatMap(
+      (reference) => envReferencePattern.exec(reference ?? '')?.[1] ?? [],
+    );
     const names = [
       ...load.checks.flatMap((check) => check.environmentNames),
       ...load.environmentNames,
+      ...heartbeatNames,
     ];
     return [...new Set(names)].sort();
   }

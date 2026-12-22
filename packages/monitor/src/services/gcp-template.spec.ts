@@ -185,6 +185,8 @@ describe('the Cloud Run deploy files', () => {
       (variable) => variable.name,
     );
     expect(names).not.toContain('STAINLEX_MONITOR_HISTORY');
+    expect(service).toContain('# - name: STAINLEX_MONITOR_S3_ENDPOINT');
+    expect(names).not.toContain('STAINLEX_MONITOR_S3_ENDPOINT');
     const lines = script.split('\n');
     const grant = lines.findIndex((line) =>
       line.includes('"gs://REPLACE-WITH-THE-HISTORY-BUCKET"'),
@@ -194,6 +196,17 @@ describe('the Cloud Run deploy files', () => {
       /^# {3}--member="serviceAccount:.*" --role=roles\/storage\.objectUser$/u,
     );
     expect(scriptCode(script).join('\n')).not.toContain('HISTORY');
+  });
+
+  it('offers the dashboard prefix commented out beside the history', () => {
+    const { service } = writeFiles();
+    expect(service).toContain(
+      '# - name: STAINLEX_MONITOR_DASHBOARD\n            #   value: gs://__STAINLEX_MONITOR_DEPLOY_BUCKET__/dashboard',
+    );
+    const names = (parseService(service).spec.template.spec.containers[0]?.env ?? []).map(
+      (variable) => variable.name,
+    );
+    expect(names).not.toContain('STAINLEX_MONITOR_DASHBOARD');
   });
 
   it('never hard-codes a port, and marks unconfirmed fields', () => {

@@ -105,7 +105,7 @@ describe('RunscopeNotificationMapperService (mapping page section 9)', () => {
     expect(triggerItem(mapped.items)?.reason).toContain('recovered');
   });
 
-  it('reports the emails object (notify_on, notify_threshold, notify_all) as manual: email is a later phase', () => {
+  it('reports an emails object that names no recipient as manual', () => {
     const mapped = mapEmails({ notify_threshold: 1, notify_all: false });
     expect(mapped.value).toBeNull();
     expect(mapped.items).toHaveLength(1);
@@ -115,28 +115,25 @@ describe('RunscopeNotificationMapperService (mapping page section 9)', () => {
     });
   });
 
+  it('leaves the email channel to the channel mapper when recipients are named', () => {
+    const mapped = mapEmails({ notify_threshold: 1, recipients: [{ email: 'ops@example.com' }] });
+    expect(mapped.items).toEqual([]);
+  });
+
+  it('leaves a PagerDuty integration to the channel mapper', () => {
+    const integrations = [{ integration_type: 'pagerduty' }];
+    const mapped = notificationMapper.mapIntegrations(integrations, site, integrations);
+    expect(mapped).toEqual({ value: null, items: [] });
+  });
+
   it('reports an email trigger not on the mapping page as manual', () => {
     expect(triggerItem(mapEmails({ notify_on: 'weekly-digest' }).items)?.conversion).toBe(
       ImportConversion.manual,
     );
   });
 
-  it('reports webhooks as manual without copying a URL', () => {
-    const items = notificationMapper.mapWebhooks(['https://hooks.monitor.invalid/runscope'], site);
-    expect(items).toHaveLength(1);
-    expect(items[0]).toMatchObject({
-      sourcePath: '/environments/0/webhooks',
-      conversion: ImportConversion.manual,
-    });
-    expect(JSON.stringify(items)).not.toContain('hooks.monitor.invalid');
-    expect(notificationMapper.mapWebhooks([], site)).toEqual([]);
-  });
-
   it.each([
-    [
-      'PagerDuty, VictorOps, OpsGenie, ServiceNow',
-      ['pagerduty', 'victorops', 'opsgenie', 'servicenow'],
-    ],
+    ['VictorOps, OpsGenie, ServiceNow', ['victorops', 'opsgenie', 'servicenow']],
     ['Microsoft Teams (Preview)', ['msteams']],
     ['Grove, Zapier', ['grove', 'zapier']],
     ['Datadog, Splunk On-Call (historical)', ['datadog', 'splunk-on-call']],

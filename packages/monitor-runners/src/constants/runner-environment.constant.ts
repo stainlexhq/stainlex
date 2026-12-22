@@ -33,4 +33,22 @@ export const runnerEnvironmentVariables = {
   history: 'STAINLEX_MONITOR_HISTORY',
   /** Workers: the R2 binding that holds the run history (M17 appendix §C.1), instead of `STAINLEX_MONITOR_HISTORY`. */
   historyBucket: 'STAINLEX_MONITOR_HISTORY_BUCKET',
+  /**
+   * Every runner that keeps history in an `s3://` store: the S3-compatible endpoint (an R2 bucket, MinIO) the S3 client
+   * sends to (M17 design 2 §7.4, G-21); unset, the client keeps the default AWS endpoint. The user's URL, never a default.
+   */
+  s3Endpoint: 'STAINLEX_MONITOR_S3_ENDPOINT',
+  /**
+   * With `s3Endpoint`: the store's access key id. Lambda reserves `AWS_ACCESS_KEY_ID` (the function role's), so the store's
+   * own keys have names of their own; both unset, the client uses the environment's AWS credentials. UNCONFIRMED name.
+   */
+  s3AccessKeyId: 'STAINLEX_MONITOR_S3_ACCESS_KEY_ID',
+  /** With `s3Endpoint`: the store's secret access key, paired with `s3AccessKeyId`. UNCONFIRMED name. */
+  s3SecretAccessKey: 'STAINLEX_MONITOR_S3_SECRET_ACCESS_KEY',
+  /**
+   * Every runner: the prefix the dashboard site is rewritten under after each run, as `--dashboard` is on the CLI
+   * (M17 design §4.7): the report store's own form of a path (an `s3://`, `gs://` or `r2://` prefix); unset, no
+   * dashboard is written. It reads the run history, so it takes effect only with one.
+   */
+  dashboard: 'STAINLEX_MONITOR_DASHBOARD',
 } as const;

@@ -3,6 +3,7 @@ import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 
 import { reportFileUnwritableCode } from '../constants/monitor-defaults.constant.js';
 import {
+  defaultFailureDetailKept,
   defaultHistoryKeepDays,
   historyUnwritableCode,
 } from '../constants/run-history.constant.js';
@@ -13,11 +14,13 @@ import type { IMonitorState } from '../interfaces/i-monitor-state.js';
 import type { IMonitorStateWriteOutcome } from '../interfaces/i-monitor-state-write-outcome.js';
 import type { IRedactionSet } from '../interfaces/i-redaction-set.js';
 import type { IRunCompletionScope } from '../interfaces/i-run-completion-scope.js';
+import type { IRunHistoryScope } from '../interfaces/i-run-history-scope.js';
 import type { IRunHistorySource } from '../interfaces/i-run-history-source.js';
 import type { IRunReportInput } from '../interfaces/i-run-report-input.js';
 import type { ISlackRunLinks } from '../interfaces/i-slack-run-links.js';
 import type { IRunHistoryStore } from '../ports/run-history-store.port.js';
 import { CheckFileDiagnosticService } from './check-file-diagnostic.service.js';
+import { MonitorDashboardService } from './monitor-dashboard.service.js';
 import { HtmlRunReportService } from './html-run-report.service.js';
 import { RunHistoryService } from './run-history.service.js';
 import { RunReportService } from './run-report.service.js';
@@ -26,7 +29,8 @@ import { SecretRedactionService } from './secret-redaction.service.js';
 /**
  * Keeps what a run decided (F48, design §5 step 8 and the report file; M16 design §10 and §13.9; M17 design §4.5): the
  * state through `IMonitorStateStore`, then the run history through `IRunHistoryStore` when the request names one, then
- * the HTML report through `IRunReportStore`.
+ * the dashboard site rebuilt from it when the request names a prefix (task 1216), then the HTML report through
+ * `IRunReportStore`.
  *
  * @remarks
  * Neither failure loses the run. A state write the store refuses as a conflict is `Monitor/StateConflict` (Warning),
@@ -48,15 +52,19 @@ export class RunPersistenceService {
 
   private readonly history = new RunHistoryService();
 
+  private readonly dashboards: MonitorDashboardService;
+
   /**
    * @param parts - the state store, the report store and the factory of the run history store.
    */
   constructor(
     private readonly parts: Pick<
       IMonitorModuleParts,
-      'stateStore' | 'reportStore' | 'createRunHistoryStore'
+      'stateStore' | 'reportStore' | 'createRunHistoryStore' | 'clock'
     >,
-  ) {}
+  ) {
+    this.dashboards = new MonitorDashboardService(parts.createRunHistoryStore, parts.reportStore);
+  }
 
   /**
    * Writes the state, then the run history when the request names one, then the HTML report when the request names a
@@ -90,7 +98,10 @@ export class RunPersistenceService {
         ? input
         : { ...input, diagnostics: [...input.diagnostics, stateFailure] };
     const stateReport = this.reports.buildReport(withState);
-    const historyWarnings = await this.recordHistory(stateReport, scope);
+    const historyWarnings = [
+      ...(await this.recordHistory(stateReport, scope)),
+      ...(await this.rebuildDashboard(scope)),
+    ];
     const persisted = { ...withState, diagnostics: [...withState.diagnostics, ...historyWarnings] };
     // Warnings never change whether the run fails, so the report gains them without being built again.
     const report = {
@@ -145,12 +156,51 @@ export class RunPersistenceService {
         ),
       ];
     }
-    return this.history.record(this.mapToHistorySource(report, runId, location), {
+    return this.history.record(
+      this.mapToHistorySource(report, runId, location),
+      this.mapToHistoryScope(store, history, scope),
+    );
+  }
+
+  /** Where and how the run's history is written: the store, the settings' retention and the run's secrets. */
+  private mapToHistoryScope(
+    store: IRunHistoryStore,
+    history: string,
+    scope: IRunCompletionScope,
+  ): IRunHistoryScope {
+    return {
       store,
       history,
       keepDays: scope.settings.history?.keepDays ?? defaultHistoryKeepDays,
+      failureDetailKept: scope.settings.history?.failureDetailKept ?? defaultFailureDetailKept,
+      clock: this.parts.clock,
       redactionSet: scope.links.redactionSet,
+    };
+  }
+
+  /**
+   * Rewrites the dashboard site from the history just written, when the request names a prefix and a history (M17
+   * design §4.7, task 1216): the same call `monitor dashboard` makes, after the history write.
+   *
+   * @param scope - the request's history value and dashboard prefix, and the run's secrets.
+   * @returns the dashboard's Warnings, redacted; none when no prefix or no history is named. A page that cannot be
+   *   written is `Monitor/DashboardUnwritable`: the dashboard never changes the run, so the outcome's `isFailing`
+   *   (the standalone command's exit code) is ignored here.
+   */
+  private async rebuildDashboard(scope: IRunCompletionScope): Promise<IDiagnostic[]> {
+    const { history, dashboard } = scope.request;
+    if (history === null || dashboard === null) {
+      return [];
+    }
+    const outcome = await this.dashboards.write({
+      histories: [history],
+      outputPrefix: dashboard,
+      includesExcerpts: scope.request.includesDashboardExcerpts,
     });
+    return outcome.diagnostics.map((diagnostic) => ({
+      ...diagnostic,
+      message: this.redaction.redact(diagnostic.message, scope.links.redactionSet),
+    }));
   }
 
   /** The history source of a stamped report: its identity, deliveries and heartbeat read from the report. */

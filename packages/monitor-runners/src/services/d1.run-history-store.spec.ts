@@ -111,6 +111,21 @@ describe('D1RunHistoryStore (F48 M17, task 1212)', () => {
     expect(database.summaryChunks.map((chunk) => chunk.version)).toEqual([2]);
   });
 
+  it('keeps the chunks of an uncommitted higher version through a prune', async () => {
+    const { database, store } = build();
+    const old = buildSummary(['cards']);
+    await store.writeSummary(old, null);
+    const read = await store.readSummary(specLocation);
+    database.failingSql = d1HistoryStatements.updateSummaryHeader;
+    await store.writeSummary({ ...buildSummary(['newer']), updatedAt: 'x' }, read.revision);
+    database.failingSql = null;
+
+    await store.prune(specLocation, '2026-12-01', 100);
+
+    expect(database.summaryChunks.map((chunk) => chunk.version)).toEqual([1, 2]);
+    expect((await store.readSummary(specLocation)).summary).toEqual(old);
+  });
+
   it('reads a summary whose chunks are missing as an access failure, not content to replace', async () => {
     const { database, store } = build();
     await store.writeSummary(buildSummary(['cards']), null);

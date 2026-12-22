@@ -41,6 +41,9 @@ export interface IMonitorRunReport {
   deliveries?: IDeliveryResult[];
   /** Every `Monitor/*` diagnostic the run raised; a failed check is a result, never a diagnostic. */
   diagnostics: IDiagnostic[];
-  /** The run's heartbeat outcome; unset until the heartbeat is built (task 1230). */
+  /**
+   * The run's heartbeat outcome (M17 design 2 §6.3), set after the state, history and report writes, so the history
+   * record and the HTML report do not carry it; unset when `config.yml` sets no heartbeat.
+   */
   heartbeat?: IHeartbeatResult | null;
 }

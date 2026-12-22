@@ -7,6 +7,7 @@ import {
   AlertChannelKind,
   DeliveryStatus,
   type IMonitorRunReport,
+  type IMonitorRunRequest,
   type IMonitorState,
   type ISlackWebhookBody,
   MonitorCheckStatus,
@@ -302,6 +303,12 @@ function ranNames(stdout: string): string[] {
   return (JSON.parse(stdout) as IMonitorRunReport).checks.map(({ name }) => name);
 }
 
+/** The request fields of a run that rebuilds no dashboard. */
+const noDashboard: Pick<IMonitorRunRequest, 'dashboard' | 'includesDashboardExcerpts'> = {
+  dashboard: null,
+  includesDashboardExcerpts: true,
+};
+
 describe('stainlex monitor run (F48, task 941)', () => {
   it('runs the valid checks and reports the invalid file', async () => {
     const target = await startTarget();
@@ -349,6 +356,7 @@ describe('stainlex monitor run (F48, task 941)', () => {
           statePath: workspace.statePath,
           location: 'default',
           history: null,
+          ...noDashboard,
           reportPath: null,
           overlapSkippedByName: new Map(),
           environmentName: null,
@@ -773,6 +781,36 @@ describe('stainlex monitor run with an undelivered email (M17 task 1223)', () =>
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatch(
       /^error: delivery failed: channel oncall, kind email, status failed, reason: .+/,
+    );
+  });
+});
+
+describe('stainlex monitor run with a failing heartbeat (M17 task 1230)', () => {
+  it('keeps the exit code when the ping fails and writes one stderr line', async () => {
+    const target = await startTarget([
+      {
+        method: 'GET',
+        path: '/hb/ping',
+        responses: Array.from({ length: 2 }, () => ({
+          action: ScriptedAction.respond,
+          status: 503,
+          body: {},
+        })),
+      },
+    ]);
+    vi.stubEnv('HB_URL', `${target.origin}/hb/ping`);
+    const workspace = writeWorkspace({
+      'config.yml': 'heartbeat: { url: "{{env.HB_URL}}" }\n',
+      'ok.monitor.yml': checkText('ok', `${target.origin}/ok`),
+    });
+
+    const { exitCode, stdout, stderr } = await runMonitor(workspace);
+
+    const report = JSON.parse(stdout) as IMonitorRunReport;
+    expect(report.heartbeat?.url).toBe('{{env.HB_URL}}');
+    expect(exitCode).toBe(ExitCode.success);
+    expect(stderr).toBe(
+      'warning: heartbeat failed: url {{env.HB_URL}}, reason: the heartbeat URL answered HTTP 503\n',
     );
   });
 });

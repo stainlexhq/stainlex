@@ -11,6 +11,7 @@ import type { IPrecompiledValidatorBuild } from '../interfaces/i-precompiled-val
 import type { IResolvedResponseSchema } from '../interfaces/i-resolved-response-schema.js';
 import { monitorCheckFileSchema } from '../schemas/monitor-check-file.schema.js';
 import { monitorEnvironmentsFileSchema } from '../schemas/monitor-environments-file.schema.js';
+import { monitorSettingsFileSchema } from '../schemas/monitor-settings.schema.js';
 import { monitorStateSchema } from '../schemas/monitor-state.schema.js';
 import { resolveCommonJsDefault } from './common-js-default.function.js';
 import { OpenApiSchemaTranslatorService } from './openapi-schema-translator.service.js';
@@ -30,7 +31,7 @@ const helperRequirePattern = /require\("ajv\/dist\/runtime\/([a-z0-9_]+)"\)\.def
 /** Any `require` call left after the helpers are rewritten. */
 const remainingRequirePattern = /\brequire\s*\(/;
 
-/** The three document validators, by export name, which is also the key each schema is added under. */
+/** The document validators every bundle holds, by export name, which is also the key each schema is added under. */
 const documentSchemas = {
   checkFile: monitorCheckFileSchema,
   environmentsFile: monitorEnvironmentsFileSchema,
@@ -57,15 +58,23 @@ export class PrecompiledValidatorBuilderService {
    *
    * @param responseSchemas - every response schema a `matchesSchema` step can reach, as `ResponseSchemaService`
    *   resolves them (one spec, so one OpenAPI version); a repeated pointer is emitted once.
+   * @param isHoldingSettings - whether the bundle holds `config.yml`: only then is its validator emitted, so a bundle
+   *   without it is unchanged (M17 ruling R11).
    * @returns `export function createPrecompiledValidators(helpers) { … }` and how many validators it builds. A
    *   response schema Ajv cannot compile, or whose code needs a helper the runtimes do not bundle, is left out: its
    *   assertion then skips at run time, never passes.
    * @throws Error when a document schema's code needs a helper the runtimes do not bundle, a fault in stainlex.
    */
-  build(responseSchemas: readonly IResolvedResponseSchema[]): IPrecompiledValidatorBuild {
+  build(
+    responseSchemas: readonly IResolvedResponseSchema[],
+    isHoldingSettings = false,
+  ): IPrecompiledValidatorBuild {
     const documents = new Ajv({ ...documentValidatorOptions, ...sourceCodeOption });
     const exportNames: Record<string, string> = {};
-    for (const [name, schema] of Object.entries(documentSchemas)) {
+    const schemas = isHoldingSettings
+      ? { ...documentSchemas, settingsFile: monitorSettingsFileSchema }
+      : documentSchemas;
+    for (const [name, schema] of Object.entries(schemas)) {
       documents.addSchema(schema, name);
       exportNames[name] = name;
     }
@@ -80,12 +89,12 @@ export class PrecompiledValidatorBuilderService {
       this.toScope(documentCode, 'documents'),
       'const responses = {};',
       ...responseBlocks.map((block) => this.toScope(block, 'responses')),
-      'return { checkFile: documents.checkFile, environmentsFile: documents.environmentsFile, state: documents.state, responses: Object.freeze(responses) };',
+      `return { checkFile: documents.checkFile, environmentsFile: documents.environmentsFile, ${isHoldingSettings ? 'settingsFile: documents.settingsFile, ' : ''}state: documents.state, responses: Object.freeze(responses) };`,
       '}',
     ].join('\n');
     return {
       factorySource,
-      validatorCount: Object.keys(documentSchemas).length + responseBlocks.length,
+      validatorCount: Object.keys(schemas).length + responseBlocks.length,
     };
   }
 

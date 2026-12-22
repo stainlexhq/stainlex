@@ -116,6 +116,23 @@ describe('DashboardModelService (F48 M17, task 1215)', () => {
     expect(model.checks[0]?.isFailing).toBe(true);
   });
 
+  it('merges three locations in one store into one dashboard row per check', async () => {
+    const eu = foldRuns('eu-west', 2, MonitorCheckStatus.passed, 100);
+    const us = foldRuns('us-east', 2, MonitorCheckStatus.passed, 100);
+    const ap = foldRuns('ap-south', 2, MonitorCheckStatus.failed, 100);
+
+    const model = await readModel({ 's3://shared-history/': [eu, us, ap] });
+
+    expect(model.locations).toEqual(['ap-south', 'eu-west', 'us-east']);
+    expect(model.checks).toHaveLength(1);
+    expect(model.checks[0]?.locations.map(({ location }) => location)).toEqual([
+      'ap-south',
+      'eu-west',
+      'us-east',
+    ]);
+    expect(model.checks[0]?.isFailing).toBe(true);
+  });
+
   it('reads the check p95 from every location summed, not from the slowest one', async () => {
     const fast = foldRuns('default', 19, MonitorCheckStatus.passed, 100);
     const slow = foldRuns('eu-west', 1, MonitorCheckStatus.passed, 3000);

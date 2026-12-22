@@ -114,6 +114,7 @@ async function runOnce(
     ),
     {
       clock,
+      httpRequester: sender,
       random: new GlobalRandom(),
       stateStore: new JsonFileMonitorStateStore(new AjvCompilingValidatorSource()),
       createRunHistoryStore: (history): IRunHistoryStore => new FileRunHistoryStore(history),
@@ -137,6 +138,8 @@ async function runOnce(
     overlapSkippedByName: new Map(),
     location: 'default',
     history: null,
+    dashboard: null,
+    includesDashboardExcerpts: true,
     environment,
     buildSource: {
       startDirectory: directory,
