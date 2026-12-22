@@ -30,8 +30,12 @@ const serverlessPagePath = fileURLToPath(
   new URL('../../docs/agents/monitor-serverless.md', import.meta.url),
 );
 const stepsPagePath = fileURLToPath(new URL('../../docs/agents/monitor-steps.md', import.meta.url));
+const historyPagePath = fileURLToPath(
+  new URL('../../docs/agents/monitor-history-alerts-conditions.md', import.meta.url),
+);
 const guide = readFileSync(guidePath, 'utf8');
 const stepsPage = readFileSync(stepsPagePath, 'utf8');
+const historyPage = readFileSync(historyPagePath, 'utf8');
 const serverlessPage = readFileSync(serverlessPagePath, 'utf8');
 const migrationGuide = readFileSync(migrationGuidePath, 'utf8');
 const { scriptedServer } = createConformanceModule(
@@ -131,7 +135,7 @@ describe('the monitor agent guide (F48, task 972)', () => {
       .map((definition) => definition.code)
       .filter((code) => code.startsWith('Monitor/'));
     expect(codes.length).toBeGreaterThanOrEqual(19);
-    const pages = `${guide}${serverlessPage}${stepsPage}`;
+    const pages = `${guide}${serverlessPage}${stepsPage}${historyPage}`;
     const unnamed = codes.filter((code) => !pages.includes(`\`${code}\``));
     expect(unnamed).toEqual([]);
   });
