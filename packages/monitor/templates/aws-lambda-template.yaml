@@ -148,16 +148,22 @@ Resources:
                   - Fn::Sub: ${MonitorBucket.Arn}/*
               # Optional: to keep the run history in a bucket of its own, such as one several locations share, set
               # STAINLEX_MONITOR_HISTORY to s3://<that bucket>/<prefix> and uncomment this statement with its name.
-              # The history reads, writes (conditionally: S3-COND), lists and deletes under its prefix, nothing more.
+              # The history reads, writes (conditionally: S3-COND), lists and deletes under its prefix, nothing more:
+              # replace REPLACE-WITH-THE-PREFIX with the <prefix> of that path (no slashes) in both statements.
               # - Effect: Allow
               #   Action:
               #     - s3:GetObject
               #     - s3:PutObject
               #     - s3:DeleteObject
-              #     - s3:ListBucket
+              #   Resource:
+              #     - Fn::Sub: arn:${AWS::Partition}:s3:::REPLACE-WITH-THE-HISTORY-BUCKET/REPLACE-WITH-THE-PREFIX/*
+              # - Effect: Allow
+              #   Action: s3:ListBucket
               #   Resource:
               #     - Fn::Sub: arn:${AWS::Partition}:s3:::REPLACE-WITH-THE-HISTORY-BUCKET
-              #     - Fn::Sub: arn:${AWS::Partition}:s3:::REPLACE-WITH-THE-HISTORY-BUCKET/*
+              #   Condition:
+              #     StringLike:
+              #       s3:prefix: REPLACE-WITH-THE-PREFIX/*
 
   # The scheduler's role may only invoke this function.
   MonitorScheduleRole:

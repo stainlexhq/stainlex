@@ -31,7 +31,10 @@ interface IHistoryRun {
  * `stainlex monitor run` over an empty check directory with extra flags, on the real core and a fake clock. Whatever
  * the history value, the history is kept in `<root>/history-store`, so no spec writes outside its own directory.
  */
-async function runMonitor(flags: readonly string[]): Promise<IHistoryRun> {
+async function runMonitor(
+  flags: readonly string[],
+  command: 'run' | 'daemon' | 'serve' = 'run',
+): Promise<IHistoryRun> {
   const root = mkdtempSync(join(tmpdir(), 'stainlex-monitor-history-'));
   directories.push(root);
   mkdirSync(join(root, 'monitors'));
@@ -76,13 +79,12 @@ async function runMonitor(flags: readonly string[]): Promise<IHistoryRun> {
       '--format',
       'json',
       'monitor',
-      'run',
+      command,
       '--dir',
       join(root, 'monitors'),
-      '--state',
-      join(root, 'state.json'),
-      '--no-report-file',
-      '--no-notify',
+      ...(command === 'run'
+        ? ['--state', join(root, 'state.json'), '--no-report-file', '--no-notify']
+        : []),
       ...flags,
     ],
     process.cwd(),
@@ -128,15 +130,18 @@ describe('stainlex monitor run --history (F48 M17, task 1213)', () => {
   });
 
   it('exits 2, running nothing, for a history of no form --history takes', async () => {
-    for (const flags of [
-      ['--history', 'r2://hist'],
-      ['--history', 's3://hist'],
-    ]) {
-      const refused = await runMonitor(flags);
+    for (const command of ['run', 'daemon', 'serve'] as const) {
+      const refused = await runMonitor(['--history', 'r2://hist'], command);
       expect(refused.exitCode).toBe(ExitCode.usage);
       expect(refused.requests).toEqual([]);
       expect(refused.stderr).toContain('The history location is not usable');
       expect(existsSync(join(refused.root, 'state.json'))).toBe(false);
     }
+  });
+
+  it('takes an s3 bucket with no prefix, as it takes a gs bucket', async () => {
+    const run = await runMonitor(['--history', 's3://hist']);
+    expect(run.exitCode).toBe(ExitCode.success);
+    expect(run.requests.map(({ history }) => history)).toEqual(['s3://hist']);
   });
 });

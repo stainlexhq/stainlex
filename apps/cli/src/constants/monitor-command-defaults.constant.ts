@@ -28,4 +28,4 @@ export const monitorLocationHelp =
 
 /** The help of `--history` on `monitor run`, `daemon` and `serve` (F48 M17, appendix §C.1). */
 export const monitorHistoryHelp =
-  'where the run history is kept: a directory, s3://bucket/prefix or gs://bucket/prefix (default: STAINLEX_MONITOR_HISTORY, else none)';
+  'where the run history is kept: a directory, s3://bucket[/prefix] or gs://bucket[/prefix] (default: STAINLEX_MONITOR_HISTORY, else none)';

@@ -166,7 +166,8 @@ describe('the AWS SAM template', () => {
     expect(text).toContain(
       `# STAINLEX_MONITOR_HISTORY:\n          #   Fn::Sub: s3://\${MonitorBucket}/`,
     );
-    expect(text).toContain('REPLACE-WITH-THE-HISTORY-BUCKET/*');
+    expect(text).toContain('REPLACE-WITH-THE-HISTORY-BUCKET/REPLACE-WITH-THE-PREFIX/*');
+    expect(text).toContain('s3:prefix: REPLACE-WITH-THE-PREFIX/*');
     const template = parseTemplate(text);
     expect(template.Resources.MonitorFunction.Properties.Environment.Variables).not.toHaveProperty(
       'STAINLEX_MONITOR_HISTORY',

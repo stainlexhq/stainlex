@@ -18,5 +18,5 @@ export { RoutingMonitorStateStore } from './services/routing.monitor-state-store
 export { RoutingRunReportStore } from './services/routing.run-report-store.js';
 export { RoutingRunHistoryStore } from './services/routing.run-history-store.js';
 export { requireRunHistoryLocation } from './services/run-history-location.function.js';
-export { AwsSdkS3ObjectClient } from './services/aws-sdk.s3-object-client.js';
+export { LazyAwsSdkS3ObjectClient } from './services/lazy.aws-sdk.s3-object-client.js';
 export type { IRunHistoryStoreSources } from './interfaces/i-run-history-store-sources.js';

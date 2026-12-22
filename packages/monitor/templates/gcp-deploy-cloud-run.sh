@@ -82,7 +82,8 @@ retry gcloud storage buckets add-iam-policy-binding "gs://${STAINLEX_MONITOR_DEP
 # Optional: to keep the run history in a bucket of its own, such as one several locations share, set
 # STAINLEX_MONITOR_HISTORY in service.yaml to gs://<that bucket>/<prefix> and grant the run account the same object
 # role on it (the history reads, writes, lists and deletes objects, nothing more):
-# retry gcloud storage buckets add-iam-policy-binding "gs://REPLACE-WITH-THE-HISTORY-BUCKET" #   --member="serviceAccount:${STAINLEX_MONITOR_DEPLOY_RUN_ACCOUNT_EMAIL}" --role=roles/storage.objectUser
+# retry gcloud storage buckets add-iam-policy-binding "gs://REPLACE-WITH-THE-HISTORY-BUCKET" \
+#   --member="serviceAccount:${STAINLEX_MONITOR_DEPLOY_RUN_ACCOUNT_EMAIL}" --role=roles/storage.objectUser
 
 # __ENVIRONMENT_NAMES_BEGIN__
 ensure_secret __ENVIRONMENT_NAME__ "${__ENVIRONMENT_NAME__:-}"

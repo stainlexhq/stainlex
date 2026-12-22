@@ -1,6 +1,5 @@
 import { resolve } from 'node:path';
 
-import { S3Client } from '@aws-sdk/client-s3';
 
 import { FailOnThreshold } from '@stainlex/diagnostics';
 import {
@@ -19,12 +18,12 @@ import {
   WebhookSlackNotifier,
 } from '@stainlex/monitor';
 import {
-  AwsSdkS3ObjectClient,
   GcpMetadataTokenProvider,
   GcsMonitorStateStore,
   GcsRunReportStore,
   type IRunHistoryStoreSources,
   JsonApiGcsObjectClient,
+  LazyAwsSdkS3ObjectClient,
   RoutingMonitorStateStore,
   RoutingRunHistoryStore,
   RoutingRunReportStore,
@@ -71,7 +70,7 @@ export function createMonitorMethods(
   const envService = new EnvService();
   const historySources: IRunHistoryStoreSources = {
     gcsClient,
-    s3Client: new AwsSdkS3ObjectClient(new S3Client({})),
+    s3Client: new LazyAwsSdkS3ObjectClient(),
   };
   const parts: IMonitorModuleParts = {
     clock: pipelineParts.clock,

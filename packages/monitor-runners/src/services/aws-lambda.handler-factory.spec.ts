@@ -231,13 +231,14 @@ describe('createLambdaHandler (F48, M16 task 1021)', () => {
           adapters,
         );
 
-    for (const history of ['/tmp/secret-history', 'gs://secret-history/x', 's3://secret-history']) {
+    for (const history of ['/tmp/secret-history', 'gs://secret-history/x', 's3:///secret-history']) {
       expect(build(history)).toThrow(
         'STAINLEX_MONITOR_HISTORY is not an s3://<bucket>/<prefix> path',
       );
       expect(build(history)).not.toThrow(/secret-history/);
     }
     expect(build('s3://hist/team')).not.toThrow();
+    expect(build('s3://hist')).not.toThrow();
     expect(build('')).not.toThrow();
   });
 

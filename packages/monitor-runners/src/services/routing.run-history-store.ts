@@ -11,8 +11,7 @@ import {
 import type { IRunHistoryStoreSources } from '../interfaces/i-run-history-store-sources.js';
 import { GcsRunHistoryStore } from './gcs.run-history-store.js';
 import { isGcsPath } from './gcs-path.function.js';
-import { isS3HistoryLocation } from './run-history-location.function.js';
-import { parseS3Location } from './s3-location.function.js';
+import { isS3HistoryLocation, parseS3HistoryLocation } from './run-history-location.function.js';
 import { S3RunHistoryStore } from './s3.run-history-store.js';
 
 /**
@@ -44,7 +43,7 @@ export class RoutingRunHistoryStore implements IRunHistoryStore {
    */
   private static selectStore(history: string, sources: IRunHistoryStoreSources): IRunHistoryStore {
     if (isS3HistoryLocation(history)) {
-      return new S3RunHistoryStore(sources.s3Client, parseS3Location(history));
+      return new S3RunHistoryStore(sources.s3Client, parseS3HistoryLocation(history));
     }
     if (isGcsPath(history)) {
       return new GcsRunHistoryStore(sources.gcsClient, history);

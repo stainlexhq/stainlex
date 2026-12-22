@@ -89,13 +89,10 @@ function createWorkersRunnerParts(
     alertChannels: (name, config) => createAlertChannel(name, config, { slackNotifier }),
     stateStore: new D1MonitorStateStore(database, validatorSource, clock),
     reportStore: new R2RunReportStore(buckets.reportBucket),
-    createRunHistoryStore: (history) =>
-      history === workersD1HistoryLocation
+    createRunHistoryStore: () =>
+      buckets.historyBucket === undefined
         ? new D1RunHistoryStore(database)
-        : new R2RunHistoryStore(
-            requireBinding(buckets.historyBucket, runnerEnvironmentVariables.historyBucket),
-            '',
-          ),
+        : new R2RunHistoryStore(buckets.historyBucket, ''),
     scriptSandbox: new RefusingScriptSandbox(),
     fileSource: new InMemoryMonitorFileSource(data.files),
     timer: new GlobalTimer(),

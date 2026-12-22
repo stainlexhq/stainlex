@@ -44,7 +44,7 @@ stainlex monitor serve [flags]
 
 - `--history <dir|s3://bucket/prefix|gs://bucket/prefix>`
 
-  where the run history is kept: a directory, s3://bucket/prefix or gs://bucket/prefix (default: STAINLEX_MONITOR_HISTORY, else none)
+  where the run history is kept: a directory, s3://bucket[/prefix] or gs://bucket[/prefix] (default: STAINLEX_MONITOR_HISTORY, else none)
 
 **Global flags**
 

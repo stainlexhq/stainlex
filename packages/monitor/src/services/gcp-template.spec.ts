@@ -185,8 +185,13 @@ describe('the Cloud Run deploy files', () => {
       (variable) => variable.name,
     );
     expect(names).not.toContain('STAINLEX_MONITOR_HISTORY');
-    expect(script).toContain(
-      '# retry gcloud storage buckets add-iam-policy-binding "gs://REPLACE-WITH-THE-HISTORY-BUCKET"',
+    const lines = script.split('\n');
+    const grant = lines.findIndex((line) =>
+      line.includes('"gs://REPLACE-WITH-THE-HISTORY-BUCKET"'),
+    );
+    expect(lines[grant]).toMatch(/^# retry gcloud storage buckets add-iam-policy-binding .* \\$/u);
+    expect(lines[grant + 1]).toMatch(
+      /^# {3}--member="serviceAccount:.*" --role=roles\/storage\.objectUser$/u,
     );
     expect(scriptCode(script).join('\n')).not.toContain('HISTORY');
   });
