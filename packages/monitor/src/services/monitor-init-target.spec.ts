@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { MonitorRunnerTarget } from '../enums/monitor-runner-target.enum.js';
 import type { IMonitorWriteOutcome } from '../interfaces/i-monitor-write-outcome.js';
+import { SecretSentinelScanner } from '../test-support/secret-sentinel.spec-support.js';
 import { buildCheckFileLoader, writeMonitorDirectory } from './check-file-loader.spec-support.js';
 import { CheckFileWriterService } from './check-file-writer.service.js';
 import { MonitorInitService } from './monitor-init.service.js';
@@ -32,11 +33,32 @@ const serverlessFiles: Readonly<Record<string, readonly string[]>> = {
   ],
 };
 
-/** Runs `init` for a target in a repository root, over a monitors directory with one check. */
+/** A `config.yml` whose every secret slot (M17 appendix §B: channels and heartbeat) is an `{{env.NAME}}` reference. */
+const secretSettings = `channels:
+  team-slack: { slack: { webhook: "{{env.SLACK_WEBHOOK}}" }, default: true }
+  oncall: { pagerduty: { routingKey: "{{env.PD_ROUTING_KEY}}" } }
+  api-team-mail: { email: { smtp: "{{env.SMTP_URL}}", from: monitor@example.com, to: [api-team@example.com] } }
+  incident-hook: { webhook: { url: "{{env.HOOK_URL}}", secret: "{{env.HOOK_SECRET}}" } }
+heartbeat: { url: "{{env.HEARTBEAT_URL}}", failUrl: "{{env.HEARTBEAT_FAIL_URL}}" }
+`;
+
+/** The variables `secretSettings` names, each set to a sentinel by the secret sweep. */
+const secretSettingsNames = [
+  'SLACK_WEBHOOK',
+  'PD_ROUTING_KEY',
+  'SMTP_URL',
+  'HOOK_URL',
+  'HOOK_SECRET',
+  'HEARTBEAT_URL',
+  'HEARTBEAT_FAIL_URL',
+];
+
+/** Runs `init` for a target in a repository root, over a monitors directory with one check and extra files. */
 const run = (
   target: MonitorRunnerTarget,
   root: string,
   outputPath: string | null = null,
+  files: Readonly<Record<string, string>> = {},
 ): IMonitorWriteOutcome =>
   new MonitorInitService(
     buildCheckFileLoader(),
@@ -45,7 +67,7 @@ const run = (
     '1.2.3',
   ).init({
     ci: target,
-    checkDirectory: writeMonitorDirectory({ 'a.monitor.yml': check }),
+    checkDirectory: writeMonitorDirectory({ 'a.monitor.yml': check, ...files }),
     outputPath,
   });
 
@@ -175,6 +197,19 @@ describe('monitor init for the serverless targets', () => {
         expect(text).not.toContain('\r');
         expect(text).not.toContain(String.fromCodePoint(0xfffd));
       }
+    }
+  });
+
+  it('writes no config.yml secret into the deploy files of any target (M17 sentinel sweep)', async () => {
+    const sentinels = new SecretSentinelScanner(secretSettingsNames.length);
+    secretSettingsNames.forEach((name, index) => vi.stubEnv(name, sentinels.values[index]));
+    for (const target of Object.values(MonitorRunnerTarget)) {
+      const root = newRoot();
+      const outcome = run(target, root, null, { 'config.yml': secretSettings });
+      expect(outcome.isFailing).toBe(false);
+      expect(outcome.writtenPaths.length).toBeGreaterThan(0);
+      const paths = outcome.writtenPaths.map((file) => join(root, file));
+      expect(await sentinels.scanFiles(paths)).toEqual([]);
     }
   });
 });

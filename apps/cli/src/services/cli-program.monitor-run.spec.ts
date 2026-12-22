@@ -1,4 +1,12 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 
@@ -751,10 +759,14 @@ describe('stainlex monitor run with an undelivered email (M17 task 1223)', () =>
     '',
   ].join('\n');
 
-  /** A passing check that mails after every run, to an SMTP relay that refuses the connection. */
-  async function runWithRefusedEmail(): Promise<IRunCliOutcome> {
+  /**
+   * A passing check that mails after every run, to an SMTP relay that refuses the connection; the relay's password is
+   * the sentinel, and the run keeps its history in `<workspace root>/history`.
+   */
+  async function runWithRefusedEmail(): Promise<IRunCliOutcome & IRunWorkspace> {
     const target = await startTarget();
-    vi.stubEnv('SMTP_URL', 'smtp://127.0.0.1:1');
+    const [secret = ''] = sentinels.values;
+    vi.stubEnv('SMTP_URL', `smtp://monitor:${secret}@127.0.0.1:1`);
     const workspace = writeWorkspace({
       'config.yml': channels,
       'ok.monitor.yml': checkText('ok', `${target.origin}/ok`, [
@@ -762,7 +774,8 @@ describe('stainlex monitor run with an undelivered email (M17 task 1223)', () =>
         'alerts: [oncall]',
       ]),
     });
-    return runMonitor(workspace);
+    const history = join(dirname(workspace.directory), 'history');
+    return { ...workspace, ...(await runMonitor(workspace, ['--history', history])) };
   }
 
   it('exits 1 when an email was not delivered', async () => {
@@ -782,6 +795,20 @@ describe('stainlex monitor run with an undelivered email (M17 task 1223)', () =>
     expect(lines[0]).toMatch(
       /^error: delivery failed: channel oncall, kind email, status failed, reason: .+/,
     );
+  });
+
+  it('keeps the SMTP secret out of stderr, the report, the state and the run history (M17 sentinel sweep)', async () => {
+    const run = await runWithRefusedEmail();
+    expect(run.stderr).toContain('error: delivery failed: channel oncall');
+    const historyFiles = readdirSync(join(dirname(run.directory), 'history'), {
+      recursive: true,
+      withFileTypes: true,
+    })
+      .filter((entry) => entry.isFile())
+      .map((entry) => join(entry.parentPath, entry.name));
+    expect(historyFiles.length).toBeGreaterThan(0);
+    expect(sentinels.scanTexts([run.stderr, run.stdout])).toEqual([]);
+    expect(await sentinels.scanFiles([run.statePath, run.reportPath, ...historyFiles])).toEqual([]);
   });
 });
 
