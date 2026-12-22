@@ -34,3 +34,6 @@ export const historyConflictCode = 'Monitor/HistoryConflict';
 
 /** Raised (Warning) when a summary cannot be read (appendix §E). */
 export const historyUnreadableCode = 'Monitor/HistoryUnreadable';
+
+/** The length of a UTC day, `yyyy-mm-dd`, at the start of an ISO 8601 UTC string. */
+export const utcDayLength = 10;

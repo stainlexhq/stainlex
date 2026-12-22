@@ -162,7 +162,14 @@ async function recordRun(store: IRunHistoryStore, run: ISpecRun): Promise<string
   const { location, startedAt, runId, check } = run;
   const diagnostics = await new RunHistoryService().record(
     { report: report(startedAt, check), runId, location, deliveries: [], heartbeat: null },
-    { store, history: 'history', keepDays: 30, redactionSet: { secrets: [] } },
+    {
+      store,
+      history: 'history',
+      keepDays: 30,
+      failureDetailKept: 100,
+      clock: { now: () => new Date(startedAt) },
+      redactionSet: { secrets: [] },
+    },
   );
   return diagnostics.map(({ code }) => code);
 }
