@@ -85,7 +85,7 @@ describe('createMonitorModule (F48, task 912)', () => {
     });
     expect(generated.isFailing).toBe(true);
     expect(generated.diagnostics.map(({ code }) => code)).toEqual(['Monitor/ApiModelUnavailable']);
-    expect(monitor.explain(report)).toEqual({ checks: [] });
+    expect(monitor.explain(report)).toEqual({ checks: [], failedDeliveries: [] });
   });
 
   it('runs once through IMonitorCore.runOnce', async () => {

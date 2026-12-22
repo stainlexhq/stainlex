@@ -98,7 +98,7 @@ async function runCli(
     generate: () => Promise.resolve(writtenOutcome),
     bundle: () => Promise.resolve({ ...writtenOutcome, summary: null }),
     setUpDeno: () => Promise.reject(new Error('unexpected')),
-    explain: () => ({ checks: [] }),
+    explain: () => ({ checks: [], failedDeliveries: [] }),
     dashboard: () => Promise.resolve(writtenOutcome),
     ...overrides,
   };

@@ -11,6 +11,8 @@ export interface IRunOnceSummary {
   failed: number;
   /** How many Slack messages were delivered. */
   messagesSent: number;
+  /** How many alert messages, of any channel kind, were not delivered after the channel's retries. */
+  deliveriesFailed: number;
   /** Whether the run did nothing because another run held the lease. */
   isLeaseHeld: boolean;
 }

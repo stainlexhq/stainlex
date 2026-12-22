@@ -3,6 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { DomainException } from '@stainlex/diagnostics';
 import {
   type IMonitorCore,
+  type IMonitorRunReport,
   type IMonitorRunOnceRequest,
   type IRunOnceSummary,
   summariseRunOnce,
@@ -32,11 +33,13 @@ export class MonitorServeService {
    * @param request - what every call runs: the same due checks of one directory.
    * @param onRunFailed - told, with one secret-free line, of a run that rejected without being aborted (the daemon's
    *   `reportPassFailure` path).
+   * @param onRunCompleted - told of the report of each run that completed, to write its failed deliveries to stderr.
    */
   constructor(
     private readonly monitor: Pick<IMonitorCore, 'runOnce'>,
     private readonly request: IMonitorRunOnceRequest,
     private readonly onRunFailed: (line: string) => void,
+    private readonly onRunCompleted: (report: IMonitorRunReport) => void,
   ) {}
 
   /**
@@ -93,6 +96,7 @@ export class MonitorServeService {
     }
     this.inFlight = this.monitor.runOnce(this.request, signal).then(
       (report) => {
+        this.onRunCompleted(report);
         this.answer(response, 200, summariseRunOnce(report));
       },
       (error: Error) => {

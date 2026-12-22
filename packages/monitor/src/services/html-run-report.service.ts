@@ -1,5 +1,6 @@
 import {
   htmlCheckStatusMarkClasses,
+  htmlDeliveryStatusMarks,
   htmlEmptyCell,
   htmlNotificationStatusMarks,
   htmlReportFooter,
@@ -8,6 +9,7 @@ import {
 } from '../constants/html-run-report.constant.js';
 import { defaultMonitorLocation } from '../constants/monitor-defaults.constant.js';
 import { slackFieldTitles, slackNotAvailable } from '../constants/slack-message.constant.js';
+import { DeliveryStatus } from '../enums/delivery-status.enum.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { MonitorNotificationStatus } from '../enums/monitor-notification-status.enum.js';
 import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
@@ -65,6 +67,7 @@ export class HtmlRunReportService {
       );
     }
     yield this.renderNotifications(report, links);
+    yield this.renderDeliveries(report, links);
     yield this.renderDiagnostics(report, links);
     yield this.markup.joinLines(['</main>', htmlReportFooter]);
     yield htmlReportTail;
@@ -109,6 +112,9 @@ export class HtmlRunReportService {
     const set = links.redactionSet;
     const sentOf = (status: MonitorNotificationStatus): number =>
       report.notifications.filter((notification) => notification.status === status).length;
+    const deliveries = report.deliveries ?? [];
+    const deliveredOf = (status: DeliveryStatus): number =>
+      deliveries.filter((delivery) => delivery.status === status).length;
     const facts = [
       report.runId === undefined ? '' : this.markup.renderFact('Run', report.runId, set),
       this.renderLocation(report, set),
@@ -127,6 +133,13 @@ export class HtmlRunReportService {
         `${sentOf(MonitorNotificationStatus.sent)} sent, ${sentOf(MonitorNotificationStatus.failed)} failed`,
         set,
       ),
+      deliveries.length === 0
+        ? ''
+        : this.markup.renderFact(
+            'Deliveries',
+            `${deliveredOf(DeliveryStatus.sent)} sent, ${deliveredOf(DeliveryStatus.failed)} failed`,
+            set,
+          ),
       this.markup.renderFact('Result', report.isFailing ? 'Failing' : 'Passing', set),
     ];
     return `<dl class="facts">${facts.join('')}</dl>`;
@@ -204,6 +217,32 @@ export class HtmlRunReportService {
           `<tr><th scope="row"><code>${this.markup.escape(notification.webhook, set)}</code></th>` +
           `<td data-label="Status">${this.markup.renderStatus(htmlNotificationStatusMarks[notification.status], set)}</td>` +
           `<td data-label="Reason">${notification.reason === null ? htmlEmptyCell : this.markup.escape(notification.reason, set)}</td></tr>`,
+      ),
+      '</tbody></table></div>',
+    ]);
+  }
+
+  /** Every alert delivery of the run, one row per message of every channel; nothing when the run made none. */
+  private renderDeliveries(report: IMonitorRunReport, links: ISlackRunLinks): string {
+    const deliveries = report.deliveries ?? [];
+    if (deliveries.length === 0) {
+      return '';
+    }
+    const set = links.redactionSet;
+    return this.markup.joinLines([
+      '<h2 id="deliveries">Deliveries</h2>',
+      '<div class="scroll"><table class="tbl stack" aria-labelledby="deliveries"><thead><tr>',
+      '<th scope="col">Channel</th><th scope="col">Kind</th><th scope="col">Event</th><th scope="col">Checks</th>',
+      '<th scope="col">Status</th><th scope="col">Attempts</th><th scope="col">Reason</th></tr></thead><tbody>',
+      ...deliveries.map(
+        (delivery) =>
+          `<tr><th scope="row"><code>${this.markup.escape(delivery.channel, set)}</code></th>` +
+          `<td data-label="Kind">${delivery.kind}</td>` +
+          `<td data-label="Event">${delivery.event}</td>` +
+          `<td data-label="Checks">${delivery.checks.length === 0 ? htmlEmptyCell : this.markup.escape(delivery.checks.join(', '), set)}</td>` +
+          `<td data-label="Status">${this.markup.renderStatus(htmlDeliveryStatusMarks[delivery.status], set)}</td>` +
+          `<td class="num" data-label="Attempts">${delivery.attempts}</td>` +
+          `<td data-label="Reason">${delivery.reason === null ? htmlEmptyCell : this.markup.escape(delivery.reason, set)}</td></tr>`,
       ),
       '</tbody></table></div>',
     ]);

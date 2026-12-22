@@ -90,7 +90,6 @@ function scopeOf(
       diagnostics: [],
     },
     transitions: [],
-    previousChecks: [],
     previous: { schemaVersion: 1, checks: [] },
     checkNames: checks.map(({ name }) => name),
     notifyModes: checks.map(() => MonitorNotifyMode.failures),

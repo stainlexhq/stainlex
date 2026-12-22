@@ -1,3 +1,4 @@
+import { DeliveryStatus } from '../enums/delivery-status.enum.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { MonitorNotificationStatus } from '../enums/monitor-notification-status.enum.js';
 import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
@@ -78,6 +79,14 @@ export const htmlNotificationStatusMarks: Readonly<
   [MonitorNotificationStatus.sent]: { text: 'Sent', markClass: 'pass' },
   [MonitorNotificationStatus.failed]: { text: 'Failed', markClass: 'fail' },
   [MonitorNotificationStatus.notSent]: { text: 'Not sent', markClass: 'muted' },
+};
+
+/** What an alert delivery's status reads as on the page. */
+export const htmlDeliveryStatusMarks: Readonly<Record<DeliveryStatus, IHtmlStatusMark>> = {
+  [DeliveryStatus.sent]: { text: 'Sent', markClass: 'pass' },
+  [DeliveryStatus.failed]: { text: 'Failed', markClass: 'fail' },
+  [DeliveryStatus.notSent]: { text: 'Not sent', markClass: 'muted' },
+  [DeliveryStatus.deduplicated]: { text: 'Sent by another location', markClass: 'muted' },
 };
 
 /** The mark class of a check's status; its word is the Slack card's (`SlackCardService.describeStatus`). */

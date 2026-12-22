@@ -1,4 +1,11 @@
-import type { IMonitorRunOnceRequest, IMonitorRunReport } from '@stainlex/monitor';
+import {
+  AlertChannelKind,
+  AlertEventKind,
+  DeliveryStatus,
+  type IDeliveryResult,
+  type IMonitorRunOnceRequest,
+  type IMonitorRunReport,
+} from '@stainlex/monitor';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { MonitorServeService } from './monitor-serve.service.js';
@@ -48,6 +55,7 @@ afterEach(async () => {
 async function startServing(
   runOnce: (signal: AbortSignal) => Promise<IMonitorRunReport>,
   failures: string[] = [],
+  completed: IMonitorRunReport[] = [],
 ): Promise<string> {
   const controller = new AbortController();
   controllers.push(controller);
@@ -55,6 +63,7 @@ async function startServing(
     { runOnce: (_request, signal): Promise<IMonitorRunReport> => runOnce(signal) },
     request,
     (line) => failures.push(line),
+    (report) => completed.push(report),
   );
   const listening = new Promise<number>((resolve) => {
     servers.push(service.serve(0, controller.signal, resolve));
@@ -83,6 +92,31 @@ describe('MonitorServeService (F48, M16 task 1041)', () => {
     await vi.waitFor(() => expect(runOnce).toHaveBeenCalledTimes(2));
     finish(emptyReport);
     expect((await third).status).toBe(200);
+  });
+
+  it('answers 200 with deliveriesFailed from serve', async () => {
+    const failedEmail: IDeliveryResult = {
+      channel: 'oncall',
+      kind: AlertChannelKind.email,
+      event: AlertEventKind.run,
+      checks: [],
+      status: DeliveryStatus.failed,
+      attempts: 3,
+      httpStatus: null,
+      reason: 'the SMTP relay refused the message',
+      claimedBy: null,
+    };
+    const report: IMonitorRunReport = {
+      ...emptyReport,
+      isFailing: true,
+      deliveries: [failedEmail],
+    };
+    const completed: IMonitorRunReport[] = [];
+    const origin = await startServing(() => Promise.resolve(report), [], completed);
+    const response = await fetch(`${origin}/run`, { method: 'POST' });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ deliveriesFailed: 1 });
+    expect(completed).toEqual([report]);
   });
 
   it('answers 404 to any other path', async () => {

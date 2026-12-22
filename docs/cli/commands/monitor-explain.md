@@ -29,6 +29,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 
 - Requires `<report>` to be a JSON file that `monitor run --format json` wrote. It is checked against the run-report schema.
 - A file that is missing, not JSON, or not a run report is a usage error.
+- Names each alert delivery that failed, after the checks, even when every check passed.
 - Exits 0 even when it explains failures. It reports; it does not fail.
 
 ## Examples
@@ -70,7 +71,7 @@ $ stainlex monitor explain run-report.json --format json
 
 ## JSON output
 
-`--format json` prints `{checks: [{check, failureClass, summary, evidence, nextCommand}]}`. There is no published schema. The input follows the run-report schema that [`monitor schema`](monitor-schema.md) prints.
+`--format json` prints `{checks: [{check, failureClass, summary, evidence, nextCommand}], failedDeliveries: [...]}`, where each failed delivery is an entry of the report's `deliveries`. There is no published schema. The input follows the run-report schema that [`monitor schema`](monitor-schema.md) prints.
 
 ## See also
 

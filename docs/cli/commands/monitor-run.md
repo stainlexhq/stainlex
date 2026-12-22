@@ -92,7 +92,7 @@ The report is one self-contained file in the stainlex theme. Its styles and the 
 - The top of the page gives the verdict, the label, when the run started and finished, the runner, the environment, the check counts, the Slack message counts and the result.
 - A table lists every check with its status, its attempts, its steps passed and its duration, and links to the check's section.
 - Each check's section shows one card per step of its last attempt: the request's method and URL, the response's status, time and size, every assertion with its expected and actual value, the names of the variables it extracted (never their values), its scripts and its log lines. A failed step also shows the start of its response body. A passed check's steps are folded; a failed or skipped check's are open.
-- The Slack messages and the diagnostics close the page.
+- The Slack messages, the deliveries of every alert channel and the diagnostics close the page.
 
 Every value is redacted the same way as in the JSON report: a secret shows as its `{{env.NAME}}` reference.
 
@@ -160,7 +160,7 @@ It exits 2.
 | Code | Meaning |
 |---|---|
 | 0 | Every check passed, or was skipped by its schedule. |
-| 1 | A check failed, a Slack message was not delivered, or a `Monitor/*` error was raised. |
+| 1 | A check failed, an alert message (Slack, email, PagerDuty or webhook) was not delivered, or a `Monitor/*` error was raised. Each failed delivery also writes one line to stderr naming the channel, kind, status and reason. |
 | 2 | Invalid usage: an unknown check name, a bad `--runner-interval`, or a missing check directory. |
 | 3 | An internal fault in stainlex. |
 | 130, 143 | Interrupted by SIGINT or SIGTERM. |

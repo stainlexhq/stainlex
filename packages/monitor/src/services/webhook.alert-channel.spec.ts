@@ -10,6 +10,7 @@ import { WebhookEventType } from '../enums/webhook-event-type.enum.js';
 import type { IAlertEvent } from '../interfaces/i-alert-event.js';
 import type { IAlertScope } from '../interfaces/i-alert-scope.js';
 import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.js';
+import type { IMonitorCheckState } from '../interfaces/i-monitor-check-state.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import type { IWebhookEventBody } from '../interfaces/i-webhook-event-body.js';
 import {
@@ -112,7 +113,7 @@ function buildScope(
     MonitorNotifyMode.failures,
     MonitorNotifyMode.failures,
   ],
-  previousChecks: IAlertScope['previousChecks'] = [],
+  previousChecks: IMonitorCheckState[] = [],
 ): IAlertScope {
   const report: IMonitorRunReport = {
     schemaVersion: 1,
@@ -151,8 +152,7 @@ function buildScope(
       },
       { ...quiet, checkName: 'c', isRecovered: false, missedRuns: 2 },
     ],
-    previousChecks,
-    previous: { schemaVersion: 1, checks: [...previousChecks] },
+    previous: { schemaVersion: 1, checks: previousChecks },
     checkNames: ['a', 'b', 'c', 'd'],
     notifyModes: modes,
     links: {

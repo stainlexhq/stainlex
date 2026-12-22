@@ -5,6 +5,7 @@ import {
   describeAssertionFailure,
   type IMonitorStepResult,
   JunitReportService,
+  DeliveryStatus,
   MonitorCheckStatus,
   MonitorNotificationStatus,
   MonitorStepStatus,
@@ -47,6 +48,7 @@ export class MonitorRunReporterService {
    * @param format - `--format`.
    */
   reportRun(report: IMonitorRunReport, format: OutputFormat): void {
+    this.reportFailedDeliveries(report);
     if (format === OutputFormat.json) {
       this.diagnosticsReporterService.writeOut(
         `${JSON.stringify(this.toDocument(report), null, 2)}\n`,
@@ -78,11 +80,29 @@ export class MonitorRunReporterService {
    *   `pretty` summary line.
    */
   reportRunLine(report: IMonitorRunReport, format: OutputFormat): void {
+    this.reportFailedDeliveries(report);
     const line =
       format === OutputFormat.jsonl
         ? JSON.stringify(this.toDocument(report))
         : `${report.finishedAt} ${this.renderSummary(report)}`;
     this.diagnosticsReporterService.writeOut(`${line}\n`);
+  }
+
+  /**
+   * Writes one stderr line per alert delivery that failed, whatever `--format` (M17 design §5.8): an anomaly, so it
+   * reaches Cloud Logging and Lambda logs. The reason is the channel's, already redacted.
+   *
+   * @param report - what the run found.
+   */
+  reportFailedDeliveries(report: IMonitorRunReport): void {
+    for (const delivery of report.deliveries ?? []) {
+      if (delivery.status === DeliveryStatus.failed) {
+        this.diagnosticsReporterService.writeErr(
+          `error: delivery failed: channel ${delivery.channel}, kind ${delivery.kind}, status ${delivery.status}, reason: ${delivery.reason ?? 'not delivered'}
+`,
+        );
+      }
+    }
   }
 
   /**

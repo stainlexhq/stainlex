@@ -113,7 +113,13 @@ describe('createLambdaHandler (F48, M16 task 1021)', () => {
     const first = await handler();
     const second = await handler();
 
-    expect(first).toEqual({ checks: 1, failed: 0, messagesSent: 0, isLeaseHeld: false });
+    expect(first).toEqual({
+      checks: 1,
+      failed: 0,
+      messagesSent: 0,
+      deliveriesFailed: 0,
+      isLeaseHeld: false,
+    });
     expect(second.checks).toBe(0);
     expect(sent.map(({ url }) => url)).toEqual(['https://example.test/ok']);
     expect(s3Client.objects.has(`${bucket}/monitor-state.json`)).toBe(true);
