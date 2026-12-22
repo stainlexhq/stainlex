@@ -1,6 +1,7 @@
 import type { JsonValue } from '@stainlex/config';
 
 import { TemplateTokenKind } from '../enums/template-token-kind.enum.js';
+import type { IMonitorChannelConfig } from '../interfaces/i-monitor-channel-config.js';
 import type { IMonitorCheckFile } from '../interfaces/i-monitor-check-file.js';
 import type { IMonitorEnvironmentsFile } from '../interfaces/i-monitor-environments-file.js';
 import type { IMonitorRequestConfig } from '../interfaces/i-monitor-request-config.js';
@@ -62,13 +63,7 @@ export class CheckEnvironmentNameService {
   collectFromSettings(settings: IMonitorSettingsFile): string[] {
     const channels = Object.values(settings.channels ?? {});
     const texts = [
-      ...channels.flatMap((channel) => [
-        channel.slack?.webhook ?? '',
-        channel.email?.smtp ?? '',
-        channel.pagerduty?.routingKey ?? '',
-        channel.webhook?.url ?? '',
-        channel.webhook?.secret ?? '',
-      ]),
+      ...channels.flatMap((channel) => this.listChannelTexts(channel)),
       settings.heartbeat?.url ?? '',
       settings.heartbeat?.failUrl ?? '',
     ];
@@ -77,6 +72,17 @@ export class CheckEnvironmentNameService {
       .filter((token) => token.kind === TemplateTokenKind.environment)
       .map((token) => token.text);
     return [...new Set(names)].sort();
+  }
+
+  /** Every text of one alert channel that can hold a template: its Slack webhook, SMTP URL, routing key, webhook URL and secret. */
+  private listChannelTexts(channel: IMonitorChannelConfig): string[] {
+    return [
+      channel.slack?.webhook,
+      channel.email?.smtp,
+      channel.pagerduty?.routingKey,
+      channel.webhook?.url,
+      channel.webhook?.secret,
+    ].filter((text) => text !== undefined);
   }
 
   /** Every text of one step that can hold a template, a condition block's `if` and steps included. */

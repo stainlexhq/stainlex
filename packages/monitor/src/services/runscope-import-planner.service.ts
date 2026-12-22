@@ -1,10 +1,12 @@
 import { stringify } from 'yaml';
 
+import { settingsFileName } from '../constants/monitor-settings.constant.js';
 import { runscopeStubPlaceholderVariable } from '../constants/runscope-environment-names.constant.js';
 import type { IImportReportContext } from '../interfaces/i-import-report-context.js';
 import type { IMappedBucket } from '../interfaces/i-mapped-bucket.js';
 import type { IMappedBucketSchedule } from '../interfaces/i-mapped-bucket-schedule.js';
 import type { IMappedTest } from '../interfaces/i-mapped-test.js';
+import type { IMonitorChannelConfig } from '../interfaces/i-monitor-channel-config.js';
 import type { IMonitorCheckFile } from '../interfaces/i-monitor-check-file.js';
 import type { IMonitorEnvironmentsFile } from '../interfaces/i-monitor-environments-file.js';
 import type { IPlannedFile } from '../interfaces/i-planned-file.js';
@@ -48,11 +50,7 @@ export class RunscopeImportPlannerService {
    */
   plan(source: IRunscopeImportSource, scope: IRunscopeImportScope): IRunscopeImportRun {
     const bucket = this.parts.bucketMapper.mapBucket(source);
-    const environments: IMonitorEnvironmentsFile = {
-      environments: Object.fromEntries(
-        bucket.environments.map(({ mapped }) => [mapped.name, mapped.environment]),
-      ),
-    };
+    const environments = this.toEnvironmentsFile(bucket);
     const environmentsMove = this.parts.checkAssembler.moveEnvironmentSecrets(
       environments,
       scope.bucketSlug,
@@ -61,22 +59,20 @@ export class RunscopeImportPlannerService {
     const used = new Set<IMappedBucketSchedule>();
     const mappedTests = this.assembleChecks(source, bucket, environmentsMove, used);
     const moves = [environmentsMove, ...mappedTests.map(({ moved }) => moved)];
+    const writtenChecks = mappedTests
+      .map(({ moved }) => moved.file)
+      .filter((file) => file.steps.length > 0);
     const items = [
       ...bucket.items,
       ...environmentsMove.items,
       ...mappedTests.flatMap(({ items: found, moved }) => [...found, ...moved.items]),
       ...this.parts.bucketMapper.reportUnusedSchedules(bucket, used),
+      ...this.parts.bucketMapper.reportUnusedChannels(bucket.channels, writtenChecks),
     ];
-    const subtestStubs = [...bucket.subtestTargets.values()].filter(
-      ({ isImported }) => !isImported,
-    );
+    const subtestStubs = this.listSubtestStubs(bucket);
     const fidelity = this.parts.reportService.countFidelity(items);
-    const checks = this.parts.markers.markChecks(
-      mappedTests.map(({ moved }) => moved.file).filter((file) => file.steps.length > 0),
-      items,
-      bucket,
-      source.environments,
-    );
+    const checks = this.parts.markers.markChecks(writtenChecks, items, bucket, source.environments);
+    const channelFile = this.renderChannels(bucket.channels, checks, scope);
     const renderedFiles = [
       ...this.renderFiles(
         scope.bucketSlug,
@@ -84,6 +80,7 @@ export class RunscopeImportPlannerService {
         moves.at(-1)?.environments ?? environmentsMove.environments,
       ),
       ...subtestStubs.map((target) => this.renderStub(scope.bucketSlug, target)),
+      ...(channelFile.file === null ? [] : [channelFile.file]),
     ];
     const context: IImportReportContext = {
       source: scope.source,
@@ -91,17 +88,36 @@ export class RunscopeImportPlannerService {
       movedSecrets: moves.flatMap((moved) => moved.movedSecrets),
       keptValues: moves.flatMap((moved) => moved.keptValues),
       subtestStubs,
+      channelBlock: channelFile.block,
       markers: this.parts.markers.locateMarkers(renderedFiles),
     };
-    const plannedFiles = [
-      ...renderedFiles,
-      {
-        path: reportPath,
-        text: this.parts.reportService.toMarkdown(items, fidelity, context),
-        check: null,
-      },
-    ];
-    return { plannedFiles, items, fidelity, context };
+    return {
+      plannedFiles: [
+        ...renderedFiles,
+        {
+          path: reportPath,
+          text: this.parts.reportService.toMarkdown(items, fidelity, context),
+          check: null,
+        },
+      ],
+      items,
+      fidelity,
+      context,
+    };
+  }
+
+  /** @returns the `environments.yml` document of the mapped environments. */
+  private toEnvironmentsFile(bucket: IMappedBucket): IMonitorEnvironmentsFile {
+    return {
+      environments: Object.fromEntries(
+        bucket.environments.map(({ mapped }) => [mapped.name, mapped.environment]),
+      ),
+    };
+  }
+
+  /** @returns the subtest targets the import does not hold, each written as a stub check. */
+  private listSubtestStubs(bucket: IMappedBucket): IRunscopeSubtestTarget[] {
+    return [...bucket.subtestTargets.values()].filter(({ isImported }) => !isImported);
   }
 
   /**
@@ -189,6 +205,42 @@ export class RunscopeImportPlannerService {
       path: `${checkName}.monitor.yml`,
       text: this.parts.checkWriter.toYaml(check, header),
       check,
+    };
+  }
+
+  /**
+   * The alert channels of the import (M17 task 1244, appendix §F): `config.yml` when it does not exist, else the block
+   * the report prints under "Add to config.yml". A file is never overwritten.
+   *
+   * @param channels - the bucket's channels by name; only `{{env.NAME}}` references.
+   * @param checks - the written checks; a channel none of them lists in `alerts:` is left out.
+   * @param scope - names the bucket and tells whether `config.yml` exists.
+   * @returns the planned `config.yml`, or the block to print, or neither when there is no channel.
+   */
+  private renderChannels(
+    allChannels: Record<string, IMonitorChannelConfig>,
+    checks: readonly IMonitorCheckFile[],
+    scope: IRunscopeImportScope,
+  ): { file: IPlannedFile | null; block: string | null } {
+    const used = new Set(checks.flatMap((check) => check.alerts ?? []));
+    const channels = Object.fromEntries(
+      Object.entries(allChannels).filter(([name]) => used.has(name)),
+    );
+    if (Object.keys(channels).length === 0) {
+      return { file: null, block: null };
+    }
+    const yaml = stringify({ channels }, { lineWidth: 0 });
+    if (scope.isSettingsFilePresent) {
+      return { file: null, block: yaml };
+    }
+    return {
+      file: {
+        path: settingsFileName,
+        text: `# Imported from Runscope bucket ${scope.bucketSlug}
+${yaml}`,
+        check: null,
+      },
+      block: null,
     };
   }
 

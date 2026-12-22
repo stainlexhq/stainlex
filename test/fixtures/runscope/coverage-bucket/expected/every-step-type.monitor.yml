@@ -4,6 +4,8 @@ description: One step of every step_type the mapping page lists.
 environment: Production
 schedule:
   every: 1m
+alerts:
+  - production-webhook
 retries: 1
 steps:
   - note: request step
@@ -115,11 +117,6 @@ unconverted:
     action: Check the step order still makes sense when the first failed step ends the run.
   - from: runscope
     field: environments.integrations
-    sourcePath: /environments/1/integrations/0
-    reason: "The pagerduty integration (integration.type:pagerduty is UNCONFIRMED) is not converted: PagerDuty is a later phase."
-    action: Set the alert up outside stainlex, or rely on the Slack route until stainlex supports it.
-  - from: runscope
-    field: environments.integrations
     sourcePath: /environments/1/integrations/1
     reason: "The victorops integration (integration.type:victorops is UNCONFIRMED) is not converted: VictorOps is a later phase."
     action: Set the alert up outside stainlex, or rely on the Slack route until stainlex supports it.
@@ -161,8 +158,8 @@ unconverted:
   - from: runscope
     field: environments.emails
     sourcePath: /environments/3/emails
-    reason: "Email notifications (notify_on, notify_threshold, notify_all) are not sent: email is a later phase."
-    action: Use the Slack route, or keep the email alert in Runscope.
+    reason: No email recipient is in the export (emails.recipients is UNCONFIRMED, G7), so no email channel is written.
+    action: Add an email channel to config.yml by hand, or keep the email alert in Runscope.
   - from: runscope
     field: environments.stop_on_failure
     sourcePath: /environments/3/stop_on_failure
@@ -176,8 +173,8 @@ unconverted:
   - from: runscope
     field: environments.emails
     sourcePath: /environments/4/emails
-    reason: "Email notifications (notify_on, notify_threshold, notify_all) are not sent: email is a later phase."
-    action: Use the Slack route, or keep the email alert in Runscope.
+    reason: No email recipient is in the export (emails.recipients is UNCONFIRMED, G7), so no email channel is written.
+    action: Add an email channel to config.yml by hand, or keep the email alert in Runscope.
   - from: runscope
     field: environments.stop_on_failure
     sourcePath: /environments/4/stop_on_failure
@@ -186,8 +183,8 @@ unconverted:
   - from: runscope
     field: environments.emails
     sourcePath: /environments/5/emails
-    reason: "Email notifications (notify_on, notify_threshold, notify_all) are not sent: email is a later phase."
-    action: Use the Slack route, or keep the email alert in Runscope.
+    reason: No email recipient is in the export (emails.recipients is UNCONFIRMED, G7), so no email channel is written.
+    action: Add an email channel to config.yml by hand, or keep the email alert in Runscope.
   - from: runscope
     field: environments.stop_on_failure
     sourcePath: /environments/5/stop_on_failure
@@ -196,18 +193,13 @@ unconverted:
   - from: runscope
     field: environments.emails
     sourcePath: /environments/6/emails
-    reason: "Email notifications (notify_on, notify_threshold, notify_all) are not sent: email is a later phase."
-    action: Use the Slack route, or keep the email alert in Runscope.
+    reason: No email recipient is in the export (emails.recipients is UNCONFIRMED, G7), so no email channel is written.
+    action: Add an email channel to config.yml by hand, or keep the email alert in Runscope.
   - from: runscope
     field: environments.stop_on_failure
     sourcePath: /environments/6/stop_on_failure
     reason: stop_on_failure is false; its Runscope behaviour is UNCONFIRMED. stainlex always ends an attempt at the first failed step.
     action: Check the step order still makes sense when the first failed step ends the run.
-  - from: runscope
-    field: environments.webhooks
-    sourcePath: /environments/7/webhooks
-    reason: "1 webhook(s) are not converted: webhooks are a later phase (shape:environment.webhooks is UNCONFIRMED)."
-    action: Send the run result to the webhook another way, or keep it in Runscope.
   - from: runscope
     field: environments.stop_on_failure
     sourcePath: /environments/7/stop_on_failure

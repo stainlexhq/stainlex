@@ -18,6 +18,12 @@ export interface IImportReportContext {
   keptValues: readonly IKeptValue[];
   /** The subtest targets not in the import, each written as a stub check, listed to import (F48, 2026-12-12). */
   subtestStubs: readonly IRunscopeSubtestTarget[];
+  /**
+   * The `channels:` block of the alert channels the import found, as YAML, when `config.yml` already exists and the
+   * user must add it (M17 task 1244); `null` when `config.yml` was planned or there is no channel. It holds only
+   * `{{env.NAME}}` references and recipient addresses.
+   */
+  channelBlock: string | null;
   /** Each `unconverted` marker written, in file order then line order (M17 design 2 §8.6). */
   markers: readonly IWrittenMarker[];
 }

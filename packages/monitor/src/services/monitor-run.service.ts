@@ -2,6 +2,7 @@ import { KeyPathService } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 
 import { defaultRunLabel, maxConcurrentChecks } from '../constants/monitor-defaults.constant.js';
+import { settingsFileName } from '../constants/monitor-settings.constant.js';
 import { DeliveryStatus } from '../enums/delivery-status.enum.js';
 import { MonitorCheckUnknownException } from '../exceptions/monitor-check-unknown.exception.js';
 import type { ICheckExecution } from '../interfaces/i-check-execution.js';
@@ -26,6 +27,7 @@ import { CheckFileDiagnosticService } from './check-file-diagnostic.service.js';
 import { CheckPreflightService } from './check-preflight.service.js';
 import type { CheckRunService } from './check-run.service.js';
 import { CheckTransitionService } from './check-transition.service.js';
+import { buildDeliveryDiagnostics } from './delivery-diagnostics.function.js';
 import { HeartbeatService } from './heartbeat.service.js';
 import type { NotificationService } from './notification.service.js';
 import { requireMonitorLocation } from './monitor-location.function.js';
@@ -205,6 +207,14 @@ export class MonitorRunService {
       ...transitioned,
       deliveries: delivered.deliveries,
       notifications: delivered.notifications,
+      diagnostics: [
+        ...transitioned.diagnostics,
+        ...buildDeliveryDiagnostics(
+          delivered.deliveries,
+          this.diagnostics,
+          `${scope.request.checkDirectory}/${settingsFileName}`,
+        ),
+      ],
     };
     const report = this.reports.buildReport(notified);
     const isMessageAccepted = delivered.deliveries.some(

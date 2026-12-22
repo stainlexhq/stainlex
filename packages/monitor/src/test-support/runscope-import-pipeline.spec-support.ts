@@ -68,15 +68,20 @@ export function listBucketFiles(directory: string): string[] {
  *
  * @param directory - the bucket's fixture directory.
  * @param clock - the report's date.
+ * @param outputDirectory - `--out`; the import looks for an existing `config.yml` in it.
  * @returns the files the import would write, the items and the fidelity.
  */
-export function runImportPipeline(directory: string, clock: IClock): Promise<IRunscopeImportRun> {
+export function runImportPipeline(
+  directory: string,
+  clock: IClock,
+  outputDirectory = 'monitors',
+): Promise<IRunscopeImportRun> {
   const request: IRunscopeImportRequest = {
     filePaths: listBucketFiles(directory),
     bucketKey: null,
     tokenVariable: 'RUNSCOPE_ACCESS_TOKEN',
     apiBaseUrl: 'http://127.0.0.1:9',
-    outputDirectory: 'monitors',
+    outputDirectory,
     isDryRun: true,
     environment: {},
   };
