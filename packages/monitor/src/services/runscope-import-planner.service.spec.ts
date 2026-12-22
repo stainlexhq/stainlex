@@ -90,12 +90,6 @@ describe('RunscopeImportPlannerService alert channels (M17 task 1244)', () => {
     expect(channels.join('\n')).toBe(
       [
         'channels:',
-        '  alerts-email:',
-        '    email:',
-        '      smtp: "{{env.RUNSCOPE_SMTP_URL}}"',
-        '      from: set-sender@example.invalid',
-        '      to:',
-        '        - ops@example.com',
         '  alerts-webhook:',
         '    webhook:',
         '      url: "{{env.RUNSCOPE_ALERTS_WEBHOOK_URL}}"',
@@ -107,7 +101,7 @@ describe('RunscopeImportPlannerService alert channels (M17 task 1244)', () => {
       ].join('\n'),
     );
     expect(plannedText(run, 'basic-auth-admin.monitor.yml')).toMatch(
-      /alerts:\n {2}- alerts-email\n {2}- alerts-webhook\n {2}- alerts-pagerduty/u,
+      /alerts:\n {2}- alerts-webhook\n {2}- alerts-pagerduty/u,
     );
     expect(plannedText(run, 'runscope-import-report.md')).not.toContain('Add to config.yml');
     const leaked = run.plannedFiles.filter((file) =>

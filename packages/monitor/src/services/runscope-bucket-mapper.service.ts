@@ -8,6 +8,7 @@ import type { IImportSite } from '../interfaces/i-import-site.js';
 import type { IMappedBucket } from '../interfaces/i-mapped-bucket.js';
 import type { IMappedBucketEnvironment } from '../interfaces/i-mapped-bucket-environment.js';
 import type { IMappedBucketSchedule } from '../interfaces/i-mapped-bucket-schedule.js';
+import type { IMonitorCheckFile } from '../interfaces/i-monitor-check-file.js';
 import type { IMonitorChannelConfig } from '../interfaces/i-monitor-channel-config.js';
 import type { IRunscopeEnvironment } from '../interfaces/i-runscope-environment.js';
 import type { IRunscopeImportSource } from '../interfaces/i-runscope-import-source.js';
@@ -174,6 +175,28 @@ export class RunscopeBucketMapperService {
           },
           'The schedule is not written: a check takes one schedule, and an earlier one was taken.',
           'Copy the check file with this schedule, or drop the schedule.',
+        ),
+      );
+  }
+
+  /**
+   * Reports each alert channel no written check routes to: it is left out of `config.yml` (no dead config).
+   *
+   * @param channels - the import's channels by name.
+   * @param checks - the written checks.
+   * @returns one `withChanges` finding per channel left out.
+   */
+  reportUnusedChannels(
+    channels: Readonly<Record<string, IMonitorChannelConfig>>,
+    checks: readonly IMonitorCheckFile[],
+  ): IImportItem[] {
+    const used = new Set(checks.flatMap((check) => check.alerts ?? []));
+    return Object.keys(channels)
+      .filter((name) => !used.has(name))
+      .map((name) =>
+        this.itemBuilder.withChanges(
+          { testName: environmentsTestName, stepIndex: null, sourcePath: `/channels/${name}` },
+          `The alert channel "${name}" is not written: no written check runs in the environment that sets it.`,
         ),
       );
   }

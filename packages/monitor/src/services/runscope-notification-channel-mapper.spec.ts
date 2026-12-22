@@ -26,7 +26,7 @@ const ownerOf = (
 };
 
 describe('RunscopeNotificationMapperService alert channels (M17 task 1244, appendix F)', () => {
-  it('writes an email channel with the recipients and no secret', () => {
+  it('writes no email channel and names the recipients in a manual item', () => {
     const mapped = notificationMapper.mapChannels(
       ownerOf({
         emails: {
@@ -40,21 +40,14 @@ describe('RunscopeNotificationMapperService alert channels (M17 task 1244, appen
         },
       }),
     );
-    expect(mapped.value).toEqual({
-      'production-email': {
-        email: {
-          smtp: '{{env.RUNSCOPE_SMTP_URL}}',
-          from: 'set-sender@example.invalid',
-          to: ['ops@example.com', 'dev@example.com'],
-        },
-      },
-    });
+    expect(mapped.value).toBeNull();
     expect(mapped.items).toHaveLength(1);
     expect(mapped.items[0]).toMatchObject({
       sourcePath: '/environments/0/emails/recipients',
-      conversion: ImportConversion.withChanges,
+      conversion: ImportConversion.manual,
     });
-    expect(mapped.items[0]?.action).toContain('RUNSCOPE_SMTP_URL');
+    expect(mapped.items[0]?.reason).toContain('ops@example.com, dev@example.com');
+    expect(JSON.stringify(mapped)).not.toContain('example.invalid');
   });
 
   it('writes no email channel when no recipient is named', () => {

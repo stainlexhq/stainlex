@@ -1,8 +1,5 @@
 # Imported from Runscope bucket coverage-bucket
 channels:
-  integrations-incident-pagerduty:
-    pagerduty:
-      routingKey: "{{env.RUNSCOPE_INTEGRATIONS_INCIDENT_PAGERDUTY_ROUTING_KEY}}"
   production-webhook:
     webhook:
       url: "{{env.RUNSCOPE_PRODUCTION_WEBHOOK_URL}}"

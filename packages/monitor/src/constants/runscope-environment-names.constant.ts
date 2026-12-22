@@ -70,12 +70,6 @@ export const runscopeSlackWebhookName = 'slack webhook';
 export const runscopePagerDutyIntegrationType = 'pagerduty';
 
 /**
- * The sender an imported email channel is written with: Runscope holds no sender, and `.invalid` (RFC 2606) can never
- * deliver, so a channel left unedited fails at the SMTP server instead of mailing from an address nobody chose.
- */
-export const runscopeEmailFromPlaceholder = 'set-sender@example.invalid';
-
-/**
  * The integrations mapping page section 9 reports, by their UNCONFIRMED `integration_type` values
  * (`integration.type:*`), each with the row's wording.
  */

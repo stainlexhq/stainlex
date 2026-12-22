@@ -1,6 +1,5 @@
 import {
   runscopeConfirmNameAction,
-  runscopeEmailFromPlaceholder,
   runscopeNotifyModes,
   runscopePagerDutyIntegrationType,
   runscopeRecoveredTrigger,
@@ -238,10 +237,11 @@ export class RunscopeNotificationMapperService {
   }
 
   /**
-   * Maps every setting of one environment that becomes a channel.
+   * Maps the webhooks and PagerDuty integrations of one environment to channels, and reports its email recipients.
    *
    * @param ownerOf - the environment that supplies a field: the test environment when it sets it, else the shared one.
-   * @returns the channels by name, or `null` when there is none, with one `withChanges` item per channel. A check
+   * @returns the channels by name, or `null` when there is none, with one `withChanges` item per channel (a `manual` item
+   *   for the recipients). A check
    *   running in the environment lists the names in `alerts:`.
    */
   mapChannels(
@@ -257,7 +257,7 @@ export class RunscopeNotificationMapperService {
     };
   }
 
-  /** One email channel for the environment's recipients; none when the export names no address. */
+  /** The environment's recipients, reported `manual`: no channel is written, as Runscope holds no sender address. */
   private mapEmailChannel(
     source: IRunscopeEnvironmentSource,
   ): [Record<string, IMonitorChannelConfig>, IImportItem[]] {
@@ -272,18 +272,13 @@ export class RunscopeNotificationMapperService {
     if (to.length === 0) {
       return [{}, []];
     }
-    const name = this.toChannelName(source.environment, 'email');
-    const smtp = this.importSecretService.toEnvironmentName('smtp url');
-    const reason = `${String(to.length)} email recipient(s) (emails.recipients is UNCONFIRMED, G7) become the email channel "${name}", plain text over SMTP, listed in the check's alerts. Runscope holds no SMTP server and no sender.`;
-    const action = `Set ${smtp} to the smtps:// URL with its credentials, and replace from: ${runscopeEmailFromPlaceholder} with your sender address. ${runscopeConfirmNameAction}`;
+    const reason = `${String(to.length)} email recipient(s) (${to.join(', ')}; emails.recipients is UNCONFIRMED, G7) are not converted: an email channel needs a sender address, which Runscope does not hold, and the channel's from cannot read an environment variable.`;
+    const action =
+      'Add an email channel to config.yml with your SMTP URL as {{env.NAME}}, your sender address as from, and these recipients; list it in alerts: of the checks.';
     return [
-      {
-        [name]: {
-          email: { smtp: `{{env.${smtp}}}`, from: runscopeEmailFromPlaceholder, to },
-        },
-      },
+      {},
       [
-        this.itemBuilder.withChanges(
+        this.itemBuilder.manual(
           this.itemBuilder.child(source.site, 'emails', 'recipients'),
           reason,
           action,

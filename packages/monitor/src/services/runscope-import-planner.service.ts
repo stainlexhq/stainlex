@@ -50,11 +50,7 @@ export class RunscopeImportPlannerService {
    */
   plan(source: IRunscopeImportSource, scope: IRunscopeImportScope): IRunscopeImportRun {
     const bucket = this.parts.bucketMapper.mapBucket(source);
-    const environments: IMonitorEnvironmentsFile = {
-      environments: Object.fromEntries(
-        bucket.environments.map(({ mapped }) => [mapped.name, mapped.environment]),
-      ),
-    };
+    const environments = this.toEnvironmentsFile(bucket);
     const environmentsMove = this.parts.checkAssembler.moveEnvironmentSecrets(
       environments,
       scope.bucketSlug,
@@ -63,23 +59,20 @@ export class RunscopeImportPlannerService {
     const used = new Set<IMappedBucketSchedule>();
     const mappedTests = this.assembleChecks(source, bucket, environmentsMove, used);
     const moves = [environmentsMove, ...mappedTests.map(({ moved }) => moved)];
+    const writtenChecks = mappedTests
+      .map(({ moved }) => moved.file)
+      .filter((file) => file.steps.length > 0);
     const items = [
       ...bucket.items,
       ...environmentsMove.items,
       ...mappedTests.flatMap(({ items: found, moved }) => [...found, ...moved.items]),
       ...this.parts.bucketMapper.reportUnusedSchedules(bucket, used),
+      ...this.parts.bucketMapper.reportUnusedChannels(bucket.channels, writtenChecks),
     ];
-    const subtestStubs = [...bucket.subtestTargets.values()].filter(
-      ({ isImported }) => !isImported,
-    );
+    const subtestStubs = this.listSubtestStubs(bucket);
     const fidelity = this.parts.reportService.countFidelity(items);
-    const checks = this.parts.markers.markChecks(
-      mappedTests.map(({ moved }) => moved.file).filter((file) => file.steps.length > 0),
-      items,
-      bucket,
-      source.environments,
-    );
-    const channelFile = this.renderChannels(bucket.channels, scope);
+    const checks = this.parts.markers.markChecks(writtenChecks, items, bucket, source.environments);
+    const channelFile = this.renderChannels(bucket.channels, checks, scope);
     const renderedFiles = [
       ...this.renderFiles(
         scope.bucketSlug,
@@ -98,15 +91,33 @@ export class RunscopeImportPlannerService {
       channelBlock: channelFile.block,
       markers: this.parts.markers.locateMarkers(renderedFiles),
     };
-    const plannedFiles = [
-      ...renderedFiles,
-      {
-        path: reportPath,
-        text: this.parts.reportService.toMarkdown(items, fidelity, context),
-        check: null,
-      },
-    ];
-    return { plannedFiles, items, fidelity, context };
+    return {
+      plannedFiles: [
+        ...renderedFiles,
+        {
+          path: reportPath,
+          text: this.parts.reportService.toMarkdown(items, fidelity, context),
+          check: null,
+        },
+      ],
+      items,
+      fidelity,
+      context,
+    };
+  }
+
+  /** @returns the `environments.yml` document of the mapped environments. */
+  private toEnvironmentsFile(bucket: IMappedBucket): IMonitorEnvironmentsFile {
+    return {
+      environments: Object.fromEntries(
+        bucket.environments.map(({ mapped }) => [mapped.name, mapped.environment]),
+      ),
+    };
+  }
+
+  /** @returns the subtest targets the import does not hold, each written as a stub check. */
+  private listSubtestStubs(bucket: IMappedBucket): IRunscopeSubtestTarget[] {
+    return [...bucket.subtestTargets.values()].filter(({ isImported }) => !isImported);
   }
 
   /**
@@ -201,14 +212,20 @@ export class RunscopeImportPlannerService {
    * The alert channels of the import (M17 task 1244, appendix §F): `config.yml` when it does not exist, else the block
    * the report prints under "Add to config.yml". A file is never overwritten.
    *
-   * @param channels - the bucket's channels by name; only `{{env.NAME}}` references and recipient addresses.
+   * @param channels - the bucket's channels by name; only `{{env.NAME}}` references.
+   * @param checks - the written checks; a channel none of them lists in `alerts:` is left out.
    * @param scope - names the bucket and tells whether `config.yml` exists.
    * @returns the planned `config.yml`, or the block to print, or neither when there is no channel.
    */
   private renderChannels(
-    channels: Record<string, IMonitorChannelConfig>,
+    allChannels: Record<string, IMonitorChannelConfig>,
+    checks: readonly IMonitorCheckFile[],
     scope: IRunscopeImportScope,
   ): { file: IPlannedFile | null; block: string | null } {
+    const used = new Set(checks.flatMap((check) => check.alerts ?? []));
+    const channels = Object.fromEntries(
+      Object.entries(allChannels).filter(([name]) => used.has(name)),
+    );
     if (Object.keys(channels).length === 0) {
       return { file: null, block: null };
     }

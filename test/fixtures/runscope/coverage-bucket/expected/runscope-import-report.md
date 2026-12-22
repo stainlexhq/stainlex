@@ -168,6 +168,7 @@ Imported 2026-12-11 by stainlex __STAINLEX_VERSION__ from coverage-bucket/tests.
 
 ## Converted with changes
 
+- import settings: The alert channel "integrations-incident-pagerduty" is not written: no written check runs in the environment that sets it. — `/channels/integrations-incident-pagerduty`
 - import settings: 1 variable(s) are written to environments.yml; a secret-shaped value moves to {{env.NAME}} (shape:environment.initial_variables is UNCONFIRMED). — `/environments/0/initial_variables`
 - import settings: 1 variable(s) are written to environments.yml; a secret-shaped value moves to {{env.NAME}} (shape:environment.initial_variables is UNCONFIRMED). — `/environments/1/initial_variables`
 - import settings: 1 variable(s) are written to environments.yml; a secret-shaped value moves to {{env.NAME}} (shape:environment.initial_variables is UNCONFIRMED). — `/environments/2/initial_variables`
