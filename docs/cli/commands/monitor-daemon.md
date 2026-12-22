@@ -51,7 +51,8 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 
 - Requires `--dir` to name an existing directory. Otherwise it is a usage error.
 - Runs only checks that have a `schedule`. A check with no `schedule` never runs.
-- Always posts to Slack. It has no option to turn notifications off.
+- Always sends alerts, through a check's `slack.webhook` and the channels of `monitors/config.yml` (Slack, email, PagerDuty and signed webhook). It has no option to turn notifications off.
+- `--location` and `--history` (or `STAINLEX_MONITOR_LOCATION` and `STAINLEX_MONITOR_HISTORY`) are checked once at startup: a bad value is a usage error (exit 2). Every run is then kept in the history, which fails open. See [Keep API monitor run history](../guides/monitor-history-and-dashboard.md).
 - The only monitor command that accepts `--format jsonl`. It prints one compact report per run. Any other format prints one summary line per run.
 - A failed run prints one `error: <message>` line on stderr, whatever the format, and the daemon carries on.
 - Writes `.stainlex/daemon-health.json`, `.stainlex/monitor-state.json` and `.stainlex/reports/`.
@@ -91,5 +92,7 @@ The daemon never exits 0 or 1 by itself. Each failed alert delivery writes one l
 
 - [`monitor run`](monitor-run.md)
 - [`monitor serve`](monitor-serve.md)
+- [`monitor dashboard`](monitor-dashboard.md)
+- [Send API monitor alerts to Slack, email, PagerDuty and webhooks](../guides/monitor-alert-channels.md)
 - [Run your monitor off your production cloud](../../agents/monitor-off-production-cloud.md)
 - [stainlex monitor, a guide for AI agents](../../agents/monitor.md)

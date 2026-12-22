@@ -55,6 +55,8 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - Refuses the whole batch when any target file already exists. It writes nothing, also under `--dry-run`.
 - With `--dry-run` it prints `Would write <path>` lines and the import report. It writes no file, and not the report either.
 - Writes `environments.yml` and `runscope-import-report.md` under `--out`, next to one `<test>.monitor.yml` per test.
+- Converts a Runscope `condition` step to a condition block (`if` and `steps`). A comparison the mapping page does not confirm is reported as `withChanges`.
+- Marks everything it cannot convert in the check file, instead of leaving it out: an `unconverted` step where a step was, and an `unconverted:` list on the check for settings. Every item the report lists as manual has exactly one marker, and the report's "Markers written" section lists each with its file and line. A marker is never run: it is skipped with `Monitor/StepUnconverted` (a Warning) or `Monitor/CheckUnconverted` (a Note), and a check made only of markers is skipped, which fails the run. See [Skip API monitor steps with conditions](../guides/monitor-conditions.md).
 - Pass the exported `tests.json`, the environment files and `schedules.json` as `[files...]`.
 
 ## Examples
@@ -135,4 +137,6 @@ It exits 2 and writes nothing.
 - [Migrate Runscope tests to stainlex monitor](../quickstarts/migrate-from-runscope.md)
 - [Migrate from Runscope in 10 minutes](../../../wiki/04-migration/runscope-migration-guide.md)
 - [What each Runscope field becomes](../../../wiki/04-migration/runscope-mapping.md)
+- [Skip API monitor steps with conditions](../guides/monitor-conditions.md)
 - [`monitor run`](monitor-run.md), [`monitor init`](monitor-init.md)
+<!-- TODO(1260 part 2): the importer writing alert channels into config.yml (task 1244). -->

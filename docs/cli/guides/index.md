@@ -1,6 +1,6 @@
 ---
 title: Guides
-description: "Step-by-step guides: run stainlex monitor checks on a schedule on five platforms, and keep a Postman collection up to date from GitHub Actions."
+description: "Step-by-step guides: run stainlex monitor checks on a schedule on five platforms, keep run history, route alerts and use conditions, and keep a Postman collection up to date from GitHub Actions."
 order: 1
 group: Guides
 ---
@@ -20,6 +20,14 @@ Each guide takes the same example checks from your machine to a schedule on one 
 | [API monitoring with Cloud Scheduler and Cloud Run](gcp-cloud-run.md) | a private Cloud Run service | 1 minute | yes |
 
 The example checks are in [`monitors/`](monitors/), and the script-free set for Workers in [`monitors-workers/`](monitors-workers/).
+
+## Monitor features
+
+| Guide | What it covers |
+|---|---|
+| [Keep API monitor run history and write a dashboard](monitor-history-and-dashboard.md) | where the history is kept (a folder, S3, Cloud Storage, R2 or D1), what it holds, and the static dashboard with uptime, latency and failures |
+| [Send API monitor alerts to Slack, email, PagerDuty and webhooks](monitor-alert-channels.md) | named channels in `monitors/config.yml`, what each sends, retries, failed deliveries and exit codes |
+| [Skip API monitor steps with conditions](monitor-conditions.md) | condition blocks, what a false one skips, and the markers the Runscope importer leaves |
 
 ## Postman
 
