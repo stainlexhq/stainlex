@@ -13,6 +13,7 @@ import type { IDeliveryResult } from '../interfaces/i-delivery-result.js';
 import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import type { IRunHistoryRecord } from '../interfaces/i-run-history-record.js';
+import type { IRunHistorySummary } from '../interfaces/i-run-history-summary.js';
 import type { IRunReportStore } from '../ports/run-report-store.port.js';
 import { SecretSentinelScanner } from '../test-support/secret-sentinel.spec-support.js';
 import { FileRunHistoryStore } from './file.run-history-store.js';
@@ -436,5 +437,75 @@ describe('MonitorDashboardService (F48 M17, task 1215)', () => {
     expect(listFiles(join(out, '..')).filter((path) => path.includes('escaped'))).toEqual([]);
     expect(outcome.writtenPaths.map((path) => path.slice(out.length + 1))).toEqual(['index.html']);
     expect(outcome.diagnostics.map(({ code }) => code)).toEqual(['Monitor/HistoryUnreadable']);
+  });
+
+  it('shows the description, file, schedule and alerts on the check page, and omits them cleanly when absent (ruling R35)', async () => {
+    const bare = createDirectory();
+    await recordHistory(bare);
+    const bareCards = readPage((await writeDashboard([bare])).out, 'checks/cards.html');
+    expect(bareCards).toContain(
+      '<dl class="facts"><div><dt>File</dt><dd><code>monitors/cards.monitor.yml</code></dd></div></dl>',
+    );
+    expect(bareCards).not.toContain('class="lede"');
+    expect(bareCards).not.toContain('<dt>Schedule</dt>');
+    expect(bareCards).not.toContain('<dt>Alerts</dt>');
+
+    const history = createDirectory();
+    await recordRuns(history, 'default', 1, {
+      checks: [
+        {
+          ...passedCheck,
+          description: `Cards <API> ${secret}`,
+          schedule: 'every 5m',
+          alerts: ['team-slack', 'oncall'],
+        },
+      ],
+      deliveries: [],
+    });
+    const { out } = await writeDashboard([history]);
+    const page = readPage(out, `checks/${passedCheck.name}.html`);
+    expect(page).toContain('<p class="lede">Cards &lt;API&gt; {{env.API_KEY}}</p>');
+    expect(page).toContain('<div><dt>Schedule</dt><dd>every 5m</dd></div>');
+    expect(page).toContain('<div><dt>Alerts</dt><dd>team-slack, oncall</dd></div>');
+    expect(await sentinels.scanFiles(listFiles(out))).toEqual([]);
+
+    const summaryPath = join(history, 'history', 'summary', 'default.json');
+    const old = JSON.parse(readFileSync(summaryPath, 'utf8')) as IRunHistorySummary;
+    writeFileSync(
+      summaryPath,
+      JSON.stringify({
+        ...old,
+        checks: old.checks.map(
+          ({ file: _file, description: _d, schedule: _s, alerts: _a, ...check }) => check,
+        ),
+      }),
+    );
+    const oldPage = readPage(
+      (await writeDashboard([history])).out,
+      `checks/${passedCheck.name}.html`,
+    );
+    expect(oldPage).not.toContain('class="facts"');
+    expect(oldPage).not.toContain('class="lede"');
+  });
+
+  it('shows a summary with a malformed deliveries field as unavailable and does not throw', async () => {
+    const history = createDirectory();
+    await recordRuns(history, 'default', 1, {
+      checks: [failedCheck],
+      deliveries: [delivery('team-slack', DeliveryStatus.sent, 200, null)],
+    });
+    const summaryPath = join(history, 'history', 'summary', 'default.json');
+    const original = readFileSync(summaryPath, 'utf8');
+    const malformed = [
+      original.replace('"status": "sent"', '"status": "weird"'),
+      original.replace('"deliveries": [', '"deliveries": "x", "unused": ['),
+    ];
+    for (const text of malformed) {
+      writeFileSync(summaryPath, text);
+      const { out, outcome } = await writeDashboard([history]);
+      expect(outcome.diagnostics.map(({ code }) => code)).toEqual(['Monitor/HistoryUnreadable']);
+      expect(outcome.isFailing).toBe(false);
+      expect(readPage(out, 'index.html')).toContain('so that location is shown as unavailable');
+    }
   });
 });

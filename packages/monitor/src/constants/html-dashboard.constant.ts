@@ -47,8 +47,10 @@ const indexRules = [
   '}',
 ];
 
-/** The check page's rules: the incident box, the daily bars, the latency chart, the failures and the alerts sent. */
+/** The check page's rules: the facts, the incident box, the daily bars, the latency chart, the failures and the alerts sent. */
 const checkPageRules = [
+  '.facts{display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-8);margin:var(--space-4) 0 0;font-size:var(--fs-sm)}',
+  '.facts div{display:flex;gap:var(--space-2)}.facts dt{color:var(--color-text-muted)}.facts dd{margin:0}',
   '.incident{margin:var(--space-6) 0 0;padding:var(--space-3) var(--space-4);border:1px solid var(--color-line-strong);',
   'border-left:3px solid var(--fail);border-radius:var(--radius);background:var(--fail-tint);',
   'max-width:var(--container-narrow);font-size:var(--fs-sm)}',

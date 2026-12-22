@@ -16,6 +16,7 @@ import type { IDashboardCheck } from '../interfaces/i-dashboard-check.js';
 import type { IDashboardCheckLocation } from '../interfaces/i-dashboard-check-location.js';
 import type { IMonitorStepResult } from '../interfaces/i-monitor-step-result.js';
 import type { IRunFailureDetail } from '../interfaces/i-run-failure-detail.js';
+import type { IRunHistoryCheckFacts } from '../interfaces/i-run-history-check-facts.js';
 import type { IRunHistoryDelivery } from '../interfaces/i-run-history-delivery.js';
 import {
   countNoun,
@@ -50,8 +51,9 @@ const shownRunIdLength = 8;
  * status and uptime per location, daily bars, the p95 trend and the newest failures with step, assertion and excerpt.
  *
  * @remarks
- * The history holds no check file, schedule or alert routing, so the page has none of them. The deliveries of each
- * alerting run come from the summaries' kept deliveries (ruling R29).
+ * The lede and the File, Schedule and Alerts facts come from the newest summary's copy of the check file's (ruling
+ * R35), and are left out when the history holds none. The deliveries of each alerting run come from the summaries'
+ * kept deliveries (ruling R29).
  */
 export class HtmlDashboardCheckService {
   constructor(
@@ -72,6 +74,7 @@ export class HtmlDashboardCheckService {
     return [
       '<nav class="crumb" aria-label="Breadcrumb"><a href="../index.html">All checks</a></nav>',
       `<h1>${this.escape(check.name)}</h1>`,
+      ...this.renderFacts(check.facts),
       ...this.renderIncident(check),
       '<h2 id="now">Now</h2>',
       this.renderNowTable(check.locations),
@@ -135,6 +138,25 @@ export class HtmlDashboardCheckService {
         `<td${kind === '' ? '' : ` class="${kind}"`} data-label="${title}">${value}</td>`,
     );
     return `<tr><th scope="row">${this.escape(delivery.channel)}</th>${cells.join('')}</tr>`;
+  }
+
+  /** The check's description as the lede, then its File, Schedule and Alerts as facts; each only when recorded. */
+  private renderFacts({ file, description, schedule, alerts }: IRunHistoryCheckFacts): string[] {
+    const render = (title: string, value: string): string =>
+      this.markup.renderFact(title, value, htmlDashboardRedactionSet);
+    const facts = [
+      ...(file === undefined
+        ? []
+        : [`<div><dt>File</dt><dd><code>${this.escape(file)}</code></dd></div>`]),
+      ...(schedule === undefined ? [] : [render('Schedule', schedule)]),
+      ...(alerts === undefined
+        ? []
+        : [render('Alerts', alerts.length === 0 ? 'none' : alerts.join(', '))]),
+    ];
+    return [
+      ...(description === undefined ? [] : [`<p class="lede">${this.escape(description)}</p>`]),
+      ...(facts.length === 0 ? [] : [`<dl class="facts">${facts.join('')}</dl>`]),
+    ];
   }
 
   /** The open incident's box, when a location's summary holds an open quorum claim. */

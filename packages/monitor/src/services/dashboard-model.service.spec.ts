@@ -137,6 +137,34 @@ describe('DashboardModelService (F48 M17, task 1215)', () => {
     ).toEqual(['50 true', '30 false']);
   });
 
+  it('takes the check facts from the newest summary that holds it, and has none for an old summary', async () => {
+    const withFacts = (summary: IRunHistorySummary, description: string): IRunHistorySummary => ({
+      ...summary,
+      checks: summary.checks.map((check) => ({
+        ...check,
+        file: 'monitors/cards.monitor.yml',
+        description,
+        schedule: 'every 5m',
+        alerts: ['oncall'],
+      })),
+    });
+    const older = withFacts(foldRuns('default', 3, MonitorCheckStatus.passed, 100), 'stale');
+    const newer = withFacts(foldRuns('eu-west', 5, MonitorCheckStatus.passed, 100), 'fresh');
+
+    const [check] = (await readModel({ history: [older, newer] })).checks;
+    const [unfactored] = (
+      await readModel({ history: [foldRuns('default', 3, MonitorCheckStatus.passed, 100)] })
+    ).checks;
+
+    expect(check?.facts).toEqual({
+      file: 'monitors/cards.monitor.yml',
+      description: 'fresh',
+      schedule: 'every 5m',
+      alerts: ['oncall'],
+    });
+    expect(unfactored?.facts).toEqual({});
+  });
+
   it('leaves out a check whose name is not a check name, as unavailable', async () => {
     const summary = foldRuns('default', 1, MonitorCheckStatus.passed, 100);
     const escaped = summary.checks.map((check) => ({ ...check, name: '../../escaped' }));

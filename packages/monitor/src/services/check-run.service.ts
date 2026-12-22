@@ -27,6 +27,7 @@ import type { IStepContext } from '../interfaces/i-step-context.js';
 import type { IStepExecution } from '../interfaces/i-step-execution.js';
 import type { IVariableScope } from '../interfaces/i-variable-scope.js';
 import type { ITimer } from '../ports/timer.port.js';
+import { toCheckFileFacts } from './check-file-facts.function.js';
 import { ConditionEvaluatorService } from './condition-evaluator.service.js';
 import { DurationParserService } from './duration-parser.service.js';
 import { TemplateResolverService } from './template-resolver.service.js';
@@ -370,7 +371,10 @@ export class CheckRunService {
     };
   }
 
-  /** The check's result; the transition fields keep their defaults. */
+  /**
+   * The check's result; the transition fields keep their defaults. The check file's `description`, schedule and
+   * `alerts:` names are copied when it has them (ruling R35), so the run history can show them.
+   */
   private toCheckResult(
     check: ILoadedCheck,
     fields: Pick<
@@ -385,6 +389,7 @@ export class CheckRunService {
       recovered: false,
       missedRuns: 0,
       overlapSkipped: 0,
+      ...toCheckFileFacts(check.file),
     };
   }
 }

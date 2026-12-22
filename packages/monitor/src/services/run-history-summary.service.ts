@@ -5,6 +5,7 @@ import {
 } from '../constants/run-history.constant.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import type { IRunHistoryCheck } from '../interfaces/i-run-history-check.js';
+import type { IRunHistoryCheckFacts } from '../interfaces/i-run-history-check-facts.js';
 import type { IRunHistoryCheckSummary } from '../interfaces/i-run-history-check-summary.js';
 import type { IRunHistoryDay } from '../interfaces/i-run-history-day.js';
 import type { IRunHistoryDelivery } from '../interfaces/i-run-history-delivery.js';
@@ -106,6 +107,22 @@ export class RunHistorySummaryService {
       lastFailure,
       openClaim: base.openClaim,
       ...(deliveries.length > 0 ? { deliveries } : {}),
+      ...this.pickFacts(check),
+    };
+  }
+
+  /** The newest run's file, description, schedule and alert names, each only when the run recorded it (ruling R35). */
+  private pickFacts({
+    file,
+    description,
+    schedule,
+    alerts,
+  }: IRunHistoryCheck): IRunHistoryCheckFacts {
+    return {
+      ...(file === undefined ? {} : { file }),
+      ...(description === undefined ? {} : { description }),
+      ...(schedule === undefined ? {} : { schedule }),
+      ...(alerts === undefined ? {} : { alerts }),
     };
   }
 

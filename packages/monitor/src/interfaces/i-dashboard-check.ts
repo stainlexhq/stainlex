@@ -2,12 +2,15 @@ import type { IDashboardAlertRun } from './i-dashboard-alert-run.js';
 import type { IDashboardCheckLocation } from './i-dashboard-check-location.js';
 import type { IDashboardLastFailure } from './i-dashboard-last-failure.js';
 import type { IDashboardUptime } from './i-dashboard-uptime.js';
+import type { IRunHistoryCheckFacts } from './i-run-history-check-facts.js';
 import type { IRunFailureDetail } from './i-run-failure-detail.js';
 
 /**
  * One check of the dashboard, merged over every location (F48 M17, design §4.7): an index row and a check page.
  */
 export interface IDashboardCheck {
+  /** The check file's path, description, schedule and alert names, from the newest summary that holds the check (ruling R35). */
+  facts: IRunHistoryCheckFacts;
   /** The check's name, which also names its page, `checks/<name>.html`. */
   name: string;
   /** Whether its newest run failed in any location. */

@@ -1,12 +1,13 @@
+import type { IRunHistoryCheckFacts } from './i-run-history-check-facts.js';
 import type { IRunHistoryDay } from './i-run-history-day.js';
 import type { IRunHistoryDelivery } from './i-run-history-delivery.js';
 import type { IRunHistoryLastFailure } from './i-run-history-last-failure.js';
 import type { IRunHistoryResult } from './i-run-history-result.js';
 
 /**
- * One check of a location's summary (F48 M17, appendix §A.4).
+ * One check of a location's summary (F48 M17, appendix §A.4). Its facts are the newest run's (ruling R35).
  */
-export interface IRunHistoryCheckSummary {
+export interface IRunHistoryCheckSummary extends IRunHistoryCheckFacts {
   /** The check's name. */
   name: string;
   /** The newest `historyRecentKept` results, oldest first. */

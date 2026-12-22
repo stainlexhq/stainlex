@@ -258,6 +258,30 @@ describe('RunHistoryService (F48 M17, task 1210)', () => {
     ).toEqual(['cards']);
   });
 
+  it('copies the check file, description, schedule and alert names into the record, redacted (ruling R35)', () => {
+    const history = new RunHistoryService();
+    const described: IMonitorCheckResult = {
+      ...passedCheck,
+      description: 'Accounts {{env.API_KEY}}',
+      schedule: 'every 5m',
+      alerts: ['oncall', 'team-slack'],
+    };
+    const record = history.mapToRecord(
+      source(report('2026-12-18T10:00:00.000Z', [described, failedCheck]), 'r1'),
+      redactionSet,
+    );
+    expect(record.checks[0]).toMatchObject({
+      file: passedCheck.file,
+      description: 'Accounts {{env.API_KEY}}',
+      schedule: 'every 5m',
+      alerts: ['oncall', 'team-slack'],
+    });
+    expect(JSON.stringify(record)).not.toContain(secret);
+    expect(record.checks[1]).not.toHaveProperty('description');
+    expect(record.checks[1]).not.toHaveProperty('schedule');
+    expect(record.checks[1]).not.toHaveProperty('alerts');
+  });
+
   it('cuts a long failure summary to 300 characters', () => {
     const longFailure: IMonitorCheckResult = {
       ...failedCheck,

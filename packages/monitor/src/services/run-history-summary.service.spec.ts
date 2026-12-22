@@ -122,3 +122,40 @@ describe('RunHistorySummaryService deliveries (F48 M17, ruling R29)', () => {
     expect(second.checks.find(({ name }) => name === 'cards')?.deliveries).toHaveLength(1);
   });
 });
+
+describe('RunHistorySummaryService check facts (F48 M17, ruling R35)', () => {
+  const facts = {
+    file: 'monitors/cards.monitor.yml',
+    description: 'Cards API',
+    schedule: 'every 5m',
+    alerts: ['oncall'],
+  };
+
+  it('keeps the facts of the newest run, and drops one the newest run no longer records', () => {
+    const service = new RunHistorySummaryService();
+    const first = record(0, []);
+    const second = record(1, []);
+    const third = record(2, []);
+    first.checks = first.checks.map((check) => ({ ...check, ...facts }));
+    second.checks = second.checks.map((check) => ({
+      ...check,
+      ...facts,
+      description: 'Cards API v2',
+      schedule: 'cron */10 * * * *',
+      alerts: [],
+    }));
+    const afterFirst = service.foldRecordIntoSummary(null, first, 30);
+    const afterSecond = service.foldRecordIntoSummary(afterFirst, second, 30);
+    const cards = afterSecond.checks.find(({ name }) => name === 'cards');
+    expect(cards).toMatchObject({
+      file: facts.file,
+      description: 'Cards API v2',
+      schedule: 'cron */10 * * * *',
+      alerts: [],
+    });
+    const afterThird = service.foldRecordIntoSummary(afterSecond, third, 30);
+    const bare = afterThird.checks.find(({ name }) => name === 'cards');
+    expect(bare).not.toHaveProperty('description');
+    expect(bare).not.toHaveProperty('alerts');
+  });
+});

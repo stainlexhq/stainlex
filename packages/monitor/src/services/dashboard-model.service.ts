@@ -14,6 +14,7 @@ import type { IDashboardSummarySource } from '../interfaces/i-dashboard-summary-
 import type { IDashboardUnavailableHistory } from '../interfaces/i-dashboard-unavailable-history.js';
 import type { IDashboardUptime } from '../interfaces/i-dashboard-uptime.js';
 import type { IRunFailureDetail } from '../interfaces/i-run-failure-detail.js';
+import type { IRunHistoryCheckFacts } from '../interfaces/i-run-history-check-facts.js';
 import type { IRunHistoryCheckSummary } from '../interfaces/i-run-history-check-summary.js';
 import type { IRunHistoryDay } from '../interfaces/i-run-history-day.js';
 import type { IRunHistoryResult } from '../interfaces/i-run-history-result.js';
@@ -192,13 +193,14 @@ export class DashboardModelService {
   ): IDashboardCheck {
     const summaries = sources.map(({ summary }) => ({
       location: summary.location,
+      updatedAt: summary.updatedAt,
       check: summary.checks.find((candidate) => candidate.name === name) ?? null,
     }));
     const locations = summaries.map(({ location, check }) =>
       this.buildLocation(location, check, referenceDay),
     );
-    const present = summaries.flatMap(({ location, check }): IDashboardPresentCheck[] =>
-      check === null ? [] : [{ location, check }],
+    const present = summaries.flatMap(({ location, updatedAt, check }): IDashboardPresentCheck[] =>
+      check === null ? [] : [{ location, updatedAt, check }],
     );
     const lastFailures = present.flatMap(({ location, check }): IDashboardLastFailure[] =>
       check.lastFailure === null ? [] : [{ ...check.lastFailure, location }],
@@ -206,6 +208,7 @@ export class DashboardModelService {
     const allDays = present.map(({ check }) => check.days);
     return {
       name,
+      facts: this.pickNewestFacts(present),
       isFailing: locations.some(({ status }) => status === MonitorCheckStatus.failed),
       locations,
       uptime: this.measureUptime(allDays, referenceDay),
@@ -214,6 +217,22 @@ export class DashboardModelService {
       openClaim: present.find(({ check }) => check.openClaim !== null)?.check.openClaim ?? null,
       failures,
       alertRuns: this.groupAlertRuns(present),
+    };
+  }
+
+  /** The facts of the check in the newest summary (a tie keeps the dashboard's location order); none when absent. */
+  private pickNewestFacts(present: readonly IDashboardPresentCheck[]): IRunHistoryCheckFacts {
+    const newest = present.reduce<IDashboardPresentCheck | null>(
+      (best, candidate) =>
+        best === null || candidate.updatedAt > best.updatedAt ? candidate : best,
+      null,
+    );
+    const { file, description, schedule, alerts } = newest?.check ?? {};
+    return {
+      ...(file === undefined ? {} : { file }),
+      ...(description === undefined ? {} : { description }),
+      ...(schedule === undefined ? {} : { schedule }),
+      ...(alerts === undefined ? {} : { alerts }),
     };
   }
 
