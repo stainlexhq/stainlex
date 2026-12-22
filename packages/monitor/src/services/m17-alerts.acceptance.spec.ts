@@ -257,9 +257,14 @@ describe('M17 alert channels end to end (F48, task 1223)', () => {
       },
     );
     expect(readState(directory).checks[0]).not.toHaveProperty('openIncidents');
+    const deliveryErrors = first.diagnostics.filter(({ code }) => code.startsWith('Monitor/Alert'));
+    expect(deliveryErrors.map(({ code }) => code)).toEqual(['Monitor/AlertDeliveryFailed']);
+    expect(deliveryErrors[0]?.message).toContain('oncall');
+    expect(JSON.stringify(first)).not.toContain(routingKey);
 
     const second = await runOnce(directory, fixture, mailbox);
     expect(summariseRunOnce(second).deliveriesFailed).toBe(0);
+    expect(second.diagnostics.some(({ code }) => code.startsWith('Monitor/Alert'))).toBe(false);
     expect(
       second.deliveries?.find(({ kind }) => kind === AlertChannelKind.pagerduty),
     ).toMatchObject({
