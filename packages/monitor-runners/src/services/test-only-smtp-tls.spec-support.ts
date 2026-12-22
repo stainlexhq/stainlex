@@ -1,0 +1,58 @@
+/**
+ * TEST ONLY. A self-signed certificate and its private key for the loopback SMTP relay of the mail specs (F48, M17
+ * task 1220). The key protects nothing: it was generated for these specs, is valid for 100 years, names only
+ * `127.0.0.1` and `localhost`, and is trusted by no code outside a spec (the transport's `trustedCa` is
+ * constructor-only). Never use it anywhere else.
+ */
+export const testOnlySmtpCertificate = `-----BEGIN CERTIFICATE-----
+MIIDTzCCAjegAwIBAgIUXSwuZ/yZXoy68wc0pa6S8G31sCEwDQYJKoZIhvcNAQEL
+BQAwKDEmMCQGA1UEAwwdc3RhaW5sZXgtdGVzdC1vbmx5LXNtdHAtcmVsYXkwIBcN
+MjYxMjE5MTExMTIzWhgPMjEyNjExMjUxMTExMjNaMCgxJjAkBgNVBAMMHXN0YWlu
+bGV4LXRlc3Qtb25seS1zbXRwLXJlbGF5MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A
+MIIBCgKCAQEAwe1zYzUW1EYbMcWr5zxs57XCoC5e5PE4xSzCobU0JGYnniDCJHrt
+Zr7FvEIAjw9sFF6Z0Ixsqtb7MZQnatj/h+gt+/H/EFLNeXpLBN/89e54Q5BrC1b0
+9jEj4PVCuI8rux49eXX1zVZVcego4RV5QiQEg4i9twORr4xq2GuMofVGd/raop79
+qylUz5jYBDbwI8TALQRExr/ybJ6jIFzppJpQoo/YKN/QPsJIUJsfRRIzc5RS2Vtx
+g9x7rbHMqIEpKlOxlknhUaSCs0Ipnhff47WO2GEdkWpME7LTuPSoAkGTNosJgsHG
+vc96HIC75SfAwD/h54gwceJRzyKv+hXfOwIDAQABo28wbTAdBgNVHQ4EFgQUdpJ2
+yca2m/PviHySUpDnvPwmlj0wHwYDVR0jBBgwFoAUdpJ2yca2m/PviHySUpDnvPwm
+lj0wDwYDVR0TAQH/BAUwAwEB/zAaBgNVHREEEzARhwR/AAABgglsb2NhbGhvc3Qw
+DQYJKoZIhvcNAQELBQADggEBALWfYGLR2d6SsMu8Lp3914nGJ8KcEU9lxCgW2p2P
+kxpt8/23oE37oQSoYLZYYW5WXVDWPXyHDlGQJYEGrfLi03y1GkEUiya1GKbVOtms
+Y1iQq1htW20V3wsxftu1otEFO+gX3QxHwRPba+HV/f7kU5+APp4fMqgVSztumOct
+l1SyBXJDKAtC0Yuw4qITgyupzn4lixLYCdg4YLUuSyavNM/ln9zwM72+kjPlFJDP
+HHt+KvojQv7POC9fIXS1EnZ93zQglxoI5QF5BWvP0kkMe3e6/xhNELmKzs4a2X64
+2y0hkZvxvn/nvdab5YbdiA/CKgYZWOLwGxaoJIWPVEUJ1So=
+-----END CERTIFICATE-----
+`;
+
+/** TEST ONLY: the private key of {@link testOnlySmtpCertificate}. See there. */
+export const testOnlySmtpPrivateKey = `-----BEGIN PRIVATE KEY-----
+MIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQDB7XNjNRbURhsx
+xavnPGzntcKgLl7k8TjFLMKhtTQkZieeIMIkeu1mvsW8QgCPD2wUXpnQjGyq1vsx
+lCdq2P+H6C378f8QUs15eksE3/z17nhDkGsLVvT2MSPg9UK4jyu7Hj15dfXNVlVx
+6CjhFXlCJASDiL23A5GvjGrYa4yh9UZ3+tqinv2rKVTPmNgENvAjxMAtBETGv/Js
+nqMgXOmkmlCij9go39A+wkhQmx9FEjNzlFLZW3GD3HutscyogSkqU7GWSeFRpIKz
+QimeF9/jtY7YYR2RakwTstO49KgCQZM2iwmCwca9z3ocgLvlJ8DAP+HniDBx4lHP
+Iq/6Fd87AgMBAAECggEAJ9pASDb0xhLSK9xPg2mrh8KWiIx++9WGsR6NsOWoHYLQ
+yXI5830/pEm4IQP/UWb98wGt4mm5OzKK1Jl5sD9/49IXARuuKxCZIUm8ePf+6Btl
+o5zeIqpwFNfsY6KDX6IsfnusbnWLWfNQA+SN4hOjo6/7LXzAYAffvI/CtU8Ey5Nc
+aXDWx4u4cal7zXqHMaUFwkpO/EfpkSQL8cjJCCBYDjKIbWUVfnUbWexb9oSZuCfQ
+hNxvyPkHWIQXEEJ9vVwIZkXaAyGSQVO8gb6cn9K8eMFSvKVySm7BOkZrbF+Zq49O
+hURR1KfteqqubE5aLxOnvSKtr0Re7v4ZDlSP7szBAQKBgQDuhkTYnuHvLXR8MP3n
+67Z5rgWN4Iw/H+vX0T+g3RbY/tUpCDpamOVAlOIDFjKa1722lFMWJ8r1pR0u7vnE
+VSxkrmb1oGynkA75aik18dcUrCq8jqearQJWw7etBlWHYhWIuo8SmjhBpH4rg4EC
+TQRMfyuC3Frkeje2yOhdBQZeYQKBgQDQIrpWZyQUjB2qo86gfKHGr9WGka3RUlOD
+WCUYS3WBbksmPFRfAZjm0JT2evLkIxf0E9nSOM9bORWHNP7HxvE1RZhVTGWGV2fO
+XtwBT/ZaUanGsZS7YudRhQ7jIM+FYlbiLSk4gWd+NOoI5T6OYYMzdblOqOeIk72c
+10kIAHPLGwKBgCOq4FCkMZTabzjC+rTbgoXfh+UXVuF5nILBP4qGhQwdzzI7kL5L
+bryhhsp/X0HYUP4kX+hIOwlQj3SdN6wsMF891ReVzamg2Rxiy5bNeyQUOq/HhTiT
+9m2TBrxQ3ilIeX/gpdRaS19FgbhwCbKWYbYurgr7eHwB6qLimByQy8sBAoGBAJxl
+C/lyxRS/eGdJcTD8lZ8zbtIQUzjPkLtIF4+a2+/mzYcsnAVLsPX3U4emOS8eA5i+
+9dTWJVGZokiXlL7PCV6LLf0iS8NXmEPk2ZIO4MFbTaRkuarYlZKW1enrNKQ4kaqg
+XrH74qVd42HNyGS6dxjK4/RsTJY+1aKtzk258UhzAoGBAKoqwXaQ70g4ddXhT5Lx
+yv1AKkDBt9NftPDlioGoOxgr/btgw/riwe/TOnazJdQ73Fc81NdsefE9/j+jco+1
+mSKh74W6FEYzLAbiF1++nhjapv/Zv1fz3efK3Kn4HQovcWh1u7m0dPY+WOcsKYlC
+0NKzEar5njdD5qFpekci4KW3
+-----END PRIVATE KEY-----
+`;

@@ -22,6 +22,7 @@ import {
   GcsMonitorStateStore,
   GcsRunReportStore,
   JsonApiGcsObjectClient,
+  NodemailerMailTransport,
   RoutingMonitorStateStore,
   RoutingRunReportStore,
 } from '@stainlex/monitor-runners';
@@ -33,7 +34,6 @@ import type { IPipelineParts } from './interfaces/i-pipeline-parts.js';
 import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
 import type { BuildService } from './services/build.service.js';
 import { EnvService } from './services/env.service.js';
-import { NodemailerMailTransport } from './services/nodemailer.mail-transport.js';
 import { ToolchainService } from './services/toolchain.service.js';
 
 /**
@@ -72,7 +72,9 @@ export function createMonitorMethods(
     slackNotifier: new WebhookSlackNotifier(httpRequester),
     alertChannels: (name, config) => createAlertChannel(name, config, parts),
     createMailTransport: (smtpUrlEnvName) =>
-      new NodemailerMailTransport(smtpUrlEnvName, envService),
+      new NodemailerMailTransport(smtpUrlEnvName, (variableName) =>
+        envService.resolveSmtpUrl(variableName),
+      ),
     stateStore: new RoutingMonitorStateStore(
       new GcsMonitorStateStore(gcsClient, validatorSource),
       new JsonFileMonitorStateStore(validatorSource),

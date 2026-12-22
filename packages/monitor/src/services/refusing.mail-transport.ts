@@ -8,13 +8,14 @@ export class RefusingMailTransport implements IMailTransport {
   /**
    * Refuses a send.
    *
-   * @returns an outcome that is not delivered, with no reply code and the reason "email is not supported on this
+   * @returns an outcome that is not delivered, with no reply code, permanent and the reason "email is not supported on this
    *   runner".
    */
   send(): Promise<IMailSendOutcome> {
     return Promise.resolve({
       isDelivered: false,
       replyCode: null,
+      isPermanent: true,
       reason: 'email is not supported on this runner',
     });
   }

@@ -89,7 +89,13 @@ function createLambdaRunnerParts(
     monotonicClock: new GlobalMonotonicClock(),
     httpRequester: adapters.httpRequester,
     slackNotifier,
-    alertChannels: (name, config) => createAlertChannel(name, config, { slackNotifier, httpRequester: adapters.httpRequester, clock }),
+    alertChannels: (name, config) =>
+      createAlertChannel(name, config, {
+        slackNotifier,
+        httpRequester: adapters.httpRequester,
+        clock,
+        createMailTransport: adapters.createMailTransport,
+      }),
     stateStore: new S3MonitorStateStore(adapters.s3Client, validatorSource),
     reportStore: new S3RunReportStore(adapters.s3Client),
     createRunHistoryStore: (history) =>

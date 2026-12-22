@@ -8,6 +8,7 @@ describe('RefusingMailTransport', () => {
     expect(outcome).toEqual({
       isDelivered: false,
       replyCode: null,
+      isPermanent: true,
       reason: 'email is not supported on this runner',
     });
   });

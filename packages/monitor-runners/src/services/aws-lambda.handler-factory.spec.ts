@@ -7,6 +7,7 @@ import {
   denoRegistryRecordName,
   lambdaLayerPaths,
   MonitorBundleTarget,
+  RefusingMailTransport,
   type IHttpRequester,
   type IMonitorDataModule,
   type IMonitorHttpRequest,
@@ -85,7 +86,17 @@ function fakeAdapters(status = 200): ISpecLambdaAdapters {
       });
     },
   };
-  return { adapters: { s3Client, httpRequester, processRunner }, s3Client, sent, processRequests };
+  return {
+    adapters: {
+      s3Client,
+      httpRequester,
+      processRunner,
+      createMailTransport: () => new RefusingMailTransport(),
+    },
+    s3Client,
+    sent,
+    processRequests,
+  };
 }
 
 const baseVariables = { [runnerEnvironmentVariables.bucket]: bucket };
