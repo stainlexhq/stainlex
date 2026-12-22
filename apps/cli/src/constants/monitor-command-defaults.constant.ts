@@ -25,3 +25,7 @@ export const monitorDefaultTokenVariable = 'RUNSCOPE_ACCESS_TOKEN';
 /** The help of `--location` on `monitor run`, `daemon` and `serve` (F48 M17, design 2 §7.3). */
 export const monitorLocationHelp =
   'where this run reports it ran, 1 to 32 lower-case letters, digits or hyphens (default: STAINLEX_MONITOR_LOCATION, else default)';
+
+/** The help of `--history` on `monitor run`, `daemon` and `serve` (F48 M17, appendix §C.1). */
+export const monitorHistoryHelp =
+  'where the run history is kept: a directory, s3://bucket[/prefix] or gs://bucket[/prefix] (default: STAINLEX_MONITOR_HISTORY, else none)';

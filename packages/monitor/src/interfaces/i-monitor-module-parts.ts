@@ -53,8 +53,8 @@ export interface IMonitorModuleParts {
   reportStore: IRunReportStore;
   /**
    * Builds the run history store of one `--history` value (M17 design §4.4, appendix §C.1). Core binds
-   * `FileRunHistoryStore` over a directory; the object stores are routed by URL scheme in task 1213. Called only when
-   * `--history` is given: without it nothing is written or read.
+   * `RoutingRunHistoryStore` (a directory, `s3://` or `gs://`); the serverless runners bind their own store. Called only
+   * when `--history` is given: without it nothing is written or read.
    */
   createRunHistoryStore: (history: string) => IRunHistoryStore;
   /** Runs `deno cache` for `monitor setup`; production binds core's one `ChildProcessService`. */

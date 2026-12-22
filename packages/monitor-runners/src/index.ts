@@ -3,7 +3,7 @@
  *
  * Exports the runner environment port, the names of the variables the runners read, the Ajv helpers every runtime
  * entry bundles and passes to its data module's validator factory, where the prebuilt runtimes are, and the Cloud Storage
- * adapters and routing stores core binds. The runtimes themselves are built by `tools/bundle-monitor-runtimes.mjs` into `dist/runtime/`.
+ * adapters, the S3 client and the routing stores core binds, and the check of a `--history` value. The runtimes themselves are built by `tools/bundle-monitor-runtimes.mjs` into `dist/runtime/`.
  */
 export type { IRunnerEnvironment } from './ports/runner-environment.port.js';
 export { runnerEnvironmentVariables } from './constants/runner-environment.constant.js';
@@ -17,3 +17,7 @@ export { JsonApiGcsObjectClient } from './services/json-api.gcs-object-client.js
 export { NodemailerMailTransport } from './services/nodemailer.mail-transport.js';
 export { RoutingMonitorStateStore } from './services/routing.monitor-state-store.js';
 export { RoutingRunReportStore } from './services/routing.run-report-store.js';
+export { RoutingRunHistoryStore } from './services/routing.run-history-store.js';
+export { requireRunHistoryLocation } from './services/run-history-location.function.js';
+export { LazyAwsSdkS3ObjectClient } from './services/lazy.aws-sdk.s3-object-client.js';
+export type { IRunHistoryStoreSources } from './interfaces/i-run-history-store-sources.js';

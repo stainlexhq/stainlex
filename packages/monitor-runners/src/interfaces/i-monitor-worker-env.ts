@@ -14,6 +14,8 @@ export interface IMonitorWorkerEnv {
   readonly [runnerEnvironmentVariables.stateDatabase]?: ID1Database;
   /** The R2 bucket of the reports. */
   readonly [runnerEnvironmentVariables.reportBucket]?: IR2Bucket;
+  /** The R2 bucket of the run history (M17 appendix §C.1); left out, no history is kept. */
+  readonly [runnerEnvironmentVariables.historyBucket]?: IR2Bucket;
   /** A `[vars]` value or a secret, or another binding the deploy adds. */
   readonly [name: string]: string | ID1Database | IR2Bucket | undefined;
 }

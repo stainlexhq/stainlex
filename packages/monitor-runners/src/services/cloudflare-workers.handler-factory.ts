@@ -27,12 +27,17 @@ import { YamlSourceService } from '@stainlex/source-positions';
 import { ajvRuntimeHelpers } from '../constants/ajv-runtime-helpers.constant.js';
 import { bundledBuildSource, bundledReportsPrefix } from '../constants/bundled-runner.constant.js';
 import { runnerEnvironmentVariables } from '../constants/runner-environment.constant.js';
-import { workersStatePath } from '../constants/workers-runner.constant.js';
+import {
+  workersD1HistoryLocation,
+  workersHistoryLocation,
+  workersStatePath,
+} from '../constants/workers-runner.constant.js';
 import type { ID1Database } from '../interfaces/i-d1-database.js';
 import type { IMonitorWorkerEnv } from '../interfaces/i-monitor-worker-env.js';
-import type { IR2Bucket } from '../interfaces/i-r2-bucket.js';
+import type { IWorkersBuckets } from '../interfaces/i-workers-buckets.js';
 import type { IWorkersScheduledModule } from '../interfaces/i-workers-scheduled-module.js';
 import { D1MonitorStateStore } from './d1.monitor-state-store.js';
+import { D1RunHistoryStore } from './d1.run-history-store.js';
 import { D1RunLease } from './d1.run-lease.js';
 import { R2RunHistoryStore } from './r2.run-history-store.js';
 import { R2RunReportStore } from './r2.run-report-store.js';
@@ -60,15 +65,15 @@ function requireBinding<T>(binding: T | undefined, name: string): T {
  *
  * @param data - the bundle's data module.
  * @param database - the D1 binding, for the state and the run lease.
- * @param bucket - the R2 binding, for the reports.
+ * @param buckets - the R2 bindings: the reports', and the history's or `undefined` when it is not bound.
  * @param httpRequester - makes every check step's request and the Slack posts.
- * @returns the parts: the D1 state store and lease, the R2 report store, the pre-compiled validators only, and the
- *   refusing script sandbox, as a Workers bundle never holds a script.
+ * @returns the parts: the D1 state store and lease, the R2 report store, the R2 or D1 history store, the pre-compiled
+ *   validators only, and the refusing script sandbox, as a Workers bundle never holds a script.
  */
 function createWorkersRunnerParts(
   data: IMonitorDataModule,
   database: ID1Database,
-  bucket: IR2Bucket,
+  buckets: IWorkersBuckets,
   httpRequester: IHttpRequester,
 ): IMonitorRunnerParts {
   const clock = new GlobalClock();
@@ -91,9 +96,11 @@ function createWorkersRunnerParts(
         createMailTransport,
       }),
     stateStore: new D1MonitorStateStore(database, validatorSource, clock),
-    reportStore: new R2RunReportStore(bucket),
-    // Never called until task 1213 binds the history bucket: this runner's request keeps no history yet.
-    createRunHistoryStore: (history) => new R2RunHistoryStore(bucket, history),
+    reportStore: new R2RunReportStore(buckets.reportBucket),
+    createRunHistoryStore: () =>
+      buckets.historyBucket === undefined
+        ? new D1RunHistoryStore(database)
+        : new R2RunHistoryStore(buckets.historyBucket, ''),
     scriptSandbox: new RefusingScriptSandbox(),
     fileSource: new InMemoryMonitorFileSource(data.files),
     timer: new GlobalTimer(),
@@ -126,6 +133,42 @@ function readReportDirectory(variables: Readonly<Record<string, string>>): strin
 }
 
 /**
+ * Reads where a Workers run keeps its history (F48 M17, appendix §C.1 and §C.2): the R2 binding
+ * `STAINLEX_MONITOR_HISTORY_BUCKET` when it is bound, else the D1 binding when `STAINLEX_MONITOR_HISTORY` is
+ * `d1://STAINLEX_MONITOR_DB`, else none.
+ *
+ * @param buckets - the R2 bindings.
+ * @param variables - the Worker's string variables.
+ * @returns the history value the run's `createRunHistoryStore` takes; `null` keeps no history.
+ * @throws Error naming the variables, never a value, when both are set, or when the variable is any other value.
+ */
+function readWorkersHistory(
+  buckets: IWorkersBuckets,
+  variables: Readonly<Record<string, string>>,
+): string | null {
+  const { history: historyVariable, historyBucket } = runnerEnvironmentVariables;
+  const history = variables[historyVariable] ?? '';
+  const isBucketBound = buckets.historyBucket !== undefined;
+  if (isBucketBound && history !== '') {
+    throw new Error(
+      `${historyBucket} and ${historyVariable} are both set: keep the history in one`,
+    );
+  }
+  if (isBucketBound) {
+    return workersHistoryLocation;
+  }
+  if (history === '') {
+    return null;
+  }
+  if (history !== workersD1HistoryLocation) {
+    throw new Error(
+      `${historyVariable} is not ${workersD1HistoryLocation}: on Workers bind ${historyBucket} for R2 instead`,
+    );
+  }
+  return history;
+}
+
+/**
  * Runs the bundle's due checks once over one invocation's `env`.
  *
  * @param data - the bundle's data module.
@@ -133,16 +176,20 @@ function readReportDirectory(variables: Readonly<Record<string, string>>): strin
  * @param httpRequester - makes every request.
  * @returns the run's totals.
  * @throws Error naming the binding or variable, never a value, when the D1 or R2 binding is missing or
- *   `STAINLEX_MONITOR_REPORT_BUCKET_NAME` is not a bucket name; nothing has run then.
+ *   `STAINLEX_MONITOR_REPORT_BUCKET_NAME` is not a bucket name, or the history is set twice or to another value;
+ *   nothing has run then.
  */
 async function runScheduled(
   data: IMonitorDataModule,
   env: IMonitorWorkerEnv,
   httpRequester: IHttpRequester,
 ): Promise<IRunOnceSummary> {
-  const { stateDatabase, reportBucket } = runnerEnvironmentVariables;
+  const { stateDatabase, reportBucket, historyBucket } = runnerEnvironmentVariables;
   const database = requireBinding(env[stateDatabase], stateDatabase);
-  const bucket = requireBinding(env[reportBucket], reportBucket);
+  const buckets: IWorkersBuckets = {
+    reportBucket: requireBinding(env[reportBucket], reportBucket),
+    historyBucket: env[historyBucket],
+  };
   const variables = new WorkerBindingRunnerEnvironment(env).read();
   const report = await runMonitorOnce(
     {
@@ -152,12 +199,12 @@ async function runScheduled(
       environment: variables,
       environmentName: readEnvironmentName(variables),
       location: readMonitorLocation(variables),
-      history: null,
+      history: readWorkersHistory(buckets, variables),
       runnerLabel: runnerLabels.cloudflareWorkers,
       label: null,
       buildSource: bundledBuildSource,
     },
-    createWorkersRunnerParts(data, database, bucket, httpRequester),
+    createWorkersRunnerParts(data, database, buckets, httpRequester),
     new AbortController().signal,
   );
   return summariseRunOnce(report);

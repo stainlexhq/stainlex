@@ -71,6 +71,10 @@ Resources:
           STAINLEX_TOOLCHAIN_DENO: /opt/bin/deno
           # Optional: run every check against one named environment, as `--env` does on the command line.
           # STAINLEX_MONITOR_ENVIRONMENT: production
+          # Optional: keep the run history (a record per run, a summary per location) under `history/` in this
+          # bucket, as `--history` does on the command line. The role below already reaches it. Unset, none is kept.
+          # STAINLEX_MONITOR_HISTORY:
+          #   Fn::Sub: s3://${MonitorBucket}/
           # __ENVIRONMENT_NAMES_BEGIN__
           __ENVIRONMENT_NAME__:
             Ref: __ENVIRONMENT_PARAMETER_ID__
@@ -142,6 +146,24 @@ Resources:
                 Resource:
                   - Fn::GetAtt: [MonitorBucket, Arn]
                   - Fn::Sub: ${MonitorBucket.Arn}/*
+              # Optional: to keep the run history in a bucket of its own, such as one several locations share, set
+              # STAINLEX_MONITOR_HISTORY to s3://<that bucket>/<prefix> and uncomment this statement with its name.
+              # The history reads, writes (conditionally: S3-COND), lists and deletes under its prefix, nothing more:
+              # replace REPLACE-WITH-THE-PREFIX with the <prefix> of that path (no slashes) in both statements.
+              # - Effect: Allow
+              #   Action:
+              #     - s3:GetObject
+              #     - s3:PutObject
+              #     - s3:DeleteObject
+              #   Resource:
+              #     - Fn::Sub: arn:${AWS::Partition}:s3:::REPLACE-WITH-THE-HISTORY-BUCKET/REPLACE-WITH-THE-PREFIX/*
+              # - Effect: Allow
+              #   Action: s3:ListBucket
+              #   Resource:
+              #     - Fn::Sub: arn:${AWS::Partition}:s3:::REPLACE-WITH-THE-HISTORY-BUCKET
+              #   Condition:
+              #     StringLike:
+              #       s3:prefix: REPLACE-WITH-THE-PREFIX/*
 
   # The scheduler's role may only invoke this function.
   MonitorScheduleRole:

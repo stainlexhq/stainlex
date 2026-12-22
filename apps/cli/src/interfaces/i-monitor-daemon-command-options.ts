@@ -10,6 +10,8 @@ export interface IMonitorDaemonCommandOptions {
   environment?: string;
   /** `--location <id>`: where the run reports it ran; absent for `STAINLEX_MONITOR_LOCATION`, else `default`. */
   location?: string;
+  /** `--history <dir|s3://…|gs://…>`: where the run history is kept; absent for `STAINLEX_MONITOR_HISTORY`, else none. */
+  history?: string;
   /** `--label <text>`: the label the report and the Slack header carry; absent for the default. */
   label?: string;
 }

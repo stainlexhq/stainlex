@@ -46,6 +46,10 @@ stainlex monitor run [names...] [flags]
 
   where this run reports it ran, 1 to 32 lower-case letters, digits or hyphens (default: STAINLEX_MONITOR_LOCATION, else default)
 
+- `--history <dir|s3://bucket/prefix|gs://bucket/prefix>`
+
+  where the run history is kept: a directory, s3://bucket[/prefix] or gs://bucket[/prefix] (default: STAINLEX_MONITOR_HISTORY, else none)
+
 - `--runner-interval <duration>`
 
   the CI runner's interval, a whole number and one of s, m, h or d, such as 15m

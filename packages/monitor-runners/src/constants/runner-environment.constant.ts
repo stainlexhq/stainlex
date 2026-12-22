@@ -25,4 +25,12 @@ export const runnerEnvironmentVariables = {
   location: 'STAINLEX_MONITOR_LOCATION',
   /** Every runner: the named environment all checks run against; unset for each check's own. */
   environment: 'STAINLEX_MONITOR_ENVIRONMENT',
+  /**
+   * Every runner: where the run history is kept, as `--history` is on the CLI (M17 appendix §C.1): an
+   * `s3://<bucket>/<prefix>` path on Lambda, a `gs://<bucket>/<prefix>` path on Cloud Run, `d1://STAINLEX_MONITOR_DB`
+   * on Workers for the D1 binding; unset, no history is kept.
+   */
+  history: 'STAINLEX_MONITOR_HISTORY',
+  /** Workers: the R2 binding that holds the run history (M17 appendix §C.1), instead of `STAINLEX_MONITOR_HISTORY`. */
+  historyBucket: 'STAINLEX_MONITOR_HISTORY_BUCKET',
 } as const;

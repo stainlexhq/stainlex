@@ -31,6 +31,16 @@ export interface IMonitorCommandInputs {
   resolveLocation(flag: string | undefined): string;
 
   /**
+   * Resolves where a run keeps its history, and refuses a value of no form `--history` takes.
+   *
+   * @param flag - the `--history` value; `undefined` when the flag is not given.
+   * @returns the flag, else `STAINLEX_MONITOR_HISTORY`, else `null`: no history is written or read.
+   * @throws MonitorHistoryInvalidException, a usage error (exit `2`), when it is not a directory, an
+   *   `s3://<bucket>/<prefix>` path or a `gs://<bucket>/<prefix>` path.
+   */
+  resolveHistory(flag: string | undefined): string | null;
+
+  /**
    * Resolves the repository root that Slack's Edit check links are relative to.
    *
    * @returns `GITHUB_WORKSPACE`, else `CI_PROJECT_DIR`, else the start directory, resolved against the start directory.

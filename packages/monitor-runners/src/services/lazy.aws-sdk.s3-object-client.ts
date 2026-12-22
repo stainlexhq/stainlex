@@ -1,0 +1,64 @@
+import type { IObjectRead } from '../interfaces/i-object-read.js';
+import type { IS3ObjectClient } from '../interfaces/i-s3-object-client.js';
+import type { IS3PutOptions } from '../interfaces/i-s3-put-options.js';
+
+/**
+ * The S3 object client that loads `@aws-sdk/client-s3` on its first call (F48 M17, R39), so the CLI parses the SDK
+ * only when a run uses an `s3://` history, never for `generate` or a file-only run.
+ *
+ * @remarks
+ * The SDK client is built with the credentials and region of the environment, as the Lambda entry builds its own.
+ * When the import fails, the first call rejects and so does every later one, which the history service reads as an
+ * unwritable history and fails open.
+ */
+export class LazyAwsSdkS3ObjectClient implements IS3ObjectClient {
+  private loaded: Promise<IS3ObjectClient> | null = null;
+
+  /** @inheritdoc */
+  async getObject(bucket: string, key: string): Promise<string | null> {
+    return (await this.load()).getObject(bucket, key);
+  }
+
+  /** @inheritdoc */
+  async putObject(bucket: string, key: string, body: string, contentType: string): Promise<void> {
+    await (await this.load()).putObject(bucket, key, body, contentType);
+  }
+
+  /** @inheritdoc */
+  async readObject(bucket: string, key: string): Promise<IObjectRead | null> {
+    return (await this.load()).readObject(bucket, key);
+  }
+
+  /** @inheritdoc */
+  async putObjectIf(
+    bucket: string,
+    key: string,
+    body: string,
+    options: IS3PutOptions,
+  ): Promise<boolean> {
+    return (await this.load()).putObjectIf(bucket, key, body, options);
+  }
+
+  /** @inheritdoc */
+  async listKeys(bucket: string, prefix: string): Promise<string[]> {
+    return (await this.load()).listKeys(bucket, prefix);
+  }
+
+  /** @inheritdoc */
+  async deleteObject(bucket: string, key: string): Promise<void> {
+    await (await this.load()).deleteObject(bucket, key);
+  }
+
+  /**
+   * Imports the SDK and builds the client, once.
+   *
+   * @returns the SDK-backed client; the same promise on every call.
+   */
+  private load(): Promise<IS3ObjectClient> {
+    this.loaded ??= Promise.all([
+      import('@aws-sdk/client-s3'),
+      import('./aws-sdk.s3-object-client.js'),
+    ]).then(([sdk, adapter]) => new adapter.AwsSdkS3ObjectClient(new sdk.S3Client({})));
+    return this.loaded;
+  }
+}

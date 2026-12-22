@@ -39,7 +39,7 @@ import { readLambdaRunnerConfig } from './lambda-runner-config.function.js';
 import { S3MonitorStateStore } from './s3.monitor-state-store.js';
 import { S3RunHistoryStore } from './s3.run-history-store.js';
 import { S3RunReportStore } from './s3.run-report-store.js';
-import { parseS3Location } from './s3-location.function.js';
+import { parseS3HistoryLocation } from './run-history-location.function.js';
 
 /**
  * Builds the script sandbox: Deno from the layer when the bundle has scripts, else the refusing sandbox.
@@ -71,7 +71,7 @@ function createScriptSandbox(
  * @param data - the bundle's data module.
  * @param config - the checked configuration.
  * @param adapters - the S3, HTTP and process clients.
- * @returns the parts, with `NoRunLease`: on Lambda the guards are reserved concurrency 1, no retries and the due selection.
+ * @returns the parts, with the history kept in S3 and `NoRunLease`: on Lambda the guards are reserved concurrency 1, no retries and the due selection.
  */
 function createLambdaRunnerParts(
   data: IMonitorDataModule,
@@ -99,7 +99,7 @@ function createLambdaRunnerParts(
     stateStore: new S3MonitorStateStore(adapters.s3Client, validatorSource),
     reportStore: new S3RunReportStore(adapters.s3Client),
     createRunHistoryStore: (history) =>
-      new S3RunHistoryStore(adapters.s3Client, parseS3Location(history)),
+      new S3RunHistoryStore(adapters.s3Client, parseS3HistoryLocation(history)),
     scriptSandbox: createScriptSandbox(config, adapters),
     fileSource: new InMemoryMonitorFileSource(data.files),
     timer: new GlobalTimer(),
@@ -140,7 +140,7 @@ export function createLambdaHandler(
     environment: variables,
     environmentName: config.environmentName,
     location: readMonitorLocation(variables),
-    history: null,
+    history: config.history,
     runnerLabel: runnerLabels.awsLambda,
     label: null,
     buildSource: bundledBuildSource,

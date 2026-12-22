@@ -6,6 +6,7 @@ import type { EnvService } from '@stainlex/core';
 import {
   monitorDefaultCheckDirectory,
   monitorDefaultStatePath,
+  monitorHistoryHelp,
   monitorLocationHelp,
 } from '../constants/monitor-command-defaults.constant.js';
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
@@ -33,7 +34,7 @@ export class MonitorServeCommandService {
   ) {}
 
   /**
-   * Adds `serve` with `--dir`, `--state`, `--report-prefix`, `--port`, `--label` and `--location`: answers `POST /run` by running
+   * Adds `serve` with `--dir`, `--state`, `--report-prefix`, `--port`, `--label`, `--location` and `--history`: answers `POST /run` by running
    * the due checks once, until the first SIGINT or SIGTERM.
    *
    * @param monitor - the `monitor` command.
@@ -61,6 +62,7 @@ export class MonitorServeCommandService {
       )
       .option('--label <text>', 'the label the report and the Slack header carry')
       .option('--location <id>', monitorLocationHelp)
+      .option('--history <dir|s3://bucket/prefix|gs://bucket/prefix>', monitorHistoryHelp)
       .action(async (options: IMonitorServeCommandOptions, command: Command) => {
         const globals = command.optsWithGlobals<ICliOptions>();
         await new MonitorServeService(
@@ -73,7 +75,7 @@ export class MonitorServeCommandService {
             runnerLabel: runnerLabels.gcpCloudRun,
             environmentName: this.envService.resolveMonitorEnvironmentName(),
             location: inputs.resolveLocation(options.location),
-            history: null,
+            history: inputs.resolveHistory(options.history),
             label: options.label ?? null,
             buildSource: inputs.toBuildSource(globals),
           },
