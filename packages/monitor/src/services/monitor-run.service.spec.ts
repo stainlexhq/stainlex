@@ -248,6 +248,7 @@ async function runMonitor(
     {
       clock,
       httpRequester: sender,
+      timer,
       random: new GlobalRandom(),
       stateStore:
         overrides.stateStore ?? new JsonFileMonitorStateStore(new AjvCompilingValidatorSource()),

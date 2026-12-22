@@ -23,6 +23,16 @@ export interface IAlertClaimStore {
   latestClaim(check: string): Promise<IAlertClaim | null>;
 
   /**
+   * Reads a check's newest claims, for the dashboard (design 2 §7.5: which location sent each change, and when).
+   *
+   * @param check - the check's name.
+   * @param kept - how many of the newest to read.
+   * @returns up to `kept` claims, newest first; a claim that cannot be read or parsed is left out, and none when they
+   *   cannot be listed. Never rejects.
+   */
+  readClaims(check: string, kept: number): Promise<IAlertClaim[]>;
+
+  /**
    * Writes a claim, create-only: it never replaces a claim of the same check and `seq`.
    *
    * @param claim - the next claim.

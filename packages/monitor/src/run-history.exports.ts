@@ -9,6 +9,7 @@ export type { IAlertClaimStore } from './ports/alert-claim-store.port.js';
 export type { IAlertClaim } from './interfaces/i-alert-claim.js';
 export { AlertClaimKind } from './enums/alert-claim-kind.enum.js';
 export { ClaimCreateOutcome } from './enums/claim-create-outcome.enum.js';
+export { alertClaimsKept } from './constants/quorum.constant.js';
 export type { IRunHistoryRecord } from './interfaces/i-run-history-record.js';
 export type { IRunHistoryCheck } from './interfaces/i-run-history-check.js';
 export type { IRunHistoryCheckFailure } from './interfaces/i-run-history-check-failure.js';
@@ -37,6 +38,7 @@ export {
 export {
   toClaimKey,
   toClaimPrefix,
+  toClaimsPrefix,
   toFailureDetailKey,
   toFailureDetailPrefix,
   toFailureLocationPrefix,

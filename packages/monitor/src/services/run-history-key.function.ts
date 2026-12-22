@@ -85,13 +85,22 @@ export function toSummaryKey(location: string): string {
 }
 
 /**
+ * The prefix every check's quorum claims sit under (appendix §C.3): a folder per check directly below it.
+ *
+ * @returns `history/claims/`.
+ */
+export function toClaimsPrefix(): string {
+  return `${historyKeyRoot}/claims/`;
+}
+
+/**
  * The prefix of a check's quorum claims (appendix §C.3).
  *
  * @param check - the check's name.
  * @returns `history/claims/<check>/`.
  */
 export function toClaimPrefix(check: string): string {
-  return `${historyKeyRoot}/claims/${check}/`;
+  return `${toClaimsPrefix()}${check}/`;
 }
 
 /**

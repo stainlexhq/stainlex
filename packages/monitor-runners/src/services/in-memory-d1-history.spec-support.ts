@@ -119,12 +119,12 @@ export class InMemoryD1HistoryDatabase implements ID1Database {
             .sort(byColumn('location')),
       ],
       [
-        d1HistoryStatements.readLatestClaim,
+        d1HistoryStatements.readClaims,
         (): object[] =>
           this.claims
             .filter((row) => row.checkName === location)
             .sort((left, right) => right.seq - left.seq)
-            .slice(0, 1),
+            .slice(0, Number(second)),
       ],
       [
         d1HistoryStatements.readFailureDetails,

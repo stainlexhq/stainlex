@@ -118,6 +118,7 @@ async function runOnce(
     {
       clock,
       httpRequester: sender,
+      timer,
       random: new GlobalRandom(),
       stateStore:
         overrides.stateStore ?? new JsonFileMonitorStateStore(new AjvCompilingValidatorSource()),
@@ -197,9 +198,9 @@ describe('M17 heartbeat (F48, task 1230)', () => {
     const unset = await runOnce(writeDirectory(fixture, null), fixture);
     expect(listPings(fixture)).toEqual(['url', 'failUrl']);
     expect(unset).not.toHaveProperty('heartbeat');
-    expect(
-      sentinels.scanTexts([JSON.stringify(failingApi), JSON.stringify(slackDown)]),
-    ).toEqual([]);
+    expect(sentinels.scanTexts([JSON.stringify(failingApi), JSON.stringify(slackDown)])).toEqual(
+      [],
+    );
   });
 
   it('pings url when a check failed but the monitor is healthy', async () => {

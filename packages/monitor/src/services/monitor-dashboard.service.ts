@@ -6,6 +6,7 @@ import { historyUnreadableCode } from '../constants/run-history.constant.js';
 import type { IDashboardPage } from '../interfaces/i-dashboard-page.js';
 import type { IMonitorDashboardRequest } from '../interfaces/i-monitor-dashboard-request.js';
 import type { IMonitorWriteOutcome } from '../interfaces/i-monitor-write-outcome.js';
+import type { IAlertClaimStore } from '../ports/alert-claim-store.port.js';
 import type { IRunHistoryStore } from '../ports/run-history-store.port.js';
 import type { IRunReportStore } from '../ports/run-report-store.port.js';
 import { CheckFileDiagnosticService } from './check-file-diagnostic.service.js';
@@ -41,7 +42,9 @@ export class MonitorDashboardService {
    * @param pages - renders the model's pages.
    */
   constructor(
-    private readonly createRunHistoryStore: (history: string) => IRunHistoryStore,
+    private readonly createRunHistoryStore: (
+      history: string,
+    ) => IRunHistoryStore & IAlertClaimStore,
     private readonly reportStore: IRunReportStore,
     private readonly models: DashboardModelService = new DashboardModelService(),
     private readonly pages: HtmlDashboardService = new HtmlDashboardService(),

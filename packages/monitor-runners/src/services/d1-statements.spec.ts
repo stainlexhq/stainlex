@@ -115,7 +115,7 @@ describe('the D1 schema template', () => {
     expect(d1HistoryStatements.insertClaim).toContain(
       'INSERT OR IGNORE INTO _stainlex_monitor_claim (checkName, seq, document)',
     );
-    expect(d1HistoryStatements.readLatestClaim).toContain('ORDER BY seq DESC LIMIT 1');
+    expect(d1HistoryStatements.readClaims).toContain('ORDER BY seq DESC LIMIT ?2');
     expect(schema).toMatch(/PRIMARY KEY \(checkName, seq\)/u);
   });
 });

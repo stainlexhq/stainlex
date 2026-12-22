@@ -189,8 +189,8 @@ export class D1RunHistoryStore implements IRunHistoryStore, IAlertClaimStore {
   /** {@inheritDoc IAlertClaimStore.latestClaim} */
   async latestClaim(check: string): Promise<IAlertClaim | null> {
     const rows = await this.database
-      .prepare(d1HistoryStatements.readLatestClaim)
-      .bind(check)
+      .prepare(d1HistoryStatements.readClaims)
+      .bind(check, 1)
       .all<ID1DocumentRow>();
     const [row] = rows.results;
     if (row === undefined) {
@@ -201,6 +201,21 @@ export class D1RunHistoryStore implements IRunHistoryStore, IAlertClaimStore {
       throw new Error(`the newest claim of ${check} is not a readable claim`);
     }
     return claim;
+  }
+
+  /** {@inheritDoc IAlertClaimStore.readClaims} */
+  async readClaims(check: string, kept: number): Promise<IAlertClaim[]> {
+    try {
+      const rows = await this.database
+        .prepare(d1HistoryStatements.readClaims)
+        .bind(check, kept)
+        .all<ID1DocumentRow>();
+      return rows.results
+        .map((row) => parseAlertClaimText(row.document, check))
+        .filter((claim): claim is IAlertClaim => claim !== null);
+    } catch {
+      return [];
+    }
   }
 
   /** {@inheritDoc IAlertClaimStore.createClaim} */

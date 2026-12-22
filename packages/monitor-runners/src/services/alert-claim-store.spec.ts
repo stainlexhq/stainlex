@@ -3,11 +3,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import {
+  alertClaimsKept,
   AlertClaimKind,
   ClaimCreateOutcome,
   toRunHistoryText,
   type IAlertClaim,
   type IAlertClaimStore,
+  type IRunHistoryStore,
 } from '@stainlex/monitor';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -45,14 +47,14 @@ function claimOf(seq: number, location: string): IAlertClaim {
 }
 
 /** The S3 store, create-only by `If-None-Match: *` (S3-COND). */
-function s3Store(): Promise<IAlertClaimStore> {
+function s3Store(): Promise<IRunHistoryStore & IAlertClaimStore> {
   return Promise.resolve(
     new S3RunHistoryStore(new InMemoryS3ObjectClient(), { bucket: 'hist', key: 'monitor' }),
   );
 }
 
 /** The Cloud Storage store, create-only by `ifGenerationMatch=0`, on a loopback fake. */
-async function gcsStore(): Promise<IAlertClaimStore> {
+async function gcsStore(): Promise<IRunHistoryStore & IAlertClaimStore> {
   const server = new FakeGcsServer();
   const origin = await server.start();
   cleanups.push(() => server.stop());
@@ -60,12 +62,12 @@ async function gcsStore(): Promise<IAlertClaimStore> {
 }
 
 /** The D1 store, create-only by the `(checkName, seq)` primary key, in memory. */
-function d1Store(): Promise<IAlertClaimStore> {
+function d1Store(): Promise<IRunHistoryStore & IAlertClaimStore> {
   return Promise.resolve(new D1RunHistoryStore(new InMemoryD1HistoryDatabase()));
 }
 
 /** The CLI's file store, through the routing store core binds. */
-function routedFileStore(): Promise<IAlertClaimStore> {
+function routedFileStore(): Promise<IRunHistoryStore & IAlertClaimStore> {
   const directory = mkdtempSync(join(tmpdir(), 'monitor-claims-'));
   cleanups.push(() => Promise.resolve(rmSync(directory, { recursive: true, force: true })));
   return Promise.resolve(
@@ -77,11 +79,26 @@ function routedFileStore(): Promise<IAlertClaimStore> {
 }
 
 describe.each([
-  ['S3', s3Store],
-  ['Cloud Storage', gcsStore],
-  ['D1', d1Store],
-  ['file (routed)', routedFileStore],
-])('%s quorum claims (F48 M17, task 1251)', (_name, build) => {
+  ['S3', s3Store, alertClaimsKept],
+  ['Cloud Storage', gcsStore, alertClaimsKept],
+  ['D1', d1Store, alertClaimsKept + 2],
+  ['file (routed)', routedFileStore, alertClaimsKept],
+])('%s quorum claims (F48 M17, task 1251)', (_name, build, keptAfterPrune) => {
+  it('reads the newest claims newest first, and retention keeps the newest alertClaimsKept (D1 keeps every row)', async () => {
+    const store = await build();
+    for (let seq = 1; seq <= alertClaimsKept + 2; seq += 1) {
+      await store.createClaim(claimOf(seq, 'eu-west'));
+    }
+
+    expect((await store.readClaims('cards', 3)).map(({ seq }) => seq)).toEqual([12, 11, 10]);
+    await store.prune('eu-west', '2026-01-01', 100);
+    const kept = await store.readClaims('cards', 100);
+    expect(kept).toHaveLength(keptAfterPrune);
+    expect(kept[0]?.seq).toBe(alertClaimsKept + 2);
+    expect((await store.latestClaim('cards'))?.seq).toBe(alertClaimsKept + 2);
+    expect(await store.readClaims('other', 3)).toEqual([]);
+  });
+
   it('lets one of two racing locations create the claim', async () => {
     const store = await build();
 

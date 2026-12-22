@@ -1,3 +1,4 @@
+import type { IAlertClaimStore } from '../ports/alert-claim-store.port.js';
 import type { IRunHistoryStore } from '../ports/run-history-store.port.js';
 import type { IRunHistorySummary } from './i-run-history-summary.js';
 
@@ -9,7 +10,7 @@ export interface IDashboardSummarySource {
   /** The `--history` value it was read from. */
   history: string;
   /** The store of that history. */
-  store: IRunHistoryStore;
+  store: IRunHistoryStore & IAlertClaimStore;
   /** The location's summary. */
   summary: IRunHistorySummary;
 }
