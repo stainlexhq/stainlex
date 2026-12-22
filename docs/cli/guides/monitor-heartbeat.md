@@ -9,7 +9,7 @@ group: Monitor guides
 
 A monitor that stops, because a schedule was deleted, a card expired or an account was suspended, sends nothing. Missed-run detection only fires when a run happens, so stainlex cannot report its own silence. A heartbeat closes that gap from the outside: after every run, stainlex sends one request to a URL you chose, and a service you chose alerts you when the requests stop.
 
-stainlex ships no heartbeat service and has no default URL. The URL is yours, set in `monitors/config.yml` as an environment reference, and every request goes there and nowhere else.
+The heartbeat has no default URL, and stainlex ships no heartbeat service. The URL is yours, set in `monitors/config.yml` as an environment reference, and every request goes there and nowhere else.
 
 ## Pair it with a service
 
