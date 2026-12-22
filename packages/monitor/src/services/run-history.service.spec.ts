@@ -423,13 +423,15 @@ describe('RunHistoryService (F48 M17, task 1210)', () => {
   it('keeps the newest 100 failure details per check', async () => {
     const store = new PruneCountingStore(historyDirectory());
     const service = new RunHistoryService();
-    for (let minute = 0; minute < 105; minute += 1) {
+    const seeds = Array.from({ length: 105 }, (_, minute) => {
       const startedAt = new Date(Date.UTC(2026, 11, 10, 0, minute)).toISOString();
-      const seed = source(report(startedAt, [failedCheck]), `seed${minute}`);
-      for (const detail of service.mapToFailureDetails(seed, redactionSet)) {
-        await store.writeFailureDetail(detail);
-      }
-    }
+      return source(report(startedAt, [failedCheck]), `seed${minute}`);
+    });
+    await Promise.all(
+      seeds
+        .flatMap((seed) => service.mapToFailureDetails(seed, redactionSet))
+        .map((detail) => store.writeFailureDetail(detail)),
+    );
     const runSource = source(report('2026-12-18T10:00:00.000Z', [failedCheck]), 'r1');
     await service.record(runSource, scope(store));
     const kept = await store.readFailureDetails('eu-west', 'cards', 1000);
