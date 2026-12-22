@@ -1,9 +1,6 @@
 import type { IMailMessage, IMailSendOutcome, IMailTransport } from '@stainlex/monitor';
 import { createTransport, type SMTPTransportOptions } from 'nodemailer';
 
-/** The smtp error code of a relay that offers no STARTTLS while TLS is required. */
-const missingTlsErrorCode = 'EREQUIRETLS';
-
 /** The first SMTP reply code of a final refusal: a `5xx` is never retried. */
 const firstPermanentReplyCode = 500;
 
@@ -16,8 +13,8 @@ const smtpTimeoutMs = 30_000;
  *
  * @remarks
  * One instance serves one email channel. The URL (`smtp://` or `smtps://` with credentials) is read from the
- * variable at send time and is never printed: it appears in no outcome, reason or log line. TLS is required, so a
- * relay that offers no STARTTLS is refused rather than sent to in clear.
+ * variable at send time and is never printed: it appears in no outcome, reason or log line. TLS is required (STARTTLS
+ * is always issued), so a relay that refuses it or whose certificate is not trusted gets nothing sent in clear.
  */
 export class NodemailerMailTransport implements IMailTransport {
   /**
@@ -81,7 +78,7 @@ export class NodemailerMailTransport implements IMailTransport {
    * @param failure - what `nodemailer` threw.
    * @param smtpUrl - the resolved URL, scrubbed from the reason.
    * @returns the outcome that is not delivered, with the SMTP reply code when the relay sent one; permanent for a `5xx`
-   *   reply or a relay without STARTTLS.
+   *   reply only: a failed STARTTLS or an untrusted certificate carries no reply code, so it stays retryable.
    */
   private toFailureOutcome(failure: unknown, smtpUrl: string): IMailSendOutcome {
     if (!(failure instanceof Error)) {
@@ -91,11 +88,10 @@ export class NodemailerMailTransport implements IMailTransport {
       'responseCode' in failure && typeof failure.responseCode === 'number'
         ? failure.responseCode
         : null;
-    const isMissingTls = 'code' in failure && failure.code === missingTlsErrorCode;
     return {
       isDelivered: false,
       replyCode,
-      isPermanent: isMissingTls || (replyCode ?? 0) >= firstPermanentReplyCode,
+      isPermanent: (replyCode ?? 0) >= firstPermanentReplyCode,
       reason: this.redactCredentials(failure.message, smtpUrl),
     };
   }

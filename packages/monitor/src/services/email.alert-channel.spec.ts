@@ -218,6 +218,21 @@ describe('EmailAlertChannel (F48, task 1220)', () => {
     expect(outcome.reason).toContain('{{env.SMTP_URL}}');
   });
 
+  it('keeps the top line text and drops only its links from the subject', async () => {
+    const transport = new RecordingMailTransport(delivered);
+    const scope = scopeOf([failedCheck('orders')]);
+    scope.links.viewRunUrl = null;
+    scope.links.reportPath = '/tmp/run-42.html';
+    scope.links.editCheckBaseUrl = 'https://github.example.test/acme/repo/blob/main';
+    scope.links.editCheckPaths = new Map([
+      ['monitors/orders.monitor.yml', 'monitors/orders.monitor.yml'],
+    ]);
+    await deliverRun(transport, scope);
+    expect(transport.sent[0]?.subject).toBe(
+      'Monitor run completed. Full report saved at /tmp/run-42.html.',
+    );
+  });
+
   it('keeps every planted secret out of the message text', async () => {
     const transport = new RecordingMailTransport(delivered);
     const secret = scanner.values[1] ?? '';

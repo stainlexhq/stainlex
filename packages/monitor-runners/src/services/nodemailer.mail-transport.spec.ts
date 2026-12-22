@@ -1,6 +1,6 @@
 import { createServer, type AddressInfo, type Server, type Socket } from 'node:net';
 
-import type { IMailMessage } from '@stainlex/monitor';
+import type { IMailMessage, IMailSendOutcome } from '@stainlex/monitor';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { startLoopbackSmtpRelay } from './loopback-smtp-relay.spec-support.js';
@@ -170,11 +170,15 @@ describe('NodemailerMailTransport', () => {
       readEnvironment,
       testOnlySmtpCertificate,
     );
-    const outcome = await transport.send({
-      ...message,
-      to: ['oncall@acme.test', 'lead@acme.test'],
-    });
-    await relay.close();
+    let outcome: IMailSendOutcome;
+    try {
+      outcome = await transport.send({
+        ...message,
+        to: ['oncall@acme.test', 'lead@acme.test'],
+      });
+    } finally {
+      await relay.close();
+    }
     expect(outcome).toEqual({
       isDelivered: true,
       replyCode: null,
@@ -204,14 +208,15 @@ describe('NodemailerMailTransport', () => {
       smtpUrlEnvName,
       `smtp://relay-user:${smtpPassword}@127.0.0.1:${relay.port}?tls.rejectUnauthorized=false&ignoreTLS=true`,
     );
-    const withQuery = await new NodemailerMailTransport(smtpUrlEnvName, readEnvironment).send(
-      message,
-    );
-    environment.set(smtpUrlEnvName, `smtp://relay-user:${smtpPassword}@127.0.0.1:${relay.port}`);
-    const withoutCa = await new NodemailerMailTransport(smtpUrlEnvName, readEnvironment).send(
-      message,
-    );
-    await relay.close();
+    let withQuery: IMailSendOutcome;
+    let withoutCa: IMailSendOutcome;
+    try {
+      withQuery = await new NodemailerMailTransport(smtpUrlEnvName, readEnvironment).send(message);
+      environment.set(smtpUrlEnvName, `smtp://relay-user:${smtpPassword}@127.0.0.1:${relay.port}`);
+      withoutCa = await new NodemailerMailTransport(smtpUrlEnvName, readEnvironment).send(message);
+    } finally {
+      await relay.close();
+    }
     expect(withQuery).toMatchObject({ isDelivered: false, isPermanent: true });
     expect(withoutCa.isDelivered).toBe(false);
     expect(relay.messages).toEqual([]);

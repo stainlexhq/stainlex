@@ -186,8 +186,8 @@ describe('the monitor runtime build', () => {
 
     const lambda = await readFile(join(outDirectory, 'aws-lambda', 'index.mjs'), 'utf8');
     const workers = await readFile(join(outDirectory, 'cloudflare-workers', 'index.mjs'), 'utf8');
-    expect(lambda).toContain('EREQUIRETLS');
-    expect(workers).not.toContain('EREQUIRETLS');
+    expect(lambda).toContain('is not a plain smtp:// or smtps:// URL');
+    expect(workers).not.toContain('is not a plain smtp:// or smtps:// URL');
   });
 
   it('resolves the Ajv runtime helpers inside the Workers runtime', async () => {

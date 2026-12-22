@@ -1,4 +1,5 @@
 import { envReferencePattern } from '../constants/monitor-literal.constant.js';
+import { slackLinkSeparator } from '../constants/slack-message.constant.js';
 import { AlertChannelKind } from '../enums/alert-channel-kind.enum.js';
 import { AlertEventKind } from '../enums/alert-event-kind.enum.js';
 import type { IAlertEvent } from '../interfaces/i-alert-event.js';
@@ -26,6 +27,12 @@ const boldPattern = /(^|[\s(])\*([^*\n]+)\*(?=[\s).,:;]|$)/g;
 
 /** A Slack `<url|label>` link. */
 const slackLinkPattern = /<([^|>]*)\|([^>]*)>/g;
+
+/** A Slack link with the separator before it, so the top line keeps its text and loses only the links. */
+const slackLinkWithSeparatorPattern = new RegExp(
+  `(?:${slackLinkSeparator})?${slackLinkPattern.source}`,
+  'g',
+);
 
 /**
  * The email alert channel (F48, M17 appendix §D.2, design §5.5): the Slack card's content as one plain-text message
@@ -121,7 +128,7 @@ export class EmailAlertChannel implements IAlertChannel {
     return `SMTP URL ${cause}`;
   }
 
-  /** A refused send: retryable unless the transport says it is permanent (a `5xx`, an unusable URL, no STARTTLS). */
+  /** A refused send: retryable unless the transport says it is permanent (a `5xx`, an unusable URL). */
   private toFailure(sent: IMailSendOutcome, set: IRedactionSet): IDeliveryOutcome {
     const reason = this.redaction.redact(sent.reason ?? 'not delivered', set);
     return {
@@ -158,7 +165,7 @@ export class EmailAlertChannel implements IAlertChannel {
   /** The card as one plain-text email, redacted as a whole, last of all. */
   private toMailMessage(body: ISlackWebhookBody, set: IRedactionSet): IMailMessage {
     const [topLine = ''] = body.text.split('\n');
-    const subjectLine = topLine.replace(/ <.*$/, '');
+    const subjectLine = topLine.replaceAll(slackLinkWithSeparatorPattern, '').trim();
     const sections = body.attachments.map((attachment) =>
       [
         attachment.title,

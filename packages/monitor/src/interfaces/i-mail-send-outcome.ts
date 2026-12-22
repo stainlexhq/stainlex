@@ -10,8 +10,8 @@ export interface IMailSendOutcome {
   /** The SMTP reply code the relay refused with (a 5xx or 4xx); `null` when it accepted or no reply arrived. */
   replyCode: number | null;
   /**
-   * Whether trying again cannot help: a `5xx` reply, an unset or unusable SMTP URL, a relay without STARTTLS, or a
-   * runner that cannot send email. A `4xx` reply or a network error is not permanent. `false` when it was delivered.
+   * Whether trying again cannot help: a `5xx` reply, an unset or unusable SMTP URL, or a runner that cannot send
+   * email. A `4xx` reply, a failed STARTTLS or a network error is not permanent. `false` when it was delivered.
    */
   isPermanent: boolean;
   /** Why it was not delivered, with the SMTP URL removed; `null` when it was. */
