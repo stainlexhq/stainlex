@@ -9,8 +9,11 @@ import {
   historyDeliveryKept,
   historyLatencyBucketBoundsMs,
 } from '../constants/run-history.constant.js';
+import { alertClaimsKept } from '../constants/quorum.constant.js';
+import { AlertClaimKind } from '../enums/alert-claim-kind.enum.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
+import type { IAlertClaim } from '../interfaces/i-alert-claim.js';
 import type { IDashboardAlertRun } from '../interfaces/i-dashboard-alert-run.js';
 import type { IDashboardCheck } from '../interfaces/i-dashboard-check.js';
 import type { IDashboardCheckLocation } from '../interfaces/i-dashboard-check-location.js';
@@ -76,6 +79,7 @@ export class HtmlDashboardCheckService {
       `<h1>${this.escape(check.name)}</h1>`,
       ...this.renderFacts(check.facts),
       ...this.renderIncident(check),
+      ...this.renderClaims(check.claims),
       '<h2 id="now">Now</h2>',
       this.renderNowTable(check.locations),
       '<p class="note">Uptime counts every run by UTC day: 24 h is the newest day of the history, 7 d and 30 d the ' +
@@ -92,6 +96,30 @@ export class HtmlDashboardCheckService {
       '<h2 id="fails">Failures</h2>',
       ...this.renderFailures(check.failures, includesExcerpts),
       ...this.renderAlertRuns(check.alertRuns),
+    ];
+  }
+
+  /**
+   * "Incidents across locations": the newest quorum claims (design 2 §7.5), one row per change, newest first: what it
+   * was, the location that sent it and when; nothing with no quorum or when the claims cannot be read.
+   */
+  private renderClaims(claims: readonly IAlertClaim[]): string[] {
+    if (claims.length === 0) {
+      return [];
+    }
+    const rows = claims.map(({ seq, kind, location, claimedAt }) => {
+      const change = kind === AlertClaimKind.open ? 'Opened' : 'Resolved';
+      return (
+        `<tr><th scope="row">${change}</th><td>${this.escape(location)}</td>` +
+        `<td>${this.escape(toDashboardTime(claimedAt))}</td><td class="num">${seq}</td></tr>`
+      );
+    });
+    return [
+      '<h2>Incidents across locations</h2>',
+      `<p class="note">Each change the quorum claimed: the location that sent it, and when. The newest ${alertClaimsKept} are kept.</p>`,
+      '<div class="scroll"><table class="tbl"><caption class="vh">Changes claimed across locations</caption>',
+      '<thead><tr><th scope="col">Change</th><th scope="col">Sent by</th><th scope="col">When</th>',
+      `<th scope="col" class="num">Claim</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`,
     ];
   }
 

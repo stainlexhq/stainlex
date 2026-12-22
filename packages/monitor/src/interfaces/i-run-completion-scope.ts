@@ -2,6 +2,7 @@ import type { ILoadedCheck } from './i-loaded-check.js';
 import type { IMonitorRunRequest } from './i-monitor-run-request.js';
 import type { IMonitorSettingsFile } from './i-monitor-settings-file.js';
 import type { IMonitorState } from './i-monitor-state.js';
+import type { IQuorumOutcome } from './i-quorum-outcome.js';
 import type { ISlackRunLinks } from './i-slack-run-links.js';
 
 /**
@@ -28,4 +29,9 @@ export interface IRunCompletionScope {
   isSettingsInvalid: boolean;
   /** The run's links, runner and environment, and its redaction set: every resolved secret of the selected checks. */
   links: ISlackRunLinks;
+  /**
+   * What the quorum settled for the run's checks (M17 design 2 §7.5), set after the checks ran and before the alerts;
+   * absent or `null` when no quorum applies, and every channel alerts as before M17.
+   */
+  quorum?: IQuorumOutcome | null;
 }

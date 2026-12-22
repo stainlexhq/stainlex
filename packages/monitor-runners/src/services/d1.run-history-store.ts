@@ -1,7 +1,11 @@
 import {
+  ClaimCreateOutcome,
+  parseAlertClaimText,
   parseRunFailureDetailText,
   parseRunHistorySummaryText,
   toRunHistoryText,
+  type IAlertClaim,
+  type IAlertClaimStore,
   type IMonitorStateWriteOutcome,
   type IRunFailureDetail,
   type IRunHistoryRecord,
@@ -35,8 +39,11 @@ function describeError(error: unknown): string {
  * answer `isConflict`, and (d) deletes the older versions' chunks, ignoring a failure. A reader reads the header and only
  * that version's chunks, so a write that failed before (c) is invisible and the old summary stays whole. `batch` is not
  * relied on to be a transaction (UNCONFIRMED). Nothing rejects into the run.
+ *
+ * A quorum claim (design 2 §7.5, appendix §C.2) is one create-only row of `_stainlex_monitor_claim`, keyed by
+ * `(checkName, seq)`: `INSERT OR IGNORE`'s zero changes mean another location claimed that `seq` first.
  */
-export class D1RunHistoryStore implements IRunHistoryStore {
+export class D1RunHistoryStore implements IRunHistoryStore, IAlertClaimStore {
   /** @param database - the Worker's D1 binding. */
   constructor(private readonly database: ID1Database) {}
 
@@ -177,6 +184,51 @@ export class D1RunHistoryStore implements IRunHistoryStore {
       .bind(location, failureDetailKept)
       .run();
     await this.database.prepare(d1HistoryStatements.deleteSummaryChunksStale).bind(location).run();
+  }
+
+  /** {@inheritDoc IAlertClaimStore.latestClaim} */
+  async latestClaim(check: string): Promise<IAlertClaim | null> {
+    const rows = await this.database
+      .prepare(d1HistoryStatements.readClaims)
+      .bind(check, 1)
+      .all<ID1DocumentRow>();
+    const [row] = rows.results;
+    if (row === undefined) {
+      return null;
+    }
+    const claim = parseAlertClaimText(row.document, check);
+    if (claim === null) {
+      throw new Error(`the newest claim of ${check} is not a readable claim`);
+    }
+    return claim;
+  }
+
+  /** {@inheritDoc IAlertClaimStore.readClaims} */
+  async readClaims(check: string, kept: number): Promise<IAlertClaim[]> {
+    try {
+      const rows = await this.database
+        .prepare(d1HistoryStatements.readClaims)
+        .bind(check, kept)
+        .all<ID1DocumentRow>();
+      return rows.results
+        .map((row) => parseAlertClaimText(row.document, check))
+        .filter((claim): claim is IAlertClaim => claim !== null);
+    } catch {
+      return [];
+    }
+  }
+
+  /** {@inheritDoc IAlertClaimStore.createClaim} */
+  async createClaim(claim: IAlertClaim): Promise<ClaimCreateOutcome> {
+    const outcome = await this.createRow(d1HistoryStatements.insertClaim, [
+      claim.check,
+      claim.seq,
+      toRunHistoryText(claim),
+    ]);
+    if (outcome.isWritten) {
+      return ClaimCreateOutcome.created;
+    }
+    return outcome.isConflict ? ClaimCreateOutcome.exists : ClaimCreateOutcome.unavailable;
   }
 
   /** Inserts one row create-only: zero changes means a row of that key exists. */

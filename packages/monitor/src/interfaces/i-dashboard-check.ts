@@ -1,3 +1,4 @@
+import type { IAlertClaim } from './i-alert-claim.js';
 import type { IDashboardAlertRun } from './i-dashboard-alert-run.js';
 import type { IDashboardCheckLocation } from './i-dashboard-check-location.js';
 import type { IDashboardLastFailure } from './i-dashboard-last-failure.js';
@@ -25,6 +26,11 @@ export interface IDashboardCheck {
   lastFailure: IDashboardLastFailure | null;
   /** The open quorum claim's sequence, from any location's summary; `null` when none is open. */
   openClaim: number | null;
+  /**
+   * The check's newest quorum claims, newest first (design 2 §7.5): which location sent each change, and when. Empty
+   * with no quorum, or when the claims cannot be read.
+   */
+  claims: IAlertClaim[];
   /** The newest `dashboardFailureDetailKept` failure details over every location, newest first. */
   failures: IRunFailureDetail[];
   /**

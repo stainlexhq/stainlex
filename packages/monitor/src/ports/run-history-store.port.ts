@@ -73,7 +73,9 @@ export interface IRunHistoryStore {
 
   /**
    * Deletes one location's old history (design §4.6): the run records of UTC days before `before`, and each check's
-   * failure details beyond the newest `failureDetailKept`. The summary is left alone.
+   * failure details beyond the newest `failureDetailKept`. An object or file store also deletes each check's quorum
+   * claims beyond the newest `alertClaimsKept` (shared by every location, so any location's prune may do it); D1 keeps
+   * its claim rows, whose primary key keeps the newest a one-row read. The summary is left alone.
    *
    * @param location - the location.
    * @param before - the oldest UTC day kept, `yyyy-mm-dd`.

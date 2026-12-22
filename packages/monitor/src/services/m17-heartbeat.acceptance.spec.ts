@@ -20,7 +20,6 @@ import type { IApiModelLoader } from '../interfaces/i-api-model-loader.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import type { IMonitorRunRequest } from '../interfaces/i-monitor-run-request.js';
 import type { IMonitorStateStore } from '../ports/monitor-state-store.port.js';
-import type { IRunHistoryStore } from '../ports/run-history-store.port.js';
 import { FakeClock, FakeTimer } from '../test-support/fake-time.spec-support.js';
 import { LoopbackOnlyHttpRequester } from '../test-support/loopback-only.spec-support.js';
 import { RefusingScriptSandbox } from '../test-support/refusing-script-sandbox.spec-support.js';
@@ -119,10 +118,11 @@ async function runOnce(
     {
       clock,
       httpRequester: sender,
+      timer,
       random: new GlobalRandom(),
       stateStore:
         overrides.stateStore ?? new JsonFileMonitorStateStore(new AjvCompilingValidatorSource()),
-      createRunHistoryStore: (history): IRunHistoryStore => new FileRunHistoryStore(history),
+      createRunHistoryStore: (history): FileRunHistoryStore => new FileRunHistoryStore(history),
       reportStore: new FileRunReportStore(),
       loadApiModel: loader,
       validatorSource: new AjvCompilingValidatorSource(),
@@ -200,9 +200,9 @@ describe('M17 heartbeat (F48, task 1230)', () => {
     const unset = await runOnce(writeDirectory(fixture, null), fixture);
     expect(listPings(fixture)).toEqual(['url', 'failUrl']);
     expect(unset).not.toHaveProperty('heartbeat');
-    expect(
-      sentinels.scanTexts([JSON.stringify(failingApi), JSON.stringify(slackDown)]),
-    ).toEqual([]);
+    expect(sentinels.scanTexts([JSON.stringify(failingApi), JSON.stringify(slackDown)])).toEqual(
+      [],
+    );
   });
 
   it('pings url when a check failed but the monitor is healthy', async () => {

@@ -1,6 +1,12 @@
 import {
+  alertClaimsKept,
+  ClaimCreateOutcome,
+  parseAlertClaimText,
   parseRunFailureDetailText,
   parseRunHistorySummaryText,
+  toClaimKey,
+  toClaimPrefix,
+  toClaimsPrefix,
   toFailureDetailKey,
   toFailureDetailPrefix,
   toFailureLocationPrefix,
@@ -9,6 +15,8 @@ import {
   toSummaryKey,
   toSummaryPrefix,
   toRunHistoryText,
+  type IAlertClaim,
+  type IAlertClaimStore,
   type IMonitorStateWriteOutcome,
   type IRunFailureDetail,
   type IRunHistoryRecord,
@@ -18,7 +26,7 @@ import {
 } from '@stainlex/monitor';
 
 import type { IObjectRead } from '../interfaces/i-object-read.js';
-import { selectStaleHistoryKeys } from './run-history-prune.function.js';
+import { selectKeysBeyondKept, selectStaleHistoryKeys } from './run-history-prune.function.js';
 
 /** A stored history object's key suffix. */
 const jsonSuffix = '.json';
@@ -35,8 +43,13 @@ const describeFailure = (error: unknown): string =>
  * Every key is the shared history key under the store's `keyPrefix`, so the bytes and the layout are the file store's.
  * Writes answer their outcome and never reject, so history never fails a run. The summary's revision is the object's
  * ETag; it is kept even when the content cannot be parsed, so the replace that heals it is still conditioned.
+ *
+ * The quorum's claims (design 2 §7.5, appendix §C.3) are objects under `history/claims/<check>/`, created through the
+ * adapter's create-only `createObject`: S3's `If-None-Match: *` (S3-COND) and Cloud Storage's `ifGenerationMatch=0`,
+ * so of several locations creating one `seq` exactly one succeeds. An adapter whose write is not create-only answers
+ * `unavailable` from `createClaim` instead.
  */
-export abstract class ObjectRunHistoryStore implements IRunHistoryStore {
+export abstract class ObjectRunHistoryStore implements IRunHistoryStore, IAlertClaimStore {
   /** @param keyPrefix - the keys' prefix in the bucket: empty, or ending in `/`. */
   protected constructor(private readonly keyPrefix: string) {}
 
@@ -177,15 +190,61 @@ export abstract class ObjectRunHistoryStore implements IRunHistoryStore {
 
   /** {@inheritDoc IRunHistoryStore.prune} */
   async prune(location: string, before: string, failureDetailKept: number): Promise<void> {
-    const [runKeys, failureKeys] = await Promise.all([
+    const [runKeys, failureKeys, claimKeys] = await Promise.all([
       this.listRelativeKeys(toRunDayPrefix(location)),
       this.listRelativeKeys(toFailureLocationPrefix(location)),
+      this.listRelativeKeys(toClaimsPrefix()),
     ]);
-    const stale = selectStaleHistoryKeys(runKeys, failureKeys, location, {
-      before,
-      failureDetailKept,
-    });
+    const stale = [
+      ...selectStaleHistoryKeys(runKeys, failureKeys, location, { before, failureDetailKept }),
+      ...selectKeysBeyondKept(claimKeys, toClaimsPrefix(), alertClaimsKept),
+    ];
     await this.deleteObjects(stale.map((key) => this.toObjectKey(key)));
+  }
+
+  /** {@inheritDoc IAlertClaimStore.latestClaim} */
+  async latestClaim(check: string): Promise<IAlertClaim | null> {
+    const [newest] = await this.listClaimKeysNewestFirst(check);
+    if (newest === undefined) {
+      return null;
+    }
+    const read = await this.readObjectText(this.toObjectKey(newest));
+    const claim = read === null ? null : parseAlertClaimText(read.text, check);
+    if (claim === null) {
+      throw new Error(`${newest} is not a readable claim of ${check}`);
+    }
+    return claim;
+  }
+
+  /** {@inheritDoc IAlertClaimStore.readClaims} */
+  async readClaims(check: string, kept: number): Promise<IAlertClaim[]> {
+    const keys = await this.listClaimKeysNewestFirst(check).catch((): string[] => []);
+    const reads = await Promise.all(
+      keys
+        .slice(0, kept)
+        .map((key) => this.readObjectText(this.toObjectKey(key)).catch(() => null)),
+    );
+    return reads
+      .map((read) => (read === null ? null : parseAlertClaimText(read.text, check)))
+      .filter((claim): claim is IAlertClaim => claim !== null);
+  }
+
+  /** {@inheritDoc IAlertClaimStore.createClaim} */
+  async createClaim(claim: IAlertClaim): Promise<ClaimCreateOutcome> {
+    const outcome = await this.create(toClaimKey(claim), toRunHistoryText(claim));
+    if (outcome.isWritten) {
+      return ClaimCreateOutcome.created;
+    }
+    return outcome.isConflict ? ClaimCreateOutcome.exists : ClaimCreateOutcome.unavailable;
+  }
+
+  /** A check's claim keys, as history keys, newest first: the zero-padded `seq` sorts them. */
+  private async listClaimKeysNewestFirst(check: string): Promise<string[]> {
+    const keys = await this.listRelativeKeys(toClaimPrefix(check));
+    return keys
+      .filter((key) => key.endsWith(jsonSuffix))
+      .sort()
+      .reverse();
   }
 
   /** Writes a create-only object, answering the outcome. */

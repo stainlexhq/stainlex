@@ -8,9 +8,7 @@ import type { IPagerDutyIncidentOutcome } from '../interfaces/i-pagerduty-incide
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { PagerDutyEventAction } from '../enums/pagerduty-event-action.enum.js';
 import { PagerDutyEventStatus } from '../enums/pagerduty-event-status.enum.js';
-
-/** A check misses runs when the gap exceeds this many intervals (design §8.2). */
-const missedRunGapFactor = 2;
+import { missedRunGapFactor } from '../constants/monitor-defaults.constant.js';
 
 /**
  * Compares a run with the state the previous one left, and builds the next state (F48, design §7 and §8.2).
@@ -224,6 +222,9 @@ export class CheckTransitionService {
     };
     if (previous?.openIncidents !== undefined) {
       entry.openIncidents = previous.openIncidents;
+    }
+    if (previous?.lastClaimSeq !== undefined) {
+      entry.lastClaimSeq = previous.lastClaimSeq;
     }
     return entry;
   }

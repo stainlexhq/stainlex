@@ -5,6 +5,7 @@ import type { YamlSourceService } from '@stainlex/source-positions';
 import type { IClock, IProcessRunner } from '@stainlex/writer-kit';
 
 import type { IAlertChannel } from '../ports/alert-channel.port.js';
+import type { IAlertClaimStore } from '../ports/alert-claim-store.port.js';
 import type { IHttpRequester } from '../ports/http-requester.port.js';
 import type { IMailTransport } from '../ports/mail-transport.port.js';
 import type { IMonitorFileSource } from '../ports/monitor-file-source.port.js';
@@ -54,9 +55,10 @@ export interface IMonitorModuleParts {
   /**
    * Builds the run history store of one `--history` value (M17 design §4.4, appendix §C.1). Core binds
    * `RoutingRunHistoryStore` (a directory, `s3://` or `gs://`); the serverless runners bind their own store. Called only
-   * when `--history` is given: without it nothing is written or read.
+   * when `--history` is given: without it nothing is written or read. Every history adapter also keeps the quorum's
+   * claims (M17 design 2 §7.5), which a quorum reads and creates in the same store.
    */
-  createRunHistoryStore: (history: string) => IRunHistoryStore;
+  createRunHistoryStore: (history: string) => IRunHistoryStore & IAlertClaimStore;
   /** Runs `deno cache` for `monitor setup`; production binds core's one `ChildProcessService`. */
   processRunner: IProcessRunner;
   /** Where `monitor setup` downloads from and writes to, resolved by core's `EnvService`. */

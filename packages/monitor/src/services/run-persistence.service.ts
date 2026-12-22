@@ -99,7 +99,7 @@ export class RunPersistenceService {
         : { ...input, diagnostics: [...input.diagnostics, stateFailure] };
     const stateReport = this.reports.buildReport(withState);
     const historyWarnings = [
-      ...(await this.recordHistory(stateReport, scope)),
+      ...(await this.recordHistory(stateReport, nextState, scope)),
       ...(await this.rebuildDashboard(scope)),
     ];
     const persisted = { ...withState, diagnostics: [...withState.diagnostics, ...historyWarnings] };
@@ -125,6 +125,7 @@ export class RunPersistenceService {
    * and the location's summary, through the store `createRunHistoryStore` builds for it.
    *
    * @param report - the run's report, its state diagnostic included.
+   * @param nextState - the state kept, whose `lastClaimSeq` the summary keeps for the other locations.
    * @param scope - the request's history value and location, the settings' `history.keepDays` and the run's secrets.
    * @returns the history's Warnings; none when the request names no history (no store is built) or the report has no
    *   run id, which `MonitorRunService` stamps on every run. A store that cannot be built is one
@@ -132,6 +133,7 @@ export class RunPersistenceService {
    */
   private async recordHistory(
     report: IMonitorRunReport,
+    nextState: IMonitorState,
     scope: IRunCompletionScope,
   ): Promise<IDiagnostic[]> {
     const { history, location } = scope.request;
@@ -157,7 +159,7 @@ export class RunPersistenceService {
       ];
     }
     return this.history.record(
-      this.mapToHistorySource(report, runId, location),
+      this.mapToHistorySource(report, runId, location, nextState),
       this.mapToHistoryScope(store, history, scope),
     );
   }
@@ -203,11 +205,15 @@ export class RunPersistenceService {
     }));
   }
 
-  /** The history source of a stamped report: its identity, deliveries and heartbeat read from the report. */
+  /**
+   * The history source of a stamped report: its identity, deliveries and heartbeat read from the report, and the open
+   * quorum claim each check's state has seen.
+   */
   private mapToHistorySource(
     report: IMonitorRunReport,
     runId: string,
     requestLocation: string,
+    nextState: IMonitorState,
   ): IRunHistorySource {
     return {
       report,
@@ -215,6 +221,11 @@ export class RunPersistenceService {
       location: report.location ?? requestLocation,
       deliveries: report.deliveries ?? [],
       heartbeat: report.heartbeat ?? null,
+      lastClaimSeqs: new Map(
+        nextState.checks.flatMap(({ name, lastClaimSeq }): Array<[string, number]> =>
+          lastClaimSeq === undefined ? [] : [[name, lastClaimSeq]],
+        ),
+      ),
     };
   }
 

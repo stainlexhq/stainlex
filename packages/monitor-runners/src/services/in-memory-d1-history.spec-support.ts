@@ -1,5 +1,6 @@
 import { d1HistoryStatements } from '../constants/d1-statements.constant.js';
 import type { ID1AllResult } from '../interfaces/i-d1-all-result.js';
+import type { ID1ClaimRow } from '../interfaces/i-d1-claim-row.js';
 import type { ID1Database } from '../interfaces/i-d1-database.js';
 import type { ID1FailureRow } from '../interfaces/i-d1-failure-row.js';
 import type { ID1RunResult } from '../interfaces/i-d1-run-result.js';
@@ -40,6 +41,8 @@ export class InMemoryD1HistoryDatabase implements ID1Database {
   readonly summaries: ID1SummaryHeaderRow[] = [];
   /** `_stainlex_monitor_summary_chunk` rows. */
   readonly summaryChunks: ID1SummaryChunkRow[] = [];
+  /** `_stainlex_monitor_claim` rows. */
+  readonly claims: ID1ClaimRow[] = [];
   /** A statement's SQL that rejects while set, as D1 does when a call fails midway; `null` for none. */
   failingSql: string | null = null;
 
@@ -116,6 +119,14 @@ export class InMemoryD1HistoryDatabase implements ID1Database {
             .sort(byColumn('location')),
       ],
       [
+        d1HistoryStatements.readClaims,
+        (): object[] =>
+          this.claims
+            .filter((row) => row.checkName === location)
+            .sort((left, right) => right.seq - left.seq)
+            .slice(0, Number(second)),
+      ],
+      [
         d1HistoryStatements.readFailureDetails,
         (): object[] =>
           this.failures
@@ -152,6 +163,11 @@ export class InMemoryD1HistoryDatabase implements ID1Database {
         d1HistoryStatements.insertRun,
         (): ID1RunResult =>
           this.insertRun({ runId: first, location: second, startedAt: third, document: fourth }),
+      ],
+      [
+        d1HistoryStatements.insertClaim,
+        (): ID1RunResult =>
+          this.insertClaim({ checkName: first, seq: Number(second), document: third }),
       ],
       [
         d1HistoryStatements.insertFailure,
@@ -239,6 +255,16 @@ export class InMemoryD1HistoryDatabase implements ID1Database {
       return { meta: { changes: 0 } };
     }
     this.failures.push(row);
+    return this.result(1);
+  }
+
+  private insertClaim(row: ID1ClaimRow): ID1RunResult {
+    if (
+      this.claims.some((stored) => stored.checkName === row.checkName && stored.seq === row.seq)
+    ) {
+      return { meta: { changes: 0 } };
+    }
+    this.claims.push(row);
     return this.result(1);
   }
 

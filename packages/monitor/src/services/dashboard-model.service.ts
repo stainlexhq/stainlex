@@ -19,7 +19,9 @@ import type { IRunHistoryCheckSummary } from '../interfaces/i-run-history-check-
 import type { IRunHistoryDay } from '../interfaces/i-run-history-day.js';
 import type { IRunHistoryResult } from '../interfaces/i-run-history-result.js';
 import type { IRunHistorySummary } from '../interfaces/i-run-history-summary.js';
+import type { IAlertClaimStore } from '../ports/alert-claim-store.port.js';
 import type { IRunHistoryStore } from '../ports/run-history-store.port.js';
+import { applyDashboardClaims, readDashboardClaims } from './dashboard-claims.function.js';
 import { checkNamePattern } from '../schemas/monitor-step.schema.js';
 import { RunHistorySummaryService } from './run-history-summary.service.js';
 
@@ -48,7 +50,8 @@ function compareNewestFirst(
 
 /**
  * Reads the run history the dashboard shows and merges it per check and location (F48 M17, design §4.7, appendix
- * §A.4): each location's summary, and each failed check's newest failure details.
+ * §A.4): each location's summary, each failed check's newest failure details, and each check's newest quorum claims
+ * (design 2 §7.5).
  *
  * @remarks
  * No clock: every window ends with the UTC day of the newest summary's `updatedAt`, so the same history always gives
@@ -68,7 +71,7 @@ export class DashboardModelService {
    */
   async readModel(
     histories: readonly string[],
-    createStore: (history: string) => IRunHistoryStore,
+    createStore: (history: string) => IRunHistoryStore & IAlertClaimStore,
   ): Promise<IDashboardModel> {
     const unavailable: IDashboardUnavailableHistory[] = [];
     const sources: IDashboardSummarySource[] = [];
@@ -93,7 +96,15 @@ export class DashboardModelService {
     }
     const newestSources = this.keepNewestPerLocation(sources);
     const failures = await this.readFailures(newestSources);
-    return { histories, unavailable, ...this.buildChecks(newestSources, failures) };
+    const built = this.buildChecks(newestSources, failures);
+    const claims = await readDashboardClaims(
+      newestSources,
+      built.checks.map(({ name }) => name),
+    );
+    const checks = built.checks.map((check) =>
+      applyDashboardClaims(check, claims.get(check.name) ?? []),
+    );
+    return { histories, unavailable, ...built, checks };
   }
 
   /**
@@ -215,6 +226,7 @@ export class DashboardModelService {
       p95Ms: this.readNewestDayPercentile(allDays, referenceDay, 0.95),
       lastFailure: lastFailures.sort(compareNewestFirst)[0] ?? null,
       openClaim: present.find(({ check }) => check.openClaim !== null)?.check.openClaim ?? null,
+      claims: [],
       failures,
       alertRuns: this.groupAlertRuns(present),
     };
