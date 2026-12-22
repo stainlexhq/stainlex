@@ -192,12 +192,11 @@ export class MonitorRunService {
       notifications: delivered.notifications,
       diagnostics: [
         ...transitioned.diagnostics,
-        ...buildDeliveryDiagnostics(delivered.deliveries, this.diagnostics, {
-          file: `${scope.request.checkDirectory}/${settingsFileName}`,
-          line: 1,
-          column: 1,
-          keyPath: 'channels',
-        }),
+        ...buildDeliveryDiagnostics(
+          delivered.deliveries,
+          this.diagnostics,
+          `${scope.request.checkDirectory}/${settingsFileName}`,
+        ),
       ],
     };
     const report = this.reports.buildReport(notified);

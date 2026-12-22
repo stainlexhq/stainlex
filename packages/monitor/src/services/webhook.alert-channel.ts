@@ -1,3 +1,4 @@
+import { DeliveryFailureCause } from '../enums/delivery-failure-cause.enum.js';
 import type { IClock } from '@stainlex/writer-kit';
 
 import { envReferencePattern } from '../constants/monitor-literal.constant.js';
@@ -114,7 +115,10 @@ export class WebhookAlertChannel implements IAlertChannel {
     const credentials = this.resolveCredentials(event.scope);
     const unusableReason = this.describeUnusableCredentials(credentials);
     if (unusableReason !== null) {
-      return this.toNotAttempted(unusableReason);
+      return this.toNotAttempted(
+        unusableReason,
+        this.hasUnsetSecret(credentials) ? DeliveryFailureCause.secretMissing : undefined,
+      );
     }
     const webhookId = await deriveWebhookId(
       event.scope.report.runId ?? event.scope.report.startedAt,
@@ -164,6 +168,15 @@ export class WebhookAlertChannel implements IAlertChannel {
     };
   }
 
+  /** Whether both variables are named and one of them is not set. */
+  private hasUnsetSecret(credentials: IWebhookCredentials): boolean {
+    return (
+      credentials.urlName !== '' &&
+      credentials.secretName !== '' &&
+      (credentials.url === '' || credentials.secret === '')
+    );
+  }
+
   /** Why the credentials cannot be used, naming the variable or config field and never a value; `null` when they can. */
   private describeUnusableCredentials(credentials: IWebhookCredentials): string | null {
     if (credentials.urlName === '') {
@@ -184,7 +197,7 @@ export class WebhookAlertChannel implements IAlertChannel {
   }
 
   /** An outcome for a message that was never posted. */
-  private toNotAttempted(reason: string): IDeliveryOutcome {
+  private toNotAttempted(reason: string, failureCause?: DeliveryFailureCause): IDeliveryOutcome {
     return {
       isDelivered: false,
       isAttempted: false,
@@ -192,6 +205,7 @@ export class WebhookAlertChannel implements IAlertChannel {
       retryAfterMs: null,
       httpStatus: null,
       reason,
+      ...(failureCause === undefined ? {} : { failureCause }),
     };
   }
 }
