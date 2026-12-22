@@ -16,6 +16,7 @@ import type { ISlackDelivery } from '../interfaces/i-slack-delivery.js';
 import type { ISlackDeliveryOutcome } from '../interfaces/i-slack-delivery-outcome.js';
 import type { IHttpRequester } from '../ports/http-requester.port.js';
 import type { IMonitorStateStore } from '../ports/monitor-state-store.port.js';
+import type { IRunHistoryStore } from '../ports/run-history-store.port.js';
 import type { ISlackNotifier } from '../ports/slack-notifier.port.js';
 import type { ITimer } from '../ports/timer.port.js';
 import { FakeClock, FakeTimer } from '../test-support/fake-time.spec-support.js';
@@ -23,13 +24,14 @@ import { RefusingScriptSandbox } from '../test-support/refusing-script-sandbox.s
 import { AjvCompilingValidatorSource } from './ajv-compiling.validator-source.js';
 import { buildCheckFileLoader, writeMonitorDirectory } from './check-file-loader.spec-support.js';
 import { CheckRunService } from './check-run.service.js';
+import { FileRunHistoryStore } from './file.run-history-store.js';
 import { FileRunReportStore } from './file.run-report-store.js';
 import { GlobalRandom } from './global.random.js';
 import { JsonFileMonitorStateStore } from './json-file.monitor-state-store.js';
 import { MonitorDaemonService } from './monitor-daemon.service.js';
 import { MonitorRunService } from './monitor-run.service.js';
 import { NotificationService } from './notification.service.js';
-import { SecretRedactionService } from './secret-redaction.service.js';
+import { createAlertChannel } from '../alert-channel.wiring.js';
 import { StepExecutorService } from './step-executor.service.js';
 
 const minuteMs = 60_000;
@@ -213,12 +215,16 @@ async function runDaemon(
       harness.clock,
       '1.2.3',
     ),
-    new NotificationService(harness.notifier, timer, new SecretRedactionService()),
+    new NotificationService(
+      (name, config) => createAlertChannel(name, config, { slackNotifier: harness.notifier }),
+      timer,
+    ),
     {
       clock: harness.clock,
       random: new GlobalRandom(),
       stateStore,
       reportStore,
+      createRunHistoryStore: (history): IRunHistoryStore => new FileRunHistoryStore(history),
       validatorSource: new AjvCompilingValidatorSource(),
       loadApiModel: { load: (): Promise<null> => Promise.resolve(null) },
     },
@@ -233,6 +239,7 @@ async function runDaemon(
     checkDirectory: harness.directory,
     statePath: harness.statePath,
     location: 'default',
+    history: null,
     environmentName: null,
     label: null,
     runnerIntervalMs: null,
@@ -393,7 +400,7 @@ describe('MonitorDaemonService (F48, task 944)', () => {
     expect(harness.notifier.deliveries[1]?.body.text).toContain(`⚠️ *heartbeat* ${overlap}`);
     expect(
       readFileSync(join(harness.reportDirectory, reportNameAt(3 * minuteMs)), 'utf8'),
-    ).toContain(`<p>This check ${overlap}.</p>`);
+    ).toContain(`This check ${overlap}.</p>`);
   });
 
   it('names the saved report path in the Slack card when there is no CI run URL', async () => {

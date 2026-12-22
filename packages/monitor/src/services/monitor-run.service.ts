@@ -2,8 +2,7 @@ import { KeyPathService } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 
 import { defaultRunLabel, maxConcurrentChecks } from '../constants/monitor-defaults.constant.js';
-import { notSentReasons } from '../constants/monitor-run-links.constant.js';
-import { MonitorNotificationStatus } from '../enums/monitor-notification-status.enum.js';
+import { DeliveryStatus } from '../enums/delivery-status.enum.js';
 import { MonitorCheckUnknownException } from '../exceptions/monitor-check-unknown.exception.js';
 import type { ICheckExecution } from '../interfaces/i-check-execution.js';
 import type { ICheckFileLoad } from '../interfaces/i-check-file-load.js';
@@ -12,7 +11,6 @@ import type { ICheckTransition } from '../interfaces/i-check-transition.js';
 import type { ILoadedCheck } from '../interfaces/i-loaded-check.js';
 import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.js';
 import type { IMonitorModuleParts } from '../interfaces/i-monitor-module-parts.js';
-import type { IMonitorNotificationResult } from '../interfaces/i-monitor-notification-result.js';
 import type { IMonitorRunnerParts } from '../interfaces/i-monitor-runner-parts.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import type { IMonitorRunRequest } from '../interfaces/i-monitor-run-request.js';
@@ -32,17 +30,16 @@ import { RunReportService } from './run-report.service.js';
 import { createRunId } from './run-id.function.js';
 import { ScheduleService } from './schedule.service.js';
 import { SecretRedactionService } from './secret-redaction.service.js';
-import { SlackMessageService } from './slack-message.service.js';
 import { SlackRunContextService } from './slack-run-context.service.js';
 
 /**
  * Runs the selected checks once (F48, design §5): load, read the state, select by `names…` and `--due`, the SDK
- * model once and only if needed, pre-flight, at most four checks at once, transitions, Slack, the state write, the
- * redacted report and the HTML report file.
+ * model once and only if needed, pre-flight, at most four checks at once, transitions, the alerts on every channel
+ * (M17 design §5.4), the state write, the redacted report and the HTML report file.
  *
  * @remarks
- * An interrupted run (its signal aborted) before Slack accepts a message sends nothing and writes neither the state
- * nor the report file (design §8.3). Slack accepting a message is the commit point: from then on the run writes its
+ * An interrupted run (its signal aborted) before a channel accepts a message sends nothing and writes neither the state
+ * nor the report file (design §8.3). A channel accepting a message is the commit point: from then on the run writes its
  * state and report even when interrupted, so a restart does not alert again. The state is written after delivery
  * whatever its result (decision U-7). Each result's `overlapSkipped` comes from the request (the daemon's count).
  */
@@ -55,8 +52,6 @@ export class MonitorRunService {
 
   private readonly schedules = new ScheduleService();
 
-  private readonly slackMessages = new SlackMessageService();
-
   private readonly slackContext = new SlackRunContextService();
 
   private readonly reports = new RunReportService();
@@ -68,8 +63,8 @@ export class MonitorRunService {
   /**
    * @param loader - reads the check files.
    * @param checkRunner - runs each check.
-   * @param notifications - delivers the run's Slack messages.
-   * @param parts - the clock that stamps the report and the state, the random source of the run id, the state and report stores, the SDK model loader
+   * @param notifications - routes the checks to their alert channels and delivers the run's messages.
+   * @param parts - the clock that stamps the report and the state, the random source of the run id, the state and report stores, the run history store's factory, the SDK model loader
    *   and the validator source.
    */
   constructor(
@@ -78,7 +73,12 @@ export class MonitorRunService {
     private readonly notifications: NotificationService,
     private readonly parts: Pick<
       IMonitorModuleParts,
-      'clock' | 'stateStore' | 'reportStore' | 'loadApiModel' | 'validatorSource'
+      | 'clock'
+      | 'stateStore'
+      | 'reportStore'
+      | 'createRunHistoryStore'
+      | 'loadApiModel'
+      | 'validatorSource'
     > &
       Pick<IMonitorRunnerParts, 'random'>,
   ) {
@@ -146,6 +146,7 @@ export class MonitorRunService {
         previous: stateRead.state,
         previousRevision: stateRead.revision,
         isStateUnreadable: stateRead.isAccessFailure === true,
+        settings: load.settings,
         links: this.slackContext.resolveLinks(request, selected, redactionSet),
       },
       signal,
@@ -156,7 +157,8 @@ export class MonitorRunService {
    * Design §5 steps 6–8 and the report file: transitions, notify, then the state and the HTML report through
    * {@link RunPersistenceService}.
    *
-   * @returns the final report, with `recovered`, `missedRuns` and the notifications set.
+   * @returns the final report, with `recovered`, `missedRuns`, the notifications and the deliveries set; any
+   *   accepted message is the commit point, as a Slack one was.
    */
   private async completeRun(
     input: IRunReportInput,
@@ -173,61 +175,26 @@ export class MonitorRunService {
       intervals,
     });
     const transitioned = { ...input, results: this.applyTransitions(input.results, transitions) };
-    const notifications = await this.notify(
+    const delivered = await this.notifications.deliver(
       this.reports.buildReport(transitioned),
       transitions,
       scope,
       signal,
     );
-    const report = this.reports.buildReport({ ...transitioned, notifications });
-    const isMessageAccepted = notifications.some(
-      ({ status }) => status === MonitorNotificationStatus.sent,
+    const notified = { ...transitioned, ...delivered };
+    const report = this.reports.buildReport(notified);
+    const isMessageAccepted = delivered.deliveries.some(
+      ({ status }) => status === DeliveryStatus.sent,
     );
     if (signal.aborted && !isMessageAccepted) {
       return report;
     }
     return this.persistence.persist(
-      { ...transitioned, notifications },
+      notified,
       this.transitions.toNextState(scope.previous, report.checks, now, intervals),
       transitions,
       scope,
     );
-  }
-
-  /**
-   * Design §5 step 7: renders the run's messages and delivers them, unless `--no-notify`.
-   *
-   * @returns one result per route: `sent` or `failed` for a delivered message, `notSent` with the reason otherwise.
-   */
-  private async notify(
-    draft: IMonitorRunReport,
-    transitions: readonly ICheckTransition[],
-    scope: IRunCompletionScope,
-    signal: AbortSignal,
-  ): Promise<IMonitorNotificationResult[]> {
-    const routes = this.slackContext.buildRoutes(scope.selected);
-    if (!scope.request.isNotifying) {
-      return routes.map(({ webhookReference }) =>
-        this.toNotSent(webhookReference, notSentReasons.notNotifying),
-      );
-    }
-    const messages = this.slackMessages.render(draft, transitions, routes, scope.links);
-    const delivered = await this.notifications.deliver(
-      messages,
-      scope.request.environment,
-      scope.links.redactionSet,
-      signal,
-    );
-    return routes.map(
-      ({ webhookReference }) =>
-        delivered.find(({ webhook }) => webhook === webhookReference) ??
-        this.toNotSent(webhookReference, notSentReasons.nothingToReport),
-    );
-  }
-
-  /** A route's `notSent` result. */
-  private toNotSent(webhook: string, reason: string): IMonitorNotificationResult {
-    return { webhook, status: MonitorNotificationStatus.notSent, reason };
   }
 
   /**

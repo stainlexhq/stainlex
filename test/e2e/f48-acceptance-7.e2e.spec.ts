@@ -468,6 +468,7 @@ describe('f48-acceptance-7', () => {
           checkDirectory: join(root, 'monitors'),
           statePath,
           location: 'default',
+          history: null,
           environmentName: null,
           label: null,
           runnerIntervalMs: null,

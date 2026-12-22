@@ -1,5 +1,6 @@
 import type { IDiagnostic } from '@stainlex/diagnostics';
 
+import type { IDeliveryResult } from './i-delivery-result.js';
 import type { IMonitorCheckResult } from './i-monitor-check-result.js';
 import type { IMonitorNotificationResult } from './i-monitor-notification-result.js';
 
@@ -21,6 +22,8 @@ export interface IRunReportInput {
   results: readonly IMonitorCheckResult[];
   /** One result per Slack route. */
   notifications: readonly IMonitorNotificationResult[];
+  /** One result per channel message; unset before the run's alerts are delivered. */
+  deliveries?: readonly IDeliveryResult[];
   /** Every diagnostic the run raised. */
   diagnostics: readonly IDiagnostic[];
 }

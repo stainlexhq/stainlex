@@ -3,6 +3,7 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { Ajv } from 'ajv';
 import { describe, expect, it } from 'vitest';
 
+import { createAlertChannel } from '../alert-channel.wiring.js';
 import { AssertionSource } from '../enums/assertion-source.enum.js';
 import { ComparisonOperator } from '../enums/comparison-operator.enum.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
@@ -23,6 +24,7 @@ import { RefusingScriptSandbox } from '../test-support/refusing-script-sandbox.s
 import { AjvCompilingValidatorSource } from './ajv-compiling.validator-source.js';
 import { AssertionEvaluatorService } from './assertion-evaluator.service.js';
 import { ConditionEvaluatorService } from './condition-evaluator.service.js';
+import { FileRunHistoryStore } from './file.run-history-store.js';
 import { GlobalRandom } from './global.random.js';
 import { InMemoryMonitorFileSource } from './in-memory.monitor-file-source.js';
 import { MonitorExplainService } from './monitor-explain.service.js';
@@ -64,6 +66,7 @@ async function runChecks(
     checkDirectory: 'monitors',
     statePath: 'state/monitor-state.json',
     location: 'default',
+    history: null,
     reportDirectory: null,
     environment: {},
     environmentName: null,
@@ -91,6 +94,10 @@ async function runChecks(
         },
       },
       slackNotifier: { post: () => Promise.reject(new Error('no Slack post here')) },
+      alertChannels: (name, config) =>
+        createAlertChannel(name, config, {
+          slackNotifier: { post: () => Promise.reject(new Error('no Slack post here')) },
+        }),
       stateStore: {
         read: () =>
           Promise.resolve({
@@ -100,6 +107,7 @@ async function runChecks(
           }),
         write: () => Promise.resolve({ isWritten: true, problem: null, isConflict: false }),
       },
+      createRunHistoryStore: (history) => new FileRunHistoryStore(history),
       reportStore: { write: () => Promise.resolve(), prune: () => Promise.resolve() },
       scriptSandbox: new RefusingScriptSandbox(),
       fileSource: new InMemoryMonitorFileSource(files),

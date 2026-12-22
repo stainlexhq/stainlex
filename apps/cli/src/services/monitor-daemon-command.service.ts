@@ -53,6 +53,7 @@ export class MonitorDaemonCommandService {
             statePath: options.state,
             environmentName: options.environment ?? null,
             location: inputs.resolveLocation(options.location),
+            history: null,
             label: options.label ?? null,
             runnerIntervalMs: null,
             runnerLabel: null,

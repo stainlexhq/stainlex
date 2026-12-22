@@ -346,6 +346,7 @@ describe('stainlex monitor run (F48, task 941)', () => {
           checkDirectory: workspace.directory,
           statePath: workspace.statePath,
           location: 'default',
+          history: null,
           reportPath: null,
           overlapSkippedByName: new Map(),
           environmentName: null,

@@ -11,6 +11,7 @@ export { ajvRuntimeHelpers } from './constants/ajv-runtime-helpers.constant.js';
 export { monitorRuntimeDirectory } from './constants/monitor-runtime-directory.constant.js';
 export { GcpMetadataTokenProvider } from './services/gcp-metadata-token-provider.service.js';
 export { GcsMonitorStateStore } from './services/gcs.monitor-state-store.js';
+export { GcsRunHistoryStore } from './services/gcs.run-history-store.js';
 export { GcsRunReportStore } from './services/gcs.run-report-store.js';
 export { JsonApiGcsObjectClient } from './services/json-api.gcs-object-client.js';
 export { RoutingMonitorStateStore } from './services/routing.monitor-state-store.js';

@@ -107,6 +107,24 @@ Every reason above that also appears in these buckets has the same wording. Coun
 - scripted, Needs attention (4): secret-shaped value moved to env 3; `stop_on_failure` 1. Converted with changes (1):
   variables written 1. Values kept as plain text: none.
 
+## Note, 2026-12-18: condition steps (M17 task 1242)
+
+The tables above are the M15 figures and are not recomputed. Since M17 the importer converts a `condition` step into a
+condition block (`if` and `steps`) instead of reporting it `manual`, and maps `ghost-inspector` (the RS-API spelling)
+beside `ghost`; a Ghost Inspector step is still `manual`. The coverage bucket's `every-step-type` test now holds a
+condition with `left_value`, `comparison`, `right_value` and two embedded steps, so its report counts the condition as
+converted (3 of 9 steps unchanged, 6 manual, 33.3%) and lists the embedded steps' items at `/steps/2/steps/<j>`.
+
+- **Confirmed today:** the comparison names in `runscopeComparisons` that an export confirms. A condition using one is
+  `exact`.
+- **UNCONFIRMED:** the condition's own keys `left_value`, `comparison`, `right_value` and `steps` (RS-API only; the
+  real export of spike 1240 was not run, so no export shows them), and every comparison name `runscopeComparisons`
+  marks UNCONFIRMED. A condition using one converts `withChanges` with the action "Confirm the name against a real
+  Runscope export." (`assertion.comparison:<name>`).
+- **Not converted:** a condition with no or an unknown comparison, no `left_value`, no `right_value` for an operator
+  that takes one, or no convertible step stays `manual`, as does an embedded step that cannot convert, a condition
+  inside a condition and the scripts of an embedded step. Markers for them are task 1243.
+
 ## Evidence
 
 - Test: `test/e2e/f48-acceptance.e2e.spec.ts`. It pins the step totals of the representative buckets (30, 11 and 6)

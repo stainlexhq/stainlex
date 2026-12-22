@@ -14,9 +14,11 @@ import { runMonitorOnce } from '../run-monitor-once.function.js';
 import { FakeClock, FakeTimer } from '../test-support/fake-time.spec-support.js';
 import { RefusingScriptSandbox } from '../test-support/refusing-script-sandbox.spec-support.js';
 import { AjvCompilingValidatorSource } from './ajv-compiling.validator-source.js';
+import { FileRunHistoryStore } from './file.run-history-store.js';
 import { GlobalRandom } from './global.random.js';
 import { InMemoryMonitorFileSource } from './in-memory.monitor-file-source.js';
 import { NoRunLease } from './no.run-lease.js';
+import { createAlertChannel } from '../alert-channel.wiring.js';
 
 /** The `login` check: it reads `{{userId}}` from its caller and extracts `token`. */
 const loginCheck = [
@@ -79,6 +81,7 @@ async function runChecks(
     checkDirectory: 'monitors',
     statePath: 'state/monitor-state.json',
     location: 'default',
+    history: null,
     reportDirectory: null,
     environment: {},
     environmentName: null,
@@ -104,6 +107,10 @@ async function runChecks(
         },
       },
       slackNotifier: { post: () => Promise.reject(new Error('no Slack post here')) },
+      alertChannels: (name, config) =>
+        createAlertChannel(name, config, {
+          slackNotifier: { post: () => Promise.reject(new Error('no Slack post here')) },
+        }),
       stateStore: {
         read: () =>
           Promise.resolve({
@@ -113,6 +120,7 @@ async function runChecks(
           }),
         write: () => Promise.resolve({ isWritten: true, problem: null, isConflict: false }),
       },
+      createRunHistoryStore: (history) => new FileRunHistoryStore(history),
       reportStore: {
         write: () => Promise.resolve(),
         prune: () => Promise.resolve(),

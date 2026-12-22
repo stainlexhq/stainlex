@@ -89,6 +89,26 @@ describe('CheckFileWriterService', () => {
     expect(parsed.steps[0]?.scripts?.before).toBe('one-liner();');
   });
 
+  it('writes a condition block with its if before its steps, in key order', () => {
+    const check: IMonitorCheckFile = {
+      name: 'a',
+      steps: [
+        {
+          steps: [{ pause: '2s' }],
+          if: { right: '1', is: ComparisonOperator.equals, left: '{{id}}' },
+          note: 'block',
+        },
+      ],
+    };
+    const text = writer.toYaml(check, 'src');
+    expect(text).toContain(
+      'if:\n      left: "{{id}}"\n      is: equals\n      right: "1"\n    steps:\n      - pause: 2s\n',
+    );
+    expect(parse(text)).toMatchObject({
+      steps: [{ if: { left: '{{id}}' }, steps: [{ pause: '2s' }] }],
+    });
+  });
+
   it('refuses to overwrite and writes nothing else', () => {
     writeFileSync(join(directory, 'b.monitor.yml'), 'mine\n');
     const outcome = writer.writeAll(
