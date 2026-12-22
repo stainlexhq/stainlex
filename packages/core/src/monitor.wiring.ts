@@ -48,7 +48,7 @@ import { ToolchainService } from './services/toolchain.service.js';
  * @param options - the front end's clock and the spec-only `monitorPartOverrides`.
  * @returns the pipeline field.
  * @remarks
- * Each port is bound to its adapter; the state and report stores route a `gs://` path to Cloud Storage and any other path to disk (M16 design §8), and the history store an `s3://` path to S3, a `gs://` path to Cloud Storage and any other path to disk (M17 appendix §C.1); the S3 client reads the AWS credentials and region of the environment when a history call first needs them. `monitorPartOverrides` is spread over the bound parts, so a spec's part wins; the Slack notifier
+ * Each port is bound to its adapter; the state and report stores route a `gs://` path to Cloud Storage and any other path to disk (M16 design §8), and the history store an `s3://` path to S3, a `gs://` path to Cloud Storage and any other path to disk (M17 appendix §C.1); the S3 client reads the AWS credentials and region of the environment, and the S3-compatible endpoint when one is set, when a history call first needs them. `monitorPartOverrides` is spread over the bound parts, so a spec's part wins; the Slack notifier
  * and the Runscope API client are built over the effective `httpRequester`, so an overriding requester reaches them; `alertChannels` builds each channel over the
  * final parts, so an overriding Slack notifier reaches it.
  */
@@ -69,7 +69,9 @@ export function createMonitorMethods(
   const envService = new EnvService();
   const historySources: IRunHistoryStoreSources = {
     gcsClient,
-    s3Client: new LazyAwsSdkS3ObjectClient(),
+    s3Client: new LazyAwsSdkS3ObjectClient({
+      read: () => envService.resolveMonitorS3Variables(),
+    }),
   };
   const parts: IMonitorModuleParts = {
     clock: pipelineParts.clock,

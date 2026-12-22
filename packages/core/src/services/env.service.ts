@@ -172,6 +172,26 @@ export class EnvService {
   }
 
   /**
+   * Reads the variables of the S3 history store's endpoint and keys (`STAINLEX_MONITOR_S3_ENDPOINT` and the key pair,
+   * M17 design 2 §7.4): how the S3 client reaches an S3-compatible store.
+   *
+   * @returns each of the three that is set and not empty, by name; none when the default AWS endpoint is used.
+   */
+  resolveMonitorS3Variables(): Readonly<Record<string, string>> {
+    const names = [
+      runnerEnvironmentVariables.s3Endpoint,
+      runnerEnvironmentVariables.s3AccessKeyId,
+      runnerEnvironmentVariables.s3SecretAccessKey,
+    ];
+    return Object.fromEntries(
+      names.flatMap((name) => {
+        const value = this.readSetVariable(name);
+        return value === null ? [] : [[name, value]];
+      }),
+    );
+  }
+
+  /**
    * Reads stainlex's own environment, for a front end whose inputs arrive there, such as the CI
    * action's `INPUT_*` variables (F40).
    *
