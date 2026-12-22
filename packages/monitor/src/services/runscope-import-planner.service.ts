@@ -1,10 +1,12 @@
 import { stringify } from 'yaml';
 
+import { settingsFileName } from '../constants/monitor-settings.constant.js';
 import { runscopeStubPlaceholderVariable } from '../constants/runscope-environment-names.constant.js';
 import type { IImportReportContext } from '../interfaces/i-import-report-context.js';
 import type { IMappedBucket } from '../interfaces/i-mapped-bucket.js';
 import type { IMappedBucketSchedule } from '../interfaces/i-mapped-bucket-schedule.js';
 import type { IMappedTest } from '../interfaces/i-mapped-test.js';
+import type { IMonitorChannelConfig } from '../interfaces/i-monitor-channel-config.js';
 import type { IMonitorCheckFile } from '../interfaces/i-monitor-check-file.js';
 import type { IMonitorEnvironmentsFile } from '../interfaces/i-monitor-environments-file.js';
 import type { IPlannedFile } from '../interfaces/i-planned-file.js';
@@ -77,6 +79,7 @@ export class RunscopeImportPlannerService {
       bucket,
       source.environments,
     );
+    const channelFile = this.renderChannels(bucket.channels, scope);
     const renderedFiles = [
       ...this.renderFiles(
         scope.bucketSlug,
@@ -84,6 +87,7 @@ export class RunscopeImportPlannerService {
         moves.at(-1)?.environments ?? environmentsMove.environments,
       ),
       ...subtestStubs.map((target) => this.renderStub(scope.bucketSlug, target)),
+      ...(channelFile.file === null ? [] : [channelFile.file]),
     ];
     const context: IImportReportContext = {
       source: scope.source,
@@ -91,6 +95,7 @@ export class RunscopeImportPlannerService {
       movedSecrets: moves.flatMap((moved) => moved.movedSecrets),
       keptValues: moves.flatMap((moved) => moved.keptValues),
       subtestStubs,
+      channelBlock: channelFile.block,
       markers: this.parts.markers.locateMarkers(renderedFiles),
     };
     const plannedFiles = [
@@ -189,6 +194,36 @@ export class RunscopeImportPlannerService {
       path: `${checkName}.monitor.yml`,
       text: this.parts.checkWriter.toYaml(check, header),
       check,
+    };
+  }
+
+  /**
+   * The alert channels of the import (M17 task 1244, appendix §F): `config.yml` when it does not exist, else the block
+   * the report prints under "Add to config.yml". A file is never overwritten.
+   *
+   * @param channels - the bucket's channels by name; only `{{env.NAME}}` references and recipient addresses.
+   * @param scope - names the bucket and tells whether `config.yml` exists.
+   * @returns the planned `config.yml`, or the block to print, or neither when there is no channel.
+   */
+  private renderChannels(
+    channels: Record<string, IMonitorChannelConfig>,
+    scope: IRunscopeImportScope,
+  ): { file: IPlannedFile | null; block: string | null } {
+    if (Object.keys(channels).length === 0) {
+      return { file: null, block: null };
+    }
+    const yaml = stringify({ channels }, { lineWidth: 0 });
+    if (scope.isSettingsFilePresent) {
+      return { file: null, block: yaml };
+    }
+    return {
+      file: {
+        path: settingsFileName,
+        text: `# Imported from Runscope bucket ${scope.bucketSlug}
+${yaml}`,
+        check: null,
+      },
+      block: null,
     };
   }
 

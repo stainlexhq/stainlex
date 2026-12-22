@@ -6,6 +6,8 @@ export interface IRunscopeImportScope {
   bucketSlug: string;
   /** What the report's "from" line names: the export files, the bucket key, or both. */
   source: string;
+  /** Whether `config.yml` already exists under `--out`: it is never overwritten, so the channels are printed instead. */
+  isSettingsFilePresent: boolean;
   /** The stainlex version the report names. */
   version: string;
 }

@@ -8,6 +8,7 @@ import type { IImportSite } from '../interfaces/i-import-site.js';
 import type { IMappedBucket } from '../interfaces/i-mapped-bucket.js';
 import type { IMappedBucketEnvironment } from '../interfaces/i-mapped-bucket-environment.js';
 import type { IMappedBucketSchedule } from '../interfaces/i-mapped-bucket-schedule.js';
+import type { IMonitorChannelConfig } from '../interfaces/i-monitor-channel-config.js';
 import type { IRunscopeEnvironment } from '../interfaces/i-runscope-environment.js';
 import type { IRunscopeImportSource } from '../interfaces/i-runscope-import-source.js';
 import type { IRunscopeSubtestTarget } from '../interfaces/i-runscope-subtest-target.js';
@@ -89,6 +90,7 @@ export class RunscopeBucketMapperService {
       schedules,
       checkNames,
       subtestTargets: this.resolveSubtestTargets(source.tests, checkNames),
+      channels: this.mergeChannels(environments, source, items),
       items,
     };
   }
@@ -265,6 +267,45 @@ export class RunscopeBucketMapperService {
       );
       return { ...entry, mapped: { ...entry.mapped, name: unique } };
     });
+  }
+
+  /**
+   * Collects the alert channels of every environment for `config.yml`. Channels are named from their environment, so
+   * two environments of one name (renamed `-2` above) can name one channel twice; the first is kept and a differing
+   * second is reported.
+   *
+   * @param environments - the mapped environments, renamed.
+   * @param source - the import source, for each environment's place.
+   * @param items - receives one `manual` finding per channel name that two environments define differently.
+   * @returns the channels by name.
+   */
+  private mergeChannels(
+    environments: readonly IMappedBucketEnvironment[],
+    source: IRunscopeImportSource,
+    items: IImportItem[],
+  ): Record<string, IMonitorChannelConfig> {
+    const channels: Record<string, IMonitorChannelConfig> = {};
+    for (const entry of environments) {
+      for (const [name, channel] of Object.entries(entry.mapped.channels)) {
+        const existing = channels[name];
+        if (existing === undefined) {
+          channels[name] = channel;
+        } else if (JSON.stringify(existing) !== JSON.stringify(channel)) {
+          items.push(
+            this.itemBuilder.manual(
+              {
+                testName: environmentsTestName,
+                stepIndex: null,
+                sourcePath: `/environments/${source.environments.indexOf(entry.source)}`,
+              },
+              `The alert channel "${name}" is also defined, differently, by an earlier environment of the same name; only the first is written.`,
+              'Add the channel of this environment to config.yml under another name, and list it in alerts: of the checks that run in it.',
+            ),
+          );
+        }
+      }
+    }
+    return channels;
   }
 
   /** The check name findings about a test's schedule are filed under; `schedules` for a file's schedule. */

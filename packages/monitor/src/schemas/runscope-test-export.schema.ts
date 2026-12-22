@@ -179,6 +179,10 @@ const environmentSchema = (isLenient: boolean): SchemaObject =>
         notify_on: text,
         notify_threshold: { type: 'number' },
         notify_all: { type: 'boolean' },
+        recipients: {
+          type: 'array',
+          items: objectSchema(isLenient, { id: text, name: text, email: text }),
+        },
       }),
       webhooks: textList,
       integrations: {

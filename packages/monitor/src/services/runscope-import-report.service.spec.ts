@@ -40,6 +40,7 @@ const context: IImportReportContext = {
       isImported: false,
     },
   ],
+  channelBlock: null,
   markers: [{ path: 'checkout.monitor.yml', line: 12, sourcePath: '/steps/1/step_type' }],
 };
 

@@ -188,7 +188,7 @@ Imported 2026-12-11 by stainlex __STAINLEX_VERSION__ from coverage-bucket/tests.
 - `/environments/0/integrations/3`: The newrelic integration (integration.type:newrelic is UNCONFIRMED) is not converted: Whether New Relic still exists is UNCONFIRMED; it is not converted. Set the alert up outside stainlex, or rely on the Slack route until stainlex supports it.
 - `/environments/0/integrations/4`: The jira integration (integration.type:jira is UNCONFIRMED) is not converted: Whether Jira still exists is UNCONFIRMED; it is not converted. Set the alert up outside stainlex, or rely on the Slack route until stainlex supports it.
 - `/environments/0/stop_on_failure`: stop_on_failure is false; its Runscope behaviour is UNCONFIRMED. stainlex always ends an attempt at the first failed step. Check the step order still makes sense when the first failed step ends the run.
-- `/environments/1/integrations/0`: The pagerduty integration (integration.type:pagerduty is UNCONFIRMED) is not converted: PagerDuty is a later phase. Set the alert up outside stainlex, or rely on the Slack route until stainlex supports it.
+- `/environments/1/integrations/0`: The PagerDuty integration (integration.type:pagerduty and its fields are UNCONFIRMED, G7) becomes the PagerDuty channel "integrations-incident-pagerduty", reading its routing key from {{env.RUNSCOPE_INTEGRATIONS_INCIDENT_PAGERDUTY_ROUTING_KEY}}; no key is copied. An incident opens when a check changes to failing and resolves when it recovers. Set RUNSCOPE_INTEGRATIONS_INCIDENT_PAGERDUTY_ROUTING_KEY to the Events API v2 integration's routing key. Confirm the name against a real Runscope export.
 - `/environments/1/integrations/1`: The victorops integration (integration.type:victorops is UNCONFIRMED) is not converted: VictorOps is a later phase. Set the alert up outside stainlex, or rely on the Slack route until stainlex supports it.
 - `/environments/1/integrations/2`: The opsgenie integration (integration.type:opsgenie is UNCONFIRMED) is not converted: OpsGenie is a later phase. Set the alert up outside stainlex, or rely on the Slack route until stainlex supports it.
 - `/environments/1/integrations/3`: The servicenow integration (integration.type:servicenow is UNCONFIRMED) is not converted: ServiceNow is a later phase. Set the alert up outside stainlex, or rely on the Slack route until stainlex supports it.
@@ -198,16 +198,16 @@ Imported 2026-12-11 by stainlex __STAINLEX_VERSION__ from coverage-bucket/tests.
 - `/environments/1/stop_on_failure`: stop_on_failure is false; its Runscope behaviour is UNCONFIRMED. stainlex always ends an attempt at the first failed step. Check the step order still makes sense when the first failed step ends the run.
 - `/environments/2/integrations/0`: The Slack integration (integration.type:slack is UNCONFIRMED) becomes the check's Slack route, reading {{env.RUNSCOPE_SLACK_WEBHOOK}}; the webhook URL is never copied. Runscope's message content is UNCONFIRMED and stainlex posts its own. Set RUNSCOPE_SLACK_WEBHOOK to the Slack incoming webhook URL. Confirm the name against a real Runscope export.
 - `/environments/2/stop_on_failure`: stop_on_failure is false; its Runscope behaviour is UNCONFIRMED. stainlex always ends an attempt at the first failed step. Check the step order still makes sense when the first failed step ends the run.
-- `/environments/3/emails`: Email notifications (notify_on, notify_threshold, notify_all) are not sent: email is a later phase. Use the Slack route, or keep the email alert in Runscope.
+- `/environments/3/emails`: No email recipient is in the export (emails.recipients is UNCONFIRMED, G7), so no email channel is written. Add an email channel to config.yml by hand, or keep the email alert in Runscope.
 - `/environments/3/emails/notify_on`: The email trigger "all" (emails.notify_on:all is UNCONFIRMED) becomes notify: every-run on the Slack route. Confirm the name against a real Runscope export.
 - `/environments/3/stop_on_failure`: stop_on_failure is false; its Runscope behaviour is UNCONFIRMED. stainlex always ends an attempt at the first failed step. Check the step order still makes sense when the first failed step ends the run.
-- `/environments/4/emails`: Email notifications (notify_on, notify_threshold, notify_all) are not sent: email is a later phase. Use the Slack route, or keep the email alert in Runscope.
+- `/environments/4/emails`: No email recipient is in the export (emails.recipients is UNCONFIRMED, G7), so no email channel is written. Add an email channel to config.yml by hand, or keep the email alert in Runscope.
 - `/environments/4/emails/notify_on`: The email trigger "threshold" (emails.notify_on:threshold is UNCONFIRMED), N consecutive failures at one location, is not converted: failure thresholds are a later phase. Choose notify: every-run or failures by hand.
 - `/environments/4/stop_on_failure`: stop_on_failure is false; its Runscope behaviour is UNCONFIRMED. stainlex always ends an attempt at the first failed step. Check the step order still makes sense when the first failed step ends the run.
-- `/environments/5/emails`: Email notifications (notify_on, notify_threshold, notify_all) are not sent: email is a later phase. Use the Slack route, or keep the email alert in Runscope.
+- `/environments/5/emails`: No email recipient is in the export (emails.recipients is UNCONFIRMED, G7), so no email channel is written. Add an email channel to config.yml by hand, or keep the email alert in Runscope.
 - `/environments/5/emails/notify_on`: The email trigger "failures" (emails.notify_on:failures is UNCONFIRMED) becomes notify: failures on the Slack route. Confirm the name against a real Runscope export.
 - `/environments/5/stop_on_failure`: stop_on_failure is false; its Runscope behaviour is UNCONFIRMED. stainlex always ends an attempt at the first failed step. Check the step order still makes sense when the first failed step ends the run.
-- `/environments/6/emails`: Email notifications (notify_on, notify_threshold, notify_all) are not sent: email is a later phase. Use the Slack route, or keep the email alert in Runscope.
+- `/environments/6/emails`: No email recipient is in the export (emails.recipients is UNCONFIRMED, G7), so no email channel is written. Add an email channel to config.yml by hand, or keep the email alert in Runscope.
 - `/environments/6/emails/notify_on`: The email trigger "recovered" (emails.notify_on:recovered is UNCONFIRMED) becomes the recovered line stainlex posts to the Slack route. Confirm the name against a real Runscope export.
 - `/environments/6/stop_on_failure`: stop_on_failure is false; its Runscope behaviour is UNCONFIRMED. stainlex always ends an attempt at the first failed step. Check the step order still makes sense when the first failed step ends the run.
 - `/environments/7/auth`: Basic auth becomes an Authorization header reading {{env.RUNSCOPE_PRODUCTION_BASIC_AUTH}}; the username and password are never copied. Set RUNSCOPE_PRODUCTION_BASIC_AUTH to the base64 of the Runscope username and password joined by a colon.
@@ -221,7 +221,7 @@ Imported 2026-12-11 by stainlex __STAINLEX_VERSION__ from coverage-bucket/tests.
 - `/environments/7/script`: The script is copied verbatim. Runscope runs an environment script once before the first step, and a pre-request or post-response script around every request; their order against step scripts is UNCONFIRMED (runscope-mapping section 6). Here the script is copied to the step it is mapped with.
 - `/environments/7/stop_on_failure`: stop_on_failure is true; its Runscope behaviour is UNCONFIRMED. stainlex always ends an attempt at the first failed step. Check the step order still makes sense when the first failed step ends the run.
 - `/environments/7/verify_ssl`: verify_ssl is false and stainlex has no option to skip TLS verification. Give the host a valid certificate.
-- `/environments/7/webhooks`: 1 webhook(s) are not converted: webhooks are a later phase (shape:environment.webhooks is UNCONFIRMED). Send the run result to the webhook another way, or keep it in Runscope.
+- `/environments/7/webhooks/0`: The webhook URL (shape:environment.webhooks is UNCONFIRMED) becomes the webhook channel "production-webhook": the URL is never copied, and the payload differs from Runscope's (a Standard Webhooks signed JSON event, sent when a check changes to failing and when it recovers). Set RUNSCOPE_PRODUCTION_WEBHOOK_URL to the webhook URL and RUNSCOPE_PRODUCTION_WEBHOOK_SECRET to a signing secret you choose; the receiver verifies the signature with it. Confirm the name against a real Runscope export.
 - `/environments/8/script_library`: The environment has uploaded script libraries (shape:environment.script_library is UNCONFIRMED). The importer cannot fetch code it was not given. Copy the library code into the scripts that use it, or rewrite them without it.
 - `/environments/8/stop_on_failure`: stop_on_failure is false; its Runscope behaviour is UNCONFIRMED. stainlex always ends an attempt at the first failed step. Check the step order still makes sense when the first failed step ends the run.
 - `/environments/Production/headers/X-Api-Key`: A secret-shaped value moved to {{env.RUNSCOPE_API_KEY}}. Set the environment variable RUNSCOPE_API_KEY where the check runs.
@@ -265,55 +265,53 @@ Imported 2026-12-11 by stainlex __STAINLEX_VERSION__ from coverage-bucket/tests.
 
 ## Markers written
 
-- `every-step-type.monitor.yml` line 44: `/steps/3/test_uuid`
-- `every-step-type.monitor.yml` line 51: `/steps/4/step_type`
-- `every-step-type.monitor.yml` line 58: `/steps/5/step_type`
-- `every-step-type.monitor.yml` line 65: `/steps/6/step_type`
-- `every-step-type.monitor.yml` line 72: `/steps/7/step_type`
-- `every-step-type.monitor.yml` line 79: `/steps/8/step_type`
-- `every-step-type.monitor.yml` line 86: `/environments/0/integrations/0`
-- `every-step-type.monitor.yml` line 91: `/environments/0/integrations/1`
-- `every-step-type.monitor.yml` line 96: `/environments/0/integrations/2`
-- `every-step-type.monitor.yml` line 101: `/environments/0/integrations/3`
-- `every-step-type.monitor.yml` line 106: `/environments/0/integrations/4`
-- `every-step-type.monitor.yml` line 111: `/environments/0/stop_on_failure`
-- `every-step-type.monitor.yml` line 116: `/environments/1/integrations/0`
-- `every-step-type.monitor.yml` line 121: `/environments/1/integrations/1`
-- `every-step-type.monitor.yml` line 126: `/environments/1/integrations/2`
-- `every-step-type.monitor.yml` line 131: `/environments/1/integrations/3`
-- `every-step-type.monitor.yml` line 136: `/environments/1/integrations/4`
-- `every-step-type.monitor.yml` line 141: `/environments/1/integrations/5`
-- `every-step-type.monitor.yml` line 146: `/environments/1/integrations/6`
-- `every-step-type.monitor.yml` line 151: `/environments/1/stop_on_failure`
-- `every-step-type.monitor.yml` line 156: `/environments/2/stop_on_failure`
-- `every-step-type.monitor.yml` line 161: `/environments/3/emails`
-- `every-step-type.monitor.yml` line 166: `/environments/3/stop_on_failure`
-- `every-step-type.monitor.yml` line 171: `/environments/4/emails/notify_on`
-- `every-step-type.monitor.yml` line 176: `/environments/4/emails`
-- `every-step-type.monitor.yml` line 181: `/environments/4/stop_on_failure`
-- `every-step-type.monitor.yml` line 186: `/environments/5/emails`
-- `every-step-type.monitor.yml` line 191: `/environments/5/stop_on_failure`
-- `every-step-type.monitor.yml` line 196: `/environments/6/emails`
-- `every-step-type.monitor.yml` line 201: `/environments/6/stop_on_failure`
-- `every-step-type.monitor.yml` line 206: `/environments/7/webhooks`
-- `every-step-type.monitor.yml` line 211: `/environments/7/stop_on_failure`
-- `every-step-type.monitor.yml` line 216: `/environments/7/verify_ssl`
-- `every-step-type.monitor.yml` line 221: `/environments/7/preserve_cookies`
-- `every-step-type.monitor.yml` line 226: `/environments/7/client_certificate`
-- `every-step-type.monitor.yml` line 231: `/environments/7/regions`
-- `every-step-type.monitor.yml` line 236: `/environments/7/remote_agents`
-- `every-step-type.monitor.yml` line 241: `/environments/8/stop_on_failure`
-- `every-step-type.monitor.yml` line 246: `/environments/8/script_library`
-- `every-step-type.monitor.yml` line 251: `/schedules/1`
-- `every-step-type.monitor.yml` line 256: `/schedules/2`
-- `every-step-type.monitor.yml` line 261: `/schedules/3`
-- `every-step-type.monitor.yml` line 266: `/schedules/4`
-- `assertions-and-extractions.monitor.yml` line 117: `/steps/2/assertions/0/source`
-- `auth-body-flags.monitor.yml` line 130: `/steps/1/auth`
-- `auth-body-flags.monitor.yml` line 135: `/steps/2/auth`
-- `auth-body-flags.monitor.yml` line 140: `/steps/3/auth`
-- `auth-body-flags.monitor.yml` line 145: `/steps/8/fragment`
-- `auth-body-flags.monitor.yml` line 150: `/steps/8/skipped`
+- `every-step-type.monitor.yml` line 46: `/steps/3/test_uuid`
+- `every-step-type.monitor.yml` line 53: `/steps/4/step_type`
+- `every-step-type.monitor.yml` line 60: `/steps/5/step_type`
+- `every-step-type.monitor.yml` line 67: `/steps/6/step_type`
+- `every-step-type.monitor.yml` line 74: `/steps/7/step_type`
+- `every-step-type.monitor.yml` line 81: `/steps/8/step_type`
+- `every-step-type.monitor.yml` line 88: `/environments/0/integrations/0`
+- `every-step-type.monitor.yml` line 93: `/environments/0/integrations/1`
+- `every-step-type.monitor.yml` line 98: `/environments/0/integrations/2`
+- `every-step-type.monitor.yml` line 103: `/environments/0/integrations/3`
+- `every-step-type.monitor.yml` line 108: `/environments/0/integrations/4`
+- `every-step-type.monitor.yml` line 113: `/environments/0/stop_on_failure`
+- `every-step-type.monitor.yml` line 118: `/environments/1/integrations/1`
+- `every-step-type.monitor.yml` line 123: `/environments/1/integrations/2`
+- `every-step-type.monitor.yml` line 128: `/environments/1/integrations/3`
+- `every-step-type.monitor.yml` line 133: `/environments/1/integrations/4`
+- `every-step-type.monitor.yml` line 138: `/environments/1/integrations/5`
+- `every-step-type.monitor.yml` line 143: `/environments/1/integrations/6`
+- `every-step-type.monitor.yml` line 148: `/environments/1/stop_on_failure`
+- `every-step-type.monitor.yml` line 153: `/environments/2/stop_on_failure`
+- `every-step-type.monitor.yml` line 158: `/environments/3/emails`
+- `every-step-type.monitor.yml` line 163: `/environments/3/stop_on_failure`
+- `every-step-type.monitor.yml` line 168: `/environments/4/emails/notify_on`
+- `every-step-type.monitor.yml` line 173: `/environments/4/emails`
+- `every-step-type.monitor.yml` line 178: `/environments/4/stop_on_failure`
+- `every-step-type.monitor.yml` line 183: `/environments/5/emails`
+- `every-step-type.monitor.yml` line 188: `/environments/5/stop_on_failure`
+- `every-step-type.monitor.yml` line 193: `/environments/6/emails`
+- `every-step-type.monitor.yml` line 198: `/environments/6/stop_on_failure`
+- `every-step-type.monitor.yml` line 203: `/environments/7/stop_on_failure`
+- `every-step-type.monitor.yml` line 208: `/environments/7/verify_ssl`
+- `every-step-type.monitor.yml` line 213: `/environments/7/preserve_cookies`
+- `every-step-type.monitor.yml` line 218: `/environments/7/client_certificate`
+- `every-step-type.monitor.yml` line 223: `/environments/7/regions`
+- `every-step-type.monitor.yml` line 228: `/environments/7/remote_agents`
+- `every-step-type.monitor.yml` line 233: `/environments/8/stop_on_failure`
+- `every-step-type.monitor.yml` line 238: `/environments/8/script_library`
+- `every-step-type.monitor.yml` line 243: `/schedules/1`
+- `every-step-type.monitor.yml` line 248: `/schedules/2`
+- `every-step-type.monitor.yml` line 253: `/schedules/3`
+- `every-step-type.monitor.yml` line 258: `/schedules/4`
+- `assertions-and-extractions.monitor.yml` line 119: `/steps/2/assertions/0/source`
+- `auth-body-flags.monitor.yml` line 132: `/steps/1/auth`
+- `auth-body-flags.monitor.yml` line 137: `/steps/2/auth`
+- `auth-body-flags.monitor.yml` line 142: `/steps/3/auth`
+- `auth-body-flags.monitor.yml` line 147: `/steps/8/fragment`
+- `auth-body-flags.monitor.yml` line 152: `/steps/8/skipped`
 
 ## Subtest targets to import
 

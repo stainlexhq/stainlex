@@ -244,6 +244,7 @@ export class CheckFileWriterService {
       schedule: check.schedule && { every: check.schedule.every, cron: check.schedule.cron },
       notify: check.notify,
       slack: check.slack,
+      alerts: check.alerts,
       retries: check.retries,
       timeoutMs: check.timeoutMs,
       variables: check.variables,
