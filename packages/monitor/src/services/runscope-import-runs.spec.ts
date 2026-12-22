@@ -12,6 +12,7 @@ import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { MonitorFailureKind } from '../enums/monitor-failure-kind.enum.js';
 import type { IMonitorHttpExchange } from '../interfaces/i-monitor-http-exchange.js';
 import type { IMonitorHttpRequest } from '../interfaces/i-monitor-http-request.js';
+import type { IMonitorRunnerParts } from '../interfaces/i-monitor-runner-parts.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import type { IRunscopeImportOutcome } from '../interfaces/i-runscope-import-outcome.js';
 import { createMonitorRunner } from '../monitor-run.wiring.js';
@@ -144,7 +145,7 @@ async function runImported(
   sent: IMonitorHttpRequest[],
 ): Promise<IMonitorRunReport> {
   const fakeClock = new FakeClock();
-  return createMonitorRunner({
+  const parts: IMonitorRunnerParts = {
     clock: fakeClock,
     monotonicClock: fakeClock,
     httpRequester: {
@@ -154,10 +155,7 @@ async function runImported(
       },
     },
     slackNotifier: { post: () => Promise.reject(new Error('no Slack post here')) },
-    alertChannels: (name, config) =>
-      createAlertChannel(name, config, {
-        slackNotifier: { post: () => Promise.reject(new Error('no Slack post here')) },
-      }),
+    alertChannels: (name, config) => createAlertChannel(name, config, parts),
     stateStore: {
       read: () =>
         Promise.resolve({
@@ -179,7 +177,8 @@ async function runImported(
     validatorSource: new AjvCompilingValidatorSource(),
     runLease: new NoRunLease(),
     random: new GlobalRandom(),
-  }).run(
+  };
+  return createMonitorRunner(parts).run(
     {
       checkDirectory: join(directory, folder, 'monitors'),
       statePath: join(directory, folder, 'state.json'),

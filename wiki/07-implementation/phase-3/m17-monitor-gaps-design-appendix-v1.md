@@ -157,6 +157,18 @@ hash of `runId`, channel and check, stable across retries), `webhook-timestamp` 
 `webhook-signature: v1,<base64 HMAC-SHA256 of "id.timestamp.body">` with the base64-decoded secret after `whsec_`
 (SW-SPEC).
 
+**Amendment 2026-12-19 (task 1222b, ruling R33).**
+
+- `check.failed` is sent once per change to failing, on the first failing run, with `failingSince` set to that run's
+  start; a repeat failing run sends none, like PagerDuty's trigger. `check.recovered` (with `failingSince`) and
+  `check.missedRuns` are as before, and `run.completed` is sent under `notify: every-run` only.
+- The `webhook-id` hashes `runId`, the channel's name and a `check` value that is `<type>:<check name>` for a check
+  event and the fixed `run.completed` for the run event, so no two events of one run on one channel share an id. It is
+  still stable across retries.
+- The signing secret is validated when the delivery is made, because it is only known once `{{env.NAME}}` is resolved:
+  anything but `whsec_` followed by non-empty base64 fails the delivery without sending, and the reason names the
+  variable, never the value.
+
 ## §E New `Monitor/*` rows and acceptance tests
 
 | Code | Severity | Raised when |

@@ -160,6 +160,40 @@ describe('createWorkersModule (F48, M16 task 1031)', () => {
     expect(errorLog).not.toHaveBeenCalled();
   });
 
+  it('runs the signed webhook channel in the Workers bundle', async () => {
+    const errorLog = vi.spyOn(console, 'error');
+    const hook = 'https://hooks.example.test/in';
+    const rig = createRig({
+      WEBHOOK_URL: hook,
+      WEBHOOK_SECRET: 'whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw',
+    });
+    const check = buildSpecCheckFile({ name: 'a', status: 201 }).replace(
+      'steps:',
+      'alerts: [ops]\nsteps:',
+    );
+    const channels = [
+      'channels:',
+      '  ops: { webhook: { url: "{{env.WEBHOOK_URL}}", secret: "{{env.WEBHOOK_SECRET}}" } }',
+      '',
+    ].join('\n');
+    const bundled = bundleData([check], [{ path: 'monitors/config.yml', text: channels }]);
+    // Task 1224 pre-compiles the `config.yml` validator into a bundle; until then the spec supplies it.
+    const data: IMonitorDataModule = {
+      ...bundled,
+      createPrecompiledValidators: (helpers) => ({
+        ...bundled.createPrecompiledValidators(helpers),
+        settingsFile: new AjvCompilingValidatorSource().settingsFile(),
+      }),
+    };
+
+    await invoke(createWorkersModule(data, createRequester(rig)), rig.env);
+
+    const post = rig.sent.find(({ url }) => url === hook);
+    expect(post?.headers['webhook-signature']).toMatch(/^v1,[A-Za-z0-9+/]+=*$/);
+    expect(post?.headers['webhook-id']).toMatch(/^[0-9a-f]{64}$/);
+    expect(errorLog).not.toHaveBeenCalled();
+  });
+
   it('runs every check in the environment the deploy names', async () => {
     const rig = createRig({ STAINLEX_MONITOR_ENVIRONMENT: 'staging' });
     const environments = 'environments:\n  staging:\n    baseUrl: https://staging.example.test\n';

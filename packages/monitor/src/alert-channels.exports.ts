@@ -11,6 +11,7 @@ export type { IMailTransport } from './ports/mail-transport.port.js';
 export {
   buildWebhookHeaders,
   deriveWebhookId,
+  isWebhookSecret,
   signStandardWebhook,
 } from './services/standard-webhook-signature.function.js';
 export type { IWebhookHeaders } from './interfaces/i-webhook-headers.js';
@@ -25,3 +26,10 @@ export type { IDeliveryResult } from './interfaces/i-delivery-result.js';
 export type { IRunDeliveries } from './interfaces/i-run-deliveries.js';
 export type { IAlertChannel } from './ports/alert-channel.port.js';
 export { SlackAlertChannel } from './services/slack.alert-channel.js';
+export { WebhookEventType } from './enums/webhook-event-type.enum.js';
+export type {
+  IWebhookCheckData,
+  IWebhookEventBody,
+  IWebhookEventData,
+} from './interfaces/i-webhook-event-body.js';
+export { WebhookAlertChannel } from './services/webhook.alert-channel.js';

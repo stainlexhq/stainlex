@@ -15,6 +15,7 @@ import type { IMonitorConditionConfig } from '../interfaces/i-monitor-condition-
 import type { IMonitorHttpExchange } from '../interfaces/i-monitor-http-exchange.js';
 import type { IMonitorHttpRequest } from '../interfaces/i-monitor-http-request.js';
 import type { IMonitorRunOnceRequest } from '../interfaces/i-monitor-run-once-request.js';
+import type { IMonitorRunnerParts } from '../interfaces/i-monitor-runner-parts.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import type { IStepContext } from '../interfaces/i-step-context.js';
 import { runMonitorOnce } from '../run-monitor-once.function.js';
@@ -80,48 +81,42 @@ async function runChecks(
       allowRemoteRefs: false,
     },
   };
-  return runMonitorOnce(
-    request,
-    {
-      clock,
-      monotonicClock: clock,
-      httpRequester: {
-        send: (sent) => {
-          requests.push(sent);
-          return Promise.resolve(
-            responder(sent, Number(sent.headers['x-stainlex-monitor-attempt'] ?? '1')),
-          );
-        },
+  const parts: IMonitorRunnerParts = {
+    clock,
+    monotonicClock: clock,
+    httpRequester: {
+      send: (sent) => {
+        requests.push(sent);
+        return Promise.resolve(
+          responder(sent, Number(sent.headers['x-stainlex-monitor-attempt'] ?? '1')),
+        );
       },
-      slackNotifier: { post: () => Promise.reject(new Error('no Slack post here')) },
-      alertChannels: (name, config) =>
-        createAlertChannel(name, config, {
-          slackNotifier: { post: () => Promise.reject(new Error('no Slack post here')) },
-        }),
-      stateStore: {
-        read: () =>
-          Promise.resolve({
-            state: { schemaVersion: 1, checks: [] },
-            problem: null,
-            revision: null,
-          }),
-        write: () => Promise.resolve({ isWritten: true, problem: null, isConflict: false }),
-      },
-      createRunHistoryStore: (history) => new FileRunHistoryStore(history),
-      reportStore: { write: () => Promise.resolve(), prune: () => Promise.resolve() },
-      scriptSandbox: new RefusingScriptSandbox(),
-      fileSource: new InMemoryMonitorFileSource(files),
-      timer: new FakeTimer(clock),
-      yamlSourceService: createSourcePositionsModule().yamlSourceService,
-      specPointerService: new SpecPointerService(),
-      generatorVersion: '1.2.3',
-      loadApiModel: { load: () => Promise.resolve(null) },
-      validatorSource: new AjvCompilingValidatorSource(),
-      runLease: new NoRunLease(),
-      random: new GlobalRandom(),
     },
-    new AbortController().signal,
-  );
+    slackNotifier: { post: () => Promise.reject(new Error('no Slack post here')) },
+    alertChannels: (name, config) => createAlertChannel(name, config, parts),
+    stateStore: {
+      read: () =>
+        Promise.resolve({
+          state: { schemaVersion: 1, checks: [] },
+          problem: null,
+          revision: null,
+        }),
+      write: () => Promise.resolve({ isWritten: true, problem: null, isConflict: false }),
+    },
+    createRunHistoryStore: (history) => new FileRunHistoryStore(history),
+    reportStore: { write: () => Promise.resolve(), prune: () => Promise.resolve() },
+    scriptSandbox: new RefusingScriptSandbox(),
+    fileSource: new InMemoryMonitorFileSource(files),
+    timer: new FakeTimer(clock),
+    yamlSourceService: createSourcePositionsModule().yamlSourceService,
+    specPointerService: new SpecPointerService(),
+    generatorVersion: '1.2.3',
+    loadApiModel: { load: () => Promise.resolve(null) },
+    validatorSource: new AjvCompilingValidatorSource(),
+    runLease: new NoRunLease(),
+    random: new GlobalRandom(),
+  };
+  return runMonitorOnce(request, parts, new AbortController().signal);
 }
 
 /** The check named `name` in a report. */

@@ -58,12 +58,11 @@ async function startSlack(
 function buildService(): { service: NotificationService; timer: FakeTimer } {
   const clock = new FakeClock();
   const timer = new FakeTimer(clock);
-  const slackNotifier = new WebhookSlackNotifier(
-    new LoopbackOnlyHttpRequester(new NodeHttpRequester(clock)),
-  );
+  const httpRequester = new LoopbackOnlyHttpRequester(new NodeHttpRequester(clock));
+  const slackNotifier = new WebhookSlackNotifier(httpRequester);
   return {
     service: new NotificationService(
-      (name, config) => createAlertChannel(name, config, { slackNotifier }),
+      (name, config) => createAlertChannel(name, config, { slackNotifier, httpRequester, clock }),
       timer,
     ),
     timer,
@@ -328,6 +327,30 @@ describe('NotificationService (F48, task 940)', () => {
     expect(outcome.notifications[0]?.status).toBe(MonitorNotificationStatus.failed);
     expect(JSON.stringify(outcome)).not.toContain('secretwebhooktoken');
     expect(JSON.stringify(outcome)).not.toContain(url);
+  });
+});
+
+describe('NotificationService with a webhook channel (F48 M17, task 1222)', () => {
+  it('keeps webhook-id across retries', async () => {
+    const receiver = await startSlack({ '/hook': [{ status: 500 }, { status: 200 }] });
+    const { service, timer } = buildService();
+    const { deliveries } = await deliverRun(
+      service,
+      {
+        'config.yml':
+          'channels:\n  ops: { webhook: { url: "{{env.HOOK}}", secret: "{{env.SIGNING}}" }, default: true }\n',
+        'a.monitor.yml': checkText('a', ''),
+      },
+      { HOOK: `${receiver.origin}/hook`, SIGNING: 'whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw' },
+    );
+    const posts = receiver.listRecordedRequests();
+    expect(posts).toHaveLength(2);
+    expect(posts[0]?.headers['webhook-id']).toBe(posts[1]?.headers['webhook-id']);
+    expect(JSON.parse(posts[1]?.body ?? '')).toMatchObject({ id: posts[1]?.headers['webhook-id'] });
+    expect(timer.waits).toEqual([30_000]);
+    expect(
+      deliveries.map(({ kind, event, status, attempts }) => [kind, event, status, attempts]),
+    ).toEqual([[AlertChannelKind.webhook, AlertEventKind.failed, DeliveryStatus.sent, 2]]);
   });
 });
 

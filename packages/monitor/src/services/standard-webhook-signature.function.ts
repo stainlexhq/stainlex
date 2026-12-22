@@ -2,7 +2,9 @@ import type { IClock } from '@stainlex/writer-kit';
 
 import type { IWebhookHeaders } from '../interfaces/i-webhook-headers.js';
 
+/** The prefix of a Standard Webhooks signing secret; the base64 key follows it. */
 const secretPrefix = 'whsec_';
+/** Encodes the signed text and the id's input as UTF-8. */
 const encoder = new TextEncoder();
 
 /**
@@ -13,6 +15,24 @@ const encoder = new TextEncoder();
  */
 function toBase64(bytes: Uint8Array): string {
   return btoa(String.fromCodePoint(...bytes));
+}
+
+/**
+ * Whether a value is a Standard Webhooks signing secret: `whsec_` followed by non-empty base64, which `atob` accepts.
+ *
+ * @param secret - the resolved secret.
+ * @returns `false` for a missing prefix, an empty key or characters outside base64.
+ */
+export function isWebhookSecret(secret: string): boolean {
+  if (!secret.startsWith(secretPrefix) || secret.length === secretPrefix.length) {
+    return false;
+  }
+  try {
+    atob(secret.slice(secretPrefix.length));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**

@@ -216,7 +216,12 @@ async function runDaemon(
       '1.2.3',
     ),
     new NotificationService(
-      (name, config) => createAlertChannel(name, config, { slackNotifier: harness.notifier }),
+      (name, config) =>
+        createAlertChannel(name, config, {
+          slackNotifier: harness.notifier,
+          httpRequester: requester,
+          clock: harness.clock,
+        }),
       timer,
     ),
     {
