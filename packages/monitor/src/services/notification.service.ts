@@ -10,6 +10,7 @@ import { AlertEventKind } from '../enums/alert-event-kind.enum.js';
 import { DeliveryStatus } from '../enums/delivery-status.enum.js';
 import { MonitorNotificationStatus } from '../enums/monitor-notification-status.enum.js';
 import { MonitorNotifyMode } from '../enums/monitor-notify-mode.enum.js';
+import { PagerDutyEventAction } from '../enums/pagerduty-event-action.enum.js';
 import type { IAlertEvent } from '../interfaces/i-alert-event.js';
 import type { IAlertRoute } from '../interfaces/i-alert-route.js';
 import type { IAlertScope } from '../interfaces/i-alert-scope.js';
@@ -78,9 +79,22 @@ export class NotificationService {
     scope: IRunCompletionScope,
     signal: AbortSignal,
   ): Promise<IRunDeliveries> {
-    const outcome: IRunDeliveries = { deliveries: [], notifications: [] };
-    const context: IAlertSendContext = { sentTo: new Set(), signal };
-    for (const route of this.buildRoutes(scope.selected, scope.settings)) {
+    const routes = this.buildRoutes(scope.selected, scope.settings);
+    const outcome: IRunDeliveries = {
+      deliveries: [],
+      notifications: [],
+      incidentOutcomes: [],
+      routedChannels: scope.isSettingsInvalid
+        ? new Map()
+        : this.indexRoutedChannels(scope.selected, routes),
+    };
+    const context: IAlertSendContext = {
+      sentTo: new Set(),
+      incidentOutcomes: [],
+      stalledChannels: new Set(),
+      signal,
+    };
+    for (const route of routes) {
       const channel = this.createChannel(route.name, route.config);
       if (channel === null) {
         outcome.deliveries.push(this.toNotSent(route, notSentReasons.channelUnavailable));
@@ -93,6 +107,7 @@ export class NotificationService {
         checkNames: route.checkNames,
         notifyModes: route.notifyModes,
         links: scope.links,
+        previous: scope.previous,
         environment: scope.request.environment,
       };
       const deliveries = scope.request.isNotifying
@@ -105,7 +120,21 @@ export class NotificationService {
         );
       }
     }
+    outcome.incidentOutcomes = context.incidentOutcomes;
     return outcome;
+  }
+
+  /** Each selected check's name to the names of the routes that carry it, `[]` when none does. */
+  private indexRoutedChannels(
+    checks: readonly ILoadedCheck[],
+    routes: readonly IAlertRoute[],
+  ): Map<string, string[]> {
+    return new Map(
+      checks.map(({ file }) => [
+        file.name,
+        routes.filter(({ checkNames }) => checkNames.includes(file.name)).map(({ name }) => name),
+      ]),
+    );
   }
 
   /**
@@ -169,7 +198,7 @@ export class NotificationService {
         await this.timer.wait(alertPostSpacingMs[channel.kind], context.signal);
       }
       context.sentTo.add(destination);
-      deliveries.push(await this.deliverEvent(channel, route, event, context.signal));
+      deliveries.push(await this.deliverEvent(channel, route, event, context));
     }
     return deliveries;
   }
@@ -177,19 +206,23 @@ export class NotificationService {
   /**
    * Delivers one event: sends, then retries what the provider asks to have again after its `Retry-After` (else
    * 30 s) at most `slackMaxRetries` times; a `Retry-After` over `slackMaxRetryAfterMs` is not waited for, and the
-   * reason says so.
+   * reason says so. Once an event of the channel ends retryable, the channel is stalled for the rest of the run (its
+   * breaker, ruling R34): its later events are sent once with no waits, so an outage costs one retry budget, not one
+   * per event.
    */
   private async deliverEvent(
     channel: IAlertChannel,
     route: IAlertRoute,
     event: IAlertEvent,
-    signal: AbortSignal,
+    context: IAlertSendContext,
   ): Promise<IDeliveryResult> {
+    const { signal } = context;
+    const maxRetries = context.stalledChannels.has(route.name) ? 0 : slackMaxRetries;
     let outcome = await channel.deliver(event, signal);
     let attempts = Number(outcome.isAttempted);
     for (
       let retry = 0;
-      retry < slackMaxRetries && outcome.isRetryable && !outcome.isDelivered;
+      retry < maxRetries && outcome.isRetryable && !outcome.isDelivered;
       retry += 1
     ) {
       const waitMs = outcome.retryAfterMs ?? slackDefaultRetryAfterMs;
@@ -205,7 +238,38 @@ export class NotificationService {
       outcome = await channel.deliver(event, signal);
       attempts += Number(outcome.isAttempted);
     }
+    this.recordOutcome(context, route, event, outcome);
     return this.toDelivery(route, event, outcome, attempts);
+  }
+
+  /**
+   * Notes how an event ended: a retryable end stalls the channel for the run, and a PagerDuty event's end is kept for
+   * the state's `openIncidents` (other kinds set no `incidentStatus`).
+   */
+  private recordOutcome(
+    { incidentOutcomes, stalledChannels }: IAlertSendContext,
+    route: IAlertRoute,
+    event: IAlertEvent,
+    outcome: IDeliveryOutcome,
+  ): void {
+    if (outcome.isRetryable && !outcome.isDelivered) {
+      stalledChannels.add(route.name);
+    }
+    if (outcome.incidentStatus === undefined) {
+      return;
+    }
+    const action =
+      event.kind === AlertEventKind.trigger
+        ? PagerDutyEventAction.trigger
+        : PagerDutyEventAction.resolve;
+    for (const checkName of event.checks) {
+      incidentOutcomes.push({
+        checkName,
+        channelName: route.name,
+        action,
+        status: outcome.incidentStatus,
+      });
+    }
   }
 
   /** The delivery of an event's last outcome. */

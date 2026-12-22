@@ -125,6 +125,32 @@ export class CheckTransitionService {
     return { schemaVersion: 1, checks };
   }
 
+  /**
+   * Trims each check's `openIncidents` to the channels routed to it this run (M17 design §5.6): a channel removed
+   * from `config.yml`, or no longer named in the check's `alerts:`, would never get an event again, so its name
+   * would stay for good.
+   *
+   * @param state - the next state.
+   * @param routedChannels - each check that ran to the names of the channels routed to it, from the fan-out; a
+   *   check absent here did not run and keeps its entry.
+   * @returns the state with the unrouted names dropped, and `openIncidents` removed where it empties.
+   */
+  dropUnroutedIncidents(
+    state: IMonitorState,
+    routedChannels: ReadonlyMap<string, readonly string[]>,
+  ): IMonitorState {
+    const checks = state.checks.map((check) => {
+      const routed = routedChannels.get(check.name);
+      if (routed === undefined || check.openIncidents === undefined) {
+        return check;
+      }
+      const { openIncidents, ...entry } = check;
+      const kept = openIncidents.filter((channelName) => routed.includes(channelName));
+      return kept.length === 0 ? entry : { ...entry, openIncidents: kept };
+    });
+    return { schemaVersion: 1, checks };
+  }
+
   private withIncidentOutcomes(
     check: IMonitorCheckState,
     settled: readonly IPagerDutyIncidentOutcome[],

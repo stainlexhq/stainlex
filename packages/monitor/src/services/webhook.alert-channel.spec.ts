@@ -152,6 +152,7 @@ function buildScope(
       { ...quiet, checkName: 'c', isRecovered: false, missedRuns: 2 },
     ],
     previousChecks,
+    previous: { schemaVersion: 1, checks: [...previousChecks] },
     checkNames: ['a', 'b', 'c', 'd'],
     notifyModes: modes,
     links: {

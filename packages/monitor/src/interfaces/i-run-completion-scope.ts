@@ -24,6 +24,8 @@ export interface IRunCompletionScope {
   isStateUnreadable: boolean;
   /** `monitors/config.yml`, whose channels the checks alert besides their own `slack:` route; `{}` without one. */
   settings: IMonitorSettingsFile;
+  /** Whether `config.yml` has an Error: `settings` is then a stand-in, so no routing is trusted to trim state. */
+  isSettingsInvalid: boolean;
   /** The run's links, runner and environment, and its redaction set: every resolved secret of the selected checks. */
   links: ISlackRunLinks;
 }

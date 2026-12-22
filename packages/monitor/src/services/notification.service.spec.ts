@@ -142,6 +142,7 @@ function scopeOf(
     previous: { schemaVersion: 1, checks: [] },
     previousRevision: null,
     isStateUnreadable: false,
+    isSettingsInvalid: false,
     settings: load.settings,
     links: new SlackRunContextService().resolveLinks(request, load.checks, { secrets: [] }),
   };
@@ -357,7 +358,7 @@ describe('NotificationService with a webhook channel (F48 M17, task 1222)', () =
 describe('NotificationService as the alert fan-out (F48 M17, task 1204)', () => {
   const settings = `channels:
   team: { slack: { webhook: "{{env.HOOK_TEAM}}" }, default: true }
-  oncall: { pagerduty: { routingKey: "{{env.PD_KEY}}" } }
+  oncall: { email: { smtp: "{{env.SMTP_URL}}", from: "a@example.test", to: ["b@example.test"] } }
 `;
 
   it('records one delivery per channel', async () => {
@@ -389,7 +390,7 @@ describe('NotificationService as the alert fan-out (F48 M17, task 1204)', () => 
       },
       {
         channel: 'oncall',
-        kind: AlertChannelKind.pagerduty,
+        kind: AlertChannelKind.email,
         event: AlertEventKind.run,
         checks: [],
         status: DeliveryStatus.notSent,
