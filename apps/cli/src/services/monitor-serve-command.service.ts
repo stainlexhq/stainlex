@@ -80,7 +80,10 @@ export class MonitorServeCommandService {
             buildSource: inputs.toBuildSource(globals),
           },
           (line) => this.monitorRunReporterService.reportPassFailure(line),
-          (report) => this.monitorRunReporterService.reportFailedDeliveries(report),
+          (report) => {
+            this.monitorRunReporterService.reportFailedDeliveries(report);
+            this.monitorRunReporterService.reportHeartbeatFailure(report.heartbeat);
+          },
         ).serve(options.port ?? this.envService.resolvePort(), commandRun.interruptSignal);
       });
   }

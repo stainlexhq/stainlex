@@ -776,3 +776,33 @@ describe('stainlex monitor run with an undelivered email (M17 task 1223)', () =>
     );
   });
 });
+
+describe('stainlex monitor run with a failing heartbeat (M17 task 1230)', () => {
+  it('keeps the exit code when the ping fails and writes one stderr line', async () => {
+    const target = await startTarget([
+      {
+        method: 'GET',
+        path: '/hb/ping',
+        responses: Array.from({ length: 2 }, () => ({
+          action: ScriptedAction.respond,
+          status: 503,
+          body: {},
+        })),
+      },
+    ]);
+    vi.stubEnv('HB_URL', `${target.origin}/hb/ping`);
+    const workspace = writeWorkspace({
+      'config.yml': 'heartbeat: { url: "{{env.HB_URL}}" }\n',
+      'ok.monitor.yml': checkText('ok', `${target.origin}/ok`),
+    });
+
+    const { exitCode, stdout, stderr } = await runMonitor(workspace);
+
+    const report = JSON.parse(stdout) as IMonitorRunReport;
+    expect(report.heartbeat?.url).toBe('{{env.HB_URL}}');
+    expect(exitCode).toBe(ExitCode.success);
+    expect(stderr).toBe(
+      'warning: heartbeat failed: url {{env.HB_URL}}, reason: the heartbeat URL answered HTTP 503\n',
+    );
+  });
+});

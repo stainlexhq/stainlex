@@ -4,6 +4,7 @@ import {
   GlobalMonotonicClock,
   GlobalRandom,
   GlobalTimer,
+  HeartbeatStatus,
   InMemoryMonitorFileSource,
   PrecompiledValidatorSource,
   RefusingMailTransport,
@@ -11,6 +12,7 @@ import {
   WebhookSlackNotifier,
   bundledCheckDirectory,
   createAlertChannel,
+  heartbeatFailedCode,
   runLeaseHeldCode,
   runMonitorOnce,
   runnerLabels,
@@ -212,7 +214,8 @@ async function runScheduled(
 
 /**
  * Runs the due checks and logs an anomaly no Slack card reports: one `console.error` line, which Workers keeps in the
- * Worker's logs, holding only `Monitor/RunLeaseHeld` or the failed run's error name, never a message or a value.
+ * Worker's logs, holding only `Monitor/RunLeaseHeld`, `Monitor/HeartbeatFailed` or the failed run's error name, never
+ * a message or a value.
  *
  * @param data - the bundle's data module.
  * @param env - the Worker's bindings and variables.
@@ -229,6 +232,9 @@ async function runAndLogAnomaly(
     const summary = await runScheduled(data, env, httpRequester);
     if (summary.isLeaseHeld) {
       console.error(runLeaseHeldCode);
+    }
+    if (summary.heartbeat === HeartbeatStatus.failed) {
+      console.error(heartbeatFailedCode);
     }
     return summary;
   } catch (error) {
