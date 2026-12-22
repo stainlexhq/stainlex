@@ -18,7 +18,7 @@ import { ClaimCreateOutcome } from '../enums/claim-create-outcome.enum.js';
 import { DeliveryStatus } from '../enums/delivery-status.enum.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import type { IPagerDutyEvent } from '../interfaces/i-pagerduty-event.js';
-import { FakeClock, FakeTimer } from '../test-support/fake-time.spec-support.js';
+import { FakeClock, FakeTimer, HoldingTimer } from '../test-support/fake-time.spec-support.js';
 import { LoopbackOnlyHttpRequester } from '../test-support/loopback-only.spec-support.js';
 import { RefusingScriptSandbox } from '../test-support/refusing-script-sandbox.spec-support.js';
 import { AjvCompilingValidatorSource } from './ajv-compiling.validator-source.js';
@@ -161,6 +161,7 @@ class Locations {
       {
         clock: this.clock,
         httpRequester: sender,
+        timer: new HoldingTimer(),
         random: new GlobalRandom(),
         stateStore: new JsonFileMonitorStateStore(new AjvCompilingValidatorSource()),
         createRunHistoryStore: (): FileRunHistoryStore => this.store,
