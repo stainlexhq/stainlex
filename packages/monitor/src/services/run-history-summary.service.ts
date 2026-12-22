@@ -12,6 +12,7 @@ import type { IRunHistoryDelivery } from '../interfaces/i-run-history-delivery.j
 import type { IRunHistoryRecord } from '../interfaces/i-run-history-record.js';
 import type { IRunHistorySummary } from '../interfaces/i-run-history-summary.js';
 
+import { toOpenClaim } from './open-claim.function.js';
 /** One UTC day in milliseconds. */
 const dayMs = 86_400_000;
 
@@ -31,27 +32,30 @@ export class RunHistorySummaryService {
    * Each of the record's checks gains a result in `recent` (the newest `historyRecentKept` kept, oldest first) and is
    * counted in its UTC day; days older than `keepDays` before the record's day are dropped. A failed check becomes the
    * `lastFailure`, and the run's deliveries that name a check are kept with it (ruling R29). A check the run did
-   * not select (the daemon runs only the due ones) keeps its entry unchanged. A check's `openClaim` is the quorum's,
-   * from `openClaims`, else carried over.
+   * not select (the daemon runs only the due ones) keeps its entry unchanged. A check's `lastClaimSeq` is the quorum's,
+   * from `lastClaimSeqs`, else carried over, and its `openClaim` follows from it.
    *
    * @param summary - the location's summary, or `null` when it has none.
    * @param record - the run's record.
    * @param keepDays - whole UTC days a check keeps, the record's day included.
-   * @param openClaims - each check's open quorum claim, or `null` when none is open (design 2 §7.5); a check absent
-   *   here, or every check when it is absent, keeps its `openClaim`.
+   * @param lastClaimSeqs - each check's newest quorum claim seen (design 2 §7.5); a check absent here, or every check
+   *   when it is absent, keeps its `lastClaimSeq` and `openClaim`.
    * @returns a new summary for the record's location, checks sorted by name.
    */
   foldRecordIntoSummary(
     summary: IRunHistorySummary | null,
     record: IRunHistoryRecord,
     keepDays: number,
-    openClaims: ReadonlyMap<string, number | null> = new Map(),
+    lastClaimSeqs: ReadonlyMap<string, number> = new Map(),
   ): IRunHistorySummary {
     const checksByName = new Map((summary?.checks ?? []).map((check) => [check.name, check]));
     for (const check of record.checks) {
       const folded = this.foldCheck(checksByName.get(check.name), check, record, keepDays);
-      const openClaim = openClaims.get(check.name);
-      checksByName.set(check.name, openClaim === undefined ? folded : { ...folded, openClaim });
+      const seq = lastClaimSeqs.get(check.name) ?? checksByName.get(check.name)?.lastClaimSeq;
+      checksByName.set(
+        check.name,
+        seq === undefined ? folded : { ...folded, openClaim: toOpenClaim(seq), lastClaimSeq: seq },
+      );
     }
     return {
       schemaVersion: 1,

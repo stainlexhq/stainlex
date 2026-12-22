@@ -101,6 +101,11 @@ export class RoutingRunHistoryStore implements IRunHistoryStore, IAlertClaimStor
   }
 
   /** @inheritdoc */
+  readClaims(check: string, kept: number): Promise<IAlertClaim[]> {
+    return this.target.readClaims(check, kept);
+  }
+
+  /** @inheritdoc */
   createClaim(claim: IAlertClaim): Promise<ClaimCreateOutcome> {
     return this.target.createClaim(claim);
   }

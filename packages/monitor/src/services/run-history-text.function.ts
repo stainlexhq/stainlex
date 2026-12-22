@@ -75,6 +75,12 @@ function hasValidFacts(check: object): boolean {
   );
 }
 
+/** Whether a stored check's optional `lastClaimSeq` is absent or a claim's `seq`, which the quorum compares. */
+function hasValidClaimSeq(check: object): boolean {
+  const seq: unknown = Reflect.get(check, 'lastClaimSeq');
+  return seq === undefined || isClaimSeq(seq);
+}
+
 /** Whether a stored check summary holds the lists the fold reads. */
 function hasStoredLists(check: unknown): check is object {
   return (
@@ -90,7 +96,12 @@ function hasStoredLists(check: unknown): check is object {
 
 /** Whether a stored check summary holds the lists the fold reads, and valid optional deliveries and facts. */
 function isStoredCheckSummary(check: unknown): boolean {
-  return hasStoredLists(check) && hasValidDeliveries(check) && hasValidFacts(check);
+  return (
+    hasStoredLists(check) &&
+    hasValidDeliveries(check) &&
+    hasValidFacts(check) &&
+    hasValidClaimSeq(check)
+  );
 }
 
 /** Whether a parsed document is a version-1 summary whose lists the fold can read. */

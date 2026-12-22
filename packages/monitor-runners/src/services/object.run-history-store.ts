@@ -1,10 +1,12 @@
 import {
+  alertClaimsKept,
   ClaimCreateOutcome,
   parseAlertClaimText,
   parseRunFailureDetailText,
   parseRunHistorySummaryText,
   toClaimKey,
   toClaimPrefix,
+  toClaimsPrefix,
   toFailureDetailKey,
   toFailureDetailPrefix,
   toFailureLocationPrefix,
@@ -24,7 +26,7 @@ import {
 } from '@stainlex/monitor';
 
 import type { IObjectRead } from '../interfaces/i-object-read.js';
-import { selectStaleHistoryKeys } from './run-history-prune.function.js';
+import { selectKeysBeyondKept, selectStaleHistoryKeys } from './run-history-prune.function.js';
 
 /** A stored history object's key suffix. */
 const jsonSuffix = '.json';
@@ -188,23 +190,21 @@ export abstract class ObjectRunHistoryStore implements IRunHistoryStore, IAlertC
 
   /** {@inheritDoc IRunHistoryStore.prune} */
   async prune(location: string, before: string, failureDetailKept: number): Promise<void> {
-    const [runKeys, failureKeys] = await Promise.all([
+    const [runKeys, failureKeys, claimKeys] = await Promise.all([
       this.listRelativeKeys(toRunDayPrefix(location)),
       this.listRelativeKeys(toFailureLocationPrefix(location)),
+      this.listRelativeKeys(toClaimsPrefix()),
     ]);
-    const stale = selectStaleHistoryKeys(runKeys, failureKeys, location, {
-      before,
-      failureDetailKept,
-    });
+    const stale = [
+      ...selectStaleHistoryKeys(runKeys, failureKeys, location, { before, failureDetailKept }),
+      ...selectKeysBeyondKept(claimKeys, toClaimsPrefix(), alertClaimsKept),
+    ];
     await this.deleteObjects(stale.map((key) => this.toObjectKey(key)));
   }
 
   /** {@inheritDoc IAlertClaimStore.latestClaim} */
   async latestClaim(check: string): Promise<IAlertClaim | null> {
-    const newest = (await this.listRelativeKeys(toClaimPrefix(check)))
-      .filter((key) => key.endsWith(jsonSuffix))
-      .sort()
-      .at(-1);
+    const [newest] = await this.listClaimKeysNewestFirst(check);
     if (newest === undefined) {
       return null;
     }
@@ -216,6 +216,19 @@ export abstract class ObjectRunHistoryStore implements IRunHistoryStore, IAlertC
     return claim;
   }
 
+  /** {@inheritDoc IAlertClaimStore.readClaims} */
+  async readClaims(check: string, kept: number): Promise<IAlertClaim[]> {
+    const keys = await this.listClaimKeysNewestFirst(check).catch((): string[] => []);
+    const reads = await Promise.all(
+      keys
+        .slice(0, kept)
+        .map((key) => this.readObjectText(this.toObjectKey(key)).catch(() => null)),
+    );
+    return reads
+      .map((read) => (read === null ? null : parseAlertClaimText(read.text, check)))
+      .filter((claim): claim is IAlertClaim => claim !== null);
+  }
+
   /** {@inheritDoc IAlertClaimStore.createClaim} */
   async createClaim(claim: IAlertClaim): Promise<ClaimCreateOutcome> {
     const outcome = await this.create(toClaimKey(claim), toRunHistoryText(claim));
@@ -223,6 +236,15 @@ export abstract class ObjectRunHistoryStore implements IRunHistoryStore, IAlertC
       return ClaimCreateOutcome.created;
     }
     return outcome.isConflict ? ClaimCreateOutcome.exists : ClaimCreateOutcome.unavailable;
+  }
+
+  /** A check's claim keys, as history keys, newest first: the zero-padded `seq` sorts them. */
+  private async listClaimKeysNewestFirst(check: string): Promise<string[]> {
+    const keys = await this.listRelativeKeys(toClaimPrefix(check));
+    return keys
+      .filter((key) => key.endsWith(jsonSuffix))
+      .sort()
+      .reverse();
   }
 
   /** Writes a create-only object, answering the outcome. */

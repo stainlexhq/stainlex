@@ -242,6 +242,7 @@ async function runDaemon(
     {
       clock: harness.clock,
       httpRequester: requester,
+      timer,
       random: new GlobalRandom(),
       stateStore,
       reportStore,

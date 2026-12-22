@@ -1,3 +1,4 @@
+import { DeliveryFailureCause } from '../enums/delivery-failure-cause.enum.js';
 import { envReferencePattern } from '../constants/monitor-literal.constant.js';
 import { slackLinkSeparator } from '../constants/slack-message.constant.js';
 import { AlertChannelKind } from '../enums/alert-channel-kind.enum.js';
@@ -111,6 +112,9 @@ export class EmailAlertChannel implements IAlertChannel {
         isAttempted: false,
         isDelivered: false,
         reason: card === undefined ? 'nothing to report' : this.describeUnsetUrl(name),
+        ...(card !== undefined && name !== ''
+          ? { failureCause: DeliveryFailureCause.secretMissing }
+          : {}),
       });
     }
     const secrets = [{ name, value: smtpUrl }, ...scope.links.redactionSet.secrets];
@@ -157,7 +161,7 @@ export class EmailAlertChannel implements IAlertChannel {
 
   /** The outcome of a send that was not retried or accepted by the relay; `reason` is already free of secrets. */
   private toOutcome(
-    outcome: Pick<IDeliveryOutcome, 'isAttempted' | 'isDelivered' | 'reason'>,
+    outcome: Pick<IDeliveryOutcome, 'isAttempted' | 'isDelivered' | 'reason' | 'failureCause'>,
   ): IDeliveryOutcome {
     return { ...outcome, isRetryable: false, retryAfterMs: null, httpStatus: null };
   }

@@ -11,9 +11,11 @@ import type { IRunHistorySummaryRead } from '../interfaces/i-run-history-summary
 import type { IAlertClaimStore } from '../ports/alert-claim-store.port.js';
 import type { IRunHistoryStore } from '../ports/run-history-store.port.js';
 import { writeFileAtomically } from './atomic-file-write.function.js';
+import { alertClaimsKept } from '../constants/quorum.constant.js';
 import {
   toClaimKey,
   toClaimPrefix,
+  toClaimsPrefix,
   toFailureDetailKey,
   toFailureDetailPrefix,
   toFailureLocationPrefix,
@@ -150,21 +152,39 @@ export class FileRunHistoryStore implements IRunHistoryStore, IAlertClaimStore {
   async prune(location: string, before: string, failureDetailKept: number): Promise<void> {
     const dayPrefix = toRunDayPrefix(location);
     const oldDays = (await this.listNames(dayPrefix)).filter((day) => day < before);
-    const checks = await this.listNames(toFailureLocationPrefix(location));
-    const oldDetails = await Promise.all(
-      checks.map(async (check) => {
-        const prefix = toFailureDetailPrefix(location, check);
-        const names = (await this.listNames(prefix)).filter((name) => name.endsWith(jsonExtension));
-        return names
-          .slice(0, Math.max(0, names.length - failureDetailKept))
-          .map((name) => `${prefix}${name}`);
-      }),
-    );
+    const [oldDetails, oldClaims] = await Promise.all([
+      this.listBeyondKept(
+        toFailureLocationPrefix(location),
+        (check) => toFailureDetailPrefix(location, check),
+        failureDetailKept,
+      ),
+      this.listBeyondKept(toClaimsPrefix(), toClaimPrefix, alertClaimsKept),
+    ]);
     await Promise.all(
-      [...oldDays.map((day) => `${dayPrefix}${day}`), ...oldDetails.flat()].map((key) =>
+      [...oldDays.map((day) => `${dayPrefix}${day}`), ...oldDetails, ...oldClaims].map((key) =>
         rm(this.toPath(key), { recursive: true, force: true }),
       ),
     );
+  }
+
+  /**
+   * The keys beyond the newest `kept` in each folder under a root: per check, its older failure details or claims
+   * (both name their files oldest first).
+   */
+  private async listBeyondKept(
+    root: string,
+    toFolderPrefix: (folder: string) => string,
+    kept: number,
+  ): Promise<string[]> {
+    const folders = await this.listNames(root);
+    const lists = await Promise.all(
+      folders.map(async (folder) => {
+        const prefix = toFolderPrefix(folder);
+        const names = (await this.listNames(prefix)).filter((name) => name.endsWith(jsonExtension));
+        return names.slice(0, Math.max(0, names.length - kept)).map((name) => `${prefix}${name}`);
+      }),
+    );
+    return lists.flat();
   }
 
   /** {@inheritDoc IAlertClaimStore.latestClaim} */
@@ -184,6 +204,24 @@ export class FileRunHistoryStore implements IRunHistoryStore, IAlertClaimStore {
       throw new Error(`${prefix}${newest} is not a claim of ${check}`);
     }
     return claim;
+  }
+
+  /** {@inheritDoc IAlertClaimStore.readClaims} */
+  async readClaims(check: string, kept: number): Promise<IAlertClaim[]> {
+    const prefix = toClaimPrefix(check);
+    const names = await this.listNames(prefix).catch((): string[] => []);
+    const newest = names
+      .filter((name) => name.endsWith(jsonExtension))
+      .reverse()
+      .slice(0, kept);
+    const texts = await Promise.all(
+      newest.map((name) =>
+        readFile(this.toPath(`${prefix}${name}`), 'utf8').catch((): string => ''),
+      ),
+    );
+    return texts
+      .map((text) => parseAlertClaimText(text, check))
+      .filter((claim): claim is IAlertClaim => claim !== null);
   }
 
   /** {@inheritDoc IAlertClaimStore.createClaim} */

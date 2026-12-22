@@ -191,7 +191,7 @@ describe('RunscopeEnvironmentMapperService (mapping page sections 5 and 8)', () 
     );
   });
 
-  it('maps emails, webhooks and integrations per section 9 to notify and slack', () => {
+  it('maps emails, webhooks and integrations per section 9 to notify, slack and alerts', () => {
     const mapped = mapFirst([
       production,
       {
@@ -205,10 +205,20 @@ describe('RunscopeEnvironmentMapperService (mapping page sections 5 and 8)', () 
       retries: 1,
       notify: MonitorNotifyMode.failures,
       slack: { webhook: '{{env.RUNSCOPE_SLACK_WEBHOOK}}' },
+      alerts: ['shared-webhook'],
     });
-    expect(itemAt(mapped.items, '/environments/1/webhooks')?.conversion).toBe(
-      ImportConversion.manual,
+    expect(mapped.value?.channels).toEqual({
+      'shared-webhook': {
+        webhook: {
+          url: '{{env.RUNSCOPE_SHARED_WEBHOOK_URL}}',
+          secret: '{{env.RUNSCOPE_SHARED_WEBHOOK_SECRET}}',
+        },
+      },
+    });
+    expect(itemAt(mapped.items, '/environments/1/webhooks/0')?.conversion).toBe(
+      ImportConversion.withChanges,
     );
+    expect(JSON.stringify(mapped)).not.toContain('hooks.monitor.invalid');
     expect(JSON.stringify(mapped)).not.toContain('hooks.slack.com');
   });
 

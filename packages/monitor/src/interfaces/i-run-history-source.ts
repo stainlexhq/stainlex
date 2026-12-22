@@ -21,8 +21,9 @@ export interface IRunHistorySource {
   /** The run's heartbeat outcome; `null` when none was attempted. */
   heartbeat: IHeartbeatResult | null;
   /**
-   * Each check's open quorum claim as the run's state sees it (M17 appendix §A.4 `openClaim`): the claim's `seq`, or
-   * `null` when its last claim is a resolve. A check absent here keeps the summary's `openClaim`; absent with no quorum.
+   * The `seq` of the newest quorum claim the run's state has seen, per check (M17 appendix §A.4 `openClaim`, design 2
+   * §7.5): the summary keeps it as `lastClaimSeq`, so the other locations learn of a claim they have not seen, and its
+   * `openClaim` follows from it. A check absent here keeps the summary's; absent with no quorum.
    */
-  openClaims?: ReadonlyMap<string, number | null>;
+  lastClaimSeqs?: ReadonlyMap<string, number>;
 }

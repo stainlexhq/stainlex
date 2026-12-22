@@ -24,10 +24,11 @@ const quietRoles: ReadonlySet<QuorumAlertRole> = new Set([
   QuorumAlertRole.deduplicated,
 ]);
 
-/** The roles whose change this location claimed, and so sends. */
+/** The roles whose change this location claimed, and so sends, or keeps sending (its own retries and repeats). */
 const claimedRoles: ReadonlySet<QuorumAlertRole> = new Set([
   QuorumAlertRole.opened,
   QuorumAlertRole.resolved,
+  QuorumAlertRole.owned,
 ]);
 
 /** What another location sent for a claim, per channel kind: the event its channel plans for that change. */
@@ -57,7 +58,9 @@ const deduplicatedEvents: Readonly<
  * each check, so the channels plan from the quorum's changes with no knowledge of it, and what each delivery records.
  *
  * @remarks
- * A check alerting `alone` is presented as today. An `opened` check is presented as failing for the first time and a
+ * A check alerting `alone`, or `owned` by the location that claimed its newest change, is presented as today, so the
+ * claiming location keeps its channels' own retries and repeats (ruling R18's PagerDuty retry, Slack's message on each
+ * failing run, design 2 §9 item 6). An `opened` check is presented as failing for the first time and a
  * `resolved` one as recovered with an incident open on the channel, so Slack, email, PagerDuty and webhooks send the
  * change once, from the location that claimed it. A `held` or `deduplicated` check is left out of the channel, so no
  * location repeats a change and one location failing alone sends nothing; with `notify: every-run` it stays, presented

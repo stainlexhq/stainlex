@@ -150,7 +150,12 @@ export class RunHistoryService {
       scope.store.readSummary(record.location),
     ]);
     const detailWarnings = this.toDetailWarnings(details, detailOutcomes, scope);
-    const summaryWarnings = await this.writeSummary(record, summaryRead, scope, source.openClaims);
+    const summaryWarnings = await this.writeSummary(
+      record,
+      summaryRead,
+      scope,
+      source.lastClaimSeqs,
+    );
     const pruneWarnings = await this.pruneOnFirstRunOfDay(record.location, summaryRead, scope);
     return [...detailWarnings, ...summaryWarnings, ...pruneWarnings];
   }
@@ -198,7 +203,7 @@ export class RunHistoryService {
     record: IRunHistoryRecord,
     read: IRunHistorySummaryRead,
     scope: IRunHistoryScope,
-    openClaims: IRunHistorySource['openClaims'],
+    lastClaimSeqs: IRunHistorySource['lastClaimSeqs'],
   ): Promise<IDiagnostic[]> {
     const cause = read.problem ?? 'the store gave no reason';
     if (read.isAccessFailure) {
@@ -219,7 +224,7 @@ export class RunHistoryService {
       read.summary,
       record,
       scope.keepDays,
-      openClaims,
+      lastClaimSeqs,
     );
     const outcome = await scope.store.writeSummary(summary, read.revision);
     return [...readWarnings, ...this.toSummaryWarnings(outcome, scope)];

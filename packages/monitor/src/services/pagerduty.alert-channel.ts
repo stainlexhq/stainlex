@@ -1,3 +1,4 @@
+import { DeliveryFailureCause } from '../enums/delivery-failure-cause.enum.js';
 import { defaultMonitorLocation } from '../constants/monitor-defaults.constant.js';
 import { notSentReasons } from '../constants/monitor-run-links.constant.js';
 import { envReferencePattern } from '../constants/monitor-literal.constant.js';
@@ -99,11 +100,12 @@ export class PagerDutyAlertChannel implements IAlertChannel {
       return this.toNotAttempted(notSentReasons.nothingToReport);
     }
     if (routingKey === '') {
-      const cause =
-        variable === ''
-          ? 'is not an {{env.NAME}} reference'
-          : `names ${variable}, which is not set`;
-      return this.toNotAttempted(`routing key ${cause}`);
+      return variable === ''
+        ? this.toNotAttempted('routing key is not an {{env.NAME}} reference')
+        : this.toNotAttempted(
+            `routing key names ${variable}, which is not set`,
+            DeliveryFailureCause.secretMissing,
+          );
     }
     const body = this.toBody(event.kind, routingKey, result, scope);
     const exchange = await this.httpRequester.send(
@@ -190,7 +192,7 @@ export class PagerDutyAlertChannel implements IAlertChannel {
   }
 
   /** An outcome for a message that was never posted. */
-  private toNotAttempted(reason: string): IDeliveryOutcome {
+  private toNotAttempted(reason: string, failureCause?: DeliveryFailureCause): IDeliveryOutcome {
     return {
       isDelivered: false,
       isAttempted: false,
@@ -198,6 +200,7 @@ export class PagerDutyAlertChannel implements IAlertChannel {
       retryAfterMs: null,
       httpStatus: null,
       reason,
+      ...(failureCause === undefined ? {} : { failureCause }),
     };
   }
 }

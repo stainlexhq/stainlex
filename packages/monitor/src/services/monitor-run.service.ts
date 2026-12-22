@@ -2,6 +2,7 @@ import { KeyPathService } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 
 import { defaultRunLabel, maxConcurrentChecks } from '../constants/monitor-defaults.constant.js';
+import { settingsFileName } from '../constants/monitor-settings.constant.js';
 import { DeliveryStatus } from '../enums/delivery-status.enum.js';
 import { MonitorCheckUnknownException } from '../exceptions/monitor-check-unknown.exception.js';
 import type { ICheckExecution } from '../interfaces/i-check-execution.js';
@@ -17,6 +18,7 @@ import type { IMonitorRunRequest } from '../interfaces/i-monitor-run-request.js'
 import type { IMonitorState } from '../interfaces/i-monitor-state.js';
 import type { IMonitorStateRead } from '../interfaces/i-monitor-state-read.js';
 import type { IPreflightScope } from '../interfaces/i-preflight-scope.js';
+import type { IQuorumOutcome } from '../interfaces/i-quorum-outcome.js';
 import type { IRunCompletionScope } from '../interfaces/i-run-completion-scope.js';
 import type { IRunDeliveries } from '../interfaces/i-run-deliveries.js';
 import type { IRunReportInput } from '../interfaces/i-run-report-input.js';
@@ -25,6 +27,7 @@ import { CheckFileDiagnosticService } from './check-file-diagnostic.service.js';
 import { CheckPreflightService } from './check-preflight.service.js';
 import type { CheckRunService } from './check-run.service.js';
 import { CheckTransitionService } from './check-transition.service.js';
+import { buildDeliveryDiagnostics } from './delivery-diagnostics.function.js';
 import { HeartbeatService } from './heartbeat.service.js';
 import type { NotificationService } from './notification.service.js';
 import { requireMonitorLocation } from './monitor-location.function.js';
@@ -82,6 +85,7 @@ export class MonitorRunService {
     private readonly parts: Pick<
       IMonitorModuleParts,
       | 'clock'
+      | 'timer'
       | 'httpRequester'
       | 'stateStore'
       | 'reportStore'
@@ -92,7 +96,7 @@ export class MonitorRunService {
       Pick<IMonitorRunnerParts, 'random'>,
   ) {
     this.persistence = new RunPersistenceService(parts);
-    this.quorum = new QuorumService(parts.createRunHistoryStore, parts.clock);
+    this.quorum = new QuorumService(parts.createRunHistoryStore, parts.clock, parts.timer);
     this.heartbeats = new HeartbeatService(parts.httpRequester);
   }
 
@@ -188,7 +192,7 @@ export class MonitorRunService {
       intervals,
     });
     const settled = { ...input, results: this.applyTransitions(input.results, transitions) };
-    const quorum = await this.quorum.settle(settled, scope, intervals);
+    const quorum = await this.quorum.settle(settled, scope, intervals, signal);
     const transitioned = {
       ...settled,
       diagnostics: [...settled.diagnostics, ...(quorum?.diagnostics ?? [])],
@@ -203,6 +207,14 @@ export class MonitorRunService {
       ...transitioned,
       deliveries: delivered.deliveries,
       notifications: delivered.notifications,
+      diagnostics: [
+        ...transitioned.diagnostics,
+        ...buildDeliveryDiagnostics(
+          delivered.deliveries,
+          this.diagnostics,
+          `${scope.request.checkDirectory}/${settingsFileName}`,
+        ),
+      ],
     };
     const report = this.reports.buildReport(notified);
     const isMessageAccepted = delivered.deliveries.some(
@@ -217,6 +229,7 @@ export class MonitorRunService {
         this.foldIncidents(
           this.transitions.toNextState(scope.previous, report.checks, now, intervals),
           delivered,
+          quorum,
         ),
         quorum,
       ),
@@ -226,11 +239,22 @@ export class MonitorRunService {
     return this.heartbeats.recordHeartbeat(persisted, scope, signal);
   }
 
-  /** Folds what the PagerDuty events came to into the next state, then drops the channels no longer routed. */
-  private foldIncidents(nextState: IMonitorState, delivered: IRunDeliveries): IMonitorState {
+  /**
+   * Folds what the PagerDuty events came to into the next state, a resolve this location claimed held open until a
+   * channel takes it, then drops the channels no longer routed.
+   */
+  private foldIncidents(
+    nextState: IMonitorState,
+    delivered: IRunDeliveries,
+    quorum: IQuorumOutcome | null,
+  ): IMonitorState {
+    const { incidentOutcomes, routedChannels } = delivered;
     return this.transitions.dropUnroutedIncidents(
-      this.transitions.applyIncidentOutcomes(nextState, delivered.incidentOutcomes),
-      delivered.routedChannels,
+      this.transitions.applyIncidentOutcomes(
+        this.quorum.holdResolvesOpen(nextState, quorum, incidentOutcomes),
+        incidentOutcomes,
+      ),
+      routedChannels,
     );
   }
 

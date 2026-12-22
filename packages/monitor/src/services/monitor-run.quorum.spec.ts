@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import {
   createConformanceModule,
   ScriptedAction,
+  type IScriptedRoute,
   type IScriptedServerHandle,
 } from '@stainlex/conformance';
 import { SpecPointerService } from '@stainlex/openapi';
@@ -12,10 +13,11 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { createAlertChannel } from '../alert-channel.wiring.js';
+import { AlertChannelKind } from '../enums/alert-channel-kind.enum.js';
 import { ClaimCreateOutcome } from '../enums/claim-create-outcome.enum.js';
 import { DeliveryStatus } from '../enums/delivery-status.enum.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
-import { FakeClock, FakeTimer } from '../test-support/fake-time.spec-support.js';
+import { FakeClock, FakeTimer, HoldingTimer } from '../test-support/fake-time.spec-support.js';
 import { LoopbackOnlyHttpRequester } from '../test-support/loopback-only.spec-support.js';
 import { RefusingScriptSandbox } from '../test-support/refusing-script-sandbox.spec-support.js';
 import { AjvCompilingValidatorSource } from './ajv-compiling.validator-source.js';
@@ -28,6 +30,7 @@ import { JsonFileMonitorStateStore } from './json-file.monitor-state-store.js';
 import { MonitorRunService } from './monitor-run.service.js';
 import { NodeHttpRequester } from './node.http-requester.js';
 import { NotificationService } from './notification.service.js';
+import { PagerDutyAlertChannel } from './pagerduty.alert-channel.js';
 import { StepExecutorService } from './step-executor.service.js';
 import { WebhookSlackNotifier } from './webhook.slack-notifier.js';
 
@@ -48,18 +51,21 @@ class ClaimRefusingStore extends FileRunHistoryStore {
   }
 }
 
-/** One scripted server: each location's failing API and the Slack webhook. */
-async function startFixture(): Promise<IScriptedServerHandle> {
-  const failing = Array.from({ length: 10 }, () => ({
+/** One scripted server: each location's failing API, the Slack webhook and PagerDuty answering `pagerDuty` in turn. */
+async function startFixture(
+  pagerDuty: readonly number[] = Array<number>(10).fill(202),
+): Promise<IScriptedServerHandle> {
+  const answer = (status: number): IScriptedRoute['responses'][number] => ({
     action: ScriptedAction.respond,
-    status: 500,
+    status,
     rawBody: '{}',
-  }));
-  const accepted = failing.map((answer) => ({ ...answer, status: 200 }));
+  });
+  const failing = Array.from({ length: 10 }, () => answer(500));
   const handle = await scriptedServer.start([
     { method: 'GET', path: '/svc/a', responses: failing },
     { method: 'GET', path: '/svc/b', responses: failing },
-    { method: 'POST', path: '/hooks/team', responses: accepted },
+    { method: 'POST', path: '/hooks/team', responses: failing.map(() => answer(200)) },
+    { method: 'POST', path: '/v2/enqueue', responses: pagerDuty.map(answer) },
   ]);
   stops.push(() => handle.stop());
   return handle;
@@ -69,7 +75,9 @@ async function startFixture(): Promise<IScriptedServerHandle> {
 function writeLocation(fixture: IScriptedServerHandle, location: string): string {
   return writeMonitorDirectory({
     'config.yml':
-      'channels:\n  team: { slack: { webhook: "{{env.HOOK_TEAM}}" }, default: true }\nquorum: { minFailingLocations: 2 }\n',
+      'channels:\n  team: { slack: { webhook: "{{env.HOOK_TEAM}}" }, default: true }\n' +
+      '  oncall: { pagerduty: { routingKey: "{{env.PD_KEY}}" }, default: true }\n' +
+      'quorum: { minFailingLocations: 2 }\n',
     'a.monitor.yml': `name: a\nschedule: { every: 1m }\nsteps:\n  - request:\n      method: GET\n      url: ${fixture.origin}/svc/${location}\n    assert:\n      - source: status\n        is: equals\n        value: 200\n`,
   });
 }
@@ -94,16 +102,24 @@ async function runAt(
     ),
     new NotificationService(
       (name, config) =>
-        createAlertChannel(name, config, {
-          slackNotifier: new WebhookSlackNotifier(sender),
-          httpRequester: sender,
-          clock,
-        }),
+        config.pagerduty === undefined
+          ? createAlertChannel(name, config, {
+              slackNotifier: new WebhookSlackNotifier(sender),
+              httpRequester: sender,
+              clock,
+            })
+          : new PagerDutyAlertChannel(
+              name,
+              config.pagerduty,
+              sender,
+              `${fixture.origin}/v2/enqueue`,
+            ),
       timer,
     ),
     {
       clock,
       httpRequester: sender,
+      timer: new HoldingTimer(),
       random: new GlobalRandom(),
       stateStore: new JsonFileMonitorStateStore(new AjvCompilingValidatorSource()),
       createRunHistoryStore: (): FileRunHistoryStore => store,
@@ -128,7 +144,7 @@ async function runAt(
       overlapSkippedByName: new Map(),
       location,
       history: 'shared-history',
-      environment: { HOOK_TEAM: `${fixture.origin}/hooks/team` },
+      environment: { HOOK_TEAM: `${fixture.origin}/hooks/team`, PD_KEY: 'pd-routing-key' },
       buildSource: {
         startDirectory: directory,
         configOverride: null,
@@ -141,15 +157,18 @@ async function runAt(
   );
 }
 
-/** Each delivery as `[status, claimedBy]`. */
+/** Each delivery as `[kind, status, claimedBy]`. */
 function summariseDeliveries(report: IMonitorRunReport): Array<Array<string | null>> {
-  return (report.deliveries ?? []).map(({ status, claimedBy }) => [status, claimedBy]);
+  return (report.deliveries ?? []).map(({ kind, status, claimedBy }) => [kind, status, claimedBy]);
 }
 
-/** How many Slack messages the fixture received. */
-function countSlackPosts(fixture: IScriptedServerHandle): number {
-  return fixture.listRecordedRequests().filter(({ path }) => path === '/hooks/team').length;
+/** How many requests the fixture received at a path. */
+function countPosts(fixture: IScriptedServerHandle, path: string): number {
+  return fixture.listRecordedRequests().filter((request) => request.path === path).length;
 }
+
+const pagerDuty = AlertChannelKind.pagerduty;
+const slack = AlertChannelKind.slack;
 
 describe('MonitorRunService under a quorum (F48 M17, task 1251)', () => {
   it('sends a change once, from the location whose claim won, and nothing for one location failing', async () => {
@@ -163,13 +182,22 @@ describe('MonitorRunService under a quorum (F48 M17, task 1251)', () => {
     const quorumFailing = await runAt(atB, 'b', fixture, store);
     const sentElsewhere = await runAt(atA, 'a', fixture, store);
 
-    expect(summariseDeliveries(aloneFailing)).toEqual([[DeliveryStatus.notSent, null]]);
-    expect(summariseDeliveries(quorumFailing)).toEqual([[DeliveryStatus.sent, 'b']]);
-    expect(summariseDeliveries(sentElsewhere)).toEqual([
-      [DeliveryStatus.notSent, null],
-      [DeliveryStatus.deduplicated, 'b'],
+    expect(summariseDeliveries(aloneFailing)).toEqual([
+      [pagerDuty, DeliveryStatus.notSent, null],
+      [slack, DeliveryStatus.notSent, null],
     ]);
-    expect(countSlackPosts(fixture)).toBe(1);
+    expect(summariseDeliveries(quorumFailing)).toEqual([
+      [pagerDuty, DeliveryStatus.sent, 'b'],
+      [slack, DeliveryStatus.sent, 'b'],
+    ]);
+    expect(summariseDeliveries(sentElsewhere)).toEqual([
+      [pagerDuty, DeliveryStatus.notSent, null],
+      [pagerDuty, DeliveryStatus.deduplicated, 'b'],
+      [slack, DeliveryStatus.notSent, null],
+      [slack, DeliveryStatus.deduplicated, 'b'],
+    ]);
+    expect(countPosts(fixture, '/hooks/team')).toBe(1);
+    expect(countPosts(fixture, '/v2/enqueue')).toBe(1);
     const stateB = await new JsonFileMonitorStateStore(new AjvCompilingValidatorSource()).read(
       `${atB}/state.json`,
     );
@@ -193,12 +221,49 @@ describe('MonitorRunService under a quorum (F48 M17, task 1251)', () => {
       new ClaimRefusingStore(history),
     );
 
-    expect(summariseDeliveries(report)).toEqual([[DeliveryStatus.sent, null]]);
-    expect(countSlackPosts(fixture)).toBe(1);
+    expect(summariseDeliveries(report)).toEqual([
+      [pagerDuty, DeliveryStatus.sent, null],
+      [slack, DeliveryStatus.sent, null],
+    ]);
+    expect(countPosts(fixture, '/hooks/team')).toBe(1);
     expect(report.diagnostics.map(({ code, severity }) => [code, severity])).toContainEqual([
       'Monitor/QuorumUnavailable',
       'warning',
     ]);
     expect(report.isFailing).toBe(true);
+  });
+
+  it('keeps the winner retrying its failed page and repeating Slack while failing, and nobody else', async () => {
+    const fixture = await startFixture([500, 500, 500, 202]);
+    const history = mkdtempSync(join(tmpdir(), 'stainlex-quorum-run-'));
+    const store = new FileRunHistoryStore(history);
+    const atA = writeLocation(fixture, 'a');
+    const atB = writeLocation(fixture, 'b');
+
+    await runAt(atA, 'a', fixture, store);
+    const failedPage = await runAt(atB, 'b', fixture, store);
+    const retried = await runAt(atB, 'b', fixture, store);
+    const elsewhere = await runAt(atA, 'a', fixture, store);
+
+    expect(summariseDeliveries(failedPage)).toEqual([
+      [pagerDuty, DeliveryStatus.failed, 'b'],
+      [slack, DeliveryStatus.sent, 'b'],
+    ]);
+    expect(summariseDeliveries(retried)).toEqual([
+      [pagerDuty, DeliveryStatus.sent, 'b'],
+      [slack, DeliveryStatus.sent, 'b'],
+    ]);
+    expect(summariseDeliveries(elsewhere)).toEqual([
+      [pagerDuty, DeliveryStatus.notSent, null],
+      [pagerDuty, DeliveryStatus.deduplicated, 'b'],
+      [slack, DeliveryStatus.notSent, null],
+      [slack, DeliveryStatus.deduplicated, 'b'],
+    ]);
+    expect(countPosts(fixture, '/v2/enqueue')).toBe(4);
+    expect(countPosts(fixture, '/hooks/team')).toBe(2);
+    const stateB = await new JsonFileMonitorStateStore(new AjvCompilingValidatorSource()).read(
+      `${atB}/state.json`,
+    );
+    expect(stateB.state.checks[0]?.openIncidents).toEqual(['oncall']);
   });
 });

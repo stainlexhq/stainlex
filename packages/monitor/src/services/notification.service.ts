@@ -334,6 +334,7 @@ export class NotificationService {
       httpStatus: outcome.httpStatus,
       reason: outcome.isDelivered ? null : (outcome.reason ?? 'not delivered'),
       claimedBy: null,
+      ...(outcome.failureCause === undefined ? {} : { failureCause: outcome.failureCause }),
     };
   }
 
