@@ -3,6 +3,7 @@ import { GlobalMonotonicClock, NodeHttpRequester } from '@stainlex/monitor';
 
 import * as monitorData from './monitor-data.mjs';
 import { AwsSdkS3ObjectClient } from './services/aws-sdk.s3-object-client.js';
+import { readS3ClientConfig } from './services/s3-client-config.function.js';
 import { createLambdaHandler } from './services/aws-lambda.handler-factory.js';
 import { NodemailerMailTransport } from './services/nodemailer.mail-transport.js';
 import { NodeChildProcessRunner } from './services/node-child.process-runner.js';
@@ -22,7 +23,7 @@ const environment = new ProcessRunnerEnvironment();
  * @returns the run's totals: the checks, the failed ones, the Slack messages delivered and whether a lease was held.
  */
 export const handler = createLambdaHandler(monitorData, environment, {
-  s3Client: new AwsSdkS3ObjectClient(new S3Client({})),
+  s3Client: new AwsSdkS3ObjectClient(new S3Client(readS3ClientConfig(environment.read()))),
   httpRequester: new NodeHttpRequester(new GlobalMonotonicClock()),
   createMailTransport: (smtpUrlEnvName) =>
     new NodemailerMailTransport(

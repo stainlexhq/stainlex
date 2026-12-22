@@ -185,6 +185,8 @@ describe('the Cloud Run deploy files', () => {
       (variable) => variable.name,
     );
     expect(names).not.toContain('STAINLEX_MONITOR_HISTORY');
+    expect(service).toContain('# - name: STAINLEX_MONITOR_S3_ENDPOINT');
+    expect(names).not.toContain('STAINLEX_MONITOR_S3_ENDPOINT');
     const lines = script.split('\n');
     const grant = lines.findIndex((line) =>
       line.includes('"gs://REPLACE-WITH-THE-HISTORY-BUCKET"'),

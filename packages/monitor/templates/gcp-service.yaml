@@ -49,6 +49,15 @@ spec:
             # bucket, as `--history` does on the command line. The run account's object role already reaches it.
             # - name: STAINLEX_MONITOR_HISTORY
             #   value: gs://__STAINLEX_MONITOR_DEPLOY_BUCKET__
+            # Optional: to keep the history in an S3-compatible store of your own (an R2 bucket, MinIO), set
+            # STAINLEX_MONITOR_HISTORY to its s3://<bucket>/<prefix> path and give its endpoint and keys. Keep the keys
+            # in a secret (secretKeyRef), not a value. Unset, the AWS endpoint is used.
+            # - name: STAINLEX_MONITOR_S3_ENDPOINT
+            #   value: https://REPLACE-WITH-THE-STORE-ENDPOINT
+            # - name: STAINLEX_MONITOR_S3_ACCESS_KEY_ID
+            #   value: REPLACE-WITH-THE-STORE-ACCESS-KEY-ID
+            # - name: STAINLEX_MONITOR_S3_SECRET_ACCESS_KEY
+            #   value: REPLACE-WITH-THE-STORE-SECRET
             # __ENVIRONMENT_NAMES_BEGIN__
             - name: __ENVIRONMENT_NAME__
               valueFrom:

@@ -1,18 +1,24 @@
 import type { IObjectRead } from '../interfaces/i-object-read.js';
 import type { IS3ObjectClient } from '../interfaces/i-s3-object-client.js';
 import type { IS3PutOptions } from '../interfaces/i-s3-put-options.js';
+import type { IRunnerEnvironment } from '../ports/runner-environment.port.js';
+import { readS3ClientConfig } from './s3-client-config.function.js';
 
 /**
  * The S3 object client that loads `@aws-sdk/client-s3` on its first call (F48 M17, R39), so the CLI parses the SDK
  * only when a run uses an `s3://` history, never for `generate` or a file-only run.
  *
  * @remarks
- * The SDK client is built with the credentials and region of the environment, as the Lambda entry builds its own.
+ * The SDK client is built with the credentials and region of the environment, as the Lambda entry builds its own, and
+ * with the S3-compatible endpoint when `STAINLEX_MONITOR_S3_ENDPOINT` is set (G-21).
  * When the import fails, the first call rejects and so does every later one, which the history service reads as an
  * unwritable history and fails open.
  */
 export class LazyAwsSdkS3ObjectClient implements IS3ObjectClient {
   private loaded: Promise<IS3ObjectClient> | null = null;
+
+  /** @param environment - where the client reads the endpoint and keys from, when the SDK first loads. */
+  constructor(private readonly environment: IRunnerEnvironment) {}
 
   /** @inheritdoc */
   async getObject(bucket: string, key: string): Promise<string | null> {
@@ -58,7 +64,7 @@ export class LazyAwsSdkS3ObjectClient implements IS3ObjectClient {
     this.loaded ??= Promise.all([
       import('@aws-sdk/client-s3'),
       import('./aws-sdk.s3-object-client.js'),
-    ]).then(([sdk, adapter]) => new adapter.AwsSdkS3ObjectClient(new sdk.S3Client({})));
+    ]).then(([sdk, adapter]) => new adapter.AwsSdkS3ObjectClient(new sdk.S3Client(readS3ClientConfig(this.environment.read()))));
     return this.loaded;
   }
 }
