@@ -85,13 +85,17 @@ export class ResourcePagePartsService {
     }
     const item = this.toItem(method, itemType, { context, scope });
     const className = this.pythonNamingService.toTypeName(pagination.schemeName, context.casing);
-    const pageClass = `${context.isAsync ? 'Async' : 'Sync'}${className}`;
+    const [syncPageClass, asyncPageClass] = [
+      this.pythonNamingService.toSyncPageClassName(className),
+      this.pythonNamingService.toAsyncPageClassName(className),
+    ];
+    const pageClass = context.isAsync ? asyncPageClass : syncPageClass;
     const page = {
       text: `${pageClass}[${item.text}]`,
       imports: [
         ...item.imports,
-        { module: 'pagination', name: `Sync${className}`, isPackageModule: true },
-        { module: 'pagination', name: `Async${className}`, isPackageModule: true },
+        { module: 'pagination', name: syncPageClass, isPackageModule: true },
+        { module: 'pagination', name: asyncPageClass, isPackageModule: true },
       ],
     };
     const returnType = context.isAsync

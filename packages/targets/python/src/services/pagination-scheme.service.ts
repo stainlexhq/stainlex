@@ -373,8 +373,8 @@ export class PaginationSchemeService {
         this.toHolderClassName(className, property, casing),
       ),
       ...(hasItemProtocol ? [toItemProtocolName({ className })] : []),
-      `Sync${className}`,
-      `Async${className}`,
+      this.pythonNamingService.toSyncPageClassName(className),
+      this.pythonNamingService.toAsyncPageClassName(className),
     ];
   }
 

@@ -98,8 +98,8 @@ export class PaginationFileService {
       exportedName: 'pagination',
       publicNames: schemes.flatMap(({ className, holders }) => [
         ...holders.map((holder) => holder.className),
-        `Sync${className}`,
-        `Async${className}`,
+        this.parts.pythonNamingService.toSyncPageClassName(className),
+        this.parts.pythonNamingService.toAsyncPageClassName(className),
       ]),
       blocks: [
         ...(schemes.some(hasPageBuild) ? [pageModelTypeVar] : []),
@@ -218,9 +218,7 @@ export class PaginationFileService {
     const { pythonClassService } = this.parts;
     const rendered = fields.map((field): IPythonCodeBlock => {
       const memberPath = [...parentPath, this.parts.pythonNamingService.toMemberName(field.name)];
-      const holder = scheme.holders.find((candidate) =>
-        isSamePath(candidate.memberPath, memberPath),
-      );
+      const holder = scheme.holders.find((candidate) => isSamePath(candidate.memberPath, memberPath));
       let line: IPythonAnnotation;
       if (isSamePath(memberPath, scheme.items.memberPath)) {
         const items = isInHolder
@@ -251,11 +249,15 @@ export class PaginationFileService {
     const members = this.renderMembers(scheme, [], scheme.fields, this.toScope(scheme, casing));
     const { itemsName } = scheme;
     const base = isAsync ? 'BaseAsyncPage' : 'BaseSyncPage';
+    const { pythonNamingService } = this.parts;
+    const pageClassName = isAsync
+      ? pythonNamingService.toAsyncPageClassName(scheme.className)
+      : pythonNamingService.toSyncPageClassName(scheme.className);
     const nextPageInfo = scheme.kindWriter.renderNextPageInfo(scheme);
     const build = hasPageBuild(scheme) ? renderPageBuild(scheme) : { lines: [], imports: [] };
     return {
       lines: [
-        `class ${isAsync ? 'Async' : 'Sync'}${scheme.className}(${base}[_T], BasePage[_T], Generic[_T]):`,
+        `class ${pageClassName}(${base}[_T], BasePage[_T], Generic[_T]):`,
         ...members.lines.map((line) => `    ${line}`),
         '',
         '    @override',
