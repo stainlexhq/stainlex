@@ -34,6 +34,10 @@ const cliProgramService = new CliProgramService(
       conformanceDirectories: toCacheConformanceDirectories(
         new EnvService().resolveCacheDirectory(),
       ),
+      checkEnvironmentListener: {
+        onWaitingForLock: (directory) =>
+          diagnosticsReporterService.reportCheckEnvironmentWait(directory),
+      },
     }),
   diagnosticsReporterService,
   new ExitCodeService(),

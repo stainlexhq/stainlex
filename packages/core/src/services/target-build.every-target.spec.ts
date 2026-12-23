@@ -16,6 +16,7 @@ import {
 } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it, type MockInstance, vi } from 'vitest';
 
+import { silentCheckEnvironmentListener } from '../constants/python-check-environment.constant.js';
 import { createStubLanguageProfile } from '../../../writer-kit/src/services/language-profile.spec-support.js';
 import { TargetCheckOutcome } from '../enums/target-check-outcome.enum.js';
 import type { ITargetBuildInputs } from '../interfaces/i-target-build-inputs.js';
@@ -24,6 +25,7 @@ import { buildAcmeTargetInputs } from './acme-model.spec-support.js';
 import { CheckCommandRunnerService } from './check-command-runner.service.js';
 import { ChildProcessService } from './child-process.service.js';
 import { EnvService } from './env.service.js';
+import { PythonCheckEnvironmentService } from './python-check-environment.service.js';
 import { ReadmeBlockCheckService } from './readme-block-check.service.js';
 import { ShapeMemberService } from './shape-member.service.js';
 import { SkippedMemberCascadeService } from './skipped-member-cascade.service.js';
@@ -72,6 +74,13 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
       1_000,
     ),
     mockServer: createMockServerModule(childProcessService).mockServer,
+    pythonCheckEnvironmentService: new PythonCheckEnvironmentService({
+      processRunner: childProcessService,
+      toolchainService: new ToolchainService(new EnvService()),
+      cacheDirectory: temporaryRoot,
+      timeoutMs: 1_000,
+      listener: silentCheckEnvironmentListener,
+    }),
   });
   const targetBuildService = new TargetBuildService({
     writerArtefacts: writers.map((writer) => ({
@@ -123,7 +132,9 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
       })),
     };
     buildInputs = inputs;
-    check = vi.spyOn(targetCheckService, 'check').mockResolvedValue(TargetCheckOutcome.passed);
+    check = vi
+      .spyOn(targetCheckService, 'check')
+      .mockResolvedValue({ outcome: TargetCheckOutcome.passed, uncheckedReason: null });
     outcome = await targetBuildService.buildTargets(
       inputs,
       new DiagnosticCollector(diagnosticCatalogue),
@@ -192,18 +203,21 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
     const readmeCheck = vi.spyOn(ReadmeBlockCheckService.prototype, 'check');
     check.mockRestore();
 
-    const passed = await targetCheckService.check(
+    const { outcome } = await targetCheckService.check(
       { ...stubRequest, sdkPath: join(temporaryRoot, 'stub') },
       new DiagnosticCollector(diagnosticCatalogue),
     );
 
-    expect(passed).toBe(TargetCheckOutcome.passed);
+    expect(outcome).toBe(TargetCheckOutcome.passed);
     expect(buildCheckConfigFiles).toHaveBeenCalledTimes(1);
     expect(readmeCheck).not.toHaveBeenCalled();
   });
 
   it('writes a target whose toolchain is not found and says its checks did not run', async () => {
-    vi.spyOn(targetCheckService, 'check').mockResolvedValueOnce(TargetCheckOutcome.notChecked);
+    vi.spyOn(targetCheckService, 'check').mockResolvedValueOnce({
+      outcome: TargetCheckOutcome.notChecked,
+      uncheckedReason: 'Go was not found',
+    });
     const unchecked = await targetBuildService.buildTargets(
       buildInputs,
       new DiagnosticCollector(diagnosticCatalogue),
@@ -219,5 +233,6 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
       false,
       false,
     ]);
+    expect(unchecked.writtenTargets[0]?.uncheckedReason).toBe('Go was not found');
   });
 });

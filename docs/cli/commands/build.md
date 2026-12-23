@@ -30,6 +30,10 @@ stainlex build [flags]
 
   leave out each method or model a target cannot write yet, with an Unsupported/Skipped warning each, instead of not building the target
 
+- `--offline`
+
+  check each SDK only with check environments already in the cache, installing nothing (Python's uv venv and pinned pyright); a target whose environment is not cached fails
+
 - `--integrate`
 
   build in a scratch directory and commit onto the 'generated' branch of the clone at each target's output_path (which must be a clone of its production_repo)
@@ -59,6 +63,14 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - `--integrate` needs each `output_path` to be a clone of that target's `production_repo`.
 - `--target` is repeatable. Without it, every enabled target is built. It works with or without `--integrate`.
 - `--skip-tests` skips the SDK's tests. The type-check still runs.
+- Python SDKs are checked with pyright, mypy and pytest (against the bundled mock server) in a uv environment in
+  the stainlex cache directory, reused while `pyproject.toml` and the lock are unchanged. The first build installs it
+  online. Go SDKs run `go build`, `go vet` and `go test`.
+- When a check toolchain is missing (uv, Go), the SDK is still written with a `Toolchain/NotFound` Warning, and the
+  summary says `not checked`. A failed online install is a `Toolchain/EnvironmentUnavailable` Warning, and is
+  handled the same way.
+- `--offline` installs nothing. A Python environment or pinned pyright that is not cached is a
+  `Toolchain/EnvironmentUnavailable` Error, and that target is not written.
 - `--skip-unsupported` leaves out each method or model a target cannot write yet, as `skip: [<target>]` in the config would, instead of not building that target. It is off by default.
   - Each member left out raises one `Unsupported/Skipped` warning.
   - A method that uses a skipped model, and a model that uses one, is left out too.

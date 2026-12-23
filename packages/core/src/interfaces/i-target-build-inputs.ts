@@ -37,4 +37,9 @@ export interface ITargetBuildInputs {
    * a `Build/TestsSkipped` Note is raised for each target built.
    */
   isTestStepSkipped: boolean;
+  /**
+   * Whether `build --offline` is on: each target's check environment is taken only from the cache,
+   * and nothing is installed (M18 task 1350).
+   */
+  isOffline: boolean;
 }

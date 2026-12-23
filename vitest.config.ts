@@ -30,6 +30,7 @@ const processSpecs = [
   'apps/action/src/services/merge-mode.acceptance.spec.ts',
   'packages/targets/python/src/services/python-generated-tests.process.spec.ts',
   'packages/core/src/services/target-check.go.process.spec.ts',
+  'packages/core/src/services/target-check.python.process.spec.ts',
   'packages/core/src/services/skip-unsupported.process.spec.ts',
   'packages/core/src/services/integration.skip-unsupported.spec.ts',
   'test/support/registry-fakes.spec.ts',

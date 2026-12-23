@@ -8,8 +8,6 @@ import {
   type IDiffOutcome,
   type ISpecOutcome,
   type IWorkspaceStatus,
-  type IWrittenTarget,
-  ShapeMemberKind,
 } from '@stainlex/core';
 import {
   DiagnosticSeverity,
@@ -29,6 +27,7 @@ import { OutputFormat } from '../enums/output-format.enum.js';
 import type { IDiagnosticDisplay } from '../interfaces/i-diagnostic-display.js';
 import type { IJsonReport } from '../interfaces/i-json-report.js';
 import type { IWorkspaceStatusReport } from '../interfaces/i-workspace-status-report.js';
+import { renderBuildOutcomeLines } from './build-outcome-lines.function.js';
 
 /**
  * The CLI's only writer to stdout and stderr (conventions §3, P6).
@@ -93,13 +92,7 @@ export class DiagnosticsReporterService {
     }
     const lines = [
       ...this.renderDiagnostics(outcome.diagnostics, display),
-      ...outcome.writtenTargets.map((writtenTarget) => this.renderWrittenTarget(writtenTarget)),
-      ...outcome.failedTargets.map(
-        (target) =>
-          `Did not write ${target}: it has a shape it cannot write yet (Unsupported/NotYetWritten) or a failed lint or test step, so its output path is unchanged.`,
-      ),
-      ...this.renderSkippedSummaries(outcome),
-      this.renderSummary(outcome),
+      ...renderBuildOutcomeLines(outcome),
     ];
     this.writeOut(`${lines.join('\n')}\n`);
     if (outcome.error !== null) {
@@ -147,7 +140,11 @@ export class DiagnosticsReporterService {
    * The YAML is written without anchors or aliases and without folding long lines, so it reads as
    * the document is, in source key order.
    */
-  reportSpecOutcome(outcome: ISpecOutcome, format: OutputFormat, display: IDiagnosticDisplay): void {
+  reportSpecOutcome(
+    outcome: ISpecOutcome,
+    format: OutputFormat,
+    display: IDiagnosticDisplay,
+  ): void {
     if (format === OutputFormat.json) {
       if (outcome.document !== null) {
         this.writeJson(outcome.document);
@@ -205,7 +202,11 @@ export class DiagnosticsReporterService {
    * @param stepLines - what the steps found, one line each, already worded.
    * @param display - `--debug` and `--verbose`: each diagnostic's `detail`, and every Note rather than one line per Note code.
    */
-  reportAdopt(outcome: IAdoptOutcome, stepLines: readonly string[], display: IDiagnosticDisplay): void {
+  reportAdopt(
+    outcome: IAdoptOutcome,
+    stepLines: readonly string[],
+    display: IDiagnosticDisplay,
+  ): void {
     const lines = [
       ...this.renderDiagnostics(outcome.diagnostics, display),
       ...stepLines,
@@ -341,6 +342,16 @@ export class DiagnosticsReporterService {
   }
 
   /**
+   * Says on stderr that a build waits for another build's Python check environment, so a pause is never silent (M18
+   * task 1350, fix round 1). Bound to the core as its check environment listener.
+   *
+   * @param directory - the check environment's folder.
+   */
+  reportCheckEnvironmentWait(directory: string): void {
+    this.writeErr(`Waiting for another build's Python check environment (${directory}).\n`);
+  }
+
+  /**
    * Writes one JSON document on stdout: two-space indented, ending in a line feed.
    */
   private writeJson(
@@ -389,10 +400,7 @@ export class DiagnosticsReporterService {
    * @param diagnostics - the findings, in print order.
    * @param display - `--debug` and `--verbose`.
    */
-  renderDiagnostics(
-    diagnostics: readonly IDiagnostic[],
-    display: IDiagnosticDisplay,
-  ): string[] {
+  renderDiagnostics(diagnostics: readonly IDiagnostic[], display: IDiagnosticDisplay): string[] {
     const isNote = (diagnostic: IDiagnostic): boolean =>
       diagnostic.severity === DiagnosticSeverity.note;
     const noteCounts = new Map<string, number>();
@@ -454,49 +462,5 @@ export class DiagnosticsReporterService {
   private renderLocation(location: ISpecLocation | IConfigLocation): string {
     const place = 'keyPath' in location ? location.keyPath : location.jsonPointer;
     return `${location.file}:${location.line}:${location.column} ${place}`;
-  }
-
-  /**
-   * One written target. Only a target whose lint and test steps passed is written; a target whose
-   * writer declares no check command says that none ran, never that they passed.
-   */
-  private renderWrittenTarget(writtenTarget: IWrittenTarget): string {
-    const checks = writtenTarget.hasCheckCommands
-      ? 'lint and tests passed'
-      : 'no lint or test command was run for this target';
-    if (writtenTarget.committedBranch !== undefined) {
-      return `Committed ${writtenTarget.target} to the '${writtenTarget.committedBranch}' branch of ${writtenTarget.outputPath} (${writtenTarget.fileCount} files; nothing is committed when it already matches the branch tip); the working tree is untouched; ${checks}.`;
-    }
-    return `Wrote ${writtenTarget.target} to ${writtenTarget.outputPath} (${writtenTarget.fileCount} files); ${checks}.`;
-  }
-
-  /**
-   * One line per written target `build --skip-unsupported` left members out of (design v1 §4.4,
-   * task 1313): "python: written without 6 methods (see the Warnings).", naming the models too when
-   * any was left out.
-   */
-  private renderSkippedSummaries(outcome: IBuildOutcome): string[] {
-    const skippedMembers = outcome.skippedMembers ?? [];
-    return outcome.writtenTargets.flatMap(({ target }) => {
-      const counts = [ShapeMemberKind.method, ShapeMemberKind.model]
-        .map((kind) => ({
-          kind,
-          count: skippedMembers.filter((member) => member.target === target && member.kind === kind)
-            .length,
-        }))
-        .filter(({ count }) => count > 0)
-        .map(({ kind, count }) => `${String(count)} ${kind}${count === 1 ? '' : 's'}`);
-      return counts.length === 0
-        ? []
-        : [`${target}: written without ${counts.join(' and ')} (see the Warnings).`];
-    });
-  }
-
-  /**
-   * The count of diagnostics and whether the run failed.
-   */
-  private renderSummary(outcome: IBuildOutcome): string {
-    const result = outcome.isFailing ? 'failed' : 'succeeded';
-    return `${outcome.diagnostics.length} diagnostic(s); the run ${result}.`;
   }
 }

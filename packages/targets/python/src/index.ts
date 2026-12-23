@@ -1,4 +1,5 @@
 export { pythonTarget } from './constants/python-target.constant.js';
+export { pythonCheckUnneededPackages } from './constants/python-check-commands.constant.js';
 export { pythonRefusalRegistry } from './constants/python-refusal-registry.constant.js';
 export { defaultPythonRuntimeLeg } from './constants/python-runtime-leg.constant.js';
 export type { IPythonRuntimeLeg } from './interfaces/i-python-runtime-leg.js';

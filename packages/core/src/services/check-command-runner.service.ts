@@ -18,6 +18,7 @@ import { CheckCommandUnavailableException } from '../exceptions/check-command-un
 import { MissingTargetWriterException } from '../exceptions/missing-target-writer.exception.js';
 import { ToolchainNotFoundException } from '../exceptions/toolchain-not-found.exception.js';
 import type { ICheckCommandOutcome } from '../interfaces/i-check-command-outcome.js';
+import type { ICheckEnvironment } from '../interfaces/i-check-environment.js';
 import type { ICheckCommandRequest } from '../interfaces/i-check-command-request.js';
 import type { IFullCheckCommandOutcome } from '../interfaces/i-full-check-command-outcome.js';
 import type { IToolInvocation } from '../interfaces/i-tool-invocation.js';
@@ -127,15 +128,25 @@ export class CheckCommandRunnerService {
    *
    * @param target - the target whose commands are looked at.
    * @param collector - receives the Warning.
-   * @returns `true` when a toolchain is missing, so the target's checks are not run.
+   * @param providedToolchains - the toolchains the target's check environment provides, which are
+   *   not looked for (M18 task 1350); none for a target with no environment.
+   * @returns why the target's checks are not run, such as `Go was not found`, or `null` when every
+   *   toolchain is found.
    * @throws MissingTargetWriterException when no writer is registered for the target.
    */
-  reportMissingToolchain(target: string, collector: DiagnosticCollector): boolean {
+  reportMissingToolchain(
+    target: string,
+    collector: DiagnosticCollector,
+    providedToolchains: readonly ToolchainKind[],
+  ): string | null {
     const writer = this.targetWriterRegistryService.find(target);
     if (writer === null) {
       throw new MissingTargetWriterException(target);
     }
-    for (const { toolchain } of writer.checkCommands) {
+    const toolchains = writer.checkCommands
+      .map(({ toolchain }) => toolchain)
+      .filter((toolchain) => !providedToolchains.includes(toolchain));
+    for (const toolchain of toolchains) {
       try {
         this.toolchain.resolve(toolchain);
       } catch (error) {
@@ -150,10 +161,10 @@ export class CheckCommandRunnerService {
           target,
           fix: null,
         });
-        return true;
+        return `${error.toolchain.tool} was not found`;
       }
     }
-    return false;
+    return null;
   }
 
   /**
@@ -207,7 +218,7 @@ ${outcome.outputExcerpt}`,
     request: ICheckCommandRequest,
     checkCommand: IToolCommand,
   ): Promise<IFullCheckCommandOutcome> {
-    const invocation = this.resolveInvocation(request.target, checkCommand);
+    const invocation = this.resolveInvocation(request, checkCommand);
     const childOutcome = await this.spawn(request, checkCommand, invocation, fullOutputLimitChars);
     if (childOutcome.timedOut || childOutcome.spawnError !== null) {
       throw new CheckCommandUnavailableException(
@@ -281,7 +292,7 @@ ${outcome.outputExcerpt}`,
     collector: DiagnosticCollector,
   ): IToolInvocation | null {
     try {
-      return this.resolveInvocation(request.target, checkCommand);
+      return this.resolveInvocation(request, checkCommand);
     } catch (error) {
       if (!(error instanceof ToolchainNotFoundException)) {
         throw error;
@@ -306,7 +317,18 @@ ${outcome.outputExcerpt}`,
    * @throws ToolchainNotFoundException when the command's toolchain is not on the machine.
    * @throws CheckCommandUnavailableException when a `nodePackage` command is not installed.
    */
-  private resolveInvocation(target: string, checkCommand: IToolCommand): IToolInvocation {
+  private resolveInvocation(
+    request: ICheckCommandRequest,
+    checkCommand: IToolCommand,
+  ): IToolInvocation {
+    const { target, checkEnvironment } = request;
+    const environmentInvocation =
+      checkEnvironment === undefined
+        ? null
+        : this.resolveEnvironmentInvocation(checkCommand, checkEnvironment);
+    if (environmentInvocation !== null) {
+      return environmentInvocation;
+    }
     const executable = this.toolchain.resolve(checkCommand.toolchain);
     if (checkCommand.toolchain === ToolchainKind.nodePackage) {
       return {
@@ -323,6 +345,30 @@ ${outcome.outputExcerpt}`,
       return { command: node, args: [executable, ...checkCommand.args] };
     }
     return { command: executable, args: checkCommand.args };
+  }
+
+  /**
+   * Works out what to start for a command on a toolchain the check environment provides (M18 task
+   * 1350): the environment's Python for `python`, and its pinned pyright, on Node when it is the npm
+   * package's `index.js`, with `--pythonpath` set to that Python for `pyright`.
+   *
+   * @returns the invocation, or `null` for a command on any other toolchain.
+   */
+  private resolveEnvironmentInvocation(
+    checkCommand: IToolCommand,
+    checkEnvironment: ICheckEnvironment,
+  ): IToolInvocation | null {
+    const { pythonInterpreter, pyright } = checkEnvironment;
+    if (checkCommand.toolchain === ToolchainKind.python) {
+      return { command: pythonInterpreter, args: checkCommand.args };
+    }
+    if (checkCommand.toolchain !== ToolchainKind.pyright) {
+      return null;
+    }
+    const args = [...checkCommand.args, '--pythonpath', pythonInterpreter];
+    return pyright.toLowerCase().endsWith('.js')
+      ? { command: this.toolchain.resolve(ToolchainKind.nodePackage), args: [pyright, ...args] }
+      : { command: pyright, args };
   }
 
   /**

@@ -195,11 +195,11 @@ describe('PythonLanguageProfile', () => {
     expect(guide).not.toMatch(/rye/iu);
   });
 
-  it('writes the organisation files (task 1349) and leaves MIGRATION.md and the mock spec to phase 3 (task 433)', () => {
+  it('writes the organisation files (task 1349) and the mock spec (task 1350), and leaves MIGRATION.md to phase 3 (task 433)', () => {
     const { writtenArtefacts, owner } = profile.artefactSupport;
     expect(writtenArtefacts).toContain(ArtefactKind.organisationFiles);
     expect(writtenArtefacts).not.toContain(ArtefactKind.migrationGuide);
-    expect(writtenArtefacts).not.toContain(ArtefactKind.mockSpec);
+    expect(writtenArtefacts).toContain(ArtefactKind.mockSpec);
     expect(owner).toBe('phase 3, re-check on new evidence');
   });
 

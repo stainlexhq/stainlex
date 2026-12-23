@@ -51,10 +51,11 @@ export class PythonLanguageProfile implements ILanguageProfile {
    * The language-neutral artefacts, `LICENSE` and `.stats.yml`, and the breaking-change workflow,
    * whose service writes Python's own check (F41). The README and `api.md` are written in Python's own
    * form (task 422). The organisation files (`CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`) are written
-   * by the config-driven service, with Python's own guide (task 1349). The migration guide and the mock
-   * spec are not: the pinned cache of A, I and O (`@40155da`, `@12b6674`, `@b90fe1f`) holds no
-   * `MIGRATION.md` or `scripts/mock-spec.json` to write them from, so phase 3 owns them (task 433).
-   * Each one skipped raises a Warning (ON-25).
+   * by the config-driven service, with Python's own guide (task 1349). `scripts/mock-spec.json` is written
+   * too, because `pytest` runs against it in `build` (M18 task 1350); the pinned SDKs hold no such file
+   * (UNCONFIRMED: it is stainlex's own check input, as for TypeScript and Go). The migration guide is not:
+   * the pinned cache of A, I and O (`@40155da`, `@12b6674`, `@b90fe1f`) holds no `MIGRATION.md` to write it
+   * from, so phase 3 owns it (task 433). Each one skipped raises a Warning (ON-25).
    */
   readonly artefactSupport: IArtefactSupport = {
     writtenArtefacts: [
@@ -64,6 +65,7 @@ export class PythonLanguageProfile implements ILanguageProfile {
       ArtefactKind.license,
       ArtefactKind.stats,
       ArtefactKind.breakingChangeWorkflow,
+      ArtefactKind.mockSpec,
     ],
     owner: pythonPhase3Owner,
   };

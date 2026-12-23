@@ -13,7 +13,7 @@ import type { PipelineRunner } from '../interfaces/pipeline-runner.js';
  */
 export class BuildCommandRegistrationService {
   /**
-   * Adds `build [--target <target>]... [--skip-tests] [--skip-unsupported] [--integrate [--push] [--resume]
+   * Adds `build [--target <target>]... [--skip-tests] [--skip-unsupported] [--offline] [--integrate [--push] [--resume]
    * [--config-branch <name>]]`. `--target` is repeatable, as `--spec` is, and is honoured with or
    * without `--integrate` (D110); none builds every enabled target.
    *
@@ -41,6 +41,11 @@ export class BuildCommandRegistrationService {
       )
       .addOption(createSkipUnsupportedOption())
       .option(
+        '--offline',
+        "check each SDK only with check environments already in the cache, installing nothing (Python's uv venv and pinned pyright); a target whose environment is not cached fails",
+        false,
+      )
+      .option(
         '--integrate',
         "build in a scratch directory and commit onto the 'generated' branch of the clone at each target's output_path (which must be a clone of its production_repo)",
         false,
@@ -66,6 +71,7 @@ export class BuildCommandRegistrationService {
             ...request,
             selectedTargets: options.target.length === 0 ? undefined : options.target,
             isTestStepSkipped: options.skipTests,
+            isOffline: options.offline,
             isSkippingUnsupported: options.skipUnsupported,
             isIntegrating: options.integrate,
             isPushing: options.push,

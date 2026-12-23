@@ -24,6 +24,7 @@ import { CliProgramService } from './cli-program.service.js';
 import { CapturingReporter, FakeHostProcess } from './cli-program.spec-support.js';
 import { ExitCodeService } from './exit-code.service.js';
 import { replaceOnce } from '../../../../test/support/replace-once.mjs';
+import { useSeededCheckEnvironment } from '../../../../test/support/seeded-check-environment.mjs';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/acme/m0/', import.meta.url),
@@ -65,6 +66,9 @@ interface IAcceptanceRun {
  * limits, so the file is a `unit-process` spec (code conventions, amendment of 2026-11-06).
  */
 describe('stainlex CLI acceptance', () => {
+  // Its builds write Python (and Go) SDKs, whose checks run offline on the seeded caches (task 1350, P8).
+  useSeededCheckEnvironment();
+
   const temporaryRoot = mkdtempSync(join(tmpdir(), 'stainlex-cli-acceptance-'));
   let counter = 0;
 

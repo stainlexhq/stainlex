@@ -44,6 +44,7 @@ import type { IWriterCheckWiring } from './interfaces/i-writer-check-wiring.js';
 import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
 import type { BuildService } from './services/build.service.js';
 import { ChildProcessDriverRunner } from './services/child-process.driver-runner.js';
+import { silentCheckEnvironmentListener } from './constants/python-check-environment.constant.js';
 import { ChildProcessService } from './services/child-process.service.js';
 import { ConformanceRunnerService } from './services/conformance-runner.service.js';
 import { EnvService } from './services/env.service.js';
@@ -98,6 +99,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
     clock: options.clock,
     modelNamingService,
     httpRequester: new NodeHttpRequester(new GlobalMonotonicClock()),
+    checkEnvironmentListener: options.checkEnvironmentListener ?? silentCheckEnvironmentListener,
   };
   const { buildService, checkCommandRunnerService } = createBuildPipeline(
     pipelineParts,
@@ -107,13 +109,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
   return {
     version: stainlexVersion,
     configSchema: stainlessConfigSchema,
-    ...createInitMethod(options, shippedWriters, modelNamingService, {
-      configModule,
-      openapiModule,
-      diagnosticsModule,
-      buildService,
-      workspaceRelativePathService: pipelineParts.workspaceRelativePathService,
-    }),
+    ...createInitMethod(options, shippedWriters, modelNamingService, { ...pipelineParts, buildService }),
     ...createBuildMethods(buildService),
     ...createWorkspaceAndWatchMethods(
       buildService,

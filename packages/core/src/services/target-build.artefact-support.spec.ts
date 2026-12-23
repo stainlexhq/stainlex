@@ -19,12 +19,14 @@ import {
 } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { silentCheckEnvironmentListener } from '../constants/python-check-environment.constant.js';
 import { createStubLanguageProfile } from '../../../writer-kit/src/services/language-profile.spec-support.js';
 import type { ITargetsOutcome } from '../interfaces/i-targets-outcome.js';
 import { buildAcmeTargetInputs } from './acme-model.spec-support.js';
 import { CheckCommandRunnerService } from './check-command-runner.service.js';
 import { ChildProcessService } from './child-process.service.js';
 import { EnvService } from './env.service.js';
+import { PythonCheckEnvironmentService } from './python-check-environment.service.js';
 import { ReadmeBlockCheckService } from './readme-block-check.service.js';
 import { ShapeMemberService } from './shape-member.service.js';
 import { SkippedMemberCascadeService } from './skipped-member-cascade.service.js';
@@ -91,6 +93,13 @@ describe('TargetBuildService writes only the artefacts a profile provides', () =
         1_000,
       ),
       mockServer: createMockServerModule(childProcessService).mockServer,
+      pythonCheckEnvironmentService: new PythonCheckEnvironmentService({
+        processRunner: childProcessService,
+        toolchainService: new ToolchainService(new EnvService()),
+        cacheDirectory: temporaryRoot,
+        timeoutMs: 1_000,
+        listener: silentCheckEnvironmentListener,
+      }),
     }),
     generatorVersion: '0.0.0-test',
     targetFindingMapperService: new TargetFindingMapperService(new SpecPointerService()),

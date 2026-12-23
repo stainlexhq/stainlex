@@ -71,6 +71,7 @@ export type { IDiagnosticsDelta } from './interfaces/i-diagnostics-delta.js';
 export type { IDiffRequest } from './interfaces/i-diff-request.js';
 export type { IDiffTargetChanges } from './interfaces/i-diff-target-changes.js';
 export type { ICoreOptions } from './interfaces/i-core-options.js';
+export type { ICheckEnvironmentListener } from './interfaces/i-check-environment-listener.js';
 export type { IAdoptOutcome } from './interfaces/i-adopt-outcome.js';
 export type { IAdoptRequest } from './interfaces/i-adopt-request.js';
 export type { IAdoptRecordedRequest } from './interfaces/i-adopt-recorded-request.js';
