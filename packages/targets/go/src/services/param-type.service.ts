@@ -100,7 +100,7 @@ export class ParamTypeService {
     private readonly responseTypeService: ResponseTypeService,
     private readonly goTypeService: GoTypeService,
     goNamingService: GoNamingService,
-    private readonly paramHeaderService: ParamHeaderService = new ParamHeaderService(
+    readonly paramHeaderService: ParamHeaderService = new ParamHeaderService(
       responseTypeService,
       goTypeService,
     ),

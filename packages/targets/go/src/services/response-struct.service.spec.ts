@@ -323,7 +323,6 @@ describe('the v2 response structs, unions and enums (M5b task 448)', () => {
       'method items.list: query parameter filter',
       'method items.list: query parameter since',
       'method items.count_default: query parameter limit',
-      'method items.trace: header parameter x-trace-id',
     ]);
   });
 

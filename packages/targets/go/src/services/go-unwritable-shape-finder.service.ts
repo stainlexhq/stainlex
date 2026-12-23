@@ -342,16 +342,13 @@ export class GoUnwritableShapeFinder {
       .map(toParameterRefusal);
   }
 
-  /** Whether v1 writes a parameter: a positional path argument, or a JSON body field. */
+  /** Whether v1 writes a parameter: a positional path argument, a query, header or JSON body field. */
   private isWrittenV1Parameter(
     method: IMethodModel,
     parameter: IParameterModel,
     paramsTypeName: string,
     typeContext: IGoTypeContext,
   ): boolean {
-    if (parameter.isClientManaged) {
-      return false;
-    }
     if (parameter.location === ParameterLocation.path) {
       return (
         parameter.isPositional &&
@@ -361,6 +358,9 @@ export class GoUnwritableShapeFinder {
     if (parameter.location === ParameterLocation.query) {
       const { v1TypeService } = this.parts;
       return v1TypeService.isWrittenQueryField(method, parameter, paramsTypeName, typeContext);
+    }
+    if (parameter.location === ParameterLocation.header) {
+      return this.parts.paramTypeService.paramHeaderService.isWrittenV1Header(parameter);
     }
     return (
       parameter.location === ParameterLocation.body &&

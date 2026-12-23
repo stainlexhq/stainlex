@@ -178,8 +178,28 @@ export const toPropertyRefusal = (wireName: string): IShapeRefusal => ({
 });
 
 /**
- * A parameter's refusal by its location and wire name: a positional path parameter by the
- * `pathParameter` row (its type is one no surface writes, task 1330), any other by `parameter`.
+ * The row a parameter is refused by: a positional path parameter's `pathParameter` (its type is one
+ * no surface writes, task 1330), a header's `headerParameter` (a form no pin shows, task 1331), any
+ * other's `parameter`.
+ *
+ * @param location - the parameter's location.
+ * @param isPositional - whether it is a positional argument.
+ * @returns the row.
+ */
+const toParameterRow = (
+  location: ParameterLocation,
+  isPositional: boolean,
+): IUnwritableShapeRow => {
+  if (location === ParameterLocation.header) {
+    return goMethodRefusalRows.headerParameter;
+  }
+  return location === ParameterLocation.path && isPositional
+    ? goMethodRefusalRows.pathParameter
+    : goMethodRefusalRows.parameter;
+};
+
+/**
+ * A parameter's refusal by its location and wire name, through its row (`toParameterRow`).
  *
  * @param parameter - the refused parameter.
  * @returns the refusal, described `<location> parameter <wire name>`.
@@ -189,10 +209,7 @@ export const toParameterRefusal = ({
   wireName,
   isPositional,
 }: IParameterModel): IShapeRefusal => ({
-  row:
-    location === ParameterLocation.path && isPositional
-      ? goMethodRefusalRows.pathParameter
-      : goMethodRefusalRows.parameter,
+  row: toParameterRow(location, isPositional),
   reason: `${location} parameter ${wireName}`,
   userDetail: wireName,
 });

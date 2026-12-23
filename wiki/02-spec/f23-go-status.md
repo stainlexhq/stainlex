@@ -13,6 +13,22 @@ stainless_keys: []
 Dated status notes kept out of [Go target](f23-go.md) to hold that page under the 400-line budget. Front matter and
 `stainless_keys` stay on the main page.
 
+## Update, 2026-12-23: header parameters on both surfaces (M18 task 1331, U-10)
+
+- **v1** writes a scalar header parameter in L's form: a `param.Field[T]` field declared after the body or query
+  fields, tagged `header:"<wire name>"`, and sent before the options merge with `if params.X.Present { opts =
+  append(opts, option.WithHeader("<wire name>", fmt.Sprintf("%v", params.X))) }` (L `card.go:54-55, 1324@008aeaf`).
+  Beside body fields the argument is `params`, as in L. A header alone takes v2's names (`body`, `query` on a GET),
+  its argument is not sent (`nil`), and its struct declares no `MarshalJSON`, as v2's header-only structs declare
+  none (AG `betafile.go:229-233`): **UNCONFIRMED** on v1, as is a non-string scalar header (L's are strings).
+- **v2** refused the Petstore's optional `api_key` because `ParamHeaderService.toHeaderFieldType` wrote only an
+  optional list of an open enum (AG `betafile.go:51`), not because of `isFieldOfScope` (U-10 traced). An optional
+  unformatted scalar header is now `param.Opt[T]` tagged `header:"<wire name>,omitzero" json:"-"`, sent when
+  `Valid()`: L's v1 form over v2's optional type, **UNCONFIRMED** (no v2 pin has a scalar header). A required,
+  nullable or second header, or one beside a body constant, stays refused, now by the `method.headerParameter` row
+  on both surfaces. Conformance scenario `f19-header-optional` (fixture `parameters`) checks a set and an unset
+  header.
+
 ## Update, 2026-12-23: integer path parameters (M18 task 1330, U-2)
 
 Both surfaces write a positional path parameter of an integer type as an `int64` argument (`petID int64`) and put it

@@ -3,6 +3,7 @@ import {
   type IHeaderEntryModel,
   type IMethodModel,
   type IObjectTypeReference,
+  type IParameterModel,
   ResponseKind,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
@@ -14,6 +15,7 @@ import {
   requireHttpMethodConstant,
 } from './go-written-scope.constant.js';
 import { toGoStringLiteral } from './go-string-literal.constant.js';
+import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoMethodResult } from '../interfaces/i-go-method-result.js';
 import type { IGoPathValue } from '../interfaces/i-go-path-value.js';
 
@@ -190,6 +192,39 @@ export const toPathExpression = (path: string, values: readonly IGoPathValue[]):
     .replace(pathParameterPattern, () => verbs[index++] ?? '%s');
   const expressions = values.map(({ expression }) => expression);
   return `fmt.Sprintf(${toGoStringLiteral(format)}, ${expressions.join(', ')})`;
+};
+
+/**
+ * The lines that send one header field before the options merge (M18 task 1331): a v2 list adds
+ * each item (A:betafile.go:51-53@80df704); a scalar is sent when set, on v1 as L sends its
+ * `Idempotency-Key` (`if params.IdempotencyKey.Present`, `fmt.Sprintf("%v", params.IdempotencyKey)`,
+ * L:card.go:54-55@008aeaf), on v2 by the same form over `param.Opt` (`Valid()`, its `Value`),
+ * UNCONFIRMED: no v2 pin has a scalar header.
+ *
+ * @param field - the field, as `<params argument>.<Go field name>`.
+ * @param header - the header parameter.
+ * @param surface - the SDK's surface.
+ * @returns the lines.
+ */
+export const toHeaderLines = (
+  field: string,
+  header: IParameterModel,
+  surface: GoSurface,
+): string[] => {
+  const name = toGoStringLiteral(header.wireName);
+  if (header.type.kind === TypeReferenceKind.array) {
+    return [
+      `\tfor _, v := range ${field} {`,
+      `\t\topts = append(opts, option.WithHeaderAdd(${name}, fmt.Sprintf("%v", v)))`,
+      '\t}',
+    ];
+  }
+  const isV1 = surface === GoSurface.v1;
+  return [
+    `\tif ${field}${isV1 ? '.Present' : '.Valid()'} {`,
+    `\t\topts = append(opts, option.WithHeader(${name}, fmt.Sprintf("%v", ${field}${isV1 ? '' : '.Value'})))`,
+    '\t}',
+  ];
 };
 
 /**

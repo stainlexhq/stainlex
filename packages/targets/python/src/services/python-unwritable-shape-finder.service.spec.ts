@@ -103,6 +103,7 @@ const refusalsByFixture: Readonly<Record<string, readonly string[]>> = {
   parameters: [
     // M18 task 1330's fixture: an integer path parameter, which M18 task 1320 writes
     'method pets.retrieve: parameter pet_id: positional, and no string path parameter',
+    'method pets.delete: parameter pet_id: positional, and no string path parameter',
   ],
   // task 425: pagination with only its cursor schemes
   'pagination-cursor': [],

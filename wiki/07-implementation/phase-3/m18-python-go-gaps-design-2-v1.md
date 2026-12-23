@@ -159,6 +159,10 @@ keep their surface (P2), new SDKs follow current Stainless Go.
   `card.go:54-55` the `opts = append(opts, option.WithHeader(…, fmt.Sprintf("%v", …)))` prelude; v2: AG `betafile.go:51`.
 - **Design.** v1 header fields in L's form; the v2 refusal traced and widened.
 - **Tests.** Goldens against L `card.go` and AG `betafile.go`; conformance header scenarios. **Size M.**
+- **Note (2026-12-23, task 1331).** U-10 traced: the v2 cause is `ParamHeaderService.toHeaderFieldType`, which wrote
+  only an optional list of an open enum (AG's only header form), not `isFieldOfScope`. AG `betafile.go:51` is that
+  list form, so the v2 scalar header (`param.Opt[T]`, sent when `Valid()`) is written by analogy with L's v1 form and
+  marked UNCONFIRMED; so is a v1 header alone on a method (v2's argument names, no `MarshalJSON`).
 
 ### 8.4 G3 — a query parameter beside a body (`pets.upload_image`, v1)
 

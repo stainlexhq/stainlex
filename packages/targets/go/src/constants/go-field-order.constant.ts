@@ -1,4 +1,4 @@
-import type { IParameterModel, IPropertyModel } from '@stainlex/sdk-model';
+import { type IParameterModel, type IPropertyModel, ParameterLocation } from '@stainlex/sdk-model';
 
 import type { IGoParamsField } from '../interfaces/i-go-params-field.js';
 
@@ -46,3 +46,27 @@ export const orderGoFields = <T extends IPropertyModel | IParameterModel | IGoPa
     ...fields.filter(({ isRequired }) => !isRequired).sort(byLeadThenWireName),
   ];
 };
+
+/**
+ * Whether a params field is a header field, which a v1 params struct declares last and tags
+ * `header:` (L:card.go:1324@008aeaf; M18 task 1331).
+ *
+ * @param field - a method's parameter or a model's property.
+ * @returns whether it is a header parameter.
+ */
+export const isHeaderField = (field: IParameterModel | IPropertyModel): boolean =>
+  'location' in field && field.location === ParameterLocation.header;
+
+/**
+ * Orders a v1 params struct's fields: its body or query fields by `orderGoFields`, then its header
+ * fields, as L declares `IdempotencyKey` after every body field (L:card.go:1303-1324@008aeaf).
+ *
+ * @param fields - a method's params fields or a model's properties.
+ * @returns them in the order the struct declares them.
+ */
+export const orderV1ParamsFields = (
+  fields: ReadonlyArray<IParameterModel | IPropertyModel>,
+): Array<IParameterModel | IPropertyModel> => [
+  ...orderGoFields(fields.filter((field) => !isHeaderField(field))),
+  ...orderGoFields(fields.filter(isHeaderField)),
+];

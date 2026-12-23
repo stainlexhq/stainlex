@@ -7,6 +7,7 @@ import {
   prependResourceHeaders,
   toDecodedResult,
   toOptionsMergeLine,
+  toHeaderLines,
   toPathLines,
   toRequestLines,
   toSecurityLines,
@@ -33,7 +34,6 @@ import {
   listWrittenMethods,
   toParamsArgumentName,
 } from '../constants/go-written-scope.constant.js';
-import { toGoStringLiteral } from '../constants/go-string-literal.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoMethodArguments } from '../interfaces/i-go-method-arguments.js';
 import type { IGoMethodResult } from '../interfaces/i-go-method-result.js';
@@ -66,8 +66,9 @@ import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js'
  * - A method with body fields takes `body <Prefix><Method>Params` (L:card.go:80@008aeaf); on v2,
  *   one with only query fields takes `query <Prefix><Method>Params` (H:volume.go:54@8dd4897), which
  *   `requestconfig` encodes through its `URLQuery` (task 449).
- * - **Header fields** (v2, task 450): each item of a header list is added through
- *   `option.WithHeaderAdd` before the options merge (A:betamessage.go:55-58@80df704). Beside body
+ * - **Header fields** (v2, task 450; v1 and scalars, M18 task 1331): each item of a header list is
+ *   added through `option.WithHeaderAdd` before the options merge (A:betamessage.go:55-58@80df704),
+ *   a scalar through `option.WithHeader` when set (L:card.go:54-55@008aeaf; `toHeaderLines`). Beside body
  *   or query fields the argument is `params`; alone it is `query` on a GET and `body` otherwise, and
  *   `nil` is sent in its place (A:betafile.go:74-85, 90-101@80df704); see `toParamsArgumentName`.
  * - **Paged method** (A:messagebatch.go:83-106@80df704; L:card.go:92-112@008aeaf): `var raw`, the
@@ -140,9 +141,7 @@ export class GoServiceRenderer {
         (parameter) => this.toPathValue(method, parameter, context).isString,
       ),
     );
-    const hasHeaderFields =
-      context.namingContext.surface === GoSurface.v2 &&
-      methods.some((method) => listHeaderFields(method).length > 0);
+    const hasHeaderFields = methods.some((method) => listHeaderFields(method).length > 0);
     const { modulePath } = context;
     return [
       ...(methods.length > 0
@@ -321,13 +320,17 @@ export class GoServiceRenderer {
   }
 
   /**
-   * A method's params argument name, or `null` when it has none: on v1 `body` for JSON body fields;
-   * on v2 `body` or `query` by its params fields (task 449).
+   * A method's params argument name, or `null` when it has none: on v1 `body` for JSON body fields,
+   * `query` for query fields, and beside a header field v2's rule (`toParamsArgumentName`: `params`
+   * as L:card.go:52@008aeaf, UNCONFIRMED for a header alone); on v2 by its params fields (task 449).
    */
   private toParamsArgument(method: IMethodModel, surface: GoSurface): string | null {
     if (surface === GoSurface.v1) {
       if (listV1ParamsFields(method).length === 0) {
         return null;
+      }
+      if (listHeaderFields(method).length > 0) {
+        return toParamsArgumentName(method);
       }
       return listBodyFields(method).length > 0 ? 'body' : 'query';
     }
@@ -336,22 +339,26 @@ export class GoServiceRenderer {
 
   /**
    * The loops that add each item of a v2 header list as a header of its own
-   * (A:betamessage.go:55-57@80df704); none on v1, which refuses headers.
+   * (A:betamessage.go:55-57@80df704), or each scalar header when it is set (`toHeaderLines`).
    */
   private renderHeaderLoops(
     method: IMethodModel,
     paramsArgument: string | null,
     context: IGoSdkContext,
   ): string[] {
-    const { namingContext } = context;
-    if (paramsArgument === null || namingContext.surface === GoSurface.v1) {
+    const { surface } = context.namingContext;
+    if (paramsArgument === null) {
       return [];
     }
-    return listHeaderFields(method).flatMap(({ name, wireName }) => [
-      `\tfor _, v := range ${paramsArgument}.${this.parts.responseTypeService.toFieldName(name, context)} {`,
-      `\t\topts = append(opts, option.WithHeaderAdd(${toGoStringLiteral(wireName)}, fmt.Sprintf("%v", v)))`,
-      '\t}',
-    ]);
+    const typeService =
+      surface === GoSurface.v1 ? this.parts.v1TypeService : this.parts.responseTypeService;
+    return listHeaderFields(method).flatMap((header) =>
+      toHeaderLines(
+        `${paramsArgument}.${typeService.toFieldName(header.name, context)}`,
+        header,
+        surface,
+      ),
+    );
   }
 
   /**

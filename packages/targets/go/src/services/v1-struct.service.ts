@@ -10,7 +10,11 @@ import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { listWrittenVariants } from '../constants/go-v1-union-scope.constant.js';
 import { goTarget } from '../constants/go-target.constant.js';
 import { listResponseProperties } from '../constants/go-written-scope.constant.js';
-import { orderGoFields } from '../constants/go-field-order.constant.js';
+import {
+  isHeaderField,
+  orderGoFields,
+  orderV1ParamsFields,
+} from '../constants/go-field-order.constant.js';
 import { arrayQueryFormats, nestedQueryFormats } from '../constants/go-params-methods.constant.js';
 import { toGoStringLiteral, toGoStructTag } from '../constants/go-string-literal.constant.js';
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
@@ -127,7 +131,9 @@ export class V1StructService {
 
   /**
    * Writes a params struct, its `MarshalJSON` or `URLQuery`, then its inline enums when it declares
-   * them, a list's items' too (`V1InlineEnumService.listInlineEnums`, 457-E).
+   * them, a list's items' too (`V1InlineEnumService.listInlineEnums`, 457-E). A struct of header
+   * fields alone declares neither, as v2's declare none (A:betafile.go:229-233@80df704), since the
+   * method sends `nil` in its place (M18 task 1331; UNCONFIRMED on v1, no pin has one).
    *
    * @param struct - the struct's name, description, fields and enum owner.
    * @param context - the SDK model and its naming.
@@ -135,7 +141,11 @@ export class V1StructService {
    */
   renderParams(struct: IGoV1ParamsStruct, context: IGoTypeContext): string {
     const { typeName, enumOwnerName, encoding } = struct;
-    const ordered = orderGoFields(struct.fields);
+    const ordered = orderV1ParamsFields(struct.fields);
+    const encoder =
+      encoding === GoParamsEncoding.query
+        ? this.renderUrlQuery(typeName, context)
+        : `func (r ${typeName}) MarshalJSON() (data []byte, err error) {\n\treturn apijson.MarshalRoot(r)\n}`;
     const fields = ordered.map((field) =>
       this.toParamsField(field, enumOwnerName, encoding, context),
     );
@@ -152,9 +162,7 @@ export class V1StructService {
         description: struct.description,
         fields,
       }),
-      encoding === GoParamsEncoding.query
-        ? this.renderUrlQuery(typeName, context)
-        : `func (r ${typeName}) MarshalJSON() (data []byte, err error) {\n\treturn apijson.MarshalRoot(r)\n}`,
+      ...(encoding === GoParamsEncoding.headers ? [] : [encoder]),
       ...inlineEnums,
     ].join('\n\n');
   }
@@ -342,7 +350,10 @@ export class V1StructService {
     );
   }
 
-  /** A params field (L:card.go:1197,1203,1303@008aeaf), `query:`-tagged in a query struct (O:arrivalanddeparture.go:757@f279718). */
+  /**
+   * A params field (L:card.go:1197,1203,1303@008aeaf), `query:`-tagged in a query struct
+   * (O:arrivalanddeparture.go:757@f279718), `header:`-tagged as a header (L:card.go:1324@008aeaf).
+   */
   private toParamsField(
     field: IParameterModel | IPropertyModel,
     enumOwnerName: string,
@@ -357,7 +368,7 @@ export class V1StructService {
       this.v1TypeService.toFieldName(name, context),
       this.requireType(goType, `params field ${enumOwnerName}.${wireName}`),
       toGoStructTag(
-        `${encoding}:${toGoStringLiteral(wireName)}${apiTag}${this.v1TypeService.toFormatTag(type)}`,
+        `${isHeaderField(field) ? 'header' : encoding}:${toGoStringLiteral(wireName)}${apiTag}${this.v1TypeService.toFormatTag(type)}`,
       ),
       description,
     );

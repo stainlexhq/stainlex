@@ -6,5 +6,6 @@ resources:
     models: { pet: Pet }
     methods:
       retrieve: get /pets/{pet_id}
+      delete: delete /pets/{pet_id}
 targets:
   typescript: { package_name: conformance-parameters }

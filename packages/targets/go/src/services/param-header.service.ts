@@ -1,6 +1,7 @@
 import {
   HttpMethod,
   type IMethodModel,
+  type IParameterModel,
   ParameterLocation,
   type TypeReference,
   TypeReferenceKind,
@@ -9,6 +10,7 @@ import {
 import { listHeaderFields, listV2BodyFields } from '../constants/go-written-scope.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
+import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoParamsField } from '../interfaces/i-go-params-field.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import type { GoTypeService } from './go-type.service.js';
@@ -19,6 +21,9 @@ import type { ResponseTypeService } from './response-type.service.js';
  * POST as `body` (A:betafile.go:74, 90, betamessagebatch.go:153@80df704).
  */
 const headerOnlyVerbs: readonly HttpMethod[] = [HttpMethod.get, HttpMethod.delete, HttpMethod.post];
+
+/** The scalar Go types a header is sent as, through `fmt.Sprintf("%v", …)` (M18 task 1331). */
+const headerScalarTypes: readonly string[] = ['string', 'int64', 'float64', 'bool'];
 
 /** Why a list of a declared closed enum is refused, in the diagnostic that names it. */
 const closedEnumListReason =
@@ -40,7 +45,9 @@ const openEnumBodyListReason =
  *   A's element is an open enum written as an alias (A:beta.go:41@80df704, spec
  *   anthropic-04225437-openapi.yml:15163-15166; task 450-E). A list of a declared closed enum has
  *   no pin (the census found 0 of 116 closed enums as list elements) and is refused.
- * - Refused, as unpinned: a scalar, required, nullable or other header; two headers on one method;
+ * - An optional scalar header is written as `param.Opt[T]` since M18 task 1331, by analogy with
+ *   L's v1 header (L:card.go:54-55, 1324@008aeaf), UNCONFIRMED on v2.
+ * - Refused, as unpinned: a required, nullable or other header; two headers on one method;
  *   a header beside a body constant (no A struct has both, so their order is unknown); and headers
  *   alone on a verb other than GET, DELETE or POST.
  */
@@ -55,14 +62,19 @@ export class ParamHeaderService {
   ) {}
 
   /**
-   * Writes a header field's Go type.
+   * Writes a header field's Go type: an optional list of a declared open enum, or an optional
+   * unformatted scalar as `param.Opt[T]` (M18 task 1331, UNCONFIRMED: no v2 pin has a scalar
+   * header; L's v1 `IdempotencyKey param.Field[string]`, L:card.go:1324@008aeaf, in v2's optional form).
    *
    * @param field - a header field.
    * @param context - the SDK model and its naming.
-   * @returns `[]<OpenEnum>`, or `null` when v2 does not write it.
+   * @returns `[]<OpenEnum>` or `param.Opt[T]`, or `null` when v2 does not write it.
    */
   toHeaderFieldType(field: IGoParamsField, context: IGoTypeContext): string | null {
     const { type } = field;
+    if (type.kind === TypeReferenceKind.primitive) {
+      return this.toScalarHeaderFieldType(field);
+    }
     const isOptionalList =
       !field.isRequired && !type.isNullable && type.kind === TypeReferenceKind.array;
     if (!isOptionalList || type.items.kind !== TypeReferenceKind.model || type.items.isNullable) {
@@ -73,6 +85,37 @@ export class ParamHeaderService {
     return itemKind === GoModelKind.openEnum
       ? `[]${this.goTypeService.qualifyModelName(name, name, context)}`
       : null;
+  }
+
+  /**
+   * Whether v1 writes a header parameter as a params field (M18 task 1331): a scalar sent through
+   * `fmt.Sprintf("%v", …)`, as L's `IdempotencyKey param.Field[string]` (L:card.go:54-55,
+   * 1324@008aeaf), with no default the SDK sends and not soft-required (no v1 pin shows either). A
+   * non-string scalar is written by the same rule, UNCONFIRMED (L's are strings). A header the client
+   * sends itself (`isClientManaged`) stays refused on v1, as before task 1331.
+   *
+   * @param parameter - a header parameter the client does not send itself.
+   * @returns whether v1 writes it.
+   */
+  isWrittenV1Header(parameter: IParameterModel): boolean {
+    return (
+      !parameter.isClientManaged &&
+      !parameter.isDefaultSent &&
+      !parameter.isSoftRequired &&
+      this.toScalarHeaderType(parameter.type, GoSurface.v1) !== null
+    );
+  }
+
+  /** A v2 optional scalar header's `param.Opt[T]`, or `null` for a required or unwritten one. */
+  private toScalarHeaderFieldType(field: IGoParamsField): string | null {
+    const scalar = this.toScalarHeaderType(field.type, GoSurface.v2);
+    return field.isRequired || scalar === null ? null : `param.Opt[${scalar}]`;
+  }
+
+  /** A non-nullable scalar's Go type on a surface (`GoTypeService.toFormattedType`), if `%v` prints it as sent. */
+  private toScalarHeaderType(type: TypeReference, surface: GoSurface): string | null {
+    const goType = type.isNullable ? null : this.goTypeService.toFormattedType(type, surface);
+    return goType !== null && headerScalarTypes.includes(goType) ? goType : null;
   }
 
   /**

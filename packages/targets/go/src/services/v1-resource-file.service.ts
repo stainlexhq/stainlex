@@ -1,4 +1,5 @@
 import {
+  type IMethodModel,
   type IModelDefinition,
   type IParameterModel,
   type IPropertyModel,
@@ -14,12 +15,12 @@ import {
 } from '../constants/go-target.constant.js';
 import {
   isDeclaredInResource,
-  listBodyFields,
   listRequestProperties,
   listResponseProperties,
   listV1ParamsFields,
   listWrittenMethods,
   listWrittenResources,
+  toV1ParamsEncoding,
 } from '../constants/go-written-scope.constant.js';
 import { listWrittenVariants } from '../constants/go-v1-union-scope.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
@@ -88,7 +89,7 @@ export class V1ResourceFileService {
    * @returns the import paths, unsorted.
    */
   listModelFileImports(models: readonly IModelDefinition[], context: IGoSdkContext): string[] {
-    return this.listImports(models, [], [], context);
+    return this.listImports(models, [], context);
   }
 
   /** One resource's file: its service section, then its types. */
@@ -101,7 +102,7 @@ export class V1ResourceFileService {
     const paramsMethods = listWrittenMethods(resource.methods).filter(
       (method) => listV1ParamsFields(method).length > 0,
     );
-    const queryMethods = paramsMethods.filter((method) => listBodyFields(method).length === 0);
+
     const methodResponses = this.listMethodResponses(resource, context);
     const sections = [
       this.parts.goServiceRenderer.renderService(resource, context),
@@ -120,9 +121,7 @@ export class V1ResourceFileService {
             enumOwnerName: typeName,
             declaresInlineEnums: true,
             fields: listV1ParamsFields(method),
-            encoding: queryMethods.includes(method)
-              ? GoParamsEncoding.query
-              : GoParamsEncoding.json,
+            encoding: toV1ParamsEncoding(method),
           },
           context,
         );
@@ -131,12 +130,7 @@ export class V1ResourceFileService {
     const imports = this.parts.goSourceService.renderImports([
       ...new Set([
         ...this.parts.goServiceRenderer.listImports(resource, context),
-        ...this.listImports(
-          models,
-          paramsMethods.flatMap(listBodyFields),
-          queryMethods.flatMap(listV1ParamsFields),
-          context,
-        ),
+        ...this.listImports(models, paramsMethods, context),
         ...this.listMethodResponseImports(methodResponses, context),
         ...(sharedReferencePattern.test(sections.join('\n\n'))
           ? [`${context.modulePath}/${sharedPackageName}`]
@@ -203,36 +197,38 @@ export class V1ResourceFileService {
 
   /**
    * The packages a file's types use, each only when a declaration needs it, so no import is unused:
-   * `apijson` for a struct, a JSON params struct or a registration; `param` for a params struct;
-   * `net/url` and `apiquery` for a query params struct (O:arrivalanddeparture.go:10,15@f279718);
+   * `apijson` for a struct, a JSON params struct or a registration; `param` for a params struct,
+   * a header-only one included (M18 task 1331); `net/url` and `apiquery` for a query params struct
+   * (O:arrivalanddeparture.go:10,15@f279718);
    * `reflect`, `gjson` and `shared` for a registration; `time` for a `time.Time` field.
    */
   private listImports(
     models: readonly IModelDefinition[],
-    bodyFields: readonly IParameterModel[],
-    queryFields: readonly IParameterModel[],
+    paramsMethods: readonly IMethodModel[],
     context: IGoSdkContext,
   ): string[] {
+    const paramsFields = paramsMethods.flatMap(listV1ParamsFields);
+    const isEncodedAs = (encoding: GoParamsEncoding): boolean =>
+      paramsMethods.some((method) => toV1ParamsEncoding(method) === encoding);
     const hasRegistration = models
       .flatMap((definition) => this.listModelUnions(definition, context))
       .some(({ isParam }) => !isParam);
     const objectModels = models.filter(({ nonObjectType }) => nonObjectType === null);
     const hasStruct = objectModels.some(({ wireUse }) => wireUse !== ModelWireUse.request);
     const hasParams =
-      bodyFields.length > 0 ||
+      isEncodedAs(GoParamsEncoding.json) ||
       objectModels.some(({ wireUse }) => wireUse !== ModelWireUse.response);
     const fields = [
       ...objectModels.flatMap((definition) => this.listFields(definition, context)),
-      ...bodyFields,
-      ...queryFields,
+      ...paramsFields,
     ];
-    const hasQuery = queryFields.length > 0;
+    const hasQuery = isEncodedAs(GoParamsEncoding.query);
     const { modulePath } = context;
     return [
       ...this.listFieldImports(fields, hasQuery, modulePath),
       ...(hasRegistration ? ['reflect', 'github.com/tidwall/gjson', `${modulePath}/shared`] : []),
       ...(hasRegistration || hasStruct || hasParams ? [`${modulePath}/internal/apijson`] : []),
-      ...(hasParams || hasQuery ? [`${modulePath}/internal/param`] : []),
+      ...(hasParams || paramsMethods.length > 0 ? [`${modulePath}/internal/param`] : []),
     ];
   }
 

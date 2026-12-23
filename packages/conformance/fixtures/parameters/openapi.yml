@@ -20,6 +20,26 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Pet'
+    delete:
+      operationId: deletePet
+      parameters:
+        - name: api_key
+          in: header
+          schema:
+            type: string
+        - name: pet_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: The deleted pet.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pet'
 components:
   schemas:
     Pet:

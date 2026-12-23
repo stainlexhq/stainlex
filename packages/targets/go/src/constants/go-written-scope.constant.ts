@@ -16,6 +16,7 @@ import {
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
 import { goTarget, sharedResourceName } from './go-target.constant.js';
 
@@ -313,15 +314,19 @@ export const listWholeBodyModelNames = (
 
 /**
  * The fields of a v1 method's params struct: its JSON body fields, else its query fields
- * (O:arrivalanddeparture.go:756-789@f279718). A method with both is refused, as no v1 pin shows
- * one.
+ * (O:arrivalanddeparture.go:756-789@f279718), then its header fields (`listHeaderFields`), last as
+ * L's `IdempotencyKey` (L:card.go:1324@008aeaf; M18 task 1331). A method with body and query
+ * fields both is refused, as no v1 pin shows one.
  *
  * @param method - a written method.
  * @returns the fields.
  */
 export const listV1ParamsFields = (method: IMethodModel): IParameterModel[] => {
   const bodyFields = listBodyFields(method);
-  return bodyFields.length > 0 ? bodyFields : listQueryFields(method);
+  return [
+    ...(bodyFields.length > 0 ? bodyFields : listQueryFields(method)),
+    ...listHeaderFields(method),
+  ];
 };
 
 /**
@@ -343,8 +348,8 @@ export const listV2BodyFields = (method: IMethodModel): IParameterModel[] =>
   );
 
 /**
- * A v2 method's header fields: its header parameters the SDK does not fill itself and Go does not
- * exclude. Each is sent through `option.WithHeaderAdd` per item, never encoded with the body or the
+ * A method's header fields, on both surfaces (v1 since M18 task 1331): its header parameters the
+ * SDK does not fill itself and Go does not exclude. Each is sent through `option.WithHeaderAdd` per item, never encoded with the body or the
  * query string (A:betamessage.go:55-57@80df704). A header the client sends itself
  * (`IParameterModel.isClientManaged`: a default header or a client option's header, the API key's
  * among them) is no field (task 639): A's spec declares `anthropic-version` and `x-api-key` on its
@@ -364,6 +369,21 @@ export const listHeaderFields = (method: IMethodModel): IParameterModel[] =>
       !parameter.isClientManaged &&
       !parameter.excludedTargets.includes(goTarget),
   );
+
+/**
+ * How a v1 method's params struct is encoded: as JSON with body fields, as the query string with
+ * query fields, and by neither with header fields alone (`V1StructService.renderParams`, M18 task
+ * 1331).
+ *
+ * @param method - a written method with params fields.
+ * @returns the encoding.
+ */
+export const toV1ParamsEncoding = (method: IMethodModel): GoParamsEncoding => {
+  if (listBodyFields(method).length > 0) {
+    return GoParamsEncoding.json;
+  }
+  return listQueryFields(method).length > 0 ? GoParamsEncoding.query : GoParamsEncoding.headers;
+};
 
 /**
  * The fields of a v2 method's body or query string: its body fields, else its query fields. A

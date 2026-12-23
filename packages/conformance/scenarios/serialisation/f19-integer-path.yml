@@ -17,4 +17,4 @@ targetExceptions:
   - target: python
     kind: notWritten
     owner: 'phase 3, re-check on new evidence'
-    reason: 'notWritten because fixture parameters is refused for pets.retrieve (a non-string positional path parameter, pet_id); M18 task 1320 writes it'
+    reason: 'notWritten because fixture parameters is refused for pets.retrieve (a non-string positional path parameter, pet_id; M18 task 1320 writes it) and pets.delete (the header parameter api_key, which no pinned Python SDK shows, ON-65)'
