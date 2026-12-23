@@ -70,7 +70,9 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
   {
     fixtureId: 'honcho-python-core-9be4f056',
     refusingCodes: [
-      { code: 'Config/NotYetHonoured', count: 3 },
+      // 3 → 2 since `readme_title` is honoured for Python (1a42f7cdb, F34); left: `openapi.code_samples`
+      // (F36, phase 4) and `organization.github_org` (F37), which keep the build refused.
+      { code: 'Config/NotYetHonoured', count: 2 },
       // Task 636: 29 → 10. Its 23 keyword path parameters are written now (beside sent ones as
       // H writes them, fix round 1); the methods they hid show 3 more bodies sent whole and 2 with
       // query and body parameters together. Task py-writer-gaps (2026-12-06): 10 → 10. Query and
@@ -78,7 +80,12 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
       // sessions.messages.list) refuse instead as a body sent whole (8 such rows in all).
       // Task 1321: 10 → 9. The `page` scheme's `total` and `size` have no purpose and are plain
       // page fields now (H pagination.py:13-37@9be4f05), so the scheme is written, not refused.
-      { code: 'Unsupported/NotYetWritten', count: 9 },
+      // Task 1324: 9 → 6. The map and array bodies sent whole of sessions.peers.add, set and remove
+      // are written (H resources/workspaces/sessions/peers.py:112-238@9be4f05); the five left are
+      // nullable model bodies, which H spreads into their fields, and DeriverStatus. Merged with task
+      // 1325 (DeriverStatus written): 6 → 5, the five nullable model bodies. Task 1324 follow-up:
+      // 5 → 0. The SDK model reads a nullable model body as the model, so its fields are spread as H
+      // spreads them (H resources/workspaces/workspaces.py:135-183@9be4f05).
     ],
     checkStatuses: [],
     differenceCounts: [],

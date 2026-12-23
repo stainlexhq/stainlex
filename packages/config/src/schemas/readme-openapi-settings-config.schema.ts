@@ -131,6 +131,9 @@ export const settingsSchema: SchemaObject = group('SDK-wide generation settings.
   require_websocket_dependencies: flag('Lists WebSocket dependencies as required.'),
   suggest_all_potential_models: flag('Raises Model/Recommended for every possible model.'),
   prefer_title_over_refnames: flag('Names union variants by title rather than ref name.'),
+  sort_schema_properties: flag(
+    'false keeps schema properties in spec order instead of sorting them.',
+  ),
   python: group('Python-only settings.', {
     license_classifier: text('The licence classifier written into the PyPI metadata.'),
   }),

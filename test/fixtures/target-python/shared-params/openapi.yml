@@ -1,0 +1,93 @@
+openapi: 3.0.3
+info:
+  title: Shared Params API
+  version: 1.0.0
+paths:
+  /rules:
+    post:
+      operationId: createRule
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - condition
+              properties:
+                name:
+                  type: string
+                condition:
+                  $ref: '#/components/schemas/Condition'
+      responses:
+        '200':
+          description: The rule.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Rule'
+  /rules/{rule_id}/versions:
+    post:
+      operationId: createRuleVersion
+      parameters:
+        - name: rule_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - conditions
+              properties:
+                conditions:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/Condition'
+      responses:
+        '200':
+          description: The rule.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Rule'
+components:
+  schemas:
+    Condition:
+      type: object
+      description: A condition to be evaluated.
+      required:
+        - variable
+        - operator
+      properties:
+        variable:
+          type: string
+          description: The variable to be evaluated in the condition.
+        operator:
+          type: string
+          enum:
+            - equal_to
+            - not_equal_to
+          description: The operator to use in the condition evaluation.
+        argument:
+          type: string
+          nullable: true
+          description: The argument value to compare against in the condition.
+    Rule:
+      type: object
+      required:
+        - id
+        - name
+        - condition
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        condition:
+          $ref: '#/components/schemas/Condition'

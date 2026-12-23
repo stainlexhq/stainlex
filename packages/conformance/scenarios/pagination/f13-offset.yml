@@ -22,8 +22,4 @@ expect:
       query: { limit: { equals: '2' }, offset: { equals: '4' } }
   outcomes: [{ result: [{ id: po_1 }, { id: po_2 }, { id: po_3 }, { id: po_4 }, { id: po_5 }] }]
 divergences: []
-targetExceptions:
-  - target: python
-    kind: notWritten
-    owner: F22 (M5)
-    reason: 'pagination scheme offset_page: the offset kind, which no observed page covers (ON-65)'
+targetExceptions: []

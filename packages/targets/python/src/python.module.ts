@@ -102,6 +102,7 @@ export function createPythonModule(
         paginationSchemeService,
         clientAuthService: clientServices.clientAuthService,
         webhookScopeService: webhookServices.webhookScopeService,
+        typesModuleService: typesFileParts.typesModuleService,
       }),
       clientFileService: createClientFileService(typesFileParts, clientServices),
       ...createPyprojectFileParts(pythonLayoutService),

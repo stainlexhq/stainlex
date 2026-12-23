@@ -422,8 +422,7 @@ describe('responses that are not declared models, as O writes them (M5a task 477
       describeRefusal(() =>
         modelFileService.buildModelModule(
           dated,
-          modelsByName,
-          oneBusAway.casing,
+          { modelsByName, casing: oneBusAway.casing, sortsRequestFields: true },
           PythonTypeSide.model,
         ),
       ),

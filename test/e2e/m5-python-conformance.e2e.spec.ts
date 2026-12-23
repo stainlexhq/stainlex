@@ -35,8 +35,10 @@ import {
  *   then rises by exactly the listed rows". The scenarios are a fixed set, so by the controller's
  *   ruling on gate 425 (fix round 1) the floor is every written scenario covered: per variant,
  *   `pass + divergence` is exactly the {@link scenarioCount} scenarios less the `notWritten` and
- *   `notApplicable` ones (83 on `sync`, 84 on `async` since task 1381's five pagination scenarios, one written; `f19-query-and-body` joined in task
- *   py-writer-gaps, 2026-12-06), and every variant has a result for each.
+ *   `notApplicable` ones (85 on `sync`, 86 on `async`; task 1381's five pagination scenarios added
+ *   one written; `f19-query-and-body` joined in task py-writer-gaps, 2026-12-06,
+ *   `f19-whole-body-array` in task 1324 and `f13-offset` in task 1326), and every variant has a
+ *   result for each.
  * - `notApplicable` is the 4 browser-only scenarios, and `errors/f16-acceptance-4` for `sync` only:
  *   the sync client has no cancellation surface (dated ruling of 2026-11-14 on task 425).
  * - A full run takes about two minutes on Windows, so the suite has its own limit.
@@ -46,7 +48,7 @@ import {
 const conformanceTimeoutMs = 900_000;
 
 /** The shipped scenarios, each with one result per run variant. */
-const scenarioCount = 131;
+const scenarioCount = 132;
 
 /** The webhook (owned by phase 3, ON-49) and WebSocket (task 416) scenarios, `notWritten`. */
 const phase3ScenarioIds: readonly string[] = [
@@ -78,15 +80,15 @@ const reownedScenarioIds: readonly string[] = [
   'f10-server-variable',
   // auth-shared-header: a second scheme on the authorization header (task 438)
   'f11-shared-header',
-  // pagination: the cursor_url, offset, page_number, fake_page and continuing schemes (task 434),
-  // each on its own single-scheme fixture since task 1381, lifted by its task (1383 to 1388)
+  // pagination: the cursor_url, offset without a total, page_number, fake_page and continuing
+  // schemes (task 434), each on its own single-scheme fixture since task 1381, lifted by its task
+  // (1383 to 1388); the offset scheme with a total is written since task 1326
   'f13-acceptance-3',
   'f13-acceptance-4-b',
   'f13-cursor-header',
   'f13-cursor-url-query-authoritative',
   'f13-fake-page',
   'f13-nested-cursor',
-  'f13-offset',
   'f13-offset-no-total',
   'f13-page-number',
   'f13-page-number-no-fields',

@@ -47,7 +47,7 @@ const specYaml = [
   '        required: true',
   '        content:',
   '          application/json:',
-  "            schema: { type: array, items: { $ref: '#/components/schemas/Exclude' } }",
+  "            schema: { type: array, description: The excludes to set., items: { $ref: '#/components/schemas/Exclude' } }",
   "      responses: { '204': { description: ok } }",
   '  /accounts/{account_id}/apps:',
   '    post:',
@@ -261,7 +261,7 @@ describe('a whole non-object body beside other params in TypeScript (M2-Q30, CF-
     });
   });
 
-  it('an array body beside account_id writes body: Array<Exclude>', async () => {
+  it('an array body beside account_id writes body: Array<Exclude>, its schema description left out of the bare Body param doc (CF-M2c 7; no TypeScript pin documents a whole body)', async () => {
     const files = await typeScriptWriter.write(await buildModel(), context);
     const policies = contentOf(files, 'src/resources/policies.ts');
 

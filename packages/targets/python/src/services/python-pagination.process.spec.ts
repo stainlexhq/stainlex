@@ -104,7 +104,7 @@ describe('the generated pagination.py, tested offline with pytest (M5 task 412)'
       ...skeleton,
       paginationSchemes: [
         ...schemes.paginationSchemes.filter(({ name }) =>
-          ['cursor_page', 'cursor_id_page', 'search_page'].includes(name),
+          ['cursor_page', 'cursor_id_page', 'search_page', 'offset_page'].includes(name),
         ),
         ...buildVariantSchemes(schemes.paginationSchemes),
       ],
@@ -138,7 +138,7 @@ describe('the generated pagination.py, tested offline with pytest (M5 task 412)'
   });
 
   it.each([2, 1] as const)(
-    'imports and walks two pages of a cursor and a cursor_id list under Pydantic v%i, through _get_api_list, with the items built as the model',
+    'imports and walks two pages of a cursor and a cursor_id list, and an offset list to its total or an empty page (task 1326), under Pydantic v%i, through _get_api_list, with the items built as the model',
     async (pydanticMajor) => {
       const report = await runPytest(pythons.get(pydanticMajor) ?? '', sdkDirectory);
 
@@ -151,6 +151,8 @@ describe('the generated pagination.py, tested offline with pytest (M5 task 412)'
         'test_a_cursor_with_a_previous_pair_pages_backwards_when_the_request_sent_the_previous_parameter',
         'test_a_fake_page_has_its_items_and_never_a_next_page',
         'test_a_cursor_sent_in_the_body_is_merged_into_the_next_posts_json',
+        'test_an_offset_list_walks_three_pages_and_stops_at_the_total',
+        'test_an_offset_list_stops_on_an_empty_page_before_its_total',
       ]) {
         expect(report).toContain(`test_pagination.py::${name} PASSED`);
       }

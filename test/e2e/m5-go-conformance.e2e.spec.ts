@@ -58,7 +58,7 @@ const isV1Skipped = matrixGoSurface === 'v2';
 const conformanceTimeoutMs = 1_800_000;
 
 /** The shipped scenarios, each with one result on v2. */
-const scenarioCount = 131;
+const scenarioCount = 132;
 
 /**
  * How many scenarios pass on v2 (D105; `f13-offset` since task 1336 on `pagination-offset`;
@@ -144,6 +144,8 @@ const reownedScenarioIds: readonly string[] = [
   'f19-query-boolean-date',
   'f19-query-null-omitted',
   'f19-unknown-fields-kept',
+  // serialisation-whole-body: an array body sent whole (task 1324; Go's is task 1334)
+  'f19-whole-body-array',
 ];
 
 /** The pinned Go divergences, each in its scenario file. */

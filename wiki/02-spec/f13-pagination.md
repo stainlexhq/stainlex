@@ -281,7 +281,6 @@ one a field's `required` flag selects is UNCONFIRMED. Only A has a bannered `pag
   - A response field with no purpose (H's `total` and `size`, `openapi.stainless.yml:136-165`) is a plain `Optional[T] = None` field of the page, in config order (`H pagination.py:13-17`, `@9be4f05`; task 1321). It was refused before.
 - **Still refused, with no pinned Python page** (re-owned on F22 for gate 425's `notWritten` list):
   - `cursor_url`;
-  - `offset`;
   - a top-level-array response;
   - `continue_on_empty_items`;
   - a `page_number` scheme with no current page or total page count field.
@@ -305,7 +304,7 @@ one a field's `required` flag selects is UNCONFIRMED. Only A has a bannered `pag
   plain integer; `continue_on_empty_items`, a body offset and nested or header fields as before.
 - **Conformance** (maintainer ruling (a)). `f13-offset` moved from the `pagination` fixture, whose other schemes Go
   refuses, to its own `pagination-offset` fixture (the `offset_page` scheme alone). It passes for Go on v1 and v2;
-  Python keeps its `notWritten` exception until task 1326. Process specs also walk the offset pages in Go on both
+  Python's `notWritten` exception was removed by task 1326 (update below). Process specs also walk the offset pages in Go on both
   surfaces (three pages, a stop on the total and on an empty page).
 - **One fixture per kind and option** (2026-12-23, M18 task 1381). Every `f13-*` scenario now runs on a fixture that
   holds only its own scheme, so a target that refuses another kind never refuses it: `pagination-cursor-id`,
@@ -316,3 +315,15 @@ one a field's `required` flag selects is UNCONFIRMED. Only A has a bannered `pag
   `f13-nested-cursor`. TypeScript passes all 19. Each `notWritten` exception names only its own scheme's refusal and
   the M18 task that lifts it; the split alone lifts `f13-acceptance-2` and `-4-a` on Go v2, `f13-nested-cursor` on Go
   v1 (K's nested form) and `f13-fake-page-object` in Python.
+
+**Update 2026-12-23 (M18 task 1326, Python).** `offset` is written, from gcore-python (GP `a64efa11`,
+`src/gcore/pagination.py:91-144`, seen in task 1310, U-3): `Sync<Name>`/`Async<Name>` with the items and the
+`offset_total_count_field` as fields; `next_page_info` reads the request's `offset_count_param` (0 when it sent none, a
+`ValueError` when it is no integer), adds the items received, and requests that offset while it is below the total, as
+GP does with `results`/`count`. An empty page ends the list before that, through the base page's `has_next_page`, so
+the contract's stop rules (on the total, on an empty page) both hold. A total field that may be missing (no `required`
+in its pagination block, as in the Spotify and conformance fixtures) stops the list only when present and reached, like
+the `page_number` page's total (UNCONFIRMED: GP's `count` is required). Still refused for Python: an offset scheme
+without `offset_total_count_field` (`paginationCursor`), one with `offset_count_start_field` (GP reads the start from the
+request alone; `paginationField`), and one sent in the body (`paginationOffsetInBody`), none of which a pin shows. On the `pagination-offset` fixture `f13-offset` is written and run for Python too, its `notWritten`
+exception removed.

@@ -38,25 +38,16 @@ const petstoreTargets = [
   '',
 ].join('\n');
 
-/** Every Petstore method the Python writer refuses on 0.1.3's writers. */
-const pythonRefusedMethods = [
-  'pets.retrieve',
-  'pets.delete',
-  'store.place_order',
-  'store.retrieve_order',
-  'store.delete_order',
-  'users.update',
-];
-
 /**
- * Every Petstore method the Go writer refuses on 0.1.3's writers, with `petstore_auth` bound, in the
- * order its inspection lists them (the findings themselves are sorted by location).
+ * Every Petstore method the Go writer refuses today, with `petstore_auth` bound, in the order its
+ * inspection lists them (the findings themselves are sorted by location). The Python writer refuses
+ * none since M18 (tasks 1320 to 1329 write the integer path parameters and the rest), so Go carries
+ * every skip; `store.inventory` (a map response) is written since the M18 Go lane too.
  */
 const goRefusedMethods = [
   'pets.retrieve',
   'pets.delete',
   'store.delete_order',
-  'store.inventory',
   'store.retrieve_order',
   'users.create_with_array',
   'users.create_with_list',
@@ -213,10 +204,7 @@ describe('build --skip-unsupported', () => {
     const skippedFindings = diagnostics.filter(({ code }) => code === 'Unsupported/Skipped');
 
     expect(diagnostics.filter(({ code }) => code === 'Unsupported/NotYetWritten')).toEqual([]);
-    expect(skipped).toEqual([
-      ...pythonRefusedMethods.map((name) => `python:${name}`),
-      ...goRefusedMethods.map((name) => `go:${name}`),
-    ]);
+    expect(skipped).toEqual(goRefusedMethods.map((name) => `go:${name}`));
     // The findings are sorted by location, so each is matched to its member by the name it gives.
     expect(
       skippedFindings
@@ -227,11 +215,10 @@ describe('build --skip-unsupported', () => {
         .sort(),
     ).toEqual(skipped.map((entry) => `${entry}:${DiagnosticSeverity.warning}`).sort());
     expect(skippedFindings[0]).toMatchObject({
-      target: 'python',
+      target: 'go',
       message:
-        'Skipped `pets.retrieve` in the python SDK: non-string positional path parameters are not supported yet. To keep this out of the SDK on purpose, add `skip: [python]` to the method (`stainlex lint --fix` does it).',
-      detail:
-        'Owner: F22 (M5). Reason: method pets.retrieve: parameter petId: positional, and no string path parameter.',
+        'Skipped `pets.retrieve` in the go SDK: parameters of this type or location are not supported (`petId`) yet. To keep this out of the SDK on purpose, add `skip: [go]` to the method (`stainlex lint --fix` does it).',
+      detail: 'Owner: F23 (M5). Reason: method pets.retrieve: path parameter petId.',
       location: {
         spec: { jsonPointer: '/paths/~1pet~1{petId}/get' },
         config: { keyPath: 'resources.pets.methods.retrieve' },
@@ -244,7 +231,7 @@ describe('build --skip-unsupported', () => {
 
     expect(diagnostics.filter(({ code }) => code === 'Unsupported/Skipped')).toEqual([]);
     expect(skipped).toEqual([]);
-    expect(inputs.blockedTargets).toEqual(['python', 'go']);
+    expect(inputs.blockedTargets).toEqual(['go']);
     expect(
       diagnostics.filter(({ code }) => code === 'Unsupported/NotYetWritten').length,
     ).toBeGreaterThan(0);
@@ -382,7 +369,7 @@ describe('build --skip-unsupported', () => {
     ).toBeUndefined();
   });
 
-  it('adds skip: [python] with lint --fix', async () => {
+  it('adds skip: [go] with lint --fix, and none for Python, which writes every Petstore method', async () => {
     const request = stagePetstore();
 
     const outcome = await core.fixLint(request);
@@ -390,13 +377,12 @@ describe('build --skip-unsupported', () => {
 
     // The same run's `Config/DefaultApplied` patch is a `set`, which prints the document back, so
     // its flow sequences gain inner spaces; the skip patches alone keep the file's own spacing.
+    expect(config).toContain('      retrieve: { endpoint: "get /pet/{petId}", skip: [ go ] }');
     expect(config).toContain(
-      '      retrieve: { endpoint: "get /pet/{petId}", skip: [ python, go ] }',
+      '      create_with_array: { endpoint: post /user/createWithArray, skip: [ go ] }',
     );
-    expect(config).toContain(
-      '      update: { endpoint: "put /user/{username}", skip: [ python ] }',
-    );
-    expect(config).toContain('      inventory: { endpoint: get /store/inventory, skip: [ go ] }');
+    expect(config).toContain('      update: put /user/{username}');
+    expect(config).not.toContain('python ]');
     expect(outcome.diagnostics.filter(({ code }) => code === 'Unsupported/NotYetWritten')).toEqual(
       [],
     );

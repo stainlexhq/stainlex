@@ -310,6 +310,7 @@ settings:
     contents: Copyright Acme. All rights reserved.
     extension: txt
   per_endpoint_security: true
+  sort_schema_properties: false
   file_header: Generated for acme, do not edit.
   mock_server: steady
   disable_mock_tests: true

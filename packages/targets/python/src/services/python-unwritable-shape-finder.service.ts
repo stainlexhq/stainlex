@@ -6,7 +6,6 @@ import {
 } from '@stainlex/sdk-model';
 import {
   type ITargetInspection,
-  type IShapeRefusal,
   type ITargetWarning,
   type IUnwritableShape,
   UnwritableSdkModelException,
@@ -20,6 +19,7 @@ import {
 import { pythonClientRefusalRows as clientRows } from '../constants/python-client-refusal-rows.constant.js';
 import { pythonMethodRefusalRows as methodRows } from '../constants/python-method-refusal-rows.constant.js';
 import { findShadowingParameterError } from '../constants/request-options.constant.js';
+import { sortsSchemaProperties } from '../constants/schema-property-order.constant.js';
 import { listWebhookKeyOptionNames } from '../constants/webhook-method.constant.js';
 import {
   methodScopeRules,
@@ -35,6 +35,7 @@ import {
   toRefusedShapes,
   webhookKeyOptionScopeRules,
 } from '../constants/unwritable-shape-rules.constant.js';
+import type { IMethodInspection } from '../interfaces/i-method-inspection.js';
 import type { IMethodScopeContext } from '../interfaces/i-method-scope-context.js';
 import type { IPythonResourceLocation } from '../interfaces/i-python-resource-location.js';
 import type { IPythonScopeParts } from '../interfaces/i-python-scope-parts.js';
@@ -188,6 +189,7 @@ export class PythonUnwritableShapeFinder {
       hasIdempotencyHeader: model.client.idempotencyHeader !== null,
       casing: model.casing,
       streamingHandlers: model.streamingHandlers,
+      sortsRequestFields: sortsSchemaProperties(model),
     };
     return [
       ...this.parts.webhookScopeService.findShapes(model),
@@ -241,7 +243,11 @@ export class PythonUnwritableShapeFinder {
     });
   }
 
-  /** Refuses the HTTP resources' shapes and their methods'. */
+  /**
+   * Refuses the HTTP resources' shapes and their methods', and a resource whose written methods
+   * import one name from two modules (`TypesModuleService.findImportRefusal`), which writing its
+   * module would throw on.
+   */
   private findHttpResourceShapes(
     model: ISdkModel,
     context: IMethodScopeContext,
@@ -253,13 +259,19 @@ export class PythonUnwritableShapeFinder {
         `resources.${names.join('.subresources.')}`,
         names.join('.'),
       );
+      const methods = this.parts.pythonLayoutService
+        .listWrittenMethods(resource.methods)
+        .map((method) => this.inspectMethod(location, method, context));
+      const importRefusal = this.parts.typesModuleService.findImportRefusal(
+        methods.flatMap(({ imports }) => imports),
+        location.modulePath.slice(0, -1),
+      );
       return [
         ...this.applyRules(resourceScopeRules, resource, subject),
         ...(names.length > 1 ? this.applyRules(subresourceScopeRules, location, subject) : []),
         ...this.applyRules(resourceMemberScopeRules, location, subject),
-        ...this.parts.pythonLayoutService
-          .listWrittenMethods(resource.methods)
-          .flatMap((method) => this.findMethodShapes(location, method, context)),
+        ...methods.flatMap(({ shapes }) => shapes),
+        ...(importRefusal === null ? [] : [toNotYetWrittenShape(subject, importRefusal)]),
       ];
     });
   }
@@ -267,13 +279,14 @@ export class PythonUnwritableShapeFinder {
   /**
    * Refuses one method's shapes: its own rules, a response model the writer does not write, and, when
    * none of those refuses it, whatever writing the method and its params module throws on (task
-   * 410), so what is refused is exactly what the writer would throw on.
+   * 410), so what is refused is exactly what the writer would throw on; and lists what the written
+   * method imports.
    */
-  private findMethodShapes(
+  private inspectMethod(
     location: IPythonResourceLocation,
     method: IMethodModel,
     context: IMethodScopeContext,
-  ): IUnwritableShape[] {
+  ): IMethodInspection {
     const name = [...location.names, method.name].join('.');
     const subject: IShapeSubject = {
       description: `method ${name}`,
@@ -292,10 +305,9 @@ export class PythonUnwritableShapeFinder {
       ]),
     ];
     if (shapes.length > 0) {
-      return shapes;
+      return { shapes, imports: [] };
     }
-    const refusal = this.findUnwritableMethodRefusal(method, context, location);
-    return refusal === null ? [] : [toNotYetWrittenShape(subject, refusal)];
+    return this.writeMethod(method, context, location, subject);
   }
 
   /**
@@ -304,34 +316,32 @@ export class PythonUnwritableShapeFinder {
    *
    * @param location - the method's resource: the headers it sends on every request, and the
    *   `types/` package of its methods' types.
-   * @returns the first refusal, with its registry row, or `null` when both are written.
+   * @param subject - the method, which a refusal is located at.
+   * @returns the first refusal, with its registry row, or what the written method imports.
    */
-  private findUnwritableMethodRefusal(
+  private writeMethod(
     method: IMethodModel,
     context: IMethodScopeContext,
     { resource, typesDirectory }: IPythonResourceLocation,
-  ): IShapeRefusal | null {
+    subject: IShapeSubject,
+  ): IMethodInspection {
     const { modelsByName, casing } = context;
     try {
-      this.parts.resourceMethodService.renderMethod(method, {
+      const { imports } = this.parts.resourceMethodService.renderMethod(method, {
         ...context,
         isAsync: false,
         resourceHeaders: resource.defaultHeaders,
         typesDirectory,
       });
       if (this.parts.pythonLayoutService.findParamsTypeName(method, modelsByName) !== null) {
-        this.parts.paramsFileService.buildParamsModule(
-          method,
-          typesDirectory,
-          modelsByName,
-          casing,
-        );
+        this.parts.paramsFileService.buildParamsModule(method, typesDirectory, context);
       }
       this.parts.modelFileService.buildResponseModule(method, typesDirectory, modelsByName, casing);
-      return null;
+      return { shapes: [], imports };
     } catch (error) {
       if (error instanceof UnwritableSdkModelException && error.row !== undefined) {
-        return { row: error.row, reason: error.reason };
+        const refusal = { row: error.row, reason: error.reason };
+        return { shapes: [toNotYetWrittenShape(subject, refusal)], imports: [] };
       }
       throw error;
     }

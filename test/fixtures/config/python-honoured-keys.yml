@@ -17,6 +17,7 @@ client_settings:
       max_keepalive_connections: 20
       keepalive_expiry: 5
 settings:
+  sort_schema_properties: false
   python:
     license_classifier: 'License :: OSI Approved :: MIT License'
 readme:

@@ -44,15 +44,12 @@ export const refusalsByFixture: Readonly<Record<string, readonly string[]>> = {
   pagination: [
     // task 434: no pinned Python SDK shows the page, re-owned on F22 for gate 425's notWritten list
     'pagination scheme link_page: the cursor_url kind, which no observed page covers',
-    'pagination scheme offset_page: the offset kind, which no observed page covers',
     'pagination scheme numbered_page: a cursor without its page_number_param or current_page_number_field',
     'pagination scheme single_page: response field items is the whole body',
     'pagination scheme continuing_page: continue_on_empty_items, which no observed page overrides',
   ],
-  // task 1336: the offset scheme of `pagination` alone; no pinned Python SDK shows its page yet
-  'pagination-offset': [
-    'pagination scheme offset_page: the offset kind, which no observed page covers',
-  ],
+  // task 1336: the offset scheme of `pagination` alone, which Python writes since task 1326
+  'pagination-offset': [],
   // task 425: pagination with only its cursor schemes
   'pagination-cursor': [],
   'pagination-single': [],
@@ -80,7 +77,7 @@ export const refusalsByFixture: Readonly<Record<string, readonly string[]>> = {
     'pagination scheme nested_cursor_page: response field cursor is nested in another field',
   ],
   'pagination-offset-no-total': [
-    'pagination scheme offset_page: the offset kind, which no observed page covers',
+    'pagination scheme offset_page: a cursor without its offset_count_param or offset_total_count_field',
   ],
   'pagination-page-number': [
     'pagination scheme numbered_page: a cursor without its page_number_param or current_page_number_field',
@@ -111,6 +108,8 @@ export const refusalsByFixture: Readonly<Record<string, readonly string[]>> = {
   // task 425: serialisation without its constant, sent default and header parameter
   'serialisation-plain': [],
   'serialisation-plain-repeat-dots': [],
+  // task 1324: an array body sent whole beside a keyword path parameter
+  'serialisation-whole-body': [],
   streaming: [],
   'streaming-default': [
     // task 437: no pinned Python SDK shows the stream, re-owned on F22 for gate 425's notWritten list

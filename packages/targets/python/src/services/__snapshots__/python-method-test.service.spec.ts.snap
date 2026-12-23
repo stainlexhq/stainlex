@@ -33,7 +33,7 @@ class TestCards:
         card = client.cards.create(
             name="namexxxxxxxx",
             tags=["tags", "tags"],
-            metadata={"region": "eu", "note": "note"},
+            metadata={"note": "note", "region": "eu"},
             limit=1,
             kind="physical",
             issued_at="2024-01-01T00:00:00Z",
@@ -203,7 +203,7 @@ class TestAsyncCards:
         card = await async_client.cards.create(
             name="namexxxxxxxx",
             tags=["tags", "tags"],
-            metadata={"region": "eu", "note": "note"},
+            metadata={"note": "note", "region": "eu"},
             limit=1,
             kind="physical",
             issued_at="2024-01-01T00:00:00Z",

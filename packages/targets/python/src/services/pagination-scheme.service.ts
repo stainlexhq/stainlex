@@ -57,6 +57,15 @@ const writtenKinds: ReadonlyMap<PaginationKind, IPageKindPurposes> = new Map([
     },
   ],
   [
+    PaginationKind.offset,
+    {
+      response: ['items', 'offset_total_count_field'],
+      request: ['offset_count_param', 'max_per_page'],
+      next: { param: 'offset_count_param', field: 'offset_total_count_field' },
+      previous: null,
+    },
+  ],
+  [
     PaginationKind.fakePage,
     { response: ['items', 'has_next_page'], request: ['max_per_page'], next: null, previous: null },
   ],
@@ -67,7 +76,7 @@ const writtenKinds: ReadonlyMap<PaginationKind, IPageKindPurposes> = new Map([
  * classes are written from.
  *
  * @remarks
- * Three kinds have an observed page, so they are the only ones written; every other shape is refused
+ * Five kinds have an observed page, so they are the only ones written; every other shape is refused
  * (`Unsupported/NotYetWritten`) rather than written to the F13 contract, which would invent an output
  * shape (P1):
  * - `cursor`: a response field holds the next cursor, sent as a request parameter, with a second pair
@@ -79,7 +88,11 @@ const writtenKinds: ReadonlyMap<PaginationKind, IPageKindPurposes> = new Map([
  * - `page_number`: the page after the current page field, up to the total page count field
  *   (`H pagination.py:13-37@9be4f05`, honcho-python-core, whose paired config declares the scheme
  *   `page`, `page_number`, at `openapi.stainless.yml:136-165@d0fe5dad`); a scheme without either
- *   field has no observed page, since H reads the page from the response, never the request.
+ *   field has no observed page, since H reads the page from the response, never the request;
+ * - `offset`: the request's offset plus the items received, sent as the offset parameter while it
+ *   is below the total count field (`GP pagination.py:91-116@a64efa11`, gcore-python, `offset` and
+ *   `count`; task 1326). A scheme without the total count field, with `offset_count_start_field`
+ *   (GP reads the start from the request alone), or sent in the body has no observed page.
  *
  * A response field with no purpose (H's `total` and `size`, declared with none at
  * `openapi.stainless.yml:136-165@d0fe5dad`) is a plain optional field of the page, `Optional[T] = None`
@@ -88,7 +101,8 @@ const writtenKinds: ReadonlyMap<PaginationKind, IPageKindPurposes> = new Map([
  * page reads or sends it (`A pagination.py:13-47@40155da`, whose pages send only `after_id` and
  * `before_id`, beside the `limit` argument of `A resources/models.py:89-94@40155da`; M7 parity round 1).
  *
- * Refused for lack of an observed page: `offset` and `cursor_url` schemes (A, L, P and H show none);
+ * Refused for lack of an observed page: `cursor_url` schemes (A, L, P and H show none); an
+ * `offset` scheme sent in the body;
  * a `page_number` scheme without its current page or total page count field;
  * `continue_on_empty_items`; a `description` (no page has one); a previous cursor sent in the body; a
  * field read from a header or nested; a response that is itself the item array; and a field with a
@@ -119,6 +133,9 @@ export class PaginationSchemeService {
     if (previous !== null && scheme.paramLocation === ParameterLocation.body) {
       throw this.toRefusal(scheme, rows.paginationPreviousCursorInBody);
     }
+    if (scheme.kind === PaginationKind.offset && scheme.paramLocation === ParameterLocation.body) {
+      throw this.toRefusal(scheme, rows.paginationOffsetInBody);
+    }
     const hasNextPage = this.findProperty(scheme.responseProperties, 'has_next_page');
     const itemCursor = this.findProperty(scheme.responseProperties, 'cursor_item_id');
     const pageFields = scheme.responseProperties.filter(({ isItemField }) => !isItemField);
@@ -132,6 +149,7 @@ export class PaginationSchemeService {
         .map((property) => this.toField(property)),
       hasNextPage: hasNextPage === undefined ? null : this.toField(hasNextPage),
       totalPageCountField: this.findTotalPageCountField(scheme),
+      offsetTotalCountField: this.findOffsetTotalCountField(scheme),
       next,
       previous,
       itemCursorField: itemCursor === undefined ? null : this.toField(itemCursor),
@@ -254,6 +272,19 @@ export class PaginationSchemeService {
       throw this.toRefusal(scheme, rows.paginationTotalPageCount);
     }
     return this.toField(field);
+  }
+
+  /**
+   * The total count field an `offset` page stops at; `toCursor` has already refused a scheme
+   * without one.
+   *
+   * @returns the field, or `null` for another kind.
+   */
+  private findOffsetTotalCountField(scheme: IPaginationSchemeModel): IPythonField | null {
+    const field = this.findProperty(scheme.responseProperties, 'offset_total_count_field');
+    return scheme.kind === PaginationKind.offset && field !== undefined
+      ? this.toField(field)
+      : null;
   }
 
   /** The property with a purpose, or `undefined`. */

@@ -230,3 +230,71 @@ class AsyncNumberedPage(BaseAsyncPage[_T], BasePage[_T], Generic[_T]):
         return PageInfo(params={"page": current_page + 1})
 "
 `;
+
+exports[`PaginationFileService > writes the fixture offset scheme, whose total may be missing, to stop only at a present total (F13), an empty page ending the list through has_next_page 1`] = `
+"from typing import List, Generic, TypeVar, Optional
+from typing_extensions import override
+
+from ._base_client import BasePage, PageInfo, BaseSyncPage, BaseAsyncPage
+
+__all__ = ["SyncOffsetPage", "AsyncOffsetPage"]
+
+_T = TypeVar("_T")
+
+
+class SyncOffsetPage(BaseSyncPage[_T], BasePage[_T], Generic[_T]):
+    data: List[_T]
+    total: Optional[int] = None
+
+    @override
+    def _get_page_items(self) -> List[_T]:
+        data = self.data
+        if not data:
+            return []
+        return data
+
+    @override
+    def next_page_info(self) -> Optional[PageInfo]:
+        offset = self._options.params.get("offset") or 0
+        if not isinstance(offset, int):
+            raise ValueError(f'Expected "offset" param to be an integer but got {offset}')
+
+        length = len(self._get_page_items())
+        current_count = offset + length
+
+        total = self.total
+
+        if total is not None and current_count >= total:
+            return None
+
+        return PageInfo(params={"offset": current_count})
+
+
+class AsyncOffsetPage(BaseAsyncPage[_T], BasePage[_T], Generic[_T]):
+    data: List[_T]
+    total: Optional[int] = None
+
+    @override
+    def _get_page_items(self) -> List[_T]:
+        data = self.data
+        if not data:
+            return []
+        return data
+
+    @override
+    def next_page_info(self) -> Optional[PageInfo]:
+        offset = self._options.params.get("offset") or 0
+        if not isinstance(offset, int):
+            raise ValueError(f'Expected "offset" param to be an integer but got {offset}')
+
+        length = len(self._get_page_items())
+        current_count = offset + length
+
+        total = self.total
+
+        if total is not None and current_count >= total:
+            return None
+
+        return PageInfo(params={"offset": current_count})
+"
+`;

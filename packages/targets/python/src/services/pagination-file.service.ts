@@ -6,6 +6,7 @@ import {
 } from '@stainlex/sdk-model';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
+import { renderOffsetPageBody } from '../constants/offset-page.constant.js';
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import type { IPythonCodeBlock } from '../interfaces/i-python-code-block.js';
@@ -50,7 +51,9 @@ function indent(lines: readonly string[]): string[] {
  *   (or first) item's field through a `Protocol` (`L pagination.py:14-16,38-55@a345491`); a
  *   `fake_page` returns `None` (`L pagination.py:114-120@a345491`); a `page_number` page requests
  *   the page after its current page field, read as 1 when missing, until its total page count
- *   field is reached (`H pagination.py:27-37@9be4f05`);
+ *   field is reached (`H pagination.py:27-37@9be4f05`); an `offset` page requests the request's
+ *   offset plus the items received while it is below the total count field
+ *   (`GP pagination.py:91-116@a64efa11`);
  * - a scheme sent in the body passes `PageInfo(json=...)`, which the base client's `PageInfo` takes
  *   (`O _base_client.py:106-143@b90fe1f`); no page shows it (UNCONFIRMED).
  */
@@ -235,6 +238,10 @@ export class PaginationFileService {
     previous: IPythonPageCursor | null,
   ): string[] {
     const { totalPageCountField } = scheme;
+    const offsetTotalField = scheme.offsetTotalCountField;
+    if (offsetTotalField !== null) {
+      return renderOffsetPageBody(next, offsetTotalField);
+    }
     return totalPageCountField === null
       ? this.renderFieldCursorBody(scheme, next, previous)
       : this.renderPageNumberBody(scheme, next, totalPageCountField);
@@ -335,6 +342,7 @@ export class PaginationFileService {
       casing,
       subject: `pagination scheme ${scheme.className}`,
       nestedClassModule: null,
+      sortsRequestFields: true,
     };
   }
 

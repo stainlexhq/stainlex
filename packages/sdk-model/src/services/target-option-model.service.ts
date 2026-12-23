@@ -293,6 +293,7 @@ export class TargetOptionModelService {
       websocketsExtraName: options.websockets_extra_name,
       standardwebhooksExtraName: options.standardwebhooks_extra_name,
       licenseClassifier: config.settings?.python?.license_classifier,
+      sortsSchemaProperties: config.settings?.sort_schema_properties,
       defaultHttpLimits: this.readHttpLimits(config),
     };
   }
