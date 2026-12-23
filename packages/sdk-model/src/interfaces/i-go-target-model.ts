@@ -17,7 +17,8 @@ export interface IGoTargetModel extends IConfiguredTargetModel, IGoOptionsModel 
   modulePath?: string;
   /**
    * The customer repo, `targets.go.production_repo` (`org/repo`, `org/repo#branch`, or `null` for a
-   * target with no repo yet), which the module path is derived from when none is set.
+   * target with no repo yet), which the module path is derived from when none is set. A bare
+   * `repo[#branch]` is filed under `organization.github_org` (task 1374, F37).
    */
   productionRepo?: string | null;
 }

@@ -83,6 +83,10 @@ describe('ProductionCloneService', () => {
     ['another repository', 'acme/other', 'not acme/other'],
     ['no production_repo', null, 'is not set'],
     ['a bare repo name', 'sdk', 'is not org/repo[#branch]'],
+    ['a backslash in the owner (R45)', 'a\b/c', 'is not org/repo[#branch]'],
+    ['a drive-like owner (R45)', 'c:/x', 'is not org/repo[#branch]'],
+    ['a dot-only owner (R45)', '../x', 'is not org/repo[#branch]'],
+    ['a dot-only name (R45)', 'acme/..', 'is not org/repo[#branch]'],
   ])('refuses %s', async (_name, productionRepo, reason) => {
     const error = await check(clonePath, productionRepo);
 

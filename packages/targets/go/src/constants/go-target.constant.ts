@@ -87,9 +87,6 @@ export const newSdkVersion = '0.1.0-alpha.1';
  */
 export const derivedModuleHost = 'github.com';
 
-/** `org/repo`, with an optional `#branch`: the forms `targets.go.production_repo` takes (F37). */
-export const productionRepoPattern = /^(?<organisation>[^/#\s]+)\/(?<repository>[^/#\s]+)(?:#.*)?$/;
-
 /** The scope the name-clash check gives the SDK's root package, where the generated types live. */
 export const goRootPackageScope = 'the root package';
 

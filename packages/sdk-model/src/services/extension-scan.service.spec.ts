@@ -9,6 +9,7 @@ import {
   KeyOwnershipRegistryService,
   keyOwnership,
   KeyPathService,
+  publishedSpecKeys,
   undocumentedEffectKeys,
   UnhonouredKeyReportService,
 } from '@stainlex/config';
@@ -46,7 +47,7 @@ const keyOwnershipRegistryService = new KeyOwnershipRegistryService(keyOwnership
 const unhonouredKeyReportService = new UnhonouredKeyReportService(
   keyOwnershipRegistryService,
   keyPathService,
-  { honouredKeys, undocumentedEffectKeys, documentedDefaultKeys },
+  { honouredKeys, undocumentedEffectKeys, publishedSpecKeys, documentedDefaultKeys },
 );
 const extensionValueService = new ExtensionValueService(openapiModule.referenceResolverService);
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-extension-scan-'));

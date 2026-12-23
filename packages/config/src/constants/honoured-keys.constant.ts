@@ -80,6 +80,12 @@ import { pythonHonouredKeys } from './python-honoured-keys.constant.js';
  * `targets.*.production_repo` and `targets.*.keep_files` are F37's (M6 task 557): `build --integrate`
  * checks the output path is a clone of the production repository and commits onto `generated` with
  * the kept paths carried forward. Plain `build` has nothing to keep and does not read them.
+ * `organization.github_org` is F37's too (M18 task 1374): `resolveProductionRepo` files a bare
+ * `production_repo` under it, so the Python docstring links and the Go module path name
+ * `<github_org>/<repo>`; a `production_repo` that names its organisation wins, and `github_org`
+ * alone derives no repository (both UNCONFIRMED past the pins, where they always agree). It has no
+ * effect on TypeScript output, which writes no repository link; it is honoured in the one list because
+ * the key is not per-target, as `targets.*.production_repo` is not.
  *
  * `settings.license` (both forms, with `name`, `contents` and `extension`) and `settings.file_header`
  * are F34's (M2c task 130): the licence file and the comment at the top of every generated source file.
@@ -253,6 +259,7 @@ export const honouredKeys: readonly string[] = [
   'organization.security_contact',
   'organization.security_policy_url',
   'organization.security_policy_terms',
+  'organization.github_org',
   'codeflow.code_owners',
   'codeflow.detect_breaking_changes',
   'codeflow.publish_packages',

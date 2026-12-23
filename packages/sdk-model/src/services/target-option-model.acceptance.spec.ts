@@ -221,3 +221,64 @@ describe('the Python and Go target option models (task 320)', () => {
     });
   });
 });
+
+describe('organization.github_org in the Python and Go repository (task 1374, F37)', () => {
+  /**
+   * Builds the SDK model of a config whose organisation names a GitHub organisation.
+   *
+   * @param productionRepoLine - the `production_repo` line of both targets, or none.
+   * @param githubOrg - the organisation's `github_org`.
+   * @returns the model and every finding.
+   */
+  function buildWithGithubOrg(
+    productionRepoLine: string | null,
+    githubOrg = 'plastic-labs',
+  ): Promise<IInlineBuild> {
+    const repoLines = productionRepoLine === null ? [] : [`    ${productionRepoLine}`];
+    const configYaml = [
+      `organization: { name: honcho, github_org: '${githubOrg}' }`,
+      'environments: { production: https://api.acme.example }',
+      'targets:',
+      '  python:',
+      '    package_name: honcho_core',
+      ...repoLines,
+      '  go:',
+      '    package_name: honcho',
+      ...repoLines,
+      'resources:',
+      '  cards:',
+      '    methods:',
+      '      list: get /cards',
+      '',
+    ].join('\n');
+    return buildInlineSdkModel(specYaml, configYaml);
+  }
+
+  it('keeps a production_repo that names its organisation: it wins over github_org', async () => {
+    const { model } = await buildWithGithubOrg('production_repo: other-org/honcho-python-core');
+
+    expect(model.pythonTarget?.productionRepo).toBe('other-org/honcho-python-core');
+    expect(model.goTarget?.productionRepo).toBe('other-org/honcho-python-core');
+  });
+
+  it('files a bare production_repo, with its #branch, under github_org', async () => {
+    const { model } = await buildWithGithubOrg('production_repo: honcho-python-core#next');
+
+    expect(model.pythonTarget?.productionRepo).toBe('plastic-labs/honcho-python-core#next');
+    expect(model.goTarget?.productionRepo).toBe('plastic-labs/honcho-python-core#next');
+  });
+
+  it('derives no repository from github_org alone', async () => {
+    const { model } = await buildWithGithubOrg(null);
+
+    expect(model.pythonTarget?.productionRepo).toBeUndefined();
+    expect(model.goTarget?.productionRepo).toBeUndefined();
+  });
+
+  it('treats an empty github_org as unset: a bare production_repo then names no repository (R44)', async () => {
+    const { model } = await buildWithGithubOrg('production_repo: honcho-python-core', '');
+
+    expect(model.pythonTarget?.productionRepo).toBeUndefined();
+    expect(model.goTarget?.productionRepo).toBeUndefined();
+  });
+});

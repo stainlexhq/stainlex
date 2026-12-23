@@ -1,10 +1,13 @@
+import { resolveRepositorySlug } from '@stainlex/config';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import { initialSdkVersion, type IOutputFile } from '@stainlex/writer-kit';
 
 import {
   classifiersAfterVersions,
   classifiersBeforeVersions,
-  hatchBuildSystemLines,
+  renderHatchBuildSystemLines,
+  renderProjectUrlLines,
+  renderReadmeHookLines,
   renderRyeFormLines,
   uvFormLines,
 } from '../constants/pyproject-package-manager.constant.js';
@@ -79,19 +82,23 @@ export class PyprojectFileService {
     const requiresPython = target?.pythonVersionRange ?? defaultRequiresPython;
     const lowestMinor = this.pythonVersionRangeService.findLowestMinor(requiresPython);
     const ruffTarget = lowestMinor === 9 ? ruffSettings['target-version'] : `py3${lowestMinor}`;
+    const repository = resolveRepositorySlug(model.pythonTarget?.productionRepo);
     const tables = [
-      this.renderProjectTable(model, packageName, requiresPython),
+      this.renderProjectTable(model, packageName, requiresPython, repository !== null),
+      renderProjectUrlLines(repository),
       this.renderOptionalDependencies(model),
       target?.useUv === true
         ? uvFormLines
         : renderRyeFormLines(hasWrittenVerifiedWebhookMethod(model) ? ['standardwebhooks'] : []),
-      hatchBuildSystemLines,
+      renderHatchBuildSystemLines(repository !== null),
+      renderReadmeHookLines(repository),
       pytestSectionLines,
       pyrightSectionLines,
       mypySectionLines,
       ruffSectionLines,
     ];
     const content = tables
+      .filter((lines) => lines.length > 0)
       .map((lines) => lines.join('\n'))
       .join('\n\n')
       .replaceAll(packageNameToken, packageName)
@@ -153,19 +160,22 @@ export class PyprojectFileService {
   }
 
   /**
-   * The `[project]` table (`I pyproject.toml:1-37@12b6674`): name, version, the dependencies, the
-   * Python range and the classifiers.
+   * The `[project]` table (`I pyproject.toml:1-37@12b6674`): name, version, the dynamic readme when
+   * the readme hook is written (`H pyproject.toml:5@9be4f05`), the dependencies, the Python range and
+   * the classifiers.
    */
   private renderProjectTable(
     model: ISdkModel,
     packageName: string,
     requiresPython: string,
+    hasReadmeHook: boolean,
   ): string[] {
     const target = model.pythonTarget;
     return [
       '[project]',
       `name = ${JSON.stringify(target?.projectName ?? packageName)}`,
       `version = ${JSON.stringify(initialSdkVersion)}`,
+      ...(hasReadmeHook ? ['dynamic = ["readme"]'] : []),
       'dependencies = [',
       '    "httpx>=0.23.0, <1",',
       '    "pydantic>=1.9.0, <3",',

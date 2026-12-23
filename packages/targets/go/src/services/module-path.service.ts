@@ -1,3 +1,4 @@
+import { resolveRepositorySlug } from '@stainlex/config';
 import type { IGoTargetModel } from '@stainlex/sdk-model';
 import {
   type IUnwritableShape,
@@ -13,7 +14,6 @@ import {
   defaultGoLanguageVersion,
   derivedModuleHost,
   goTarget,
-  productionRepoPattern,
 } from '../constants/go-target.constant.js';
 import type { IGoModuleIdentity } from '../interfaces/i-go-module-identity.js';
 
@@ -107,11 +107,12 @@ export class ModulePathService {
     };
   }
 
-  /** `github.com/<org>/<repo>` from `production_repo`, or `null` when it is unset or not `org/repo`. */
+  /**
+   * `github.com/<org>/<repo>` from `production_repo`, or `null` when it names no repository
+   * (`resolveRepositorySlug`, the rule every reader shares, R44).
+   */
   private deriveFromProductionRepo(goTargetModel: IGoTargetModel | null): string | null {
-    const repository = productionRepoPattern.exec(goTargetModel?.productionRepo ?? '')?.groups;
-    return repository === undefined
-      ? null
-      : `${derivedModuleHost}/${repository.organisation}/${repository.repository}`;
+    const repository = resolveRepositorySlug(goTargetModel?.productionRepo);
+    return repository === null ? null : `${derivedModuleHost}/${repository}`;
   }
 }

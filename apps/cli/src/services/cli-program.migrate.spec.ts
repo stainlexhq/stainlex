@@ -20,8 +20,12 @@ const fixtureDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/acme/m0/', import.meta.url),
 );
 
-/** A documented key whose feature has not shipped and which would change the output: an Error. */
-const unshippedKey = "openapi: { code_samples: 'mintlify' }\n";
+/**
+ * A documented key whose feature has not shipped and which would change the output: an Error. It
+ * adds a Python target under the fixture's `targets` (`openapi.code_samples`, used before, is a
+ * Note since task 1375).
+ */
+const unshippedKey = '  python: { package_name: acme, options: { use_eager_iterables: true } }\n';
 
 /** Accepts that Error, with a reason, as the config's `diagnostics.ignored` does. */
 const ignoreUnshippedKey = `diagnostics:
@@ -49,13 +53,20 @@ describe('stainlex migrate', () => {
     rmSync(temporaryRoot, { recursive: true, force: true });
   });
 
-  /** Copies the acme fixture, with text appended to its config. */
-  function prepareDirectory(configAddition: string): string {
+  /**
+   * Copies the acme fixture, with text appended to its config and a target entry placed first under
+   * its `targets`, wherever that section sits.
+   */
+  function prepareDirectory(configAddition: string, targetEntry = ''): string {
     counter += 1;
     const directory = join(temporaryRoot, `project-${String(counter)}`);
     cpSync(fixtureDirectory, directory, { recursive: true });
     const configPath = join(directory, 'stainless.yml');
-    writeFileSync(configPath, `${readFileSync(configPath, 'utf8')}${configAddition}`);
+    const config = readFileSync(configPath, 'utf8').replace(
+      '\ntargets:\n',
+      `\ntargets:\n${targetEntry}`,
+    );
+    writeFileSync(configPath, `${config}${configAddition}`);
     return directory;
   }
 
@@ -84,7 +95,7 @@ describe('stainlex migrate', () => {
   });
 
   it('validates the JSON against the schema and against schema --result', async () => {
-    const directory = prepareDirectory(unshippedKey);
+    const directory = prepareDirectory('', unshippedKey);
     const report = JSON.parse(
       (await runCli(directory, ['migrate', '--format', 'json'])).stdout,
     ) as IMigrateJsonReport;
@@ -105,15 +116,20 @@ describe('stainlex migrate', () => {
       specPaths: ['openapi.yml'],
       discoveryRule: "the workspace file's stainless_config",
     });
-    expect(report.keys.find(({ key }) => key === 'openapi.code_samples')).toEqual({
-      key: 'openapi.code_samples',
+    expect(
+      report.keys.find(({ key }) => key === 'targets.python.options.use_eager_iterables'),
+    ).toEqual({
+      key: 'targets.python.options.use_eager_iterables',
       status: 'notYetHonoured',
-      owner: 'F36',
+      owner: 'F22',
       diagnosticCode: 'Config/NotYetHonoured',
       replacement: null,
     });
     expect(report.findings).toEqual([
-      expect.objectContaining({ code: 'Config/NotYetHonoured', key: 'openapi.code_samples' }),
+      expect.objectContaining({
+        code: 'Config/NotYetHonoured',
+        key: 'targets.python.options.use_eager_iterables',
+      }),
     ]);
   });
 
@@ -134,10 +150,8 @@ describe('stainlex migrate', () => {
   });
 
   it('exits 1 on an unsuppressed error and 0 once it is ignored', async () => {
-    const failing = await runCli(prepareDirectory(unshippedKey), ['migrate']);
-    const ignored = await runCli(prepareDirectory(`${unshippedKey}${ignoreUnshippedKey}`), [
-      'migrate',
-    ]);
+    const failing = await runCli(prepareDirectory('', unshippedKey), ['migrate']);
+    const ignored = await runCli(prepareDirectory(ignoreUnshippedKey, unshippedKey), ['migrate']);
 
     expect(failing.exitCode).toBe(ExitCode.failed);
     expect(failing.stdout).toContain('Result: FAILED (1 error, 0 warnings)');

@@ -12,6 +12,7 @@ import {
 } from './constants/edition-registry.constant.js';
 import { keyOwnership } from './constants/key-ownership.constant.js';
 import { honouredKeys } from './constants/honoured-keys.constant.js';
+import { publishedSpecKeys } from './constants/published-spec-keys.constant.js';
 import { undocumentedEffectKeys } from './constants/undocumented-effect-keys.constant.js';
 import type { IConfigModule } from './interfaces/i-config-module.js';
 import { ConfigDiagnosticService } from './services/config-diagnostic.service.js';
@@ -78,7 +79,7 @@ export function createConfigModule(yamlSourceService: YamlSourceService): IConfi
     unhonouredKeyReportService: new UnhonouredKeyReportService(
       keyOwnershipRegistryService,
       keyPathService,
-      { honouredKeys, undocumentedEffectKeys, documentedDefaultKeys },
+      { honouredKeys, undocumentedEffectKeys, publishedSpecKeys, documentedDefaultKeys },
     ),
   };
 }

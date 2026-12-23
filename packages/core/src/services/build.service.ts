@@ -124,6 +124,7 @@ export class BuildService {
       suppressionRules: run.suppressionRules,
       pathScope: run.pathScope,
       targets: run.loaded?.config?.targets ?? {},
+      githubOrg: run.loaded?.config?.organization.github_org,
     };
   }
 

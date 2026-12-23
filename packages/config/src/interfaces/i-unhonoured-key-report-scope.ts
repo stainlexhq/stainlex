@@ -13,7 +13,15 @@ export interface IUnhonouredKeyReportScope {
   enabledTargets: readonly string[];
   /** Targets that have a writer; any other target is skipped. */
   shippedTargets: readonly string[];
-  /** Targets both enabled and shipped: the ones whose output an unhonoured key would change. */
+  /**
+   * The targets `build --target` selected (D110, R41); absent when none was given, so every
+   * generated target counts.
+   */
+  selectedTargets?: readonly string[];
+  /**
+   * Targets enabled, shipped and, under `--target`, selected: the ones whose output an unhonoured
+   * key would change in this run.
+   */
   generatedTargets: readonly string[];
   /** Receives the findings. */
   collector: DiagnosticCollector;

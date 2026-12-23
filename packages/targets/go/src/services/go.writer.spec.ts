@@ -368,6 +368,27 @@ describe('GoWriter on client-core (M4 task 326)', () => {
     expect(goMod?.content.startsWith('module github.com/acme/widgetco-go\n\ngo 1.22\n')).toBe(true);
   });
 
+  it('files a bare production_repo under organization.github_org in the module path (task 1374, F37)', async () => {
+    // knock-go `go.mod:1@4b86a0d` is `module github.com/knocklabs/knock-go` under `github_org: knocklabs`
+    // and `production_repo: knocklabs/knock-go`; the bare form is UNCONFIRMED (no pin shows it).
+    const githubOrgConfig = alignmentConfig
+      .replace(
+        'organization: { name: widgetco }',
+        'organization: { name: knock, github_org: knocklabs }',
+      )
+      .replace(
+        'go: { package_name: widgetco, options: { go_module_path_override: example.invalid/widgetco-go, enable_v2: true } }',
+        'go: { package_name: widgetco, production_repo: knock-go, options: { enable_v2: true } }',
+      );
+    const githubOrgModel = await buildInlineModel(root, alignmentSpec, githubOrgConfig);
+    const goMod = (await goWriter.write(githubOrgModel, context)).find(
+      ({ path }) => path === 'go.mod',
+    );
+
+    expect(goWriter.inspect(githubOrgModel).shapes).toEqual([]);
+    expect(goMod?.content.startsWith('module github.com/knocklabs/knock-go\n')).toBe(true);
+  });
+
   it('refuses a package name that is no Go identifier, and an option whose name the runtime takes', async () => {
     const refusedConfig = alignmentConfig
       .replace('go: { package_name: widgetco,', 'go: { package_name: widget-co,')
