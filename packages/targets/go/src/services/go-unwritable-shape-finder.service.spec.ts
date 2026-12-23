@@ -189,7 +189,7 @@ describe('GoUnwritableShapeFinder (M5b task 460)', () => {
       'v2',
       ', enable_v2: true',
       [
-        'method gadgets.create: query parameter tier beside a body (no pin shows one)',
+        'method gadgets.create: query parameter tier',
         'method gadgets.create: body parameter size',
         'model Gadget: property size',
         'model GadgetKind: not a plain object, a string enum, an open enum or a discriminated union of object models used only in responses',
@@ -234,12 +234,7 @@ describe('GoUnwritableShapeFinder (M5b task 460)', () => {
         ],
       ]);
       expect(shapes.map(({ description, owner }) => [description, owner])).toEqual(
-        descriptions.map((description) => [
-          description,
-          description.endsWith('beside a body (no pin shows one)')
-            ? 'F23 (M5)'
-            : 'phase 3, re-check on new evidence',
-        ]),
+        descriptions.map((description) => [description, 'phase 3, re-check on new evidence']),
       );
     },
   );

@@ -353,21 +353,20 @@ export const listWholeBodyModelNames = (
 ];
 
 /**
- * The fields of a v1 method's params struct: its JSON body fields, else its query fields
+ * The fields of a v1 method's params struct: its JSON body fields, then its query fields
  * (O:arrivalanddeparture.go:756-789@f279718), then its header fields (`listHeaderFields`), last as
- * L's `IdempotencyKey` (L:card.go:1324@008aeaf; M18 task 1331). A method with body and query
- * fields both is refused, as no v1 pin shows one.
+ * L's `IdempotencyKey` (L:card.go:1324@008aeaf; M18 task 1331). Body and query fields together are
+ * one JSON struct with `URLQuery` too, v2's form (openai-go:conversations/item.go:1149-1173@e75e3aaf)
+ * in v1's, UNCONFIRMED: no v1 pin has both (M18 task 1420).
  *
  * @param method - a written method.
  * @returns the fields.
  */
-export const listV1ParamsFields = (method: IMethodModel): IParameterModel[] => {
-  const bodyFields = listBodyFields(method);
-  return [
-    ...(bodyFields.length > 0 ? bodyFields : listQueryFields(method)),
-    ...listHeaderFields(method),
-  ];
-};
+export const listV1ParamsFields = (method: IMethodModel): IParameterModel[] => [
+  ...listBodyFields(method),
+  ...listQueryFields(method),
+  ...listHeaderFields(method),
+];
 
 /**
  * A v2 method's JSON or multipart body fields, the constants the SDK fills in among them: v2 writes
@@ -426,16 +425,18 @@ export const toV1ParamsEncoding = (method: IMethodModel): GoParamsEncoding => {
 };
 
 /**
- * The fields of a v2 method's body or query string: its body fields, else its query fields. A
- * method with both is refused (`ParamTypeService.listUnwrittenMethodParams`), as no pin shows one.
+ * The fields of a v2 method's body or query string: its body fields, then its query fields, in the
+ * pin's order (`Items` before `Include`, openai-go:conversations/item.go:1149-1157@e75e3aaf; M18 task
+ * 1420). Query fields beside a JSON body are written (`hasQueryBesideBody`); beside a multipart body
+ * they are refused (`ParamTypeService.listUnwrittenMethodParams`), as no pin shows one.
  *
  * @param method - a written method.
  * @returns the fields.
  */
-export const listEncodedFields = (method: IMethodModel): IParameterModel[] => {
-  const bodyFields = listV2BodyFields(method);
-  return bodyFields.length > 0 ? bodyFields : listQueryFields(method);
-};
+export const listEncodedFields = (method: IMethodModel): IParameterModel[] => [
+  ...listV2BodyFields(method),
+  ...listQueryFields(method),
+];
 
 /**
  * The fields of a v2 method's params struct: its path fields, which lead
@@ -456,8 +457,9 @@ export const listParamsFields = (method: IMethodModel): IParameterModel[] => [
  * The name of a v2 method's params argument.
  *
  * @remarks
- * - With no header field: `query` when it sends only query fields, else `body`, as in all 26 H
- *   methods with a params argument and no path field in it (H:volume.go:46, 54@8dd4897).
+ * - With no header field: `query` when it sends only query fields, `params` for body and query
+ *   fields together (openai-go:conversations/item.go:46@e75e3aaf; M18 task 1420), else `body`, as in
+ *   all 26 H methods with a params argument and no path field in it (H:volume.go:46, 54@8dd4897).
  * - With a header field beside body or query fields: `params` (A:betamessage.go:54,
  *   betafile.go:48, 122@80df704). A's query beside a header is only on paginated `List` methods, which take `params` too
  *   (A:betafile.go:48@80df704), so pagination leaves the name alone.
@@ -491,16 +493,20 @@ export const toParamsArgumentName = (method: IMethodModel): string => {
 
 /**
  * The params argument's name for body or query fields with no header or path field: `params`
- * beside a raw body (a positional body, `findRawBody`), else `body` or `query`.
+ * beside a raw body (a positional body, `findRawBody`) or for body and query fields together
+ * (`New(ctx, conversationID, params ItemNewParams, …)`, openai-go:conversations/item.go:46@e75e3aaf;
+ * M18 task 1420), else `body` or `query`.
  *
  * @param method - a written method with body or query fields.
  * @returns the argument name.
  */
 const toEncodedArgumentName = (method: IMethodModel): string => {
-  if (hasRawBodyArgument(method)) {
+  const hasBodyFields = listV2BodyFields(method).length > 0;
+  const hasQueryFields = listQueryFields(method).length > 0;
+  if (hasRawBodyArgument(method) || (hasBodyFields && hasQueryFields)) {
     return 'params';
   }
-  return listV2BodyFields(method).length > 0 ? 'body' : 'query';
+  return hasBodyFields ? 'body' : 'query';
 };
 
 /**
@@ -523,7 +529,8 @@ const hasRawBodyArgument = (method: IMethodModel): boolean =>
  * @remarks
  * - On v1: `body` for JSON body fields, `query` for query fields, and beside a header field v2's
  *   rule (`toParamsArgumentName`: `params` as L:card.go:52@008aeaf, UNCONFIRMED for a header
- *   alone); `params` beside a raw body (CG:r2/bucketobject.go:169@08b721e2; M18 task 1335).
+ *   alone); `params` beside a raw body (CG:r2/bucketobject.go:169@08b721e2; M18 task 1335), and
+ *   for body and query fields together, v2's name (M18 task 1420, UNCONFIRMED on v1).
  * - On v2 by its params fields (`toParamsArgumentName`, task 449).
  *
  * @param method - a written method.
@@ -537,13 +544,24 @@ export const toSurfaceParamsArgumentName = (
   if (surface === GoSurface.v2) {
     return listParamsFields(method).length > 0 ? toParamsArgumentName(method) : null;
   }
-  if (listV1ParamsFields(method).length === 0) {
-    return null;
-  }
+  return listV1ParamsFields(method).length === 0 ? null : toV1ParamsArgumentName(method);
+};
+
+/**
+ * A v1 method's params argument name (`toSurfaceParamsArgumentName`'s v1 rule).
+ *
+ * @param method - a written method with params fields.
+ * @returns the argument name.
+ */
+const toV1ParamsArgumentName = (method: IMethodModel): string => {
   if (listHeaderFields(method).length > 0 || hasRawBodyArgument(method)) {
     return toParamsArgumentName(method);
   }
-  return listBodyFields(method).length > 0 ? 'body' : 'query';
+  const hasBodyFields = listBodyFields(method).length > 0;
+  if (hasBodyFields && listQueryFields(method).length > 0) {
+    return 'params';
+  }
+  return hasBodyFields ? 'body' : 'query';
 };
 
 /**

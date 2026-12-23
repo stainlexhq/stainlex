@@ -21,9 +21,14 @@ import {
   encodingMethodNames,
   promotedMethodNames,
   toParamsMethodLines,
-  toWholeBodyMarshalMethodLines,
+  toStructMethodLines,
 } from '../constants/go-params-methods.constant.js';
-import { toMethodScope, toParamFormScope } from '../constants/go-params-scope.constant.js';
+import {
+  hasQueryBesideBody,
+  toFieldEncoding,
+  toMethodScope,
+  toParamFormScope,
+} from '../constants/go-params-scope.constant.js';
 import {
   constantPrefix,
   listStructImports,
@@ -223,6 +228,7 @@ export class ParamStructService {
       ...struct.fields.map(({ name }) => this.parts.responseTypeService.toFieldName(name, context)),
       ...encodingMethodNames[struct.encoding],
       ...(struct.isBesideRawBody ? encodingMethodNames[GoParamsEncoding.multipart] : []),
+      ...(hasQueryBesideBody(struct) ? encodingMethodNames[GoParamsEncoding.query] : []),
       ...promotedMethodNames,
     ];
     return [
@@ -352,7 +358,7 @@ export class ParamStructService {
         toParamsFieldTag(
           field,
           goType,
-          struct.encoding,
+          toFieldEncoding(field.location, struct.encoding),
           this.parts.goTypeService.toFormatTag(field.type),
         ),
       ],
@@ -360,30 +366,20 @@ export class ParamStructService {
   }
 
   /**
-   * A params struct's methods, by its encoding: `URLQuery` documented, as gofmt wraps it, after
-   * `MarshalMultipart` when the method also takes a raw body (H:volume.go:197-222@8dd4897).
+   * A params struct's methods (`toStructMethodLines`), with its `URLQuery` documented as gofmt wraps
+   * it (H:volume.go:171-183@8dd4897).
    */
   private renderMethods(struct: IGoParamsStruct, context: IGoTypeContext): string[] {
-    const { typeName, encoding, wholeBodyFieldName } = struct;
-    if (wholeBodyFieldName !== null) {
-      return toWholeBodyMarshalMethodLines(typeName, wholeBodyFieldName);
-    }
+    const { typeName } = struct;
     const { querySettings } = context.model;
-    const comment =
-      encoding === GoParamsEncoding.query
-        ? this.parts.goSourceService.wrapComment(
-            `URLQuery serializes [${typeName}]'s query parameters as \`url.Values\`.`,
-            '',
-          )
-        : [];
-    const multipartLines = struct.isBesideRawBody
-      ? [...toParamsMethodLines(typeName, GoParamsEncoding.multipart, querySettings), '']
-      : [];
-    return [
-      ...multipartLines,
-      ...comment,
-      ...toParamsMethodLines(typeName, encoding, querySettings),
+    const urlQueryLines = [
+      ...this.parts.goSourceService.wrapComment(
+        `URLQuery serializes [${typeName}]'s query parameters as \`url.Values\`.`,
+        '',
+      ),
+      ...toParamsMethodLines(typeName, GoParamsEncoding.query, querySettings),
     ];
+    return toStructMethodLines(struct, querySettings, urlQueryLines);
   }
 
   /**

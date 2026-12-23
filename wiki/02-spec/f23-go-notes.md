@@ -184,3 +184,16 @@ surfaces, its optional fields optional, as Python and TypeScript spread it ([F19
 update of the same date). v2 no longer holds it whole as one required `<Model>` field (`findWholeBodyModelName`), and
 no longer refuses it; v1 spreads it as before. A model only such bodies name is not written. UNCONFIRMED: no Go pin shows
 the form (`go-nullable-body.process.spec.ts`, gofmt-, vet- and test-clean on v1 and v2).
+
+## Update, 2026-12-24: query parameters beside a JSON body (M18 task 1420)
+
+- **v2** writes a method's query parameters beside its JSON body in one params struct: the body fields `json:"x"`,
+  the query fields `query:"x,omitzero" json:"-"`, the shadow `MarshalJSON` and `UnmarshalJSON`, then `URLQuery`, as
+  openai-go's `ItemNewParams` (`conversations/item.go:1149-1173@e75e3aaf`, sent by POST at `:54`; a Castiron build,
+  D103, taken as the pin by the controller's ruling R37). The argument is `params` (`:46`). The field order is the
+  struct's own run order, which agrees with the pin's one required body field before its optional query field.
+- **v1** writes the same struct in v1's form, `param.Field[T]` tagged `json:` or `query:`, `MarshalJSON` through
+  `apijson.MarshalRoot`, then `URLQuery`. **UNCONFIRMED**: no v1 pin has both on one struct; it is L's two forms
+  composed.
+- A query parameter beside a **multipart** body stays refused on v2 by the `queryBesideBody` row, now re-cited for
+  multipart only. Conformance scenario `f19-query-beside-body` (fixture `parameters`) sends both.

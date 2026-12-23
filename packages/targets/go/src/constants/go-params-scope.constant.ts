@@ -12,6 +12,7 @@ import {
 
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import type { IGoParamsScope } from '../interfaces/i-go-params-scope.js';
+import type { IGoParamsStruct } from '../interfaces/i-go-params-struct.js';
 import {
   isBodyFieldParameter,
   listEncodedFields,
@@ -131,8 +132,9 @@ export function describePathFieldScope(method: IMethodModel, scope: IGoParamsSco
 
 /**
  * Whether a method parameter is a field of its params struct: a header field, a JSON or multipart
- * body field, or a query field of a query struct (moved out of `ParamTypeService` in task 639,
- * unchanged).
+ * body field, or a query field of a query struct (moved out of `ParamTypeService` in task 639) or of
+ * a JSON body's struct (`hasQueryBesideBody`, M18 task 1420). A query field beside a multipart body
+ * is no field: no pin shows one.
  *
  * @param parameter - a method parameter.
  * @param method - its method.
@@ -148,7 +150,7 @@ export const isFieldOfScope = (
     return true;
   }
   if (parameter.location === ParameterLocation.query) {
-    return scope.encoding === GoParamsEncoding.query;
+    return scope.encoding === GoParamsEncoding.query || scope.encoding === GoParamsEncoding.json;
   }
   const isWrittenEncoding =
     method.requestEncoding === RequestEncoding.json ||
@@ -169,3 +171,34 @@ export const isFieldOfScope = (
 export const isWrittenListEncoding = (items: TypeReference, encoding: GoParamsEncoding): boolean =>
   encoding === GoParamsEncoding.json ||
   (encoding === GoParamsEncoding.query && items.kind !== TypeReferenceKind.model);
+
+/**
+ * Whether a v2 params struct holds query fields beside its JSON body (M18 task 1420): its fields
+ * keep their query tags, and it declares `URLQuery` after its JSON methods, as openai-go's
+ * `ItemNewParams` (openai-go:conversations/item.go:1149-1173@e75e3aaf, sent by POST at :54; a
+ * Castiron build, D103, taken as the pin by the controller's ruling R37). The field order is the
+ * struct's own rule (`orderParamsFields`); the pin's one required body field before its optional
+ * query field agrees with it.
+ *
+ * @param struct - the struct's encoding and fields.
+ * @returns whether it holds query fields beside a body.
+ */
+export const hasQueryBesideBody = ({
+  encoding,
+  fields,
+}: Pick<IGoParamsStruct, 'encoding' | 'fields'>): boolean =>
+  encoding !== GoParamsEncoding.query &&
+  fields.some(({ location }) => location === ParameterLocation.query);
+
+/**
+ * The encoding a v2 params field is typed and tagged in: a query field's is the query string's,
+ * beside a JSON body too (`hasQueryBesideBody`, M18 task 1420); any other field's is its struct's.
+ *
+ * @param location - the field's location.
+ * @param encoding - its struct's encoding.
+ * @returns the field's encoding.
+ */
+export const toFieldEncoding = (
+  location: ParameterLocation,
+  encoding: GoParamsEncoding,
+): GoParamsEncoding => (location === ParameterLocation.query ? GoParamsEncoding.query : encoding);

@@ -1,0 +1,226 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`query parameters beside a JSON body on v1 (M18 task 1420) > holds both in one params struct with MarshalJSON and URLQuery, as snapshotted > message.go v1 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package petstore
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"slices"
+
+	"example.invalid/petstore-go/internal/apijson"
+	"example.invalid/petstore-go/internal/apiquery"
+	"example.invalid/petstore-go/internal/param"
+	"example.invalid/petstore-go/internal/requestconfig"
+	"example.invalid/petstore-go/option"
+)
+
+// MessageService contains methods and other services that help with interacting
+// with the petstore API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewMessageService] method instead.
+type MessageService struct {
+	Options []option.RequestOption
+}
+
+// NewMessageService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewMessageService(opts ...option.RequestOption) (r *MessageService) {
+	r = &MessageService{}
+	r.Options = opts
+	return
+}
+
+func (r *MessageService) New(ctx context.Context, sessionID string, body MessageNewParams, opts ...option.RequestOption) (res *Message, err error) {
+	opts = slices.Concat(r.Options, opts)
+	if sessionID == "" {
+		err = errors.New("missing required session_id parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("sessions/%s/messages", sessionID)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, &res, opts...)
+	return res, err
+}
+
+func (r *MessageService) Search(ctx context.Context, sessionID string, params MessageSearchParams, opts ...option.RequestOption) (res *Message, err error) {
+	opts = slices.Concat(r.Options, opts)
+	if sessionID == "" {
+		err = errors.New("missing required session_id parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("sessions/%s/messages/search", sessionID)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, params, &res, opts...)
+	return res, err
+}
+
+type Message struct {
+	ID   string      \`json:"id"\`
+	JSON messageJSON \`json:"-"\`
+}
+
+// messageJSON contains the JSON metadata for the struct [Message]
+type messageJSON struct {
+	ID          apijson.Field
+	raw         string
+	ExtraFields map[string]apijson.Field
+}
+
+func (r *Message) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r messageJSON) RawJSON() string {
+	return r.raw
+}
+
+type MessageNewParams struct {
+	Content param.Field[string] \`json:"content"\`
+}
+
+func (r MessageNewParams) MarshalJSON() (data []byte, err error) {
+	return apijson.MarshalRoot(r)
+}
+
+type MessageSearchParams struct {
+	Query   param.Field[string] \`json:"query" api:"required"\`
+	Page    param.Field[int64]  \`query:"page"\`
+	Reverse param.Field[bool]   \`query:"reverse"\`
+}
+
+func (r MessageSearchParams) MarshalJSON() (data []byte, err error) {
+	return apijson.MarshalRoot(r)
+}
+
+// URLQuery serializes [MessageSearchParams]'s query parameters as \`url.Values\`.
+func (r MessageSearchParams) URLQuery() (v url.Values) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatComma,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
+}
+"
+`;
+
+exports[`query parameters beside a JSON body on v2 (M18 task 1420) > holds both in one params struct with MarshalJSON and URLQuery, as snapshotted > message.go v2 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package petstore
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"slices"
+
+	"example.invalid/petstore-go/internal/apijson"
+	"example.invalid/petstore-go/internal/apiquery"
+	"example.invalid/petstore-go/internal/requestconfig"
+	"example.invalid/petstore-go/option"
+	"example.invalid/petstore-go/packages/param"
+	"example.invalid/petstore-go/packages/respjson"
+)
+
+// MessageService contains methods and other services that help with interacting
+// with the petstore API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewMessageService] method instead.
+type MessageService struct {
+	Options []option.RequestOption
+}
+
+// NewMessageService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewMessageService(opts ...option.RequestOption) (r MessageService) {
+	r = MessageService{}
+	r.Options = opts
+	return
+}
+
+func (r *MessageService) New(ctx context.Context, sessionID string, body MessageNewParams, opts ...option.RequestOption) (res *Message, err error) {
+	opts = slices.Concat(r.Options, opts)
+	if sessionID == "" {
+		err = errors.New("missing required session_id parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("sessions/%s/messages", sessionID)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, &res, opts...)
+	return res, err
+}
+
+func (r *MessageService) Search(ctx context.Context, sessionID string, params MessageSearchParams, opts ...option.RequestOption) (res *Message, err error) {
+	opts = slices.Concat(r.Options, opts)
+	if sessionID == "" {
+		err = errors.New("missing required session_id parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("sessions/%s/messages/search", sessionID)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, params, &res, opts...)
+	return res, err
+}
+
+type Message struct {
+	ID string \`json:"id"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		ID          respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+}
+
+// Returns the unmodified JSON received from the API
+func (r Message) RawJSON() string { return r.JSON.raw }
+func (r *Message) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type MessageNewParams struct {
+	Content param.Opt[string] \`json:"content,omitzero"\`
+	paramObj
+}
+
+func (r MessageNewParams) MarshalJSON() (data []byte, err error) {
+	type shadow MessageNewParams
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *MessageNewParams) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type MessageSearchParams struct {
+	Query   string           \`json:"query" api:"required"\`
+	Page    param.Opt[int64] \`query:"page,omitzero" json:"-"\`
+	Reverse param.Opt[bool]  \`query:"reverse,omitzero" json:"-"\`
+	paramObj
+}
+
+func (r MessageSearchParams) MarshalJSON() (data []byte, err error) {
+	type shadow MessageSearchParams
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *MessageSearchParams) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// URLQuery serializes [MessageSearchParams]'s query parameters as \`url.Values\`.
+func (r MessageSearchParams) URLQuery() (v url.Values, err error) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatComma,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
+}
+"
+`;

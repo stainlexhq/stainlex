@@ -58,15 +58,15 @@ const isV1Skipped = matrixGoSurface === 'v2';
 const conformanceTimeoutMs = 1_800_000;
 
 /** The shipped scenarios, each with one result on v2. */
-const scenarioCount = 132;
+const scenarioCount = 133;
 
 /**
  * How many scenarios pass on v2 (D105; `f13-offset` since task 1336 on `pagination-offset`;
  * `f19-integer-path`, `f19-header-optional`, `f19-array-body` and `f15-binary-body-query` since M18
  * tasks 1330, 1331, 1334 and 1335; `f13-acceptance-2` and `f13-acceptance-4-a` since task 1381 on
- * `pagination-cursor-page`).
+ * `pagination-cursor-page`; `f19-query-beside-body` since M18 task 1420).
  */
-const passCount = 51;
+const passCount = 52;
 
 /** The webhook (task 459, ON-50) and WebSocket (task 459) scenarios, owned by phase 3. */
 const phase3ScenarioIds: readonly string[] = [
@@ -178,10 +178,10 @@ const notApplicableScenarioIds: readonly string[] = [
 const resultIdSuffix = '@v2/default';
 
 /**
- * How many scenarios pass on v1 (D105, amended by tasks 464, 464-P, 1336, 1330, 1331, 1334, 1335
- * and 1381).
+ * How many scenarios pass on v1 (D105, amended by tasks 464, 464-P, 1336, 1330, 1331, 1334, 1335,
+ * 1381 and 1420).
  */
-const v1PassCount = 37;
+const v1PassCount = 38;
 
 /**
  * The v2 notWritten scenarios that v1 writes: L's `cursor_id` page (task 464-P) and K's nested
@@ -328,8 +328,8 @@ describe.skipIf(isV2Skipped)('M5b gate 463: Go v2 conformance green', () => {
 
 /**
  * M5b gate 464 (`f23-acceptance-1`, v1): the same run on `--build-variant v1`. The floor is the v1
- * evidence ceiling (D105, amended by tasks 464, 464-P, 1336, 1330, 1331, 1334, 1335 and 1381): 37
- * pass and 11 divergence, 0 fail.
+ * evidence ceiling (D105, amended by tasks 464, 464-P, 1336, 1330, 1331, 1334, 1335, 1381 and
+ * 1420): 38 pass and 11 divergence, 0 fail.
  *
  * @remarks
  * - **`notWritten` (79):** v2's 62 less `f13-acceptance-5` and `f13-nested-cursor`, plus the 14

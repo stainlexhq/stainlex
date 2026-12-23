@@ -359,7 +359,7 @@ export class GoUnwritableShapeFinder {
     }
     if (parameter.location === ParameterLocation.query) {
       const { v1TypeService } = this.parts;
-      return v1TypeService.isWrittenQueryField(method, parameter, paramsTypeName, typeContext);
+      return v1TypeService.isWrittenQueryField(parameter, paramsTypeName, typeContext);
     }
     if (parameter.location === ParameterLocation.header) {
       return this.parts.paramTypeService.paramHeaderService.isWrittenV1Header(method, parameter);

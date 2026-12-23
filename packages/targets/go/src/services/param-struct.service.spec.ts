@@ -369,7 +369,7 @@ describe('the v2 params (M5b task 449)', () => {
       'method items.create: body parameter either',
       'method items.create: body parameter parent',
       'method items.list: query parameter page',
-      'method items.upload: query parameter dry_run beside a body (no pin shows one)',
+      'method items.upload: query parameter dry_run beside a multipart body (no pin shows one)',
       'method items.upload: body parameter thumbnail',
       'model Owner: its params form',
     ]);

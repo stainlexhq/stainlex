@@ -11,7 +11,7 @@ import { GoParamsFieldRun, goParamsFieldRunOrder } from '../enums/go-params-fiel
 import type { IGoParamsField } from '../interfaces/i-go-params-field.js';
 import type { IGoParamsStruct } from '../interfaces/i-go-params-struct.js';
 import { orderGoFields } from './go-field-order.constant.js';
-import { isBarePrimitive } from './go-params-scope.constant.js';
+import { hasQueryBesideBody, isBarePrimitive } from './go-params-scope.constant.js';
 import { findRawBody } from './go-raw-content.constant.js';
 import { findArrayBody, listV1ParamsFields } from './go-written-scope.constant.js';
 import { toGoStringLiteral, toGoStructTag } from './go-string-literal.constant.js';
@@ -107,7 +107,8 @@ export const listWholeBodyImports = (modulePath: string): string[] => [
 
 /**
  * The packages a params struct's own declaration uses: its encoding's (`listEncodingImports`), or a
- * whole body's (`listWholeBodyImports`), a raw body's multipart ones beside them, then `param` for a
+ * whole body's (`listWholeBodyImports`), a raw body's multipart ones beside them, the query
+ * string's beside a body (`hasQueryBesideBody`, M18 task 1420), then `param` for a
  * `param.Opt` field, `io` for a file, `time` for a `time.Time` field (M18 task 1338) and
  * `shared/constant` for a constant (moved out of
  * `ParamStructService.listImports` in task 639).
@@ -126,6 +127,7 @@ export const listStructImports = (
     ? listEncodingImports(struct.encoding, modulePath)
     : listWholeBodyImports(modulePath)),
   ...(struct.isBesideRawBody ? listEncodingImports(GoParamsEncoding.multipart, modulePath) : []),
+  ...(hasQueryBesideBody(struct) ? listEncodingImports(GoParamsEncoding.query, modulePath) : []),
   ...(goTypes.some((goType) => goType.startsWith(optPrefix))
     ? [`${modulePath}/packages/param`]
     : []),

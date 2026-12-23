@@ -7,8 +7,10 @@ import {
 } from '@stainlex/sdk-model';
 
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
+import type { IGoParamsStruct } from '../interfaces/i-go-params-struct.js';
 import type { IGoV1ParamsStruct } from '../interfaces/i-go-v1-params-struct.js';
-import { isHeaderField } from './go-field-order.constant.js';
+import { isHeaderField, isQueryField } from './go-field-order.constant.js';
+import { hasQueryBesideBody } from './go-params-scope.constant.js';
 import { toGoStringLiteral } from './go-string-literal.constant.js';
 
 /** What the embedded `paramObj` promotes onto every params struct (`param.APIObject`'s methods). */
@@ -83,7 +85,9 @@ const v1ParamsFieldPattern = /^param\.Field\[(.+)\]$/;
  *
  * @remarks
  * - A field is its `param.Field[T]`, tagged by its encoding, `header:` for a header
- *   (L:card.go:1197, 1203, 1303, 1324@008aeaf; O:arrivalanddeparture.go:757@f279718), then
+ *   (L:card.go:1197, 1203, 1303, 1324@008aeaf; O:arrivalanddeparture.go:757@f279718), `query:` for
+ *   a query field beside a JSON body too (M18 task 1420, UNCONFIRMED: L's query tag composed with
+ *   L's JSON struct; no v1 pin has both), then
  *   `api:"required"` when required, then its `format` tag.
  * - The field that holds a list sent whole (`IGoV1ParamsStruct.arrayBody`) is the bare list, not a
  *   `param.Field`, tagged `json:"<name>,required"` whether the body is required or not
@@ -105,7 +109,12 @@ export const toV1ParamsFieldParts = (
   if (field === struct.arrayBody) {
     return [goType.replace(v1ParamsFieldPattern, '$1'), `json:"${wireName},required"`];
   }
-  const key = isHeaderField(field) ? 'header' : struct.encoding;
+  let key: string = struct.encoding;
+  if (isHeaderField(field)) {
+    key = 'header';
+  } else if (isQueryField(field)) {
+    key = GoParamsEncoding.query;
+  }
   const apiTag = isRequired ? ' api:"required"' : '';
   return [goType, `${key}:${toGoStringLiteral(wireName)}${apiTag}${formatTag}`];
 };
@@ -230,3 +239,46 @@ export const toParamsMethodLines = (
   }
   return toJsonMarshalMethodLines(typeName);
 };
+
+/**
+ * A v2 params struct's methods, by its encoding (moved out of `ParamStructService` in M18 task
+ * 1420): a whole body's marshal methods (`toWholeBodyMarshalMethodLines`); the query string's
+ * `URLQuery`, after `MarshalMultipart` when the method also takes a raw body
+ * (H:volume.go:197-222@8dd4897); else its encoding's methods (`toParamsMethodLines`). Query fields
+ * beside a body add `URLQuery` after the body's methods (`hasQueryBesideBody`,
+ * openai-go:conversations/item.go:1160-1173@e75e3aaf).
+ *
+ * @param struct - the struct.
+ * @param querySettings - the SDK's `query_settings`.
+ * @param urlQueryLines - its documented `URLQuery`.
+ * @returns the methods' lines.
+ */
+export const toStructMethodLines = (
+  struct: IGoParamsStruct,
+  querySettings: IQuerySettingsModel,
+  urlQueryLines: readonly string[],
+): string[] => {
+  const { typeName, encoding, wholeBodyFieldName } = struct;
+  const queryLines = hasQueryBesideBody(struct) ? ['', ...urlQueryLines] : [];
+  if (wholeBodyFieldName !== null) {
+    return [...toWholeBodyMarshalMethodLines(typeName, wholeBodyFieldName), ...queryLines];
+  }
+  if (encoding === GoParamsEncoding.query) {
+    const multipartLines = struct.isBesideRawBody
+      ? [...toParamsMethodLines(typeName, GoParamsEncoding.multipart, querySettings), '']
+      : [];
+    return [...multipartLines, ...urlQueryLines];
+  }
+  return [...toParamsMethodLines(typeName, encoding, querySettings), ...queryLines];
+};
+
+/**
+ * Whether a v1 params struct holds query fields beside its JSON body, so it declares `URLQuery`
+ * after its `MarshalJSON` (M18 task 1420, UNCONFIRMED: v2's form in v1's,
+ * openai-go:conversations/item.go:1160-1173@e75e3aaf).
+ *
+ * @param struct - the struct.
+ * @returns whether it does.
+ */
+export const hasV1QueryBesideBody = ({ encoding, fields }: IGoV1ParamsStruct): boolean =>
+  encoding === GoParamsEncoding.json && fields.some(isQueryField);

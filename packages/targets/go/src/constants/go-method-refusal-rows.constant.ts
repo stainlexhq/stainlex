@@ -14,7 +14,9 @@ import { goPhase3Owner } from './go-written-scope.constant.js';
  * the offset page with a total on both surfaces, so the pagination rows no longer cover it; an
  * offset page in another form (no total, a start field) stays under `paginationScheme` on v2 and
  * `v1PaginationScheme` on v1. The integer path parameter (U-2) is written since task 1330; a
- * positional path parameter of any other type is refused by its own row, `pathParameter`.
+ * positional path parameter of any other type is refused by its own row, `pathParameter`. Since
+ * M18 task 1420, `queryBesideBody` covers a query parameter beside a multipart body only: beside a
+ * JSON body it is written (openai-go:conversations/item.go:1149-1173@e75e3aaf, ruling R37).
  */
 export const goMethodRefusalRows = {
   httpVerb: toGoRefusalRow(
@@ -79,8 +81,8 @@ export const goMethodRefusalRows = {
     ShapeEvidence.unseen,
   ),
   queryBesideBody: toGoRefusalRow(
-    'a query parameter beside a body, which no pin shows',
-    'query parameters beside a request body are not supported',
+    'a query parameter beside a multipart body, which no pin shows',
+    'query parameters beside a multipart request body are not supported',
     ShapeEvidence.unseen,
   ),
   headerParameter: toGoRefusalRow(

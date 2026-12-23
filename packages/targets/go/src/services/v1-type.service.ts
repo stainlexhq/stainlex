@@ -12,7 +12,6 @@ import {
 } from '@stainlex/sdk-model';
 
 import {
-  listBodyFields,
   listRequestProperties,
   listResponseProperties,
 } from '../constants/go-written-scope.constant.js';
@@ -143,9 +142,9 @@ export class V1TypeService {
   }
 
   /**
-   * Whether v1 writes a query parameter as a field of its method's query params struct: the method
-   * has no JSON body fields, the SDK sends no default of its own and it is not soft-required (no v1
-   * pin shows either), and its type is one O or L sends in a query, a primitive (`time.Time` for a
+   * Whether v1 writes a query parameter as a field of its method's params struct, a query struct
+   * or, beside JSON body fields, the body's (M18 task 1420, UNCONFIRMED): the SDK sends no default
+   * of its own and it is not soft-required (no v1 pin shows either), and its type is one O or L sends in a query, a primitive (`time.Time` for a
    * `date-time`, O:arrivalanddeparture.go:779@f279718), an enum (L:accountactivity.go:1572@008aeaf;
    * `EventStream`, L:authrulev2.go:10516@008aeaf), or a list of primitives (`[]string`,
    * L:externalbankaccount.go:1623@008aeaf), through `toParamsFieldType`. A nested object is pinned in
@@ -153,21 +152,18 @@ export class V1TypeService {
    * on v1 by it alone (task 464); a model has no v1 pin in a query. A list of inline enums is
    * `[]EventListParamsEventType` (L:event.go:776@008aeaf), written since 457-E.
    *
-   * @param method - the written method.
-   * @param parameter - its query parameter.
+   * @param parameter - a written method's query parameter.
    * @param ownerName - its params type, which names an inline enum.
    * @param context - the SDK model and its naming.
    * @returns whether it is written.
    */
   isWrittenQueryField(
-    method: IMethodModel,
     parameter: IParameterModel,
     ownerName: string,
     context: IGoTypeContext,
   ): boolean {
     const { type } = parameter;
     return (
-      listBodyFields(method).length === 0 &&
       !parameter.isDefaultSent &&
       !parameter.isSoftRequired &&
       this.isQueryType(type, context) &&

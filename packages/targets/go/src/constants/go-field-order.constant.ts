@@ -58,6 +58,16 @@ export const isHeaderField = (field: IParameterModel | IPropertyModel): boolean 
   'location' in field && field.location === ParameterLocation.header;
 
 /**
+ * Whether a v1 params field is a query parameter, tagged `query:` whatever its struct's encoding,
+ * beside a JSON body too (M18 task 1420).
+ *
+ * @param field - a params field.
+ * @returns whether it is a query parameter.
+ */
+export const isQueryField = (field: IParameterModel | IPropertyModel): boolean =>
+  'location' in field && field.location === ParameterLocation.query;
+
+/**
  * Orders a v1 params struct's fields: its body or query fields by `orderGoFields`, then its header
  * fields, as L declares `IdempotencyKey` after every body field (L:card.go:1303-1324@008aeaf).
  *

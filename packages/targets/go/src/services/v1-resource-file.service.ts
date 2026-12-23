@@ -23,6 +23,7 @@ import {
   listWrittenResources,
   toV1ParamsEncoding,
 } from '../constants/go-written-scope.constant.js';
+import { isQueryField } from '../constants/go-field-order.constant.js';
 import { listWrittenVariants } from '../constants/go-v1-union-scope.constant.js';
 import { findRawBody } from '../constants/go-raw-content.constant.js';
 import { listV1ParamsImports } from '../constants/go-params-struct.constant.js';
@@ -211,8 +212,8 @@ export class V1ResourceFileService {
   /**
    * The packages a file's types use, each only when a declaration needs it, so no import is unused:
    * `apijson` for a struct, a JSON params struct or a registration; `param` and the packages of a
-   * params struct beside a raw body (`listV1ParamsImports`); `net/url` and `apiquery` for a query
-   * params struct (O:arrivalanddeparture.go:10,15@f279718);
+   * params struct beside a raw body (`listV1ParamsImports`); `net/url` and `apiquery` for a params
+   * struct with a query field (O:arrivalanddeparture.go:10,15@f279718), beside a body too (M18 task 1420);
    * `reflect`, `gjson` and `shared` for a registration; `time` for a `time.Time` field.
    */
   private listImports(
@@ -234,7 +235,7 @@ export class V1ResourceFileService {
       ...objectModels.flatMap((definition) => this.listFields(definition, context)),
       ...paramsFields,
     ];
-    const hasQuery = isEncodedAs(GoParamsEncoding.query);
+    const hasQuery = paramsFields.some(isQueryField);
     const { modulePath } = context;
     return [
       ...this.listFieldImports(fields, hasQuery, modulePath),
