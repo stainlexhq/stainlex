@@ -145,7 +145,12 @@ export class DiffSurfaceService {
     const { target } = reader;
     const repositoryPath = this.resolveSdkRepository(request, target);
     const lease = await leaseBaselineCheckEnvironment(
-      { parts: this.parts, target, sdkPath: join(head.outputRoot, target), isOffline: false },
+      {
+        parts: this.parts,
+        target,
+        sdkPath: join(head.outputRoot, target),
+        isOffline: request.isOffline ?? false,
+      },
       collector,
     );
     if (lease.state === CheckEnvironmentState.unavailable) {

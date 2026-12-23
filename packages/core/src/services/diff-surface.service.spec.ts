@@ -20,6 +20,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { childProcessKillGraceMs } from '../constants/child-process-kill-grace.constant.js';
 import { CheckEnvironmentState } from '../enums/check-environment-state.enum.js';
+import type { ICheckEnvironmentRequest } from '../interfaces/i-check-environment-request.js';
 import type { ICheckEnvironmentLease } from '../interfaces/i-check-environment-lease.js';
 import type { IDiffBaseline } from '../interfaces/i-diff-baseline.js';
 import type { IDiffRequest } from '../interfaces/i-diff-request.js';
@@ -124,12 +125,14 @@ const { pythonWriter } = createPythonModule(new ModelNamingService());
 /** The Python check environment a diff spec is given, and how many leases it has handed out and got back. */
 class FakeCheckEnvironments {
   leases = 0;
+  offlineRequests: boolean[] = [];
   releases = 0;
 
   constructor(private readonly state: CheckEnvironmentState) {}
 
-  prepare(): Promise<ICheckEnvironmentLease> {
+  prepare(request: ICheckEnvironmentRequest): Promise<ICheckEnvironmentLease> {
     this.leases += 1;
+    this.offlineRequests.push(request.isOffline);
     return Promise.resolve({
       state: this.state,
       environment:
@@ -161,6 +164,7 @@ describe('DiffSurfaceService: whose baseline each target is checked against (M6 
     repositories: Pick<IDiffRequest, 'sdkRepository' | 'sdkRepositoryByTarget'>,
     headTargets: ITargetsConfig = {},
     environments = new FakeCheckEnvironments(CheckEnvironmentState.notNeeded),
+    isOffline = false,
   ): Promise<IBaselineRouting> {
     const baselineCheck = new RecordingBaselineCheck(
       new GitRepositoryService(runner, 'git'),
@@ -203,6 +207,7 @@ describe('DiffSurfaceService: whose baseline each target is checked against (M6 
         base: 'main',
         head: null,
         isBreaking: true,
+        isOffline,
         ...repositories,
       },
       base: side('/scratch/base-output', { ...model }),
@@ -315,6 +320,14 @@ describe('DiffSurfaceService: whose baseline each target is checked against (M6 
     ]);
     expect(environments.leases).toBe(1);
     expect(environments.releases).toBe(1);
+  });
+
+  it('asks for a cached-only check environment when the diff is offline', async () => {
+    const environments = new FakeCheckEnvironments(CheckEnvironmentState.ready);
+
+    await compare({ sdkRepository: null }, {}, environments, true);
+
+    expect(environments.offlineRequests).toEqual([true]);
   });
 
   it('refuses the baseline check when its check environment could not be had, and releases it', async () => {
