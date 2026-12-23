@@ -104,6 +104,7 @@ export class PythonUnwritableShapeFinder {
         ...this.parts.pythonModelShapeFinder.listNameNotes(model),
         ...this.parts.pythonModelShapeFinder.listDuplicateDeclarationWarnings(model),
         ...this.listShadowingParameterErrors(model),
+        ...this.parts.paginationSchemeService.listHolderNameClashErrors(model),
       ],
     };
   }

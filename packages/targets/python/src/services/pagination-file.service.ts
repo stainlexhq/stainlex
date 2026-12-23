@@ -10,10 +10,13 @@ import {
 import {
   indentPythonLines,
   toItemProtocolName,
+  toPageFieldRead,
+  toPageFieldVariable,
 } from '../constants/python-page-method.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import type { IPythonCodeBlock } from '../interfaces/i-python-code-block.js';
 import type { IPythonField } from '../interfaces/i-python-field.js';
+import type { IPythonPageHolder } from '../interfaces/i-python-page-holder.js';
 import type { IPythonPageScheme } from '../interfaces/i-python-page-scheme.js';
 import type { ITypesFileParts } from '../interfaces/i-types-file-parts.js';
 import type { IPythonTypeScope } from '../interfaces/i-python-type-scope.js';
@@ -21,6 +24,17 @@ import type { PaginationSchemeService } from './pagination-scheme.service.js';
 
 /** The module path of `pagination.py`, from the package root. */
 const paginationModulePath: readonly string[] = ['pagination'];
+
+/**
+ * Whether two member paths name the same field.
+ *
+ * @param left - one path.
+ * @param right - the other.
+ * @returns whether they are equal.
+ */
+function isSamePath(left: readonly string[], right: readonly string[]): boolean {
+  return left.length === right.length && left.every((member, index) => right[index] === member);
+}
 
 /**
  * Writes `pagination.py`: a `Sync<Name>` and `Async<Name>` page class for each configured scheme,
@@ -71,7 +85,7 @@ export class PaginationFileService {
       return null;
     }
     const schemes = model.paginationSchemes.map((scheme) =>
-      this.paginationSchemeService.resolveScheme(scheme, model.casing),
+      this.paginationSchemeService.resolveScheme(scheme, model),
     );
     const typeVar: IPythonCodeBlock = {
       lines: ['_T = TypeVar("_T")'],
@@ -80,7 +94,11 @@ export class PaginationFileService {
     const { content } = this.parts.typesModuleService.assembleModule({
       modulePath: paginationModulePath,
       exportedName: 'pagination',
-      publicNames: schemes.flatMap(({ className }) => [`Sync${className}`, `Async${className}`]),
+      publicNames: schemes.flatMap(({ className, holders }) => [
+        ...holders.map((holder) => holder.className),
+        `Sync${className}`,
+        `Async${className}`,
+      ]),
       blocks: [
         ...(schemes.some(hasPageBuild) ? [pageModelTypeVar] : []),
         typeVar,
@@ -94,7 +112,10 @@ export class PaginationFileService {
     };
   }
 
-  /** One scheme: the item `Protocol` a `cursor_id` page needs, then the sync and async classes. */
+  /**
+   * One scheme: the item `Protocol` a `cursor_id` page needs, the holder models, then the sync and
+   * async classes.
+   */
   private renderScheme(scheme: IPythonPageScheme, casing: ICasingModel): IPythonCodeBlock[] {
     const protocol =
       scheme.itemCursorField === null
@@ -102,6 +123,7 @@ export class PaginationFileService {
         : [this.renderItemProtocol(scheme, scheme.itemCursorField, casing)];
     return [
       ...protocol,
+      ...this.renderHolders(scheme, [], this.toScope(scheme, casing)),
       this.renderPage(scheme, false, casing),
       this.renderPage(scheme, true, casing),
     ];
@@ -133,30 +155,105 @@ export class PaginationFileService {
     };
   }
 
+  /**
+   * The holder models directly under a path, each after the holders inside it, so a model is declared
+   * before the field that names it (`CP src/cloudflare/pagination.py:189-194@528eb8e8`).
+   */
+  private renderHolders(
+    scheme: IPythonPageScheme,
+    parentPath: readonly string[],
+    scope: IPythonTypeScope,
+  ): IPythonCodeBlock[] {
+    return scheme.holders
+      .filter(({ memberPath }) => isSamePath(memberPath.slice(0, -1), parentPath))
+      .flatMap((holder) => [
+        ...this.renderHolders(scheme, holder.memberPath, scope),
+        this.renderHolder(scheme, holder, scope),
+      ]);
+  }
+
+  /**
+   * One holder model: generic in the item when the items sit in it, its fields optional with a blank
+   * line between them (`CP src/cloudflare/pagination.py:41-48@528eb8e8`).
+   */
+  private renderHolder(
+    scheme: IPythonPageScheme,
+    holder: IPythonPageHolder,
+    scope: IPythonTypeScope,
+  ): IPythonCodeBlock {
+    const members = this.renderMembers(scheme, holder.memberPath, holder.fields, scope);
+    const base = holder.holdsItems ? 'GenericModel, Generic[_T]' : 'BaseModel';
+    return {
+      lines: [
+        `class ${holder.className}(${base}):`,
+        ...members.lines.flatMap((line, index) =>
+          index === 0 ? [`    ${line}`] : ['', `    ${line}`],
+        ),
+      ],
+      imports: [
+        holder.holdsItems ? pythonImports.genericModel : pythonImports.baseModel,
+        ...(holder.holdsItems ? [pythonImports.generic] : []),
+        ...members.imports,
+      ],
+    };
+  }
+
+  /**
+   * The fields of the page or of a holder, unindented: the items `List[_T]` on the page and
+   * `Optional[List[_T]] = None` in a holder (`CP :42`), a holder `Optional[<Holder>] = None`
+   * (`CP :52-53`), and any other field as a model's.
+   */
+  private renderMembers(
+    scheme: IPythonPageScheme,
+    parentPath: readonly string[],
+    fields: readonly IPythonField[],
+    scope: IPythonTypeScope,
+  ): IPythonCodeBlock {
+    const isInHolder = parentPath.length > 0;
+    const rendered = fields.map((field): IPythonCodeBlock => {
+      const name = this.parts.pythonNamingService.toMemberName(field.wireName);
+      const memberPath = [...parentPath, name];
+      const holder = scheme.holders.find((candidate) => isSamePath(candidate.memberPath, memberPath));
+      if (isSamePath(memberPath, scheme.items.memberPath)) {
+        return isInHolder
+          ? {
+              lines: [`${name}: Optional[List[_T]] = None`],
+              imports: [pythonImports.list, pythonImports.optional],
+            }
+          : { lines: [`${name}: List[_T]`], imports: [pythonImports.list] };
+      }
+      if (holder !== undefined) {
+        const type = holder.holdsItems ? `${holder.className}[_T]` : holder.className;
+        return { lines: [`${name}: Optional[${type}] = None`], imports: [pythonImports.optional] };
+      }
+      const { text, imports } = this.parts.pythonClassService.renderField(field, scope);
+      return { lines: [text], imports };
+    });
+    return {
+      lines: rendered.flatMap(({ lines }) => lines),
+      imports: rendered.flatMap(({ imports }) => imports),
+    };
+  }
+
   /** One page class, sync or async. */
   private renderPage(
     scheme: IPythonPageScheme,
     isAsync: boolean,
     casing: ICasingModel,
   ): IPythonCodeBlock {
-    const scope = this.toScope(scheme, casing);
-    const fields = scheme.fields.map((field) =>
-      this.parts.pythonClassService.renderField(field, scope),
-    );
+    const members = this.renderMembers(scheme, [], scheme.fields, this.toScope(scheme, casing));
     const { itemsName } = scheme;
     const base = isAsync ? 'BaseAsyncPage' : 'BaseSyncPage';
     const nextPageInfo = scheme.kindWriter.renderNextPageInfo(scheme);
     const build = hasPageBuild(scheme) ? renderPageBuild(scheme) : { lines: [], imports: [] };
-    const fieldLines = fields.map(({ text }) => `    ${text}`);
-    fieldLines.splice(scheme.itemsPosition, 0, `    ${itemsName}: List[_T]`);
     return {
       lines: [
         `class ${isAsync ? 'Async' : 'Sync'}${scheme.className}(${base}[_T], BasePage[_T], Generic[_T]):`,
-        ...fieldLines,
+        ...members.lines.map((line) => `    ${line}`),
         '',
         '    @override',
         '    def _get_page_items(self) -> List[_T]:',
-        `        ${itemsName} = self.${itemsName}`,
+        ...indentPythonLines(indentPythonLines(toPageFieldRead(itemsName, scheme.items))),
         `        if not ${itemsName}:`,
         '            return []',
         `        return ${itemsName}`,
@@ -172,7 +269,7 @@ export class PaginationFileService {
         pythonImports.override,
         pythonImports.basePage,
         isAsync ? pythonImports.baseAsyncPage : pythonImports.baseSyncPage,
-        ...fields.flatMap(({ imports }) => imports),
+        ...members.imports,
         ...nextPageInfo.imports,
         ...build.imports,
       ],
@@ -184,14 +281,13 @@ export class PaginationFileService {
     if (hasNextPage === null) {
       return [];
     }
-    const name = this.parts.pythonNamingService.toMemberName(hasNextPage.wireName);
-    const isRequired = hasNextPage.isRequired && !hasNextPage.type.isNullable;
+    const name = toPageFieldVariable(hasNextPage);
     return [
       '',
       '    @override',
       '    def has_next_page(self) -> bool:',
-      `        ${name} = self.${name}`,
-      ...(isRequired
+      ...indentPythonLines(indentPythonLines(toPageFieldRead(name, hasNextPage))),
+      ...(hasNextPage.isAlwaysPresent
         ? [`        return ${name} and super().has_next_page()`]
         : [
             `        if ${name} is not None and ${name} is False:`,

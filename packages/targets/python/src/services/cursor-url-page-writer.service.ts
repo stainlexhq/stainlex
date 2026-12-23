@@ -4,12 +4,12 @@ import { pythonImports } from '../constants/python-imports.constant.js';
 import {
   noNextPageInfoMethod,
   toNextPageInfoMethod,
+  toPageFieldRead,
 } from '../constants/python-page-method.constant.js';
 import type { IPageKindPurposes } from '../interfaces/i-page-kind-purposes.js';
 import type { IPythonCodeBlock } from '../interfaces/i-python-code-block.js';
 import type { IPythonPageKindWriter } from '../interfaces/i-python-page-kind-writer.js';
 import type { IPythonPageScheme } from '../interfaces/i-python-page-scheme.js';
-import type { PythonNamingService } from './python-naming.service.js';
 
 /**
  * Writes a `cursor_url` page: a field holds the next page's full URL, requested as given
@@ -34,11 +34,6 @@ export class CursorUrlPageWriter implements IPythonPageKindWriter {
   };
 
   /**
-   * @param pythonNamingService - names the URL field's member.
-   */
-  constructor(private readonly pythonNamingService: PythonNamingService) {}
-
-  /**
    * Writes `next_page_info`: `None` when the URL is `None`, else a `PageInfo` with that URL
    * (`SP src/spotted/pagination.py:26-32@b51a3cc6`).
    *
@@ -50,10 +45,9 @@ export class CursorUrlPageWriter implements IPythonPageKindWriter {
     if (cursorUrlField === null) {
       return noNextPageInfoMethod;
     }
-    const urlName = this.pythonNamingService.toMemberName(cursorUrlField.wireName);
     return toNextPageInfoMethod(
       [
-        `url = self.${urlName}`,
+        ...toPageFieldRead('url', cursorUrlField),
         'if url is None:',
         '    return None',
         '',

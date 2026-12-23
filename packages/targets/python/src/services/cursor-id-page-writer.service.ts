@@ -6,6 +6,7 @@ import {
   noNextPageInfoMethod,
   toItemProtocolName,
   toNextPageInfoMethod,
+  toPageFieldRead,
   toPageInfoCall,
 } from '../constants/python-page-method.constant.js';
 import type { IPageKindPurposes } from '../interfaces/i-page-kind-purposes.js';
@@ -47,15 +48,18 @@ export class CursorIdPageWriter implements IPythonPageKindWriter {
       return noNextPageInfoMethod;
     }
     const protocol = toItemProtocolName(scheme);
-    const toPage = (cursor: IPythonPageCursor, index: string): string[] => [
-      `item = cast(Any, ${itemsName}[${index}])`,
-      `if not isinstance(item, ${protocol}) or item.${cursor.memberName} is None:`,
-      '    return None',
-      '',
-      `return ${toPageInfoCall(scheme, cursor.paramName, `item.${cursor.memberName}`)}`,
-    ];
+    const toPage = (cursor: IPythonPageCursor, index: string): string[] => {
+      const value = `item.${cursor.memberPath.join('.')}`;
+      return [
+        `item = cast(Any, ${itemsName}[${index}])`,
+        `if not isinstance(item, ${protocol}) or ${value} is None:`,
+        '    return None',
+        '',
+        `return ${toPageInfoCall(scheme, cursor.paramName, value)}`,
+      ];
+    };
     const empty = [
-      `${itemsName} = self.${itemsName}`,
+      ...toPageFieldRead(itemsName, scheme.items),
       `if not ${itemsName}:`,
       '    return None',
       '',

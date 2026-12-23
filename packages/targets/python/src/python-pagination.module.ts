@@ -21,9 +21,9 @@ export function createPaginationSchemeService(
   const pageKindWriters: readonly IPythonPageKindWriter[] = [
     new CursorPageWriter(),
     new CursorIdPageWriter(),
-    new CursorUrlPageWriter(pythonNamingService),
-    new PageNumberPageWriter(pythonNamingService),
-    new OffsetPageWriter(pythonNamingService),
+    new CursorUrlPageWriter(),
+    new PageNumberPageWriter(),
+    new OffsetPageWriter(),
     new FakePageWriter(),
   ];
   return new PaginationSchemeService(

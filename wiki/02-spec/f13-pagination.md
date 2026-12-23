@@ -370,3 +370,16 @@ before `_T` (GP `a64efa11`, `src/gcore/pagination.py:400-406`; TP `2ea32535`, `s
 (**UNCONFIRMED**, U-23: TP has none); both helpers are in the Python runtime's `_utils`. A header field of any other
 type stays refused (`paginationField`). The generated top-level-array page equals GP's lines. `f13-fake-page` and
 `f13-cursor-header` are run for Python, their `notWritten` exceptions removed.
+
+**Update 2026-12-23 (M18 task 1387, Python).** A response field nested in another (the items, a cursor, a total or any
+page field) is written as Cloudflare's and gcore's pages write it ([reference SDKs v4](../03-stainless-reference/reference-sdks-v4.md)
+§2.1): each holder is its own model named `<Page><Holder>` (`class CursorPaginationResultInfo(BaseModel)`; the holder
+of the items is `class V4PagePaginationResult(GenericModel, Generic[_T])`), every field of a holder
+`Optional[...] = None`, the page field `Optional[<Holder>] = None`, an inner holder declared before the one that holds
+it, and each holder listed in `__all__` before its page classes; the field is read through an `is not None` check at
+each level (CP `528eb8e8`, `src/cloudflare/pagination.py:9-36,41-69,135-163,189-218`; GP `a64efa11`,
+`src/gcore/pagination.py:497-531`, whose nested total ends the list when missing). The generated pages equal those
+lines. A nested request field and a nested header field stay refused (`paginationField`). A holder model named like a
+declared model is `Model/GeneratedNameClash` (Error) beside a `paginationHolderName` refusal (**UNCONFIRMED** trigger:
+the holder lives in `pagination.py`, so no pinned SDK shows the clash). `f13-nested-cursor` is run for Python, its
+`notWritten` exception removed.

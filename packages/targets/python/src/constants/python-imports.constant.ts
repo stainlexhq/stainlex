@@ -78,6 +78,7 @@ export const pythonImports = {
   date: toLibraryImport('datetime', 'date'),
   datetimeModule: toWholeModuleImport('datetime'),
   baseModel: toRuntimeImport('_models', 'BaseModel'),
+  genericModel: toRuntimeImport('_models', 'GenericModel'),
   setPydanticConfig: toRuntimeImport('_models', 'set_pydantic_config'),
   propertyInfo: toRuntimeImport('_utils', 'PropertyInfo'),
   sequenceNotStr: toRuntimeImport('_types', 'SequenceNotStr'),

@@ -4,14 +4,13 @@ import { pythonImports } from '../constants/python-imports.constant.js';
 import {
   noNextPageInfoMethod,
   toNextPageInfoMethod,
+  toPageFieldRead,
   toPageInfoCall,
 } from '../constants/python-page-method.constant.js';
 import type { IPageKindPurposes } from '../interfaces/i-page-kind-purposes.js';
 import type { IPythonCodeBlock } from '../interfaces/i-python-code-block.js';
-import type { IPythonField } from '../interfaces/i-python-field.js';
 import type { IPythonPageKindWriter } from '../interfaces/i-python-page-kind-writer.js';
 import type { IPythonPageScheme } from '../interfaces/i-python-page-scheme.js';
-import type { PythonNamingService } from './python-naming.service.js';
 
 /**
  * Writes a `page_number` page: the page after the current one, requested with the page parameter.
@@ -42,11 +41,6 @@ export class PageNumberPageWriter implements IPythonPageKindWriter {
   };
 
   /**
-   * @param pythonNamingService - names the current page and total page count fields' members.
-   */
-  constructor(private readonly pythonNamingService: PythonNamingService) {}
-
-  /**
    * Writes `next_page_info` in the form the scheme's fields select.
    *
    * @param scheme - the scheme: its page parameter, which the config requires of this kind, and its
@@ -65,7 +59,7 @@ export class PageNumberPageWriter implements IPythonPageKindWriter {
             `${pageName} = cast("int | None", self._options.params.get(${JSON.stringify(pageParamName)})) or 1`,
           ]
         : [
-            `${pageName} = self.${this.toMember(currentPageField)}`,
+            ...toPageFieldRead(pageName, currentPageField),
             `if ${pageName} is None:`,
             `    ${pageName} = 1`,
           ];
@@ -73,7 +67,7 @@ export class PageNumberPageWriter implements IPythonPageKindWriter {
       totalPageCountField === null
         ? []
         : [
-            `total_pages = self.${this.toMember(totalPageCountField)}`,
+            ...toPageFieldRead('total_pages', totalPageCountField),
             `if total_pages is not None and ${pageName} >= total_pages:`,
             '    return None',
             '',
@@ -82,10 +76,5 @@ export class PageNumberPageWriter implements IPythonPageKindWriter {
       [...read, '', ...stop, `return ${toPageInfoCall(scheme, pageParamName, `${pageName} + 1`)}`],
       currentPageField === null ? [pythonImports.cast] : [],
     );
-  }
-
-  /** A field's Python member name. */
-  private toMember(field: IPythonField): string {
-    return this.pythonNamingService.toMemberName(field.wireName);
   }
 }

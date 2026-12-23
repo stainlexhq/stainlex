@@ -176,6 +176,12 @@ export const pythonClientRefusalRows = {
     'a pagination field of this kind is not supported',
     ShapeEvidence.unsurveyed,
   ),
+  // Beside the `Model/GeneratedNameClash` Error, which names the clash (task 1387).
+  paginationHolderName: toPythonRefusalRow(
+    'a holder model named like a declared model',
+    'a pagination field holder named like a declared model is not supported',
+    ShapeEvidence.notApplicable,
+  ),
   paginationCursor: toPythonRefusalRow(
     'a cursor without its param or field',
     'a cursor needs both its request parameter and its response field',

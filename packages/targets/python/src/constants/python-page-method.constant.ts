@@ -2,6 +2,7 @@ import { ParameterLocation } from '@stainlex/sdk-model';
 
 import type { IPythonCodeBlock } from '../interfaces/i-python-code-block.js';
 import type { IPythonImport } from '../interfaces/i-python-import.js';
+import type { IPythonPageField } from '../interfaces/i-python-page-field.js';
 import type { IPythonPageScheme } from '../interfaces/i-python-page-scheme.js';
 import { pythonImports } from './python-imports.constant.js';
 
@@ -13,6 +14,41 @@ import { pythonImports } from './python-imports.constant.js';
  */
 export function indentPythonLines(lines: readonly string[]): string[] {
   return lines.map((line) => (line === '' ? '' : `    ${line}`));
+}
+
+/**
+ * Reads a page field into a local variable: `<variable> = self.<field>` for a field of the page; for
+ * a field nested in a holder, `None` unless every level is present, each checked with
+ * `is not None` (`CP src/cloudflare/pagination.py:56-60,156-159,210-214@528eb8e8`;
+ * `GP src/gcore/pagination.py:521-524@a64efa11`).
+ *
+ * @param variable - the local variable's name.
+ * @param field - the field, by its member path.
+ * @returns the lines, unindented.
+ */
+export function toPageFieldRead(variable: string, { memberPath }: IPythonPageField): string[] {
+  const toAccess = (depth: number): string => `self.${memberPath.slice(0, depth).join('.')}`;
+  if (memberPath.length === 1) {
+    return [`${variable} = ${toAccess(1)}`];
+  }
+  return [
+    `${variable} = None`,
+    ...memberPath.map(
+      (_member, index) => `${'    '.repeat(index)}if ${toAccess(index + 1)} is not None:`,
+    ),
+    `${'    '.repeat(memberPath.length)}${variable} = ${toAccess(memberPath.length)}`,
+  ];
+}
+
+/**
+ * The name a page field is read into: its own last member name, as the pages name it
+ * (`cursor = self.result_info.cursor`, `CP :159`).
+ *
+ * @param field - the field.
+ * @returns the name.
+ */
+export function toPageFieldVariable({ memberPath }: IPythonPageField): string {
+  return memberPath[memberPath.length - 1] ?? '';
 }
 
 /**

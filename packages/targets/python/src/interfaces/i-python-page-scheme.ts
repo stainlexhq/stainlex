@@ -2,7 +2,9 @@ import type { ParameterLocation, PaginationKind } from '@stainlex/sdk-model';
 
 import type { IPythonField } from './i-python-field.js';
 import type { IPythonPageCursor } from './i-python-page-cursor.js';
+import type { IPythonPageField } from './i-python-page-field.js';
 import type { IPythonPageHeaderField } from './i-python-page-header-field.js';
+import type { IPythonPageHolder } from './i-python-page-holder.js';
 import type { IPythonPageKindWriter } from './i-python-page-kind-writer.js';
 
 /**
@@ -16,32 +18,37 @@ export interface IPythonPageScheme {
   kind: PaginationKind;
   /** The writer of the kind's page, which writes its `next_page_info`. */
   kindWriter: IPythonPageKindWriter;
-  /** The Python name of the field holding the items. */
+  /** The Python name of the field holding the items: the last of {@link items}' member path. */
   itemsName: string;
+  /** The field holding the items, on the page or in a holder. */
+  items: IPythonPageField;
   /**
-   * How many of {@link fields} the items field follows, so the class keeps the config order (observed
-   * in H alone: A's and L's configs are not pinned).
+   * The page's own fields in config order (observed in H alone: A's and L's configs are not pinned),
+   * the items and the holders among them.
    */
-  itemsPosition: number;
-  /** The page's other fields, in config order. */
   fields: readonly IPythonField[];
+  /**
+   * The fields holding other page fields, each written as a model, in config order: a holder
+   * before the holders inside it.
+   */
+  holders: readonly IPythonPageHolder[];
   /** The `has_next_page` field, or `null` when the scheme has none. */
-  hasNextPage: IPythonField | null;
+  hasNextPage: IPythonPageField | null;
   /**
    * The request parameter a `page_number` page sends its page as, or an `offset` page its offset,
    * spelled as on the wire, or `null` for another kind.
    */
   pageParamName: string | null;
   /** The current page field a `page_number` page reads, or `null` when it has none. */
-  currentPageField: IPythonField | null;
+  currentPageField: IPythonPageField | null;
   /** The total page count field a `page_number` page stops at, or `null` when it has none. */
-  totalPageCountField: IPythonField | null;
+  totalPageCountField: IPythonPageField | null;
   /** The total count field an `offset` page stops at, or `null` when it has none (task 1326). */
-  offsetTotalCountField: IPythonField | null;
+  offsetTotalCountField: IPythonPageField | null;
   /** The field an `offset` page reads its start offset from, or `null` when it reads the request's. */
-  offsetStartField: IPythonField | null;
+  offsetStartField: IPythonPageField | null;
   /** The field a `cursor_url` page reads the next page's URL from, or `null` for another kind. */
-  cursorUrlField: IPythonField | null;
+  cursorUrlField: IPythonPageField | null;
   /** Whether the response is the item array itself (`is_top_level_array`), which `build` wraps. */
   itemsFromWholeBody: boolean;
   /** The fields read from a response header, in config order; the page's `build` sets them. */

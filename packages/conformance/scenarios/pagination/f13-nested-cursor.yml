@@ -19,10 +19,6 @@ expect:
   outcomes: [{ result: [{ id: zn_1 }, { id: zn_2 }] }]
 divergences: []
 targetExceptions:
-  - target: python
-    kind: notWritten
-    owner: 'F22 (M18 task 1387)'
-    reason: 'pagination scheme nested_cursor_page: response field cursor is nested in another field (seen in CP src/cloudflare/pagination.py:135-163)'
   - target: go
     kind: notWritten
     buildVariant: v2

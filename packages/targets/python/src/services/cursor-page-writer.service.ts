@@ -4,6 +4,8 @@ import {
   indentPythonLines,
   noNextPageInfoMethod,
   toNextPageInfoMethod,
+  toPageFieldRead,
+  toPageFieldVariable,
   toPageInfoCall,
 } from '../constants/python-page-method.constant.js';
 import type { IPageKindPurposes } from '../interfaces/i-page-kind-purposes.js';
@@ -19,7 +21,8 @@ import type { IPythonPageScheme } from '../interfaces/i-python-page-scheme.js';
  *
  * @remarks
  * `next_page_info` returns `PageInfo(params={<param>: <cursor>})`, `None` for an empty cursor
- * (`A pagination.py:108-113@40155da`); with a previous cursor, it is read first when the request
+ * (`A pagination.py:108-113@40155da`), a cursor nested in a holder read through a `None` check at
+ * each level (`CP src/cloudflare/pagination.py:154-163,208-218@528eb8e8`); with a previous cursor, it is read first when the request
  * sent the previous parameter (`A pagination.py:35-47@40155da`).
  */
 export class CursorPageWriter implements IPythonPageKindWriter {
@@ -45,13 +48,16 @@ export class CursorPageWriter implements IPythonPageKindWriter {
     if (next === null) {
       return noNextPageInfoMethod;
     }
-    const toPage = (cursor: IPythonPageCursor): string[] => [
-      `${cursor.memberName} = self.${cursor.memberName}`,
-      `if not ${cursor.memberName}:`,
-      '    return None',
-      '',
-      `return ${toPageInfoCall(scheme, cursor.paramName, cursor.memberName)}`,
-    ];
+    const toPage = (cursor: IPythonPageCursor): string[] => {
+      const value = toPageFieldVariable(cursor);
+      return [
+        ...toPageFieldRead(value, cursor),
+        `if not ${value}:`,
+        '    return None',
+        '',
+        `return ${toPageInfoCall(scheme, cursor.paramName, value)}`,
+      ];
+    };
     if (previous === null) {
       return toNextPageInfoMethod(toPage(next), []);
     }

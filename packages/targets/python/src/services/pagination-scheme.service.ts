@@ -7,6 +7,8 @@ import {
   ParameterLocation,
 } from '@stainlex/sdk-model';
 import {
+  DiagnosticSeverity,
+  type ITargetWarning,
   type IUnwritableShape,
   type IUnwritableShapeRow,
   UnwritableSdkModelException,
@@ -14,13 +16,19 @@ import {
 
 import { pythonClientRefusalRows as rows } from '../constants/python-client-refusal-rows.constant.js';
 import { findHeaderCoercion } from '../constants/python-page-build.constant.js';
+import {
+  findPagePropertyProblem,
+  listChildFields,
+  toPageClassField,
+} from '../constants/python-page-field.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import { toNotYetWrittenShape } from '../constants/unwritable-shape-rules.constant.js';
 import type { IPageCursorPurposes } from '../interfaces/i-page-cursor-purposes.js';
 import type { IPythonPageKindWriter } from '../interfaces/i-python-page-kind-writer.js';
-import type { IPythonField } from '../interfaces/i-python-field.js';
 import type { IPythonPageCursor } from '../interfaces/i-python-page-cursor.js';
+import type { IPythonPageField } from '../interfaces/i-python-page-field.js';
 import type { IPythonPageHeaderField } from '../interfaces/i-python-page-header-field.js';
+import type { IPythonPageHolder } from '../interfaces/i-python-page-holder.js';
 import type { IPythonPageScheme } from '../interfaces/i-python-page-scheme.js';
 import type { IShapeSubject } from '../interfaces/i-shape-subject.js';
 import type { PythonNamingService } from './python-naming.service.js';
@@ -85,11 +93,13 @@ export class PaginationSchemeService {
    * Reads one scheme.
    *
    * @param scheme - the SDK model's scheme.
-   * @param casing - the SDK model's casing, which names the page class.
+   * @param model - the SDK model: its casing, which names the page class, and its declared models,
+   *   whose names no holder model may take.
    * @returns the scheme as a page is written from it.
-   * @throws UnwritableSdkModelException for a scheme no observed page covers.
+   * @throws UnwritableSdkModelException for a scheme no observed page covers, or with a holder model
+   *   named like a declared model.
    */
-  resolveScheme(scheme: IPaginationSchemeModel, casing: ICasingModel): IPythonPageScheme {
+  resolveScheme(scheme: IPaginationSchemeModel, model: ISdkModel): IPythonPageScheme {
     const kindWriter = this.requireKindWriter(scheme);
     const { purposes } = kindWriter;
     const items = this.findProperty(scheme.responseProperties, 'items');
@@ -102,32 +112,60 @@ export class PaginationSchemeService {
       throw this.toRefusal(scheme, rows.paginationPreviousCursorInBody);
     }
     this.assertRequestReadInQuery(scheme);
-    const hasNextPage = this.findProperty(scheme.responseProperties, 'has_next_page');
+    const className = this.pythonNamingService.toTypeName(scheme.name, model.casing);
+    const holders = this.listHolders(scheme, className, items, model.casing);
+    this.assertHolderNamesFree(scheme, model, holders);
     const itemCursor = this.findProperty(scheme.responseProperties, 'cursor_item_id');
-    const pageFields = scheme.responseProperties.filter(({ isItemField }) => !isItemField);
     return {
-      className: this.pythonNamingService.toTypeName(scheme.name, casing),
+      className,
       kind: scheme.kind,
       kindWriter,
       itemsName: this.pythonNamingService.toMemberName(items.wireName),
-      itemsPosition: pageFields.indexOf(items),
-      fields: pageFields
-        .filter(({ paginationPurpose }) => paginationPurpose !== 'items')
-        .map((property) => this.toField(property)),
-      hasNextPage: hasNextPage === undefined ? null : this.toField(hasNextPage),
+      items: this.toPageField(items),
+      fields: listChildFields(scheme, []).map((property) => toPageClassField(property)),
+      holders,
+      hasNextPage: this.findPageField(scheme, 'has_next_page'),
       pageParamName: this.findPageParamName(scheme),
-      currentPageField: this.findField(scheme, 'current_page_number_field'),
-      totalPageCountField: this.findField(scheme, 'total_page_count_field'),
-      offsetTotalCountField: this.findField(scheme, 'offset_total_count_field'),
-      offsetStartField: this.findField(scheme, 'offset_count_start_field'),
-      cursorUrlField: this.findField(scheme, 'cursor_url_field'),
+      currentPageField: this.findPageField(scheme, 'current_page_number_field'),
+      totalPageCountField: this.findPageField(scheme, 'total_page_count_field'),
+      offsetTotalCountField: this.findPageField(scheme, 'offset_total_count_field'),
+      offsetStartField: this.findPageField(scheme, 'offset_count_start_field'),
+      cursorUrlField: this.findPageField(scheme, 'cursor_url_field'),
       itemsFromWholeBody: items.isTopLevelArray,
       headerFields: this.listHeaderFields(scheme),
       next,
       previous,
-      itemCursorField: itemCursor === undefined ? null : this.toField(itemCursor),
+      itemCursorField: itemCursor === undefined ? null : toPageClassField(itemCursor),
       paramLocation: scheme.paramLocation,
     };
+  }
+
+  /**
+   * The response fields that hold other page fields, each as its model, named `<Page><Holder>`
+   * (`CP src/cloudflare/pagination.py:41-50,189-194@528eb8e8`; `GP src/gcore/pagination.py:497@a64efa11`),
+   * in config order: the SDK model lists each nested field after its parent. A holder's fields are
+   * each optional, as every one CP and GP write is.
+   */
+  private listHolders(
+    scheme: IPaginationSchemeModel,
+    className: string,
+    items: IPaginationPropertyModel,
+    casing: ICasingModel,
+  ): IPythonPageHolder[] {
+    return scheme.responseProperties.flatMap((property) => {
+      const children = property.isItemField ? [] : listChildFields(scheme, property.path);
+      if (children.length === 0) {
+        return [];
+      }
+      return [
+        {
+          className: `${className}${this.pythonNamingService.toTypeName(property.wireName, casing)}`,
+          memberPath: this.toMemberPath(property),
+          holdsItems: property.path.every((wireName, index) => items.path[index] === wireName),
+          fields: children.map((child) => ({ ...toPageClassField(child), isRequired: false })),
+        },
+      ];
+    });
   }
 
   /**
@@ -160,7 +198,10 @@ export class PaginationSchemeService {
     return kindWriter;
   }
 
-  /** Refuses a property nested, read from a header as no page does, or of another purpose. */
+  /**
+   * Refuses a property no page reads: a request field nested in another, a response field read from
+   * a header as no page does or into a holder, or a field of another purpose.
+   */
   private assertProperties(
     scheme: IPaginationSchemeModel,
     properties: readonly IPaginationPropertyModel[],
@@ -169,30 +210,11 @@ export class PaginationSchemeService {
   ): void {
     for (const property of properties) {
       const subject = `${side} field ${property.wireName}`;
-      const problem = this.findPropertyProblem(property, allowedPurposes);
+      const problem = findPagePropertyProblem(property, allowedPurposes, side === 'request');
       if (problem !== null) {
         throw this.toRefusal(scheme, rows.paginationField, `${subject} ${problem}`);
       }
     }
-  }
-
-  /** Why no observed page has a property, or `null` when one does. */
-  private findPropertyProblem(
-    property: IPaginationPropertyModel,
-    allowedPurposes: readonly string[],
-  ): string | null {
-    if (property.fromHeader !== null && findHeaderCoercion(property.type) === undefined) {
-      return 'is read from a header as a type no page coerces';
-    }
-    if (!property.isItemField && property.path.length > 1) {
-      return 'is nested in another field';
-    }
-    if (property.paginationPurpose === null) {
-      return null;
-    }
-    return allowedPurposes.includes(property.paginationPurpose)
-      ? null
-      : `has the purpose ${property.paginationPurpose}`;
   }
 
   /**
@@ -222,10 +244,7 @@ export class PaginationSchemeService {
       }
       return null;
     }
-    return {
-      paramName: param.wireName,
-      memberName: this.pythonNamingService.toMemberName(field.wireName),
-    };
+    return { paramName: param.wireName, ...this.toPageField(field) };
   }
 
   /**
@@ -275,9 +294,28 @@ export class PaginationSchemeService {
   }
 
   /** The response field with a purpose as a page field, or `null` when the scheme has none. */
-  private findField(scheme: IPaginationSchemeModel, purpose: string): IPythonField | null {
+  private findPageField(scheme: IPaginationSchemeModel, purpose: string): IPythonPageField | null {
     const property = this.findProperty(scheme.responseProperties, purpose);
-    return property === undefined ? null : this.toField(property);
+    return property === undefined ? null : this.toPageField(property);
+  }
+
+  /**
+   * A field as `next_page_info` reads it: its member path from the page, or its own member alone for
+   * an item's field; always present only when required, not nullable and on the page itself.
+   */
+  private toPageField(property: IPaginationPropertyModel): IPythonPageField {
+    const memberPath = property.isItemField
+      ? [this.pythonNamingService.toMemberName(property.wireName)]
+      : this.toMemberPath(property);
+    return {
+      memberPath,
+      isAlwaysPresent: memberPath.length === 1 && property.isRequired && !property.type.isNullable,
+    };
+  }
+
+  /** The Python member names along a property's path. */
+  private toMemberPath({ path }: IPaginationPropertyModel): string[] {
+    return path.map((wireName) => this.pythonNamingService.toMemberName(wireName));
   }
 
   /** The property with a purpose, or `undefined`. */
@@ -289,18 +327,43 @@ export class PaginationSchemeService {
   }
 
   /**
-   * One response property as a field of the page, written as a model field is, with no docstring:
-   * a page's fields have none (`A pagination.py:13-17@40155da`).
+   * Lists the `Model/GeneratedNameClash` Errors (F7) of the holder models named like a declared
+   * model, each beside its scheme's `paginationHolderName` refusal, at the scheme's config key.
+   *
+   * @param model - the SDK model.
+   * @returns the Errors, in config order.
    */
-  private toField(property: IPaginationPropertyModel): IPythonField {
-    return {
-      name: property.wireName,
-      wireName: property.wireName,
-      type: property.type,
-      isRequired: property.isRequired,
-      location: null,
-      description: null,
-    };
+  listHolderNameClashErrors(model: ISdkModel): ITargetWarning[] {
+    return model.paginationSchemes.flatMap((scheme, index) => {
+      const refusal = this.findRefusal(scheme, model);
+      return refusal?.row === rows.paginationHolderName
+        ? [
+            {
+              code: 'Model/GeneratedNameClash',
+              severity: DiagnosticSeverity.error,
+              specPointer: null,
+              configKeyPath: `pagination[${String(index)}]`,
+              description: `pagination scheme ${scheme.name}: ${refusal.reason}, so the scheme is not written`,
+            },
+          ]
+        : [];
+    });
+  }
+
+  /** Refuses a holder model named like a declared model (`Model/GeneratedNameClash`). */
+  private assertHolderNamesFree(
+    scheme: IPaginationSchemeModel,
+    { models }: ISdkModel,
+    holders: readonly IPythonPageHolder[],
+  ): void {
+    const clash = holders.find(({ className }) => models.some(({ name }) => name === className));
+    if (clash !== undefined) {
+      throw this.toRefusal(
+        scheme,
+        rows.paginationHolderName,
+        `the holder model ${clash.className} has the name of a declared model`,
+      );
+    }
   }
 
   /**
@@ -313,22 +376,34 @@ export class PaginationSchemeService {
    */
   findSchemeShapes(model: ISdkModel): IUnwritableShape[] {
     return model.paginationSchemes.flatMap((scheme, index) => {
-      try {
-        this.resolveScheme(scheme, model.casing);
+      const refusal = this.findRefusal(scheme, model);
+      if (refusal?.row === undefined) {
         return [];
-      } catch (error) {
-        if (error instanceof UnwritableSdkModelException && error.row !== undefined) {
-          const subject: IShapeSubject = {
-            description: `pagination scheme ${scheme.name}`,
-            specPointer: null,
-            configKeyPath: `pagination[${index}]`,
-            name: scheme.name,
-          };
-          return [toNotYetWrittenShape(subject, { row: error.row, reason: error.reason })];
-        }
-        throw error;
       }
+      const subject: IShapeSubject = {
+        description: `pagination scheme ${scheme.name}`,
+        specPointer: null,
+        configKeyPath: `pagination[${index}]`,
+        name: scheme.name,
+      };
+      return [toNotYetWrittenShape(subject, { row: refusal.row, reason: refusal.reason })];
     });
+  }
+
+  /** The refusal `resolveScheme` throws for a scheme, or `null` when it is written. */
+  private findRefusal(
+    scheme: IPaginationSchemeModel,
+    model: ISdkModel,
+  ): UnwritableSdkModelException | null {
+    try {
+      this.resolveScheme(scheme, model);
+      return null;
+    } catch (error) {
+      if (error instanceof UnwritableSdkModelException) {
+        return error;
+      }
+      throw error;
+    }
   }
 
   /**
