@@ -1,12 +1,4 @@
-import {
-  type IMethodModel,
-  type IModelDefinition,
-  type IResourceModel,
-  type ISdkModel,
-  listNamedModels,
-  listPartTypes,
-  type TypeReference,
-} from '@stainlex/sdk-model';
+import type { IMethodModel, IResourceModel, ISdkModel } from '@stainlex/sdk-model';
 
 import { ShapeMemberKind } from '../enums/shape-member-kind.enum.js';
 import type { IMemberSkips } from '../interfaces/i-member-skips.js';
@@ -28,7 +20,7 @@ import type { ShapeMemberService } from './shape-member.service.js';
  */
 export class SkippedMemberCascadeService {
   /**
-   * @param shapeMemberService - names each method as the user knows it.
+   * @param shapeMemberService - lists each model and method with the models its types name.
    */
   constructor(private readonly shapeMemberService: ShapeMemberService) {}
 
@@ -42,24 +34,8 @@ export class SkippedMemberCascadeService {
     let skippedCount = -1;
     while (skippedCount !== skips.skippedMembers.length) {
       skippedCount = skips.skippedMembers.length;
-      for (const definition of model.models) {
-        this.skipIfUsesSkippedModel(skips, {
-          member: {
-            kind: ShapeMemberKind.model,
-            name: definition.name,
-            configKeyPath: definition.configKeyPath,
-            specPointer: definition.specPointer,
-          },
-          excludedTargets: definition.excludedTargets,
-          usedModelNames: this.listDefinitionModelNames(definition),
-        });
-      }
-      for (const namedMethod of this.shapeMemberService.listNamedMethods(model)) {
-        this.skipIfUsesSkippedModel(skips, {
-          member: this.shapeMemberService.toMethodMember(namedMethod),
-          excludedTargets: namedMethod.method.excludedTargets,
-          usedModelNames: this.listMethodModelNames(namedMethod.method),
-        });
+      for (const candidate of this.shapeMemberService.listSkipCandidates(model)) {
+        this.skipIfUsesSkippedModel(skips, candidate);
       }
     }
   }
@@ -145,35 +121,5 @@ export class SkippedMemberCascadeService {
       reason: `it uses \`${usedSkippedModel}\`, which is skipped`,
       isPatchable: false,
     });
-  }
-
-  /** The declared models a model's own types name, with its alias target and its params model. */
-  private listDefinitionModelNames(definition: IModelDefinition): string[] {
-    const ownTypes: TypeReference[] = [
-      ...listPartTypes(definition),
-      ...(definition.nonObjectType === null ? [] : [definition.nonObjectType]),
-    ];
-    return [
-      ...ownTypes.flatMap((type) => listNamedModels(type)),
-      ...[definition.aliasOf, definition.paramsModelName].filter((name) => name !== null),
-    ];
-  }
-
-  /** The declared models a method's request, response, page item and stream event name. */
-  private listMethodModelNames(method: IMethodModel): string[] {
-    const types: TypeReference[] = [
-      ...method.parameters.map(({ type }) => type),
-      ...method.paramsComposedModels,
-      ...[
-        method.responseType,
-        method.pagination?.itemType ?? null,
-        method.streaming?.eventType ?? null,
-        method.unconfiguredEventStream?.eventType ?? null,
-      ].filter((type) => type !== null),
-    ];
-    return [
-      ...types.flatMap((type) => listNamedModels(type)),
-      ...(method.bodyModelName === null ? [] : [method.bodyModelName]),
-    ];
   }
 }

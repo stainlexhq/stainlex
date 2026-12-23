@@ -181,7 +181,7 @@ export class TargetBuildService {
           writer,
           shape,
           sources,
-          shapeMemberService.resolveMember(shape, outcome.writtenModel),
+          shapeMemberService.resolveRefusedMember(shape, outcome.writtenModel, writer.target),
         ),
       ),
       ...warnings
@@ -249,7 +249,10 @@ export class TargetBuildService {
       // only free until the next target asks for one.
       for (const selectedTarget of this.selectTargets(inputs)) {
         const isBlocked = inputs.blockedTargets.includes(selectedTarget.writer.target);
-        const targetInputs = this.withTargetModel(selectedTarget.writer.target, inputs);
+        const targetInputs = {
+          ...inputs,
+          model: this.resolveTargetModel(selectedTarget.writer.target, inputs),
+        };
         const writtenTarget = isBlocked
           ? null
           : await this.buildTarget(selectedTarget, targetInputs, collector);
@@ -347,16 +350,18 @@ export class TargetBuildService {
   }
 
   /**
-   * Gives a target the model it writes: under `--skip-unsupported`, its copy that leaves out what
-   * it cannot write yet (task 1313); else the SDK model itself.
+   * Resolves the model a target writes: under `--skip-unsupported`, its copy that leaves out what it
+   * cannot write yet (task 1313); else the SDK model itself. Its writer, artefacts and checks read it,
+   * and so does the integrated tree check under `--integrate`.
    *
    * @param target - the target.
    * @param inputs - the stage's inputs.
-   * @returns the inputs with the target's model, which its writer, artefacts and checks read.
+   * @returns the target's model.
    */
-  private withTargetModel(target: string, inputs: ITargetBuildInputs): ITargetBuildInputs {
-    const targetModel = inputs.targetModels.find((candidate) => candidate.target === target);
-    return targetModel === undefined ? inputs : { ...inputs, model: targetModel.model };
+  resolveTargetModel(target: string, inputs: ITargetBuildInputs): ISdkModel {
+    return (
+      inputs.targetModels.find((candidate) => candidate.target === target)?.model ?? inputs.model
+    );
   }
 
   /**

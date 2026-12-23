@@ -1,9 +1,19 @@
-import type { IResourceModel, ISdkModel } from '@stainlex/sdk-model';
+import {
+  type IMethodModel,
+  type IModelDefinition,
+  type IResourceModel,
+  type ISdkModel,
+  listNamedModels,
+  listPartTypes,
+  type TypeReference,
+} from '@stainlex/sdk-model';
 import type { IUnwritableShape } from '@stainlex/writer-kit';
 
 import { ShapeMemberKind } from '../enums/shape-member-kind.enum.js';
 import type { INamedMethod } from '../interfaces/i-named-method.js';
+import type { IRefusedMember } from '../interfaces/i-refused-member.js';
 import type { IShapeMember } from '../interfaces/i-shape-member.js';
+import type { ISkipCandidate } from '../interfaces/i-skip-candidate.js';
 
 /** `pagination[<n>]`, the config key of one pagination scheme, alone or as a key's prefix. */
 const schemeKeyPattern = /^pagination\[(\d+)\]/;
@@ -48,6 +58,30 @@ export class ShapeMemberService {
   }
 
   /**
+   * Resolves the member a refused shape belongs to, with whether a config `skip` leaves it out
+   * cleanly, which decides the ways forward its finding offers (review I1).
+   *
+   * @param shape - the shape a writer refused.
+   * @param model - the SDK model the writer inspected.
+   * @param target - the writer's target.
+   * @returns the member, or `null` for a shape of the client, the package or a resource as a whole.
+   */
+  resolveRefusedMember(
+    shape: IUnwritableShape,
+    model: ISdkModel,
+    target: string,
+  ): IRefusedMember | null {
+    const member = this.resolveMember(shape, model);
+    if (member === null) {
+      return null;
+    }
+    const isSkippableInConfig =
+      member.kind === ShapeMemberKind.method ||
+      (member.kind === ShapeMemberKind.model && !this.isModelUsed(model, target, member.name));
+    return { ...member, isSkippableInConfig };
+  }
+
+  /**
    * Lists every method of the SDK model, the client's first, then each resource's, depth first, each
    * with the name the user knows it by.
    *
@@ -59,6 +93,51 @@ export class ShapeMemberService {
       ...model.client.methods.map((method) => ({ name: method.name, method })),
       ...model.resources.flatMap((resource) => this.listResourceMethods(resource, [])),
     ];
+  }
+
+  /**
+   * Lists every declared model and every method, each with the targets that already leave it out
+   * and the declared models its types name: what a skipped model cascades to.
+   *
+   * @param model - the SDK model.
+   * @returns the models, then the methods, in model order.
+   */
+  listSkipCandidates(model: ISdkModel): ISkipCandidate[] {
+    return [
+      ...model.models.map((definition) => ({
+        member: {
+          kind: ShapeMemberKind.model,
+          name: definition.name,
+          configKeyPath: definition.configKeyPath,
+          specPointer: definition.specPointer,
+        },
+        excludedTargets: definition.excludedTargets,
+        usedModelNames: this.listDefinitionModelNames(definition),
+      })),
+      ...this.listNamedMethods(model).map((namedMethod) => ({
+        member: this.toMethodMember(namedMethod),
+        excludedTargets: namedMethod.method.excludedTargets,
+        usedModelNames: this.listMethodModelNames(namedMethod.method),
+      })),
+    ];
+  }
+
+  /**
+   * Tells whether another model or a method the target writes names a declared model, so leaving the
+   * model out alone would leave a written type naming a type that does not exist (review I1).
+   *
+   * @param model - the SDK model.
+   * @param target - the target.
+   * @param modelName - the declared model's type name.
+   * @returns whether a written member uses it.
+   */
+  isModelUsed(model: ISdkModel, target: string, modelName: string): boolean {
+    return this.listSkipCandidates(model).some(
+      ({ member, excludedTargets, usedModelNames }) =>
+        !(member.kind === ShapeMemberKind.model && member.name === modelName) &&
+        !excludedTargets.includes(target) &&
+        usedModelNames.includes(modelName),
+    );
   }
 
   /**
@@ -148,5 +227,35 @@ export class ShapeMemberService {
   /** A JSON pointer without the `#` a reference spells it with, so both spellings compare. */
   private toBarePointer(pointer: string | null): string | null {
     return pointer === null ? null : pointer.replace(/^#/, '');
+  }
+
+  /** The declared models a model's own types name, with its alias target and its params model. */
+  private listDefinitionModelNames(definition: IModelDefinition): string[] {
+    const ownTypes: TypeReference[] = [
+      ...listPartTypes(definition),
+      ...(definition.nonObjectType === null ? [] : [definition.nonObjectType]),
+    ];
+    return [
+      ...ownTypes.flatMap((type) => listNamedModels(type)),
+      ...[definition.aliasOf, definition.paramsModelName].filter((name) => name !== null),
+    ];
+  }
+
+  /** The declared models a method's request, response, page item and stream event name. */
+  private listMethodModelNames(method: IMethodModel): string[] {
+    const types: TypeReference[] = [
+      ...method.parameters.map(({ type }) => type),
+      ...method.paramsComposedModels,
+      ...[
+        method.responseType,
+        method.pagination?.itemType ?? null,
+        method.streaming?.eventType ?? null,
+        method.unconfiguredEventStream?.eventType ?? null,
+      ].filter((type) => type !== null),
+    ];
+    return [
+      ...types.flatMap((type) => listNamedModels(type)),
+      ...(method.bodyModelName === null ? [] : [method.bodyModelName]),
+    ];
   }
 }

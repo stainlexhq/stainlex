@@ -3,7 +3,7 @@ import type { ITargetInspection, ITargetWriter, IUnwritableShape } from '@stainl
 
 import { ShapeMemberKind } from '../enums/shape-member-kind.enum.js';
 import type { IMemberSkips } from '../interfaces/i-member-skips.js';
-import type { IShapeMember } from '../interfaces/i-shape-member.js';
+import type { IRefusedMember } from '../interfaces/i-refused-member.js';
 import type { ITargetSkipOutcome } from '../interfaces/i-target-skip-outcome.js';
 import type { ShapeMemberService } from './shape-member.service.js';
 import type { SkippedMemberCascadeService } from './skipped-member-cascade.service.js';
@@ -40,7 +40,8 @@ export class UnsupportedSkipService {
    * @param writer - the target's writer: its target and its inspection, all a skip reads.
    * @param model - the SDK model.
    * @param firstInspection - the writer's inspection of `model`.
-   * @returns the model the writer writes, its last inspection and the members left out.
+   * @returns the model the writer writes, its last inspection and the members left out; for a
+   *   blocked target, the SDK model, its first inspection with every shape any pass met, and none.
    */
   skipUnsupported(
     writer: Pick<ITargetWriter, 'target' | 'inspect'>,
@@ -49,11 +50,18 @@ export class UnsupportedSkipService {
   ): ITargetSkipOutcome {
     const { skippedMemberCascadeService } = this;
     const skips: IMemberSkips = { target: writer.target, skippedMembers: [], droppedSchemes: [] };
+    const seenShapes: IUnwritableShape[] = [];
     let writtenModel = model;
     let inspection = firstInspection;
     while (inspection.shapes.length > 0) {
+      seenShapes.push(...inspection.shapes.filter((shape) => !this.isSeen(seenShapes, shape)));
       if (!this.addShapeSkips(inspection.shapes, writtenModel, skips)) {
-        return { writtenModel: model, inspection, skippedMembers: [] };
+        // Nothing is skipped, so every shape any pass met is reported, as without the flag (review M3).
+        return {
+          writtenModel: model,
+          inspection: { ...firstInspection, shapes: seenShapes },
+          skippedMembers: [],
+        };
       }
       skippedMemberCascadeService.closeOverModelUses(model, skips);
       writtenModel = skippedMemberCascadeService.applySkips(model, skips);
@@ -76,7 +84,9 @@ export class UnsupportedSkipService {
     model: ISdkModel,
     skips: IMemberSkips,
   ): boolean {
-    const members = shapes.map((shape) => this.shapeMemberService.resolveMember(shape, model));
+    const members = shapes.map((shape) =>
+      this.shapeMemberService.resolveRefusedMember(shape, model, skips.target),
+    );
     if (members.includes(null)) {
       return false;
     }
@@ -96,7 +106,7 @@ export class UnsupportedSkipService {
    */
   private addMemberSkip(
     refusal: IUnwritableShape,
-    member: IShapeMember,
+    member: IRefusedMember,
     model: ISdkModel,
     skips: IMemberSkips,
   ): void {
@@ -114,7 +124,7 @@ export class UnsupportedSkipService {
         kind,
         target: skips.target,
         reason: `${this.toPhrase(refusal)} yet`,
-        isPatchable: member.configKeyPath !== null,
+        isPatchable: member.isSkippableInConfig && member.configKeyPath !== null,
         refusal,
       });
     }
@@ -155,6 +165,17 @@ export class UnsupportedSkipService {
         refusal,
       });
     }
+  }
+
+  /** Whether a pass already met a shape: the same kind, location and description. */
+  private isSeen(seenShapes: readonly IUnwritableShape[], shape: IUnwritableShape): boolean {
+    return seenShapes.some(
+      (seen) =>
+        seen.kind === shape.kind &&
+        seen.specPointer === shape.specPointer &&
+        seen.configKeyPath === shape.configKeyPath &&
+        seen.description === shape.description,
+    );
   }
 
   /** A refusal in the user's words: its registry row's phrase, else its description. */
