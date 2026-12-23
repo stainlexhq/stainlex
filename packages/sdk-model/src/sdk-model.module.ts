@@ -43,6 +43,7 @@ import { TestSettingsService } from './services/test-settings.service.js';
 import { SecurityRoleCheckService } from './services/security-role-check.service.js';
 import { SecuritySchemeAuthService } from './services/security-scheme-auth.service.js';
 import { SdkModelBuilderService } from './services/sdk-model-builder.service.js';
+import { SharedModelClosureService } from './services/shared-model-closure.service.js';
 import { SpecBindingService } from './services/spec-binding.service.js';
 import { SpecReachabilityService } from './services/spec-reachability.service.js';
 import { WebSocketEventService } from './services/web-socket-event.service.js';
@@ -281,6 +282,7 @@ function createModelParts(
       nestedTypeNamingService: shared.nestedTypeNamingService,
       namingOverrideExtensionService: shared.namingOverrideExtensionService,
       modelNamingService: shared.modelNamingService,
+      sharedModelClosureService: new SharedModelClosureService(shared.keyPathService),
     }),
     modelRecommendationService: new ModelRecommendationService(
       specReachabilityService,

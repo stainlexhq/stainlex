@@ -1,0 +1,36 @@
+{
+  "tests": {
+    "repository": "Waldeedle/stainless-go",
+    "commit": "21c4647e78dc7ffe0c320a2e441428919c7b7ac8",
+    "cacheDirectory": "waldeedle-stainless-go-21c4647e-source",
+    "include": [
+      "^pet[.]go$",
+      "^store[.]go$",
+      "^user[.]go$",
+      "^go[.]mod$",
+      "^[.]stats[.]yml$"
+    ],
+    "files": [
+      {
+        "path": ".stats.yml",
+        "sha256": "8fb7890d43159ae6463e92a3813df1902949104f1f0035a5338a77dd2bab5746"
+      },
+      {
+        "path": "go.mod",
+        "sha256": "75b56474482ee8f789abbd4d002c48711906a9afea303840a382be7545765410"
+      },
+      {
+        "path": "pet.go",
+        "sha256": "73f40e49169c69c1097763587feeb0e62672dec10dfa4f80cb0bbd020657c311"
+      },
+      {
+        "path": "store.go",
+        "sha256": "7243f27c44e8c963c881da75578d3170d2720ad299ab99d3b5b698fa05b3c298"
+      },
+      {
+        "path": "user.go",
+        "sha256": "cad96324dfa63616c83e864f3aa977127b3c9f83806661a0bdcbbe8577d926da"
+      }
+    ]
+  }
+}

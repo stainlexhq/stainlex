@@ -1,0 +1,9 @@
+openapi.json is the Honcho API OpenAPI document and stainless.yml is the Stainless configuration that Plastic Labs publishes with it.
+
+Source:    https://github.com/plastic-labs/honcho-stainless-config (openapi.json, openapi.stainless.yml at d0fe5dada0aca83c7b541f3e14566ddbdb7a6c99)
+Project:   https://github.com/plastic-labs/honcho
+Copyright: Plastic Labs
+Licence:   GNU Affero General Public License v3.0 (AGPL-3.0-only), as declared in the spec's info.license; https://www.gnu.org/licenses/agpl-3.0.html
+Retrieved: 2026-12-15
+
+Both files are committed with line endings normalised to LF and no other change and are used only as test input; stainlex does not link to or distribute them as part of its programs.

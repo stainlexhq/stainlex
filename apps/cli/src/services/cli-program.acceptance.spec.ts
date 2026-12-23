@@ -160,7 +160,7 @@ describe('stainlex CLI acceptance', () => {
     const isValid = validate(report);
     expect(validate.errors ?? []).toEqual([]);
     expect(isValid).toBe(true);
-    expect(report).toMatchObject({ schemaVersion: 6, isFailing: true });
+    expect(report).toMatchObject({ schemaVersion: 7, isFailing: true });
   });
 
   it('f42-acceptance-5: a diagnostic carrying a fix patch validates against schema --result', async () => {
@@ -380,7 +380,7 @@ describe('stainlex CLI acceptance', () => {
             location: expect.objectContaining({
               config: expect.objectContaining({ keyPath: 'targets.kotlin' }) as unknown,
             }) as unknown,
-            message: expect.stringMatching(/F25.*phase 4/) as unknown,
+            detail: 'Owner: F25, phase 4.',
           }) as unknown,
         ]) as unknown,
       });

@@ -1,0 +1,31 @@
+{
+  "tests": {
+    "repository": "G-Core/gcore-go",
+    "commit": "b5bb6af9f1bcc54c5414af029e4e9cb3fa9f7b6a",
+    "cacheDirectory": "gcore-go-b5bb6af9-source",
+    "include": [
+      "^packages/pagination/pagination[.]go$",
+      "^fastedge/app[.]go$",
+      "^go[.]mod$",
+      "^[.]stats[.]yml$"
+    ],
+    "files": [
+      {
+        "path": ".stats.yml",
+        "sha256": "1dc1caaeff873b1241fad549a019a600bc261855ced2d0ddff91d9dad07398b5"
+      },
+      {
+        "path": "fastedge/app.go",
+        "sha256": "f60db0c2dda747d6580ebd4eb758cf421071ee8445cbb4d0c8f87351bc047d7e"
+      },
+      {
+        "path": "go.mod",
+        "sha256": "69158a7ed7e229a045ab9cca2caeedd56e2a2fc1eec2f0f0a44009d84d1167d7"
+      },
+      {
+        "path": "packages/pagination/pagination.go",
+        "sha256": "bac9c0bf3e7d6d311eb1e0001e1460c11dbd08d5ee48752915c45c93be202a9f"
+      }
+    ]
+  }
+}

@@ -11,6 +11,8 @@ export interface IAuthGuess {
   clientOptions: ReadonlyMap<string, IClientOptionConfig>;
   /** The `environments` map, name to URL, in the spec's `servers` order. The first is the default. */
   environments: ReadonlyMap<string, string>;
+  /** The names of the environments whose URL is relative, kept as written; the emitter comments each. */
+  relativeEnvironments: ReadonlySet<string>;
   /** The newest top-level edition and the newest edition of each enabled target. */
   editions: IResolvedEditions;
 }

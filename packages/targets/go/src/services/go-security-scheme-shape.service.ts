@@ -148,9 +148,11 @@ export class GoSecuritySchemeShapeService {
     const supplied = new Set(
       client.options.flatMap(({ securitySchemeName }) => securitySchemeName ?? []),
     );
+    const digestNames = new Set<string>();
     for (const { kind, name } of client.securitySchemes) {
       if (kind === SecuritySchemeKind.digest) {
         supplied.delete(name);
+        digestNames.add(name);
       }
     }
     const operations = this.listOperationSecurities(model).filter(
@@ -169,10 +171,21 @@ export class GoSecuritySchemeShapeService {
         ({ subject, alternatives }) =>
           `${subject} (one of: ${alternatives.map((names) => names.join(' + ')).join(' | ')})`,
       );
+    const unbound = [
+      ...new Set(
+        operations.flatMap(({ alternatives }) =>
+          alternatives.flat().filter((name) => !supplied.has(name) && !digestNames.has(name)),
+        ),
+      ),
+    ];
+    const bindHint =
+      unbound.length === 0
+        ? ''
+        : `. Schemes with no option: ${unbound.join(', ')}. Bind a client option to each scheme of one alternative with client_settings.opts.<name>.auth: { security_scheme: <scheme> }`;
     return [
       this.toShape(
         null,
-        `client: ${String(operations.length)} operation(s) require credentials that no client option supplies, for example ${examples.join('; ')}`,
+        `client: ${String(operations.length)} operation(s) require credentials that no client option supplies, for example ${examples.join('; ')}${bindHint}`,
         'client_settings.opts',
       ),
     ];

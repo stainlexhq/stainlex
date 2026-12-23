@@ -76,6 +76,14 @@ describe('stainlex init', () => {
     expect(reporter.stdout).toContain('Wrote stainlex.yml\nWrote .stainless/workspace.json\n');
   });
 
+  it('passes each --target to init, and none by default', async () => {
+    const chosen = await runCli(['init', '--target', 'python', '--target', 'go']);
+    const unchosen = await runCli(['init']);
+
+    expect(chosen.requests[0]?.targets).toEqual(['python', 'go']);
+    expect(unchosen.requests[0]?.targets).toEqual([]);
+  });
+
   it('prints the diff after the files it wrote', async () => {
     const { reporter } = await runCli(['init'], {
       ...passingInitOutcome,

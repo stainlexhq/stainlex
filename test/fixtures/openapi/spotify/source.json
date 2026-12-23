@@ -1,0 +1,11 @@
+{
+  "name": "Spotify Web API (sonallux fixed OpenAPI)",
+  "url": "https://raw.githubusercontent.com/sonallux/spotify-web-api/39207c4ba600deb34b0913975d01983ba60be583/fixed-spotify-open-api.yml",
+  "repository": "https://github.com/sonallux/spotify-web-api",
+  "commit": "39207c4ba600deb34b0913975d01983ba60be583",
+  "path": "fixed-spotify-open-api.yml",
+  "licence": "MIT",
+  "retrievedOn": "2026-12-15",
+  "upstreamSha256": "ddeb078a50208d94c4538bd891bec0c9e67c9f3406617a2d887f0a482a4501f4",
+  "modifications": "openapi.yml is the upstream document, unchanged (fetched from main on 2026-12-15; commit 39207c4 is the latest commit touching the file at that date, matched by SHA-256). stainless.yml is stainlex's own tuned config from the product evaluation. See NOTICE for the MIT notice."
+}

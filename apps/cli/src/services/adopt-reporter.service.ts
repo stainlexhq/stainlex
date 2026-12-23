@@ -1,6 +1,7 @@
 import { cliResultSchemaVersion, type IAdoptOutcome, shortHashLength } from '@stainlex/core';
 
 import { OutputFormat } from '../enums/output-format.enum.js';
+import type { IDiagnosticDisplay } from '../interfaces/i-diagnostic-display.js';
 import type { IAdoptJsonPullRequest } from '../interfaces/i-adopt-json-pull-request.js';
 import type { IAdoptJsonPush } from '../interfaces/i-adopt-json-push.js';
 import type { IAdoptJsonReport } from '../interfaces/i-adopt-json-report.js';
@@ -32,8 +33,14 @@ export class AdoptReporterService {
    * @param outcome - the run, its report and what `--push`, `--resume` or `--rollback` did.
    * @param format - `--format`.
    * @param resumeCommand - the command that resumes this adoption, named when a push failed.
+   * @param display - `--debug` and `--verbose`: each diagnostic's `detail`, and every Note rather than one line per Note code.
    */
-  reportAdopt(outcome: IAdoptOutcome, format: OutputFormat, resumeCommand: string): void {
+  reportAdopt(
+    outcome: IAdoptOutcome,
+    format: OutputFormat,
+    resumeCommand: string,
+    display: IDiagnosticDisplay,
+  ): void {
     const reporter = this.diagnosticsReporterService;
     if (format === OutputFormat.json) {
       const document: IAdoptJsonReport = {
@@ -45,10 +52,11 @@ export class AdoptReporterService {
       reporter.writeOut(`${JSON.stringify(document, null, 2)}\n`);
       return;
     }
-    reporter.reportAdopt(outcome, [
-      ...this.describeSteps(outcome),
-      ...this.describeRemote(outcome, resumeCommand),
-    ]);
+    reporter.reportAdopt(
+      outcome,
+      [...this.describeSteps(outcome), ...this.describeRemote(outcome, resumeCommand)],
+      display,
+    );
     reporter.writeOut(`\n${outcome.markdown}`);
   }
 

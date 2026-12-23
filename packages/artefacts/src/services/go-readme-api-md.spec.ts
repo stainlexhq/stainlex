@@ -59,6 +59,16 @@ describe('the Go README and api.md (task 467)', () => {
     return model;
   };
 
+  it('opens with the readme_title in the heading and the first sentence (F34, UNCONFIRMED for Go)', () => {
+    const base = requireModel(GoSurface.v1);
+    const titled = { ...base, readme: { ...base.readme, goTitle: 'acme-go' } };
+
+    const readme = readmeFileService.build(titled).content;
+
+    expect(readme.split('\n')[0]).toBe('# acme-go API Library');
+    expect(readme).toContain('The acme-go library provides convenient access to the');
+  });
+
   const commonHeadings = [
     '# Acme Go API Library',
     '## Installation',

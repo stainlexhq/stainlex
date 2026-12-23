@@ -1,5 +1,10 @@
 import type { IOpenApiDocument, IOpenApiOperation } from '@stainlex/openapi';
-import { toPropertySnakeName } from '@stainlex/sdk-model';
+import {
+  type ICasingModel,
+  type ModelNamingService,
+  defaultInitialisms,
+  toPropertySnakeName,
+} from '@stainlex/sdk-model';
 
 import { ModelSelectionSource } from '../enums/model-selection-source.enum.js';
 import type { IGuessedModel } from '../interfaces/i-guessed-model.js';
@@ -19,8 +24,11 @@ import type { SpecWalkService } from './spec-walk.service.js';
 /** How many JSON-pointer locations make a component schema a model on its own (F9, S15: "3+ uses"). */
 const repeatedReferenceThreshold = 3;
 
-/** A model with exactly this many using resources belongs to that resource; any other count is shared. */
-const soleOwnerCount = 1;
+/** The casing `init` names resource classes with: no `custom_casings` exist before the config does. */
+const initCasing: ICasingModel = { initialisms: defaultInitialisms, overrides: [] };
+
+/** The dotted path of the `$shared` pseudo-resource, whose class family is the top level's. */
+const sharedPath = '$shared';
 
 /**
  * Chooses the models `init` proposes (F9 "Models").
@@ -30,6 +38,7 @@ export class ModelGuessService {
     private readonly specWalkService: SpecWalkService,
     private readonly schemaReferenceService: SchemaReferenceService,
     private readonly responseSchemaService: ResponseSchemaService,
+    private readonly modelNamingService: ModelNamingService,
   ) {}
 
   /**
@@ -67,6 +76,7 @@ export class ModelGuessService {
     const context: IModelContext = {
       knownSchemas: new Set(componentNames),
       componentResponses: document.components?.responses ?? {},
+      classNamesByFamily: this.listClassNames(methods.resources, '', new Map()),
     };
     this.collectUsage(methods.resources, '', context, usage);
     const referenceCounts = this.countReferences(document);
@@ -75,7 +85,7 @@ export class ModelGuessService {
       const source = this.resolveSource(componentName, referenceCounts, usage);
       const resourcePaths = [...(usage.resourcePathsByComponent.get(componentName) ?? [])];
       if (source !== null) {
-        this.placeModel(placement, resourcePaths, this.toModel(componentName, source));
+        this.placeModel(placement, resourcePaths, this.toModel(componentName, source), context);
       }
     }
     return {
@@ -198,24 +208,85 @@ export class ModelGuessService {
   }
 
   /**
-   * Puts a model under the one resource that uses it, or in `$shared` when none or several do, unless that
-   * scope already has a model of the same name.
+   * Puts a model under the resource that owns it: the one resource using it, or the top of the subtree
+   * of resources using it (their deepest common ancestor). A model no resource uses, or whose users
+   * share no ancestor, goes to `$shared`, and so does one whose name would be that of a resource class
+   * in its owner's scope. A model whose name clashes in `$shared` too is left undeclared, so the config
+   * `init` writes never makes `Name/Collision` rename it. A scope that already has a model of the same
+   * name keeps it.
    */
   private placeModel(
     placement: IModelPlacement,
     resourcePaths: string[],
     model: IGuessedModel,
+    context: IModelContext,
   ): void {
-    const [owner = ''] = resourcePaths;
-    const isShared = resourcePaths.length !== soleOwnerCount;
-    const scope = isShared ? placement.shared : (placement.modelsByResourcePath.get(owner) ?? []);
+    const owner = this.findCommonAncestor(resourcePaths);
+    const className = this.modelNamingService.toPascalCase(model.name, initCasing);
+    const isOwned = owner !== '' && !this.isClassNameClashing(owner, className, context);
+    if (!isOwned && this.isClassNameClashing(sharedPath, className, context)) {
+      return;
+    }
+    const scope = isOwned ? (placement.modelsByResourcePath.get(owner) ?? []) : placement.shared;
     if (scope.some(({ name }) => name === model.name)) {
       return;
     }
     scope.push(model);
-    if (!isShared) {
+    if (isOwned) {
       placement.modelsByResourcePath.set(owner, scope);
     }
+  }
+
+  /** The dotted path of the deepest resource every path is, or lies under; `''` when there is none. */
+  private findCommonAncestor(resourcePaths: string[]): string {
+    const [first, ...rest] = resourcePaths.map((path) => path.split('.'));
+    if (first === undefined) {
+      return '';
+    }
+    const isShared = (name: string, depth: number): boolean =>
+      rest.every((names) => names[depth] === name);
+    const unsharedDepth = first.findIndex((name, depth) => !isShared(name, depth));
+    return first.slice(0, unsharedDepth === -1 ? first.length : unsharedDepth).join('.');
+  }
+
+  /**
+   * Whether a model of this class name, declared under the resource at `ownerPath`, would clash with
+   * a resource class, which `Name/Collision` would then rename. This mirrors the SDK model: a class
+   * clashes in the parent's family and the owner's own; a top-level resource's model keeps the name of
+   * that resource's own class.
+   */
+  private isClassNameClashing(
+    ownerPath: string,
+    className: string,
+    context: IModelContext,
+  ): boolean {
+    const names = ownerPath.split('.');
+    const ownerFamily = ownerPath;
+    const clashingFamilies = [names.slice(0, -1).join('.'), ownerFamily].filter(
+      (family) => context.classNamesByFamily.get(family)?.has(className) === true,
+    );
+    const ownClassName = this.modelNamingService.toPascalCase(names.at(-1) ?? '', initCasing);
+    const isKeptBesideOwnClass = names.length === 1 && ownClassName === className;
+    return (
+      clashingFamilies.length > 0 &&
+      !(isKeptBesideOwnClass && clashingFamilies.every((family) => family !== ownerFamily))
+    );
+  }
+
+  /** Lists the class name of every resource by family: the dotted path of its parent, `''` at the top. */
+  private listClassNames(
+    resources: INamedResource[],
+    family: string,
+    classNames: Map<string, Set<string>>,
+  ): Map<string, Set<string>> {
+    classNames.set(
+      family,
+      new Set(resources.map(({ name }) => this.modelNamingService.toPascalCase(name, initCasing))),
+    );
+    for (const resource of resources) {
+      this.listClassNames(resource.subresources, this.joinPath(family, resource.name), classNames);
+    }
+    return classNames;
   }
 
   private toModelResource(

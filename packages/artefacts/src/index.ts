@@ -1,5 +1,6 @@
 export { createArtefactsModule } from './artefacts.module.js';
 export { readmeFilePath } from './constants/readme-check.constant.js';
+export { stainlexSiteUrl } from './constants/stainlex-site-url.constant.js';
 export type { IArtefactsModule } from './interfaces/i-artefacts-module.js';
 export type { IReadmeBlockUnit } from './interfaces/i-readme-block-unit.js';
 export type { IReadmeExampleCall } from './interfaces/i-readme-example-call.js';

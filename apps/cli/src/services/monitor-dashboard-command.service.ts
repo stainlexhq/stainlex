@@ -52,14 +52,14 @@ export class MonitorDashboardCommandService {
       )
       .option('--no-excerpts', 'leave response excerpts out of the failure details')
       .action(async (options: IMonitorDashboardCommandOptions, command: Command) => {
-        const { format } = command.optsWithGlobals<ICliOptions>();
+        const globals = command.optsWithGlobals<ICliOptions>();
         const outcome = await commandRun.stainlexCore.monitor.dashboard({
           histories: options.history,
           outputPrefix: options.out,
           includesExcerpts: options.excerpts,
         });
         commandRun.exitCode = this.exitCodeService.resolveMonitorWriteExitCode(outcome);
-        this.monitorReporterService.reportWrite(outcome, format, false);
+        this.monitorReporterService.reportWrite(outcome, globals.format, false, globals);
       });
   }
 }

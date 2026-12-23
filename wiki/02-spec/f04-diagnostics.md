@@ -24,6 +24,7 @@ Stainlex is an open-source SDK generator that rebuilds Stainless and reads an un
     line, column and key path.
   - `target`: the language, when the finding applies to one target only.
   - `fix`: a suggested edit, and where possible a machine-applicable patch.
+  - `detail` (optional; note, 2026-12-23, M18 task 1311, H-9, design v1 §5.2): what a maintainer needs and a user does not, kept out of `message`: the owner, the phase, the internal reason and the evidence refs. `Unsupported/NotYetWritten` puts its owner and its shape's description there, the key report's `Config/NotYetHonoured` its feature and phase. `pretty` prints it as a `detail:` line under the message only with `--debug`; `--format json` always writes it, as the diagnostic's last key, and leaves the key out when there is none (result schema v7, [F42](f42-stainlex-cli.md)). Stainlex's own field, UNCONFIRMED against Stainless.
 - **Four severities**, in decreasing order:
   - **Fatal**: stops the run, and nothing is written.
   - **Error**: Stainless's guidance is to resolve it before a 0.0.1 release.
@@ -121,6 +122,7 @@ These codes do not exist in Stainless. They are the complete set used anywhere i
 | `Adoption/PublicSurfaceDrift` | Error | Generator drift touches the public surface | [repo adoption](../04-migration/repo-adoption.md) |
 | `Adoption/CustomCodeChanged` | Fatal | The custom-code invariant does not hold | [repo adoption](../04-migration/repo-adoption.md) |
 | `Adoption/StaleReleasePr` | Warning | The open release PR is more than 60 days old | [repo adoption](../04-migration/repo-adoption.md) |
+| `Model/SharedUsesUnshared` | Error | A `$shared` model uses a model of a resource, which package `shared` cannot import (Stainless's shared models use only shared models); the patch moves the used models, and what they use, into `$shared` | [F7](f07-models-and-naming.md), [M18 design 2 §8.7](../07-implementation/phase-3/m18-python-go-gaps-design-2-v1.md) |
 | `Parity/PublicSurfaceChanged` | Error | One public-surface item differs from the baseline | [output parity](../04-migration/output-parity.md) |
 | `Parity/BaselineMissing` | Error | The parity baseline cannot be found | [output parity](../04-migration/output-parity.md) |
 | `OAS/Swagger2Upgraded` | Note | A Swagger 2.0 document is upgraded to OpenAPI 3.0 in-process | [F1](f01-openapi-ingestion.md) |
@@ -139,6 +141,7 @@ These codes do not exist in Stainless. They are the complete set used anywhere i
 | `Config/SchemaViolation` | Error | A config value fails the bundled JSON schema | [F2](f02-config-file.md) |
 | `Config/DuplicateKey` | Error | A mapping key appears twice in the config | [F2](f02-config-file.md) |
 | `Config/DefaultApplied` | Note | A missing `environments`, `resources` or `readme` is filled with its documented default ([D21](../06-decisions/decision-log-phase-1.md)) | [F2](f02-config-file.md) |
+| `Init/RelativeServerUrl` | Note | `init` read a spec from a file whose `servers` entry is a relative URL such as `/api/v3`, which it keeps as written under `environments` with a comment asking for an absolute URL; lint reports `Environment/InvalidURL` until it is made absolute | [F9](f09-config-bootstrap.md) |
 | `Config/IgnoreWithoutReason` | Warning | A list-form `diagnostics.ignored` entry has no `reason` | [F4](f04-diagnostics.md) |
 | `Config/UnusedIgnore` | Note | A `diagnostics.ignored` entry matches nothing | [F4](f04-diagnostics.md) |
 | `Config/FatalNotSuppressible` | Error | A `diagnostics.ignored` entry names a Fatal code | [F4](f04-diagnostics.md) |
@@ -345,6 +348,8 @@ user's confirmation.
   linting again removes exactly that finding and leaves every other diagnostic and every other line of
   the config unchanged: `f4-acceptance-6` in `packages/core/src/fix-patch.acceptance.spec.ts`. With it,
   every F4 criterion passes and the row is ready to flip to `built` at the M3 close.
+
+**Note, 2026-12-23 (M18 task 1333: the `move` operation).** A patch operation may also be `move`: `keyPath` is the key to move and `value` is the destination key path, a string; the key keeps its value and comments, the destination's missing parents are added, and a source already gone changes nothing (idempotent). The first code to carry it is `Model/SharedUsesUnshared`, whose patch moves each model a `$shared` model uses, and what those use, to `resources.$shared.models`; it carries no patch when a model to move is declared by `x-stainless-model` (no config entry). The `--format json` operation `value` schema gains the string form.
 
 **Note, 2026-11-10 (M3 task 231 fix round, ruling OM-5).** In `--format json`, `patch` is printed only
 when the diagnostic has one, and the result schema moves to version `2` instead of staying additive

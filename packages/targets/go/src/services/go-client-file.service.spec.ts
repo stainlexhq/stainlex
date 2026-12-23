@@ -216,7 +216,7 @@ describe('the v2 client (M5b task 451)', () => {
 
     expect(shapes.map(({ description }) => description)).toEqual([
       'security scheme CookieAuth: an API key in a cookie',
-      'client: 1 operation(s) require credentials that no client option supplies, for example notes.retrieve (one of: BearerAuth)',
+      'client: 1 operation(s) require credentials that no client option supplies, for example notes.retrieve (one of: BearerAuth). Schemes with no option: BearerAuth. Bind a client option to each scheme of one alternative with client_settings.opts.<name>.auth: { security_scheme: <scheme> }',
     ]);
     expect(warnings.filter(({ code }) => code === 'Unsupported/BehaviourNotWritten')).toEqual([]);
     expect(files.find(({ path }) => path === 'option/requestoption.go')?.content).toContain(

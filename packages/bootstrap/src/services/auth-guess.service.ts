@@ -5,6 +5,7 @@ import {
   type IResolvedEditions,
   topLevelEditionScope,
 } from '@stainlex/config';
+import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IOpenApiDocument, IOpenApiSecurityScheme, IOpenApiServer } from '@stainlex/openapi';
 import { toPropertySnakeName } from '@stainlex/sdk-model';
 
@@ -59,9 +60,11 @@ export class AuthGuessService {
     const nameContext: IOptionNameContext = { input, schemeNames };
     const clientOptions = this.guessCredentialOptions(document, orgPrefix, nameContext);
     this.addServerVariableOptions(clientOptions, servers, orgPrefix, nameContext);
+    const environments = this.guessEnvironments(servers);
     return {
       clientOptions,
-      environments: this.guessEnvironments(servers),
+      environments,
+      relativeEnvironments: this.noteRelativeServers(servers, environments, input),
       editions: this.guessEditions(input.targets),
     };
   }
@@ -201,6 +204,45 @@ export class AuthGuessService {
       environments.set(environments.has(name) ? `${name}_${position}` : name, server.url);
     });
     return environments;
+  }
+
+  /**
+   * Raises one `Init/RelativeServerUrl` Note per server whose URL is relative, such as `/api/v3`.
+   *
+   * @remarks
+   * Stainlex-own (M18 task 1363): a spec read from a file has no base to resolve a relative server
+   * against, so the URL is kept as written and the user is asked to make it absolute; lint then
+   * reports `Environment/InvalidURL` until they do. A URL starting `//` is protocol-relative, which
+   * F10's check already Notes, and a `{var}` is replaced by `x` before the URL is parsed, as F10 does.
+   *
+   * @returns the names of the environments holding those URLs.
+   */
+  private noteRelativeServers(
+    servers: readonly IOpenApiServer[],
+    environments: ReadonlyMap<string, string>,
+    input: IAuthGuessInput,
+  ): ReadonlySet<string> {
+    const relativeEnvironments = new Set<string>();
+    [...environments.keys()].forEach((name, index) => {
+      const url = servers[index]?.url ?? '';
+      if (url.startsWith('//') || URL.canParse(url.replace(serverVariablePattern, 'x'))) {
+        return;
+      }
+      relativeEnvironments.add(name);
+      input.collector.add({
+        code: 'Init/RelativeServerUrl',
+        severity: DiagnosticSeverity.note,
+        message: `servers[${String(index)}].url is ${url}, which is relative, so environments.${name} keeps it as written.`,
+        location: {
+          spec: input.positions.positionOf(`/servers/${String(index)}/url`),
+          config: null,
+          surface: null,
+        },
+        target: null,
+        fix: `Make environments.${name} an absolute URL, such as https://api.example.com.`,
+      });
+    });
+    return relativeEnvironments;
   }
 
   /**

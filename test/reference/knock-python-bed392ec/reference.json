@@ -1,0 +1,49 @@
+{
+  "tests": {
+    "repository": "knocklabs/knock-python",
+    "commit": "bed392ec2c77f04f6d4b944f6bb7ef682ff6ed3f",
+    "cacheDirectory": "knock-python-bed392ec-source",
+    "include": [
+      "^src/knockapi/types/shared_params/",
+      "^src/knockapi/types/shared/(__init__|condition)[.]py$",
+      "^src/knockapi/types/user_set_preferences_params[.]py$",
+      "^src/knockapi/types/recipients/preference_set_channel_setting_param[.]py$",
+      "^src/knockapi/types/__init__[.]py$",
+      "^[.]stats[.]yml$"
+    ],
+    "files": [
+      {
+        "path": ".stats.yml",
+        "sha256": "6442deb219e1b9066257a6eba4a0f5e678b962cd5ad2986f7eec02094e3ab861"
+      },
+      {
+        "path": "src/knockapi/types/__init__.py",
+        "sha256": "8cbd92c1e41e004c23e2b86d56862f1be9381a86e3e46655e34bf608bea23513"
+      },
+      {
+        "path": "src/knockapi/types/recipients/preference_set_channel_setting_param.py",
+        "sha256": "f2735ef71aaa6c4a6686b35a43a4c76c084daf6772560946707e6bfc4cb9740d"
+      },
+      {
+        "path": "src/knockapi/types/shared/__init__.py",
+        "sha256": "7766dcb113d869b5b894013c82a5d397c068881f655ac86fed624c0284eb9fd8"
+      },
+      {
+        "path": "src/knockapi/types/shared/condition.py",
+        "sha256": "f11c6f80211a590a8cd4dc340eac2d0c9754d342894e35054ee47d33fc8bc333"
+      },
+      {
+        "path": "src/knockapi/types/shared_params/__init__.py",
+        "sha256": "df25617f8ab1e26785f6d1201e66f402a4517e7cea8aadfa5d4580c40eec4e05"
+      },
+      {
+        "path": "src/knockapi/types/shared_params/condition.py",
+        "sha256": "0c4c3ef3e2a69364e295aec9da864e89c40f171347598a3297ed091366aef3de"
+      },
+      {
+        "path": "src/knockapi/types/user_set_preferences_params.py",
+        "sha256": "23274920d0c73a0481d934088943a1552c0ef4264772d7871519da33aaf497ac"
+      }
+    ]
+  }
+}

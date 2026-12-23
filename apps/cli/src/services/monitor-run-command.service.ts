@@ -68,7 +68,10 @@ export class MonitorRunCommandService {
           "the CI runner's interval, a whole number and one of s, m, h or d, such as 15m",
         ).argParser((text: string) => this.parseRunnerInterval(text)),
       )
-      .option('--no-notify', 'send nothing on any alert channel (Slack, email, PagerDuty or webhook)')
+      .option(
+        '--no-notify',
+        'send nothing on any alert channel (Slack, email, PagerDuty or webhook)',
+      )
       .option(
         '--report-file <file>',
         'the self-contained HTML run report',
@@ -81,7 +84,7 @@ export class MonitorRunCommandService {
           this.buildRunRequest(names, options, globals, inputs),
           commandRun.interruptSignal,
         );
-        this.monitorRunReporterService.reportRun(report, globals.format);
+        this.monitorRunReporterService.reportRun(report, globals.format, globals);
         commandRun.exitCode = this.exitCodeService.resolveMonitorRunExitCode(report);
       });
   }

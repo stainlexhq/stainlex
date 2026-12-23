@@ -13,6 +13,22 @@ stainless_keys: []
 Dated status notes kept out of [Go target](f23-go.md) to hold that page under the 400-line budget. Front matter and
 `stainless_keys` stay on the main page.
 
+## Update, 2026-12-23: the credentials refusal traced (M18 task 1341, U-12)
+
+SG `06` printed `7 operation(s) require credentials that no client option supplies` for Petstore. The refusal is
+correct, not a writer bug. The tuned Petstore config binds only `api_key`
+(`client_settings.opts.api_key.auth.security_scheme`), while the seven guarded operations (`pets.create`,
+`pets.update`, `pets.delete`, and four more) declare only `petstore_auth` (OAuth2, implicit flow), which no option
+names. `GoSecuritySchemeShapeService.listUnsatisfiedOperationShapes` therefore finds no alternative whose schemes
+are all supplied. The TypeScript writer refuses the same config. Spotify is unaffected: `access_token` binds
+`oauth_2_0`, the only scheme.
+
+The gap was the message: TypeScript names the unbound schemes and the config key to set, Go did not. Go now says
+`Schemes with no option: petstore_auth. Bind a client option to each scheme of one alternative with
+client_settings.opts.<name>.auth: { security_scheme: <scheme> }`. The refusal itself and its verdict are unchanged.
+Binding `petstore_auth` as a second option (for example a bearer-role `access_token`) is the user's config fix; which
+role an OAuth2 implicit flow should bind to is not pinned, so no default is written.
+
 ## Update, 2026-11-22: the unwritable-shape finder, the Go codes and option honouring (M5 task 460)
 
 `GoUnwritableShapeFinder` replaces the walking skeleton's scope check of M4 task 326. It is the one source of Go

@@ -99,6 +99,12 @@ export class InitYamlEmitterService {
       segments: ['environments'],
       text: `init: ${initRuleIds.environments}`,
     });
+    for (const name of auth.relativeEnvironments) {
+      context.comments.push({
+        segments: ['environments', name],
+        text: `init: ${initRuleIds.relativeServerUrl} (this URL is relative; make it absolute, for example https://api.example.com)`,
+      });
+    }
     return { environments: auth.environments };
   }
 

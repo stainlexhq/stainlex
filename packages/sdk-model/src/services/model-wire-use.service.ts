@@ -1,8 +1,7 @@
+import { listNamedModels, listPartTypes } from '../constants/model-reach.constant.js';
 import { listOperationModelNames } from '../constants/operation-reach.constant.js';
 import { ModelWireUse } from '../enums/model-wire-use.enum.js';
-import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IModelDefinition } from '../interfaces/i-model-definition.js';
-import type { IObjectTypeReference } from '../interfaces/i-object-type-reference.js';
 import type { IResourceModel } from '../interfaces/i-resource-model.js';
 import type { IResourceTree } from '../interfaces/i-resource-tree.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
@@ -80,7 +79,7 @@ export class ModelWireUseService {
     const definitions = new Map(models.map((model) => [model.name, model]));
     const resources = this.flattenResources(tree.resources);
     const requestModelNames = this.listRequestTypes(tree, resources).flatMap((type) =>
-      this.listNamedModels(type),
+      listNamedModels(type),
     );
     const requestNames = this.collectReachedModelNames(
       [
@@ -90,7 +89,7 @@ export class ModelWireUseService {
       definitions,
     );
     const responseNames = this.collectReachedModelNames(
-      this.listResponseTypes(tree, resources).flatMap((type) => this.listNamedModels(type)),
+      this.listResponseTypes(tree, resources).flatMap((type) => listNamedModels(type)),
       definitions,
     );
     const reachedNames = this.collectReachedModelNames(
@@ -162,9 +161,7 @@ export class ModelWireUseService {
   ): string[] {
     return [
       ...this.listBodyModelNames(tree, resources),
-      ...this.listUnconfiguredStreamTypes(tree, resources).flatMap((type) =>
-        this.listNamedModels(type),
-      ),
+      ...this.listUnconfiguredStreamTypes(tree, resources).flatMap((type) => listNamedModels(type)),
       ...models.filter(({ isReachedByMethod }) => isReachedByMethod).map(({ name }) => name),
     ];
   }
@@ -249,46 +246,10 @@ export class ModelWireUseService {
       reached.add(name);
       const ownTypes = definition.nonObjectType === null ? [] : [definition.nonObjectType];
       pending.push(
-        ...[...ownTypes, ...this.listPartTypes(definition)].flatMap((type) =>
-          this.listNamedModels(type),
-        ),
+        ...[...ownTypes, ...listPartTypes(definition)].flatMap((type) => listNamedModels(type)),
       );
     }
     return reached;
-  }
-
-  /**
-   * Lists the declared models a type names directly or through its inline parts (array items,
-   * union variants, an inline object's parts), stopping at each model it names.
-   */
-  private listNamedModels(type: TypeReference): string[] {
-    switch (type.kind) {
-      case TypeReferenceKind.model:
-        return [type.name];
-      case TypeReferenceKind.array:
-        return this.listNamedModels(type.items);
-      case TypeReferenceKind.object:
-        return this.listPartTypes(type).flatMap((part) => this.listNamedModels(part));
-      case TypeReferenceKind.union:
-        return type.variants.flatMap((variant) => this.listNamedModels(variant.type));
-      case TypeReferenceKind.primitive:
-      case TypeReferenceKind.enum:
-      case TypeReferenceKind.constant:
-        return [];
-    }
-  }
-
-  /**
-   * Lists the types an inline object's or an object model's parts name: its composed models, its
-   * unmerged parts, its fields and its extra properties.
-   */
-  private listPartTypes(parts: IObjectTypeReference | IModelDefinition): TypeReference[] {
-    return [
-      ...parts.composedModels,
-      ...parts.unmergedTypes,
-      ...parts.properties.map(({ type }) => type),
-      ...(parts.additionalProperties === null ? [] : [parts.additionalProperties]),
-    ];
   }
 
   /** Decides a model's wire use from whether a request and a response reach it. */

@@ -83,6 +83,18 @@ describe('the README settings in the SDK model (F34, M2-Q31)', () => {
     expect(unset.model.readme).toMatchObject({ title: null, screencastUrl: null });
   });
 
+  it('carries the readme_title of the Python and Go targets, or null', async () => {
+    const config = readmeConfig([]).replace(
+      'targets:\n',
+      'targets:\n  python:\n    readme_title: honcho-ai\n  go:\n    readme_title: acme-go\n',
+    );
+    const set = await buildInlineSdkModel(healthSpec, config);
+    const unset = await buildInlineSdkModel(healthSpec, readmeConfig([]));
+
+    expect(set.model.readme).toMatchObject({ pythonTitle: 'honcho-ai', goTitle: 'acme-go' });
+    expect(unset.model.readme).toMatchObject({ pythonTitle: null, goTitle: null });
+  });
+
   it('carries each example type in the schema order, with its property or option', async () => {
     const { model } = await buildInlineSdkModel(
       healthSpec,
