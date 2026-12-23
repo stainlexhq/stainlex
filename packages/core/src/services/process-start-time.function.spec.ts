@@ -1,11 +1,12 @@
 import { spawn } from 'node:child_process';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { checkEnvironmentStartTimeToleranceMs } from '../constants/python-check-environment.constant.js';
 import {
   parseLinuxStartTicks,
   parsePsStartTime,
+  parseWindowsFileTime,
   readOwnProcessTicks,
   readOwnProcessStart,
   readProcessReading,
@@ -42,6 +43,30 @@ describe('process start times (M18 task 1358, F3)', () => {
       }
     },
   );
+
+  it('keeps its own start once read, however far the wall clock moves after (task 1358, fix round 2)', () => {
+    const first = readOwnProcessStart();
+    const now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 60 * 60 * 1000);
+    try {
+      expect(readOwnProcessStart()).toBe(first);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it.each([
+    ['134109576000000000', Date.UTC(2025, 11, 23, 10, 0, 0)],
+    ['134109576001234567\r\n', Date.UTC(2025, 11, 23, 10, 0, 0) + 123],
+    // 2026-10-25 01:30 UTC, which London's clock shows twice as 01:30: the UTC file time is not an hour off.
+    ['134373654000000000', Date.UTC(2026, 9, 25, 1, 30, 0)],
+  ])('parses the UTC Windows file time %j', (text, expected) => {
+    expect(parseWindowsFileTime(text)).toBe(expected);
+  });
+
+  it.each(['', '-1', '2026-12-23T10:00:00Z', '1.3e17'])('parses %j as no file time', (text) => {
+    expect(parseWindowsFileTime(text)).toBeNull();
+  });
 
   it('reads nothing for a process that is gone', async () => {
     const child = spawn(process.execPath, ['-e', '0']);

@@ -12,6 +12,22 @@ const linuxBootIdPath = '/proc/sys/kernel/random/boot_id';
 /** This process's own Linux identity, read once: it never changes. */
 let ownProcessTicks: Promise<string | null> | null = null;
 
+/**
+ * This process's own start, taken once as the module loads, while the uptime is still small: macOS's uptime stops
+ * while the machine sleeps and the wall clock can be stepped, so a start recomputed later would drift from the one
+ * the operating system keeps, and a waiter would take a live owner's lock over.
+ */
+const ownProcessStart = Math.round(Date.now() - process.uptime() * 1000);
+
+/** 100-nanosecond intervals per millisecond, the unit of a Windows file time. */
+const fileTimeTicksPerMs = 10_000n;
+
+/** The Windows file time epoch, 1601-01-01 UTC, in milliseconds before the Unix epoch. */
+const fileTimeEpochOffsetMs = 11_644_473_600_000n;
+
+/** A Windows file time: an unsigned count of 100-nanosecond intervals. */
+const fileTimePattern = /^\d+$/u;
+
 /** The whole environment `ps` runs in: its `lstart` text depends on the locale and the time zone otherwise. */
 const psEnvironment = { LC_ALL: 'C', TZ: 'UTC' };
 
@@ -21,12 +37,13 @@ const psStartTimePattern = /^\w{3} (\w{3}) +(\d{1,2}) (\d{2}):(\d{2}):(\d{2}) (\
 /**
  * Tells when this process started, without asking the operating system, so taking a free lock spawns nothing.
  *
- * @returns the start in milliseconds since the epoch, from the wall clock and the process's uptime. It differs a
+ * @returns the start in milliseconds since the epoch, from the wall clock and the process's uptime as the module
+ *   loaded, the same value for the process's whole life, whatever sleep or clock step comes after. It differs a
  *   little from what the operating system reports for the same process, so {@link readProcessStartTime}'s values are
  *   compared with it within `checkEnvironmentStartTimeToleranceMs`.
  */
 export function readOwnProcessStart(): number {
-  return Math.round(Date.now() - process.uptime() * 1000);
+  return ownProcessStart;
 }
 
 /**
@@ -45,6 +62,20 @@ export function parsePsStartTime(text: string): number | null {
 }
 
 /**
+ * Parses the Windows file time PowerShell prints for `StartTime.ToFileTimeUtc()`: UTC, so a start in the repeated
+ * autumn daylight-saving hour is not an hour off.
+ *
+ * @param text - the text, e.g. `134105256000000000`.
+ * @returns the start in milliseconds since the epoch, or `null` when the text is not a file time.
+ */
+export function parseWindowsFileTime(text: string): number | null {
+  const trimmed = text.trim();
+  return fileTimePattern.test(trimmed)
+    ? Number(BigInt(trimmed) / fileTimeTicksPerMs - fileTimeEpochOffsetMs)
+    : null;
+}
+
+/**
  * Asks the operating system when another process started, so a PID that a different process reused can be told
  * from the process that wrote a lock (M18 task 1358, F3).
  *
@@ -60,13 +91,13 @@ export async function readProcessStartTime(pid: number): Promise<number | null> 
       return parsePsStartTime(text ?? '');
     }
     if (process.platform === 'win32') {
-      const milliseconds = await runLookup('powershell', [
+      const fileTime = await runLookup('powershell', [
         '-NoProfile',
         '-NonInteractive',
         '-Command',
-        `([DateTimeOffset](Get-Process -Id ${String(pid)}).StartTime).ToUnixTimeMilliseconds()`,
+        `(Get-Process -Id ${String(pid)}).StartTime.ToFileTimeUtc()`,
       ]);
-      return milliseconds === null ? null : Number(milliseconds);
+      return parseWindowsFileTime(fileTime ?? '');
     }
     return null;
   } catch {

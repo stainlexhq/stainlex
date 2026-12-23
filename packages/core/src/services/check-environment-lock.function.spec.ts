@@ -371,6 +371,50 @@ describe('acquireCheckEnvironmentLock process identity (M18 task 1358, F3)', () 
     await release();
   });
 
+  it('records the same start after the wall clock moves, and a waiter reading the OS start keeps waiting (task 1358, fix round 2)', async () => {
+    const directory = createDirectory();
+    const lockPath = join(directory, checkEnvironmentLockName);
+    const osStart = readOwnProcessStart();
+    const child = spawn(process.execPath, ['-e', 'setTimeout(() => undefined, 60000)']);
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 60 * 60 * 1000);
+    try {
+      const releaseOwn = await acquireCheckEnvironmentLock(directory, () => undefined);
+      const recorded = readLockOwner(directory).processStart;
+      await releaseOwn();
+      clock.mockRestore();
+
+      expect(recorded).toBe(osStart);
+      // The same record as another live process's, whose start the operating system still reports as osStart.
+      const childPid = child.pid ?? 0;
+      const lockOwner: ICheckEnvironmentLockOwner = {
+        pid: childPid,
+        host: hostname(),
+        token: 'slept-hold',
+        processStart: recorded,
+        processTicks: null,
+      };
+      writeFileSync(lockPath, JSON.stringify(lockOwner));
+      startTimeReads.answer = (pid): IProcessReading => ({
+        startTimeMs: pid === childPid ? osStart : null,
+        ticks: null,
+      });
+
+      const acquiring = acquireCheckEnvironmentLock(directory, () => undefined);
+      await new Promise((resolve) => setTimeout(resolve, 1_200));
+
+      expect(await isSettled(acquiring)).toBe(false);
+      expect(readLockOwner(directory).token).toBe('slept-hold');
+      rmSync(lockPath);
+      await (
+        await acquiring
+      )();
+    } finally {
+      clock.mockRestore();
+      startTimeReads.answer = null;
+      child.kill();
+    }
+  });
+
   it('takes over at once a lock whose PID is alive but now belongs to another process', async () => {
     const directory = createDirectory();
     const lockOwner: ICheckEnvironmentLockOwner = {
