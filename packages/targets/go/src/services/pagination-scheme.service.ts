@@ -22,7 +22,11 @@ import {
   listCursorTypeProblems,
 } from '../constants/go-cursor-page.constant.js';
 import { listOffsetPageProblems } from '../constants/go-offset-page.constant.js';
-import { findPagePurpose } from '../constants/go-page-field.constant.js';
+import {
+  findPagePurpose,
+  listHeaderAndArrayProblems,
+  toHeaderIntegers,
+} from '../constants/go-page-field.constant.js';
 import { listPageNumberPageProblems } from '../constants/go-page-number-page.constant.js';
 import { toPageNavigation } from '../constants/go-page-navigation.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
@@ -71,8 +75,11 @@ const writtenKinds: readonly PaginationKind[] = [
  * - an `offset` scheme with the items, a total and an integer offset parameter: GG's `OffsetPage`
  *   (GG:124-186, task 1336).
  *
- * Refused, each by name: every other page kind, a body parameter, `continue_on_empty_items`, and
- * any nested, per-item (but a `cursor_id` item's id), header or top-level-array field. v1 pages
+ * A field read from a header is no struct field: `GetNextPage` reads it from the response (RG:44,
+ * corroboration, PG-9; task 1396), and a top-level-array response's items are tagged
+ * `json:",inline"` (GG:756-757). Refused, each by name: every other page kind, a body parameter,
+ * `continue_on_empty_items`, any nested or per-item field (but a `cursor_id` item's id), and a
+ * header or top-level-array field `listHeaderAndArrayProblems` refuses. v1 pages
  * are `V1PaginationSchemeService`'s (task 464-P). The type's name is the scheme's name in
  * PascalCase; the rule is UNCONFIRMED (go-observed item 10).
  */
@@ -111,11 +118,12 @@ export class PaginationSchemeService {
         : {
             typeName: toName(scheme.name),
             fields: scheme.responseProperties
-              .filter(({ isItemField }) => !isItemField)
+              .filter(({ isItemField, fromHeader }) => !isItemField && fromHeader === null)
               .map((property) => this.toField(property, toName)),
             itemsFieldName: toName(items.wireName),
             hasNextFieldName: hasNext === undefined ? null : toName(hasNext.wireName),
             cursorStruct: null,
+            headerIntegers: toHeaderIntegers(scheme, toName),
             navigation,
           };
     return { page, problems };
@@ -261,16 +269,10 @@ export class PaginationSchemeService {
     const isOffset = scheme.kind === PaginationKind.offset;
     const fieldProblems = [...scheme.responseProperties, ...scheme.requestProperties]
       .filter(
-        ({ path, isItemField, fromHeader, isTopLevelArray, paginationPurpose }) =>
-          path.length > 1 ||
-          (isItemField && paginationPurpose !== 'cursor_item_id') ||
-          fromHeader !== null ||
-          isTopLevelArray,
+        ({ path, isItemField, paginationPurpose }) =>
+          path.length > 1 || (isItemField && paginationPurpose !== 'cursor_item_id'),
       )
-      .map(
-        ({ wireName }) =>
-          `field ${wireName} is nested, per item, from a header or a top-level array`,
-      );
+      .map(({ wireName }) => `field ${wireName} is nested or per item`);
     return [
       ...(writtenKinds.includes(scheme.kind)
         ? []
@@ -281,6 +283,7 @@ export class PaginationSchemeService {
       ...(scheme.continuesOnEmptyItems ? ['continue_on_empty_items'] : []),
       ...(isOffset ? [] : listCursorFieldProblems(scheme)),
       ...fieldProblems,
+      ...listHeaderAndArrayProblems(scheme),
       ...this.listKindProblems(scheme),
     ];
   }
@@ -299,6 +302,7 @@ export class PaginationSchemeService {
           : (this.goTypeService.toPrimitiveType(property.type) ?? ''),
       isNullable: property.type.isNullable,
       isRequired: property.isRequired,
+      isInline: property.isTopLevelArray,
     };
   }
 

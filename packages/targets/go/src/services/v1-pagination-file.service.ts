@@ -137,7 +137,10 @@ export class V1PaginationFileService {
   }
 
   /** A field's tag: `json:"x"`, then `api:"…"` when it is required or nullable. */
-  private toTag({ wireName, isRequired, isNullable }: IGoPageField): string {
+  private toTag({ wireName, isRequired, isNullable, isInline }: IGoPageField): string {
+    if (isInline) {
+      return toGoStructTag('json:"-,inline"');
+    }
     const flags = [...(isRequired ? ['required'] : []), ...(isNullable ? ['nullable'] : [])];
     const apiTag = flags.length === 0 ? '' : ` api:"${flags.join(',')}"`;
     return toGoStructTag(`json:${toGoStringLiteral(wireName)}${apiTag}`);

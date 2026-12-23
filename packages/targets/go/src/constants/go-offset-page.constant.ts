@@ -5,7 +5,7 @@ import {
 } from '@stainlex/sdk-model';
 
 import type { IGoOffsetNavigation, IGoPageScheme } from '../interfaces/i-go-page-scheme.js';
-import { findPagePurpose, isPlainInteger, toPageSelector } from './go-page-field.constant.js';
+import { findPagePurpose, isPlainInteger, toPageValue } from './go-page-field.constant.js';
 import { toEmptyPageStopLines } from './go-page-lines.constant.js';
 import { toGoStringLiteral } from './go-string-literal.constant.js';
 
@@ -92,8 +92,8 @@ export const toOffsetNavigation = (
     : {
         kind: PaginationKind.offset,
         paramName: param.wireName,
-        totalSelector: total === undefined ? null : toPageSelector(total, toName),
-        startSelector: start === undefined ? null : toPageSelector(start, toName),
+        totalValue: total === undefined ? null : toPageValue(total, toName),
+        startValue: start === undefined ? null : toPageValue(start, toName),
       };
 };
 
@@ -118,7 +118,7 @@ export const toOffsetNextPageLines = (
   const param = toGoStringLiteral(offset.paramName);
   const itemsFieldName = page.itemsFieldName;
   const offsetLines =
-    offset.startSelector === null
+    offset.startValue === null
       ? [
           '\tq := cfg.Request.URL.Query()',
           `\toffset, err := strconv.ParseInt(q.Get(${param}), 10, 64)`,
@@ -126,11 +126,11 @@ export const toOffsetNextPageLines = (
           '\t\toffset = 0',
           '\t}',
         ]
-      : [`\toffset := r.${offset.startSelector}`];
+      : [`\toffset := ${offset.startValue}`];
   const condition =
-    offset.totalSelector === null
+    offset.totalValue === null
       ? 'length > 0 && next != 0'
-      : `next < r.${offset.totalSelector} && next != 0`;
+      : `next < ${offset.totalValue} && next != 0`;
   return [
     ...toEmptyPageStopLines(itemsFieldName),
     '\tcfg := r.cfg.Clone(r.cfg.Context)',

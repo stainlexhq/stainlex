@@ -6,7 +6,7 @@ import {
 
 import type { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoPageNumberNavigation, IGoPageScheme } from '../interfaces/i-go-page-scheme.js';
-import { findPagePurpose, isPlainInteger, toPageSelector } from './go-page-field.constant.js';
+import { findPagePurpose, isPlainInteger, toPageValue } from './go-page-field.constant.js';
 import { toEmptyPageStopLines, toHasNextStopLines } from './go-page-lines.constant.js';
 import { toGoStringLiteral } from './go-string-literal.constant.js';
 
@@ -88,8 +88,8 @@ export const toPageNumberNavigation = (
     : {
         kind: PaginationKind.pageNumber,
         paramName: param.wireName,
-        currentPageSelector: current === undefined ? null : toPageSelector(current, toName),
-        totalSelector: total === undefined ? null : toPageSelector(total, toName),
+        currentPageValue: current === undefined ? null : toPageValue(current, toName),
+        totalValue: total === undefined ? null : toPageValue(total, toName),
       };
 };
 
@@ -113,9 +113,9 @@ export const toPageNumberNextPageLines = (
   surface: GoSurface,
 ): string[] => {
   const param = toGoStringLiteral(navigation.paramName);
-  const { currentPageSelector, totalSelector } = navigation;
+  const { currentPageValue, totalValue } = navigation;
   const currentPageLines =
-    currentPageSelector === null
+    currentPageValue === null
       ? [
           '\tu := r.cfg.Request.URL',
           `\tcurrentPage, err := strconv.ParseInt(u.Query().Get(${param}), 10, 64)`,
@@ -123,15 +123,11 @@ export const toPageNumberNextPageLines = (
           '\t\tcurrentPage = 1',
           '\t}',
         ]
-      : [`\tcurrentPage := r.${currentPageSelector}`];
+      : [`\tcurrentPage := ${currentPageValue}`];
   const totalLines =
-    totalSelector === null
+    totalValue === null
       ? []
-      : [
-          `\tif r.${totalSelector} > 0 && currentPage >= r.${totalSelector} {`,
-          '\t\treturn nil, nil',
-          '\t}',
-        ];
+      : [`\tif ${totalValue} > 0 && currentPage >= ${totalValue} {`, '\t\treturn nil, nil', '\t}'];
   return [
     ...toEmptyPageStopLines(page.itemsFieldName),
     ...(page.hasNextFieldName === null ? [] : toHasNextStopLines(page.hasNextFieldName, surface)),

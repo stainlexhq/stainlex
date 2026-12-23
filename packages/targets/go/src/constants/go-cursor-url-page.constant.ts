@@ -2,7 +2,7 @@ import { type IPaginationSchemeModel, PaginationKind } from '@stainlex/sdk-model
 
 import type { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoCursorUrlNavigation, IGoPageScheme } from '../interfaces/i-go-page-scheme.js';
-import { findPagePurpose, toPagePlacement, toPageSelector } from './go-page-field.constant.js';
+import { findPagePurpose, toPagePlacement, toPageValue } from './go-page-field.constant.js';
 import { toEmptyPageStopLines, toHasNextStopLines } from './go-page-lines.constant.js';
 
 /**
@@ -41,7 +41,7 @@ export const toCursorUrlNavigation = (
   const urlField = findPagePurpose(scheme.responseProperties, 'cursor_url_field');
   return urlField === undefined
     ? null
-    : { kind: PaginationKind.cursorUrl, selector: toPageSelector(urlField, toName) };
+    : { kind: PaginationKind.cursorUrl, value: toPageValue(urlField, toName) };
 };
 
 /**
@@ -63,7 +63,7 @@ export const toCursorUrlNextPageLines = (
 ): string[] => [
   ...toEmptyPageStopLines(page.itemsFieldName),
   ...(page.hasNextFieldName === null ? [] : toHasNextStopLines(page.hasNextFieldName, surface)),
-  `\trawURL := r.${navigation.selector}`,
+  `\trawURL := ${navigation.value}`,
   '\tif len(rawURL) == 0 {',
   '\t\treturn nil, nil',
   '\t}',

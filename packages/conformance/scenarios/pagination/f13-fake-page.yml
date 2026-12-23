@@ -17,13 +17,3 @@ targetExceptions:
     kind: notWritten
     owner: 'F22 (M18 task 1386)'
     reason: 'pagination scheme single_page: response field items is the whole body (seen in GP src/gcore/pagination.py:400-406)'
-  - target: go
-    kind: notWritten
-    buildVariant: v2
-    owner: 'F23 (M18 task 1396)'
-    reason: 'single_page: a fake_page whose items are the whole body (seen in GG packages/pagination/pagination.go:756-757)'
-  - target: go
-    kind: notWritten
-    buildVariant: v1
-    owner: 'F23 (M18 task 1396)'
-    reason: 'single_page on v1: a fake_page whose items are the whole body (seen in TG packages/pagination/pagination.go:13-14)'

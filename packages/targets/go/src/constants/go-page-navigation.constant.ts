@@ -11,6 +11,7 @@ import {
   toPageNumberNavigation,
   toPageNumberNextPageLines,
 } from './go-page-number-page.constant.js';
+import { toGoStringLiteral } from './go-string-literal.constant.js';
 
 /**
  * Resolves how a scheme's page asks for the next one, by its kind's module. Which schemes a
@@ -51,7 +52,7 @@ export const toPageNavigation = (
  * @param surface - the surface written.
  * @returns the lines, tab-indented, ending before `var raw *http.Response`.
  */
-export const toNextPageLines = (page: IGoPageScheme, surface: GoSurface): string[] => {
+const toKindNextPageLines = (page: IGoPageScheme, surface: GoSurface): string[] => {
   const { navigation } = page;
   switch (navigation.kind) {
     case PaginationKind.cursor:
@@ -79,7 +80,7 @@ export const toNextPageLines = (page: IGoPageScheme, surface: GoSurface): string
  */
 const isRequestValueParsed = ({ navigation }: IGoPageScheme): boolean =>
   navigation.kind === PaginationKind.offset ||
-  (navigation.kind === PaginationKind.pageNumber && navigation.currentPageSelector === null);
+  (navigation.kind === PaginationKind.pageNumber && navigation.currentPageValue === null);
 
 /**
  * Whether a page's next-page lines call the `option` package: every page but a `page_number` page,
@@ -109,9 +110,28 @@ export const listPageImports = (pages: readonly IGoPageScheme[], modulePath: str
     ...(hasKind(PaginationKind.cursorUrl) ? ['net/url'] : []),
     ...(hasKind(PaginationKind.cursorId) ? ['reflect'] : []),
     ...(hasKind(PaginationKind.pageNumber) ? ['context', 'fmt'] : []),
-    ...(pages.some(isRequestValueParsed) ? ['strconv'] : []),
+    ...(pages.some(isRequestValueParsed) ||
+    pages.some(({ headerIntegers }) => headerIntegers.length > 0)
+      ? ['strconv']
+      : []),
     `${modulePath}/internal/apijson`,
     `${modulePath}/internal/requestconfig`,
     ...(pages.some(isOptionApplied) ? [`${modulePath}/option`] : []),
   ];
 };
+
+/**
+ * A page's `GetNextPage` lines before its request: each integer header parsed into its local
+ * (`strconv.ParseInt`, `0` when absent or not a number; UNCONFIRMED, U-33), then its kind's lines.
+ *
+ * @param page - a resolved page.
+ * @param surface - the surface written.
+ * @returns the lines, tab-indented, ending before `var raw *http.Response`.
+ */
+export const toNextPageLines = (page: IGoPageScheme, surface: GoSurface): string[] => [
+  ...page.headerIntegers.map(
+    ({ localName, headerName }) =>
+      `\t${localName}, _ := strconv.ParseInt(r.res.Header.Get(${toGoStringLiteral(headerName)}), 10, 64)`,
+  ),
+  ...toKindNextPageLines(page, surface),
+];

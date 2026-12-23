@@ -18,6 +18,19 @@ export interface IGoPageField {
    * (L:pagination.go:16@008aeaf); v2 tags no page field required (A:pagination.go:23@80df704).
    */
   isRequired: boolean;
+  /**
+   * Whether it is the items of a top-level-array response, tagged `json:",inline"` on v2
+   * (GG:pagination.go:757@b5bb6af9) and `json:"-,inline"` on v1 (TG:pagination.go:14@d2cad611).
+   */
+  isInline: boolean;
+}
+
+/** An integer header field, parsed into a local at the top of `GetNextPage` (UNCONFIRMED, U-33). */
+export interface IGoPageHeaderInteger {
+  /** The local's name, for example `headerTotal`. */
+  localName: string;
+  /** The response header read, for example `X-Total-Count`. */
+  headerName: string;
 }
 
 /** A struct a page holds as one of its fields, as K's `page_info` (K:pagination.go:13-32@4b86a0d). */
@@ -30,8 +43,8 @@ export interface IGoPageStruct {
 
 /** A cursor: the response field read and the query parameter sent back. */
 export interface IGoPageCursor {
-  /** The selector of the cursor from the page `r`, for example `LastID` or `PageInfo.After`. */
-  selector: string;
+  /** The cursor's Go expression (`toPageValue`), for example `r.LastID` or `r.PageInfo.After`. */
+  value: string;
   /** The wire name of the query parameter the cursor is sent as. */
   paramName: string;
 }
@@ -63,8 +76,8 @@ export interface IGoCursorIdNavigation {
 export interface IGoCursorUrlNavigation {
   /** The kind. */
   kind: PaginationKind.cursorUrl;
-  /** The selector of the URL from the page `r`, for example `Next`. */
-  selector: string;
+  /** The Go expression (`toPageValue`) of the URL, for example `r.Next`. */
+  value: string;
 }
 
 /**
@@ -76,10 +89,10 @@ export interface IGoPageNumberNavigation {
   kind: PaginationKind.pageNumber;
   /** The wire name of the query parameter the next page is sent as, for example `page`. */
   paramName: string;
-  /** The selector of the current page from `r`, or `null` to read the request's page parameter. */
-  currentPageSelector: string | null;
-  /** The selector of the stated page total from `r`, or `null` for a page with none. */
-  totalSelector: string | null;
+  /** The Go expression (`toPageValue`) of the current page, or `null` to read the request's page parameter. */
+  currentPageValue: string | null;
+  /** The Go expression (`toPageValue`) of the stated page total, or `null` for a page with none. */
+  totalValue: string | null;
 }
 
 /** A `fake_page` page's navigation: none, since the response is not paginated (OG:pagination.go:22-60@a157b3db). */
@@ -98,13 +111,13 @@ export interface IGoOffsetNavigation {
   kind: PaginationKind.offset;
   /** The wire name of the query parameter the next offset is sent as, for example `offset`. */
   paramName: string;
-  /** The selector of the stated total from `r`, for example `Count`, or `null` for a page with none. */
-  totalSelector: string | null;
+  /** The Go expression (`toPageValue`) of the stated total, for example `r.Count`, or `null` for a page with none. */
+  totalValue: string | null;
   /**
-   * The selector of the page's own offset from `r` (`offset_count_start_field`,
+   * The Go expression (`toPageValue`) of the page's own offset (`offset_count_start_field`,
    * FG:pagination.go:243@088c68e8), or `null` to read the request's offset parameter.
    */
-  startSelector: string | null;
+  startValue: string | null;
 }
 
 /** How a page asks for the next one, by its kind. */
@@ -131,6 +144,8 @@ export interface IGoPageScheme {
   hasNextFieldName: string | null;
   /** The struct a nested next cursor sits in (v1, K), or `null` when every field is top level. */
   cursorStruct: IGoPageStruct | null;
+  /** The integer header fields `GetNextPage` parses first; empty for most pages. */
+  headerIntegers: readonly IGoPageHeaderInteger[];
   /** How the page asks for the next one. */
   navigation: GoPageNavigation;
 }

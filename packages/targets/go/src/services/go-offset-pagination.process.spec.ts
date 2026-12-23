@@ -216,7 +216,8 @@ describe('offset pagination on both Go surfaces (M18 task 1336, G8, U-3)', () =>
           return goWriter.inspect(model).shapes.map(({ description }) => description);
         }),
       );
-    const startModel = await buildModel(...(cases[1] ?? cases[0]));
+    const [startSpec, startConfig] = cases[1] ?? ['', ''];
+    const startModel = await buildModel(startSpec, startConfig);
     const startPage =
       (await goWriter.write(startModel, context)).find(
         ({ path }) => path === 'packages/pagination/pagination.go',

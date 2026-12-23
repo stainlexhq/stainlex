@@ -89,7 +89,10 @@ export class PaginationFileService {
    * @param field - the page field.
    * @returns the struct tag as a Go literal, its wire name escaped (`toGoStringLiteral`).
    */
-  private toTag({ wireName, isNullable }: IGoPageField): string {
+  private toTag({ wireName, isNullable, isInline }: IGoPageField): string {
+    if (isInline) {
+      return toGoStructTag('json:",inline"');
+    }
     return toGoStructTag(
       `json:${toGoStringLiteral(wireName)}${isNullable ? ' api:"nullable"' : ''}`,
     );

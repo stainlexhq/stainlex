@@ -1,8 +1,12 @@
 import {
   type IPaginationPropertyModel,
+  type IPaginationSchemeModel,
   PrimitiveKind,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
+
+import type { IGoPageHeaderInteger } from '../interfaces/i-go-page-scheme.js';
+import { toGoStringLiteral } from './go-string-literal.constant.js';
 
 /**
  * Finds a scheme's field of one pagination purpose.
@@ -17,18 +21,110 @@ export const findPagePurpose = (
 ): IPaginationPropertyModel | undefined =>
   properties.find(({ paginationPurpose }) => paginationPurpose === purpose);
 
+/** The purposes no pin or analogy reads from a header: the items, `has_next_page` and a next URL. */
+const unreadHeaderPurposes: readonly string[] = ['items', 'has_next_page', 'cursor_url_field'];
+
 /**
- * A field's selector from the page `r`: each segment of its path named as Go names a field,
- * joined by dots, for example `PageInfo.After` (K:pagination.go:61@4b86a0d).
+ * Whether a response field is an integer read from a header, parsed with `strconv.ParseInt`
+ * (UNCONFIRMED: no pin reads an integer header, v4 §2.2, §2.3, U-33).
+ *
+ * @param property - a response field.
+ * @returns whether it is an integer header field.
+ */
+export const isIntegerHeader = ({ fromHeader, type }: IPaginationPropertyModel): boolean =>
+  fromHeader !== null &&
+  type.kind === TypeReferenceKind.primitive &&
+  type.primitive === PrimitiveKind.integer;
+
+/**
+ * Whether a field read from a header is one Go writes: a top-level string or integer of a purpose
+ * a pin reads from a header (TG:pagination.go:38@d2cad611, v1; RG:44@766e3fdc, v2, corroboration
+ * only, PG-9), not the items, `has_next_page` or a next URL.
+ *
+ * @param property - a field with `from_header`.
+ * @returns whether Go writes it.
+ */
+export const isWrittenHeaderField = (property: IPaginationPropertyModel): boolean => {
+  const { path, type, paginationPurpose } = property;
+  const isString =
+    type.kind === TypeReferenceKind.primitive && type.primitive === PrimitiveKind.string;
+  return (
+    path.length === 1 &&
+    !unreadHeaderPurposes.includes(paginationPurpose ?? '') &&
+    (isString || isIntegerHeader(property))
+  );
+};
+
+/**
+ * Lists a scheme's header and top-level-array fields Go does not write: a header field
+ * `isWrittenHeaderField` refuses, and a top-level array that is not the items (GG:756-757@b5bb6af9;
+ * TG:13-14@d2cad611).
+ *
+ * @param scheme - a scheme.
+ * @returns the problems, one per field.
+ */
+export const listHeaderAndArrayProblems = (scheme: IPaginationSchemeModel): string[] =>
+  [...scheme.requestProperties, ...scheme.responseProperties]
+    .filter(
+      (property) =>
+        (property.fromHeader !== null && !isWrittenHeaderField(property)) ||
+        (property.isTopLevelArray && property.paginationPurpose !== 'items'),
+    )
+    .map(
+      ({ wireName }) =>
+        `field ${wireName} read from a header or a top-level array Go does not write`,
+    );
+
+/**
+ * The local an integer header field is parsed into at the top of `GetNextPage`, for example
+ * `headerTotal` (UNCONFIRMED, U-33).
+ *
+ * @param property - an integer header field.
+ * @param toName - names one wire segment as an exported Go field.
+ * @returns the local's name.
+ */
+const toHeaderLocalName = (
+  property: IPaginationPropertyModel,
+  toName: (wireName: string) => string,
+): string => `header${toName(property.wireName)}`;
+
+/**
+ * A field's value as a Go expression in `GetNextPage`: the page's field by its path, for example
+ * `r.PageInfo.After` (K:pagination.go:61@4b86a0d); a string header read from the response,
+ * `r.res.Header.Get("X-After-Cursor")` (TG:pagination.go:38@d2cad611); an integer header's parsed
+ * local (`toHeaderIntegers`, UNCONFIRMED, U-33).
  *
  * @param property - a response field.
  * @param toName - names one wire segment as an exported Go field.
- * @returns the selector.
+ * @returns the expression.
  */
-export const toPageSelector = (
+export const toPageValue = (
   property: IPaginationPropertyModel,
   toName: (wireName: string) => string,
-): string => property.path.map(toName).join('.');
+): string => {
+  if (property.fromHeader === null) {
+    return `r.${property.path.map(toName).join('.')}`;
+  }
+  return isIntegerHeader(property)
+    ? toHeaderLocalName(property, toName)
+    : `r.res.Header.Get(${toGoStringLiteral(property.fromHeader)})`;
+};
+
+/**
+ * The integer header fields of a scheme, each with the local `GetNextPage` parses it into.
+ *
+ * @param scheme - a scheme.
+ * @param toName - names one wire segment as an exported Go field.
+ * @returns the header integers, in config order.
+ */
+export const toHeaderIntegers = (
+  scheme: IPaginationSchemeModel,
+  toName: (wireName: string) => string,
+): IGoPageHeaderInteger[] =>
+  scheme.responseProperties.filter(isIntegerHeader).map((property) => ({
+    localName: toHeaderLocalName(property, toName),
+    headerName: property.fromHeader ?? '',
+  }));
 
 /**
  * A scheme's fields as `<purpose>:<path>`, sorted and joined by commas, a field with no purpose

@@ -12,7 +12,7 @@ import type {
   IGoPageCursor,
   IGoPageScheme,
 } from '../interfaces/i-go-page-scheme.js';
-import { findPagePurpose, toPagePlacement, toPageSelector } from './go-page-field.constant.js';
+import { findPagePurpose, toPagePlacement, toPageValue } from './go-page-field.constant.js';
 import {
   toApplyQueryLines,
   toEmptyPageStopLines,
@@ -148,7 +148,7 @@ export const toCursorNavigation = (
     const param = findPagePurpose(scheme.requestProperties, paramPurpose);
     return field === undefined || param === undefined
       ? null
-      : { selector: toPageSelector(field, toName), paramName: param.wireName };
+      : { value: toPageValue(field, toName), paramName: param.wireName };
   };
   const next = toCursor('next_cursor_field', 'next_cursor_param');
   return next === null
@@ -191,7 +191,7 @@ export const toCursorNextPageLines = (
   if (previous === null) {
     return [
       ...openingLines,
-      `\tnext := r.${next.selector}`,
+      `\tnext := ${next.value}`,
       '\tif len(next) == 0 {',
       '\t\treturn nil, nil',
       '\t}',
@@ -200,7 +200,7 @@ export const toCursorNextPageLines = (
     ];
   }
   const sendLines = (cursor: IGoPageCursor): string[] => [
-    `\t\tnext := r.${cursor.selector}`,
+    `\t\tnext := ${cursor.value}`,
     '\t\tif next == "" {',
     '\t\t\treturn nil, nil',
     '\t\t}',

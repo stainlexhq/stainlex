@@ -346,7 +346,7 @@ describe('v2 pagination (M5 task 452)', () => {
     )}`;
 
     expect(await listRefusals(spec, config)).toContain(
-      'method versions.list: pagination scheme token_page: field next_page is nested, per item, from a header or a top-level array',
+      'method versions.list: pagination scheme token_page: field next_page is nested or per item',
     );
   });
 });

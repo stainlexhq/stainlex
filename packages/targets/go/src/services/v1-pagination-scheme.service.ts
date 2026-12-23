@@ -22,7 +22,11 @@ import { isV1CursorPage } from '../constants/go-cursor-page.constant.js';
 import { isV1CursorUrlPage } from '../constants/go-cursor-url-page.constant.js';
 import { isV1FakePage } from '../constants/go-fake-page.constant.js';
 import { isWrittenOffsetPage } from '../constants/go-offset-page.constant.js';
-import { findPagePurpose } from '../constants/go-page-field.constant.js';
+import {
+  findPagePurpose,
+  listHeaderAndArrayProblems,
+  toHeaderIntegers,
+} from '../constants/go-page-field.constant.js';
 import { isV1PageNumberPage } from '../constants/go-page-number-page.constant.js';
 import { toPageNavigation } from '../constants/go-page-navigation.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
@@ -149,11 +153,15 @@ export class V1PaginationSchemeService {
     return {
       typeName,
       fields: scheme.responseProperties
-        .filter(({ path, isItemField }) => path.length === 1 && !isItemField)
+        .filter(
+          ({ path, isItemField, fromHeader }) =>
+            path.length === 1 && !isItemField && fromHeader === null,
+        )
         .map((property) => this.toField(property, cursorStruct, toName)),
       itemsFieldName: toName(items.wireName),
       hasNextFieldName: hasNext === undefined ? null : toName(hasNext.wireName),
       cursorStruct,
+      headerIntegers: toHeaderIntegers(scheme, toName),
       navigation,
     };
   }
@@ -238,11 +246,9 @@ export class V1PaginationSchemeService {
     return (
       scheme.paramLocation === ParameterLocation.query &&
       !scheme.continuesOnEmptyItems &&
-      [...scheme.requestProperties, ...scheme.responseProperties].every(
-        (property) =>
-          property.fromHeader === null &&
-          !property.isTopLevelArray &&
-          this.hasWrittenType(property),
+      listHeaderAndArrayProblems(scheme).length === 0 &&
+      [...scheme.requestProperties, ...scheme.responseProperties].every((property) =>
+        this.hasWrittenType(property),
       )
     );
   }
@@ -298,6 +304,7 @@ export class V1PaginationSchemeService {
       goType,
       isNullable: property.type.isNullable,
       isRequired: property.isRequired,
+      isInline: property.isTopLevelArray,
     };
   }
 
