@@ -136,8 +136,9 @@ export class SpecTransformService {
     this.report(run, `${keyPath}.command`, {
       code: 'Config/NotYetHonoured',
       severity: DiagnosticSeverity.error,
-      message: `${keyPath}.command ${entry.command} is not honoured yet (F5, phase 1): no Stainless source documents what it does, so the entry is skipped and the output would not match Stainless.`,
+      message: `${keyPath}.command ${entry.command} is not honoured yet: no Stainless source documents what it does, so the entry is skipped and the output would not match Stainless.`,
       fix: null,
+      detail: 'Owner: F5, phase 1.',
     });
   }
 
@@ -173,7 +174,7 @@ export class SpecTransformService {
   private report(
     run: ITransformRun,
     keyPath: string,
-    finding: Pick<IDiagnostic, 'code' | 'severity' | 'message' | 'fix'>,
+    finding: Pick<IDiagnostic, 'code' | 'severity' | 'message' | 'fix' | 'detail'>,
   ): void {
     run.collector.add({
       ...finding,

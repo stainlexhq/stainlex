@@ -340,6 +340,7 @@ export class PaginationSchemeService {
       location: this.keyPathService.locateConfigKey(context.configDocument, finding.keyTokens),
       target: null,
       fix: finding.fix,
+      ...(finding.detail === undefined ? {} : { detail: finding.detail }),
     });
   }
 }

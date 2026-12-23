@@ -158,8 +158,12 @@ describe('MethodTypeNamingService', () => {
     const notHonoured = diagnostics.filter(({ code }) => code === 'Config/NotYetHonoured');
 
     expect(model.resources[0]?.methods[0]?.paramsTypeName).toBe('AccountCreateParams');
-    expect(notHonoured.map(({ message }) => message)).toEqual([
-      'x-stainless-param is not honoured yet (F8 (phase 2)); it would change the typescript output, which must match Stainless.',
+    expect(notHonoured.map(({ message, detail }) => ({ message, detail }))).toEqual([
+      {
+        message:
+          'x-stainless-param is not honoured yet; it would change the typescript output, which must match Stainless.',
+        detail: 'Owner: F8 (phase 2).',
+      },
     ]);
   });
 

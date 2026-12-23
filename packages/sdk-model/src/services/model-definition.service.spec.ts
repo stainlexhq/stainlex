@@ -314,7 +314,7 @@ describe('ModelDefinitionService', () => {
       [
         'Config/NotYetHonoured',
         'error',
-        'The model accounts.account names its schema with the JMESPath query components.schemas.Account, which is not honoured yet (F7), so it is left out.',
+        'The model accounts.account names its schema with the JMESPath query components.schemas.Account, which is not honoured yet, so it is left out.',
       ],
     ]);
   });

@@ -49,6 +49,7 @@ export class TargetFindingMapperService {
           : this.specPointerService.locateNode(spec.positions, warning.specPointer),
       target,
       fix: null,
+      ...(warning.detail === undefined ? {} : { detail: warning.detail }),
     };
   }
 

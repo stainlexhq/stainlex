@@ -274,10 +274,11 @@ export class ResourceMappingService {
     context.collector.add({
       code: 'Config/NotYetHonoured',
       severity: DiagnosticSeverity.error,
-      message: `${location.config?.keyPath ?? 'The method'} is a ${type} method, which is not honoured yet under $client (F17), so it is not generated.`,
+      message: `${location.config?.keyPath ?? 'The method'} is a ${type} method, which is not honoured yet under $client, so it is not generated.`,
       location,
       target: null,
       fix: null,
+      detail: 'Owner: F17.',
     });
   }
 }

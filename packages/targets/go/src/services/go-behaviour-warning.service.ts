@@ -228,7 +228,8 @@ export class GoBehaviourWarningService {
     return {
       code: behaviourNotWrittenCode,
       specPointer,
-      description: `${description} is not written yet (${goShapeOwner})`,
+      description: `${description} is not written yet`,
+      detail: `Owner: ${goShapeOwner}.`,
     };
   }
 

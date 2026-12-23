@@ -218,9 +218,10 @@ export class ModelReferenceService {
     context.collector.add({
       code: 'Config/NotYetHonoured',
       severity: DiagnosticSeverity.error,
-      message: `The model ${this.modelNamingService.formatModelLink(source.resourcePath, source.configName)} names its schema with the JMESPath query ${value}, which is not honoured yet (F7), so it is left out.`,
+      message: `The model ${this.modelNamingService.formatModelLink(source.resourcePath, source.configName)} names its schema with the JMESPath query ${value}, which is not honoured yet, so it is left out.`,
       location: source.location,
       target: null,
+      detail: 'Owner: F7.',
       fix: 'Name the schema with a #/components/schemas reference, a bare schema name or a JSONPath.',
     });
   }

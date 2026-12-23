@@ -166,8 +166,8 @@ describe('GoUnwritableShapeFinder (M5b task 460)', () => {
           code: 'Config/NotYetHonoured',
           severity: DiagnosticSeverity.error,
           specPointer: '/components/schemas/Gadget',
-          description:
-            'model Gadget: x-stainless-go-rename-response-model is not honoured yet (F23, phase 3, re-check on new evidence)',
+          description: 'model Gadget: x-stainless-go-rename-response-model is not honoured yet',
+          detail: 'Owner: F23, phase 3, re-check on new evidence.',
         },
       ]);
     },

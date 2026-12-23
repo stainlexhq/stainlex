@@ -84,6 +84,33 @@ describe('TargetFindingMapperService', () => {
     expect(lines).toEqual([14, 17, 17]);
   });
 
+  it("puts a writer finding's owner in detail, never in its message (task 1312)", async () => {
+    vi.spyOn(TypeScriptWriter.prototype, 'inspect').mockReturnValue({
+      shapes: [],
+      warnings: [
+        {
+          code: 'Test/ValueOmitted',
+          specPointer: null,
+          description: 'client: default header x-trace is not written yet',
+          detail: 'Owner: F23 (M5).',
+        },
+      ],
+    });
+
+    const { diagnostics } = await core.lint(createAcmeBuildRequest());
+
+    expect(
+      diagnostics
+        .filter(({ target }) => target === 'typescript')
+        .map(({ message, detail }) => ({ message, detail })),
+    ).toEqual([
+      {
+        message: 'The typescript target: client: default header x-trace is not written yet.',
+        detail: 'Owner: F23 (M5).',
+      },
+    ]);
+  });
+
   it('keeps owners and evidence out of the message', async () => {
     vi.spyOn(TypeScriptWriter.prototype, 'inspect').mockReturnValue({
       shapes: [

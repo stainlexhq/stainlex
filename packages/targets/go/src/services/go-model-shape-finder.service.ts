@@ -226,7 +226,8 @@ export class GoModelShapeFinder {
         code: notYetHonouredCode,
         severity: DiagnosticSeverity.error,
         specPointer,
-        description: `${subject}: ${extension} is not honoured yet (F23, ${goPhase3Owner})`,
+        description: `${subject}: ${extension} is not honoured yet`,
+        detail: `Owner: F23, ${goPhase3Owner}.`,
       })),
     };
   }

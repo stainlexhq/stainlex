@@ -239,7 +239,7 @@ describe('the v2 client (M5b task 451)', () => {
         .inspect(model)
         .warnings.filter(({ code }) => code === 'Unsupported/BehaviourNotWritten')
         .map(({ description }) => description),
-    ).toEqual(['client: environment sandbox server variable is not written yet (F23 (M5))']);
+    ).toEqual(['client: environment sandbox server variable is not written yet']);
     expect(requestOption).toContain('func WithEnvironmentProduction()');
     expect(requestOption).not.toContain('WithEnvironmentSandbox');
   });

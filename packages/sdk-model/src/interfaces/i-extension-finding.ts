@@ -12,4 +12,9 @@ export interface IExtensionFinding {
   message: string;
   /** The suggested fix, or `null`. */
   fix: string | null;
+  /**
+   * Maintainer text, the owner and phase behind the finding, which goes in the diagnostic's
+   * `detail`, never its message (design v1 §5.3, task 1312); absent for none.
+   */
+  detail?: string;
 }
