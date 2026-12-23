@@ -132,10 +132,10 @@ export const pythonTypeRefusalRows = {
     'an object with properties beside a map of inline objects is not supported',
     ShapeEvidence.unsurveyed,
   ),
-  sharedParamsTwin: toPythonRefusalRow(
-    'the params twin of a $shared model',
-    'a shared model used in a request is not supported',
-    ShapeEvidence.seen,
+  importedNameClash: toPythonRefusalRow(
+    'one name imported from two modules, such as a $shared model beside its params twin, which no pinned SDK shows',
+    'a module using a shared model and its request form together is not supported',
+    ShapeEvidence.unseen,
   ),
   shadowedModule: toPythonRefusalRow(
     'a whole module beside a name of the same name imported from another module, which no pinned SDK shows',

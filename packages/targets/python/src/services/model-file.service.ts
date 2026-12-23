@@ -276,7 +276,7 @@ export class ModelFileService {
       : this.parts.pythonLayoutService.toParamTwinModulePath(definition, casing);
     const name = isModelSide
       ? definition.name
-      : this.parts.pythonNamingService.toParamTypeName(definition.name);
+      : this.parts.pythonLayoutService.toParamTwinTypeName(definition);
     const body =
       definition.nonObjectType === null
         ? this.toClassBody(

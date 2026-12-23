@@ -81,6 +81,7 @@ export class TypesModuleService {
         );
       }
     }
+    this.assertNoNameFromTwoModules(groups, directory);
     return groups.map(({ module, names }) =>
       module === '' ? `import ${names.join(', ')}` : `from ${module} import ${names.join(', ')}`,
     );
@@ -104,6 +105,31 @@ export class TypesModuleService {
     }
     const dots = '.'.repeat(1 + directory.length - shared);
     return `${dots}${modulePath.slice(shared).join('.')}`;
+  }
+
+  /**
+   * Refuses one name imported from two modules, which the second import would shadow: a `$shared`
+   * model beside its params twin, both named as the model (task 1327). No pinned SDK shows a module
+   * that uses both, so how Stainless tells them apart is UNCONFIRMED.
+   *
+   * @param groups - each module and its names.
+   * @param directory - the importing module's directory, which names the refusal.
+   * @throws UnwritableSdkModelException for such a name.
+   */
+  private assertNoNameFromTwoModules(
+    groups: readonly IModuleImportNames[],
+    directory: readonly string[],
+  ): void {
+    const names = groups.flatMap((group) => group.names);
+    const clashingName = names.find((name, index) => names.indexOf(name) !== index);
+    if (clashingName !== undefined) {
+      throw new UnwritableSdkModelException(
+        pythonTarget,
+        `a module of ${directory.join('.')}`,
+        `the name ${clashingName} imported from two modules, which no pinned SDK shows`,
+        pythonTypeRefusalRows.importedNameClash,
+      );
+    }
   }
 
   /**
