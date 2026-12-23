@@ -53,6 +53,19 @@ export const checkEnvironmentLockPollMs = 500;
 export const checkEnvironmentStaleLockMs = 60 * 60 * 1000;
 
 /**
+ * How far apart two start times of one process may be: a lock records the owner's own (wall clock minus uptime) and a
+ * waiter reads the operating system's (`/proc` ticks, `ps`, PowerShell), which differ by up to about a second. A PID
+ * reused by a new process differs by far more.
+ */
+export const checkEnvironmentStartTimeToleranceMs = 2000;
+
+/**
+ * How long a waiter trusts one read of a holder's start time: the read costs a process spawn on macOS and Windows, and
+ * a PID reused after the read is noticed at the next one.
+ */
+export const checkEnvironmentStartTimeCacheMs = 60 * 1000;
+
+/**
  * The prefix of a takeover file: created exclusively, holding its owner, by the one waiter that replaces a stale lock.
  * Its full name ends in a hash of what it takes over (the stale lock, or a dead takeover owner before it), so a dead
  * owner's file is never deleted while other waiters may still read it: the next waiter takes the next name instead.
