@@ -40,6 +40,26 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Pet'
+  /pets/batch:
+    post:
+      operationId: createPets
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/Pet'
+      responses:
+        '200':
+          description: The created pets.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Pet'
 components:
   schemas:
     Pet:

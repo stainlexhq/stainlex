@@ -12,6 +12,7 @@ import {
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import type { IGoParamsScope } from '../interfaces/i-go-params-scope.js';
 import {
+  isBodyFieldParameter,
   listEncodedFields,
   listHeaderFields,
   listV2BodyFields,
@@ -151,7 +152,5 @@ export const isFieldOfScope = (
   const isWrittenEncoding =
     method.requestEncoding === RequestEncoding.json ||
     method.requestEncoding === RequestEncoding.multipart;
-  return (
-    parameter.location === ParameterLocation.body && !parameter.isPositional && isWrittenEncoding
-  );
+  return isBodyFieldParameter(method, parameter) && isWrittenEncoding;
 };

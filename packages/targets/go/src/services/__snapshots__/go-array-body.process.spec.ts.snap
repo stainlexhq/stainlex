@@ -1,0 +1,220 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`a JSON body that is a list, sent whole, on v1 (M18 task 1334, design 2 §8.5, U-7) > holds the list in one field named for the body and marshals it as the body, as snapshotted > user.go v1 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package petstore
+
+import (
+	"context"
+	"net/http"
+	"slices"
+
+	"example.invalid/petstore-go/internal/apijson"
+	"example.invalid/petstore-go/internal/param"
+	"example.invalid/petstore-go/internal/requestconfig"
+	"example.invalid/petstore-go/option"
+)
+
+// UserService contains methods and other services that help with interacting with
+// the petstore API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewUserService] method instead.
+type UserService struct {
+	Options []option.RequestOption
+}
+
+// NewUserService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewUserService(opts ...option.RequestOption) (r *UserService) {
+	r = &UserService{}
+	r.Options = opts
+	return
+}
+
+func (r *UserService) NewWithList(ctx context.Context, body UserNewWithListParams, opts ...option.RequestOption) (res *User, err error) {
+	opts = slices.Concat(r.Options, opts)
+	path := "user/createWithList"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, &res, opts...)
+	return res, err
+}
+
+func (r *UserService) Tag(ctx context.Context, body UserTagParams, opts ...option.RequestOption) (err error) {
+	opts = slices.Concat(r.Options, opts)
+	opts = append([]option.RequestOption{option.WithHeader("Accept", "*/*")}, opts...)
+	path := "user/tags"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, nil, opts...)
+	return err
+}
+
+type User struct {
+	ID       int64    \`json:"id"\`
+	Username string   \`json:"username"\`
+	JSON     userJSON \`json:"-"\`
+}
+
+// userJSON contains the JSON metadata for the struct [User]
+type userJSON struct {
+	ID          apijson.Field
+	Username    apijson.Field
+	raw         string
+	ExtraFields map[string]apijson.Field
+}
+
+func (r *User) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r userJSON) RawJSON() string {
+	return r.raw
+}
+
+type UserParam struct {
+	ID       param.Field[int64]  \`json:"id"\`
+	Username param.Field[string] \`json:"username"\`
+}
+
+func (r UserParam) MarshalJSON() (data []byte, err error) {
+	return apijson.MarshalRoot(r)
+}
+
+type UserNewWithListParams struct {
+	Items []UserParam \`json:"items,required"\`
+}
+
+func (r UserNewWithListParams) MarshalJSON() (data []byte, err error) {
+	return apijson.MarshalRoot(r.Items)
+}
+
+type UserTagParams struct {
+	Tags []string \`json:"tags,required"\`
+}
+
+func (r UserTagParams) MarshalJSON() (data []byte, err error) {
+	return apijson.MarshalRoot(r.Tags)
+}
+"
+`;
+
+exports[`a JSON body that is a list, sent whole, on v2 (M18 task 1334, design 2 §8.5, U-7) > holds the list in one field named for the body and marshals it as the body, as snapshotted > user.go v2 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package petstore
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"slices"
+
+	"example.invalid/petstore-go/internal/apijson"
+	shimjson "example.invalid/petstore-go/internal/encoding/json"
+	"example.invalid/petstore-go/internal/requestconfig"
+	"example.invalid/petstore-go/option"
+	"example.invalid/petstore-go/packages/param"
+	"example.invalid/petstore-go/packages/respjson"
+)
+
+// UserService contains methods and other services that help with interacting with
+// the petstore API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewUserService] method instead.
+type UserService struct {
+	Options []option.RequestOption
+}
+
+// NewUserService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewUserService(opts ...option.RequestOption) (r UserService) {
+	r = UserService{}
+	r.Options = opts
+	return
+}
+
+func (r *UserService) NewWithList(ctx context.Context, body UserNewWithListParams, opts ...option.RequestOption) (res *User, err error) {
+	opts = slices.Concat(r.Options, opts)
+	path := "user/createWithList"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, &res, opts...)
+	return res, err
+}
+
+func (r *UserService) Tag(ctx context.Context, body UserTagParams, opts ...option.RequestOption) (err error) {
+	opts = slices.Concat(r.Options, opts)
+	opts = append([]option.RequestOption{option.WithHeader("Accept", "*/*")}, opts...)
+	path := "user/tags"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, nil, opts...)
+	return err
+}
+
+type User struct {
+	ID       int64  \`json:"id"\`
+	Username string \`json:"username"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		ID          respjson.Field
+		Username    respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+}
+
+// Returns the unmodified JSON received from the API
+func (r User) RawJSON() string { return r.JSON.raw }
+func (r *User) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// ToParam converts this User to a UserParam.
+//
+// Warning: the fields of the param type will not be present. ToParam should only
+// be used at the last possible moment before sending a request. Test for this with
+// UserParam.Overrides()
+func (r User) ToParam() UserParam {
+	return param.Override[UserParam](json.RawMessage(r.RawJSON()))
+}
+
+type UserParam struct {
+	ID       param.Opt[int64]  \`json:"id,omitzero"\`
+	Username param.Opt[string] \`json:"username,omitzero"\`
+	paramObj
+}
+
+func (r UserParam) MarshalJSON() (data []byte, err error) {
+	type shadow UserParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *UserParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type UserNewWithListParams struct {
+	Items []UserParam
+	paramObj
+}
+
+func (r UserNewWithListParams) MarshalJSON() (data []byte, err error) {
+	return shimjson.Marshal(r.Items)
+}
+func (r *UserNewWithListParams) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type UserTagParams struct {
+	Tags []string
+	paramObj
+}
+
+func (r UserTagParams) MarshalJSON() (data []byte, err error) {
+	return shimjson.Marshal(r.Tags)
+}
+func (r *UserTagParams) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+"
+`;

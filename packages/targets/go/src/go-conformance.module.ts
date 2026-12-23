@@ -2,6 +2,7 @@ import type { IGoDriverFileParts } from './interfaces/i-go-driver-file-parts.js'
 import type { IGoSharedServices } from './interfaces/i-go-shared-services.js';
 import { GoDriverCallService } from './services/go-driver-call.service.js';
 import { GoDriverFileService } from './services/go-driver-file.service.js';
+import { GoDriverParamsService } from './services/go-driver-params.service.js';
 import { GoConformanceDriver } from './services/go.conformance-driver.js';
 import type { ModulePathService } from './services/module-path.service.js';
 
@@ -23,7 +24,10 @@ export function createConformanceDriver(
 ): GoConformanceDriver {
   return new GoConformanceDriver(
     {
-      goDriverFileService: new GoDriverFileService(parts, new GoDriverCallService(parts)),
+      goDriverFileService: new GoDriverFileService(
+        parts,
+        new GoDriverCallService(parts, new GoDriverParamsService(parts)),
+      ),
       goSourceService: parts.goSourceService,
       modulePathService,
     },

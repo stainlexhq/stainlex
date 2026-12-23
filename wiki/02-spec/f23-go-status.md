@@ -13,6 +13,17 @@ stainless_keys: []
 Dated status notes kept out of [Go target](f23-go.md) to hold that page under the 400-line budget. Front matter and
 `stainless_keys` stay on the main page.
 
+## Update, 2026-12-23: a JSON body that is a list, sent whole (M18 task 1334, U-7)
+
+- **v1** writes the list in the Stainless Petstore form: the params struct holds one bare list field named for the
+  body parameter (`body_param_name`), tagged `json:"<name>,required"` whether the body is required or not, and its
+  `MarshalJSON` returns `apijson.MarshalRoot(r.<Field>)` (`Items []UserParam`, WG `user.go:177-183@21c4647e`).
+- **v2** holds the list in the form it holds a model body whole: an untagged field marshalled by
+  `shimjson.Marshal(r.<Field>)` (H `instance.go:1781-1791`), **UNCONFIRMED** (no v2 pin sends a list whole).
+- Any other positional JSON body (a union, a scalar, a map) stays refused by the named whole body row. Conformance
+  scenario `f19-array-body` (fixture `parameters`) sends a list of objects; the v1 driver builds each element
+  property by property, since a v1 params form cannot be decoded from JSON.
+
 ## Update, 2026-12-23: header parameters on both surfaces (M18 task 1331, U-10)
 
 - **v1** writes a scalar header parameter in L's form: a `param.Field[T]` field declared after the body or query

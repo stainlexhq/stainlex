@@ -21,7 +21,7 @@ import { repositoryRoot } from './e2e-support.js';
  * @remarks
  * - The run is `--isolated`, so it never shares `packages/conformance/.fixtures/`.
  * - **The floor is the evidence ceiling (D105), not the planned 101.** Every scenario has a result.
- *   There are 0 `fail`, and `pass + divergence` is the 61 scenarios whose shape a pinned Stainless Go
+ *   There are 0 `fail`, and `pass + divergence` is the 62 scenarios whose shape a pinned Stainless Go
  *   SDK shows on v2, or that the contract writes as private behaviour.
  * - **`notWritten` (59), each in its scenario file with its owner:**
  *   - the 11 webhook and 4 WebSocket scenarios (phase 3, task 459);
@@ -56,11 +56,11 @@ const isV1Skipped = matrixGoSurface === 'v2';
 const conformanceTimeoutMs = 1_800_000;
 
 /** The shipped scenarios, each with one result on v2. */
-const scenarioCount = 124;
+const scenarioCount = 125;
 
 /** How many scenarios pass on v2 (D105; `f13-offset` since task 1336 on `pagination-offset`;
- * `f19-integer-path` and `f19-header-optional` since M18 tasks 1330 and 1331). */
-const passCount = 47;
+ * `f19-integer-path`, `f19-header-optional` and `f19-array-body` since M18 tasks 1330, 1331 and 1334). */
+const passCount = 48;
 
 /** The webhook (task 459, ON-50) and WebSocket (task 459) scenarios, owned by phase 3. */
 const phase3ScenarioIds: readonly string[] = [
@@ -166,8 +166,8 @@ const notApplicableScenarioIds: readonly string[] = [
 /** The suffix of every v2 result id. */
 const resultIdSuffix = '@v2/default';
 
-/** How many scenarios pass on v1 (D105, amended by tasks 464, 464-P, 1336, 1330 and 1331). */
-const v1PassCount = 34;
+/** How many scenarios pass on v1 (D105, amended by tasks 464, 464-P, 1336, 1330, 1331 and 1334). */
+const v1PassCount = 35;
 
 /** The v2 notWritten scenarios that v1 writes: L's `cursor_id` page (task 464-P). */
 const v1WrittenScenarioIds: readonly string[] = ['f13-acceptance-5'];
@@ -304,7 +304,7 @@ describe.skipIf(isV2Skipped)('M5b gate 463: Go v2 conformance green', () => {
 
 /**
  * M5b gate 464 (`f23-acceptance-1`, v1): the same run on `--build-variant v1`. The floor is the v1
- * evidence ceiling (D105, amended by tasks 464, 464-P, 1336, 1330 and 1331): 34 pass and 11 divergence, 0 fail.
+ * evidence ceiling (D105, amended by tasks 464, 464-P, 1336, 1330, 1331 and 1334): 35 pass and 11 divergence, 0 fail.
  *
  * @remarks
  * - **`notWritten` (75):** v2's 59 less `f13-acceptance-5`, plus the 14 streaming scenarios (no

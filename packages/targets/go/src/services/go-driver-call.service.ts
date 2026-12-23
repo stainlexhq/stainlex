@@ -22,6 +22,7 @@ import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoDriverFileParts } from '../interfaces/i-go-driver-file-parts.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
+import type { GoDriverParamsService } from './go-driver-params.service.js';
 
 /** The head of an invocation's function literal, whose body follows on the next lines. */
 const invocationHead = 'func(ctx context.Context, opts []option.RequestOption) callOutcome {';
@@ -42,19 +43,20 @@ const rawJsonAccessors: Readonly<Record<GoSurface, string>> = {
  * - The arguments are the method's: each path argument, of its Go type, then a raw body, read by
  *   `readerArg` from a string or a harness file (task 457), then its params struct, the
  *   body fields on v1 and every params field on v2 (`GoServiceRenderer`), each set by its Go field
- *   name. An argument the method does not take is a fault, as is a required one left out.
- * - On v2 a field is decoded straight into its declared type: `param.Opt` reads JSON itself, and an
- *   absent key leaves it omitted. On v1 a field is set through the SDK's `F`, or `Null` for a JSON
- *   null; a field holding a model is set through `Raw`, since a v1 params struct cannot be decoded
- *   from JSON. Neither needs the field's type named, so no `param` package is imported.
+ *   name (`GoDriverParamsService`). An argument the method does not take is a fault, as is a
+ *   required one left out.
  * - A model is reported by the JSON the API sent for it, read through `RawJSON()`; a list of models
  *   by each one's; any other result as Go encodes it; no result as `null`.
  */
 export class GoDriverCallService {
   /**
    * @param parts - the writer's naming, result-type and surface services.
+   * @param goDriverParamsService - writes each case's params struct.
    */
-  constructor(private readonly parts: IGoDriverFileParts) {}
+  constructor(
+    private readonly parts: IGoDriverFileParts,
+    private readonly goDriverParamsService: GoDriverParamsService,
+  ) {}
 
   /**
    * Writes every written method's case, in the writer's order.
@@ -106,7 +108,7 @@ export class GoDriverCallService {
         '\t\tif err != nil {',
         ...argumentFaultLines,
       ]),
-      ...this.buildBodyLines(resource, method, fields, context),
+      ...this.goDriverParamsService.buildBodyLines(resource, method, fields, context),
       ...this.buildReturnLines(method, `client.${servicePath}`, callArguments.join(', '), context),
     ];
   }
@@ -250,62 +252,6 @@ export class GoDriverCallService {
     return context.namingContext.surface === GoSurface.v1
       ? listV1ParamsFields(method)
       : listParamsFields(method);
-  }
-
-  /** The params struct, each field set from its argument. */
-  private buildBodyLines(
-    resource: IGoWrittenResource,
-    method: IMethodModel,
-    fields: readonly IParameterModel[],
-    context: IGoTypeContext,
-  ): string[] {
-    if (fields.length === 0) {
-      return [];
-    }
-    const { namingContext } = context;
-    const typeName = this.parts.goNamingService.toParamsTypeName(
-      resource.resourcePath,
-      method.name,
-      namingContext,
-    );
-    return [
-      `\t\tbody := sdk.${typeName}{}`,
-      ...fields.flatMap((parameter) => [
-        `\t\tif ${this.toFieldSetter(parameter, context)}; err != nil {`,
-        ...argumentFaultLines,
-      ]),
-    ];
-  }
-
-  /** The statement that sets one field from its argument, as the surface takes it. */
-  private toFieldSetter(parameter: IParameterModel, context: IGoTypeContext): string {
-    const { namingContext } = context;
-    const fieldName =
-      namingContext.surface === GoSurface.v1
-        ? this.parts.v1TypeService.toFieldName(parameter.name, context)
-        : this.parts.responseTypeService.toFieldName(parameter.name, context);
-    const head = `call.Args, ${toGoStringLiteral(parameter.wireName)}, ${String(parameter.isRequired)}, &body.${fieldName}`;
-    if (namingContext.surface === GoSurface.v2) {
-      return `_, err := decodeArg(${head})`;
-    }
-    return this.isDecodable(parameter.type, context.model)
-      ? `err := setField(${head}, sdk.F, sdk.Null)`
-      : `err := setRawField(${head}, sdk.Raw)`;
-  }
-
-  /**
-   * Whether a v1 field's value type decodes from JSON: a primitive, an enum, or a list of those. A
-   * model, a union or a map does not, as its params form holds `param.Field`s.
-   */
-  private isDecodable(type: TypeReference, model: ISdkModel): boolean {
-    if (type.kind === TypeReferenceKind.array) {
-      return this.isDecodable(type.items, model);
-    }
-    if (type.kind === TypeReferenceKind.model) {
-      const definition = model.models.find(({ name }) => name === type.name);
-      return definition?.nonObjectType?.kind === TypeReferenceKind.enum;
-    }
-    return type.kind === TypeReferenceKind.primitive || type.kind === TypeReferenceKind.enum;
   }
 
   /**

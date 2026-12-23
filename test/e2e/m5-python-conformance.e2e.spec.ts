@@ -46,7 +46,7 @@ import {
 const conformanceTimeoutMs = 900_000;
 
 /** The shipped scenarios, each with one result per run variant. */
-const scenarioCount = 124;
+const scenarioCount = 125;
 
 /** The webhook (owned by phase 3, ON-49) and WebSocket (task 416) scenarios, `notWritten`. */
 const phase3ScenarioIds: readonly string[] = [
@@ -99,7 +99,8 @@ const reownedScenarioIds: readonly string[] = [
   'f19-acceptance-3-b',
   'f19-const-filled',
   'f19-header-parameter',
-  // parameters (M18 tasks 1330 and 1331's fixture): its header parameter refuses the fixture
+  // parameters (M18 tasks 1330, 1331 and 1334's fixture): its header parameter refuses the fixture
+  'f19-array-body',
   'f19-header-optional',
   'f19-integer-path',
 ];

@@ -11,12 +11,12 @@ import { listWrittenVariants } from '../constants/go-v1-union-scope.constant.js'
 import { goTarget } from '../constants/go-target.constant.js';
 import { listResponseProperties } from '../constants/go-written-scope.constant.js';
 import { joinGoDoc } from '../constants/go-deprecation.constant.js';
+import { orderGoFields, orderV1ParamsFields } from '../constants/go-field-order.constant.js';
 import {
-  isHeaderField,
-  orderGoFields,
-  orderV1ParamsFields,
-} from '../constants/go-field-order.constant.js';
-import { arrayQueryFormats, nestedQueryFormats } from '../constants/go-params-methods.constant.js';
+  toV1MarshalJsonMethod,
+  toV1ParamsFieldParts,
+  toV1UrlQueryMethodLines,
+} from '../constants/go-params-methods.constant.js';
 import { toGoStringLiteral, toGoStructTag } from '../constants/go-string-literal.constant.js';
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import { GoValueKeyword } from '../enums/go-value-keyword.enum.js';
@@ -141,15 +141,16 @@ export class V1StructService {
    * @returns the declarations, without a trailing newline.
    */
   renderParams(struct: IGoV1ParamsStruct, context: IGoTypeContext): string {
-    const { typeName, enumOwnerName, encoding } = struct;
+    const { typeName, enumOwnerName, encoding, arrayBody } = struct;
     const ordered = orderV1ParamsFields(struct.fields);
     const encoder =
       encoding === GoParamsEncoding.query
         ? this.renderUrlQuery(typeName, context)
-        : `func (r ${typeName}) MarshalJSON() (data []byte, err error) {\n\treturn apijson.MarshalRoot(r)\n}`;
-    const fields = ordered.map((field) =>
-      this.toParamsField(field, enumOwnerName, encoding, context),
-    );
+        : toV1MarshalJsonMethod(
+            typeName,
+            arrayBody === null ? null : this.v1TypeService.toFieldName(arrayBody.name, context),
+          );
+    const fields = ordered.map((field) => this.toParamsField(field, struct, context));
     const inlineEnums = struct.declaresInlineEnums
       ? this.v1TypeService.v1InlineEnumService
           .listInlineEnums(ordered, enumOwnerName, context)
@@ -174,18 +175,12 @@ export class V1StructService {
    * (design §3.0.3), the configured formats otherwise.
    */
   private renderUrlQuery(typeName: string, context: IGoTypeContext): string {
-    const { arrayFormat, nestedFormat } = context.model.querySettings;
     return [
       ...this.goSourceService.wrapComment(
         `URLQuery serializes [${typeName}]'s query parameters as \`url.Values\`.`,
         '',
       ),
-      `func (r ${typeName}) URLQuery() (v url.Values) {`,
-      '\treturn apiquery.MarshalWithSettings(r, apiquery.QuerySettings{',
-      `\t\tArrayFormat:  apiquery.${arrayQueryFormats[arrayFormat]},`,
-      `\t\tNestedFormat: apiquery.${nestedQueryFormats[nestedFormat]},`,
-      '\t})',
-      '}',
+      ...toV1UrlQueryMethodLines(typeName, context.model.querySettings),
     ].join('\n');
   }
 
@@ -357,20 +352,22 @@ export class V1StructService {
    */
   private toParamsField(
     field: IParameterModel | IPropertyModel,
-    enumOwnerName: string,
-    encoding: GoParamsEncoding,
+    struct: IGoV1ParamsStruct,
     context: IGoTypeContext,
   ): IGoStructFieldDeclaration {
-    const { type, wireName, isRequired, description, deprecation } = field;
+    const { enumOwnerName } = struct;
+    const { type, wireName, description, deprecation } = field;
     const name = this.toSnakeName(field);
-    const goType = this.v1TypeService.toParamsFieldType(type, enumOwnerName, name, context);
-    const apiTag = isRequired ? ' api:"required"' : '';
+    const goType = this.requireType(
+      this.v1TypeService.toParamsFieldType(type, enumOwnerName, name, context),
+      `params field ${enumOwnerName}.${wireName}`,
+    );
+    const formatTag = this.v1TypeService.toFormatTag(type);
+    const [fieldType, tag] = toV1ParamsFieldParts(field, goType, struct, formatTag);
     return this.toField(
       this.v1TypeService.toFieldName(name, context),
-      this.requireType(goType, `params field ${enumOwnerName}.${wireName}`),
-      toGoStructTag(
-        `${isHeaderField(field) ? 'header' : encoding}:${toGoStringLiteral(wireName)}${apiTag}${this.v1TypeService.toFormatTag(type)}`,
-      ),
+      fieldType,
+      toGoStructTag(tag),
       joinGoDoc([description], deprecation),
     );
   }

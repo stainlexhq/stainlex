@@ -181,6 +181,13 @@ keep their surface (P2), new SDKs follow current Stainless Go.
   `instance.go:1787` root-marshal a model; no pin root-marshals an array. UNCONFIRMED until task 1310.
 - **Design.** The same root-marshal form over a slice field (`Users []UserParam`). Binary bodies: §8.4.
 - **Tests.** A golden with `go vet`; an array-body conformance case. **Size M.**
+- **Note (2026-12-23, task 1334; maintainer ruling on task 1310, U-7).** The design line above is superseded: the
+  Stainless Petstore Go SDKs name the field `Items`, from the config's `body_param_name: items`, as a bare list
+  tagged `json:"items,required"` (`UserNewWithListParams{Items []UserParam}`, `MarshalJSON` returning
+  `apijson.MarshalRoot(r.Items)`; WG `user.go:86, 177-183@21c4647e`, EG `user/user.go:85, 182-187`). The field takes
+  the body parameter's name, and the `required` tag is written whether the body is required or not (the upstream
+  Petstore body is optional). Seen on v1; v2 holds the list in the form it holds a model body whole
+  (`shimjson.Marshal(r.Items)`), **UNCONFIRMED**. Conformance scenario `f19-array-body` (fixture `parameters`).
 
 ### 8.6 G6 — a map response (`store.inventory`)
 

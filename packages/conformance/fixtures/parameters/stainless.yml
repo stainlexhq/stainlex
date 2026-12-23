@@ -7,5 +7,6 @@ resources:
     methods:
       retrieve: get /pets/{pet_id}
       delete: delete /pets/{pet_id}
+      create_batch: { endpoint: post /pets/batch, body_param_name: items }
 targets:
   typescript: { package_name: conformance-parameters }

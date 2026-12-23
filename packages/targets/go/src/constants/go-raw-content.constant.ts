@@ -10,7 +10,7 @@ import type { IShapeRefusal } from '@stainlex/writer-kit';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoMethodResult } from '../interfaces/i-go-method-result.js';
 import { goMethodRefusalRows } from './go-method-refusal-rows.constant.js';
-import { listPathArguments } from './go-written-scope.constant.js';
+import { findArrayBody, listPathArguments } from './go-written-scope.constant.js';
 import { toGoStringLiteral } from './go-string-literal.constant.js';
 
 /**
@@ -126,9 +126,9 @@ export const findRawBody = (method: IMethodModel, surface: GoSurface): IParamete
 
 /**
  * What a method's content asks for that its surface does not write, for the shape finder: a
- * response that is neither typed nor raw, a named whole body that is not a written raw body
- * (NDJSON bodies among them, design §5), and JSON-encoded multipart parts, which no pin's params
- * struct declares (v2 multipart fields are primitives and files, `ParamTypeService`).
+ * response that is neither typed nor raw, a named whole body that is neither a written raw body
+ * nor a list sent whole (`findArrayBody`; NDJSON bodies among them, design §5), and JSON-encoded
+ * multipart parts, which no pin's params struct declares (v2 multipart fields are primitives and files, `ParamTypeService`).
  *
  * @param method - a written method.
  * @param surface - the SDK's surface.
@@ -142,7 +142,10 @@ export const listUnwrittenContentParts = (
 ): IShapeRefusal[] => {
   const isResponseRefused =
     method.pagination === null && !hasResultType && !isRawResponse(method, surface);
-  const isBodyRefused = method.bodyParameterName !== null && findRawBody(method, surface) === null;
+  const isBodyRefused =
+    method.bodyParameterName !== null &&
+    findRawBody(method, surface) === null &&
+    findArrayBody(method) === null;
   return [
     ...(isResponseRefused ? [{ row: goMethodRefusalRows.response }] : []),
     ...(isBodyRefused ? [{ row: goMethodRefusalRows.namedWholeBody }] : []),

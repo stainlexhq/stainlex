@@ -25,4 +25,9 @@ export interface IGoV1ParamsStruct {
    * `URLQuery` (task 457, O:arrivalanddeparture.go:756-771@f279718).
    */
   encoding: GoParamsEncoding;
+  /**
+   * The list its method sends whole (`findArrayBody`), its one body field, typed as the bare list and
+   * marshalled as the body (WG:user.go:177-183@21c4647e; M18 task 1334); `null` for any other struct.
+   */
+  arrayBody: IParameterModel | null;
 }

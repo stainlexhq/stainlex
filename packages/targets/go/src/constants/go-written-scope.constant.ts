@@ -244,6 +244,44 @@ export const isStreamSwitch = (method: IMethodModel, parameter: IParameterModel)
   parameter.wireName === method.streaming.paramDiscriminator;
 
 /**
+ * Finds the JSON body a method sends whole as a list, on both surfaces (M18 task 1334, design 2
+ * §8.5, U-7): the positional body parameter (`IMethodModel.bodyParameterName`) of a non-nullable
+ * array. Its params struct holds it as one field named for the parameter, marshalled as the body
+ * itself: on v1 `Items []UserParam` tagged `json:"items,required"`, sent by
+ * `apijson.MarshalRoot(r.Items)` (WG:user.go:86, 177-182@21c4647e, whose config names the body
+ * `items`, test/fixtures/config/real/stainless-docs-platform-pet-store/stainless.yml:83); on v2 in
+ * the form v2 holds a model body whole (`findWholeBodyModelName`), UNCONFIRMED: no v2 pin has one.
+ * WG tags it `required` though the upstream Petstore body is optional, so the tag does not follow
+ * the body's requiredness.
+ *
+ * @param method - a written method.
+ * @returns the body parameter, or `null` when the method sends no list whole.
+ */
+export const findArrayBody = (method: IMethodModel): IParameterModel | null =>
+  method.requestEncoding === RequestEncoding.json
+    ? (method.parameters.find(
+        ({ location, isPositional, type }) =>
+          location === ParameterLocation.body &&
+          isPositional &&
+          type.kind === TypeReferenceKind.array &&
+          !type.isNullable,
+      ) ?? null)
+    : null;
+
+/**
+ * Whether a body parameter is a field of its method's params struct: one of its named body fields,
+ * or the list it sends whole (`findArrayBody`). Any other positional body is an argument of its own
+ * (`findRawBody`) or refused.
+ *
+ * @param method - a written method.
+ * @param parameter - one of its parameters.
+ * @returns whether it is a body field.
+ */
+export const isBodyFieldParameter = (method: IMethodModel, parameter: IParameterModel): boolean =>
+  parameter.location === ParameterLocation.body &&
+  (!parameter.isPositional || parameter === findArrayBody(method));
+
+/**
  * A method's JSON body fields: its body parameters the SDK does not fill itself and Go does not
  * exclude (`x-stainless-skip`).
  *
@@ -333,7 +371,8 @@ export const listV1ParamsFields = (method: IMethodModel): IParameterModel[] => {
  * A v2 method's JSON or multipart body fields, the constants the SDK fills in among them: v2 writes
  * such a constant as an elidable `constant.<Name>` field that marshals its value when left zero
  * (A:message.go:6613-6614@80df704), so it is a field, never dropped. A positional body, the whole
- * body as one argument (`findRawBody`), is not a field.
+ * body as one argument (`findRawBody`), is not a field; a list sent whole (`findArrayBody`) is
+ * (`isBodyFieldParameter`, M18 task 1334).
  *
  * @param method - a written method.
  * @returns the parameters, in the SDK model's order.
@@ -341,8 +380,7 @@ export const listV1ParamsFields = (method: IMethodModel): IParameterModel[] => {
 export const listV2BodyFields = (method: IMethodModel): IParameterModel[] =>
   method.parameters.filter(
     (parameter) =>
-      parameter.location === ParameterLocation.body &&
-      !parameter.isPositional &&
+      isBodyFieldParameter(method, parameter) &&
       !parameter.excludedTargets.includes(goTarget) &&
       !isStreamSwitch(method, parameter),
   );
@@ -458,7 +496,8 @@ export const toParamsArgumentName = (method: IMethodModel): string => {
  */
 const toEncodedArgumentName = (method: IMethodModel): string => {
   const hasRawBody = method.parameters.some(
-    ({ location, isPositional }) => location === ParameterLocation.body && isPositional,
+    (parameter) =>
+      parameter.location === ParameterLocation.body && !isBodyFieldParameter(method, parameter),
   );
   if (hasRawBody) {
     return 'params';

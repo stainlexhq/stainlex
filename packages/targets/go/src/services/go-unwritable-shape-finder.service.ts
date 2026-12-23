@@ -39,6 +39,7 @@ import {
 } from '../constants/go-method-refusal-rows.constant.js';
 import { listWebhookRefusals } from '../constants/go-webhook-refusal.constant.js';
 import {
+  isBodyFieldParameter,
   listProblemParameterTypes,
   listWrittenMethods,
   listWrittenResources,
@@ -341,7 +342,10 @@ export class GoUnwritableShapeFinder {
       .map(toParameterRefusal);
   }
 
-  /** Whether v1 writes a parameter: a positional path argument, a query, header or JSON body field. */
+  /**
+   * Whether v1 writes a parameter: a positional path argument, a query, header or JSON body field,
+   * the list a body sends whole among them (`findArrayBody`, M18 task 1334).
+   */
   private isWrittenV1Parameter(
     method: IMethodModel,
     parameter: IParameterModel,
@@ -362,9 +366,8 @@ export class GoUnwritableShapeFinder {
       return this.parts.paramTypeService.paramHeaderService.isWrittenV1Header(parameter);
     }
     return (
-      parameter.location === ParameterLocation.body &&
+      isBodyFieldParameter(method, parameter) &&
       method.requestEncoding === RequestEncoding.json &&
-      !parameter.isPositional &&
       this.parts.v1TypeService.toParamsFieldType(
         parameter.type,
         paramsTypeName,
