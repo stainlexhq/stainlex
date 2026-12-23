@@ -17,10 +17,6 @@ expect:
   outcomes: [{ result: [{ id: inv_1 }, { id: inv_2 }, { id: inv_3 }] }]
 divergences: []
 targetExceptions:
-  - target: python
-    kind: notWritten
-    owner: 'F22 (M18 task 1384)'
-    reason: 'pagination scheme numbered_page: the request page with a total and no current page field (composed, GP and LP, PG-7)'
   - target: go
     kind: notWritten
     buildVariant: v2

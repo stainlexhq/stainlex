@@ -42,10 +42,11 @@ import type { PythonNamingService } from './python-naming.service.js';
  *   (`L pagination.py:18-55@a345491`); a scheme with no previous parameter is that page's forward
  *   half only, which no SDK shows alone (UNCONFIRMED);
  * - `fake_page`: a page with no next page (`L pagination.py:98-120@a345491`);
- * - `page_number`: the page after the current page field, up to the total page count field
- *   (`H pagination.py:13-37@9be4f05`, honcho-python-core, whose paired config declares the scheme
- *   `page`, `page_number`, at `openapi.stainless.yml:136-165@d0fe5dad`); a scheme without either
- *   field has no observed page, since H reads the page from the response, never the request;
+ * - `page_number`: the page after the current page field, up to the total page count field when
+ *   present (`H pagination.py:13-37@9be4f05`; `LP src/llama_cloud/pagination.py:212-234@a1c45653`),
+ *   or, with no current page field, the request's page plus one, stopping on an empty page
+ *   (`GP src/gcore/pagination.py:315-329@a64efa11`), with the total stop when there is a total
+ *   (composed, UNCONFIRMED, PG-7; task 1384);
  * - `offset`: the request's offset plus the items received, sent as the offset parameter while it
  *   is below the total count field (`GP pagination.py:91-116@a64efa11`, gcore-python, `offset` and
  *   `count`; task 1326). A scheme without the total count field, with `offset_count_start_field`
@@ -61,8 +62,8 @@ import type { PythonNamingService } from './python-naming.service.js';
  * page reads or sends it (`A pagination.py:13-47@40155da`, whose pages send only `after_id` and
  * `before_id`, beside the `limit` argument of `A resources/models.py:89-94@40155da`; M7 parity round 1).
  *
- * Refused for lack of an observed page: an `offset` scheme sent in the body;
- * a `page_number` scheme without its current page or total page count field;
+ * Refused for lack of an observed page: an `offset` scheme sent in the body; a `page_number` scheme
+ * with no current page field sent in the body;
  * `continue_on_empty_items`; a `description` (no page has one); a previous cursor sent in the body; a
  * field read from a header (but a `cursor_url` field read from `Link`) or nested; a response that is
  * itself the item array; and a field with a purpose no observed page has.
@@ -97,9 +98,7 @@ export class PaginationSchemeService {
     if (previous !== null && scheme.paramLocation === ParameterLocation.body) {
       throw this.toRefusal(scheme, rows.paginationPreviousCursorInBody);
     }
-    if (scheme.kind === PaginationKind.offset && scheme.paramLocation === ParameterLocation.body) {
-      throw this.toRefusal(scheme, rows.paginationOffsetInBody);
-    }
+    this.assertRequestReadInQuery(scheme);
     const hasNextPage = this.findProperty(scheme.responseProperties, 'has_next_page');
     const itemCursor = this.findProperty(scheme.responseProperties, 'cursor_item_id');
     const pageFields = scheme.responseProperties.filter(({ isItemField }) => !isItemField);
@@ -113,7 +112,9 @@ export class PaginationSchemeService {
         .filter(({ paginationPurpose }) => paginationPurpose !== 'items')
         .map((property) => this.toField(property)),
       hasNextPage: hasNextPage === undefined ? null : this.toField(hasNextPage),
-      totalPageCountField: this.findTotalPageCountField(scheme),
+      pageParamName: this.findProperty(scheme.requestProperties, 'page_number_param')?.wireName ?? null,
+      currentPageField: this.findField(scheme, 'current_page_number_field'),
+      totalPageCountField: this.findField(scheme, 'total_page_count_field'),
       offsetTotalCountField: this.findOffsetTotalCountField(scheme),
       cursorUrlField: this.findField(scheme, 'cursor_url_field'),
       headerFields: this.listHeaderFields(scheme),
@@ -226,20 +227,23 @@ export class PaginationSchemeService {
   }
 
   /**
-   * The total page count field a `page_number` page stops at.
-   *
-   * @returns the field, or `null` for another kind.
-   * @throws UnwritableSdkModelException for a `page_number` scheme without one, which no page shows.
+   * Refuses a page that reads its offset or page number from the request's query while sending it
+   * in the body: an `offset` page, and a `page_number` page with no current page field. No page
+   * shows either sent in the body.
    */
-  private findTotalPageCountField(scheme: IPaginationSchemeModel): IPythonField | null {
-    if (scheme.kind !== PaginationKind.pageNumber) {
-      return null;
+  private assertRequestReadInQuery(scheme: IPaginationSchemeModel): void {
+    if (scheme.paramLocation !== ParameterLocation.body) {
+      return;
     }
-    const field = this.findProperty(scheme.responseProperties, 'total_page_count_field');
-    if (field === undefined) {
-      throw this.toRefusal(scheme, rows.paginationTotalPageCount);
+    if (scheme.kind === PaginationKind.offset) {
+      throw this.toRefusal(scheme, rows.paginationOffsetInBody);
     }
-    return this.toField(field);
+    const readsRequestPage =
+      scheme.kind === PaginationKind.pageNumber &&
+      this.findProperty(scheme.responseProperties, 'current_page_number_field') === undefined;
+    if (readsRequestPage) {
+      throw this.toRefusal(scheme, rows.paginationPageInBody);
+    }
   }
 
   /**

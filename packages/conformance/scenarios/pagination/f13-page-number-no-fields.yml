@@ -17,10 +17,6 @@ expect:
   outcomes: [{ result: [{ id: inv_1 }, { id: inv_2 }] }]
 divergences: []
 targetExceptions:
-  - target: python
-    kind: notWritten
-    owner: 'F22 (M18 task 1384)'
-    reason: 'pagination scheme numbered_page: a page_number page with no page field (seen in GP src/gcore/pagination.py:315-329)'
   - target: go
     kind: notWritten
     buildVariant: v2

@@ -36,6 +36,14 @@ const pinnedCursorUrlPagination = fileURLToPath(
   ),
 );
 
+/** LP `pagination.py` at `a1c45653` (llama-parse-py), when the pinned source is cached (`pnpm reference:fetch`). */
+const pinnedPageNumberPagination = fileURLToPath(
+  new URL(
+    '../../../../../test/reference/.cache/llama-parse-py-a1c45653-source/src/llama_cloud/pagination.py',
+    import.meta.url,
+  ),
+);
+
 /** Finds one scheme of the conformance `pagination` fixture by its configured name. */
 function requireScheme(model: ISdkModel, name: string): IPaginationSchemeModel {
   const scheme = model.paginationSchemes.find((candidate) => candidate.name === name);
@@ -193,8 +201,101 @@ describe('PaginationFileService', () => {
     expect(source).toMatchSnapshot();
   });
 
+  /**
+   * The fixture's `numbered_page` with its response fields replaced, the items renamed.
+   *
+   * @param itemsName - the items field's wire name.
+   * @param pageFields - the current page and total fields to keep, by purpose, each with its wire name.
+   * @returns the scheme.
+   */
+  function toNumberedScheme(
+    itemsName: string,
+    pageFields: ReadonlyArray<readonly [string, string]>,
+  ): IPaginationSchemeModel {
+    const numbered = requireScheme(model, 'numbered_page');
+    const [items, totalPages] = numbered.responseProperties;
+    if (items === undefined || totalPages === undefined) {
+      throw new Error('numbered_page has data and total_pages');
+    }
+    return {
+      ...numbered,
+      responseProperties: [
+        { ...items, wireName: itemsName, path: [itemsName] },
+        ...pageFields.map(([purpose, wireName]) => ({
+          ...totalPages,
+          wireName,
+          path: [wireName],
+          paginationPurpose: purpose,
+        })),
+      ],
+    };
+  }
+
+  /** Writes one scheme, formatted, as lines. */
+  async function writeSchemeLines(scheme: IPaginationSchemeModel): Promise<string[]> {
+    const file = paginationFileService.buildPaginationFile(
+      withPythonPackage({ ...model, paginationSchemes: [scheme] }, 'acme'),
+    );
+    return (file === null ? '' : await formatPythonSource(file)).split('\n');
+  }
+
+  it.skipIf(!existsSync(pinnedOffsetPagination))(
+    'gcore-python-a64efa11: writes a page_number scheme with no page field as GP does: the request page plus one, an empty page ending the list (GP pagination.py:315-329@a64efa11)',
+    async () => {
+      const written = await writeSchemeLines(toNumberedScheme('results', []));
+      const pinned = readFileSync(pinnedOffsetPagination, 'utf8').split('\n');
+      const start = written.findIndex((line) => line.startsWith('class SyncNumberedPage'));
+
+      expect(written.slice(start + 1, start + 15)).toEqual(pinned.slice(315, 329));
+      expect(written).toContain('from typing import List, Generic, TypeVar, Optional, cast');
+    },
+  );
+
+  it.skipIf(!existsSync(pinnedPageNumberPagination))(
+    'llama-parse-py-a1c45653: writes a page_number scheme with a current page and an optional total as LP does (LP pagination.py:212-234@a1c45653)',
+    async () => {
+      const written = await writeSchemeLines(
+        toNumberedScheme('items', [
+          ['current_page_number_field', 'page'],
+          ['total_page_count_field', 'pages'],
+        ]),
+      );
+      const pinned = readFileSync(pinnedPageNumberPagination, 'utf8').split('\n');
+      const start = written.findIndex((line) => line.startsWith('class SyncNumberedPage'));
+
+      expect(written.slice(start + 1, start + 23)).toEqual(pinned.slice(212, 234));
+    },
+  );
+
+  it('writes a page_number scheme with a current page field and no total to page on until an empty page (LP form, no total stop)', async () => {
+    const source = (
+      await writeSchemeLines(toNumberedScheme('data', [['current_page_number_field', 'page']]))
+    ).join('\n');
+
+    expect(source).toContain(
+      '        current_page = self.page\n        if current_page is None:\n            current_page = 1\n\n        return PageInfo(params={"page": current_page + 1})\n',
+    );
+    expect(source).not.toContain('total_pages');
+  });
+
+  it('writes the fixture page_number scheme, the request page with a total, as GP reads the page and LP stops (composed, UNCONFIRMED, PG-7)', async () => {
+    const source = await writeSchemes('numbered_page');
+
+    expect(source).toContain(
+      [
+        '        last_page = cast("int | None", self._options.params.get("page")) or 1',
+        '',
+        '        total_pages = self.total_pages',
+        '        if total_pages is not None and last_page >= total_pages:',
+        '            return None',
+        '',
+        '        return PageInfo(params={"page": last_page + 1})',
+      ].join('\n'),
+    );
+    expect(source).toMatchSnapshot();
+  });
+
   it.each([
-    ['numbered_page', 'a cursor without its page_number_param or current_page_number_field'],
     ['single_page', 'response field items is the whole body'],
     ['continuing_page', 'continue_on_empty_items, which no observed page overrides'],
   ])(
@@ -340,18 +441,24 @@ describe('PaginationFileService', () => {
     expect(source).toMatchSnapshot();
   });
 
-  it('refuses an offset scheme sent in the body, which no observed page reads', () => {
-    const inBody = {
-      ...requireScheme(model, 'offset_page'),
-      paramLocation: ParameterLocation.body,
-    };
-    const refused = (): unknown =>
-      paginationFileService.buildPaginationFile(
-        withPythonPackage({ ...model, paginationSchemes: [inBody] }, 'acme'),
-      );
+  it.each([
+    ['offset_page', 'an offset sent in the body'],
+    ['numbered_page', 'a page number read from the request and sent in the body'],
+  ])(
+    'refuses %s sent in the body, whose offset or page no observed page reads there',
+    (name, reason) => {
+      const inBody = {
+        ...requireScheme(model, name),
+        paramLocation: ParameterLocation.body,
+      };
+      const refused = (): unknown =>
+        paginationFileService.buildPaginationFile(
+          withPythonPackage({ ...model, paginationSchemes: [inBody] }, 'acme'),
+        );
 
-    expect(findRefusalReason(refused)).toBe('an offset sent in the body');
-  });
+      expect(findRefusalReason(refused)).toBe(reason);
+    },
+  );
 
   it('refuses an offset scheme without its total count field, which the GP page stops at', () => {
     const offset = requireScheme(model, 'offset_page');

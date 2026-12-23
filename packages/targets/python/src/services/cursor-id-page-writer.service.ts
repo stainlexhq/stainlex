@@ -52,7 +52,7 @@ export class CursorIdPageWriter implements IPythonPageKindWriter {
       `if not isinstance(item, ${protocol}) or item.${cursor.memberName} is None:`,
       '    return None',
       '',
-      `return ${toPageInfoCall(scheme, cursor, `item.${cursor.memberName}`)}`,
+      `return ${toPageInfoCall(scheme, cursor.paramName, `item.${cursor.memberName}`)}`,
     ];
     const empty = [
       `${itemsName} = self.${itemsName}`,

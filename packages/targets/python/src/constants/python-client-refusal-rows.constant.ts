@@ -151,6 +151,11 @@ export const pythonClientRefusalRows = {
     'offset pagination with its offset in the request body is not supported',
     ShapeEvidence.unsurveyed,
   ),
+  paginationPageInBody: toPythonRefusalRow(
+    'a page number read from the request and sent in the body',
+    'page_number pagination with no current page field and its page in the request body is not supported',
+    ShapeEvidence.unsurveyed,
+  ),
   paginationKind: toPythonRefusalRow(
     'a kind no observed page covers',
     'this pagination type is not supported',
@@ -175,11 +180,6 @@ export const pythonClientRefusalRows = {
     'a cursor without its param or field',
     'a cursor needs both its request parameter and its response field',
     ShapeEvidence.notApplicable,
-  ),
-  paginationTotalPageCount: toPythonRefusalRow(
-    'no total_page_count_field, which the observed page_number page stops at',
-    'page_number pagination needs total_page_count_field',
-    ShapeEvidence.unsurveyed,
   ),
 };
 

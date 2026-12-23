@@ -27,7 +27,14 @@ export interface IPythonPageScheme {
   fields: readonly IPythonField[];
   /** The `has_next_page` field, or `null` when the scheme has none. */
   hasNextPage: IPythonField | null;
-  /** The total page count field a `page_number` page stops at, or `null` for another kind. */
+  /**
+   * The request parameter a `page_number` page sends its page as, spelled as on the wire, or `null`
+   * for another kind.
+   */
+  pageParamName: string | null;
+  /** The current page field a `page_number` page reads, or `null` when it has none. */
+  currentPageField: IPythonField | null;
+  /** The total page count field a `page_number` page stops at, or `null` when it has none. */
   totalPageCountField: IPythonField | null;
   /** The total count field an `offset` page stops at, or `null` for another kind (task 1326). */
   offsetTotalCountField: IPythonField | null;

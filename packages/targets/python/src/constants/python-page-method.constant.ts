@@ -2,7 +2,6 @@ import { ParameterLocation } from '@stainlex/sdk-model';
 
 import type { IPythonCodeBlock } from '../interfaces/i-python-code-block.js';
 import type { IPythonImport } from '../interfaces/i-python-import.js';
-import type { IPythonPageCursor } from '../interfaces/i-python-page-cursor.js';
 import type { IPythonPageScheme } from '../interfaces/i-python-page-scheme.js';
 import { pythonImports } from './python-imports.constant.js';
 
@@ -22,17 +21,13 @@ export function indentPythonLines(lines: readonly string[]): string[] {
  * UNCONFIRMED).
  *
  * @param scheme - the scheme, whose parameter location picks `params` or `json`.
- * @param cursor - the cursor, whose request parameter the value is sent as.
+ * @param paramName - the request parameter the value is sent as, spelled as on the wire.
  * @param value - the Python expression of the value.
  * @returns the call.
  */
-export function toPageInfoCall(
-  scheme: IPythonPageScheme,
-  cursor: IPythonPageCursor,
-  value: string,
-): string {
+export function toPageInfoCall(scheme: IPythonPageScheme, paramName: string, value: string): string {
   const argument = scheme.paramLocation === ParameterLocation.body ? 'json' : 'params';
-  return `PageInfo(${argument}={${JSON.stringify(cursor.paramName)}: ${value}})`;
+  return `PageInfo(${argument}={${JSON.stringify(paramName)}: ${value}})`;
 }
 
 /**

@@ -338,3 +338,14 @@ divergence. **UNCONFIRMED (PG-1, U-21):** a URL field read from the `Link` heade
 page's `build` classmethod (TP's form, `src/modern_treasury/pagination.py:43-52@2ea32535`) from the header's
 `rel="next"` target through httpx's `Response.links`, by analogy with the TypeScript writer. On `pagination-cursor-url`
 and `pagination-cursor-url-header` both scenarios are run for Python, their `notWritten` exceptions removed. The Python page writer is split per kind since task 1382 (no output change).
+
+**Update 2026-12-23 (M18 task 1384, Python).** `page_number` is written without its page fields
+([reference SDKs v4](../03-stainless-reference/reference-sdks-v4.md) §2.1). With a current page field, with or without a
+total, the page is llama-parse-py's (LP `a1c45653`, `src/llama_cloud/pagination.py:212-234`, which H's page already
+was): the current page, `1` when `None`, plus one, stopping when the total is present and reached (no stop line without
+a total field). With neither field, gcore-python's (GP `a64efa11`, `src/gcore/pagination.py:315-329`; CP the same):
+`last_page = cast("int | None", self._options.params.get("page")) or 1`, then `last_page + 1`, an empty page ending the
+list. With the request page and a total but no current page field, GP's request read and LP's total stop together
+(composed, **UNCONFIRMED**, PG-7, U-22). The generated pages equal GP's and LP's lines. A `page_number` scheme with no
+current page field sent in the body is refused (`paginationPageInBody`: no page reads the page from the request body).
+`f13-page-number` and `f13-page-number-no-fields` are run for Python, their `notWritten` exceptions removed.

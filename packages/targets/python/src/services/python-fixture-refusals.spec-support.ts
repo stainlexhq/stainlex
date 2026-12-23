@@ -43,7 +43,6 @@ export const refusalsByFixture: Readonly<Record<string, readonly string[]>> = {
   'client-quiet-static': [],
   pagination: [
     // task 434: no pinned Python SDK shows the page, re-owned on F22 for gate 425's notWritten list
-    'pagination scheme numbered_page: a cursor without its page_number_param or current_page_number_field',
     'pagination scheme single_page: response field items is the whole body',
     'pagination scheme continuing_page: continue_on_empty_items, which no observed page overrides',
   ],
@@ -74,12 +73,8 @@ export const refusalsByFixture: Readonly<Record<string, readonly string[]>> = {
   'pagination-offset-no-total': [
     'pagination scheme offset_page: a cursor without its offset_count_param or offset_total_count_field',
   ],
-  'pagination-page-number': [
-    'pagination scheme numbered_page: a cursor without its page_number_param or current_page_number_field',
-  ],
-  'pagination-page-number-no-fields': [
-    'pagination scheme numbered_page: a cursor without its page_number_param or current_page_number_field',
-  ],
+  'pagination-page-number': [],
+  'pagination-page-number-no-fields': [],
   serialisation: [
     // task 436: no pinned Python SDK shows either, re-owned on F22 for gate 425's notWritten list
     'method items.issue: an x-stainless-const value',

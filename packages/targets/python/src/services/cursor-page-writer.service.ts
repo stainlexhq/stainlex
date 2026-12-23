@@ -50,7 +50,7 @@ export class CursorPageWriter implements IPythonPageKindWriter {
       `if not ${cursor.memberName}:`,
       '    return None',
       '',
-      `return ${toPageInfoCall(scheme, cursor, cursor.memberName)}`,
+      `return ${toPageInfoCall(scheme, cursor.paramName, cursor.memberName)}`,
     ];
     if (previous === null) {
       return toNextPageInfoMethod(toPage(next), []);
