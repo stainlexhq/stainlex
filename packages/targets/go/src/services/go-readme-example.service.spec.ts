@@ -344,6 +344,14 @@ describe('GoReadmeExampleService (M18 task 1339): the README code blocks and the
     ]);
   });
 
+  it('ends the README with the Contributing section, linking the guide the target writes', async () => {
+    const contributing = await renderSection(cardsConfig('', ''), ReadmeSectionKind.contributing);
+
+    expect(contributing).toBe(
+      '## Contributing\n\nSee [the contributing documentation](./CONTRIBUTING.md).',
+    );
+  });
+
   it('raises no Note when every block is written', async () => {
     const model = await buildModel(cardsConfig('', readmeExamples));
 

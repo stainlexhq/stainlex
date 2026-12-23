@@ -40,7 +40,6 @@ const fenceGo = (code: readonly string[]): string => ['```go', ...code, '```'].j
  * a block with no such example is left out, with the Note `Unsupported/ReadmeBlockOmitted`. What no
  * pin lets the writer derive (UNCONFIRMED) is left out too:
  * - the `go get -u '<module>@v<version>'` pin, because the SDK model carries no version;
- * - the Contributing section, which links a `CONTRIBUTING.md` this target does not write yet;
  * - H's Development section, which K and O lack and which names Stainless's preview branches.
  * The version in `This library requires Go <version>+` is the `go` directive of `go.mod`: H and O
  * agree with it for the default, K's `1.18` does not, and a configured `go_language_version` is

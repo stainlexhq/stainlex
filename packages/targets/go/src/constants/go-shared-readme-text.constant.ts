@@ -101,6 +101,12 @@ export const goSharedReadmeText: Readonly<Partial<Record<ReadmeSectionKind, read
     'accepted (this overwrites any previous client) and receives requests after any',
     'middleware has been applied.',
   ],
+  /** L README.md:446-448@0.116.0, K README.md:399-401@4b86a0d, H README.md:515-517@8dd4897 */
+  [ReadmeSectionKind.contributing]: [
+    '## Contributing',
+    '',
+    'See [the contributing documentation](./CONTRIBUTING.md).',
+  ],
   /** K README.md:388-397@4b86a0d, O README.md@f279718 */
   [ReadmeSectionKind.versioning]: [
     '## Semantic versioning',
