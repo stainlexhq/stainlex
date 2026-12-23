@@ -1,0 +1,26 @@
+{
+  "tests": {
+    "repository": "keycardai/keycard-python",
+    "commit": "522d6766815c9ff4fd0c5ac443222c67db1aeebc",
+    "cacheDirectory": "keycard-python-522d6766-source",
+    "include": [
+      "^src/keycardai_api/types/zones/secret_create_params[.]py$",
+      "^src/keycardai_api/resources/zones/secrets[.]py$",
+      "^[.]stats[.]yml$"
+    ],
+    "files": [
+      {
+        "path": ".stats.yml",
+        "sha256": "1cd5ff95dd63c40cec41d6895afdf213649da0894aa90b40dff4dda6bfef2791"
+      },
+      {
+        "path": "src/keycardai_api/resources/zones/secrets.py",
+        "sha256": "fee021f54dfa6ffc71e0d9a900864a878685e60560d137e4c16c51eaaf85f7be"
+      },
+      {
+        "path": "src/keycardai_api/types/zones/secret_create_params.py",
+        "sha256": "8c6dab63b12957b6d325cb5aa341e5adb8e6515012bc7b741aa8c8f4ed81066c"
+      }
+    ]
+  }
+}
