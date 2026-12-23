@@ -289,3 +289,21 @@ one a field's `required` flag selects is UNCONFIRMED. Only A has a bannered `pag
   The Stainless-bannered `pagination.py` files of A, L and H show none of these. openai-python 2.54.0's (a lead only, ON-66)
   shows none either. F13 acceptance 5 holds for Python: `pagination-single`'s `list_cards` walks 25 items in 3
   requests, and that check is pytest, not the conformance runner.
+
+**Update 2026-12-23 (M18 task 1336, Go).** The Go writer writes an `offset` scheme on both surfaces, as
+`OffsetPage[T]` and `OffsetPageAutoPager[T]` named from the config scheme (`offset_page`), as for the other page kinds.
+- **Seen (v2).** gcore-go `OffsetPage` (GG `packages/pagination/pagination.go:124-230@b5bb6af9`, pinned in
+  [reference SDKs v3](../03-stainless-reference/reference-sdks-v3.md), U-3): `GetNextPage` returns no page on an empty page,
+  reads the request's `offset` (`0` when absent), adds the items received, and sends the sum while it is below the total
+  and not `0`, else stops. GG's `OffsetPageFastedgeApps` (`:233`) confirms that the type is named from the scheme. This is
+  the offset rule above, with its stop on the total; the stop on an empty page is the general rule.
+- **UNCONFIRMED.** A v1 offset page: no pinned v1 Go SDK has one, so v1 writes the same `GetNextPage` lines in L's v1
+  page shape. GG tags its total `api:"required"`; the Go v2 page keeps A's rule of no `required` tag, since GG's config is
+  not pinned.
+- **Refused** (no pin): an offset scheme with no `offset_total_count_field`, with `offset_count_start_field`,
+  `has_next_page` or any other response field, a request field of another purpose, or a total or offset that is not a
+  plain integer; `continue_on_empty_items`, a body offset and nested or header fields as before.
+- **Conformance** (maintainer ruling (a)). `f13-offset` moved from the `pagination` fixture, whose other schemes Go
+  refuses, to its own `pagination-offset` fixture (the `offset_page` scheme alone). It passes for Go on v1 and v2;
+  Python keeps its `notWritten` exception until task 1326. Process specs also walk the offset pages in Go on both
+  surfaces (three pages, a stop on the total and on an empty page).
