@@ -138,7 +138,13 @@ export const conformanceLinkName = '_stainlex_conformance.pth';
  * The install recipe a conformance environment was built with, hashed into its key beside the runtime leg
  * and the SDK's `pyproject.toml`: raised whenever the install steps change.
  */
-export const conformanceEnvironmentRecipe = JSON.stringify({ version: 1 });
+export const conformanceEnvironmentRecipe = JSON.stringify({ version: 2 });
+
+/**
+ * The lock's pins a conformance environment is installed under, as uv constraints, written into the environment's
+ * folder (fix round 1).
+ */
+export const conformanceConstraintsFileName = 'constraints-conformance.txt';
 
 /** What `offline` adds to a cold-cache reason. */
 export const checkEnvironmentOfflineHint =

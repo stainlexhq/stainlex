@@ -317,14 +317,26 @@ in [M2b close: pending work](../05-roadmap/pending-work-m2b-close.md).
 
 **Note, 2026-12-23 (M18 task 1355, H-3 (c); maintainer rulings Q1–Q4).** Python and Go conformance now run from the
 npm package. This supersedes design 3 §9.5's "`tools/seeds/*.json` ship in the tarball": no seeds ship (ruling Q4).
-- **Checkout or package.** A driver tells a source checkout from the installed package by whether its repository root
-  holds `.cache/`. In a checkout it builds offline from the seeded caches, as before.
+- **Checkout or package.** A driver builds offline from the seeded caches only when its repository root holds the
+  seed file and every cache the driver needs:
+  - Python: `.cache/uv-python` and `.cache/wheelhouse`;
+  - Go: `.cache/gomod`.
+
+  Any other tree, including a checkout that seeded only some caches, builds the way the package does (fix round 1).
 - **Python from the package** (Q1). The runner asks `PythonCheckEnvironmentService.prepareConformance` for a venv in
   `<cache>/python-conformance/<key>`, using the same lock, marker and link code as the check environment. The key
-  covers the runtime leg's Python, its Pydantic requirement and the SDK's `pyproject.toml`. The venv is installed
-  online once, and uv may download a managed CPython (Q2). Each fixture gets its own offline `.venv` over it, whose
-  `.pth` adds the shared packages and links its SDK's `src`. The driver reaches this through the port hook
-  `IConformanceDriver.resolveCachedEnvironment`.
+  covers the runtime leg's Python, its requirements, the SDK's `pyproject.toml` and its `requirements-dev.lock`.
+  The venv is installed online once (fix round 1):
+  - **Interpreter.** It is the newest stable CPython of the leg's minor that `uv python list` reports, preferring an
+    installed one, otherwise one uv downloads (Q2). It is never a pre-release: an installed `3.14.0rc1` cannot
+    define a pydantic model.
+  - **Packages.** The SDK's dependencies are installed with the SDK's `requirements-dev.lock` as constraints, so the
+    versions are the lock's, as in a checkout. A leg on the other Pydantic major replaces the lock's `pydantic`
+    pin with its own requirement.
+  - **Per fixture.** Each fixture gets its own offline `.venv` over the shared venv. Its `.pth` adds the shared
+    packages and links the fixture SDK's `src`.
+
+  The driver reaches all this through the port hook `IConformanceDriver.resolveCachedEnvironment`.
 - **Go from the package** (Q2). The compile uses the user's `GOPROXY`, `GOSUMDB` and module cache, adding only
   `GOFLAGS=-mod=mod` and `GOWORK=off`, so checksums are still verified.
 - **`conformance --offline`** (Q3). A cold cache exits `2` with `conformanceSeedMissing`, reworded. Python detects it

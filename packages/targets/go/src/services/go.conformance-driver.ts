@@ -10,7 +10,6 @@ import {
   type IOutputFile,
   type IToolCommand,
   type IToolEnvironmentVariable,
-  seededCacheDirectoryName,
   singleConformanceRunVariants,
   ToolchainKind,
 } from '@stainlex/writer-kit';
@@ -120,7 +119,7 @@ export class GoConformanceDriver implements IConformanceDriver {
     _resolveInstalledPath?: (specifier: string) => string,
     isOffline = false,
   ): readonly IConformancePrepareCommand[] {
-    const isSourceCheckout = existsSync(join(this.repositoryDirectory, seededCacheDirectoryName));
+    const isSourceCheckout = this.isSourceCheckout();
     const env = [
       ...(isSourceCheckout ? this.resolveGoEnvironment() : goPackageEnvironment),
       ...(!isSourceCheckout && isOffline ? [goOfflineProxy] : []),
@@ -143,6 +142,22 @@ export class GoConformanceDriver implements IConformanceDriver {
       isCacheProbe: true,
     };
     return [probe, build];
+  }
+
+  /**
+   * Whether the driver runs in a stainlex source checkout with the module cache it builds from: the
+   * seed file and its `GOMODCACHE`. The installed package carries neither (ruling on task 1355, Q4); a
+   * checkout missing one builds the way the package does (fix round 1).
+   */
+  private isSourceCheckout(): boolean {
+    const environmentFile = join(this.repositoryDirectory, goEnvironmentFilePath);
+    if (!existsSync(environmentFile)) {
+      return false;
+    }
+    const { repositoryPaths } = JSON.parse(
+      readFileSync(environmentFile, 'utf8'),
+    ) as IGoEnvironmentFile;
+    return existsSync(join(this.repositoryDirectory, repositoryPaths.GOMODCACHE));
   }
 
   /**

@@ -16,7 +16,6 @@ import {
   type IToolCommand,
   type IToolEnvironmentVariable,
   type IWrittenResource,
-  seededCacheDirectoryName,
   singleConformanceBuildVariants,
   ToolchainKind,
 } from '@stainlex/writer-kit';
@@ -30,6 +29,7 @@ import {
 import { pythonTarget } from '../constants/python-target.constant.js';
 import {
   defaultPythonRuntimeLeg,
+  lockedPydanticMajor,
   pydanticMajorRequirements,
 } from '../constants/python-runtime-leg.constant.js';
 import {
@@ -66,6 +66,9 @@ const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url)
 
 /** The seeded-interpreter uv variables, relative to the repository root (`IPythonEnvironmentFile`). */
 const pythonEnvironmentFilePath = join('tools', 'seeds', 'python-environment.json');
+
+/** The seeded wheelhouse, relative to the repository root (M5 task 426). */
+const seededWheelhousePath = join('.cache', 'wheelhouse');
 
 /**
  * The folder under the fixture root that the Python SDK is written to
@@ -179,7 +182,7 @@ export class PythonConformanceDriver implements IConformanceDriver {
       return [];
     }
     const env = this.resolvePythonEnvironment();
-    const wheelhouse = join(this.repositoryDirectory, '.cache', 'wheelhouse');
+    const wheelhouse = join(this.repositoryDirectory, seededWheelhousePath);
     const sdkArgument = `./${pythonSdkDirectoryName}`;
     return [
       {
@@ -220,26 +223,40 @@ export class PythonConformanceDriver implements IConformanceDriver {
    * {@inheritDoc IConformanceDriver.resolveCachedEnvironment}
    *
    * @remarks
-   * The runtime leg's Python and Pydantic requirement, in `<root>/.venv`, the folder the run command
-   * starts the venv's Python from.
+   * The runtime leg's Python, in `<root>/.venv`, the folder the run command starts the venv's Python
+   * from. The SDK's `requirements-dev.lock` pins every package; a leg on the other Pydantic major than
+   * the lock's adds its requirement, which replaces the lock's pin (fix round 1).
    */
   resolveCachedEnvironment(): IConformancePythonEnvironment | null {
     if (this.isSourceCheckout()) {
       return null;
     }
+    const { pythonVersion, pydanticMajor } = this.runtimeLeg;
     return {
-      pythonVersion: this.runtimeLeg.pythonVersion,
-      requirements: [pydanticMajorRequirements[this.runtimeLeg.pydanticMajor]],
+      pythonVersion,
+      requirements:
+        pydanticMajor === lockedPydanticMajor ? [] : [pydanticMajorRequirements[pydanticMajor]],
       venvDirectoryName,
     };
   }
 
   /**
-   * Whether the driver runs in a stainlex source checkout: its repository root holds the seeded
-   * caches' `.cache/` folder, which the installed package never carries (ruling on task 1355, Q4).
+   * Whether the driver runs in a stainlex source checkout with the caches it builds from: the seed
+   * file, each folder it names (the seeded interpreters) and the wheelhouse. The installed package
+   * carries none of them (ruling on task 1355, Q4); a checkout missing one builds the way the package
+   * does (fix round 1).
    */
   private isSourceCheckout(): boolean {
-    return existsSync(join(this.repositoryDirectory, seededCacheDirectoryName));
+    const environmentFile = join(this.repositoryDirectory, pythonEnvironmentFilePath);
+    if (!existsSync(environmentFile)) {
+      return false;
+    }
+    const { repositoryPaths } = JSON.parse(
+      readFileSync(environmentFile, 'utf8'),
+    ) as IPythonEnvironmentFile;
+    return [...Object.values(repositoryPaths), seededWheelhousePath].every((path) =>
+      existsSync(join(this.repositoryDirectory, path)),
+    );
   }
 
   /**

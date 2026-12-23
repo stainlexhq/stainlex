@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rename, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
@@ -18,6 +18,7 @@ import {
   checkEnvironmentToolchains,
   checkVenvFolder,
   checkVenvPythonPath,
+  conformanceConstraintsFileName,
   conformanceEnvironmentRecipe,
   pyrightPackageName,
   pythonCheckCacheFolder,
@@ -34,8 +35,8 @@ import type { IPythonCheckEnvironmentParts } from '../interfaces/i-python-check-
 import { warnTargetNotChecked } from './check-environment-warning.function.js';
 import { PythonVenvService } from './python-venv.service.js';
 
-/** A `requirements-dev.lock` pin line: a normalised name, then `==`. */
-const lockPinPattern = /^[a-z0-9][a-z0-9.-]*==/u;
+/** The distribution name a requirement starts with, such as `pydantic` in `pydantic<2`. */
+const requirementNamePattern = /^[A-Za-z0-9][A-Za-z0-9._-]*/u;
 
 /**
  * Prepares the environment a Python SDK's checks run in (F22, F35; M18 task 1350, H-18 (a), design 3
@@ -253,7 +254,7 @@ export class PythonCheckEnvironmentService {
       await this.pythonVenvService.computeKey(
         request.sdkPath,
         JSON.stringify({ recipe: conformanceEnvironmentRecipe, pythonVersion, requirements }),
-        ['pyproject.toml'],
+        ['pyproject.toml', devLockFileName],
       ),
     );
     const release = await this.pythonVenvService.lockEnvironment(directory);
@@ -274,8 +275,10 @@ export class PythonCheckEnvironmentService {
   }
 
   /**
-   * Installs a conformance environment's venv online: the leg's Python, which uv may download, then the
-   * SDK's dependencies and the leg's requirements.
+   * Installs a conformance environment's venv online: the leg's newest stable Python, installed or one uv
+   * downloads, never a pre-release; then the SDK's dependencies under its `requirements-dev.lock` as
+   * constraints, so the versions are the lock's, as in a checkout. A leg requirement replaces the lock's
+   * pin of its package (fix round 1).
    *
    * @param uv - uv's executable.
    * @param venv - the venv's folder, inside the locked environment folder.
@@ -287,11 +290,19 @@ export class PythonCheckEnvironmentService {
     { environment, sdkPath }: IConformanceEnvironmentRequest,
   ): Promise<void> {
     const directory = dirname(venv);
+    const python = await this.pythonVenvService.selectStablePython(
+      uv,
+      environment.pythonVersion,
+      directory,
+    );
     await this.pythonVenvService.runInstallStep(
       'uv venv',
       uv,
-      ['venv', '--clear', '--python', environment.pythonVersion, venv],
+      ['venv', '--clear', '--python', python, venv],
       directory,
+    );
+    const replacedPackages = environment.requirements.map((requirement) =>
+      (requirementNamePattern.exec(requirement)?.[0] ?? '').toLowerCase().replace(/[._]/gu, '-'),
     );
     await this.pythonVenvService.runInstallStep(
       'uv pip install',
@@ -303,6 +314,13 @@ export class PythonCheckEnvironmentService {
         join(venv, checkVenvPythonPath),
         '-r',
         join(sdkPath, 'pyproject.toml'),
+        '-c',
+        await this.pythonVenvService.writeLockedRequirements(
+          directory,
+          sdkPath,
+          replacedPackages,
+          conformanceConstraintsFileName,
+        ),
         ...environment.requirements,
         '--compile-bytecode',
       ],
@@ -334,7 +352,12 @@ export class PythonCheckEnvironmentService {
         '--python',
         join(venv, checkVenvPythonPath),
         '-r',
-        await this.writeCheckRequirements(directory, sdkPath),
+        await this.pythonVenvService.writeLockedRequirements(
+          directory,
+          sdkPath,
+          pythonCheckUnneededPackages,
+          checkRequirementsFileName,
+        ),
         '-r',
         join(sdkPath, 'pyproject.toml'),
         '--extra',
@@ -344,33 +367,6 @@ export class PythonCheckEnvironmentService {
       ],
       directory,
     );
-  }
-
-  /**
-   * Writes the SDK's `requirements-dev.lock` into the environment's folder as the requirements to install: every
-   * locked version, less the editable SDK and `pythonCheckUnneededPackages` (task 1353, design 3 §9.4).
-   *
-   * @param directory - the environment's folder, locked.
-   * @param sdkPath - the prepared SDK.
-   * @returns the written file.
-   * @throws CheckEnvironmentUnavailableException when the SDK has no lock.
-   */
-  private async writeCheckRequirements(directory: string, sdkPath: string): Promise<string> {
-    const lockPath = join(sdkPath, devLockFileName);
-    if (!existsSync(lockPath)) {
-      throw new CheckEnvironmentUnavailableException(
-        `${checkEnvironmentInstallFailedReason}: the SDK has no ${devLockFileName}`,
-        false,
-      );
-    }
-    const requirements = (await readFile(lockPath, 'utf8'))
-      .split('\n')
-      // A pin starts its line with its name; the header, `-e`, blank and `# via` lines do not.
-      .filter((line) => lockPinPattern.test(line))
-      .filter((line) => !pythonCheckUnneededPackages.includes(line.split('==')[0] ?? ''));
-    const requirementsPath = join(directory, checkRequirementsFileName);
-    await writeFile(requirementsPath, `${requirements.join('\n')}\n`, 'utf8');
-    return requirementsPath;
   }
 
   /**

@@ -7,6 +7,7 @@ import { type IChildProcessOutcome, pyrightGoldenToolchainVersion } from '@stain
 
 import {
   checkEnvironmentInstallFailedReason,
+  devLockFileName,
   checkEnvironmentKeyLength,
   checkEnvironmentMarkerName,
   checkEnvironmentOfflineHint,
@@ -17,7 +18,14 @@ import {
 } from '../constants/python-check-environment.constant.js';
 import { CheckEnvironmentUnavailableException } from '../exceptions/check-environment-unavailable.exception.js';
 import type { IPythonCheckEnvironmentParts } from '../interfaces/i-python-check-environment-parts.js';
+import type { IUvPythonListEntry } from '../interfaces/i-uv-python-list-entry.js';
 import { acquireCheckEnvironmentLock } from './check-environment-lock.function.js';
+
+/** A `requirements-dev.lock` pin line: a normalised name, then `==`. */
+const lockPinPattern = /^[a-z0-9][a-z0-9.-]*==/u;
+
+/** A final release's version, such as `3.14.3`; a pre-release (`3.14.0rc1`) does not match. */
+const stableVersionPattern = /^\d+\.\d+\.(\d+)$/u;
 
 /** Asks a venv's Python where its packages go, so a link is written there. */
 const purelibQuery = 'import sysconfig; print(sysconfig.get_path("purelib"))';
@@ -92,6 +100,79 @@ export class PythonVenvService {
     }
     await install(join(directory, checkVenvFolder));
     await writeFile(markerPath, `${pyrightGoldenToolchainVersion}\n`, 'utf8');
+  }
+
+  /**
+   * Picks the newest stable CPython of a minor version, never a pre-release (fix round 1): uv's own request
+   * `3.14` takes an installed `3.14.0rc1`, on which Pydantic v2 cannot define a model.
+   *
+   * @param uv - uv's executable.
+   * @param minor - the Python minor, such as `3.14`.
+   * @param cwd - where uv runs.
+   * @returns the installed interpreter's path, the newest installed stable release, or else the version of the
+   *   newest stable release uv would download, for `uv venv --python`.
+   * @throws CheckEnvironmentUnavailableException when uv lists no stable release, installed or downloadable.
+   */
+  async selectStablePython(uv: string, minor: string, cwd: string): Promise<string> {
+    const outcome = await this.runInstallStep(
+      'uv python list',
+      uv,
+      ['python', 'list', minor, '--output-format', 'json'],
+      cwd,
+    );
+    const stableEntries = (JSON.parse(outcome.stdout) as IUvPythonListEntry[])
+      .filter(
+        ({ implementation, version }) =>
+          implementation === 'cpython' && stableVersionPattern.test(version),
+      )
+      .sort((left, right) => this.toPatch(right.version) - this.toPatch(left.version));
+    const chosen = stableEntries.find(({ path }) => path !== null) ?? stableEntries[0];
+    if (chosen === undefined) {
+      throw new CheckEnvironmentUnavailableException(
+        `${checkEnvironmentInstallFailedReason}: uv offers no stable CPython ${minor}, only pre-releases or none`,
+        false,
+      );
+    }
+    return chosen.path ?? chosen.version;
+  }
+
+  /**
+   * Writes the SDK's `requirements-dev.lock` pins into an environment's folder: every locked version, less the
+   * editable SDK and the packages given (task 1353, design 3 §9.4; fix round 1 for conformance's constraints).
+   *
+   * @param directory - the environment's folder, locked.
+   * @param sdkPath - the prepared SDK.
+   * @param excludedPackages - the normalised names whose pins are left out.
+   * @param fileName - the file to write there.
+   * @returns the written file.
+   * @throws CheckEnvironmentUnavailableException when the SDK has no lock.
+   */
+  async writeLockedRequirements(
+    directory: string,
+    sdkPath: string,
+    excludedPackages: readonly string[],
+    fileName: string,
+  ): Promise<string> {
+    const lockPath = join(sdkPath, devLockFileName);
+    if (!existsSync(lockPath)) {
+      throw new CheckEnvironmentUnavailableException(
+        `${checkEnvironmentInstallFailedReason}: the SDK has no ${devLockFileName}`,
+        false,
+      );
+    }
+    const pins = (await readFile(lockPath, 'utf8'))
+      .split('\n')
+      // A pin starts its line with its name; the header, `-e`, blank and `# via` lines do not.
+      .filter((line) => lockPinPattern.test(line))
+      .filter((line) => !excludedPackages.includes(line.split('==')[0] ?? ''));
+    const requirementsPath = join(directory, fileName);
+    await writeFile(requirementsPath, `${pins.join('\n')}\n`, 'utf8');
+    return requirementsPath;
+  }
+
+  /** The patch number of a stable version (`3.14.3` is `3`). */
+  private toPatch(version: string): number {
+    return Number(stableVersionPattern.exec(version)?.[1]);
   }
 
   /**

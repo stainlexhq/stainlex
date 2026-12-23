@@ -56,7 +56,6 @@ export {
   testValueShapeOwner,
   testValueShapeRows,
 } from './constants/test-value-shape-rows.constant.js';
-export { seededCacheDirectoryName } from './constants/seeded-cache-directory.constant.js';
 export { listRegistryEntries, toRowShape } from './constants/unwritable-shape-row.constant.js';
 export { ArtefactKind } from './enums/artefact-kind.enum.js';
 export { ConformanceCallShape } from './enums/conformance-call-shape.enum.js';

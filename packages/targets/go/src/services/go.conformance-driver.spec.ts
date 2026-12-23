@@ -25,11 +25,11 @@ const { modelNamingService } = createSdkModelModule(
 const toolchain = new ToolchainService(new EnvService());
 
 /**
- * A stand-in source checkout: the repository's Go seed file and an empty `.cache/`, which is what marks
- * a checkout, so the checkout cases run whether or not this machine seeded its caches.
+ * A stand-in source checkout: the repository's Go seed file and an empty module cache, which is what
+ * a checkout builds from, so the checkout cases run whether or not this machine seeded its caches.
  */
 const checkout = mkdtempSync(join(tmpdir(), 'stainlex-checkout-'));
-mkdirSync(join(checkout, '.cache'));
+mkdirSync(join(checkout, '.cache', 'gomod'), { recursive: true });
 mkdirSync(join(checkout, 'tools/seeds'), { recursive: true });
 cpSync(
   join(repositoryRoot, 'tools/seeds/go-environment.json'),
@@ -278,6 +278,31 @@ describe('GoConformanceDriver (M5 task 461, ON-11)', () => {
       ]);
     } finally {
       rmSync(installedTree, { recursive: true, force: true });
+    }
+  });
+
+  it('builds the way the package does in a checkout that seeded no module cache', () => {
+    const partialCheckout = mkdtempSync(join(tmpdir(), 'stainlex-checkout-'));
+    mkdirSync(join(partialCheckout, '.cache', 'pyright'), { recursive: true });
+    mkdirSync(join(partialCheckout, 'tools/seeds'), { recursive: true });
+    cpSync(
+      join(repositoryRoot, 'tools/seeds/go-environment.json'),
+      join(partialCheckout, 'tools/seeds/go-environment.json'),
+    );
+    try {
+      const { goConformanceDriver: partialDriver } = createGoModule(
+        modelNamingService,
+        undefined,
+        partialCheckout,
+      );
+
+      expect(partialDriver.prepareCommands()[0]?.env).toEqual([
+        { name: 'GOFLAGS', value: '-mod=mod' },
+        { name: 'GOWORK', value: 'off' },
+        { name: 'GOTOOLCHAIN', value: 'local' },
+      ]);
+    } finally {
+      rmSync(partialCheckout, { recursive: true, force: true });
     }
   });
 

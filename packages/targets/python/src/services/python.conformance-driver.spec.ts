@@ -45,14 +45,20 @@ const subresourcesFixtureDirectory = fileURLToPath(
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
 
 /**
- * A stand-in source checkout: the repository's Python seed file and an empty `.cache/`, which is what
- * marks a checkout, so the checkout case runs whether or not this machine seeded its caches.
+ * A stand-in source checkout: the repository's Python seed file and the caches a checkout builds from,
+ * empty, so the checkout case runs whether or not this machine seeded its caches.
  *
+ * @param seededCaches - the cache folders made under `.cache/`; a checkout needs `uv-python` and
+ *   `wheelhouse`.
  * @returns its root; the caller removes it.
  */
-function createSeededCheckout(): string {
+function createSeededCheckout(
+  seededCaches: readonly string[] = ['uv-python', 'wheelhouse'],
+): string {
   const checkout = mkdtempSync(join(tmpdir(), 'stainlex-checkout-'));
-  mkdirSync(join(checkout, '.cache'));
+  for (const cache of seededCaches) {
+    mkdirSync(join(checkout, '.cache', cache), { recursive: true });
+  }
   mkdirSync(join(checkout, 'tools/seeds'), { recursive: true });
   cpSync(
     join(repositoryRoot, 'tools/seeds/python-environment.json'),
@@ -331,15 +337,15 @@ describe('PythonConformanceDriver', () => {
   });
 
   it.each([
-    { leg: undefined, pythonVersion: '3.14', pydanticRequirement: 'pydantic>=2' },
+    { leg: undefined, pythonVersion: '3.14', requirements: [] },
     {
       leg: { pythonVersion: '3.9', pydanticMajor: 1 },
       pythonVersion: '3.9',
-      pydanticRequirement: 'pydantic<2',
+      requirements: ['pydantic<2'],
     },
   ] as const)(
-    'outside a checkout asks the runner for Python $pythonVersion with $pydanticRequirement and prepares nothing itself',
-    ({ leg, pythonVersion, pydanticRequirement }) => {
+    'outside a checkout asks the runner for Python $pythonVersion on the lock, with $requirements over it, and prepares nothing itself',
+    ({ leg, pythonVersion, requirements }) => {
       const installedTree = mkdtempSync(join(tmpdir(), 'stainlex-installed-'));
       try {
         const { pythonConformanceDriver: installedDriver } = createPythonModule(
@@ -351,11 +357,30 @@ describe('PythonConformanceDriver', () => {
         expect(installedDriver.prepareCommands()).toEqual([]);
         expect(installedDriver.resolveCachedEnvironment()).toEqual({
           pythonVersion,
-          requirements: [pydanticRequirement],
+          requirements,
           venvDirectoryName: '.venv',
         });
       } finally {
         rmSync(installedTree, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it.each([[['uv-python']], [['wheelhouse']], [['pyright']]])(
+    'builds the way the package does in a checkout that seeded only %j',
+    (seededCaches) => {
+      const partialCheckout = createSeededCheckout(seededCaches);
+      try {
+        const { pythonConformanceDriver: partialDriver } = createPythonModule(
+          new ModelNamingService(),
+          undefined,
+          partialCheckout,
+        );
+
+        expect(partialDriver.prepareCommands()).toEqual([]);
+        expect(partialDriver.resolveCachedEnvironment()).not.toBeNull();
+      } finally {
+        rmSync(partialCheckout, { recursive: true, force: true });
       }
     },
   );
