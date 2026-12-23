@@ -15,6 +15,9 @@ export function readTarball(tarballPath: string): readonly ITarballEntry[];
 /** Finds `src/`, specs, `.env*`, `.cache`, `.fixtures` and fixtures outside the shipped set. */
 export function findStrayFiles(entries: readonly ITarballEntry[]): readonly string[];
 
+/** Finds the embedded fonts' OFL texts and NOTICE the tarball lacks (F48, task 1218). */
+export function findMissingFontLicences(entries: readonly ITarballEntry[]): readonly string[];
+
 /** Finds secret-shaped strings in the tarball's text files. */
 export function findSecrets(entries: readonly ITarballEntry[]): readonly string[];
 

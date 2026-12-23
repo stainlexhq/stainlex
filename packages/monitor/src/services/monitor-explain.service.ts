@@ -6,6 +6,7 @@ import {
 } from '../constants/environment-variable-missing.constant.js';
 import { matchesSchemaDescription } from '../constants/monitor-defaults.constant.js';
 import { AssertionSource } from '../enums/assertion-source.enum.js';
+import { DeliveryStatus } from '../enums/delivery-status.enum.js';
 import { FailureClass } from '../enums/failure-class.enum.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { MonitorFailureKind } from '../enums/monitor-failure-kind.enum.js';
@@ -17,6 +18,7 @@ import type { IMonitorExplanation } from '../interfaces/i-monitor-explanation.js
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import type { IMonitorStepResult } from '../interfaces/i-monitor-step-result.js';
 import { describeAssertionFailure } from './assertion-failure-text.function.js';
+import { describeSkippedBlocks } from './condition-skip-text.function.js';
 
 /** The failure kinds a step reports before or instead of its assertions, and the class each maps to. */
 const classByFailureKind: Readonly<Record<MonitorFailureKind, FailureClass>> = {
@@ -44,7 +46,7 @@ export class MonitorExplainService {
    * A report whose checks all passed explains nothing.
    *
    * @param report - a `--format json` run report.
-   * @returns one explanation per check that did not pass, in the report's order.
+   * @returns one explanation per check that did not pass, in the report's order, and the deliveries that failed.
    */
   explain(report: IMonitorRunReport): IMonitorExplanation {
     return {
@@ -55,6 +57,9 @@ export class MonitorExplainService {
             ? this.explainSkipped(check, report.diagnostics)
             : this.explainFailed(check),
         ),
+      failedDeliveries: (report.deliveries ?? []).filter(
+        ({ status }) => status === DeliveryStatus.failed,
+      ),
     };
   }
 
@@ -87,7 +92,10 @@ export class MonitorExplainService {
     };
   }
 
-  /** Explains a check that failed, from the first step that failed. */
+  /**
+   * Explains a check that failed, from the first step that failed; its evidence ends with a line per condition block
+   * that did not hold (M17), so the steps it skipped are not taken for missing.
+   */
   private explainFailed(check: IMonitorCheckResult): ICheckExplanation {
     const step = check.steps.find(({ status }) => status === MonitorStepStatus.failed);
     if (step === undefined) {
@@ -105,7 +113,7 @@ export class MonitorExplainService {
       check: check.name,
       failureClass,
       summary: `step ${step.index} "${step.label}" failed: ${this.describeFailure(step, assertion)}`,
-      evidence: this.collectEvidence(step, assertion),
+      evidence: [...this.collectEvidence(step, assertion), ...describeSkippedBlocks(check.steps)],
       nextCommand: this.rerun(check),
     };
   }

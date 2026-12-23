@@ -5,6 +5,7 @@ import type { ICheckUseFailure } from '../interfaces/i-check-use-failure.js';
 import type { ILoadedCheck } from '../interfaces/i-loaded-check.js';
 import type { IMonitorCheckFile } from '../interfaces/i-monitor-check-file.js';
 import type { IMonitorEnvironmentsFile } from '../interfaces/i-monitor-environments-file.js';
+import type { IMonitorSettingsFile } from '../interfaces/i-monitor-settings-file.js';
 import type { CheckFileDiagnosticService } from './check-file-diagnostic.service.js';
 import type { CheckFileSemanticService } from './check-file-semantic.service.js';
 import type { LiteralSecretScannerService } from './literal-secret-scanner.service.js';
@@ -28,12 +29,50 @@ export class CheckFileInspectorService {
    * @param path - the file's path.
    * @param positions - the parsed file.
    * @param file - the validated document.
-   * @returns the Errors of cron and JSONPath and the literal-secret Warnings.
+   * @param channelNames - the channels `monitors/config.yml` declares; empty without the file; `null` when the
+   *   file has an Error, which skips the `alerts:` check.
+   * @returns the Errors of cron, JSONPath and `alerts:` names, the literal-secret Warnings, and one
+   *   `Monitor/CheckUnconverted` Note when the file has an `unconverted:` list (M17 design 2 §8.6).
    */
-  inspect(path: string, positions: IParsedYaml, file: IMonitorCheckFile): IDiagnostic[] {
+  inspect(
+    path: string,
+    positions: IParsedYaml,
+    file: IMonitorCheckFile,
+    channelNames: ReadonlySet<string> | null,
+  ): IDiagnostic[] {
     return [
-      ...this.checkFileSemanticService.inspect(path, positions, file),
+      ...this.checkFileSemanticService.inspect(path, positions, file, channelNames),
       ...this.literalSecretScannerService.scan(path, positions, file),
+      ...this.describeUnconvertedSettings(path, positions, file),
+    ];
+  }
+
+  /**
+   * The one Note of a check whose `unconverted:` lists settings the importer could not convert (M17 design 2 §8.6).
+   *
+   * @param path - the file's path.
+   * @param positions - the parsed file.
+   * @param file - the validated document.
+   * @returns a `Monitor/CheckUnconverted` Note at `unconverted`, naming each entry's source pointer; empty without the
+   *   list.
+   */
+  private describeUnconvertedSettings(
+    path: string,
+    positions: IParsedYaml,
+    file: IMonitorCheckFile,
+  ): IDiagnostic[] {
+    const settings = file.unconverted ?? [];
+    if (settings.length === 0) {
+      return [];
+    }
+    const pointers = settings.map(({ sourcePath }) => sourcePath).join(', ');
+    return [
+      this.checkFileDiagnosticService.build(
+        'Monitor/CheckUnconverted',
+        DiagnosticSeverity.note,
+        `The check "${file.name}" lists ${settings.length} imported setting(s) that did not convert (${pointers}). Apply each by hand, then delete its entry under unconverted.`,
+        this.checkFileDiagnosticService.locate(path, positions, ['unconverted']),
+      ),
     ];
   }
 
@@ -51,6 +90,22 @@ export class CheckFileInspectorService {
     file: IMonitorEnvironmentsFile,
   ): IDiagnostic[] {
     return this.literalSecretScannerService.scanEnvironments(path, positions, file);
+  }
+
+  /**
+   * Inspects a validated `monitors/config.yml` (M17 appendix §B).
+   *
+   * @param path - the file's path.
+   * @param positions - the parsed file.
+   * @param settings - the validated document.
+   * @returns a `Monitor/LiteralSecret` Error for each secret-bearing value that is not exactly `{{env.NAME}}`.
+   */
+  inspectSettings(
+    path: string,
+    positions: IParsedYaml,
+    settings: IMonitorSettingsFile,
+  ): IDiagnostic[] {
+    return this.checkFileSemanticService.inspectSettings(path, positions, settings);
   }
 
   /**
@@ -73,11 +128,23 @@ export class CheckFileInspectorService {
    * Builds the finding for a check left out because a `use` step cannot be expanded (F48, 2026-12-12).
    *
    * @param failure - the check, the step and the chain of uses that failed.
-   * @returns a `Monitor/UsedCheckCycle` Error for a cycle, else a `Monitor/UsedCheckUnknown` Error, at the step's
-   *   `use`.
+   * @returns a `Monitor/CheckFileInvalid` Error at the step for a condition block that uses a check holding a block
+   *   of its own (M17), else a `Monitor/UsedCheckCycle` Error for a cycle, else a `Monitor/UsedCheckUnknown` Error, at
+   *   the step's `use`.
    */
   useFailure(failure: ICheckUseFailure): IDiagnostic {
     const { check, position, chain, isCycle } = failure;
+    if (failure.isNestedCondition) {
+      return this.checkFileDiagnosticService.build(
+        'Monitor/CheckFileInvalid',
+        DiagnosticSeverity.error,
+        `Step ${position + 1} brings an if block inside another: "${chain.at(-1) ?? ''}" holds an if block and is used inside one (${chain.join(' -> ')}); an if cannot hold another if. Move the use out of the block, or remove the inner block.`,
+        this.checkFileDiagnosticService.locate(check.path, check.positions, [
+          'steps',
+          String(position),
+        ]),
+      );
+    }
     const step = `Step ${position + 1} uses the check "${chain[1] ?? ''}"`;
     const path = chain.join(' -> ');
     const message = isCycle

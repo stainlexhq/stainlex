@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
+import { AlertChannelKind } from '../enums/alert-channel-kind.enum.js';
+import { AlertEventKind } from '../enums/alert-event-kind.enum.js';
+import { DeliveryStatus } from '../enums/delivery-status.enum.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { MonitorFailureKind } from '../enums/monitor-failure-kind.enum.js';
 import { MonitorNotificationStatus } from '../enums/monitor-notification-status.enum.js';
 import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
+import type { IDeliveryResult } from '../interfaces/i-delivery-result.js';
 import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.js';
 import type { IRunReportInput } from '../interfaces/i-run-report-input.js';
 import { RunReportService } from './run-report.service.js';
@@ -139,5 +143,32 @@ describe('RunReportService (F48, task 936)', () => {
     );
     expect(redacted.results[0]?.name).toBe('prod-users');
     expect(redacted.results[0]?.file).toBe('monitors/prod-users.monitor.yml');
+  });
+
+  it('fails the run when any channel fails', () => {
+    const delivery: IDeliveryResult = {
+      channel: 'incident-hook',
+      kind: AlertChannelKind.webhook,
+      event: AlertEventKind.failed,
+      checks: ['a'],
+      status: DeliveryStatus.failed,
+      attempts: 3,
+      httpStatus: 503,
+      reason: 'The webhook answered HTTP 503',
+      claimedBy: null,
+    };
+    const passed = inputOf([resultOf('a', MonitorCheckStatus.passed, 1)]);
+
+    const failing = reports.buildReport({ ...passed, deliveries: [delivery] });
+    const sent = reports.buildReport({
+      ...passed,
+      deliveries: [{ ...delivery, status: DeliveryStatus.sent, reason: null }],
+    });
+
+    expect(failing.isFailing).toBe(true);
+    expect(failing.notifications).toEqual([]);
+    expect(failing.deliveries).toEqual([delivery]);
+    expect(sent.isFailing).toBe(false);
+    expect(reports.buildReport(passed)).not.toHaveProperty('deliveries');
   });
 });

@@ -6,7 +6,9 @@
  */
 export { createMonitorRunner } from './monitor-run.wiring.js';
 export { runMonitorOnce } from './run-monitor-once.function.js';
-export { runLeaseHeldCode } from './constants/monitor-defaults.constant.js';
+export { defaultMonitorLocation, runLeaseHeldCode } from './constants/monitor-defaults.constant.js';
+export { heartbeatFailedCode } from './constants/heartbeat.constant.js';
+export { requireMonitorLocation } from './services/monitor-location.function.js';
 export { summariseRunOnce } from './services/run-once-summary.function.js';
 export { NoRunLease } from './services/no.run-lease.js';
 export type { IRunLease } from './ports/run-lease.port.js';
@@ -31,6 +33,7 @@ export { GlobalMonotonicClock } from './services/global.monotonic-clock.js';
 export { GlobalRandom } from './services/global.random.js';
 export { GlobalTimer } from './services/global.timer.js';
 export { RefusingScriptSandbox } from './services/refusing.script-sandbox.js';
+export { RefusingMailTransport } from './services/refusing.mail-transport.js';
 export { FileRunReportStore } from './services/file.run-report-store.js';
 export { ApiModelSnapshotService } from './services/api-model-snapshot.service.js';
 export { BundledApiModelLoader } from './services/bundled-api-model-loader.service.js';

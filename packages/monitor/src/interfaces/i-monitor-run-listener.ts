@@ -1,3 +1,4 @@
+import type { IHeartbeatResult } from './i-heartbeat-result.js';
 import type { IMonitorRunReport } from './i-monitor-run-report.js';
 
 /**
@@ -18,4 +19,12 @@ export interface IMonitorRunListener {
    * @param message - what failed, with the time from `IClock`, every secret the checks use redacted.
    */
   onPassFailed(message: string): void;
+
+  /**
+   * Called when the heartbeat ping of a pass with nothing due failed (M17 design 2 §6.3); a run's failed ping is in
+   * its report instead. The daemon goes on.
+   *
+   * @param heartbeat - the failed ping: its `{{env.NAME}}` reference and its redacted reason.
+   */
+  onHeartbeatFailed(heartbeat: IHeartbeatResult): void;
 }

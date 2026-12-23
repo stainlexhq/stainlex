@@ -8,6 +8,7 @@ import { parse } from 'yaml';
 
 import { ComparisonOperator } from '../enums/comparison-operator.enum.js';
 import { AssertionSource } from '../enums/assertion-source.enum.js';
+import { ImportSource } from '../enums/import-source.enum.js';
 import type { IMonitorCheckFile } from '../interfaces/i-monitor-check-file.js';
 import type { IPlannedFile } from '../interfaces/i-planned-file.js';
 import { CheckFileWriterService } from './check-file-writer.service.js';
@@ -87,6 +88,72 @@ describe('CheckFileWriterService', () => {
     const parsed = parse(text) as IMonitorCheckFile;
     expect(parsed.steps[0]?.scripts?.after).toBe(awkwardScript);
     expect(parsed.steps[0]?.scripts?.before).toBe('one-liner();');
+  });
+
+  it('writes a condition block with its if before its steps, in key order', () => {
+    const check: IMonitorCheckFile = {
+      name: 'a',
+      steps: [
+        {
+          steps: [{ pause: '2s' }],
+          if: { right: '1', is: ComparisonOperator.equals, left: '{{id}}' },
+          note: 'block',
+        },
+      ],
+    };
+    const text = writer.toYaml(check, 'src');
+    expect(text).toContain(
+      'if:\n      left: "{{id}}"\n      is: equals\n      right: "1"\n    steps:\n      - pause: 2s\n',
+    );
+    expect(parse(text)).toMatchObject({
+      steps: [{ if: { left: '{{id}}' }, steps: [{ pause: '2s' }] }],
+    });
+  });
+
+  it('writes markers in key order: a step marker after name and note, the check list after the steps', () => {
+    const marker = {
+      action: 'Rebuild it.',
+      reason: 'No equivalent.',
+      sourcePath: '/steps/0/step_type',
+      stepType: 'ghost',
+      from: ImportSource.runscope,
+    };
+    const check: IMonitorCheckFile = {
+      unconverted: [
+        {
+          action: 'Fix it.',
+          reason: 'Not converted.',
+          sourcePath: '/environments/0/verify_ssl',
+          field: 'environments.verify_ssl',
+          from: ImportSource.runscope,
+        },
+      ],
+      steps: [{ unconverted: marker, note: 'ui' }],
+      name: 'a',
+    };
+    const text = writer.toYaml(check, 'src');
+    expect(text).toBe(
+      [
+        '# src',
+        'name: a',
+        'steps:',
+        '  - note: ui',
+        '    unconverted:',
+        '      from: runscope',
+        '      stepType: ghost',
+        '      sourcePath: /steps/0/step_type',
+        '      reason: No equivalent.',
+        '      action: Rebuild it.',
+        'unconverted:',
+        '  - from: runscope',
+        '    field: environments.verify_ssl',
+        '    sourcePath: /environments/0/verify_ssl',
+        '    reason: Not converted.',
+        '    action: Fix it.',
+        '',
+      ].join('\n'),
+    );
+    expect(writer.writeAll([{ path: 'a.monitor.yml', text, check }], true).diagnostics).toEqual([]);
   });
 
   it('refuses to overwrite and writes nothing else', () => {

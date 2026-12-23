@@ -1,7 +1,9 @@
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 
+import { DeliveryStatus } from '../enums/delivery-status.enum.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { MonitorNotificationStatus } from '../enums/monitor-notification-status.enum.js';
+import type { IConditionEvidence } from '../interfaces/i-condition-evidence.js';
 import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import type { IMonitorStepResult } from '../interfaces/i-monitor-step-result.js';
@@ -26,7 +28,7 @@ export class RunReportService {
    *
    * @remarks
    * The input's strings must already be redacted ({@link redact}). The run fails when a check `failed` or was
-   * `skipped`, a diagnostic is an Error, or a notification `failed`.
+   * `skipped`, a diagnostic is an Error, or a notification or a delivery `failed`.
    *
    * @param input - the label, the two instants, the results, the notifications and the diagnostics.
    * @returns the report: instants as ISO 8601 UTC, checks sorted by name, keys in appendix C.2's order.
@@ -37,17 +39,27 @@ export class RunReportService {
     );
     return {
       schemaVersion: 1,
+      ...(input.runId === undefined ? {} : { runId: input.runId }),
+      ...(input.location === undefined ? {} : { location: input.location }),
       label: input.label,
       startedAt: input.startedAt.toISOString(),
       finishedAt: input.finishedAt.toISOString(),
-      isFailing:
-        checks.some(({ status }) => status !== MonitorCheckStatus.passed) ||
-        input.diagnostics.some(({ severity }) => severity === DiagnosticSeverity.error) ||
-        input.notifications.some(({ status }) => status === MonitorNotificationStatus.failed),
+      isFailing: this.isFailing(checks, input),
       checks,
       notifications: [...input.notifications],
+      ...(input.deliveries === undefined ? {} : { deliveries: [...input.deliveries] }),
       diagnostics: [...input.diagnostics],
     };
+  }
+
+  /** Whether a check did not pass, a diagnostic is an Error, or a notification or a delivery failed. */
+  private isFailing(checks: readonly IMonitorCheckResult[], input: IRunReportInput): boolean {
+    return (
+      checks.some(({ status }) => status !== MonitorCheckStatus.passed) ||
+      input.diagnostics.some(({ severity }) => severity === DiagnosticSeverity.error) ||
+      input.notifications.some(({ status }) => status === MonitorNotificationStatus.failed) ||
+      (input.deliveries ?? []).some(({ status }) => status === DeliveryStatus.failed)
+    );
   }
 
   /**
@@ -80,13 +92,9 @@ export class RunReportService {
   redact(input: IRunReportInput, set: IRedactionSet): IRunReportInput {
     const redact = (text: string): string => this.redaction.redact(text, set);
     return {
+      ...input,
       label: redact(input.label),
-      startedAt: input.startedAt,
-      finishedAt: input.finishedAt,
-      results: input.results.map((result) => ({
-        ...result,
-        steps: result.steps.map((step) => this.redactStep(step, redact)),
-      })),
+      results: input.results.map((result) => this.redactCheck(result, set)),
       notifications: input.notifications.map((notification) => ({
         ...notification,
         webhook: redact(notification.webhook),
@@ -96,7 +104,20 @@ export class RunReportService {
     };
   }
 
-  /** One step's strings, redacted. */
+  /**
+   * Redacts one check result's strings: every step's label, reason, URL, excerpt, assertion text, extracted name,
+   * log line and condition evidence. The check's `name` and `file` are kept, as {@link redact} keeps them.
+   *
+   * @param result - the check result as the run produced it.
+   * @param set - the run's redaction set.
+   * @returns the same result with its steps redacted.
+   */
+  redactCheck(result: IMonitorCheckResult, set: IRedactionSet): IMonitorCheckResult {
+    const redact = (text: string): string => this.redaction.redact(text, set);
+    return { ...result, steps: result.steps.map((step) => this.redactStep(step, redact)) };
+  }
+
+  /** One step's strings, redacted; `condition` and `isUnconverted` only where the step has them. */
   private redactStep(
     step: IMonitorStepResult,
     redact: (text: string) => string,
@@ -127,6 +148,25 @@ export class RunReportService {
       logLines: step.logLines.map(redact),
       scriptsRun: step.scriptsRun,
       scriptsPassed: step.scriptsPassed,
+      ...(step.condition === undefined
+        ? {}
+        : { condition: this.redactCondition(step.condition, redact) }),
+      ...(step.isUnconverted === undefined ? {} : { isUnconverted: step.isUnconverted }),
+    };
+  }
+
+  /** A condition block's evidence, its resolved sides redacted; kept only on the block's own step (M17). */
+  private redactCondition(
+    condition: IConditionEvidence | null,
+    redact: (text: string) => string,
+  ): IConditionEvidence | null {
+    if (condition === null) {
+      return null;
+    }
+    return {
+      ...condition,
+      left: redact(condition.left),
+      right: condition.right === null ? null : redact(condition.right),
     };
   }
 

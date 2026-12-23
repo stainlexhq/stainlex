@@ -142,6 +142,17 @@ ${lines.join('')}`,
     expect(text).toContain('API_KEY, BASE_URL, BASIC_AUTH');
   });
 
+  it("maps config.yml's heartbeat URL variables as secret slots", () => {
+    const settings = 'heartbeat: { url: "{{env.HB_URL}}", failUrl: "{{env.HB_FAIL_URL}}" }\n';
+    const { root } = run({ ...quiet, 'config.yml': settings });
+    const lines = ['ALPHA_KEY', 'HB_FAIL_URL', 'HB_URL', 'ZED_KEY'].map(
+      (name) => `          ${name}: \${{ secrets.${name} }}\n`,
+    );
+    expect(readFileSync(join(root, githubPath), 'utf8')).toContain(
+      `        env:\n${lines.join('')}`,
+    );
+  });
+
   it('restores and saves the state cache with a run-unique key', () => {
     const { root } = run(quiet);
     const text = readFileSync(join(root, githubPath), 'utf8');
@@ -183,6 +194,30 @@ ${lines.join('')}`,
         '    expire_in: 7 days',
       ].join('\n'),
     );
+  });
+
+  it('offers the history and the dashboard as commented lines, with OIDC credentials, in both templates', () => {
+    const github = readFileSync(join(run(quiet).root, githubPath), 'utf8');
+    expect(github).toContain('# id-token: write');
+    expect(github).toContain('# - uses: aws-actions/configure-aws-credentials@v4');
+    expect(github).toContain(
+      '--history s3://REPLACE-WITH-THE-BUCKET/history --dashboard s3://REPLACE-WITH-THE-BUCKET/dashboard',
+    );
+    const gitlabRun = run(quiet, MonitorRunnerTarget.gitlab);
+    const gitlab = readFileSync(
+      join(gitlabRun.root, gitlabRun.outcome.writtenPaths[0] ?? ''),
+      'utf8',
+    );
+    expect(gitlab).toContain('# id_tokens:');
+    expect(gitlab).toContain('# AWS_ROLE_ARN: REPLACE-WITH-THE-ROLE-ARN');
+    expect(gitlab).toContain('--dashboard s3://REPLACE-WITH-THE-BUCKET/dashboard');
+    for (const text of [github, gitlab]) {
+      // Opt-in: no uncommented line turns the history or the dashboard on.
+      const uncommented = text
+        .split(String.fromCharCode(10))
+        .filter((line) => !line.trimStart().startsWith('#'));
+      expect(uncommented.filter((line) => /--history|--dashboard/.test(line))).toEqual([]);
+    }
   });
 
   it('never overwrites an existing workflow', () => {

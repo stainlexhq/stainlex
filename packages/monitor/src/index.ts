@@ -8,6 +8,9 @@
  */
 export { createMonitorModule } from './monitor.module.js';
 export * from './serverless-runners.exports.js';
+export * from './alert-channels.exports.js';
+export * from './monitor-settings.exports.js';
+export * from './run-history.exports.js';
 export { AssertionSource } from './enums/assertion-source.enum.js';
 export { ComparisonOperator } from './enums/comparison-operator.enum.js';
 export { ExtractionSource } from './enums/extraction-source.enum.js';
@@ -257,6 +260,10 @@ export { SlackMessageService } from './services/slack-message.service.js';
 export { SlackTextService } from './services/slack-text.service.js';
 export { WebhookSlackNotifier } from './services/webhook.slack-notifier.js';
 export { NotificationService } from './services/notification.service.js';
+export { MonitorLocationInvalidException } from './exceptions/monitor-location-invalid.exception.js';
+export { MonitorHistoryInvalidException } from './exceptions/monitor-history-invalid.exception.js';
+export { HeartbeatStatus } from './enums/heartbeat-status.enum.js';
+export type { IHeartbeatResult } from './interfaces/i-heartbeat-result.js';
 export { MonitorCheckUnknownException } from './exceptions/monitor-check-unknown.exception.js';
 export { CheckDirectoryMissingException } from './exceptions/check-directory-missing.exception.js';
 export type { IRunCompletionScope } from './interfaces/i-run-completion-scope.js';

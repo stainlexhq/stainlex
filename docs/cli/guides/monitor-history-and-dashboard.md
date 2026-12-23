@@ -1,0 +1,141 @@
+---
+title: Keep API monitor run history and write a dashboard
+description: "Keep the history of stainlex monitor runs in a folder, S3, Cloud Storage, R2 or D1, then write a static dashboard with uptime, latency and failures. No account needed."
+order: 8
+group: Monitor guides
+---
+
+# Keep API monitor run history and write a dashboard
+
+`stainlex monitor run` prints one result and forgets it. With a run history, every run is kept in a store you own, and `stainlex monitor dashboard` turns it into a static site: one row per check with its uptime, its latency and its last failure, and a page for each check. This guide covers where the history goes, what it holds, and how to read and publish the dashboard.
+
+History is opt-in. Without `--history` (or `STAINLEX_MONITOR_HISTORY`), a run writes exactly what it wrote before. Nothing is sent to any host you did not name: history is written to the folder or bucket you give, and the dashboard is written to the folder you give.
+
+## What a run keeps
+
+With a history set, each run writes three kinds of object, all redacted the way the run report is (a secret shows as its `{{env.NAME}}` reference):
+
+| Object | Written | Holds |
+|---|---|---|
+| Run record | every run, create-only | the run's id, location, label, times, result, the alert deliveries, the codes of its diagnostics, and per check its status, attempts, duration and, for a failed check, the failing step and a one-line summary of at most 300 characters. No response excerpt. |
+| Failure detail | for each failed check, create-only | the check's full redacted result: every step, assertion and response excerpt, as `--format json` prints it. |
+| Summary | every run, replaced | one per location: per check the newest 50 results, per UTC day the run, failure and missed-run counts and a latency histogram, the last failure, and the newest 10 alert deliveries. |
+
+The dashboard reads the summaries and, for each failed check, its newest failure details. It never lists every record, so a dashboard stays quick as the history grows.
+
+History fails open. A record, failure detail or summary that cannot be written raises a Warning (`Monitor/HistoryUnwritable`, or `Monitor/HistoryConflict` when the summary changed between the run reading and writing it) and the run goes on: history never fails a run and never holds back an alert. A summary that cannot be read raises `Monitor/HistoryUnreadable`. The design is [M17 design §4.4 and §4.5](../../../wiki/07-implementation/phase-3/m17-monitor-gaps-design-v1.md).
+
+## Choose a store
+
+`--history` takes the place; `STAINLEX_MONITOR_HISTORY` takes the same value when the flag is absent, and the flag wins. Any other form exits 2 with `The history location is not usable`, so a mistyped URL never becomes a folder of that name.
+
+| Store | `--history` / `STAINLEX_MONITOR_HISTORY` | Where it runs |
+|---|---|---|
+| A folder | `./history` (any path that is not a URL) | `monitor run`, `daemon`, `serve` |
+| Amazon S3 | `s3://<bucket>[/<prefix>]` | `monitor run`, `daemon`, `serve`, AWS Lambda |
+| Google Cloud Storage | `gs://<bucket>[/<prefix>]` | `monitor run`, `daemon`, `serve`, Cloud Run |
+| Cloudflare R2 | bind the bucket as `STAINLEX_MONITOR_HISTORY_BUCKET` | Cloudflare Workers |
+| Cloudflare D1 | `STAINLEX_MONITOR_HISTORY=d1://STAINLEX_MONITOR_DB` | Cloudflare Workers |
+
+Notes by store:
+
+- **A folder** keeps the objects under `<folder>/history/`. It survives only where the disk does, so on GitHub Actions it must be saved somewhere else: `actions/cache` can be evicted and is not a place to keep history. Use a bucket.
+- **S3** needs the credentials your environment already gives the AWS SDK. The summary is replaced with a conditional write (`If-Match`), so two writers never overwrite each other silently. The Lambda template keeps history under `history/` in its own bucket when you uncomment `STAINLEX_MONITOR_HISTORY`, and offers a commented statement for a bucket of its own that allows read, write, list and delete under one prefix and nothing more. On Lambda only an `s3://` value is accepted.
+- **Cloud Storage** replaces the summary with a generation precondition. The Cloud Run template offers the commented `STAINLEX_MONITOR_HISTORY` value and a grant for a bucket of its own.
+- **R2 and D1** are the two stores a Worker can reach. Set one, not both: a Worker with the R2 binding and `STAINLEX_MONITOR_HISTORY` fails at start naming the variables. The wrangler template has both commented out. D1 keeps the same content in tables named `_stainlex_monitor_run`, `_stainlex_monitor_failure`, `_stainlex_monitor_summary` and `_stainlex_monitor_summary_chunk`, created by the history part of `monitor-d1-schema.sql`. The summary is stored in chunks of at most 90,000 bytes and committed by one conditional update, so a write that fails midway is never read.
+
+The keys, the same in a folder and an object store (D1 holds the same content in rows), are:
+
+```text
+history/runs/<location>/<yyyy-mm-dd>/<startedAt>-<runId>.json
+history/failures/<location>/<check>/<startedAt>-<runId>.json
+history/summary/<location>.json
+```
+
+`<startedAt>` has its `:` written as `-`, so a key is a valid file name everywhere. The layout is the one in [M17 appendix §C.1 and §C.2](../../../wiki/07-implementation/phase-3/m17-monitor-gaps-design-appendix-v1.md).
+
+## Retention
+
+History does not grow forever. The first run of each UTC day at a location prunes that location's old history, once a day, when the summary it read was last written on an earlier day or is missing. A summary that could not be reached says nothing about the day, so nothing is pruned then.
+
+- **Run records** of UTC days older than `history.keepDays` are deleted: the oldest day kept is `keepDays - 1` days before today, today included, the same days the summary keeps. The default is 30; the range is 1 to 400.
+- **Failure details** beyond the newest `history.failureDetailKept` per check are deleted. The default is 100; 0 keeps none, and the range is 0 to 1000.
+- The **summary** is never deleted, and a location prunes only its own keys.
+
+A prune that fails raises `Monitor/HistoryUnwritable` as a Warning and the run goes on. Pruning works on every store, a folder and D1 included, so you need no bucket rule. A bucket lifecycle rule that expires old objects is an optional extra of your own, not something stainlex relies on or sets: if you add one, keep it longer than `keepDays` so the dashboard never reads a record it expects.
+
+## Locations
+
+A run reports where it ran as a location: `--location <id>`, else `STAINLEX_MONITOR_LOCATION`, else `default`. An id is 1 to 32 lower-case letters, digits or hyphens, starting with a letter or digit; any other value exits 2 before anything runs.
+
+Each location keeps its own summary, so two locations that share one history store never write the same key: record keys carry the location and the run id, and a location replaces only its own summary. Two runs of the same location must not overlap, which the runners already guarantee (the CLI's single process, the daemon's single flight, the GitHub `concurrency` group, Lambda's reserved concurrency of 1, the D1 lease and Cloud Run's single instance).
+
+The report and the Slack card name the location when it is not `default`.
+
+Several locations share one store and can alert once, through a quorum. That is a guide of its own: [Run checks from several locations and alert once](monitor-locations.md).
+
+## Settings in `config.yml`
+
+The optional file `monitors/config.yml` (beside the check files) takes a `history` block:
+
+```yaml
+history:
+  keepDays: 30            # 1 to 400; whole UTC days a summary keeps (default 30)
+  failureDetailKept: 100  # 0 to 1000; failure details kept per check and location (default 100)
+```
+
+`stainlex monitor schema --settings` prints the schema of the whole file for your editor. `keepDays` bounds how many days the summary holds, so it bounds what 30 d uptime and the daily bars can show.
+
+## Write the dashboard
+
+```sh
+stainlex monitor dashboard --history ./history --out ./site
+```
+
+`--history` is a store in any form above except the Workers bindings, and the command is read-only against it. Repeat `--history` for histories kept in different stores. A history that several locations share needs it once: the dashboard lists every location's summary it holds. `--out` is a folder, or a `gs://` prefix. Add `--no-excerpts` to leave response excerpts out of the failure details.
+
+```sh
+$ stainlex monitor dashboard --history ./history --out ./site
+Wrote ./site/index.html
+Wrote ./site/checks/booking-lifecycle.html
+Wrote ./site/checks/posts-contract.html
+```
+
+### What the pages show
+
+- **The index** lists failing checks first, then the rest by name. Each row gives the newest status, a strip of the newest runs per location, one uptime figure for 24 h, 7 d and 30 d, the p95 and the last failure.
+- **A check page** gives the status, uptime, p50 and p95 per location, one bar per day, the p95 per day, the newest failures with their step, failed assertion and response excerpt, and the alerts sent: the deliveries of each alerting run, newest 10 per location.
+
+How the figures are counted:
+
+- **One figure across locations.** Uptime is counted over every location's runs together, not per location, so a check run from three places has one 7 d figure. The status strip, p50 and p95 stay per location.
+- **By UTC day.** Uptime is counted by UTC day, ending with the day of the newest run in the history. 24 h is that day; 7 d and 30 d are the newest 7 and 30 days. A skipped run counts against uptime, because it fails the run. A missed run did not run, so it is not counted.
+- **Approximate latency.** p50 and p95 are the bound of the latency bucket the percentile reaches (powers of two from 16 ms to 262,144 ms), so each is an upper bound, never an exact value.
+- **"Failing since"** names a time only when the failure began within the 50 runs the summary keeps. A longer failure reads "for at least the last 50 runs".
+- **Stable output.** The same history writes the same bytes. "Updated" is when the newest recorded run finished, not when the dashboard was written.
+
+An empty history writes an index that says no runs are recorded; that is not an error. A summary that cannot be read is shown as unavailable with a `Monitor/HistoryUnreadable` warning, and the other locations still show. A page that cannot be written raises `Monitor/DashboardUnwritable` and the command exits 1. The command's [reference page](../commands/monitor-dashboard.md) lists the exit codes.
+
+## Rewrite the dashboard after every run
+
+`monitor run`, `monitor daemon` and `monitor serve` can rewrite the site themselves, from the history they just wrote:
+
+```sh
+stainlex monitor run --history ./history --dashboard ./site
+```
+
+`--dashboard <prefix>` (or `STAINLEX_MONITOR_DASHBOARD`; the flag wins) is a folder or a store prefix; on AWS Lambda, Cloudflare Workers and Cloud Run the variable is how the runner is told. Add `--no-excerpts` to leave response excerpts out. A dashboard is built from the history, so `--dashboard` without a history (`--history` or `STAINLEX_MONITOR_HISTORY`) is a usage error that exits 2 before anything runs: `A dashboard is built from the run history: give --history (or STAINLEX_MONITOR_HISTORY) with --dashboard (or STAINLEX_MONITOR_DASHBOARD).`
+
+The rewrite happens after the history is written and never changes the run: a page that cannot be written is the Warning `Monitor/DashboardUnwritable`, not a failure. It reads the summaries again on every run and writes every page, so at a scale of 100 checks on one-minute schedules and several locations it is a lot of reads and writes per run. Use it from one location, or on a less frequent schedule, and run `monitor dashboard` on a timer for the rest (M17 design 2 §9.3).
+
+### Publishing the site
+
+Each page is self-contained: its data, styles and fonts are inline, it has no script and it requests nothing, so it opens from a file, from a download of a private bucket, or from any static host you choose. stainlex does not host it and has no default host.
+
+The pages hold what the history holds. Secrets were removed when each run was recorded, but publishing the site still publishes your endpoints, failure text and response excerpts. Use `--no-excerpts` for a site you publish, and keep a site with excerpts where only your team can open it.
+
+## See also
+
+- [`monitor dashboard`](../commands/monitor-dashboard.md), [`monitor run`](../commands/monitor-run.md) and [`monitor schema`](../commands/monitor-schema.md)
+- [Send monitor alerts to Slack, email, PagerDuty and webhooks](monitor-alert-channels.md)
+- [`STAINLEX_MONITOR_HISTORY` and `STAINLEX_MONITOR_LOCATION`](../environment.md)

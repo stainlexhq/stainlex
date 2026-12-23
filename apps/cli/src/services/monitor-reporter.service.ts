@@ -29,7 +29,8 @@ export class MonitorReporterService {
   constructor(private readonly diagnosticsReporterService: DiagnosticsReporterService) {}
 
   /**
-   * Prints what a command that writes files did: `monitor init`, `monitor import runscope` and `monitor generate`.
+   * Prints what a command that writes files did: `monitor init`, `monitor import runscope`, `monitor generate` and
+   * `monitor dashboard`.
    *
    * @param outcome - the paths planned and written, and the diagnostics; for `import runscope`, also the report text.
    * @param isDryRun - whether the command ran under `--dry-run`: `pretty` then lists the planned paths as ones it
@@ -147,7 +148,7 @@ export class MonitorReporterService {
   /**
    * Prints why each failed check failed and what to run next.
    *
-   * @param explanation - one entry per failed check.
+   * @param explanation - one entry per failed check, and one per failed delivery.
    * @param format - `--format`: lines under `pretty`, the explanation as one JSON document under `json`.
    */
   reportExplanation(explanation: IMonitorExplanation, format: OutputFormat): void {
@@ -155,13 +156,17 @@ export class MonitorReporterService {
       this.writeJson(explanation);
       return;
     }
-    this.writeLines(
-      explanation.checks.flatMap((check) => [
+    this.writeLines([
+      ...explanation.checks.flatMap((check) => [
         `${check.check}: ${check.failureClass}, ${check.summary}`,
         ...check.evidence.map((line) => `  ${line}`),
         `  next: ${check.nextCommand}`,
       ]),
-    );
+      ...explanation.failedDeliveries.map(
+        (delivery) =>
+          `delivery ${delivery.channel} (${delivery.kind}, ${delivery.event}): ${delivery.status} after ${delivery.attempts} attempts, ${delivery.reason ?? 'not delivered'}`,
+      ),
+    ]);
   }
 
   /**

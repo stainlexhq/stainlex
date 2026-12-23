@@ -165,8 +165,20 @@ describe('the AWS Lambda runner, end to end (F48, M16 task 1023)', () => {
     vi.setSystemTime(new Date(firstRunAt.getTime() + aMinuteMs));
     const passing = await handler();
 
-    expect(failing).toEqual({ checks: 1, failed: 1, messagesSent: 1, isLeaseHeld: false });
-    expect(passing).toEqual({ checks: 1, failed: 0, messagesSent: 1, isLeaseHeld: false });
+    expect(failing).toEqual({
+      checks: 1,
+      failed: 1,
+      messagesSent: 1,
+      deliveriesFailed: 0,
+      isLeaseHeld: false,
+    });
+    expect(passing).toEqual({
+      checks: 1,
+      failed: 0,
+      messagesSent: 1,
+      deliveriesFailed: 0,
+      isLeaseHeld: false,
+    });
     expect(secondary.listRecordedRequests()).toHaveLength(2);
     expect(primary.listRecordedRequests()).toHaveLength(0);
     const [failureCard, recoveredCard] = readSlackBodies(slack);

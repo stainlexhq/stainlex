@@ -233,7 +233,8 @@ export class CheckFileWriterService {
 
   /**
    * @param check - a check file.
-   * @returns a copy whose keys are in appendix A.1 order, steps included.
+   * @returns a copy whose keys are in appendix A.1 order, steps included; an importer's `unconverted:` list (M17
+   *   appendix §A.5) comes last, after `steps`, so a long list never pushes the steps down the file.
    */
   private orderCheck(check: IMonitorCheckFile): IMonitorCheckFile {
     return {
@@ -243,27 +244,44 @@ export class CheckFileWriterService {
       schedule: check.schedule && { every: check.schedule.every, cron: check.schedule.cron },
       notify: check.notify,
       slack: check.slack,
+      alerts: check.alerts,
       retries: check.retries,
       timeoutMs: check.timeoutMs,
       variables: check.variables,
       steps: check.steps.map((step) => this.orderStep(step)),
+      unconverted: check.unconverted?.map((setting) => ({
+        from: setting.from,
+        field: setting.field,
+        sourcePath: setting.sourcePath,
+        reason: setting.reason,
+        action: setting.action,
+      })),
     };
   }
 
   /**
    * @param step - a step.
-   * @returns a copy whose keys are in appendix A.2 order.
+   * @returns a copy whose keys are in appendix A.2 order; a marker's `unconverted` follows `name` and `note`.
    */
   private orderStep(step: IMonitorStepConfig): IMonitorStepConfig {
     return {
       name: step.name,
       note: step.note,
+      unconverted: step.unconverted && {
+        from: step.unconverted.from,
+        stepType: step.unconverted.stepType,
+        sourcePath: step.unconverted.sourcePath,
+        reason: step.unconverted.reason,
+        action: step.unconverted.action,
+      },
       request: step.request && this.orderRequest(step.request),
       call: step.call,
       with: step.with,
       pause: step.pause,
       use: step.use,
       variables: step.variables,
+      if: step.if && { left: step.if.left, is: step.if.is, right: step.if.right },
+      steps: step.steps?.map((inner) => this.orderStep(inner)),
       timeoutMs: step.timeoutMs,
       assert: step.assert?.map((assertion) => this.orderAssertion(assertion)),
       extract: step.extract?.map((extraction) => this.orderExtraction(extraction)),

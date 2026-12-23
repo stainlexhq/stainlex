@@ -1,4 +1,5 @@
 import { runLeaseHeldCode } from '../constants/monitor-defaults.constant.js';
+import { DeliveryStatus } from '../enums/delivery-status.enum.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { MonitorNotificationStatus } from '../enums/monitor-notification-status.enum.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
@@ -11,7 +12,8 @@ import type { IRunOnceSummary } from '../interfaces/i-run-once-summary.js';
  * @param report - the run's report.
  * @returns the check count, the failed count (`failed` only; a skipped check is not counted, so `failed: 0` does not
  *   mean the run passed: see `report.isFailing`), the delivered Slack
- *   messages, and whether the lease was held.
+ *   messages, the failed deliveries of every channel, whether the lease was held, and the heartbeat's status when
+ *   the report has one.
  */
 export function summariseRunOnce(report: IMonitorRunReport): IRunOnceSummary {
   return {
@@ -20,6 +22,12 @@ export function summariseRunOnce(report: IMonitorRunReport): IRunOnceSummary {
     messagesSent: report.notifications.filter(
       ({ status }) => status === MonitorNotificationStatus.sent,
     ).length,
+    deliveriesFailed: (report.deliveries ?? []).filter(
+      ({ status }) => status === DeliveryStatus.failed,
+    ).length,
     isLeaseHeld: report.diagnostics.some(({ code }) => code === runLeaseHeldCode),
+    ...(report.heartbeat === undefined || report.heartbeat === null
+      ? {}
+      : { heartbeat: report.heartbeat.status }),
   };
 }

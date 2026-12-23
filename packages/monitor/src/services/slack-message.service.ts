@@ -75,8 +75,16 @@ export class SlackMessageService {
     });
   }
 
-  /** The route's checks that call for a message, failed first, then by name. */
-  private pickContributing(
+  /**
+   * The route's checks that call for a message, failed first, then by name; `render` gives the route a message
+   * exactly when this is not empty.
+   *
+   * @param report - the run report.
+   * @param route - the webhook and its checks.
+   * @param transitionByName - what changed for each check, by name.
+   * @returns the contributing checks' results.
+   */
+  pickContributing(
     report: IMonitorRunReport,
     route: ISlackRoute,
     transitionByName: ReadonlyMap<string, ICheckTransition>,

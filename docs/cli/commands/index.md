@@ -58,6 +58,7 @@ order: 1
 | [`stainlex monitor bundle`](monitor-bundle.md) | Write a deployable bundle of the checks for a serverless runner, never over a file. |
 | [`stainlex monitor explain`](monitor-explain.md) | Explain each failed check of a run report and say what to run next. |
 | [`stainlex monitor schema`](monitor-schema.md) | Print the bundled check-file JSON schema. |
+| [`stainlex monitor dashboard`](monitor-dashboard.md) | Write a static dashboard site from the run history. |
 
 ### Postman
 

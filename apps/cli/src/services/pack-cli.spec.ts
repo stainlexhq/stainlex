@@ -7,6 +7,8 @@ import { stainlexVersion } from '@stainlex/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
+  monitorFontLicenceFiles,
+  monitorFontsWorkspacePath,
   postmanConverterWorkspacePath,
   postmanSchemasWorkspacePath,
 } from '../../../../tools/lib/ship-assets.mjs';
@@ -20,6 +22,7 @@ import {
   checkTarball,
   cliTarballBudgetBytes,
   findHostedNames,
+  findMissingFontLicences,
   findSecrets,
   readTarball,
   type ITarballEntry,
@@ -244,6 +247,18 @@ describe('pack-cli', () => {
       `${schemasDirectory}/NOTICE`,
       `${schemasDirectory}/postman-collection-v2.1.json`,
     ]);
+  });
+
+  it('ships the OFL texts and NOTICE of the embedded fonts', () => {
+    const fontsDirectory = `package/dist/tree/${monitorFontsWorkspacePath}`;
+
+    expect(paths.filter((path) => path.startsWith(`${fontsDirectory}/`)).sort()).toEqual(
+      monitorFontLicenceFiles.map((file) => `${fontsDirectory}/${file}`),
+    );
+    expect(findMissingFontLicences(entries)).toEqual([]);
+    expect(
+      findMissingFontLicences(entries.filter((entry) => !entry.path.endsWith('/NOTICE'))),
+    ).toEqual(expect.arrayContaining([`${fontsDirectory}/NOTICE: missing font licence`]));
   });
 
   it('finds no secret pattern in the tarball', () => {

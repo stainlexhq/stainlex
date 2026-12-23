@@ -20,4 +20,15 @@ export interface IMonitorCheckState {
    * times after `lastRunAt` (design §8.2). `null` for a check with no schedule, which never misses a run.
    */
   scheduleIntervalMs: number | null;
+  /**
+   * The PagerDuty channels holding a delivered, unresolved trigger for this check, sorted (M17 design §5.6, appendix
+   * §A.6, G-25). Absent when there is none, so a state with no PagerDuty channel is written as before M17.
+   */
+  openIncidents?: string[];
+  /**
+   * The `seq` of the newest quorum claim of the check this location has seen (M17 appendix §C.3, design 2 §7.5): odd
+   * when it is an `open` claim. Absent until a quorum claims or reads one, so a state with no quorum is written as
+   * before M17.
+   */
+  lastClaimSeq?: number;
 }

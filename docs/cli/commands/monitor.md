@@ -28,6 +28,7 @@ stainlex monitor <command>
 - [`stainlex monitor setup`](monitor-setup.md): Download the pinned Deno and cache the script libraries, so monitor run works offline.
 - [`stainlex monitor explain`](monitor-explain.md): Explain each failed check of a run report and say what to run next.
 - [`stainlex monitor schema`](monitor-schema.md): Print the bundled check-file JSON schema.
+- [`stainlex monitor dashboard`](monitor-dashboard.md): Write a static dashboard site from the run history.
 
 **Global flags**
 
@@ -82,7 +83,7 @@ Commands:
 | Code | Meaning |
 |---|---|
 | 0 | The command succeeded. |
-| 1 | `run`: a check failed, a Slack message was not delivered, or a `Monitor/*` error was raised. `init`, `import runscope`, `generate` and `bundle`: a `Monitor/*` error. `setup`: a `Monitor/Deno*` diagnostic. |
+| 1 | `run`: a check failed, an alert message was not delivered, or a `Monitor/*` error was raised. `init`, `import runscope`, `generate` and `bundle`: a `Monitor/*` error. `setup`: a `Monitor/Deno*` diagnostic. |
 | 2 | Invalid usage: a bad flag value, a missing check directory, missing input. |
 | 3 | An internal fault in stainlex. |
 | 130, 143 | Interrupted by SIGINT or SIGTERM. |

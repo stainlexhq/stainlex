@@ -1,0 +1,232 @@
+---
+title: M18 Python and Go gaps design, part 2 (v1) — the Python and Go shapes
+version: 1
+status: draft 2026-12-15, every choice pending the maintainer's decisions (design §0)
+milestone: M18
+---
+
+# M18 Python and Go gaps design, part 2
+
+The second page of the [M18 design](m18-python-go-gaps-design-v1.md): §7 (Python, P1–P8) and §8 (Go, G1–G13). The
+decisions H-1 to H-26 and the evidence letters (H, A, O, I, P; L, K, Y, AG, OG; B) are on that page, §0 and §1.3.
+Paths without a package are under `packages/targets/python/src` (§7) or `packages/targets/go/src` (§8). Nothing here
+is decided: each "Recommended (pending maintainer decision)" waits on the H-row it names.
+
+Every shape fix follows one pattern: lift the refusal row from the target's registry (design §6.2, task 1312), write
+the shape from the shared SDK model the TypeScript target already reads, and prove it with a golden, a parity
+expectation where a pin shows it, and a conformance scenario on the wire. Counts quoted are from the evaluation's
+transcripts (SG = `sdk-generation/transcript`, MG = `migration/transcript`), checked in the
+[appendix](m18-python-go-gaps-design-appendix-v1.md) §C.
+
+---
+
+## 7. Python
+
+### 7.1 P1 — non-string path parameters (6 Petstore methods)
+
+- **Root cause.** `toPositionalRefusal` (`constants/unwritable-shape-rules.constant.ts:377-385`) refuses a positional
+  path parameter whose scalar is not `str`; a second rule (`:420-422`) refuses the non-positional case. The writer
+  also emits `if not x: raise ValueError(...)` for every path parameter (`services/resource-method.service.ts:330-335`),
+  wrong for an `int` because `0` is falsy. The runtime is fine: `path_template` passes any value through `str()`
+  (O `_utils/_path.py:66-73`). TypeScript writes any scalar (`typescript/src/services/method-shape.service.ts:369`).
+- **Stainless.** No pinned Python SDK has a non-string path parameter. UNCONFIRMED until task 1310.
+- **Design.** Admit `int`, `float` and `bool` scalars in both rules; annotate `pet_id: int`; fill through
+  `path_template`. The empty-value guard stays for `str` only (H-14).
+- **Tests.** A Petstore `pets.retrieve` golden; a conformance case calling with `0` and asserting `/pet/0`; the
+  refusal spec updated. **Size S.**
+
+### 7.2 P2 — a body sent whole (8 Honcho methods)
+
+- **Root cause.** `services/params-file.service.ts:234` refuses any method with `bodyParameterName`. The shared IR
+  already places a whole body (`packages/sdk-model/src/constants/whole-body-placement.constant.ts:33-124`), and
+  TypeScript writes it (`request-entry.service.ts:115`, `method-shape.service.ts:403`).
+- **Stainless (seen).** H `resources/workspaces/sessions/peers.py:112-153`: `add(self, session_id, *, workspace_id,
+  body: Dict[str, SessionPeerConfigParam], …)` sending `body=maybe_transform(body, peer_add_params.PeerAddParams)`;
+  `:201-238` `remove(…, body: SequenceNotStr[str])` sending `maybe_transform(body, SequenceNotStr[str])`; the params
+  modules keep `body: Required[...]` (`types/workspaces/sessions/peer_add_params.py:13-17`).
+- **Design.** A keyword-only `body` argument typed from the whole-body schema; a params `TypedDict` with
+  `body: Required[...]`; the transform target as H writes it (the params class for a map, the annotation for an array,
+  H's own split, kept for parity).
+- **Tests.** Goldens equal to H's `peers.py` and `peer_*_params.py`; Honcho parity's `NotYetWritten` rows fall from 10
+  to the ones §7.3–§7.5 lift (`test/parity/python-parity-expectations.ts:71-79`); an array-body conformance case.
+  **Size M.**
+
+### 7.3 P3 — offset pagination (Spotify, every paginated method)
+
+- **Root cause.** `services/pagination-scheme.service.ts:136-140`: `writtenKinds` (`:23-55`) has no
+  `PaginationKind.offset`. The IR defines the offset purposes (`packages/sdk-model/src/constants/pagination-purposes.constant.ts:22,54,70`);
+  TypeScript pages by offset (`typescript/src/services/page-navigation.service.ts:30,96-99,199`).
+- **Stainless.** No pinned Python SDK has an offset page; B's TypeScript `SkipLimitPage` (`src/core/pagination.ts:110-170`:
+  next offset `skip + len(items)`, stop at `total`) is the only Stainless evidence. UNCONFIRMED until task 1310.
+- **Design.** A `writtenKinds.offset` entry (response purposes `items`, `offset_total_count_field`,
+  `offset_count_start_field`; request `offset_count_param`), the page classes named from the config scheme as for the
+  other kinds, and `next_page_info` ported from the TypeScript writer under [F13](../../02-spec/f13-pagination.md)'s
+  offset stop rules (stop on total, on an empty page).
+- **Tests.** A `pagination-file.service.spec` golden; a conformance walk in the `pagination-single` style (three pages,
+  stop on total, stop on empty); the Spotify build writes Python. **Size M.**
+
+### 7.4 P4 — `page` pagination with a plain `total` (Honcho)
+
+- **Root cause.** `findPropertyProblem` (`services/pagination-scheme.service.ts:172-189`) refuses a response field
+  with no purpose ("has the purpose none"); request fields with none already pass (`:146-149`).
+- **Stainless (seen).** H's config declares `total` and `size` with no purpose (`openapi.stainless.yml:136-165`), and
+  H writes them as plain optional fields (`pagination.py:13-17`: `total: Optional[int] = None`, `items`, `page`, `size`,
+  `pages`). F13 already records H's order (`f13-pagination.md:279`).
+- **Design.** Accept a purpose-less response field as `Optional[...] = None` in config order; the `fields` mapping
+  (`:118-120`) already writes them.
+- **Tests.** A golden equal to H `pagination.py:13-37`; the Honcho parity row. **Size S.**
+
+### 7.5 P5 — an object inside a map (`DeriverStatus`)
+
+- **Root cause.** The refusal is `services/python-annotation.service.ts:327-328` (twin `python-class.service.ts:413`);
+  the cause is the shared IR: `nested-type-naming.service.ts:195-198` (`packages/sdk-model/src/services`) returns a map
+  unchanged, so the object in its `additionalProperties` gets no `nestedName`. TypeScript writes it inline
+  (`type-declaration.service.ts:292-296`); Python cannot.
+- **Stainless (seen).** H `types/deriver_status.py:7-40`: `__all__ = ["DeriverStatus", "Sessions"]`,
+  `class Sessions(BaseModel)`, `sessions: Optional[Dict[str, Sessions]] = None` (the property's name, PascalCase, not
+  singularised).
+- **Design (H-16 (a)).** `nameNestedObject` recurses into a map's `additionalProperties` with the property's own name.
+  TypeScript then declares a named interface where it wrote an inline type (TS naming UNCONFIRMED; goldens show the
+  diff before it lands; §13).
+- **Tests.** A golden equal to H `deriver_status.py`; the TypeScript golden diff reviewed. **Size M.**
+
+### 7.6 P6 — an alias on a formatted value (`shipDate`)
+
+- **Root cause.** `services/python-class.service.ts:316-323` throws when the annotation is already `Annotated[...]`
+  (a date with `PropertyInfo(format="iso8601")`), because it cannot add a second `PropertyInfo`.
+- **Stainless.** Alias (A `types/beta/file_list_params.py:33`) and format (O `types/arrival_and_departure_list_params.py:21`)
+  appear apart; the runtime takes both keywords together (H `_utils/_transform.py:55-68`). The combined form is
+  UNCONFIRMED until task 1310.
+- **Design.** The annotation service returns the format separately; the class service writes one
+  `PropertyInfo(alias="shipDate", format="iso8601")`.
+- **Tests.** A Petstore `store.orders.create` golden; a conformance case asserting the wire key `shipDate` with an ISO
+  string. **Size S.**
+
+### 7.7 P7 — two parameters with one Python name (`users.update`)
+
+- **Root cause.** `isNameTaken` (`constants/unwritable-shape-rules.constant.ts:425`), fed by
+  `services/resource-method-parts.service.ts:244-268`, refuses (UNCONFIRMED since task 476;
+  `python-wire-names.spec.ts:271`). TypeScript has no clash: path arguments are positional, apart from the params object.
+- **Stainless.** No pin shows a rename. UNCONFIRMED until task 1310.
+- **Design (H-15 (a)).** The path parameter becomes `path_<name>`; the body keyword stays `username`. The wire is
+  unchanged (`path_template` fills by placeholder).
+- **Tests.** A `users.update` golden; a conformance case asserting the path and the body. **Size S.**
+
+### 7.8 P8 — the params twin of a `$shared` model (Petstore `pets.create`, `pets.update`)
+
+- **Root cause.** `toParamTwinModulePath` (`services/python-layout.service.ts:350-357`) throws for a `$shared`
+  resource (`model-file.service.spec.ts:267-281`). The full message is in SG `06-lint-petstore-tuned.txt`: "The python
+  target cannot write method pets.update: the params twin of a $shared model yet (F22 (M5))".
+- **Stainless.** P only (`types/shared_params/__init__.py:1-16`, `shared_params/function_definition.py:13`, imported
+  as `from ..shared_params.metadata import Metadata`); a lead under ON-66, UNCONFIRMED until task 1310.
+- **Design.** Write the twin at `types/shared_params/<module>.py` under the model's own name, with an `__init__` of
+  re-exports, imported from params modules as P does.
+- **Tests.** A golden against the P lead; a fixture with a `$shared` model in a request. **Size M.**
+
+---
+
+## 8. Go
+
+### 8.1 Which surface (H-13)
+
+The evaluation ran the default v1 surface (`services/surface-selection.service.ts:47`). A scratch rebuild on v2 (M18
+research, 2026-12-15): v2 writes G3, G4's binary body and G5's `image` (a raw `io.Reader` body), and still refuses G1,
+G2, G6, G7 and G4's array; it adds G10's rows. **Recommended (a):** fix both surfaces; v1 SDKs migrated from Stainless
+keep their surface (P2), new SDKs follow current Stainless Go.
+
+### 8.2 G1 — path parameters (6 Petstore methods)
+
+- **Root cause.** A path parameter is written only when it maps to `string`: v1 `services/go-unwritable-shape-finder.service.ts:370-373`,
+  v2 `services/param-type.service.ts:250-252`; anything else falls to "path parameter X" (v1 `:356`, v2 `:229`). The
+  path is always `%s` (`constants/go-method-result.constant.ts:169-185`).
+- **Stainless.** No pin has a non-string path argument (all eight searched; `%v` appears only for header values,
+  L `card.go:55`). UNCONFIRMED until task 1310.
+- **Design.** Integer and number positional arguments (`petID int64`), formatted with `%v` (as L formats headers).
+- **Tests.** A golden (gofmt and `go vet`); a conformance fixture with `{id: integer}`; `go-parity-refusals.ts`
+  updated. **Size M** (both surfaces).
+
+### 8.3 G2 — header parameters (`api_key`)
+
+- **Root cause.** v1 writes no header parameter (`isWrittenV1Parameter`, `go-unwritable-shape-finder.service.ts:362-389`).
+  v2 has header fields (`services/param-header.service.ts:98-109`) yet refuses this optional string on a DELETE; the
+  cause is UNVERIFIED (likely `isFieldOfScope`, `param-type.service.ts:254-257`).
+- **Stainless (seen).** v1: L `card.go:1324` `IdempotencyKey param.Field[string] \`header:"Idempotency-Key"\`` and
+  `card.go:54-55` the `opts = append(opts, option.WithHeader(…, fmt.Sprintf("%v", …)))` prelude; v2: AG `betafile.go:51`.
+- **Design.** v1 header fields in L's form; the v2 refusal traced and widened.
+- **Tests.** Goldens against L `card.go` and AG `betafile.go`; conformance header scenarios. **Size M.**
+
+### 8.4 G3 — a query parameter beside a body (`pets.upload_image`, v1)
+
+- **Root cause.** v1 writes query fields only when there are no body fields (`services/v1-type.service.ts:170`) and
+  has no raw body (`constants/go-raw-content.constant.ts:110-111`).
+- **Stainless.** Y `volume.go:76-82, 185-222` (v2: `body io.Reader` plus a query struct). No v1 pin (L's upload is
+  hand-written, `go-raw-content.constant.ts:104-105`). The v1 port is UNCONFIRMED.
+- **Design.** Port Y's raw body and query form to v1. **Tests.** A golden; a conformance upload case. **Size M.**
+
+### 8.5 G4 and G5 — a whole body that is an array (`users.create_with_list`)
+
+- **Root cause.** `listUnwrittenContentParts` (`go-raw-content.constant.ts:143-146`) refuses a `bodyParameterName`
+  that is not a raw body; G5's "body parameter users" is the same parameter failing the params rule. A model whole body
+  is already root-marshalled (`constants/go-params-methods.constant.ts:47`, `v1-struct.service.ts:157`).
+- **Stainless.** K `user.go:435-440` (`MarshalJSON` → `apijson.MarshalRoot(r.IdentifyUserRequest)`) and Y
+  `instance.go:1787` root-marshal a model; no pin root-marshals an array. UNCONFIRMED until task 1310.
+- **Design.** The same root-marshal form over a slice field (`Users []UserParam`). Binary bodies: §8.4.
+- **Tests.** A golden with `go vet`; an array-body conformance case. **Size M.**
+
+### 8.6 G6 — a map response (`store.inventory`)
+
+- **Root cause.** `toResponseType` returns no map type (`services/go-type.service.ts:141-149`); v1
+  (`v1-type.service.ts:276-277`) and v2 (`response-type.service.ts:164-183`) return `undefined`; v2's `toMapType`
+  exists for fields only (`go-type.service.ts:168-170`).
+- **Stainless.** Y `instance.go:695` `map[string]int64` as a field; top-level `res *[]T` exists (Y `build.go:56`); no
+  `res *map[...]`. UNCONFIRMED until task 1310.
+- **Design.** A primitive-valued map result `res *map[string]int64`, decoded by `apijson`.
+- **Tests.** A golden; a mock round-trip. **Size S.**
+
+### 8.7 G7 — a `$shared` model using a resource model (`Pet` → `Category`, `Tag`)
+
+- **Root cause.** `services/shared-file.service.ts:120-131`: package `shared` cannot import the root package. The
+  config came from `init` putting `Pet` in `$shared` without `Category` and `Tag`.
+- **Stainless (seen).** Every pin's `shared/shared.go:5` imports only `internal/*`; shared models use shared models.
+- **Design.** A lint Error `Model/SharedUsesUnshared` (name on the names page) with a patch moving the used models to
+  `$shared`; `init` keeps `$shared` closed over what it references (task 1366).
+- **Tests.** A config lint spec with the patch; an `init` spec on Petstore v3. **Size M.**
+
+### 8.8 G8 — offset pagination (3 Spotify methods)
+
+- **Root cause.** v1 `services/v1-pagination-scheme.service.ts:130-160` (message at `:157`); v2
+  `pagination-scheme.service.ts:232,238`.
+- **Stainless.** No pin has an offset page (L `CursorPage`, `SinglePage`; K four cursor kinds; AG `Page`, `TokenPage`,
+  `PageCursor`; OG four; confirmed by `f23-go-status.md:154`). UNCONFIRMED until task 1310.
+- **Design.** `OffsetPage[T]` and `OffsetPageAutoPager[T]` by analogy with AG's `Page` (`requestconfig`,
+  `SetPageConfig`, `GetNextPage`), F13's offset rules, on both surfaces; the type name comes from the config scheme.
+- **Tests.** The F13 offset conformance scenarios; a golden; go parity. **Size L.**
+
+### 8.9 G9 — `targets.go.enable_v2` silently ignored
+
+`enable_v2` takes effect only under `targets.go.options.enable_v2` (`surface-selection.service.ts:47`); at
+`targets.go.enable_v2` it raises nothing, against P1. The key's documented place is checked against
+[config reference, targets](../../03-stainless-reference/config-reference-targets.md) in task 1337; the misplaced
+form raises the undocumented-key Warning with a "did you mean `options.enable_v2`" fix. **Size S.**
+
+### 8.10 G10 — the v2-only refusals
+
+From the scratch v2 rebuild: `integer/int32` properties (`Order.quantity`, `User.userStatus`, `APIResponse.code`;
+`int32` is v1-only at `constants/go-formats.constant.ts:32`); the query array `pets.find_by_tags tags`; the body
+parameter `store.orders.create shipDate`; Spotify `albums.list` and `search.query` responses; `search.query`'s `type`
+query parameter; the page item of `artists.albums.list`. Each gets a refusal-row trace and the v1 form ported where
+v1 writes it. Causes UNVERIFIED beyond `int32`. **Size M.**
+
+### 8.11 G11 and G12 — deprecation, README examples, repository files
+
+SG `22-lint-spotify-nopage.txt`: "The go target: method albums.list: deprecation is not written yet (F23 (M5))" and
+README sections whose "code example is left out, because no pinned README states which method it calls"; SG `23-…`:
+no `CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS` or `MIGRATION.md`. The deprecation follows L's `// Deprecated:`
+comments (pinned; cited in task 1339); the README examples take the method `readme.example_requests` names, as
+TypeScript does; the repository files follow the pinned Go repos' files (task 1340). **Sizes M and S.**
+
+### 8.12 G13 — a client whose operations need credentials no option supplies
+
+SG `06-lint-petstore-tuned.txt`: "The go target cannot write client: 7 operation(s) require credentials that no
+client option supplies, for example pets.create (one of: petstore_auth)". The cause is UNVERIFIED; task 1341 traces it
+and either writes the option or turns it into a config fix. **Size S** (trace), follow-up sized by it.

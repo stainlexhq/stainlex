@@ -6,6 +6,7 @@ import { SpecPointerService } from '@stainlex/openapi';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { createAlertChannel } from './alert-channel.wiring.js';
 import { MonitorCheckStatus } from './enums/monitor-check-status.enum.js';
 import type { IMonitorHttpExchange } from './interfaces/i-monitor-http-exchange.js';
 import type { IMonitorRunOnceRequest } from './interfaces/i-monitor-run-once-request.js';
@@ -19,6 +20,7 @@ import type { IRunLease } from './ports/run-lease.port.js';
 import type { IRunReportStore } from './ports/run-report-store.port.js';
 import { runMonitorOnce } from './run-monitor-once.function.js';
 import { AjvCompilingValidatorSource } from './services/ajv-compiling.validator-source.js';
+import { FileRunHistoryStore } from './services/file.run-history-store.js';
 import { GlobalRandom } from './services/global.random.js';
 import { InMemoryMonitorFileSource } from './services/in-memory.monitor-file-source.js';
 import { MonitorRunService } from './services/monitor-run.service.js';
@@ -157,7 +159,9 @@ function buildParts(
         return Promise.reject(new Error('no Slack post here'));
       },
     },
+    alertChannels: (name, config) => createAlertChannel(name, config, parts),
     stateStore: new MemoryStateStore(),
+    createRunHistoryStore: (history) => new FileRunHistoryStore(history),
     reportStore: new MemoryReportStore(),
     scriptSandbox: new RefusingScriptSandbox(),
     fileSource: new InMemoryMonitorFileSource(files),
@@ -177,6 +181,10 @@ function buildParts(
 const request: IMonitorRunOnceRequest = {
   checkDirectory: 'monitors',
   statePath: 'state/monitor-state.json',
+  location: 'default',
+  history: null,
+  dashboard: null,
+  includesDashboardExcerpts: true,
   reportDirectory: 'state/reports',
   environment: {},
   environmentName: null,

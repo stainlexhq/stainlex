@@ -120,7 +120,13 @@ describe.skipIf(!isLinuxX64 || isRoot)(
       const summary = await handler();
 
       expect(bundle.outcome.summary?.scripts).toBe(1);
-      expect(summary).toEqual({ checks: 1, failed: 0, messagesSent: 0, isLeaseHeld: false });
+      expect(summary).toEqual({
+        checks: 1,
+        failed: 0,
+        messagesSent: 0,
+        deliveriesFailed: 0,
+        isLeaseHeld: false,
+      });
       expect(target.listRecordedRequests().map(({ path }) => path)).toEqual(['/items/7']);
       expect(() => writeFileSync(join(denoDirectory, 'probe'), 'x')).toThrow();
     });

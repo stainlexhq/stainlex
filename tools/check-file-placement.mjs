@@ -61,12 +61,14 @@ const projectRoot = resolveProjectRoot();
  * `node.http-requester.ts`, `node.slack-notifier.ts`, `file.monitor-state-store.ts`, `deno.script-sandbox.ts` and
  * `node.timer.ts` (the monitor's adapters behind its ports, F48 task 905) and
  * `file.run-report-store.ts` (the `IRunReportStore` adapter, M16 task 1005).
+ * `file.run-history-store.ts` (the `IRunHistoryStore` adapter, M17 task 1210).
  * `no.run-lease.ts` (the `IRunLease` that always grants, M16 task 1008).
  * `ajv-compiling.validator-source.ts` and `precompiled.validator-source.ts` (the monitor's `ISchemaValidatorSource`,
  * M16 task 1006).
  * `process.runner-environment.ts` and `worker-binding.runner-environment.ts` (the serverless runners'
  * `IRunnerEnvironment`, M16 task 1009).
  * `openapi-to-postman.collection-converter.ts` (the `ICollectionConverter` adapter of `@stainlex/postman`, F49 task 1401).
+ * `slack.alert-channel.ts` (an `IAlertChannel` adapter of the monitor's alert fan-out, M17 task 1204).
  * `*.spec-support.ts` holds fixtures shared by specs, and sits in `services/` beside the specs that
  * load it.
  */
@@ -94,9 +96,11 @@ const folderBySuffix = [
   { suffix: '.merge-grammar.ts', folder: 'services' },
   { suffix: '.http-requester.ts', folder: 'services' },
   { suffix: '.slack-notifier.ts', folder: 'services' },
+  { suffix: '.alert-channel.ts', folder: 'services' },
   { suffix: '.monitor-state-store.ts', folder: 'services' },
   { suffix: '.monitor-file-source.ts', folder: 'services' },
   { suffix: '.run-report-store.ts', folder: 'services' },
+  { suffix: '.run-history-store.ts', folder: 'services' },
   { suffix: '.run-lease.ts', folder: 'services' },
   { suffix: '.script-sandbox.ts', folder: 'services' },
   { suffix: '.timer.ts', folder: 'services' },

@@ -467,6 +467,10 @@ describe('f48-acceptance-7', () => {
         const request: IMonitorDaemonRequest = {
           checkDirectory: join(root, 'monitors'),
           statePath,
+          location: 'default',
+          history: null,
+          dashboard: null,
+          includesDashboardExcerpts: true,
           environmentName: null,
           label: null,
           runnerIntervalMs: null,
@@ -504,6 +508,9 @@ describe('f48-acceptance-7', () => {
             onPassFailed: (message) => {
               passFailures.push(message);
               runReporter.reportPassFailure(message);
+            },
+            onHeartbeatFailed: (heartbeat) => {
+              runReporter.reportHeartbeatFailure(heartbeat);
             },
           },
           controller.signal,

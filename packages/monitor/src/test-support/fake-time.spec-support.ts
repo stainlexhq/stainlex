@@ -63,3 +63,23 @@ export class FakeTimer implements ITimer {
     return Promise.resolve();
   }
 }
+
+/**
+ * A timer whose waits end only when their signal aborts: a bound raced against work that answers never fires, so a
+ * spec sees the work's own outcome.
+ */
+export class HoldingTimer implements ITimer {
+  /**
+   * @param _durationMs - ignored: the wait lasts until `signal` aborts.
+   * @param signal - ends the wait.
+   * @returns once `signal` has aborted.
+   */
+  wait(_durationMs: number, signal: AbortSignal): Promise<void> {
+    if (signal.aborted) {
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      signal.addEventListener('abort', () => resolve(), { once: true });
+    });
+  }
+}

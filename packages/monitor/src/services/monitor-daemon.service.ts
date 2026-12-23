@@ -8,7 +8,9 @@ import {
   maxConcurrentChecks,
   reportFileUnwritableCode,
 } from '../constants/monitor-defaults.constant.js';
+import { HeartbeatStatus } from '../enums/heartbeat-status.enum.js';
 import type { IDaemonPassMemory } from '../interfaces/i-daemon-pass-memory.js';
+import type { ICheckFileLoad } from '../interfaces/i-check-file-load.js';
 import type { IDaemonPassScope } from '../interfaces/i-daemon-pass-scope.js';
 import type { ILoadedCheck } from '../interfaces/i-loaded-check.js';
 import type { ILoadedSchedule } from '../interfaces/i-loaded-schedule.js';
@@ -20,6 +22,7 @@ import type { CheckFileLoaderService } from './check-file-loader.service.js';
 import type { MonitorRunService } from './monitor-run.service.js';
 import { toRunReportName } from './run-report-name.function.js';
 import { DaemonHealthService } from './daemon-health.service.js';
+import { HeartbeatService } from './heartbeat.service.js';
 import { ScheduleService } from './schedule.service.js';
 import { SecretRedactionService } from './secret-redaction.service.js';
 
@@ -38,6 +41,8 @@ import { SecretRedactionService } from './secret-redaction.service.js';
  * rescan interval and goes on, never retrying the failed fire. On abort no new run starts and the run in flight is
  * abandoned unless Slack already accepted its message (`MonitorRunService`'s commit point); the promise resolves.
  * Memory stays flat: between passes the daemon keeps at most one entry per check.
+ * Every pass pings the `config.yml` heartbeat: a run's ping is in its report, and a pass with nothing due pings
+ * before it waits (M17 design 2 §6.3).
  */
 export class MonitorDaemonService {
   private readonly schedules = new ScheduleService();
@@ -46,20 +51,24 @@ export class MonitorDaemonService {
 
   private readonly health = new DaemonHealthService();
 
+  private readonly heartbeats: HeartbeatService;
+
   /**
    * @param runService - runs the due checks once, sends to Slack and writes the state and the report.
    * @param loader - reads the check files, for their schedules.
-   * @param parts - the clock, the timer, the state store, which holds each check's `lastRunAt`, and the report store,
-   *   which keeps the newest reports.
+   * @param parts - the clock, the timer, the state store, which holds each check's `lastRunAt`, the report store,
+   *   which keeps the newest reports, and the requester of a quiet pass's heartbeat ping.
    */
   constructor(
     private readonly runService: MonitorRunService,
     private readonly loader: CheckFileLoaderService,
     private readonly parts: Pick<
       IMonitorModuleParts,
-      'clock' | 'timer' | 'stateStore' | 'reportStore'
+      'clock' | 'timer' | 'stateStore' | 'reportStore' | 'httpRequester'
     >,
-  ) {}
+  ) {
+    this.heartbeats = new HeartbeatService(parts.httpRequester);
+  }
 
   /**
    * Runs the daemon's loop.
@@ -101,9 +110,9 @@ export class MonitorDaemonService {
   ): Promise<IDaemonPassMemory> {
     let secretNames: string[] = [];
     try {
-      const checks = this.loader.load(scope.request.checkDirectory).checks;
-      secretNames = checks.flatMap((check) => [...check.environmentNames]);
-      return await this.runPass(scope, memory, checks);
+      const load = this.loader.load(scope.request.checkDirectory);
+      secretNames = load.checks.flatMap((check) => [...check.environmentNames]);
+      return await this.runPass(scope, memory, load);
     } catch (error) {
       if (scope.signal.aborted) {
         return memory;
@@ -122,16 +131,16 @@ export class MonitorDaemonService {
   }
 
   /**
-   * Waits for the earliest fire, or runs the checks whose fire has come.
+   * Pings the heartbeat and waits for the earliest fire, or runs the checks whose fire has come (the run pings).
    *
    * @returns what the next pass needs.
    */
   private async runPass(
     scope: IDaemonPassScope,
     memory: IDaemonPassMemory,
-    checks: readonly ILoadedCheck[],
+    load: ICheckFileLoad,
   ): Promise<IDaemonPassMemory> {
-    const schedules = this.collectSchedules(checks);
+    const schedules = this.collectSchedules(load.checks);
     const now = this.parts.clock.now().getTime();
     await this.recordHealth(scope, schedules, 0);
     const nextFires = await this.resolveNextFires(schedules, scope.request.statePath, memory);
@@ -139,6 +148,7 @@ export class MonitorDaemonService {
       .filter(([, fire]) => fire === null || fire.getTime() <= now)
       .map(([name]) => name);
     if (dueNames.length === 0) {
+      await this.pingQuietPass(scope, load);
       await this.parts.timer.wait(this.resolveWaitMs(nextFires, now), scope.signal);
       return memory;
     }
@@ -149,6 +159,28 @@ export class MonitorDaemonService {
     }
     scope.onRun.onRun(report);
     return this.rememberRun(memory, report, schedules);
+  }
+
+  /**
+   * Pings the heartbeat on a pass with nothing due, so a quiet hour still pings (M17 design 2 §6.3): `failUrl` when
+   * loading raised a `Monitor/*` Error. A failed ping is told to the listener; the daemon goes on.
+   */
+  private async pingQuietPass(scope: IDaemonPassScope, load: ICheckFileLoad): Promise<void> {
+    const heartbeat = await this.heartbeats.pingHeartbeat(
+      {
+        config: load.settings.heartbeat,
+        isImpaired: this.heartbeats.isImpaired(load.diagnostics, []),
+        environment: scope.request.environment,
+        redactionSet: this.redaction.buildRedactionSet(
+          scope.request.environment,
+          load.checks.flatMap((check) => [...check.environmentNames]),
+        ),
+      },
+      scope.signal,
+    );
+    if (heartbeat?.status === HeartbeatStatus.failed) {
+      scope.onRun.onHeartbeatFailed(heartbeat);
+    }
   }
 
   /** Each scheduled check's schedule, by check name. */

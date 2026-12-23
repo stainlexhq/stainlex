@@ -16,6 +16,7 @@ import { RunscopeExtractionMapperService } from './services/runscope-extraction-
 import { RunscopeImportPlannerService } from './services/runscope-import-planner.service.js';
 import { RunscopeImportReportService } from './services/runscope-import-report.service.js';
 import { RunscopeImportService } from './services/runscope-import.service.js';
+import { RunscopeMarkerService } from './services/runscope-marker.service.js';
 import { RunscopeNotificationMapperService } from './services/runscope-notification-mapper.service.js';
 import { RunscopePathMapperService } from './services/runscope-path-mapper.service.js';
 import { RunscopePayloadMapperService } from './services/runscope-payload-mapper.service.js';
@@ -61,17 +62,23 @@ export function createRunscopeImportService(
   );
   const scriptMapper = new RunscopeScriptMapperService(itemBuilder);
   const reader = new RunscopeExportReaderService();
-  const planner = new RunscopeImportPlannerService(
-    new RunscopeBucketMapperService(
+  const planner = new RunscopeImportPlannerService({
+    bucketMapper: new RunscopeBucketMapperService(
       itemBuilder,
       environmentMapper,
       new RunscopeScheduleMapperService(itemBuilder, new ScheduleService(), environmentMapper),
       scriptMapper,
     ),
-    new RunscopeCheckAssemblerService(stepMapper, scriptMapper, importSecret, itemBuilder),
-    new RunscopeImportReportService(parts.clock),
-    new CheckFileWriterService('.'),
-  );
+    checkAssembler: new RunscopeCheckAssemblerService(
+      stepMapper,
+      scriptMapper,
+      importSecret,
+      itemBuilder,
+    ),
+    reportService: new RunscopeImportReportService(parts.clock),
+    checkWriter: new CheckFileWriterService('.'),
+    markers: new RunscopeMarkerService(),
+  });
   return new RunscopeImportService(
     reader,
     new RunscopeBucketPullService(parts.httpRequester, reader),

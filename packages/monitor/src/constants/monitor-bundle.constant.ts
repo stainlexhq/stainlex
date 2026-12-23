@@ -60,12 +60,14 @@ export const bundleTargetLayouts: Readonly<Record<MonitorBundleTarget, IBundleTa
   [MonitorBundleTarget.awsLambda]: {
     functionDirectory: 'function',
     areScriptsSupported: true,
+    isEmailSupported: true,
     sizeLimitBytes: 250 * mebibyte,
     sizeLimitText: '250 MiB unzipped for a function and its layers (AWS Lambda)',
   },
   [MonitorBundleTarget.cloudflareWorkers]: {
     functionDirectory: '',
     areScriptsSupported: false,
+    isEmailSupported: false,
     sizeLimitBytes: 64 * mebibyte,
     sizeLimitText: '64 MiB for an uncompressed script (Cloudflare Workers)',
   },

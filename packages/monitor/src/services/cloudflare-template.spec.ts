@@ -104,6 +104,24 @@ describe('the Cloudflare Workers files', () => {
     expect(wrangler).not.toMatch(/^STAINLEX_MONITOR_ENVIRONMENT/mu);
   });
 
+  it('offers the run history, in R2 or D1, commented out (F48 M17, task 1213)', () => {
+    const { wrangler } = writeFiles();
+    expect(runnerEnvironmentConstant).toContain("'STAINLEX_MONITOR_HISTORY_BUCKET'");
+    expect(wrangler).toMatch(/^# binding = "STAINLEX_MONITOR_HISTORY_BUCKET"$/mu);
+    expect(wrangler).not.toMatch(/^binding = "STAINLEX_MONITOR_HISTORY_BUCKET"$/mu);
+    expect(wrangler).toContain('wrangler r2 bucket create stainlex-monitor-history');
+    expect(wrangler).toMatch(/^# STAINLEX_MONITOR_HISTORY = "d1:\/\/STAINLEX_MONITOR_DB"/mu);
+    expect(wrangler).not.toMatch(/^STAINLEX_MONITOR_HISTORY/mu);
+  });
+
+  it('offers the dashboard prefix commented out, as an R2 path', () => {
+    const { wrangler } = writeFiles();
+    expect(wrangler).toMatch(
+      /^# STAINLEX_MONITOR_DASHBOARD = "r2:\/\/stainlex-monitor-reports\/dashboard"/mu,
+    );
+    expect(wrangler).not.toMatch(/^STAINLEX_MONITOR_DASHBOARD/mu);
+  });
+
   it('names the reports bucket in [vars] as the bucket it binds, for the Slack card', () => {
     const { wrangler } = writeFiles();
     expect(runnerEnvironmentConstant).toContain("'STAINLEX_MONITOR_REPORT_BUCKET_NAME'");

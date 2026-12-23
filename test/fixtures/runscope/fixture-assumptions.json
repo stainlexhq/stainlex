@@ -32,6 +32,38 @@
     "status": "UNCONFIRMED"
   },
   {
+    "name": "step.field:left_value",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "RS-API (steps_adding_steps, M17 design 1.3): the condition step's left_value; no export confirms it (spike 1240 not run)",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "step.field:comparison",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "RS-API (steps_adding_steps, M17 design 1.3): the condition step's comparison; no export confirms it (spike 1240 not run)",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "step.field:right_value",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "RS-API (steps_adding_steps, M17 design 1.3): the condition step's right_value; no export confirms it (spike 1240 not run)",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "step.field:steps",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "RS-API (steps_adding_steps, M17 design 1.3): the condition step's steps; no export confirms it (spike 1240 not run)",
+    "status": "UNCONFIRMED"
+  },
+  {
     "name": "step.field:duration",
     "usedIn": [
       "coverage-bucket"

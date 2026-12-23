@@ -38,8 +38,14 @@ const runnerEnvironmentConstant = readFileSync(
   'utf8',
 );
 
+/** A `config.yml` whose PagerDuty routing key is an `{{env.NAME}}` reference. */
+const settings = `channels:
+  pager:
+    pagerduty: { routingKey: '{{env.PD_ROUTING_KEY}}' }
+`;
+
 /** Runs `init --target aws-lambda` over a one-check directory and returns the written `template.yaml` text. */
-const writeTemplate = (): string => {
+const writeTemplate = (files: Readonly<Record<string, string>> = {}): string => {
   const root = mkdtempSync(join(tmpdir(), 'stainlex-aws-template-'));
   new MonitorInitService(
     buildCheckFileLoader(),
@@ -48,7 +54,7 @@ const writeTemplate = (): string => {
     '1.2.3',
   ).init({
     ci: MonitorRunnerTarget.awsLambda,
-    checkDirectory: writeMonitorDirectory({ 'a.monitor.yml': check }),
+    checkDirectory: writeMonitorDirectory({ 'a.monitor.yml': check, ...files }),
     outputPath: null,
   });
   return readFileSync(join(root, 'template.yaml'), 'utf8');
@@ -90,6 +96,15 @@ describe('the AWS SAM template', () => {
       ALPHA_KEY: { Ref: 'ALPHAKEY' },
       CARDS_TOKEN: { Ref: 'CARDSTOKEN' },
       ZED_KEY: { Ref: 'ZEDKEY' },
+    });
+  });
+
+  it('lists the routing key as a secret slot in template.yaml', () => {
+    const template = parseTemplate(writeTemplate({ 'config.yml': settings }));
+
+    expect(template.Parameters.PDROUTINGKEY).toMatchObject({ Type: 'String', NoEcho: true });
+    expect(template.Resources.MonitorFunction.Properties.Environment.Variables).toMatchObject({
+      PD_ROUTING_KEY: { Ref: 'PDROUTINGKEY' },
     });
   });
 
@@ -158,6 +173,36 @@ describe('the AWS SAM template', () => {
       parseTemplate(text).Resources.MonitorFunction.Properties.Environment.Variables;
     expect(variables).not.toHaveProperty('STAINLEX_MONITOR_ENVIRONMENT');
     expect(variables).toHaveProperty('STAINLEX_MONITOR_BUCKET');
+  });
+
+  it('offers the run history commented out: the variable, and a statement for a bucket of its own (F48 M17, task 1213)', () => {
+    const text = writeTemplate();
+    expect(runnerEnvironmentConstant).toContain("'STAINLEX_MONITOR_HISTORY'");
+    expect(text).toContain(
+      `# STAINLEX_MONITOR_HISTORY:\n          #   Fn::Sub: s3://\${MonitorBucket}/`,
+    );
+    expect(text).toContain('REPLACE-WITH-THE-HISTORY-BUCKET/REPLACE-WITH-THE-PREFIX/*');
+    expect(text).toContain('s3:prefix: REPLACE-WITH-THE-PREFIX/*');
+    const template = parseTemplate(text);
+    expect(template.Resources.MonitorFunction.Properties.Environment.Variables).not.toHaveProperty(
+      'STAINLEX_MONITOR_HISTORY',
+    );
+    expect(JSON.stringify(template)).not.toContain('HISTORY');
+    expect(text).toContain(
+      '# STAINLEX_MONITOR_S3_ENDPOINT: https://REPLACE-WITH-THE-STORE-ENDPOINT',
+    );
+    expect(text).toContain(
+      '# STAINLEX_MONITOR_S3_ACCESS_KEY_ID: REPLACE-WITH-THE-STORE-ACCESS-KEY-ID',
+    );
+    expect(JSON.stringify(template)).not.toContain('S3_ENDPOINT');
+  });
+
+  it('offers the dashboard prefix commented out beside the history', () => {
+    const text = writeTemplate();
+    expect(text).toContain(
+      `# STAINLEX_MONITOR_DASHBOARD:\n          #   Fn::Sub: s3://\${MonitorBucket}/dashboard`,
+    );
+    expect(JSON.stringify(parseTemplate(text))).not.toContain('DASHBOARD');
   });
 
   it('tells the user to delete the layer block, and says Lambda holds no lease', () => {

@@ -230,7 +230,8 @@ detection only fires when a run happens, so it cannot report its own death (desi
 
 1. **Run two runners on different providers,** for example Cloudflare Workers and GitHub Actions. Give each its own state.
    If one dies, the other still alerts on your API. Neither reports that the other died.
-2. **Add a daily heartbeat check per runner,** against a cheap endpoint of your own. Its daily message is the runner
+2. **Set a `heartbeat` in `monitors/config.yml`:** after every run stainlex pings a URL of a service you choose, and that service alerts when the pings stop. See [Watch the API monitor itself with a heartbeat](../cli/guides/monitor-heartbeat.md). It watches the runner from outside, so it also catches a dead schedule.
+3. **Or add a daily heartbeat check per runner,** against a cheap endpoint of your own. Its daily message is the runner
    saying it is alive, and a **missing** message is the alarm (design §12):
 
 ```yaml
@@ -250,9 +251,9 @@ steps:
         value: 200
 ```
 
-3. **Expect duplicates.** With two runners, a real outage is reported twice. The card's Runner field names the provider
+4. **Expect duplicates.** With two runners, a real outage is reported twice. The card's Runner field names the provider
    (AWS Lambda, Cloudflare Workers or Google Cloud Run) so you can tell the messages apart (design §10).
-4. **Redeploying on Workers** can report missed runs once, as in section 6 (design §12).
+5. **Redeploying on Workers** can report missed runs once, as in section 6 (design §12).
 
 ## 9. If it does not work
 

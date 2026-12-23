@@ -71,6 +71,20 @@ Resources:
           STAINLEX_TOOLCHAIN_DENO: /opt/bin/deno
           # Optional: run every check against one named environment, as `--env` does on the command line.
           # STAINLEX_MONITOR_ENVIRONMENT: production
+          # Optional: keep the run history (a record per run, a summary per location) under `history/` in this
+          # bucket, as `--history` does on the command line. The role below already reaches it. Unset, none is kept.
+          # STAINLEX_MONITOR_HISTORY:
+          #   Fn::Sub: s3://${MonitorBucket}/
+          # Optional: to keep the history in an S3-compatible store of your own (an R2 bucket, MinIO), set its endpoint
+          # and, if its keys are not the role's, its own keys (Lambda reserves AWS_ACCESS_KEY_ID, so these names differ).
+          # The region follows the store's own rule (R2: auto). Unset, the AWS endpoint is used.
+          # STAINLEX_MONITOR_S3_ENDPOINT: https://REPLACE-WITH-THE-STORE-ENDPOINT
+          # STAINLEX_MONITOR_S3_ACCESS_KEY_ID: REPLACE-WITH-THE-STORE-ACCESS-KEY-ID
+          # STAINLEX_MONITOR_S3_SECRET_ACCESS_KEY: REPLACE-WITH-THE-STORE-SECRET
+          # Optional, and only with the history above: rewrite the dashboard site under this prefix after each run, as
+          # `--dashboard` does on the command line.
+          # STAINLEX_MONITOR_DASHBOARD:
+          #   Fn::Sub: s3://${MonitorBucket}/dashboard
           # __ENVIRONMENT_NAMES_BEGIN__
           __ENVIRONMENT_NAME__:
             Ref: __ENVIRONMENT_PARAMETER_ID__
@@ -142,6 +156,24 @@ Resources:
                 Resource:
                   - Fn::GetAtt: [MonitorBucket, Arn]
                   - Fn::Sub: ${MonitorBucket.Arn}/*
+              # Optional: to keep the run history in a bucket of its own, such as one several locations share, set
+              # STAINLEX_MONITOR_HISTORY to s3://<that bucket>/<prefix> and uncomment this statement with its name.
+              # The history reads, writes (conditionally: S3-COND), lists and deletes under its prefix, nothing more:
+              # replace REPLACE-WITH-THE-PREFIX with the <prefix> of that path (no slashes) in both statements.
+              # - Effect: Allow
+              #   Action:
+              #     - s3:GetObject
+              #     - s3:PutObject
+              #     - s3:DeleteObject
+              #   Resource:
+              #     - Fn::Sub: arn:${AWS::Partition}:s3:::REPLACE-WITH-THE-HISTORY-BUCKET/REPLACE-WITH-THE-PREFIX/*
+              # - Effect: Allow
+              #   Action: s3:ListBucket
+              #   Resource:
+              #     - Fn::Sub: arn:${AWS::Partition}:s3:::REPLACE-WITH-THE-HISTORY-BUCKET
+              #   Condition:
+              #     StringLike:
+              #       s3:prefix: REPLACE-WITH-THE-PREFIX/*
 
   # The scheduler's role may only invoke this function.
   MonitorScheduleRole:

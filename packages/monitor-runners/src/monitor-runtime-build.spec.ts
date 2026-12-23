@@ -180,6 +180,16 @@ describe('the monitor runtime build', () => {
     }
   });
 
+  it('bundles the SMTP transport into the Lambda runtime and keeps it out of the Workers runtime', async () => {
+    const outDirectory = await createScratchDirectory();
+    await buildMonitorRuntimes(outDirectory);
+
+    const lambda = await readFile(join(outDirectory, 'aws-lambda', 'index.mjs'), 'utf8');
+    const workers = await readFile(join(outDirectory, 'cloudflare-workers', 'index.mjs'), 'utf8');
+    expect(lambda).toContain('is not a plain smtp:// or smtps:// URL');
+    expect(workers).not.toContain('is not a plain smtp:// or smtps:// URL');
+  });
+
   it('resolves the Ajv runtime helpers inside the Workers runtime', async () => {
     const outDirectory = await createScratchDirectory();
     const outFile = join(outDirectory, 'index.mjs');

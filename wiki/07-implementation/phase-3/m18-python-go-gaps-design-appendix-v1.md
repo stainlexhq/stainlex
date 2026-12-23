@@ -1,0 +1,94 @@
+---
+title: M18 Python and Go gaps design appendix (v1) — other findings, the UNCONFIRMED register, the claim check
+version: 1
+status: draft 2026-12-15, pending the maintainer's decisions (design §0)
+milestone: M18
+---
+
+# M18 Python and Go gaps design appendix
+
+The overflow of the [M18 design](m18-python-go-gaps-design-v1.md): the evaluation's findings outside SDK generation,
+kept so nothing is lost (§A); every UNCONFIRMED item with the task that settles it (§B); and each claim of the issue
+list checked against its transcript (§C). SG, MG and SC are the evaluation's `sdk-generation`, `migration` and
+`spec-change` transcript folders.
+
+---
+
+## A. Other findings, not planned in M18
+
+Each is placed with the feature that owns it, for that feature's next milestone or a fix branch.
+
+| Finding | Evidence | Root cause, where known | Belongs to |
+|---|---|---|---|
+| `migrate`: `Config/NotYetHonoured` findings carry no Fix | MG `02-migrate.txt` | — | [F46](../../02-spec/f46-stainless-migration.md) |
+| `migrate`: ~25 free-form map keys reported "undocumented" | MG `02-migrate.txt` rows 146, 169, 175–200 | `isUndocumented` runs before the nearest-owner fallback (`packages/migrate/src/services/migration-classification.service.ts:180-188`, docstring `:63-68`) | F46 |
+| `migrate`: summary says 3 not-yet-honoured, findings list 4 | MG `02-migrate.txt` | `classifyKey` returns `renamed` first (`migration-classification.service.ts:73-82`) | F46 |
+| `adopt --rollback` rejects `--frozen-at`, which the help calls required | MG `10-adopt-rollback.txt`, exit=2 | `adopt-command.service.ts:58` vs `assertNoFreshFlags` `:145-163` | F46 |
+| `release status` reports one missing key per run | SC `24`, `26`, `27` | each validator throws on the first key (`packages/release/src/services/release-config.service.ts:360-381`) | [F38](../../02-spec/f38-versioning-and-release.md) |
+| `release` setup is undocumented; `init` writes none of it | spec-change FINDINGS bug 5 | — | F38, [F42](../../02-spec/f42-stainlex-cli.md) docs |
+| `production_repo` gives "base holds no SDK entry" | SC `30-release-status-production-repo.txt` | the surface is read at the archive root, no package subpath (`release-break-detection.service.ts:99-103`; `typescript.surface-reader.ts:399`); the repo used is UNVERIFIED | F38, [F41](../../02-spec/f41-breaking-change-detection.md) |
+| `workspace init` writes no targets | SC `23-workspace-init-fresh.txt` | `--output-path` defaults to `[]` (`command-registration.service.ts:231-245`) | F42 (follows C7's `init --target`) |
+| No docs page covers `diff`, `preview` or `release` | spec-change FINDINGS bug 8 | — | F42 docs |
+| `diff` takes ~18 s; `--breaking` and `preview` 1–2 min | spec-change FINDINGS bug 9 | — | F41 |
+| Watch modes re-print with no separator | spec-change FINDINGS | — | F42 |
+| `lint --fix` applies few fixes; a typo'd key gets no "did you mean" | sdk-generation FINDINGS §1; spec-change bug 4 | two patches exist (`config-diagnostic.service.ts:235-247, 285-300`) | [F4](../../02-spec/f04-diagnostics.md), [F9](../../02-spec/f09-config-bootstrap.md) |
+| `init` writes `paginated: true` with no scheme | SG `03-init-petstore.txt` | deliberate (`pagination-guess.service.ts:40-44`), so F13 raises a Warning | F9 (revisit with C11) |
+| `init` makes credentials required (`ClientOpt/UnnecessarilyRequired`) | sdk-generation FINDINGS §6 | — | F9, [F11](../../02-spec/f11-authentication.md) |
+| TypeScript README usage is empty without `readme.example_requests`; Pagination has no snippet | sdk-generation FINDINGS §2 | — | [F34](../../02-spec/f34-readme-and-repo-scaffolding.md), [F21](../../02-spec/f21-typescript.md) |
+| TypeScript `uploads.ts` fails a consumer `--strict` source compile (BlobPart) | sdk-generation FINDINGS §2, UNVERIFIED against `dist` | — | F21 |
+| "Config bindings that point at nothing are silent" | spec-change bug 3 | **Not reproduced:** 0.1.3 raises `Endpoint/NotFound` (`endpoint-accounting.service.ts:146-151`); transcript 42 has no `$ cmd` line | none (evaluator error) |
+| Nine targets have no writer | sdk-generation FINDINGS | — | phases 4–5 ([roadmap](../../05-roadmap/build-order.md)) |
+| Studio, LSP, MCP server not built | EVALUATION §1 | — | phase 3 M9–M11 |
+| Monitor: deploy comment, Slack failure trace, self-stop alert, importer drops, Windows URL lookup | EVALUATION §3 item 9 | — | [F48](../../02-spec/f48-stainlex-monitor.md); M17 covers the trace, the heartbeat and the importer markers |
+| Language breadth, Terraform, CLI and MCP generation, hosted/SLA, docs generation | competitors FINDINGS §5 | — | roadmap phases 3–5 |
+
+## B. UNCONFIRMED register
+
+| # | Item | Why | Settled by |
+|---|---|---|---|
+| U-1 | Python non-string path parameter form and guard | no pin | 1310, then 1320 |
+| U-2 | Go non-string path argument format (`%v`) | no pin | 1310, then 1330 |
+| U-3 | Python and Go offset page classes | TypeScript evidence only (B) | 1310, then 1326, 1336 |
+| U-4 | `PropertyInfo(alias=…, format=…)` together | parts only | 1310, then 1322 |
+| U-5 | Python name-clash rename | no pin | 1310, then 1323 (H-15) |
+| U-6 | `shared_params` layout | Castiron lead only (P) | 1310, then 1327 |
+| U-7 | Go array whole body | model root-marshal only | 1310, then 1334 |
+| U-8 | Go top-level map response | map field only | 1310, then 1332 |
+| U-9 | Go v1 raw body with query | v2 evidence only (Y) | 1310, then 1335 |
+| U-10 | why v2 refuses the optional `api_key` header | not traced | 1331 |
+| U-11 | causes of G10's v2 rows beyond `int32` | not traced | 1338 |
+| U-12 | the G13 credentials refusal | not traced | 1341 |
+| U-13 | the 2-versus-1 exit code for one blocked build (C8) | not traced | 1314 |
+| U-14 | `Pet2`/`User2` from `init` | not reproduced | 1366 |
+| U-15 | `_files.py` exclusion on Windows under mypy | not traced | 1353 |
+| U-16 | `requirements-dev.lock` form Stainless writes | A and lumaai hold one; form not yet read | 1310, then 1353 |
+| U-17 | per-parameter `explode` in Stainless | no source | 1364 |
+| U-18 | Go `--breaking` behaviour | wired, never run on a Go project | 1360 |
+| U-19 | TypeScript naming of an object in a map | P5 changes the shared IR | 1325 goldens |
+| U-20 | whether Python and Go miss a cross-resource page-item import as TypeScript did (U4) | Python/Go output was never type-checked | 1350, 1351 on the Honcho fixture |
+
+## C. The claim check
+
+Each issue-list claim against its transcript, by the M18 research (2026-12-15). VERIFIED: a verbatim line and exit
+code found; PARTLY: true with a correction; NOT FOUND: no transcript holds it.
+
+| Item | Verdict | Correction or note |
+|---|---|---|
+| P1, P6, P7, G1–G8 | VERIFIED | SG `08`/`09`: 8 Python and 15 Go errors; G8 in SG `16-lint-spotify-tuned.txt` |
+| P2, P4, P5 | PARTLY | MG `12-build-python.txt` holds the error headers with locations only; the quoted reason texts are from the code, not a transcript |
+| P8 | PARTLY | in SG `06-lint-petstore-tuned.txt` (lint), on four items: `pets.create`, `pets.update`, `Category`, `Tag` |
+| P3, B3, B8, C2, C6 | VERIFIED | C2: Spotify runs print 114–129 diagnostics |
+| U1 | PARTLY | MG `06`–`08` show "its output was too long"; the 26.8k count and `dist/stainlex.mjs:140714` are not in a transcript; MG `05`, `09` fail earlier with `Adoption/NotStainlessLayout` |
+| U2 / B6 | VERIFIED, root cause revised | SC `10a-diff-breaking-noop.txt` exit=1; the same `contextmanager` is in A, I and H; 1.1.399 passes (design §3.2) |
+| U3 / C4 | VERIFIED | MG `21-conformance-python-go.txt`, exit=3 |
+| U4 | VERIFIED | MG `13-build-typescript-full.txt`: six TS2552 errors |
+| U5 / C1 | VERIFIED | the 18-error TypeScript refusal is SG `15-init-spotify.txt`, not `16`/`17` |
+| B1 | PARTLY | SG `24` `go build` shows exit=0; the `go.sum` message is only in FINDINGS; the code confirms no `go.sum` is written |
+| B2 | NOT FOUND in a transcript | reproduced by the M18 research: 32 diff lines, all a trailing `//` (design §3.6) |
+| B4 | VERIFIED, cause revised | SG `29`: 5 errors, one of them `_typing.py:26`, which the list omits; reproduces on Stainless's I (design 3 §9.4) |
+| B5 | PARTLY | the second error is "Type of `__init__` is unknown" from the same import |
+| B7 | PARTLY | 11 failures, not "5+" |
+| C3 | not testable | a docs claim |
+| C5 | NOT FOUND in the quoted form | SC `10g-diff-breaking.txt` and `10i2-…` hold the rows; the M18 research traced them (design 3 §10.2) |
+| C7 | PARTLY | MG `11-build-python-default.txt` shows the missing `output_path`; init's TypeScript-only list is confirmed in code (`init-targets.constant.ts:19`) |
+| Honcho count | corrected | 10 `NotYetWritten` lines (8 methods, `DeriverStatus`, `pagination[0]`), not 9 |

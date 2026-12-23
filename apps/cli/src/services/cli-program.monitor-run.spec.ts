@@ -1,10 +1,21 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 
 import { createStainlexCore, type IStainlexCore, stainlexVersion } from '@stainlex/core';
 import {
+  AlertChannelKind,
+  DeliveryStatus,
   type IMonitorRunReport,
+  type IMonitorRunRequest,
   type IMonitorState,
   type ISlackWebhookBody,
   MonitorCheckStatus,
@@ -300,6 +311,12 @@ function ranNames(stdout: string): string[] {
   return (JSON.parse(stdout) as IMonitorRunReport).checks.map(({ name }) => name);
 }
 
+/** The request fields of a run that rebuilds no dashboard. */
+const noDashboard: Pick<IMonitorRunRequest, 'dashboard' | 'includesDashboardExcerpts'> = {
+  dashboard: null,
+  includesDashboardExcerpts: true,
+};
+
 describe('stainlex monitor run (F48, task 941)', () => {
   it('runs the valid checks and reports the invalid file', async () => {
     const target = await startTarget();
@@ -345,6 +362,9 @@ describe('stainlex monitor run (F48, task 941)', () => {
           isDueOnly: false,
           checkDirectory: workspace.directory,
           statePath: workspace.statePath,
+          location: 'default',
+          history: null,
+          ...noDashboard,
           reportPath: null,
           overlapSkippedByName: new Map(),
           environmentName: null,
@@ -727,6 +747,97 @@ describe('stainlex monitor with a missing --dir (release 0.1)', () => {
     expect(stdout).toBe('');
     expect(stderr).toBe(
       `error: No checks directory at ${missing}. Create it, or name another with --dir.\n`,
+    );
+  });
+});
+
+describe('stainlex monitor run with an undelivered email (M17 task 1223)', () => {
+  const channels = [
+    'channels:',
+    '  oncall:',
+    '    email: { smtp: "{{env.SMTP_URL}}", from: "monitor@example.test", to: ["team@example.test"] }',
+    '',
+  ].join('\n');
+
+  /**
+   * A passing check that mails after every run, to an SMTP relay that refuses the connection; the relay's password is
+   * the sentinel, and the run keeps its history in `<workspace root>/history`.
+   */
+  async function runWithRefusedEmail(): Promise<IRunCliOutcome & IRunWorkspace> {
+    const target = await startTarget();
+    const [secret = ''] = sentinels.values;
+    vi.stubEnv('SMTP_URL', `smtp://monitor:${secret}@127.0.0.1:1`);
+    const workspace = writeWorkspace({
+      'config.yml': channels,
+      'ok.monitor.yml': checkText('ok', `${target.origin}/ok`, [
+        'notify: every-run',
+        'alerts: [oncall]',
+      ]),
+    });
+    const history = join(dirname(workspace.directory), 'history');
+    return { ...workspace, ...(await runMonitor(workspace, ['--history', history])) };
+  }
+
+  it('exits 1 when an email was not delivered', async () => {
+    const { exitCode, stdout } = await runWithRefusedEmail();
+    const report = JSON.parse(stdout) as IMonitorRunReport;
+    expect(report.checks[0]?.status).toBe(MonitorCheckStatus.passed);
+    expect(report.deliveries?.map(({ kind, status }) => [kind, status])).toEqual([
+      [AlertChannelKind.email, DeliveryStatus.failed],
+    ]);
+    expect(exitCode).toBe(ExitCode.failed);
+  });
+
+  it('writes one stderr line per failed delivery', async () => {
+    const { stderr } = await runWithRefusedEmail();
+    const lines = stderr.split('\n').filter((line) => line !== '');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(
+      /^error: delivery failed: channel oncall, kind email, status failed, reason: .+/,
+    );
+  });
+
+  it('keeps the SMTP secret out of stderr, the report, the state and the run history (M17 sentinel sweep)', async () => {
+    const run = await runWithRefusedEmail();
+    expect(run.stderr).toContain('error: delivery failed: channel oncall');
+    const historyFiles = readdirSync(join(dirname(run.directory), 'history'), {
+      recursive: true,
+      withFileTypes: true,
+    })
+      .filter((entry) => entry.isFile())
+      .map((entry) => join(entry.parentPath, entry.name));
+    expect(historyFiles.length).toBeGreaterThan(0);
+    expect(sentinels.scanTexts([run.stderr, run.stdout])).toEqual([]);
+    expect(await sentinels.scanFiles([run.statePath, run.reportPath, ...historyFiles])).toEqual([]);
+  });
+});
+
+describe('stainlex monitor run with a failing heartbeat (M17 task 1230)', () => {
+  it('keeps the exit code when the ping fails and writes one stderr line', async () => {
+    const target = await startTarget([
+      {
+        method: 'GET',
+        path: '/hb/ping',
+        responses: Array.from({ length: 2 }, () => ({
+          action: ScriptedAction.respond,
+          status: 503,
+          body: {},
+        })),
+      },
+    ]);
+    vi.stubEnv('HB_URL', `${target.origin}/hb/ping`);
+    const workspace = writeWorkspace({
+      'config.yml': 'heartbeat: { url: "{{env.HB_URL}}" }\n',
+      'ok.monitor.yml': checkText('ok', `${target.origin}/ok`),
+    });
+
+    const { exitCode, stdout, stderr } = await runMonitor(workspace);
+
+    const report = JSON.parse(stdout) as IMonitorRunReport;
+    expect(report.heartbeat?.url).toBe('{{env.HB_URL}}');
+    expect(exitCode).toBe(ExitCode.success);
+    expect(stderr).toBe(
+      'warning: heartbeat failed: url {{env.HB_URL}}, reason: the heartbeat URL answered HTTP 503\n',
     );
   });
 });

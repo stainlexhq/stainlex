@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { FailOnThreshold } from '@stainlex/diagnostics';
 import {
   AjvCompilingValidatorSource,
+  createAlertChannel,
   createMonitorModule,
   DenoScriptSandbox,
   GlobalMonotonicClock,
@@ -19,8 +20,12 @@ import {
   GcpMetadataTokenProvider,
   GcsMonitorStateStore,
   GcsRunReportStore,
+  type IRunHistoryStoreSources,
   JsonApiGcsObjectClient,
+  LazyAwsSdkS3ObjectClient,
+  NodemailerMailTransport,
   RoutingMonitorStateStore,
+  RoutingRunHistoryStore,
   RoutingRunReportStore,
 } from '@stainlex/monitor-runners';
 import type { YamlSourceService } from '@stainlex/source-positions';
@@ -43,8 +48,9 @@ import { ToolchainService } from './services/toolchain.service.js';
  * @param options - the front end's clock and the spec-only `monitorPartOverrides`.
  * @returns the pipeline field.
  * @remarks
- * Each port is bound to its adapter; the state and report stores route a `gs://` path to Cloud Storage and any other path to disk (M16 design §8). `monitorPartOverrides` is spread over the bound parts, so a spec's part wins; the Slack notifier
- * and the Runscope API client are built over the effective `httpRequester`, so an overriding requester reaches them.
+ * Each port is bound to its adapter; the state and report stores route a `gs://` path to Cloud Storage and any other path to disk (M16 design §8), and the history store an `s3://` path to S3, a `gs://` path to Cloud Storage and any other path to disk (M17 appendix §C.1); the S3 client reads the AWS credentials and region of the environment, and the S3-compatible endpoint when one is set, when a history call first needs them. `monitorPartOverrides` is spread over the bound parts, so a spec's part wins; the Slack notifier
+ * and the Runscope API client are built over the effective `httpRequester`, so an overriding requester reaches them; `alertChannels` builds each channel over the
+ * final parts, so an overriding Slack notifier reaches it.
  */
 export function createMonitorMethods(
   pipelineParts: IPipelineParts,
@@ -61,19 +67,57 @@ export function createMonitorMethods(
     new GcpMetadataTokenProvider(httpRequester, pipelineParts.clock),
   );
   const envService = new EnvService();
+  const historySources: IRunHistoryStoreSources = {
+    gcsClient,
+    s3Client: new LazyAwsSdkS3ObjectClient({
+      read: () => envService.resolveMonitorS3Variables(),
+    }),
+  };
   const parts: IMonitorModuleParts = {
     clock: pipelineParts.clock,
     monotonicClock,
     httpRequester,
     slackNotifier: new WebhookSlackNotifier(httpRequester),
+    alertChannels: (name, config) => createAlertChannel(name, config, parts),
+    createMailTransport: (smtpUrlEnvName) =>
+      new NodemailerMailTransport(smtpUrlEnvName, (variableName) =>
+        envService.resolveSmtpUrl(variableName),
+      ),
     stateStore: new RoutingMonitorStateStore(
       new GcsMonitorStateStore(gcsClient, validatorSource),
       new JsonFileMonitorStateStore(validatorSource),
     ),
+    createRunHistoryStore: (history) => new RoutingRunHistoryStore(history, historySources),
     reportStore: new RoutingRunReportStore(
       new GcsRunReportStore(gcsClient),
       new FileRunReportStore(),
     ),
+    ...createScriptParts(pipelineParts, envService),
+    fileSource: new NodeMonitorFileSource(),
+    timer: new GlobalTimer(),
+    yamlSourceService,
+    specPointerService: pipelineParts.openapiModule.specPointerService,
+    diagnosticsModule: pipelineParts.diagnosticsModule,
+    generatorVersion: pipelineParts.generatorVersion,
+    loadApiModel: { load: (source) => loadApiModel(buildService, source) },
+    validatorSource,
+    ...overrides,
+  };
+  return { monitor: createMonitorModule(parts) };
+}
+
+/**
+ * Binds the script ports (F48): the process runner, the Deno setup environment and the Deno sandbox.
+ *
+ * @param pipelineParts - holds the shared child-process service.
+ * @param envService - resolves the cache, Deno directory, release URL and npm registry.
+ * @returns the script parts of the monitor module.
+ */
+function createScriptParts(
+  pipelineParts: IPipelineParts,
+  envService: EnvService,
+): Pick<IMonitorModuleParts, 'processRunner' | 'denoSetupEnvironment' | 'scriptSandbox'> {
+  return {
     processRunner: pipelineParts.childProcessService,
     denoSetupEnvironment: {
       cacheDirectory: envService.resolveCacheDirectory(),
@@ -86,17 +130,7 @@ export function createMonitorMethods(
       new ToolchainService(new EnvService()),
       new EnvService().resolveDenoDirectory(),
     ),
-    fileSource: new NodeMonitorFileSource(),
-    timer: new GlobalTimer(),
-    yamlSourceService,
-    specPointerService: pipelineParts.openapiModule.specPointerService,
-    diagnosticsModule: pipelineParts.diagnosticsModule,
-    generatorVersion: pipelineParts.generatorVersion,
-    loadApiModel: { load: (source) => loadApiModel(buildService, source) },
-    validatorSource,
-    ...overrides,
   };
-  return { monitor: createMonitorModule(parts) };
 }
 
 /**

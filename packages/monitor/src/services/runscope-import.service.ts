@@ -1,4 +1,7 @@
-import { basename, dirname, resolve } from 'node:path';
+import { existsSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
+
+import { settingsFileName } from '../constants/monitor-settings.constant.js';
 
 import type { IRunscopeImportOutcome } from '../interfaces/i-runscope-import-outcome.js';
 import type { IRunscopeImportRequest } from '../interfaces/i-runscope-import-request.js';
@@ -110,6 +113,7 @@ export class RunscopeImportService {
     return {
       bucketSlug: slug === '' ? fallbackBucketSlug : slug,
       source: sources.join(', '),
+      isSettingsFilePresent: existsSync(join(request.outputDirectory, settingsFileName)),
       version: this.version,
     };
   }
