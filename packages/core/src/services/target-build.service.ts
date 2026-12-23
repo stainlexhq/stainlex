@@ -24,6 +24,8 @@ import type { ISelectedTarget } from '../interfaces/i-selected-target.js';
 import type { ITargetBuildInputs } from '../interfaces/i-target-build-inputs.js';
 import type { ITargetBuildParts } from '../interfaces/i-target-build-parts.js';
 import type { ITargetsOutcome } from '../interfaces/i-targets-outcome.js';
+import type { ITargetSkipOutcome } from '../interfaces/i-target-skip-outcome.js';
+import type { IUnwritableShapeReport } from '../interfaces/i-unwritable-shape-report.js';
 import type { IWrittenTarget } from '../interfaces/i-written-target.js';
 
 /**
@@ -80,59 +82,121 @@ export class TargetBuildService {
    *   located at the shape's spec node, else at the config key that makes it, else, for a shape no
    *   one key makes (a file path collision), at `targets.<target>` (UNCONFIRMED, D38; ruling M71).
    *   A target whose writer throws `TargetConfigurationException` gets that exception's own code as an
-   *   Error instead (`Go/ModulePathConflict`).
-   * @returns the targets with any such shape or config error, in registry order: they are not written.
+   *   Error instead (`Go/ModulePathConflict`). Under `--skip-unsupported`, one
+   *   `Unsupported/Skipped` Warning per member left out instead of its Errors.
+   * @param isSkippingUnsupported - `build --skip-unsupported` (design v1 §4.2, task 1313): leave out
+   *   each method, model or pagination scheme a target cannot write yet
+   *   (`UnsupportedSkipService`), so only a shape of no such member blocks the target.
+   * @returns the blocked targets, the model each other target writes and the members left out.
    */
   reportUnwritableShapes(
     model: ISdkModel,
     sources: IBuildSources,
     collector: DiagnosticCollector,
-  ): readonly string[] {
-    return this.parts.writerArtefacts
-      .map(({ writer }) => writer)
-      .filter((writer) => sources.enabledTargets.includes(writer.target))
-      .filter((writer) => {
+    isSkippingUnsupported: boolean,
+  ): IUnwritableShapeReport {
+    const report: IUnwritableShapeReport = {
+      blockedTargets: [],
+      targetModels: [],
+      skippedMembers: [],
+    };
+    for (const { writer } of this.parts.writerArtefacts) {
+      if (sources.enabledTargets.includes(writer.target)) {
         const inspection = this.inspectOrReport(writer, model, sources, collector);
-        if (inspection === null) {
-          return true;
+        const outcome =
+          inspection === null
+            ? null
+            : this.resolveOutcome(writer, model, inspection, isSkippingUnsupported);
+        if (outcome !== null) {
+          this.reportInspection(writer, outcome, sources, collector);
         }
-        const { shapes, warnings, unemittedConstants = [] } = inspection;
-        for (const shape of shapes) {
-          collector.add(
-            this.parts.targetFindingMapperService.toUnwritableShapeDiagnostic(
-              writer,
-              shape,
-              sources,
-            ),
-          );
-        }
-        const reportedWarnings = warnings.filter(
+        this.addToReport(report, writer.target, outcome);
+      }
+    }
+    return report;
+  }
+
+  /**
+   * Ends one target's inspection: under `--skip-unsupported`, at the fixed point of its skips
+   * (`UnsupportedSkipService`); else the inspection itself, of the SDK model as it is.
+   */
+  private resolveOutcome(
+    writer: ITargetWriter,
+    model: ISdkModel,
+    inspection: ITargetInspection,
+    isSkippingUnsupported: boolean,
+  ): ITargetSkipOutcome {
+    if (isSkippingUnsupported) {
+      return this.parts.unsupportedSkipService.skipUnsupported(writer, model, inspection);
+    }
+    return { writtenModel: model, inspection, skippedMembers: [] };
+  }
+
+  /**
+   * Files one target in the report: blocked when its writer refused the config or still lists a
+   * shape, else with the model it writes and the members left out of it.
+   *
+   * @param report - the report so far; extended in place.
+   * @param target - the target.
+   * @param outcome - its last inspection, or `null` when its writer refused the config.
+   */
+  private addToReport(
+    report: IUnwritableShapeReport,
+    target: string,
+    outcome: ITargetSkipOutcome | null,
+  ): void {
+    if (outcome === null || outcome.inspection.shapes.length > 0) {
+      report.blockedTargets.push(target);
+      return;
+    }
+    report.targetModels.push({ target, model: outcome.writtenModel });
+    report.skippedMembers.push(...outcome.skippedMembers);
+  }
+
+  /**
+   * Reports one target's inspection: an `Unsupported/Skipped` Warning per member left out, an
+   * `Unsupported/NotYetWritten` Error per shape, each with the member it belongs to in the model the
+   * writer inspected, then the writer's own findings and, for a target that is written, its
+   * unemitted constants.
+   *
+   * @param writer - the target's writer.
+   * @param outcome - the last inspection, the model it read and the members left out.
+   * @param sources - the spec and config that locate each finding.
+   * @param collector - receives the findings.
+   */
+  private reportInspection(
+    writer: ITargetWriter,
+    outcome: ITargetSkipOutcome,
+    sources: IBuildSources,
+    collector: DiagnosticCollector,
+  ): void {
+    const { targetFindingMapperService, shapeMemberService } = this.parts;
+    const { shapes, warnings, unemittedConstants = [] } = outcome.inspection;
+    const findings = [
+      ...outcome.skippedMembers.map((skippedMember) =>
+        targetFindingMapperService.toSkippedMemberDiagnostic(skippedMember, sources),
+      ),
+      ...shapes.map((shape) =>
+        targetFindingMapperService.toUnwritableShapeDiagnostic(
+          writer,
+          shape,
+          sources,
+          shapeMemberService.resolveMember(shape, outcome.writtenModel),
+        ),
+      ),
+      ...warnings
+        .filter(
           ({ severity = DiagnosticSeverity.warning }) =>
             shapes.length === 0 || severity !== DiagnosticSeverity.warning,
-        );
-        for (const warning of reportedWarnings) {
-          collector.add(
-            this.parts.targetFindingMapperService.toTargetWarningDiagnostic(
-              writer,
-              warning,
-              sources,
-            ),
-          );
-        }
-        if (shapes.length === 0) {
-          for (const name of unemittedConstants) {
-            collector.add(
-              this.parts.targetFindingMapperService.toConstantNotEmittedDiagnostic(
-                writer,
-                name,
-                sources,
-              ),
-            );
-          }
-        }
-        return shapes.length > 0;
-      })
-      .map(({ target }) => target);
+        )
+        .map((warning) =>
+          targetFindingMapperService.toTargetWarningDiagnostic(writer, warning, sources),
+        ),
+      ...(shapes.length === 0 ? unemittedConstants : []).map((name) =>
+        targetFindingMapperService.toConstantNotEmittedDiagnostic(writer, name, sources),
+      ),
+    ];
+    findings.forEach((finding) => collector.add(finding));
   }
 
   /**
@@ -185,9 +249,10 @@ export class TargetBuildService {
       // only free until the next target asks for one.
       for (const selectedTarget of this.selectTargets(inputs)) {
         const isBlocked = inputs.blockedTargets.includes(selectedTarget.writer.target);
+        const targetInputs = this.withTargetModel(selectedTarget.writer.target, inputs);
         const writtenTarget = isBlocked
           ? null
-          : await this.buildTarget(selectedTarget, inputs, collector);
+          : await this.buildTarget(selectedTarget, targetInputs, collector);
         if (writtenTarget === null) {
           failedTargets.push(selectedTarget.writer.target);
         } else {
@@ -279,6 +344,19 @@ export class TargetBuildService {
       hasCheckCommands:
         writer.checkCommands.length > 0 && checkOutcome === TargetCheckOutcome.passed,
     };
+  }
+
+  /**
+   * Gives a target the model it writes: under `--skip-unsupported`, its copy that leaves out what
+   * it cannot write yet (task 1313); else the SDK model itself.
+   *
+   * @param target - the target.
+   * @param inputs - the stage's inputs.
+   * @returns the inputs with the target's model, which its writer, artefacts and checks read.
+   */
+  private withTargetModel(target: string, inputs: ITargetBuildInputs): ITargetBuildInputs {
+    const targetModel = inputs.targetModels.find((candidate) => candidate.target === target);
+    return targetModel === undefined ? inputs : { ...inputs, model: targetModel.model };
   }
 
   /**

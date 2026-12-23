@@ -35,6 +35,10 @@ For `monitor run`, exit 1 means a check failed, a message was not delivered, or 
 
 For `postman`, exit 1 means `postman setup` could not install the converter (`Postman/ConverterSetupFailed`), `postman generate` stopped before the SDK model or the converter refused the spec (`Postman/ConversionFailed`), or `postman push` was refused or failed (an invalid collection file, no collection with that UID, or a Postman API error). `Postman/ConverterMissing`, `Postman/ApiKeyMissing`, `Postman/CollectionFileMissing`, `Postman/EnvironmentNamesCollide` and `stainlex.postmanCollectionFile` (several collection files under `--out`) exit 2.
 
+### Skipped members
+
+`build --skip-unsupported` exits 0 when it leaves out methods or models a target cannot write yet and everything else is written and passes its checks. Each member left out is one `Unsupported/Skipped` warning, so `--fail-on warning` turns any skip into exit 1. A target blocked by a shape of the client or the package as a whole still exits 1.
+
 ## Code 2
 
 Every usage error exits 2, including the errors that commander, the argument parser, reports with its own code 1. A typed domain error whose exit code is not 1 also exits 2, for example a missing spec, an unknown git revision, a missing release file or a missing check directory.

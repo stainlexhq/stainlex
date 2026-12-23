@@ -162,6 +162,12 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
   `Build/TestsSkipped` Note naming it ([F4](f04-diagnostics.md), stainlex-only). Default off; only
   `build` has the flag, and `lint` and the other commands are unaffected. Stainless has no such
   flag.
+- **`build --skip-unsupported`** (2026-12-23, M18 task 1313; design v1 §4, H-5 (d) to H-8 (a); D148). Off by
+  default. It leaves out of a target's SDK each method or model the target cannot write yet, as a config `skip`
+  would, with one `Unsupported/Skipped` Warning each. Members that name a skipped model, and the methods of an
+  unwritable pagination scheme, are left out too. A client-level shape still blocks. The summary adds "python:
+  written without 6 methods (see the Warnings)."; the run exits `0`, or `1` under `--fail-on warning`. `preview`
+  takes the same flag. Stainless has no such flag.
 - **Signals.** SIGINT exits `130` and SIGTERM `143`, the POSIX `128 + n` convention, after every child
   process stainlex started has been stopped (G39). Exit codes `0`–`3` describe a normal run.
 - **Acceptance 1** cannot pass in phase 1: it needs a default output path, and none is invented.
@@ -188,6 +194,7 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
 | `diagnostics` | [F4](f04-diagnostics.md)'s diagnostic objects: `code`, `severity`, `message`, `location`, `target`, `fix`. `location` is `{ spec, config }`, each `null` or `{ file, line, column }` plus `jsonPointer` (spec) or `keyPath` (config) |
 | `writtenTargets` | one `{ target, outputPath, fileCount, committedBranch }` per target written; `committedBranch` is the branch `build --integrate` committed it onto (`generated`, or `codegen/<B>` under `--config-branch`), else `null` (schema v5) |
 | `failedTargets` | the names of targets not written: each has a shape it cannot write yet (`Unsupported/NotYetWritten`, [F4](f04-diagnostics.md)) or a failed lint or test step |
+| `skipped` | one `{ target, member, kind }` per method or model `build --skip-unsupported` left out of a written target, `kind` being `method` or `model`; `[]` when none (schema v7, M18 task 1313) |
 | `error` | `{ code, message, exitCode }` for the deliberate failure that ended the run, or `null` |
 
 - **Paths are relative to the workspace root** (the workspace file's project directory, or the

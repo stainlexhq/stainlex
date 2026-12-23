@@ -9,6 +9,7 @@ import {
   type ISpecOutcome,
   type IWorkspaceStatus,
   type IWrittenTarget,
+  ShapeMemberKind,
 } from '@stainlex/core';
 import {
   DomainException,
@@ -93,6 +94,7 @@ export class DiagnosticsReporterService {
         (target) =>
           `Did not write ${target}: it has a shape it cannot write yet (Unsupported/NotYetWritten) or a failed lint or test step, so its output path is unchanged.`,
       ),
+      ...this.renderSkippedSummaries(outcome),
       this.renderSummary(outcome),
     ];
     this.writeOut(`${lines.join('\n')}\n`);
@@ -366,6 +368,11 @@ export class DiagnosticsReporterService {
         committedBranch: writtenTarget.committedBranch ?? null,
       })),
       failedTargets: outcome.failedTargets,
+      skipped: (outcome.skippedMembers ?? []).map(({ target, name, kind }) => ({
+        target,
+        member: name,
+        kind,
+      })),
       error:
         outcome.error === null
           ? null
@@ -421,6 +428,28 @@ export class DiagnosticsReporterService {
       return `Committed ${writtenTarget.target} to the '${writtenTarget.committedBranch}' branch of ${writtenTarget.outputPath} (${writtenTarget.fileCount} files; nothing is committed when it already matches the branch tip); the working tree is untouched; ${checks}.`;
     }
     return `Wrote ${writtenTarget.target} to ${writtenTarget.outputPath} (${writtenTarget.fileCount} files); ${checks}.`;
+  }
+
+  /**
+   * One line per written target `build --skip-unsupported` left members out of (design v1 §4.4,
+   * task 1313): "python: written without 6 methods (see the Warnings).", naming the models too when
+   * any was left out.
+   */
+  private renderSkippedSummaries(outcome: IBuildOutcome): string[] {
+    const skippedMembers = outcome.skippedMembers ?? [];
+    return outcome.writtenTargets.flatMap(({ target }) => {
+      const counts = [ShapeMemberKind.method, ShapeMemberKind.model]
+        .map((kind) => ({
+          kind,
+          count: skippedMembers.filter((member) => member.target === target && member.kind === kind)
+            .length,
+        }))
+        .filter(({ count }) => count > 0)
+        .map(({ kind, count }) => `${String(count)} ${kind}${count === 1 ? '' : 's'}`);
+      return counts.length === 0
+        ? []
+        : [`${target}: written without ${counts.join(' and ')} (see the Warnings).`];
+    });
   }
 
   /**

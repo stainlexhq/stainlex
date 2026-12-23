@@ -10,6 +10,11 @@ export interface IBuildCommandOptions {
   /** `--skip-tests`: skip each SDK's test step after generation; the type-check still runs. */
   skipTests: boolean;
   /**
+   * `--skip-unsupported`: leave out each method or model a target cannot write yet, with one
+   * `Unsupported/Skipped` Warning each, instead of not building the target (task 1313).
+   */
+  skipUnsupported: boolean;
+  /**
    * `--integrate`: build each target in a scratch directory and commit it onto the `generated`
    * branch of the clone at its output path, instead of replacing the output path (F37).
    */

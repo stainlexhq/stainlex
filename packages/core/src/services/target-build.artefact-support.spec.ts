@@ -26,10 +26,13 @@ import { CheckCommandRunnerService } from './check-command-runner.service.js';
 import { ChildProcessService } from './child-process.service.js';
 import { EnvService } from './env.service.js';
 import { ReadmeBlockCheckService } from './readme-block-check.service.js';
+import { ShapeMemberService } from './shape-member.service.js';
+import { SkippedMemberCascadeService } from './skipped-member-cascade.service.js';
 import { TargetBuildService } from './target-build.service.js';
 import { TargetCheckService } from './target-check.service.js';
 import { TargetFindingMapperService } from './target-finding-mapper.service.js';
 import { ToolchainService } from './toolchain.service.js';
+import { UnsupportedSkipService } from './unsupported-skip.service.js';
 
 /**
  * A writer whose language profile provides only the language-neutral artefacts, as the Python
@@ -92,6 +95,11 @@ describe('TargetBuildService writes only the artefacts a profile provides', () =
     generatorVersion: '0.0.0-test',
     targetFindingMapperService: new TargetFindingMapperService(new SpecPointerService()),
     releaseDoctorService: new ReleaseDoctorService(),
+    shapeMemberService: new ShapeMemberService(),
+    unsupportedSkipService: new UnsupportedSkipService(
+      new ShapeMemberService(),
+      new SkippedMemberCascadeService(new ShapeMemberService()),
+    ),
   });
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   let outcome: ITargetsOutcome;
@@ -107,6 +115,7 @@ describe('TargetBuildService writes only the artefacts a profile provides', () =
         },
         enabledTargets: ['neutral'],
         blockedTargets: [],
+        targetModels: [],
         targetOutputPaths: [{ target: 'neutral', outputPath: join(temporaryRoot, 'neutral') }],
         isTestStepSkipped: false,
       },

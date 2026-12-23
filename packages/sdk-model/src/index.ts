@@ -35,6 +35,7 @@ export {
 } from './constants/whole-body-placement.constant.js';
 export { noValueConstraints } from './constants/no-value-constraints.constant.js';
 export { mergeStrictestConstraints } from './constants/value-constraint-merge.constant.js';
+export { listNamedModels, listPartTypes } from './constants/model-reach.constant.js';
 export { retryDefaults, timeoutDefaultMs } from './constants/retry-defaults.constant.js';
 export {
   type OptionTransportKey,
