@@ -23,8 +23,9 @@ const repositorySlugPattern = /^[^/\\:#\s]+\/[^/\\:#\s]+$/;
  *   refusal: the commit creates it from `origin/generated`, or starts it (ON-39).
  *
  * `production_repo` is `org/repo[#branch]` (F37); the `#branch` names the release branch and does
- * not matter here. A bare `repo` is refused: its organisation would come from
- * `organization.github_org`, which is not honoured yet.
+ * not matter here. A bare `repo` is refused: the SDK model files one under
+ * `organization.github_org` for the Python and Go output (task 1374), but this check reads
+ * `production_repo` as written.
  */
 export class ProductionCloneService {
   /**

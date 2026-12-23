@@ -65,7 +65,7 @@ a different source say so in their notes. Archive copies are at
 | `organization.security_contact` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 | Defaults to `contact`. Written into `SECURITY.md`. |
 | `organization.security_policy_url` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 | |
 | `organization.security_policy_terms` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 | |
-| `organization.github_org` | honoured | [F37](../02-spec/f37-custom-code-preservation.md) | 2 | Default owner for production repos. |
+| `organization.github_org` | honoured | [F37](../02-spec/f37-custom-code-preservation.md) | 2 | Default owner for production repos: the SDK model files a bare `production_repo` under it, for the Python docstring links and the Go module path; a `production_repo` naming its org wins; alone it derives no repo (M18 task 1374; bare and alone UNCONFIRMED). |
 | `organization.upload_spec` | honoured (local) | [F35](../02-spec/f35-tests-and-mock-server.md) | 1 | In Stainless it published the spec to Stainless storage, so that CI mock tests could fetch it. In stainlex, the (transformed) spec is copied into the SDK repo for the local mock server whatever the value (TS-12, 2026-11-07); nothing is uploaded. Raises `Migration/HostedServiceKey`. |
 
 ---

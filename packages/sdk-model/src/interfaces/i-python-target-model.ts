@@ -14,7 +14,8 @@ import type { IConfiguredTargetModel } from './i-configured-target-model.js';
 export interface IPythonTargetModel extends IConfiguredTargetModel {
   /**
    * The customer repo, `targets.python.production_repo` (`org/repo`, `org/repo#branch`, or `null` for a
-   * config that sets it to null), which the resource wrappers' docstrings link to (task 432-M).
+   * config that sets it to null), which the resource wrappers' docstrings link to (task 432-M). A bare
+   * `repo[#branch]` is filed under `organization.github_org` (task 1374, F37).
    */
   productionRepo?: string | null;
   /** The distribution name `pip install` takes: `targets.python.project_name`. */

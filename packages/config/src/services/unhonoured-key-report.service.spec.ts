@@ -325,8 +325,12 @@ describe('UnhonouredKeyReportService', () => {
       expect(unhonouredKeyReportService.isHonouredKey('targets.node.package_name')).toBe(true);
     });
 
+    it('is true for organization.github_org, which files a bare production_repo (task 1374, F37)', () => {
+      expect(unhonouredKeyReportService.isHonouredKey('organization.github_org')).toBe(true);
+    });
+
     it('is false for a key that is documented but not built', () => {
-      expect(unhonouredKeyReportService.isHonouredKey('organization.github_org')).toBe(false);
+      expect(unhonouredKeyReportService.isHonouredKey('targets.go.options.code_style')).toBe(false);
     });
   });
 

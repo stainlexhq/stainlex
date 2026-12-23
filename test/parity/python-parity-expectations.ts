@@ -44,7 +44,10 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
   },
   {
     fixtureId: 'isaacus-python-12b6674c',
-    refusingCodes: [{ code: 'Config/NotYetHonoured', count: 4 }],
+    // 4 → 2 (task 1374, measured 2026-12-23): `targets.python.readme_title` is honoured (1a42f7cdb, F34)
+    // and so is `organization.github_org` (F37); left: `openapi.code_samples` (F36) and
+    // `readme.example_requests.nested_params.response_property` (F34).
+    refusingCodes: [{ code: 'Config/NotYetHonoured', count: 2 }],
     checkStatuses: [],
     differenceCounts: [],
     owner: phase3Owner,
@@ -70,9 +73,9 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
   {
     fixtureId: 'honcho-python-core-9be4f056',
     refusingCodes: [
-      // 3 → 2 since `readme_title` is honoured for Python (1a42f7cdb, F34); left: `openapi.code_samples`
-      // (F36, phase 4) and `organization.github_org` (F37), which keep the build refused.
-      { code: 'Config/NotYetHonoured', count: 2 },
+      // 3 → 2 since `readme_title` is honoured for Python (1a42f7cdb, F34); 2 → 1 since
+      // `organization.github_org` is (task 1374, F37); left: `openapi.code_samples` (F36, phase 4).
+      { code: 'Config/NotYetHonoured', count: 1 },
       // Task 636: 29 → 10. Its 23 keyword path parameters are written now (beside sent ones as
       // H writes them, fix round 1); the methods they hid show 3 more bodies sent whole and 2 with
       // query and body parameters together. Task py-writer-gaps (2026-12-06): 10 → 10. Query and

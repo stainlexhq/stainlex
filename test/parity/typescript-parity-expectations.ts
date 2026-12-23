@@ -110,8 +110,9 @@ export const typescriptParityExpectations: readonly IParityExpectation[] = [
   {
     fixtureId: 'isaacus-typescript-3c85fd30',
     // 4 to 5 since task 520-P ships Python: its build of the same config now reports
-    // `targets.python.readme_title` (F34) beside the four target-free and TypeScript keys.
-    refusingCodes: [{ code: 'Config/NotYetHonoured', count: 5 }],
+    // `targets.python.readme_title` (F34) beside the four target-free and TypeScript keys. 5 → 3 (task
+    // 1374, measured 2026-12-23): that key is honoured (1a42f7cdb) and so is `organization.github_org`.
+    refusingCodes: [{ code: 'Config/NotYetHonoured', count: 3 }],
     checkStatuses: [],
     differenceCounts: [],
     owner: phase3Owner,
