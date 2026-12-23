@@ -1,5 +1,5 @@
 import { type ISdkModel, type TypeReference, TypeReferenceKind } from '@stainlex/sdk-model';
-import type { IConformanceBuildVariant } from '@stainlex/writer-kit';
+import type { IConformanceBuildVariant, IToolEnvironmentVariable } from '@stainlex/writer-kit';
 
 /**
  * The Go driver's build variants (M5 design §3.0.4): every fixture is built on the v1 surface, the
@@ -34,6 +34,27 @@ export const goDriverBinaryName = process.platform === 'win32' ? 'driver.exe' : 
  * seed reads the same file.
  */
 export const goEnvironmentFilePath = 'tools/seeds/go-environment.json';
+
+/**
+ * What the driver compile adds to the user's own Go environment outside a source checkout (M18 task
+ * 1355, ruling Q2): the driver module has no `go.sum`, so `-mod=mod` lets Go record its modules,
+ * fetched through the user's `GOPROXY` into the user's module cache and verified against the user's
+ * `GOSUMDB`; `GOWORK=off` keeps a workspace around the fixtures out. `-mod=mod` is added to the user's own
+ * `GOFLAGS`, never replacing it (fix round 2): a later `-mod` flag wins in Go's flag parsing.
+ */
+export const goPackageEnvironment: readonly IToolEnvironmentVariable[] = [
+  { name: 'GOFLAGS', value: '-mod=mod', isAppended: true },
+  { name: 'GOWORK', value: 'off' },
+];
+
+/**
+ * What Go prints when `GOPROXY=off` stops it fetching a module the cache lacks (`go: <module>: module lookup
+ * disabled by GOPROXY=off`, observed on go1.27.3): only this makes a failed cache probe a cold cache (fix round 2).
+ */
+export const goCacheMissPattern = /module lookup disabled by GOPROXY=off/u;
+
+/** What `conformance --offline` adds outside a checkout: Go may use only its module cache. */
+export const goOfflineProxy: IToolEnvironmentVariable = { name: 'GOPROXY', value: 'off' };
 
 /**
  * The Go toolchain the driver compiles on when none is given: `local`, the `go` on `PATH`, which

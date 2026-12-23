@@ -84,6 +84,8 @@ export type { IComposedTypeSource } from './interfaces/i-composed-type-source.js
 export type { IArtefactSupport } from './interfaces/i-artefact-support.js';
 export type { IConformanceBuildVariant } from './interfaces/i-conformance-build-variant.js';
 export type { IConformanceOverlayDefault } from './interfaces/i-conformance-overlay-default.js';
+export type { IConformancePrepareCommand } from './interfaces/i-conformance-prepare-command.js';
+export type { IConformancePythonEnvironment } from './interfaces/i-conformance-python-environment.js';
 export type { IConformanceMethodName } from './interfaces/i-conformance-method-name.js';
 export type { IConformanceNameMap } from './interfaces/i-conformance-name-map.js';
 export type { IConformanceNamePair } from './interfaces/i-conformance-name-pair.js';

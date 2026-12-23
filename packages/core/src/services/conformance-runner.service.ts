@@ -7,18 +7,13 @@ import {
   type IScenarioResult,
   ScenarioOutcomeKind,
 } from '@stainlex/conformance';
-import {
-  type IConformanceBuildVariant,
-  type IConformanceDriver,
-  ToolchainKind,
-} from '@stainlex/writer-kit';
+import { type IConformanceBuildVariant, type IConformanceDriver } from '@stainlex/writer-kit';
 
 import { resolveConformanceConcurrency } from '../constants/conformance-concurrency.constant.js';
 import { compileOutputLimitChars } from '../constants/conformance-output-limit.constant.js';
 import { ConformanceBuildVariantUnknownException } from '../exceptions/conformance-build-variant-unknown.exception.js';
 import { ConformanceDriverMissingException } from '../exceptions/conformance-driver-missing.exception.js';
 import { ConformanceRuntimeInvalidException } from '../exceptions/conformance-runtime-invalid.exception.js';
-import { UncompiledBinaryDriverException } from '../exceptions/uncompiled-binary-driver.exception.js';
 import type { IConformanceReport } from '../interfaces/i-conformance-report.js';
 import type { IConformanceRequest } from '../interfaces/i-conformance-request.js';
 import type { IBuildVariantRun } from '../interfaces/i-build-variant-run.js';
@@ -29,6 +24,7 @@ import type { IPreparedFixtures } from '../interfaces/i-prepared-fixtures.js';
 import type { IScenarioVariantRun } from '../interfaces/i-scenario-variant-run.js';
 import { ConformanceFixtureService } from './conformance-fixture.service.js';
 import { ScenarioSelectionService } from './scenario-selection.service.js';
+import { resolveRunExecutable } from './resolve-run-executable.function.js';
 import { TargetExceptionService } from './target-exception.service.js';
 
 /** The start of an isolated run's own directory name under the built fixtures directory (OD-68(b)). */
@@ -120,8 +116,18 @@ export class ConformanceRunnerService {
     const buildVariants = this.selectBuildVariants(driver, request.buildVariant);
     // Resolved once: a relative command is looked up against the child's cwd, not stainlex's.
     const runtimePath = request.runtime === null ? null : resolve(request.runtime);
-    const executable = this.resolveRunExecutable(driver, runtimePath);
-    const variantRuns = buildVariants.map((buildVariant) => ({ driver, buildVariant, executable }));
+    const executable = resolveRunExecutable(
+      this.parts,
+      driver,
+      runtimePath,
+      request.isOffline === true,
+    );
+    const variantRuns = buildVariants.map((buildVariant) => ({
+      driver,
+      buildVariant,
+      executable,
+      isOffline: request.isOffline === true,
+    }));
     const runtime = runtimePath === null ? null : await this.describeRuntime(runtimePath);
     const scenarios = await this.parts.loadScenarios();
     const selectedScenarios =
@@ -138,50 +144,6 @@ export class ConformanceRunnerService {
       results.some(({ outcome }) => outcome === ScenarioOutcomeKind.fail) ||
       uncoveredRows.length > 0;
     return { target, runtime, results, uncoveredRows, exceptedRows, isFailing };
-  }
-
-  /**
-   * The executable the driver's scenarios run on: its run command's toolchain resolved through
-   * `IToolchain`, or, for a `nodePackage` driver, the `--runtime` when one is given. Every prepare
-   * command's toolchain is resolved too, so a missing Go or uv fails before any fixture is built.
-   *
-   * @param driver - the target's driver.
-   * @param runtimeExecutable - the absolute `--runtime` path, or `null` when none was given.
-   * @returns the absolute path of the executable, or `null` for a `builtBinary` driver.
-   * @throws ToolchainNotFoundException when a toolchain is not installed.
-   * @throws UncompiledBinaryDriverException when a built-binary driver has no prepare command.
-   * @throws ConformanceRuntimeInvalidException when `--runtime` is given for a driver that does not
-   *   run on Node: the matrix of JS runtimes means nothing to it, and is never silently ignored (P1).
-   * @remarks
-   * The toolchain is read from the first run variant's command for the built fixtures directory: a
-   * driver's run command names one toolchain whichever fixture and run variant it runs.
-   */
-  private resolveRunExecutable(
-    driver: IConformanceDriver,
-    runtimeExecutable: string | null,
-  ): string | null {
-    // The port promises at least one run variant.
-    const [firstRunVariant = ''] = driver.runVariants;
-    const { toolchain } = driver.runCommand(this.parts.builtFixturesDirectory, firstRunVariant);
-    if (runtimeExecutable !== null && toolchain !== ToolchainKind.nodePackage) {
-      throw new ConformanceRuntimeInvalidException(
-        runtimeExecutable,
-        `--runtime applies only to a driver that runs on Node, and the ${driver.target} driver runs on ${toolchain}`,
-      );
-    }
-    const prepareCommands = driver.prepareCommands((specifier) =>
-      this.parts.resolveInstalledPath(driver.target, specifier),
-    );
-    for (const prepareCommand of prepareCommands) {
-      this.parts.toolchain.resolve(prepareCommand.toolchain);
-    }
-    if (toolchain === ToolchainKind.builtBinary) {
-      if (prepareCommands.length === 0) {
-        throw new UncompiledBinaryDriverException(driver.target);
-      }
-      return null;
-    }
-    return runtimeExecutable ?? this.parts.toolchain.resolve(toolchain);
   }
 
   /**
@@ -249,6 +211,7 @@ export class ConformanceRunnerService {
         driver,
         buildVariant,
         fixture,
+        isOffline: variantRun.isOffline,
         directories: variantDirectories,
         isRefusalExpected: targetExceptionService.isRefusalExpected(
           scenariosOnFixture,

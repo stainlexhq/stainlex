@@ -28,4 +28,10 @@ export interface IConformanceRequest {
    * run's.
    */
   buildVariant: string | null;
+  /**
+   * Whether `--offline` is on (M18 task 1355): outside a stainlex source checkout, the Python and Go
+   * drivers use only what is already in the cache, and a cold cache is refused with exit `2`. Absent
+   * or `false`, they install online on first use. A checkout is offline either way.
+   */
+  isOffline?: boolean;
 }
