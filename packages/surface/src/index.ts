@@ -27,6 +27,7 @@ export type { IChangeSurfaces } from './interfaces/i-change-surfaces.js';
 export type { IBaselineCommandScope } from './interfaces/i-baseline-command-scope.js';
 export type { IBaselineCommandScopeResolver } from './interfaces/i-baseline-command-scope-resolver.js';
 export type { IBaselineCheckLimits } from './interfaces/i-baseline-check-limits.js';
+export type { ICheckEnvironment } from './interfaces/i-check-environment.js';
 export type { IBaselineCheckRequest } from './interfaces/i-baseline-check-request.js';
 export type { IBaselineCompileOutcome } from './interfaces/i-baseline-compile-outcome.js';
 export type { IBaselineCompileRequest } from './interfaces/i-baseline-compile-request.js';

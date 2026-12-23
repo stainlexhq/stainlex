@@ -1,0 +1,28 @@
+fixture: parameters
+description: 'F19, M18 task 1334: a JSON body that is a list is sent whole, as the list itself.'
+client: {}
+routes:
+  - method: POST
+    path: /pets/batch
+    responses:
+      [{ action: respond, status: 200, body: [{ id: 1, name: rex }, { id: 2, name: fido }] }]
+calls:
+  - {
+      target: pets.create_batch,
+      args: { items: [{ id: 1, name: rex }, { id: 2, name: fido }] },
+      mode: await,
+    }
+expect:
+  requests:
+    - method: POST
+      path: /pets/batch
+      rawQuery: ''
+      body: { json: [{ id: 1, name: rex }, { id: 2, name: fido }] }
+  outcomes: [{ result: [{ id: 1, name: rex }, { id: 2, name: fido }] }]
+  origins: [https://api.conformance.invalid]
+divergences: []
+targetExceptions:
+  - target: python
+    kind: notWritten
+    owner: 'phase 3, re-check on new evidence'
+    reason: 'notWritten because fixture parameters is refused for pets.delete (the header parameter api_key, which no pinned Python SDK shows, ON-65)'

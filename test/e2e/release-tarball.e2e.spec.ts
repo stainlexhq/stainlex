@@ -11,6 +11,7 @@ import type { IJsonReport } from '../../apps/cli/src/interfaces/i-json-report.js
 import { checkCommandCodes, repositoryRoot, testTimeoutMs } from './e2e-support.js';
 import type { IDenoSetupOutcome, IMonitorWriteOutcome } from '../../packages/monitor/src/index.js';
 import type { IScriptedServerHandle } from '../../packages/monitor/src/test-support/monitor.spec-support.js';
+import { resolveSeededCheckEnvironment } from '../../tools/lib/seeded-check-environment.mjs';
 import { startEgressSentinel } from '../support/egress-sentinel.mts';
 import type { IEgressSentinel } from '../support/interfaces/i-egress-sentinel.js';
 import type { IDenoMirror, IInstalledCli } from './interfaces/i-release-tarball.js';
@@ -51,7 +52,8 @@ import {
  * installed CLI prints its version, builds the determinism fixtures byte-identical to the repository
  * build, runs the TypeScript checks with the tsc and Jest it installed, and runs a webhook and a
  * WebSocket conformance scenario whose SDKs resolve `ws`, `standardwebhooks` and `@types/ws` from the
- * CLI's own install. How the tarball is published and installed is in `release-tarball-support.ts`.
+ * CLI's own install, and Python and Go conformance, whose environments it builds on first use (M18 task
+ * 1355). How the tarball is published and installed is in `release-tarball-support.ts`.
  *
  * Then every monitor command family runs from the install (task 1123): `import runscope`, `generate` and `run`
  * against scripted servers; `setup` (with `--platform linux-x64` too) from a loopback mirror of the seeded Deno zips
@@ -59,7 +61,8 @@ import {
  * and `bundle --target aws-lambda`. Nothing leaves the machine. The mirror is in `release-tarball-monitor-support.ts`.
  *
  * Needs `pnpm build` (the pack bundles the build) and `pnpm seed:release-install` (the offline npm
- * cache); the suite fails naming the seed command when the seed is missing.
+ * cache); the suite fails naming the seed command when the seed is missing. The Python and Go conformance
+ * cases also need uv and Go on `PATH` and the seeded caches (`pnpm seed:python`, `pnpm seed:go`), as CI has.
  */
 
 /** The TypeScript fixture whose build runs the generated SDK's checks. */
@@ -68,10 +71,39 @@ const checkedFixture = join(repositoryRoot, 'test/fixtures/acme/m0');
 /** The conformance scenarios that need the CLI's own `standardwebhooks`, `ws` and `@types/ws`. */
 const dependencyScenarios = ['f17-acceptance-1', 'f14-websocket-exchange'];
 
+/** The scenario the Python and Go drivers run from the package: one call, on both of each driver's variants. */
+const packageScenario = 'f10-acceptance-1-a';
+
 /** The project, the copied npm cache and `STAINLEX_CACHE_DIR`: outside the repository. */
 const scratchDirectory = mkdtempSync(join(tmpdir(), 'stainlex-release-tarball-'));
 
 let installed: IInstalledCli;
+
+/**
+ * What the installed CLI's Python and Go conformance runs get (M18 task 1355), since the isolated child
+ * has only `PATH`, `SYSTEMROOT`, `TEMP` and `TMP`: the seeded offline environment, so the first-use install
+ * reaches the seeded wheelhouse, interpreters and module proxy instead of the network (P8), and a home,
+ * uv cache and Go build cache in the scratch directory.
+ *
+ * @param stainlexCacheDirectory - the run's `STAINLEX_CACHE_DIR`.
+ * @returns the variables.
+ */
+function toPackageConformanceEnvironment(
+  stainlexCacheDirectory: string,
+): Readonly<Record<string, string>> {
+  const home = join(installed.scratchDirectory, 'home');
+  return {
+    ...resolveSeededCheckEnvironment(repositoryRoot),
+    STAINLEX_CACHE_DIR: stainlexCacheDirectory,
+    HOME: home,
+    USERPROFILE: home,
+    LOCALAPPDATA: join(home, 'local'),
+    APPDATA: join(home, 'roaming'),
+    UV_CACHE_DIR: join(installed.scratchDirectory, 'uv-cache'),
+    GOCACHE: join(installed.scratchDirectory, 'go-build'),
+    GOPATH: join(installed.scratchDirectory, 'go'),
+  };
+}
 
 beforeAll(async () => {
   rmSync(suiteScratchRoot, { recursive: true, force: true });
@@ -187,17 +219,56 @@ describe('the packed CLI installed with npm', () => {
   );
 
   it.each(['python', 'go'])(
-    'refuses %s conformance with exit 2, because the package carries no seeds',
+    'runs %s conformance from the package, building its environment on first use',
     async (target) => {
-      const run = await runInstalledCli(installed, installed.scratchDirectory, [
-        'conformance',
-        '--target',
-        target,
-        '--isolated',
-      ]);
+      const run = await runInstalledCli(
+        installed,
+        installed.scratchDirectory,
+        [
+          'conformance',
+          '--target',
+          target,
+          '--isolated',
+          '--scenario',
+          packageScenario,
+          '--format',
+          'json',
+        ],
+        toPackageConformanceEnvironment(installed.cacheDirectory),
+      );
+      const report = JSON.parse(run.stdout) as IConformanceJsonReport;
+
+      expect(run.exitCode, run.output).toBe(0);
+      expect(report.results.length).toBe(2);
+      expect(report.results.map(({ outcome }) => outcome)).toEqual(['pass', 'pass']);
+    },
+    testTimeoutMs,
+  );
+
+  // Go's cold cache is the unit specs' (`go.conformance-driver.spec`, the runner's toolchain spec): here its
+  // SDK's own checks would warm the module cache from the seeded proxy before the driver's probe.
+  it(
+    'refuses python conformance with exit 2 under --offline before its environment is cached',
+    async () => {
+      const run = await runInstalledCli(
+        installed,
+        installed.scratchDirectory,
+        [
+          'conformance',
+          '--target',
+          'python',
+          '--isolated',
+          '--scenario',
+          packageScenario,
+          '--offline',
+        ],
+        toPackageConformanceEnvironment(join(installed.scratchDirectory, 'cold-cache')),
+      );
 
       expect(run.exitCode, run.output).toBe(2);
-      expect(run.output).toContain('conformance runs from a stainlex source checkout');
+      expect(run.output).toContain(
+        'python conformance needs its environment in the cache, and --offline installs nothing',
+      );
       expect(run.output).toContain('docs/cli/commands/conformance.md');
     },
     testTimeoutMs,

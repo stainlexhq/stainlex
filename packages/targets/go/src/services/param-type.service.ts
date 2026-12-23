@@ -9,12 +9,16 @@ import {
 } from '@stainlex/sdk-model';
 import type { IShapeRefusal } from '@stainlex/writer-kit';
 
-import { goMethodRefusalRows } from '../constants/go-method-refusal-rows.constant.js';
+import {
+  goMethodRefusalRows,
+  toParameterRefusal,
+} from '../constants/go-method-refusal-rows.constant.js';
 import { goTarget } from '../constants/go-target.constant.js';
 import { isStreamSwitch, listRequestProperties } from '../constants/go-written-scope.constant.js';
 import {
   describePathFieldScope,
   isFieldOfScope,
+  isWrittenListEncoding,
   isWrittenPathFieldScope,
   toMethodScope,
   toParamFormScope,
@@ -97,7 +101,7 @@ export class ParamTypeService {
     private readonly responseTypeService: ResponseTypeService,
     private readonly goTypeService: GoTypeService,
     goNamingService: GoNamingService,
-    private readonly paramHeaderService: ParamHeaderService = new ParamHeaderService(
+    readonly paramHeaderService: ParamHeaderService = new ParamHeaderService(
       responseTypeService,
       goTypeService,
     ),
@@ -210,14 +214,15 @@ export class ParamTypeService {
   /**
    * Describes a parameter v2 does not write: a list of a declared closed enum, or of an open enum
    * in a JSON body, by its named shape and reason, a query beside a body or a path field v2 does
-   * not write by its own, any other by its location and wire name.
+   * not write by its own, any other by its location and wire name (`toParameterRefusal`).
    */
   private describeUnwrittenParam(
-    { location, wireName, type, isPositional }: IParameterModel,
+    parameter: IParameterModel,
     method: IMethodModel,
     scope: IGoParamsScope,
     context: IGoTypeContext,
   ): IShapeRefusal {
+    const { location, wireName, type, isPositional } = parameter;
     const listReason = this.paramHeaderService.describeEnumList(location, type, context);
     const userDetail = wireName;
     if (listReason !== null) {
@@ -238,15 +243,12 @@ export class ParamTypeService {
           reason: `query parameter ${wireName} beside a body (no pin shows one)`,
           userDetail,
         }
-      : {
-          row: goMethodRefusalRows.parameter,
-          reason: `${location} parameter ${wireName}`,
-          userDetail,
-        };
+      : toParameterRefusal(parameter);
   }
 
   /**
-   * Whether v2 writes a method parameter: a positional string path argument, a `string` path field
+   * Whether v2 writes a method parameter: a positional path argument
+   * (`GoTypeService.toPathArgumentType`), a `string` path field
    * in a scope that takes one (`isWrittenPathFieldScope`), or a params field of the struct's
    * encoding whose type it writes. A soft-required or default-sending (`x-stainless-useDefault`)
    * parameter is refused: no pin shows one. A client-managed header is no parameter of the method
@@ -263,7 +265,7 @@ export class ParamTypeService {
     }
     if (parameter.location === ParameterLocation.path) {
       return parameter.isPositional
-        ? this.goTypeService.toParamsFieldType(parameter.type, true) === 'string'
+        ? this.goTypeService.toPathArgumentType(parameter.type, GoSurface.v2) !== null
         : isWrittenPathFieldScope(method, scope) &&
             this.toParamsFieldType(parameter, scope, context) === 'string';
     }
@@ -305,7 +307,7 @@ export class ParamTypeService {
     );
   }
 
-  /** A map in a JSON body or the query string, or a JSON list (`toListType`). */
+  /** A map in a JSON body or the query string, or a list (`isWrittenListEncoding`, `toListType`). */
   private toMapOrListType(
     type: TypeReference,
     encoding: GoParamsEncoding,
@@ -316,7 +318,7 @@ export class ParamTypeService {
       const isMapEncoding = [GoParamsEncoding.json, GoParamsEncoding.query].includes(encoding);
       return isMapEncoding ? this.goTypeService.toMapType(type, GoSurface.v2) : null;
     }
-    return type.kind === TypeReferenceKind.array && encoding === GoParamsEncoding.json
+    return type.kind === TypeReferenceKind.array && isWrittenListEncoding(type.items, encoding)
       ? this.toListType(type.items, context, seen)
       : null;
   }

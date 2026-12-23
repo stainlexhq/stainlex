@@ -1,6 +1,7 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
 import type { ITargetInspection } from '@stainlex/writer-kit';
 
+import type { IReadmeExampleFallback } from './i-readme-example-fallback.js';
 import type { ISkippedMember } from './i-skipped-member.js';
 
 /**
@@ -16,4 +17,6 @@ export interface ITargetSkipOutcome {
   inspection: ITargetInspection;
   /** The methods and models left out, in the order they were found; none for a blocked target. */
   skippedMembers: readonly ISkippedMember[];
+  /** The README examples moved off a skipped method, one per skipped method; none for a blocked target. */
+  readmeFallbacks: readonly IReadmeExampleFallback[];
 }

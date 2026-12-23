@@ -14,6 +14,7 @@ import {
 
 import { ShapeMemberKind } from '../enums/shape-member-kind.enum.js';
 import type { IBuildSources } from '../interfaces/i-build-sources.js';
+import type { IReadmeExampleFallback } from '../interfaces/i-readme-example-fallback.js';
 import type { IRefusedMember } from '../interfaces/i-refused-member.js';
 import type { ISkippedMember } from '../interfaces/i-skipped-member.js';
 
@@ -139,6 +140,55 @@ export class TargetFindingMapperService {
       detail: this.toShapeDetail(shape),
     };
     return member === null ? diagnostic : this.addSkipPatch(diagnostic, target, member, sources);
+  }
+
+  /**
+   * Describes every README example fallback of a target, in order.
+   *
+   * @param fallbacks - the target's fallbacks.
+   * @param sources - the config that locates them.
+   */
+  toReadmeFallbackDiagnostics(
+    fallbacks: readonly IReadmeExampleFallback[],
+    sources: IBuildSources,
+  ): IDiagnostic[] {
+    return fallbacks.map((fallback) => this.toReadmeFallbackDiagnostic(fallback, sources));
+  }
+
+  /**
+   * Describes README examples that `build --skip-unsupported` moved off a skipped method as one
+   * `ReadmeExample/MethodSkipped` Warning (task 1367, ruling RD-1): it names the skipped method, the
+   * method the examples call instead, or that the README writes no call, and the slots. Located at
+   * the first slot's `endpoint`, else at `readme.example_requests`.
+   *
+   * @param fallback - the skipped method and what replaced it.
+   * @param sources - the config that locates it.
+   */
+  private toReadmeFallbackDiagnostic(
+    fallback: IReadmeExampleFallback,
+    sources: IBuildSources,
+  ): IDiagnostic {
+    const { positions } = sources.modelSource.configDocument;
+    const { target, skippedMethod, fallbackMethod, slots } = fallback;
+    const slotList = slots.map((slot) => `\`${slot}\``).join(', ');
+    const outcome =
+      fallbackMethod === null
+        ? 'and no written method takes no argument, so the README has no call for them'
+        : `so they call \`${fallbackMethod}\` instead`;
+    return {
+      code: 'ReadmeExample/MethodSkipped',
+      severity: DiagnosticSeverity.warning,
+      message: `The README examples ${slotList} call \`${skippedMethod}\`, which --skip-unsupported left out of the ${target} SDK, ${outcome}.`,
+      location: {
+        spec: null,
+        config:
+          positions.positionOf(`readme.example_requests.${slots[0] ?? 'default'}.endpoint`) ??
+          positions.positionOf('readme.example_requests'),
+        surface: null,
+      },
+      target,
+      fix: `Point readme.example_requests at a method the ${target} SDK writes, or stop skipping \`${skippedMethod}\`.`,
+    };
   }
 
   /**

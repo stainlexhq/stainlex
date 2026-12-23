@@ -1,0 +1,11 @@
+{
+  "name": "Swagger Petstore - OpenAPI 3.0",
+  "url": "https://petstore3.swagger.io/api/v3/openapi.json",
+  "repository": "https://github.com/swagger-api/swagger-petstore",
+  "commit": "8f0dd286987880b4af7bce552aca3813166f3049",
+  "path": "src/main/resources/openapi.yaml",
+  "licence": "Apache-2.0",
+  "retrievedOn": "2026-12-15",
+  "upstreamSha256": "00441c05add60f28da55eb4563d3fb6bbda364ba8eb7b381e2e2c98613005c82",
+  "modifications": "openapi.json is the document the live Petstore v3 server served on 2026-12-15 (info.version 1.0.27), unchanged, as the product evaluation downloaded it. The server renders it from the repository's src/main/resources/openapi.yaml; commit 8f0dd28 is the swagger-petstore-v3-1.0.27 release tag, read on 2026-12-23, so the file is not byte-identical to a repository file. stainless.yml is stainlex's own tuned config from the product evaluation, with line endings normalised from CRLF to LF. See NOTICE for the Apache-2.0 notice."
+}

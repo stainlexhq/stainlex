@@ -9,4 +9,9 @@ export interface IOperationReach {
   pending: string[];
   /** The local `$ref`s followed, as written; a lookup only, never iterated (P3). */
   references: Set<string>;
+  /**
+   * The declared models a spread request body names (`findSpreadBodyReference`): the body's fields
+   * are the params, so it reaches no model of its own. A lookup only, never iterated (P3).
+   */
+  spreadNames: Set<string>;
 }

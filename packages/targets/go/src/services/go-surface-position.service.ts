@@ -37,7 +37,7 @@ import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js'
  * - a declared model's response form is `response` (an enum, open enum or union written once is its
  *   wire use), its params form `request`;
  * - a method's params struct is `request`, its own response struct `response`.
- * v2 lists its names as its name-collision check does (`ResponseStructService`,
+ * v2 lists its names as its name-collision check does (`ResponseDeclaredNameService`,
  * `ParamStructService`); v1 through `GoV1DeclaredNameService`. A struct field takes its struct's
  * position when read.
  */
@@ -94,10 +94,10 @@ export class GoSurfacePositionService {
     if (context.namingContext.surface === GoSurface.v1) {
       return this.parts.goV1DeclaredNameService.listModelForms(definition, context);
     }
-    const { responseStructService, paramStructService, responseTypeService } = this.parts;
+    const { responseDeclaredNameService, paramStructService, responseTypeService } = this.parts;
     const kind = responseTypeService.toModelKind(definition, context);
     if (kind !== GoModelKind.object) {
-      const names = responseStructService.listNonObjectModelNames(definition, kind, context);
+      const names = responseDeclaredNameService.listNonObjectModelNames(definition, kind, context);
       return [{ names: toRootNames(names), position: definition.wireUse }];
     }
     const source = `model ${definition.name}`;
@@ -106,7 +106,7 @@ export class GoSurfacePositionService {
         ? []
         : [
             {
-              names: toRootNames(responseStructService.listStructNames(definition, context)),
+              names: toRootNames(responseDeclaredNameService.listStructNames(definition, context)),
               position: ModelWireUse.response,
             },
           ]),
@@ -143,7 +143,7 @@ export class GoSurfacePositionService {
     if (context.namingContext.surface === GoSurface.v1) {
       return this.parts.goV1DeclaredNameService.listMethodForms(resource, method, context);
     }
-    const { responseStructService, paramStructService, responseTypeService } = this.parts;
+    const { responseDeclaredNameService, paramStructService, responseTypeService } = this.parts;
     const source = `method ${resource.resourcePath.join('.')}.${method.name}`;
     const struct = paramStructService.buildMethodParams(resource, method, context);
     const response = responseTypeService.toMethodResponse(method, context);
@@ -161,7 +161,7 @@ export class GoSurfacePositionService {
         : [
             {
               names: toRootNames(
-                responseStructService.listResponseStructNames(
+                responseDeclaredNameService.listResponseStructNames(
                   response.name,
                   response.type.properties,
                   source,

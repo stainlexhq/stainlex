@@ -107,14 +107,9 @@ describe('build --skip-unsupported on Petstore v3', () => {
       ).toEqual([]);
       expect(outcome.error).toBeNull();
       expect(outcome.writtenTargets.map(({ target }) => target)).toEqual(['python', 'go']);
-      expect(outcome.skippedMembers?.map(({ target, name }) => `${target}:${name}`)).toEqual([
-        'python:pets.retrieve',
-        'python:store.place_order',
-        'python:store.retrieve_order',
-        'go:pets.retrieve',
-        'go:store.inventory',
-        'go:store.retrieve_order',
-      ]);
+      // Nothing is left to skip: since the Python (1320-1324) and Go lane A (1330-1338) merges,
+      // Python and Go write every Petstore v3 member (the M18 acceptance, task 1373).
+      expect(outcome.skippedMembers ?? []).toEqual([]);
       expect(outcome.isFailing).toBe(false);
     },
     buildTimeoutMs,

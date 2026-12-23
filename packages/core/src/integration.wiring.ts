@@ -81,6 +81,7 @@ export function createIntegrationService(wiring: IIntegrationWiring): Integratio
       wiring.writers,
       wiring.checkCommandRunnerService,
       toolchain,
+      wiring.pythonCheckEnvironmentService,
     ),
     shippedTargets: wiring.shippedTargets,
     generatorVersion: wiring.generatorVersion,

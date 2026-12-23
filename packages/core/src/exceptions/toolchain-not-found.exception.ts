@@ -24,8 +24,9 @@ export class ToolchainNotFoundException extends DomainException {
    * @param toolchain - the toolchain that could not be found.
    */
   constructor(readonly toolchain: IExternalToolchain) {
+    const pathHint = (toolchain.executableNames ?? []).length === 0 ? '' : ' or put it on PATH';
     super(
-      `${toolchain.tool} was not found. Set ${toolchain.environmentVariable} to its executable or put it on PATH. ${toolchain.installHint}`,
+      `${toolchain.tool} was not found. Set ${toolchain.environmentVariable} to its executable${pathHint}. ${toolchain.installHint}`,
     );
   }
 }

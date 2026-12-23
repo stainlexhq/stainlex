@@ -29,6 +29,7 @@ import { PythonCheckEnvironmentService } from './python-check-environment.servic
 import { ReadmeBlockCheckService } from './readme-block-check.service.js';
 import { ShapeMemberService } from './shape-member.service.js';
 import { SkippedMemberCascadeService } from './skipped-member-cascade.service.js';
+import { SkippedReadmeExampleService } from './skipped-readme-example.service.js';
 import { TargetBuildService } from './target-build.service.js';
 import { TargetCheckService } from './target-check.service.js';
 import { TargetFindingMapperService } from './target-finding-mapper.service.js';
@@ -97,6 +98,7 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
     unsupportedSkipService: new UnsupportedSkipService(
       new ShapeMemberService(),
       new SkippedMemberCascadeService(new ShapeMemberService()),
+      new SkippedReadmeExampleService(new ShapeMemberService()),
     ),
   });
   let check: MockInstance<TargetCheckService['check']>;

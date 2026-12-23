@@ -11,4 +11,6 @@ export interface IBuildVariantRun {
   buildVariant: IConformanceBuildVariant;
   /** The runtime that runs the driver, or `null` for a built binary, which each fixture holds. */
   executable: string | null;
+  /** Whether `--offline` is on (`IConformanceRequest.isOffline`). */
+  isOffline: boolean;
 }

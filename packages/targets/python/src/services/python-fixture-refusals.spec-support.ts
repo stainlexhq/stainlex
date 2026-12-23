@@ -85,6 +85,12 @@ export const refusalsByFixture: Readonly<Record<string, readonly string[]>> = {
   'pagination-page-number-no-fields': [
     'pagination scheme numbered_page: a cursor without its page_number_param or current_page_number_field',
   ],
+  parameters: [
+    // M18 tasks 1330 and 1331's fixture: a header parameter, re-owned on F22 (task 436)
+    'method pets.delete: parameter api_key: a header parameter',
+    // M18 task 1335: a raw body beside a query parameter, which Python sends whole (F22's refusal)
+    'method pets.upload_image: a body sent whole',
+  ],
   serialisation: [
     // task 436: no pinned Python SDK shows either, re-owned on F22 for gate 425's notWritten list
     'method items.issue: an x-stainless-const value',

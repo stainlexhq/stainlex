@@ -176,3 +176,11 @@ An `offset` scheme with the items, a total (`offset_total_count_field`) and an i
   not build Go without `--skip-unsupported`: v1 refuses `artists.albums.list` (its item is not a declared model) and v2
   refuses `albums.list` and `search.query` (responses), `search.query`'s `type` query parameter and the same page item,
   all G10 shapes (task 1338).
+
+## Update, 2026-12-23: a nullable model body is spread (M18 task 1324 fix round 1)
+
+A JSON body of `anyOf` or `oneOf` of one `$ref` to a declared model and `null` is spread into the params struct on both
+surfaces, its optional fields optional, as Python and TypeScript spread it ([F19](f19-serialisation-and-presence.md)
+update of the same date). v2 no longer holds it whole as one required `<Model>` field (`findWholeBodyModelName`), and
+no longer refuses it; v1 spreads it as before. A model only such bodies name is not written. UNCONFIRMED: no Go pin shows
+the form (`go-nullable-body.process.spec.ts`, gofmt-, vet- and test-clean on v1 and v2).

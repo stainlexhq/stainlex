@@ -2,6 +2,10 @@ import { type Command, Option } from 'commander';
 
 import { createSkipUnsupportedOption } from '../constants/skip-unsupported-option.constant.js';
 import { ExitCode } from '../enums/exit-code.enum.js';
+import {
+  offlineOptionDescription,
+  offlineOptionFlags,
+} from '../constants/offline-option.constant.js';
 import type { IBuildCommandOptions } from '../interfaces/i-build-command-options.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
 import type { PipelineRunner } from '../interfaces/pipeline-runner.js';
@@ -40,11 +44,7 @@ export class BuildCommandRegistrationService {
         false,
       )
       .addOption(createSkipUnsupportedOption())
-      .option(
-        '--offline',
-        "check each SDK only with check environments already in the cache, installing nothing (Python's uv venv and pinned pyright); a target whose environment is not cached fails",
-        false,
-      )
+      .option(offlineOptionFlags, offlineOptionDescription, false)
       .option(
         '--integrate',
         "build in a scratch directory and commit onto the 'generated' branch of the clone at each target's output_path (which must be a clone of its production_repo)",

@@ -37,7 +37,9 @@ function vetTree(): ReturnType<IntegratedTreeCheckService['check']> {
     toolchain,
     checkTimeoutMs,
   );
-  return new IntegratedTreeCheckService(writers, runner, toolchain).check(model, {
+  return new IntegratedTreeCheckService(writers, runner, toolchain, {
+    ensurePyright: () => Promise.reject(new Error('Go needs no pyright')),
+  }).check(model, {
     target: 'go',
     treeDirectory,
   });

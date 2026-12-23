@@ -174,7 +174,8 @@ function createParityRunnerService(
   readers: readonly ISurfaceReader[],
 ): ParityRunnerService {
   const { gitRepositoryService } = exportCheckParts;
-  const { processRunner, toolchain, mockServer, limits, inheritedPythonPath } = parityParts;
+  const { processRunner, toolchain, mockServer, limits, inheritedPythonPath, checkEnvironments } =
+    parityParts;
   return new ParityRunnerService({
     gitRepositoryService,
     baselineCompileCheckService: new BaselineCompileCheckService(
@@ -187,6 +188,7 @@ function createParityRunnerService(
     surfaceDiffService: new SurfaceDiffService(),
     wireRecordingService: new WireRecordingService(processRunner, toolchain, mockServer, limits),
     wireComparisonService: new WireComparisonService(),
+    checkEnvironments,
     suites: paritySuites,
     processRunner,
     toolchain,

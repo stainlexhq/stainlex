@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -386,5 +386,68 @@ describe('build --skip-unsupported', () => {
     expect(outcome.diagnostics.filter(({ code }) => code === 'Unsupported/NotYetWritten')).toEqual(
       [],
     );
+  });
+
+  it('writes no README call to a skipped method: Petstore falls back to a written one, with one finding', async () => {
+    const request = stagePetstore();
+    appendFileSync(
+      join(request.startDirectory, 'stainless.yml'),
+      [
+        '',
+        'readme:',
+        '  example_requests:',
+        '    default: { type: request, endpoint: "get /pet/{petId}", params: { petId: 1 } }',
+        '    errors: { type: request, endpoint: "get /pet/{petId}", params: { petId: 2 } }',
+        '',
+      ].join('\n'),
+    );
+
+    const { diagnostics, inputs } = await buildStubbed({ ...request, isSkippingUnsupported: true });
+
+    const toCalls = (target: string): string[] | undefined =>
+      inputs.targetModels
+        .find((entry) => entry.target === target)
+        ?.model.readmeExamples.map(({ name, resourcePath, methodName }) =>
+          [name, ...resourcePath, methodName].join(':'),
+        );
+    // Python writes pets.retrieve on this base, so its examples are not moved; Go refuses it.
+    expect(toCalls('python')).toEqual(['default:pets:retrieve', 'errors:pets:retrieve']);
+    expect(toCalls('go')).toEqual(['default:store:place_order', 'errors:store:place_order']);
+    expect(
+      diagnostics
+        .filter(({ code }) => code === 'ReadmeExample/MethodSkipped')
+        .map(({ target, severity, message }) => ({ target, severity, message })),
+    ).toEqual([
+      {
+        target: 'go',
+        severity: DiagnosticSeverity.warning,
+        message:
+          'The README examples `default`, `errors` call `pets.retrieve`, which --skip-unsupported left out of the go SDK, so they call `store.place_order` instead.',
+      },
+    ]);
+    expect(diagnostics.filter(({ code }) => code === 'ReadmeExample/TypeCheckFailed')).toEqual([]);
+  });
+
+  it('keeps ReadmeExample/EndpointNotConfigured (Error) and writes no call for a config skip', async () => {
+    const request = stagePetstore();
+    const configPath = join(request.startDirectory, 'stainless.yml');
+    writeFileSync(
+      configPath,
+      `${readFileSync(configPath, 'utf8').trimEnd().replace('retrieve: get /pet/{petId}', 'retrieve: { endpoint: "get /pet/{petId}", skip: [python, go] }')}
+readme:
+  example_requests:
+    default: { type: request, endpoint: "get /pet/{petId}", params: { petId: 1 } }
+`,
+    );
+
+    const { diagnostics, inputs } = await buildStubbed({ ...request, isSkippingUnsupported: true });
+
+    expect(
+      diagnostics
+        .filter(({ code }) => code === 'ReadmeExample/EndpointNotConfigured')
+        .map(({ target, severity }) => `${String(target)}:${severity}`),
+    ).toEqual([`python:${DiagnosticSeverity.error}`, `go:${DiagnosticSeverity.error}`]);
+    expect(diagnostics.filter(({ code }) => code === 'ReadmeExample/MethodSkipped')).toEqual([]);
+    expect(inputs.model.readmeExamples).toEqual([]);
   });
 });

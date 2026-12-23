@@ -213,6 +213,15 @@ describe('a body sent whole (task 1324)', () => {
     },
   );
 
+  it('honcho-python-core-9be4f056: writes no module for SessionGet, whose only use is a spread nullable body (H has no types/workspaces/session_get*.py@9be4f05)', () => {
+    const modulePaths = modelFileService
+      .buildModelModules(honcho)
+      .map(({ modulePath }) => modulePath.join('/'));
+
+    expect(modulePaths.filter((path) => path.includes('session_get'))).toEqual([]);
+    expect(modulePaths).toContain('types/workspaces/session');
+  });
+
   it('serialisation-whole-body tags.replace: sends the array body as itself beside two path parameters', async () => {
     const model = withPythonPackage(
       await buildConformanceFixtureModel('serialisation-whole-body'),

@@ -144,6 +144,11 @@ keep their surface (P2), new SDKs follow current Stainless Go.
 - **Design.** Integer and number positional arguments (`petID int64`), formatted with `%v` (as L formats headers).
 - **Tests.** A golden (gofmt and `go vet`); a conformance fixture with `{id: integer}`; `go-parity-refusals.ts`
   updated. **Size M** (both surfaces).
+- **Note (2026-12-23, task 1330, from task 1310's evidence).** The "Stainless" line above is superseded: U-2 shows
+  an integer path argument on both surfaces (WG `pet.go:50, 52`, CG `dlpdatasetupload.go:67, 79` on v1; GG
+  `fastedge/app.go:109, 111` on v2). The verb is per argument: `%v` for an integer, `%s` kept for a string (CG mixes
+  both in one path), and only a string keeps its empty-value check. A number (`float64`) stays UNCONFIRMED.
+  `go-parity-refusals.ts` needed no change: no parity fixture has a non-string path parameter.
 
 ### 8.3 G2 — header parameters (`api_key`)
 
@@ -154,6 +159,10 @@ keep their surface (P2), new SDKs follow current Stainless Go.
   `card.go:54-55` the `opts = append(opts, option.WithHeader(…, fmt.Sprintf("%v", …)))` prelude; v2: AG `betafile.go:51`.
 - **Design.** v1 header fields in L's form; the v2 refusal traced and widened.
 - **Tests.** Goldens against L `card.go` and AG `betafile.go`; conformance header scenarios. **Size M.**
+- **Note (2026-12-23, task 1331).** U-10 traced: the v2 cause is `ParamHeaderService.toHeaderFieldType`, which wrote
+  only an optional list of an open enum (AG's only header form), not `isFieldOfScope`. AG `betafile.go:51` is that
+  list form, so the v2 scalar header (`param.Opt[T]`, sent when `Valid()`) is written by analogy with L's v1 form and
+  marked UNCONFIRMED; so is a v1 header alone on a method (v2's argument names, no `MarshalJSON`).
 
 ### 8.4 G3 — a query parameter beside a body (`pets.upload_image`, v1)
 
@@ -162,6 +171,14 @@ keep their surface (P2), new SDKs follow current Stainless Go.
 - **Stainless.** Y `volume.go:76-82, 185-222` (v2: `body io.Reader` plus a query struct). No v1 pin (L's upload is
   hand-written, `go-raw-content.constant.ts:104-105`). The v1 port is UNCONFIRMED.
 - **Design.** Port Y's raw body and query form to v1. **Tests.** A golden; a conformance upload case. **Size M.**
+- **Note (2026-12-23, task 1335; maintainer ruling on task 1310, U-9).** The Stainless Petstore upload is multipart,
+  not a raw body (WG `pet.go:101, 330-333`). A v1 raw body is CG's form: a positional `body io.Reader` before the
+  params, sent with `option.WithRequestBody(<media type>, body)` prepended after the options merge, and the params
+  struct beside it, named `params`, declares `MarshalMultipart` (CG `r2/bucketobject.go:169, 178`,
+  `zero_trust/dlpdatasetupload.go:67, 70, 311-324@08b721e2`). A raw body together with query fields (then
+  `MarshalMultipart` before `URLQuery`, as H on v2) is **UNCONFIRMED** on v1: no pin has both on one method. A
+  `text/*` body takes the same form, UNCONFIRMED as on v2. Conformance scenario `f15-binary-body-query` (fixture
+  `parameters`).
 
 ### 8.5 G4 and G5 — a whole body that is an array (`users.create_with_list`)
 
@@ -172,6 +189,13 @@ keep their surface (P2), new SDKs follow current Stainless Go.
   `instance.go:1787` root-marshal a model; no pin root-marshals an array. UNCONFIRMED until task 1310.
 - **Design.** The same root-marshal form over a slice field (`Users []UserParam`). Binary bodies: §8.4.
 - **Tests.** A golden with `go vet`; an array-body conformance case. **Size M.**
+- **Note (2026-12-23, task 1334; maintainer ruling on task 1310, U-7).** The design line above is superseded: the
+  Stainless Petstore Go SDKs name the field `Items`, from the config's `body_param_name: items`, as a bare list
+  tagged `json:"items,required"` (`UserNewWithListParams{Items []UserParam}`, `MarshalJSON` returning
+  `apijson.MarshalRoot(r.Items)`; WG `user.go:86, 177-183@21c4647e`, EG `user/user.go:85, 182-187`). The field takes
+  the body parameter's name, and the `required` tag is written whether the body is required or not (the upstream
+  Petstore body is optional). Seen on v1; v2 holds the list in the form it holds a model body whole
+  (`shimjson.Marshal(r.Items)`), **UNCONFIRMED**. Conformance scenario `f19-array-body` (fixture `parameters`).
 
 ### 8.6 G6 — a map response (`store.inventory`)
 
@@ -224,6 +248,33 @@ From the scratch v2 rebuild: `integer/int32` properties (`Order.quantity`, `User
 parameter `store.orders.create shipDate`; Spotify `albums.list` and `search.query` responses; `search.query`'s `type`
 query parameter; the page item of `artists.albums.list`. Each gets a refusal-row trace and the v1 form ported where
 v1 writes it. Causes UNVERIFIED beyond `int32`. **Size M.**
+
+**Note (2026-12-23, task 1338; U-11 traced).** Rebuilt on v2 from the vendored fixtures
+(`test/fixtures/openapi/petstore-v3`, `spotify`; maintainer ruling on task 1338):
+- `int32` (`Order.quantity`, `User.userStatus`, `ApiResponse.code`, and `store.inventory`'s `int32` map values):
+  `goFormats` listed `integer/int32` for v1 only. Written as `int64` on v2 as on v1, UNCONFIRMED (no v2 pin's spec
+  has one). It also unblocks `users.create_with_list` and the `Order` and `User` params forms.
+- `pets.find_by_tags tags` and Spotify `search.query type`: `ParamTypeService.toMapOrListType` wrote a list only in
+  a JSON body. A query list of primitives or inline string enums is now v1's `[]string` in v2's form
+  (`query:"tags,omitzero" json:"-"`), UNCONFIRMED.
+- `store.orders.create shipDate`: `GoTypeService.toParamsPrimitiveType` refused a tagged format but a required string.
+  A `date-time` in a JSON body is now v1's `time.Time` field (L `authrulev2backtest.go:204-206@008aeaf`) in v2's
+  `param.Opt[time.Time]` form, UNCONFIRMED.
+- Spotify `albums.list` and `search.query` responses: `ResponseTypeService.toListType` writes no list of inline
+  objects (`ManyAlbums.albums`, `SearchItems`' pages), which v1 writes as `[]<Owner><Singular>`
+  (`V1InlineObjectService`). Porting that naming and its item structs to v2 is more than this M: a named follow-up
+  on F23.
+- Spotify `artists.albums.list`'s page item (an `allOf` object no model declares, refused on both surfaces) is
+  pagination: the Go pagination lane's (tasks 1381 onwards).
+- `go-fixture-refusals.spec.ts` pins each fixture's exact v1 and v2 refusal list, so a change to it is deliberate.
+
+**Note (2026-12-23, task 1342; maintainer ruling (a)).** The follow-up is done. A v2 response field holding a list
+of plain, non-nullable inline objects is `[]<Owner><Singular>`, and the item's own inline types are named under the
+singular (`AlbumListResponseAlbumArtist`), as v2's params lists are (A `messagebatch.go:534@80df704`, H
+`instance.go:1504-1548@8dd4897`), not under v1's plural. UNCONFIRMED: no admitted pin shows it in a v2 response
+(openai-go's are Castiron output). `ResponseInlineObjectService` holds the rule; the v2 name listing moved to
+`ResponseDeclaredNameService` to keep `ResponseStructService` under the line cap. Spotify's Go refusals on both
+surfaces are now the page item only (the pagination lane's).
 
 ### 8.11 G11 and G12 — deprecation, README examples, repository files
 

@@ -2,7 +2,6 @@ import {
   type IEnumTypeReference,
   type IMethodModel,
   type IModelDefinition,
-  type IObjectTypeReference,
   type IPropertyModel,
   type IUnionTypeReference,
   ModelWireUse,
@@ -25,6 +24,7 @@ import type { IGoUnionField } from '../interfaces/i-go-union-field.js';
 import type { IGoUnionVariant } from '../interfaces/i-go-union-variant.js';
 import type { GoNamingService } from './go-naming.service.js';
 import type { GoTypeService } from './go-type.service.js';
+import { ResponseInlineObjectService } from './response-inline-object.service.js';
 import { ResponseUnionVariantService } from './response-union-variant.service.js';
 
 /** What a v2 response union's struct name ends with (A:message.go:5384@80df704). */
@@ -48,7 +48,8 @@ const discriminatorType = 'string';
  *   (`<Owner><Property>`, `ImageStatus`, H:image.go:138@8dd4897), a declared string enum
  *   (`BuildStatus`, H:build.go:176@8dd4897), a string constant (`constant.Text`,
  *   A:message.go:5342@80df704), and an inline or declared union (`<Owner><Property>Union`,
- *   `TextCitationUnion`).
+ *   `TextCitationUnion`), an inline object (`<Owner><Field>`) and a list of inline objects
+ *   (`[]<Owner><Singular>`), `ResponseInlineObjectService`'s.
  * - **Unions.** Only the flattened, discriminated form whose every variant is a declared object
  *   model carrying the discriminator as a constant, used only in responses: its fields merge the
  *   variants' in variant order (37 of A's 38 flattened unions; the one other carries a hand edit),
@@ -65,6 +66,9 @@ export class ResponseTypeService {
    */
   private readonly unionsInProgress = new Set<IUnionTypeReference>();
 
+  /** Finds, names and admits the inline objects of a response, plainly or as a list's items. */
+  readonly responseInlineObjectService: ResponseInlineObjectService;
+
   /**
    * @param goTypeService - writes primitives, params fields and enum and constant names.
    * @param goNamingService - names fields and inline types.
@@ -78,7 +82,13 @@ export class ResponseTypeService {
       goTypeService,
       goNamingService,
     ),
-  ) {}
+  ) {
+    this.responseInlineObjectService = new ResponseInlineObjectService(
+      this,
+      goTypeService,
+      goNamingService,
+    );
+  }
 
   /**
    * Says which declared models v2 writes, and as what.
@@ -133,13 +143,8 @@ export class ResponseTypeService {
       case TypeReferenceKind.model:
         return this.toModelTypeName(type.name, context, property);
       case TypeReferenceKind.array:
-        return this.toListType(type.items, context);
       case TypeReferenceKind.object:
-        return this.toObjectFieldType(
-          type,
-          `${ownerName}${this.toFieldName(wireName, context)}`,
-          context,
-        );
+        return this.toContainerFieldType(property, ownerName, context);
       case TypeReferenceKind.primitive:
         return this.goTypeService.toFormattedType(type, context.namingContext.surface);
     }
@@ -189,7 +194,7 @@ export class ResponseTypeService {
   /**
    * Writes a v2 method's own response struct, `<Prefix><Method>Response`
    * (`GoNamingService.toMethodResponseTypeName`), for the object `findMethodResponseObject` finds,
-   * by the inline-object rule (`toInlineObjectType`): `HealthCheckResponse` for a `$ref` to a schema
+   * by the inline-object rule (`ResponseInlineObjectService.toInlineObjectType`): `HealthCheckResponse` for a `$ref` to a schema
    * no model declares, its inline enum `HealthCheckResponseStatus` (H:health.go:36-64@8dd4897), and
    * A's `BetaSkillNewResponse` (A:betaskill.go:117-157@80df704). For the map
    * `findMethodResponseMap` finds, the same name declares the map (`GoTypeService.toMapType`), as
@@ -225,7 +230,7 @@ export class ResponseTypeService {
       const mapType = this.goTypeService.toMapType(mapResponse, context.namingContext.surface);
       return mapType === null ? null : { name, type, mapType };
     }
-    return this.toInlineObjectType(type, name, context) === null
+    return this.responseInlineObjectService.toInlineObjectType(type, name, context) === null
       ? null
       : { name, type, mapType: null };
   }
@@ -388,43 +393,6 @@ export class ResponseTypeService {
     return isWritten ? typeName : null;
   }
 
-  /** An object field: a map (`GoTypeService.toMapType`), else an inline object's struct. */
-  private toObjectFieldType(
-    type: IObjectTypeReference,
-    inlineName: string,
-    context: IGoTypeContext,
-  ): string | null {
-    return (
-      this.goTypeService.toMapType(type, context.namingContext.surface) ??
-      this.toInlineObjectType(type, inlineName, context)
-    );
-  }
-
-  /**
-   * Writes an inline object response field as its own struct, `<Owner><Field>` (`GPU InstanceGPU`,
-   * H:instance.go:673, 787@8dd4897; `Network InstanceNetwork`, :687, 818), when it is a plain,
-   * non-nullable object whose every response field v2 writes, the struct's own fields named for it.
-   * Nested inline objects and enums follow the same rule one level down: UNCONFIRMED beyond H's
-   * one level, a composition of the pinned owner-plus-field rule.
-   *
-   * @param type - the inline object.
-   * @param inlineName - its Go type name.
-   * @param context - the SDK model and its naming.
-   * @returns the name, or `null` when v2 does not write it.
-   */
-  toInlineObjectType(
-    type: IObjectTypeReference,
-    inlineName: string,
-    context: IGoTypeContext,
-  ): string | null {
-    const isWritten =
-      this.goTypeService.isPlainInlineObject(type) &&
-      listResponseProperties(type.properties).every(
-        (property) => this.toResponseFieldType(property, inlineName, context) !== null,
-      );
-    return isWritten ? inlineName : null;
-  }
-
   /**
    * A declared model's Go type: an object or enum by its name, a union with `Union` after it. An open
    * enum is written only as a required, non-nullable field, so only for a `property`.
@@ -443,6 +411,29 @@ export class ResponseTypeService {
       kind === null ||
       (kind === GoModelKind.openEnum && !this.goTypeService.isOpenEnumResponseField(property));
     return isRefused ? null : this.goTypeService.qualifyModelName(name, name, context);
+  }
+
+  /**
+   * A list or object field's type: an inline object, plainly or as a list's items
+   * (`ResponseInlineObjectService`), else a list (`toListType`) or a map (`GoTypeService.toMapType`).
+   */
+  private toContainerFieldType(
+    property: IPropertyModel,
+    ownerName: string,
+    context: IGoTypeContext,
+  ): string | null {
+    const { type } = property;
+    const { responseInlineObjectService } = this;
+    const inlineObject = responseInlineObjectService.findInlineObject(property, ownerName, context);
+    if (inlineObject !== null) {
+      return responseInlineObjectService.toHeldObjectType(inlineObject, context);
+    }
+    if (type.kind === TypeReferenceKind.array) {
+      return this.toListType(type.items, context);
+    }
+    return type.kind === TypeReferenceKind.object
+      ? this.goTypeService.toMapType(type, context.namingContext.surface)
+      : null;
   }
 
   /** A list's type: of primitives, declared object or union models, or lists of those. */

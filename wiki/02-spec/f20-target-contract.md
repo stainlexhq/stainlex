@@ -315,6 +315,38 @@ in [M2b close: pending work](../05-roadmap/pending-work-m2b-close.md).
 
 **Status note, 2026-12-08 (M7 close, [D114](../06-decisions/decision-log-phase-2-close.md)).** By the user's decision of 2026-12-06 (triage B-1), acceptance 4's second half, that only the stainlex-defined Go edition introduces the 60 s default, is owned by phase 3, as M5 design decision 5 proposed. The first half stays met. The page stays `in-progress`, with every open entry owned by phase 3.
 
+**Note, 2026-12-23 (M18 task 1355, H-3 (c); maintainer rulings Q1–Q4).** Python and Go conformance now run from the
+npm package. This supersedes design 3 §9.5's "`tools/seeds/*.json` ship in the tarball": no seeds ship (ruling Q4).
+- **Checkout or package.** A driver builds offline from the seeded caches only when its repository root holds the
+  seed file and every cache the driver needs:
+  - Python: `.cache/uv-python` and `.cache/wheelhouse`;
+  - Go: `.cache/gomod`.
+
+  Any other tree, including a checkout that seeded only some caches, builds the way the package does (fix round 1).
+- **Python from the package** (Q1). The runner asks `PythonCheckEnvironmentService.prepareConformance` for a venv in
+  `<cache>/python-conformance/<key>`, using the same lock, marker and link code as the check environment. The key
+  covers the runtime leg's Python, its requirements, the SDK's `pyproject.toml` and its `requirements-dev.lock`.
+  The venv is installed online once (fix round 1):
+  - **Interpreter.** It is the newest stable CPython of the leg's minor that `uv python list` reports, preferring an
+    installed one, otherwise one uv downloads (Q2). It is never a pre-release: an installed `3.14.0rc1` cannot
+    define a pydantic model.
+  - **Packages.** The SDK's dependencies are installed with the SDK's `requirements-dev.lock` as constraints, so the
+    versions are the lock's, as in a checkout. A leg on the other Pydantic major replaces the lock's `pydantic`
+    pin with its own requirement.
+  - **Per fixture.** Each fixture gets its own offline `.venv` over the shared venv. Its `.pth` adds the shared
+    packages and links the fixture SDK's `src`.
+
+  The driver reaches all this through the port hook `IConformanceDriver.resolveCachedEnvironment`.
+- **Go from the package** (Q2). The compile uses the user's `GOPROXY`, `GOSUMDB` and module cache, adding only
+  `-mod=mod` to the user's own `GOFLAGS` (fix round 2) and `GOWORK=off`, so checksums are still verified.
+- **`conformance --offline`** (Q3). A cold cache exits `2` with `conformanceSeedMissing`, reworded. Python detects it
+  from the missing marker. Go detects it with a cache probe run before the compile, with `GOPROXY=off`. The probe
+  is `go list -deps .`, not the ruling's `go mod download`: verified locally, `go mod download all` passed on a
+  cache that the SDK's own checks had warmed, while the compile still needed `pretty@v1.2.0`, which `gjson`
+  requires. `go list` loads the same module graph as the compile. Only a probe failure that says a module is
+  missing (`module lookup disabled by GOPROXY=off`) is a cold cache; any other failure is a fixture build failure
+  (fix round 2).
+
 **Note, 2026-12-23 (M18 task 1313, review M2).** `build --skip-unsupported` cascades a skipped model to the methods and models that name it, but not to webhook-unwrap or WebSocket event types: a written one that names a skipped model is refused again, and since that refusal belongs to no method, model or pagination scheme, the target blocks instead of cascading.
 
 **Note, 2026-12-23 (M18 task 1368).** A target writes a model's, an inline object's and a params object's fields in the SDK model's order, which follows Stainless's sort unless `settings.sort_schema_properties: false` ([F7](f07-models-and-naming.md) update of that date); no target sorts them again on its own. For TypeScript this reorders interface members and the generated tests' arguments; member order is not part of the call surface, so it is not a breaking change.

@@ -16,13 +16,13 @@ import { EnvService } from './env.service.js';
 import { ToolchainService } from './toolchain.service.js';
 
 const suffix = process.platform === 'win32' ? '.exe' : '';
-const externalKinds = [
+const pathKinds = [
   ToolchainKind.python,
   ToolchainKind.uv,
   ToolchainKind.go,
   ToolchainKind.deno,
-  ToolchainKind.pyright,
 ] as const;
+const externalKinds = [...pathKinds, ToolchainKind.pyright] as const;
 /** Writes an executable file and returns its path. */
 function writeExecutable(directory: string, name: string): string {
   const path = join(directory, `${name}${suffix}`);
@@ -65,10 +65,18 @@ describe('ToolchainService', () => {
     expect(toolchainService.resolveModulesDirectory()).toBe(join(binDirectory, 'node_modules'));
   });
 
-  it.each(externalKinds)('resolves %s to its first match on PATH', (kind) => {
+  it.each(pathKinds)('resolves %s to its first match on PATH', (kind) => {
     const expected = writeExecutable(binDirectory, kind === ToolchainKind.python ? 'python' : kind);
 
     expect(toolchainService.resolve(kind)).toBe(expected);
+  });
+
+  it('never resolves pyright from PATH (M18 task 1357)', () => {
+    writeExecutable(binDirectory, 'pyright');
+
+    expect(() => toolchainService.resolve(ToolchainKind.pyright)).toThrow(
+      ToolchainNotFoundException,
+    );
   });
 
   it('the environment variable wins over PATH', () => {
@@ -98,7 +106,7 @@ describe('ToolchainService', () => {
 
   it('names pyright, its variable and where to get it when it is missing (M5 task 427)', () => {
     expect(() => toolchainService.resolve(ToolchainKind.pyright)).toThrow(
-      'pyright was not found. Set STAINLEX_TOOLCHAIN_PYRIGHT to its executable or put it on PATH. Install it from npm (the `pyright` package) and set STAINLEX_TOOLCHAIN_PYRIGHT to its `index.js`, which runs on Node.',
+      'pyright was not found. Set STAINLEX_TOOLCHAIN_PYRIGHT to its executable. Install it from npm (the `pyright` package) and set STAINLEX_TOOLCHAIN_PYRIGHT to its `index.js`, which runs on Node.',
     );
   });
 

@@ -1,5 +1,6 @@
 import type { GoNamingService } from '../services/go-naming.service.js';
 import type { GoStreamingMethodService } from '../services/go-streaming-method.service.js';
+import type { GoTypeService } from '../services/go-type.service.js';
 import type { PaginationSchemeService } from '../services/pagination-scheme.service.js';
 import type { ResponseTypeService } from '../services/response-type.service.js';
 import type { SurfaceSelectionService } from '../services/surface-selection.service.js';
@@ -14,6 +15,8 @@ import type { GoWriter } from '../services/go.writer.js';
 export interface IGoDriverFileParts {
   /** Names the client's resources, methods, params, options and environments. */
   goNamingService: GoNamingService;
+  /** Types a positional path argument. */
+  goTypeService: GoTypeService;
   /** Says what a method returns on v2. */
   responseTypeService: ResponseTypeService;
   /** Says what a method returns on v1. */
