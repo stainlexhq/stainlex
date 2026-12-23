@@ -130,5 +130,87 @@ describe('CheckCommandRunnerService toolchains', () => {
       });
       expect(collector.list()[0]?.message).not.toMatch(/ENOENT/);
     });
+
+    it('writes the SDK and warns when go is not found', () => {
+      const goWriter: ITargetWriter = {
+        ...pythonWriter,
+        target: 'go-stub',
+        checkCommands: [
+          {
+            step: TargetCheckStep.lint,
+            command: 'go',
+            toolchain: ToolchainKind.go,
+            args: ['build'],
+          },
+          { step: TargetCheckStep.lint, command: 'go', toolchain: ToolchainKind.go, args: ['vet'] },
+          {
+            step: TargetCheckStep.test,
+            command: 'go',
+            toolchain: ToolchainKind.go,
+            args: ['test'],
+          },
+        ],
+      };
+      const goRunner = new CheckCommandRunnerService(
+        new TargetWriterRegistryService([goWriter]),
+        childProcessService,
+        {
+          resolve: (): string => {
+            throw new ToolchainNotFoundException(externalToolchains.go);
+          },
+        },
+        commandTimeoutMs,
+      );
+
+      expect(goRunner.reportMissingToolchain('go-stub', collector)).toBe(true);
+      expect(collector.list()).toHaveLength(1);
+      expect(collector.list()[0]).toMatchObject({
+        code: 'Toolchain/NotFound',
+        severity: DiagnosticSeverity.warning,
+        target: 'go-stub',
+      });
+    });
+
+    it('raises nothing and runs the checks when the toolchain is found', () => {
+      const foundRunner = new CheckCommandRunnerService(
+        new TargetWriterRegistryService([pythonWriter]),
+        childProcessService,
+        { resolve: (): string => process.execPath },
+        commandTimeoutMs,
+      );
+
+      expect(foundRunner.reportMissingToolchain('python-stub', collector)).toBe(false);
+      expect(collector.list()).toEqual([]);
+    });
+
+    it('runs every command of a step in order and stops at the first failure', async () => {
+      const failingWriter: ITargetWriter = {
+        ...pythonWriter,
+        checkCommands: [
+          {
+            step: TargetCheckStep.lint,
+            command: 'first',
+            toolchain: ToolchainKind.python,
+            args: ['-e', 'process.exit(1)'],
+          },
+          {
+            step: TargetCheckStep.lint,
+            command: 'second',
+            toolchain: ToolchainKind.python,
+            args: ['-e', 'process.exit(0)'],
+          },
+        ],
+      };
+      const runner = new CheckCommandRunnerService(
+        new TargetWriterRegistryService([failingWriter]),
+        childProcessService,
+        { resolve: (): string => process.execPath },
+        commandTimeoutMs,
+      );
+
+      await expect(runner.run(pythonRequest(), collector)).resolves.toBe(false);
+      expect(collector.list()).toHaveLength(1);
+      expect(collector.list()[0]?.message).toContain('first');
+    });
   });
 });

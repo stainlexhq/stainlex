@@ -42,7 +42,9 @@ export class TargetCheckService {
    *   and whether the test step is skipped.
    * @param collector - receives a failed step's diagnostic, and each README block's that does not
    *   type-check.
-   * @returns `true` when every step that ran passed.
+   * @returns `true` when every step that ran passed, or when the target's toolchain is not found:
+   *   its checks are then not run, one `Toolchain/NotFound` Warning is raised and the SDK is
+   *   written (H-17 (a)).
    * @remarks
    * - The checks run from the config directory, where `tsc -p tsconfig.json` and `jest` find the
    *   check-only configs, which point them back at the SDK. A target with no check-only configs
@@ -54,6 +56,14 @@ export class TargetCheckService {
    */
   async check(request: ITargetCheckRequest, collector: DiagnosticCollector): Promise<boolean> {
     const { selectedTarget, model, sdkPath } = request;
+    if (
+      this.parts.checkCommandRunnerService.reportMissingToolchain(
+        selectedTarget.writer.target,
+        collector,
+      )
+    ) {
+      return true;
+    }
     const configDirectory = await mkdtemp(join(tmpdir(), checkDirectoryPrefix));
     try {
       const configFiles = selectedTarget.writer.buildCheckConfigFiles(model, {

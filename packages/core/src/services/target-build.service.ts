@@ -275,7 +275,11 @@ export class TargetBuildService {
       target: writer.target,
       outputPath,
       fileCount: prepared.files.length,
-      hasCheckCommands: writer.checkCommands.length > 0,
+      hasCheckCommands:
+        writer.checkCommands.length > 0 &&
+        !collector
+          .list()
+          .some(({ code, target }) => code === 'Toolchain/NotFound' && target === writer.target),
     };
   }
 

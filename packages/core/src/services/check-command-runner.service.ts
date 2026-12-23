@@ -6,6 +6,7 @@ import { DiagnosticSeverity, type DiagnosticCollector } from '@stainlex/diagnost
 import {
   type IChildProcessOutcome,
   type IToolchain,
+  type ITargetCheckCommand,
   type IToolCommand,
   TargetCheckStep,
   type TargetWriterRegistryService,
@@ -110,10 +111,62 @@ export class CheckCommandRunnerService {
     if (writer === null) {
       throw new MissingTargetWriterException(target);
     }
-    const checkCommand = writer.checkCommands.find((candidate) => candidate.step === step);
-    if (checkCommand === undefined) {
-      return true;
+    for (const checkCommand of writer.checkCommands.filter(
+      (candidate) => candidate.step === step,
+    )) {
+      if (!(await this.runStepCommand(request, checkCommand, collector))) {
+        return false;
+      }
     }
+    return true;
+  }
+
+  /**
+   * Raises one `Toolchain/NotFound` Warning for a target whose declared commands need a toolchain
+   * that is not on the machine, so its checks are not run and its SDK is still written (H-17 (a)).
+   *
+   * @param target - the target whose commands are looked at.
+   * @param collector - receives the Warning.
+   * @returns `true` when a toolchain is missing, so the target's checks are not run.
+   * @throws MissingTargetWriterException when no writer is registered for the target.
+   */
+  reportMissingToolchain(target: string, collector: DiagnosticCollector): boolean {
+    const writer = this.targetWriterRegistryService.find(target);
+    if (writer === null) {
+      throw new MissingTargetWriterException(target);
+    }
+    for (const { toolchain } of writer.checkCommands) {
+      try {
+        this.toolchain.resolve(toolchain);
+      } catch (error) {
+        if (!(error instanceof ToolchainNotFoundException)) {
+          throw error;
+        }
+        collector.add({
+          code: error.diagnosticCode,
+          severity: DiagnosticSeverity.warning,
+          message: `The ${target} SDK was written but not checked: ${error.message}`,
+          location: { spec: null, config: null, surface: null },
+          target,
+          fix: null,
+        });
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Runs one declared command of a step, and turns its failure into the step's diagnostic.
+   *
+   * @returns `true` when it passed.
+   */
+  private async runStepCommand(
+    request: ICheckCommandRequest,
+    checkCommand: ITargetCheckCommand,
+    collector: DiagnosticCollector,
+  ): Promise<boolean> {
+    const { target, step } = request;
     const invocation = this.resolveInvocationOrReport(request, checkCommand, collector);
     if (invocation === null) {
       return false;
@@ -127,7 +180,8 @@ export class CheckCommandRunnerService {
     collector.add({
       code: failureCodeByStep[step],
       severity: DiagnosticSeverity.error,
-      message: `The ${target} ${step} step failed (${outcome.summary}): ${checkCommand.command}\n${outcome.outputExcerpt}`,
+      message: `The ${target} ${step} step failed (${outcome.summary}): ${checkCommand.command}
+${outcome.outputExcerpt}`,
       location: { spec: null, config: null, surface: null },
       target,
       fix: null,
