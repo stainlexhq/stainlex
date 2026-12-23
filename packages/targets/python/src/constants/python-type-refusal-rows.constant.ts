@@ -122,10 +122,10 @@ export const pythonTypeRefusalRows = {
     'a field name that does not become a Python identifier is not supported',
     ShapeEvidence.unsurveyed,
   ),
-  aliasOnFormattedValue: toPythonRefusalRow(
-    'an alias on a formatted value',
-    'a renamed field with a format is not supported',
-    ShapeEvidence.seen,
+  aliasOnDiscriminatedUnion: toPythonRefusalRow(
+    'an alias on a union with a discriminator',
+    'a renamed field of a union with a discriminator is not supported',
+    ShapeEvidence.unsurveyed,
   ),
   mapOfInlineObjects: toPythonRefusalRow(
     'an object with properties and a map of inline objects, whose alias would name a class declared after it',

@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import {
   buildPetstoreModel,
   requirePetstoreResource,
+  writePetstoreParams,
   writePetstoreResource,
 } from '../test-support/python-petstore.spec-support.js';
 
@@ -23,6 +24,18 @@ describe('the Petstore shapes the Python writer lifted (M18 Python lane)', () =>
     expect(written).toContain('        pet_id: int,\n        *,');
     expect(written).toContain('path_template("/pet/{pet_id}", pet_id=pet_id)');
     expect(written).not.toContain('if not pet_id');
+  });
+
+  it('writes store.place_order with one PropertyInfo(alias, format) on the renamed date-time field (CP src/cloudflare/types/radar/annotation_list_params.py:59,77@528eb8e8)', async () => {
+    const location = requirePetstoreResource(petstore, 'store', 'place_order');
+    const params = await writePetstoreParams(petstore, location);
+    const written = await writePetstoreResource(petstore, location);
+
+    expect(params).toContain(
+      '    ship_date: Annotated[Union[str, datetime], PropertyInfo(alias="shipDate", format="iso8601")]\n',
+    );
+    expect(params).toContain('    pet_id: Annotated[int, PropertyInfo(alias="petId")]\n');
+    expect(written).toContain('        ship_date: Union[str, datetime] | Omit = omit,');
   });
 
   it('guards the string path parameter of users.retrieve against an empty value as before', async () => {

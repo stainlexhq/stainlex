@@ -20,11 +20,14 @@ import {
 import { createTestPythonModule } from './python-fixture.spec-support.js';
 
 /**
- * What the check runs against the real build: the calls go through a mock transport and the paths
- * the SDK sent are asserted. An integer path parameter of `0` is a value, not an empty one.
+ * What the check runs against the real build: the calls go through a mock transport and what the
+ * SDK sent is asserted. An integer path parameter of `0` is a value, not an empty one, and a field
+ * renamed on the wire is sent under its wire key (`shipDate`) with an ISO 8601 string.
  */
 const checkScript = [
+  'import json',
   'import sys',
+  'from datetime import datetime, timezone',
   'sys.path.insert(0, "src")',
   'import httpx',
   'from petstore import Petstore',
@@ -36,6 +39,10 @@ const checkScript = [
   'client.pets.retrieve(0)',
   'client.pets.retrieve(7)',
   'assert [request.url.path for request in sent] == ["/v2/pet/0", "/v2/pet/7"], sent',
+  'client.store.place_order(ship_date=datetime(2024, 5, 1, 12, 0, tzinfo=timezone.utc))',
+  'client.store.place_order(ship_date="2024-05-01T12:00:00Z")',
+  'bodies = [json.loads(request.content) for request in sent[2:]]',
+  'assert bodies == [{"shipDate": "2024-05-01T12:00:00+00:00"}, {"shipDate": "2024-05-01T12:00:00Z"}], bodies',
   'try:',
   '    client.users.retrieve("")',
   'except ValueError as error:',
@@ -53,10 +60,7 @@ describe('the Petstore SDK, written with Python and run offline (M18 Python lane
 
   beforeAll(async () => {
     requirePythonWheelhouse(repositoryRoot);
-    const model = withoutPetstoreMethods(await buildPetstoreModel(), [
-      'store.place_order',
-      'users.update',
-    ]);
+    const model = withoutPetstoreMethods(await buildPetstoreModel(), ['users.update']);
     root = mkdtempSync(join(tmpdir(), 'stainlex-python-petstore-'));
     files = await pythonWriter.write(model, { generatorVersion: '0.0.0-spec' });
     writeFiles(join(root, 'sdk'), files);
@@ -75,7 +79,7 @@ describe('the Petstore SDK, written with Python and run offline (M18 Python lane
     expect(generated('tests/api_resources/test_users.py')).toContain('test_path_params_retrieve');
   });
 
-  it('sends an integer path parameter of 0 as /pet/0, and still guards an empty string one, under Pydantic v2', async () => {
+  it('sends /pet/0 for an integer path parameter of 0, shipDate as an ISO 8601 string, and still guards an empty string path parameter, under Pydantic v2', async () => {
     const { stdout } = await execFileText(python, ['-I', '-c', checkScript], {
       cwd: join(root, 'sdk'),
     });
