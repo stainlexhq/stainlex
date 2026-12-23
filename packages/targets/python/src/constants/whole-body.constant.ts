@@ -52,9 +52,9 @@ const isMap = (type: TypeReference): boolean =>
  *
  * Refused, each UNCONFIRMED or shown otherwise:
  * - a positional body (no path or header field beside it): no pinned Python SDK has one;
- * - a nullable model or union: H spreads `anyOf: [Model, null]` into the model's fields
- *   (`H resources/workspaces/workspaces.py:135-183`, `types/workspace_list_params.py@9be4f05`), a
- *   shape the SDK model does not place yet;
+ * - a nullable map, array or union: no pinned Python SDK sends one whole (a nullable model is not
+ *   sent whole: the SDK model spreads its fields, as H does, `H resources/workspaces/workspaces.py:135-183`,
+ *   `types/workspace_list_params.py:11-18@9be4f05`);
  * - any other type (a scalar, a union, a declared model): no pinned Python SDK sends one whole.
  *
  * @param parameter - the parameter holding the body sent whole.

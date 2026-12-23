@@ -1,6 +1,7 @@
 import type { IOpenApiSchema, SpecPointerService } from '@stainlex/openapi';
 
 import { toRequestEncoding } from '../constants/media-type-encoding.constant.js';
+import { findNullableReference } from '../constants/null-schema.constant.js';
 import { isObjectSchema } from '../constants/schema-shape.constant.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
@@ -62,7 +63,9 @@ export const fallbackBodyParameterName = 'body';
  *
  * @remarks
  * - A JSON object request body becomes one `body` parameter per property, so a target writer can
- *   build the params type, and tests with only the required parameters, from parameters alone.
+ *   build the params type, and tests with only the required parameters, from parameters alone. A
+ *   nullable reference to an object (`anyOf` or `oneOf` of one `$ref` and `null`) is read as that
+ *   object, as H spreads it (F6, F19).
  * - A JSON body whose fields cannot be named one by one becomes one positional parameter holding
  *   the whole body, typed by its schema and named by `body_param_name`, else `body` (F6, F19): a
  *   body that is not an object (an array, a union, a scalar), a map (only
@@ -172,12 +175,17 @@ export class BodyParameterService {
         requestBody.isRequired,
       );
     }
-    const schema = this.typeReferenceService.resolveSchema(bodySchema, context);
+    // A nullable model body (`anyOf: [$ref, null]`) is read as the model: its fields are spread,
+    // as H spreads `WorkspaceGet`'s (`H resources/workspaces/workspaces.py:135-183`,
+    // `types/workspace_list_params.py:11-18@9be4f05`; maintainer ruling, M18 task 1324 follow-up).
+    const nullableReference = findNullableReference(bodySchema);
+    const fieldSchema = nullableReference === null ? bodySchema : { $ref: nullableReference };
+    const schema = this.typeReferenceService.resolveSchema(fieldSchema, context);
     if (schema === null) {
       return this.buildNoBody();
     }
     const fields = isObjectSchema(schema)
-      ? this.buildBodyFields(requestBody, schema, bodySchema, requestContext)
+      ? this.buildBodyFields(requestBody, schema, fieldSchema, requestContext)
       : null;
     return fields ?? this.buildWholeBody(requestBody, bodySchema, configuredName, requestContext);
   }

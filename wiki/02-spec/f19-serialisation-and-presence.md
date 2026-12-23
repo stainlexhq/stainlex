@@ -175,7 +175,7 @@ Each of these stays in today's form, all UNCONFIRMED:
 - a body beside query fields only (ruling T40-c);
 - a binary, text, multipart or form body;
 - a body `positional_params` names;
-- a union that cannot spread, which is the one field `body: A | B`. That covers a dual-mode method, a nullable or optional body, a variant that is not a plain object, a variant field named like a params field, and a query field beside the body;
+- a union that cannot spread, which is the one field `body: A | B`. That covers a dual-mode method, a nullable or optional body, a variant that is not a plain object, a variant field named like a params field, and a query field beside the body. A nullable reference to a model (`anyOf` or `oneOf` of one `$ref` and `null`) is no such union since the M18 task 1324 follow-up (maintainer ruling, 2026-12-23): the SDK model reads it as the model, so its fields are the method's body fields in every target, as honcho-python-core spreads them (`resources/workspaces/workspaces.py:135-183`, `types/workspace_list_params.py:11-18@9be4f05`); the body's own nullability is dropped (UNCONFIRMED for TypeScript and Go, no pin shows the form);
 - a `oneOf` body, which also stays the one field: no spread `oneOf` was observed, since CF-M2c 3 was written flat from an older spec (fix round 1, OD-55).
 
 **M1b status** (2026-11-04, task 48). The acme M1 fixture's mixed-location, query and body methods

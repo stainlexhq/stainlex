@@ -81,8 +81,9 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
       // Task 1324: 9 → 6. The map and array bodies sent whole of sessions.peers.add, set and remove
       // are written (H resources/workspaces/sessions/peers.py:112-238@9be4f05); the five left are
       // nullable model bodies, which H spreads into their fields, and DeriverStatus. Merged with task
-      // 1325 (DeriverStatus written): 6 → 5, the five nullable model bodies.
-      { code: 'Unsupported/NotYetWritten', count: 5 },
+      // 1325 (DeriverStatus written): 6 → 5, the five nullable model bodies. Task 1324 follow-up:
+      // 5 → 0. The SDK model reads a nullable model body as the model, so its fields are spread as H
+      // spreads them (H resources/workspaces/workspaces.py:135-183@9be4f05).
     ],
     checkStatuses: [],
     differenceCounts: [],

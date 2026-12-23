@@ -186,3 +186,75 @@ describe('a request body composing declared models (F7)', () => {
     expect(create.unmodelledShapes).toEqual([]);
   });
 });
+
+/**
+ * A spec whose `POST /accounts/list` body is a nullable reference to `AccountFilter`, as Honcho's
+ * list bodies are (`anyOf: [$ref WorkspaceGet, null]`), and `POST /accounts/tags` one to a map.
+ */
+const nullableBodySpecYaml = [
+  'openapi: 3.1.0',
+  'info: { title: Nullable Body API, version: 1.0.0 }',
+  'paths:',
+  '  /accounts/list:',
+  '    post:',
+  '      requestBody:',
+  '        content:',
+  '          application/json:',
+  '            schema:',
+  '              description: Filtering options.',
+  "              anyOf: [{ $ref: '#/components/schemas/AccountFilter' }, { type: 'null' }]",
+  "      responses: { '204': { description: ok } }",
+  '  /accounts/tags:',
+  '    post:',
+  '      requestBody:',
+  '        content:',
+  '          application/json:',
+  '            schema:',
+  "              anyOf: [{ $ref: '#/components/schemas/Tags' }, { type: 'null' }]",
+  "      responses: { '204': { description: ok } }",
+  'components:',
+  '  schemas:',
+  '    AccountFilter:',
+  '      type: object',
+  '      required: [owner]',
+  '      properties:',
+  '        owner: { type: string }',
+  "        filters: { anyOf: [{ type: object, additionalProperties: true }, { type: 'null' }] }",
+  '    Tags:',
+  '      type: object',
+  '      additionalProperties: { type: string }',
+].join('\n');
+
+const nullableBodyConfig = [
+  'organization: { name: acme }',
+  'environments: { production: https://api.acme.example }',
+  'targets:',
+  '  typescript: { package_name: acme }',
+  'resources:',
+  '  accounts:',
+  '    methods:',
+  '      list: post /accounts/list',
+  '      tag: post /accounts/tags',
+  '',
+].join('\n');
+
+describe('a nullable model request body (F19, M18 task 1324 follow-up)', () => {
+  it('spreads the model fields, as honcho-python-core spreads WorkspaceGet (H resources/workspaces/workspaces.py:135-183@9be4f05)', async () => {
+    const build = await buildInlineSdkModel(nullableBodySpecYaml, nullableBodyConfig);
+    const list = findMethod(build, 'list');
+
+    expect(list.bodyParameterName).toBeNull();
+    expect(list.parameters.map(({ wireName, isRequired }) => [wireName, isRequired])).toEqual([
+      ['owner', true],
+      ['filters', false],
+    ]);
+  });
+
+  it('still sends a nullable map whole, which is no model', async () => {
+    const build = await buildInlineSdkModel(nullableBodySpecYaml, nullableBodyConfig);
+    const tag = findMethod(build, 'tag');
+
+    expect(tag.bodyParameterName).toBe('body');
+    expect(tag.parameters.map(({ wireName }) => wireName)).toEqual(['body']);
+  });
+});

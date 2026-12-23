@@ -1,5 +1,4 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
-import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { buildConformanceFixtureModel } from '../../test/fixture-model.js';
@@ -110,6 +109,22 @@ function sliceFrom(lines: readonly string[], start: string, count: number): stri
   return lines.slice(index, index + count);
 }
 
+/** One of H's list methods whose body is a nullable model, and where H writes it (task 1324 follow-up). */
+interface INullableBodyCase {
+  /** The resource's names from the client. */
+  names: readonly string[];
+  /** The resource module below `resources/workspaces/`. */
+  resourceFile: string;
+  /** The first and last line of `def list(` through its last keyword argument. */
+  signatureLines: readonly [number, number];
+  /** The line of the body transform. */
+  transformLine: number;
+  /** The params module below `src/honcho_core/`. */
+  paramsPath: string;
+  /** The first and last line of the params class. */
+  classLines: readonly [number, number];
+}
+
 const peersPath = 'resources/workspaces/sessions/peers.py';
 const peersNames = ['workspaces', 'sessions', 'peers'];
 
@@ -154,12 +169,48 @@ describe('a body sent whole (task 1324)', () => {
     },
   );
 
-  it.each([[['workspaces', 'peers', 'sessions']], [['workspaces', 'sessions', 'messages']]])(
-    'honcho-python-core-9be4f056: still refuses the nullable model body of %j list, which H spreads into its fields (H resources/workspaces/workspaces.py:135-167@9be4f05)',
-    async (names) => {
+  it.each<INullableBodyCase>([
+    {
+      names: ['workspaces'],
+      resourceFile: 'workspaces.py',
+      signatureLines: [135, 140],
+      transformLine: 167,
+      paramsPath: 'types/workspace_list_params.py',
+      classLines: [11, 18],
+    },
+    {
+      names: ['workspaces', 'peers', 'sessions'],
+      resourceFile: 'peers/sessions.py',
+      signatureLines: [47, 54],
+      transformLine: 89,
+      paramsPath: 'types/workspaces/peers/session_list_params.py',
+      classLines: [11, 21],
+    },
+    {
+      names: ['workspaces', 'sessions', 'messages'],
+      resourceFile: 'sessions/messages.py',
+      signatureLines: [185, 193],
+      transformLine: 230,
+      paramsPath: 'types/workspaces/sessions/message_list_params.py',
+      classLines: [11, 24],
+    },
+  ])(
+    'honcho-python-core-9be4f056: spreads the nullable model body of $names list into its fields, signature, transform and params class (H resources/workspaces/$resourceFile@9be4f05)',
+    async ({ names, resourceFile, signatureLines, transformLine, paramsPath, classLines }) => {
       const location = requireResource(honcho, names, 'list');
+      const resourcePath = `resources/workspaces/${resourceFile}`;
+      const [firstSignature, lastSignature] = signatureLines;
+      const [firstClass, lastClass] = classLines;
+      const written = await writeResourceLines(honcho, location);
+      const params = await writeParamsLines(honcho, location);
 
-      await expect(writeParamsLines(honcho, location)).rejects.toThrow(UnwritableSdkModelException);
+      expect(sliceFrom(written, '    def list(', lastSignature - firstSignature + 1)).toEqual(
+        readPinnedLines(resourcePath, firstSignature, lastSignature),
+      );
+      expect(written).toContain(readPinnedLines(resourcePath, transformLine, transformLine)[0]);
+      expect(sliceFrom(params, 'class ', lastClass - firstClass + 1)).toEqual(
+        readPinnedLines(paramsPath, firstClass, lastClass),
+      );
     },
   );
 
