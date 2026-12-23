@@ -466,7 +466,6 @@ describe('the v2 services (M5b task 450)', () => {
     expect(shapes).toEqual([
       'method notes.create: header parameter x-feature beside a constant (no pin shows one)',
       'method notes.pin: header parameter x-feature alone on a put method (no pin shows one)',
-      'method notes.search: header parameter x-trace-id',
       'method notes.search: header parameter x-tags',
       'method notes.search: header parameter x-must',
       'method notes.search: header parameter x-feature, a second header (no pin shows two)',

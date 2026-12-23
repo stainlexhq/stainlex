@@ -12,6 +12,7 @@ import { orderGoFields } from '../constants/go-field-order.constant.js';
 import { findRawBody } from '../constants/go-raw-content.constant.js';
 import { goRootPackageScope, goTarget } from '../constants/go-target.constant.js';
 import {
+  findArrayBody,
   findWholeBodyModelName,
   listParamsFields,
   listRequestProperties,
@@ -35,7 +36,6 @@ import {
 } from '../constants/go-params-struct.constant.js';
 import { toGoStringLiteral } from '../constants/go-string-literal.constant.js';
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
-import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoDeclaredName } from '../interfaces/i-go-declared-name.js';
 import type { IGoParamStructParts } from '../interfaces/i-go-param-struct-parts.js';
 import type { IGoParamsField } from '../interfaces/i-go-params-field.js';
@@ -73,7 +73,9 @@ export class ParamStructService {
   constructor(private readonly parts: IGoParamStructParts) {}
 
   /**
-   * Builds a method's params struct.
+   * Builds a method's params struct. A body held whole, as a model (`findWholeBodyModelName`) or a
+   * list (`findArrayBody`, M18 task 1334, UNCONFIRMED on v2), is its one body field, named for the
+   * model or the body parameter and marshalled as the body.
    *
    * @param resource - the method's resource.
    * @param method - a written method.
@@ -94,17 +96,17 @@ export class ParamStructService {
       method.name,
       context.namingContext,
     );
-    const wholeBodyModelName = findWholeBodyModelName(method);
+    const wholeBodyName = findWholeBodyModelName(method) ?? findArrayBody(method)?.name ?? null;
     return {
       ...toMethodScope(method, typeName),
       typeName,
       docLines: [],
-      isBesideRawBody: findRawBody(method, GoSurface.v2) !== null,
+      isBesideRawBody: findRawBody(method) !== null,
       wholeBodyFieldName:
-        wholeBodyModelName === null
+        wholeBodyName === null
           ? null
-          : this.parts.responseTypeService.toFieldName(wholeBodyModelName, context),
-      fields: toParamsStructFields(fields, wholeBodyModelName),
+          : this.parts.responseTypeService.toFieldName(wholeBodyName, context),
+      fields: toParamsStructFields(fields, findWholeBodyModelName(method)),
     };
   }
 
@@ -234,7 +236,7 @@ export class ParamStructService {
         const enumName = this.parts.paramTypeService.toParamsFieldType(field, struct, context);
         return enumName === null
           ? []
-          : this.parts.responseStructService.listEnumNames(
+          : this.parts.responseDeclaredNameService.listEnumNames(
               enumName,
               field.type,
               context,

@@ -1,0 +1,188 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`header parameters on v1 (M18 task 1331, design 2 §8.3, U-10) > writes a header beside a body as L does, and a header alone on a DELETE, as snapshotted > pet.go v1 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package petstore
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"slices"
+
+	"example.invalid/petstore-go/internal/apijson"
+	"example.invalid/petstore-go/internal/param"
+	"example.invalid/petstore-go/internal/requestconfig"
+	"example.invalid/petstore-go/option"
+)
+
+// PetService contains methods and other services that help with interacting with
+// the petstore API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewPetService] method instead.
+type PetService struct {
+	Options []option.RequestOption
+}
+
+// NewPetService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewPetService(opts ...option.RequestOption) (r *PetService) {
+	r = &PetService{}
+	r.Options = opts
+	return
+}
+
+func (r *PetService) New(ctx context.Context, params PetNewParams, opts ...option.RequestOption) (res *Pet, err error) {
+	if params.IdempotencyKey.Present {
+		opts = append(opts, option.WithHeader("Idempotency-Key", fmt.Sprintf("%v", params.IdempotencyKey)))
+	}
+	opts = slices.Concat(r.Options, opts)
+	path := "pet"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, params, &res, opts...)
+	return res, err
+}
+
+func (r *PetService) Delete(ctx context.Context, petID int64, body PetDeleteParams, opts ...option.RequestOption) (err error) {
+	if body.APIKey.Present {
+		opts = append(opts, option.WithHeader("api_key", fmt.Sprintf("%v", body.APIKey)))
+	}
+	opts = slices.Concat(r.Options, opts)
+	opts = append([]option.RequestOption{option.WithHeader("Accept", "*/*")}, opts...)
+	path := fmt.Sprintf("pet/%v", petID)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodDelete, path, nil, nil, opts...)
+	return err
+}
+
+type Pet struct {
+	ID   int64   \`json:"id" api:"required"\`
+	JSON petJSON \`json:"-"\`
+}
+
+// petJSON contains the JSON metadata for the struct [Pet]
+type petJSON struct {
+	ID          apijson.Field
+	raw         string
+	ExtraFields map[string]apijson.Field
+}
+
+func (r *Pet) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r petJSON) RawJSON() string {
+	return r.raw
+}
+
+type PetNewParams struct {
+	Name           param.Field[string] \`json:"name"\`
+	IdempotencyKey param.Field[string] \`header:"Idempotency-Key"\`
+}
+
+func (r PetNewParams) MarshalJSON() (data []byte, err error) {
+	return apijson.MarshalRoot(r)
+}
+
+type PetDeleteParams struct {
+	APIKey param.Field[string] \`header:"api_key"\`
+}
+"
+`;
+
+exports[`header parameters on v2 (M18 task 1331, design 2 §8.3, U-10) > writes a header beside a body as L does, and a header alone on a DELETE, as snapshotted > pet.go v2 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package petstore
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"slices"
+
+	"example.invalid/petstore-go/internal/apijson"
+	"example.invalid/petstore-go/internal/requestconfig"
+	"example.invalid/petstore-go/option"
+	"example.invalid/petstore-go/packages/param"
+	"example.invalid/petstore-go/packages/respjson"
+)
+
+// PetService contains methods and other services that help with interacting with
+// the petstore API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewPetService] method instead.
+type PetService struct {
+	Options []option.RequestOption
+}
+
+// NewPetService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewPetService(opts ...option.RequestOption) (r PetService) {
+	r = PetService{}
+	r.Options = opts
+	return
+}
+
+func (r *PetService) New(ctx context.Context, params PetNewParams, opts ...option.RequestOption) (res *Pet, err error) {
+	if params.IdempotencyKey.Valid() {
+		opts = append(opts, option.WithHeader("Idempotency-Key", fmt.Sprintf("%v", params.IdempotencyKey.Value)))
+	}
+	opts = slices.Concat(r.Options, opts)
+	path := "pet"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, params, &res, opts...)
+	return res, err
+}
+
+func (r *PetService) Delete(ctx context.Context, petID int64, body PetDeleteParams, opts ...option.RequestOption) (err error) {
+	if body.APIKey.Valid() {
+		opts = append(opts, option.WithHeader("api_key", fmt.Sprintf("%v", body.APIKey.Value)))
+	}
+	opts = slices.Concat(r.Options, opts)
+	opts = append([]option.RequestOption{option.WithHeader("Accept", "*/*")}, opts...)
+	path := fmt.Sprintf("pet/%v", petID)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodDelete, path, nil, nil, opts...)
+	return err
+}
+
+type Pet struct {
+	ID int64 \`json:"id" api:"required"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		ID          respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+}
+
+// Returns the unmodified JSON received from the API
+func (r Pet) RawJSON() string { return r.JSON.raw }
+func (r *Pet) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type PetNewParams struct {
+	Name           param.Opt[string] \`json:"name,omitzero"\`
+	IdempotencyKey param.Opt[string] \`header:"Idempotency-Key,omitzero" json:"-"\`
+	paramObj
+}
+
+func (r PetNewParams) MarshalJSON() (data []byte, err error) {
+	type shadow PetNewParams
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *PetNewParams) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type PetDeleteParams struct {
+	APIKey param.Opt[string] \`header:"api_key,omitzero" json:"-"\`
+	paramObj
+}
+"
+`;

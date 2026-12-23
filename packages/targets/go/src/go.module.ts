@@ -171,11 +171,6 @@ function createSharedServices(modelNamingService: ModelNamingService): IGoShared
   const responseTypeService = new ResponseTypeService(goTypeService, goNamingService);
   const unionService = new UnionService(responseTypeService, goSourceService);
   const v1TypeService = new V1TypeService(goNamingService, goTypeService);
-  const paginationSchemeService = new PaginationSchemeService(
-    goNamingService,
-    goTypeService,
-    responseTypeService,
-  );
   const responseStructService = new ResponseStructService(
     responseTypeService,
     goTypeService,
@@ -191,6 +186,7 @@ function createSharedServices(modelNamingService: ModelNamingService): IGoShared
     paramTypeService,
     responseTypeService,
     responseStructService,
+    responseDeclaredNameService: responseStructService.responseDeclaredNameService,
     goNamingService,
     goTypeService,
     goSourceService,
@@ -198,6 +194,7 @@ function createSharedServices(modelNamingService: ModelNamingService): IGoShared
   return {
     unionService,
     responseStructService,
+    responseDeclaredNameService: responseStructService.responseDeclaredNameService,
     paramStructService,
     ...createFileWriterServices({
       goNamingService,
@@ -214,8 +211,6 @@ function createSharedServices(modelNamingService: ModelNamingService): IGoShared
     v1PaginationSchemeService: new V1PaginationSchemeService(goNamingService, v1TypeService),
     responseTypeService,
     paramTypeService,
-    paginationSchemeService,
-    paginationFileService: new PaginationFileService(paginationSchemeService, goSourceService),
     goStreamingMethodService: new GoStreamingMethodService(
       goNamingService,
       goTypeService,
@@ -225,11 +220,12 @@ function createSharedServices(modelNamingService: ModelNamingService): IGoShared
 }
 
 /**
- * Builds the shared services that write whole files: the constants file, the client file and the
- * runtime files.
+ * Builds the shared services that write whole files: the constants file, the client file, the
+ * runtime files and the pagination package, with the pagination scheme it is written from (moved
+ * here in M18 task 1342 to keep `createSharedServices` under the function cap).
  *
  * @param services - the shared namer, type mappers and source services the writers use.
- * @returns the three file writers.
+ * @returns the four file writers and the pagination scheme.
  */
 function createFileWriterServices(
   services: Pick<
@@ -242,11 +238,22 @@ function createFileWriterServices(
   >,
 ): Pick<
   IGoSharedServices,
-  'constantFileService' | 'goClientFileService' | 'goRuntimeFilesService'
+  | 'constantFileService'
+  | 'goClientFileService'
+  | 'goRuntimeFilesService'
+  | 'paginationSchemeService'
+  | 'paginationFileService'
 > {
   const { goNamingService, goTypeService, goSourceService, goSourceRenderer, responseTypeService } =
     services;
+  const paginationSchemeService = new PaginationSchemeService(
+    goNamingService,
+    goTypeService,
+    responseTypeService,
+  );
   return {
+    paginationSchemeService,
+    paginationFileService: new PaginationFileService(paginationSchemeService, goSourceService),
     constantFileService: new ConstantFileService(
       goSourceService,
       goTypeService,
@@ -309,18 +316,9 @@ function createResourceFileServices(
     paramStructService,
     unionService,
     responseStructService,
-    paginationSchemeService,
-    goStreamingMethodService,
     v1PaginationSchemeService,
   } = shared;
-  const goServiceRenderer = new GoServiceRenderer({
-    goNamingService,
-    responseTypeService,
-    v1TypeService,
-    goSourceService,
-    paginationSchemeService,
-    goStreamingMethodService,
-  });
+  const goServiceRenderer = new GoServiceRenderer(shared);
   const v1UnionService = new V1UnionService(goSourceService);
   const v1StructService = new V1StructService(
     v1TypeService,

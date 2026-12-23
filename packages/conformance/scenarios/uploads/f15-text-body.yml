@@ -26,4 +26,4 @@ targetExceptions:
     kind: notWritten
     buildVariant: v1
     owner: 'phase 3, re-check on new evidence'
-    reason: 'notWritten on go v1: its own method files.put_note is refused (a text/plain body: NOT PINNED, no K, L or O file names text/plain) (task 464 v1 survey of K, L and O; openai-go is not Stainless-generated, D103); re-check on new evidence'
+    reason: 'notWritten on go v1: the fixture is refused for files.upload (a multipart body, which v1 does not write) and for files.download and files.summary (a raw response: NOT PINNED on v1, no K, L or O method returns one) (task 464 v1 survey of K, L and O; openai-go is not Stainless-generated, D103); its own method files.put_note is written since M18 task 1335 (a text/plain body as an io.Reader, UNCONFIRMED: no pin takes one); re-check on new evidence'

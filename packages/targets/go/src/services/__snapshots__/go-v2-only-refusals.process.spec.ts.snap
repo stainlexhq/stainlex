@@ -1,0 +1,341 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the Petstore v3 shapes v2 refused, on v1 (M18 task 1338, design 2 §8.10, U-11) > writes int32 as int64, a date-time body field and a query list, as snapshotted > order.go v1 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package petstore
+
+import (
+	"context"
+	"net/http"
+	"slices"
+	"time"
+
+	"example.invalid/petstore-go/internal/apijson"
+	"example.invalid/petstore-go/internal/param"
+	"example.invalid/petstore-go/internal/requestconfig"
+	"example.invalid/petstore-go/option"
+)
+
+// OrderService contains methods and other services that help with interacting with
+// the petstore API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewOrderService] method instead.
+type OrderService struct {
+	Options []option.RequestOption
+}
+
+// NewOrderService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewOrderService(opts ...option.RequestOption) (r *OrderService) {
+	r = &OrderService{}
+	r.Options = opts
+	return
+}
+
+func (r *OrderService) New(ctx context.Context, body OrderNewParams, opts ...option.RequestOption) (res *Order, err error) {
+	opts = slices.Concat(r.Options, opts)
+	path := "store/order"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, &res, opts...)
+	return res, err
+}
+
+type Order struct {
+	ID       int64     \`json:"id"\`
+	Quantity int64     \`json:"quantity"\`
+	ShipDate time.Time \`json:"shipDate" format:"date-time"\`
+	JSON     orderJSON \`json:"-"\`
+}
+
+// orderJSON contains the JSON metadata for the struct [Order]
+type orderJSON struct {
+	ID          apijson.Field
+	Quantity    apijson.Field
+	ShipDate    apijson.Field
+	raw         string
+	ExtraFields map[string]apijson.Field
+}
+
+func (r *Order) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r orderJSON) RawJSON() string {
+	return r.raw
+}
+
+type OrderNewParams struct {
+	ID       param.Field[int64]     \`json:"id"\`
+	Quantity param.Field[int64]     \`json:"quantity"\`
+	ShipDate param.Field[time.Time] \`json:"shipDate" format:"date-time"\`
+}
+
+func (r OrderNewParams) MarshalJSON() (data []byte, err error) {
+	return apijson.MarshalRoot(r)
+}
+"
+`;
+
+exports[`the Petstore v3 shapes v2 refused, on v1 (M18 task 1338, design 2 §8.10, U-11) > writes int32 as int64, a date-time body field and a query list, as snapshotted > pet.go v1 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package petstore
+
+import (
+	"context"
+	"net/http"
+	"net/url"
+	"slices"
+
+	"example.invalid/petstore-go/internal/apijson"
+	"example.invalid/petstore-go/internal/apiquery"
+	"example.invalid/petstore-go/internal/param"
+	"example.invalid/petstore-go/internal/requestconfig"
+	"example.invalid/petstore-go/option"
+)
+
+// PetService contains methods and other services that help with interacting with
+// the petstore API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewPetService] method instead.
+type PetService struct {
+	Options []option.RequestOption
+}
+
+// NewPetService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewPetService(opts ...option.RequestOption) (r *PetService) {
+	r = &PetService{}
+	r.Options = opts
+	return
+}
+
+func (r *PetService) FindByTags(ctx context.Context, query PetFindByTagsParams, opts ...option.RequestOption) (res *[]Pet, err error) {
+	opts = slices.Concat(r.Options, opts)
+	path := "pet/findByTags"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, query, &res, opts...)
+	return res, err
+}
+
+type Pet struct {
+	Name string  \`json:"name" api:"required"\`
+	ID   int64   \`json:"id"\`
+	JSON petJSON \`json:"-"\`
+}
+
+// petJSON contains the JSON metadata for the struct [Pet]
+type petJSON struct {
+	Name        apijson.Field
+	ID          apijson.Field
+	raw         string
+	ExtraFields map[string]apijson.Field
+}
+
+func (r *Pet) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r petJSON) RawJSON() string {
+	return r.raw
+}
+
+type PetFindByTagsParams struct {
+	Tags param.Field[[]string] \`query:"tags"\`
+}
+
+// URLQuery serializes [PetFindByTagsParams]'s query parameters as \`url.Values\`.
+func (r PetFindByTagsParams) URLQuery() (v url.Values) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatComma,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
+}
+"
+`;
+
+exports[`the Petstore v3 shapes v2 refused, on v2 (M18 task 1338, design 2 §8.10, U-11) > writes int32 as int64, a date-time body field and a query list, as snapshotted > order.go v2 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package petstore
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"slices"
+	"time"
+
+	"example.invalid/petstore-go/internal/apijson"
+	shimjson "example.invalid/petstore-go/internal/encoding/json"
+	"example.invalid/petstore-go/internal/requestconfig"
+	"example.invalid/petstore-go/option"
+	"example.invalid/petstore-go/packages/param"
+	"example.invalid/petstore-go/packages/respjson"
+)
+
+// OrderService contains methods and other services that help with interacting with
+// the petstore API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewOrderService] method instead.
+type OrderService struct {
+	Options []option.RequestOption
+}
+
+// NewOrderService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewOrderService(opts ...option.RequestOption) (r OrderService) {
+	r = OrderService{}
+	r.Options = opts
+	return
+}
+
+func (r *OrderService) New(ctx context.Context, body OrderNewParams, opts ...option.RequestOption) (res *Order, err error) {
+	opts = slices.Concat(r.Options, opts)
+	path := "store/order"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, &res, opts...)
+	return res, err
+}
+
+type Order struct {
+	ID       int64     \`json:"id"\`
+	Quantity int64     \`json:"quantity"\`
+	ShipDate time.Time \`json:"shipDate" format:"date-time"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		ID          respjson.Field
+		Quantity    respjson.Field
+		ShipDate    respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+}
+
+// Returns the unmodified JSON received from the API
+func (r Order) RawJSON() string { return r.JSON.raw }
+func (r *Order) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// ToParam converts this Order to a OrderParam.
+//
+// Warning: the fields of the param type will not be present. ToParam should only
+// be used at the last possible moment before sending a request. Test for this with
+// OrderParam.Overrides()
+func (r Order) ToParam() OrderParam {
+	return param.Override[OrderParam](json.RawMessage(r.RawJSON()))
+}
+
+type OrderParam struct {
+	ID       param.Opt[int64]     \`json:"id,omitzero"\`
+	Quantity param.Opt[int64]     \`json:"quantity,omitzero"\`
+	ShipDate param.Opt[time.Time] \`json:"shipDate,omitzero" format:"date-time"\`
+	paramObj
+}
+
+func (r OrderParam) MarshalJSON() (data []byte, err error) {
+	type shadow OrderParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *OrderParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type OrderNewParams struct {
+	Order OrderParam
+	paramObj
+}
+
+func (r OrderNewParams) MarshalJSON() (data []byte, err error) {
+	return shimjson.Marshal(r.Order)
+}
+func (r *OrderNewParams) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+"
+`;
+
+exports[`the Petstore v3 shapes v2 refused, on v2 (M18 task 1338, design 2 §8.10, U-11) > writes int32 as int64, a date-time body field and a query list, as snapshotted > pet.go v2 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package petstore
+
+import (
+	"context"
+	"net/http"
+	"net/url"
+	"slices"
+
+	"example.invalid/petstore-go/internal/apijson"
+	"example.invalid/petstore-go/internal/apiquery"
+	"example.invalid/petstore-go/internal/requestconfig"
+	"example.invalid/petstore-go/option"
+	"example.invalid/petstore-go/packages/respjson"
+)
+
+// PetService contains methods and other services that help with interacting with
+// the petstore API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewPetService] method instead.
+type PetService struct {
+	Options []option.RequestOption
+}
+
+// NewPetService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewPetService(opts ...option.RequestOption) (r PetService) {
+	r = PetService{}
+	r.Options = opts
+	return
+}
+
+func (r *PetService) FindByTags(ctx context.Context, query PetFindByTagsParams, opts ...option.RequestOption) (res *[]Pet, err error) {
+	opts = slices.Concat(r.Options, opts)
+	path := "pet/findByTags"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, query, &res, opts...)
+	return res, err
+}
+
+type Pet struct {
+	Name string \`json:"name" api:"required"\`
+	ID   int64  \`json:"id"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Name        respjson.Field
+		ID          respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+}
+
+// Returns the unmodified JSON received from the API
+func (r Pet) RawJSON() string { return r.JSON.raw }
+func (r *Pet) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type PetFindByTagsParams struct {
+	Tags []string \`query:"tags,omitzero" json:"-"\`
+	paramObj
+}
+
+// URLQuery serializes [PetFindByTagsParams]'s query parameters as \`url.Values\`.
+func (r PetFindByTagsParams) URLQuery() (v url.Values, err error) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatComma,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
+}
+"
+`;

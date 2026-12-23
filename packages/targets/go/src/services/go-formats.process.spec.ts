@@ -391,7 +391,7 @@ describe('formats and maps on both Go surfaces (M7 task 636, GH1, GA1, GO2)', ()
     },
   );
 
-  it('GH1: refuses a date-time params field and an optional byte one on v2 (no pin shows either)', async () => {
+  it('GH1: refuses an optional byte params field on v2 (no pin shows one), and writes a date-time one since M18 task 1338', async () => {
     const refusedSpec = formatsSpec.replace(
       '                data: { type: string, format: byte }\n',
       '                data: { type: string, format: byte }\n                starts_at: { type: string, format: date-time }\n                note: { type: string, format: byte }\n',
@@ -402,12 +402,10 @@ describe('formats and maps on both Go surfaces (M7 task 636, GH1, GA1, GO2)', ()
     );
 
     expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
-      'method disks.create: body parameter starts_at',
       'method disks.create: body parameter note',
       'method disks.list: query parameter lon',
       'method disks.list: query parameter day',
       'method disks.list: query parameter since',
-      'model Disk: property headway',
       'model Disk: property day',
     ]);
   });

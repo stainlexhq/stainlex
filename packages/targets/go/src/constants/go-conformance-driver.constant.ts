@@ -1,3 +1,4 @@
+import { type ISdkModel, type TypeReference, TypeReferenceKind } from '@stainlex/sdk-model';
 import type { IConformanceBuildVariant } from '@stainlex/writer-kit';
 
 /**
@@ -40,3 +41,66 @@ export const goEnvironmentFilePath = 'tools/seeds/go-environment.json';
  * the composition root passes in.
  */
 export const defaultGoToolchain = 'local';
+
+/**
+ * Whether a v1 field's value type decodes from JSON: a primitive, an enum, or a list of those. A
+ * model, a union or a map does not, as its params form holds `param.Field`s (moved out of
+ * `GoDriverCallService` in M18 task 1334, unchanged).
+ *
+ * @param type - the field's type.
+ * @param model - the SDK model, which declares the models the type names.
+ * @returns whether it decodes.
+ */
+export const isV1DecodableType = (type: TypeReference, model: ISdkModel): boolean => {
+  if (type.kind === TypeReferenceKind.array) {
+    return isV1DecodableType(type.items, model);
+  }
+  if (type.kind === TypeReferenceKind.model) {
+    const definition = model.models.find(({ name }) => name === type.name);
+    return definition?.nonObjectType?.kind === TypeReferenceKind.enum;
+  }
+  return type.kind === TypeReferenceKind.primitive || type.kind === TypeReferenceKind.enum;
+};
+
+/**
+ * The statement that sets a v1 params field from its argument: through the SDK's `F`, or `Null`
+ * for a JSON null, when its value type decodes from JSON (`isV1DecodableType`); else through `Raw`,
+ * which sends the argument's JSON as it is.
+ *
+ * @param head - the setter's leading arguments: the arguments, the name, whether it is required
+ *   and the field's address.
+ * @param isDecodable - whether the field's value type decodes from JSON.
+ * @returns the statement, before `; err != nil`.
+ */
+export const toV1FieldSetter = (head: string, isDecodable: boolean): string =>
+  isDecodable
+    ? `err := setField(${head}, sdk.F, sdk.Null)`
+    : `err := setRawField(${head}, sdk.Raw)`;
+
+/**
+ * The statement that sets the v1 field holding a list of objects sent whole
+ * (`IGoV1ParamsStruct.arrayBody`, M18 task 1334): the field is a bare list of the model's params
+ * form, which cannot be decoded from JSON, so `setElements` builds each element from its own
+ * arguments, one property setter at a time (`toV1FieldSetter`).
+ *
+ * @param head - the setter's leading arguments, as `toV1FieldSetter` takes them.
+ * @param elementType - the element's Go type, for example `sdk.UserParam`.
+ * @param propertySetters - each property's setter, reading `item` into `element`.
+ * @returns the statement, before `; err != nil`, over several lines.
+ */
+export const toV1ElementsSetter = (
+  head: string,
+  elementType: string,
+  propertySetters: readonly string[],
+): string =>
+  [
+    `err := setElements(${head}, func(item map[string]json.RawMessage) (${elementType}, error) {`,
+    `\t\t\telement := ${elementType}{}`,
+    ...propertySetters.flatMap((setter) => [
+      `\t\t\tif ${setter}; err != nil {`,
+      '\t\t\t\treturn element, err',
+      '\t\t\t}',
+    ]),
+    '\t\t\treturn element, nil',
+    '\t\t})',
+  ].join('\n');

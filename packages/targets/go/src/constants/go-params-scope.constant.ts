@@ -6,12 +6,14 @@ import {
   ModelWireUse,
   ParameterLocation,
   RequestEncoding,
+  type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import type { IGoParamsScope } from '../interfaces/i-go-params-scope.js';
 import {
+  isBodyFieldParameter,
   listEncodedFields,
   listHeaderFields,
   listV2BodyFields,
@@ -151,7 +153,19 @@ export const isFieldOfScope = (
   const isWrittenEncoding =
     method.requestEncoding === RequestEncoding.json ||
     method.requestEncoding === RequestEncoding.multipart;
-  return (
-    parameter.location === ParameterLocation.body && !parameter.isPositional && isWrittenEncoding
-  );
+  return isBodyFieldParameter(method, parameter) && isWrittenEncoding;
 };
+
+/**
+ * Whether v2 writes a list field in a params struct's encoding: in a JSON body, or in the query
+ * string when its items are no declared model, as v1's `[]string` query field
+ * (L:externalbankaccount.go:1623@008aeaf) in v2's form, UNCONFIRMED: no v2 pin shows a query list
+ * (M18 task 1338, design 2 §8.10).
+ *
+ * @param items - the list's item type.
+ * @param encoding - the params struct's encoding.
+ * @returns whether the list is written, when `toListType` writes its items.
+ */
+export const isWrittenListEncoding = (items: TypeReference, encoding: GoParamsEncoding): boolean =>
+  encoding === GoParamsEncoding.json ||
+  (encoding === GoParamsEncoding.query && items.kind !== TypeReferenceKind.model);

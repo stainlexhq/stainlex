@@ -36,6 +36,7 @@ import {
 import { goMethodRefusalRows as methodRows } from '../constants/go-method-refusal-rows.constant.js';
 import { listWebhookRefusals } from '../constants/go-webhook-refusal.constant.js';
 import {
+  isBodyFieldParameter,
   listProblemParameterTypes,
   listWrittenMethods,
   listWrittenResources,
@@ -277,7 +278,7 @@ export class GoUnwritableShapeFinder {
         : [{ row: methodRows.httpVerb, reason: `the ${method.httpMethod} verb` }]),
       ...this.parts.paginationSchemeService.listUnwrittenMethodParts(method, typeContext),
       ...listUnwrittenContentParts(method, surface, hasResultType),
-      ...this.listUnwrittenParameters(resource, withoutRawBody(method, surface), typeContext),
+      ...this.listUnwrittenParameters(resource, withoutRawBody(method), typeContext),
     ];
     return refusals.map(({ row, reason = row.reason, userDetail }) =>
       toRowShape(
@@ -309,7 +310,8 @@ export class GoUnwritableShapeFinder {
 
   /**
    * The parameters a method's surface does not write: on v2 `ParamTypeService`'s rule (task 449),
-   * on v1 a positional string path argument or a JSON body field of a type v1 writes.
+   * on v1 a positional path argument (`GoTypeService.toPathArgumentType`) or a JSON body field of
+   * a type v1 writes.
    */
   private listUnwrittenParameters(
     resource: IGoWrittenResource,
@@ -334,37 +336,37 @@ export class GoUnwritableShapeFinder {
       .filter(
         (parameter) => !this.isWrittenV1Parameter(method, parameter, paramsTypeName, typeContext),
       )
-      .map(({ wireName, location }) => ({
-        row: methodRows.parameter,
-        reason: `${location} parameter ${wireName}`,
-        userDetail: wireName,
-      }));
+      .map((parameter) =>
+        this.parts.paramTypeService.paramHeaderService.toV1ParameterRefusal(parameter),
+      );
   }
 
-  /** Whether v1 writes a parameter: a positional string path argument, or a JSON body field. */
+  /**
+   * Whether v1 writes a parameter: a positional path argument, a query, header or JSON body field,
+   * the list a body sends whole among them (`findArrayBody`, M18 task 1334).
+   */
   private isWrittenV1Parameter(
     method: IMethodModel,
     parameter: IParameterModel,
     paramsTypeName: string,
     typeContext: IGoTypeContext,
   ): boolean {
-    if (parameter.isClientManaged) {
-      return false;
-    }
     if (parameter.location === ParameterLocation.path) {
       return (
         parameter.isPositional &&
-        this.parts.goTypeService.toParamsFieldType(parameter.type, true) === 'string'
+        this.parts.goTypeService.toPathArgumentType(parameter.type, GoSurface.v1) !== null
       );
     }
     if (parameter.location === ParameterLocation.query) {
       const { v1TypeService } = this.parts;
       return v1TypeService.isWrittenQueryField(method, parameter, paramsTypeName, typeContext);
     }
+    if (parameter.location === ParameterLocation.header) {
+      return this.parts.paramTypeService.paramHeaderService.isWrittenV1Header(method, parameter);
+    }
     return (
-      parameter.location === ParameterLocation.body &&
+      isBodyFieldParameter(method, parameter) &&
       method.requestEncoding === RequestEncoding.json &&
-      !parameter.isPositional &&
       this.parts.v1TypeService.toParamsFieldType(
         parameter.type,
         paramsTypeName,

@@ -14,7 +14,7 @@ import {
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
-import { goFormats } from '../constants/go-formats.constant.js';
+import { goFormats, isWrittenV2TaggedParam } from '../constants/go-formats.constant.js';
 import { goTarget, sharedPackageName } from '../constants/go-target.constant.js';
 import { isSharedModel } from '../constants/go-written-scope.constant.js';
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
@@ -438,6 +438,44 @@ export class GoTypeService {
   }
 
   /**
+   * Writes the type of a positional path argument: a plain `string`, or an integer or a number as
+   * the surface writes its field (`toFormattedType`), `int64` or `float64`. An integer is pinned on
+   * both surfaces as `petID int64` (WG pet.go:50@21c4647e, v1; GG fastedge/app.go:109@b5bb6af9,
+   * v2; CG zero_trust/dlpdatasetupload.go:67@08b721e2, v1, beside string arguments); a number
+   * (`float64`) is written by the same rule, UNCONFIRMED: no pin has one.
+   *
+   * @param type - the path parameter's type.
+   * @param surface - the Go surface written.
+   * @returns the Go type, or `null` for anything else: a nullable type, a formatted string, a
+   *   boolean, an enum or a model.
+   */
+  toPathArgumentType(type: TypeReference, surface: GoSurface): string | null {
+    if (type.kind !== TypeReferenceKind.primitive || type.isNullable) {
+      return null;
+    }
+    const isFormattedString = type.primitive === PrimitiveKind.string && type.format !== null;
+    const goType = isFormattedString ? null : this.toFormattedType(type, surface);
+    return goType !== null && ['string', 'int64', 'float64'].includes(goType) ? goType : null;
+  }
+
+  /**
+   * Writes the type of a positional path argument the shape finder let through.
+   *
+   * @param type - the path parameter's type.
+   * @param surface - the Go surface written.
+   * @param subject - what holds it, for the exception.
+   * @returns the Go type, as `toPathArgumentType` writes it.
+   * @throws UnwritableSdkModelException when the surface cannot write it (a missed shape).
+   */
+  requirePathArgumentType(type: TypeReference, surface: GoSurface, subject: string): string {
+    const goType = this.toPathArgumentType(type, surface);
+    if (goType === null) {
+      throw new UnwritableSdkModelException(goTarget, subject, 'its type');
+    }
+    return goType;
+  }
+
+  /**
    * Writes a map, an object with only `additionalProperties`, as `map[string]T` wherever it is used,
    * with no declaration of its own: H's `Tags` schema is `Tags map[string]string` in a response, a
    * JSON body and the query string (H:build.go:138, device.go:195, build.go:299@8dd4897) and no
@@ -499,8 +537,10 @@ export class GoTypeService {
   /**
    * Writes a v2 params field's primitive: an untagged format in any form (H:resource.go:199,
    * build.go:253@8dd4897), and a tagged one only as a required, non-nullable string in a JSON body
-   * (`Data string \`json:"data" api:"required" format:"byte"\``, A:message.go:109@80df704). No v2 pin
-   * shows a `time.Time` params field, or an optional or query field with a format tag.
+   * (`Data string \`json:"data" api:"required" format:"byte"\``, A:message.go:109@80df704). A
+   * `time.Time` in a JSON body, required or not, is v1's `date-time` field
+   * (L:authrulev2backtest.go:206@008aeaf) in v2's form, UNCONFIRMED: no v2 pin shows a `time.Time`
+   * params field (M18 task 1338). No v2 pin shows a query field with a format tag.
    *
    * @param type - the field's type.
    * @param isRequired - whether the field is required.
@@ -513,9 +553,8 @@ export class GoTypeService {
     encoding: GoParamsEncoding,
   ): string | null {
     const goType = this.toFormattedType(type, GoSurface.v2);
-    const isPinnedTag =
-      goType === 'string' && isRequired && !type.isNullable && encoding === GoParamsEncoding.json;
-    return this.toFormatTag(type) === '' || isPinnedTag ? goType : null;
+    const isTagWritten = isWrittenV2TaggedParam(goType, isRequired && !type.isNullable, encoding);
+    return this.toFormatTag(type) === '' || isTagWritten ? goType : null;
   }
 
   /**
