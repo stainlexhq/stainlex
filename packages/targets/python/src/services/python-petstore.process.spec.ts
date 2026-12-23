@@ -13,16 +13,15 @@ import {
   repositoryRoot,
   writeFiles,
 } from '../../test/python-process.js';
-import {
-  buildPetstoreModel,
-  withoutPetstoreMethods,
-} from '../test-support/python-petstore.spec-support.js';
+import { buildPetstoreModel } from '../test-support/python-petstore.spec-support.js';
 import { createTestPythonModule } from './python-fixture.spec-support.js';
 
 /**
  * What the check runs against the real build: the calls go through a mock transport and what the
  * SDK sent is asserted. An integer path parameter of `0` is a value, not an empty one, and a field
- * renamed on the wire is sent under its wire key (`shipDate`) with an ISO 8601 string.
+ * renamed on the wire is sent under its wire key (`shipDate`) with an ISO 8601 string. A path
+ * parameter and a body field of one name are `path_username` and `body_username`, sent as the path
+ * `/user/<value>` and the body key `username`.
  */
 const checkScript = [
   'import json',
@@ -43,6 +42,16 @@ const checkScript = [
   'client.store.place_order(ship_date="2024-05-01T12:00:00Z")',
   'bodies = [json.loads(request.content) for request in sent[2:]]',
   'assert bodies == [{"shipDate": "2024-05-01T12:00:00+00:00"}, {"shipDate": "2024-05-01T12:00:00Z"}], bodies',
+  'client.users.update("old name", body_username="new name", email="a@b.c")',
+  'update = sent[4]',
+  'assert update.method == "PUT" and update.url.raw_path == b"/v2/user/old%20name", update.url',
+  'assert json.loads(update.content) == {"username": "new name", "email": "a@b.c"}, update.content',
+  'try:',
+  '    client.users.update("", body_username="x")',
+  'except ValueError as error:',
+  '    assert "path_username" in str(error), error',
+  'else:',
+  '    raise AssertionError("an empty path_username must raise")',
   'try:',
   '    client.users.retrieve("")',
   'except ValueError as error:',
@@ -60,7 +69,7 @@ describe('the Petstore SDK, written with Python and run offline (M18 Python lane
 
   beforeAll(async () => {
     requirePythonWheelhouse(repositoryRoot);
-    const model = withoutPetstoreMethods(await buildPetstoreModel(), ['users.update']);
+    const model = await buildPetstoreModel();
     root = mkdtempSync(join(tmpdir(), 'stainlex-python-petstore-'));
     files = await pythonWriter.write(model, { generatorVersion: '0.0.0-spec' });
     writeFiles(join(root, 'sdk'), files);
@@ -79,7 +88,7 @@ describe('the Petstore SDK, written with Python and run offline (M18 Python lane
     expect(generated('tests/api_resources/test_users.py')).toContain('test_path_params_retrieve');
   });
 
-  it('sends /pet/0 for an integer path parameter of 0, shipDate as an ISO 8601 string, and still guards an empty string path parameter, under Pydantic v2', async () => {
+  it('sends /pet/0 for an integer path parameter of 0, shipDate as an ISO 8601 string, a path and a body field of one name apart, and still guards an empty string path parameter, under Pydantic v2', async () => {
     const { stdout } = await execFileText(python, ['-I', '-c', checkScript], {
       cwd: join(root, 'sdk'),
     });

@@ -102,7 +102,8 @@ export class ParamsFileService {
       nestedClassModule: null,
     };
     const typeName = this.requireParamsTypeName(method, scope);
-    const fields = method.parameters
+    const fields = this.parts.pythonLayoutService
+      .listWrittenParameters(method)
       .filter((parameter) => this.isParamsField(parameter, scope))
       .map(({ name, wireName, type, isRequired, location, description }) => ({
         name,

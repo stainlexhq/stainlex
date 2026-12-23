@@ -33,24 +33,6 @@ export async function buildPetstoreModel(): Promise<ISdkModel> {
 }
 
 /**
- * Leaves methods out of the model: a shape lane's process spec runs the Petstore with the methods
- * a later lane lifts left out.
- *
- * @param model - the SDK model.
- * @param omitted - the methods to leave out, each `<resource>.<method>`.
- * @returns the model without them.
- */
-export function withoutPetstoreMethods(model: ISdkModel, omitted: readonly string[]): ISdkModel {
-  return {
-    ...model,
-    resources: model.resources.map((resource) => ({
-      ...resource,
-      methods: resource.methods.filter(({ name }) => !omitted.includes(`${resource.name}.${name}`)),
-    })),
-  };
-}
-
-/**
  * Finds a written resource by its client path, its methods reduced to one.
  *
  * @param model - the SDK model.

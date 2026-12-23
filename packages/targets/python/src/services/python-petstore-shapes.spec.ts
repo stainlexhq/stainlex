@@ -38,6 +38,22 @@ describe('the Petstore shapes the Python writer lifted (M18 Python lane)', () =>
     expect(written).toContain('        ship_date: Union[str, datetime] | Omit = omit,');
   });
 
+  it('writes users.update with path_username and body_username, the body field aliased back to username (KP src/keycardai_api/resources/zones/secrets.py:50,57,88-89,92,100, types/zones/secret_create_params.py:30@522d6766)', async () => {
+    const location = requirePetstoreResource(petstore, 'users', 'update');
+    const params = await writePetstoreParams(petstore, location);
+    const written = await writePetstoreResource(petstore, location);
+
+    expect(params).toContain('    body_username: Annotated[str, PropertyInfo(alias="username")]\n');
+    expect(written).toContain(
+      '        path_username: str,\n        *,\n        body_username: str | Omit = omit,',
+    );
+    expect(written).toContain('        if not path_username:');
+    expect(written).toContain(
+      'path_template("/user/{path_username}", path_username=path_username)',
+    );
+    expect(written).toContain('"body_username": body_username,');
+  });
+
   it('guards the string path parameter of users.retrieve against an empty value as before', async () => {
     const written = await writePetstoreResource(
       petstore,
