@@ -52,3 +52,53 @@ export const toApplyQueryLines = (paramName: string, value: string, indent: stri
     '\treturn nil, err',
     '}',
   ].map((line) => `${indent}${line}`);
+
+/**
+ * An auto-pager's `Next` body, the same on both surfaces: it stops on a missing or empty page and
+ * fetches the next page past the last item (A:pagination.go:110-127@80df704; L:94-111@008aeaf).
+ * Under `continue_on_empty_items` it loops over empty pages until one holds items or none is left
+ * (MG:91-115@92cc7230, v2; TG:82-102@d2cad611, v1; the key UNCONFIRMED, PG-3).
+ *
+ * @param items - the Go path of the items from the page, for example `Data`.
+ * @param continuesOnEmptyItems - whether the page keeps paging past an empty page.
+ * @returns the lines, tab-indented, between `Next`'s braces.
+ */
+export const toAutoPagerNextLines = (items: string, continuesOnEmptyItems: boolean): string[] => {
+  const fetchLines = (condition: string): string[] => [
+    '\t\tr.idx = 0',
+    '\t\tr.page, r.err = r.page.GetNextPage()',
+    `\t\tif ${condition} {`,
+    '\t\t\treturn false',
+    '\t\t}',
+  ];
+  const openingLines = continuesOnEmptyItems
+    ? [
+        '\tif r.page == nil {',
+        '\t\treturn false',
+        '\t}',
+        `\tif r.idx >= len(r.page.${items}) {`,
+        ...fetchLines('r.err != nil || r.page == nil'),
+        '\t}',
+        '\t// if the API returned empty data then keep iterating',
+        '\t// until we either get more data or there are no more pages',
+        '\t// to fetch',
+        `\tfor len(r.page.${items}) == 0 {`,
+        ...fetchLines('r.err != nil || r.page == nil'),
+        '\t}',
+      ]
+    : [
+        `\tif r.page == nil || len(r.page.${items}) == 0 {`,
+        '\t\treturn false',
+        '\t}',
+        `\tif r.idx >= len(r.page.${items}) {`,
+        ...fetchLines(`r.err != nil || r.page == nil || len(r.page.${items}) == 0`),
+        '\t}',
+      ];
+  return [
+    ...openingLines,
+    `\tr.cur = r.page.${items}[r.idx]`,
+    '\tr.run += 1',
+    '\tr.idx += 1',
+    '\treturn true',
+  ];
+};

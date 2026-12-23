@@ -2,6 +2,7 @@ import {
   type IPaginationPropertyModel,
   type IPaginationSchemeModel,
   PaginationKind,
+  ParameterLocation,
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
@@ -69,6 +70,27 @@ export const listCursorFieldProblems = (scheme: IPaginationSchemeModel): string[
   findPagePurpose(scheme.responseProperties, 'has_next_page') === undefined
     ? ['no has_next_page field']
     : [];
+
+/**
+ * Lists what a scheme's location and `continue_on_empty_items` ask that Go does not write, the same
+ * on both surfaces. A `cursor` page may page past empty pages (MG:91-115@92cc7230, v2;
+ * TG:82-102@d2cad611, v1; the key UNCONFIRMED, PG-3); no pin shows it on another kind. A body
+ * location is refused pending a ruling: SL's `option.WithJSONSet` on the cloned request
+ * (SL:pagination.go:739-744@ae48daa2) is not sent by the pinned runtime, whose `Clone` drops the
+ * body and whose `Execute` keeps the request's built one (H:internal/requestconfig/requestconfig.go:394,
+ * 575-599@0.21.0).
+ *
+ * @param scheme - a scheme.
+ * @returns the problems; empty when both are written.
+ */
+export const listLocationProblems = (scheme: IPaginationSchemeModel): string[] => [
+  ...(scheme.paramLocation === ParameterLocation.query
+    ? []
+    : ['next-page parameters sent in the body']),
+  ...(scheme.continuesOnEmptyItems && scheme.kind !== PaginationKind.cursor
+    ? ['continue_on_empty_items']
+    : []),
+];
 
 /**
  * Lists a v2 cursor page's fields whose purpose or type no pin shows: items an array, cursors
@@ -161,7 +183,26 @@ export const toCursorNavigation = (
 };
 
 /**
- * A cursor page's `GetNextPage` lines before its request. v2 stops on an empty page first
+ * Whether a cursor page's `GetNextPage` opens with the empty-page stop: never under
+ * `continue_on_empty_items` (MG:45-49@92cc7230, PG-3); always on v2 (A:48-50@80df704); on v1 when
+ * it checks `has_next_page` (L:42-46@008aeaf) or holds a previous cursor field (SL:1154-1156@ae48daa2).
+ *
+ * @param page - the page.
+ * @param navigation - its cursors.
+ * @param surface - the surface written.
+ * @returns whether the page stops on an empty page.
+ */
+const isEmptyPageStopped = (
+  page: IGoPageScheme,
+  navigation: IGoCursorNavigation,
+  surface: GoSurface,
+): boolean =>
+  !page.continuesOnEmptyItems &&
+  (surface === GoSurface.v2 || page.hasNextFieldName !== null || navigation.hasPreviousField);
+
+/**
+ * A cursor page's `GetNextPage` lines before its request. Under `continue_on_empty_items` no page
+ * stops on an empty page (MG:45-49@92cc7230; TG:38-42@d2cad611, PG-3); otherwise v2 stops on one first
  * (A:48-50@80df704; GG:48-50@b5bb6af9); v1 does too when it checks `has_next_page`
  * (L:pagination.go:42-46@008aeaf) or holds a previous cursor field (SL:pagination.go:1154-1156@ae48daa2),
  * and K's page with neither does not (K:61-66@4b86a0d). Then
@@ -182,12 +223,16 @@ export const toCursorNextPageLines = (
   surface: GoSurface,
 ): string[] => {
   const { hasNextFieldName } = page;
-  const isEmptyPageStopped =
-    surface === GoSurface.v2 || hasNextFieldName !== null || navigation.hasPreviousField;
   const openingLines = [
-    ...(isEmptyPageStopped ? toEmptyPageStopLines(page.itemsFieldName) : []),
+    ...(isEmptyPageStopped(page, navigation, surface)
+      ? toEmptyPageStopLines(page.itemsFieldName)
+      : []),
     ...(hasNextFieldName === null ? [] : toHasNextStopLines(hasNextFieldName, surface)),
   ];
+  // The has_next_page stop opens with a blank line, which gofmt drops at the top of a body.
+  if (openingLines[0] === '') {
+    openingLines.shift();
+  }
   const { next } = navigation;
   const previous = surface === GoSurface.v2 ? navigation.previous : null;
   if (previous === null) {

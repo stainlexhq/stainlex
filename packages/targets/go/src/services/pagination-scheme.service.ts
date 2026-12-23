@@ -4,7 +4,6 @@ import {
   type IPaginationPropertyModel,
   type IPaginationSchemeModel,
   PaginationKind,
-  ParameterLocation,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import type { IShapeRefusal } from '@stainlex/writer-kit';
@@ -21,6 +20,7 @@ import { goMethodRefusalRows } from '../constants/go-method-refusal-rows.constan
 import {
   listCursorFieldProblems,
   listCursorTypeProblems,
+  listLocationProblems,
 } from '../constants/go-cursor-page.constant.js';
 import { listOffsetPageProblems } from '../constants/go-offset-page.constant.js';
 import {
@@ -87,8 +87,9 @@ const writtenKinds: readonly PaginationKind[] = [
  * corroboration, PG-9; task 1396), and a top-level-array response's items are tagged
  * `json:",inline"` (GG:756-757). A field nested one level is held in a struct `<Page><Holder>`
  * (GG:961-975; task 1397), generic when it holds the items (CG:17-36@08b721e2, v1; on v2
- * UNCONFIRMED), and read through it. Refused, each by name: every other page kind, a body
- * parameter, `continue_on_empty_items`, a nested field `listNestedFieldProblems` refuses, and a
+ * UNCONFIRMED), and read through it. A cursor may page past empty pages (MG, PG-3; task 1398).
+ * Refused, each by name: every other page kind, a body parameter or
+ * `continue_on_empty_items` `listLocationProblems` refuses, a nested field `listNestedFieldProblems` refuses, and a
  * header or top-level-array field `listHeaderAndArrayProblems` refuses. v1 pages
  * are `V1PaginationSchemeService`'s (task 464-P). The type's name is the scheme's name in
  * PascalCase; the rule is UNCONFIRMED (go-observed item 10).
@@ -140,6 +141,7 @@ export class PaginationSchemeService {
             itemsFieldName: items.path.map(toName).join('.'),
             hasNextFieldName: hasNext === undefined ? null : toName(hasNext.wireName),
             structs,
+            continuesOnEmptyItems: scheme.continuesOnEmptyItems,
             headerIntegers: toHeaderIntegers(scheme, toName),
             navigation,
           };
@@ -295,10 +297,7 @@ export class PaginationSchemeService {
       ...(writtenKinds.includes(scheme.kind)
         ? []
         : [`a page of kind ${scheme.kind} is not written`]),
-      ...(scheme.paramLocation === ParameterLocation.query
-        ? []
-        : ['next-page parameters sent in the body']),
-      ...(scheme.continuesOnEmptyItems ? ['continue_on_empty_items'] : []),
+      ...listLocationProblems(scheme),
       ...(isOffset ? [] : listCursorFieldProblems(scheme)),
       ...listNestedFieldProblems(scheme),
       ...listHeaderAndArrayProblems(scheme),

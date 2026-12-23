@@ -207,7 +207,7 @@ describe('v2 pagination (M5 task 452)', () => {
     },
   );
 
-  it('refuses a scheme that pages past an empty page, naming the scheme and the method', async () => {
+  it("writes a scheme that pages past an empty page in MG's form (MG:pagination.go:91-115@92cc7230, PG-3)", async () => {
     const config = pagedConfig
       .replace('models: { skill: Skill }', 'models: { skill: Skill, hit: Hit }')
       .replace(
@@ -217,9 +217,15 @@ describe('v2 pagination (M5 task 452)', () => {
       );
     const model = await buildInlineModel(root, pagedSpec, config);
 
-    expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
-      'method skills.search: pagination scheme continuing_page: continue_on_empty_items',
-    ]);
+    const pagination =
+      (await goWriter.write(model, context)).find(
+        ({ path }) => path === 'packages/pagination/pagination.go',
+      )?.content ?? '';
+
+    expect(goWriter.inspect(model).shapes).toEqual([]);
+    expect(pagination).toContain(
+      '\t// to fetch\n\tfor len(r.page.Data) == 0 {\n\t\tr.idx = 0\n\t\tr.page, r.err = r.page.GetNextPage()\n',
+    );
   });
 
   it("writes A's cursor pages with has_more on v1 too, forward only (task 1390, U-30)", async () => {

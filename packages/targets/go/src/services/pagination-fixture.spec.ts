@@ -20,13 +20,13 @@ const context = { generatorVersion: '0.0.0-test' };
  * Every shape the Go writer refuses of the shared `pagination` conformance fixture on v2, in model
  * order. `accounts.list` (`cursor_page`), `cards.list` (`cursor_id_page`, task 1391),
  * `transfers.list` (`link_page`, task 1392's `Link` header, PG-1),
- * `invoices.list` (`numbered_page`, task 1393), `events.list` (`single_page`, tasks 1394, 1396) and
- * `payouts.list` (`offset_page`, task 1336) are written; each other scheme is refused by name.
+ * `invoices.list` (`numbered_page`, task 1393), `events.list` (`single_page`, tasks 1394, 1396),
+ * `payouts.list` (`offset_page`, task 1336) and `refunds.list` (`continuing_page`, task 1398) are
+ * written; `charges.search` (`search_page`, a body cursor on `POST`) is refused by name.
  */
 const v2Refusals = [
   'method charges.search: pagination scheme search_page: next-page parameters sent in the body',
   'method charges.search: pagination on a verb other than GET',
-  'method refunds.list: pagination scheme continuing_page: continue_on_empty_items',
 ];
 
 /**
@@ -34,6 +34,8 @@ const v2Refusals = [
  * `<fixture>@<surface>`, each with its page file snapshotted (M18 tasks 1389 to 1398).
  */
 const writtenPageCells: readonly string[] = [
+  'pagination-continue-on-empty@v1',
+  'pagination-continue-on-empty@v2',
   'pagination-cursor-header@v1',
   'pagination-cursor-header@v2',
   'pagination-cursor-id@v1',
@@ -122,8 +124,16 @@ describe('the shared pagination fixture with a Go target (M5 task 452)', () => {
       .inspect(model)
       .shapes.filter(({ description }) => description.includes('pagination'));
 
-    expect(paged).toHaveLength(2);
-    for (const written of ['payouts', 'accounts', 'cards', 'invoices', 'events', 'transfers']) {
+    expect(paged).toHaveLength(1);
+    for (const written of [
+      'payouts',
+      'accounts',
+      'cards',
+      'invoices',
+      'events',
+      'transfers',
+      'refunds',
+    ]) {
       expect(paged.some(({ description }) => description.includes(`${written}.list`))).toBe(false);
     }
     expect(paged.every(({ owner }) => owner === 'phase 3, re-check on new evidence')).toBe(true);

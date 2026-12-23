@@ -3,7 +3,6 @@ import {
   type IMethodModel,
   type IPaginationPropertyModel,
   type IPaginationSchemeModel,
-  ParameterLocation,
   PrimitiveKind,
   type TypeReference,
   TypeReferenceKind,
@@ -18,7 +17,7 @@ import {
 import { goTarget } from '../constants/go-target.constant.js';
 import { goMethodRefusalRows as rows } from '../constants/go-method-refusal-rows.constant.js';
 import { isV1CursorIdPage } from '../constants/go-cursor-id-page.constant.js';
-import { isV1CursorPage } from '../constants/go-cursor-page.constant.js';
+import { isV1CursorPage, listLocationProblems } from '../constants/go-cursor-page.constant.js';
 import { isV1CursorUrlPage } from '../constants/go-cursor-url-page.constant.js';
 import { isV1FakePage } from '../constants/go-fake-page.constant.js';
 import { isWrittenOffsetPage } from '../constants/go-offset-page.constant.js';
@@ -88,8 +87,9 @@ const goPrimitiveTypes: ReadonlyMap<PrimitiveKind, string> = new Map([
  * resolves each written scheme to its page.
  *
  * @remarks
- * Every form is sent in the query, with no `continue_on_empty_items`, no header and no top-level
- * array, and holds no field beyond the form's (each kind's module checks its placements). v1 writes the forms a pinned v1 SDK
+ * Every form is sent in the query, a cursor page may page past empty pages (`listLocationProblems`,
+ * task 1398), and a form has no header and no top-level
+ * array but those `listHeaderAndArrayProblems` admits, and holds no field beyond the form's (each kind's module checks its placements). v1 writes the forms a pinned v1 SDK
  * shows whole:
  * - **L's `cursor_id` page** (L:pagination.go:14-121@008aeaf): the items, `has_next_page`, and
  *   each item's own top-level id sent forward as the one request parameter.
@@ -172,6 +172,7 @@ export class V1PaginationSchemeService {
       itemsFieldName: items.path.map(toName).join('.'),
       hasNextFieldName: hasNext === undefined ? null : toName(hasNext.wireName),
       structs,
+      continuesOnEmptyItems: scheme.continuesOnEmptyItems,
       headerIntegers: toHeaderIntegers(scheme, toName),
       navigation,
     };
@@ -250,13 +251,13 @@ export class V1PaginationSchemeService {
   }
 
   /**
-   * Whether a scheme sends its cursor in the query, without `continue_on_empty_items`, with no
-   * header or top-level-array field, each field of the type its purpose needs.
+   * Whether a scheme's location and `continue_on_empty_items` are written
+   * (`listLocationProblems`), its nested, header and top-level-array fields too, and each field is
+   * of the type its purpose needs.
    */
   private isPlainScheme(scheme: IPaginationSchemeModel): boolean {
     return (
-      scheme.paramLocation === ParameterLocation.query &&
-      !scheme.continuesOnEmptyItems &&
+      listLocationProblems(scheme).length === 0 &&
       listNestedFieldProblems(scheme).length === 0 &&
       listHeaderAndArrayProblems(scheme).length === 0 &&
       [...scheme.requestProperties, ...scheme.responseProperties].every((property) =>

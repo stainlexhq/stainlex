@@ -1,6 +1,7 @@
 import type { IOutputFile } from '@stainlex/writer-kit';
 
 import { listPageImports, toNextPageLines } from '../constants/go-page-navigation.constant.js';
+import { toAutoPagerNextLines } from '../constants/go-page-lines.constant.js';
 import {
   goPaginationFilePath,
   goPaginationPackageName,
@@ -204,20 +205,7 @@ export class PaginationFileService {
       '}',
       '',
       `func (r *${pager}[T]) Next() bool {`,
-      `\tif r.page == nil || len(r.page.${page.itemsFieldName}) == 0 {`,
-      '\t\treturn false',
-      '\t}',
-      `\tif r.idx >= len(r.page.${page.itemsFieldName}) {`,
-      '\t\tr.idx = 0',
-      '\t\tr.page, r.err = r.page.GetNextPage()',
-      `\t\tif r.err != nil || r.page == nil || len(r.page.${page.itemsFieldName}) == 0 {`,
-      '\t\t\treturn false',
-      '\t\t}',
-      '\t}',
-      `\tr.cur = r.page.${page.itemsFieldName}[r.idx]`,
-      '\tr.run += 1',
-      '\tr.idx += 1',
-      '\treturn true',
+      ...toAutoPagerNextLines(page.itemsFieldName, page.continuesOnEmptyItems),
       '}',
       '',
       `func (r *${pager}[T]) Current() T {`,

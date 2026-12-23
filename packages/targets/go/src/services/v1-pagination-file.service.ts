@@ -1,6 +1,7 @@
 import type { IOutputFile } from '@stainlex/writer-kit';
 
 import { listPageImports, toNextPageLines } from '../constants/go-page-navigation.constant.js';
+import { toAutoPagerNextLines } from '../constants/go-page-lines.constant.js';
 import {
   goPaginationFilePath,
   goPaginationPackageName,
@@ -190,7 +191,7 @@ export class V1PaginationFileService {
 
   /** A page's auto-pager (L:pagination.go:79-121@008aeaf). */
   private renderAutoPager(page: IGoPageScheme): string {
-    const { typeName, itemsFieldName: items } = page;
+    const { typeName } = page;
     const pager = `${typeName}AutoPager`;
     return [
       `type ${pager}[T any] struct {`,
@@ -209,20 +210,7 @@ export class V1PaginationFileService {
       '}',
       '',
       `func (r *${pager}[T]) Next() bool {`,
-      `\tif r.page == nil || len(r.page.${items}) == 0 {`,
-      '\t\treturn false',
-      '\t}',
-      `\tif r.idx >= len(r.page.${items}) {`,
-      '\t\tr.idx = 0',
-      '\t\tr.page, r.err = r.page.GetNextPage()',
-      `\t\tif r.err != nil || r.page == nil || len(r.page.${items}) == 0 {`,
-      '\t\t\treturn false',
-      '\t\t}',
-      '\t}',
-      `\tr.cur = r.page.${items}[r.idx]`,
-      '\tr.run += 1',
-      '\tr.idx += 1',
-      '\treturn true',
+      ...toAutoPagerNextLines(page.itemsFieldName, page.continuesOnEmptyItems),
       '}',
       '',
       `func (r *${pager}[T]) Current() T {`,
