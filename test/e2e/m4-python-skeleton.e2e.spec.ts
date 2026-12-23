@@ -157,6 +157,7 @@ describe('M4 Python walking skeleton: client/f10-acceptance-1 through the Python
       'api.md',
       'noxfile.py',
       'pyproject.toml',
+      'requirements-dev.lock',
       'scripts/bootstrap',
       'scripts/format',
       'scripts/lint',

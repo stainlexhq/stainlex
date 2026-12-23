@@ -66,10 +66,16 @@ export const checkEnvironmentToolchains: readonly ToolchainKind[] = [
  */
 export const pythonVersionFileName = '.python-version';
 
+/** The SDK's dev lock, whose pins the check environment installs (task 1353). */
+export const devLockFileName = 'requirements-dev.lock';
+
+/** The lock's packages the check environment installs, written into the environment's folder. */
+export const checkRequirementsFileName = 'requirements-check.txt';
+
 /** The SDK files whose bytes key a check environment, in hashing order; a missing one is skipped. */
 export const checkEnvironmentKeyFiles: readonly string[] = [
   'pyproject.toml',
-  'requirements-dev.lock',
+  devLockFileName,
   pythonVersionFileName,
 ];
 

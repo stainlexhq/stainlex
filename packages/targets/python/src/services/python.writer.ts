@@ -163,6 +163,7 @@ export class PythonWriter implements ITargetWriter {
     ).then((files) => [
       ...files,
       this.parts.pyprojectFileService.buildPyproject(model),
+      this.parts.pyprojectFileService.buildDevLock(model),
       ...this.parts.repositoryToolingFileService.buildToolingFiles(model),
       ...this.parts.pythonScriptsService.buildScriptFiles(model),
     ]);

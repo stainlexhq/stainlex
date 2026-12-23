@@ -1,11 +1,5 @@
 import { type ITargetCheckCommand, TargetCheckStep, ToolchainKind } from '@stainlex/writer-kit';
 
-import {
-  devDependencyHead,
-  devDependencyTail,
-  ryeNoxDependency,
-} from './pyproject-package-manager.constant.js';
-
 /**
  * The Python writer's check commands, in the order they run (F22, F35; M18 task 1350, H-17 (a)):
  * `pyright` then `mypy .` (the lint step, as the generated `scripts/lint` chains them), then `pytest`
@@ -34,34 +28,15 @@ export const pythonCheckCommands: readonly ITargetCheckCommand[] = [
 ];
 
 /**
- * The dev dependencies the check commands need, by package name: mypy, `nox` (which the Rye form's
- * `noxfile.py` imports, and pyright checks that file), and the test stack the generated tests and
- * `[tool.pytest.ini_options]` use (`respx`, `pytest-asyncio`, `time-machine`, `dirty-equals`, and
- * `pytest-xdist` for `-n auto`).
+ * The packages of `requirements-dev.lock` the Python check environment leaves out (M18 tasks 1350 and 1353): pyright
+ * and its `nodeenv` (the checks run the pinned npm pyright), `ruff` (no check runs it) and `importlib-metadata` with
+ * its `zipp` (a backport for Pythons the environment never uses). Every other locked package is installed at its
+ * locked version, so the checks see the pydantic the runtime is checked against (design 3 §9.4).
  */
-const checkDependencyNames: readonly string[] = [
-  'mypy',
-  ryeNoxDependency,
-  'respx',
-  'pytest',
-  'pytest-asyncio',
-  'time-machine',
-  'dirty-equals',
-  'pytest-xdist',
+export const pythonCheckUnneededPackages: readonly string[] = [
+  'pyright',
+  'nodeenv',
+  'ruff',
+  'importlib-metadata',
+  'zipp',
 ];
-
-/**
- * The requirements the Python check environment installs beside the SDK's own dependencies and its
- * `aiohttp` extra, taken from the dev dependencies the generated `pyproject.toml` lists, at the same
- * pins (ruling on task 1350, Q2/Q3).
- *
- * @remarks
- * pyright is left out (it is the pinned npm package), and so are the tools no check runs (`ruff`,
- * `rich`) and `importlib-metadata`, a backport for Pythons the environment never uses. Once the SDK
- * writes `requirements-dev.lock` (task 1353), the environment installs from it instead.
- */
-export const pythonCheckRequirements: readonly string[] = [
-  ...devDependencyHead,
-  ryeNoxDependency,
-  ...devDependencyTail,
-].filter((pin) => checkDependencyNames.includes(/^[A-Za-z0-9_.-]+/u.exec(pin)?.[0] ?? ''));

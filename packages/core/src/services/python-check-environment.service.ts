@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promise
 import { dirname, join } from 'node:path';
 
 import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
-import { pythonCheckRequirements } from '@stainlex/target-python';
+import { pythonCheckUnneededPackages } from '@stainlex/target-python';
 import {
   type IChildProcessOutcome,
   pyrightGoldenToolchainVersion,
@@ -14,6 +14,8 @@ import {
 import {
   checkedSdkLinkName,
   checkEnvironmentExtra,
+  checkRequirementsFileName,
+  devLockFileName,
   checkEnvironmentKeyFiles,
   checkEnvironmentKeyLength,
   checkEnvironmentMarkerName,
@@ -39,6 +41,9 @@ const offlineHint = 'and --offline installs nothing; build once without --offlin
 /** The reason the build summary gives for a check environment that could not be installed. */
 const installFailedReason = 'its check environment could not be installed';
 
+/** A `requirements-dev.lock` pin line: a normalised name, then `==`. */
+const lockPinPattern = /^[a-z0-9][a-z0-9.-]*==/u;
+
 /** Asks the venv's Python where its packages go, so the SDK's link is written there. */
 const purelibQuery = 'import sysconfig; print(sysconfig.get_path("purelib"))';
 
@@ -56,8 +61,9 @@ const purelibQuery = 'import sysconfig; print(sysconfig.get_path("purelib"))';
  * - pyright is `STAINLEX_TOOLCHAIN_PYRIGHT`, else `pyright@1.1.399` installed with stainlex's npm into
  *   `<cache>/pyright/1.1.399`, never a pyright on `PATH` (ruling Q1). The install goes to a fresh
  *   sibling directory renamed into place, so a failed or racing install never leaves a half one.
- * - A cold environment is installed online once: `uv venv --clear`, then `uv pip install -r
- *   pyproject.toml --extra aiohttp` with `pythonCheckRequirements` (ruling Q2), then the marker. The
+ * - A cold environment is installed online once: `uv venv --clear` on the SDK's Python minor, then
+ *   `uv pip install` of the SDK's `requirements-dev.lock` (less `pythonCheckUnneededPackages`, task 1353) with
+ *   `-r pyproject.toml --extra aiohttp`, then the marker. The
  *   SDK itself is not installed: each build links its `src` into the venv with one `.pth` file, as
  *   hatchling's editable install does, under the environment's lock, which its checks hold until
  *   `release` (ruling Q4).
@@ -249,14 +255,42 @@ export class PythonCheckEnvironmentService {
         '--python',
         join(venv, checkVenvPythonPath),
         '-r',
+        await this.writeCheckRequirements(directory, request.sdkPath),
+        '-r',
         join(request.sdkPath, 'pyproject.toml'),
         '--extra',
         checkEnvironmentExtra,
-        ...pythonCheckRequirements,
       ],
       directory,
     );
     await writeFile(markerPath, `${pyrightGoldenToolchainVersion}\n`, 'utf8');
+  }
+
+  /**
+   * Writes the SDK's `requirements-dev.lock` into the environment's folder as the requirements to install: every
+   * locked version, less the editable SDK and `pythonCheckUnneededPackages` (task 1353, design 3 §9.4).
+   *
+   * @param directory - the environment's folder, locked.
+   * @param sdkPath - the prepared SDK.
+   * @returns the written file.
+   * @throws CheckEnvironmentUnavailableException when the SDK has no lock.
+   */
+  private async writeCheckRequirements(directory: string, sdkPath: string): Promise<string> {
+    const lockPath = join(sdkPath, devLockFileName);
+    if (!existsSync(lockPath)) {
+      throw new CheckEnvironmentUnavailableException(
+        `${installFailedReason}: the SDK has no ${devLockFileName}`,
+        false,
+      );
+    }
+    const requirements = (await readFile(lockPath, 'utf8'))
+      .split('\n')
+      // A pin starts its line with its name; the header, `-e`, blank and `# via` lines do not.
+      .filter((line) => lockPinPattern.test(line))
+      .filter((line) => !pythonCheckUnneededPackages.includes(line.split('==')[0] ?? ''));
+    const requirementsPath = join(directory, checkRequirementsFileName);
+    await writeFile(requirementsPath, `${requirements.join('\n')}\n`, 'utf8');
+    return requirementsPath;
   }
 
   /**
@@ -268,11 +302,8 @@ export class PythonCheckEnvironmentService {
    */
   private async readPythonArguments(sdkPath: string): Promise<readonly string[]> {
     const path = join(sdkPath, pythonVersionFileName);
-    if (!existsSync(path)) {
-      return [];
-    }
-    const minor = (await readFile(path, 'utf8')).trim().split('.').slice(0, 2).join('.');
-    return ['--python', minor];
+    const version = existsSync(path) ? (await readFile(path, 'utf8')).trim() : null;
+    return version === null ? [] : ['--python', version.split('.').slice(0, 2).join('.')];
   }
 
   /**

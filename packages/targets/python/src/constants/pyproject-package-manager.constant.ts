@@ -16,12 +16,6 @@ export const devDependencyHead: readonly string[] = [
   'time-machine',
 ];
 
-/**
- * The dev dependency only the Rye form lists, between the head and the tail: the session runner its
- * `noxfile.py` imports (`I pyproject.toml:57@12b6674`).
- */
-export const ryeNoxDependency = 'nox';
-
 /** The dev dependencies both forms list after Rye's `nox` (`I pyproject.toml:58-61@12b6674`, `A pyproject.toml:78-82@40155da`, less A's `boto3-stubs`). */
 export const devDependencyTail: readonly string[] = [
   'dirty-equals>=0.6.0',
@@ -33,8 +27,8 @@ export const devDependencyTail: readonly string[] = [
 /**
  * The Rye form: a managed project, its dev dependencies (with `nox`, which the Pydantic v1 session
  * needs) and the `rye run` scripts that chain format, lint and the type checkers
- * (`I pyproject.toml:46-91@12b6674`, the same in O). Rye pins nothing here: its lock files hold the pins,
- * and stainlex writes none. `format:docs` runs `scripts/utils/ruffen-docs.py`, which the scripts task
+ * (`I pyproject.toml:46-91@12b6674`, the same in O). Rye pins nothing here: its lock files hold the pins, and
+ * stainlex writes `requirements-dev.lock` (`PyprojectFileService.buildDevLock`, task 1353). `format:docs` runs `scripts/utils/ruffen-docs.py`, which the scripts task
  * (M5 task 420) writes, not this one.
  *
  * @param extraDevDependencies - the dev dependencies listed last, after the tail: `standardwebhooks`
