@@ -24,7 +24,6 @@ const context = { generatorVersion: '0.0.0-test' };
  */
 const v2Refusals = [
   'method transfers.list: pagination scheme link_page: field next is nested, per item, from a header or a top-level array',
-  'method events.list: pagination scheme single_page: a page of kind fake_page is not written',
   'method events.list: pagination scheme single_page: field items is nested, per item, from a header or a top-level array',
   'method charges.search: pagination scheme search_page: next-page parameters sent in the body',
   'method charges.search: pagination on a verb other than GET',
@@ -42,6 +41,8 @@ const writtenPageCells: readonly string[] = [
   'pagination-cursor-page@v2',
   'pagination-cursor-url@v1',
   'pagination-cursor-url@v2',
+  'pagination-fake-page@v1',
+  'pagination-fake-page@v2',
   'pagination-page-number-no-fields@v1',
   'pagination-page-number-no-fields@v2',
   'pagination-page-number@v1',

@@ -44,6 +44,7 @@ const writtenKinds: readonly PaginationKind[] = [
   PaginationKind.cursor,
   PaginationKind.cursorId,
   PaginationKind.cursorUrl,
+  PaginationKind.fakePage,
   PaginationKind.offset,
   PaginationKind.pageNumber,
 ];
@@ -65,6 +66,8 @@ const writtenKinds: readonly PaginationKind[] = [
  * - a `page_number` scheme, sending the request's page plus one, with or without a current page and
  *   a total field (GG:packages/pagination/pagination.go:560-604@b5bb6af9; XG:43-77,
  *   387-425@f400f98a, task 1393);
+ * - a `fake_page` scheme: OG's `Page`, which never asks for a next page
+ *   (OG:packages/pagination/pagination.go:22-60@a157b3db, PG-8, task 1394);
  * - an `offset` scheme with the items, a total and an integer offset parameter: GG's `OffsetPage`
  *   (GG:124-186, task 1336).
  *

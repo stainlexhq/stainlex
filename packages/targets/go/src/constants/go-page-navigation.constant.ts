@@ -5,6 +5,7 @@ import type { GoPageNavigation, IGoPageScheme } from '../interfaces/i-go-page-sc
 import { toCursorIdNavigation, toCursorIdNextPageLines } from './go-cursor-id-page.constant.js';
 import { toCursorNavigation, toCursorNextPageLines } from './go-cursor-page.constant.js';
 import { toCursorUrlNavigation, toCursorUrlNextPageLines } from './go-cursor-url-page.constant.js';
+import { toFakePageNextPageLines } from './go-fake-page.constant.js';
 import { toOffsetNavigation, toOffsetNextPageLines } from './go-offset-page.constant.js';
 import {
   toPageNumberNavigation,
@@ -36,7 +37,7 @@ export const toPageNavigation = (
     case PaginationKind.pageNumber:
       return toPageNumberNavigation(scheme, toName);
     case PaginationKind.fakePage:
-      return null;
+      return { kind: PaginationKind.fakePage };
   }
 };
 
@@ -63,6 +64,8 @@ export const toNextPageLines = (page: IGoPageScheme, surface: GoSurface): string
       return toOffsetNextPageLines(page, navigation);
     case PaginationKind.pageNumber:
       return toPageNumberNextPageLines(page, navigation, surface);
+    case PaginationKind.fakePage:
+      return toFakePageNextPageLines(page, surface);
   }
 };
 
@@ -87,7 +90,7 @@ const isRequestValueParsed = ({ navigation }: IGoPageScheme): boolean =>
  * @returns whether the page file imports `option` for it.
  */
 const isOptionApplied = ({ navigation }: IGoPageScheme): boolean =>
-  navigation.kind !== PaginationKind.pageNumber;
+  navigation.kind !== PaginationKind.pageNumber && navigation.kind !== PaginationKind.fakePage;
 
 /**
  * The imports a page file needs for its pages, in either surface: `net/http`, the standard packages

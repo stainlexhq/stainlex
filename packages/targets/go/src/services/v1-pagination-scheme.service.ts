@@ -20,6 +20,7 @@ import { goMethodRefusalRows as rows } from '../constants/go-method-refusal-rows
 import { isV1CursorIdPage } from '../constants/go-cursor-id-page.constant.js';
 import { isV1CursorPage } from '../constants/go-cursor-page.constant.js';
 import { isV1CursorUrlPage } from '../constants/go-cursor-url-page.constant.js';
+import { isV1FakePage } from '../constants/go-fake-page.constant.js';
 import { isWrittenOffsetPage } from '../constants/go-offset-page.constant.js';
 import { findPagePurpose } from '../constants/go-page-field.constant.js';
 import { isV1PageNumberPage } from '../constants/go-page-number-page.constant.js';
@@ -60,6 +61,7 @@ const v1PageForms: ReadonlyArray<(scheme: IPaginationSchemeModel) => boolean> = 
   isV1CursorIdPage,
   isV1CursorUrlPage,
   isV1PageNumberPage,
+  isV1FakePage,
   isWrittenOffsetPage,
 ];
 
@@ -94,6 +96,9 @@ const goPrimitiveTypes: ReadonlyMap<PrimitiveKind, string> = new Map([
  * - **A `page_number` page** (task 1393): DG's request page plus one
  *   (DG:packages/pagination/pagination.go:16-54@9734396e); with a current page or a total field,
  *   XG's v2 lines in L's v1 shape (PG-7, UNCONFIRMED, U-31).
+ * - **A `fake_page` page** (task 1394): FG's `SinglePage`
+ *   (FG:packages/pagination/pagination.go:15-50@088c68e8), with L's `has_next_page` check when the
+ *   scheme has one (L:123-160@008aeaf).
  * - **An offset page** (task 1336): the items and a total at the top level, and an integer offset
  *   parameter (`isWrittenOffsetPage`), ported from GG's v2 `OffsetPage`
  *   (GG:packages/pagination/pagination.go:124-186@b5bb6af9) into L's v1 page shape. No pinned v1

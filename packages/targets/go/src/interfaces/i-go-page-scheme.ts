@@ -82,6 +82,12 @@ export interface IGoPageNumberNavigation {
   totalSelector: string | null;
 }
 
+/** A `fake_page` page's navigation: none, since the response is not paginated (OG:pagination.go:22-60@a157b3db). */
+export interface IGoFakePageNavigation {
+  /** The kind. */
+  kind: PaginationKind.fakePage;
+}
+
 /**
  * An `offset` page's navigation (task 1336, GG:packages/pagination/pagination.go:124-186@b5bb6af9):
  * the query parameter the next offset is sent as, and the field holding the stated total.
@@ -100,6 +106,7 @@ export type GoPageNavigation =
   | IGoCursorNavigation
   | IGoCursorIdNavigation
   | IGoCursorUrlNavigation
+  | IGoFakePageNavigation
   | IGoOffsetNavigation
   | IGoPageNumberNavigation;
 
