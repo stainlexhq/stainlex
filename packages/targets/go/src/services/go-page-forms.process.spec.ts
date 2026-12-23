@@ -91,6 +91,35 @@ const pageForms: ReadonlyArray<
       ],
     ],
   ],
+  [
+    "an offset page with its total in a holder (GG's OffsetPageCDNLogs, GG:pagination.go:961-1030@b5bb6af9)",
+    'pagination-offset',
+    [
+      [
+        '                  total: { type: integer }\n',
+        '                  meta: { type: object, properties: { count: { type: integer } } }\n',
+      ],
+      [
+        '      total:\n        { type: integer, x-stainless-pagination-property: { purpose: offset_total_count_field } }\n',
+        '      meta:\n        type: object\n        properties:\n          count:\n            { type: integer, x-stainless-pagination-property: { purpose: offset_total_count_field } }\n',
+      ],
+    ],
+  ],
+  [
+    "a page_number page with its items and total in holders (CG's V4PagePagination, CG:pagination.go:17-110@08b721e2)",
+    'pagination-page-number',
+    [
+      ['                required: [data]\n', '                required: [result]\n'],
+      [
+        "                  data: { type: array, items: { $ref: '#/components/schemas/Invoice' } }\n                  total_pages: { type: integer }\n",
+        "                  result:\n                    type: object\n                    properties:\n                      items: { type: array, items: { $ref: '#/components/schemas/Invoice' } }\n                  result_info: { type: object, properties: { total_pages: { type: integer } } }\n",
+      ],
+      [
+        '      data: { type: array, x-stainless-pagination-property: { purpose: items } }\n      total_pages:\n        { type: integer, x-stainless-pagination-property: { purpose: total_page_count_field } }\n',
+        '      result:\n        type: object\n        properties:\n          items: { type: array, x-stainless-pagination-property: { purpose: items } }\n      result_info:\n        type: object\n        properties:\n          total_pages:\n            { type: integer, x-stainless-pagination-property: { purpose: total_page_count_field } }\n',
+      ],
+    ],
+  ],
 ];
 
 /** Each page form on each surface, by `<form>@<surface>`. */

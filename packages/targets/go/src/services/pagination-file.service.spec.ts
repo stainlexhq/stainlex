@@ -329,17 +329,20 @@ describe('v2 pagination (M5 task 452)', () => {
     );
   });
 
-  it('refuses a nested response field, naming the field', async () => {
+  it('refuses a response field nested two levels, naming the field (task 1397 writes one level)', async () => {
     const [head = '', tail = ''] = pagedSpec.split('operationId: listSkillVersions');
     const spec = `${head}operationId: listSkillVersions${tail.replace(
       'next_page: { type: string, nullable: true }',
-      'page_info: { type: object, properties: { next_page: { type: string, nullable: true } } }',
+      'page_info: { type: object, properties: { links: { type: object, properties: { next_page: { type: string, nullable: true } } } } }',
     )}`;
     const [configHead = '', configTail = ''] = pagedConfig.split('  - name: token_page\n');
     const nested = `      page_info:
         type: object
         properties:
-          next_page: { type: string, nullable: true, x-stainless-pagination-property: { purpose: next_cursor_field } }`;
+          links:
+            type: object
+            properties:
+              next_page: { type: string, nullable: true, x-stainless-pagination-property: { purpose: next_cursor_field } }`;
     const config = `${configHead}  - name: token_page\n${configTail.replace(
       purpose('next_page', 'next_cursor_field'),
       nested,

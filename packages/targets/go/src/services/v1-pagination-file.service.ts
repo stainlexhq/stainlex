@@ -13,7 +13,11 @@ import { toGoStringLiteral, toGoStructTag } from '../constants/go-string-literal
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoStructFieldDeclaration } from '../interfaces/i-go-struct-field-declaration.js';
-import type { IGoPageField, IGoPageScheme } from '../interfaces/i-go-page-scheme.js';
+import type {
+  IGoPageField,
+  IGoPageScheme,
+  IGoPageStructShape,
+} from '../interfaces/i-go-page-scheme.js';
 import type { GoSourceRenderer } from './go-source-renderer.service.js';
 import type { GoSourceService } from './go-source.service.js';
 import type { V1PaginationSchemeService } from './v1-pagination-scheme.service.js';
@@ -75,9 +79,9 @@ export class V1PaginationFileService {
     const imports = this.goSourceService.renderImports([...listPageImports(pages, modulePath)]);
     const body = pages
       .flatMap((page) => [
-        ...(page.cursorStruct === null
-          ? []
-          : [this.renderStruct(page.cursorStruct.typeName, page.cursorStruct.fields, false)]),
+        ...page.structs.map(({ typeName, fields, isGeneric }) =>
+          this.renderStruct(typeName, fields, { isGeneric, isPage: false }),
+        ),
         this.renderPage(page),
         this.renderAutoPager(page),
       ])
@@ -89,25 +93,31 @@ export class V1PaginationFileService {
   }
 
   /**
-   * A struct, its metadata, `UnmarshalJSON` and `RawJSON` (K:pagination.go:13-32@4b86a0d): a page
-   * names itself `<Page>[T]` and adds its private `cfg` and `res` (L:pagination.go:14-20@008aeaf).
+   * A struct, its metadata, `UnmarshalJSON` and `RawJSON` (K:pagination.go:13-32@4b86a0d): a
+   * generic one names itself `<Name>[T]` (CG:packages/pagination/pagination.go:17-36@08b721e2), and
+   * a page adds its private `cfg` and `res` (L:pagination.go:14-20@008aeaf).
    *
    * @param typeName - the struct's name.
    * @param fields - its fields, in config order.
-   * @param isPage - whether it is a page type rather than a struct a page holds.
+   * @param shape - whether it takes the type parameter `T`, and whether it is a page type rather
+   *   than a struct a page holds.
    */
-  private renderStruct(typeName: string, fields: readonly IGoPageField[], isPage: boolean): string {
+  private renderStruct(
+    typeName: string,
+    fields: readonly IGoPageField[],
+    { isGeneric, isPage }: IGoPageStructShape,
+  ): string {
     const privateFields = isPage
       ? [
           this.toDeclaration('cfg', '*requestconfig.RequestConfig', null),
           this.toDeclaration('res', '*http.Response', null),
         ]
       : [];
-    const name = isPage ? `${typeName}[T]` : typeName;
+    const name = isGeneric ? `${typeName}[T]` : typeName;
     const metadataName = this.v1StructService.toMetadataName(typeName);
     return [
       this.goSourceRenderer.renderStruct({
-        name: isPage ? `${typeName}[T any]` : typeName,
+        name: isGeneric ? `${typeName}[T any]` : typeName,
         description: null,
         fields: [
           ...fields.map((field) =>
@@ -150,7 +160,7 @@ export class V1PaginationFileService {
   private renderPage(page: IGoPageScheme): string {
     const { typeName } = page;
     return [
-      this.renderStruct(typeName, page.fields, true),
+      this.renderStruct(typeName, page.fields, { isGeneric: true, isPage: true }),
       [
         ...getNextPageDoc,
         `func (r *${typeName}[T]) GetNextPage() (res *${typeName}[T], err error) {`,

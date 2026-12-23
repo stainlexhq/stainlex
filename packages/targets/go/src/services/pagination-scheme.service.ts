@@ -12,6 +12,7 @@ import type { IShapeRefusal } from '@stainlex/writer-kit';
 import {
   goAutoPagingSuffix,
   goPageMemberNames,
+  goPageStructMemberNames,
   goPaginationFixedNames,
   goPaginationPackageName,
   goPaginationPackageScope,
@@ -27,6 +28,12 @@ import {
   listHeaderAndArrayProblems,
   toHeaderIntegers,
 } from '../constants/go-page-field.constant.js';
+import {
+  isPageHolder,
+  listHolderFields,
+  listNestedFieldProblems,
+  toLeafScheme,
+} from '../constants/go-page-holder.constant.js';
 import { listPageNumberPageProblems } from '../constants/go-page-number-page.constant.js';
 import { toPageNavigation } from '../constants/go-page-navigation.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
@@ -37,6 +44,7 @@ import type {
   IGoPagedTypes,
   IGoPageScheme,
   IGoPageSchemeResolution,
+  IGoPageStruct,
 } from '../interfaces/i-go-page-scheme.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import type { GoNamingService } from './go-naming.service.js';
@@ -77,8 +85,10 @@ const writtenKinds: readonly PaginationKind[] = [
  *
  * A field read from a header is no struct field: `GetNextPage` reads it from the response (RG:44,
  * corroboration, PG-9; task 1396), and a top-level-array response's items are tagged
- * `json:",inline"` (GG:756-757). Refused, each by name: every other page kind, a body parameter,
- * `continue_on_empty_items`, any nested or per-item field (but a `cursor_id` item's id), and a
+ * `json:",inline"` (GG:756-757). A field nested one level is held in a struct `<Page><Holder>`
+ * (GG:961-975; task 1397), generic when it holds the items (CG:17-36@08b721e2, v1; on v2
+ * UNCONFIRMED), and read through it. Refused, each by name: every other page kind, a body
+ * parameter, `continue_on_empty_items`, a nested field `listNestedFieldProblems` refuses, and a
  * header or top-level-array field `listHeaderAndArrayProblems` refuses. v1 pages
  * are `V1PaginationSchemeService`'s (task 464-P). The type's name is the scheme's name in
  * PascalCase; the rule is UNCONFIRMED (go-observed item 10).
@@ -112,17 +122,24 @@ export class PaginationSchemeService {
       this.goNamingService.toExportedName(wireName, context.namingContext);
     const hasNext = findPagePurpose(scheme.responseProperties, 'has_next_page');
     const navigation = toPageNavigation(scheme, toName);
+    const typeName = toName(scheme.name);
+    const structs = scheme.responseProperties
+      .filter((property) => isPageHolder(property, scheme))
+      .map((holder) => this.toStruct(scheme, holder, typeName, toName));
     const page =
       navigation === null
         ? null
         : {
-            typeName: toName(scheme.name),
+            typeName,
             fields: scheme.responseProperties
-              .filter(({ isItemField, fromHeader }) => !isItemField && fromHeader === null)
-              .map((property) => this.toField(property, toName)),
-            itemsFieldName: toName(items.wireName),
+              .filter(
+                ({ path, isItemField, fromHeader }) =>
+                  path.length === 1 && !isItemField && fromHeader === null,
+              )
+              .map((property) => this.toField(property, structs, typeName, toName)),
+            itemsFieldName: items.path.map(toName).join('.'),
             hasNextFieldName: hasNext === undefined ? null : toName(hasNext.wireName),
-            cursorStruct: null,
+            structs,
             headerIntegers: toHeaderIntegers(scheme, toName),
             navigation,
           };
@@ -236,7 +253,7 @@ export class PaginationSchemeService {
         name,
         source: 'the page file',
       })),
-      ...pages.flatMap(({ typeName, fields }) => {
+      ...pages.flatMap(({ typeName, fields, structs }) => {
         const source = `pagination scheme ${typeName}`;
         const members = [...fields.map(({ fieldName }) => fieldName), ...goPageMemberNames];
         return [
@@ -246,6 +263,12 @@ export class PaginationSchemeService {
             source,
           })),
           ...members.map((name) => ({ scope: `type ${typeName}`, name, source })),
+          ...structs.flatMap((struct) => [
+            { scope: goPaginationPackageScope, name: struct.typeName, source },
+            ...[...struct.fields.map(({ fieldName }) => fieldName), ...goPageStructMemberNames].map(
+              (name) => ({ scope: `type ${struct.typeName}`, name, source }),
+            ),
+          ]),
         ];
       }),
     ];
@@ -267,12 +290,7 @@ export class PaginationSchemeService {
    */
   private listSchemeProblems(scheme: IPaginationSchemeModel): string[] {
     const isOffset = scheme.kind === PaginationKind.offset;
-    const fieldProblems = [...scheme.responseProperties, ...scheme.requestProperties]
-      .filter(
-        ({ path, isItemField, paginationPurpose }) =>
-          path.length > 1 || (isItemField && paginationPurpose !== 'cursor_item_id'),
-      )
-      .map(({ wireName }) => `field ${wireName} is nested or per item`);
+    const leafScheme = toLeafScheme(scheme);
     return [
       ...(writtenKinds.includes(scheme.kind)
         ? []
@@ -282,24 +300,54 @@ export class PaginationSchemeService {
         : ['next-page parameters sent in the body']),
       ...(scheme.continuesOnEmptyItems ? ['continue_on_empty_items'] : []),
       ...(isOffset ? [] : listCursorFieldProblems(scheme)),
-      ...fieldProblems,
+      ...listNestedFieldProblems(scheme),
       ...listHeaderAndArrayProblems(scheme),
-      ...this.listKindProblems(scheme),
+      ...this.listKindProblems(leafScheme),
     ];
   }
 
-  /** A response property as a page field: the items are the page's type parameter `T` in a list. */
+  /**
+   * A holder's struct, `<Page><Holder>` (GG:pagination.go:961-975@b5bb6af9), generic when it holds
+   * the items (CG:pagination.go:17-36@08b721e2, a v1 pin: the v2 generic holder is composed,
+   * UNCONFIRMED).
+   */
+  private toStruct(
+    scheme: IPaginationSchemeModel,
+    holder: IPaginationPropertyModel,
+    typeName: string,
+    toName: (wireName: string) => string,
+  ): IGoPageStruct {
+    const fields = listHolderFields(scheme, holder);
+    return {
+      typeName: `${typeName}${toName(holder.wireName)}`,
+      isGeneric: fields.some(({ paginationPurpose }) => paginationPurpose === 'items'),
+      fields: fields.map((property) => this.toField(property, [], typeName, toName)),
+    };
+  }
+
+  /**
+   * A response property as a page or struct field: the items are the page's type parameter `T` in
+   * a list, a holder is typed by its struct, the rest by their primitive.
+   */
   private toField(
     property: IPaginationPropertyModel,
+    structs: readonly IGoPageStruct[],
+    typeName: string,
     toName: (wireName: string) => string,
   ): IGoPageField {
+    const struct = structs.find(
+      (candidate) => candidate.typeName === `${typeName}${toName(property.wireName)}`,
+    );
+    let goType = this.goTypeService.toPrimitiveType(property.type) ?? '';
+    if (property.paginationPurpose === 'items') {
+      goType = '[]T';
+    } else if (struct !== undefined) {
+      goType = `${struct.typeName}${struct.isGeneric ? '[T]' : ''}`;
+    }
     return {
       wireName: property.wireName,
       fieldName: toName(property.wireName),
-      goType:
-        property.paginationPurpose === 'items'
-          ? '[]T'
-          : (this.goTypeService.toPrimitiveType(property.type) ?? ''),
+      goType,
       isNullable: property.type.isNullable,
       isRequired: property.isRequired,
       isInline: property.isTopLevelArray,

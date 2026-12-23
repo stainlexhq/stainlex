@@ -27,6 +27,12 @@ import {
   listHeaderAndArrayProblems,
   toHeaderIntegers,
 } from '../constants/go-page-field.constant.js';
+import {
+  isPageHolder,
+  listHolderFields,
+  listNestedFieldProblems,
+  toLeafScheme,
+} from '../constants/go-page-holder.constant.js';
 import { isV1PageNumberPage } from '../constants/go-page-number-page.constant.js';
 import { toPageNavigation } from '../constants/go-page-navigation.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
@@ -92,8 +98,10 @@ const goPrimitiveTypes: ReadonlyMap<PrimitiveKind, string> = new Map([
  *   it, after its empty-page stop (L:pagination.go:42-46@008aeaf, composed with K's lines,
  *   task 1390, PG-7, UNCONFIRMED, U-30); a previous cursor field and parameter are declared and never
  *   sent, after SL's empty-page stop (SL:pagination.go:1123-1162, 1154-1156@ae48daa2, PG-2).
- * - **K's nested next-cursor page** (K:pagination.go:13-133@4b86a0d): the items and a struct field
- *   holding only the next cursor (`page_info.after`), with a top-level parameter.
+ * - **Nested fields** (task 1397): each form's fields may sit one level down in a holder, a struct
+ *   `<Page><Holder>` as K's `page_info` (K:pagination.go:13-133@4b86a0d) and CG's `result_info`
+ *   (CG:packages/pagination/pagination.go:312-369@08b721e2), generic when it holds the items (CG's
+ *   `result`, CG:17-110); each form's check reads them at their leaf (`toLeafScheme`).
  *
  * - **A `cursor_url` page** (task 1392): the items and a top-level next URL, SG's v2 lines
  *   (SG:packages/pagination/pagination.go:22-75@16d4fcb9) in L's v1 page shape; no v1 pin shows
@@ -137,7 +145,8 @@ export class V1PaginationSchemeService {
    * @returns the page, or `null` when the scheme is in no form v1 writes.
    */
   resolveScheme(scheme: IPaginationSchemeModel, context: IGoTypeContext): IGoPageScheme | null {
-    const isWrittenForm = v1PageForms.some((isPageForm) => isPageForm(scheme));
+    const leafScheme = toLeafScheme(scheme);
+    const isWrittenForm = v1PageForms.some((isPageForm) => isPageForm(leafScheme));
     const items = findPagePurpose(scheme.responseProperties, 'items');
     if (!this.isPlainScheme(scheme) || !isWrittenForm || items === undefined) {
       return null;
@@ -148,7 +157,9 @@ export class V1PaginationSchemeService {
       return null;
     }
     const typeName = this.goNamingService.toExportedName(scheme.name, context.namingContext);
-    const cursorStruct = this.toCursorStruct(scheme, typeName, toName);
+    const structs = scheme.responseProperties
+      .filter((property) => isPageHolder(property, scheme))
+      .map((holder) => this.toStruct(scheme, holder, typeName, toName));
     const hasNext = findPagePurpose(scheme.responseProperties, 'has_next_page');
     return {
       typeName,
@@ -157,10 +168,10 @@ export class V1PaginationSchemeService {
           ({ path, isItemField, fromHeader }) =>
             path.length === 1 && !isItemField && fromHeader === null,
         )
-        .map((property) => this.toField(property, cursorStruct, toName)),
-      itemsFieldName: toName(items.wireName),
+        .map((property) => this.toField(property, structs, typeName, toName)),
+      itemsFieldName: items.path.map(toName).join('.'),
       hasNextFieldName: hasNext === undefined ? null : toName(hasNext.wireName),
-      cursorStruct,
+      structs,
       headerIntegers: toHeaderIntegers(scheme, toName),
       navigation,
     };
@@ -246,6 +257,7 @@ export class V1PaginationSchemeService {
     return (
       scheme.paramLocation === ParameterLocation.query &&
       !scheme.continuesOnEmptyItems &&
+      listNestedFieldProblems(scheme).length === 0 &&
       listHeaderAndArrayProblems(scheme).length === 0 &&
       [...scheme.requestProperties, ...scheme.responseProperties].every((property) =>
         this.hasWrittenType(property),
@@ -254,42 +266,45 @@ export class V1PaginationSchemeService {
   }
 
   /**
-   * The struct K's nested next cursor sits in, typed `<Page><Field>` and holding only the cursor
-   * (K:pagination.go:13-16, 34-37@4b86a0d); `null` when the cursor is top level.
+   * A holder's struct, typed `<Page><Holder>` (K:pagination.go:13-16, 34-37@4b86a0d;
+   * CG:packages/pagination/pagination.go:312-336@08b721e2), generic when it holds the items
+   * (CG:17-36).
    */
-  private toCursorStruct(
+  private toStruct(
     scheme: IPaginationSchemeModel,
+    holder: IPaginationPropertyModel,
     typeName: string,
     toName: (wireName: string) => string,
-  ): IGoPageStruct | null {
-    const next = findPagePurpose(scheme.responseProperties, 'next_cursor_field');
-    const [holderWireName, cursorWireName] = next?.path ?? [];
-    if (next === undefined || holderWireName === undefined || cursorWireName === undefined) {
-      return null;
-    }
+  ): IGoPageStruct {
+    const fields = listHolderFields(scheme, holder);
     return {
-      typeName: `${typeName}${toName(holderWireName)}`,
-      fields: [this.toField(next, null, toName)],
+      typeName: `${typeName}${toName(holder.wireName)}`,
+      isGeneric: fields.some(({ paginationPurpose }) => paginationPurpose === 'items'),
+      fields: fields.map((property) => this.toField(property, [], typeName, toName)),
     };
   }
 
   /**
-   * A page field: the items are `[]T`, the struct holder is typed by its struct, the rest by
+   * A page or struct field: the items are `[]T`, a holder is typed by its struct, the rest by
    * purpose.
    *
    * @throws UnwritableSdkModelException for a field of no type the form check admits.
    */
   private toField(
     property: IPaginationPropertyModel,
-    cursorStruct: IGoPageStruct | null,
+    structs: readonly IGoPageStruct[],
+    typeName: string,
     toName: (wireName: string) => string,
   ): IGoPageField {
     const primitive = purposePrimitives.get(property.paginationPurpose ?? '');
+    const struct = structs.find(
+      (candidate) => candidate.typeName === `${typeName}${toName(property.wireName)}`,
+    );
     let goType = primitive === undefined ? undefined : goPrimitiveTypes.get(primitive);
     if (property.paginationPurpose === 'items') {
       goType = '[]T';
-    } else if (property.paginationPurpose === null && cursorStruct !== null) {
-      goType = cursorStruct.typeName;
+    } else if (struct !== undefined) {
+      goType = `${struct.typeName}${struct.isGeneric ? '[T]' : ''}`;
     }
     if (goType === undefined) {
       throw new UnwritableSdkModelException(

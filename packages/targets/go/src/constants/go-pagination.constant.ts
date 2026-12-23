@@ -26,6 +26,12 @@ export const goPageMemberNames: readonly string[] = [
 ];
 
 /**
+ * The members of a struct a page holds besides its fields (GG:pagination.go:961-975@b5bb6af9): the
+ * metadata and the unmarshalling methods.
+ */
+export const goPageStructMemberNames: readonly string[] = ['JSON', 'RawJSON', 'UnmarshalJSON'];
+
+/**
  * The locals a paged method's body declares beside the unpaged ones (A:messagebatch.go:84-95@80df704):
  * the raw response, the request config and the package it names. A path argument called any of them
  * fails to compile.

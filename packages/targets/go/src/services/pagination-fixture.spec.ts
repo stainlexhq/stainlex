@@ -48,6 +48,8 @@ const writtenPageCells: readonly string[] = [
   'pagination-fake-page-array@v1',
   'pagination-fake-page-array@v2',
   'pagination-fake-page@v2',
+  'pagination-nested@v1',
+  'pagination-nested@v2',
   'pagination-offset-no-total@v1',
   'pagination-offset-no-total@v2',
   'pagination-page-number-no-fields@v1',

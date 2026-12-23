@@ -39,13 +39,12 @@ const cursorParamPattern = /_cursor(_id)?_param$/;
  * The placements of the v1 next-cursor pages, matched against `toPagePlacement`: the request's
  * top-level next-cursor parameter (K:pagination.go:67@4b86a0d) and an optional previous one, a
  * plain method parameter never sent (SL:pagination.go:1123-1162@ae48daa2, PG-2), and the
- * response's items with a top-level next cursor (K:255-258) or one in a struct field holding
- * nothing else (K:13-16, 34-37), once `v1OptionalResponsePurposes` are set aside.
+ * response's items with a next cursor (K:255-258), once `v1OptionalResponsePurposes` are set
+ * aside. A field in a holder (K:13-16, 34-37) is matched at its leaf (`toLeafScheme`).
  */
 const v1Placements = {
   request: /^next_cursor_param:[^.,]+(,previous_cursor_param:[^.,]+)?$/,
   response: /^items:[^.,]+,next_cursor_field:[^.,]+$/,
-  nestedResponse: /^holder:([^.,]+),items:[^.,]+,next_cursor_field:\1\.[^.,]+$/,
 } as const;
 
 /**
@@ -110,11 +109,10 @@ export const listCursorTypeProblems = (
 
 /**
  * Whether a `cursor` scheme is a v1 next-cursor page (K:pagination.go:13-133, 255-354@4b86a0d): a
- * top-level next-cursor parameter, and the items with a next cursor at the top level or in a
- * struct field holding only it; optionally `has_next_page` and a previous cursor field and
- * parameter (`v1OptionalResponsePurposes`).
+ * top-level next-cursor parameter, and the items with a next cursor; optionally `has_next_page`
+ * and a previous cursor field and parameter (`v1OptionalResponsePurposes`).
  *
- * @param scheme - a scheme.
+ * @param scheme - a scheme, its nested fields read at their leaf (`toLeafScheme`).
  * @returns whether v1 writes it as K does.
  */
 export const isV1CursorPage = (scheme: IPaginationSchemeModel): boolean => {
@@ -127,7 +125,7 @@ export const isV1CursorPage = (scheme: IPaginationSchemeModel): boolean => {
   return (
     scheme.kind === PaginationKind.cursor &&
     v1Placements.request.test(toPagePlacement(scheme.requestProperties)) &&
-    (v1Placements.response.test(response) || v1Placements.nestedResponse.test(response))
+    v1Placements.response.test(response)
   );
 };
 

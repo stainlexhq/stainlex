@@ -33,12 +33,26 @@ export interface IGoPageHeaderInteger {
   headerName: string;
 }
 
-/** A struct a page holds as one of its fields, as K's `page_info` (K:pagination.go:13-32@4b86a0d). */
+/**
+ * A struct a page holds as one of its fields: K's `page_info` (K:pagination.go:13-32@4b86a0d), GG's
+ * `meta` (GG:packages/pagination/pagination.go:961-975@b5bb6af9), CG's `result_info` and, holding the
+ * items, `result` (CG:packages/pagination/pagination.go:17-36, 312-336@08b721e2).
+ */
 export interface IGoPageStruct {
   /** The struct's name: the page's name, then the field's, for example `EntriesCursorPageInfo`. */
   typeName: string;
+  /** Whether it holds the items, so takes the page's type parameter `T` (CG:17@08b721e2). */
+  isGeneric: boolean;
   /** Its fields, in config order. */
   fields: readonly IGoPageField[];
+}
+
+/** How a page file writes a struct: with the page's type parameter or not, as a page or a holder. */
+export interface IGoPageStructShape {
+  /** Whether it takes the type parameter `T`: a page, or a holder of the items. */
+  isGeneric: boolean;
+  /** Whether it is a page type, with its request state, rather than a struct a page holds. */
+  isPage: boolean;
 }
 
 /** A cursor: the response field read and the query parameter sent back. */
@@ -149,12 +163,12 @@ export interface IGoPageScheme {
   typeName: string;
   /** The page's top-level response fields, in config order. */
   fields: readonly IGoPageField[];
-  /** The Go field of the items array. */
+  /** The Go path of the items array from the page, for example `Data` or `Result.Items`. */
   itemsFieldName: string;
   /** The Go field of `has_next_page`, or `null` for a page with none. */
   hasNextFieldName: string | null;
-  /** The struct a nested next cursor sits in (v1, K), or `null` when every field is top level. */
-  cursorStruct: IGoPageStruct | null;
+  /** The structs the page's holder fields are typed by, in config order; empty when every field is top level. */
+  structs: readonly IGoPageStruct[];
   /** The integer header fields `GetNextPage` parses first; empty for most pages. */
   headerIntegers: readonly IGoPageHeaderInteger[];
   /** How the page asks for the next one. */

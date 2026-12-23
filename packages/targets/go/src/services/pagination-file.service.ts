@@ -11,7 +11,11 @@ import {
 } from '../constants/go-written-scope.constant.js';
 import { toGoStringLiteral, toGoStructTag } from '../constants/go-string-literal.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
-import type { IGoPageField, IGoPageScheme } from '../interfaces/i-go-page-scheme.js';
+import type {
+  IGoPageField,
+  IGoPageScheme,
+  IGoPageStructShape,
+} from '../interfaces/i-go-page-scheme.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { GoSourceService } from './go-source.service.js';
 import type { PaginationSchemeService } from './pagination-scheme.service.js';
@@ -75,7 +79,13 @@ export class PaginationFileService {
     const body = [
       '// aliased to make [param.APIUnion] private when embedding\ntype paramUnion = param.APIUnion',
       '// aliased to make [param.APIObject] private when embedding\ntype paramObj = param.APIObject',
-      ...pages.flatMap((page) => [this.renderPage(page), this.renderAutoPager(page)]),
+      ...pages.flatMap((page) => [
+        ...page.structs.map(({ typeName, fields, isGeneric }) =>
+          this.renderStruct(typeName, fields, { isGeneric, isPage: false }),
+        ),
+        this.renderPage(page),
+        this.renderAutoPager(page),
+      ]),
     ].join('\n\n');
     return {
       path: goPaginationFilePath,
@@ -98,34 +108,55 @@ export class PaginationFileService {
     );
   }
 
-  /** A page type with its methods. */
-  private renderPage(page: IGoPageScheme): string {
-    const { typeName } = page;
+  /**
+   * A struct with its `respjson` metadata, `RawJSON` and `UnmarshalJSON`: a holder as GG's
+   * `OffsetPageCDNLogsMeta` (GG:pagination.go:961-975@b5bb6af9), generic when it holds the items
+   * (CG's shape, CG:pagination.go:17-36@08b721e2, composed on v2, UNCONFIRMED); a page as A's,
+   * with its private `cfg` and `res` (A:pagination.go:21-43@80df704).
+   *
+   * @param typeName - the struct's name.
+   * @param structFields - its fields, in config order.
+   * @param shape - whether it takes the type parameter `T`, and whether it is a page type.
+   * @returns the declarations.
+   */
+  private renderStruct(
+    typeName: string,
+    structFields: readonly IGoPageField[],
+    { isGeneric, isPage }: IGoPageStructShape,
+  ): string {
+    const name = isGeneric ? `${typeName}[T]` : typeName;
     const rows = [
-      ...page.fields.map(({ fieldName }) => [fieldName, 'respjson.Field']),
+      ...structFields.map(({ fieldName }) => [fieldName, 'respjson.Field']),
       ['ExtraFields', 'map[string]respjson.Field'],
       ['raw', 'string'],
     ];
-    const fields = page.fields.map((field) => ({
+    const fields = structFields.map((field) => ({
       description: null,
       cells: [field.fieldName, field.goType, this.toTag(field)],
     }));
     return [
-      `type ${typeName}[T any] struct {`,
+      `type ${isGeneric ? `${typeName}[T any]` : typeName} struct {`,
       ...this.goSourceService.renderStructFields(fields),
       '\t// JSON contains metadata for fields, check presence with [respjson.Field.Valid].',
       '\tJSON struct {',
       ...this.goSourceService.alignColumns(rows, '\t\t'),
       '\t} `json:"-"`',
-      '\tcfg *requestconfig.RequestConfig',
-      '\tres *http.Response',
+      ...(isPage ? ['\tcfg *requestconfig.RequestConfig', '\tres *http.Response'] : []),
       '}',
       '',
       '// Returns the unmodified JSON received from the API',
-      `func (r ${typeName}[T]) RawJSON() string { return r.JSON.raw }`,
-      `func (r *${typeName}[T]) UnmarshalJSON(data []byte) error {`,
+      `func (r ${name}) RawJSON() string { return r.JSON.raw }`,
+      `func (r *${name}) UnmarshalJSON(data []byte) error {`,
       '\treturn apijson.UnmarshalRoot(data, r)',
       '}',
+    ].join('\n');
+  }
+
+  /** A page type with its methods. */
+  private renderPage(page: IGoPageScheme): string {
+    const { typeName } = page;
+    return [
+      this.renderStruct(typeName, page.fields, { isGeneric: true, isPage: true }),
       '',
       ...getNextPageDoc,
       `func (r *${typeName}[T]) GetNextPage() (res *${typeName}[T], err error) {`,
