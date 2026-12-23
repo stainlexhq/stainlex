@@ -1,9 +1,10 @@
+import { stainlexSiteUrl } from '@stainlex/artefacts';
 import { deprecatedKeys } from '@stainlex/config';
 
 import type { IMigrationRename } from '../interfaces/i-migration-rename.js';
 
-/** Where the key map records the rename that has no schema capture behind it. */
-const keyMappingTargets = 'wiki/04-migration/key-mapping-targets.md';
+/** The public docs page of the key map, which records the rename that has no schema capture behind it. */
+const keyMappingTargets = `${stainlexSiteUrl}/docs/key-mapping-targets`;
 
 /**
  * The renames the key map records, besides `targets.node` (read through `nodeTargetSynonyms`).

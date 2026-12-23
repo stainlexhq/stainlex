@@ -24,6 +24,7 @@ Stainlex is an open-source SDK generator that rebuilds Stainless and reads an un
     line, column and key path.
   - `target`: the language, when the finding applies to one target only.
   - `fix`: a suggested edit, and where possible a machine-applicable patch.
+  - `detail` (optional; note, 2026-12-23, M18 task 1311, H-9, design v1 §5.2): what a maintainer needs and a user does not, kept out of `message`: the owner, the phase, the internal reason and the evidence refs. `Unsupported/NotYetWritten` puts its owner and its shape's description there, the key report's `Config/NotYetHonoured` its feature and phase. `pretty` prints it as a `detail:` line under the message only with `--debug`; `--format json` always writes it, as the diagnostic's last key, and leaves the key out when there is none (result schema v7, [F42](f42-stainlex-cli.md)). Stainlex's own field, UNCONFIRMED against Stainless.
 - **Four severities**, in decreasing order:
   - **Fatal**: stops the run, and nothing is written.
   - **Error**: Stainless's guidance is to resolve it before a 0.0.1 release.

@@ -295,8 +295,9 @@ export class UnhonouredKeyReportService {
       this.buildDiagnostic(scope.document, keyPath, {
         code: 'Config/NotYetHonoured',
         severity: outcome.severity,
-        message: `${keyPath} is not honoured yet (${owner.feature}, phase ${owner.phase}); ${outcome.reason}.`,
+        message: `${keyPath} is not honoured yet; ${outcome.reason}.`,
         fix: null,
+        detail: `Owner: ${owner.feature}, phase ${owner.phase}.`,
       }),
     );
   }
@@ -407,7 +408,7 @@ export class UnhonouredKeyReportService {
   private buildDiagnostic(
     document: IConfigDocument,
     keyPath: string,
-    finding: Pick<IDiagnostic, 'code' | 'severity' | 'message' | 'fix'>,
+    finding: Pick<IDiagnostic, 'code' | 'severity' | 'message' | 'fix' | 'detail'>,
   ): IDiagnostic {
     const [section, targetName] = this.keyPathService.parse(keyPath);
     return {

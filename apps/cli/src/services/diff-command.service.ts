@@ -79,7 +79,7 @@ export class DiffCommandService {
             sdkRepository: options.sdkRepo ?? null,
           });
           commandRun.exitCode = this.exitCodeService.resolveDiffExitCode(outcome);
-          this.diagnosticsReporterService.reportDiff(outcome, globals.format);
+          this.diagnosticsReporterService.reportDiff(outcome, globals.format, globals.debug);
         },
       );
   }

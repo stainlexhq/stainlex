@@ -63,7 +63,12 @@ export class InitCommandService {
           targets: options.target,
         });
         commandRun.exitCode = this.exitCodeService.resolveOutcomeExitCode(outcome);
-        this.diagnosticsReporterService.reportInit(outcome, globals.format, commandRun.exitCode);
+        this.diagnosticsReporterService.reportInit(
+          outcome,
+          globals.format,
+          commandRun.exitCode,
+          globals.debug,
+        );
       });
   }
 }

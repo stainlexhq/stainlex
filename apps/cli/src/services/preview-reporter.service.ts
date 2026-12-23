@@ -27,8 +27,9 @@ export class PreviewReporterService {
    * @param outcome - the diff, the delta and the verdict.
    * @param format - `--format`: lines under `pretty`, {@link IPreviewJsonReport} under `json`
    *   (indented) and `jsonl` (one line per run, for `--watch`).
+   * @param isDetailShown - `--debug`: print each diagnostic's `detail` under its message.
    */
-  reportPreview(outcome: IPreviewOutcome, format: OutputFormat): void {
+  reportPreview(outcome: IPreviewOutcome, format: OutputFormat, isDetailShown: boolean): void {
     const reporter = this.diagnosticsReporterService;
     if (format !== OutputFormat.pretty) {
       const report = this.toJsonReport(outcome);
@@ -43,11 +44,11 @@ export class PreviewReporterService {
     reporter.writeOut(
       `${[
         `Previewing the working tree against ${outcome.diff.base}.`,
-        ...this.renderDelta('introduced', introduced),
-        ...this.renderDelta('fixed', fixed),
+        ...this.renderDelta('introduced', introduced, isDetailShown),
+        ...this.renderDelta('fixed', fixed, isDetailShown),
       ].join('\n')}\n`,
     );
-    reporter.reportDiff({ ...outcome.diff, isFailing: outcome.isFailing }, format);
+    reporter.reportDiff({ ...outcome.diff, isFailing: outcome.isFailing }, format, isDetailShown);
   }
 
   /**
@@ -70,13 +71,19 @@ export class PreviewReporterService {
    *
    * @param label - `introduced` or `fixed`.
    * @param findings - the findings, already in F4's key order.
+   * @param isDetailShown - `--debug`: print each diagnostic's `detail` under its message.
    * @returns the heading with the count, then each finding as the diagnostics reporter renders it.
    */
-  private renderDelta(label: string, findings: readonly IDiagnostic[]): string[] {
+  private renderDelta(
+    label: string,
+    findings: readonly IDiagnostic[],
+    isDetailShown: boolean,
+  ): string[] {
     return [
       `Diagnostics ${label} (${String(findings.length)}):`,
       ...findings.map(
-        (finding) => `  ${this.diagnosticsReporterService.renderDiagnostic(finding)}`,
+        (finding) =>
+          `  ${this.diagnosticsReporterService.renderDiagnostic(finding, isDetailShown)}`,
       ),
     ];
   }

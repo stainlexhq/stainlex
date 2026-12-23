@@ -18,6 +18,6 @@ export interface ICliOptions {
   failOn: FailOnThreshold;
   /** `--verbose`: report each discovery step and the resolved editions as Notes. */
   verbose: boolean;
-  /** `--debug`: print the stack trace of an internal fault. */
+  /** `--debug`: print the stack trace of an internal fault and each diagnostic's detail. */
   debug: boolean;
 }

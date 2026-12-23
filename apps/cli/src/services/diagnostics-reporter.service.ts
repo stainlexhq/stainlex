@@ -1,19 +1,14 @@
 import type { IJsonObject } from '@stainlex/config';
 import {
-  auditedContractRows,
   cliResultSchemaVersion,
-  coveringScenarioOutcomes,
   type DiffReportService,
   type IAdoptOutcome,
   type IBuildOutcome,
-  type IConformanceReport,
   type IInitOutcome,
   type IDiffOutcome,
-  type IScenarioResult,
   type ISpecOutcome,
   type IWorkspaceStatus,
   type IWrittenTarget,
-  ScenarioOutcomeKind,
 } from '@stainlex/core';
 import {
   DomainException,
@@ -26,10 +21,8 @@ import type { SchemaObject } from 'ajv';
 import { CommanderError } from 'commander';
 import { stringify } from 'yaml';
 
-import { scenarioVerdicts } from '../constants/scenario-verdict.constant.js';
 import { ExitCode } from '../enums/exit-code.enum.js';
 import { OutputFormat } from '../enums/output-format.enum.js';
-import type { IConformanceJsonReport } from '../interfaces/i-conformance-json-report.js';
 import type { IJsonReport } from '../interfaces/i-json-report.js';
 import type { IWorkspaceStatusReport } from '../interfaces/i-workspace-status-report.js';
 
@@ -46,14 +39,14 @@ import type { IWorkspaceStatusReport } from '../interfaces/i-workspace-status-re
  *   deliberate failure that ended the run on stderr.
  * - `spec --transformed` prints the document on stdout, YAML under `pretty` and JSON under `json`,
  *   and its diagnostics on stderr: each one under `pretty`, F4's JSON array under `json`.
- * - `conformance` prints one `PASS` or `FAIL <row>/<id>` line per scenario, each failure indented
- *   below it, one `UNCOVERED <row>` line per uncovered row and a summary under `pretty`, and
- *   {@link IConformanceJsonReport} under `json`, all on stdout.
+ * - `conformance` is printed by `ConformanceReporterService`, through {@link writeOut}.
  * - `schema` prints a JSON schema on stdout.
  * - `workspace init` and `workspace status` print the workspace on stdout: a line per field under
  *   `pretty`, {@link IWorkspaceStatusReport} under `json`.
  * - A run that never produced an outcome (a usage error, an internal fault) is reported on stderr,
  *   in either format.
+ * - A diagnostic's `detail` (its owner, phase and evidence, design v1 §5.2) is printed under its
+ *   message only with `--debug`; every JSON document carries it whenever the diagnostic has one.
  * - Every write is one string with LF line endings, so output is the same on every platform (P3).
  */
 export class DiagnosticsReporterService {
@@ -76,8 +69,14 @@ export class DiagnosticsReporterService {
    * @param format - `--format`.
    * @param exitCode - the exit code the run ends with; the JSON result's `isFailing` is whether it
    *   is `1`.
+   * @param isDetailShown - `--debug`: print each diagnostic's `detail` under its message.
    */
-  reportOutcome(outcome: IBuildOutcome, format: OutputFormat, exitCode: ExitCode): void {
+  reportOutcome(
+    outcome: IBuildOutcome,
+    format: OutputFormat,
+    exitCode: ExitCode,
+    isDetailShown: boolean,
+  ): void {
     if (format === OutputFormat.json) {
       this.writeJson(this.toJsonReport(outcome, exitCode === ExitCode.failed));
       return;
@@ -88,7 +87,7 @@ export class DiagnosticsReporterService {
       return;
     }
     const lines = [
-      ...outcome.diagnostics.map((diagnostic) => this.renderDiagnostic(diagnostic)),
+      ...outcome.diagnostics.map((diagnostic) => this.renderDiagnostic(diagnostic, isDetailShown)),
       ...outcome.writtenTargets.map((writtenTarget) => this.renderWrittenTarget(writtenTarget)),
       ...outcome.failedTargets.map(
         (target) =>
@@ -110,8 +109,14 @@ export class DiagnosticsReporterService {
    * @param outcome - what `init` wrote and the findings.
    * @param format - `--format`.
    * @param exitCode - the exit code the run ends with.
+   * @param isDetailShown - `--debug`: print each diagnostic's `detail` under its message.
    */
-  reportInit(outcome: IInitOutcome, format: OutputFormat, exitCode: ExitCode): void {
+  reportInit(
+    outcome: IInitOutcome,
+    format: OutputFormat,
+    exitCode: ExitCode,
+    isDetailShown: boolean,
+  ): void {
     if (format === OutputFormat.pretty) {
       const written = [outcome.configPath, outcome.workspaceFilePath]
         .filter((path) => path !== null)
@@ -121,7 +126,7 @@ export class DiagnosticsReporterService {
         this.writeOut(`${lines.join('\n')}\n`);
       }
     }
-    this.reportOutcome(outcome, format, exitCode);
+    this.reportOutcome(outcome, format, exitCode, isDetailShown);
   }
 
   /**
@@ -131,11 +136,12 @@ export class DiagnosticsReporterService {
    * @param outcome - the transformed document and the findings.
    * @param format - `--format`: YAML or JSON for the document, lines or F4's JSON array for the
    *   diagnostics.
+   * @param isDetailShown - `--debug`: print each diagnostic's `detail` under its message.
    * @remarks
    * The YAML is written without anchors or aliases and without folding long lines, so it reads as
    * the document is, in source key order.
    */
-  reportSpecOutcome(outcome: ISpecOutcome, format: OutputFormat): void {
+  reportSpecOutcome(outcome: ISpecOutcome, format: OutputFormat, isDetailShown: boolean): void {
     if (format === OutputFormat.json) {
       if (outcome.document !== null) {
         this.writeJson(outcome.document);
@@ -147,51 +153,11 @@ export class DiagnosticsReporterService {
       this.writeOut(stringify(outcome.document, { aliasDuplicateObjects: false, lineWidth: 0 }));
     }
     if (outcome.diagnostics.length > 0) {
-      const lines = outcome.diagnostics.map((diagnostic) => this.renderDiagnostic(diagnostic));
+      const lines = outcome.diagnostics.map((diagnostic) =>
+        this.renderDiagnostic(diagnostic, isDetailShown),
+      );
       this.writeErr(`${lines.join('\n')}\n`);
     }
-  }
-
-  /**
-   * Prints a finished `stainlex conformance` run on stdout (MB-14).
-   *
-   * @param report - its results and its uncovered rows.
-   * @param format - `--format`.
-   * @param exitCode - the exit code the run ends with; the JSON result's `isFailing` is whether it
-   *   is `1`.
-   * @remarks
-   * The pretty summary is `N passed, M failed; rows covered k/12`, where `k` counts the audited
-   * rows with a passing result in this run. The `UNCOVERED <row>` lines, which name the rows an
-   * unfiltered run fails on, are not pinned by the plan (unconfirmed form).
-   */
-  reportConformance(report: IConformanceReport, format: OutputFormat, exitCode: ExitCode): void {
-    if (format === OutputFormat.json) {
-      const jsonReport: IConformanceJsonReport = {
-        schemaVersion: cliResultSchemaVersion,
-        target: report.target,
-        runtime: report.runtime,
-        results: report.results.map(({ id, fixture, row, outcome, failures }) => ({
-          id,
-          fixture,
-          row,
-          outcome,
-          failures,
-        })),
-        uncoveredRows: report.uncoveredRows,
-        exceptedRows: report.exceptedRows,
-        isFailing: exitCode === ExitCode.failed,
-      };
-      this.writeJson(jsonReport);
-      return;
-    }
-    const lines = [
-      ...(report.runtime === null ? [] : [`runtime ${report.runtime}`]),
-      ...report.results.flatMap((result) => this.renderScenarioResult(result)),
-      ...report.uncoveredRows.map((row) => `UNCOVERED ${row}`),
-      ...report.exceptedRows.map((row) => `EXCEPTED ${row}`),
-      this.renderConformanceSummary(report.results),
-    ];
-    this.writeOut(`${lines.join('\n')}\n`);
   }
 
   /**
@@ -199,13 +165,14 @@ export class DiagnosticsReporterService {
    *
    * @param outcome - the changes, the findings and the acknowledged breaks.
    * @param format - `--format`.
+   * @param isDetailShown - `--debug`: print each diagnostic's `detail` under its message.
    * @remarks
    * Under `json` it prints `DiffReportService`'s document, whose `isFailing` is the outcome's
    * verdict, the same verdict the exit code is decided from.
    * Under `pretty` it prints a line per change (`<verdict> <kind> <target>:<path>`), a line per
    * baseline check, each finding, a line per acknowledged break with its reason, and a summary.
    */
-  reportDiff(outcome: IDiffOutcome, format: OutputFormat): void {
+  reportDiff(outcome: IDiffOutcome, format: OutputFormat, isDetailShown: boolean): void {
     if (format === OutputFormat.json) {
       this.writeOut(this.diffReportService.renderJson(outcome));
       return;
@@ -218,7 +185,7 @@ export class DiagnosticsReporterService {
         ({ target, checkedFiles }) =>
           `Checked ${checkedFiles.length} baseline test file(s) of ${target}.`,
       ),
-      ...outcome.diagnostics.map((diagnostic) => this.renderDiagnostic(diagnostic)),
+      ...outcome.diagnostics.map((diagnostic) => this.renderDiagnostic(diagnostic, isDetailShown)),
       ...outcome.acknowledged.map(
         ({ diagnostic, reason }) =>
           `acknowledged ${diagnostic.code} ${diagnostic.location.surface?.target ?? ''}:${diagnostic.location.surface?.symbol ?? ''} (${reason ?? 'no reason given'})`,
@@ -233,10 +200,11 @@ export class DiagnosticsReporterService {
    *
    * @param outcome - the run's findings and whether it failed.
    * @param stepLines - what the steps found, one line each, already worded.
+   * @param isDetailShown - `--debug`: print each diagnostic's `detail` under its message.
    */
-  reportAdopt(outcome: IAdoptOutcome, stepLines: readonly string[]): void {
+  reportAdopt(outcome: IAdoptOutcome, stepLines: readonly string[], isDetailShown: boolean): void {
     const lines = [
-      ...outcome.diagnostics.map((diagnostic) => this.renderDiagnostic(diagnostic)),
+      ...outcome.diagnostics.map((diagnostic) => this.renderDiagnostic(diagnostic, isDetailShown)),
       ...stepLines,
       `${String(outcome.diagnostics.length)} diagnostic(s); the run ${outcome.isFailing ? 'failed' : 'succeeded'}.`,
     ];
@@ -260,8 +228,14 @@ export class DiagnosticsReporterService {
    * @param format - `--format`: lines on stdout and each finding on stderr under `pretty`,
    *   {@link IWorkspaceStatusReport} on stdout under `json`.
    * @param isWritten - whether `workspace init` just wrote its file, which `pretty` says first.
+   * @param isDetailShown - `--debug`: print each diagnostic's `detail` under its message.
    */
-  reportWorkspace(status: IWorkspaceStatus, format: OutputFormat, isWritten: boolean): void {
+  reportWorkspace(
+    status: IWorkspaceStatus,
+    format: OutputFormat,
+    isWritten: boolean,
+    isDetailShown: boolean,
+  ): void {
     const { workspace } = status;
     if (format === OutputFormat.json) {
       const report: IWorkspaceStatusReport = {
@@ -278,7 +252,9 @@ export class DiagnosticsReporterService {
     }
     this.writeOut(`${this.renderWorkspace(status, isWritten).join('\n')}\n`);
     if (status.diagnostics.length > 0) {
-      const findings = status.diagnostics.map((diagnostic) => this.renderDiagnostic(diagnostic));
+      const findings = status.diagnostics.map((diagnostic) =>
+        this.renderDiagnostic(diagnostic, isDetailShown),
+      );
       this.writeErr(`${findings.join('\n')}\n`);
     }
   }
@@ -368,8 +344,7 @@ export class DiagnosticsReporterService {
    * Writes one JSON document on stdout: two-space indented, ending in a line feed.
    */
   private writeJson(
-    document:
-      IJsonReport | IConformanceJsonReport | IWorkspaceStatusReport | SchemaObject | IJsonObject,
+    document: IJsonReport | IWorkspaceStatusReport | SchemaObject | IJsonObject,
   ): void {
     this.writeOut(`${JSON.stringify(document, null, 2)}\n`);
   }
@@ -403,9 +378,13 @@ export class DiagnosticsReporterService {
   }
 
   /**
-   * One diagnostic: severity, code and location, then the message and the fix, indented.
+   * One diagnostic: severity, code and location, then the message, the fix and, under `--debug`, the
+   * detail, indented.
+   *
+   * @param diagnostic - the finding.
+   * @param isDetailShown - `--debug`: print each diagnostic's `detail` under its message.
    */
-  renderDiagnostic(diagnostic: IDiagnostic): string {
+  renderDiagnostic(diagnostic: IDiagnostic, isDetailShown: boolean): string {
     const location = diagnostic.location.spec ?? diagnostic.location.config;
     const header = [
       diagnostic.severity,
@@ -416,7 +395,10 @@ export class DiagnosticsReporterService {
       .filter((part) => part !== null)
       .join(' ');
     const fix = diagnostic.fix === null ? [] : [`  fix: ${diagnostic.fix}`];
-    return [header, `  ${diagnostic.message.replaceAll('\n', '\n  ')}`, ...fix].join('\n');
+    const shownDetail = isDetailShown ? diagnostic.detail : undefined;
+    const detail = shownDetail === undefined ? [] : [`  detail: ${shownDetail}`];
+    const message = `  ${diagnostic.message.replaceAll('\n', '\n  ')}`;
+    return [header, message, ...fix, ...detail].join('\n');
   }
 
   /**
@@ -439,39 +421,6 @@ export class DiagnosticsReporterService {
       return `Committed ${writtenTarget.target} to the '${writtenTarget.committedBranch}' branch of ${writtenTarget.outputPath} (${writtenTarget.fileCount} files; nothing is committed when it already matches the branch tip); the working tree is untouched; ${checks}.`;
     }
     return `Wrote ${writtenTarget.target} to ${writtenTarget.outputPath} (${writtenTarget.fileCount} files); ${checks}.`;
-  }
-
-  /**
-   * One scenario's verdict line, such as `PASS` or `FAIL <row>/<id>` (`scenarioVerdicts`), with
-   * `(re-run N after an event-loop stall)` when it was re-run, then each failure indented below it.
-   */
-  private renderScenarioResult(result: IScenarioResult): string[] {
-    const verdict = scenarioVerdicts[result.outcome];
-    const rerun =
-      result.rerunCount === undefined
-        ? ''
-        : ` (re-run ${result.rerunCount} after an event-loop stall)`;
-    return [
-      `${verdict} ${result.row}/${result.id}${rerun}`,
-      ...result.failures.map((failure) => `  ${failure.replaceAll('\n', '\n  ')}`),
-    ];
-  }
-
-  /**
-   * `N passed, M failed; rows covered k/12`, where a `divergence` counts as passed and `k` counts the
-   * audited rows with a passing result; `, E excepted` follows `M failed` only when a result is
-   * `notApplicable` or `notWritten`.
-   */
-  private renderConformanceSummary(results: readonly IScenarioResult[]): string {
-    const passedResults = results.filter(({ outcome }) => coveringScenarioOutcomes.has(outcome));
-    const coveredRows = new Set(passedResults.map(({ row }) => row));
-    const coveredCount = auditedContractRows.filter((row) => coveredRows.has(row)).length;
-    const failedCount = results.filter(
-      ({ outcome }) => outcome === ScenarioOutcomeKind.fail,
-    ).length;
-    const exceptedCount = results.length - passedResults.length - failedCount;
-    const excepted = exceptedCount === 0 ? '' : `, ${exceptedCount} excepted`;
-    return `${passedResults.length} passed, ${failedCount} failed${excepted}; rows covered ${coveredCount}/${auditedContractRows.length}`;
   }
 
   /**
