@@ -148,10 +148,9 @@ export class SdkModelBuilderService {
     declaredDefinitions: readonly IModelDefinition[],
     context: ISdkModelBuildContext,
   ): Pick<ISdkModel, 'models' | 'client' | 'resources' | 'paginationSchemes'> {
-    const models = this.parts.modelWireUseService.recordWireUse(tree, [
-      ...this.parts.modelWireUseService.recordSpecReach(tree, declaredDefinitions, context),
-      ...this.parts.modelDefinitionService.buildSharedModelDefinitions(context),
-    ]);
+    const { modelWireUseService } = this.parts;
+    const shared = this.parts.modelDefinitionService.buildSharedModelDefinitions(context);
+    const models = modelWireUseService.recordModelUses(tree, declaredDefinitions, shared, context);
     const paginationSchemes = this.parts.paginationSchemeService.buildSchemes(context);
     const { resources, clientMethods } = this.parts.paginationService.paginateTree(
       tree,

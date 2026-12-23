@@ -2,6 +2,7 @@ import { listNamedModels, listPartTypes } from '../constants/model-reach.constan
 import { listOperationModelNames } from '../constants/operation-reach.constant.js';
 import { ModelWireUse } from '../enums/model-wire-use.enum.js';
 import type { IModelDefinition } from '../interfaces/i-model-definition.js';
+import type { IModelSpecReach } from '../interfaces/i-model-spec-reach.js';
 import type { IResourceModel } from '../interfaces/i-resource-model.js';
 import type { IResourceTree } from '../interfaces/i-resource-tree.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
@@ -114,6 +115,31 @@ export class ModelWireUseService {
   }
 
   /**
+   * Records each model's uses once every method is built: the models the bound operations name in
+   * the spec (`recordSpecReach`), then each model's wire use and reach (`recordWireUse`), and drops a
+   * model whose only use is a spread request body (`dropSpreadOnlyModels`).
+   *
+   * @param tree - every built method.
+   * @param declaredModels - the declared model definitions.
+   * @param sharedModels - the `$shared` model definitions, after the declared ones.
+   * @param context - the schema context the operations are bound in.
+   * @returns the models kept, in the same order, each with its `wireUse`, `isReachedByMethod` and
+   *   `isReachedByForcedModel`.
+   */
+  recordModelUses(
+    tree: IResourceTree,
+    declaredModels: readonly IModelDefinition[],
+    sharedModels: readonly IModelDefinition[],
+    context: ISchemaContext,
+  ): IModelDefinition[] {
+    const specReach = this.recordSpecReach(tree, declaredModels, context);
+    return this.dropSpreadOnlyModels(
+      this.recordWireUse(tree, [...specReach.definitions, ...sharedModels]),
+      specReach.spreadModelNames,
+    );
+  }
+
+  /**
    * Records which models the bound operations name in the spec (`listOperationModelNames`): each
    * method's path-item parameters, error responses, a response envelope `unwrap_response_fields`
    * removes, and a schema a model's `deduplicate` lists as its copy included,
@@ -124,14 +150,17 @@ export class ModelWireUseService {
    * @param models - the declared model definitions.
    * @param context - the schema context: the spec the operations are bound in, and the model-name
    *   lookups by reference and by copied schema's pointer.
-   * @returns the definitions, in the same order, each `isReachedByMethod` when an operation names it;
-   *   `recordWireUse` keeps that and adds what the types reach.
+   * A spread request body (a nullable reference whose fields are the params, F19) reaches the
+   * models its fields name, not its own: that model is listed apart for `dropSpreadOnlyModels`.
+   *
+   * @returns the definitions, in the same order, each `isReachedByMethod` when an operation names it
+   *   (`recordWireUse` keeps that and adds what the types reach), and the models spread bodies name.
    */
-  recordSpecReach(
+  private recordSpecReach(
     tree: IResourceTree,
     models: readonly IModelDefinition[],
     context: ISchemaContext,
-  ): IModelDefinition[] {
+  ): IModelSpecReach {
     const methods = [
       ...tree.clientMethods,
       ...this.flattenResources(tree.resources).flatMap(({ methods: own }) => own),
@@ -140,13 +169,41 @@ export class ModelWireUseService {
       context,
       methods.map(({ specPointer }) => specPointer),
     );
-    return models.map((model) => ({
+    const definitions = models.map((model) => ({
       ...model,
       isReachedByMethod:
         model.isReachedByMethod ||
         reach.names.has(model.name) ||
         (model.specPointer !== null && reach.references.has(`#${model.specPointer}`)),
     }));
+    return { definitions, spreadModelNames: reach.spreadNames };
+  }
+
+  /**
+   * Drops each model whose only use is a spread request body: one a spread body names
+   * (`IModelSpecReach.spreadModelNames`) that no method and no forced model reaches, and that no
+   * kept model's fields, parts or alias name. No target writes it, as honcho-python-core writes no
+   * `session_get` module for `SessionGet`, the nullable body of its two session list methods
+   * (stainless.yml:25, no `types/workspaces/session_get*.py`@9be4f05; M18 task 1324 fix round 1).
+   * UNCONFIRMED for TypeScript and Go: no pin shows the case.
+   *
+   * @param models - every model, wire use and reach recorded (`recordWireUse`).
+   * @param spreadModelNames - the models spread bodies name.
+   * @returns the models kept, in the same order.
+   */
+  private dropSpreadOnlyModels(
+    models: readonly IModelDefinition[],
+    spreadModelNames: ReadonlySet<string>,
+  ): IModelDefinition[] {
+    const isSpreadOnly = (model: IModelDefinition): boolean =>
+      spreadModelNames.has(model.name) && !model.isReachedByMethod && !model.isReachedByForcedModel;
+    const keptNames = this.collectReachedModelNames(
+      models
+        .filter((model) => !isSpreadOnly(model))
+        .flatMap(({ name, aliasOf }) => (aliasOf === null ? [name] : [name, aliasOf])),
+      new Map(models.map((model) => [model.name, model])),
+    );
+    return models.filter(({ name }) => keptNames.has(name));
   }
 
   /**

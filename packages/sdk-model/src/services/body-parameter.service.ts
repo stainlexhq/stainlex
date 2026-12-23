@@ -392,15 +392,24 @@ export class BodyParameterService {
       parameters,
       bodyParameterName: null,
       composedModels: body.composedModels,
-      bodyModelName: this.findBodyModelName(written, context),
+      bodyModelName: this.findBodyModelName(requestBody, context),
       objectConstraints: body.objectConstraints,
     };
   }
 
-  /** The declared model a body schema is a `$ref` to, directly (`IMethodParameters.bodyModelName`). */
-  private findBodyModelName(written: IOpenApiSchema, context: ISchemaContext): string | null {
-    return written.$ref === undefined
-      ? null
-      : (context.modelNamesByReference.get(written.$ref) ?? null);
+  /**
+   * Finds the declared model a body's schema, as the spec writes it, is a `$ref` to directly
+   * (`IMethodParameters.bodyModelName`).
+   *
+   * @param requestBody - the endpoint's body.
+   * @param context - the schema context, with the declared models by reference.
+   * @returns the model's name; `null` for any other schema, a nullable reference among them: its
+   *   fields are spread with no model, which then gains no reach from this body, as
+   *   honcho-python-core writes no `session_get` module for `SessionGet` (F19, M18 task 1324 fix
+   *   round 1).
+   */
+  private findBodyModelName(requestBody: IEndpointBody, context: ISchemaContext): string | null {
+    const reference = requestBody.schema?.$ref;
+    return reference === undefined ? null : (context.modelNamesByReference.get(reference) ?? null);
   }
 }
