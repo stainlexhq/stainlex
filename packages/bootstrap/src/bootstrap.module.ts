@@ -1,5 +1,6 @@
 import type { EditionService } from '@stainlex/config';
 import type { SpecPointerService } from '@stainlex/openapi';
+import { ModelNamingService } from '@stainlex/sdk-model';
 import type { YamlEditService } from '@stainlex/source-positions';
 
 import type { IBootstrapModule } from './interfaces/i-bootstrap-module.js';
@@ -44,6 +45,7 @@ export function createBootstrapModule(
       specWalkService,
       schemaReferenceService,
       responseSchemaService,
+      new ModelNamingService(),
     ),
     paginationGuessService: new PaginationGuessService(
       schemaReferenceService,
