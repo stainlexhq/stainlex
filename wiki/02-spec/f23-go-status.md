@@ -15,8 +15,7 @@ Dated status notes kept out of [Go target](f23-go.md) to hold that page under th
 
 ## Update, 2026-12-23: lists of inline objects in a v2 response (M18 task 1342)
 
-v2 writes `[]<Owner><Singular>`, the item's inline types under the singular (`AlbumListResponseAlbumArtist`), as v2's
-params lists (A `messagebatch.go:534@80df704`), **UNCONFIRMED** (ruling (a); openai-go is Castiron). Spotify: pagination only.
+Moved to [F23 notes](f23-go-notes.md#update-2026-12-23-lists-of-inline-objects-in-a-v2-response-m18-task-1342) to keep this page under its budget.
 
 ## Update, 2026-12-23: the v2-only refusals on Petstore v3 and Spotify (M18 task 1338, U-11)
 

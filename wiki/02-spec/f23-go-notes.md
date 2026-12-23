@@ -184,3 +184,8 @@ surfaces, its optional fields optional, as Python and TypeScript spread it ([F19
 update of the same date). v2 no longer holds it whole as one required `<Model>` field (`findWholeBodyModelName`), and
 no longer refuses it; v1 spreads it as before. A model only such bodies name is not written. UNCONFIRMED: no Go pin shows
 the form (`go-nullable-body.process.spec.ts`, gofmt-, vet- and test-clean on v1 and v2).
+
+## Update, 2026-12-23: lists of inline objects in a v2 response (M18 task 1342)
+
+v2 writes `[]<Owner><Singular>`, the item's inline types under the singular (`AlbumListResponseAlbumArtist`), as v2's
+params lists (A `messagebatch.go:534@80df704`), **UNCONFIRMED** (ruling (a); openai-go is Castiron). Spotify: pagination only.
