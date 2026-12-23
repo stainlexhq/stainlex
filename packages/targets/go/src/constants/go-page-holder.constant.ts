@@ -1,5 +1,7 @@
 import type { IPaginationPropertyModel, IPaginationSchemeModel } from '@stainlex/sdk-model';
 
+import type { IGoPageField, IGoPageStruct } from '../interfaces/i-go-page-scheme.js';
+
 /**
  * The fields a holder holds, one level under it, in config order.
  *
@@ -14,6 +16,32 @@ export const listHolderFields = (
   scheme.responseProperties.filter(
     ({ path, isItemField }) => !isItemField && path.length === 2 && path[0] === holder.path[0],
   );
+
+/**
+ * A holder's struct, `<Page><Holder>`, the same on both surfaces (GG:pagination.go:961-975@b5bb6af9;
+ * K:pagination.go:13-16, 34-37@4b86a0d; CG:packages/pagination/pagination.go:312-336@08b721e2),
+ * generic when it holds the items (CG:17-36, a v1 pin: the v2 generic holder is composed,
+ * UNCONFIRMED). Each surface types the fields its own way.
+ *
+ * @param scheme - the scheme.
+ * @param holder - a top-level response field that holds others.
+ * @param structName - the struct's name, `<Page><Holder>`.
+ * @param toField - types one of the holder's fields as the surface does.
+ * @returns the struct.
+ */
+export const toPageStruct = (
+  scheme: IPaginationSchemeModel,
+  holder: IPaginationPropertyModel,
+  structName: string,
+  toField: (property: IPaginationPropertyModel) => IGoPageField,
+): IGoPageStruct => {
+  const fields = listHolderFields(scheme, holder);
+  return {
+    typeName: structName,
+    isGeneric: fields.some(({ paginationPurpose }) => paginationPurpose === 'items'),
+    fields: fields.map(toField),
+  };
+};
 
 /**
  * Whether a response field holds others: a top-level page field with no purpose whose own fields

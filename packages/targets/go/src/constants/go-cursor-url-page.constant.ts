@@ -54,21 +54,35 @@ export const toCursorUrlNavigation = (
 };
 
 /**
- * The lines that read the `rel="next"` target of the `Link` header into `rawURL`: each link split
- * at its first `;`, its parameters matched case-insensitively with the quotes optional, as
- * TypeScript reads it (PG-1, UNCONFIRMED, U-28).
+ * The lines that read the `rel="next"` target of the `Link` header into `rawURL`, as TypeScript's
+ * `readNextLink` does (page-field.service.ts:85-91): a value that does not open with `<` is the URL
+ * itself; otherwise the target is taken only from inside `<...>`, links are split only outside the
+ * brackets (so a comma in a target is part of it), and the first link whose parameters hold
+ * `rel=next` wins, the name and value matched case-insensitively with the quote optional
+ * (PG-1, UNCONFIRMED, U-28).
  *
  * @param value - the Go expression of the header's value.
  * @returns the lines, tab-indented.
  */
 const toLinkNextUrlLines = (value: string): string[] => [
-  '\trawURL := ""',
-  `\tfor _, link := range strings.Split(${value}, ",") {`,
-  '\t\ttarget, params, _ := strings.Cut(link, ";")',
-  '\t\tfor _, param := range strings.Split(params, ";") {',
-  '\t\t\tname, relation, _ := strings.Cut(strings.TrimSpace(param), "=")',
-  '\t\t\tif strings.EqualFold(name, "rel") && strings.EqualFold(strings.Trim(relation, `"`), "next") {',
-  '\t\t\t\trawURL = strings.Trim(strings.TrimSpace(target), "<>")',
+  `\trawURL := ${value}`,
+  '\tif strings.HasPrefix(strings.TrimSpace(rawURL), "<") {',
+  '\t\tlinks := rawURL',
+  '\t\trawURL = ""',
+  '\t\tfor isNext := false; !isNext; {',
+  '\t\t\t_, link, isLink := strings.Cut(links, "<")',
+  '\t\t\tif !isLink {',
+  '\t\t\t\tbreak',
+  '\t\t\t}',
+  '\t\t\ttarget, rest, _ := strings.Cut(link, ">")',
+  '\t\t\tattrs, _, _ := strings.Cut(rest, "<")',
+  '\t\t\tlinks = rest',
+  '\t\t\tfor _, attr := range strings.Split(strings.ToLower(attrs), ";")[1:] {',
+  '\t\t\t\trelation, isRel := strings.CutPrefix(strings.TrimSpace(attr), "rel=")',
+  '\t\t\t\tif isRel && strings.HasPrefix(strings.TrimPrefix(relation, `"`), "next") {',
+  '\t\t\t\t\trawURL, isNext = target, true',
+  '\t\t\t\t\tbreak',
+  '\t\t\t\t}',
   '\t\t\t}',
   '\t\t}',
   '\t}',
@@ -83,7 +97,7 @@ const toLinkNextUrlLines = (value: string): string[] => [
  * the same lines are UNCONFIRMED (PG-7, U-29). A `Link` header's URL is its `rel="next"` target
  * (`toLinkNextUrlLines`), UNCONFIRMED on both (PG-1, U-28), its query merged as the field's is, as
  * the pinned Python base client merges a next URL's query over the call's
- * (anthropic-sdk-python `_base_client.py:200-216`).
+ * (anthropic-sdk-python `_base_client.py:200-216@40155da`).
  *
  * @param page - the page.
  * @param navigation - its URL field.
@@ -96,7 +110,9 @@ export const toCursorUrlNextPageLines = (
   surface: GoSurface,
 ): string[] => [
   ...toEmptyPageStopLines(page.itemsFieldName),
-  ...(page.hasNextFieldName === null ? [] : toHasNextStopLines(page.hasNextFieldName, surface)),
+  ...(page.hasNextFieldName === null
+    ? []
+    : toHasNextStopLines(page.hasNextFieldName, surface, true)),
   ...(navigation.isLinkHeader
     ? toLinkNextUrlLines(navigation.value)
     : [`\trawURL := ${navigation.value}`]),

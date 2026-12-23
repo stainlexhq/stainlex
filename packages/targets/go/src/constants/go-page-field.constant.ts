@@ -2,6 +2,7 @@ import {
   type IPaginationPropertyModel,
   type IPaginationSchemeModel,
   PaginationKind,
+  ParameterLocation,
   PrimitiveKind,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
@@ -126,12 +127,20 @@ export const toPageValue = (
 };
 
 /**
- * The integer purposes each kind's `GetNextPage` reads: an offset page's total and start, a
- * `page_number` page's current page and total. No other kind reads an integer.
+ * The integer purposes each kind's page reads or sends, in the order its refusals name them: an
+ * offset page's total, start and offset parameter, a `page_number` page's page parameter, current
+ * page and total. No other kind has an integer. The one list both the kinds' integer checks and the
+ * integer header locals (`toHeaderIntegers`) read (review of task 1397, m-3).
  */
-const readIntegerPurposes: ReadonlyMap<PaginationKind, readonly string[]> = new Map([
-  [PaginationKind.offset, ['offset_total_count_field', 'offset_count_start_field']],
-  [PaginationKind.pageNumber, ['current_page_number_field', 'total_page_count_field']],
+export const goPageIntegerPurposes: ReadonlyMap<PaginationKind, readonly string[]> = new Map([
+  [
+    PaginationKind.offset,
+    ['offset_total_count_field', 'offset_count_start_field', 'offset_count_param'],
+  ],
+  [
+    PaginationKind.pageNumber,
+    ['page_number_param', 'current_page_number_field', 'total_page_count_field'],
+  ],
 ]);
 
 /**
@@ -150,7 +159,7 @@ export const toHeaderIntegers = (
     .filter(
       (property) =>
         isIntegerHeader(property) &&
-        (readIntegerPurposes.get(scheme.kind) ?? []).includes(property.paginationPurpose ?? ''),
+        (goPageIntegerPurposes.get(scheme.kind) ?? []).includes(property.paginationPurpose ?? ''),
     )
     .map((property) => ({
       localName: toHeaderLocalName(property, toName),
@@ -182,3 +191,25 @@ export const isPlainInteger = ({ type, path }: IPaginationPropertyModel): boolea
   type.kind === TypeReferenceKind.primitive &&
   type.primitive === PrimitiveKind.integer &&
   type.format === null;
+
+/**
+ * Lists what a scheme's location and `continue_on_empty_items` ask that Go does not write, the same
+ * on both surfaces. A forward-only `cursor` page may send its cursor in the JSON body
+ * (SL:pagination.go:739-744@ae48daa2, v1; on v2 UNCONFIRMED, PG-4) and may page past empty pages
+ * (MG:91-115@92cc7230, v2; TG:82-102@d2cad611, v1; the key UNCONFIRMED, PG-3); no pin shows either
+ * on another kind or a body-located previous cursor.
+ *
+ * @param scheme - a scheme.
+ * @returns the problems; empty when both are written.
+ */
+export const listLocationAndContinueProblems = (scheme: IPaginationSchemeModel): string[] => {
+  const isCursor = scheme.kind === PaginationKind.cursor;
+  const isForwardOnly =
+    findPagePurpose(scheme.requestProperties, 'previous_cursor_param') === undefined;
+  return [
+    ...(scheme.paramLocation === ParameterLocation.query || (isCursor && isForwardOnly)
+      ? []
+      : ['next-page parameters sent in the body']),
+    ...(scheme.continuesOnEmptyItems && !isCursor ? ['continue_on_empty_items'] : []),
+  ];
+};

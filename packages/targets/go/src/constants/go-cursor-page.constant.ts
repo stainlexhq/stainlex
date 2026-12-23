@@ -86,28 +86,6 @@ export const isWrittenPageVerb = (
 ): boolean => httpMethod === HttpMethod.get || scheme?.paramLocation === ParameterLocation.body;
 
 /**
- * Lists what a scheme's location and `continue_on_empty_items` ask that Go does not write, the same
- * on both surfaces. A forward-only `cursor` page may send its cursor in the JSON body
- * (SL:pagination.go:739-744@ae48daa2, v1; on v2 UNCONFIRMED, PG-4) and may page past empty pages
- * (MG:91-115@92cc7230, v2; TG:82-102@d2cad611, v1; the key UNCONFIRMED, PG-3); no pin shows either
- * on another kind or a body-located previous cursor.
- *
- * @param scheme - a scheme.
- * @returns the problems; empty when both are written.
- */
-export const listLocationProblems = (scheme: IPaginationSchemeModel): string[] => {
-  const isCursor = scheme.kind === PaginationKind.cursor;
-  const isForwardOnly =
-    findPagePurpose(scheme.requestProperties, 'previous_cursor_param') === undefined;
-  return [
-    ...(scheme.paramLocation === ParameterLocation.query || (isCursor && isForwardOnly)
-      ? []
-      : ['next-page parameters sent in the body']),
-    ...(scheme.continuesOnEmptyItems && !isCursor ? ['continue_on_empty_items'] : []),
-  ];
-};
-
-/**
  * Lists a v2 cursor page's fields whose purpose or type no pin shows: items an array, cursors
  * strings, `has_next_page` a boolean (A:pagination.go:21-350@80df704; OG:119-157@a157b3db), and
  * every cursor parameter a string.
@@ -218,7 +196,9 @@ const isEmptyPageStopped = (
 
 /**
  * A cursor page's `GetNextPage` lines before its request. Under `continue_on_empty_items` no page
- * stops on an empty page (MG:45-49@92cc7230; TG:38-42@d2cad611, PG-3); otherwise v2 stops on one first
+ * stops on an empty page (MG:45-49@92cc7230; TG:38-42@d2cad611, PG-3), and a `has_next_page` stop
+ * opens the body: no pin shows the two together (MG and TG have no `has_next_page`), so that
+ * combination is UNCONFIRMED; otherwise v2 stops on one first
  * (A:48-50@80df704; GG:48-50@b5bb6af9); v1 does too when it checks `has_next_page`
  * (L:pagination.go:42-46@008aeaf) or holds a previous cursor field (SL:pagination.go:1154-1156@ae48daa2),
  * and K's page with neither does not (K:61-66@4b86a0d). Then
@@ -241,16 +221,15 @@ export const toCursorNextPageLines = (
 ): string[] => {
   const { hasNextFieldName } = page;
   const optionName = navigation.isBodyLocated ? 'WithJSONSet' : 'WithQuery';
+  const emptyPageStopLines = isEmptyPageStopped(page, navigation, surface)
+    ? toEmptyPageStopLines(page.itemsFieldName)
+    : [];
   const openingLines = [
-    ...(isEmptyPageStopped(page, navigation, surface)
-      ? toEmptyPageStopLines(page.itemsFieldName)
-      : []),
-    ...(hasNextFieldName === null ? [] : toHasNextStopLines(hasNextFieldName, surface)),
+    ...emptyPageStopLines,
+    ...(hasNextFieldName === null
+      ? []
+      : toHasNextStopLines(hasNextFieldName, surface, emptyPageStopLines.length > 0)),
   ];
-  // The has_next_page stop opens with a blank line, which gofmt drops at the top of a body.
-  if (openingLines[0] === '') {
-    openingLines.shift();
-  }
   const { next } = navigation;
   const previous = surface === GoSurface.v2 ? navigation.previous : null;
   if (previous === null) {

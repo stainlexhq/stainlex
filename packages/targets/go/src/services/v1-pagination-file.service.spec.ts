@@ -242,6 +242,21 @@ describe('v1 pagination (M5 task 464-P)', () => {
     ]);
   });
 
+  it("refuses a v1 scheme whose page is named like another page's holder struct (review of task 1397, I-2)", async () => {
+    const config = listsConfig
+      .replace('  - name: slack_channels_cursor\n', '  - name: entries_cursor_page_info\n')
+      .replace('paginated: slack_channels_cursor }', 'paginated: entries_cursor_page_info }');
+    const { shapes } = goWriter.inspect(await buildModel(config));
+
+    expect(shapes).toContainEqual(
+      expect.objectContaining({
+        description:
+          'the name EntriesCursorPageInfo in package pagination, declared by pagination scheme EntriesCursorPageInfo and pagination scheme EntriesCursor',
+        userPhrase: 'two parts of the SDK would have the same Go name',
+      }),
+    );
+  });
+
   it('refuses an item id nested in the item on v1 as an evidence gap owned by phase 3', async () => {
     const nestedIdSpec = listsSpec.replace(
       '    Card: { type: object, required: [id], properties: { id: { type: string } } }',

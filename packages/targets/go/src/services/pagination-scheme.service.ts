@@ -9,30 +9,29 @@ import type { IShapeRefusal } from '@stainlex/writer-kit';
 
 import {
   goAutoPagingSuffix,
-  goPageMemberNames,
-  goPageStructMemberNames,
   goPaginationFixedNames,
   goPaginationPackageName,
   goPaginationPackageScope,
+  listPageDeclaredNames,
 } from '../constants/go-pagination.constant.js';
 import { goMethodRefusalRows } from '../constants/go-method-refusal-rows.constant.js';
 import {
   listCursorFieldProblems,
   listCursorTypeProblems,
   isWrittenPageVerb,
-  listLocationProblems,
 } from '../constants/go-cursor-page.constant.js';
 import { listOffsetPageProblems } from '../constants/go-offset-page.constant.js';
 import {
   findPagePurpose,
   listHeaderAndArrayProblems,
+  listLocationAndContinueProblems,
   toHeaderIntegers,
 } from '../constants/go-page-field.constant.js';
 import {
   isPageHolder,
-  listHolderFields,
   listNestedFieldProblems,
   toLeafScheme,
+  toPageStruct,
 } from '../constants/go-page-holder.constant.js';
 import { listPageNumberPageProblems } from '../constants/go-page-number-page.constant.js';
 import { toPageNavigation } from '../constants/go-page-navigation.constant.js';
@@ -90,7 +89,7 @@ const writtenKinds: readonly PaginationKind[] = [
  * UNCONFIRMED), and read through it. A forward-only cursor may be sent in the body with
  * `option.WithJSONSet` (PG-4, UNCONFIRMED on v2), on any verb, and may page past empty pages (MG,
  * PG-3; task 1398). Refused, each by name: every other page kind, a body parameter or
- * `continue_on_empty_items` `listLocationProblems` refuses, a nested field `listNestedFieldProblems` refuses, and a
+ * `continue_on_empty_items` `listLocationAndContinueProblems` refuses, a nested field `listNestedFieldProblems` refuses, and a
  * header or top-level-array field `listHeaderAndArrayProblems` refuses. v1 pages
  * are `V1PaginationSchemeService`'s (task 464-P). The type's name is the scheme's name in
  * PascalCase; the rule is UNCONFIRMED (go-observed item 10).
@@ -127,7 +126,11 @@ export class PaginationSchemeService {
     const typeName = toName(scheme.name);
     const structs = scheme.responseProperties
       .filter((property) => isPageHolder(property, scheme))
-      .map((holder) => this.toStruct(scheme, holder, typeName, toName));
+      .map((holder) =>
+        toPageStruct(scheme, holder, `${typeName}${toName(holder.wireName)}`, (property) =>
+          this.toField(property, [], typeName, toName),
+        ),
+      );
     const page =
       navigation === null
         ? null
@@ -258,24 +261,7 @@ export class PaginationSchemeService {
         name,
         source: 'the page file',
       })),
-      ...pages.flatMap(({ typeName, fields, structs }) => {
-        const source = `pagination scheme ${typeName}`;
-        const members = [...fields.map(({ fieldName }) => fieldName), ...goPageMemberNames];
-        return [
-          ...[typeName, `${typeName}AutoPager`, `New${typeName}AutoPager`].map((name) => ({
-            scope: goPaginationPackageScope,
-            name,
-            source,
-          })),
-          ...members.map((name) => ({ scope: `type ${typeName}`, name, source })),
-          ...structs.flatMap((struct) => [
-            { scope: goPaginationPackageScope, name: struct.typeName, source },
-            ...[...struct.fields.map(({ fieldName }) => fieldName), ...goPageStructMemberNames].map(
-              (name) => ({ scope: `type ${struct.typeName}`, name, source }),
-            ),
-          ]),
-        ];
-      }),
+      ...listPageDeclaredNames(pages),
     ];
   }
 
@@ -300,31 +286,12 @@ export class PaginationSchemeService {
       ...(writtenKinds.includes(scheme.kind)
         ? []
         : [`a page of kind ${scheme.kind} is not written`]),
-      ...listLocationProblems(scheme),
+      ...listLocationAndContinueProblems(scheme),
       ...(isOffset ? [] : listCursorFieldProblems(scheme)),
       ...listNestedFieldProblems(scheme),
       ...listHeaderAndArrayProblems(scheme),
       ...this.listKindProblems(leafScheme),
     ];
-  }
-
-  /**
-   * A holder's struct, `<Page><Holder>` (GG:pagination.go:961-975@b5bb6af9), generic when it holds
-   * the items (CG:pagination.go:17-36@08b721e2, a v1 pin: the v2 generic holder is composed,
-   * UNCONFIRMED).
-   */
-  private toStruct(
-    scheme: IPaginationSchemeModel,
-    holder: IPaginationPropertyModel,
-    typeName: string,
-    toName: (wireName: string) => string,
-  ): IGoPageStruct {
-    const fields = listHolderFields(scheme, holder);
-    return {
-      typeName: `${typeName}${toName(holder.wireName)}`,
-      isGeneric: fields.some(({ paginationPurpose }) => paginationPurpose === 'items'),
-      fields: fields.map((property) => this.toField(property, [], typeName, toName)),
-    };
   }
 
   /**

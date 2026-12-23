@@ -15,21 +15,27 @@ export const toEmptyPageStopLines = (itemsFieldName: string): string[] => [
 ];
 
 /**
- * The stop on a present, false `has_next_page`, after a blank line. Each surface tests presence
- * through its own metadata: v2 `r.JSON.<Field>.Valid()` (A:pagination.go:52@80df704;
+ * The stop on a present, false `has_next_page`, after a blank line when other lines of the body
+ * precede it (gofmt drops one at the top of a body). Each surface tests presence through its own
+ * metadata: v2 `r.JSON.<Field>.Valid()` (A:pagination.go:52@80df704;
  * OG:pagination.go:132@a157b3db), v1 `!r.JSON.<Field>.IsMissing()` (L:pagination.go:46@008aeaf).
  *
  * @param hasNextFieldName - the Go field of `has_next_page`.
  * @param surface - the surface written.
+ * @param isAfterLines - whether lines of the body precede the stop.
  * @returns the lines, tab-indented.
  */
-export const toHasNextStopLines = (hasNextFieldName: string, surface: GoSurface): string[] => {
+export const toHasNextStopLines = (
+  hasNextFieldName: string,
+  surface: GoSurface,
+  isAfterLines: boolean,
+): string[] => {
   const isPresent =
     surface === GoSurface.v2
       ? `r.JSON.${hasNextFieldName}.Valid()`
       : `!r.JSON.${hasNextFieldName}.IsMissing()`;
   return [
-    '',
+    ...(isAfterLines ? [''] : []),
     `\tif ${isPresent} && r.${hasNextFieldName} == false {`,
     '\t\treturn nil, nil',
     '\t}',

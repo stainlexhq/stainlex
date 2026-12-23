@@ -126,7 +126,10 @@ export class GoUnwritableShapeFinder {
         ),
       ...(surface === GoSurface.v2
         ? this.parts.nameCollisionService.listCollisions(typeContext)
-        : this.parts.nameCollisionService.listV1Collisions(typeContext)
+        : [
+            ...this.parts.nameCollisionService.listV1Collisions(typeContext),
+            ...this.parts.v1PaginationSchemeService.listCollisions(typeContext),
+          ]
       ).map((description) =>
         toRowShape(clientRows.nameCollision, {
           description,

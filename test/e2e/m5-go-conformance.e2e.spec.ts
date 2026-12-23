@@ -66,7 +66,8 @@ const scenarioCount = 127;
 /**
  * How many scenarios pass on v2 (D105; `f13-offset` since task 1336 on `pagination-offset`;
  * `f13-acceptance-2` and `f13-acceptance-4-a` since task 1381 on `pagination-cursor-page`; the
- * four `cursor_id` scenarios since task 1391).
+ * four `cursor_id` scenarios since task 1391; the other written pagination forms since tasks 1392
+ * to 1398, `f13-body-location` last, through 1398's body-preserving clone).
  */
 const passCount = 61;
 
@@ -162,7 +163,7 @@ const notApplicableScenarioIds: readonly string[] = [
 /** The suffix of every v2 result id. */
 const resultIdSuffix = '@v2/default';
 
-/** How many scenarios pass on v1 (D105, amended by tasks 464, 464-P, 1336, 1381, 1390 and 1391). */
+/** How many scenarios pass on v1 (D105, amended by tasks 464, 464-P, 1336, 1381 and 1390 to 1398). */
 const v1PassCount = 49;
 
 /** The suffix of every v1 result id. */
@@ -281,7 +282,7 @@ describe.skipIf(isV2Skipped)('M5b gate 463: Go v2 conformance green', () => {
 
 /**
  * M5b gate 464 (`f23-acceptance-1`, v1): the same run on `--build-variant v1`. The floor is the v1
- * evidence ceiling (D105, amended by tasks 464, 464-P, 1336, 1381, 1390 and 1391): 49 pass and 14
+ * evidence ceiling (D105, amended by tasks 464, 464-P, 1336, 1381 and 1390 to 1398): 49 pass and 14
  * divergence, 0 fail.
  *
  * @remarks

@@ -6,7 +6,12 @@ import {
 
 import type { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoPageNumberNavigation, IGoPageScheme } from '../interfaces/i-go-page-scheme.js';
-import { findPagePurpose, isPlainInteger, toPageValue } from './go-page-field.constant.js';
+import {
+  findPagePurpose,
+  goPageIntegerPurposes,
+  isPlainInteger,
+  toPageValue,
+} from './go-page-field.constant.js';
 import { toEmptyPageStopLines, toHasNextStopLines } from './go-page-lines.constant.js';
 import { toGoStringLiteral } from './go-string-literal.constant.js';
 
@@ -37,11 +42,13 @@ const pageNumberRequestPurposes: ReadonlyArray<string | null> = [
 export const listPageNumberPageProblems = (scheme: IPaginationSchemeModel): string[] => {
   const purposeOf = ({ paginationPurpose }: IPaginationPropertyModel): string =>
     paginationPurpose ?? 'none';
-  const integerFields = [
-    findPagePurpose(scheme.requestProperties, 'page_number_param'),
-    findPagePurpose(scheme.responseProperties, 'current_page_number_field'),
-    findPagePurpose(scheme.responseProperties, 'total_page_count_field'),
-  ].filter((property) => property !== undefined && !isPlainInteger(property));
+  const integerFields = (goPageIntegerPurposes.get(PaginationKind.pageNumber) ?? [])
+    .map(
+      (purpose) =>
+        findPagePurpose(scheme.requestProperties, purpose) ??
+        findPagePurpose(scheme.responseProperties, purpose),
+    )
+    .filter((property) => property !== undefined && !isPlainInteger(property));
   return [
     ...scheme.responseProperties
       .filter((property) => !pageNumberResponsePurposes.includes(purposeOf(property)))
@@ -131,7 +138,9 @@ export const toPageNumberNextPageLines = (
       : [`\tif ${totalValue} > 0 && currentPage >= ${totalValue} {`, '\t\treturn nil, nil', '\t}'];
   return [
     ...toEmptyPageStopLines(page.itemsFieldName),
-    ...(page.hasNextFieldName === null ? [] : toHasNextStopLines(page.hasNextFieldName, surface)),
+    ...(page.hasNextFieldName === null
+      ? []
+      : toHasNextStopLines(page.hasNextFieldName, surface, true)),
     ...currentPageLines,
     ...totalLines,
     '\tcfg := r.cfg.Clone(context.Background())',

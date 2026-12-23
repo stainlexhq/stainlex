@@ -71,7 +71,9 @@ export const toCursorIdNextPageLines = (
   surface: GoSurface,
 ): string[] => [
   ...toEmptyPageStopLines(page.itemsFieldName),
-  ...(page.hasNextFieldName === null ? [] : toHasNextStopLines(page.hasNextFieldName, surface)),
+  ...(page.hasNextFieldName === null
+    ? []
+    : toHasNextStopLines(page.hasNextFieldName, surface, true)),
   `\titems := r.${page.itemsFieldName}`,
   '\tif items == nil || len(items) == 0 {',
   '\t\treturn nil, nil',

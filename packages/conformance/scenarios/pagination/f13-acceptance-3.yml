@@ -25,7 +25,7 @@ divergences:
     editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
     # Go merges the rel="next" URL's query over the request's, as its cursor_url field form does
     # (SG packages/pagination/pagination.go:56-65@16d4fcb9) and as the pinned Python base client
-    # merges a next URL's query over the call's (anthropic-sdk-python _base_client.py:200-216), so
+    # merges a next URL's query over the call's (anthropic-sdk-python _base_client.py:200-216@40155da), so
     # the second request keeps the call's limit=2. No Go pin reads Link (PG-1, UNCONFIRMED, U-28).
     expect:
       requests:

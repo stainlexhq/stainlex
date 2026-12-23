@@ -40,7 +40,9 @@ export const isV1FakePage = (scheme: IPaginationSchemeModel): boolean =>
  */
 export const toFakePageNextPageLines = (page: IGoPageScheme, surface: GoSurface): string[] => [
   ...toEmptyPageStopLines(page.itemsFieldName),
-  ...(page.hasNextFieldName === null ? [] : toHasNextStopLines(page.hasNextFieldName, surface)),
+  ...(page.hasNextFieldName === null
+    ? []
+    : toHasNextStopLines(page.hasNextFieldName, surface, true)),
   "\t// This page represents a response that isn't actually paginated at the API level",
   '\t// so there will never be a next page.',
   '\tcfg := (*requestconfig.RequestConfig)(nil)',

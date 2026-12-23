@@ -1662,13 +1662,24 @@ func (r *LinkPage[T]) GetNextPage() (res *LinkPage[T], err error) {
 	if len(r.Data) == 0 {
 		return nil, nil
 	}
-	rawURL := ""
-	for _, link := range strings.Split(r.res.Header.Get("Link"), ",") {
-		target, params, _ := strings.Cut(link, ";")
-		for _, param := range strings.Split(params, ";") {
-			name, relation, _ := strings.Cut(strings.TrimSpace(param), "=")
-			if strings.EqualFold(name, "rel") && strings.EqualFold(strings.Trim(relation, \`"\`), "next") {
-				rawURL = strings.Trim(strings.TrimSpace(target), "<>")
+	rawURL := r.res.Header.Get("Link")
+	if strings.HasPrefix(strings.TrimSpace(rawURL), "<") {
+		links := rawURL
+		rawURL = ""
+		for isNext := false; !isNext; {
+			_, link, isLink := strings.Cut(links, "<")
+			if !isLink {
+				break
+			}
+			target, rest, _ := strings.Cut(link, ">")
+			attrs, _, _ := strings.Cut(rest, "<")
+			links = rest
+			for _, attr := range strings.Split(strings.ToLower(attrs), ";")[1:] {
+				relation, isRel := strings.CutPrefix(strings.TrimSpace(attr), "rel=")
+				if isRel && strings.HasPrefix(strings.TrimPrefix(relation, \`"\`), "next") {
+					rawURL, isNext = target, true
+					break
+				}
 			}
 		}
 	}
@@ -1801,13 +1812,24 @@ func (r *LinkPage[T]) GetNextPage() (res *LinkPage[T], err error) {
 	if len(r.Data) == 0 {
 		return nil, nil
 	}
-	rawURL := ""
-	for _, link := range strings.Split(r.res.Header.Get("Link"), ",") {
-		target, params, _ := strings.Cut(link, ";")
-		for _, param := range strings.Split(params, ";") {
-			name, relation, _ := strings.Cut(strings.TrimSpace(param), "=")
-			if strings.EqualFold(name, "rel") && strings.EqualFold(strings.Trim(relation, \`"\`), "next") {
-				rawURL = strings.Trim(strings.TrimSpace(target), "<>")
+	rawURL := r.res.Header.Get("Link")
+	if strings.HasPrefix(strings.TrimSpace(rawURL), "<") {
+		links := rawURL
+		rawURL = ""
+		for isNext := false; !isNext; {
+			_, link, isLink := strings.Cut(links, "<")
+			if !isLink {
+				break
+			}
+			target, rest, _ := strings.Cut(link, ">")
+			attrs, _, _ := strings.Cut(rest, "<")
+			links = rest
+			for _, attr := range strings.Split(strings.ToLower(attrs), ";")[1:] {
+				relation, isRel := strings.CutPrefix(strings.TrimSpace(attr), "rel=")
+				if isRel && strings.HasPrefix(strings.TrimPrefix(relation, \`"\`), "next") {
+					rawURL, isNext = target, true
+					break
+				}
 			}
 		}
 	}
@@ -3731,13 +3753,24 @@ func (r *LinkPage[T]) GetNextPage() (res *LinkPage[T], err error) {
 	if len(r.Data) == 0 {
 		return nil, nil
 	}
-	rawURL := ""
-	for _, link := range strings.Split(r.res.Header.Get("Link"), ",") {
-		target, params, _ := strings.Cut(link, ";")
-		for _, param := range strings.Split(params, ";") {
-			name, relation, _ := strings.Cut(strings.TrimSpace(param), "=")
-			if strings.EqualFold(name, "rel") && strings.EqualFold(strings.Trim(relation, \`"\`), "next") {
-				rawURL = strings.Trim(strings.TrimSpace(target), "<>")
+	rawURL := r.res.Header.Get("Link")
+	if strings.HasPrefix(strings.TrimSpace(rawURL), "<") {
+		links := rawURL
+		rawURL = ""
+		for isNext := false; !isNext; {
+			_, link, isLink := strings.Cut(links, "<")
+			if !isLink {
+				break
+			}
+			target, rest, _ := strings.Cut(link, ">")
+			attrs, _, _ := strings.Cut(rest, "<")
+			links = rest
+			for _, attr := range strings.Split(strings.ToLower(attrs), ";")[1:] {
+				relation, isRel := strings.CutPrefix(strings.TrimSpace(attr), "rel=")
+				if isRel && strings.HasPrefix(strings.TrimPrefix(relation, \`"\`), "next") {
+					rawURL, isNext = target, true
+					break
+				}
 			}
 		}
 	}

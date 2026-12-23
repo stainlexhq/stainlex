@@ -5,7 +5,12 @@ import {
 } from '@stainlex/sdk-model';
 
 import type { IGoOffsetNavigation, IGoPageScheme } from '../interfaces/i-go-page-scheme.js';
-import { findPagePurpose, isPlainInteger, toPageValue } from './go-page-field.constant.js';
+import {
+  findPagePurpose,
+  goPageIntegerPurposes,
+  isPlainInteger,
+  toPageValue,
+} from './go-page-field.constant.js';
 import { toEmptyPageStopLines } from './go-page-lines.constant.js';
 import { toGoStringLiteral } from './go-string-literal.constant.js';
 
@@ -16,12 +21,12 @@ const offsetResponsePurposes: readonly string[] = [
   'offset_count_start_field',
 ];
 
-/** The integer fields of an offset page, each with the words a refusal names it by. */
-const offsetIntegerLabels: ReadonlyArray<readonly [string, string]> = [
+/** The words a refusal names each integer field of an offset page by (`goPageIntegerPurposes`). */
+const offsetIntegerLabels: ReadonlyMap<string, string> = new Map([
   ['offset_total_count_field', 'total field'],
   ['offset_count_start_field', 'start field'],
   ['offset_count_param', 'offset parameter'],
-];
+]);
 
 /**
  * Lists what an `offset` scheme has beyond the pinned offset pages: GG's `OffsetPage` with a
@@ -40,13 +45,14 @@ const offsetIntegerLabels: ReadonlyArray<readonly [string, string]> = [
 export const listOffsetPageProblems = (scheme: IPaginationSchemeModel): string[] => {
   const purposeOf = ({ paginationPurpose }: IPaginationPropertyModel): string =>
     paginationPurpose ?? 'none';
-  const integerProblems = offsetIntegerLabels.flatMap(([purpose, label]) => {
+  const integerPurposes = goPageIntegerPurposes.get(PaginationKind.offset) ?? [];
+  const integerProblems = integerPurposes.flatMap((purpose) => {
     const property =
       findPagePurpose(scheme.responseProperties, purpose) ??
       findPagePurpose(scheme.requestProperties, purpose);
     return property === undefined || isPlainInteger(property)
       ? []
-      : [`${label} ${property.wireName} that is not an integer`];
+      : [`${offsetIntegerLabels.get(purpose) ?? ''} ${property.wireName} that is not an integer`];
   });
   const responseProblems = scheme.responseProperties
     .filter((property) => !offsetResponsePurposes.includes(purposeOf(property)))

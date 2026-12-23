@@ -173,10 +173,12 @@ the user can iterate item by item across every page, or step through by hand.
 - A `cursor_url` next URL is requested as given, absolute URLs included, so the client's
   authentication headers go to whatever host the field or `Link` header names. The reference SDK's
   absolute-URL handling does the same.
-- Go (M18, 2026-12-23) reads the `Link` header's `rel="next"` target (UNCONFIRMED, U-28) and merges
+- Go (M18, 2026-12-23) reads the `Link` header's `rel="next"` target as TypeScript does (the target only
+  inside `<...>`, links split only outside the brackets, the first `rel="next"` wins, a value not in the
+  `Link` form is the URL itself; ruling R34, UNCONFIRMED, U-28) and merges
   its query over the request's, as its field form does (SG `packages/pagination/pagination.go:56-65`)
   and as the pinned Python base client merges a next URL's query over the call's (anthropic-sdk-python
-  `_base_client.py:200-216`). So `f13-acceptance-3` is a recorded Go divergence: the second request
+  `_base_client.py:200-216@40155da`). So `f13-acceptance-3` is a recorded Go divergence: the second request
   keeps the call's `limit=2` beside `page=2`.
 
 Still to build: Python and Go; the per-item `<Items>Page` type alias the reference declares beside

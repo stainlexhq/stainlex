@@ -23,18 +23,23 @@ const fixturesDirectory = join(repositoryRoot, 'packages/conformance/fixtures');
 const toolchain = new ToolchainService(new EnvService());
 const context = { generatorVersion: '0.0.0-test' };
 
+/** One page form: what it is, the fixture it edits and the edits, each a `[from, to]` pair. */
+interface IPageFormCase {
+  form: string;
+  fixture: string;
+  edits: ReadonlyArray<readonly [string, string]>;
+}
+
 /**
  * The written page forms no conformance fixture holds (review of tasks 1389 to 1396), each a
  * single-scheme fixture with its spec and config edited: the edits are `[from, to]` pairs applied
  * once to `openapi.yml` and `stainless.yml`.
  */
-const pageForms: ReadonlyArray<
-  readonly [string, string, ReadonlyArray<readonly [string, string]>]
-> = [
-  [
-    'a v1 previous cursor with no has_next_page (SL:pagination.go:1123-1162@ae48daa2)',
-    'pagination-cursor-page',
-    [
+const pageForms: readonly IPageFormCase[] = [
+  {
+    form: 'a v1 previous cursor with no has_next_page (SL:pagination.go:1123-1162@ae48daa2)',
+    fixture: 'pagination-cursor-page',
+    edits: [
       [
         '        - { name: after, in: query, schema: { type: string } }\n',
         '        - { name: after, in: query, schema: { type: string } }\n        - { name: before, in: query, schema: { type: string } }\n',
@@ -52,11 +57,11 @@ const pageForms: ReadonlyArray<
         '      previous_cursor:\n        { type: string, x-stainless-pagination-property: { purpose: previous_cursor_field } }\n',
       ],
     ],
-  ],
-  [
-    'a page_number page with a current page field (XG:65@f400f98a; v1 U-31)',
-    'pagination-page-number',
-    [
+  },
+  {
+    form: 'a page_number page with a current page field (XG:65@f400f98a; v1 U-31)',
+    fixture: 'pagination-page-number',
+    edits: [
       [
         '                  total_pages: { type: integer }\n',
         '                  total_pages: { type: integer }\n                  current_page: { type: integer }\n',
@@ -66,21 +71,21 @@ const pageForms: ReadonlyArray<
         '        { type: integer, x-stainless-pagination-property: { purpose: total_page_count_field } }\n      current_page:\n        { type: integer, x-stainless-pagination-property: { purpose: current_page_number_field } }\n',
       ],
     ],
-  ],
-  [
-    'an offset page with its total in an integer header (U-33)',
-    'pagination-offset',
-    [
+  },
+  {
+    form: 'an offset page with its total in an integer header (U-33)',
+    fixture: 'pagination-offset',
+    edits: [
       [
         '{ purpose: offset_total_count_field } }',
         '{ purpose: offset_total_count_field, from_header: X-Total-Count } }',
       ],
     ],
-  ],
-  [
-    'an offset page with a start field (FG:pagination.go:211-255@088c68e8; v2 U-32)',
-    'pagination-offset',
-    [
+  },
+  {
+    form: 'an offset page with a start field (FG:pagination.go:211-255@088c68e8; v2 U-32)',
+    fixture: 'pagination-offset',
+    edits: [
       [
         '                  total: { type: integer }\n',
         '                  total: { type: integer }\n                  start: { type: integer }\n',
@@ -90,11 +95,11 @@ const pageForms: ReadonlyArray<
         '        { type: integer, x-stainless-pagination-property: { purpose: offset_total_count_field } }\n      start:\n        { type: integer, x-stainless-pagination-property: { purpose: offset_count_start_field } }\n',
       ],
     ],
-  ],
-  [
-    "an offset page with its total in a holder (GG's OffsetPageCDNLogs, GG:pagination.go:961-1030@b5bb6af9)",
-    'pagination-offset',
-    [
+  },
+  {
+    form: "an offset page with its total in a holder (GG's OffsetPageCDNLogs, GG:pagination.go:961-1030@b5bb6af9)",
+    fixture: 'pagination-offset',
+    edits: [
       [
         '                  total: { type: integer }\n',
         '                  meta: { type: object, properties: { count: { type: integer } } }\n',
@@ -104,11 +109,11 @@ const pageForms: ReadonlyArray<
         '      meta:\n        type: object\n        properties:\n          count:\n            { type: integer, x-stainless-pagination-property: { purpose: offset_total_count_field } }\n',
       ],
     ],
-  ],
-  [
-    "a page_number page with its items and total in holders (CG's V4PagePagination, CG:pagination.go:17-110@08b721e2)",
-    'pagination-page-number',
-    [
+  },
+  {
+    form: "a page_number page with its items and total in holders (CG's V4PagePagination, CG:pagination.go:17-110@08b721e2)",
+    fixture: 'pagination-page-number',
+    edits: [
       ['                required: [data]\n', '                required: [result]\n'],
       [
         "                  data: { type: array, items: { $ref: '#/components/schemas/Invoice' } }\n                  total_pages: { type: integer }\n",
@@ -119,11 +124,25 @@ const pageForms: ReadonlyArray<
         '      result:\n        type: object\n        properties:\n          items: { type: array, x-stainless-pagination-property: { purpose: items } }\n      result_info:\n        type: object\n        properties:\n          total_pages:\n            { type: integer, x-stainless-pagination-property: { purpose: total_page_count_field } }\n',
       ],
     ],
-  ],
+  },
+  {
+    form: 'a cursor page past empty pages with has_next_page (no pin, UNCONFIRMED; review of task 1398, m-4)',
+    fixture: 'pagination-continue-on-empty',
+    edits: [
+      [
+        '                  next_cursor: { type: string, nullable: true }\n',
+        '                  next_cursor: { type: string, nullable: true }\n                  has_more: { type: boolean }\n',
+      ],
+      [
+        '      next_cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }\n',
+        '      next_cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }\n      has_more: { type: boolean, x-stainless-pagination-property: { purpose: has_next_page } }\n',
+      ],
+    ],
+  },
 ];
 
 /** Each page form on each surface, by `<form>@<surface>`. */
-const pageFormCells = pageForms.flatMap(([form, fixture, edits]) =>
+const pageFormCells = pageForms.flatMap(({ form, fixture, edits }) =>
   ['v1', 'v2'].map((surface) => [`${form} @${surface}`, fixture, edits, surface] as const),
 );
 
@@ -200,7 +219,7 @@ describe('the Go page forms no conformance fixture holds, written whole and buil
   );
 
   it('parses an integer header only for a kind that reads it, so no local goes unused (U-33)', async () => {
-    const [, fixture = '', edits = []] = pageForms[2] ?? [];
+    const { fixture = '', edits = [] } = pageForms[2] ?? {};
     const [scheme] = (await buildModel(fixture, edits, 'v2')).paginationSchemes;
     const toName = (wireName: string): string => wireName.toUpperCase();
 

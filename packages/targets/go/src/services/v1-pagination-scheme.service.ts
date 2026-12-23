@@ -16,27 +16,26 @@ import {
 import { goTarget } from '../constants/go-target.constant.js';
 import { goMethodRefusalRows as rows } from '../constants/go-method-refusal-rows.constant.js';
 import { isV1CursorIdPage } from '../constants/go-cursor-id-page.constant.js';
-import {
-  isV1CursorPage,
-  isWrittenPageVerb,
-  listLocationProblems,
-} from '../constants/go-cursor-page.constant.js';
+import { isV1CursorPage, isWrittenPageVerb } from '../constants/go-cursor-page.constant.js';
 import { isV1CursorUrlPage } from '../constants/go-cursor-url-page.constant.js';
 import { isV1FakePage } from '../constants/go-fake-page.constant.js';
 import { isWrittenOffsetPage } from '../constants/go-offset-page.constant.js';
 import {
   findPagePurpose,
   listHeaderAndArrayProblems,
+  listLocationAndContinueProblems,
   toHeaderIntegers,
 } from '../constants/go-page-field.constant.js';
 import {
   isPageHolder,
-  listHolderFields,
   listNestedFieldProblems,
   toLeafScheme,
+  toPageStruct,
 } from '../constants/go-page-holder.constant.js';
 import { isV1PageNumberPage } from '../constants/go-page-number-page.constant.js';
 import { toPageNavigation } from '../constants/go-page-navigation.constant.js';
+import { listPageDeclaredNames } from '../constants/go-pagination.constant.js';
+import { describeNameCollisions } from '../constants/go-name-collision.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
@@ -91,7 +90,7 @@ const goPrimitiveTypes: ReadonlyMap<PrimitiveKind, string> = new Map([
  *
  * @remarks
  * Every form is sent in the query but a forward-only cursor, which may be sent in the body and page
- * past empty pages (`listLocationProblems`, task 1398); a form has no header and no top-level
+ * past empty pages (`listLocationAndContinueProblems`, task 1398); a form has no header and no top-level
  * array but those `listHeaderAndArrayProblems` admits, and holds no field beyond the form's (each kind's module checks its placements). v1 writes the forms a pinned v1 SDK
  * shows whole:
  * - **L's `cursor_id` page** (L:pagination.go:14-121@008aeaf): the items, `has_next_page`, and
@@ -162,7 +161,11 @@ export class V1PaginationSchemeService {
     const typeName = this.goNamingService.toExportedName(scheme.name, context.namingContext);
     const structs = scheme.responseProperties
       .filter((property) => isPageHolder(property, scheme))
-      .map((holder) => this.toStruct(scheme, holder, typeName, toName));
+      .map((holder) =>
+        toPageStruct(scheme, holder, `${typeName}${toName(holder.wireName)}`, (property) =>
+          this.toField(property, [], typeName, toName),
+        ),
+      );
     const hasNext = findPagePurpose(scheme.responseProperties, 'has_next_page');
     return {
       typeName,
@@ -179,6 +182,19 @@ export class V1PaginationSchemeService {
       headerIntegers: toHeaderIntegers(scheme, toName),
       navigation,
     };
+  }
+
+  /**
+   * Describes each name the v1 pages declare twice in package `pagination` or in one page or
+   * struct, as v2's check does (`listPageDeclaredNames`: each page, its auto-pager and constructor,
+   * each holder struct, and their members; review of task 1397, I-2). No other v1 declaration is in
+   * that package, so the check stands apart from `NameCollisionService.listV1Collisions`.
+   *
+   * @param context - the SDK model and its naming, on v1.
+   * @returns one description per clashing name, in first-declaration order.
+   */
+  listCollisions(context: IGoTypeContext): string[] {
+    return describeNameCollisions(listPageDeclaredNames(this.listPages(context)));
   }
 
   /**
@@ -255,37 +271,18 @@ export class V1PaginationSchemeService {
 
   /**
    * Whether a scheme's location and `continue_on_empty_items` are written
-   * (`listLocationProblems`), its nested, header and top-level-array fields too, and each field is
+   * (`listLocationAndContinueProblems`), its nested, header and top-level-array fields too, and each field is
    * of the type its purpose needs.
    */
   private isPlainScheme(scheme: IPaginationSchemeModel): boolean {
     return (
-      listLocationProblems(scheme).length === 0 &&
+      listLocationAndContinueProblems(scheme).length === 0 &&
       listNestedFieldProblems(scheme).length === 0 &&
       listHeaderAndArrayProblems(scheme).length === 0 &&
       [...scheme.requestProperties, ...scheme.responseProperties].every((property) =>
         this.hasWrittenType(property),
       )
     );
-  }
-
-  /**
-   * A holder's struct, typed `<Page><Holder>` (K:pagination.go:13-16, 34-37@4b86a0d;
-   * CG:packages/pagination/pagination.go:312-336@08b721e2), generic when it holds the items
-   * (CG:17-36).
-   */
-  private toStruct(
-    scheme: IPaginationSchemeModel,
-    holder: IPaginationPropertyModel,
-    typeName: string,
-    toName: (wireName: string) => string,
-  ): IGoPageStruct {
-    const fields = listHolderFields(scheme, holder);
-    return {
-      typeName: `${typeName}${toName(holder.wireName)}`,
-      isGeneric: fields.some(({ paginationPurpose }) => paginationPurpose === 'items'),
-      fields: fields.map((property) => this.toField(property, [], typeName, toName)),
-    };
   }
 
   /**
