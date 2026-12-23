@@ -133,6 +133,7 @@ describe('the TypeScript conformance driver compile', () => {
       cpuCount: 1,
       compileTimeoutMs: checkCommandTimeoutMs,
       prepareCachedEnvironment: () => Promise.resolve(),
+      resolveProcessEnvironment: () => ({}),
     };
     writeFixtureSources(parts.fixturesDirectory, [scenario]);
     const runner = new ConformanceRunnerService(parts);

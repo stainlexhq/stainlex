@@ -154,6 +154,7 @@ describe('ConformanceRunnerService', () => {
       cpuCount: 8,
       compileTimeoutMs: 1_000,
       prepareCachedEnvironment: () => Promise.resolve(),
+      resolveProcessEnvironment: () => ({}),
       ...overrides,
     };
     writeFixtureSources(parts.fixturesDirectory, scenarios);
@@ -602,6 +603,7 @@ describe('ConformanceRunnerService, an isolated run (OD-68(b))', () => {
       cpuCount: 8,
       compileTimeoutMs: 1_000,
       prepareCachedEnvironment: () => Promise.resolve(),
+      resolveProcessEnvironment: () => ({}),
     };
     return { parts, recorded };
   }

@@ -188,6 +188,7 @@ function createConformanceMethod(
     compileTimeoutMs: checkCommandTimeoutMs,
     prepareCachedEnvironment: (request) =>
       wiring.pythonCheckEnvironmentService.prepareConformance(request),
+    resolveProcessEnvironment: () => new EnvService().resolveProcessEnvironment(),
   };
   return {
     runConformance: (request): Promise<IConformanceReport> => {

@@ -270,7 +270,7 @@ describe('GoConformanceDriver (M5 task 461, ON-11)', () => {
           toolchain: ToolchainKind.go,
           args: ['-C', 'conformance', 'build', '-o', `../build/${driverBinary}`, '.'],
           env: [
-            { name: 'GOFLAGS', value: '-mod=mod' },
+            { name: 'GOFLAGS', value: '-mod=mod', isAppended: true },
             { name: 'GOWORK', value: 'off' },
             { name: 'GOTOOLCHAIN', value: 'local' },
           ],
@@ -297,7 +297,7 @@ describe('GoConformanceDriver (M5 task 461, ON-11)', () => {
       );
 
       expect(partialDriver.prepareCommands()[0]?.env).toEqual([
-        { name: 'GOFLAGS', value: '-mod=mod' },
+        { name: 'GOFLAGS', value: '-mod=mod', isAppended: true },
         { name: 'GOWORK', value: 'off' },
         { name: 'GOTOOLCHAIN', value: 'local' },
       ]);
@@ -315,7 +315,7 @@ describe('GoConformanceDriver (M5 task 461, ON-11)', () => {
         installedTree,
       );
       const env = [
-        { name: 'GOFLAGS', value: '-mod=mod' },
+        { name: 'GOFLAGS', value: '-mod=mod', isAppended: true },
         { name: 'GOWORK', value: 'off' },
         { name: 'GOPROXY', value: 'off' },
         { name: 'GOTOOLCHAIN', value: 'local' },

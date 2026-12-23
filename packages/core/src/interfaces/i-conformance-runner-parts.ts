@@ -40,4 +40,9 @@ export interface IConformanceRunnerParts extends IFixtureDirectories {
    * (`IConformanceDriver.resolveCachedEnvironment`): `PythonCheckEnvironmentService.prepareConformance`.
    */
   prepareCachedEnvironment: (request: IConformanceEnvironmentRequest) => Promise<void>;
+  /**
+   * Reads stainlex's own environment, which a prepare command inherits, so an appended variable
+   * (`IToolEnvironmentVariable.isAppended`) is added to its inherited value (fix round 2).
+   */
+  resolveProcessEnvironment: () => NodeJS.ProcessEnv;
 }

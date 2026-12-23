@@ -39,10 +39,11 @@ export const goEnvironmentFilePath = 'tools/seeds/go-environment.json';
  * What the driver compile adds to the user's own Go environment outside a source checkout (M18 task
  * 1355, ruling Q2): the driver module has no `go.sum`, so `-mod=mod` lets Go record its modules,
  * fetched through the user's `GOPROXY` into the user's module cache and verified against the user's
- * `GOSUMDB`; `GOWORK=off` keeps a workspace around the fixtures out.
+ * `GOSUMDB`; `GOWORK=off` keeps a workspace around the fixtures out. `-mod=mod` is added to the user's own
+ * `GOFLAGS`, never replacing it (fix round 2): a later `-mod` flag wins in Go's flag parsing.
  */
 export const goPackageEnvironment: readonly IToolEnvironmentVariable[] = [
-  { name: 'GOFLAGS', value: '-mod=mod' },
+  { name: 'GOFLAGS', value: '-mod=mod', isAppended: true },
   { name: 'GOWORK', value: 'off' },
 ];
 

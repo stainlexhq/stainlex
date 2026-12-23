@@ -56,7 +56,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - In a stainlex source checkout with the seeded caches under `.cache/`, the Python and Go drivers build offline from them. A checkout without the caches a driver needs builds the way the package does.
 - From the npm package, they build online on first use:
   - Python: a uv venv on the newest stable CPython 3.14 (an installed one, or one uv downloads; never a pre-release). The SDK's dependencies are installed at the versions its `requirements-dev.lock` pins. The venv is cached in the stainlex cache directory and reused, and each fixture gets its own venv over it, with its SDK linked in.
-  - Go: the driver compiles with your own `GOPROXY`, `GOSUMDB` and module cache. Only `GOFLAGS=-mod=mod` and `GOWORK=off` are added, so checksums are still verified.
+  - Go: the driver compiles with your own `GOPROXY`, `GOSUMDB` and module cache. Only `-mod=mod` (added to your own `GOFLAGS`) and `GOWORK=off` are added, so checksums are still verified.
 - `--offline` uses only what is already cached, and installs nothing. A cold cache exits `2` with a message that says so. In a checkout it changes nothing.
 - `--scenario` is repeatable. A pattern matches `<row>/<id>` or `<id>`, and `*` matches any run of characters except `/`.
 - A filtered run skips the row-coverage audit.

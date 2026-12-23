@@ -111,6 +111,7 @@ describe('ConformanceRunnerService, driver port v2 (M5 task 402)', () => {
       cpuCount: 1,
       compileTimeoutMs: 1_000,
       prepareCachedEnvironment: () => Promise.resolve(),
+      resolveProcessEnvironment: () => ({}),
     };
     return { parts, recorded };
   }

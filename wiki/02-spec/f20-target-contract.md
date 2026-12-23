@@ -338,7 +338,7 @@ npm package. This supersedes design 3 §9.5's "`tools/seeds/*.json` ship in the 
 
   The driver reaches all this through the port hook `IConformanceDriver.resolveCachedEnvironment`.
 - **Go from the package** (Q2). The compile uses the user's `GOPROXY`, `GOSUMDB` and module cache, adding only
-  `GOFLAGS=-mod=mod` and `GOWORK=off`, so checksums are still verified.
+  `-mod=mod` to the user's own `GOFLAGS` (fix round 2) and `GOWORK=off`, so checksums are still verified.
 - **`conformance --offline`** (Q3). A cold cache exits `2` with `conformanceSeedMissing`, reworded. Python detects it
   from the missing marker. Go detects it with a cache probe run before the compile, with `GOPROXY=off`. The probe
   is `go list -deps .`, not the ruling's `go mod download`: verified locally, `go mod download all` passed on a

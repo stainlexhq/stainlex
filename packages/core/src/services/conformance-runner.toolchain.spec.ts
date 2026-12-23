@@ -287,6 +287,7 @@ describe('ConformanceRunnerService, a driver on another toolchain', () => {
       cpuCount: 2,
       compileTimeoutMs: 1_000,
       prepareCachedEnvironment: () => Promise.resolve(),
+      resolveProcessEnvironment: () => ({}),
     };
     writeFixtureSources(parts.fixturesDirectory, [scenario]);
     return { parts, recorded };
@@ -471,6 +472,26 @@ describe('ConformanceRunnerService, a driver on another toolchain', () => {
 
     await expect(running).rejects.toThrow(ConformanceFixtureBuildException);
     await expect(running).rejects.toThrow('uv pip install failed');
+  });
+
+  it("adds a prepare command's appended GOFLAGS to the user's own", async () => {
+    const { parts, recorded } = createParts(goToolchain);
+    const appendingDriver: IConformanceDriver = {
+      ...builtBinaryDriver,
+      prepareCommands: () => [
+        { ...goCompileCommand, env: [{ name: 'GOFLAGS', value: '-mod=mod', isAppended: true }] },
+      ],
+    };
+
+    await new ConformanceRunnerService({
+      ...parts,
+      drivers: [appendingDriver],
+      resolveProcessEnvironment: (): NodeJS.ProcessEnv => ({ GOFLAGS: '-tags=netgo' }),
+    }).run(goRequest);
+
+    expect(recorded.compiles.map(({ environment }) => environment.GOFLAGS)).toEqual([
+      '-tags=netgo -mod=mod',
+    ]);
   });
 
   it.each([

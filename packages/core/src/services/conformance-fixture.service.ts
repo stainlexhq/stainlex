@@ -386,7 +386,7 @@ export class ConformanceFixtureService {
       command: this.parts.toolchain.resolve(toolchain),
       args: [...binArgs, ...args],
       cwd: fixtureRoot,
-      environment: toToolEnvironment(prepareCommand),
+      environment: toToolEnvironment(prepareCommand, this.parts.resolveProcessEnvironment()),
       timeoutMs: this.parts.compileTimeoutMs,
       outputLimitChars: compileOutputLimitChars,
       isEnvironmentIsolated: false,
