@@ -24,6 +24,7 @@ import { parseTscCheckFailures } from './parse-tsc-check-failures.js';
 import { identifyDeclaration } from './surface-declaration.js';
 import { extractSurface } from './surface-extractor.js';
 import { compareOrdinal } from './surface-type-text.js';
+import { applySurfacePositions } from './surface-positions.js';
 
 /**
  * Where an SDK's entry module is looked for, relative to its directory, when its `package.json`
@@ -140,6 +141,7 @@ function toCallableSymbol(
     isTypeOnly: false,
     isProtected: false,
     owner: null,
+    position: null,
   };
 }
 
@@ -173,6 +175,7 @@ function toValueSymbol(
     isTypeOnly: false,
     isProtected: false,
     owner: null,
+    position: null,
   };
 }
 
@@ -429,11 +432,12 @@ export class TypeScriptSurfaceReader implements ISurfaceReader {
    * @throws SurfaceExtractionException (as a rejection) when the entry is missing or does not
    *   resolve, or two symbols share a path.
    */
-  read(sdkDirectory: string): Promise<IPublicSurface> {
-    return new Promise((resolve) => {
-      const surface = extractSurface(requireEntryPath(sdkDirectory));
-      resolve({ target: this.target, symbols: toSymbols(surface) });
+  async read(sdkDirectory: string): Promise<IPublicSurface> {
+    const surface = await new Promise<IPublicSurface>((resolve) => {
+      const extracted = extractSurface(requireEntryPath(sdkDirectory));
+      resolve({ target: this.target, symbols: toSymbols(extracted) });
     });
+    return applySurfacePositions(surface, sdkDirectory);
   }
 
   /**

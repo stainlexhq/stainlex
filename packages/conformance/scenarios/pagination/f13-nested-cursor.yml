@@ -1,0 +1,30 @@
+fixture: pagination-nested
+description: 'F13 contract 2, a nested field: the next cursor is result_info.cursor, and a null cursor ends the list.'
+client: {}
+routes:
+  - method: GET
+    path: /zones
+    responses:
+      - action: respond
+        status: 200
+        body: { result: [{ id: zn_1 }], result_info: { cursor: c2 } }
+      - action: respond
+        status: 200
+        body: { result: [{ id: zn_2 }], result_info: { cursor: null } }
+calls: [{ target: zones.list, mode: iterateAll }]
+expect:
+  requests:
+    - { method: GET, path: /zones, rawQuery: '' }
+    - { method: GET, path: /zones, rawQuery: cursor=c2 }
+  outcomes: [{ result: [{ id: zn_1 }, { id: zn_2 }] }]
+divergences: []
+targetExceptions:
+  - target: python
+    kind: notWritten
+    owner: 'F22 (M18 task 1387)'
+    reason: 'pagination scheme nested_cursor_page: response field cursor is nested in another field (seen in CP src/cloudflare/pagination.py:135-163)'
+  - target: go
+    kind: notWritten
+    buildVariant: v2
+    owner: 'F23 (M18 task 1397)'
+    reason: 'nested_cursor_page: a next cursor nested in a holder (seen in XG packages/pagination/pagination.go:991-1023)'

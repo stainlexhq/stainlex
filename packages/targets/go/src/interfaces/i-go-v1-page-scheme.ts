@@ -1,4 +1,4 @@
-import type { IGoPageField } from './i-go-page-scheme.js';
+import type { IGoPageField, IGoPageOffset } from './i-go-page-scheme.js';
 
 /** A struct a v1 page holds as one of its fields, as K's `page_info` (K:pagination.go:13-32@4b86a0d). */
 export interface IGoV1PageStruct {
@@ -17,7 +17,8 @@ export interface IGoV1PageField extends IGoPageField {
 /**
  * A pagination scheme resolved to a v1 page, in one of the forms a pinned v1 SDK shows whole
  * (task 464-P): L's forward `cursor_id` page, K's top-level next-cursor page, or K's next-cursor
- * page whose cursor sits in a struct field.
+ * page whose cursor sits in a struct field; or an offset page, ported from the v2 one (task 1336,
+ * UNCONFIRMED on v1).
  */
 export interface IGoV1PageScheme {
   /** The page type's name, for example `CursorPage`. */
@@ -28,7 +29,7 @@ export interface IGoV1PageScheme {
   itemsFieldName: string;
   /** The Go field of `has_next_page`, or `null` for a page with none (K). */
   hasNextFieldName: string | null;
-  /** The wire name of the query parameter the next cursor is sent as. */
+  /** The wire name of the query parameter the next cursor, or the next offset, is sent as. */
   nextParamName: string;
   /**
    * The Go field of the last item that holds its id, sent as the cursor (`cursor_id`, L), or `null`
@@ -39,4 +40,6 @@ export interface IGoV1PageScheme {
   nextCursorSelector: string | null;
   /** The struct the next cursor sits in, or `null` when it sits on the page. */
   cursorStruct: IGoV1PageStruct | null;
+  /** The offset an offset page sends and its total, or `null` for a cursor page. */
+  offset: IGoPageOffset | null;
 }

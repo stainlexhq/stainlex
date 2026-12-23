@@ -1,6 +1,4 @@
 import {
-  ArrayFormat,
-  type IGoTargetModel,
   type IMethodModel,
   type IParameterModel,
   type ISdkModel,
@@ -9,7 +7,12 @@ import {
   PrimitiveKind,
   RequestEncoding,
 } from '@stainlex/sdk-model';
-import type { ITargetInspection, IUnwritableShape } from '@stainlex/writer-kit';
+import {
+  type IShapeRefusal,
+  type ITargetInspection,
+  type IUnwritableShape,
+  toRowShape,
+} from '@stainlex/writer-kit';
 
 import {
   goClientNamePattern,
@@ -26,12 +29,16 @@ import { isStreamOnly } from '../constants/go-streaming.constant.js';
 import { goTarget, resolveGoClientName } from '../constants/go-target.constant.js';
 import { listUnwrittenContentParts, withoutRawBody } from '../constants/go-raw-content.constant.js';
 import { listClientBehaviourRefusals } from '../constants/go-client-behaviour-refusal.constant.js';
+import {
+  goClientRefusalRows as clientRows,
+  toConfigShape,
+} from '../constants/go-client-refusal-rows.constant.js';
+import { goMethodRefusalRows as methodRows } from '../constants/go-method-refusal-rows.constant.js';
 import { listWebhookRefusals } from '../constants/go-webhook-refusal.constant.js';
 import {
   listProblemParameterTypes,
   listWrittenMethods,
   listWrittenResources,
-  toGoNotYetWrittenShape,
   writtenHttpMethods,
 } from '../constants/go-written-scope.constant.js';
 
@@ -44,7 +51,8 @@ import {
  * @remarks
  * - The shapes are the package and module path, the surface options, the client, each written
  *   resource and its methods, each declared model (`GoModelShapeFinder`), and the names declared
- *   twice (`NameCollisionService`; v1's narrower check from task 464). Each goes through `toGoNotYetWrittenShape`.
+ *   twice (`NameCollisionService`; v1's narrower check from task 464). Each is built from its refusal
+ *   registry row (`toRowShape`, task 1312).
  * - The findings are the behaviours the client could carry but the writer leaves out
  *   (`Unsupported/BehaviourNotWritten`, `GoBehaviourWarningService`), `Go/NameNotAllowed` (Note) for
  *   an enum value no pin names beside its refused enum (Go plan correction 5), and
@@ -80,7 +88,6 @@ export class GoUnwritableShapeFinder {
       warnings: [
         ...goBehaviourWarningService.listWarnings(model),
         ...goBehaviourWarningService.listNameNotes(model),
-        ...goBehaviourWarningService.listReadmeNotes(),
         ...extensions.warnings,
       ],
     };
@@ -102,7 +109,7 @@ export class GoUnwritableShapeFinder {
     const typeContext: IGoTypeContext = { model, namingContext: { casing: model.casing, surface } };
     return [
       ...this.listPackageShapes(model),
-      ...this.listSurfaceShapes(model, surface),
+      ...this.parts.surfaceSelectionService.listUnwrittenSurfaceShapes(model, surface),
       ...this.listClientShapes(model, surface),
       ...resources.flatMap((resource) => [
         ...this.listResourceShapes(resource, typeContext.namingContext),
@@ -120,7 +127,13 @@ export class GoUnwritableShapeFinder {
       ...(surface === GoSurface.v2
         ? this.parts.nameCollisionService.listCollisions(typeContext)
         : this.parts.nameCollisionService.listV1Collisions(typeContext)
-      ).map((description) => toGoNotYetWrittenShape(description, null, null)),
+      ).map((description) =>
+        toRowShape(clientRows.nameCollision, {
+          description,
+          specPointer: null,
+          configKeyPath: null,
+        }),
+      ),
     ];
   }
 
@@ -129,7 +142,7 @@ export class GoUnwritableShapeFinder {
    * derive (F23), and a client name that is no exported Go identifier (`goClientNamePattern`).
    */
   private listPackageShapes(model: ISdkModel): IUnwritableShape[] {
-    const modulePathShape = this.findModulePathShape(model.goTarget);
+    const modulePathShape = this.parts.modulePathService.findModulePathShape(model.goTarget);
     const clientName = resolveGoClientName(model.goTarget);
     const packageName = model.goTarget?.packageName;
     const isValidPackageName =
@@ -139,60 +152,17 @@ export class GoUnwritableShapeFinder {
     return [
       ...(isValidPackageName
         ? []
-        : [
-            toGoNotYetWrittenShape(
-              'a Go package name that is a Go identifier',
-              null,
-              'targets.go.package_name',
-            ),
-          ]),
+        : [toConfigShape(clientRows.packageName, 'targets.go.package_name')]),
       ...(modulePathShape === null ? [] : [modulePathShape]),
       ...(goClientNamePattern.test(clientName)
         ? []
         : [
-            toGoNotYetWrittenShape(
-              `client name ${clientName}, which is no exported Go identifier`,
-              null,
+            toConfigShape(
+              clientRows.clientName,
               'targets.go.options.client_name',
+              `client name ${clientName}, which is no exported Go identifier`,
             ),
           ]),
-    ];
-  }
-
-  /**
-   * The module path's shape: none resolves, because none of `module_path`,
-   * `go_module_path_override` and `production_repo` gives one. The two keys disagreeing is not a
-   * shape but `Go/ModulePathConflict`, which `resolveModulePath` throws (F23 acceptance 5).
-   *
-   * @throws TargetConfigurationException (`Go/ModulePathConflict`) when the two keys disagree.
-   */
-  private findModulePathShape(goTargetModel: IGoTargetModel | null): IUnwritableShape | null {
-    return this.parts.modulePathService.resolveModulePath(goTargetModel) === null
-      ? toGoNotYetWrittenShape(
-          'a module path: set module_path, go_module_path_override or production_repo',
-          null,
-          'targets.go.options.go_module_path_override',
-        )
-      : null;
-  }
-
-  /**
-   * What the surface options ask for that is not written yet (none when `targets.go` is absent),
-   * and the `indices` query array format on v2: H's v2 `apiquery` panics when it builds that
-   * format's encoder (H:internal/apiquery/encoder.go:305-306@8dd4897; `runtime/v2/internal/apiquery/encoder.go`
-   * keeps the panic), so no SDK that could reach it is written.
-   */
-  private listSurfaceShapes(model: ISdkModel, surface: GoSurface): IUnwritableShape[] {
-    const isIndicesOnV2 =
-      surface === GoSurface.v2 && model.querySettings.arrayFormat === ArrayFormat.indices;
-    const description = 'the indices query array format on v2, whose runtime encoder panics';
-    return [
-      ...(model.goTarget === null
-        ? []
-        : this.parts.surfaceSelectionService.listUnwrittenSelectionShapes(model.goTarget)),
-      ...(isIndicesOnV2
-        ? [toGoNotYetWrittenShape(description, null, 'query_settings.array_format')]
-        : []),
     ];
   }
 
@@ -203,43 +173,48 @@ export class GoUnwritableShapeFinder {
     const namingContext = { casing: model.casing, surface };
     return [
       ...listWrittenMethods(client.methods).map((method) =>
-        toGoNotYetWrittenShape(`client method ${method.name}`, method.specPointer, null),
+        toRowShape(clientRows.clientMethod, {
+          description: `client method ${method.name}`,
+          specPointer: method.specPointer,
+          configKeyPath: null,
+          subject: method.name,
+        }),
       ),
       ...client.options
         .filter(({ name }) =>
           isGoOptionNameTaken(this.parts.goNamingService.toExportedName(name, namingContext)),
         )
         .map(({ name }) =>
-          toGoNotYetWrittenShape(
-            `client option ${name}, whose name the runtime's RequestConfig or option package already takes`,
-            null,
+          toConfigShape(
+            clientRows.optionNameTaken,
             `client_settings.opts.${name}`,
+            `client option ${name}, whose name the runtime's RequestConfig or option package already takes`,
+            name,
           ),
         ),
       ...client.options
         .filter(({ type }) => type !== PrimitiveKind.string)
         .map(({ name }) =>
-          toGoNotYetWrittenShape(
-            `client option ${name} of a non-string type`,
-            null,
+          toConfigShape(
+            clientRows.optionNotString,
             'client_settings.opts',
+            `client option ${name} of a non-string type`,
+            name,
           ),
         ),
       ...this.parts.goNamingService
         .listClientFunctionNameCollisions(client, namingContext)
         .map(({ description, configKeyPath }) =>
-          toGoNotYetWrittenShape(description, null, configKeyPath),
+          toRowShape(clientRows.clientFunctionName, {
+            description,
+            specPointer: null,
+            configKeyPath,
+          }),
         ),
       ...this.parts.goSecuritySchemeShapeService.listSchemeShapes(model),
       ...listClientBehaviourRefusals(client),
       ...(firstEnvironment === undefined || firstEnvironment.baseUrl.includes('{')
-        ? [
-            toGoNotYetWrittenShape(
-              'a client without a fixed first environment',
-              null,
-              'environments',
-            ),
-          ]
+        ? [toConfigShape(clientRows.environment, 'environments')]
         : []),
     ];
   }
@@ -261,23 +236,22 @@ export class GoUnwritableShapeFinder {
         .listMethodNameCollisions(listWrittenMethods(resource.methods), namingContext)
         .map(({ goName, methodNames }) => ({
           isPresent: true,
+          row: clientRows.methodNameCollision,
           what: `methods ${methodNames.join(' and ')}, both written as ${goName}`,
         })),
       {
         isPresent: resource.isStandaloneApi && resource.resourcePath.length > 1,
+        row: clientRows.standaloneSubresource,
         what: 'a standalone API sub-resource',
       },
-      { isPresent: resource.isCustom, what: 'a custom resource' },
+      { isPresent: resource.isCustom, row: clientRows.customResource, what: 'a custom resource' },
     ];
+    const name = resource.resourcePath.join('.');
     return [
       ...parts
         .filter(({ isPresent }) => isPresent)
-        .map(({ what }) =>
-          toGoNotYetWrittenShape(
-            `resource ${resource.resourcePath.join('.')}: ${what}`,
-            null,
-            configKeyPath,
-          ),
+        .map(({ row, what }) =>
+          toConfigShape(row, configKeyPath, `resource ${name}: ${what}`, name),
         ),
       ...listWebhookRefusals(resource),
     ];
@@ -293,25 +267,32 @@ export class GoUnwritableShapeFinder {
     method: IMethodModel,
     typeContext: IGoTypeContext,
   ): IUnwritableShape[] {
-    const subject = `method ${resource.resourcePath.join('.')}.${method.name}`;
+    const memberPath = `${resource.resourcePath.join('.')}.${method.name}`;
     const { surface } = typeContext.namingContext;
     const hasResultType =
       isStreamOnly(method) || this.toMethodResultType(method, typeContext) !== undefined;
-    const problems = [
-      ...(writtenHttpMethods.has(method.httpMethod) ? [] : [`the ${method.httpMethod} verb`]),
+    const refusals: IShapeRefusal[] = [
+      ...(writtenHttpMethods.has(method.httpMethod)
+        ? []
+        : [{ row: methodRows.httpVerb, reason: `the ${method.httpMethod} verb` }]),
       ...this.parts.paginationSchemeService.listUnwrittenMethodParts(method, typeContext),
       ...listUnwrittenContentParts(method, surface, hasResultType),
       ...this.listUnwrittenParameters(resource, withoutRawBody(method, surface), typeContext),
     ];
-    return problems.map((problem) =>
-      toGoNotYetWrittenShape(
-        `${subject}: ${problem}`,
-        method.specPointer,
-        null,
-        this.parts.goModelShapeFinder.resolveTypeOwner(
-          listProblemParameterTypes(method, problem),
+    return refusals.map(({ row, reason = row.reason, userDetail }) =>
+      toRowShape(
+        this.parts.goModelShapeFinder.resolveTypeRow(
+          row,
+          listProblemParameterTypes(method, reason),
           typeContext,
         ),
+        {
+          description: `method ${memberPath}: ${reason}`,
+          specPointer: method.specPointer,
+          configKeyPath: null,
+          subject: memberPath,
+          userDetail,
+        },
       ),
     );
   }
@@ -334,7 +315,7 @@ export class GoUnwritableShapeFinder {
     resource: IGoWrittenResource,
     method: IMethodModel,
     typeContext: IGoTypeContext,
-  ): string[] {
+  ): IShapeRefusal[] {
     const paramsTypeName = this.parts.goNamingService.toParamsTypeName(
       resource.resourcePath,
       method.name,
@@ -353,7 +334,11 @@ export class GoUnwritableShapeFinder {
       .filter(
         (parameter) => !this.isWrittenV1Parameter(method, parameter, paramsTypeName, typeContext),
       )
-      .map(({ wireName, location }) => `${location} parameter ${wireName}`);
+      .map(({ wireName, location }) => ({
+        row: methodRows.parameter,
+        reason: `${location} parameter ${wireName}`,
+        userDetail: wireName,
+      }));
   }
 
   /** Whether v1 writes a parameter: a positional string path argument, or a JSON body field. */

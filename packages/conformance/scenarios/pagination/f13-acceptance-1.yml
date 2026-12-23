@@ -1,4 +1,4 @@
-fixture: pagination-cursor
+fixture: pagination-cursor-id
 description: 'F13 acceptance 1: a cursor_id list of 25 items in pages of 10 takes 3 requests, the second after card_10 and the third after card_20.'
 client: {}
 routes:
@@ -91,10 +91,10 @@ targetExceptions:
   - target: go
     kind: notWritten
     buildVariant: v2
-    owner: 'phase 3, re-check on new evidence'
-    reason: 'cursor_id page: PARTIALLY PINNED, v1 only (L packages/pagination/pagination.go:14-69); no v2 Stainless Go SDK shows it, nor a body-located cursor (NOT PINNED) (task 463 evidence survey; openai-go is not Stainless-generated, D103)'
+    owner: 'F23 (M18 task 1391)'
+    reason: 'cursor_id_page: a page of kind cursor_id, not written on v2 yet (seen in OG packages/pagination/pagination.go:119-157, PG-8)'
   - target: go
     kind: notWritten
     buildVariant: v1
-    owner: 'phase 3, re-check on new evidence'
-    reason: 'notWritten on go v1: its own method cards.list is refused (cursor_id_page with a backward ending_before cursor (forward cursor_id: PINNED, L pagination.go:14-120@008aeaf; backward: NOT PINNED)), and the fixture is also refused for charges.search, search_page, a body-located cursor (NOT PINNED: every K and L pager applies its cursor with option.WithQuery); and v1 writes no page types or auto-pager (task 464 v1 survey of K, L and O; openai-go is not Stainless-generated, D103); re-check on new evidence'
+    owner: 'F23 (M18 task 1391)'
+    reason: 'cursor_id_page on v1: a backward previous_cursor_id_param (ending_before), refused until Go pages its forward cursor and leaves the previous one a plain parameter (PG-2)'

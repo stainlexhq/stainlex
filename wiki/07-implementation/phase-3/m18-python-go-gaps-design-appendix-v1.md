@@ -58,7 +58,7 @@ Each is placed with the feature that owns it, for that feature's next milestone 
 | U-10 | why v2 refuses the optional `api_key` header | not traced | 1331 |
 | U-11 | causes of G10's v2 rows beyond `int32` | not traced | 1338 |
 | U-12 | the G13 credentials refusal | traced 1341: correct config-gap refusal (`petstore_auth` unbound); message now names the scheme (F23 status) | 1341 |
-| U-13 | the 2-versus-1 exit code for one blocked build (C8) | not traced | 1314 |
+| U-13 | the 2-versus-1 exit code for one blocked build (C8) | traced 1314: a blocked target with no `output_path` threw `missingOutputPath` (2); blocked targets need no path now (F42 note) | 1314 |
 | U-14 | `Pet2`/`User2` from `init` | not reproduced | 1366 |
 | U-15 | `_files.py` exclusion on Windows under mypy | not traced | 1353 |
 | U-16 | `requirements-dev.lock` form Stainless writes | A and lumaai hold one; form not yet read | 1310, then 1353 |
@@ -66,6 +66,21 @@ Each is placed with the feature that owns it, for that feature's next milestone 
 | U-18 | Go `--breaking` behaviour | wired, never run on a Go project | 1360 |
 | U-19 | TypeScript naming of an object in a map | P5 changes the shared IR | 1325 goldens |
 | U-20 | whether Python and Go miss a cross-resource page-item import as TypeScript did (U4) | Python/Go output was never type-checked | 1350, 1351 on the Honcho fixture |
+| U-21 | Python `cursor_url` read from a `Link` header (`rel="next"`) | no Python pin ([v4](../../03-stainless-reference/reference-sdks-v4.md) §2.1); TypeScript analogy (PG-1) | 1383 |
+| U-22 | Python `page_number` with the request page and a total, no current page field | composed, GP `:327` + LP `:231` (v4 §2.1, PG-7) | 1384 |
+| U-23 | Python header field coerced to a boolean | TP reads a string and an integer only (v4 §2.1) | 1386 |
+| U-24 | the config key behind the `continue_on_empty_items` form, Python | form seen (MP, TP), no paired config (PG-3) | 1388 |
+| U-25 | Python previous cursor sent in the body (`PageInfo(json=…)`) | no pin (v4 §2.1, PG-4) | 1388 |
+| U-26 | Python `max_per_page` response field, a plain field | effect UNCONFIRMED in F13; TP `:21` purpose unknown (PG-6) | 1388 |
+| U-27 | Python scheme `description` accepted and not written | no pinned page class has a docstring (PG-5) | 1388 |
+| U-28 | Go `cursor_url` read from a `Link` header, both surfaces | no Go pin (v4 §2.2, §2.3; PG-1) | 1392 |
+| U-29 | Go v1 `cursor_url` page | SG's v2 lines in the v1 shape (v4 §2.3, PG-7) | 1392 |
+| U-30 | Go v1 `cursor` with `has_next_page` | composed, L `:46` + K `:255-289` (v4 §2.3, PG-7) | 1390 |
+| U-31 | Go v1 `page_number` with a current page or a total field | XG's v2 lines in the v1 shape (v4 §2.3, PG-7) | 1393 |
+| U-32 | Go v2 `offset` with `offset_count_start_field` | FG's v1 lines in the v2 shape (v4 §2.2, PG-7) | 1395 |
+| U-33 | Go integer header field parsed with `strconv.ParseInt` | no pin reads an integer header (v4 §2.2, §2.3) | 1396 |
+| U-34 | the config key behind the `continue_on_empty_items` form, Go | form seen (MG v2, TG v1), no paired config (PG-3) | 1398 |
+| U-35 | Go v2 body cursor sent with `option.WithJSONSet` | MG sends the query; SL (v1) and the Python twins the body (v4 §2.2, PG-4) | 1398 |
 
 ## C. The claim check
 

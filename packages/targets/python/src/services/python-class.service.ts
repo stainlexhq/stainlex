@@ -11,12 +11,14 @@ import {
   renderClassDocstring,
   renderFieldDocstring,
 } from '../constants/python-docstring.constant.js';
+import { findFormattedValue, toAliasedAnnotation } from '../constants/formatted-param.constant.js';
 import { isWritablePythonName } from '../constants/python-identifier.constant.js';
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import { orderRequestFields } from '../constants/request-field-order.constant.js';
 import { toNameClashRefusal } from '../constants/unwritable-shape-rules.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
+import { pythonTypeRefusalRows as typeRows } from '../constants/python-type-refusal-rows.constant.js';
 import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
 import type { IPythonClassHeader } from '../interfaces/i-python-class-header.js';
 import type { IPythonCodeBlock } from '../interfaces/i-python-code-block.js';
@@ -170,6 +172,7 @@ export class PythonClassService {
         pythonTarget,
         scope.subject,
         `two nested types named ${sharedName}`,
+        typeRows.nestedTypeNameTaken,
       );
     }
     const objects = declarations.filter(
@@ -187,9 +190,10 @@ export class PythonClassService {
     const clash = objects
       .filter((object) => this.isTypedOrMap(object))
       .map((object) => toNameClashRefusal(this.toTypedName(object), typedNameScope))
-      .find(({ isRefused }) => isRefused);
+      .find((check) => check !== undefined);
     if (clash !== undefined) {
-      throw new UnwritableSdkModelException(pythonTarget, scope.subject, clash.reason);
+      const { row, reason = row.reason } = clash;
+      throw new UnwritableSdkModelException(pythonTarget, scope.subject, reason, row);
     }
     return {
       blocks: declarations.flatMap((declaration) =>
@@ -263,6 +267,7 @@ export class PythonClassService {
         pythonTarget,
         scope.subject,
         `field ${field.wireName}: a name Python casing does not make an identifier`,
+        typeRows.fieldName,
       );
     }
     const alias = name === field.wireName ? null : field.wireName;
@@ -313,26 +318,39 @@ export class PythonClassService {
     scope: IPythonTypeScope,
   ): IPythonAnnotation {
     const annotation = this.pythonAnnotationService.toAnnotation(field.type, scope);
-    let typed = annotation;
-    if (alias !== null) {
-      if (annotation.text.startsWith('Annotated[')) {
-        throw new UnwritableSdkModelException(
-          pythonTarget,
-          scope.subject,
-          `param ${field.wireName}: an alias on a formatted value`,
-        );
-      }
-      typed = {
-        text: `Annotated[${annotation.text}, PropertyInfo(alias=${JSON.stringify(alias)})]`,
-        imports: [pythonImports.annotated, pythonImports.propertyInfo, ...annotation.imports],
-      };
-    }
+    const typed =
+      alias === null ? annotation : this.toAliasedParam(alias, field, annotation, scope);
     return field.isRequired
       ? {
           text: `${name}: Required[${typed.text}]`,
           imports: [pythonImports.required, ...typed.imports],
         }
       : { text: `${name}: ${typed.text}`, imports: typed.imports };
+  }
+
+  /**
+   * A renamed params field's annotation: `Annotated[T, PropertyInfo(alias="x")]`, or, for a value
+   * sent in a format, the one `PropertyInfo(alias="dateEnd", format="iso8601")`
+   * (`CP types/radar/annotation_list_params.py:59,77@528eb8e8`, task 1322).
+   *
+   * @throws UnwritableSdkModelException for a union with a discriminator, already `Annotated`.
+   */
+  private toAliasedParam(
+    alias: string,
+    field: IPythonField,
+    annotation: IPythonAnnotation,
+    scope: IPythonTypeScope,
+  ): IPythonAnnotation {
+    const formatted = findFormattedValue(field.type, scope.side);
+    if (formatted === null && annotation.text.startsWith('Annotated[')) {
+      throw new UnwritableSdkModelException(
+        pythonTarget,
+        scope.subject,
+        `param ${field.wireName}: an alias on a union with a discriminator`,
+        typeRows.aliasOnDiscriminatedUnion,
+      );
+    }
+    return toAliasedAnnotation(annotation, alias, formatted);
   }
 
   /** An inline object's statements: its class, or the three of an object with properties and a map. */
@@ -353,7 +371,8 @@ export class PythonClassService {
       throw new UnwritableSdkModelException(
         pythonTarget,
         scope.subject,
-        'an object with properties and a map of inline objects, whose alias would name a class declared after it',
+        typeRows.mapOfInlineObjects.reason,
+        typeRows.mapOfInlineObjects,
       );
     }
     const typedName = this.toTypedName(object);
@@ -410,7 +429,12 @@ export class PythonClassService {
           this.pythonNamingService.toNestedTypeName(declaration.nestedName)
         : this.pythonNamingService.toUnionAliasName(declaration);
     if (name === null) {
-      throw new UnwritableSdkModelException(pythonTarget, 'an inline object', 'no nested name');
+      throw new UnwritableSdkModelException(
+        pythonTarget,
+        'an inline object',
+        'no nested name',
+        typeRows.unnamedInlineObject,
+      );
     }
     return name;
   }

@@ -56,7 +56,7 @@ describe('the Python README and api.md', () => {
     clientCore = await buildFixtureModel(clientCoreDirectory, ['python']);
   });
 
-  it("has O's headings in O's order on client-core (O README.md@b90fe1f, no Contributing)", () => {
+  it("has O's headings in O's order on client-core, ending with Contributing (O README.md@b90fe1f, I README.md:446@12b6674)", () => {
     expect(listHeadings(readmeFileService.build(clientCore).content)).toEqual([
       '# Acme Python API library',
       '## Documentation',
@@ -82,6 +82,7 @@ describe('the Python README and api.md', () => {
       '## Versioning',
       '### Determining the installed version',
       '## Requirements',
+      '## Contributing',
     ]);
   });
 
@@ -100,6 +101,7 @@ describe('the Python README and api.md', () => {
     'writes the first eight lines of H README.md for its readme_title (H README.md:1-8@9be4f056)',
     () => {
       const titled = { ...clientCore, readme: { ...clientCore.readme, pythonTitle: 'honcho-ai' } };
+      // The pin's PyPI distribution is `honcho-core` (its project_name), not the title `honcho-ai`.
       const generated = readmeFileService
         .build(titled)
         .content.split('\n')
@@ -107,8 +109,8 @@ describe('the Python README and api.md', () => {
         .map((line) =>
           line
             .replaceAll('Acme', 'Honcho')
-            .replace(/\/(v|project)\/acme/gu, '/$1/honcho-ai')
-            .replace(/\/acme\.svg/gu, '/honcho-ai.svg'),
+            .replace(/\/(v|project)\/acme/gu, '/$1/honcho-core')
+            .replace(/\/acme\.svg/gu, '/honcho-core.svg'),
         );
 
       const pinned = readFileSync(honchoReadme, 'utf8').split('\n').slice(0, 8);

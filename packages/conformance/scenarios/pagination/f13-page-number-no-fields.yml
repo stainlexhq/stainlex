@@ -1,0 +1,33 @@
+fixture: pagination-page-number-no-fields
+description: 'F13 contract 2, page_number with no page field: the next page is the requested page plus one, and only an empty page ends the list.'
+client: {}
+routes:
+  - method: GET
+    path: /invoices
+    responses:
+      - { action: respond, status: 200, body: { data: [{ id: inv_1 }] } }
+      - { action: respond, status: 200, body: { data: [{ id: inv_2 }] } }
+      - { action: respond, status: 200, body: { data: [] } }
+calls: [{ target: invoices.list, args: { page: 1 }, mode: iterateAll }]
+expect:
+  requests:
+    - { method: GET, path: /invoices, rawQuery: page=1 }
+    - { method: GET, path: /invoices, rawQuery: page=2 }
+    - { method: GET, path: /invoices, rawQuery: page=3 }
+  outcomes: [{ result: [{ id: inv_1 }, { id: inv_2 }] }]
+divergences: []
+targetExceptions:
+  - target: python
+    kind: notWritten
+    owner: 'F22 (M18 task 1384)'
+    reason: 'pagination scheme numbered_page: a page_number page with no page field (seen in GP src/gcore/pagination.py:315-329)'
+  - target: go
+    kind: notWritten
+    buildVariant: v2
+    owner: 'F23 (M18 task 1393)'
+    reason: 'numbered_page: a page_number page with no page field (seen in GG packages/pagination/pagination.go:560-604)'
+  - target: go
+    kind: notWritten
+    buildVariant: v1
+    owner: 'F23 (M18 task 1393)'
+    reason: 'numbered_page on v1: a page_number page with no page field (seen in DG packages/pagination/pagination.go:16-54)'

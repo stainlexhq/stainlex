@@ -1,0 +1,23 @@
+organization: { name: acme }
+environments:
+  production: https://production.conformance.invalid
+# A cursor scheme whose next cursor is nested in a holder (CP's and CG's result_info.cursor), alone
+# (task 1381).
+pagination:
+  - name: nested_cursor_page
+    type: cursor
+    request:
+      cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_param } }
+    response:
+      result: { type: array, x-stainless-pagination-property: { purpose: items } }
+      result_info:
+        type: object
+        properties:
+          cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }
+resources:
+  zones:
+    models: { zone: Zone }
+    methods:
+      list: { endpoint: get /zones, paginated: nested_cursor_page }
+targets:
+  typescript: { package_name: conformance-pagination-nested }

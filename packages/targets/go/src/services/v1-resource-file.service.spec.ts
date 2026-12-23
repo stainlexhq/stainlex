@@ -475,6 +475,8 @@ describe('the v1 types and params (M5b task 454)', () => {
           configKeyPath: null,
           owner: 'F23 (M5)',
           description: `model Subscription: property ${wireName}: an inline enum only its params form declares`,
+          subject: 'Subscription',
+          userPhrase: `a request-only inline enum on a model used in responses too is not supported (\`${wireName}\`)`,
         },
       ]);
     },

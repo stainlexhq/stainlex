@@ -38,6 +38,7 @@ export class SchemaDiagnosticService {
       location: this.specPointerService.locateNode(context.spec.positions, finding.jsonPointer),
       target: null,
       fix: finding.fix,
+      ...(finding.detail === undefined ? {} : { detail: finding.detail }),
     });
   }
 

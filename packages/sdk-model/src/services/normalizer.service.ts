@@ -248,7 +248,8 @@ export class NormalizerService {
             context.generatedTargets.length === 0
               ? DiagnosticSeverity.note
               : DiagnosticSeverity.error,
-          message: `${name} here is not honoured yet (F7): normalizer V1 merges this union's variants into the union that names it, so nothing carries it.`,
+          message: `${name} here is not honoured yet: normalizer V1 merges this union's variants into the union that names it, so nothing carries it.`,
+          detail: 'Owner: F7.',
           jsonPointer: `${pointer}/${name}`,
           fix: 'Use normalizer V2 (edition 2026-05-06 or later), which keeps the variant.',
         });
@@ -393,6 +394,7 @@ export class NormalizerService {
     registry.models.push({
       name: uniqueName,
       nameBeforeClassRename: null,
+      configKeyPath: null,
       configName: componentName,
       resourcePath: [sharedResourceName],
       isStandaloneApi: false,

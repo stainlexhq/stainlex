@@ -10,8 +10,8 @@ export interface IFixOperation {
   /** The key, in the same syntax as a config location's `keyPath`, for example `diagnostics.ignored.X`. */
   keyPath: string;
   /**
-   * The value a `set` writes (the empty mapping); the destination key path of a `move`; `null` for
-   * a `remove`.
+   * The value a `set` writes (the empty mapping); the destination key path of a `move`; the key an
+   * `expand` holds the scalar under; the string an `append` adds; `null` for a `remove`.
    */
   value: IEmptyMapping | string | null;
 }

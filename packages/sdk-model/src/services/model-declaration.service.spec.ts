@@ -138,12 +138,12 @@ describe('model keys: deduplicate and force_params_generation (F7)', () => {
       [
         'Config/NotYetHonoured',
         DiagnosticSeverity.error,
-        'The model accounts.account lists $.components.schemas.LegacyAccount in deduplicate, which is a query that is not honoured yet (F7), so it is left out.',
+        'The model accounts.account lists $.components.schemas.LegacyAccount in deduplicate, which is a query that is not honoured yet, so it is left out.',
       ],
       [
         'Config/NotYetHonoured',
         DiagnosticSeverity.error,
-        'The model accounts.account lists components.schemas.LegacyAccount in deduplicate, which is a query that is not honoured yet (F7), so it is left out.',
+        'The model accounts.account lists components.schemas.LegacyAccount in deduplicate, which is a query that is not honoured yet, so it is left out.',
       ],
       [
         'Model/NotFound',
@@ -306,9 +306,12 @@ describe('model keys: deduplicate and force_params_generation (F7)', () => {
       [
         'Config/NotYetHonoured',
         DiagnosticSeverity.error,
-        'The model accounts.profile lists LegacyAccount in deduplicate, which an alias does not take yet (F7), so it is left out.',
+        'The model accounts.profile lists LegacyAccount in deduplicate, which an alias does not take yet, so it is left out.',
       ],
     ]);
+    expect(diagnostics.find(({ code }) => code === 'Config/NotYetHonoured')?.detail).toBe(
+      'Owner: F7.',
+    );
     expect(findMethod(model, 'legacy')?.responseType).toMatchObject({
       kind: TypeReferenceKind.object,
     });

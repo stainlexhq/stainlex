@@ -23,7 +23,8 @@ import { PythonLayoutService } from './python-layout.service.js';
 import { PythonNamingService } from './python-naming.service.js';
 
 const resourceFileService = createTestResourceFileService();
-const { modelFileService, paramsFileService, pythonLayoutService } = createTestTypesServices();
+const { modelFileService, paginationFileService, paramsFileService, pythonLayoutService } =
+  createTestTypesServices();
 const pythonNamingService = new PythonNamingService(new ModelNamingService());
 /** An operation shaped like honcho's message lists: optional query parameters beside a body field. */
 const queryAndBodyFixtureDirectory = fileURLToPath(
@@ -210,6 +211,28 @@ describe('a keyword path parameter (M7 parity round 1)', () => {
         honcho,
       ),
     ).toContain('>update</a>(peer_id, \\*, workspace_id, \\*\\*<a href=');
+  });
+});
+
+describe('a page with fields of no pagination purpose (task 1321)', () => {
+  let honcho: ISdkModel;
+
+  beforeAll(async () => {
+    honcho = await buildSurfaceModel(honchoSurface, false);
+  });
+
+  it('honcho-python-core-9be4f056: writes the page class with total and size as plain optional fields, in config order, as H does (H pagination.py:13-37@9be4f05)', async () => {
+    const file = paginationFileService.buildPaginationFile(honcho);
+    if (file === null) {
+      throw new Error('honcho has a pagination scheme');
+    }
+    const written = (await formatPythonSource(file)).split('\n');
+    const pinned = readPinnedFile(honchoSurface, 'pagination.py').split('\n');
+
+    const writtenClass = written.findIndex((line) => line.startsWith('class SyncPage'));
+
+    expect(written.slice(writtenClass, writtenClass + 25)).toEqual(pinned.slice(12, 37));
+    expect(written.join('\n')).toContain('    total: Optional[int] = None\n    items: List[_T]');
   });
 });
 

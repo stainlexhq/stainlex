@@ -19,6 +19,8 @@ import {
 } from '../constants/method-responses.constant.js';
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
+import { pythonTypeRefusalRows as typeRows } from '../constants/python-type-refusal-rows.constant.js';
+import { pythonMethodRefusalRows as methodRows } from '../constants/python-method-refusal-rows.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
 import type { IPythonClassHeader } from '../interfaces/i-python-class-header.js';
@@ -179,6 +181,7 @@ export class ModelFileService {
           pythonTarget,
           scope.subject,
           'a method response alias of inline objects',
+          typeRows.inlineResponseAlias,
         );
       }
       return this.toAliasBody(responseType, aliasName, scope);
@@ -229,6 +232,7 @@ export class ModelFileService {
         pythonTarget,
         scope.subject,
         `a response composing ${composed.name}, which is no written object model`,
+        typeRows.responseComposition,
       );
     }
     return this.parts.pythonAnnotationService.toAnnotation(composed, scope);
@@ -259,7 +263,12 @@ export class ModelFileService {
     };
     this.assertWritable(definition, scope);
     if (this.isRecursive(definition, modelsByName)) {
-      throw new UnwritableSdkModelException(pythonTarget, scope.subject, 'a recursive model');
+      throw new UnwritableSdkModelException(
+        pythonTarget,
+        scope.subject,
+        'a recursive model',
+        typeRows.recursiveModel,
+      );
     }
     const isModelSide = side === PythonTypeSide.model;
     const modulePath = isModelSide
@@ -381,23 +390,24 @@ export class ModelFileService {
   /** Refuses the model shapes no observed SDK shows. */
   private assertWritable(definition: IModelDefinition, scope: IPythonTypeScope): void {
     const refusals: readonly IRefusalCheck[] = [
-      { isRefused: definition.aliasOf !== null, reason: 'an alias' },
+      { isRefused: definition.aliasOf !== null, row: methodRows.alias },
       {
         isRefused: definition.composedModels.length > 0 || definition.unmergedTypes.length > 0,
-        reason: 'a composition',
+        row: typeRows.composition,
       },
-      { isRefused: definition.additionalProperties !== null, reason: 'additional properties' },
+      { isRefused: definition.additionalProperties !== null, row: typeRows.additionalProperties },
       ...toNamingOverrideRefusals(definition),
       {
         isRefused: this.listOwnTypes(definition).some((type) =>
           this.parts.pythonAnnotationService.holdsDate(type),
         ),
-        reason: 'a string of the date format',
+        row: typeRows.dateFormat,
       },
     ];
     const refusal = refusals.find(({ isRefused }) => isRefused);
     if (refusal !== undefined) {
-      throw new UnwritableSdkModelException(pythonTarget, scope.subject, refusal.reason);
+      const { row, reason = row.reason } = refusal;
+      throw new UnwritableSdkModelException(pythonTarget, scope.subject, reason, row);
     }
   }
 }

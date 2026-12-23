@@ -1,6 +1,14 @@
 import type { IGoTargetModel } from '@stainlex/sdk-model';
-import { TargetConfigurationException, UnwritableSdkModelException } from '@stainlex/writer-kit';
+import {
+  type IUnwritableShape,
+  TargetConfigurationException,
+  UnwritableSdkModelException,
+} from '@stainlex/writer-kit';
 
+import {
+  goClientRefusalRows,
+  toConfigShape,
+} from '../constants/go-client-refusal-rows.constant.js';
 import {
   defaultGoLanguageVersion,
   derivedModuleHost,
@@ -31,6 +39,22 @@ import type { IGoModuleIdentity } from '../interfaces/i-go-module-identity.js';
  * for a new SDK; the Stainless default is UNCONFIRMED, and O and L declare 1.22).
  */
 export class ModulePathService {
+  /**
+   * The module path's shape, for `GoUnwritableShapeFinder` (moved here in task 1312): none
+   * resolves, because none of `module_path`, `go_module_path_override` and `production_repo` gives
+   * one. The two keys disagreeing is not a shape but `Go/ModulePathConflict`, which
+   * `resolveModulePath` throws (F23 acceptance 5).
+   *
+   * @param goTargetModel - the Go target, or `null` when `targets.go` is absent.
+   * @returns the shape, or `null` when a module path resolves.
+   * @throws TargetConfigurationException (`Go/ModulePathConflict`) when the two keys disagree.
+   */
+  findModulePathShape(goTargetModel: IGoTargetModel | null): IUnwritableShape | null {
+    return this.resolveModulePath(goTargetModel) === null
+      ? toConfigShape(goClientRefusalRows.modulePath, 'targets.go.options.go_module_path_override')
+      : null;
+  }
+
   /**
    * Resolves the module path.
    *

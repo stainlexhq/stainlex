@@ -34,6 +34,7 @@ const createSymbol: ISurfaceSymbol = {
   isTypeOnly: false,
   isProtected: false,
   owner: null,
+  position: null,
 };
 
 /** A reader that returns one fixed surface, proving the port can be implemented from the exports. */

@@ -5,9 +5,11 @@ import {
   RequestEncoding,
   ResponseKind,
 } from '@stainlex/sdk-model';
+import type { IShapeRefusal } from '@stainlex/writer-kit';
 
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoMethodResult } from '../interfaces/i-go-method-result.js';
+import { goMethodRefusalRows } from './go-method-refusal-rows.constant.js';
 import { listPathArguments } from './go-written-scope.constant.js';
 import { toGoStringLiteral } from './go-string-literal.constant.js';
 
@@ -131,20 +133,22 @@ export const findRawBody = (method: IMethodModel, surface: GoSurface): IParamete
  * @param method - a written method.
  * @param surface - the SDK's surface.
  * @param hasResultType - whether the surface's result-type rule types the response.
- * @returns the problems, each a short phrase.
+ * @returns the refusals, each through its registry row.
  */
 export const listUnwrittenContentParts = (
   method: IMethodModel,
   surface: GoSurface,
   hasResultType: boolean,
-): string[] => {
+): IShapeRefusal[] => {
   const isResponseRefused =
     method.pagination === null && !hasResultType && !isRawResponse(method, surface);
   const isBodyRefused = method.bodyParameterName !== null && findRawBody(method, surface) === null;
   return [
-    ...(isResponseRefused ? ['its response'] : []),
-    ...(isBodyRefused ? ['a named whole body'] : []),
-    ...(method.jsonEncodedParts.length === 0 ? [] : ['JSON-encoded multipart parts']),
+    ...(isResponseRefused ? [{ row: goMethodRefusalRows.response }] : []),
+    ...(isBodyRefused ? [{ row: goMethodRefusalRows.namedWholeBody }] : []),
+    ...(method.jsonEncodedParts.length === 0
+      ? []
+      : [{ row: goMethodRefusalRows.jsonMultipartParts }]),
   ];
 };
 

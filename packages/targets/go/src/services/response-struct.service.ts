@@ -8,6 +8,7 @@ import {
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import { joinGoDoc } from '../constants/go-deprecation.constant.js';
 import { orderGoFields } from '../constants/go-field-order.constant.js';
 import { goRootPackageScope, goTarget } from '../constants/go-target.constant.js';
 import { listResponseProperties } from '../constants/go-written-scope.constant.js';
@@ -417,9 +418,8 @@ export class ResponseStructService {
       enumValues.length === 0
         ? null
         : `Any of ${enumValues.map((value) => toGoStringLiteral(value)).join(', ')}.`;
-    const description = [property.description, valueLine].filter((part) => part !== null);
     return {
-      description: description.length === 0 ? null : description.join('\n\n'),
+      description: joinGoDoc([property.description, valueLine], property.deprecation),
       cells: [this.toFieldName(wireName, context), goType, this.toTag(property)],
     };
   }

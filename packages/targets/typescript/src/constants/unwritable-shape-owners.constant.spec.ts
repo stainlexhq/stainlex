@@ -1,6 +1,7 @@
 import { UnwritableShapeKind } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 
+import { typeScriptRefusalRows } from './typescript-refusal-rows.constant.js';
 import { toUnwritableShape } from './unwritable-shape-owners.constant.js';
 
 /** The owner of every kind, read through `toUnwritableShape` as a finding carries it. */
@@ -69,6 +70,32 @@ describe('toUnwritableShape owners (ruling R29)', () => {
     expect(
       toUnwritableShape(UnwritableShapeKind.paramVariantTypeNameClash, null, 'claimed').owner,
     ).toBe('F7 (phase 2)');
+  });
+
+  it('builds every refusal from a registry row', () => {
+    const shapes = Object.values(UnwritableShapeKind).map((kind) => ({
+      row: typeScriptRefusalRows[kind],
+      shape: toUnwritableShape(kind, null, `method pets.retrieve: ${kind}`),
+    }));
+
+    expect(
+      shapes.filter(
+        ({ row, shape }) =>
+          row.kind !== shape.kind ||
+          row.owner !== shape.owner ||
+          row.userPhrase !== shape.userPhrase,
+      ),
+    ).toEqual([]);
+  });
+
+  it('keeps owners, phases and evidence refs out of every user phrase', () => {
+    const internalReference = /\bF\d+\b|\bphase \d|\(M\d|@[0-9a-f]{7}|UNCONFIRMED|ON-\d+/;
+
+    expect(
+      Object.values(typeScriptRefusalRows).filter(({ userPhrase }) =>
+        internalReference.test(userPhrase),
+      ),
+    ).toEqual([]);
   });
 
   it('UnwritableShapeKind has no noPackageName: a missing package_name is Config/SchemaViolation (M2-Q34)', () => {

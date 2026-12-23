@@ -472,5 +472,16 @@ describe('WebSocketMethodService (F14; MB-6, MB-7, MB-13)', () => {
       ['Config/NotYetHonoured', DiagnosticSeverity.error],
     ]);
     expect(build.model.client.methods.map(({ name }) => name)).toEqual(['health']);
+    expect(
+      build.diagnostics
+        .filter(({ code }) => code === 'Config/NotYetHonoured')
+        .map(({ message, detail }) => ({ message, detail })),
+    ).toEqual([
+      {
+        message:
+          'resources.$client.methods.connect sits on $client, which has no WebSocket connection yet, so it is not generated.',
+        detail: 'Owner: F14.',
+      },
+    ]);
   });
 });

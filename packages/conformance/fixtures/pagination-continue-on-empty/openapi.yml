@@ -1,0 +1,24 @@
+openapi: 3.0.3
+info:
+  title: Conformance Pagination Continue On Empty API
+  version: 1.0.0
+paths:
+  /refunds:
+    get:
+      operationId: listRefunds
+      parameters:
+        - { name: after, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: A page of refunds, which may be empty before the last.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Refund' } }
+                  next_cursor: { type: string, nullable: true }
+components:
+  schemas:
+    Refund: { type: object, required: [id], properties: { id: { type: string } } }

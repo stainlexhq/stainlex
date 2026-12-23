@@ -9,6 +9,7 @@ import type { PythonTestFileService } from '../services/python-test-file.service
 import type { PythonScriptsService } from '../services/python-scripts.service.js';
 import type { PythonNamingOverrideService } from '../services/python-naming-override.service.js';
 import type { PythonLayoutService } from '../services/python-layout.service.js';
+import type { PythonSurfacePositionService } from '../services/python-surface-position.service.js';
 import type { PythonUnwritableShapeFinder } from '../services/python-unwritable-shape-finder.service.js';
 import type { RepositoryToolingFileService } from '../services/repository-tooling-file.service.js';
 import type { ResourceFileService } from '../services/resource-file.service.js';
@@ -57,4 +58,6 @@ export interface IPythonWriterParts {
   runtimeTemplateService: RuntimeTemplateService;
   /** Writes the SDK's test suite (task 421). */
   pythonTestFileService: PythonTestFileService;
+  /** Writes the surface-positions sidecar (F41, design 3 §10.2). */
+  pythonSurfacePositionService: PythonSurfacePositionService;
 }

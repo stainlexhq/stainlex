@@ -6,7 +6,8 @@ import { ReadmeSectionKind } from '@stainlex/writer-kit';
  * Retries and Timeouts, Advanced, Versioning, Requirements); Nested params, Pagination and File
  * uploads appear only when the SDK has them, in the order L and H give them: Pagination before
  * Nested params (`L README.md:126,189@a345491`) and before File uploads (`H README.md:118,189@9be4f05`),
- * all after Using types. The relative order of Nested params and File uploads is UNCONFIRMED: no
+ * all after Using types. Contributing ends the README, after Requirements (`I README.md:442-448@12b6674`,
+ * `L README.md:521-527@a345491`). The relative order of Nested params and File uploads is UNCONFIRMED: no
  * pin has both.
  */
 export const pythonReadmeSectionPlan: readonly ReadmeSectionKind[] = [
@@ -32,4 +33,5 @@ export const pythonReadmeSectionPlan: readonly ReadmeSectionKind[] = [
   ReadmeSectionKind.httpResources,
   ReadmeSectionKind.versioning,
   ReadmeSectionKind.requirements,
+  ReadmeSectionKind.contributing,
 ];

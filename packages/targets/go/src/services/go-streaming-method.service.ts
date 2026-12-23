@@ -13,7 +13,9 @@ import {
 } from '@stainlex/sdk-model';
 import {
   type IUnwritableShape,
+  type IUnwritableShapeRow,
   listReachedHandlers,
+  toRowShape,
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
@@ -24,11 +26,10 @@ import {
   goStreamPackageNames,
 } from '../constants/go-streaming.constant.js';
 import { goTarget } from '../constants/go-target.constant.js';
+import { goClientRefusalRows } from '../constants/go-client-refusal-rows.constant.js';
 import {
-  goPhase3Owner,
   listWrittenMethods,
   listWrittenResources,
-  toGoNotYetWrittenShape,
 } from '../constants/go-written-scope.constant.js';
 import { toGoStringLiteral } from '../constants/go-string-literal.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
@@ -97,14 +98,19 @@ export class GoStreamingMethodService {
     if (streaming === null) {
       return [];
     }
-    const subject = `method ${resource.resourcePath.join('.')}.${method.name}`;
+    const memberPath = `${resource.resourcePath.join('.')}.${method.name}`;
+    const toShape = (row: IUnwritableShapeRow, reason: string): IUnwritableShape =>
+      toRowShape(row, {
+        description: `method ${memberPath}: ${reason}`,
+        specPointer: method.specPointer,
+        configKeyPath: null,
+        subject: memberPath,
+      });
     if (context.namingContext.surface === GoSurface.v1) {
-      return [
-        toGoNotYetWrittenShape(`${subject}: ${v1Refusal}`, method.specPointer, null, goPhase3Owner),
-      ];
+      return [toShape(goClientRefusalRows.v1Streaming, v1Refusal)];
     }
     return this.listRefusals(method, streaming, context).map((reason) =>
-      toGoNotYetWrittenShape(`${subject}: ${reason}`, method.specPointer, null),
+      toShape(goClientRefusalRows.streamingForm, reason),
     );
   }
 
