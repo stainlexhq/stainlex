@@ -37,6 +37,7 @@ const writtenV1Pages =
 /** The primitive each pagination purpose must have to be written. */
 const purposePrimitives: ReadonlyMap<string, PrimitiveKind> = new Map([
   ['next_cursor_id_param', PrimitiveKind.string],
+  ['previous_cursor_id_param', PrimitiveKind.string],
   ['next_cursor_param', PrimitiveKind.string],
   ['next_cursor_field', PrimitiveKind.string],
   ['previous_cursor_param', PrimitiveKind.string],

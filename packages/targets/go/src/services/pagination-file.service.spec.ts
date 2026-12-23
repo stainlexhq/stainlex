@@ -260,20 +260,16 @@ describe('v2 pagination (M5 task 452)', () => {
     return goWriter.inspect(model).shapes.map(({ description }) => description);
   }
 
-  it.each([
-    [
-      'a previous cursor field without its parameter',
-      (config: string): string =>
-        config.replace(
-          purpose('before_id', 'previous_cursor_param'),
-          '      unused: { type: string }',
-        ),
-      'a previous cursor field without its parameter, or the reverse',
-    ],
-  ])('refuses %s, naming the scheme', async (_name, edit, reason) => {
-    const refusals = await listRefusals(pagedSpec, edit(pagedConfig));
+  it('writes a previous cursor field without its parameter forward only (task 1391, PG-2)', async () => {
+    const refusals = await listRefusals(
+      pagedSpec,
+      pagedConfig.replace(
+        purpose('before_id', 'previous_cursor_param'),
+        '      unused: { type: string }',
+      ),
+    );
 
-    expect(refusals.some((description) => description.includes(reason))).toBe(true);
+    expect(refusals.filter((description) => description.includes('pagination'))).toEqual([]);
   });
 
   it('refuses a cursor that is not a string, naming the parameter and the field types', async () => {

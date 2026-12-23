@@ -25,15 +25,33 @@ expect:
       path: /cards
       query: { ending_before: { equals: card_5 }, starting_after: { absent: true } }
   outcomes: [{ result: [{ id: card_5 }, { id: card_6 }, { id: card_3 }, { id: card_4 }] }]
-divergences: []
-targetExceptions:
+divergences:
   - target: go
-    kind: notWritten
-    buildVariant: v2
-    owner: 'F23 (M18 task 1391)'
-    reason: 'cursor_id_page: a page of kind cursor_id, not written on v2 yet (seen in OG packages/pagination/pagination.go:119-157, PG-8)'
-  - target: go
-    kind: notWritten
-    buildVariant: v1
-    owner: 'F23 (M18 task 1391)'
-    reason: 'cursor_id_page on v1: a backward previous_cursor_id_param (ending_before), refused until Go pages its forward cursor and leaves the previous one a plain parameter (PG-2)'
+    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
+    # Go pages forward only (PG-2): GetNextPage sends the last item's id as starting_after on a
+    # clone of the request, which still carries ending_before, and no Go pin reads a previous
+    # parameter (OG packages/pagination/pagination.go:119-157@a157b3db, v2; L
+    # packages/pagination/pagination.go:41-69@008aeaf, v1). ending_before is a plain method parameter.
+    routes:
+      - method: GET
+        path: /cards
+        responses:
+          - {
+              action: respond,
+              status: 200,
+              body: { data: [{ id: card_5 }, { id: card_6 }], has_more: true },
+            }
+          - {
+              action: respond,
+              status: 200,
+              body: { data: [{ id: card_3 }, { id: card_4 }], has_more: false },
+            }
+    expect:
+      requests:
+        - method: GET
+          path: /cards
+          query: { ending_before: { equals: card_7 }, starting_after: { absent: true } }
+        - method: GET
+          path: /cards
+          query: { ending_before: { equals: card_7 }, starting_after: { equals: card_6 } }
+      outcomes: [{ result: [{ id: card_5 }, { id: card_6 }, { id: card_3 }, { id: card_4 }] }]

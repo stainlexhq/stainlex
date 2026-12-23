@@ -38,21 +38,32 @@ import type { GoNamingService } from './go-naming.service.js';
 import type { GoTypeService } from './go-type.service.js';
 import type { ResponseTypeService } from './response-type.service.js';
 
+/** The page kinds v2 writes, each through its kind's module (`toPageNavigation`). */
+const writtenKinds: readonly PaginationKind[] = [
+  PaginationKind.cursor,
+  PaginationKind.cursorId,
+  PaginationKind.offset,
+];
+
 /**
- * Decides which pagination schemes and paged methods the Go writer writes, and names their types.
+ * Decides which pagination schemes and paged methods the Go writer writes on v2, and names their
+ * types.
  *
  * @remarks
- * Written: a v2 `cursor` scheme whose next-page parameter is a query string, whose response holds
- * the items, `has_next_page` and one or two string cursors at the top level, and which stops on an
- * empty page. That is all three of A's page types (`Page`, with its previous cursor, `TokenPage` and
- * `PageCursor`: A:packages/pagination/pagination.go:21-350@80df704). An `offset` scheme with the
- * items, a total and an integer offset parameter is GG's `OffsetPage`
- * (GG:packages/pagination/pagination.go:124-186@b5bb6af9, task 1336). No pin shows another form on
- * v2. Refused, each by name: every other page kind (L's `cursor_id` and `fake_page` are v1,
- * L:pagination.go:14-225@008aeaf), a body parameter, `continue_on_empty_items`, and any nested,
- * per-item, header or top-level-array field. v1 pages are `V1PaginationSchemeService`'s
- * (task 464-P). The type's name is
- * the scheme's name in PascalCase; the rule is UNCONFIRMED (go-observed item 10).
+ * Written, each sent in the query and stopping on an empty page:
+ * - a `cursor` scheme with one or two string cursors at the top level, with or without
+ *   `has_next_page`: A's three page types (`Page`, with its previous cursor, `TokenPage` and
+ *   `PageCursor`: A:packages/pagination/pagination.go:21-350@80df704) and GG's `CursorPageWaap`
+ *   (GG:packages/pagination/pagination.go:24-77@b5bb6af9, task 1390);
+ * - a `cursor_id` scheme: OG's `CursorPage` (OG:packages/pagination/pagination.go:119-157@a157b3db,
+ *   PG-8, task 1391), paging forward only; a previous parameter is a plain method parameter (PG-2);
+ * - an `offset` scheme with the items, a total and an integer offset parameter: GG's `OffsetPage`
+ *   (GG:124-186, task 1336).
+ *
+ * Refused, each by name: every other page kind, a body parameter, `continue_on_empty_items`, and
+ * any nested, per-item (but a `cursor_id` item's id), header or top-level-array field. v1 pages
+ * are `V1PaginationSchemeService`'s (task 464-P). The type's name is the scheme's name in
+ * PascalCase; the rule is UNCONFIRMED (go-observed item 10).
  */
 export class PaginationSchemeService {
   /**
@@ -88,7 +99,9 @@ export class PaginationSchemeService {
         ? null
         : {
             typeName: toName(scheme.name),
-            fields: scheme.responseProperties.map((property) => this.toField(property, toName)),
+            fields: scheme.responseProperties
+              .filter(({ isItemField }) => !isItemField)
+              .map((property) => this.toField(property, toName)),
             itemsFieldName: toName(items.wireName),
             hasNextFieldName: hasNext === undefined ? null : toName(hasNext.wireName),
             cursorStruct: null,
@@ -227,15 +240,18 @@ export class PaginationSchemeService {
     const isOffset = scheme.kind === PaginationKind.offset;
     const fieldProblems = [...scheme.responseProperties, ...scheme.requestProperties]
       .filter(
-        ({ path, isItemField, fromHeader, isTopLevelArray }) =>
-          path.length > 1 || isItemField || fromHeader !== null || isTopLevelArray,
+        ({ path, isItemField, fromHeader, isTopLevelArray, paginationPurpose }) =>
+          path.length > 1 ||
+          (isItemField && paginationPurpose !== 'cursor_item_id') ||
+          fromHeader !== null ||
+          isTopLevelArray,
       )
       .map(
         ({ wireName }) =>
           `field ${wireName} is nested, per item, from a header or a top-level array`,
       );
     return [
-      ...(scheme.kind === PaginationKind.cursor || isOffset
+      ...(writtenKinds.includes(scheme.kind)
         ? []
         : [`a page of kind ${scheme.kind} is not written`]),
       ...(scheme.paramLocation === ParameterLocation.query

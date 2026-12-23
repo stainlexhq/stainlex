@@ -11,17 +11,19 @@ import {
 import { toGoStringLiteral } from './go-string-literal.constant.js';
 
 /**
- * The placements of L's v1 `cursor_id` page, matched against `toPagePlacement`: only the forward
- * id parameter, top level (L:pagination.go:56@008aeaf), and the top-level items, `has_next_page`
- * and each item's own id (L:14-17, 54).
+ * The placements of L's v1 `cursor_id` page, matched against `toPagePlacement`: the forward id
+ * parameter, top level (L:pagination.go:56@008aeaf), and an optional previous one, a plain method
+ * parameter never sent (PG-2: no Go pin pages back, OG:119-157@a157b3db, L:41-69); and the
+ * top-level items, `has_next_page` and each item's own id (L:14-17, 54).
  */
 const v1Placements = {
-  request: /^next_cursor_id_param:[^.,]+$/,
+  request: /^next_cursor_id_param:[^.,]+(,previous_cursor_id_param:[^.,]+)?$/,
   response: /^cursor_item_id:[^.,]+,has_next_page:[^.,]+,items:[^.,]+$/,
 } as const;
 
 /**
- * Whether a scheme is L's v1 forward `cursor_id` page (L:pagination.go:14-121@008aeaf).
+ * Whether a scheme is L's v1 forward `cursor_id` page (L:pagination.go:14-121@008aeaf), with or
+ * without a previous id parameter (written forward only, PG-2).
  *
  * @param scheme - a scheme.
  * @returns whether v1 writes it as L does.

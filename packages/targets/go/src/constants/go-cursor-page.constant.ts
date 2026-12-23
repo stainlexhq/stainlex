@@ -20,8 +20,18 @@ import {
 } from './go-page-lines.constant.js';
 import { toGoStringLiteral } from './go-string-literal.constant.js';
 
-/** The response purposes a cursor page holds besides its items and `has_next_page`. */
-const cursorFieldPurposes: readonly string[] = ['next_cursor_field', 'previous_cursor_field'];
+/**
+ * The string response purposes a cursor page holds besides its items and `has_next_page`: its
+ * cursors, and a `cursor_id` page's item id (OG:pagination.go:144@a157b3db).
+ */
+const cursorFieldPurposes: readonly string[] = [
+  'next_cursor_field',
+  'previous_cursor_field',
+  'cursor_item_id',
+];
+
+/** The cursor parameters, each sent or declared as a string. */
+const cursorParamPattern = /_cursor(_id)?_param$/;
 
 /**
  * The placements of the v1 next-cursor pages, matched against `toPagePlacement`: the request's
@@ -44,26 +54,25 @@ const v1Placements = {
 const v1OptionalResponsePurposes: readonly string[] = ['has_next_page', 'previous_cursor_field'];
 
 /**
- * Lists what a v2 page of any kind but `offset` lacks of the pinned cursor pages: a previous
- * cursor field with its parameter, or neither (A:packages/pagination/pagination.go:21-93@80df704).
- * `has_next_page` is optional: A's pages check it (A:52), GG's `CursorPageWaap` has none
- * (GG:packages/pagination/pagination.go:24-77@b5bb6af9; MG:21-52@92cc7230).
+ * Lists what a v2 page of any kind but `offset` lacks of the pinned pages: a `cursor_id` page
+ * checks `has_next_page` (OG:packages/pagination/pagination.go:119-157@a157b3db, PG-8). A cursor
+ * page's `has_next_page` is optional: A's pages check it (A:52@80df704), GG's `CursorPageWaap` has
+ * none (GG:packages/pagination/pagination.go:24-77@b5bb6af9; MG:21-52@92cc7230). A previous
+ * cursor field or parameter alone is declared and never sent: Go pages forward only (PG-2).
  *
  * @param scheme - a scheme that is not `offset`.
  * @returns the problems; empty when the fields fit.
  */
-export const listCursorFieldProblems = (scheme: IPaginationSchemeModel): string[] => {
-  const previousField = findPagePurpose(scheme.responseProperties, 'previous_cursor_field');
-  const previousParam = findPagePurpose(scheme.requestProperties, 'previous_cursor_param');
-  return (previousField === undefined) === (previousParam === undefined)
-    ? []
-    : ['a previous cursor field without its parameter, or the reverse'];
-};
+export const listCursorFieldProblems = (scheme: IPaginationSchemeModel): string[] =>
+  scheme.kind === PaginationKind.cursorId &&
+  findPagePurpose(scheme.responseProperties, 'has_next_page') === undefined
+    ? ['no has_next_page field']
+    : [];
 
 /**
  * Lists a v2 cursor page's fields whose purpose or type no pin shows: items an array, cursors
- * strings, `has_next_page` a boolean (A:pagination.go:21-350@80df704), and every cursor parameter
- * a string.
+ * strings, `has_next_page` a boolean (A:pagination.go:21-350@80df704; OG:119-157@a157b3db), and
+ * every cursor parameter a string.
  *
  * @param scheme - a scheme that is not `offset`.
  * @param toPrimitiveType - the Go type of a primitive, `null` for any other type.
@@ -91,7 +100,7 @@ export const listCursorTypeProblems = (
         `field ${wireName} of purpose ${paginationPurpose ?? 'none'} and type ${describeType(type)}`,
     );
   const requestProblems = scheme.requestProperties
-    .filter(({ paginationPurpose }) => paginationPurpose?.endsWith('_cursor_param') === true)
+    .filter(({ paginationPurpose }) => cursorParamPattern.test(paginationPurpose ?? ''))
     .filter(({ type }) => toPrimitiveType(type) !== 'string')
     .map(({ wireName }) => `cursor parameter ${wireName} that is not a string`);
   return [...responseProblems, ...requestProblems];

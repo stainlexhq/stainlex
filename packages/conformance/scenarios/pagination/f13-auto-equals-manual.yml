@@ -30,14 +30,3 @@ expect:
     - result: [{ id: card_1 }, { id: card_2 }, { id: card_3 }]
     - result: [[{ id: card_1 }, { id: card_2 }], [{ id: card_3 }]]
 divergences: []
-targetExceptions:
-  - target: go
-    kind: notWritten
-    buildVariant: v2
-    owner: 'F23 (M18 task 1391)'
-    reason: 'cursor_id_page: a page of kind cursor_id, not written on v2 yet (seen in OG packages/pagination/pagination.go:119-157, PG-8)'
-  - target: go
-    kind: notWritten
-    buildVariant: v1
-    owner: 'F23 (M18 task 1391)'
-    reason: 'cursor_id_page on v1: a backward previous_cursor_id_param (ending_before), refused until Go pages its forward cursor and leaves the previous one a plain parameter (PG-2)'

@@ -205,16 +205,6 @@ describe('v1 pagination (M5 task 464-P)', () => {
 
   it.each([
     {
-      form: 'a backward cursor_id cursor',
-      edit: (config: string): string =>
-        config.replace(
-          '      starting_after: { type: string, x-stainless-pagination-property: { purpose: next_cursor_id_param } }\n',
-          '      starting_after: { type: string, x-stainless-pagination-property: { purpose: next_cursor_id_param } }\n      ending_before: { type: string, x-stainless-pagination-property: { purpose: previous_cursor_id_param } }\n',
-        ),
-      description:
-        "method cards.list: pagination scheme cursor_page on v1, a cursor_id page in a form no pinned v1 Go SDK shows whole (v1 writes L's forward cursor_id page (L:pagination.go:14-121@008aeaf), K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d) and an offset page with a total)",
-    },
-    {
       form: 'a request field with no purpose, listed before the cursor (limit)',
       edit: (config: string): string =>
         config.replace(
