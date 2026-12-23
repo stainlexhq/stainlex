@@ -1,10 +1,9 @@
 import { join } from 'node:path';
 
 import { resolveReleaseBranch } from '@stainlex/config';
-import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
+import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import {
   CompatibilityVerdict,
-  BaselineCheckUnavailableException,
   type IBaselineCheckRequest,
   type IBaselineCompileOutcome,
   type IClassifiedSurfaceChange,
@@ -14,8 +13,8 @@ import {
   SurfaceExtractionException,
 } from '@stainlex/surface';
 
+import { leaseBaselineCheckEnvironment } from './baseline-environment-lease.function.js';
 import { CheckEnvironmentState } from '../enums/check-environment-state.enum.js';
-import type { ICheckEnvironmentLease } from '../interfaces/i-check-environment-lease.js';
 import type { IDiffBaseline } from '../interfaces/i-diff-baseline.js';
 import type { IDiffChange } from '../interfaces/i-diff-change.js';
 import type { IDiffRequest } from '../interfaces/i-diff-request.js';
@@ -145,11 +144,13 @@ export class DiffSurfaceService {
   ): Promise<IDiffBaseline> {
     const { target } = reader;
     const repositoryPath = this.resolveSdkRepository(request, target);
-    const lease = await this.leaseCheckEnvironment(
-      target,
-      join(head.outputRoot, target),
+    const lease = await leaseBaselineCheckEnvironment(
+      { parts: this.parts, target, sdkPath: join(head.outputRoot, target), isOffline: false },
       collector,
     );
+    if (lease.state === CheckEnvironmentState.unavailable) {
+      return { target, baselineRevision: null, checkedFiles: [] };
+    }
     try {
       const checkRequest: IBaselineCheckRequest = {
         target,
@@ -185,46 +186,6 @@ export class DiffSurfaceService {
     } finally {
       await lease.release();
     }
-  }
-
-  /**
-   * Takes the check environment the target's baseline check runs on, held until `release` (M18 task
-   * 1352): the one the head build's checks use, the same cached environment, so pyright is the pinned
-   * one and never the `PATH`'s.
-   *
-   * @param target - the target.
-   * @param sdkPath - the head build's SDK, which keys the environment.
-   * @param collector - receives the diagnostic of an environment that could not be had.
-   * @returns the lease: with no environment for a target that needs none.
-   * @throws BaselineCheckUnavailableException when the target needs an environment that could not be
-   *   had (uv or npm not found, or its install failed): the check proves nothing without it.
-   */
-  private async leaseCheckEnvironment(
-    target: string,
-    sdkPath: string,
-    collector: DiagnosticCollector,
-  ): Promise<ICheckEnvironmentLease> {
-    const writer = this.parts.writers.find((candidate) => candidate.target === target);
-    if (writer === undefined) {
-      return {
-        state: CheckEnvironmentState.notNeeded,
-        environment: null,
-        uncheckedReason: null,
-        release: () => Promise.resolve(),
-      };
-    }
-    const lease = await this.parts.pythonCheckEnvironmentService.prepare(
-      { writer, sdkPath, isOffline: false },
-      collector,
-    );
-    if (lease.state === CheckEnvironmentState.notChecked) {
-      await lease.release();
-      throw new BaselineCheckUnavailableException(
-        'pyright',
-        lease.uncheckedReason ?? 'no check environment',
-      );
-    }
-    return lease;
   }
 
   /**

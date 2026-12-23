@@ -34,6 +34,7 @@ import { ToolchainNotFoundException } from '../exceptions/toolchain-not-found.ex
 import type { ICheckEnvironmentLease } from '../interfaces/i-check-environment-lease.js';
 import type { ICheckEnvironmentRequest } from '../interfaces/i-check-environment-request.js';
 import type { IPythonCheckEnvironmentParts } from '../interfaces/i-python-check-environment-parts.js';
+import { warnTargetNotChecked } from './check-environment-warning.function.js';
 import { acquireCheckEnvironmentLock } from './check-environment-lock.function.js';
 
 /** What `offline` adds to a cold-cache reason. */
@@ -102,7 +103,7 @@ export class PythonCheckEnvironmentService {
       return await this.prepareNeeded(request);
     } catch (error) {
       if (error instanceof ToolchainNotFoundException) {
-        this.warn(request, error.message, collector, error.diagnosticCode);
+        warnTargetNotChecked(request, error.message, collector, error.diagnosticCode);
         return this.toLease(
           CheckEnvironmentState.notChecked,
           `${error.toolchain.tool} was not found`,
@@ -404,27 +405,11 @@ export class PythonCheckEnvironmentService {
       });
       return this.toLease(CheckEnvironmentState.unavailable, null);
     }
-    this.warn(request, error.message, collector, error.diagnosticCode);
-    return this.toLease(CheckEnvironmentState.notChecked, installFailedReason);
-  }
-
-  /**
-   * Raises the Warning of a target written but not checked.
-   */
-  private warn(
-    request: ICheckEnvironmentRequest,
-    reason: string,
-    collector: DiagnosticCollector,
-    code: string,
-  ): void {
-    collector.add({
-      code,
-      severity: DiagnosticSeverity.warning,
-      message: `The ${request.writer.target} SDK was written but not checked: ${reason}`,
-      location: { spec: null, config: null, surface: null },
-      target: request.writer.target,
-      fix: null,
-    });
+    warnTargetNotChecked(request, error.message, collector, error.diagnosticCode);
+    return this.toLease(
+      CheckEnvironmentState.notChecked,
+      request.isWarningSilenced === true ? error.message : installFailedReason,
+    );
   }
 
   /**
