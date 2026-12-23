@@ -67,7 +67,7 @@ export class PreviewCommandService {
         }
         const outcome = await commandRun.stainlexCore.preview(request);
         commandRun.exitCode = this.exitCodeService.resolvePreviewExitCode(outcome);
-        this.previewReporterService.reportPreview(outcome, globals.format, globals.debug);
+        this.previewReporterService.reportPreview(outcome, globals.format, globals);
       });
   }
 
@@ -92,7 +92,7 @@ export class PreviewCommandService {
     await commandRun.stainlexCore.watchPreview(
       request,
       (outcome) =>
-        this.previewReporterService.reportPreview(outcome, globals.format, globals.debug),
+        this.previewReporterService.reportPreview(outcome, globals.format, globals),
       (error) => this.diagnosticsReporterService.reportError(error, globals.debug),
       commandRun.interruptSignal,
     );

@@ -1,6 +1,10 @@
 import type { IStainlessConfig } from '@stainlex/config';
 import type { ISdkModel } from '@stainlex/sdk-model';
-import { type IOutputFile, packageManagerCommands } from '@stainlex/writer-kit';
+import {
+  type ILanguageProfile,
+  type IOutputFile,
+  packageManagerCommands,
+} from '@stainlex/writer-kit';
 
 /**
  * Writes the documents an SDK repository carries for the people around it: `CONTRIBUTING.md`,
@@ -16,6 +20,12 @@ import { type IOutputFile, packageManagerCommands } from '@stainlex/writer-kit';
  * with none of its keys is UNCONFIRMED.
  */
 export class OrganisationFilesService {
+  /**
+   * @param languageProfile - the target's profile, whose `renderContributingGuide` replaces the
+   *   TypeScript guide; left out for the TypeScript writer.
+   */
+  constructor(private readonly languageProfile?: ILanguageProfile) {}
+
   /**
    * Builds the documents.
    *
@@ -48,6 +58,10 @@ export class OrganisationFilesService {
    * describes a command the repository lacks. `src/lib` is the directory regeneration never writes (F21, F37).
    */
   private buildContributing(model: ISdkModel): IOutputFile {
+    const guide = this.languageProfile?.renderContributingGuide?.(model);
+    if (guide !== undefined) {
+      return { path: 'CONTRIBUTING.md', content: guide };
+    }
     const { className, packageManager } = model.client;
     const { install, runScript } = packageManagerCommands[packageManager];
     const sections = [

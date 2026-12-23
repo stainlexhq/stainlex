@@ -8,6 +8,7 @@ import type { ResourceNamespaceService } from '../services/resource-namespace.se
 import type { ResourceTypeDeclarationService } from '../services/resource-type-declaration.service.js';
 import type { WebhookMethodService } from '../services/webhook-method.service.js';
 import type { WebSocketFileService } from '../services/web-socket-file.service.js';
+import type { TypeScriptSurfacePositionService } from '../services/typescript-surface-position.service.js';
 
 /** The services that write a resource's file, built together around one resource layout. */
 export interface IResourceServices {
@@ -25,6 +26,8 @@ export interface IResourceServices {
   resourceFileService: ResourceFileService;
   /** Names the types each resource's file exports, which the index files re-export too. */
   resourceNamespaceService: ResourceNamespaceService;
+  /** Writes the surface-positions sidecar (F41, design 3 §10.2). */
+  surfacePositionService: TypeScriptSurfacePositionService;
   /** Writes a resource's WebSocket class files, and lists what they cannot be written with. */
   webSocketFileService: WebSocketFileService;
   /** Writes a resource's webhook-unwrap methods, and lists what they cannot be written with. */

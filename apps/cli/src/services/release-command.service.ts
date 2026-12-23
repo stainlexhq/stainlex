@@ -58,7 +58,7 @@ export class ReleaseCommandService {
         this.releaseStatusReporterService.reportReleaseStatus(
           outcome,
           globals.format,
-          globals.debug,
+          globals,
         );
       });
   }

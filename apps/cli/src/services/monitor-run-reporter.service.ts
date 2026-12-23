@@ -15,6 +15,7 @@ import {
 
 import { OutputFormat } from '../enums/output-format.enum.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
+import type { IDiagnosticDisplay } from '../interfaces/i-diagnostic-display.js';
 
 /** The most failed assertions a failed check lists (appendix B.2). */
 const maxFailedAssertions = 5;
@@ -48,9 +49,9 @@ export class MonitorRunReporterService {
    *
    * @param report - what the run found.
    * @param format - `--format`.
-   * @param isDetailShown - `--debug`: print each diagnostic's `detail` under its message.
+   * @param display - `--debug` and `--verbose`: each diagnostic's `detail`, and every Note rather than one line per Note code.
    */
-  reportRun(report: IMonitorRunReport, format: OutputFormat, isDetailShown: boolean): void {
+  reportRun(report: IMonitorRunReport, format: OutputFormat, display: IDiagnosticDisplay): void {
     this.reportFailedDeliveries(report);
     this.reportHeartbeatFailure(report.heartbeat);
     if (format === OutputFormat.json) {
@@ -68,9 +69,7 @@ export class MonitorRunReporterService {
     }
     const lines = [
       ...report.checks.flatMap((check) => this.renderCheck(check)),
-      ...report.diagnostics.map((diagnostic) =>
-        this.diagnosticsReporterService.renderDiagnostic(diagnostic, isDetailShown),
-      ),
+      ...this.diagnosticsReporterService.renderDiagnostics(report.diagnostics, display),
       this.renderSummary(report),
     ];
     this.diagnosticsReporterService.writeOut(`${lines.join('\n')}\n`);

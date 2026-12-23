@@ -289,6 +289,17 @@ export const toRequestLines = (
   ];
 };
 
+/** An object a method decodes from its whole JSON body, unpaged and with no envelope, or `null`. */
+const findWholeObjectResponse = (method: IMethodModel): IObjectTypeReference | null => {
+  const { responseType } = method;
+  const isWholeObject =
+    method.pagination === null &&
+    method.responseKind === ResponseKind.json &&
+    method.responseEnvelopeProperty === null &&
+    responseType?.kind === TypeReferenceKind.object;
+  return isWholeObject ? responseType : null;
+};
+
 /**
  * The JSON object a method answers with that no config model declares, which is written as the
  * method's own struct (`ResponseTypeService.toMethodResponse`): an object type, not a map, decoded
@@ -301,12 +312,31 @@ export const toRequestLines = (
  * @returns the object, or `null` when the method answers with something else.
  */
 export const findMethodResponseObject = (method: IMethodModel): IObjectTypeReference | null => {
-  const { responseType } = method;
-  const isMethodObject =
-    method.pagination === null &&
-    method.responseKind === ResponseKind.json &&
-    method.responseEnvelopeProperty === null &&
-    responseType?.kind === TypeReferenceKind.object &&
-    responseType.additionalProperties === null;
-  return isMethodObject ? responseType : null;
+  const responseType = findWholeObjectResponse(method);
+  return responseType?.additionalProperties === null ? responseType : null;
+};
+
+/**
+ * The JSON map a method answers with, which is written as the method's own named map type
+ * (`type StoreInventoryResponse map[string]int64` and `res *StoreInventoryResponse`,
+ * WG:store.go:45, 52@21c4647e; task 1332, U-8): a non-nullable object with only
+ * `additionalProperties`, decoded from the whole body of a method that is not paged. Whether its
+ * values are written is `GoTypeService.toMapType`'s. Seen on v1 only; the same form on v2 is
+ * UNCONFIRMED (no v2 pin answers with a top-level map).
+ *
+ * @param method - a written method.
+ * @returns the map, or `null` when the method answers with something else.
+ */
+export const findMethodResponseMap = (method: IMethodModel): IObjectTypeReference | null => {
+  const responseType = findWholeObjectResponse(method);
+  if (responseType === null) {
+    return null;
+  }
+  const isMap =
+    responseType.additionalProperties !== null &&
+    !responseType.isNullable &&
+    responseType.properties.length === 0 &&
+    responseType.composedModels.length === 0 &&
+    responseType.unmergedTypes.length === 0;
+  return isMap ? responseType : null;
 };

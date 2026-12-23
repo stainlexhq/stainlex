@@ -3,10 +3,10 @@ import { ReadmeSectionKind } from '@stainlex/writer-kit';
 /**
  * The lines of the Go README sections whose text is the v2 surface's, `param.Opt[T]`, with the
  * request and response union sections only it has (H only: no other pin is a v2 README with the
- * template, as A's is customised); placeholders and left-out calls as in `goSharedReadmeText`.
+ * template, as A's is customised); placeholders and calls as in `goSharedReadmeText`.
  */
 export const goV2ReadmeText: Readonly<Partial<Record<ReadmeSectionKind, readonly string[]>>> = {
-  /** H README.md:70-126@8dd4897, calls left out */
+  /** H README.md:70-126@8dd4897 */
   [ReadmeSectionKind.requestFields]: [
     '### Request fields',
     '',
@@ -66,7 +66,7 @@ export const goV2ReadmeText: Readonly<Partial<Record<ReadmeSectionKind, readonly
     'custom := param.Override[{{package}}.FooParams](12)',
     '```',
   ],
-  /** H README.md:128-156@8dd4897, calls left out */
+  /** H README.md:128-156@8dd4897 */
   [ReadmeSectionKind.requestUnions]: [
     '### Request unions',
     '',
@@ -98,7 +98,7 @@ export const goV2ReadmeText: Readonly<Partial<Record<ReadmeSectionKind, readonly
     '}',
     '```',
   ],
-  /** H README.md:158-217@8dd4897, calls left out */
+  /** H README.md:158-217@8dd4897 */
   [ReadmeSectionKind.responseObjects]: [
     '### Response objects',
     '',
@@ -161,7 +161,7 @@ export const goV2ReadmeText: Readonly<Partial<Record<ReadmeSectionKind, readonly
     'body := res.JSON.ExtraFields["my_unexpected_field"].Raw()',
     '```',
   ],
-  /** H README.md:219-256@8dd4897, calls left out */
+  /** H README.md:219-256@8dd4897 */
   [ReadmeSectionKind.responseUnions]: [
     '### Response Unions',
     '',
@@ -202,7 +202,7 @@ export const goV2ReadmeText: Readonly<Partial<Record<ReadmeSectionKind, readonly
     '}',
     '```',
   ],
-  /** H README.md:258-281@8dd4897, calls left out */
+  /** H README.md:258-281@8dd4897 */
   [ReadmeSectionKind.requestOptions]: [
     '### RequestOptions',
     '',
@@ -215,7 +215,7 @@ export const goV2ReadmeText: Readonly<Partial<Record<ReadmeSectionKind, readonly
     '',
     'See the [full list of request options](https://pkg.go.dev/{{importPath}}/option).',
   ],
-  /** H README.md:334-363@8dd4897, calls left out */
+  /** H README.md:334-363@8dd4897 */
   [ReadmeSectionKind.fileUploads]: [
     '### File uploads',
     '',
@@ -230,7 +230,7 @@ export const goV2ReadmeText: Readonly<Partial<Record<ReadmeSectionKind, readonly
     'We also provide a helper `{{package}}.File(reader io.Reader, filename string, contentType string)`',
     'which can be used to wrap any `io.Reader` with the appropriate file name and content type.',
   ],
-  /** H README.md:401-448@8dd4897, calls left out */
+  /** H README.md:401-448@8dd4897 */
   [ReadmeSectionKind.undocumentedRequests]: [
     '### Making custom/undocumented requests',
     '',

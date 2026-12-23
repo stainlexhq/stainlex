@@ -10,6 +10,7 @@ import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { listWrittenVariants } from '../constants/go-v1-union-scope.constant.js';
 import { goTarget } from '../constants/go-target.constant.js';
 import { listResponseProperties } from '../constants/go-written-scope.constant.js';
+import { joinGoDoc } from '../constants/go-deprecation.constant.js';
 import {
   isHeaderField,
   orderGoFields,
@@ -336,7 +337,7 @@ export class V1StructService {
     ownerName: string,
     context: IGoTypeContext,
   ): IGoStructFieldDeclaration {
-    const { wireName, type, isRequired, description } = property;
+    const { wireName, type, isRequired, description, deprecation } = property;
     const flags = [...(isRequired ? ['required'] : []), ...(type.isNullable ? ['nullable'] : [])];
     const apiTag = flags.length === 0 ? '' : ` api:"${flags.join(',')}"`;
     const goType = this.v1TypeService.toResponseType(type, ownerName, wireName, context);
@@ -346,7 +347,7 @@ export class V1StructService {
       toGoStructTag(
         `json:${toGoStringLiteral(wireName)}${apiTag}${this.v1TypeService.toFormatTag(type)}`,
       ),
-      description,
+      joinGoDoc([description], deprecation),
     );
   }
 
@@ -360,7 +361,7 @@ export class V1StructService {
     encoding: GoParamsEncoding,
     context: IGoTypeContext,
   ): IGoStructFieldDeclaration {
-    const { type, wireName, isRequired, description } = field;
+    const { type, wireName, isRequired, description, deprecation } = field;
     const name = this.toSnakeName(field);
     const goType = this.v1TypeService.toParamsFieldType(type, enumOwnerName, name, context);
     const apiTag = isRequired ? ' api:"required"' : '';
@@ -370,7 +371,7 @@ export class V1StructService {
       toGoStructTag(
         `${isHeaderField(field) ? 'header' : encoding}:${toGoStringLiteral(wireName)}${apiTag}${this.v1TypeService.toFormatTag(type)}`,
       ),
-      description,
+      joinGoDoc([description], deprecation),
     );
   }
 

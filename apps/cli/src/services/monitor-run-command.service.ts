@@ -84,7 +84,7 @@ export class MonitorRunCommandService {
           this.buildRunRequest(names, options, globals, inputs),
           commandRun.interruptSignal,
         );
-        this.monitorRunReporterService.reportRun(report, globals.format, globals.debug);
+        this.monitorRunReporterService.reportRun(report, globals.format, globals);
         commandRun.exitCode = this.exitCodeService.resolveMonitorRunExitCode(report);
       });
   }

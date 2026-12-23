@@ -21,13 +21,14 @@ import { repositoryRoot } from './e2e-support.js';
  * @remarks
  * - The run is `--isolated`, so it never shares `packages/conformance/.fixtures/`.
  * - **The floor is the evidence ceiling (D105), not the planned 101.** Every scenario has a result.
- *   There are 0 `fail`, and `pass + divergence` is the 60 scenarios whose shape a pinned Stainless Go
+ *   There are 0 `fail`, and `pass + divergence` is the 61 scenarios whose shape a pinned Stainless Go
  *   SDK shows on v2, or that the contract writes as private behaviour.
- * - **`notWritten` (60), each in its scenario file with its owner:**
+ * - **`notWritten` (59), each in its scenario file with its owner:**
  *   - the 11 webhook and 4 WebSocket scenarios (phase 3, task 459);
  *   - `f11-shared-header` (458-P concern 3);
- *   - the 41 pagination, serialisation and uploads scenarios re-owned to phase 3 on v2 (D105;
- *     `f19-query-and-body` joined on its fixture's refusal in task py-writer-gaps, 2026-12-06);
+ *   - the 40 pagination, serialisation and uploads scenarios re-owned to phase 3 on v2 (D105;
+ *     `f19-query-and-body` joined on its fixture's refusal in task py-writer-gaps, 2026-12-06;
+ *     `f13-offset` moved to its own `pagination-offset` fixture and passes since task 1336);
  *   - the 3 client behaviours no pin shows (D105).
  * - **`divergence` (14):** each is pinned in its scenario file.
  * - **`notApplicable` (4):** the browser-only scenarios.
@@ -57,8 +58,9 @@ const conformanceTimeoutMs = 1_800_000;
 /** The shipped scenarios, each with one result on v2. */
 const scenarioCount = 124;
 
-/** How many scenarios pass on v2 (D105). */
-const passCount = 46;
+/** How many scenarios pass on v2 (D105; `f13-offset` since task 1336 on `pagination-offset`;
+ * `f19-integer-path` and `f19-header-optional` since M18 tasks 1330 and 1331). */
+const passCount = 47;
 
 /** The webhook (task 459, ON-50) and WebSocket (task 459) scenarios, owned by phase 3. */
 const phase3ScenarioIds: readonly string[] = [
@@ -102,7 +104,6 @@ const reownedScenarioIds: readonly string[] = [
   'f13-body-location',
   'f13-cursor-url-query-authoritative',
   'f13-fake-page',
-  'f13-offset',
   'f13-page-error-retried',
   'f13-page-number',
   // uploads, uploads-files and uploads-files-repeat
@@ -165,8 +166,8 @@ const notApplicableScenarioIds: readonly string[] = [
 /** The suffix of every v2 result id. */
 const resultIdSuffix = '@v2/default';
 
-/** How many scenarios pass on v1 (D105, amended by tasks 464 and 464-P). */
-const v1PassCount = 33;
+/** How many scenarios pass on v1 (D105, amended by tasks 464, 464-P, 1336, 1330 and 1331). */
+const v1PassCount = 34;
 
 /** The v2 notWritten scenarios that v1 writes: L's `cursor_id` page (task 464-P). */
 const v1WrittenScenarioIds: readonly string[] = ['f13-acceptance-5'];
@@ -295,21 +296,23 @@ describe.skipIf(isV2Skipped)('M5b gate 463: Go v2 conformance green', () => {
   it('the run passes, with every contract row covered or excepted', () => {
     expect(report.isFailing).toBe(false);
     expect(report.uncoveredRows).toEqual([]);
-    // `serialisation` is covered since f19-integer-path and f19-header-optional pass (M18 tasks 1330, 1331).
-    expect(report.exceptedRows).toEqual(['pagination', 'uploads', 'webhooks']);
+    // `serialisation` is covered since f19-integer-path and f19-header-optional pass (M18 tasks
+    // 1330, 1331), and `pagination` since f13-offset passes (task 1336).
+    expect(report.exceptedRows).toEqual(['uploads', 'webhooks']);
   });
 });
 
 /**
  * M5b gate 464 (`f23-acceptance-1`, v1): the same run on `--build-variant v1`. The floor is the v1
- * evidence ceiling (D105, amended by tasks 464, 464-P and M18 1330 and 1331): 33 pass and 11 divergence, 0 fail.
+ * evidence ceiling (D105, amended by tasks 464, 464-P, 1336, 1330 and 1331): 34 pass and 11 divergence, 0 fail.
  *
  * @remarks
- * - **`notWritten` (76):** v2's 60 less `f13-acceptance-5`, plus the 14 streaming scenarios (no
- *   v1 pin streams) and the 3 `basic` casualties of `accounts.list`. On v1 the other 40 pagination,
+ * - **`notWritten` (75):** v2's 59 less `f13-acceptance-5`, plus the 14 streaming scenarios (no
+ *   v1 pin streams) and the 3 `basic` casualties of `accounts.list`. On v1 the other 39 pagination,
  *   serialisation and uploads scenarios carry their own `buildVariant: v1` reasons from the task 464
  *   v1 survey of K, L and O.
- * - **`f13-acceptance-5` passes:** task 464-P writes L's `cursor_id` page and K's next-cursor pages.
+ * - **`f13-acceptance-5` passes:** task 464-P writes L's `cursor_id` page and K's next-cursor pages;
+ *   `f13-offset` passes on both surfaces since task 1336 writes the offset page.
  * - **`divergence` (11):** v2's 14 less the three whose scenarios are notWritten on v1. Each scenario
  *   file cites O for v1 too.
  */

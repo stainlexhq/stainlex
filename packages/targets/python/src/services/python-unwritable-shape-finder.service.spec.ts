@@ -105,6 +105,10 @@ const refusalsByFixture: Readonly<Record<string, readonly string[]>> = {
     'method pets.retrieve: parameter pet_id: positional, and no string path parameter',
     'method pets.delete: parameter pet_id: positional, and no string path parameter',
   ],
+  // task 1336: the offset scheme of `pagination` alone; no pinned Python SDK shows its page yet
+  'pagination-offset': [
+    'pagination scheme offset_page: the offset kind, which no observed page covers',
+  ],
   // task 425: pagination with only its cursor schemes
   'pagination-cursor': [],
   'pagination-single': [],

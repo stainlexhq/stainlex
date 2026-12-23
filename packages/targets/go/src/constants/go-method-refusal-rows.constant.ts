@@ -10,10 +10,11 @@ import { goPhase3Owner } from './go-written-scope.constant.js';
  * §6.2. A shape's description keeps the parameter, property or page it names beside the row.
  *
  * @remarks
- * Task 1310's evidence table (`reference-sdks-v3.md`) shows a v2 offset page (U-3), which the
- * pagination row covers among others, so it stays `unsurveyed` until its lane splits it out. Its
- * integer path parameter (U-2) is written since task 1330; a positional path parameter of any other
- * type is refused by its own row, `pathParameter`.
+ * Task 1310's evidence table (`reference-sdks-v3.md`) shows a v2 offset page (U-3). Task 1336 writes
+ * the offset page with a total on both surfaces, so the pagination rows no longer cover it; an
+ * offset page in another form (no total, a start field) stays under `paginationScheme` on v2 and
+ * `v1PaginationScheme` on v1. The integer path parameter (U-2) is written since task 1330; a
+ * positional path parameter of any other type is refused by its own row, `pathParameter`.
  */
 export const goMethodRefusalRows = {
   httpVerb: toGoRefusalRow(

@@ -389,8 +389,9 @@ export function toSentDefaultRefusal(parameter: IParameterModel): IRefusalCheck 
 }
 
 /**
- * The writer's refusal of a positional parameter that is neither a string path parameter nor a raw
- * body's.
+ * The writer's refusal of a positional parameter that is neither a scalar path parameter (`str`,
+ * `int`, `float` or `bool`: `P src/gcore/resources/fastedge/apps/apps.py:375-377@a64efa11`,
+ * gcore-python, `app_id: int`; task 1320) nor a raw body's.
  *
  * @param parameter - the parameter.
  * @returns the refusal check.
@@ -399,7 +400,7 @@ function toPositionalRefusal({ location, isPositional, type }: IParameterModel):
   const isPath = location === ParameterLocation.path;
   const isRawBody = location === ParameterLocation.body;
   return {
-    isRefused: isPositional && !isRawBody && (!isPath || findScalarAnnotation(type) !== 'str'),
+    isRefused: isPositional && !isRawBody && (!isPath || findScalarAnnotation(type) === null),
     row: methodRows.positionalParameter,
   };
 }
@@ -411,8 +412,8 @@ const nameSeparatorPattern = /[.-]/;
  * The writer's refusals of a method parameter, the first that holds naming why it is refused
  * (`ResourceMethodPartsService`, see its class remarks): a location that is neither a path, a
  * keyword (query or body) nor a header written as A writes `betas` (`isJoinedHeaderList`, task 478;
- * any other header is still `a header parameter`); a positional parameter that is no string path
- * parameter; a path parameter that is neither positional nor a string (a string one is a required
+ * any other header is still `a header parameter`); a positional parameter that is no scalar path
+ * parameter; a path parameter that is neither positional nor a scalar (a scalar one is a required
  * keyword argument, M7 parity round 1); a name Python does not take; the Python name
  * of an earlier parameter, which the signature would declare twice (UNCONFIRMED, task 476); a wire
  * name with a dot or a hyphen, but for such a header, sent under its wire name; and a sent default.
@@ -443,7 +444,7 @@ export function listParameterRefusals(
     },
     toPositionalRefusal(parameter),
     {
-      isRefused: isPath && !isPositional && findScalarAnnotation(parameter.type) !== 'str',
+      isRefused: isPath && !isPositional && findScalarAnnotation(parameter.type) === null,
       row: methodRows.pathParameterType,
     },
     ...(nameRefusal === undefined ? [] : [nameRefusal]),

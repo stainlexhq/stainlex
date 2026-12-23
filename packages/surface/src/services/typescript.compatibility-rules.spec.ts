@@ -1,3 +1,4 @@
+import { ModelWireUse } from '@stainlex/sdk-model';
 import { describe, expect, it } from 'vitest';
 
 import { CompatibilityVerdict } from '../enums/compatibility-verdict.enum.js';
@@ -50,6 +51,7 @@ function method(
     isTypeOnly: false,
     isProtected: false,
     owner: null,
+    position: null,
   };
 }
 
@@ -73,6 +75,7 @@ function property(path: string, typeText = 'string', isOptional = false): ISurfa
     isTypeOnly: false,
     isProtected: false,
     owner: null,
+    position: null,
   };
 }
 
@@ -257,5 +260,62 @@ describe('TypeScriptCompatibilityRules: symbols', () => {
     };
 
     expect(rules.judge(moved)).toBe(CompatibilityVerdict.neutral);
+  });
+});
+
+describe('TypeScriptCompatibilityRules: by position (design 3 §10.2)', () => {
+  const placed = (symbol: ISurfaceSymbol, position: ModelWireUse): ISurfaceSymbol => ({
+    ...symbol,
+    position,
+  });
+  const status = (typeText: string): ISurfaceSymbol => ({
+    ...property('Acme.PetStatus', typeText),
+    kind: SurfaceSymbolKind.typeAlias,
+  });
+
+  it('judges an enum value added to a request type additive and to a response type breaking (SC 10g)', () => {
+    const base = status('"available" | "sold"');
+    const head = status('"available" | "reserved" | "sold"');
+
+    expect(judgeOne(placed(base, ModelWireUse.request), placed(head, ModelWireUse.request))).toBe(
+      CompatibilityVerdict.additive,
+    );
+    expect(judgeOne(placed(base, ModelWireUse.response), placed(head, ModelWireUse.response))).toBe(
+      CompatibilityVerdict.breaking,
+    );
+    expect(judgeOne(base, head)).toBe(CompatibilityVerdict.breaking);
+  });
+
+  it('judges a response field made required additive and made nullable breaking (SC 10i, 10i2)', () => {
+    const optional = placed(property('Acme.Pet#owner', 'Owner', true), ModelWireUse.response);
+    const required = placed(property('Acme.Pet#owner', 'Owner'), ModelWireUse.response);
+    const nullable = { ...required, typeText: 'Owner | null', isNullable: true };
+
+    expect(judgeOne(optional, required)).toBe(CompatibilityVerdict.additive);
+    expect(judgeOne(required, nullable)).toBe(CompatibilityVerdict.breaking);
+  });
+
+  it('judges a widened parameter type additive and a widened return type breaking', () => {
+    const base = method('Client.pets.list', [parameter('status', '"a" | "b"')], '"a" | "b"');
+    const widenedParameter = method(
+      'Client.pets.list',
+      [parameter('status', '"a" | "b" | "c"')],
+      '"a" | "b"',
+    );
+    const widenedReturn = method(
+      'Client.pets.list',
+      [parameter('status', '"a" | "b"')],
+      '"a" | "b" | "c"',
+    );
+
+    expect(judgeOne(base, widenedParameter)).toBe(CompatibilityVerdict.additive);
+    expect(judgeOne(base, widenedReturn)).toBe(CompatibilityVerdict.breaking);
+  });
+
+  it('keeps a union inside a generic one member', () => {
+    const base = placed(property('Acme.Page#data', 'Array<A | B>'), ModelWireUse.request);
+    const head = placed(property('Acme.Page#data', 'Array<A | B | C>'), ModelWireUse.request);
+
+    expect(judgeOne(base, head)).toBe(CompatibilityVerdict.breaking);
   });
 });

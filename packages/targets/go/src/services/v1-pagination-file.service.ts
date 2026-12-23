@@ -1,5 +1,6 @@
 import { type IOutputFile, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import { toOffsetNextPageLines } from '../constants/go-offset-page.constant.js';
 import {
   goPaginationFilePath,
   goPaginationPackageName,
@@ -39,7 +40,10 @@ const getNextPageDoc = [
  * - **`GetNextPage`** has one of two bodies, then the same request and `SetPageConfig`:
  *   - `cursor_id` (L:41-69): stop on an empty page or a present, false `has_next_page`, then send
  *     the last item's id, read by reflection, as the query parameter;
- *   - a next cursor (K:61-66, 283-288): stop on an empty cursor, else send it as the query parameter.
+ *   - a next cursor (K:61-66, 283-288): stop on an empty cursor, else send it as the query parameter;
+ *   - an offset (task 1336, UNCONFIRMED on v1): stop on an empty page, else send the request's offset
+ *     plus the items received while that is below the total, as GG's v2 `OffsetPage` does
+ *     (GG:packages/pagination/pagination.go:142-167@b5bb6af9, `toOffsetNextPageLines`).
  * - **Auto-pager** (L:79-121@008aeaf): `page`, `cur`, `idx`, `run` and `err`, with
  *   `New<Page>AutoPager`, `Next`, `Current`, `Err` and `Index`.
  */
@@ -76,6 +80,7 @@ export class V1PaginationFileService {
     const imports = this.goSourceService.renderImports([
       'net/http',
       ...(pages.some(({ itemCursorFieldName }) => itemCursorFieldName !== null) ? ['reflect'] : []),
+      ...(pages.some(({ offset }) => offset !== null) ? ['strconv'] : []),
       `${modulePath}/internal/apijson`,
       `${modulePath}/internal/requestconfig`,
       `${modulePath}/option`,
@@ -162,7 +167,14 @@ export class V1PaginationFileService {
       [
         ...getNextPageDoc,
         `func (r *${typeName}[T]) GetNextPage() (res *${typeName}[T], err error) {`,
-        ...this.renderCursorLines(page),
+        ...(page.offset === null
+          ? this.renderCursorLines(page)
+          : [
+              `\tif len(r.${page.itemsFieldName}) == 0 {`,
+              '\t\treturn nil, nil',
+              '\t}',
+              ...toOffsetNextPageLines(page.itemsFieldName, page.offset),
+            ]),
         '\tvar raw *http.Response',
         '\tcfg.ResponseInto = &raw',
         '\tcfg.ResponseBodyInto = &res',

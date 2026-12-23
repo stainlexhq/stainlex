@@ -14,6 +14,7 @@ import type {
 } from '@stainlex/writer-kit';
 
 import { pythonTarget } from '../constants/python-target.constant.js';
+import { findScalarAnnotation } from '../constants/written-primitives.constant.js';
 import type { IMethodTestContext } from '../interfaces/i-method-test-context.js';
 import type { IPythonTestArgument } from '../interfaces/i-python-test-argument.js';
 import type { IPythonTestCall } from '../interfaces/i-python-test-call.js';
@@ -124,13 +125,13 @@ export class PythonTestArgumentsService {
   /**
    * The path parameters `test_path_params_<m>` empties, one `pytest.raises` each: the keyword ones
    * first, then the positional ones in path order (`A tests/api_resources/beta/skills/test_versions.py:117-128@40155da`).
-   * The writer refuses a path parameter that is not positional today, so every one is positional.
+   * Only a string one is guarded against an empty value (task 1320), so only a string one is emptied.
    *
    * @param call - the call's arguments.
    * @returns the names, in that order.
    */
   listEmptiedPathNames(call: IPythonTestCall): string[] {
-    const paths = call.arguments.filter(({ isPath }) => isPath);
+    const paths = call.arguments.filter(({ isGuardedPath }) => isGuardedPath);
     return [
       ...paths.filter(({ isPositional }) => !isPositional),
       ...paths.filter(({ isPositional }) => isPositional),
@@ -209,7 +210,9 @@ export class PythonTestArgumentsService {
       outcome.result.push({
         name: parameter.name,
         value: this.pythonTestValueService.writeValue(result),
-        isPath: parameter.location === ParameterLocation.path,
+        isGuardedPath:
+          parameter.location === ParameterLocation.path &&
+          findScalarAnnotation(parameter.type) === 'str',
         isPositional: this.isPositionalPath(parameter),
       });
     } else if (cause !== undefined && !parameter.isRequired) {

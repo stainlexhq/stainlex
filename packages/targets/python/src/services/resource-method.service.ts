@@ -32,7 +32,7 @@ import type { UploadBodyService } from './upload-body.service.js';
  * - `def name(self, <path args>, *, <keyword args>, <tail>) -> Model:`, an optional keyword argument
  *   written `T | Omit = omit` (`O resources/arrival_and_departure.py:48-63@b90fe1f`); the async
  *   twin is `async def` and awaits the call (`O resources/agency.py:97,122@b90fe1f`);
- * - each path argument guarded by `if not x: raise ValueError(...)` before any request, the message
+ * - each string path argument guarded by `if not x: raise ValueError(...)` before any request, the message
  *   kept verbatim, as callers and the generated tests match it (ON-27;
  *   `O resources/agency.py:66-67@b90fe1f`, `A resources/models.py:76@40155da`,
  *   `O tests/api_resources/test_agency.py:52-56@b90fe1f`);
@@ -283,7 +283,9 @@ export class ResourceMethodService {
       ...decorators,
       `    ${this.isAwaited(parts) ? 'async ' : ''}def ${parts.name}(`,
       '        self,',
-      ...parts.pathArgumentNames.map((name) => `        ${name}: str,`),
+      ...parts.pathTemplateArguments
+        .filter(({ name }) => parts.pathArgumentNames.includes(name))
+        .map(({ name, annotation }) => `        ${name}: ${annotation},`),
       ...this.renderBodyArgument(parts.upload?.positionalArgument ?? null),
       '        *,',
       ...keywordLines,
@@ -326,12 +328,18 @@ export class ResourceMethodService {
     );
   }
 
-  /** The guard of each path parameter, in path order, raising before any request is sent. */
+  /**
+   * The guard of each string path parameter, in path order, raising before any request is sent: an
+   * `int` is no empty value at `0` (task 1320; gcore-python writes none for `app_id: int`,
+   * `P src/gcore/resources/fastedge/apps/apps.py:375-401@a64efa11`).
+   */
   private renderGuards(parts: IResourceMethodParts): string[] {
-    return parts.pathTemplateNames.flatMap((name) => [
-      `        if not ${name}:`,
-      `            raise ValueError(f"Expected a non-empty value for \`${name}\` but received {${name}!r}")`,
-    ]);
+    return parts.pathTemplateArguments
+      .filter(({ annotation }) => annotation === 'str')
+      .flatMap(({ name }) => [
+        `        if not ${name}:`,
+        `            raise ValueError(f"Expected a non-empty value for \`${name}\` but received {${name}!r}")`,
+      ]);
   }
 
   /** The call: `self._<verb>(...)`, awaited in the async twin, on one line for the formatter to wrap. */

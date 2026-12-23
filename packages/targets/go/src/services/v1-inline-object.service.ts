@@ -9,12 +9,16 @@ import {
 } from '@stainlex/sdk-model';
 
 import { orderGoFields } from '../constants/go-field-order.constant.js';
-import { findMethodResponseObject } from '../constants/go-method-result.constant.js';
+import {
+  findMethodResponseMap,
+  findMethodResponseObject,
+} from '../constants/go-method-result.constant.js';
 import {
   listResponseProperties,
   listWrittenResources,
 } from '../constants/go-written-scope.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
+import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import type { IGoV1InlineObject } from '../interfaces/i-go-v1-inline-object.js';
 import type { IGoV1MethodResponse } from '../interfaces/i-go-v1-method-response.js';
@@ -121,7 +125,9 @@ export class V1InlineObjectService {
    * its own properties as fields, and the one declared object model its `allOf` composes embedded
    * after the `JSON` field (`AgencyGetResponse` embeds `shared.ResponseWrapper`,
    * O:agency.go:49-53@f279718); with nothing composed, a plain struct (`CardProvisionResponse`,
-   * L:card.go:944@008aeaf).
+   * L:card.go:944@008aeaf). For the map `findMethodResponseMap` finds, the same name declares the
+   * map (`GoTypeService.toMapType`): `type StoreInventoryResponse map[string]int64`
+   * (WG:store.go:45, 52@21c4647e; task 1332, U-8).
    *
    * @remarks
    * Refused (`null`): more than one composed model, a composed model that is not a non-nullable
@@ -131,15 +137,16 @@ export class V1InlineObjectService {
    *
    * @param method - a written method.
    * @param context - the SDK model and its naming.
-   * @returns the struct, or `null` when the method answers with no such object or v1 does not write
-   *   it.
+   * @returns the struct or map, or `null` when the method answers with no such object or v1 does
+   *   not write it.
    */
   toMethodResponse(method: IMethodModel, context: IGoTypeContext): IGoV1MethodResponse | null {
-    const type = findMethodResponseObject(method);
+    const mapResponse = findMethodResponseMap(method);
+    const type = findMethodResponseObject(method) ?? mapResponse;
     const resource = listWrittenResources(context.model.resources).find(({ methods }) =>
       methods.includes(method),
     );
-    if (type === null || resource === undefined || !this.isMethodObject(type)) {
+    if (type === null || resource === undefined) {
       return null;
     }
     const name = this.goNamingService.toMethodResponseTypeName(
@@ -147,12 +154,28 @@ export class V1InlineObjectService {
       method.name,
       context.namingContext,
     );
+    if (mapResponse !== null) {
+      const mapType = this.goTypeService.toMapType(mapResponse, GoSurface.v1);
+      return mapType === null ? null : { name, type, mapType, embeddedTypeName: null };
+    }
+    return this.toStructResponse(type, name, context);
+  }
+
+  /** A method's own response struct named `name`, or `null` when v1 does not write the object. */
+  private toStructResponse(
+    type: IObjectTypeReference,
+    name: string,
+    context: IGoTypeContext,
+  ): IGoV1MethodResponse | null {
+    if (!this.isMethodObject(type)) {
+      return null;
+    }
     const [composed] = type.composedModels;
     const embeddedTypeName = composed === undefined ? null : this.toEmbeddedName(composed, context);
     const isWritten =
       (composed === undefined || embeddedTypeName !== null) &&
       this.areFieldsWritten(type.properties, name, context);
-    return isWritten ? { name, type, embeddedTypeName } : null;
+    return isWritten ? { name, type, mapType: null, embeddedTypeName } : null;
   }
 
   /** Whether v1 writes every response field of a struct: no union, and a type v1 writes. */

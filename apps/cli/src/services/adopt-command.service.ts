@@ -79,7 +79,7 @@ export class AdoptCommandService {
           outcome,
           globals.format,
           `stainlex adopt ${repo} --resume --push`,
-          globals.debug,
+          globals,
         );
         const refusal = outcome.run.preconditions?.refusal ?? outcome.pushFailure;
         if (refusal !== null) {

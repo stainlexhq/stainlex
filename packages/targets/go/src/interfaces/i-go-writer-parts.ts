@@ -4,6 +4,7 @@ import type { ILanguageProfile } from '@stainlex/writer-kit';
 import type { ConstantFileService } from '../services/constant-file.service.js';
 import type { GoClientFileService } from '../services/go-client-file.service.js';
 import type { GoExampleTestService } from '../services/go-example-test.service.js';
+import type { GoReadmeExampleService } from '../services/go-readme-example.service.js';
 import type { GoPackageFilesService } from '../services/go-package-files.service.js';
 import type { GoResourceFileService } from '../services/go-resource-file.service.js';
 import type { GoRuntimeFilesService } from '../services/go-runtime-files.service.js';
@@ -17,6 +18,7 @@ import type { SharedFileService } from '../services/shared-file.service.js';
 import type { SurfaceSelectionService } from '../services/surface-selection.service.js';
 import type { V1PaginationFileService } from '../services/v1-pagination-file.service.js';
 import type { V1ResourceFileService } from '../services/v1-resource-file.service.js';
+import type { GoSurfacePositionService } from '../services/go-surface-position.service.js';
 
 /**
  * The services the Go writer composes.
@@ -56,6 +58,10 @@ export interface IGoWriterParts {
   goTestFileService: GoTestFileService;
   /** Writes `client_test.go` and `usage_test.go` from the README examples (task 466). */
   goExampleTestService: GoExampleTestService;
+  /** Lists the README code blocks left out, which the profile's README writes the rest of. */
+  goReadmeExampleService: GoReadmeExampleService;
   /** The target's language profile. */
   goLanguageProfile: ILanguageProfile;
+  /** Writes the surface-positions sidecar (F41, design 3 §10.2). */
+  goSurfacePositionService: GoSurfacePositionService;
 }

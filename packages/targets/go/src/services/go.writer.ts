@@ -86,7 +86,8 @@ export class GoWriter implements ITargetWriter {
    *
    * @remarks
    * With no shape refused, the generated tests' findings follow the finder's: what the endpoint and
-   * usage tests leave out (`Test/ValueOmitted`) and each test file not written (`Test/NotWritten`).
+   * usage tests leave out (`Test/ValueOmitted`), each test file not written (`Test/NotWritten`) and
+   * the README sections left without a code example (`Unsupported/ReadmeBlockOmitted`).
    * A refused model writes no SDK, so it has no tests to report on. A test value no value satisfies is
    * a shape (`listUnwritableShapes`), as for the other targets.
    */
@@ -107,6 +108,7 @@ export class GoWriter implements ITargetWriter {
         ...inspection.warnings,
         ...this.parts.goTestFileService.listFindings(sdk),
         ...this.parts.goExampleTestService.listFindings(sdk),
+        ...this.parts.goReadmeExampleService.listFindings(sdk),
       ],
     };
   }
@@ -132,6 +134,7 @@ export class GoWriter implements ITargetWriter {
         : this.listV2TypeFiles(sdk);
     const streamSlots = this.parts.goStreamHandlerRenderer.buildSlots(model.streamingHandlers);
     return Promise.resolve([
+      this.parts.goSurfacePositionService.buildFile(sdk),
       ...this.parts.goPackageFilesService.listFiles(sdk),
       goClientFileService.buildVersionFile(sdk),
       goClientFileService.buildAliasesFile(sdk, sharedAliases),

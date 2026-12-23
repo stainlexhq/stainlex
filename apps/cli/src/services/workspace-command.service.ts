@@ -54,7 +54,7 @@ export class WorkspaceCommandService {
           { workspace: written, rootDirectory: commandRun.startDirectory, diagnostics: [] },
           globals.format,
           true,
-          globals.debug,
+          globals,
         );
       });
     workspace
@@ -67,7 +67,7 @@ export class WorkspaceCommandService {
           discovered,
           globals.format,
           false,
-          globals.debug,
+          globals,
         );
       });
   }
