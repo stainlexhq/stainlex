@@ -7,8 +7,10 @@ import {
 import { targetsSection } from '../constants/config-sections.constant.js';
 import { nodeTargetSynonyms } from '../constants/node-target-synonyms.constant.js';
 import {
+  filterGeneratedTargets,
   resolveNoWriterTier,
   resolveOutputEffectTier,
+  resolveOwnedExtensionTier,
 } from '../constants/not-yet-honoured-tiers.constant.js';
 import { targetDependencies } from '../constants/target-dependencies.constant.js';
 import type { IConfigDocument } from '../interfaces/i-config-document.js';
@@ -63,12 +65,30 @@ export class UnhonouredKeyReportService {
    * @param keyOwnershipRegistryService - says who owns a key and suggests corrections.
    * @param keyPathService - reads key paths and matches them against patterns.
    * @param rules - the honoured, D22 and documented-default key lists.
+   * @param selectedTargets - the targets `build --target` selected, if any (R41).
    */
   constructor(
     private readonly keyOwnershipRegistryService: KeyOwnershipRegistryService,
     private readonly keyPathService: KeyPathService,
     private readonly rules: IUnhonouredKeyRules,
+    private readonly selectedTargets?: readonly string[],
   ) {}
+
+  /**
+   * Narrows the report to a target selection: an enabled target that is not selected is not generated
+   * in this run, so its keys take the non-generated tier (R41, F2).
+   *
+   * @param selectedTargets - the targets `build --target` selected; none selected leaves the report as is.
+   * @returns a report that judges only the selected targets' output.
+   */
+  withSelection(selectedTargets: readonly string[] | undefined): UnhonouredKeyReportService {
+    return new UnhonouredKeyReportService(
+      this.keyOwnershipRegistryService,
+      this.keyPathService,
+      this.rules,
+      selectedTargets,
+    );
+  }
 
   /**
    * Reports every unhonoured and undocumented key of one config.
@@ -109,13 +129,13 @@ export class UnhonouredKeyReportService {
    *
    * @param enabledTargets - the targets the config enables.
    * @param shippedTargets - the targets with a registered writer.
-   * @returns the enabled targets that are shipped, in the enabled order.
+   * @returns the enabled targets that are shipped and, under `--target`, selected, in the enabled order.
    */
   listGeneratedTargets(
     enabledTargets: readonly string[],
     shippedTargets: readonly string[],
   ): readonly string[] {
-    return enabledTargets.filter((target) => shippedTargets.includes(target));
+    return filterGeneratedTargets(enabledTargets, shippedTargets, this.selectedTargets);
   }
 
   /**
@@ -371,21 +391,11 @@ export class UnhonouredKeyReportService {
     enabledTargets: readonly string[],
     generatedTargets: readonly string[],
   ): INotYetHonouredOutcome {
-    const ownerTargets = this.keyOwnershipRegistryService.listTargetsOwnedBy(feature);
-    if (ownerTargets.length === 0) {
-      return resolveOutputEffectTier(generatedTargets);
-    }
-    const enabledOwnerTargets = ownerTargets.filter((target) => enabledTargets.includes(target));
-    if (enabledOwnerTargets.length === 0) {
-      return {
-        severity: DiagnosticSeverity.note,
-        reason: `the ${ownerTargets.join(' and ')} target is not enabled`,
-      };
-    }
-    if (!enabledOwnerTargets.some((target) => generatedTargets.includes(target))) {
-      return resolveNoWriterTier(enabledOwnerTargets);
-    }
-    return resolveOutputEffectTier(generatedTargets);
+    return resolveOwnedExtensionTier(
+      this.keyOwnershipRegistryService.listTargetsOwnedBy(feature),
+      enabledTargets,
+      generatedTargets,
+    );
   }
 
   private reportUndocumented(

@@ -34,3 +34,52 @@ export function resolveOutputEffectTier(
   }
   return { severity: DiagnosticSeverity.note, reason: 'no target being generated depends on it' };
 }
+
+/**
+ * Applies F2's tiers to a spec extension that is not honoured yet: a feature that owns a target has
+ * its extension judged by whether that target is enabled at all (F23's Go, F29's Terraform).
+ *
+ * @param ownerTargets - the targets the extension's feature owns; none for a feature that owns none.
+ * @param enabledTargets - the targets the config enables.
+ * @param generatedTargets - the enabled targets that are shipped.
+ * @returns a Note when no owner target is enabled, a Warning when one is but has no writer, otherwise
+ *   the tier the output effect sets.
+ */
+export function resolveOwnedExtensionTier(
+  ownerTargets: readonly string[],
+  enabledTargets: readonly string[],
+  generatedTargets: readonly string[],
+): INotYetHonouredOutcome {
+  if (ownerTargets.length === 0) {
+    return resolveOutputEffectTier(generatedTargets);
+  }
+  const enabledOwnerTargets = ownerTargets.filter((target) => enabledTargets.includes(target));
+  if (enabledOwnerTargets.length === 0) {
+    return {
+      severity: DiagnosticSeverity.note,
+      reason: `the ${ownerTargets.join(' and ')} target is not enabled`,
+    };
+  }
+  if (!enabledOwnerTargets.some((target) => generatedTargets.includes(target))) {
+    return resolveNoWriterTier(enabledOwnerTargets);
+  }
+  return resolveOutputEffectTier(generatedTargets);
+}
+
+/**
+ * Filters the targets a run generates: enabled, shipped and, under `build --target`, selected (R41).
+ *
+ * @param enabledTargets - the targets the config enables.
+ * @param shippedTargets - the targets with a registered writer.
+ * @param selectedTargets - the targets `--target` selected; every target when absent.
+ * @returns the generated targets, in the enabled order.
+ */
+export function filterGeneratedTargets(
+  enabledTargets: readonly string[],
+  shippedTargets: readonly string[],
+  selectedTargets: readonly string[] | undefined,
+): readonly string[] {
+  return enabledTargets.filter(
+    (target) => shippedTargets.includes(target) && (selectedTargets?.includes(target) ?? true),
+  );
+}

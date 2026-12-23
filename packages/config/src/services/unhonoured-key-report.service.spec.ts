@@ -314,18 +314,18 @@ describe('UnhonouredKeyReportService', () => {
   });
 
   it('judges targets.node.options.mcp_server by the node target, not by Python', () => {
-    const report = (generatedTargets: readonly string[]): readonly IDiagnostic[] => {
+    const report = (
+      generatedTargets: readonly string[],
+      selectedTargets?: readonly string[],
+    ): readonly IDiagnostic[] => {
       const collector = new DiagnosticCollector(diagnosticCatalogue);
       const document = configModule.configLoaderService.load(
         join(fixtureDirectory, 'node-mcp-server.yml'),
         collector,
       );
-      configModule.unhonouredKeyReportService.report(
-        document,
-        generatedTargets,
-        ['typescript', 'python'],
-        collector,
-      );
+      configModule.unhonouredKeyReportService
+        .withSelection(selectedTargets)
+        .report(document, generatedTargets, ['typescript', 'python'], collector);
       return collector.list();
     };
 
@@ -340,6 +340,33 @@ describe('UnhonouredKeyReportService', () => {
           'targets.node.options.mcp_server is not honoured yet; it would change the typescript output, which must match Stainless.',
         target: 'node',
       }),
+    ]);
+    // `build --target python` builds Python alone: node is not generated in that run (R41).
+    expect(summarise(report(['node', 'python'], ['python']))).toEqual([
+      ['Config/NotYetHonoured', DiagnosticSeverity.note, 'targets.node.options.mcp_server'],
+    ]);
+  });
+
+  it("judges the vendored Honcho config's node mcp_server by the --target selection (R41, F2)", () => {
+    const report = (selectedTargets?: readonly string[]): readonly IDiagnostic[] => {
+      const collector = new DiagnosticCollector(diagnosticCatalogue);
+      const document = configModule.configLoaderService.load(
+        fileURLToPath(
+          new URL('../../../../test/fixtures/openapi/honcho/stainless.yml', import.meta.url),
+        ),
+        collector,
+      );
+      configModule.unhonouredKeyReportService
+        .withSelection(selectedTargets)
+        .report(document, ['node', 'python'], ['typescript', 'python'], collector);
+      return collector
+        .list()
+        .filter(({ message }) => message.startsWith('targets.node.options.mcp_server is'));
+    };
+
+    expect(report(['python']).map(({ severity }) => severity)).toEqual([DiagnosticSeverity.note]);
+    expect(report().map(({ severity, target }) => [severity, target])).toEqual([
+      [DiagnosticSeverity.error, 'node'],
     ]);
   });
 

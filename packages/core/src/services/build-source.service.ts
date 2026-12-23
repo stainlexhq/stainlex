@@ -55,14 +55,15 @@ export class BuildSourceService {
       this.parts.generatorVersion,
       collector,
     );
-    const { configDocument, config, editions } = this.loadConfig(workspace, run);
+    const loadedConfig = this.loadConfig(workspace, run);
+    const { configDocument, config, editions } = loadedConfig;
     const spec = await this.loadSpec(
       workspace,
       request,
       this.toTransformContext(config, configDocument),
       run,
     );
-    this.reportUnhonouredKeys(configDocument, config, editions, collector);
+    this.reportUnhonouredKeys(loadedConfig, collector, request.selectedTargets);
     if (request.isVerbose) {
       this.reportResolvedEditions(configDocument, config, editions, collector);
     }
@@ -333,15 +334,16 @@ export class BuildSourceService {
    * report (R16), so a skipped target's keys and its edition switches agree (G51).
    */
   private reportUnhonouredKeys(
-    configDocument: IConfigDocument,
-    config: IStainlessConfig | null,
-    editions: IResolvedEditions | null,
+    { configDocument, config, editions }: IBuildLoadedConfig,
     collector: DiagnosticCollector,
+    selectedTargets: IBuildSourceRequest['selectedTargets'],
   ): void {
     if (config === null || editions === null) {
       return;
     }
-    const { editionService, unhonouredKeyReportService } = this.parts.configModule;
+    const { editionService } = this.parts.configModule;
+    const unhonouredKeyReportService =
+      this.parts.configModule.unhonouredKeyReportService.withSelection(selectedTargets);
     const { shippedTargets } = this.parts;
     const enabledTargets = this.listEnabledTargets(config);
     unhonouredKeyReportService.report(configDocument, enabledTargets, shippedTargets, collector);
