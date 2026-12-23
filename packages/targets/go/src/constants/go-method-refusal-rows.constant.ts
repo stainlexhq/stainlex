@@ -52,6 +52,12 @@ export const goMethodRefusalRows = {
     'its response type is not supported',
     ShapeEvidence.unsurveyed,
   ),
+  /**
+   * A body sent whole that is neither a written raw body nor a list or map sent whole
+   * (`findWholeBody`). Since M18 task 1425 a list or map body with no `body_param_name` is written
+   * as a `Body` field, UNCONFIRMED (ruling R37): no Go pin sends a map body whole or names an
+   * unnamed body `Body`.
+   */
   namedWholeBody: toGoRefusalRow(
     'a named whole body',
     'request bodies sent whole are not supported',

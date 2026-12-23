@@ -144,14 +144,14 @@ export class V1StructService {
    * @returns the declarations, without a trailing newline.
    */
   renderParams(struct: IGoV1ParamsStruct, context: IGoTypeContext): string {
-    const { typeName, enumOwnerName, encoding, arrayBody } = struct;
+    const { typeName, enumOwnerName, encoding, wholeBody } = struct;
     const ordered = orderV1ParamsFields(struct.fields);
     const encoder =
       encoding === GoParamsEncoding.query
         ? this.renderUrlQuery(typeName, context)
         : toV1MarshalJsonMethod(
             typeName,
-            arrayBody === null ? null : this.v1TypeService.toFieldName(arrayBody.name, context),
+            wholeBody === null ? null : this.v1TypeService.toFieldName(wholeBody.name, context),
           );
     const fields = ordered.map((field) => this.toParamsField(field, struct, context));
     const inlineEnums = struct.declaresInlineEnums

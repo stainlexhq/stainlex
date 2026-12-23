@@ -15,6 +15,7 @@ import {
   listRequestProperties,
   listResponseProperties,
 } from '../constants/go-written-scope.constant.js';
+import { toFormMapType } from '../constants/go-params-scope.constant.js';
 import { goV1SharedUnionTypes } from '../constants/go-v1-shared-union-types.constant.js';
 import {
   hasDistinctVariants,
@@ -118,7 +119,8 @@ export class V1TypeService {
   /**
    * Writes the type of a method's params field: `param.Field[T]`, required or not. An inline enum,
    * or a list of them, is `V1InlineEnumService.toEnumType`'s; any other type falls to
-   * `toElementType`, which writes no enum, so a refused enum stays refused.
+   * `toElementType`, which writes no enum, so a refused enum stays refused, then to a map of a
+   * declared model's params form (`toFormMapType`, M18 task 1425, UNCONFIRMED on v1).
    *
    * @param type - the field's type.
    * @param ownerName - the params type, which names an inline enum.
@@ -137,7 +139,10 @@ export class V1TypeService {
     }
     const valueType =
       this.v1InlineEnumService.toEnumType(type, ownerName, propertyName, context) ??
-      this.toElementType(type, true, context);
+      this.toElementType(type, true, context) ??
+      toFormMapType(this.goTypeService.findMapValues(type), (name) =>
+        this.toModelType(name, true, context),
+      );
     return valueType === null ? null : `param.Field[${valueType}]`;
   }
 

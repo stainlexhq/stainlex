@@ -32,6 +32,7 @@ import type { IGoParamsScope } from '../interfaces/i-go-params-scope.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import type { GoNamingService } from './go-naming.service.js';
 import type { GoTypeService } from './go-type.service.js';
+import { ParamCollectionTypeService } from './param-collection-type.service.js';
 import { ParamInlineObjectService } from './param-inline-object.service.js';
 import { ParamHeaderService } from './param-header.service.js';
 import type { ResponseTypeService } from './response-type.service.js';
@@ -89,6 +90,9 @@ export class ParamTypeService {
   /** Names and admits the inline objects of a JSON body, and their enum fields' validators. */
   readonly paramInlineObjectService: ParamInlineObjectService;
 
+  /** Writes JSON lists, and maps of declared object models' params forms. */
+  private readonly paramCollectionTypeService: ParamCollectionTypeService;
+
   /**
    * @param responseTypeService - finds and classifies declared models, and names fields.
    * @param goTypeService - writes primitives, names enum constants and constant types.
@@ -111,6 +115,11 @@ export class ParamTypeService {
       goTypeService,
       responseTypeService,
       goNamingService,
+    );
+    this.paramCollectionTypeService = new ParamCollectionTypeService(
+      this,
+      goTypeService,
+      responseTypeService,
     );
   }
 
@@ -309,7 +318,10 @@ export class ParamTypeService {
     );
   }
 
-  /** A map in a JSON body or the query string, or a list (`isWrittenListEncoding`, `toListType`). */
+  /**
+   * A map in a JSON body or the query string, a JSON map of a declared object model's params form
+   * (M18 task 1425), or a list (`isWrittenListEncoding`; `ParamCollectionTypeService`).
+   */
   private toMapOrListType(
     type: TypeReference,
     encoding: GoParamsEncoding,
@@ -318,10 +330,14 @@ export class ParamTypeService {
   ): string | null {
     if (type.kind === TypeReferenceKind.object) {
       const isMapEncoding = [GoParamsEncoding.json, GoParamsEncoding.query].includes(encoding);
-      return isMapEncoding ? this.goTypeService.toMapType(type, GoSurface.v2) : null;
+      const formMapType =
+        encoding === GoParamsEncoding.json
+          ? this.paramCollectionTypeService.toModelMapType(type, context, seen)
+          : null;
+      return isMapEncoding ? (this.goTypeService.toMapType(type, GoSurface.v2) ?? formMapType) : null;
     }
     return type.kind === TypeReferenceKind.array && isWrittenListEncoding(type.items, encoding)
-      ? this.toListType(type.items, context, seen)
+      ? this.paramCollectionTypeService.toListType(type.items, context, seen)
       : null;
   }
 
@@ -393,41 +409,5 @@ export class ParamTypeService {
       encoding === GoParamsEncoding.json &&
       this.isWrittenParamForm(definition, context, seen);
     return isWrittenForm ? qualify(this.goTypeService.toParamFormName(name)) : null;
-  }
-
-  /**
-   * A JSON list of non-nullable primitives, inline string enums or declared object models' params
-   * forms.
-   */
-  private toListType(
-    items: TypeReference,
-    context: IGoTypeContext,
-    seen: readonly string[],
-  ): string | null {
-    if (items.isNullable) {
-      return null;
-    }
-    if (items.kind === TypeReferenceKind.enum) {
-      return items.primitive === PrimitiveKind.string ? '[]string' : null;
-    }
-    if (items.kind === TypeReferenceKind.model) {
-      return this.toModelListType(items.name, context, seen);
-    }
-    const itemType = this.goTypeService.toPrimitiveType(items);
-    return itemType === null ? null : `[]${itemType}`;
-  }
-
-  /** A JSON list of a declared object model's params form; a list of a declared enum is refused. */
-  private toModelListType(
-    name: string,
-    context: IGoTypeContext,
-    seen: readonly string[],
-  ): string | null {
-    const definition = this.responseTypeService.findModel(name, context);
-    const isWrittenForm =
-      definition !== undefined && this.isWrittenParamForm(definition, context, seen);
-    return isWrittenForm
-      ? `[]${this.goTypeService.qualifyModelName(this.goTypeService.toParamFormName(name), name, context)}`
-      : null;
   }
 }

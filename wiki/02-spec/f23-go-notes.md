@@ -206,3 +206,16 @@ the form (`go-nullable-body.process.spec.ts`, gofmt-, vet- and test-clean on v1 
   body, in the multipart struct; and alone on a GET, sent as `nil` by H's DELETE rule. The argument is `params`
   beside query or multipart fields and `query` alone on a GET. Alone on a PUT or a PATCH it stays refused by the
   `pathField` row. The dated note is in [Go output observed, part 13](../03-stainless-reference/go-output-observed-v1-13.md).
+
+## Update, 2026-12-24: list and map bodies sent whole with no `body_param_name` (M18 task 1425)
+
+- **Both surfaces** write a JSON body that is a list or a map, named by no `body_param_name`, as one params field
+  named after the default name `body`, `Body`, marshalled as the body itself. That holds whether the body is
+  positional or is the last params field beside a v2 path field (Honcho's `peers.add`, `peers.set` and
+  `peers.remove`). A list is sent by `apijson.MarshalRoot` on v1 (WG `user.go:177-182@21c4647e`) and by `shimjson`
+  on v2. A map of a declared model is `map[string]<Model>Param`: pinned on v2 as a params field
+  (`Configs map[string]BetaMCPToolConfigParam`, A `betamessage.go:4164@80df704`), and on v1 by the analogy of K's
+  named map of params forms (`recipientpreference.go:34@4b86a0d`).
+- **UNCONFIRMED** (ruling R37): no Go pin sends a map body whole or names an unnamed body `Body`. The `namedWholeBody`
+  row keeps every other body sent whole (NDJSON among them) and says so in its doc comment. `findArrayBody` is now
+  `findWholeBody`. The v1 conformance driver refuses a map of declared objects sent whole, which no fixture has.

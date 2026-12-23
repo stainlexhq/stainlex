@@ -12,7 +12,7 @@ import { orderGoFields } from '../constants/go-field-order.constant.js';
 import { findRawBody } from '../constants/go-raw-content.constant.js';
 import { goRootPackageScope, goTarget } from '../constants/go-target.constant.js';
 import {
-  findArrayBody,
+  findWholeBody,
   findWholeBodyModelName,
   listParamsFields,
   listRequestProperties,
@@ -79,7 +79,7 @@ export class ParamStructService {
 
   /**
    * Builds a method's params struct. A body held whole, as a model (`findWholeBodyModelName`) or a
-   * list (`findArrayBody`, M18 task 1334, UNCONFIRMED on v2), is its one body field, named for the
+   * list (`findWholeBody`, M18 task 1334, UNCONFIRMED on v2), is its one body field, named for the
    * model or the body parameter and marshalled as the body.
    *
    * @param resource - the method's resource.
@@ -101,7 +101,7 @@ export class ParamStructService {
       method.name,
       context.namingContext,
     );
-    const wholeBodyName = findWholeBodyModelName(method) ?? findArrayBody(method)?.name ?? null;
+    const wholeBodyName = findWholeBodyModelName(method) ?? findWholeBody(method)?.name ?? null;
     return {
       ...toMethodScope(method, typeName),
       typeName,

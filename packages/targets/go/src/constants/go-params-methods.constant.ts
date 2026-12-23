@@ -64,7 +64,7 @@ export const toWholeBodyMarshalMethodLines = (typeName: string, fieldName: strin
 
 /**
  * A v1 JSON params struct's `MarshalJSON`: the struct itself through `apijson.MarshalRoot`
- * (L:card.go@008aeaf), or the one field that holds a list sent whole (`findArrayBody`), marshalled
+ * (L:card.go@008aeaf), or the one field that holds a list sent whole (`findWholeBody`), marshalled
  * as the body (WG:user.go:181-183@21c4647e; M18 task 1334).
  *
  * @param typeName - the struct's type name.
@@ -89,7 +89,7 @@ const v1ParamsFieldPattern = /^param\.Field\[(.+)\]$/;
  *   a query field beside a JSON body too (M18 task 1420, UNCONFIRMED: L's query tag composed with
  *   L's JSON struct; no v1 pin has both), then
  *   `api:"required"` when required, then its `format` tag.
- * - The field that holds a list sent whole (`IGoV1ParamsStruct.arrayBody`) is the bare list, not a
+ * - The field that holds a list sent whole (`IGoV1ParamsStruct.wholeBody`) is the bare list, not a
  *   `param.Field`, tagged `json:"<name>,required"` whether the body is required or not
  *   (`Items []UserParam \`json:"items,required"\``, WG:user.go:177-178@21c4647e).
  *
@@ -106,7 +106,7 @@ export const toV1ParamsFieldParts = (
   formatTag: string,
 ): [string, string] => {
   const { wireName, isRequired } = field;
-  if (field === struct.arrayBody) {
+  if (field === struct.wholeBody) {
     return [goType.replace(v1ParamsFieldPattern, '$1'), `json:"${wireName},required"`];
   }
   let key: string = struct.encoding;

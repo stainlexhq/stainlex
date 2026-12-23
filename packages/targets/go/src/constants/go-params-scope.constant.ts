@@ -193,3 +193,24 @@ export const toFieldEncoding = (
   location: ParameterLocation,
   encoding: GoParamsEncoding,
 ): GoParamsEncoding => (location === ParameterLocation.query ? GoParamsEncoding.query : encoding);
+
+/**
+ * A params map of a declared model, `map[string]<Model>Param`, on either surface (M18 task 1425):
+ * pinned on v2 as a params field (`Configs map[string]BetaMCPToolConfigParam`,
+ * A:betamessage.go:4164@80df704), and on v1 by the analogy of K's named map of params forms
+ * (`InlinePreferenceSetRequestParam map[string]PreferenceSetRequestParam`,
+ * K:recipientpreference.go:34@4b86a0d), UNCONFIRMED. Nullable values are refused.
+ *
+ * @param values - the map's value type (`GoTypeService.findMapValues`), or `null` for no map.
+ * @param toFormName - the surface's Go name of a model's params form, or `null` when it is not
+ *   written.
+ * @returns the map's Go type, or `null` when the values are no written params form.
+ */
+export const toFormMapType = (
+  values: TypeReference | null,
+  toFormName: (modelName: string) => string | null,
+): string | null => {
+  const isModelMap = values?.kind === TypeReferenceKind.model && !values.isNullable;
+  const formName = isModelMap ? toFormName(values.name) : null;
+  return formName === null ? null : `map[string]${formName}`;
+};

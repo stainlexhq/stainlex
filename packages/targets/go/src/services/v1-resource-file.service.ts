@@ -14,7 +14,7 @@ import {
   sharedReferencePattern,
 } from '../constants/go-target.constant.js';
 import {
-  findArrayBody,
+  findWholeBody,
   isDeclaredInResource,
   listRequestProperties,
   listResponseProperties,
@@ -126,7 +126,7 @@ export class V1ResourceFileService {
             declaresInlineEnums: true,
             fields: listV1ParamsFields(method),
             encoding: toV1ParamsEncoding(method),
-            arrayBody: findArrayBody(method),
+            wholeBody: findWholeBody(method),
             isBesideRawBody: findRawBody(method) !== null,
           },
           context,
@@ -312,7 +312,7 @@ export class V1ResourceFileService {
       declaresInlineEnums: !hasResponseForm,
       fields: listRequestProperties(definition.properties),
       encoding: GoParamsEncoding.json,
-      arrayBody: null,
+      wholeBody: null,
       isBesideRawBody: false,
     };
     return [
