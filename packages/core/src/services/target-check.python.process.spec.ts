@@ -15,6 +15,7 @@ import { ModelNamingService } from '@stainlex/sdk-model';
 import { createPythonModule } from '@stainlex/target-python';
 import { TargetWriterRegistryService } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { parseDocument } from 'yaml';
 
 import { requirePythonWheelhouse } from '../../../../tools/seed-python-wheelhouse.mjs';
 import { stubSeededCheckEnvironment } from '../../../../test/support/seeded-check-environment.mjs';
@@ -38,6 +39,36 @@ const clientCoreDirectory = join(
   'packages/conformance/fixtures/client-core-static',
 );
 
+/** The vendored Spotify Web API fixture (sonallux, MIT; its NOTICE). */
+const spotifyDirectory = join(repositoryRoot, 'test/fixtures/openapi/spotify');
+
+/**
+ * The subresources whose one method pages with Spotify's `offset_page` scheme, which the Python writer still refuses
+ * (`pagination[0]`: "the offset kind, which no observed page covers"; its shape lane writes it).
+ */
+const offsetPagedSubresources: ReadonlyArray<readonly string[]> = [
+  ['resources', 'albums', 'subresources'],
+  ['resources', 'artists', 'subresources'],
+  ['resources', 'me', 'subresources'],
+];
+
+/**
+ * Stages Spotify's config without what the Python writer refuses: the `offset_page` scheme and the three methods
+ * that page with it (`albums.tracks.list`, `artists.albums.list`, `me.top_artists.list`), each its subresource's only
+ * method. Every other method is built.
+ *
+ * @param config - the vendored `stainless.yml`.
+ * @returns the edited config.
+ */
+function withoutOffsetPages(config: string): string {
+  const document = parseDocument(config);
+  document.delete('pagination');
+  for (const path of offsetPagedSubresources) {
+    document.deleteIn(path);
+  }
+  return document.toString();
+}
+
 /** The Python target a fixture's config lacks, appended to its `targets`, which is its last key. */
 const pythonTarget = '  python: { package_name: acme }\n';
 
@@ -56,8 +87,8 @@ const processes = new ChildProcessService(new EnvService(), checkTimeoutMs);
  * @remarks
  * - The environment is the one every spec that drives `build` sets (`stubSeededCheckEnvironment`):
  *   uv offline on the seeded wheelhouse and interpreters, and the seeded pyright.
- * - Petstore, Spotify and Honcho are M18's acceptance specs (design 3 §14): the Python writer still
- *   refuses shapes in each until the shape lanes land, so they are not written here yet.
+ * - Spotify is built without the `offset_page` scheme and its three methods, which the Python writer still
+ *   refuses (`withoutOffsetPages`). Petstore and Honcho are left to M18's acceptance specs (design 3 §14).
  */
 describe('TargetCheckService on a written Python SDK (M18 task 1350)', () => {
   const { pythonWriter } = createPythonModule(new ModelNamingService());
@@ -87,12 +118,13 @@ describe('TargetCheckService on a written Python SDK (M18 task 1350)', () => {
     fixtureDirectory: string,
     specFile: string,
     name: string,
+    editConfig: (config: string) => string,
   ): Promise<IFixtureCheck> {
     const staged = join(scratchRoot, `${name}-source`);
     cpSync(fixtureDirectory, staged, { recursive: true });
     cpSync(join(fixtureDirectory, specFile), join(staged, 'openapi.yml'));
     const configPath = join(staged, 'stainless.yml');
-    writeFileSync(configPath, `${readFileSync(configPath, 'utf8')}${pythonTarget}`);
+    writeFileSync(configPath, editConfig(readFileSync(configPath, 'utf8')));
     const model = await buildFixtureModel(staged, ['python']);
     expect(pythonWriter.inspect(model).shapes).toEqual([]);
     const sdkPath = join(scratchRoot, `${name}-sdk`);
@@ -147,6 +179,26 @@ describe('TargetCheckService on a written Python SDK (M18 task 1350)', () => {
         clientCoreDirectory,
         'openapi.yml',
         'client-core',
+        (config) => `${config}${pythonTarget}`,
+      );
+
+      expect(
+        collector.list().filter(({ severity }) => severity !== DiagnosticSeverity.note),
+      ).toEqual([]);
+      expect(outcome).toBe(TargetCheckOutcome.passed);
+    },
+    checkTimeoutMs,
+  );
+
+  it(
+    // M18 task 1353: mypy, and pyright and pytest, are clean under the written requirements-dev.lock.
+    'passes pyright, mypy and pytest against Prism for the Spotify SDK installed from its lock',
+    async () => {
+      const { outcome, collector } = await checkFixture(
+        spotifyDirectory,
+        'openapi.yml',
+        'spotify',
+        withoutOffsetPages,
       );
 
       expect(
