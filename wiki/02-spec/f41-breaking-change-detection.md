@@ -215,7 +215,8 @@ supersedes the ON-29 note's three leans and narrows the ON-34 note, wherever a p
   surface path to `request`, `response` or `both`), the side of the wire each data declaration it writes sits on: a
   declared model at its wire use (a model with a request twin, such as TypeScript's `PetStatusParam` or Python's
   `OwnerParam`, is `response` and the twin `request`), a method's params type `request`, its response types
-  `response`, Go's enum constants and nested types after the type whose name they extend, and TypeScript's
+  `response`, Go's enum constants and nested types with the form that declares them (named from the SDK model through
+  the Go writer's own naming calls; fix round 1), and TypeScript's
   resource-namespace aliases (`Acme.Pets.Pet`). The reader gives every symbol its own entry, else its owner's, else
   its enclosing declaration's. A symbol with none (a runtime class, a method, any symbol of an SDK with no sidecar,
   such as a Stainless-generated baseline) is judged as `both`; a callable's parameters are judged as `request` and its
@@ -232,10 +233,13 @@ supersedes the ON-29 note's three leans and narrows the ON-34 note, wherever a p
   (a response schema that becomes nullable is an error; a request schema that becomes nullable is info,
   `request-property-became-nullable`; a request schema that stops being nullable is an error,
   `request-property-became-not-nullable`), <https://github.com/oasdiff/oasdiff/blob/main/docs/EXTENSIBLE-ENUM.md> (a
-  value added to an open enum in a response, or removed from one in a request, is info, so for a closed enum it is
-  not), <https://github.com/oasdiff/oasdiff/blob/main/docs/WHAT-IS-BREAKING.md> (adding a required request property
-  is breaking), and the levels of <https://github.com/oasdiff/oasdiff/blob/main/docs/BREAKING-CHANGES.md> (error,
-  warning, info). Paraphrased; oasdiff's per-check list (`oasdiff checks changelog`) was not run.
+  value added to an open enum in a response, or removed from one in a request, is info),
+  <https://github.com/oasdiff/oasdiff/blob/main/docs/WHAT-IS-BREAKING.md> (adding a required request property is
+  breaking), and the levels of <https://github.com/oasdiff/oasdiff/blob/main/docs/BREAKING-CHANGES.md> (error,
+  warning, info). Paraphrased; oasdiff's per-check list (`oasdiff checks changelog`) was not run. **One divergence:**
+  oasdiff rates a value added to a closed enum in a response (`response-property-enum-value-added`) a warning, a
+  break it cannot confirm; stainlex calls it breaking by the maintainer's ruling Q3, because a generated SDK's closed
+  enum type (a TypeScript union, a Python `Literal`, a Go type whose `IsKnown` lists its values) does reject it.
 - **Verdicts that change** (release notes say so, design 3 §13): a value added to a request-side enum or union in
   TypeScript (`PetStatusParam`, SC 10g) is additive, no longer breaking; a response field made required (SC 10i,
   `Pet#owner`, in TypeScript and Python) is additive; a new required property of a response-only type is additive;
@@ -244,6 +248,12 @@ supersedes the ON-29 note's three leans and narrows the ON-34 note, wherever a p
   a widened parameter type is additive and a widened return type breaking in TypeScript; a Go enum value added to a
   response or both-sided enum (`PetStatusReserved`) is breaking, no longer additive. A Go struct field with no
   recorded position keeps ON-34's reading: a params struct is a request, any other struct a response.
+- **Verdict changes the rule table implies** (also for the release notes): a widened request union that is not a
+  `Literal` (a Python parameter or request field gaining a member) is additive, no longer breaking; a narrowed return
+  type (TypeScript or Python) is additive; a value removed from a response `Literal` or union, and a response field
+  made non-nullable, are additive; a request field made nullable is additive; a Go required field added to a struct
+  recorded `both` is breaking, where ON-34 called a non-params struct's additive. A type that moved between sides
+  (recorded `request` in the base and `response` in the head, or the reverse) is judged as `both`, the stricter.
 - **Parity.** `test/e2e/m18-breaking-parity.e2e.spec.ts` replays the product evaluation's spec-change cases (SC
   10a-10i3, its baseline copied to `test/fixtures/breaking-parity` with the go target added) and requires one verdict,
   breaking or not, per change in every target that shows it; a target where a change does not show is listed with

@@ -12,6 +12,7 @@ import {
 import {
   CompatibilityVerdict,
   GoSurfaceReader,
+  type ISurfacePositionsFile,
   type ISurfaceReader,
   PythonSurfaceReader,
   TypeScriptSurfaceReader,
@@ -390,10 +391,9 @@ describe('the surface-positions sidecar (F41, design 3 §10.2)', () => {
       for (const reader of readers) {
         const sdkDirectory = join(outputRoot, reader.target);
         const recorded = Object.keys(
-          JSON.parse(readFileSync(join(sdkDirectory, surfacePositionsFilePath), 'utf8')) as Record<
-            string,
-            string
-          >,
+          JSON.parse(
+            readFileSync(join(sdkDirectory, surfacePositionsFilePath), 'utf8'),
+          ) as ISurfacePositionsFile,
         );
         const surface = await reader.read(sdkDirectory);
         const paths = surface.symbols.map(({ path }) => path);

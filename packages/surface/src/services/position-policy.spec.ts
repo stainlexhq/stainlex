@@ -83,7 +83,7 @@ describe('the shared position policy (F41, design 3 §10.2)', () => {
     expect(judgeAddedSymbol(buildProperty(true, null), ModelWireUse.request)).toBe(additive);
   });
 
-  it('takes the head position, then the base one, then both', () => {
+  it('takes the position both sides record, both when they differ, else the one recorded', () => {
     const change = {
       kind: SurfaceChangeKind.changed,
       path: 'Pet#owner',
@@ -94,8 +94,11 @@ describe('the shared position policy (F41, design 3 §10.2)', () => {
 
     expect(resolveChangePosition(change)).toBe(ModelWireUse.request);
     expect(
+      resolveChangePosition({ ...change, head: buildProperty(false, ModelWireUse.request) }),
+    ).toBe(ModelWireUse.request);
+    expect(
       resolveChangePosition({ ...change, head: buildProperty(false, ModelWireUse.response) }),
-    ).toBe(ModelWireUse.response);
+    ).toBe(ModelWireUse.both);
     expect(resolveChangePosition({ ...change, base: null, head: null })).toBe(ModelWireUse.both);
   });
 });

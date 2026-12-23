@@ -1,121 +1,187 @@
-import { ModelWireUse } from '@stainlex/sdk-model';
+import { type IMethodModel, type IModelDefinition, ModelWireUse } from '@stainlex/sdk-model';
 import {
   buildSurfacePositionsFile,
   type IOutputFile,
   type ISurfacePosition,
 } from '@stainlex/writer-kit';
 
-import { goTarget, sharedPackageName } from '../constants/go-target.constant.js';
 import {
+  goRootPackageScope,
+  goTarget,
+  sharedPackageName,
+} from '../constants/go-target.constant.js';
+import {
+  isDeclaredInResource,
+  isSharedModel,
   listWrittenMethods,
   listWrittenResources,
 } from '../constants/go-written-scope.constant.js';
+import { GoModelKind } from '../enums/go-model-kind.enum.js';
+import { GoSurface } from '../enums/go-surface.enum.js';
+import type { IGoDeclaredForm } from '../interfaces/i-go-declared-form.js';
+import type { IGoDeclaredName } from '../interfaces/i-go-declared-name.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
-import type { GoNamingService } from './go-naming.service.js';
-
-/** A top-level type declaration of a Go file: `type PetStatus string`. */
-const typeDeclarationPattern = /^type ([A-Z]\w*) /gm;
-
-/**
- * A typed constant of a `const (...)` block, as every enum value is written, gofmt's alignment
- * included: `\tPetStatusSold      PetStatus = "sold"`.
- */
-const enumConstantPattern = /^\t([A-Z]\w*) +[A-Z]\w* += /gm;
-
-/** What a declared model's params form adds to its name (`OwnerParam`). */
-const paramFormSuffix = 'Param';
+import type { IGoSurfacePositionParts } from '../interfaces/i-go-surface-position-parts.js';
+import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
+import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
 
 /**
  * Records where each type and enum value the Go writer declares sits on the wire, in the
  * surface-positions sidecar (F41, design 3 §10.2), at the path the surface reader lists it at: its
- * name in the root package, `shared.<Name>` in package `shared`.
+ * name in the root package, and `shared.<Name>` too for a `$shared` model, which the root package
+ * aliases.
  *
  * @remarks
- * Go names a nested type and an enum value after the type that holds it (`PetMeta`, `PetKind`,
- * `PetStatusSold`, `PetNewParamsTag`), so the writer reads the names its own type files declare and
- * gives each the position of the longest known name it starts with:
- * - a declared model is its wire use, except that an object both sides use is a response struct
- *   (`Owner`) and a params form (`OwnerParam`), a request;
- * - a method's params type (`PetNewParams`) is `request`, its own response type
- *   (`PetListResponse`) `response`.
- * A resource's service struct is no data and is not recorded; neither is a name no known name
- * starts. A struct field takes its struct's position when read.
+ * Positions come from the SDK model, through the naming calls the writer renders with, so each
+ * nested type and enum constant is recorded with the form that declares it:
+ * - a declared model's response form is `response` (an enum, open enum or union written once is its
+ *   wire use), its params form `request`;
+ * - a method's params struct is `request`, its own response struct `response`.
+ * v2 lists its names as its name-collision check does (`ResponseStructService`,
+ * `ParamStructService`); v1 through `GoV1DeclaredNameService`. A struct field takes its struct's
+ * position when read.
  */
 export class GoSurfacePositionService {
   /**
-   * @param goNamingService - names the services, the params types and the response types.
+   * @param parts - the v1 and v2 naming services the forms are named with.
    */
-  constructor(private readonly goNamingService: GoNamingService) {}
+  constructor(private readonly parts: IGoSurfacePositionParts) {}
 
   /**
    * Builds the sidecar of a written SDK.
    *
    * @param sdk - the SDK model as written, and its naming.
-   * @param typeFiles - the files that declare the SDK's types: `aliases.go` (whose root aliases of
-   *   the `$shared` models are their root names), each resource's, the constants' and package
-   *   `shared`'s.
    * @returns `.stainlex/surface-positions.json`.
    */
-  buildFile(sdk: IGoSdkContext, typeFiles: readonly IOutputFile[]): IOutputFile {
-    const knownPositions = this.mapKnownPositions(sdk);
-    const knownNames = [...knownPositions.keys()].sort((left, right) => right.length - left.length);
-    const serviceNames = listWrittenResources(sdk.model.resources).map(({ resourcePath }) =>
-      this.goNamingService.toServiceName(resourcePath, sdk.namingContext),
+  buildFile(sdk: IGoSdkContext): IOutputFile {
+    const resources = listWrittenResources(sdk.model.resources);
+    const models = sdk.model.models.filter(
+      (definition) =>
+        !definition.excludedTargets.includes(goTarget) &&
+        resources.some((resource) => isDeclaredInResource(definition, resource)),
     );
-    return buildSurfacePositionsFile(
-      typeFiles.flatMap(({ path, content }): ISurfacePosition[] => {
-        const packagePrefix = path.startsWith(`${sharedPackageName}/`)
-          ? `${sharedPackageName}.`
-          : '';
-        const declaredNames = [
-          ...content.matchAll(typeDeclarationPattern),
-          ...content.matchAll(enumConstantPattern),
-        ].map(([, name]) => name ?? '');
-        return declaredNames.flatMap((name) => {
-          const knownName = knownNames.find((candidate) => name.startsWith(candidate));
-          const position = knownName === undefined ? undefined : knownPositions.get(knownName);
-          return position === undefined || serviceNames.includes(name)
-            ? []
-            : [{ path: `${packagePrefix}${name}`, position }];
-        });
-      }),
-    );
+    const sharedContext = { ...sdk, isSharedPackage: true };
+    const sharedForms = sdk.model.models
+      .filter(isSharedModel)
+      .flatMap((definition) => this.listModelForms(definition, sharedContext));
+    const forms = [
+      ...models.flatMap((definition) => this.listModelForms(definition, sdk)),
+      ...resources.flatMap((resource) =>
+        listWrittenMethods(resource.methods).flatMap((method) =>
+          this.listMethodForms(resource, method, sdk),
+        ),
+      ),
+    ];
+    return buildSurfacePositionsFile([
+      ...forms.flatMap(({ names, position }) => names.map((path) => ({ path, position }))),
+      ...sharedForms.flatMap(({ names, position }): ISurfacePosition[] =>
+        names.flatMap((name) => [
+          { path: `${sharedPackageName}.${name}`, position },
+          { path: name, position },
+        ]),
+      ),
+    ]);
   }
 
   /**
-   * Maps the names whose position the SDK model says: each declared model's forms, and each written
-   * method's params and response types.
+   * Lists the forms a declared model is written as, on the SDK's surface.
    *
-   * @param sdk - the SDK model as written, and its naming.
-   * @returns the positions by Go name.
+   * @param definition - the declared model.
+   * @param context - the SDK model and its naming.
+   * @returns its forms.
    */
-  private mapKnownPositions(sdk: IGoSdkContext): ReadonlyMap<string, ModelWireUse> {
-    const { namingContext } = sdk;
-    const methodPositions = listWrittenResources(sdk.model.resources).flatMap((resource) =>
-      listWrittenMethods(resource.methods).flatMap((method): Array<[string, ModelWireUse]> => [
-        [
-          this.goNamingService.toParamsTypeName(resource.resourcePath, method.name, namingContext),
-          ModelWireUse.request,
-        ],
-        [
-          this.goNamingService.toMethodResponseTypeName(
-            resource.resourcePath,
-            method.name,
-            namingContext,
-          ),
-          ModelWireUse.response,
-        ],
-      ]),
-    );
-    const modelPositions = sdk.model.models
-      .filter(({ excludedTargets }) => !excludedTargets.includes(goTarget))
-      .flatMap(({ name, wireUse, nonObjectType }): Array<[string, ModelWireUse]> => {
-        const isTwoSidedObject = nonObjectType === null && wireUse === ModelWireUse.both;
-        return [
-          [name, isTwoSidedObject ? ModelWireUse.response : wireUse],
-          [`${name}${paramFormSuffix}`, ModelWireUse.request],
-        ];
-      });
-    return new Map([...methodPositions, ...modelPositions]);
+  private listModelForms(definition: IModelDefinition, context: IGoTypeContext): IGoDeclaredForm[] {
+    if (context.namingContext.surface === GoSurface.v1) {
+      return this.parts.goV1DeclaredNameService.listModelForms(definition, context);
+    }
+    const { responseStructService, paramStructService, responseTypeService } = this.parts;
+    const kind = responseTypeService.toModelKind(definition, context);
+    if (kind !== GoModelKind.object) {
+      const names = responseStructService.listNonObjectModelNames(definition, kind, context);
+      return [{ names: toRootNames(names), position: definition.wireUse }];
+    }
+    const source = `model ${definition.name}`;
+    return [
+      ...(definition.wireUse === ModelWireUse.request
+        ? []
+        : [
+            {
+              names: toRootNames(responseStructService.listStructNames(definition, context)),
+              position: ModelWireUse.response,
+            },
+          ]),
+      ...(definition.wireUse === ModelWireUse.response
+        ? []
+        : [
+            {
+              names: toRootNames(
+                paramStructService.listParamsStructNames(
+                  paramStructService.buildParamForm(definition, context),
+                  context,
+                  source,
+                ),
+              ),
+              position: ModelWireUse.request,
+            },
+          ]),
+    ];
   }
+
+  /**
+   * Lists the forms a written method declares: its params struct and its own response struct.
+   *
+   * @param resource - the method's resource.
+   * @param method - the method.
+   * @param context - the SDK model and its naming.
+   * @returns its forms.
+   */
+  private listMethodForms(
+    resource: IGoWrittenResource,
+    method: IMethodModel,
+    context: IGoTypeContext,
+  ): IGoDeclaredForm[] {
+    if (context.namingContext.surface === GoSurface.v1) {
+      return this.parts.goV1DeclaredNameService.listMethodForms(resource, method, context);
+    }
+    const { responseStructService, paramStructService, responseTypeService } = this.parts;
+    const source = `method ${resource.resourcePath.join('.')}.${method.name}`;
+    const struct = paramStructService.buildMethodParams(resource, method, context);
+    const response = responseTypeService.toMethodResponse(method, context);
+    return [
+      ...(struct === null
+        ? []
+        : [
+            {
+              names: toRootNames(paramStructService.listParamsStructNames(struct, context, source)),
+              position: ModelWireUse.request,
+            },
+          ]),
+      ...(response === null
+        ? []
+        : [
+            {
+              names: toRootNames(
+                responseStructService.listResponseStructNames(
+                  response.name,
+                  response.type.properties,
+                  source,
+                  context,
+                ),
+              ),
+              position: ModelWireUse.response,
+            },
+          ]),
+    ];
+  }
+}
+
+/**
+ * Keeps the names a v2 listing declares in its package: a type's members are listed in the type's
+ * own scope, and are no declarations of the package.
+ *
+ * @param declared - the names a v2 listing gives.
+ * @returns the package-level names, in order.
+ */
+function toRootNames(declared: readonly IGoDeclaredName[]): string[] {
+  return declared.filter(({ scope }) => scope === goRootPackageScope).map(({ name }) => name);
 }

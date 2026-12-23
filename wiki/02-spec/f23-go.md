@@ -25,6 +25,12 @@ open_in_later_phase:
   - criterion: An operation's `deprecated: true` writes no method deprecation (`Unsupported/BehaviourNotWritten`, a Warning)
     owner: phase 3
     reason: D116 (the user, 2026-12-06); no pinned Go SDK shows a deprecated operation's marker
+  - criterion: A top-level array response (refused); when written, return `m18-breaking-parity`'s SC 10b2 to the evaluation's array-of-strings response
+    owner: phase 3
+    reason: follow-up of M18 task 1360 (the F23 notes, 2026-12-23)
+  - criterion: A response model that uses an unshared model (refused); when written, run `m18-breaking-parity`'s SC 10i3 with the go target
+    owner: phase 3
+    reason: follow-up of M18 task 1360 (the F23 notes, 2026-12-23)
 ---
 
 # F23 — Go target

@@ -28,13 +28,21 @@ import type { ISurfaceSymbol } from '../interfaces/i-surface-symbol.js';
  */
 
 /**
- * Resolves the position a change is judged at: the head's, else the base's, else `both`.
+ * Resolves the position a change is judged at: the head's and the base's when they agree, `both`
+ * when they differ (a type that moved between sides is judged by the stricter verdict of the two),
+ * the one recorded when only one is, else `both`.
  *
  * @param change - the change.
  * @returns the position.
  */
 export function resolveChangePosition(change: ISurfaceChange): ModelWireUse {
-  return change.head?.position ?? change.base?.position ?? ModelWireUse.both;
+  const recorded = [change.head?.position, change.base?.position].filter(
+    (position): position is ModelWireUse => position !== undefined && position !== null,
+  );
+  const [first] = recorded;
+  return first !== undefined && recorded.every((position) => position === first)
+    ? first
+    : ModelWireUse.both;
 }
 
 /**

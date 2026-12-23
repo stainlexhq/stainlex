@@ -6,22 +6,29 @@ import { surfacePositionsFilePath } from '@stainlex/writer-kit';
 
 import { SurfaceExtractionException } from '../exceptions/surface-extraction.exception.js';
 import type { IPublicSurface } from '../interfaces/i-public-surface.js';
+import type { ISurfacePositionsFile } from '../interfaces/i-surface-positions-file.js';
 import type { ISurfaceSymbol } from '../interfaces/i-surface-symbol.js';
 
 /** The separator that joins a namespace or a type to a declaration it holds (`Acme.Pet.Meta`). */
 const containerSeparator = '.';
 
 /** Every position a sidecar entry may hold. */
-const knownPositions: readonly unknown[] = Object.values(ModelWireUse);
+const knownPositions: readonly string[] = Object.values(ModelWireUse);
 
 /**
- * Tells whether a sidecar entry's value is a position.
+ * Tells whether a parsed sidecar is a JSON object whose every value is a position.
  *
- * @param value - the value as parsed.
- * @returns whether it is `request`, `response` or `both`.
+ * @param parsed - the sidecar as `JSON.parse` read it.
+ * @returns whether it is an object of `request`, `response` or `both`.
  */
-function isPosition(value: unknown): value is ModelWireUse {
-  return knownPositions.includes(value);
+function isSurfacePositionsFile(parsed: object | null): parsed is ISurfacePositionsFile {
+  return (
+    parsed !== null &&
+    !Array.isArray(parsed) &&
+    Object.values(parsed).every(
+      (position) => typeof position === 'string' && knownPositions.includes(position),
+    )
+  );
 }
 
 /**
@@ -43,22 +50,15 @@ async function readPositions(sdkDirectory: string): Promise<ReadonlyMap<string, 
   if (text === null) {
     return new Map();
   }
-  // `JSON.parse` returns `any`; every entry is checked against the known positions below.
-  const parsed: unknown = JSON.parse(text);
-  const entries =
-    typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
-      ? Object.entries(parsed)
-      : null;
-  const positions = (entries ?? []).flatMap(([path, position]: [string, unknown]) =>
-    isPosition(position) ? [[path, position] as const] : [],
-  );
-  if (positions.length !== entries?.length) {
+  // `JSON.parse` returns `any`: what it read is a JSON value, checked by the guard below.
+  const parsed = JSON.parse(text) as object | null;
+  if (!isSurfacePositionsFile(parsed)) {
     throw new SurfaceExtractionException(
       `The surface positions of ${sdkDirectory} are not a JSON object of request, response or both: ${filePath}.`,
       [sdkDirectory, filePath],
     );
   }
-  return new Map(positions);
+  return new Map(Object.entries(parsed));
 }
 
 /**
