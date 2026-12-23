@@ -44,6 +44,7 @@ export type { ISurfaceExport } from './interfaces/i-surface-export.js';
 export type { ISurfaceMember } from './interfaces/i-surface-member.js';
 export type { ISurfaceOwner } from './interfaces/i-surface-owner.js';
 export type { ISurfaceParameter } from './interfaces/i-surface-parameter.js';
+export type { ISurfacePositionsFile } from './interfaces/i-surface-positions-file.js';
 export type { ISurfaceResourceMethod } from './interfaces/i-surface-resource-method.js';
 export type { ISurfaceSignature } from './interfaces/i-surface-signature.js';
 export type { ISurfaceScriptFailure } from './interfaces/i-surface-script-failure.js';

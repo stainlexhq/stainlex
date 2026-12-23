@@ -131,6 +131,8 @@ describe('path parameters that are an array or an object (F19)', () => {
         owner: 'F19 (phase 2)',
         description:
           'method things.by_ids: path parameter ids is a list, which no URL segment carries without a serialisation Stainless does not document',
+        subject: 'things.by_ids',
+        userPhrase: 'list and object path parameters are not supported',
       },
       {
         kind: UnwritableShapeKind.pathParameterType,
@@ -139,6 +141,8 @@ describe('path parameters that are an array or an object (F19)', () => {
         owner: 'F19 (phase 2)',
         description:
           'method things.by_filter: path parameter filter is an object, which no URL segment carries without a serialisation Stainless does not document',
+        subject: 'things.by_filter',
+        userPhrase: 'list and object path parameters are not supported',
       },
       {
         kind: UnwritableShapeKind.pathParameterType,
@@ -147,6 +151,8 @@ describe('path parameters that are an array or an object (F19)', () => {
         owner: 'F19 (phase 2)',
         description:
           'method things.by_record: path parameter record is an object, which no URL segment carries without a serialisation Stainless does not document',
+        subject: 'things.by_record',
+        userPhrase: 'list and object path parameters are not supported',
       },
       {
         kind: UnwritableShapeKind.pathParameterType,
@@ -155,6 +161,8 @@ describe('path parameters that are an array or an object (F19)', () => {
         owner: 'F19 (phase 2)',
         description:
           'method things.by_records: path parameter records is a list, which no URL segment carries without a serialisation Stainless does not document',
+        subject: 'things.by_records',
+        userPhrase: 'list and object path parameters are not supported',
       },
       {
         kind: UnwritableShapeKind.pathParameterType,
@@ -163,6 +171,8 @@ describe('path parameters that are an array or an object (F19)', () => {
         owner: 'F19 (phase 2)',
         description:
           'method things.by_either: path parameter either is an object, which no URL segment carries without a serialisation Stainless does not document',
+        subject: 'things.by_either',
+        userPhrase: 'list and object path parameters are not supported',
       },
       {
         kind: UnwritableShapeKind.pathParameterType,
@@ -171,6 +181,8 @@ describe('path parameters that are an array or an object (F19)', () => {
         owner: 'F19 (phase 2)',
         description:
           'method things.by_choice: path parameter choice is an object, which no URL segment carries without a serialisation Stainless does not document',
+        subject: 'things.by_choice',
+        userPhrase: 'list and object path parameters are not supported',
       },
     ]);
   });
@@ -247,6 +259,8 @@ describe('a path parameter that is an allOf with no scalar value (F19)', () => {
         owner: 'F19 (phase 2)',
         description:
           'method things.by_mixture: path parameter mixture is a composition no one value satisfies (its scalar parts are of different types), which no URL segment carries without a serialisation Stainless does not document',
+        subject: 'things.by_mixture',
+        userPhrase: 'list and object path parameters are not supported',
       },
       {
         kind: UnwritableShapeKind.unsatisfiableComposition,
@@ -255,6 +269,7 @@ describe('a path parameter that is an allOf with no scalar value (F19)', () => {
         owner: 'F35 (phase 2)',
         description:
           'parameter mixture of method things.by_mixture: its scalar parts are of different types, so no test value satisfies every part',
+        userPhrase: 'an allOf asks for values no one test value satisfies',
       },
       {
         kind: UnwritableShapeKind.pathParameterType,
@@ -263,6 +278,8 @@ describe('a path parameter that is an allOf with no scalar value (F19)', () => {
         owner: 'F19 (phase 2)',
         description:
           'method things.by_hybrid: path parameter hybrid is a composition no one value satisfies (a scalar is composed with an object, array, union or model part), which no URL segment carries without a serialisation Stainless does not document',
+        subject: 'things.by_hybrid',
+        userPhrase: 'list and object path parameters are not supported',
       },
       {
         kind: UnwritableShapeKind.pathParameterType,
@@ -271,6 +288,8 @@ describe('a path parameter that is an allOf with no scalar value (F19)', () => {
         owner: 'F19 (phase 2)',
         description:
           'method things.by_sequence: path parameter sequence is a list, which no URL segment carries without a serialisation Stainless does not document',
+        subject: 'things.by_sequence',
+        userPhrase: 'list and object path parameters are not supported',
       },
     ]);
   });

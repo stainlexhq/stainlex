@@ -1,4 +1,14 @@
-import { Document, isMap, isScalar, parseDocument } from 'yaml';
+import {
+  Document,
+  isMap,
+  isNode,
+  isScalar,
+  isSeq,
+  type Node,
+  parseDocument,
+  type YAMLMap,
+  type YAMLSeq,
+} from 'yaml';
 
 import type { IYamlComment } from '../interfaces/i-yaml-comment.js';
 import type { IYamlPairLocation } from '../interfaces/i-yaml-pair-location.js';
@@ -100,6 +110,138 @@ export class YamlEditService {
       map.commentBefore = undefined;
     }
     map.items.splice(map.items.indexOf(pair), 1);
+  }
+
+  /**
+   * Turns a scalar into a flow mapping that holds it under one key, as a config entry written in
+   * its short form (`retrieve: get /pets/{id}`) becomes its object form
+   * (`retrieve: { endpoint: "get /pets/{id}" }`).
+   *
+   * @param text - the YAML document.
+   * @param segments - the key whose value is turned, from the root.
+   * @param key - the key the scalar is held under, for example `endpoint`.
+   * @returns the edited document, or `text` itself when the key is absent or does not hold a
+   *   scalar: a mapping is already in its object form, so expanding twice changes nothing.
+   * @remarks
+   * Unlike the edits above, the document is not printed back: only the scalar's own text is
+   * replaced, so every other byte, the comment after it and the spacing of untouched flow
+   * collections included, stays as the file had it (task 1313, review M6). The scalar is quoted
+   * when the flow mapping needs it (`"get /pets/{id}"`).
+   */
+  expandIn(text: string, segments: readonly string[], key: string): string {
+    const node = this.parse(text).getIn(segments, true);
+    if (!isScalar(node) || !node.range) {
+      return text;
+    }
+    const mapping = new Document({ [key]: node.value });
+    if (isMap(mapping.contents)) {
+      mapping.contents.flow = true;
+    }
+    const [start, valueEnd] = node.range;
+    return `${text.slice(0, start)}${mapping.toString({ lineWidth: 0 }).trimEnd()}${text.slice(valueEnd)}`;
+  }
+
+  /**
+   * Adds a string to the sequence at a key, adding the key, as a flow sequence after its siblings,
+   * when it is absent.
+   *
+   * @param text - the YAML document.
+   * @param segments - the key of the sequence, from the root.
+   * @param item - the string to add, written as it is (a target name, which YAML takes plain).
+   * @returns the edited document, or `text` itself when the sequence already lists the item, when
+   *   the key holds anything but a sequence (for example `skip: true`), or when the key is absent
+   *   and its parent is not a mapping, so appending twice changes nothing.
+   * @remarks
+   * As `expandIn`, it inserts text rather than printing the document back, so nothing it does not
+   * add changes: `[go]` becomes `[go, python]` and `[ go ]` becomes `[ go, python ]`; a block
+   * sequence or mapping gains one line, indented as its last entry (review M6).
+   */
+  appendIn(text: string, segments: readonly string[], item: string): string {
+    const document = this.parse(text);
+    const node = document.getIn(segments, true);
+    if (node === undefined) {
+      const parent = document.getIn(segments.slice(0, -1), true);
+      return isMap(parent)
+        ? this.insertPair(text, parent, `${segments.at(-1) ?? ''}: [${item}]`)
+        : text;
+    }
+    if (!isSeq(node) || node.items.some((entry) => isScalar(entry) && entry.value === item)) {
+      return text;
+    }
+    return this.insertItem(text, node, item);
+  }
+
+  /**
+   * Inserts an item after a sequence's last one: `, <item>` in a flow sequence, a new `- <item>`
+   * line in a block one, the item alone inside an empty `[]`.
+   */
+  private insertItem(text: string, sequence: YAMLSeq, item: string): string {
+    const lastRange = this.toRange(sequence.items.at(-1));
+    if (lastRange === null) {
+      return this.insertIntoEmpty(text, sequence, '[', item);
+    }
+    if (sequence.flow === true) {
+      return `${text.slice(0, lastRange[1])}, ${item}${text.slice(lastRange[1])}`;
+    }
+    return this.insertLine(text, lastRange[0], lastRange[1], item);
+  }
+
+  /**
+   * Inserts a pair after a mapping's last one: `, <pair>` in a flow mapping, a new line in a block
+   * one, `{ <pair> }` inside an empty `{}`.
+   */
+  private insertPair(text: string, mapping: YAMLMap, pairText: string): string {
+    const last = mapping.items.at(-1);
+    const keyRange = this.toRange(last?.key);
+    if (keyRange === null) {
+      return this.insertIntoEmpty(text, mapping, '{', ` ${pairText} `);
+    }
+    const valueEnd = this.toRange(last?.value)?.[1] ?? keyRange[1];
+    if (mapping.flow === true) {
+      return `${text.slice(0, valueEnd)}, ${pairText}${text.slice(valueEnd)}`;
+    }
+    return this.insertLine(text, keyRange[0], valueEnd, pairText);
+  }
+
+  /** Inserts text just inside an empty flow collection's opening bracket. */
+  private insertIntoEmpty(
+    text: string,
+    collection: YAMLMap | YAMLSeq,
+    opener: string,
+    inner: string,
+  ): string {
+    const open = text.indexOf(opener, this.toRange(collection)?.[0] ?? 0);
+    return `${text.slice(0, open + 1)}${inner}${text.slice(open + 1)}`;
+  }
+
+  /** A parsed node's source range, or `null` for anything else or a node with none. */
+  private toRange<TValue>(value: TValue): NonNullable<Node['range']> | null {
+    return isNode(value) ? (value.range ?? null) : null;
+  }
+
+  /**
+   * Inserts a line after the one an entry ends on, starting with the same text as the entry's own
+   * line up to the entry (its indentation, and `- ` for a sequence item).
+   *
+   * @param entryStart - where the entry starts: its key, or its value after the `- `.
+   * @param entryEnd - where its value ends; a block value ends after its last line break.
+   */
+  private insertLine(text: string, entryStart: number, entryEnd: number, line: string): string {
+    const prefix = text.slice(text.lastIndexOf('\n', entryStart - 1) + 1, entryStart);
+    const lineEnd = this.findLineEnd(text, entryEnd);
+    return `${text.slice(0, lineEnd)}\n${prefix}${line}${text.slice(lineEnd)}`;
+  }
+
+  /**
+   * Finds the end of the line a value ends on: the line break just before `valueEnd` when the
+   * value took it in (a block value does), else the next one, else the end of the text.
+   */
+  private findLineEnd(text: string, valueEnd: number): number {
+    if (text[valueEnd - 1] === '\n') {
+      return valueEnd - 1;
+    }
+    const nextBreak = text.indexOf('\n', valueEnd);
+    return nextBreak === -1 ? text.length : nextBreak;
   }
 
   /**

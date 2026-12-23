@@ -22,9 +22,12 @@ open_in_later_phase:
   - criterion: Acceptance 3, the wire-equality part on hypeman (check 3)
     owner: phase 3
     reason: re-check on new evidence (D108, 2026-12-06)
-  - criterion: An operation's `deprecated: true` writes no method deprecation (`Unsupported/BehaviourNotWritten`, a Warning)
+  - criterion: A top-level array response (refused); when written, return `m18-breaking-parity`'s SC 10b2 to the evaluation's array-of-strings response
     owner: phase 3
-    reason: D116 (the user, 2026-12-06); no pinned Go SDK shows a deprecated operation's marker
+    reason: follow-up of M18 task 1360 (the F23 notes, 2026-12-23)
+  - criterion: A response model that uses an unshared model (refused); when written, run `m18-breaking-parity`'s SC 10i3 with the go target
+    owner: phase 3
+    reason: follow-up of M18 task 1360 (the F23 notes, 2026-12-23)
 ---
 
 # F23 — Go target
@@ -366,6 +369,8 @@ Later dated notes: [Go target v2 runtime notes](f23-go-v2-runtime.md).
 
 M5 design decision 10 ("no lock files", so no `go.sum`, because resolving needs the network) is superseded for Go. The writer now emits a constant `go.sum` (`goModuleSums`), the ten lines the pinned SDKs commit for the same four requirements (`H:go.sum@8dd4897`, the `tidwall` lines), so `go build` works with no network and no `go mod tidy` (`GOFLAGS=-mod=readonly`). `scripts/bootstrap` still runs `go mod tidy -e`. A requirement bump without its sums fails the constant's spec.
 
+**Notes of 2026-12-23** (M18 tasks 1332 and 1336, a map response and offset pagination): [F23 notes](f23-go-notes.md).
+
 ---
 
 **Depends on:** [F3](f03-editions.md), [F10](f10-client-and-environments.md),
@@ -377,3 +382,7 @@ M5 design decision 10 ("no lock files", so no `go.sum`, because resolving needs 
 **Applies:** [P1, P2, P4, P7, P9](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
 
 **Status note (2026-12-08, M7 close, [D116](../06-decisions/decision-log-phase-2-close.md)): `built`.** By the user's decision of 2026-12-06 (triage B-3), the writer gaps no pinned Go SDK shows are owned by phase 3, and task 520-G has shipped the Go writer, so F23 is `built`. Two owners from the regenerations: an operation's `deprecated: true` writes no method deprecation (`Unsupported/BehaviourNotWritten`), and the scalar header parameter stays refused. Both are entries under `open_in_later_phase`. Owners for the 520-G items are in [F23 notes](f23-go-notes.md).
+
+**Update (2026-12-23, M18 task 1339).** A deprecated method, request field and response field is written under a `Deprecated: <message>` paragraph, as lithic-go writes it (L `card.go:160-168`, `account.go:150-156@0.116.0`; the message is the `go` entry, else the default, and `deprecated` without one reads `deprecated`), so the method warning is gone; a deprecated resource still raises `Unsupported/BehaviourNotWritten`. UNCONFIRMED: where the paragraph sits beside an enum's `Any of` line, and a deprecated model's comment. The README's code blocks that call an SDK method are written from the `readme.example_requests` slot each section reads (Usage `headline`, then `default`; RequestOptions `default`; Pagination `pagination`; Errors, Timeouts, Retries and Accessing raw response data their own slot, then `default`), in the shapes of L, K and H. UNCONFIRMED: which slot each section reads, the result variable, the pagination item variable, and the client's environment line (L `README.md:57-58`), which is left out. A block whose slot is not set, names a method the README cannot call or gives a value the writer cannot write is left out with the Note `Unsupported/ReadmeBlockOmitted`.
+
+**Update (2026-12-23, M18 task 1340).** The repository files: `SECURITY.md` and `CODEOWNERS` are written by the shared organisation-files writer from `organization.security_*` and `codeflow.code_owners` (nothing invented), and `CONTRIBUTING.md` by `ILanguageProfile.renderContributingGuide`, from the scripts the writer writes and `lib/`. UNCONFIRMED: no pinned Go repository holds any of the four files (the pins list only go files, `README.md`, `api.md`, `go.mod`, `.stats.yml`, `scripts/*`, workflows and release-please files); the guide's prose and headings are stainlex's own, and only the README's `./CONTRIBUTING.md` link (L `README.md:446-448`, K `:399-401`, H `:515-517`) is pinned. The README ends with the Contributing section linking `./CONTRIBUTING.md` (L `README.md:446-448@0.116.0`, K `:399-401`, H `:515-517`). `MIGRATION.md` is not written for Go: it is triggered only by `targets.typescript.options.node_migration`, `code_style: v2_migration` is refused, and no pin shows one; the support matrix (task 1370) says so.

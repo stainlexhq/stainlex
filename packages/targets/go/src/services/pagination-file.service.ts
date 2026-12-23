@@ -1,5 +1,6 @@
-import type { IOutputFile } from '@stainlex/writer-kit';
+import { type IOutputFile, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import { toOffsetNextPageLines } from '../constants/go-offset-page.constant.js';
 import {
   goPaginationFilePath,
   goPaginationPackageName,
@@ -9,8 +10,9 @@ import {
   listWrittenResources,
 } from '../constants/go-written-scope.constant.js';
 import { toGoStringLiteral, toGoStructTag } from '../constants/go-string-literal.constant.js';
+import { goTarget } from '../constants/go-target.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
-import type { IGoPageField, IGoPageScheme } from '../interfaces/i-go-page-scheme.js';
+import type { IGoPageCursor, IGoPageField, IGoPageScheme } from '../interfaces/i-go-page-scheme.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { GoSourceService } from './go-source.service.js';
 import type { PaginationSchemeService } from './pagination-scheme.service.js';
@@ -32,6 +34,9 @@ const getNextPageDoc = [
  *   tagged `json:"x"` and `api:"nullable"` when nullable (never `api:"required"`: A's `has_more` has
  *   none, A:23), the `JSON` metadata struct of one `respjson.Field` per field then `ExtraFields` and
  *   `raw`, and the private `cfg` and `res`.
+ * - **An offset page** (GG:packages/pagination/pagination.go:124-186@b5bb6af9, task 1336) has no
+ *   `has_next_page` check; its `GetNextPage` sends the request's offset plus the items received
+ *   while that is below the total (`toOffsetNextPageLines`).
  * - **`GetNextPage`** stops on an empty page, then when `has_next_page` is present and false
  *   (A:49-55), then on an empty cursor. A forward-only scheme reads the next cursor and sends it as
  *   its query parameter, testing `len(next) == 0` (A:165-181, 271-287); a scheme with a previous
@@ -68,6 +73,7 @@ export class PaginationFileService {
     const { modulePath } = context;
     const imports = this.goSourceService.renderImports([
       'net/http',
+      ...(pages.some(({ offset }) => offset !== null) ? ['strconv'] : []),
       `${modulePath}/internal/apijson`,
       `${modulePath}/internal/requestconfig`,
       `${modulePath}/option`,
@@ -131,10 +137,7 @@ export class PaginationFileService {
       `\tif len(r.${page.itemsFieldName}) == 0 {`,
       '\t\treturn nil, nil',
       '\t}',
-      '',
-      `\tif r.JSON.${page.hasNextFieldName}.Valid() && r.${page.hasNextFieldName} == false {`,
-      '\t\treturn nil, nil',
-      '\t}',
+      ...this.renderHasNextLines(page.hasNextFieldName),
       ...this.renderCursorLines(page),
       '\tvar raw *http.Response',
       '\tcfg.ResponseInto = &raw',
@@ -158,11 +161,39 @@ export class PaginationFileService {
   }
 
   /**
+   * The stop on a present, false `has_next_page` after a blank line (A:49-55@80df704); none for an
+   * offset page, which has no such field (GG:142-146@b5bb6af9).
+   */
+  private renderHasNextLines(hasNextFieldName: string | null): string[] {
+    return hasNextFieldName === null
+      ? []
+      : [
+          '',
+          `\tif r.JSON.${hasNextFieldName}.Valid() && r.${hasNextFieldName} == false {`,
+          '\t\treturn nil, nil',
+          '\t}',
+        ];
+  }
+
+  /**
    * The lines that read the cursor and apply it as a query: forward only (A:173-181@80df704), or
-   * previous when the request already sent the previous parameter, else next (A:56-75@80df704).
+   * previous when the request already sent the previous parameter, else next (A:56-75@80df704); an
+   * offset page's next offset (`toOffsetNextPageLines`, GG:148-167@b5bb6af9).
+   *
+   * @throws UnwritableSdkModelException for a cursor page with no next cursor (a form the check missed).
    */
   private renderCursorLines(page: IGoPageScheme): string[] {
-    const apply = (cursor: IGoPageScheme['next'], indent: string): string[] =>
+    if (page.offset !== null) {
+      return toOffsetNextPageLines(page.itemsFieldName, page.offset);
+    }
+    if (page.next === null) {
+      throw new UnwritableSdkModelException(
+        goTarget,
+        `pagination scheme ${page.typeName}`,
+        'its next cursor',
+      );
+    }
+    const apply = (cursor: IGoPageCursor, indent: string): string[] =>
       [
         `next := r.${cursor.fieldName}`,
         'if next == "" {',

@@ -330,6 +330,7 @@ describe('the resource tree in TypeScript (F6)', () => {
       configKeyPath: 'resources.fetch',
       owner: 'F21 (phase 2)',
       description: 'resource fetch: fetch is already a member of the client class',
+      userPhrase: 'a name is already taken by another member of the client',
     });
   });
 

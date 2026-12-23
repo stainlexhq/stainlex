@@ -249,6 +249,7 @@ describe('PythonCheckEnvironmentService (M18 task 1350)', () => {
         join(sdkPath, 'pyproject.toml'),
         '--extra',
         'aiohttp',
+        '--compile-bytecode',
       ]),
     );
     expect(readFileSync(join(environmentDirectory, 'requirements-check.txt'), 'utf8')).toBe(

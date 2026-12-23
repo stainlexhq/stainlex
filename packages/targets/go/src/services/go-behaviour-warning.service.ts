@@ -15,7 +15,6 @@ import {
 import { DiagnosticSeverity, type ITargetWarning } from '@stainlex/writer-kit';
 
 import { goTarget } from '../constants/go-target.constant.js';
-import { goReadmeSectionsWithoutCode } from '../constants/go-shared-readme-text.constant.js';
 import {
   goShapeOwner,
   listParamsFields,
@@ -34,9 +33,6 @@ import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js'
 /** The catalogued Note for a name Go does not allow (stainless-diagnostics, F23). */
 const nameNotAllowedCode = 'Go/NameNotAllowed';
 
-/** The catalogued Note for a README code block left out (stainlex-only, F34). */
-const readmeBlockOmittedCode = 'Unsupported/ReadmeBlockOmitted';
-
 /** The catalogued Warning a behaviour the skeleton does not write raises (F4; M4 task 326). */
 const behaviourNotWrittenCode = 'Unsupported/BehaviourNotWritten';
 
@@ -48,7 +44,7 @@ const behaviourNotWrittenCode = 'Unsupported/BehaviourNotWritten';
  * @remarks
  * Each is a behaviour of a request the SDK sends, not part of its API: an option's transport, an
  * environment URL with a server variable, default client headers, a non-default timeout or retry
- * policy, and deprecations. An option's default and server variable and the omitted Stainless headers
+ * policy, and a resource's deprecation. An option's default and server variable and the omitted Stainless headers
  * are refused instead (`listClientBehaviourRefusals`, task 463). How a Go SDK writes each is F23's M5 work. The Go runtime's own defaults already match
  * F12's retry policy (H:internal/requestconfig/requestconfig.go@8dd4897) and Go sets no timeout
  * (F23, settled 2026-11-10), so only a configured value warns.
@@ -71,23 +67,6 @@ export class GoBehaviourWarningService {
       ...listWrittenResources(model.resources).flatMap((resource) =>
         this.listResourceWarnings(resource),
       ),
-    ];
-  }
-
-  /**
-   * Lists the README's omission: the code blocks that call an SDK method, which the pinned READMEs
-   * choose by a rule no pin states, so none is written rather than invented (UNCONFIRMED).
-   *
-   * @returns one `Unsupported/ReadmeBlockOmitted` Note naming the sections, always in the README.
-   */
-  listReadmeNotes(): ITargetWarning[] {
-    return [
-      {
-        code: readmeBlockOmittedCode,
-        severity: DiagnosticSeverity.note,
-        specPointer: null,
-        description: `README sections ${goReadmeSectionsWithoutCode.join(', ')}: the code example is left out, because no pinned README states which method it calls`,
-      },
     ];
   }
 
@@ -202,19 +181,11 @@ export class GoBehaviourWarningService {
     );
   }
 
-  /** A resource's deprecation, and its methods' deprecations. */
+  /** A resource's deprecation; a method's is written as its `Deprecated:` comment. */
   private listResourceWarnings(resource: IGoWrittenResource): ITargetWarning[] {
-    return [
-      ...(resource.deprecation === null
-        ? []
-        : [this.toWarning(`resource ${resource.resourcePath.join('.')}: deprecation`, null)]),
-      ...listWrittenMethods(resource.methods).flatMap((method) => {
-        const subject = `method ${resource.resourcePath.join('.')}.${method.name}`;
-        return [...(method.deprecation === null ? [] : [`${subject}: deprecation`])].map(
-          (description) => this.toWarning(description, method.specPointer),
-        );
-      }),
-    ];
+    return resource.deprecation === null
+      ? []
+      : [this.toWarning(`resource ${resource.resourcePath.join('.')}: deprecation`, null)];
   }
 
   /**
@@ -228,7 +199,8 @@ export class GoBehaviourWarningService {
     return {
       code: behaviourNotWrittenCode,
       specPointer,
-      description: `${description} is not written yet (${goShapeOwner})`,
+      description: `${description} is not written yet`,
+      detail: `Owner: ${goShapeOwner}.`,
     };
   }
 

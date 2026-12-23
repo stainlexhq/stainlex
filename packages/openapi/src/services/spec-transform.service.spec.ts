@@ -139,7 +139,8 @@ describe('SpecTransformService', () => {
 
     expect(notHonoured?.severity).toBe(DiagnosticSeverity.error);
     expect(notHonoured?.message).toContain('extractToRefs');
-    expect(notHonoured?.message).toContain('F5');
+    expect(notHonoured?.message).not.toContain('F5');
+    expect(notHonoured?.detail).toBe('Owner: F5, phase 1.');
     expect(notHonoured?.location.config).toEqual(
       expect.objectContaining({ line: 4, keyPath: 'openapi.transforms[0].command' }),
     );

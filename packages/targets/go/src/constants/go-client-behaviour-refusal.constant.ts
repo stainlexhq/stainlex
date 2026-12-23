@@ -1,16 +1,21 @@
 import type { IClientModel } from '@stainlex/sdk-model';
-import type { IUnwritableShape } from '@stainlex/writer-kit';
+import { type IUnwritableShape, type IUnwritableShapeRow, toRowShape } from '@stainlex/writer-kit';
 
-import { goPhase3Owner, toGoNotYetWrittenShape } from './go-written-scope.constant.js';
+import { goClientRefusalRows } from './go-client-refusal-rows.constant.js';
 
-/** One phase 3 refusal, with no spec node. */
-const toShape = (description: string, configKeyPath: string): IUnwritableShape =>
-  toGoNotYetWrittenShape(
-    `${description}, which no pinned Stainless Go SDK shows`,
-    null,
+/** One phase 3 refusal through its registry row, with no spec node. */
+const toShape = (
+  row: IUnwritableShapeRow,
+  description: string,
+  configKeyPath: string,
+  subject?: string,
+): IUnwritableShape =>
+  toRowShape(row, {
+    description: `${description}, which no pinned Stainless Go SDK shows`,
+    specPointer: null,
     configKeyPath,
-    goPhase3Owner,
-  );
+    subject,
+  });
 
 /**
  * Lists the client behaviours the Go writer refuses (M5 task 463), each as `Unsupported/NotYetWritten`
@@ -37,18 +42,31 @@ export const listClientBehaviourRefusals = (client: IClientModel): IUnwritableSh
     ...(defaultValue === null
       ? []
       : [
-          toShape(`client option ${name}: a default value`, `client_settings.opts.${name}.default`),
+          toShape(
+            goClientRefusalRows.optionDefault,
+            `client option ${name}: a default value`,
+            `client_settings.opts.${name}.default`,
+            name,
+          ),
         ]),
     ...(serverVariable === null
       ? []
       : [
           toShape(
+            goClientRefusalRows.optionServerVariable,
             `client option ${name}: a server variable`,
             `client_settings.opts.${name}.server_variable`,
+            name,
           ),
         ]),
   ]),
   ...(client.isStainlessHeadersOmitted
-    ? [toShape('omitted Stainless headers', 'client_settings.omit_stainless_headers')]
+    ? [
+        toShape(
+          goClientRefusalRows.omittedStainlessHeaders,
+          'omitted Stainless headers',
+          'client_settings.omit_stainless_headers',
+        ),
+      ]
     : []),
 ];

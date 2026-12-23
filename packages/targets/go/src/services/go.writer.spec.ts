@@ -10,6 +10,7 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import {
   TargetConfigurationException,
   type IOutputFile,
+  surfacePositionsFilePath,
   UnwritableShapeKind,
 } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -179,7 +180,7 @@ describe('GoWriter on client-core (M4 task 326)', () => {
         'client: environment regional server variable',
       ].map((behaviour) => ({
         code: 'Unsupported/BehaviourNotWritten',
-        description: `${behaviour} is not written yet (F23 (M5))`,
+        description: `${behaviour} is not written yet`,
       })),
     );
   });
@@ -210,6 +211,15 @@ describe('GoWriter on client-core (M4 task 326)', () => {
 
   it('writes the same bytes twice (P3)', async () => {
     expect(await goWriter.write(model, context)).toEqual(files);
+  });
+
+  it('writes the surface-positions sidecar from the SDK model (task 1360)', () => {
+    const sidecar = files.find(({ path }) => path === surfacePositionsFilePath);
+
+    expect(JSON.parse(sidecar?.content ?? '{}')).toEqual({
+      Card: 'response',
+      CardNewParams: 'request',
+    });
   });
 
   it('writes the generated files it owns as snapshotted', () => {

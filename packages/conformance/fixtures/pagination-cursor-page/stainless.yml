@@ -1,0 +1,20 @@
+organization: { name: acme }
+environments:
+  production: https://production.conformance.invalid
+# The cursor scheme of `pagination-cursor` alone: a next cursor field with has_more (task 1381).
+pagination:
+  - name: cursor_page
+    type: cursor
+    request:
+      after: { type: string, x-stainless-pagination-property: { purpose: next_cursor_param } }
+    response:
+      data: { type: array, x-stainless-pagination-property: { purpose: items } }
+      next_cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }
+      has_more: { type: boolean, x-stainless-pagination-property: { purpose: has_next_page } }
+resources:
+  accounts:
+    models: { account: Account }
+    methods:
+      list: { endpoint: get /accounts, paginated: cursor_page }
+targets:
+  typescript: { package_name: conformance-pagination-cursor-page }

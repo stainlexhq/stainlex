@@ -512,9 +512,10 @@ describe('PaginationService: fix round 1 (F13)', () => {
     expect(findingsOf(diagnostics, paginationFindings)).toEqual([
       ['Config/NotYetHonoured', 'error', 'resources.cards.methods.browse'],
     ]);
-    expect(diagnostics.find(({ code }) => code === 'Config/NotYetHonoured')?.message).toContain(
-      'pagination of an unwrapped response (F13)',
-    );
+    const unwrapFinding = diagnostics.find(({ code }) => code === 'Config/NotYetHonoured');
+
+    expect(unwrapFinding?.message).toContain('pagination of an unwrapped response is not honoured');
+    expect(unwrapFinding?.detail).toBe('Owner: F13.');
   });
 
   it('treats pagination: [] as no pagination, so a list method raises Pagination/NotConfigured', async () => {

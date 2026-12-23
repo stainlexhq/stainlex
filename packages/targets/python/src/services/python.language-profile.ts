@@ -20,6 +20,7 @@ import {
 
 import type { IPythonLanguageProfileParts } from '../interfaces/i-python-language-profile-parts.js';
 import { isWritablePythonName } from '../constants/python-identifier.constant.js';
+import { renderPythonContributingGuide } from '../constants/python-contributing.constant.js';
 import { pythonReadmeSectionPlan } from '../constants/python-readme-section-plan.constant.js';
 import { pythonPhase3Owner, pythonTarget } from '../constants/python-target.constant.js';
 import { takenClientMemberNames } from '../constants/conformance-option-names.constant.js';
@@ -49,15 +50,16 @@ export class PythonLanguageProfile implements ILanguageProfile {
   /**
    * The language-neutral artefacts, `LICENSE` and `.stats.yml`, and the breaking-change workflow,
    * whose service writes Python's own check (F41). The README and `api.md` are written in Python's own
-   * form (task 422). `scripts/mock-spec.json` is written too, because `pytest` runs against it in
-   * `build` (M18 task 1350); the pinned SDKs hold no such file (UNCONFIRMED: it is stainlex's own check
-   * input, as for TypeScript and Go). The organisation files and the migration guide are not: the pinned
-   * cache of A, I and O (`@40155da`, `@12b6674`, `@b90fe1f`) holds no `CONTRIBUTING.md`, `SECURITY.md`,
-   * `CODEOWNERS` or `MIGRATION.md` to write them from, so phase 3 owns them (task 433). Each one skipped
-   * raises a Warning (ON-25).
+   * form (task 422). The organisation files (`CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`) are written
+   * by the config-driven service, with Python's own guide (task 1349). `scripts/mock-spec.json` is written
+   * too, because `pytest` runs against it in `build` (M18 task 1350); the pinned SDKs hold no such file
+   * (UNCONFIRMED: it is stainlex's own check input, as for TypeScript and Go). The migration guide is not:
+   * the pinned cache of A, I and O (`@40155da`, `@12b6674`, `@b90fe1f`) holds no `MIGRATION.md` to write it
+   * from, so phase 3 owns it (task 433). Each one skipped raises a Warning (ON-25).
    */
   readonly artefactSupport: IArtefactSupport = {
     writtenArtefacts: [
+      ArtefactKind.organisationFiles,
       ArtefactKind.readme,
       ArtefactKind.apiMd,
       ArtefactKind.license,
@@ -96,8 +98,8 @@ export class PythonLanguageProfile implements ILanguageProfile {
    * The README's sections, in the order of O's headings (`O README.md@b90fe1f`; topic 14 of
    * `python-output-observed-v1-2.md`). The conditional ones sit where I, L and H place
    * them: pagination, nested params and file uploads after the types (`I README.md:139@12b6674`,
-   * `L README.md:126,189@a345491`, `H README.md:118,189@9be4f05`). Streaming is left out, because the profile lists no streaming method,
-   * and Contributing, because it links a `CONTRIBUTING.md` Python does not write yet.
+   * `L README.md:126,189@a345491`, `H README.md:118,189@9be4f05`). Streaming is left out, because the profile lists no streaming method.
+   * Contributing ends the README, linking the `CONTRIBUTING.md` the target writes (task 1349).
    */
   readonly readmeSectionPlan: readonly ReadmeSectionKind[] = pythonReadmeSectionPlan;
 
@@ -113,6 +115,15 @@ export class PythonLanguageProfile implements ILanguageProfile {
     private readonly pythonLayoutService: PythonLayoutService,
     private readonly parts: IPythonLanguageProfileParts,
   ) {}
+
+  /** {@inheritDoc ILanguageProfile.renderContributingGuide} */
+  renderContributingGuide(model: ISdkModel): string {
+    return renderPythonContributingGuide(
+      model.client.className,
+      this.pythonLayoutService.requirePackageName(model),
+      model.pythonTarget?.useUv === true,
+    );
+  }
 
   /** A resource property or method: its snake_case name, a keyword escaped. */
   toMemberName(name: string): string {

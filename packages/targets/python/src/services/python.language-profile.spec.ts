@@ -93,9 +93,111 @@ describe('PythonLanguageProfile', () => {
     expect(profile.hasApiMdTitle).toBe(false);
   });
 
-  it('leaves the organisation files and MIGRATION.md to phase 3 (task 433), and writes the mock spec (task 1350)', () => {
+  it('ends the README with Contributing, after Requirements (I README.md:442-448@12b6674)', () => {
+    expect(profile.readmeSectionPlan.slice(-2)).toEqual([
+      ReadmeSectionKind.requirements,
+      ReadmeSectionKind.contributing,
+    ]);
+  });
+
+  it('writes the Rye CONTRIBUTING.md from the scripts the writer writes', () => {
+    const rye = {
+      ...model,
+      pythonTarget: { target: 'python' as const, packageName: 'acme', useUv: false },
+    };
+
+    expect(profile.renderContributingGuide?.(rye)).toBe(
+      [
+        `# Contributing to the ${model.client.className} Python library`,
+        '',
+        '## Setting up the environment',
+        '',
+        'This repository uses Rye to manage its dependencies. Clone it, then run the bootstrap script from its root:',
+        '',
+        '```sh',
+        './scripts/bootstrap',
+        '```',
+        '',
+        'If you would rather install Rye yourself, sync the dependencies with:',
+        '',
+        '```sh',
+        'rye sync --all-features',
+        '```',
+        '',
+        'Run scripts with `rye run python script.py`, or activate the virtual environment and leave the prefix off:',
+        '',
+        '```sh',
+        'source .venv/bin/activate',
+        'python script.py',
+        '```',
+        '',
+        'Without Rye, use the Python version in `.python-version`, create a virtual environment and install the development dependencies the bootstrap script locks:',
+        '',
+        '```sh',
+        'pip install -r requirements-dev.lock',
+        '```',
+        '',
+        '## Modifying/Adding code',
+        '',
+        'Most of this repository is generated from the API description, and a regeneration overwrites it. Put hand-written code in `src/acme/lib/` rather than editing generated files, so that it survives every regeneration.',
+        '',
+        '## Using the repository from source',
+        '',
+        'To use a clone of the repository, build it into the `dist/` directory, which gets a `.tar.gz` of the sources and a `.whl`, then install the wheel:',
+        '',
+        '```sh',
+        'rye build  # or: python -m build',
+        'pip install ./path-to-wheel-file.whl',
+        '```',
+        '',
+        '## Running tests',
+        '',
+        'Most tests run against a mock server built from the API description. `./scripts/test` starts one unless `TEST_API_BASE_URL` is set; `./scripts/mock` starts it on its own:',
+        '',
+        '```sh',
+        './scripts/mock',
+        '```',
+        '',
+        '```sh',
+        './scripts/test',
+        '```',
+        '',
+        '## Linting and formatting',
+        '',
+        'This repository uses [ruff](https://github.com/astral-sh/ruff) to lint and format its code. To lint:',
+        '',
+        '```sh',
+        './scripts/lint',
+        '```',
+        '',
+        'To format the code and fix every issue ruff can fix:',
+        '',
+        '```sh',
+        './scripts/format',
+        '```',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  it('names uv in the uv CONTRIBUTING.md, and no Rye', () => {
+    const uv = {
+      ...model,
+      pythonTarget: { target: 'python' as const, packageName: 'acme', useUv: true },
+    };
+
+    const guide = profile.renderContributingGuide?.(uv);
+
+    expect(guide).toContain('uses uv to manage its dependencies');
+    expect(guide).toContain('uv sync --all-extras');
+    expect(guide).toContain('uv run python script.py');
+    expect(guide).toContain('uv build  # or: python -m build');
+    expect(guide).not.toMatch(/rye/iu);
+  });
+
+  it('writes the organisation files (task 1349) and the mock spec (task 1350), and leaves MIGRATION.md to phase 3 (task 433)', () => {
     const { writtenArtefacts, owner } = profile.artefactSupport;
-    expect(writtenArtefacts).not.toContain(ArtefactKind.organisationFiles);
+    expect(writtenArtefacts).toContain(ArtefactKind.organisationFiles);
     expect(writtenArtefacts).not.toContain(ArtefactKind.migrationGuide);
     expect(writtenArtefacts).toContain(ArtefactKind.mockSpec);
     expect(owner).toBe('phase 3, re-check on new evidence');

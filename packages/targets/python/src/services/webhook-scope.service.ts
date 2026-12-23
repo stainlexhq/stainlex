@@ -9,11 +9,14 @@ import {
   type IUnwritableShape,
   type IWrittenResource,
   UnwritableSdkModelException,
-  UnwritableShapeKind,
 } from '@stainlex/writer-kit';
 
-import { pythonPhase3Owner, pythonTarget } from '../constants/python-target.constant.js';
-import { webhookResourceScopeRules } from '../constants/unwritable-shape-rules.constant.js';
+import { pythonWebhookRefusalRows as webhookRows } from '../constants/python-client-refusal-rows.constant.js';
+import { pythonTarget } from '../constants/python-target.constant.js';
+import {
+  toNotYetWrittenShape,
+  webhookResourceScopeRules,
+} from '../constants/unwritable-shape-rules.constant.js';
 import { listWrittenWebhookMethods } from '../constants/webhook-method.constant.js';
 import type { IShapeSubject } from '../interfaces/i-shape-subject.js';
 import type { IWebhookScopeParts } from '../interfaces/i-webhook-scope-parts.js';
@@ -75,30 +78,33 @@ export class WebhookScopeService {
     if (method === undefined) {
       return [];
     }
-    const subject = this.toSubject(`resource ${resource.name}`, `resources.${resource.name}`);
+    const subject = this.toSubject(
+      `resource ${resource.name}`,
+      `resources.${resource.name}`,
+      resource.name,
+    );
     const location = webhookResources.find((candidate) => candidate.resource === resource);
     const reasons: readonly IRefusalCheck[] = [
-      { isRefused: location === undefined, reason: 'webhook-unwrap methods beside HTTP methods' },
-      { isRefused: methods.length > 1, reason: 'more than one webhook-unwrap method' },
+      { isRefused: location === undefined, row: webhookRows.webhookBesideHttpMethods },
+      { isRefused: methods.length > 1, row: webhookRows.webhookMethodCount },
       {
         isRefused: location !== undefined && location !== webhookResources[0],
-        reason: 'a second webhooks resource, which would write the same event union module',
+        row: webhookRows.secondWebhooksResource,
       },
       {
         isRefused: resource.subresources.some(
           ({ excludedTargets }) => !excludedTargets.includes(pythonTarget),
         ),
-        reason: 'sub-resources in a webhooks resource',
+        row: webhookRows.webhookSubresources,
       },
-      { isRefused: method.key === null, reason: 'a webhook-unwrap method with no key' },
+      { isRefused: method.key === null, row: webhookRows.webhookWithoutKey },
       {
         isRefused: method.key?.encoding === WebhookKeyEncoding.utf8,
-        reason: 'a utf-8 webhook key',
+        row: webhookRows.utf8WebhookKey,
       },
       {
         isRefused: model.pythonTarget?.standardwebhooksExtraName === undefined,
-        reason:
-          'targets.python.options.standardwebhooks_extra_name is not set, and its default is UNCONFIRMED',
+        row: webhookRows.standardwebhooksExtraName,
       },
     ];
     const shapes = [
@@ -106,10 +112,10 @@ export class WebhookScopeService {
         ? []
         : webhookResourceScopeRules
             .filter((rule) => rule.isRefused(resource))
-            .map(({ reason }) => this.toShape(subject, reason))),
+            .map(({ row }) => toNotYetWrittenShape(subject, { row }))),
       ...reasons
         .filter(({ isRefused }) => isRefused)
-        .map(({ reason }) => this.toShape(subject, reason)),
+        .map((refusal) => toNotYetWrittenShape(subject, refusal)),
     ];
     if (shapes.length > 0 || location === undefined) {
       return shapes;
@@ -129,7 +135,12 @@ export class WebhookScopeService {
       return [];
     } catch (error) {
       if (error instanceof UnwritableSdkModelException) {
-        return [this.toShape(subject, error.reason)];
+        return [
+          toNotYetWrittenShape(subject, {
+            row: webhookRows.webhookEventTypes,
+            reason: error.reason,
+          }),
+        ];
       }
       throw error;
     }
@@ -141,29 +152,19 @@ export class WebhookScopeService {
       return [];
     }
     return [
-      this.toShape(
+      toNotYetWrittenShape(
         this.toSubject(
           `websocket method ${name}.${webSocketMethod.name}`,
           webSocketMethod.configKeyPath,
+          `${name}.${webSocketMethod.name}`,
         ),
-        'not written yet, no observed Python SDK is a generic instance',
+        { row: webhookRows.webSocketMethod },
       ),
     ];
   }
 
-  /** A subject only the config makes, located at one key. */
-  private toSubject(description: string, configKeyPath: string): IShapeSubject {
-    return { description, specPointer: null, configKeyPath };
-  }
-
-  /** Describes one refused shape, owned by phase 3. */
-  private toShape(subject: IShapeSubject, reason: string): IUnwritableShape {
-    return {
-      kind: UnwritableShapeKind.notYetWritten,
-      specPointer: subject.specPointer,
-      configKeyPath: subject.configKeyPath,
-      owner: pythonPhase3Owner,
-      description: `${subject.description}: ${reason}`,
-    };
+  /** A subject only the config makes, located at one key, the member `name` names. */
+  private toSubject(description: string, configKeyPath: string, name: string): IShapeSubject {
+    return { description, specPointer: null, configKeyPath, name };
   }
 }

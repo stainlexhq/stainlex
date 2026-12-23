@@ -1,6 +1,4 @@
 import { CompatibilityVerdict } from '../enums/compatibility-verdict.enum.js';
-import { SurfaceSymbolKind } from '../enums/surface-symbol-kind.enum.js';
-import type { ISurfaceSymbol } from '../interfaces/i-surface-symbol.js';
 
 /** The verdicts from the mildest to the worst; a change with several facts takes the worst. */
 const verdictsByRank = [
@@ -32,16 +30,4 @@ export function takeBest(verdicts: readonly CompatibilityVerdict[]): Compatibili
     ...verdicts.map((verdict) => verdictsByRank.indexOf(verdict)),
   );
   return verdictsByRank[bestRank] ?? CompatibilityVerdict.breaking;
-}
-
-/**
- * Judges a symbol the head added. A required property breaks callers when it sits on a request type,
- * and the model cannot tell a request type from a response type, so it is `breaking` (ON-29).
- *
- * @param added - the added symbol.
- * @returns `breaking` for a required property, else `additive`.
- */
-export function judgeAddedSymbol(added: ISurfaceSymbol | null): CompatibilityVerdict {
-  const isRequiredProperty = added?.kind === SurfaceSymbolKind.property && !added.isOptional;
-  return isRequiredProperty ? CompatibilityVerdict.breaking : CompatibilityVerdict.additive;
 }

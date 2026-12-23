@@ -43,6 +43,7 @@ export class PreviewService {
       head: null,
       isBreaking: true,
       sdkRepository: null,
+      isSkippingUnsupported: request.isSkippingUnsupported,
     };
     const diff = await this.parts.diff(diffRequest);
     const delta = this.parts.diagnosticsDeltaService.compare(

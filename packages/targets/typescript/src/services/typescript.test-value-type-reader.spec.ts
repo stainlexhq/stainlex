@@ -50,6 +50,7 @@ const model = (name: string, paramsModelName: string | null): IModelDefinition =
   namingOverrides: [],
   name,
   nameBeforeClassRename: null,
+  configKeyPath: null,
   isReachedByMethod: true,
   isReachedByForcedModel: false,
   specPointer: null,

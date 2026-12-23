@@ -27,6 +27,12 @@ export interface IModelDefinition {
    */
   specPointer: string | null;
   /**
+   * The config key path it is declared at, for example `resources.accounts.models.account`, which a
+   * fix patch edits (task 1313); `null` for a model the config does not declare: one an
+   * `x-stainless-model` extension or a shared inline schema makes, or a target's own.
+   */
+  configKeyPath: string | null;
+  /**
    * The snake_case names of the resource that declares it, from the top of `resources` down, for
    * example `['accounts', 'cards']` for `resources.accounts.subresources.cards.models`, or
    * `['$shared']`, so a target writer can place the model in that resource's file without reading

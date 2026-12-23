@@ -51,7 +51,7 @@ $ stainlex init --org acme
 Wrote stainlex.yml
 Wrote .stainless/workspace.json
 warning Config/NormalizerV2Unverified stainlex.yml:5:1 edition
-  The V2 normalizer, which edition 2026-05-06 switches on, implements every documented difference from V1, but undocumented differences may remain (F7).
+  The V2 normalizer, which edition 2026-05-06 switches on, implements every documented difference from V1, but undocumented differences may remain.
   fix: Review the generated diff before releasing, or set settings.normalizer: v1 to opt out.
 …
 4 diagnostic(s); the run succeeded.

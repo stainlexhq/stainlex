@@ -233,6 +233,7 @@ describe('allOf compositions and intersections, written (F7, F21)', () => {
         owner: 'F21 (phase 2)',
         description:
           'model ConflictedAccount: property name is declared with different types by Base (string), its own properties (number)',
+        userPhrase: 'allOf parts that declare one property with different types are not supported',
       },
     ]);
   });
@@ -264,6 +265,7 @@ describe('allOf compositions and intersections, written (F7, F21)', () => {
       configKeyPath: null,
       owner: 'F35 (phase 2)',
       description: `${subject}: ${reason}, so no test value satisfies every part`,
+      userPhrase: 'an allOf asks for values no one test value satisfies',
     });
     const model = (name: string, reason: string): IUnwritableShape =>
       refused(`model ${name}`, `/components/schemas/${name}`, reason);

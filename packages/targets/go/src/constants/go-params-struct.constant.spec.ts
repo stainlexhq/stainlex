@@ -35,6 +35,7 @@ function toField(wireName: string, location: IParameterModel['location']): IGoPa
     type: stringType,
     isRequired: true,
     description: null,
+    deprecation: null,
     location,
   };
 }

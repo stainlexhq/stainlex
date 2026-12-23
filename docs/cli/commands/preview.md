@@ -26,6 +26,10 @@ stainlex preview [flags]
 
   preview again after every change to the config and spec files (not $ref files or custom code)
 
+- `--skip-unsupported`
+
+  leave out each method or model a target cannot write yet, with an Unsupported/Skipped warning each, instead of not building the target
+
 **Global flags**
 
 Every command also takes the [global flags](../global-flags.md): `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.
@@ -38,6 +42,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - `--watch` takes `--format jsonl` or `pretty`. It refuses `--format json`.
 - A missing spec, an unknown base or a build that produces no SDK exits 2.
 - Unlike `diff`, which raises them only on request, `preview` always raises the breaking-change diagnostics.
+- `--skip-unsupported` builds both sides as `build --skip-unsupported` does: each method or model a target cannot write yet is left out, with one `Unsupported/Skipped` warning each.
 
 ## Examples
 

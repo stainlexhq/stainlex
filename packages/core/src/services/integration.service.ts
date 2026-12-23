@@ -374,7 +374,7 @@ export class IntegrationService {
       return this.integrateConfigBranch(clone, clone.configBranch, committedGenerated, run);
     }
     const treeCheck = this.parts.integratedTreeCheckService.bindModel(
-      run.inputs.model,
+      this.parts.targetBuildService.resolveTargetModel(clone.target, run.inputs),
       run.inputs.isOffline,
     );
     const isHeld = await run.integrationChainService.integrate(
@@ -429,7 +429,10 @@ export class IntegrationService {
         parentBranch: clone.integratedBranch,
       },
       committedCodegen,
-      this.parts.integratedTreeCheckService.bindModel(run.inputs.model, run.inputs.isOffline),
+      this.parts.integratedTreeCheckService.bindModel(
+        this.parts.targetBuildService.resolveTargetModel(clone.target, run.inputs),
+      run.inputs.isOffline,
+      ),
       run.collector,
     );
   }

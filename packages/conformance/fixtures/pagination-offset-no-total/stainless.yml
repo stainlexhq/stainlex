@@ -1,0 +1,19 @@
+organization: { name: acme }
+environments:
+  production: https://production.conformance.invalid
+# An offset scheme with no total (GP's OffsetPageCDN, GG v2, SL v1): only an empty page ends the
+# list (task 1381).
+pagination:
+  - name: offset_page
+    type: offset
+    request:
+      offset: { type: integer, x-stainless-pagination-property: { purpose: offset_count_param } }
+    response:
+      data: { type: array, x-stainless-pagination-property: { purpose: items } }
+resources:
+  payouts:
+    models: { payout: Payout }
+    methods:
+      list: { endpoint: get /payouts, paginated: offset_page }
+targets:
+  typescript: { package_name: conformance-pagination-offset-no-total }

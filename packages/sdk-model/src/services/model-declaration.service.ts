@@ -196,6 +196,7 @@ export class ModelDeclarationService {
       ...target,
       name: this.parts.modelNamingService.resolveTypeName(source.configName, context.casing),
       nameBeforeClassRename: null,
+      configKeyPath: source.location.config?.keyPath ?? null,
       configName: source.configName,
       resourcePath: source.resourcePath,
       isStandaloneApi: this.isStandaloneResource(source.resourcePath, context),

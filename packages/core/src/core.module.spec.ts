@@ -13,6 +13,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createBootstrapModule } from '@stainlex/bootstrap';
+import { ModelNamingService } from '@stainlex/sdk-model';
 import { SpecPointerService } from '@stainlex/openapi';
 import { FailOnThreshold } from '@stainlex/diagnostics';
 import { createMigrateModule } from '@stainlex/migrate';
@@ -688,6 +689,7 @@ describe('the package modules', () => {
       new SpecPointerService(),
       createConfigModule(createSourcePositionsModule().yamlSourceService).editionService,
       new YamlEditService(),
+      new ModelNamingService(),
     );
 
     expect(Object.keys(bootstrapModule).sort()).toEqual([

@@ -14,8 +14,11 @@ import {
 } from '@stainlex/sdk-model';
 import { type IWrittenResource, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import { renameClashingPathAndBodyNames } from '../constants/clashing-parameter-names.constant.js';
 import { isJoinedHeaderList } from '../constants/header-parameters.constant.js';
 import { toPythonName } from '../constants/python-identifier.constant.js';
+import { pythonClientRefusalRows } from '../constants/python-client-refusal-rows.constant.js';
+import { pythonTypeRefusalRows } from '../constants/python-type-refusal-rows.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import {
   isWebhookResource,
@@ -57,6 +60,7 @@ export class PythonLayoutService {
         pythonTarget,
         'the package',
         'targets.python.package_name is not set',
+        pythonClientRefusalRows.packageNameNotSet,
       );
     }
     return packageName;
@@ -227,7 +231,9 @@ export class PythonLayoutService {
    * `resources/stops_for_location.py:48@b90fe1f`, task 476); a body field takes its Python name too,
    * sent under its wire name through the params type's `PropertyInfo(alias=...)` as O's query is
    * (task 520-P-init: no pinned SDK shows a renamed body field, so this composition is UNCONFIRMED).
-   * A header or cookie keeps its name. This is the one place a parameter's Python name is
+   * A path parameter and a body field of one Python name are both renamed, `path_<name>` and
+   * `body_<name>` (`renameClashingPathAndBodyNames`, task 1323). A header or cookie keeps its name.
+   * This is the one place a parameter's Python name is
    * given: the method, its refusals, the generated tests and the conformance driver all read it.
    * A header the client sends on every request (`IParameterModel.isClientManaged`) is left out, as
    * A leaves out `anthropic-version`, which its client sends (`A resources/models.py:44-55`,
@@ -238,7 +244,7 @@ export class PythonLayoutService {
    * @returns the parameters not excluded from Python, in order, each named as written.
    */
   listWrittenParameters(method: IMethodModel): IParameterModel[] {
-    return method.parameters
+    const cased = method.parameters
       .filter(({ excludedTargets }) => !excludedTargets.includes(pythonTarget))
       .filter((parameter) => !parameter.isClientManaged || isParameterFilledBySdk(parameter))
       .map((parameter) => {
@@ -248,6 +254,7 @@ export class PythonLayoutService {
           parameter.location === ParameterLocation.body;
         return isCasedLocation ? { ...parameter, name: toPythonName(parameter.name) } : parameter;
       });
+    return renameClashingPathAndBodyNames(cased);
   }
 
   /**
@@ -353,6 +360,7 @@ export class PythonLayoutService {
         pythonTarget,
         `model ${definition.name}`,
         'the params twin of a $shared model',
+        pythonTypeRefusalRows.sharedParamsTwin,
       );
     }
     const modulePath = this.toModelModulePath(definition, casing);

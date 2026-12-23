@@ -12,6 +12,7 @@ import {
   toSecurityLines,
   toPagedResult,
 } from '../constants/go-method-result.constant.js';
+import { toGoDeprecationParagraph } from '../constants/go-deprecation.constant.js';
 import { isStreamOnly } from '../constants/go-streaming.constant.js';
 import { goOptionsMemberName, goTarget } from '../constants/go-target.constant.js';
 import {
@@ -228,7 +229,9 @@ export class GoServiceRenderer {
     const { declarations } = this.toMethodArguments(resource, method, context);
     const parameters = [...declarations, 'opts ...option.RequestOption'];
     const methodName = `${this.parts.goNamingService.toMethodName(method.name, namingContext)}${result.methodNameSuffix}`;
+    const deprecation = toGoDeprecationParagraph(method.deprecation);
     return [
+      ...(deprecation === null ? [] : this.parts.goSourceService.wrapComment(deprecation, '')),
       `func (r *${serviceName}) ${methodName}(${parameters.join(', ')}) ${result.signature} {`,
       ...result.declarationLines,
       ...this.renderHeaderLoops(method, paramsArgument, context),

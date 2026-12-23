@@ -1,0 +1,26 @@
+{
+  "tests": {
+    "repository": "Modern-Treasury/modern-treasury-go",
+    "commit": "d2cad611971b29e557488b8423bf8a52535bdde0",
+    "cacheDirectory": "modern-treasury-go-d2cad611-source",
+    "include": [
+      "^packages/pagination/pagination[.]go$",
+      "^go[.]mod$",
+      "^[.]stats[.]yml$"
+    ],
+    "files": [
+      {
+        "path": ".stats.yml",
+        "sha256": "a152119b017c17631bc88edf1435cbcc4f4729ab135e28e5f01ae5f9f7e7f6e7"
+      },
+      {
+        "path": "go.mod",
+        "sha256": "b3d5a231ae7e27c1cbaa08f35e917c45ec3bde85a1ff055014b56baf50baa686"
+      },
+      {
+        "path": "packages/pagination/pagination.go",
+        "sha256": "30de18628e1f58a06c00590054ba8966d008497a7c949db9c0a24226f2795c73"
+      }
+    ]
+  }
+}

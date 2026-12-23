@@ -182,6 +182,10 @@ keep their surface (P2), new SDKs follow current Stainless Go.
   `res *map[...]`. UNCONFIRMED until task 1310.
 - **Design.** A primitive-valued map result `res *map[string]int64`, decoded by `apijson`.
 - **Tests.** A golden; a mock round-trip. **Size S.**
+- **Note, 2026-12-23 (task 1332; maintainer ruling on task 1310, U-8).** The pinned evidence overrides the
+  design line above: Stainless declares a named type, `type StoreInventoryResponse map[string]int64`, and the
+  method returns `res *StoreInventoryResponse` (WG `store.go:45, 52@21c4647e`, EG `store/store.go:45, 52`). Both
+  surfaces write that form; it is seen on v1 only and UNCONFIRMED on v2.
 
 ### 8.7 G7 — a `$shared` model using a resource model (`Pet` → `Category`, `Tag`)
 
@@ -201,6 +205,10 @@ keep their surface (P2), new SDKs follow current Stainless Go.
 - **Design.** `OffsetPage[T]` and `OffsetPageAutoPager[T]` by analogy with AG's `Page` (`requestconfig`,
   `SetPageConfig`, `GetNextPage`), F13's offset rules, on both surfaces; the type name comes from the config scheme.
 - **Tests.** The F13 offset conformance scenarios; a golden; go parity. **Size L.**
+- **Note, 2026-12-23 (task 1336).** Task 1310 found a v2 pin: gcore-go's `OffsetPage`
+  (GG `packages/pagination/pagination.go:124-230@b5bb6af9`), so v2 follows it rather than an analogy with AG's `Page`;
+  v1 ports it into L's page shape and stays UNCONFIRMED. By the maintainer's ruling (a), `f13-offset` moved to its own
+  `pagination-offset` fixture, since `pagination` also holds schemes Go refuses; it passes on both Go surfaces.
 
 ### 8.9 G9 — `targets.go.enable_v2` silently ignored
 

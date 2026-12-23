@@ -17,10 +17,12 @@ import type { IPythonResourceLocation } from '../interfaces/i-python-resource-lo
 import { oneBusAwaySurface } from '../test-support/python-surface-fixtures.spec-support.js';
 import { buildSurfaceModel, readPinnedFile } from '../test-support/python-surface.spec-support.js';
 import {
+  createTestPythonModule,
   createTestResourceFileService,
   createTestTypesServices,
   formatPythonSource,
   formatTypeModule,
+  withPythonPackage,
 } from './python-fixture.spec-support.js';
 
 const resourceFileService = createTestResourceFileService();
@@ -312,5 +314,44 @@ describe('date-format parameters, as O writes them (M5a task 477)', () => {
     expect(reason).toBe(
       'the datetime module beside the name datetime imported from datetime, which no pinned SDK shows',
     );
+  });
+
+  it('refuses that method as Unsupported/NotYetWritten through the shape finder, not as an internal error (task 1312 fix round C-1)', () => {
+    const method = requireMethod(oneBusAway, 'schedule_for_stop');
+    const date = requireParameter(method, 'date');
+    if (date.type.kind !== TypeReferenceKind.primitive) {
+      throw new Error('date is a string');
+    }
+    const time: IParameterModel = {
+      ...date,
+      name: 'time',
+      wireName: 'time',
+      type: { ...date.type, format: 'date-time' },
+    };
+    const changed = { ...method, parameters: [...method.parameters, time] };
+    const model = withPythonPackage(
+      {
+        ...oneBusAway,
+        resources: oneBusAway.resources.map((resource) =>
+          resource.name === 'schedule_for_stop'
+            ? { ...resource, methods: resource.methods.map((it) => (it === method ? changed : it)) }
+            : resource,
+        ),
+      },
+      'onebusaway',
+    );
+
+    const { shapes } = createTestPythonModule().pythonWriter.inspect(model);
+
+    expect(
+      shapes
+        .filter(({ subject }) => subject === `schedule_for_stop.${method.name}`)
+        .map(({ description, userPhrase }) => ({ description, userPhrase })),
+    ).toEqual([
+      {
+        description: `method schedule_for_stop.${method.name}: the datetime module beside the name datetime imported from datetime, which no pinned SDK shows`,
+        userPhrase: 'a module import that a name of the same module would shadow is not supported',
+      },
+    ]);
   });
 });

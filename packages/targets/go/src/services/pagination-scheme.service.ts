@@ -7,6 +7,7 @@ import {
   ParameterLocation,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
+import type { IShapeRefusal } from '@stainlex/writer-kit';
 
 import {
   goAutoPagingSuffix,
@@ -15,6 +16,8 @@ import {
   goPaginationPackageName,
   goPaginationPackageScope,
 } from '../constants/go-pagination.constant.js';
+import { goMethodRefusalRows } from '../constants/go-method-refusal-rows.constant.js';
+import { listOffsetPageProblems } from '../constants/go-offset-page.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoDeclaredName } from '../interfaces/i-go-declared-name.js';
@@ -39,8 +42,10 @@ const cursorFieldPurposes: readonly string[] = ['next_cursor_field', 'previous_c
  * Written: a v2 `cursor` scheme whose next-page parameter is a query string, whose response holds
  * the items, `has_next_page` and one or two string cursors at the top level, and which stops on an
  * empty page. That is all three of A's page types (`Page`, with its previous cursor, `TokenPage` and
- * `PageCursor`: A:packages/pagination/pagination.go:21-350@80df704), and no pin shows another form
- * on v2. Refused, each by name: every other page kind (L's `cursor_id` and `fake_page` are v1,
+ * `PageCursor`: A:packages/pagination/pagination.go:21-350@80df704). An `offset` scheme with the
+ * items, a total and an integer offset parameter is GG's `OffsetPage`
+ * (GG:packages/pagination/pagination.go:124-186@b5bb6af9, task 1336). No pin shows another form on
+ * v2. Refused, each by name: every other page kind (L's `cursor_id` and `fake_page` are v1,
  * L:pagination.go:14-225@008aeaf), a body parameter, `continue_on_empty_items`, and any nested,
  * per-item, header or top-level-array field. v1 pages are `V1PaginationSchemeService`'s
  * (task 464-P). The type's name is
@@ -68,34 +73,70 @@ export class PaginationSchemeService {
   resolveScheme(scheme: IPaginationSchemeModel, context: IGoTypeContext): IGoPageSchemeResolution {
     const problems = this.listSchemeProblems(scheme);
     const items = this.findResponse(scheme, 'items');
-    const hasNext = this.findResponse(scheme, 'has_next_page');
-    const next = this.findResponse(scheme, 'next_cursor_field');
-    const nextParam = this.findRequest(scheme, 'next_cursor_param');
-    if (
-      problems.length > 0 ||
-      items === undefined ||
-      hasNext === undefined ||
-      next === undefined ||
-      nextParam === undefined
-    ) {
+    if (problems.length > 0 || items === undefined) {
       return { page: null, problems };
     }
-    const previous = this.findResponse(scheme, 'previous_cursor_field');
-    const previousParam = this.findRequest(scheme, 'previous_cursor_param');
     const toName = (wireName: string): string =>
       this.goNamingService.toExportedName(wireName, context.namingContext);
-    const page: IGoPageScheme = {
+    const base = {
       typeName: toName(scheme.name),
       fields: scheme.responseProperties.map((property) => this.toField(property, toName)),
       itemsFieldName: toName(items.wireName),
+    };
+    const page =
+      scheme.kind === PaginationKind.offset
+        ? this.toOffsetPage(scheme, base, toName)
+        : this.toCursorPage(scheme, base, toName);
+    return { page, problems };
+  }
+
+  /** A cursor page (A's three), or `null` when a field its next request needs is missing. */
+  private toCursorPage(
+    scheme: IPaginationSchemeModel,
+    base: Pick<IGoPageScheme, 'typeName' | 'fields' | 'itemsFieldName'>,
+    toName: (wireName: string) => string,
+  ): IGoPageScheme | null {
+    const hasNext = this.findResponse(scheme, 'has_next_page');
+    const next = this.findResponse(scheme, 'next_cursor_field');
+    const nextParam = this.findRequest(scheme, 'next_cursor_param');
+    if (hasNext === undefined || next === undefined || nextParam === undefined) {
+      return null;
+    }
+    const previous = this.findResponse(scheme, 'previous_cursor_field');
+    const previousParam = this.findRequest(scheme, 'previous_cursor_param');
+    return {
+      ...base,
       hasNextFieldName: toName(hasNext.wireName),
       next: { fieldName: toName(next.wireName), paramName: nextParam.wireName },
       previous:
         previous === undefined || previousParam === undefined
           ? null
           : { fieldName: toName(previous.wireName), paramName: previousParam.wireName },
+      offset: null,
     };
-    return { page, problems };
+  }
+
+  /**
+   * An offset page (GG:packages/pagination/pagination.go:124-186@b5bb6af9, task 1336), which
+   * `listOffsetPageProblems` admitted, or `null` when its parameter or total is missing.
+   */
+  private toOffsetPage(
+    scheme: IPaginationSchemeModel,
+    base: Pick<IGoPageScheme, 'typeName' | 'fields' | 'itemsFieldName'>,
+    toName: (wireName: string) => string,
+  ): IGoPageScheme | null {
+    const param = this.findRequest(scheme, 'offset_count_param');
+    const total = this.findResponse(scheme, 'offset_total_count_field');
+    if (param === undefined || total === undefined) {
+      return null;
+    }
+    return {
+      ...base,
+      hasNextFieldName: null,
+      next: null,
+      previous: null,
+      offset: { paramName: param.wireName, totalFieldName: toName(total.wireName) },
+    };
   }
 
   /**
@@ -116,10 +157,11 @@ export class PaginationSchemeService {
    *
    * @param method - a written method.
    * @param context - the SDK model and its naming.
-   * @returns the reasons; empty for a method that is not paginated, that is written, or that is on
-   *   v1 (`V1PaginationSchemeService.listShapes` decides those).
+   * @returns the refusals, each through its registry row; empty for a method that is not
+   *   paginated, that is written, or that is on v1 (`V1PaginationSchemeService.listShapes` decides
+   *   those).
    */
-  listUnwrittenMethodParts(method: IMethodModel, context: IGoTypeContext): string[] {
+  listUnwrittenMethodParts(method: IMethodModel, context: IGoTypeContext): IShapeRefusal[] {
     const { pagination } = method;
     if (pagination === null || context.namingContext.surface === GoSurface.v1) {
       return [];
@@ -134,12 +176,18 @@ export class PaginationSchemeService {
       this.isObjectModel(itemType.name, context);
     return [
       ...(scheme === undefined
-        ? [`pagination scheme ${pagination.schemeName}, which is not configured`]
-        : this.resolveScheme(scheme, context).problems.map(
-            (problem) => `pagination scheme ${scheme.name}: ${problem}`,
-          )),
-      ...(isWrittenItem ? [] : ['pagination of an item that is not a declared object model']),
-      ...(method.httpMethod === HttpMethod.get ? [] : ['pagination on a verb other than GET']),
+        ? [
+            {
+              row: goMethodRefusalRows.paginationScheme,
+              reason: `pagination scheme ${pagination.schemeName}, which is not configured`,
+            },
+          ]
+        : this.resolveScheme(scheme, context).problems.map((problem) => ({
+            row: goMethodRefusalRows.paginationScheme,
+            reason: `pagination scheme ${scheme.name}: ${problem}`,
+          }))),
+      ...(isWrittenItem ? [] : [{ row: goMethodRefusalRows.pageItem }]),
+      ...(method.httpMethod === HttpMethod.get ? [] : [{ row: goMethodRefusalRows.pageVerb }]),
     ];
   }
 
@@ -213,10 +261,12 @@ export class PaginationSchemeService {
     ];
   }
 
-  /** What is wrong with a scheme's kind, location and fields. */
+  /**
+   * What is wrong with a scheme's kind, location and fields: a cursor page's by A's forms, an offset
+   * page's by GG's (`listOffsetPageProblems`), and any other kind as not written.
+   */
   private listSchemeProblems(scheme: IPaginationSchemeModel): string[] {
-    const hasPreviousField = this.findResponse(scheme, 'previous_cursor_field') !== undefined;
-    const hasPreviousParam = this.findRequest(scheme, 'previous_cursor_param') !== undefined;
+    const isOffset = scheme.kind === PaginationKind.offset;
     const fieldProblems = [...scheme.responseProperties, ...scheme.requestProperties]
       .filter(
         ({ path, isItemField, fromHeader, isTopLevelArray }) =>
@@ -227,21 +277,30 @@ export class PaginationSchemeService {
           `field ${wireName} is nested, per item, from a header or a top-level array`,
       );
     return [
-      ...(scheme.kind === PaginationKind.cursor
+      ...(scheme.kind === PaginationKind.cursor || isOffset
         ? []
         : [`a page of kind ${scheme.kind} is not written`]),
       ...(scheme.paramLocation === ParameterLocation.query
         ? []
         : ['next-page parameters sent in the body']),
       ...(scheme.continuesOnEmptyItems ? ['continue_on_empty_items'] : []),
+      ...(isOffset ? [] : this.listCursorFieldProblems(scheme)),
+      ...fieldProblems,
+      ...(isOffset ? listOffsetPageProblems(scheme) : this.listFieldTypeProblems(scheme)),
+    ];
+  }
+
+  /** A cursor page's missing `has_next_page`, and a previous cursor without its parameter or the reverse. */
+  private listCursorFieldProblems(scheme: IPaginationSchemeModel): string[] {
+    const hasPreviousField = this.findResponse(scheme, 'previous_cursor_field') !== undefined;
+    const hasPreviousParam = this.findRequest(scheme, 'previous_cursor_param') !== undefined;
+    return [
       ...(this.findResponse(scheme, 'has_next_page') === undefined
         ? ['no has_next_page field']
         : []),
       ...(hasPreviousField === hasPreviousParam
         ? []
         : ['a previous cursor field without its parameter, or the reverse']),
-      ...fieldProblems,
-      ...this.listFieldTypeProblems(scheme),
     ];
   }
 

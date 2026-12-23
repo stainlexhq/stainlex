@@ -126,6 +126,22 @@ describe('fixLint', () => {
     expect(codes).not.toContain('Config/FatalNotSuppressible');
   });
 
+  it('lists each patch it applied, in diagnostic order, and none when nothing changed', async () => {
+    const request = prepare((text) => `${replaceOnce(text, readmeSection, '')}${ignoredSection}`);
+
+    const fixed = await core.fixLint(request);
+    const refixed = await core.fixLint(request);
+
+    expect(fixed.appliedPatches).toEqual([
+      {
+        code: 'Config/FatalNotSuppressible',
+        description: 'removed `diagnostics.ignored.OpenAPISpecFatalError`',
+      },
+      { code: 'Config/DefaultApplied', description: 'added `readme: {}`' },
+    ]);
+    expect(refixed.appliedPatches).toBeUndefined();
+  });
+
   it('is idempotent: a second run changes nothing', async () => {
     const request = prepare((text) => replaceOnce(text, readmeSection, ''));
     await core.fixLint(request);

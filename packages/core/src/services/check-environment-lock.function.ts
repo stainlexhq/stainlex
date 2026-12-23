@@ -1,23 +1,27 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { open, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
 import {
+  checkEnvironmentKeyLength,
   checkEnvironmentLockName,
   checkEnvironmentLockPollMs,
   checkEnvironmentStaleLockMs,
-  checkEnvironmentStaleTakeoverMs,
   checkEnvironmentTakeoverName,
 } from '../constants/python-check-environment.constant.js';
 import type { ICheckEnvironmentLockOwner } from '../interfaces/i-check-environment-lock-owner.js';
+
+/** What a takeover subject names for an owner that could not be read. */
+const unreadableOwner = 'unreadable';
 
 /**
  * Takes a check environment's lock, waiting while another build holds it (ruling on task 1350, Q4; fix round 1).
  *
  * @param directory - the environment's folder, which exists.
- * @param onWaiting - called once, the first time the lock is found held by a live build.
+ * @param onWaiting - called once, the first time this call has to wait: the lock is held by a live build, or a live
+ *   waiter is taking a stale one over.
  * @returns what gives the lock up: it deletes the lock file only while this hold still owns it, and never rejects.
  * @throws the file system's error for anything but a lock that is already held.
  * @remarks
@@ -26,8 +30,9 @@ import type { ICheckEnvironmentLockOwner } from '../interfaces/i-check-environme
  * - A lock whose owner ran on this machine and whose process is gone is stale at once (a hard-killed build); one
  *   whose owner cannot be checked (another host, or an unreadable file) is stale after
  *   {@link checkEnvironmentStaleLockMs}.
- * - A stale lock is taken over under a takeover file created exclusively, after checking the lock still holds the
- *   same stale owner, so of two waiters only one takes it and neither deletes the other's fresh lock.
+ * - A stale lock is taken over under a takeover file created exclusively and holding its owner, after checking the
+ *   lock still holds the same stale owner, so of any number of waiters only one takes it, and no waiter deletes
+ *   another's lock or live takeover file (`takeOver`).
  * - The wait reads the wall clock and makes a random token, neither of which reaches the output (P3).
  */
 export async function acquireCheckEnvironmentLock(
@@ -47,11 +52,11 @@ export async function acquireCheckEnvironmentLock(
       return release;
     }
     const holder = await readOwner(lockPath);
-    if (await isStale(lockPath, holder, checkEnvironmentStaleLockMs)) {
-      if (await takeOver(directory, holder, owner)) {
-        return release;
-      }
-    } else if (!hasAnnouncedWait) {
+    const isStaleLock = await isStale(lockPath, holder, checkEnvironmentStaleLockMs);
+    if (isStaleLock && (await takeOver(directory, holder, owner))) {
+      return release;
+    }
+    if (!hasAnnouncedWait) {
       hasAnnouncedWait = true;
       onWaiting();
     }
@@ -154,37 +159,81 @@ async function isOlderThan(path: string, ageMs: number): Promise<boolean> {
 }
 
 /**
- * Replaces a stale lock with this hold's, under the takeover file.
+ * Names the takeover file for one subject.
+ *
+ * @param directory - the environment's folder.
+ * @param subject - what is taken over: the stale lock's owner, then each dead takeover owner in turn.
+ * @returns `check.lock.takeover.<hash of the subject>` in the folder.
+ */
+export function resolveTakeoverPath(directory: string, subject: string): string {
+  const key = createHash('sha256')
+    .update(subject)
+    .digest('hex')
+    .slice(0, checkEnvironmentKeyLength);
+  return join(directory, `${checkEnvironmentTakeoverName}.${key}`);
+}
+
+/**
+ * Replaces a stale lock with this hold's, under a takeover file this call created and owns.
  *
  * @param directory - the environment's folder.
  * @param staleHolder - the owner the lock held when it was found stale.
  * @param owner - this hold.
- * @returns `true` when this call took the lock over.
+ * @returns `true` when this call took the lock over; `false` when a live waiter is taking it over, or the lock
+ *   changed, so the caller polls again.
+ * @remarks
+ * - The first takeover file is named for the stale lock's owner. A takeover file whose owner is gone (by
+ *   {@link isStale}, the lock's own rule) is never deleted while waiters may read it: every waiter moves to the
+ *   name derived from that dead owner's token, the same name for all of them, and races for it exclusively. A
+ *   live owner's file is never touched; the waiter only polls again.
+ * - Only the owner of a takeover file replaces the lock, after re-reading it under that file, and only while it
+ *   still holds the stale owner. Once the lock no longer does, the owner deletes its own file and the dead owners'
+ *   files it passed: nothing can take that stale lock over any more.
  */
 async function takeOver(
   directory: string,
   staleHolder: ICheckEnvironmentLockOwner | null,
   owner: ICheckEnvironmentLockOwner,
 ): Promise<boolean> {
-  const takeoverPath = join(directory, checkEnvironmentTakeoverName);
-  if (!(await tryCreateExclusive(takeoverPath, owner))) {
-    const takeoverHolder = await readOwner(takeoverPath);
-    if (await isStale(takeoverPath, takeoverHolder, checkEnvironmentStaleTakeoverMs)) {
-      await rm(takeoverPath, { force: true });
-    }
+  const takeoverPaths = await claimTakeover(directory, staleHolder, owner);
+  if (takeoverPaths === null) {
     return false;
   }
-  try {
-    const lockPath = join(directory, checkEnvironmentLockName);
-    const current = await readOwner(lockPath);
-    if (current?.token !== staleHolder?.token) {
-      return false;
-    }
+  const lockPath = join(directory, checkEnvironmentLockName);
+  const isStillStale = (await readOwner(lockPath))?.token === staleHolder?.token;
+  if (isStillStale) {
     await writeFile(lockPath, JSON.stringify(owner), 'utf8');
-    return true;
-  } finally {
-    await rm(takeoverPath, { force: true });
   }
+  await Promise.all(takeoverPaths.map((path) => rm(path, { force: true })));
+  return isStillStale;
+}
+
+/**
+ * Creates the first free takeover file of a stale lock, passing over every one whose owner is gone.
+ *
+ * @param directory - the environment's folder.
+ * @param staleHolder - the owner the lock held when it was found stale.
+ * @param owner - this hold, recorded in the file it creates.
+ * @returns the dead owners' files passed over, then the one this call created; `null` when a live owner holds one.
+ */
+async function claimTakeover(
+  directory: string,
+  staleHolder: ICheckEnvironmentLockOwner | null,
+  owner: ICheckEnvironmentLockOwner,
+): Promise<readonly string[] | null> {
+  const takeoverPaths: string[] = [];
+  let subject = `lock:${staleHolder?.token ?? unreadableOwner}`;
+  let takeoverPath = resolveTakeoverPath(directory, subject);
+  while (!(await tryCreateExclusive(takeoverPath, owner))) {
+    const takeoverHolder = await readOwner(takeoverPath);
+    if (!(await isStale(takeoverPath, takeoverHolder, checkEnvironmentStaleLockMs))) {
+      return null;
+    }
+    takeoverPaths.push(takeoverPath);
+    subject = `takeover:${takeoverHolder?.token ?? unreadableOwner}:${subject}`;
+    takeoverPath = resolveTakeoverPath(directory, subject);
+  }
+  return [...takeoverPaths, takeoverPath];
 }
 
 /**

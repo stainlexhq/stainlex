@@ -1,0 +1,17 @@
+openapi: 3.0.3
+info:
+  title: Conformance Pagination Fake Page Array API
+  version: 1.0.0
+paths:
+  /events:
+    get:
+      operationId: listEvents
+      responses:
+        '200':
+          description: Every event, as one array.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Event' } }
+components:
+  schemas:
+    Event: { type: object, required: [id], properties: { id: { type: string } } }

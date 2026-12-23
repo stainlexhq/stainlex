@@ -8,7 +8,6 @@ import {
   type IDiffOutcome,
   type ISpecOutcome,
   type IWorkspaceStatus,
-  type IWrittenTarget,
 } from '@stainlex/core';
 import {
   DiagnosticSeverity,
@@ -28,6 +27,7 @@ import { OutputFormat } from '../enums/output-format.enum.js';
 import type { IDiagnosticDisplay } from '../interfaces/i-diagnostic-display.js';
 import type { IJsonReport } from '../interfaces/i-json-report.js';
 import type { IWorkspaceStatusReport } from '../interfaces/i-workspace-status-report.js';
+import { renderBuildOutcomeLines } from './build-outcome-lines.function.js';
 
 /**
  * The CLI's only writer to stdout and stderr (conventions §3, P6).
@@ -91,13 +91,9 @@ export class DiagnosticsReporterService {
       return;
     }
     const lines = [
+      ...(outcome.appliedPatches ?? []).map(({ code, description }) => `${description} (${code})`),
       ...this.renderDiagnostics(outcome.diagnostics, display),
-      ...outcome.writtenTargets.map((writtenTarget) => this.renderWrittenTarget(writtenTarget)),
-      ...outcome.failedTargets.map(
-        (target) =>
-          `Did not write ${target}: it has a shape it cannot write yet (Unsupported/NotYetWritten) or a failed lint or test step, so its output path is unchanged.`,
-      ),
-      this.renderSummary(outcome),
+      ...renderBuildOutcomeLines(outcome),
     ];
     this.writeOut(`${lines.join('\n')}\n`);
     if (outcome.error !== null) {
@@ -382,6 +378,12 @@ export class DiagnosticsReporterService {
         committedBranch: writtenTarget.committedBranch ?? null,
       })),
       failedTargets: outcome.failedTargets,
+      skipped: (outcome.skippedMembers ?? []).map(({ target, name, kind }) => ({
+        target,
+        member: name,
+        kind,
+      })),
+      applied: outcome.appliedPatches ?? [],
       error:
         outcome.error === null
           ? null
@@ -462,32 +464,5 @@ export class DiagnosticsReporterService {
   private renderLocation(location: ISpecLocation | IConfigLocation): string {
     const place = 'keyPath' in location ? location.keyPath : location.jsonPointer;
     return `${location.file}:${location.line}:${location.column} ${place}`;
-  }
-
-  /**
-   * One written target. Only a target whose lint and test steps passed is written; a target whose
-   * checks could not run says why (`not checked (uv was not found)`, H-17 (a)), and one whose writer
-   * declares no check command says that none ran, never that they passed.
-   */
-  private renderWrittenTarget(writtenTarget: IWrittenTarget): string {
-    const { uncheckedReason } = writtenTarget;
-    let checks = 'no lint or test command was run for this target';
-    if (uncheckedReason !== null) {
-      checks = `not checked (${uncheckedReason})`;
-    } else if (writtenTarget.hasCheckCommands) {
-      checks = 'lint and tests passed';
-    }
-    if (writtenTarget.committedBranch !== undefined) {
-      return `Committed ${writtenTarget.target} to the '${writtenTarget.committedBranch}' branch of ${writtenTarget.outputPath} (${writtenTarget.fileCount} files; nothing is committed when it already matches the branch tip); the working tree is untouched; ${checks}.`;
-    }
-    return `Wrote ${writtenTarget.target} to ${writtenTarget.outputPath} (${writtenTarget.fileCount} files); ${checks}.`;
-  }
-
-  /**
-   * The count of diagnostics and whether the run failed.
-   */
-  private renderSummary(outcome: IBuildOutcome): string {
-    const result = outcome.isFailing ? 'failed' : 'succeeded';
-    return `${outcome.diagnostics.length} diagnostic(s); the run ${result}.`;
   }
 }

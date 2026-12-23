@@ -2,10 +2,10 @@ import { ReadmeSectionKind } from '@stainlex/writer-kit';
 
 /**
  * The lines of the Go README sections whose text is the v1 surface's, `param.Field[T]` and `F(...)`
- * (K and O share it); placeholders and left-out calls as in `goSharedReadmeText`.
+ * (K and O share it); placeholders and calls as in `goSharedReadmeText`.
  */
 export const goV1ReadmeText: Readonly<Partial<Record<ReadmeSectionKind, readonly string[]>>> = {
-  /** K README.md:74-102@4b86a0d, O README.md@f279718, calls left out */
+  /** K README.md:74-102@4b86a0d, O README.md@f279718 */
   [ReadmeSectionKind.requestFields]: [
     '### Request fields',
     '',
@@ -37,7 +37,7 @@ export const goV1ReadmeText: Readonly<Partial<Record<ReadmeSectionKind, readonly
     '}',
     '```',
   ],
-  /** K README.md:104-143@4b86a0d, O README.md@f279718, calls left out */
+  /** K README.md:104-143@4b86a0d, O README.md@f279718 */
   [ReadmeSectionKind.responseObjects]: [
     '### Response objects',
     '',
@@ -80,7 +80,7 @@ export const goV1ReadmeText: Readonly<Partial<Record<ReadmeSectionKind, readonly
     'body := res.JSON.ExtraFields["my_unexpected_field"].Raw()',
     '```',
   ],
-  /** K README.md:145-166@4b86a0d, O README.md@f279718, calls left out */
+  /** K README.md:145-166@4b86a0d, O README.md@f279718 */
   [ReadmeSectionKind.requestOptions]: [
     '### RequestOptions',
     '',
@@ -91,7 +91,7 @@ export const goV1ReadmeText: Readonly<Partial<Record<ReadmeSectionKind, readonly
     '',
     'See the [full list of request options](https://pkg.go.dev/{{importPath}}/option).',
   ],
-  /** K README.md:245-256@4b86a0d, O README.md@f279718, calls left out */
+  /** K README.md:245-256@4b86a0d, O README.md@f279718 */
   [ReadmeSectionKind.fileUploads]: [
     '### File uploads',
     '',
@@ -106,7 +106,7 @@ export const goV1ReadmeText: Readonly<Partial<Record<ReadmeSectionKind, readonly
     'We also provide a helper `{{package}}.FileParam(reader io.Reader, filename string, contentType string)`',
     'which can be used to wrap any `io.Reader` with the appropriate file name and content type.',
   ],
-  /** K README.md:302-349@4b86a0d, O README.md@f279718, calls left out */
+  /** K README.md:302-349@4b86a0d, O README.md@f279718 */
   [ReadmeSectionKind.undocumentedRequests]: [
     '### Making custom/undocumented requests',
     '',
