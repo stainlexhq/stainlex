@@ -6,6 +6,10 @@ import {
 
 import { targetsSection } from '../constants/config-sections.constant.js';
 import { nodeTargetSynonyms } from '../constants/node-target-synonyms.constant.js';
+import {
+  resolveNoWriterTier,
+  resolveOutputEffectTier,
+} from '../constants/not-yet-honoured-tiers.constant.js';
 import { targetDependencies } from '../constants/target-dependencies.constant.js';
 import type { IConfigDocument } from '../interfaces/i-config-document.js';
 import type { IKeyOwnershipEntry } from '../interfaces/i-key-ownership-entry.js';
@@ -303,22 +307,38 @@ export class UnhonouredKeyReportService {
     );
   }
 
-  /** Applies F2's tiers, in the order the brief fixes. */
+  /**
+   * Applies F2's tiers, in the order the brief fixes. A key under `targets.<t>` belongs to <t> at
+   * any depth, so only <t>'s output can make it an Error; any other key belongs to its feature's
+   * targets, or to every generated target when the feature owns none.
+   */
   private resolveTier(
     tokens: readonly string[],
     owner: IKeyOwnershipEntry,
     scope: IUnhonouredKeyReportScope,
   ): INotYetHonouredOutcome {
+    const targetOwner = tokens[0] === targetsSection ? this.resolveTargetName(tokens[1] ?? '') : '';
     const ownerTargets =
-      tokens.length === 2 && tokens[0] === targetsSection
-        ? tokens.slice(1)
-        : this.keyOwnershipRegistryService.listTargetsOwnedBy(owner.feature);
+      targetOwner === ''
+        ? this.keyOwnershipRegistryService.listTargetsOwnedBy(owner.feature)
+        : [targetOwner];
     if (
       ownerTargets.length > 0 &&
       !ownerTargets.some((target) => scope.shippedTargets.includes(target))
     ) {
-      return this.resolveNoWriterTier(ownerTargets);
+      return resolveNoWriterTier(ownerTargets);
     }
+    const ruleTier = this.resolveRuleTier(tokens);
+    if (ruleTier !== null) {
+      return ruleTier;
+    }
+    return resolveOutputEffectTier(
+      scope.generatedTargets.filter((target) => targetOwner === '' || target === targetOwner),
+    );
+  }
+
+  /** Applies the keys-by-pattern tiers: a published-spec key is a Note, a D22 key a Warning. */
+  private resolveRuleTier(tokens: readonly string[]): INotYetHonouredOutcome | null {
     if (this.matchesAny(this.rules.publishedSpecKeys, tokens)) {
       return {
         severity: DiagnosticSeverity.note,
@@ -331,7 +351,7 @@ export class UnhonouredKeyReportService {
         reason: 'Stainless never documented its effect, so the build continues',
       };
     }
-    return this.resolveOutputEffectTier(scope.generatedTargets);
+    return null;
   }
 
   /**
@@ -353,7 +373,7 @@ export class UnhonouredKeyReportService {
   ): INotYetHonouredOutcome {
     const ownerTargets = this.keyOwnershipRegistryService.listTargetsOwnedBy(feature);
     if (ownerTargets.length === 0) {
-      return this.resolveOutputEffectTier(generatedTargets);
+      return resolveOutputEffectTier(generatedTargets);
     }
     const enabledOwnerTargets = ownerTargets.filter((target) => enabledTargets.includes(target));
     if (enabledOwnerTargets.length === 0) {
@@ -363,26 +383,9 @@ export class UnhonouredKeyReportService {
       };
     }
     if (!enabledOwnerTargets.some((target) => generatedTargets.includes(target))) {
-      return this.resolveNoWriterTier(enabledOwnerTargets);
+      return resolveNoWriterTier(enabledOwnerTargets);
     }
-    return this.resolveOutputEffectTier(generatedTargets);
-  }
-
-  private resolveNoWriterTier(ownerTargets: readonly string[]): INotYetHonouredOutcome {
-    return {
-      severity: DiagnosticSeverity.warning,
-      reason: `the ${ownerTargets.join(' and ')} target has no writer yet, so it is skipped`,
-    };
-  }
-
-  private resolveOutputEffectTier(generatedTargets: readonly string[]): INotYetHonouredOutcome {
-    if (generatedTargets.length > 0) {
-      return {
-        severity: DiagnosticSeverity.error,
-        reason: `it would change the ${generatedTargets.join(' and ')} output, which must match Stainless`,
-      };
-    }
-    return { severity: DiagnosticSeverity.note, reason: 'no target being generated depends on it' };
+    return resolveOutputEffectTier(generatedTargets);
   }
 
   private reportUndocumented(

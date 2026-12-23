@@ -313,6 +313,36 @@ describe('UnhonouredKeyReportService', () => {
     ]);
   });
 
+  it('judges targets.node.options.mcp_server by the node target, not by Python', () => {
+    const report = (generatedTargets: readonly string[]): readonly IDiagnostic[] => {
+      const collector = new DiagnosticCollector(diagnosticCatalogue);
+      const document = configModule.configLoaderService.load(
+        join(fixtureDirectory, 'node-mcp-server.yml'),
+        collector,
+      );
+      configModule.unhonouredKeyReportService.report(
+        document,
+        generatedTargets,
+        ['typescript', 'python'],
+        collector,
+      );
+      return collector.list();
+    };
+
+    expect(summarise(report(['python']))).toEqual([
+      ['Config/NotYetHonoured', DiagnosticSeverity.note, 'targets.node.options.mcp_server'],
+    ]);
+    expect(report(['node', 'python'])).toEqual([
+      expect.objectContaining({
+        code: 'Config/NotYetHonoured',
+        severity: DiagnosticSeverity.error,
+        message:
+          'targets.node.options.mcp_server is not honoured yet; it would change the typescript output, which must match Stainless.',
+        target: 'node',
+      }),
+    ]);
+  });
+
   it('honours the streaming handlers and a method streaming block (F14), but not method_name (MB-7)', () => {
     const diagnostics = reportFixture('streaming.yml');
 
