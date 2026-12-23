@@ -2,6 +2,7 @@ import type { ParameterLocation, PaginationKind } from '@stainlex/sdk-model';
 
 import type { IPythonField } from './i-python-field.js';
 import type { IPythonPageCursor } from './i-python-page-cursor.js';
+import type { IPythonPageKindWriter } from './i-python-page-kind-writer.js';
 
 /**
  * A pagination scheme checked against what the observed SDKs show, and read into the names and
@@ -12,6 +13,8 @@ export interface IPythonPageScheme {
   className: string;
   /** The page kind: `cursor`, `cursor_id`, `page_number`, `offset` or `fake_page`, the five with an observed page. */
   kind: PaginationKind;
+  /** The writer of the kind's page, which writes its `next_page_info`. */
+  kindWriter: IPythonPageKindWriter;
   /** The Python name of the field holding the items. */
   itemsName: string;
   /**

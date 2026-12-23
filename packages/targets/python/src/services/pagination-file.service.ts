@@ -1,17 +1,14 @@
-import {
-  type ICasingModel,
-  type ISdkModel,
-  PaginationKind,
-  ParameterLocation,
-} from '@stainlex/sdk-model';
+import type { ICasingModel, ISdkModel } from '@stainlex/sdk-model';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
-import { renderOffsetPageBody } from '../constants/offset-page.constant.js';
 import { pythonImports } from '../constants/python-imports.constant.js';
+import {
+  indentPythonLines,
+  toItemProtocolName,
+} from '../constants/python-page-method.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import type { IPythonCodeBlock } from '../interfaces/i-python-code-block.js';
 import type { IPythonField } from '../interfaces/i-python-field.js';
-import type { IPythonPageCursor } from '../interfaces/i-python-page-cursor.js';
 import type { IPythonPageScheme } from '../interfaces/i-python-page-scheme.js';
 import type { ITypesFileParts } from '../interfaces/i-types-file-parts.js';
 import type { IPythonTypeScope } from '../interfaces/i-python-type-scope.js';
@@ -19,11 +16,6 @@ import type { PaginationSchemeService } from './pagination-scheme.service.js';
 
 /** The module path of `pagination.py`, from the package root. */
 const paginationModulePath: readonly string[] = ['pagination'];
-
-/** Indents method lines one level; a blank line stays empty. */
-function indent(lines: readonly string[]): string[] {
-  return lines.map((line) => (line === '' ? '' : `    ${line}`));
-}
 
 /**
  * Writes `pagination.py`: a `Sync<Name>` and `Async<Name>` page class for each configured scheme,
@@ -45,17 +37,9 @@ function indent(lines: readonly string[]): string[] {
  *   `False` only when it is present and false (`A pagination.py:26-31@40155da`), a required one is
  *   `has_more and super().has_next_page()` (`L pagination.py:29-32@a345491`); which of the two a
  *   `required` flag selects is UNCONFIRMED;
- * - `next_page_info` returning `PageInfo(params={<param>: <cursor>})`, `None` for an empty cursor
- *   (`A pagination.py:108-113@40155da`); with a previous cursor, it is read first when the request
- *   sent the previous parameter (`A pagination.py:35-47@40155da`); a `cursor_id` page reads the last
- *   (or first) item's field through a `Protocol` (`L pagination.py:14-16,38-55@a345491`); a
- *   `fake_page` returns `None` (`L pagination.py:114-120@a345491`); a `page_number` page requests
- *   the page after its current page field, read as 1 when missing, until its total page count
- *   field is reached (`H pagination.py:27-37@9be4f05`); an `offset` page requests the request's
- *   offset plus the items received while it is below the total count field
- *   (`GP pagination.py:91-116@a64efa11`);
- * - a scheme sent in the body passes `PageInfo(json=...)`, which the base client's `PageInfo` takes
- *   (`O _base_client.py:106-143@b90fe1f`); no page shows it (UNCONFIRMED).
+ * - `next_page_info`, written by the scheme's `IPythonPageKindWriter`, one per kind, each citing its
+ *   page; a `cursor_id` page's item `Protocol` is written here, before the classes
+ *   (`L pagination.py:14-16@a345491`).
  */
 export class PaginationFileService {
   /**
@@ -131,7 +115,7 @@ export class PaginationFileService {
     return {
       lines: [
         '@runtime_checkable',
-        `class ${this.toProtocolName(scheme)}(Protocol):`,
+        `class ${toItemProtocolName(scheme)}(Protocol):`,
         `    ${this.parts.pythonNamingService.toMemberName(itemCursorField.wireName)}: ${optional.text}`,
       ],
       imports: [pythonImports.protocol, pythonImports.runtimeCheckable, ...optional.imports],
@@ -150,7 +134,7 @@ export class PaginationFileService {
     );
     const { itemsName } = scheme;
     const base = isAsync ? 'BaseAsyncPage' : 'BaseSyncPage';
-    const nextPageInfo = this.renderNextPageInfo(scheme);
+    const nextPageInfo = scheme.kindWriter.renderNextPageInfo(scheme);
     const fieldLines = fields.map(({ text }) => `    ${text}`);
     fieldLines.splice(scheme.itemsPosition, 0, `    ${itemsName}: List[_T]`);
     return {
@@ -167,7 +151,7 @@ export class PaginationFileService {
         ...this.renderHasNextPage(scheme),
         '',
         '    @override',
-        ...indent(nextPageInfo.lines),
+        ...indentPythonLines(nextPageInfo.lines),
       ],
       imports: [
         pythonImports.list,
@@ -204,136 +188,6 @@ export class PaginationFileService {
     ];
   }
 
-  /** `next_page_info` as the lines of a method, and the imports it needs. */
-  private renderNextPageInfo(scheme: IPythonPageScheme): IPythonCodeBlock {
-    const { kind, next, previous } = scheme;
-    if (kind === PaginationKind.fakePage || next === null) {
-      return {
-        lines: [
-          'def next_page_info(self) -> None:',
-          '    """A list that is not paginated, so no page follows this one."""',
-          '    return None',
-        ],
-        imports: [],
-      };
-    }
-    const isItemCursor = kind === PaginationKind.cursorId;
-    const body = isItemCursor
-      ? this.renderItemCursorBody(scheme, next, previous)
-      : this.renderFieldBody(scheme, next, previous);
-    return {
-      lines: ['def next_page_info(self) -> Optional[PageInfo]:', ...indent(body)],
-      imports: [
-        pythonImports.optional,
-        pythonImports.pageInfo,
-        ...(isItemCursor ? [pythonImports.any, pythonImports.cast] : []),
-      ],
-    };
-  }
-
-  /** The body for a cursor or page number held in a field of the page. */
-  private renderFieldBody(
-    scheme: IPythonPageScheme,
-    next: IPythonPageCursor,
-    previous: IPythonPageCursor | null,
-  ): string[] {
-    const { totalPageCountField } = scheme;
-    const offsetTotalField = scheme.offsetTotalCountField;
-    if (offsetTotalField !== null) {
-      return renderOffsetPageBody(next, offsetTotalField);
-    }
-    return totalPageCountField === null
-      ? this.renderFieldCursorBody(scheme, next, previous)
-      : this.renderPageNumberBody(scheme, next, totalPageCountField);
-  }
-
-  /**
-   * The body for a page number: the page after the current one, which is 1 when the field is
-   * missing, until the total page count is reached (`H pagination.py:27-37@9be4f05`).
-   */
-  private renderPageNumberBody(
-    scheme: IPythonPageScheme,
-    current: IPythonPageCursor,
-    totalPageCountField: IPythonField,
-  ): string[] {
-    const totalName = this.parts.pythonNamingService.toMemberName(totalPageCountField.wireName);
-    return [
-      `current_page = self.${current.memberName}`,
-      'if current_page is None:',
-      '    current_page = 1',
-      '',
-      `total_pages = self.${totalName}`,
-      'if total_pages is not None and current_page >= total_pages:',
-      '    return None',
-      '',
-      `return ${this.toPageInfo(scheme, current, 'current_page + 1')}`,
-    ];
-  }
-
-  /** The body for a cursor held in a field of the page, with a previous one when configured. */
-  private renderFieldCursorBody(
-    scheme: IPythonPageScheme,
-    next: IPythonPageCursor,
-    previous: IPythonPageCursor | null,
-  ): string[] {
-    const toPage = (cursor: IPythonPageCursor): string[] => [
-      `${cursor.memberName} = self.${cursor.memberName}`,
-      `if not ${cursor.memberName}:`,
-      '    return None',
-      '',
-      `return ${this.toPageInfo(scheme, cursor, cursor.memberName)}`,
-    ];
-    if (previous === null) {
-      return toPage(next);
-    }
-    return [
-      `if self._options.params.get(${JSON.stringify(previous.paramName)}):`,
-      ...indent(toPage(previous)),
-      '',
-      ...toPage(next),
-    ];
-  }
-
-  /** The body for a cursor held in the last (or first) item, with the first when configured. */
-  private renderItemCursorBody(
-    scheme: IPythonPageScheme,
-    next: IPythonPageCursor,
-    previous: IPythonPageCursor | null,
-  ): string[] {
-    const { itemsName } = scheme;
-    const protocol = this.toProtocolName(scheme);
-    const toPage = (cursor: IPythonPageCursor, index: string): string[] => [
-      `item = cast(Any, ${itemsName}[${index}])`,
-      `if not isinstance(item, ${protocol}) or item.${cursor.memberName} is None:`,
-      '    return None',
-      '',
-      `return ${this.toPageInfo(scheme, cursor, `item.${cursor.memberName}`)}`,
-    ];
-    const empty = [
-      `${itemsName} = self.${itemsName}`,
-      `if not ${itemsName}:`,
-      '    return None',
-      '',
-    ];
-    if (previous === null) {
-      return [...empty, ...toPage(next, '-1')];
-    }
-    return [
-      `is_forwards = not self._options.params.get(${JSON.stringify(previous.paramName)}, False)`,
-      '',
-      ...empty,
-      'if is_forwards:',
-      ...indent(toPage(next, '-1')),
-      'else:',
-      ...indent(toPage(previous, '0')),
-    ];
-  }
-
-  /** The name of a `cursor_id` page's item `Protocol`. */
-  private toProtocolName({ className }: IPythonPageScheme): string {
-    return `${className}Item`;
-  }
-
   /** The scope a page's types are written in. */
   private toScope(scheme: IPythonPageScheme, casing: ICasingModel): IPythonTypeScope {
     return {
@@ -344,11 +198,5 @@ export class PaginationFileService {
       nestedClassModule: null,
       sortsRequestFields: true,
     };
-  }
-
-  /** The `PageInfo` that requests a page with a cursor: in the query, or in the JSON body. */
-  private toPageInfo(scheme: IPythonPageScheme, cursor: IPythonPageCursor, value: string): string {
-    const argument = scheme.paramLocation === ParameterLocation.body ? 'json' : 'params';
-    return `PageInfo(${argument}={${JSON.stringify(cursor.paramName)}: ${value}})`;
   }
 }

@@ -1,0 +1,68 @@
+import { PaginationKind } from '@stainlex/sdk-model';
+
+import {
+  indentPythonLines,
+  noNextPageInfoMethod,
+  toNextPageInfoMethod,
+  toPageInfoCall,
+} from '../constants/python-page-method.constant.js';
+import type { IPageKindPurposes } from '../interfaces/i-page-kind-purposes.js';
+import type { IPythonCodeBlock } from '../interfaces/i-python-code-block.js';
+import type { IPythonPageCursor } from '../interfaces/i-python-page-cursor.js';
+import type { IPythonPageKindWriter } from '../interfaces/i-python-page-kind-writer.js';
+import type { IPythonPageScheme } from '../interfaces/i-python-page-scheme.js';
+
+/**
+ * Writes a `cursor` page: a response field holds the next cursor, sent as a request parameter, with
+ * a second pair for the previous one (`A pagination.py:13-47,108-113@40155da`, the id and token
+ * pages).
+ *
+ * @remarks
+ * `next_page_info` returns `PageInfo(params={<param>: <cursor>})`, `None` for an empty cursor
+ * (`A pagination.py:108-113@40155da`); with a previous cursor, it is read first when the request
+ * sent the previous parameter (`A pagination.py:35-47@40155da`).
+ */
+export class CursorPageWriter implements IPythonPageKindWriter {
+  /** @inheritdoc */
+  readonly kind = PaginationKind.cursor;
+
+  /** @inheritdoc */
+  readonly purposes: IPageKindPurposes = {
+    response: ['items', 'has_next_page', 'next_cursor_field', 'previous_cursor_field'],
+    request: ['next_cursor_param', 'previous_cursor_param', 'max_per_page'],
+    next: { param: 'next_cursor_param', field: 'next_cursor_field' },
+    previous: { param: 'previous_cursor_param', field: 'previous_cursor_field' },
+  };
+
+  /**
+   * Writes `next_page_info` from the next cursor field, the previous one first when configured.
+   *
+   * @param scheme - the scheme: its next cursor and its previous one.
+   * @returns the method and its imports.
+   */
+  renderNextPageInfo(scheme: IPythonPageScheme): IPythonCodeBlock {
+    const { next, previous } = scheme;
+    if (next === null) {
+      return noNextPageInfoMethod;
+    }
+    const toPage = (cursor: IPythonPageCursor): string[] => [
+      `${cursor.memberName} = self.${cursor.memberName}`,
+      `if not ${cursor.memberName}:`,
+      '    return None',
+      '',
+      `return ${toPageInfoCall(scheme, cursor, cursor.memberName)}`,
+    ];
+    if (previous === null) {
+      return toNextPageInfoMethod(toPage(next), []);
+    }
+    return toNextPageInfoMethod(
+      [
+        `if self._options.params.get(${JSON.stringify(previous.paramName)}):`,
+        ...indentPythonLines(toPage(previous)),
+        '',
+        ...toPage(next),
+      ],
+      [],
+    );
+  }
+}

@@ -20,7 +20,7 @@ import { ClientReplayService } from './services/client-replay.service.js';
 import { ClientSecurityService } from './services/client-security.service.js';
 import { ModelFileService } from './services/model-file.service.js';
 import { PaginationFileService } from './services/pagination-file.service.js';
-import { PaginationSchemeService } from './services/pagination-scheme.service.js';
+import { createPaginationSchemeService } from './python-pagination.module.js';
 import { PackageFileService } from './services/package-file.service.js';
 import { ParamsFileService } from './services/params-file.service.js';
 import { PyprojectFileService } from './services/pyproject-file.service.js';
@@ -84,7 +84,7 @@ export function createPythonModule(
   const ruffFormatter = new RuffFormatter();
   const typesFileParts = createTypesFileParts(pythonLayoutService, pythonNamingService);
   const modelFileService = new ModelFileService(typesFileParts);
-  const paginationSchemeService = new PaginationSchemeService(pythonNamingService);
+  const paginationSchemeService = createPaginationSchemeService(pythonNamingService);
   const paramsFileService = new ParamsFileService(typesFileParts);
   const clientServices = createClientServices(pythonNamingService);
   const resourceMethodService = createResourceMethodService(typesFileParts);

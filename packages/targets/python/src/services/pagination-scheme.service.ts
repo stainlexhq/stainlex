@@ -16,7 +16,7 @@ import { pythonClientRefusalRows as rows } from '../constants/python-client-refu
 import { pythonTarget } from '../constants/python-target.constant.js';
 import { toNotYetWrittenShape } from '../constants/unwritable-shape-rules.constant.js';
 import type { IPageCursorPurposes } from '../interfaces/i-page-cursor-purposes.js';
-import type { IPageKindPurposes } from '../interfaces/i-page-kind-purposes.js';
+import type { IPythonPageKindWriter } from '../interfaces/i-python-page-kind-writer.js';
 import type { IPythonField } from '../interfaces/i-python-field.js';
 import type { IPythonPageCursor } from '../interfaces/i-python-page-cursor.js';
 import type { IPythonPageScheme } from '../interfaces/i-python-page-scheme.js';
@@ -24,61 +24,16 @@ import type { IShapeSubject } from '../interfaces/i-shape-subject.js';
 import type { PythonNamingService } from './python-naming.service.js';
 
 /**
- * The purposes of each kind that has an observed page. A response field with any other purpose, or
- * none, has no observed field, so the scheme is refused. `max_per_page` is documentation only (F13)
- * and is accepted on the request alone.
- */
-const writtenKinds: ReadonlyMap<PaginationKind, IPageKindPurposes> = new Map([
-  [
-    PaginationKind.cursor,
-    {
-      response: ['items', 'has_next_page', 'next_cursor_field', 'previous_cursor_field'],
-      request: ['next_cursor_param', 'previous_cursor_param', 'max_per_page'],
-      next: { param: 'next_cursor_param', field: 'next_cursor_field' },
-      previous: { param: 'previous_cursor_param', field: 'previous_cursor_field' },
-    },
-  ],
-  [
-    PaginationKind.cursorId,
-    {
-      response: ['items', 'has_next_page', 'cursor_item_id'],
-      request: ['next_cursor_id_param', 'previous_cursor_id_param', 'max_per_page'],
-      next: { param: 'next_cursor_id_param', field: 'cursor_item_id' },
-      previous: { param: 'previous_cursor_id_param', field: 'cursor_item_id' },
-    },
-  ],
-  [
-    PaginationKind.pageNumber,
-    {
-      response: ['items', 'current_page_number_field', 'total_page_count_field'],
-      request: ['page_number_param', 'max_per_page'],
-      next: { param: 'page_number_param', field: 'current_page_number_field' },
-      previous: null,
-    },
-  ],
-  [
-    PaginationKind.offset,
-    {
-      response: ['items', 'offset_total_count_field'],
-      request: ['offset_count_param', 'max_per_page'],
-      next: { param: 'offset_count_param', field: 'offset_total_count_field' },
-      previous: null,
-    },
-  ],
-  [
-    PaginationKind.fakePage,
-    { response: ['items', 'has_next_page'], request: ['max_per_page'], next: null, previous: null },
-  ],
-]);
-
-/**
  * Checks a pagination scheme against the observed Python pages and reads it into what the page
  * classes are written from.
  *
  * @remarks
- * Five kinds have an observed page, so they are the only ones written; every other shape is refused
- * (`Unsupported/NotYetWritten`) rather than written to the F13 contract, which would invent an output
- * shape (P1):
+ * Five kinds have an observed page, so they are the only ones written, each by its
+ * `IPythonPageKindWriter`, which also lists the purposes a scheme of its kind may give its fields; a
+ * response field with any other purpose, or none, has no observed field, so the scheme is refused.
+ * `max_per_page` is documentation only (F13) and is accepted on the request alone. Every other shape
+ * is refused (`Unsupported/NotYetWritten`) rather than written to the F13 contract, which would
+ * invent an output shape (P1):
  * - `cursor`: a response field holds the next cursor, sent as a request parameter, with a second pair
  *   for the previous one (`A pagination.py:13-47,108-113@40155da`, the id and token pages);
  * - `cursor_id`: the last or first item's own field is the cursor
@@ -111,8 +66,12 @@ const writtenKinds: ReadonlyMap<PaginationKind, IPageKindPurposes> = new Map([
 export class PaginationSchemeService {
   /**
    * @param pythonNamingService - names the page class and its fields.
+   * @param pageKindWriters - the writer of each kind that has an observed page, by its kind.
    */
-  constructor(private readonly pythonNamingService: PythonNamingService) {}
+  constructor(
+    private readonly pythonNamingService: PythonNamingService,
+    private readonly pageKindWriters: ReadonlyMap<PaginationKind, IPythonPageKindWriter>,
+  ) {}
 
   /**
    * Reads one scheme.
@@ -123,7 +82,8 @@ export class PaginationSchemeService {
    * @throws UnwritableSdkModelException for a scheme no observed page covers.
    */
   resolveScheme(scheme: IPaginationSchemeModel, casing: ICasingModel): IPythonPageScheme {
-    const purposes = this.requireWrittenPurposes(scheme);
+    const kindWriter = this.requireKindWriter(scheme);
+    const { purposes } = kindWriter;
     const items = this.findProperty(scheme.responseProperties, 'items');
     if (items === undefined) {
       throw this.toRefusal(scheme, rows.paginationItemsField);
@@ -142,6 +102,7 @@ export class PaginationSchemeService {
     return {
       className: this.pythonNamingService.toTypeName(scheme.name, casing),
       kind: scheme.kind,
+      kindWriter,
       itemsName: this.pythonNamingService.toMemberName(items.wireName),
       itemsPosition: pageFields.indexOf(items),
       fields: pageFields
@@ -160,11 +121,11 @@ export class PaginationSchemeService {
   /**
    * Refuses the schemes and fields no observed page covers.
    *
-   * @returns the kind's purposes.
+   * @returns the writer of the scheme's kind.
    */
-  private requireWrittenPurposes(scheme: IPaginationSchemeModel): IPageKindPurposes {
-    const purposes = writtenKinds.get(scheme.kind);
-    if (purposes === undefined) {
+  private requireKindWriter(scheme: IPaginationSchemeModel): IPythonPageKindWriter {
+    const kindWriter = this.pageKindWriters.get(scheme.kind);
+    if (kindWriter === undefined) {
       throw this.toRefusal(
         scheme,
         rows.paginationKind,
@@ -177,13 +138,14 @@ export class PaginationSchemeService {
     if (scheme.description !== null) {
       throw this.toRefusal(scheme, rows.paginationDescription);
     }
+    const { purposes } = kindWriter;
     this.assertProperties(scheme, scheme.responseProperties, purposes.response, 'response');
     // A request field of no purpose is a plain parameter of the method, never read by the page.
     const purposedRequest = scheme.requestProperties.filter(
       ({ paginationPurpose }) => paginationPurpose !== null,
     );
     this.assertProperties(scheme, purposedRequest, purposes.request, 'request');
-    return purposes;
+    return kindWriter;
   }
 
   /** Refuses a property read from a header, nested, the whole body, or of another purpose. */
