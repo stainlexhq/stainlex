@@ -13,7 +13,7 @@ import {
 } from '@stainlex/writer-kit';
 
 import { pythonClientRefusalRows as rows } from '../constants/python-client-refusal-rows.constant.js';
-import { isLinkHeader } from '../constants/python-page-build.constant.js';
+import { findHeaderCoercion } from '../constants/python-page-build.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import { toNotYetWrittenShape } from '../constants/unwritable-shape-rules.constant.js';
 import type { IPageCursorPurposes } from '../interfaces/i-page-cursor-purposes.js';
@@ -66,8 +66,10 @@ import type { PythonNamingService } from './python-naming.service.js';
  * Refused for lack of an observed page: an `offset` scheme sent in the body; a `page_number` scheme
  * with no current page field sent in the body;
  * `continue_on_empty_items`; a `description` (no page has one); a previous cursor sent in the body; a
- * field read from a header (but a `cursor_url` field read from `Link`) or nested; a response that is
- * itself the item array; and a field with a purpose no observed page has.
+ * field nested, or read from a header as a type other than a string, an integer or a boolean; and a
+ * field with a purpose no observed page has. A response that is itself the item array, and a field
+ * read from a header, are set by the page's `build` (`TP pagination.py:43-52@2ea32535`,
+ * `GP pagination.py:400-406@a64efa11`; task 1386).
  */
 export class PaginationSchemeService {
   /**
@@ -119,6 +121,7 @@ export class PaginationSchemeService {
       offsetTotalCountField: this.findField(scheme, 'offset_total_count_field'),
       offsetStartField: this.findField(scheme, 'offset_count_start_field'),
       cursorUrlField: this.findField(scheme, 'cursor_url_field'),
+      itemsFromWholeBody: items.isTopLevelArray,
       headerFields: this.listHeaderFields(scheme),
       next,
       previous,
@@ -157,7 +160,7 @@ export class PaginationSchemeService {
     return kindWriter;
   }
 
-  /** Refuses a property read from a header, nested, the whole body, or of another purpose. */
+  /** Refuses a property nested, read from a header as no page does, or of another purpose. */
   private assertProperties(
     scheme: IPaginationSchemeModel,
     properties: readonly IPaginationPropertyModel[],
@@ -178,11 +181,8 @@ export class PaginationSchemeService {
     property: IPaginationPropertyModel,
     allowedPurposes: readonly string[],
   ): string | null {
-    if (property.fromHeader !== null && !this.isLinkUrlField(property)) {
-      return 'is read from a header';
-    }
-    if (property.isTopLevelArray) {
-      return 'is the whole body';
+    if (property.fromHeader !== null && findHeaderCoercion(property.type) === undefined) {
+      return 'is read from a header as a type no page coerces';
     }
     if (!property.isItemField && property.path.length > 1) {
       return 'is nested in another field';
@@ -257,21 +257,20 @@ export class PaginationSchemeService {
   }
 
   /**
-   * Whether a property is a `cursor_url` page's next URL read from the `Link` header, the one header
-   * field written (UNCONFIRMED, PG-1).
+   * The response fields read from a header, as the page's `build` sets them, in config order; a
+   * field of a type no page coerces is already refused.
    */
-  private isLinkUrlField({ fromHeader, paginationPurpose }: IPaginationPropertyModel): boolean {
-    return (
-      fromHeader !== null && isLinkHeader(fromHeader) && paginationPurpose === 'cursor_url_field'
-    );
-  }
-
-  /** The response fields read from a header, as the page's `build` sets them, in config order. */
   private listHeaderFields(scheme: IPaginationSchemeModel): IPythonPageHeaderField[] {
-    return scheme.responseProperties.flatMap(({ fromHeader, wireName }) =>
+    return scheme.responseProperties.flatMap(({ fromHeader, wireName, type }) =>
       fromHeader === null
         ? []
-        : [{ memberName: this.pythonNamingService.toMemberName(wireName), headerName: fromHeader }],
+        : [
+            {
+              memberName: this.pythonNamingService.toMemberName(wireName),
+              headerName: fromHeader,
+              coercion: findHeaderCoercion(type) ?? null,
+            },
+          ],
     );
   }
 

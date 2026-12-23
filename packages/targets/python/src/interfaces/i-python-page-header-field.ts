@@ -1,3 +1,5 @@
+import type { IPythonImport } from './i-python-import.js';
+
 /**
  * A page field read from a response header rather than the body (`from_header`), which the page's
  * `build` classmethod sets from the response.
@@ -7,4 +9,9 @@ export interface IPythonPageHeaderField {
   memberName: string;
   /** The response header it is read from, as configured (`Link`). */
   headerName: string;
+  /**
+   * The runtime helper the header's text is coerced through (`maybe_coerce_integer`), or `null` for a
+   * string, which is set as sent.
+   */
+  coercion: IPythonImport | null;
 }

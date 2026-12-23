@@ -96,6 +96,8 @@ export const pythonImports = {
   httpxModule: toWholeModuleImport('httpx'),
   httpxResponse: toLibraryImport('httpx', 'Response'),
   isMapping: toRuntimeImport('_utils', 'is_mapping'),
+  maybeCoerceInteger: toRuntimeImport('_utils', 'maybe_coerce_integer'),
+  maybeCoerceBoolean: toRuntimeImport('_utils', 'maybe_coerce_boolean'),
   override: toLibraryImport('typing_extensions', 'override'),
   protocol: toLibraryImport('typing_extensions', 'Protocol'),
   runtimeCheckable: toLibraryImport('typing_extensions', 'runtime_checkable'),

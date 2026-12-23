@@ -226,4 +226,65 @@ describe('PaginationFileService against the pinned page_number and offset pages 
     );
     expect(source).toMatchSnapshot();
   });
+
+  it.skipIf(!existsSync(pinnedOffsetPagination))(
+    'gcore-python-a64efa11: writes a page whose response is the item array with GP build (GP pagination.py:383-406@a64efa11)',
+    async () => {
+      const numbered = toNumberedScheme('items', []);
+      const wholeBody = {
+        ...numbered,
+        responseProperties: numbered.responseProperties.map((property) => ({
+          ...property,
+          isTopLevelArray: true,
+        })),
+      };
+      const written = await writeSchemeLines(wholeBody);
+      const pinned = readFileSync(pinnedOffsetPagination, 'utf8').split('\n');
+      const start = written.findIndex((line) => line.startsWith('class SyncNumberedPage'));
+
+      expect(written.slice(start + 1, start + 24)).toEqual(pinned.slice(383, 406));
+      expect(written).toContain('_BaseModelT = TypeVar("_BaseModelT", bound=BaseModel)');
+    },
+  );
+
+  it('writes header fields into build as TP does: a string as sent, an integer through maybe_coerce_integer (TP pagination.py:43-52@2ea32535)', async () => {
+    const cursor = requireScheme(model, 'cursor_page');
+    const [items, nextCursor] = cursor.responseProperties;
+    const [, integerTotal] = requireScheme(model, 'offset_page').responseProperties;
+    if (items === undefined || nextCursor === undefined || integerTotal === undefined) {
+      throw new Error('cursor_page has data and next_cursor, offset_page an integer total');
+    }
+    const perPage = {
+      ...nextCursor,
+      wireName: 'per_page',
+      path: ['per_page'],
+      paginationPurpose: null,
+      fromHeader: 'X-Per-Page',
+      type: integerTotal.type,
+    };
+    const headerCursor = {
+      ...cursor,
+      responseProperties: [
+        items,
+        perPage,
+        {
+          ...nextCursor,
+          wireName: 'after_cursor',
+          path: ['after_cursor'],
+          fromHeader: 'X-After-Cursor',
+        },
+      ],
+    };
+    const source = (await writeSchemeLines(headerCursor)).join('\n');
+
+    expect(source).toContain(
+      [
+        '                **(cast(Mapping[str, Any], data) if is_mapping(data) else {"data": data}),',
+        '                "per_page": maybe_coerce_integer(response.headers.get("X-Per-Page")),',
+        '                "after_cursor": response.headers.get("X-After-Cursor"),',
+      ].join('\n'),
+    );
+    expect(source).toContain('from ._utils import is_mapping, maybe_coerce_integer');
+    expect(source).toMatchSnapshot();
+  });
 });

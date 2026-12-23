@@ -43,7 +43,6 @@ export const refusalsByFixture: Readonly<Record<string, readonly string[]>> = {
   'client-quiet-static': [],
   pagination: [
     // task 434: no pinned Python SDK shows the page, re-owned on F22 for gate 425's notWritten list
-    'pagination scheme single_page: response field items is the whole body',
     'pagination scheme continuing_page: continue_on_empty_items, which no observed page overrides',
   ],
   // task 1336: the offset scheme of `pagination` alone, which Python writes since task 1326
@@ -56,17 +55,13 @@ export const refusalsByFixture: Readonly<Record<string, readonly string[]>> = {
   'pagination-continue-on-empty': [
     'pagination scheme continuing_page: continue_on_empty_items, which no observed page overrides',
   ],
-  'pagination-cursor-header': [
-    'pagination scheme header_cursor_page: response field after_cursor is read from a header',
-  ],
+  'pagination-cursor-header': [],
   'pagination-cursor-id': [],
   'pagination-cursor-page': [],
   'pagination-cursor-url': [],
   'pagination-cursor-url-header': [],
   'pagination-fake-page': [],
-  'pagination-fake-page-array': [
-    'pagination scheme single_page: response field items is the whole body',
-  ],
+  'pagination-fake-page-array': [],
   'pagination-nested': [
     'pagination scheme nested_cursor_page: response field cursor is nested in another field',
   ],

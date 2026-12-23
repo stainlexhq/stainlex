@@ -203,7 +203,6 @@ describe('PaginationFileService', () => {
   });
 
   it.each([
-    ['single_page', 'response field items is the whole body'],
     ['continuing_page', 'continue_on_empty_items, which no observed page overrides'],
   ])(
     'refuses %s with Unsupported/NotYetWritten, since no observed page covers it',

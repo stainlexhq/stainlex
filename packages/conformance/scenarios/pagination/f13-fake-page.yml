@@ -13,10 +13,6 @@ expect:
   outcomes: [{ result: [[{ id: ev_1 }, { id: ev_2 }]] }]
 divergences: []
 targetExceptions:
-  - target: python
-    kind: notWritten
-    owner: 'F22 (M18 task 1386)'
-    reason: 'pagination scheme single_page: response field items is the whole body (seen in GP src/gcore/pagination.py:400-406)'
   - target: go
     kind: notWritten
     buildVariant: v2
