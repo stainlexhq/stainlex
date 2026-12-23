@@ -34,6 +34,7 @@ import { TargetBuildService } from './services/target-build.service.js';
 import { TargetCheckService } from './services/target-check.service.js';
 import { ShapeMemberService } from './services/shape-member.service.js';
 import { SkippedMemberCascadeService } from './services/skipped-member-cascade.service.js';
+import { SkippedReadmeExampleService } from './services/skipped-readme-example.service.js';
 import { TargetFindingMapperService } from './services/target-finding-mapper.service.js';
 import { UnsupportedSkipService } from './services/unsupported-skip.service.js';
 import { ToolchainService } from './services/toolchain.service.js';
@@ -152,6 +153,7 @@ function createTargetBuildService(
     unsupportedSkipService: new UnsupportedSkipService(
       shapeMemberService,
       new SkippedMemberCascadeService(shapeMemberService),
+      new SkippedReadmeExampleService(shapeMemberService),
     ),
     generatorVersion: targetParts.generatorVersion,
     targetFindingMapperService: new TargetFindingMapperService(targetParts.specPointerService),

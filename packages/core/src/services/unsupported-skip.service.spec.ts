@@ -15,6 +15,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { buildAcmeSdkModel } from './acme-model.spec-support.js';
 import { ShapeMemberService } from './shape-member.service.js';
 import { SkippedMemberCascadeService } from './skipped-member-cascade.service.js';
+import { SkippedReadmeExampleService } from './skipped-readme-example.service.js';
 import { UnsupportedSkipService } from './unsupported-skip.service.js';
 
 /** A pagination scheme the acme model does not declare, which the specs below give it. */
@@ -50,6 +51,7 @@ describe('UnsupportedSkipService', () => {
   const service = new UnsupportedSkipService(
     shapeMemberService,
     new SkippedMemberCascadeService(shapeMemberService),
+    new SkippedReadmeExampleService(shapeMemberService),
   );
   let acmeModel: ISdkModel;
   let pagedModel: ISdkModel;
