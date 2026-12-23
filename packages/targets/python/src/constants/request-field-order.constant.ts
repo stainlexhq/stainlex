@@ -23,9 +23,9 @@ import type { IPythonField } from '../interfaces/i-python-field.js';
  *
  * I keeps spec order instead (`I resources/rerankings.py:50-56@12b6674`, hash-matched spec), and its
  * config alone sets `settings.sort_schema_properties: false`
- * (`test/fixtures/config/real/isaacus-dev-openapi/stainless.yml:108`). That key is no documented
- * Stainless key (`Config/UndocumentedKey`) and its effect is UNCONFIRMED, so it is not read: this
- * order is the default every other pin shows. Whether the sort key is the Python or the wire name is
+ * (`test/fixtures/config/real/isaacus-dev-openapi/stainless.yml:108`). Since task 1329 that key
+ * keeps a model's properties in spec order (`applySchemaPropertyOrder`), but it is not read here:
+ * a params type keeps this order, the default every other pin shows. Whether the sort key is the Python or the wire name is
  * UNCONFIRMED: no pinned name orders differently under the two.
  *
  * When the fields hold both query and body params, each group puts its body fields after the others:

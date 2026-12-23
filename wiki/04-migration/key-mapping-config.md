@@ -204,6 +204,7 @@ Source: https://www.stainless.com/docs/sdks/configure/streaming/ (retrieved 2026
 | `settings.require_websocket_dependencies` | honoured | [F14](../02-spec/f14-streaming-and-websockets.md) | 1 | |
 | `settings.suggest_all_potential_models` | honoured | [F7](../02-spec/f07-models-and-naming.md) | 1 | Widens `Model/Recommended` suggestions. |
 | `settings.python.license_classifier` | honoured | [F22](../02-spec/f22-python.md) | 2 | |
+| `settings.sort_schema_properties` | honoured | [F22](../02-spec/f22-python.md) | 3 | Not in the Stainless docs; seen in a real config (`test/fixtures/config/real/isaacus-dev-openapi/stainless.yml:108`, UNCONFIRMED as a documented key). The Python models sort their properties (`id` first, then alphabetically, required before optional) unless it is `false`, which keeps spec order (H `9be4f056` `types/deriver_status.py`, `types/workspace.py`; isaacus-python `12b6674c` keeps spec order under `false`). A params type sorts its fields whatever the key says; TypeScript and Go keep spec order (M18 task 1329). |
 | `settings.normalizer` | honoured | [F7](../02-spec/f07-models-and-naming.md) | 1 | `v1` opts out of the V2 normalizer from edition `2026-05-06`. Named on the editions page, not in the config reference. **UNCONFIRMED:** the exact form of the value. |
 
 ---

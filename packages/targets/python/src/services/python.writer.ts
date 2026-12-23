@@ -16,6 +16,7 @@ import {
 import { reservedTypeNames } from '../constants/python-keywords.constant.js';
 import { hasJsonLinesMethod } from '../constants/runtime-templates.constant.js';
 import { pythonCommentMarker, pythonTarget } from '../constants/python-target.constant.js';
+import { applySchemaPropertyOrder } from '../constants/schema-property-order.constant.js';
 import type { ISdkTestFiles } from '../interfaces/i-sdk-test-files.js';
 import type { IPythonTypeModule } from '../interfaces/i-python-type-module.js';
 import type { IPythonWriterParts } from '../interfaces/i-python-writer-parts.js';
@@ -80,7 +81,18 @@ export class PythonWriter implements ITargetWriter {
 
   /** {@inheritDoc ITargetWriter.inspect} */
   inspect(model: ISdkModel): ITargetInspection {
-    return this.inspectWritten(this.parts.pythonNamingOverrideService.applyNamingOverrides(model));
+    return this.inspectWritten(this.toWrittenModel(model));
+  }
+
+  /**
+   * The model the writer writes: the one a `python` `type_name` has renamed, its type names
+   * respelled as Python writes them, its models' properties in Stainless's order unless
+   * `settings.sort_schema_properties` is `false` (`applySchemaPropertyOrder`, task 1329).
+   */
+  private toWrittenModel(model: ISdkModel): ISdkModel {
+    return applySchemaPropertyOrder(
+      this.parts.pythonNamingOverrideService.applyNamingOverrides(model),
+    );
   }
 
   /**
@@ -108,7 +120,7 @@ export class PythonWriter implements ITargetWriter {
    *   lists, which core never writes.
    */
   async write(sdkModel: ISdkModel, context: ITargetWriterContext): Promise<readonly IOutputFile[]> {
-    const model = this.parts.pythonNamingOverrideService.applyNamingOverrides(sdkModel);
+    const model = this.toWrittenModel(sdkModel);
     const [unwritableShape] = this.inspectWritten(model).shapes;
     if (unwritableShape !== undefined) {
       throw new UnwritableSdkModelException(

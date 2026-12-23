@@ -53,8 +53,10 @@ import type { PythonNamingService } from './python-naming.service.js';
  *   against its spec's alphabetical `Agency`; `A types/completion_create_params.py:26-101@40155da`).
  *   A params class orders each group alphabetically (`orderRequestFields`, M7 parity round 1:
  *   lumaai's hash-matched spec shows it, I's `settings.sort_schema_properties: false` aside). A
- *   model keeps spec order within each group: A and O look alphabetical, with `id` first in A, and
- *   I keeps spec order; which is Stainless's rule for a model is UNCONFIRMED.
+ *   model keeps the order its properties come in within each group, which the writer sorts before
+ *   (`applySchemaPropertyOrder`, task 1329: `id` first, then alphabetically, as H writes
+ *   `types/deriver_status.py:10-40`, `types/workspace.py:11-18@9be4f05`), or spec order when
+ *   `settings.sort_schema_properties` is `false`, as I keeps it.
  * - A class with no fields is `pass` (UNCONFIRMED: no observed class is empty).
  * - A model's write-only property is optional, as one type serves both sides (D79); a params class
  *   leaves out read-only properties (F19).

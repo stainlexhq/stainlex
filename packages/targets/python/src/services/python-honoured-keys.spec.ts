@@ -19,6 +19,8 @@ interface IHonouredKeyCase {
   readonly first: Partial<IPythonTargetModel>;
   readonly second: Partial<IPythonTargetModel>;
   readonly usesWebhooks?: boolean;
+  /** Whether every model lists its properties in reverse, all required, so an order the key changes shows. */
+  readonly reversesProperties?: boolean;
 }
 
 const honouredKeyCases: readonly IHonouredKeyCase[] = [
@@ -37,6 +39,12 @@ const honouredKeyCases: readonly IHonouredKeyCase[] = [
     key: 'targets.python.options.python_version_range',
     first: { pythonVersionRange: '>=3.9' },
     second: { pythonVersionRange: '>=3.10' },
+  },
+  {
+    key: 'settings.sort_schema_properties',
+    first: { sortsSchemaProperties: true },
+    second: { sortsSchemaProperties: false },
+    reversesProperties: true,
   },
   {
     key: 'settings.python.license_classifier',
@@ -83,9 +91,22 @@ describe('each Python key stainlex honours changes the generated output (F22, M5
     return files.map(({ path, content }) => `--- ${path}\n${content}`).join('\n');
   }
 
-  it.each(honouredKeyCases)('$key', async ({ first, second, usesWebhooks }) => {
+  it.each(honouredKeyCases)('$key', async ({ first, second, usesWebhooks, reversesProperties }) => {
     const modelWith = (options: Partial<IPythonTargetModel>): ISdkModel => {
-      const base = usesWebhooks === true ? graftWebhooks(skeleton, webhooks, 'unused') : skeleton;
+      const grafted =
+        usesWebhooks === true ? graftWebhooks(skeleton, webhooks, 'unused') : skeleton;
+      const base =
+        reversesProperties === true
+          ? {
+              ...grafted,
+              models: grafted.models.map((definition) => ({
+                ...definition,
+                properties: [...definition.properties]
+                  .reverse()
+                  .map((property) => ({ ...property, isRequired: true })),
+              })),
+            }
+          : grafted;
       return {
         ...base,
         pythonTarget: { target: 'python', packageName: 'acme', ...base.pythonTarget, ...options },
