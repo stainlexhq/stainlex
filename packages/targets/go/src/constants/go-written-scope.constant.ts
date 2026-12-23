@@ -466,10 +466,11 @@ export const listParamsFields = (method: IMethodModel): IParameterModel[] => [
  * - With header fields alone: `query` on a GET (A:betafile.go:90, 106@80df704), `body` on a
  *   DELETE or POST (A:betafile.go:74, betamessagebatch.go:153@80df704); other verbs are refused.
  * - With a path field (`listPathFields`): `params` beside body fields (H:instancevolume.go:38@8dd4897)
- *   or header fields (A:betaskillversion.go:62, 112@80df704); `body` alone, on a DELETE
- *   (H:instancevolume.go:54@8dd4897) or a POST (UNCONFIRMED: the DELETE pin composed with the
- *   header-alone rule, which names a POST's argument `body`). Beside query or multipart fields, or
- *   alone on another verb, no pin shows one, so it is refused (`ParamTypeService`).
+ *   or header fields (A:betaskillversion.go:62, 112@80df704), and beside query or multipart fields
+ *   (UNCONFIRMED, M18 task 1424); `body` alone, on a DELETE (H:instancevolume.go:54@8dd4897) or a
+ *   POST (UNCONFIRMED: the DELETE pin composed with the header-alone rule, which names a POST's
+ *   argument `body`); `query` alone on a GET (UNCONFIRMED, M18 task 1424: the header-alone rule's
+ *   GET name). Alone on a PUT or a PATCH no pin shows one, so it is refused (`ParamTypeService`).
  * - Beside a raw body (`findRawBody`), whose argument is `body`: `params`
  *   (H:volume.go:76@8dd4897; task 639).
  *
@@ -485,10 +486,10 @@ export const toParamsArgumentName = (method: IMethodModel): string => {
     }
     return method.httpMethod === HttpMethod.get ? 'query' : 'body';
   }
-  if (hasPathFields) {
-    return hasEncodedFields ? 'params' : 'body';
+  if (hasEncodedFields) {
+    return hasPathFields ? 'params' : toEncodedArgumentName(method);
   }
-  return toEncodedArgumentName(method);
+  return method.httpMethod === HttpMethod.get ? 'query' : 'body';
 };
 
 /**

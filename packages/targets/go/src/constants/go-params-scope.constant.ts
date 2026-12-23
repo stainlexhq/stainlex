@@ -81,53 +81,44 @@ export function isBarePrimitive(goType: string): boolean {
 
 /**
  * Whether v2 writes a method's path fields (`listPathFields`) in its params struct's scope: beside
- * JSON body fields (H:instancevolume.go:69-75@8dd4897) or header fields
- * (A:betaskillversion.go:334-341@80df704), or alone on a DELETE (H:instancevolume.go:86-89@8dd4897)
- * or a POST (UNCONFIRMED, `toParamsArgumentName`). Beside query or multipart fields, or alone on
- * another verb, no pin shows one.
+ * JSON body fields (H:instancevolume.go:69-75@8dd4897), header fields
+ * (A:betaskillversion.go:334-341@80df704), query fields or a multipart body, or alone on a DELETE
+ * (H:instancevolume.go:86-89@8dd4897), a POST or a GET. Alone on a PUT or a PATCH no pin shows one.
  *
  * @remarks
  * The pins show a path field beside JSON body fields only on a POST (H:instancevolume.go:48,
  * instancesnapshot.go:61@8dd4897), and beside header fields only on a GET or a DELETE
- * (A:betaskillversion.go:76, 126@80df704). Two cases are UNCONFIRMED compositions of the pinned
- * path-field rule with the verb's own body or header rule (dated 2026-12-05):
- * - beside JSON body fields on a PUT, PATCH or DELETE;
- * - beside header fields on a POST.
- * No pin contradicts either.
+ * (A:betaskillversion.go:76, 126@80df704). The other cases are UNCONFIRMED compositions of the
+ * pinned path-field rule with the verb's or the struct's own rule:
+ * - beside JSON body fields on a PUT, PATCH or DELETE, and beside header fields on a POST (dated
+ *   2026-12-05);
+ * - alone on a POST (`toParamsArgumentName`);
+ * - beside query fields: H's path field in H's query struct, a v1 form CG shows
+ *   (`AccountID param.Field[string] \`path:"account_id"\`` beside `query:` fields,
+ *   CG:r2/bucketobject.go:377-395@08b721e2); the struct sends its `URLQuery`, and the argument is
+ *   `params` (dated 2026-12-24, M18 task 1424);
+ * - beside a multipart body: H's path field in H's multipart struct (H:build.go:245-295@8dd4897),
+ *   which `apiform` skips through its `json:"-"`; the argument is `params` (dated 2026-12-24, M18
+ *   task 1424);
+ * - alone on a GET: H's DELETE rule, `nil` sent in the struct's place, with the argument named
+ *   `query` as a GET's header fields alone are (A:betafile.go:90@80df704) (dated 2026-12-24, M18
+ *   task 1424).
+ * No pin contradicts any.
  *
  * @param method - a written method.
  * @param scope - its params struct's scope.
  * @returns whether its path fields are written.
  */
 export function isWrittenPathFieldScope(method: IMethodModel, scope: IGoParamsScope): boolean {
-  if (scope.encoding === GoParamsEncoding.json) {
-    return true;
-  }
   if (scope.encoding !== GoParamsEncoding.headers) {
-    return false;
+    return true;
   }
   return (
     listHeaderFields(method).length > 0 ||
     method.httpMethod === HttpMethod.delete ||
-    method.httpMethod === HttpMethod.post
+    method.httpMethod === HttpMethod.post ||
+    method.httpMethod === HttpMethod.get
   );
-}
-
-/**
- * Describes why v2 refuses a method's path field, for the shape finder: what it stands beside, or
- * that it stands alone on its verb.
- *
- * @param method - a written method.
- * @param scope - its params struct's scope.
- * @returns the reason, for example `beside query fields`.
- */
-export function describePathFieldScope(method: IMethodModel, scope: IGoParamsScope): string {
-  if (scope.encoding === GoParamsEncoding.query) {
-    return 'beside query fields';
-  }
-  return scope.encoding === GoParamsEncoding.multipart
-    ? 'beside a multipart body'
-    : `alone on the ${method.httpMethod} verb`;
 }
 
 /**

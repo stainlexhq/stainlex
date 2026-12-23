@@ -16,7 +16,6 @@ import {
 import { goTarget } from '../constants/go-target.constant.js';
 import { isStreamSwitch, listRequestProperties } from '../constants/go-written-scope.constant.js';
 import {
-  describePathFieldScope,
   isFieldOfScope,
   isWrittenListEncoding,
   isWrittenPathFieldScope,
@@ -237,7 +236,7 @@ export class ParamTypeService {
       !isPositional &&
       !isWrittenPathFieldScope(method, scope)
     ) {
-      const reason = `path parameter ${wireName}, not positional, ${describePathFieldScope(method, scope)} (no pin shows one)`;
+      const reason = `path parameter ${wireName}, not positional, alone on the ${method.httpMethod} verb (no pin shows one)`;
       return { row: goMethodRefusalRows.pathField, reason, userDetail };
     }
     return location === ParameterLocation.query && scope.encoding === GoParamsEncoding.multipart

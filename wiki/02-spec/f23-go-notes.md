@@ -197,3 +197,12 @@ the form (`go-nullable-body.process.spec.ts`, gofmt-, vet- and test-clean on v1 
   composed.
 - A query parameter beside a **multipart** body stays refused on v2 by the `queryBesideBody` row, now re-cited for
   multipart only. Conformance scenario `f19-query-beside-body` (fixture `parameters`) sends both.
+
+## Update, 2026-12-24: v2 path fields beside query fields, multipart bodies and alone on a GET (M18 task 1424)
+
+- **v2** writes a path parameter that is not positional in three more scopes, each an **UNCONFIRMED** composition of
+  H's path field (`instancevolume.go:69-75@8dd4897`) with the struct's own rule: beside query fields, in the query
+  struct with its `URLQuery` (CG shows the form on v1, `r2/bucketobject.go:377-395@08b721e2`); beside a multipart
+  body, in the multipart struct; and alone on a GET, sent as `nil` by H's DELETE rule. The argument is `params`
+  beside query or multipart fields and `query` alone on a GET. Alone on a PUT or a PATCH it stays refused by the
+  `pathField` row. The dated note is in [Go output observed, part 13](../03-stainless-reference/go-output-observed-v1-13.md).
