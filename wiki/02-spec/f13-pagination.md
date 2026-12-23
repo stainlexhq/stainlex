@@ -304,7 +304,7 @@ one a field's `required` flag selects is UNCONFIRMED. Only A has a bannered `pag
   plain integer; `continue_on_empty_items`, a body offset and nested or header fields as before.
 - **Conformance** (maintainer ruling (a)). `f13-offset` moved from the `pagination` fixture, whose other schemes Go
   refuses, to its own `pagination-offset` fixture (the `offset_page` scheme alone). It passes for Go on v1 and v2;
-  Python keeps its `notWritten` exception until task 1326. Process specs also walk the offset pages in Go on both
+  Python's `notWritten` exception was removed by task 1326 (update below). Process specs also walk the offset pages in Go on both
   surfaces (three pages, a stop on the total and on an empty page).
 - **One fixture per kind and option** (2026-12-23, M18 task 1381). Every `f13-*` scenario now runs on a fixture that
   holds only its own scheme, so a target that refuses another kind never refuses it: `pagination-cursor-id`,
