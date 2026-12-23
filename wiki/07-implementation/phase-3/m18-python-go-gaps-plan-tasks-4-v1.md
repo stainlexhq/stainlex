@@ -1,7 +1,7 @@
 ---
 title: M18 Python and Go gaps plan, tasks 4 (v1) — pagination completeness
 version: 1
-status: draft 2026-12-23 (task 1380), awaiting the maintainer's rulings PG-1 to PG-9 below
+status: draft 2026-12-23 (task 1380); PG-1 to PG-9 ruled 2026-12-23, every one option (a) (§4)
 milestone: M18
 ---
 
@@ -77,14 +77,18 @@ Python and both Go surfaces, mostly because its fixture holds a refused scheme b
 | 1397 | go | L | nested fields | 1396 |
 | 1398 | go | M | body cursors and `continue_on_empty_items` | 1397 |
 | 1399 | close | S | F13 status, acceptance 1–5 in every target, matrix check | 1388, 1398 |
+| 1349 | python | S | repository files: `CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`, README Contributing | feat |
+| 1356 | checks | S | `diff --offline` | 1352 |
+| 1357 | checks | S | migrate's parity runner type-checks Python with the pinned pyright | 1352 |
+| 1367 | tooling | M | a skipped method that a README example calls | 1313 |
 
 **Order.** 1381 first, alone (it moves scenario files both lanes edit). Then two lanes, each strictly serial because
 every task edits the same scheme and page-file services: python (1382 → 1388, 1382 after 1326 merges) and go
 (1389 → 1398). 1399 last, then 1370 (support matrix) regenerates. **Estimate** (S 0.5 h, M 1 h, L 1.75 h, each with
-review and a fix round): 3 S, 15 M, 1 L ≈ 18.25 agent hours of task work; longest chain 1381 → go lane → 1399 ≈
+review and a fix round): 3 S, 15 M, 1 L ≈ 18.25 agent hours of task work for 1381–1399 (the four tasks of §3.1 add 3 S and 1 M, about 2.5 h, each in its own lane); longest chain 1381 → go lane → 1399 ≈
 11.75 h, plus the 25% buffer: **about 12–15 agent hours wall clock** with the two lanes in parallel.
 
-**Waits on (every task).** The rulings PG-1 to PG-9 (§4). A task names the ones that change its brief.
+**Rulings.** PG-1 to PG-9 are ruled (§4, 2026-12-23): each brief below is written for its option (a).
 
 ---
 
@@ -122,13 +126,13 @@ review and a fix round): 3 S, 15 M, 1 L ≈ 18.25 agent hours of task work; long
 ### Task 1383: Python `cursor_url` (M)
 - **Files.** A `cursor_url` writer: SP's page (v4 §2.1: `next: Optional[str] = None`, `None` when the URL is `None`,
   else `PageInfo(url=httpx.URL(url))`); `writtenKinds` gains `cursor_url` with `items`, `cursor_url_field` and
-  `has_next_page`. A `Link` header (`from_header: Link`) per PG-1: by the recommended option, the `rel="next"` target
+  `has_next_page`. A `Link` header (`from_header: Link`) per PG-1 (a): the `rel="next"` target
   read in `build` (1386's seam) and marked UNCONFIRMED in code, F13, F22 and the matrix. The `paginationKind` row's
   comment no longer names `cursor_url`.
 - **Tests.** `it('writes a cursor_url page that follows the next URL')`; goldens against SP
-  `pagination.py:15-52`; conformance `f13-cursor-url-query-authoritative` passes, `f13-acceptance-3` passes per PG-1;
+  `pagination.py:15-52`; conformance `f13-cursor-url-query-authoritative` passes, `f13-acceptance-3` passes (PG-1);
   pytest walk of three pages and a stop on a missing URL.
-- **Commit:** `feat(python): cursor_url pagination (F22, F13)`. **Depends on:** 1382. **Waits on:** PG-1.
+- **Commit:** `feat(python): cursor_url pagination (F22, F13)`. **Depends on:** 1382.
 
 ### Task 1384: Python `page_number` without its page fields (M)
 - **Files.** The `page_number` writer: no current page or total field → GP/CP's request page plus one, stopping on
@@ -139,7 +143,7 @@ review and a fix round): 3 S, 15 M, 1 L ≈ 18.25 agent hours of task work; long
 - **Tests.** Goldens for the three forms against GP `:315-329`, LP `:212-234`; `f13-page-number` and
   `f13-page-number-no-fields` pass; H's golden unchanged or its change named.
 - **Commit:** `feat(python): page_number pagination without page fields (F22, F13)`. **Depends on:** 1383.
-  **Waits on:** PG-7.
+ 
 
 ### Task 1385: Python `offset` without a total, with a start field (M)
 - **Files.** The `offset` writer from 1326: no `offset_total_count_field` → GP `OffsetPageCDN` (`:435-463`: next
@@ -171,12 +175,11 @@ review and a fix round): 3 S, 15 M, 1 L ≈ 18.25 agent hours of task work; long
 ### Task 1388: Python `continue_on_empty_items`, `description`, `max_per_page`, body cursors (S)
 - **Files.** `continue_on_empty_items` → MP/TP's `has_next_page` override returning `self.next_page_info() is not
   None` (form seen, its key UNCONFIRMED, PG-3); `description` per PG-5; a `max_per_page` response field per PG-6;
-  a previous cursor in the body per PG-4's Python half (recommended: written by analogy as `PageInfo(json=…)`,
-  UNCONFIRMED). Re-cite the forward body cursor from UNCONFIRMED to seen (MP `:97`, LP `:319`, ZP `:39`). Remove the
+  a previous cursor in the body per PG-4 (a): written by analogy as `PageInfo(json=…)`,
+  UNCONFIRMED. Re-cite the forward body cursor from UNCONFIRMED to seen (MP `:97`, LP `:319`, ZP `:39`). Remove the
   rows `paginationContinueOnEmpty`, `paginationDescription`, `paginationPreviousCursorInBody` as each is written.
 - **Tests.** Goldens; `f13-acceptance-4-b` and `f13-body-location` pass for Python.
-- **Commit:** `feat(python): the remaining pagination options (F22, F13)`. **Depends on:** 1387. **Waits on:** PG-3,
-  PG-4, PG-5, PG-6.
+- **Commit:** `feat(python): the remaining pagination options (F22, F13)`. **Depends on:** 1387.
 
 ### Task 1389: Go page resolution for both surfaces, per kind (M)
 - **Files.** `services/pagination-scheme.service.ts` (376 lines) and `v1-pagination-scheme.service.ts` (422) both
@@ -194,7 +197,7 @@ review and a fix round): 3 S, 15 M, 1 L ≈ 18.25 agent hours of task work; long
   causes.
 - **Tests.** Goldens on both surfaces; `f13-acceptance-2`, `f13-acceptance-4-a` pass on v1 and v2.
 - **Commit:** `feat(go): cursor pagination in every form on both surfaces (F23, F13)`. **Depends on:** 1389.
-  **Waits on:** PG-7.
+ 
 
 ### Task 1391: Go `cursor_id` on v2, backward schemes on both (M)
 - **Files.** v2: OG's `CursorPage` (`:119-157`: `HasMore` checked with `JSON.HasMore.Valid()`, the last item's
@@ -204,30 +207,28 @@ review and a fix round): 3 S, 15 M, 1 L ≈ 18.25 agent hours of task work; long
 - **Tests.** Goldens on both surfaces; `f13-acceptance-1`, `-5`, `f13-auto-equals-manual`, `f13-page-error-retried`
   pass on v1 and v2.
 - **Commit:** `feat(go): cursor_id pagination on v2, and forward paging of backward schemes (F23, F13)`. **Depends
-  on:** 1390. **Waits on:** PG-2, PG-8.
+  on:** 1390.
 
 ### Task 1392: Go `cursor_url` (M)
 - **Files.** v2: SG's `CursorURLPage` (`:22-75`: `url.Parse` of the field, each query pair applied with
   `option.WithQuery` on a clone, the path kept); v1: the same lines in L's v1 shape, UNCONFIRMED (PG-7); a `Link`
-  header per PG-1 (recommended: `r.res.Header.Get("Link")`, its `rel="next"` target, UNCONFIRMED on both surfaces).
-- **Tests.** Goldens on both surfaces; `f13-cursor-url-query-authoritative` and, per PG-1, `f13-acceptance-3` pass on
+  header per PG-1 (a): `r.res.Header.Get("Link")`, its `rel="next"` target, UNCONFIRMED on both surfaces.
+- **Tests.** Goldens on both surfaces; `f13-cursor-url-query-authoritative` and `f13-acceptance-3` (PG-1) pass on
   v1 and v2.
-- **Commit:** `feat(go): cursor_url pagination on both surfaces (F23, F13)`. **Depends on:** 1391. **Waits on:**
-  PG-1, PG-7.
+- **Commit:** `feat(go): cursor_url pagination on both surfaces (F23, F13)`. **Depends on:** 1391.
 
 ### Task 1393: Go `page_number` (M)
 - **Files.** No page fields: GG (`:560-604`, v2) and DG (`:16-54`, v1): the request page plus one by
   `query.Set`, stop on an empty page. Current page and total fields: XG (`:43-77`, v2); the request page and a
   total: XG (`:387-425`, v2); both on v1 in L's shape, UNCONFIRMED (PG-7).
 - **Tests.** Goldens on both surfaces; `f13-page-number` and `f13-page-number-no-fields` pass on v1 and v2.
-- **Commit:** `feat(go): page_number pagination on both surfaces (F23, F13)`. **Depends on:** 1392. **Waits on:**
-  PG-7.
+- **Commit:** `feat(go): page_number pagination on both surfaces (F23, F13)`. **Depends on:** 1392.
 
 ### Task 1394: Go `fake_page` (S)
 - **Files.** v2: OG's `Page` (`:22-60`); v1: FG `SinglePage` (`:15-50`), with L's `HasMore` check when the scheme has
   `has_next_page` (L `:123-160`). The top-level-array form follows in 1396.
 - **Tests.** Goldens on both surfaces; `f13-fake-page-object` passes on v1 and v2.
-- **Commit:** `feat(go): fake_page pagination on both surfaces (F23, F13)`. **Depends on:** 1393. **Waits on:** PG-8.
+- **Commit:** `feat(go): fake_page pagination on both surfaces (F23, F13)`. **Depends on:** 1393.
 
 ### Task 1395: Go `offset` without a total, with a start field (M)
 - **Files.** `constants/go-offset-page.constant.ts`: no total → GG `OffsetPageCDN` (`:854-900`, v2) and SL
@@ -256,12 +257,12 @@ review and a fix round): 3 S, 15 M, 1 L ≈ 18.25 agent hours of task work; long
 - **Commit:** `feat(go): nested pagination fields on both surfaces (F23, F13)`. **Depends on:** 1396.
 
 ### Task 1398: Go body cursors and `continue_on_empty_items` (M)
-- **Files.** `param_location: body`: v1 `option.WithJSONSet("<param>", next)` (SL `:739-744`); v2 per PG-4.
+- **Files.** `param_location: body`: v1 `option.WithJSONSet("<param>", next)` (SL `:739-744`); v2 `option.WithJSONSet` as SL, UNCONFIRMED on v2 (PG-4).
   `continue_on_empty_items`: `GetNextPage` without the empty-page check and the auto-pager's `Next` looping over
   empty pages (MG `:91-115`, v2; TG `:82-102`, v1), form seen, key UNCONFIRMED (PG-3). F13's I1 stays.
 - **Tests.** Goldens on both surfaces; `f13-body-location` and `f13-acceptance-4-b` pass on v1 and v2.
 - **Commit:** `feat(go): body cursors and continue_on_empty_items on both surfaces (F23, F13)`. **Depends on:**
-  1397. **Waits on:** PG-3, PG-4.
+  1397.
 
 ### Task 1399: pagination close (S)
 - **Files.** [F13](../../02-spec/f13-pagination.md) dated status: acceptance 1–5 hold in every target; the per-kind
@@ -271,18 +272,84 @@ review and a fix round): 3 S, 15 M, 1 L ≈ 18.25 agent hours of task work; long
   `--check` after 1370.
 - **Commit:** `docs(wiki): pagination complete in Python and Go (F13, F22, F23)`. **Depends on:** 1388, 1398.
 
+
+### 3.1 Four more tasks (requested by the maintainer, 2026-12-23)
+
+These sit in other lanes; the numbers are the maintainer's. Each follows the
+[M18 plan](m18-python-go-gaps-plan-v1.md)'s global constraints.
+
+### Task 1349: Python repository files (S)
+- **Files.** `packages/targets/python/src/services/python.language-profile.ts` lists `ArtefactKind.organisationFiles`
+  (the config-driven `OrganisationFilesService`, as `go.language-profile.ts:71` does), so `SECURITY.md` and `CODEOWNERS`
+  are written; `CONTRIBUTING.md` is written fresh for Python from the scripts the writer generates (`scripts/bootstrap`,
+  `scripts/lint`, `scripts/test`, `scripts/format`) and the package manager it uses. Evidence: widen the A pin
+  (`test/reference/anthropic-sdk-python-0.90.0`) and GP (`gcore-python-a64efa11`) by `^CONTRIBUTING[.]md$`, re-pin with
+  `pnpm reference:fetch`, and cite each section by file:line; a section neither shows is marked UNCONFIRMED in code and
+  on F34. The README's Contributing section reuses Go's `ReadmeSectionKind.contributing` seam (task 1339/1340,
+  `go-shared-readme-text.constant.ts:105`), linking `./CONTRIBUTING.md`, added to the Python profile's README sections.
+- **Tests.** `it('writes CONTRIBUTING.md, SECURITY.md and CODEOWNERS for a Python SDK')`; a golden of `CONTRIBUTING.md`
+  against the pinned lines; the README golden with the Contributing section; F34 and F22 dated notes.
+- **Commit:** `feat(python): repository files and the README Contributing section (F22, F34)`. **Depends on:** nothing
+  in flight beyond `feat/m18-python-go-gaps`.
+
+### Task 1356: `diff --offline` (S)
+- **Files.** `apps/cli/src/services/diff-command.service.ts` gains `--offline` with `build --offline`'s flag text and
+  semantics (tasks 1350/1353): the check environments are read from the cache only; a cold cache is
+  `Toolchain/EnvironmentUnavailable` (Error) naming the environment and the command that seeds it, never a download.
+  `packages/core/src/services/diff.service.ts` and the baseline check invocation (task 1352's file) take the flag through the same
+  option `build` uses; `docs/cli/` diff page.
+- **Tests.** `it('diff --offline uses a seeded environment and downloads nothing')`;
+  `it('diff --offline on a cold cache reports Toolchain/EnvironmentUnavailable')`; the CLI help golden.
+- **Commit:** `feat(cli): diff --offline (F41)`. **Depends on:** 1352.
+
+### Task 1357: the parity runner type-checks Python with the pinned pyright (S)
+- **Files.** `packages/migrate/src/services/parity-tree-environment.ts` (`:170-190`, the baseline compile check) and
+  its caller: pyright comes from the pinned Python check environment through `PythonCheckEnvironmentService`
+  (task 1350/1352), not from `PATH`; the seeded-version note (1.1.399) follows the pin. F46 dated note.
+- **Tests.** `it('uses the environment pyright when PATH has another')` in the parity runner spec; the migrate parity
+  process spec on the seeded caches (may skip locally; CI runs it).
+- **Commit:** `fix(migrate): parity type-checks Python with the pinned pyright (F46)`. **Depends on:** 1352.
+
+### Task 1367: a skipped method that a README example calls (M)
+- **Files.** `packages/core/src/services/readme-block-check.service.ts`, the README section services in
+  `packages/artefacts/src/services/` (`readme-section.service.ts`, `python-readme-*`), and the skip path of task 1313
+  (`MemberExclusionService`). Today a method left out by a config `skip` or by `--skip-unsupported` keeps its README
+  example, which then fails `ReadmeExample/TypeCheckFailed` (Error). Design [§4.4](m18-python-go-gaps-design-v1.md)
+  says a skipped member is absent from the README; F34 already raises `ReadmeExample/EndpointNotConfigured` (Error)
+  when an example calls a method a target leaves out (rulings M70, M71). Step 1: search the pinned Stainless SDKs and
+  the Stainless docs for what a README shows when its example method is not generated for that language (none is
+  recorded in `wiki/03-stainless-reference/`); record the result. Step 2: implement the ruled fallback (RD-1 below),
+  per target, so the README never carries a call to a member that is not written.
+- **Tests.** `it('writes no README call to a skipped method')` for a config `skip` and for `--skip-unsupported`, on
+  Python and Go; the diagnostic each case raises; Petstore with `--skip-unsupported` builds without
+  `ReadmeExample/TypeCheckFailed`.
+- **Commit:** `fix(core): README examples of skipped methods (F34, F20)`. **Depends on:** 1313.
+- **Open decision RD-1** (the maintainer rules before dispatch, unless step 1 finds Stainless evidence):
+
+  | Option | What the README shows | Cost |
+  |---|---|---|
+  | (a) | the slot falls back to `default`'s example, then to the first written method of the same resource, then of the SDK, with `ReadmeExample/EndpointNotConfigured` lowered to a Warning naming the skipped method | an example the user did not choose; UNCONFIRMED |
+  | (b) | the section that needs the example is left out for that target, with the Error kept as a Warning | a README missing a section |
+  | (c) | keep the Error (`EndpointNotConfigured`) and stop writing the block, so the build fails with a clear message instead of a type-check failure | `--skip-unsupported` no longer yields a clean build on such configs |
+
+  **Recommendation: (a)** when the skip comes from `--skip-unsupported` (the user did not choose it), and **(c)** for a
+  config `skip` (the config contradicts itself and the message tells the user which key to change).
+
 ---
 
-## 4. Open decisions for the maintainer
+## 4. Decisions (ruled 2026-12-23)
 
-| # | Question | Options | Recommendation |
+The maintainer ruled every row option (a), the recommendation, on 2026-12-23. The table keeps the question and
+the options for the record.
+
+| # | Question | Options | Ruled |
 |---|---|---|---|
-| PG-1 | `cursor_url` from a `Link` header: no Python or Go pin shows one | (a) write it by analogy with TypeScript (`rel="next"`), UNCONFIRMED; (b) keep it refused with a row | **(a)**: the ruling asks for every option, and the field form is seen in both languages |
-| PG-2 | Backward paging (`previous_cursor_id_param`, `previous_cursor_param`) in Go: every Go pin pages forward only (OG, L, SL declares the previous field and never sends it) | (a) write the forward page, the previous parameter a plain method parameter, `f13-backward` a recorded Go divergence; (b) invent backward paging; (c) refuse the scheme | **(a)**: it matches what Stainless writes |
-| PG-3 | `continue_on_empty_items`: the form is seen in MP, TP, MG, TG, but no config pairs it with the key | (a) write that form, its key marked UNCONFIRMED; (b) keep it refused | **(a)**; F13's I1 refusal (no stop field) stays |
-| PG-4 | A body-located cursor on Go v2 (MG sends its `BodyCursorPage` cursor in the query; SL (v1) and every Python twin send the body); and a previous cursor in the body in Python (no pin) | (a) v2 `option.WithJSONSet` as SL, UNCONFIRMED on v2; Python `PageInfo(json=…)` for the previous cursor, UNCONFIRMED; (b) copy MG's query form on v2 | **(a)**: F13 contract 3 and the Python twin agree; MG's config is not pinned, so its scheme may not be body-located |
-| PG-5 | A scheme `description` in Python: no pinned page class has a docstring | (a) accept it and write nothing, as Go does; (b) write a class docstring, UNCONFIRMED; (c) keep it refused | **(a)** |
-| PG-6 | `max_per_page` as a response field (F13: effect UNCONFIRMED, docs only) | (a) a plain page field with no behaviour; (b) keep it refused | **(a)** |
-| PG-7 | Forms with no pin on one surface or language: Go v1 `cursor_url` and `page_number` with page fields, Go v1 `cursor` with `has_next_page`, Go v2 offset start field, Python `page_number` with the request page and a total | (a) port the seen form into the other shape, UNCONFIRMED, as 1336 did; (b) refuse on that surface | **(a)**: the ruling asks for both surfaces |
-| PG-8 | Admit OG, openai-go `v2.7.1` (2025-09-29, bot commit, bannered, before the generator switch), though go-observed v1-3 rejected openai-go at the later `e75e3aa` | (a) admit it under the M4 rule; (b) reject it, leaving Go v2 `cursor_id` and `fake_page` UNCONFIRMED | **(a)**: the rejection was about the later tree, not the release |
-| PG-9 | RG (kernel-go-sdk) has a hand-edited `OffsetPagination` in its bannered file | (a) keep RG as corroboration of its `PageTokenPagination` only; (b) drop it, leaving the v2 header field composed (TG v1 + v2 shape) | **(a)** |
+| PG-1 | `cursor_url` from a `Link` header: no Python or Go pin shows one | (a) write it by analogy with TypeScript (`rel="next"`), UNCONFIRMED; (b) keep it refused with a row | **(a)**, ruled 2026-12-23: the ruling asks for every option, and the field form is seen in both languages |
+| PG-2 | Backward paging (`previous_cursor_id_param`, `previous_cursor_param`) in Go: every Go pin pages forward only (OG, L, SL declares the previous field and never sends it) | (a) write the forward page, the previous parameter a plain method parameter, `f13-backward` a recorded Go divergence; (b) invent backward paging; (c) refuse the scheme | **(a)**, ruled 2026-12-23: it matches what Stainless writes |
+| PG-3 | `continue_on_empty_items`: the form is seen in MP, TP, MG, TG, but no config pairs it with the key | (a) write that form, its key marked UNCONFIRMED; (b) keep it refused | **(a)**, ruled 2026-12-23; F13's I1 refusal (no stop field) stays |
+| PG-4 | A body-located cursor on Go v2 (MG sends its `BodyCursorPage` cursor in the query; SL (v1) and every Python twin send the body); and a previous cursor in the body in Python (no pin) | (a) v2 `option.WithJSONSet` as SL, UNCONFIRMED on v2; Python `PageInfo(json=…)` for the previous cursor, UNCONFIRMED; (b) copy MG's query form on v2 | **(a)**, ruled 2026-12-23: F13 contract 3 and the Python twin agree; MG's config is not pinned, so its scheme may not be body-located |
+| PG-5 | A scheme `description` in Python: no pinned page class has a docstring | (a) accept it and write nothing, as Go does; (b) write a class docstring, UNCONFIRMED; (c) keep it refused | **(a)**, ruled 2026-12-23 |
+| PG-6 | `max_per_page` as a response field (F13: effect UNCONFIRMED, docs only) | (a) a plain page field with no behaviour; (b) keep it refused | **(a)**, ruled 2026-12-23 |
+| PG-7 | Forms with no pin on one surface or language: Go v1 `cursor_url` and `page_number` with page fields, Go v1 `cursor` with `has_next_page`, Go v2 offset start field, Python `page_number` with the request page and a total | (a) port the seen form into the other shape, UNCONFIRMED, as 1336 did; (b) refuse on that surface | **(a)**, ruled 2026-12-23: the ruling asks for both surfaces |
+| PG-8 | Admit OG, openai-go `v2.7.1` (2025-09-29, bot commit, bannered, before the generator switch), though go-observed v1-3 rejected openai-go at the later `e75e3aa` | (a) admit it under the M4 rule; (b) reject it, leaving Go v2 `cursor_id` and `fake_page` UNCONFIRMED | **(a)**, ruled 2026-12-23: the rejection was about the later tree, not the release |
+| PG-9 | RG (kernel-go-sdk) has a hand-edited `OffsetPagination` in its bannered file | (a) keep RG as corroboration of its `PageTokenPagination` only; (b) drop it, leaving the v2 header field composed (TG v1 + v2 shape) | **(a)**, ruled 2026-12-23 |
