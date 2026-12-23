@@ -6,6 +6,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
@@ -13,12 +14,32 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { checkEnvironmentLockName } from '../constants/python-check-environment.constant.js';
+/** Lets a case act at the moment a waiter, already sure a lock is stale, goes to claim its takeover file. */
+const claimHook = vi.hoisted(() => ({ beforeTakeoverClaim: null as (() => void) | null }));
+
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const original = await importOriginal<typeof import('node:fs/promises')>();
+  return {
+    ...original,
+    open: (...args: Parameters<typeof original.open>): ReturnType<typeof original.open> => {
+      if (String(args[0]).includes('check.lock.takeover')) {
+        claimHook.beforeTakeoverClaim?.();
+      }
+      return original.open(...args);
+    },
+  };
+});
+
+import {
+  checkEnvironmentLockName,
+  checkEnvironmentStaleLockMs,
+} from '../constants/python-check-environment.constant.js';
 import type { ICheckEnvironmentLockOwner } from '../interfaces/i-check-environment-lock-owner.js';
 import {
   acquireCheckEnvironmentLock,
   resolveTakeoverPath,
 } from './check-environment-lock.function.js';
+import { readProcessStartTime } from './process-start-time.function.js';
 
 /** Starts a Node process that exits at once, and resolves with its ID once it has: a PID that is not alive. */
 function findDeadPid(): Promise<number> {
@@ -54,8 +75,14 @@ describe('acquireCheckEnvironmentLock (M18 task 1350, fix round 1)', () => {
 
   /** Writes an owner file on this machine: a lock or a takeover file. */
   function writeOwnerFile(path: string, pid: number, token: string): void {
-    const owner: ICheckEnvironmentLockOwner = { pid, host: hostname(), token };
+    const owner: ICheckEnvironmentLockOwner = { pid, host: hostname(), token, processStart: null };
     writeFileSync(path, JSON.stringify(owner));
+  }
+
+  /** Sets a file's modification time to a number of milliseconds ago. */
+  function ageFile(path: string, ageMs: number): void {
+    const then = new Date(Date.now() - ageMs);
+    utimesSync(path, then, then);
   }
 
   /** Writes a lock left by a build that was hard-killed on this machine. */
@@ -129,6 +156,7 @@ describe('acquireCheckEnvironmentLock (M18 task 1350, fix round 1)', () => {
       pid: process.pid,
       host: hostname(),
       token: 'other-hold',
+      processStart: null,
     };
     writeFileSync(join(directory, checkEnvironmentLockName), JSON.stringify(other));
 
@@ -221,4 +249,138 @@ describe('acquireCheckEnvironmentLock (M18 task 1350, fix round 1)', () => {
       expect(readdirSync(directory)).toEqual([]);
     }
   }, 60_000);
+
+  it('takes over an unreadable lock that is older than the stale limit, without waiting', async () => {
+    const directory = createDirectory();
+    const lockPath = join(directory, checkEnvironmentLockName);
+    writeFileSync(lockPath, '');
+    ageFile(lockPath, 2 * checkEnvironmentStaleLockMs);
+    const onWaiting = vi.fn();
+
+    const release = await acquireCheckEnvironmentLock(directory, onWaiting);
+
+    expect(readLockOwner(directory)).toMatchObject({ pid: process.pid });
+    expect(onWaiting).not.toHaveBeenCalled();
+    await release();
+  });
+
+  it('never overwrites a new lock when a waiter that read an unreadable one stalled (task 1358, F1)', async () => {
+    const directory = createDirectory();
+    const lockPath = join(directory, checkEnvironmentLockName);
+    writeFileSync(lockPath, '');
+    ageFile(lockPath, 2 * checkEnvironmentStaleLockMs);
+    // While the waiter stalls, the stale lock is taken over, released, and a new build creates its lock, still empty.
+    claimHook.beforeTakeoverClaim = () => {
+      claimHook.beforeTakeoverClaim = null;
+      rmSync(lockPath);
+      writeFileSync(lockPath, '');
+    };
+
+    const acquiring = acquireCheckEnvironmentLock(directory, () => undefined);
+    await new Promise((resolve) => setTimeout(resolve, 1_200));
+
+    expect(await isSettled(acquiring)).toBe(false);
+    expect(readFileSync(lockPath, 'utf8')).toBe('');
+    rmSync(lockPath);
+    const release = await acquiring;
+    expect(readLockOwner(directory)).toMatchObject({ pid: process.pid });
+    await release();
+  });
+
+  it('removes takeover files older than an hour that a crash left, and keeps a fresh one (task 1358, F2)', async () => {
+    const directory = createDirectory();
+    writeDeadLock(directory);
+    const leftoverPath = resolveTakeoverPath(directory, 'lock:an-earlier-lock');
+    const chainedLeftoverPath = resolveTakeoverPath(directory, 'takeover:x:lock:an-earlier-lock');
+    const freshPath = resolveTakeoverPath(directory, 'lock:a-live-waiters-lock');
+    for (const path of [leftoverPath, chainedLeftoverPath]) {
+      writeOwnerFile(path, deadPid, 'killed-waiter');
+      ageFile(path, 2 * checkEnvironmentStaleLockMs);
+    }
+    writeOwnerFile(freshPath, process.pid, 'live-waiter');
+
+    const release = await acquireCheckEnvironmentLock(directory, () => undefined);
+
+    expect(existsSync(leftoverPath)).toBe(false);
+    expect(existsSync(chainedLeftoverPath)).toBe(false);
+    expect(existsSync(freshPath)).toBe(true);
+    await release();
+  });
+
+  it('removes the leftovers on a free lock too', async () => {
+    const directory = createDirectory();
+    const leftoverPath = resolveTakeoverPath(directory, 'lock:an-earlier-lock');
+    writeOwnerFile(leftoverPath, deadPid, 'killed-waiter');
+    ageFile(leftoverPath, 2 * checkEnvironmentStaleLockMs);
+
+    const release = await acquireCheckEnvironmentLock(directory, () => undefined);
+
+    expect(existsSync(leftoverPath)).toBe(false);
+    await release();
+  });
+
+  it('records this process start time in the lock (task 1358, F3)', async () => {
+    const directory = createDirectory();
+
+    const release = await acquireCheckEnvironmentLock(directory, () => undefined);
+
+    expect(readLockOwner(directory).processStart).toBe(await readProcessStartTime(process.pid));
+    await release();
+  });
+
+  it('takes over at once a lock whose PID is alive but now belongs to another process', async () => {
+    const directory = createDirectory();
+    const lockOwner: ICheckEnvironmentLockOwner = {
+      pid: process.pid,
+      host: hostname(),
+      token: 'reused-pid',
+      processStart: 'a-process-that-is-not-this-one',
+    };
+    writeFileSync(join(directory, checkEnvironmentLockName), JSON.stringify(lockOwner));
+    const onWaiting = vi.fn();
+
+    const release = await acquireCheckEnvironmentLock(directory, onWaiting);
+
+    expect(readLockOwner(directory).token).not.toBe('reused-pid');
+    expect(onWaiting).not.toHaveBeenCalled();
+    await release();
+  });
+
+  it('waits for a live owner whose start time matches, however old the lock is', async () => {
+    const directory = createDirectory();
+    const processStart = await readProcessStartTime(process.pid);
+    const lockPath = join(directory, checkEnvironmentLockName);
+    const lockOwner: ICheckEnvironmentLockOwner = {
+      pid: process.pid,
+      host: hostname(),
+      token: 'live-hold',
+      processStart,
+    };
+    writeFileSync(lockPath, JSON.stringify(lockOwner));
+    ageFile(lockPath, 2 * checkEnvironmentStaleLockMs);
+
+    const acquiring = acquireCheckEnvironmentLock(directory, () => undefined);
+    await new Promise((resolve) => setTimeout(resolve, 1_200));
+
+    expect(await isSettled(acquiring)).toBe(false);
+    expect(readLockOwner(directory).token).toBe('live-hold');
+    rmSync(lockPath);
+    await (
+      await acquiring
+    )();
+  });
+
+  it('bounds a live owner with no recorded start time to one hold of the stale limit', async () => {
+    const directory = createDirectory();
+    const lockPath = join(directory, checkEnvironmentLockName);
+    writeOwnerFile(lockPath, process.pid, 'unknown-start');
+    ageFile(lockPath, 2 * checkEnvironmentStaleLockMs);
+    const onWaiting = vi.fn();
+
+    const release = await acquireCheckEnvironmentLock(directory, onWaiting);
+
+    expect(readLockOwner(directory).token).not.toBe('unknown-start');
+    expect(onWaiting).not.toHaveBeenCalled();
+    await release();
+  });
 });
