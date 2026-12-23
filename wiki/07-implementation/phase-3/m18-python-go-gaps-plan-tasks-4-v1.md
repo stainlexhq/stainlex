@@ -335,6 +335,28 @@ These sit in other lanes; the numbers are the maintainer's. Each follows the
   **Recommendation: (a)** when the skip comes from `--skip-unsupported` (the user did not choose it), and **(c)** for a
   config `skip` (the config contradicts itself and the message tells the user which key to change).
 
+### Task 1374: honour `organization.github_org` for Python and Go (M)
+- **Files.** `packages/sdk-model/src/services/target-option-model.service.ts` resolves each Python and Go target's
+  `productionRepo` once (no parallel field): a `production_repo` naming its organisation wins, a bare `repo[#branch]`
+  is filed under `github_org` (UNCONFIRMED), `github_org` alone derives none (UNCONFIRMED). The Python wrapper
+  docstring links and the Go module path read it. `organization.github_org` joins `honouredKeys`; TypeScript writes no
+  repository link, so it is unchanged. Evidence: H `pyproject.toml:38-39`, `resources/keys.py:33,42,106,115@9be4f05`;
+  knock-go `go.mod:1@4b86a0d`. Ruling R29 (2026-12-23).
+- **Tests.** `python-repository-links.spec.ts` (H's lines exactly); `go.writer.spec.ts` (knock-go's module path form);
+  `target-option-model.acceptance.spec.ts`; the key report and the migrate classification show the key honoured;
+  key-mapping row; F37 dated note.
+- **Commit:** `feat(targets): organization.github_org for Python and Go (F37)`.
+
+### Task 1375: `openapi.code_samples` does not change SDK output (S)
+- **Files.** `packages/config/src/constants/published-spec-keys.constant.ts` (`publishedSpecKeys`), a rules list of
+  `UnhonouredKeyReportService` judged before the D22 tier: `openapi.code_samples*` and `openapi.code_sample_languages*`
+  report `Config/NotYetHonoured` as a Note ("it changes the published OpenAPI spec, not the SDK") for every target.
+  Evidence: no trace in honcho-python-core@9be4f05 (`code_samples: mintlify`) nor knock-go@4b86a0d and
+  knock-python@bed392e (`code_samples: { stainless: true }`). F2, F4 and F36 notes. Ruling R29 (2026-12-23).
+- **Tests.** `it('reports openapi.code_samples as a Note, not an Error')`; the Honcho Python parity row builds and
+  records its check counts; the isaacus and grid parity rows' counts.
+- **Commit:** `feat(config): openapi.code_samples reports a Note; it changes the published spec, not the SDK (F36, F2)`.
+
 ---
 
 ## 4. Decisions (ruled 2026-12-23)
