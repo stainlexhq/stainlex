@@ -83,8 +83,8 @@ const isRequestValueParsed = ({ navigation }: IGoPageScheme): boolean =>
   (navigation.kind === PaginationKind.pageNumber && navigation.currentPageValue === null);
 
 /**
- * Whether a page reads its next URL from the `Link` header, whose lines call `strings` and replace
- * the request's query without `option` (PG-1, UNCONFIRMED, U-28).
+ * Whether a page reads its next URL from the `Link` header, whose lines call `strings` (PG-1,
+ * UNCONFIRMED, U-28).
  *
  * @param page - a resolved page.
  * @returns whether it is a `Link` header page.
@@ -100,10 +100,8 @@ const isLinkHeaderPage = ({ navigation }: IGoPageScheme): boolean =>
  * @param page - a resolved page.
  * @returns whether the page file imports `option` for it.
  */
-const isOptionApplied = (page: IGoPageScheme): boolean =>
-  page.navigation.kind !== PaginationKind.pageNumber &&
-  page.navigation.kind !== PaginationKind.fakePage &&
-  !isLinkHeaderPage(page);
+const isOptionApplied = ({ navigation }: IGoPageScheme): boolean =>
+  navigation.kind !== PaginationKind.pageNumber && navigation.kind !== PaginationKind.fakePage;
 
 /**
  * The imports a page file needs for its pages, in either surface: `net/http`, the standard packages

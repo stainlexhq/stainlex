@@ -1137,6 +1137,7 @@ import (
 
 	"example.invalid/pagination-go/internal/apijson"
 	"example.invalid/pagination-go/internal/requestconfig"
+	"example.invalid/pagination-go/option"
 )
 
 type LinkPage[T any] struct {
@@ -1188,7 +1189,12 @@ func (r *LinkPage[T]) GetNextPage() (res *LinkPage[T], err error) {
 	if err != nil {
 		return nil, err
 	}
-	cfg.Request.URL.RawQuery = parsedURL.RawQuery
+	for key, values := range parsedURL.Query() {
+		err = cfg.Apply(option.WithQuery(key, values[0]))
+		if err != nil {
+			return nil, err
+		}
+	}
 	var raw *http.Response
 	cfg.ResponseInto = &raw
 	cfg.ResponseBodyInto = &res
@@ -1266,6 +1272,7 @@ import (
 
 	"example.invalid/pagination-go/internal/apijson"
 	"example.invalid/pagination-go/internal/requestconfig"
+	"example.invalid/pagination-go/option"
 	"example.invalid/pagination-go/packages/param"
 	"example.invalid/pagination-go/packages/respjson"
 )
@@ -1321,7 +1328,12 @@ func (r *LinkPage[T]) GetNextPage() (res *LinkPage[T], err error) {
 	if err != nil {
 		return nil, err
 	}
-	cfg.Request.URL.RawQuery = parsedURL.RawQuery
+	for key, values := range parsedURL.Query() {
+		err = cfg.Apply(option.WithQuery(key, values[0]))
+		if err != nil {
+			return nil, err
+		}
+	}
 	var raw *http.Response
 	cfg.ResponseInto = &raw
 	cfg.ResponseBodyInto = &res
@@ -3246,7 +3258,12 @@ func (r *LinkPage[T]) GetNextPage() (res *LinkPage[T], err error) {
 	if err != nil {
 		return nil, err
 	}
-	cfg.Request.URL.RawQuery = parsedURL.RawQuery
+	for key, values := range parsedURL.Query() {
+		err = cfg.Apply(option.WithQuery(key, values[0]))
+		if err != nil {
+			return nil, err
+		}
+	}
 	var raw *http.Response
 	cfg.ResponseInto = &raw
 	cfg.ResponseBodyInto = &res

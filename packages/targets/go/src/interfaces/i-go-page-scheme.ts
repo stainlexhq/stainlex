@@ -98,9 +98,9 @@ export interface IGoCursorUrlNavigation {
   /** The Go expression (`toPageValue`) of the URL, for example `r.Next`. */
   value: string;
   /**
-   * Whether the URL is the `rel="next"` target of the `Link` header, whose query replaces the
-   * request's (by analogy with TypeScript, PG-1, UNCONFIRMED, U-28); a field's query pairs are
-   * applied onto the request's (SG:pagination.go:56-65@16d4fcb9).
+   * Whether the URL is the `rel="next"` target of the `Link` header (by analogy with TypeScript,
+   * PG-1, UNCONFIRMED, U-28); either URL's query pairs are applied onto the request's
+   * (SG:pagination.go:56-65@16d4fcb9).
    */
   isLinkHeader: boolean;
 }

@@ -33,8 +33,9 @@ import { repositoryRoot } from './e2e-support.js';
  *     `f13-acceptance-2` and `f13-acceptance-4-a` pass on `pagination-cursor-page`; tasks 1390 to
  *     1398 lift the rest, each from its fixture's scenarios);
  *   - the 3 client behaviours no pin shows (D105).
- * - **`divergence` (15):** each is pinned in its scenario file (`f13-backward` since task 1391: Go
- *   pages forward only, PG-2).
+ * - **`divergence` (16):** each is pinned in its scenario file (`f13-backward` since task 1391: Go
+ *   pages forward only, PG-2; `f13-acceptance-3` since the Link-header ruling: Go merges the
+ *   `rel="next"` query over the request's, as its field form and the pinned Python base client do).
  * - **`notApplicable` (4):** the browser-only scenarios.
  * - `retries/f20-acceptance-2` failed under full-run load, consistent with a driver spawn blocking
  *   the runner's event loop while a retry arrived. Gaps now run from the server's answer and pass
@@ -67,7 +68,7 @@ const scenarioCount = 127;
  * `f13-acceptance-2` and `f13-acceptance-4-a` since task 1381 on `pagination-cursor-page`; the
  * four `cursor_id` scenarios since task 1391).
  */
-const passCount = 60;
+const passCount = 59;
 
 /** The webhook (task 459, ON-50) and WebSocket (task 459) scenarios, owned by phase 3. */
 const phase3ScenarioIds: readonly string[] = [
@@ -139,6 +140,7 @@ const divergenceScenarioIds: readonly string[] = [
   'f10-acceptance-4',
   'f12-acceptance-3',
   'f12-acceptance-5',
+  'f13-acceptance-3',
   'f13-backward',
   'f14-acceptance-2',
   'f14-acceptance-4',
@@ -164,7 +166,7 @@ const notApplicableScenarioIds: readonly string[] = [
 const resultIdSuffix = '@v2/default';
 
 /** How many scenarios pass on v1 (D105, amended by tasks 464, 464-P, 1336, 1381, 1390 and 1391). */
-const v1PassCount = 48;
+const v1PassCount = 47;
 
 /** The suffix of every v1 result id. */
 const v1ResultIdSuffix = '@v1/default';
@@ -282,7 +284,7 @@ describe.skipIf(isV2Skipped)('M5b gate 463: Go v2 conformance green', () => {
 
 /**
  * M5b gate 464 (`f23-acceptance-1`, v1): the same run on `--build-variant v1`. The floor is the v1
- * evidence ceiling (D105, amended by tasks 464, 464-P, 1336, 1381, 1390 and 1391): 48 pass and 13
+ * evidence ceiling (D105, amended by tasks 464, 464-P, 1336, 1381, 1390 and 1391): 47 pass and 14
  * divergence, 0 fail.
  *
  * @remarks
@@ -294,7 +296,7 @@ describe.skipIf(isV2Skipped)('M5b gate 463: Go v2 conformance green', () => {
  * - **`f13-acceptance-5` passes:** task 464-P writes L's `cursor_id` page and K's next-cursor pages;
  *   `f13-offset` passes on both surfaces since task 1336 writes the offset page, and
  *   `f13-nested-cursor` on v1 since task 1381 gave it K's nested next-cursor form.
- * - **`divergence` (13):** v2's 15 less the two streams that are notWritten on v1. Each scenario
+ * - **`divergence` (14):** v2's 16 less the two streams that are notWritten on v1. Each scenario
  *   file cites O for v1 too.
  */
 describe.skipIf(isV1Skipped)('M5b gate 464: Go v1 conformance green', () => {
@@ -313,11 +315,7 @@ describe.skipIf(isV1Skipped)('M5b gate 464: Go v1 conformance green', () => {
 
   it('f23-acceptance-1 (v1, 1.27.3)', () => {
     const failing = report.results.filter(({ outcome }) => outcome === ScenarioOutcomeKind.fail);
-    const notWritten = [
-      ...phase3ScenarioIds,
-      ...reownedScenarioIds,
-      ...v1StreamingScenarioIds,
-    ];
+    const notWritten = [...phase3ScenarioIds, ...reownedScenarioIds, ...v1StreamingScenarioIds];
 
     expect(failing).toEqual([]);
     expect(report.results).toHaveLength(scenarioCount);

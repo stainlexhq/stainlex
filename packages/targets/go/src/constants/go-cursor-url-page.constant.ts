@@ -75,32 +75,15 @@ const toLinkNextUrlLines = (value: string): string[] => [
 ];
 
 /**
- * The lines that put the next URL's query on the cloned request: a field's query pairs each
- * applied onto the request's, the path kept (SG:pagination.go:56-65@16d4fcb9); the `Link` header's
- * whole query replacing the request's, as TypeScript requests the URL (PG-1, UNCONFIRMED, U-28).
- *
- * @param isLinkHeader - whether the URL is the `Link` header's.
- * @returns the lines, tab-indented.
- */
-const toUrlQueryLines = (isLinkHeader: boolean): string[] =>
-  isLinkHeader
-    ? ['\tcfg.Request.URL.RawQuery = parsedURL.RawQuery']
-    : [
-        '\tfor key, values := range parsedURL.Query() {',
-        '\t\terr = cfg.Apply(option.WithQuery(key, values[0]))',
-        '\t\tif err != nil {',
-        '\t\t\treturn nil, err',
-        '\t\t}',
-        '\t}',
-      ];
-
-/**
  * A `cursor_url` page's `GetNextPage` lines before its request (SG:pagination.go:44-65@16d4fcb9):
  * stop on an empty page, on a present, false `has_next_page` when the scheme has one (no pin shows
  * it on this kind: A's and L's stop composed, A:52@80df704, L:46@008aeaf, UNCONFIRMED), and on an
- * empty URL; then parse the URL and put its query on a clone of the request, the path kept
- * (`toUrlQueryLines`). Seen on v2; on v1 the same lines are UNCONFIRMED (PG-7, U-29). A `Link`
- * header's URL is its `rel="next"` target (`toLinkNextUrlLines`), UNCONFIRMED on both (PG-1, U-28).
+ * empty URL; then parse the URL and apply each of its query pairs on a clone of the request, so
+ * the request's path is kept and each key the URL names replaces the request's. Seen on v2; on v1
+ * the same lines are UNCONFIRMED (PG-7, U-29). A `Link` header's URL is its `rel="next"` target
+ * (`toLinkNextUrlLines`), UNCONFIRMED on both (PG-1, U-28), its query merged as the field's is, as
+ * the pinned Python base client merges a next URL's query over the call's
+ * (anthropic-sdk-python `_base_client.py:200-216`).
  *
  * @param page - the page.
  * @param navigation - its URL field.
@@ -127,5 +110,10 @@ export const toCursorUrlNextPageLines = (
   '\tif err != nil {',
   '\t\treturn nil, err',
   '\t}',
-  ...toUrlQueryLines(navigation.isLinkHeader),
+  '\tfor key, values := range parsedURL.Query() {',
+  '\t\terr = cfg.Apply(option.WithQuery(key, values[0]))',
+  '\t\tif err != nil {',
+  '\t\t\treturn nil, err',
+  '\t\t}',
+  '\t}',
 ];
