@@ -106,7 +106,9 @@ export class PythonCheckEnvironmentService {
         warnTargetNotChecked(request, error.message, collector, error.diagnosticCode);
         return this.toLease(
           CheckEnvironmentState.notChecked,
-          `${error.toolchain.tool} was not found`,
+          request.isWarningSilenced === true
+            ? error.message
+            : `${error.toolchain.tool} was not found`,
         );
       }
       if (!(error instanceof CheckEnvironmentUnavailableException)) {
