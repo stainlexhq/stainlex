@@ -34,6 +34,7 @@ export const cliResultSchema: JSONSchemaType<IJsonReport> = {
     'writtenTargets',
     'failedTargets',
     'skipped',
+    'applied',
     'error',
   ],
   properties: {
@@ -69,6 +70,15 @@ export const cliResultSchema: JSONSchemaType<IJsonReport> = {
           member: { type: 'string' },
           kind: { type: 'string', enum: [ShapeMemberKind.method, ShapeMemberKind.model] },
         },
+      },
+    },
+    applied: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['code', 'description'],
+        properties: { code: { type: 'string' }, description: { type: 'string' } },
       },
     },
     error: {

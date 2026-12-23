@@ -65,6 +65,33 @@ export class ConfigFixPatchService {
   }
 
   /**
+   * Describes what a patch does to the config, for `lint --fix` to report (M18 task 1365).
+   *
+   * @param patch - the diagnostic's patch.
+   * @returns one clause per operation, in order, joined by `; `: ``added `readme: {}` ``, ``removed `k` ``,
+   *   ``moved `a` to `b` ``, ``expanded `k` under `endpoint` ``, ``added `x` to `k` ``.
+   */
+  describeFixPatch(patch: IFixPatch): string {
+    return patch.operations
+      .map(({ kind, keyPath, value }) => {
+        const operand = typeof value === 'string' ? value : '';
+        switch (kind) {
+          case FixOperationKind.set:
+            return `added \`${keyPath}: ${JSON.stringify(value)}\``;
+          case FixOperationKind.remove:
+            return `removed \`${keyPath}\``;
+          case FixOperationKind.move:
+            return `moved \`${keyPath}\` to \`${operand}\``;
+          case FixOperationKind.expand:
+            return `expanded \`${keyPath}\` under \`${operand}\``;
+          case FixOperationKind.append:
+            return `added \`${operand}\` to \`${keyPath}\``;
+        }
+      })
+      .join('; ');
+  }
+
+  /**
    * Narrows the value of an operation that needs a string: a `move`'s destination key path, the
    * key an `expand` holds the scalar under, or the string an `append` adds.
    *

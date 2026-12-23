@@ -91,6 +91,7 @@ export class DiagnosticsReporterService {
       return;
     }
     const lines = [
+      ...(outcome.appliedPatches ?? []).map(({ code, description }) => `${description} (${code})`),
       ...this.renderDiagnostics(outcome.diagnostics, display),
       ...renderBuildOutcomeLines(outcome),
     ];
@@ -382,6 +383,7 @@ export class DiagnosticsReporterService {
         member: name,
         kind,
       })),
+      applied: outcome.appliedPatches ?? [],
       error:
         outcome.error === null
           ? null

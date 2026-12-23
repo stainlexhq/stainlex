@@ -1,5 +1,6 @@
 import type { IDiagnostic } from '@stainlex/diagnostics';
 
+import type { IAppliedPatch } from './i-applied-patch.js';
 import type { ISkippedMember } from './i-skipped-member.js';
 import type { ITargetsOutcome } from './i-targets-outcome.js';
 
@@ -25,4 +26,9 @@ export interface IBuildOutcome extends ITargetsOutcome {
    * which a front end reads as none.
    */
   skippedMembers?: readonly ISkippedMember[];
+  /**
+   * The patches `lint --fix` applied to the config before this outcome's run, in the order they were
+   * applied (task 1365); absent from any other outcome, which a front end reads as none.
+   */
+  appliedPatches?: readonly IAppliedPatch[];
 }

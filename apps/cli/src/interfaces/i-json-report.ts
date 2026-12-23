@@ -1,3 +1,4 @@
+import type { IAppliedPatch } from '@stainlex/core';
 import type { IDiagnostic } from '@stainlex/diagnostics';
 
 import type { IJsonReportError } from './i-json-report-error.js';
@@ -35,6 +36,11 @@ export interface IJsonReport {
    * target, in the order their `Unsupported/Skipped` Warnings come; empty when none (task 1313).
    */
   skipped: readonly IJsonSkippedMember[];
+  /**
+   * The patches `lint --fix` applied to the config before this run's lint, in the order applied;
+   * empty for every other run (task 1365).
+   */
+  applied: readonly IAppliedPatch[];
   /** The deliberate failure that ended the run, or `null`. */
   error: IJsonReportError | null;
 }
