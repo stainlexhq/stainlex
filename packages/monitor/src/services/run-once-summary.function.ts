@@ -26,6 +26,8 @@ export function summariseRunOnce(report: IMonitorRunReport): IRunOnceSummary {
       ({ status }) => status === DeliveryStatus.failed,
     ).length,
     isLeaseHeld: report.diagnostics.some(({ code }) => code === runLeaseHeldCode),
-    ...(report.heartbeat === undefined || report.heartbeat === null ? {} : { heartbeat: report.heartbeat.status }),
+    ...(report.heartbeat === undefined || report.heartbeat === null
+      ? {}
+      : { heartbeat: report.heartbeat.status }),
   };
 }

@@ -248,7 +248,9 @@ describe('createLambdaHandler (F48, M16 task 1021)', () => {
       }),
       adapters,
     )();
-    const siteKeys = [...s3Client.objects.keys()].filter((key) => key.startsWith(`${bucket}/site/`));
+    const siteKeys = [...s3Client.objects.keys()].filter((key) =>
+      key.startsWith(`${bucket}/site/`),
+    );
     expect(siteKeys).toEqual(expect.arrayContaining([`${bucket}/site/index.html`]));
     const without = fakeAdapters();
     await createLambdaHandler(
@@ -272,7 +274,11 @@ describe('createLambdaHandler (F48, M16 task 1021)', () => {
           adapters,
         );
 
-    for (const history of ['/tmp/secret-history', 'gs://secret-history/x', 's3:///secret-history']) {
+    for (const history of [
+      '/tmp/secret-history',
+      'gs://secret-history/x',
+      's3:///secret-history',
+    ]) {
       expect(build(history)).toThrow(
         'STAINLEX_MONITOR_HISTORY is not an s3://<bucket>/<prefix> path',
       );
