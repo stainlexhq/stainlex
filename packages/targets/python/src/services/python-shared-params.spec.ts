@@ -112,6 +112,25 @@ describe('the params twin of a $shared model (task 1327)', () => {
     },
   );
 
+  it('refuses at inspect a resource whose methods import a $shared model and its twin together, which writing its module would throw on (task 1327 follow-up)', async () => {
+    const resources = model.resources.map((resource) => ({
+      ...resource,
+      methods: resource.methods.map((method) => {
+        const condition = method.parameters.find(({ wireName }) => wireName === 'condition');
+        return condition === undefined ? method : { ...method, responseType: condition.type };
+      }),
+    }));
+    const clashing = { ...model, resources };
+    const { pythonWriter } = createTestPythonModule();
+
+    expect(pythonWriter.inspect(clashing).shapes.map(({ description }) => description)).toEqual([
+      'resource rules: the name Condition imported from two modules, which no pinned SDK shows',
+    ]);
+    await expect(pythonWriter.write(clashing, { generatorVersion: '0.0.0-test' })).rejects.toThrow(
+      UnwritableSdkModelException,
+    );
+  });
+
   it('refuses a module that imports a $shared model and its twin together, which no pinned SDK shows', () => {
     const typesModuleService = new TypesModuleService();
 
