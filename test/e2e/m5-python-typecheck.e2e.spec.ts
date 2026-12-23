@@ -71,6 +71,7 @@ const writtenFixtureNames: readonly string[] = [
   'client-quiet-static',
   'pagination',
   'pagination-body-cursor',
+  'pagination-body-cursor-two-way',
   'pagination-continue-on-empty',
   'pagination-cursor',
   'pagination-cursor-header',

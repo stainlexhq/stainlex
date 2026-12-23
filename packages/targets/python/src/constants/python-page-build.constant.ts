@@ -27,7 +27,9 @@ const headerCoercions: ReadonlyMap<PrimitiveKind, IPythonImport | null> = new Ma
  * @returns the helper, `null` for a string, or `undefined` for a type no page reads from a header.
  */
 export function findHeaderCoercion(type: TypeReference): IPythonImport | null | undefined {
-  return type.kind === TypeReferenceKind.primitive ? headerCoercions.get(type.primitive) : undefined;
+  return type.kind === TypeReferenceKind.primitive
+    ? headerCoercions.get(type.primitive)
+    : undefined;
 }
 
 /**
@@ -86,7 +88,7 @@ function toHeaderValue({ headerName, coercion }: IPythonPageHeaderField): string
  * @returns the method's lines as lines of a class body, and their imports.
  */
 export function renderPageBuild(scheme: IPythonPageScheme): IPythonCodeBlock {
-  const body = `cast(Mapping[str, Any], data) if is_mapping(data) else {${JSON.stringify(scheme.itemsName)}: data}`;
+  const body = `cast(Mapping[str, Any], data) if is_mapping(data) else {${JSON.stringify(scheme.itemsWireName)}: data}`;
   return {
     lines: [
       '',
@@ -97,7 +99,7 @@ export function renderPageBuild(scheme: IPythonPageScheme): IPythonCodeBlock {
       '            **{',
       `                **(${body}),`,
       ...scheme.headerFields.map(
-        (field) => `                ${JSON.stringify(field.memberName)}: ${toHeaderValue(field)},`,
+        (field) => `                ${JSON.stringify(field.wireName)}: ${toHeaderValue(field)},`,
       ),
       '            },',
       '        )',

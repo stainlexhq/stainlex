@@ -93,6 +93,46 @@ const nestedSchemesConfig = [
   '        type: object',
   '        properties:',
   '          count: { type: integer, x-stainless-pagination-property: { purpose: offset_total_count_field } }',
+  '  - name: aliased_page',
+  '    type: cursor',
+  '    request:',
+  '      cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_param } }',
+  '    response:',
+  '      pageItems: { type: array, x-stainless-pagination-property: { purpose: items } }',
+  '      resultInfo:',
+  '        type: object',
+  '        properties:',
+  '          cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }',
+  '  - name: page',
+  '    type: cursor',
+  '    request:',
+  '      cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_param } }',
+  '    response:',
+  '      data: { type: array, x-stainless-pagination-property: { purpose: items } }',
+  '      info:',
+  '        type: object',
+  '        properties:',
+  '          cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }',
+  '  - name: cursor_page',
+  '    type: cursor',
+  '    request:',
+  '      cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_param } }',
+  '    response:',
+  '      data: { type: array, x-stainless-pagination-property: { purpose: items } }',
+  '      meta:',
+  '        type: object',
+  '        properties:',
+  '          cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }',
+  '  - name: cursor',
+  '    type: cursor',
+  '    request:',
+  '      cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_param } }',
+  '    response:',
+  '      data: { type: array, x-stainless-pagination-property: { purpose: items } }',
+  '      page_meta:',
+  '        type: object',
+  '        properties:',
+  '          cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }',
   'resources:',
   '  zones:',
   '    models: { zone: Zone }',
@@ -211,30 +251,61 @@ describe('PaginationFileService: fields nested in a holder, against CP and GP (t
     );
   });
 
-  it('refuses a holder model named like a declared model, beside a Model/GeneratedNameClash Error', () => {
+  it('aliases camelCase items and holder fields as a model field is (UNCONFIRMED for a page)', async () => {
+    const source = (await writeSchemeLines('aliased_page')).join('\n');
+
+    expect(source).toContain(
+      [
+        'class AliasedPageResultInfo(BaseModel):',
+        '    cursor: Optional[str] = None',
+        '',
+        '',
+        'class SyncAliasedPage(BaseSyncPage[_T], BasePage[_T], Generic[_T]):',
+        '    page_items: List[_T] = FieldInfo(alias="pageItems")',
+        '    result_info: Optional[AliasedPageResultInfo] = FieldInfo(alias="resultInfo", default=None)',
+      ].join('\n'),
+    );
+    expect(source).toContain('from pydantic import Field as FieldInfo');
+    expect(source).toContain('            if self.result_info.cursor is not None:');
+    expect(source).toContain('        page_items = self.page_items');
+  });
+
+  /** The holder refusals of the named schemes, written together. */
+  function listHolderRefusals(...names: string[]): string[] {
+    return paginationSchemeService
+      .findSchemeShapes({ ...model, paginationSchemes: names.map(requireScheme) })
+      .map((shape) => shape.description);
+  }
+
+  it('refuses a holder that would shadow a name pagination.py imports: page + info is PageInfo', () => {
+    expect(listHolderRefusals('page', 'cursor_pagination')).toEqual([
+      'pagination scheme page: the holder model PageInfo has a name pagination.py already binds',
+    ]);
+  });
+
+  it('refuses both schemes whose holders compose one name: cursor_page + meta and cursor + page_meta', () => {
+    expect(listHolderRefusals('cursor_page', 'cursor', 'cursor_pagination')).toEqual([
+      'pagination scheme cursor_page: the holder model CursorPageMeta has a name pagination.py already binds',
+      'pagination scheme cursor: the holder model CursorPageMeta has a name pagination.py already binds',
+    ]);
+    expect(listHolderRefusals('cursor_page')).toEqual([]);
+  });
+
+  it('writes a holder named like a declared model, which lives in another module', () => {
     const [zone] = model.models;
     if (zone === undefined) {
       throw new Error('the fixture declares Zone');
     }
-    const clashing = {
+    const declaring = {
       ...withPythonPackage(model, 'acme'),
-      models: [...model.models, { ...zone, name: 'CursorPaginationResultInfo' }],
-      paginationSchemes: [requireScheme('cursor_pagination')],
+      models: [...model.models, { ...zone, name: 'V4PagePaginationResult' }],
+      paginationSchemes: [requireScheme('v4_page_pagination')],
     };
-    const reason = 'the holder model CursorPaginationResultInfo has the name of a declared model';
 
-    expect(
-      paginationSchemeService.findSchemeShapes(clashing).map((shape) => shape.description),
-    ).toEqual([`pagination scheme cursor_pagination: ${reason}`]);
-    expect(paginationSchemeService.listHolderNameClashErrors(clashing)).toEqual([
-      {
-        code: 'Model/GeneratedNameClash',
-        severity: 'error',
-        specPointer: null,
-        configKeyPath: 'pagination[0]',
-        description: `pagination scheme cursor_pagination: ${reason}, so the scheme is not written`,
-      },
-    ]);
+    expect(paginationSchemeService.findSchemeShapes(declaring)).toEqual([]);
+    expect(paginationFileService.buildPaginationFile(declaring)?.content).toContain(
+      'class V4PagePaginationResult(GenericModel, Generic[_T]):',
+    );
   });
 
   it('refuses a nested request field and a header field read into a holder, which no page has', () => {

@@ -264,6 +264,70 @@ export class PythonClassService {
    *   type the writer does not write yet.
    */
   renderField(field: IPythonField, scope: IPythonTypeScope): IPythonAnnotation {
+    if (scope.side === PythonTypeSide.model) {
+      return this.renderModelField(field, scope);
+    }
+    const name = this.requireWritableMemberName(field, scope);
+    const alias = name === field.wireName ? null : field.wireName;
+    return this.renderParamsField(name, alias, field, scope);
+  }
+
+  /**
+   * A model field: `name: T` when required and not nullable, else `name: Optional[T] = None`, a
+   * nullable field defaulting to `None` even when required (`A types/message.py:24,78@40155da`,
+   * `I types/ilgs/v1/segment.py:137@12b6674`); aliased through `FieldInfo`.
+   */
+  private renderModelField(field: IPythonField, scope: IPythonTypeScope): IPythonAnnotation {
+    const annotation = this.pythonAnnotationService.toAnnotation(field.type, scope);
+    const isOptional = !field.isRequired || field.type.isNullable;
+    const typed =
+      isOptional && !field.type.isNullable
+        ? {
+            text: `Optional[${annotation.text}]`,
+            imports: [pythonImports.optional, ...annotation.imports],
+          }
+        : annotation;
+    return this.renderModelMember(field, typed, isOptional, scope);
+  }
+
+  /**
+   * Writes a model field's line from its finished annotation, with the model-field rule for its
+   * name: `name: T`, or `name: T = None` when optional, and a wire name Python casing changes kept as
+   * `FieldInfo(alias="wireName")`, with `default=None` when optional
+   * (`O types/vehicles_for_agency_list_response.py:51@b90fe1f`). `pagination.py` writes its items and
+   * holder fields through it too, with their own annotations (`List[_T]`, `Optional[<Holder>]`).
+   *
+   * @param field - the field: its name and wire name.
+   * @param annotation - its annotation, `Optional[...]` already when it is optional.
+   * @param isOptional - whether it defaults to `None`.
+   * @param scope - the class's scope, which names the subject of a refusal.
+   * @returns the field's line and its imports.
+   * @throws UnwritableSdkModelException for a name Python casing does not make an identifier.
+   */
+  renderModelMember(
+    field: IPythonField,
+    annotation: IPythonAnnotation,
+    isOptional: boolean,
+    scope: IPythonTypeScope,
+  ): IPythonAnnotation {
+    const name = this.requireWritableMemberName(field, scope);
+    const aliasText = name === field.wireName ? null : `alias=${JSON.stringify(field.wireName)}`;
+    const aliasImports = aliasText === null ? [] : [pythonImports.fieldInfo];
+    const requiredValue = aliasText === null ? '' : ` = FieldInfo(${aliasText})`;
+    const optionalValue =
+      aliasText === null ? ' = None' : ` = FieldInfo(${aliasText}, default=None)`;
+    return {
+      text: `${name}: ${annotation.text}${isOptional ? optionalValue : requiredValue}`,
+      imports: [...annotation.imports, ...aliasImports],
+    };
+  }
+
+  /**
+   * A field's Python name.
+   *
+   * @throws UnwritableSdkModelException for a name Python casing does not make an identifier.
+   */
+  private requireWritableMemberName(field: IPythonField, scope: IPythonTypeScope): string {
     const name = this.pythonNamingService.toMemberName(field.name);
     if (!isWritablePythonName(name)) {
       throw new UnwritableSdkModelException(
@@ -273,44 +337,7 @@ export class PythonClassService {
         typeRows.fieldName,
       );
     }
-    const alias = name === field.wireName ? null : field.wireName;
-    return scope.side === PythonTypeSide.model
-      ? this.renderModelField(name, alias, field, scope)
-      : this.renderParamsField(name, alias, field, scope);
-  }
-
-  /**
-   * A model field: `name: T` when required and not nullable, else `name: Optional[T] = None`, a
-   * nullable field defaulting to `None` even when required (`A types/message.py:24,78@40155da`,
-   * `I types/ilgs/v1/segment.py:137@12b6674`); aliased through `FieldInfo`.
-   */
-  private renderModelField(
-    name: string,
-    alias: string | null,
-    field: IPythonField,
-    scope: IPythonTypeScope,
-  ): IPythonAnnotation {
-    const annotation = this.pythonAnnotationService.toAnnotation(field.type, scope);
-    const aliasText = alias === null ? null : `alias=${JSON.stringify(alias)}`;
-    const aliasImports = alias === null ? [] : [pythonImports.fieldInfo];
-    if (field.isRequired && !field.type.isNullable) {
-      const value = aliasText === null ? '' : ` = FieldInfo(${aliasText})`;
-      return {
-        text: `${name}: ${annotation.text}${value}`,
-        imports: [...annotation.imports, ...aliasImports],
-      };
-    }
-    const optional = field.type.isNullable
-      ? annotation
-      : {
-          text: `Optional[${annotation.text}]`,
-          imports: [pythonImports.optional, ...annotation.imports],
-        };
-    const value = aliasText === null ? 'None' : `FieldInfo(${aliasText}, default=None)`;
-    return {
-      text: `${name}: ${optional.text} = ${value}`,
-      imports: [...optional.imports, ...aliasImports],
-    };
+    return name;
   }
 
   /** A params field: `name: T`, or `name: Required[T]`, aliased through `PropertyInfo`. */

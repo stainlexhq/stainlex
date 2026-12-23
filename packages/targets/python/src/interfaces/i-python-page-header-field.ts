@@ -5,8 +5,11 @@ import type { IPythonImport } from './i-python-import.js';
  * `build` classmethod sets from the response.
  */
 export interface IPythonPageHeaderField {
-  /** The page field's Python name, as the body's keys are spelled (`next`). */
-  memberName: string;
+  /**
+   * The page field's wire name, as the body's keys are spelled (`next`): the key `build` sets, which
+   * an aliased field is filled from.
+   */
+  wireName: string;
   /** The response header it is read from, as configured (`Link`). */
   headerName: string;
   /**

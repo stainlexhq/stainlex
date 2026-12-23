@@ -4,7 +4,6 @@ import { pythonImports } from '../constants/python-imports.constant.js';
 import {
   indentPythonLines,
   listRequestValueImports,
-  noNextPageInfoMethod,
   toItemProtocolName,
   toNextPageInfoMethod,
   toPageFieldRead,
@@ -54,11 +53,14 @@ export class CursorIdPageWriter implements IPythonPageKindWriter {
    *
    * @param scheme - the scheme: its items field and its cursors.
    * @returns the method and its imports.
+   * @throws Error when the field its kind requires is missing: a broken invariant, not a user error.
    */
   renderNextPageInfo(scheme: IPythonPageScheme): IPythonCodeBlock {
     const { itemsName, next, previous } = scheme;
     if (next === null) {
-      return noNextPageInfoMethod;
+      throw new Error(
+        `pagination scheme ${scheme.className}: no next cursor, which resolveScheme requires`,
+      );
     }
     const protocol = toItemProtocolName(scheme);
     const toPage = (cursor: IPythonPageCursor, index: string): string[] => {

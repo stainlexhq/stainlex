@@ -50,6 +50,8 @@ export const refusalsByFixture: Readonly<Record<string, readonly string[]>> = {
   'pagination-single': [],
   // task 1381: one scheme per fixture; each refusal is lifted by its task (1383 to 1388)
   'pagination-body-cursor': [],
+  // task 1388 review I4: two body-located schemes with a previous cursor, for the typecheck gate
+  'pagination-body-cursor-two-way': [],
   'pagination-continue-on-empty': [],
   'pagination-cursor-header': [],
   'pagination-cursor-id': [],

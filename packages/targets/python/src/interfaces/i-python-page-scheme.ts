@@ -21,6 +21,8 @@ export interface IPythonPageScheme {
   kindWriter: IPythonPageKindWriter;
   /** The Python name of the field holding the items: the last of {@link items}' member path. */
   itemsName: string;
+  /** The items field's wire name: the key `build` sets a top-level-array body under. */
+  itemsWireName: string;
   /** The field holding the items, on the page or in a holder. */
   items: IPythonPageField;
   /**

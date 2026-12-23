@@ -196,6 +196,22 @@ describe('PaginationFileService: continue_on_empty_items, description, max_per_p
     expect(source).toMatchSnapshot();
   });
 
+  it('stops on a has_next_page field that is False before continuing past empty pages, as TypeScript does (UNCONFIRMED, ruling R39)', async () => {
+    const continuing = { ...requireScheme('cursor_page'), continuesOnEmptyItems: true };
+
+    expect((await writeSchemeLines(continuing)).join('\n')).toContain(
+      [
+        '    @override',
+        '    def has_next_page(self) -> bool:',
+        '        has_more = self.has_more',
+        '        if has_more is False:',
+        '            return False',
+        '',
+        '        return self.next_page_info() is not None',
+      ].join('\n'),
+    );
+  });
+
   it('accepts a scheme description and writes nothing of it, as no pinned page class has a docstring (PG-5)', async () => {
     const described = { ...requireScheme('cursor_page'), description: 'Accounts.' };
 

@@ -14,8 +14,10 @@ import {
   toPageFieldVariable,
 } from '../constants/python-page-method.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
+import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
 import type { IPythonCodeBlock } from '../interfaces/i-python-code-block.js';
 import type { IPythonField } from '../interfaces/i-python-field.js';
+import type { IPythonPageField } from '../interfaces/i-python-page-field.js';
 import type { IPythonPageHolder } from '../interfaces/i-python-page-holder.js';
 import type { IPythonPageScheme } from '../interfaces/i-python-page-scheme.js';
 import type { ITypesFileParts } from '../interfaces/i-types-file-parts.js';
@@ -201,7 +203,10 @@ export class PaginationFileService {
   /**
    * The fields of the page or of a holder, unindented: the items `List[_T]` on the page and
    * `Optional[List[_T]] = None` in a holder (`CP :42`), a holder `Optional[<Holder>] = None`
-   * (`CP :52-53`), and any other field as a model's.
+   * (`CP :52-53`), and any other field as a model's. The items and holder lines take a model field's
+   * name and alias (`PythonClassService.renderModelMember`); an alias there is UNCONFIRMED, as no
+   * pinned page aliases a field (by analogy with a model field,
+   * `O types/vehicles_for_agency_list_response.py:51@b90fe1f`).
    */
   private renderMembers(
     scheme: IPythonPageScheme,
@@ -210,24 +215,26 @@ export class PaginationFileService {
     scope: IPythonTypeScope,
   ): IPythonCodeBlock {
     const isInHolder = parentPath.length > 0;
+    const { pythonClassService } = this.parts;
     const rendered = fields.map((field): IPythonCodeBlock => {
-      const name = this.parts.pythonNamingService.toMemberName(field.wireName);
-      const memberPath = [...parentPath, name];
-      const holder = scheme.holders.find((candidate) => isSamePath(candidate.memberPath, memberPath));
+      const memberPath = [...parentPath, this.parts.pythonNamingService.toMemberName(field.name)];
+      const holder = scheme.holders.find((candidate) =>
+        isSamePath(candidate.memberPath, memberPath),
+      );
+      let line: IPythonAnnotation;
       if (isSamePath(memberPath, scheme.items.memberPath)) {
-        return isInHolder
-          ? {
-              lines: [`${name}: Optional[List[_T]] = None`],
-              imports: [pythonImports.list, pythonImports.optional],
-            }
-          : { lines: [`${name}: List[_T]`], imports: [pythonImports.list] };
-      }
-      if (holder !== undefined) {
+        const items = isInHolder
+          ? { text: 'Optional[List[_T]]', imports: [pythonImports.list, pythonImports.optional] }
+          : { text: 'List[_T]', imports: [pythonImports.list] };
+        line = pythonClassService.renderModelMember(field, items, isInHolder, scope);
+      } else if (holder === undefined) {
+        line = pythonClassService.renderField(field, scope);
+      } else {
         const type = holder.holdsItems ? `${holder.className}[_T]` : holder.className;
-        return { lines: [`${name}: Optional[${type}] = None`], imports: [pythonImports.optional] };
+        const optional = { text: `Optional[${type}]`, imports: [pythonImports.optional] };
+        line = pythonClassService.renderModelMember(field, optional, true, scope);
       }
-      const { text, imports } = this.parts.pythonClassService.renderField(field, scope);
-      return { lines: [text], imports };
+      return { lines: [line.text], imports: line.imports };
     });
     return {
       lines: rendered.flatMap(({ lines }) => lines),
@@ -280,35 +287,57 @@ export class PaginationFileService {
    * The `has_next_page` override, as lines of a class body: from `next_page_info` alone for a scheme
    * that continues past empty pages (`TP src/modern_treasury/pagination.py:31-33@2ea32535`;
    * `MP src/metronome/pagination.py:87-89@baf83a03`; the form is seen, the key behind it
-   * UNCONFIRMED, PG-3, U-24), else from the scheme's `has_next_page` field when it has one.
+   * UNCONFIRMED, PG-3, U-24), else from the scheme's `has_next_page` field when it has one. With
+   * both, a `has_next_page` field that is `False` stops first, then `next_page_info` decides, as the
+   * TypeScript page does (`typescript/src/services/page-navigation.service.ts:36,56-60`; composed,
+   * UNCONFIRMED: no pin has both, ruling R39).
    */
   private renderHasNextPage({ hasNextPage, continuesOnEmptyItems }: IPythonPageScheme): string[] {
-    if (continuesOnEmptyItems) {
-      return [
-        '',
-        '    @override',
-        '    def has_next_page(self) -> bool:',
-        '        return self.next_page_info() is not None',
-      ];
-    }
-    if (hasNextPage === null) {
+    let body: string[];
+    if (hasNextPage !== null) {
+      body = this.renderHasNextPageFromField(hasNextPage, continuesOnEmptyItems);
+    } else if (continuesOnEmptyItems) {
+      body = ['return self.next_page_info() is not None'];
+    } else {
       return [];
     }
-    const name = toPageFieldVariable(hasNextPage);
     return [
       '',
       '    @override',
       '    def has_next_page(self) -> bool:',
-      ...indentPythonLines(indentPythonLines(toPageFieldRead(name, hasNextPage))),
-      ...(hasNextPage.isAlwaysPresent
-        ? [`        return ${name} and super().has_next_page()`]
-        : [
-            `        if ${name} is not None and ${name} is False:`,
-            '            return False',
-            '',
-            '        return super().has_next_page()',
-          ]),
+      ...indentPythonLines(indentPythonLines(body)),
     ];
+  }
+
+  /**
+   * The `has_next_page` body, unindented, of a scheme with a `has_next_page` field: `False` stops
+   * first when the scheme continues past empty pages, then `next_page_info` decides; otherwise the
+   * field's own forms (`A pagination.py:26-31@40155da`, `L pagination.py:29-32@a345491`).
+   */
+  private renderHasNextPageFromField(
+    hasNextPage: IPythonPageField,
+    continuesOnEmptyItems: boolean,
+  ): string[] {
+    const name = toPageFieldVariable(hasNextPage);
+    let decision: string[];
+    if (continuesOnEmptyItems) {
+      decision = [
+        `if ${name} is False:`,
+        '    return False',
+        '',
+        'return self.next_page_info() is not None',
+      ];
+    } else if (hasNextPage.isAlwaysPresent) {
+      decision = [`return ${name} and super().has_next_page()`];
+    } else {
+      decision = [
+        `if ${name} is not None and ${name} is False:`,
+        '    return False',
+        '',
+        'return super().has_next_page()',
+      ];
+    }
+    return [...toPageFieldRead(name, hasNextPage), ...decision];
   }
 
   /** The scope a page's types are written in. */

@@ -1,11 +1,7 @@
 import { PaginationKind } from '@stainlex/sdk-model';
 
 import { pythonImports } from '../constants/python-imports.constant.js';
-import {
-  noNextPageInfoMethod,
-  toNextPageInfoMethod,
-  toPageFieldRead,
-} from '../constants/python-page-method.constant.js';
+import { toNextPageInfoMethod, toPageFieldRead } from '../constants/python-page-method.constant.js';
 import type { IPageKindPurposes } from '../interfaces/i-page-kind-purposes.js';
 import type { IPythonCodeBlock } from '../interfaces/i-python-code-block.js';
 import type { IPythonPageKindWriter } from '../interfaces/i-python-page-kind-writer.js';
@@ -39,11 +35,14 @@ export class CursorUrlPageWriter implements IPythonPageKindWriter {
    *
    * @param scheme - the scheme: its URL field, which the config requires of this kind.
    * @returns the method and its imports.
+   * @throws Error when the field its kind requires is missing: a broken invariant, not a user error.
    */
   renderNextPageInfo(scheme: IPythonPageScheme): IPythonCodeBlock {
     const { cursorUrlField } = scheme;
     if (cursorUrlField === null) {
-      return noNextPageInfoMethod;
+      throw new Error(
+        `pagination scheme ${scheme.className}: no URL field, which its kind requires`,
+      );
     }
     return toNextPageInfoMethod(
       [

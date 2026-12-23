@@ -158,14 +158,14 @@ export const pythonClientRefusalRows = {
     ShapeEvidence.unseen,
   ),
   paginationField: toPythonRefusalRow(
-    'a request field nested, a field read from a header as a type no page coerces or into a holder, or of another purpose',
+    'a request field nested, a field read from a header as a type no page coerces or into a holder, or from `Link` other than a `cursor_url_field`, or of another purpose',
     'a pagination field of this kind is not supported',
     ShapeEvidence.unsurveyed,
   ),
-  // Beside the `Model/GeneratedNameClash` Error, which names the clash (task 1387).
+  // A name `pagination.py` imports or declares for another class (task 1387, review I2).
   paginationHolderName: toPythonRefusalRow(
-    'a holder model named like a declared model',
-    'a pagination field holder named like a declared model is not supported',
+    'a holder model named as another name pagination.py binds',
+    'a pagination field holder named like another class or import of pagination.py is not supported',
     ShapeEvidence.notApplicable,
   ),
   paginationCursor: toPythonRefusalRow(

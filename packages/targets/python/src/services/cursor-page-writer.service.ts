@@ -3,7 +3,6 @@ import { PaginationKind } from '@stainlex/sdk-model';
 import {
   indentPythonLines,
   listRequestValueImports,
-  noNextPageInfoMethod,
   toNextPageInfoMethod,
   toPageFieldRead,
   toPageFieldVariable,
@@ -24,8 +23,8 @@ import type { IPythonPageScheme } from '../interfaces/i-python-page-scheme.js';
  * @remarks
  * `next_page_info` returns `PageInfo(params={<param>: <cursor>})`, `None` for an empty cursor
  * (`A pagination.py:108-113@40155da`), a cursor nested in a holder read through a `None` check at
- * each level (`CP src/cloudflare/pagination.py:154-163,208-218@528eb8e8`); with a previous cursor, it is read first when the request
- * sent the previous parameter (`A pagination.py:35-47@40155da`).
+ * each level (`CP src/cloudflare/pagination.py:154-163,208-218@528eb8e8`); with a previous cursor,
+ * it is read first when the request sent the previous parameter (`A pagination.py:35-47@40155da`).
  */
 export class CursorPageWriter implements IPythonPageKindWriter {
   /** @inheritdoc */
@@ -50,11 +49,14 @@ export class CursorPageWriter implements IPythonPageKindWriter {
    *
    * @param scheme - the scheme: its next cursor and its previous one.
    * @returns the method and its imports.
+   * @throws Error when the field its kind requires is missing: a broken invariant, not a user error.
    */
   renderNextPageInfo(scheme: IPythonPageScheme): IPythonCodeBlock {
     const { next, previous } = scheme;
     if (next === null) {
-      return noNextPageInfoMethod;
+      throw new Error(
+        `pagination scheme ${scheme.className}: no next cursor, which resolveScheme requires`,
+      );
     }
     const toPage = (cursor: IPythonPageCursor): string[] => {
       const value = toPageFieldVariable(cursor);

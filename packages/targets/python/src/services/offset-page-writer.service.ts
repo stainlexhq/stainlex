@@ -1,7 +1,6 @@
 import { PaginationKind } from '@stainlex/sdk-model';
 
 import {
-  noNextPageInfoMethod,
   toNextPageInfoMethod,
   toPageFieldRead,
   toPageFieldVariable,
@@ -47,11 +46,14 @@ export class OffsetPageWriter implements IPythonPageKindWriter {
    * @param scheme - the scheme: its offset parameter, which the config requires of this kind, and
    *   its start and total count fields, each optional.
    * @returns the method and its imports.
+   * @throws Error when the field its kind requires is missing: a broken invariant, not a user error.
    */
   renderNextPageInfo(scheme: IPythonPageScheme): IPythonCodeBlock {
     const { pageParamName, offsetStartField, offsetTotalCountField } = scheme;
     if (pageParamName === null) {
-      return noNextPageInfoMethod;
+      throw new Error(
+        `pagination scheme ${scheme.className}: no offset parameter, which its kind requires`,
+      );
     }
     const param = JSON.stringify(pageParamName);
     const read =

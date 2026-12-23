@@ -98,7 +98,7 @@ export function listRequestValueImports(scheme: IPythonPageScheme): IPythonImpor
 
 /**
  * The `next_page_info` of a page no page follows: a `fake_page`, a list that is not paginated
- * (`L pagination.py:114-120@a345491`), and a page with no next cursor.
+ * (`L pagination.py:114-120@a345491`).
  */
 export const noNextPageInfoMethod: IPythonCodeBlock = {
   lines: [
@@ -132,6 +132,6 @@ export function toNextPageInfoMethod(
  * @param scheme - the scheme, by its class name.
  * @returns the name.
  */
-export function toItemProtocolName({ className }: IPythonPageScheme): string {
+export function toItemProtocolName({ className }: Pick<IPythonPageScheme, 'className'>): string {
   return `${className}Item`;
 }

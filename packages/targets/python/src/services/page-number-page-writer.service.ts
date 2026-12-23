@@ -2,7 +2,6 @@ import { PaginationKind } from '@stainlex/sdk-model';
 
 import { pythonImports } from '../constants/python-imports.constant.js';
 import {
-  noNextPageInfoMethod,
   toNextPageInfoMethod,
   toPageFieldRead,
   toPageInfoCall,
@@ -46,11 +45,14 @@ export class PageNumberPageWriter implements IPythonPageKindWriter {
    * @param scheme - the scheme: its page parameter, which the config requires of this kind, and its
    *   current page and total page count fields, each optional.
    * @returns the method and its imports.
+   * @throws Error when the field its kind requires is missing: a broken invariant, not a user error.
    */
   renderNextPageInfo(scheme: IPythonPageScheme): IPythonCodeBlock {
     const { pageParamName, currentPageField, totalPageCountField } = scheme;
     if (pageParamName === null) {
-      return noNextPageInfoMethod;
+      throw new Error(
+        `pagination scheme ${scheme.className}: no page parameter, which its kind requires`,
+      );
     }
     const pageName = currentPageField === null ? 'last_page' : 'current_page';
     const read =

@@ -379,21 +379,21 @@ of the items is `class V4PagePaginationResult(GenericModel, Generic[_T])`), ever
 it, and each holder listed in `__all__` before its page classes; the field is read through an `is not None` check at
 each level (CP `528eb8e8`, `src/cloudflare/pagination.py:9-36,41-69,135-163,189-218`; GP `a64efa11`,
 `src/gcore/pagination.py:497-531`, whose nested total ends the list when missing). The generated pages equal those
-lines. A nested request field and a nested header field stay refused (`paginationField`). A holder model named like a
-declared model is `Model/GeneratedNameClash` (Error) beside a `paginationHolderName` refusal (**UNCONFIRMED** trigger:
-the holder lives in `pagination.py`, so no pinned SDK shows the clash). `f13-nested-cursor` is run for Python, its
-`notWritten` exception removed.
+lines. A nested request or header field stays refused (`paginationField`). A holder named as another name
+`pagination.py` binds (an import such as `PageInfo`, or any scheme's class) is refused (`paginationHolderName`); a
+declared model is no clash (R39). A camelCase items or holder wire name is aliased as a model field is
+(**UNCONFIRMED** for a page); `build` keys by wire name. `f13-nested-cursor` runs for Python.
 
 **Update 2026-12-23 (M18 task 1388, Python).** The last refused options are written. `continue_on_empty_items`
 overrides `has_next_page` to return `self.next_page_info() is not None` (seen: TP `2ea32535`,
-`src/modern_treasury/pagination.py:31-33`; MP `baf83a03`, `src/metronome/pagination.py:87-89`; the key behind the
-form is **UNCONFIRMED**, PG-3, U-24); F13's I1 refusal (no stop field) stays in the SDK model. A scheme `description`
-is accepted and written nowhere, as no pinned page class has a docstring (PG-5, **UNCONFIRMED**, U-27). A
-`max_per_page` response field is a plain page field with no behaviour (PG-6, **UNCONFIRMED**, U-26; TP's `per_page`,
-`:21`). A next cursor sent in the body is `PageInfo(json={...})`, now seen (MP `:97`; LP `a1c45653`,
-`src/llama_cloud/pagination.py:319`; ZP `af5259da`, `src/zeroentropy/pagination.py:39`); a previous cursor sent in
-the body is sent the same way and its parameter read back from the JSON body,
-`is_mapping(self._options.json_data) and self._options.json_data.get("<param>")` (**UNCONFIRMED**, PG-4, U-25). The
-generated TP page and LP body page equal the pinned lines. The rows `paginationContinueOnEmpty`,
-`paginationDescription` and `paginationPreviousCursorInBody` are removed. `f13-acceptance-4-b` is run for Python, its
-`notWritten` exception removed; `f13-body-location` passes.
+`src/modern_treasury/pagination.py:31-33`; MP `baf83a03`, `src/metronome/pagination.py:87-89`; the key behind the form
+is **UNCONFIRMED**, PG-3, U-24), after a `has_next_page` field that is `False` when there is one (**UNCONFIRMED**, as
+TypeScript, R39); F13's I1 refusal (no stop field) stays in the SDK model. A scheme `description` is accepted and
+written nowhere, as no pinned page class has a docstring (PG-5, **UNCONFIRMED**, U-27). A `max_per_page` response
+field is a plain page field with no behaviour (PG-6, **UNCONFIRMED**, U-26; TP's `per_page`, `:21`). A next cursor
+sent in the body is `PageInfo(json={...})`, now seen (MP `:97`; LP `a1c45653`, `src/llama_cloud/pagination.py:319`; ZP
+`af5259da`, `src/zeroentropy/pagination.py:39`); a previous cursor sent in the body is sent the same way and its
+parameter read back from the JSON body, `is_mapping(self._options.json_data) and
+self._options.json_data.get("<param>")` (**UNCONFIRMED**, PG-4, U-25). The generated TP page and LP body page equal
+the pinned lines. The rows `paginationContinueOnEmpty`, `paginationDescription` and `paginationPreviousCursorInBody`
+are removed. `f13-acceptance-4-b` is run for Python, its `notWritten` exception removed; `f13-body-location` passes.
