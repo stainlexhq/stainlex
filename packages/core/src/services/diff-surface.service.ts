@@ -153,10 +153,10 @@ export class DiffSurfaceService {
       },
       collector,
     );
-    if (lease.state === CheckEnvironmentState.unavailable) {
-      return { target, baselineRevision: null, checkedFiles: [] };
-    }
     try {
+      if (lease.state === CheckEnvironmentState.unavailable) {
+        return { target, baselineRevision: null, checkedFiles: [] };
+      }
       const checkRequest: IBaselineCheckRequest = {
         target,
         reader,

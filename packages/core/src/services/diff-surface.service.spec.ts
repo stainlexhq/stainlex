@@ -338,4 +338,13 @@ describe('DiffSurfaceService: whose baseline each target is checked against (M6 
     );
     expect(environments.releases).toBe(1);
   });
+
+  it('releases the check environment when it is unavailable and runs no baseline check', async () => {
+    const environments = new FakeCheckEnvironments(CheckEnvironmentState.unavailable);
+
+    const routing = await compare({ sdkRepository: null }, {}, environments);
+
+    expect(routing.sources.map(({ target }) => target)).toEqual(['go', 'typescript']);
+    expect(environments.releases).toBe(1);
+  });
 });
