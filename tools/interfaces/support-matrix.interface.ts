@@ -27,12 +27,22 @@ export interface ISupportMatrixTarget {
   registry: readonly ISupportMatrixEntry[];
 }
 
+/** An honoured config key that asks for a migration guide. */
+export interface ISupportMatrixMigrationKey {
+  /** The key, such as `targets.typescript.options.node_migration`. */
+  key: string;
+  /** The target the key belongs to, `node` read as `typescript`. */
+  target: string;
+}
+
 /** Everything the support matrix is rendered from. */
 export interface ISupportMatrixInput {
   /** The targets with a writer. */
   targets: readonly ISupportMatrixTarget[];
   /** Every artefact kind a target may write. */
   artefactKinds: readonly string[];
+  /** The honoured config keys that ask for a migration guide, with the target each belongs to. */
+  migrationKeys: readonly ISupportMatrixMigrationKey[];
   /** The target names the config knows that have no writer. */
   targetsWithoutWriter: readonly string[];
 }

@@ -1,5 +1,5 @@
 import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,6 +32,7 @@ function runGenerator(root: string, ...extraArguments: string[]): SpawnSyncRetur
 function inputWith(evidence: string): ISupportMatrixInput {
   return {
     artefactKinds: ['readme', 'migrationGuide'],
+    migrationKeys: [{ key: 'targets.python.options.migration', target: 'python' }],
     targetsWithoutWriter: ['ruby'],
     targets: [
       {
@@ -107,6 +108,25 @@ describe('generate-support-matrix', () => {
     expect(runGenerator(root).status).toBe(0);
     expect(await readFile(page, 'utf8')).toBe(generated);
   }, 60_000);
+
+  it('reads every target package and every exported refusal registry', async () => {
+    const page = await readFile(
+      join(repositoryRoot, 'docs', 'targets', 'support-matrix.md'),
+      'utf8',
+    );
+    const directories = await readdir(join(repositoryRoot, 'packages', 'targets'));
+
+    for (const directory of directories) {
+      const index = await readFile(
+        join(repositoryRoot, 'packages', 'targets', directory, 'src', 'index.ts'),
+        'utf8',
+      );
+      const registries = [...index.matchAll(/(\w+RefusalRegistry)/gu)].map((match) => match[1]);
+
+      expect(new Set(registries).size, `${directory} exports one refusal registry`).toBe(1);
+      expect(page).toContain(`## ${directory}: shapes not written yet`);
+    }
+  });
 
   it('keeps the committed page equal to the registries', () => {
     expect(runGenerator(repositoryRoot, '--check').status).toBe(0);

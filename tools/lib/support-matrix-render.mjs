@@ -46,6 +46,18 @@ function toEvidenceLabel(evidence) {
 }
 
 /**
+ * Reads a kind's id as a label for the page: `notYetWritten` is `Not yet written`.
+ *
+ * @param {string} kind the kind's id
+ * @returns {string} the label
+ */
+function toKindLabel(kind) {
+  const words = kind.replace(/([A-Z])/gu, ' $1').toLowerCase();
+
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/**
  * Escapes the text of a table cell.
  *
  * @param {string} text the text
@@ -129,7 +141,7 @@ function renderTargetRefusals(target) {
 
   for (const kind of kinds) {
     lines.push(
-      `### \`${target.name}\`: ${kind}`,
+      `### \`${target.name}\`: ${toKindLabel(kind)}`,
       '',
       '| Row | Not supported | Evidence | Owner |',
       '|---|---|---|---|',
@@ -180,15 +192,26 @@ function renderPagination(targets) {
  * @returns {string[]} the lines
  */
 function renderCaveats(input) {
-  const noMigration = input.targets
-    .filter((target) => !target.writtenArtefacts.includes(migrationGuideKind))
-    .map((target) => `\`${target.name}\``);
+  const writers = input.targets.filter((target) =>
+    target.writtenArtefacts.includes(migrationGuideKind),
+  );
+  const others = input.targets.filter((target) => !writers.includes(target));
+  const toKeys = (target) =>
+    input.migrationKeys
+      .filter((entry) => entry.target === target.name)
+      .map((entry) => `\`${entry.key}\``);
+  const lines = writers.map(
+    (target) => `${target.name} writes it when ${toKeys(target).join(' or ')} is set`,
+  );
+  const unasked = others
+    .filter((target) => toKeys(target).length === 0)
+    .map((target) => target.name);
 
   return [
     '## Written with caveats',
     '',
-    `- **\`MIGRATION.md\`.** Only \`targets.typescript.options.node_migration\` asks for it, so ${noMigration.join(' and ')} write none: none of their keys triggers it (F22, F23).`,
-    '- **Skipping members.** `stainlex build --skip-unsupported` leaves out each method or model a target cannot write yet, with one `Unsupported/Skipped` Warning each, and builds the rest. The same exclusion is `skip: [<target>]` on the member in `stainless.yml`. A shape of the client itself still blocks the target.',
+    `- **\`MIGRATION.md\`.** ${lines.join('; ')}. ${others.map((target) => target.name).join(' and ')} write none${unasked.length === others.length ? ', and no setting of theirs asks for one' : ''}.`,
+    '- **Skipping members.** By default a shape a target cannot write stops that target. With `stainlex build --skip-unsupported`, each method or model with such a shape is left out instead, exactly as a `skip: [<target>]` on it in `stainless.yml` would leave it out: it is absent from the code, `api.md` and the README, and one `Unsupported/Skipped` Warning names it. A model that a written type still uses takes the methods that use it with it, and a pagination scheme takes every method that uses it. A shape of the client itself still blocks the target. The build exits 0 when the rest is written and passes its checks, and 1 with `--fail-on warning`.',
     '',
   ];
 }

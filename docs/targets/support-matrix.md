@@ -22,8 +22,8 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 
 ## Written with caveats
 
-- **`MIGRATION.md`.** Only `targets.typescript.options.node_migration` asks for it, so `go` and `python` write none: none of their keys triggers it (F22, F23).
-- **Skipping members.** `stainlex build --skip-unsupported` leaves out each method or model a target cannot write yet, with one `Unsupported/Skipped` Warning each, and builds the rest. The same exclusion is `skip: [<target>]` on the member in `stainless.yml`. A shape of the client itself still blocks the target.
+- **`MIGRATION.md`.** typescript writes it when `targets.typescript.options.node_migration` is set. go and python write none, and no setting of theirs asks for one.
+- **Skipping members.** By default a shape a target cannot write stops that target. With `stainlex build --skip-unsupported`, each method or model with such a shape is left out instead, exactly as a `skip: [<target>]` on it in `stainless.yml` would leave it out: it is absent from the code, `api.md` and the README, and one `Unsupported/Skipped` Warning names it. A model that a written type still uses takes the methods that use it with it, and a pagination scheme takes every method that uses it. A shape of the client itself still blocks the target. The build exits 0 when the rest is written and passes its checks, and 1 with `--fail-on warning`.
 
 ## Pagination
 
@@ -57,7 +57,7 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 
 56 shapes are refused, in 3 kinds. `UNCONFIRMED` means no pinned Stainless SDK shows the shape.
 
-### `go`: notYetWritten
+### `go`: Not yet written
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
@@ -116,13 +116,13 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 | `reOwned.v1Enum` | enums of this kind are not supported with the v1 Go surface | UNCONFIRMED | phase 3, re-check on new evidence |
 | `reOwned.v1ModelKind` | models of this kind are not supported with the v1 Go surface | UNCONFIRMED | phase 3, re-check on new evidence |
 
-### `go`: testValue
+### `go`: Test value
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `testValue.testValue` | the spec allows no test value for a field | Not applicable | F35 (phase 2) |
 
-### `go`: unsatisfiableComposition
+### `go`: Unsatisfiable composition
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
@@ -132,7 +132,7 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 
 125 shapes are refused, in 3 kinds. `UNCONFIRMED` means no pinned Stainless SDK shows the shape.
 
-### `python`: notYetWritten
+### `python`: Not yet written
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
@@ -260,13 +260,13 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 | `webhook.webhookWithoutKey` | webhook-unwrap methods with no key are not supported | UNCONFIRMED | phase 3, re-check on new evidence |
 | `webhook.webhooksResourceName` | a webhooks resource name that is no snake_case Python identifier is not supported | UNCONFIRMED | phase 3, re-check on new evidence |
 
-### `python`: testValue
+### `python`: Test value
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `testValue.testValue` | the spec allows no test value for a field | Not applicable | F35 (phase 2) |
 
-### `python`: unsatisfiableComposition
+### `python`: Unsatisfiable composition
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
@@ -276,253 +276,253 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 
 42 shapes are refused, in 42 kinds. `UNCONFIRMED` means no pinned Stainless SDK shows the shape.
 
-### `typescript`: aliasCycle
+### `typescript`: Alias cycle
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.aliasCycle` | type aliases that refer to each other in a cycle are not supported | Not surveyed | F21 (phase 2) |
 
-### `typescript`: authBoundTransport
+### `typescript`: Auth bound transport
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.authBoundTransport` | a credential option is also sent somewhere its security scheme does not send it | UNCONFIRMED | F11 (phase 2) |
 
-### `typescript`: clientMemberCollision
+### `typescript`: Client member collision
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.clientMemberCollision` | a name is already taken by another member of the client | Not applicable | F21 (phase 2) |
 
-### `typescript`: contentSerialisedParameter
+### `typescript`: Content serialised parameter
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.contentSerialisedParameter` | parameters serialised with content are not supported | Not surveyed | F19 (phase 2) |
 
-### `typescript`: customResource
+### `typescript`: Custom resource
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.customResource` | custom resources are not supported | Not surveyed | F37 (phase 2) |
 
-### `typescript`: duplicateAuthHeader
+### `typescript`: Duplicate auth header
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.duplicateAuthHeader` | two security schemes would send the same header | Not applicable | F11 (phase 2) |
 
-### `typescript`: duplicateParamsField
+### `typescript`: Duplicate params field
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.duplicateParamsField` | two parameters have the same name | Not surveyed | F21 (phase 2) |
 
-### `typescript`: emptyUnion
+### `typescript`: Empty union
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.emptyUnion` | a union has every variant excluded from this SDK | Not applicable | F21 (phase 2) |
 
-### `typescript`: excludedMediaType
+### `typescript`: Excluded media type
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.excludedMediaType` | its request media type is one x-stainless-only keeps from this SDK | Not surveyed | F15 (phase 2) |
 
-### `typescript`: excludedModelUsed
+### `typescript`: Excluded model used
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.excludedModelUsed` | a type uses a model that is excluded from this SDK | Not applicable | F21 (phase 2) |
 
-### `typescript`: excludedResponseMediaType
+### `typescript`: Excluded response media type
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.excludedResponseMediaType` | its response media type is one x-stainless-only keeps from this SDK | Not surveyed | F15 (phase 2) |
 
-### `typescript`: fileInDeclaredModel
+### `typescript`: File in declared model
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.fileInDeclaredModel` | files inside a declared model of a multipart body are not supported | Not surveyed | F15 (phase 2) |
 
-### `typescript`: filePathCollision
+### `typescript`: File path collision
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.filePathCollision` | two parts of the SDK would be written to one file | Not applicable | F21 (phase 2) |
 
-### `typescript`: headerParameterType
+### `typescript`: Header parameter type
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.headerParameterType` | header parameters with no type or an object type are not supported | Not surveyed | F19 (phase 2) |
 
-### `typescript`: hiddenModel
+### `typescript`: Hidden model
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.hiddenModel` | a nested type would hide a model of the same name | Not applicable | F21 (phase 2) |
 
-### `typescript`: httpMethod
+### `typescript`: Http method
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.httpMethod` | this HTTP method is not supported | Not surveyed | F21 (phase 2) |
 
-### `typescript`: indexSignatureConflict
+### `typescript`: Index signature conflict
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.indexSignatureConflict` | additional properties that conflict with the other properties are not supported | UNCONFIRMED | F21 (phase 2) |
 
-### `typescript`: intersection
+### `typescript`: Intersection
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.intersection` | allOf parts that declare one property with different types are not supported | Not surveyed | F21 (phase 2) |
 
-### `typescript`: jsonBodyWithoutFields
+### `typescript`: Json body without fields
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.jsonBodyWithoutFields` | JSON request bodies with no fields are not supported | Not surveyed | F19 (phase 2) |
 
-### `typescript`: misplacedAuthKey
+### `typescript`: Misplaced auth key
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.misplacedAuthKey` | an x-stainless-auth key does not apply to this security scheme | Not applicable | F11 (phase 2) |
 
-### `typescript`: missingCredentialOption
+### `typescript`: Missing credential option
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.missingCredentialOption` | some operations need credentials no client option supplies | Not applicable | F11 (phase 2) |
 
-### `typescript`: namingOverride
+### `typescript`: Naming override
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.namingOverride` | this x-stainless-naming override is not supported | Not surveyed | F7 (phase 2) |
 
-### `typescript`: nestingDepth
+### `typescript`: Nesting depth
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.nestingDepth` | types nested this deeply are not supported | Not surveyed | F21 (phase 2) |
 
-### `typescript`: nonJsonRequestBody
+### `typescript`: Non json request body
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.nonJsonRequestBody` | JSON Lines request bodies that are not NDJSON are not supported | Not surveyed | F15 (M3) |
 
-### `typescript`: nonStringEnvironmentOption
+### `typescript`: Non string environment option
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.nonStringEnvironmentOption` | non-string client options read from an environment variable are not supported | UNCONFIRMED | F10 (phase 2) |
 
-### `typescript`: notYetWritten
+### `typescript`: Not yet written
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.notYetWritten` | this shape is not supported | Not surveyed | F22 (M5) |
 
-### `typescript`: paginatedMultipartBody
+### `typescript`: Paginated multipart body
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.paginatedMultipartBody` | paginated methods with a multipart body are not supported | Not surveyed | F15 (M3) |
 
-### `typescript`: paramVariantTypeNameClash
+### `typescript`: Param variant type name clash
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.paramVariantTypeNameClash` | the name of a model's Param form is already taken by another type | UNCONFIRMED | F7 (phase 2) |
 
-### `typescript`: paramsLocation
+### `typescript`: Params location
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.paramsLocation` | params sent in a header or a cookie are not supported | Not surveyed | F19 (phase 2) |
 
-### `typescript`: pathParameterType
+### `typescript`: Path parameter type
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.pathParameterType` | list and object path parameters are not supported | Not surveyed | F19 (phase 2) |
 
-### `typescript`: pathTransportTypeMismatch
+### `typescript`: Path transport type mismatch
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.pathTransportTypeMismatch` | a client option cannot fill a path parameter of another type | UNCONFIRMED | F10 (phase 2) |
 
-### `typescript`: protocolRelativeEnvironment
+### `typescript`: Protocol relative environment
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.protocolRelativeEnvironment` | environment URLs that start with // are not supported | UNCONFIRMED | F10 (phase 2) |
 
-### `typescript`: streamingMethodShape
+### `typescript`: Streaming method shape
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.streamingMethodShape` | this form of streaming method is not supported | Not surveyed | F14 (phase 2) |
 
-### `typescript`: testValue
+### `typescript`: Test value
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.testValue` | the spec allows no test value for a field | Not applicable | F35 (phase 2) |
 
-### `typescript`: unsafeLocalName
+### `typescript`: Unsafe local name
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.unsafeLocalName` | a parameter name is reserved or already used | Not surveyed | F21 (phase 2) |
 
-### `typescript`: unsatisfiableComposition
+### `typescript`: Unsatisfiable composition
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.unsatisfiableComposition` | an allOf asks for values no one test value satisfies | Not applicable | F35 (phase 2) |
 
-### `typescript`: unsupportedSecurityScheme
+### `typescript`: Unsupported security scheme
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.unsupportedSecurityScheme` | this security scheme is not supported | Not surveyed | F11 (phase 2) |
 
-### `typescript`: webSocketEventShape
+### `typescript`: Web socket event shape
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.webSocketEventShape` | WebSocket events or queries of this shape are not supported | UNCONFIRMED | F14 (phase 2) |
 
-### `typescript`: webSocketPathParameter
+### `typescript`: Web socket path parameter
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.webSocketPathParameter` | WebSocket methods with path parameters are not supported | UNCONFIRMED | F14 (phase 2) |
 
-### `typescript`: webSocketTypeNameClash
+### `typescript`: Web socket type name clash
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.webSocketTypeNameClash` | a WebSocket event or query type name is already taken by another type | UNCONFIRMED | F14 (phase 2) |
 
-### `typescript`: webhookEventTypeNameClash
+### `typescript`: Webhook event type name clash
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|
 | `kind.webhookEventTypeNameClash` | a webhook event type name is already taken by another type | UNCONFIRMED | F17 (phase 2) |
 
-### `typescript`: webhookKeyOptionType
+### `typescript`: Webhook key option type
 
 | Row | Not supported | Evidence | Owner |
 |---|---|---|---|

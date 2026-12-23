@@ -11,7 +11,7 @@
 //   --check  change nothing; exit 1 when the page is stale or missing
 //   --root   the repository whose docs/targets is written (the registries are always this one's)
 
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { register } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import process from 'node:process';
@@ -36,7 +36,9 @@ function loadPackage(directory) {
 }
 
 /**
- * Reads what the support matrix is rendered from, off the real writers.
+ * Reads what the support matrix is rendered from, off the real writers. A target is every directory
+ * under `packages/targets`: its `create<Name>Module` factory gives the writer, and its one exported
+ * `*RefusalRegistry` the refusals, so a new target or registry is read without a change here.
  *
  * @returns {Promise<import('./interfaces/support-matrix.interface.ts').ISupportMatrixInput>} the input
  */
@@ -44,31 +46,44 @@ async function readWriters() {
   register('../apps/cli/tools/source-loader.mjs', import.meta.url);
   const { ModelNamingService } = await loadPackage('sdk-model');
   const { ArtefactKind } = await loadPackage('writer-kit');
-  const { nodeTargetSynonyms } = await loadPackage('config');
+  const { nodeTargetSynonyms, honouredKeys } = await loadPackage('config');
   const { targetsSchema } = await import(
     pathToFileURL(resolve(sourceRoot, 'packages/config/src/schemas/targets-config.schema.ts')).href
   );
-  const python = (await loadPackage('targets/python')).createPythonModule(new ModelNamingService());
-  const go = (await loadPackage('targets/go')).createGoModule(new ModelNamingService());
-  const typescript = (await loadPackage('targets/typescript')).createTypescriptModule(
-    new ModelNamingService(),
-  );
-  const registries = {
-    python: (await loadPackage('targets/python')).pythonRefusalRegistry,
-    go: (await loadPackage('targets/go')).goRefusalRegistry,
-    typescript: (await loadPackage('targets/typescript')).typeScriptRefusalRegistry,
-  };
-  const writers = [python.pythonWriter, go.goWriter, typescript.typeScriptWriter];
-  const targets = writers.map((writer) => ({
-    name: writer.target,
-    releaseState: writer.releaseState,
-    writtenArtefacts: writer.languageProfile.artefactSupport.writtenArtefacts,
-    registry: registries[writer.target],
-  }));
+  const targets = [];
+
+  for (const directory of await readdir(resolve(sourceRoot, 'packages', 'targets'))) {
+    const exports = await loadPackage(`targets/${directory}`);
+    const factoryNames = Object.keys(exports).filter((name) => /^create\w+Module$/u.test(name));
+    const registryNames = Object.keys(exports).filter((name) => name.endsWith('RefusalRegistry'));
+
+    if (factoryNames.length !== 1 || registryNames.length !== 1) {
+      throw new Error(
+        `targets/${directory} must export one create*Module and one *RefusalRegistry; found ${factoryNames} and ${registryNames}.`,
+      );
+    }
+
+    const module = exports[factoryNames[0]](new ModelNamingService());
+    const writer = Object.entries(module).find(([name]) => name.endsWith('Writer'))[1];
+
+    targets.push({
+      name: writer.target,
+      releaseState: writer.releaseState,
+      writtenArtefacts: writer.languageProfile.artefactSupport.writtenArtefacts,
+      registry: exports[registryNames[0]],
+    });
+  }
 
   return {
     targets,
     artefactKinds: Object.values(ArtefactKind),
+    migrationKeys: honouredKeys
+      .filter((key) => /^targets\.\w+\.options\.\w*migration$/u.test(key))
+      .map((key) => {
+        const name = key.split('.')[1];
+
+        return { key, target: nodeTargetSynonyms[name] ?? name };
+      }),
     targetsWithoutWriter: Object.keys(targetsSchema.properties).filter(
       (name) =>
         nodeTargetSynonyms[name] === undefined && !targets.some((target) => target.name === name),
