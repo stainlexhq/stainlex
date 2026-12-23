@@ -17,6 +17,20 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 /** Lets a case act at the moment a waiter, already sure a lock is stale, goes to claim its takeover file. */
 const claimHook = vi.hoisted(() => ({ beforeTakeoverClaim: null as (() => void) | null }));
 
+/** Counts how often each PID's start time is read through the reader the lock uses. */
+const startTimeReads = vi.hoisted(() => ({ byPid: new Map<number, number>() }));
+
+vi.mock('./process-start-time.function.js', async (importOriginal) => {
+  const original = await importOriginal<typeof import('./process-start-time.function.js')>();
+  return {
+    ...original,
+    readProcessStartTime: (pid: number): Promise<string | null> => {
+      startTimeReads.byPid.set(pid, (startTimeReads.byPid.get(pid) ?? 0) + 1);
+      return original.readProcessStartTime(pid);
+    },
+  };
+});
+
 vi.mock('node:fs/promises', async (importOriginal) => {
   const original = await importOriginal<typeof import('node:fs/promises')>();
   return {
@@ -383,4 +397,33 @@ describe('acquireCheckEnvironmentLock (M18 task 1350, fix round 1)', () => {
     expect(onWaiting).not.toHaveBeenCalled();
     await release();
   });
+
+  it("reads a waited-on owner's start time once over ten polls (task 1358, F3)", async () => {
+    const directory = createDirectory();
+    const lockPath = join(directory, checkEnvironmentLockName);
+    const child = spawn(process.execPath, ['-e', 'setTimeout(() => undefined, 60000)']);
+    try {
+      const childPid = child.pid ?? 0;
+      const lockOwner: ICheckEnvironmentLockOwner = {
+        pid: childPid,
+        host: hostname(),
+        token: 'child-hold',
+        processStart: await readProcessStartTime(childPid),
+      };
+      writeFileSync(lockPath, JSON.stringify(lockOwner));
+      startTimeReads.byPid.clear();
+
+      const acquiring = acquireCheckEnvironmentLock(directory, () => undefined);
+      await new Promise((resolve) => setTimeout(resolve, 5_500));
+
+      expect(await isSettled(acquiring)).toBe(false);
+      expect(startTimeReads.byPid.get(childPid)).toBe(1);
+      rmSync(lockPath);
+      await (
+        await acquiring
+      )();
+    } finally {
+      child.kill();
+    }
+  }, 60_000);
 });

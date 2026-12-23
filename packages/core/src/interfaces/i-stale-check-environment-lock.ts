@@ -10,3 +10,6 @@ export interface IStaleCheckEnvironmentLock {
   /** For an unreadable lock, the identity of the file as found (inode, size, modification time); else `null`. */
   unreadableIdentity: string | null;
 }
+
+/** The start times read in one acquire call, by PID: a live process's start time never changes, so each is read once. */
+export type StartTimeCache = Map<number, Promise<string | null>>;

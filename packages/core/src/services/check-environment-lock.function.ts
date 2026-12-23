@@ -12,7 +12,10 @@ import {
   checkEnvironmentTakeoverName,
 } from '../constants/python-check-environment.constant.js';
 import type { ICheckEnvironmentLockOwner } from '../interfaces/i-check-environment-lock-owner.js';
-import type { IStaleCheckEnvironmentLock } from '../interfaces/i-stale-check-environment-lock.js';
+import type {
+  IStaleCheckEnvironmentLock,
+  StartTimeCache,
+} from '../interfaces/i-stale-check-environment-lock.js';
 import { readProcessStartTime } from './process-start-time.function.js';
 
 /** What a takeover subject names for an owner that could not be read. */
@@ -53,6 +56,7 @@ export async function acquireCheckEnvironmentLock(
     processStart: await readProcessStartTime(process.pid),
   };
   const release = (): Promise<void> => releaseLock(lockPath, owner.token);
+  const startTimes: StartTimeCache = new Map();
   let hasAnnouncedWait = false;
   for (;;) {
     if (await tryCreateExclusive(lockPath, owner)) {
@@ -61,8 +65,11 @@ export async function acquireCheckEnvironmentLock(
     }
     const holder = await readOwner(lockPath);
     const unreadableIdentity = holder === null ? await readFileIdentity(lockPath) : null;
-    const isStaleLock = await isStale(lockPath, holder, checkEnvironmentStaleLockMs);
-    if (isStaleLock && (await takeOver(directory, { holder, unreadableIdentity }, owner))) {
+    const isStaleLock = await isStale(lockPath, holder, checkEnvironmentStaleLockMs, startTimes);
+    if (
+      isStaleLock &&
+      (await takeOver(directory, { holder, unreadableIdentity }, owner, startTimes))
+    ) {
       await sweepLeftoverTakeoverFiles(directory, owner);
       return release;
     }
@@ -143,11 +150,19 @@ async function isStale(
   path: string,
   holder: ICheckEnvironmentLockOwner | null,
   ageLimitMs: number,
+  startTimes: StartTimeCache,
 ): Promise<boolean> {
   if (holder !== null && holder.host === hostname()) {
-    return !isProcessAlive(holder.pid) || (await isPidReused(path, holder, ageLimitMs));
+    return !isProcessAlive(holder.pid) || (await isPidReused(path, holder, ageLimitMs, startTimes));
   }
   return isOlderThan(path, ageLimitMs);
+}
+
+/** Reads a live process's start time once per cache: later polls reuse it. */
+function readCachedStartTime(pid: number, startTimes: StartTimeCache): Promise<string | null> {
+  const cached = startTimes.get(pid) ?? readProcessStartTime(pid);
+  startTimes.set(pid, cached);
+  return cached;
 }
 
 /**
@@ -163,8 +178,10 @@ async function isPidReused(
   path: string,
   holder: ICheckEnvironmentLockOwner,
   ageLimitMs: number,
+  startTimes: StartTimeCache,
 ): Promise<boolean> {
-  const liveStart = holder.processStart === null ? null : await readProcessStartTime(holder.pid);
+  const liveStart =
+    holder.processStart === null ? null : await readCachedStartTime(holder.pid, startTimes);
   if (holder.processStart === null || liveStart === null) {
     return isOlderThan(path, ageLimitMs);
   }
@@ -274,8 +291,9 @@ async function takeOver(
   directory: string,
   stale: IStaleCheckEnvironmentLock,
   owner: ICheckEnvironmentLockOwner,
+  startTimes: StartTimeCache,
 ): Promise<boolean> {
-  const takeoverPaths = await claimTakeover(directory, stale.holder, owner);
+  const takeoverPaths = await claimTakeover(directory, stale.holder, owner, startTimes);
   if (takeoverPaths === null) {
     return false;
   }
@@ -318,13 +336,14 @@ async function claimTakeover(
   directory: string,
   staleHolder: ICheckEnvironmentLockOwner | null,
   owner: ICheckEnvironmentLockOwner,
+  startTimes: StartTimeCache,
 ): Promise<readonly string[] | null> {
   const takeoverPaths: string[] = [];
   let subject = `lock:${staleHolder?.token ?? unreadableOwner}`;
   let takeoverPath = resolveTakeoverPath(directory, subject);
   while (!(await tryCreateExclusive(takeoverPath, owner))) {
     const takeoverHolder = await readOwner(takeoverPath);
-    if (!(await isStale(takeoverPath, takeoverHolder, checkEnvironmentStaleLockMs))) {
+    if (!(await isStale(takeoverPath, takeoverHolder, checkEnvironmentStaleLockMs, startTimes))) {
       return null;
     }
     takeoverPaths.push(takeoverPath);
