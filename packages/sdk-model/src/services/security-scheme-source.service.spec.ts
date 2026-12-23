@@ -567,8 +567,8 @@ describe('a header an auth scheme sends is client-managed (OD-59 follow-up)', ()
     });
 
     expect(listClientManaged(model)).toEqual([
-      [ParameterLocation.header, 'x-api-key', false],
       [ParameterLocation.header, 'Authorization', false],
+      [ParameterLocation.header, 'x-api-key', false],
     ]);
   });
 

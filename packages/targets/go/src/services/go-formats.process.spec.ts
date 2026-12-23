@@ -402,13 +402,13 @@ describe('formats and maps on both Go surfaces (M7 task 636, GH1, GA1, GO2)', ()
     );
 
     expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
-      'method disks.create: body parameter starts_at',
       'method disks.create: body parameter note',
-      'method disks.list: query parameter lon',
+      'method disks.create: body parameter starts_at',
       'method disks.list: query parameter day',
+      'method disks.list: query parameter lon',
       'method disks.list: query parameter since',
-      'model Disk: property headway',
       'model Disk: property day',
+      'model Disk: property headway',
     ]);
   });
 
@@ -506,19 +506,19 @@ describe('formats and maps on both Go surfaces (M7 task 636, GH1, GA1, GO2)', ()
         .shapes.map(({ description }) => description);
 
     expect(await describeShapes(true)).toEqual([
-      'model Pool: property maybe',
-      'model Pool: property stamps',
-      'model Pool: property policies',
-      'model Pool: property mixed',
       'model Pool: property listed',
+      'model Pool: property maybe',
+      'model Pool: property mixed',
+      'model Pool: property policies',
+      'model Pool: property stamps',
     ]);
     expect(await describeShapes(false)).toEqual([
       'method pools.list: query parameter tags',
-      'model Pool: property maybe',
-      'model Pool: property stamps',
-      'model Pool: property policies',
-      'model Pool: property mixed',
       'model Pool: property listed',
+      'model Pool: property maybe',
+      'model Pool: property mixed',
+      'model Pool: property policies',
+      'model Pool: property stamps',
     ]);
   });
 });

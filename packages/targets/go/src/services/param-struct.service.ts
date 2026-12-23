@@ -2,13 +2,13 @@ import {
   type IMethodModel,
   type IModelDefinition,
   type IPropertyModel,
+  orderSchemaFields,
   ParameterLocation,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { joinGoDoc } from '../constants/go-deprecation.constant.js';
-import { orderGoFields } from '../constants/go-field-order.constant.js';
 import { findRawBody } from '../constants/go-raw-content.constant.js';
 import { goRootPackageScope, goTarget } from '../constants/go-target.constant.js';
 import {
@@ -150,7 +150,7 @@ export class ParamStructService {
         location: ParameterLocation.body,
       }),
     );
-    const requiredNames = orderGoFields(fields)
+    const requiredNames = orderSchemaFields(fields, context.model.sortsSchemaProperties)
       .filter(({ isRequired }) => isRequired)
       .map(({ name }) => this.parts.responseTypeService.toFieldName(name, context));
     const doc = [description, toRequiredFieldsLine(requiredNames)].filter((part) => part !== null);
@@ -170,7 +170,7 @@ export class ParamStructService {
    * @returns the declarations.
    */
   renderParamsStruct(struct: IGoParamsStruct, context: IGoTypeContext): string {
-    const fields = orderParamsFields(struct.fields, (field) =>
+    const fields = orderParamsFields(struct.fields, context.model.sortsSchemaProperties, (field) =>
       this.requireFieldType(field, struct, context),
     );
     const methods = this.renderMethods(struct, context);

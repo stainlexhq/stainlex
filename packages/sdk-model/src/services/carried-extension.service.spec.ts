@@ -212,7 +212,7 @@ describe('carried property and parameter extensions (F8)', () => {
       thingsConfig,
     );
 
-    const [limit, filter] = findMethod(model, 'list').parameters;
+    const [filter, limit] = findMethod(model, 'list').parameters;
     expect(limit).toMatchObject({
       defaultValue: 20,
       isDefaultSent: true,

@@ -132,6 +132,7 @@ function buildModel(
     resources: [],
     models: [],
     casing,
+    sortsSchemaProperties: true,
     packageConstants: [],
     configuredEndpointCount: 0,
     specHash: '',

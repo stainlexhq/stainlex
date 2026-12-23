@@ -6,16 +6,15 @@ import {
 } from '@stainlex/diagnostics';
 
 import { listPropertyOnlyNullableReferences } from '../constants/nullable-component.constant.js';
+import { applySchemaPropertyOrder } from '../constants/schema-property-order.constant.js';
 import { ArrayFormat } from '../enums/array-format.enum.js';
 import type { IClientModel } from '../interfaces/i-client-model.js';
 import type { IDeclaredModel } from '../interfaces/i-declared-model.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
-import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { IModelDeclarationContext } from '../interfaces/i-model-declaration-context.js';
 import type { IModelDefinition } from '../interfaces/i-model-definition.js';
 import type { IMultipartSettingsModel } from '../interfaces/i-multipart-settings-model.js';
 import type { IPackageConstantModel } from '../interfaces/i-package-constant-model.js';
-import type { IResourceModel } from '../interfaces/i-resource-model.js';
 import type { IResourceTree } from '../interfaces/i-resource-tree.js';
 import type { ISdkModel } from '../interfaces/i-sdk-model.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
@@ -71,7 +70,7 @@ export class SdkModelBuilderService {
     };
     const tree = this.parts.resourceTreeService.buildTree(context);
     this.parts.modelRecommendationService.recommend(tree.resources, context);
-    const boundEndpointKeys = this.collectBoundEndpointKeys(tree.resources, tree.clientMethods);
+    const boundEndpointKeys = this.parts.endpointAccountingService.collectBoundEndpointKeys(tree);
     this.parts.extensionScanService.scan(
       spec,
       {
@@ -147,7 +146,10 @@ export class SdkModelBuilderService {
     client: IClientModel,
     declaredDefinitions: readonly IModelDefinition[],
     context: ISdkModelBuildContext,
-  ): Pick<ISdkModel, 'models' | 'client' | 'resources' | 'paginationSchemes'> {
+  ): Pick<
+    ISdkModel,
+    'models' | 'client' | 'resources' | 'paginationSchemes' | 'sortsSchemaProperties'
+  > {
     const models = this.parts.modelWireUseService.recordWireUse(tree, [
       ...this.parts.modelWireUseService.recordSpecReach(tree, declaredDefinitions, context),
       ...this.parts.modelDefinitionService.buildSharedModelDefinitions(context),
@@ -160,7 +162,12 @@ export class SdkModelBuilderService {
       context,
     );
     this.parts.namingOverrideExtensionService.reportUncarriedMergedOverrides(context);
-    return { models, client: { ...client, methods: clientMethods }, resources, paginationSchemes };
+    const sortsSchemaProperties = context.config.settings?.sort_schema_properties !== false;
+    const ordered = applySchemaPropertyOrder(
+      { models, client: { ...client, methods: clientMethods }, resources },
+      sortsSchemaProperties,
+    );
+    return { ...ordered, paginationSchemes, sortsSchemaProperties };
   }
 
   /**
@@ -370,25 +377,5 @@ export class SdkModelBuilderService {
     );
     this.parts.webSocketMethodService.reportUnusedDependencies(client, tree.resources, context);
     return client;
-  }
-
-  /**
-   * Collects the `"<verb> <path>"` of every endpoint a method is bound to: the client's and every
-   * resource's, at any depth. An alias adds its target's endpoint again, which the set keeps once.
-   */
-  private collectBoundEndpointKeys(
-    resources: readonly IResourceModel[],
-    methods: readonly IMethodModel[],
-  ): Set<string> {
-    const keys = new Set<string>();
-    for (const method of methods) {
-      keys.add(this.parts.endpointAccountingService.toEndpointKey(method.httpMethod, method.path));
-    }
-    for (const resource of resources) {
-      for (const key of this.collectBoundEndpointKeys(resource.subresources, resource.methods)) {
-        keys.add(key);
-      }
-    }
-    return keys;
   }
 }

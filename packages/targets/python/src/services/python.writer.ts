@@ -17,10 +17,6 @@ import { pythonCheckCommands } from '../constants/python-check-commands.constant
 import { reservedTypeNames } from '../constants/python-keywords.constant.js';
 import { hasJsonLinesMethod } from '../constants/runtime-templates.constant.js';
 import { pythonCommentMarker, pythonTarget } from '../constants/python-target.constant.js';
-import {
-  applySchemaPropertyOrder,
-  sortsSchemaProperties,
-} from '../constants/schema-property-order.constant.js';
 import type { ISdkTestFiles } from '../interfaces/i-sdk-test-files.js';
 import type { IPythonTypeModule } from '../interfaces/i-python-type-module.js';
 import type { IPythonWriterParts } from '../interfaces/i-python-writer-parts.js';
@@ -91,13 +87,11 @@ export class PythonWriter implements ITargetWriter {
 
   /**
    * The model the writer writes: the one a `python` `type_name` has renamed, its type names
-   * respelled as Python writes them, its models' properties in Stainless's order unless
-   * `settings.sort_schema_properties` is `false` (`applySchemaPropertyOrder`, task 1329).
+   * respelled as Python writes them. Its fields come in Stainless's order from the SDK model
+   * (`applySchemaPropertyOrder`, F7).
    */
   private toWrittenModel(model: ISdkModel): ISdkModel {
-    return applySchemaPropertyOrder(
-      this.parts.pythonNamingOverrideService.applyNamingOverrides(model),
-    );
+    return this.parts.pythonNamingOverrideService.applyNamingOverrides(model);
   }
 
   /**
@@ -224,7 +218,7 @@ export class PythonWriter implements ITargetWriter {
       ...paramsFileService.buildParamsModules(resources, {
         modelsByName,
         casing: model.casing,
-        sortsRequestFields: sortsSchemaProperties(model),
+        sortsRequestFields: model.sortsSchemaProperties,
       }),
       ...modelFileService.buildResponseModules(resources, modelsByName, model.casing),
       ...pythonLayoutService

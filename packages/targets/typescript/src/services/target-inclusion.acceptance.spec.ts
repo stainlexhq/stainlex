@@ -407,11 +407,11 @@ describe('one target-inclusion rule on every placement (D47, F6, F7)', () => {
     expect(widgets).not.toContain('internal_code');
     expect(widgets).toContain('export interface Gadget {\n  id: string;\n}');
     expect(widgets).toContain(
-      'export interface WidgetCreateParams {\n  name: string;\n\n  gadget: Gadget;\n}',
+      'export interface WidgetCreateParams {\n  gadget: Gadget;\n\n  name: string;\n}',
     );
     expect(widgets).not.toContain('secret');
     expect(contentOf(files, widgetsTestPath)).toContain(
-      "await client.widgets.create({ name: 'name', gadget: { id: 'id' } });",
+      "await client.widgets.create({ gadget: { id: 'id' }, name: 'name' });",
     );
     expect(contentOf(files, widgetsTestPath)).not.toContain('hidden');
     expect(contentOf(files, widgetsTestPath)).not.toContain('secret');

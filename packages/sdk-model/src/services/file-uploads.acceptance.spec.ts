@@ -152,8 +152,8 @@ describe('file uploads, request encodings and response kinds (F15)', () => {
     expect(meta?.type).toMatchObject({
       kind: TypeReferenceKind.object,
       properties: [
-        { wireName: 'thumb', type: { primitive: PrimitiveKind.file } },
         { wireName: 'label' },
+        { wireName: 'thumb', type: { primitive: PrimitiveKind.file } },
       ],
     });
     expect(sharedMeta?.properties.find(({ wireName }) => wireName === 'thumb')?.type).toMatchObject(

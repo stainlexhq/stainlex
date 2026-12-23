@@ -179,8 +179,8 @@ describe('GoUnwritableShapeFinder (M5b task 460)', () => {
       'v1',
       '',
       [
-        'method gadgets.create: query parameter tier',
         'method gadgets.create: body parameter size',
+        'method gadgets.create: query parameter tier',
         'model Gadget: property size',
         'model GadgetKind: an enum v1 does not write: not a string enum, renamed or nominal, or a value with no observed Go name (ON-50)',
       ],
@@ -189,8 +189,8 @@ describe('GoUnwritableShapeFinder (M5b task 460)', () => {
       'v2',
       ', enable_v2: true',
       [
-        'method gadgets.create: query parameter tier beside a body (no pin shows one)',
         'method gadgets.create: body parameter size',
+        'method gadgets.create: query parameter tier beside a body (no pin shows one)',
         'model Gadget: property size',
         'model GadgetKind: not a plain object, a string enum, an open enum or a discriminated union of object models used only in responses',
       ],
@@ -227,11 +227,11 @@ describe('GoUnwritableShapeFinder (M5b task 460)', () => {
       ).toEqual([
         [DiagnosticSeverity.error, '/components/schemas/Gadget/properties/size'],
         [DiagnosticSeverity.error, '/components/schemas/GadgetKind'],
-        [DiagnosticSeverity.error, '/paths/~1gadgets/post/parameters/0'],
         [
           DiagnosticSeverity.error,
           '/paths/~1gadgets/post/requestBody/content/application~1json/schema/properties/size',
         ],
+        [DiagnosticSeverity.error, '/paths/~1gadgets/post/parameters/0'],
       ]);
       expect(shapes.map(({ description, owner }) => [description, owner])).toEqual(
         descriptions.map((description) => [

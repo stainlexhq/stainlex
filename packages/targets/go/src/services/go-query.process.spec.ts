@@ -274,8 +274,8 @@ describe('query params on v1, and the query settings on both surfaces (M5b task 
     const model = await buildModel(spec, config);
 
     expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
-      'method items.list: query parameter filter',
       'method items.list: query parameter cursor',
+      'method items.list: query parameter filter',
       'method items.list: query parameter page',
       'method items.touch: query parameter note',
     ]);

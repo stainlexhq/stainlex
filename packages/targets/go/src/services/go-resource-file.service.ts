@@ -43,7 +43,7 @@ const timePrefix = 'time.';
  *   (`CardProvisionResponse` after `SpendLimitDuration`, L:card.go:927-944@008aeaf; on v2 no file
  *   shows both, so the place is UNCONFIRMED). Then each method's params type. Params forms and
  *   params types are `ParamStructService`'s.
- * - Fields are in `orderGoFields` order. Only what `GoUnwritableShapeFinder` lets through reaches here.
+ * - Fields are in `orderSchemaFields` order. Only what `GoUnwritableShapeFinder` lets through reaches here.
  */
 export class GoResourceFileService {
   /**

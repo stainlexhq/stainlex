@@ -3,6 +3,7 @@ import {
   type IModelDefinition,
   type IParameterModel,
   type IPropertyModel,
+  orderSchemaFields,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
@@ -11,7 +12,6 @@ import { listWrittenVariants } from '../constants/go-v1-union-scope.constant.js'
 import { goTarget } from '../constants/go-target.constant.js';
 import { listResponseProperties } from '../constants/go-written-scope.constant.js';
 import { joinGoDoc } from '../constants/go-deprecation.constant.js';
-import { orderGoFields } from '../constants/go-field-order.constant.js';
 import { arrayQueryFormats, nestedQueryFormats } from '../constants/go-params-methods.constant.js';
 import { toGoStringLiteral, toGoStructTag } from '../constants/go-string-literal.constant.js';
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
@@ -37,7 +37,7 @@ const lowerCasePattern = /[a-z]/;
  * params struct of `param.Field[T]`, and string enums with `IsKnown()`.
  *
  * @remarks
- * - **A response struct** (O:agency.go:94-131@f279718): fields in `orderGoFields` order; tags
+ * - **A response struct** (O:agency.go:94-131@f279718): fields in the SDK model's order; tags
  *   `json:"x"` plus `api:"required"`, `api:"nullable"` or `api:"required,nullable"`, then a
  *   `format` tag (L:account.go:129-131@008aeaf); then
  *   `JSON xxxJSON` tagged `json:"-"`. The metadata struct holds one `apijson.Field` per field,
@@ -101,7 +101,7 @@ export class V1StructService {
    */
   renderResponseStruct(struct: IGoV1ResponseStruct, context: IGoTypeContext): string {
     const { name, ownerName } = struct;
-    const properties = orderGoFields(listResponseProperties(struct.properties));
+    const properties = listResponseProperties(struct.properties);
     const metadataName = this.toMetadataName(name);
     const fields = properties.map((property) => this.toResponseField(property, ownerName, context));
     return [
@@ -136,7 +136,7 @@ export class V1StructService {
    */
   renderParams(struct: IGoV1ParamsStruct, context: IGoTypeContext): string {
     const { typeName, enumOwnerName, encoding } = struct;
-    const ordered = orderGoFields(struct.fields);
+    const ordered = orderSchemaFields(struct.fields, context.model.sortsSchemaProperties);
     const fields = ordered.map((field) =>
       this.toParamsField(field, enumOwnerName, encoding, context),
     );
@@ -234,7 +234,7 @@ export class V1StructService {
    * @returns the response unions.
    */
   listInlineUnions(definition: IModelDefinition, context: IGoTypeContext): IGoV1Union[] {
-    return orderGoFields(listResponseProperties(definition.properties)).flatMap((property) => {
+    return listResponseProperties(definition.properties).flatMap((property) => {
       const union = this.toInlineUnion(property, definition.name, context);
       return union === null ? [] : [union];
     });

@@ -481,10 +481,10 @@ describe('MethodParameterService, from the config', () => {
 
     const parameters = build.model.resources[0]?.methods[0]?.parameters ?? [];
     expect(parameters.map(({ wireName, description }) => [wireName, description])).toEqual([
-      ['own', 'From the parameter'],
+      ['bare', null],
       ['inline', 'From the schema'],
       ['linked', 'From the referenced schema'],
-      ['bare', null],
+      ['own', 'From the parameter'],
     ]);
   });
 

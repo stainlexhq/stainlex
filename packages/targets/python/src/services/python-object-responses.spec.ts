@@ -211,11 +211,9 @@ describe('responses that are not declared models, as O writes them (M5a task 477
   });
 
   /*
-   * Each module is compared class by class, each class's lines as a sorted multiset: O orders the
-   * fields of a class (and so its nested classes) its own way, which 12 of these modules show and
-   * stainlex does not follow (`python-output-observed-v1-3.md`, task 409 update item 7: the field
-   * order conflicts across the SDKs and the writer keeps spec order, UNCONFIRMED). The cited module,
-   * whose fields need no reordering, is compared line by line.
+   * Each module is compared class by class, each class's lines as a sorted multiset, then line by
+   * line: since the SDK model orders fields as Stainless does (M18 task 1368), the 12 modules whose
+   * fields O orders otherwise than the spec are written in O's order too.
    */
   it('writes each of the 28 inline-object responses (the 26 refused before, and the two of the date-format methods) as the pinned module: the class extending the composed model, its nested classes and __all__ (O types/current_time_retrieve_response.py:3-27@b90fe1f)', async () => {
     const modelsByName = modelFileService.mapModelsByName(oneBusAway);
@@ -256,7 +254,7 @@ describe('responses that are not declared models, as O writes them (M5a task 477
     );
 
     expect(differences).toEqual([]);
-    expect(reordered.length).toBe(12);
+    expect(reordered).toEqual([]);
     const currentTime = compared.find(
       ({ path }) => path === 'types/current_time_retrieve_response.py',
     );

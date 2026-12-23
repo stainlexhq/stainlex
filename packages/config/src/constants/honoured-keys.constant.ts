@@ -23,7 +23,9 @@ import { pythonHonouredKeys } from './python-honoured-keys.constant.js';
  * `deduplicate` and `force_params_generation` read since M1b task 36; `$shared`; `standalone_api`
  * and `use_namespace_in_type_names`, read into inferred type names; the three `custom_casings`
  * forms; `constants.package`; and `settings.suggest_all_potential_models`, which widens the
- * `Model/Recommended` candidates (M1b task 36, erratum 36-R2).
+ * `Model/Recommended` candidates (M1b task 36, erratum 36-R2). `settings.sort_schema_properties` is
+ * F7's too (M18 tasks 1329 and 1368): the SDK model orders every model's and params object's fields
+ * as Stainless does, for every target, unless it is `false`, which keeps spec order.
  *
  * The resource-tree keys are F6's (M1a task 18): `$client`, `subresources` (nested to any depth;
  * every `resources.*` pattern also matches a sub-resource), a resource's `description`, `custom`,
@@ -47,9 +49,7 @@ import { pythonHonouredKeys } from './python-honoured-keys.constant.js';
  * (M5a task 411): the Python writer writes them into `_constants.py`'s `httpx.Limits`.
  * `targets.python.options.use_uv` (the uv or Rye tooling and pyproject form), `settings.python.license_classifier`
  * (the licence's classifier) and `targets.python.options.standardwebhooks_extra_name` (the Standard Webhooks
- * extra, written with the webhooks resource) are F22's too (M5a task 430), and so is
- * `settings.sort_schema_properties` (M18 task 1329): the Python models sort their properties unless
- * it is `false`; the TypeScript and Go writers keep spec order, which is what `false` asks. Every
+ * extra, written with the webhooks resource) are F22's too (M5a task 430). Every
  * other Python key still reports: `use_eager_iterables`, `websockets_extra_name` (WebSockets are refused) and
  * the other per-language README overrides. `readme.example_requests.python.raw_streaming_response` is
  * honoured: the Python README's streaming response example calls it, else the `raw_response` slot's
@@ -321,6 +321,7 @@ export const honouredKeys: readonly string[] = [
   'constants',
   'constants.package',
   'settings.suggest_all_potential_models',
+  'settings.sort_schema_properties',
   'resources.*.methods',
   'resources.*.methods.*',
   'resources.*.methods.*.type',

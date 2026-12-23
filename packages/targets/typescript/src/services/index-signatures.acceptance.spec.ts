@@ -146,14 +146,14 @@ describe('objects with properties beside additionalProperties (F7, D41)', () => 
         ' * Free-form metadata.',
         ' */',
         'export interface Metadata {',
+        '  label: string | null;',
+        '',
+        '  revision?: number;',
+        '',
         '  /**',
         '   * Where it came from.',
         '   */',
         '  source?: string;',
-        '',
-        '  revision?: number;',
-        '',
-        '  label: string | null;',
         '',
         '  [k: string]: string | number | null | undefined;',
         '}',
@@ -180,11 +180,11 @@ describe('objects with properties beside additionalProperties (F7, D41)', () => 
         '   */',
         '  id: string;',
         '',
-        '  score?: number;',
-        '',
         '  details?: { line: string; [k: string]: number | string };',
         '',
-        '  [k: string]: string | number | { line: string; [k: string]: number | string } | undefined;',
+        '  score?: number;',
+        '',
+        '  [k: string]: string | { line: string; [k: string]: number | string } | number | undefined;',
         '}',
       ].join('\n'),
     );
@@ -199,12 +199,12 @@ describe('objects with properties beside additionalProperties (F7, D41)', () => 
         '  export interface Settings {',
         '    card: CardParam;',
         '',
+        '    note?: string | null;',
+        '',
         '    /**',
         '     * How many times to retry.',
         '     */',
         '    retries?: number;',
-        '',
-        '    note?: string | null;',
         '',
         '    [k: string]: string | CardParam | number | null | undefined;',
         '  }',
@@ -303,7 +303,7 @@ describe('objects with properties beside additionalProperties (F7, D41)', () => 
     const test = readWritten(files, 'tests/api-resources/things.test.ts');
 
     expect(test).toContain(
-      "metadata: { source: 'source', revision: 0, label: 'label' },\n      settings: { card: { token: 'token' }, retries: 0, note: 'note' },",
+      "metadata: { label: 'label', revision: 0, source: 'source' },\n      settings: { card: { token: 'token' }, note: 'note', retries: 0 },",
     );
   });
 
