@@ -53,6 +53,20 @@ Some commands only tell `json` apart from the rest. `schema`, `monitor schema`, 
 
 Diagnostics go to stdout for `lint`, `build`, `diff`, `preview`, `migrate` and `adopt`. For `release status` and `spec --transformed`, stdout holds the report or the document, and diagnostics go to stderr. Usage errors go to stderr.
 
+## Diagnostic detail
+
+A diagnostic's message says what is wrong in your terms and what you can do. Some diagnostics also carry a `detail`: the stainlex feature and phase that own the gap, the internal reason and the evidence behind it. It is for reporting an issue, not for acting on.
+
+- `pretty` prints it only with [`--debug`](global-flags.md), as a `detail:` line under the message:
+
+  ```text
+  error Unsupported/NotYetWritten openapi.yml:12:7 /paths/~1pets~1{petId}/get [python]
+    The python target cannot write method pets.retrieve: parameter petId: positional yet, so python is not built.
+    detail: Owner: F22 (M5). Reason: method pets.retrieve: parameter petId: positional.
+  ```
+
+- `json` and `jsonl` always write it, as the diagnostic's last key, `detail`. A diagnostic with none has no `detail` key.
+
 ## JSON schemas
 
 `stainlex schema --result` prints one schema for the `--format json` result of these commands:

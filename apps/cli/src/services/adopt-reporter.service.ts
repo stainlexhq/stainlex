@@ -32,8 +32,14 @@ export class AdoptReporterService {
    * @param outcome - the run, its report and what `--push`, `--resume` or `--rollback` did.
    * @param format - `--format`.
    * @param resumeCommand - the command that resumes this adoption, named when a push failed.
+   * @param isDetailShown - `--debug`: print each diagnostic's `detail` under its message.
    */
-  reportAdopt(outcome: IAdoptOutcome, format: OutputFormat, resumeCommand: string): void {
+  reportAdopt(
+    outcome: IAdoptOutcome,
+    format: OutputFormat,
+    resumeCommand: string,
+    isDetailShown: boolean,
+  ): void {
     const reporter = this.diagnosticsReporterService;
     if (format === OutputFormat.json) {
       const document: IAdoptJsonReport = {
@@ -45,10 +51,11 @@ export class AdoptReporterService {
       reporter.writeOut(`${JSON.stringify(document, null, 2)}\n`);
       return;
     }
-    reporter.reportAdopt(outcome, [
-      ...this.describeSteps(outcome),
-      ...this.describeRemote(outcome, resumeCommand),
-    ]);
+    reporter.reportAdopt(
+      outcome,
+      [...this.describeSteps(outcome), ...this.describeRemote(outcome, resumeCommand)],
+      isDetailShown,
+    );
     reporter.writeOut(`\n${outcome.markdown}`);
   }
 

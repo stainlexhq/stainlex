@@ -48,8 +48,9 @@ export class MonitorRunReporterService {
    *
    * @param report - what the run found.
    * @param format - `--format`.
+   * @param isDetailShown - `--debug`: print each diagnostic's `detail` under its message.
    */
-  reportRun(report: IMonitorRunReport, format: OutputFormat): void {
+  reportRun(report: IMonitorRunReport, format: OutputFormat, isDetailShown: boolean): void {
     this.reportFailedDeliveries(report);
     this.reportHeartbeatFailure(report.heartbeat);
     if (format === OutputFormat.json) {
@@ -68,7 +69,7 @@ export class MonitorRunReporterService {
     const lines = [
       ...report.checks.flatMap((check) => this.renderCheck(check)),
       ...report.diagnostics.map((diagnostic) =>
-        this.diagnosticsReporterService.renderDiagnostic(diagnostic),
+        this.diagnosticsReporterService.renderDiagnostic(diagnostic, isDetailShown),
       ),
       this.renderSummary(report),
     ];

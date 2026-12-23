@@ -80,7 +80,16 @@ export class TargetFindingMapperService {
     };
   }
 
-  /** Describes one unwritable shape as its `Unsupported/NotYetWritten` finding. */
+  /**
+   * Describes one unwritable shape as its `Unsupported/NotYetWritten` finding (design v1 §5.2, H-9).
+   *
+   * @remarks
+   * The message holds only what the user can act on: with the shape's `subject` and `userPhrase`
+   * (a refusal registry row, task 1312) it is "The python SDK cannot include `pets.retrieve` yet:
+   * integer path parameters are not supported."; without them it names the shape's description
+   * and that the target is not built. The owner and the internal reason, evidence refs included,
+   * go to `detail`, which the CLI prints only under `--debug` and always writes in `--format json`.
+   */
   toUnwritableShapeDiagnostic(
     writer: ITargetWriter,
     shape: IUnwritableShape,
@@ -95,14 +104,31 @@ export class TargetFindingMapperService {
     return {
       code: 'Unsupported/NotYetWritten',
       severity: DiagnosticSeverity.error,
-      message: `The ${target} target cannot write ${shape.description} yet (${shape.owner}), so ${target} is not built.`,
+      message: this.toUnwritableShapeMessage(target, shape),
       location:
         shape.specPointer === null
           ? { spec: null, config: configLocation, surface: null }
           : this.specPointerService.locateNode(spec.positions, shape.specPointer),
       target,
       fix: null,
+      detail: `Owner: ${shape.owner}. Reason: ${shape.description}.`,
     };
+  }
+
+  /**
+   * The user's message for an unwritable shape: in the user's words when the shape carries its
+   * subject and user phrase, else its description; never its owner.
+   *
+   * @param target - the target that cannot write it.
+   * @param shape - the shape.
+   * @returns one sentence.
+   */
+  private toUnwritableShapeMessage(target: string, shape: IUnwritableShape): string {
+    const { subject, userPhrase } = shape;
+    if (subject !== undefined && userPhrase !== undefined) {
+      return `The ${target} SDK cannot include \`${subject}\` yet: ${userPhrase}.`;
+    }
+    return `The ${target} target cannot write ${shape.description} yet, so ${target} is not built.`;
   }
 
   /**

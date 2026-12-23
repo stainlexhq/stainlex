@@ -29,8 +29,13 @@ export class ReleaseStatusReporterService {
    *
    * @param outcome - the versions, the preview, the maturity position and its findings.
    * @param format - `--format`: lines under `pretty`, {@link IReleaseStatusJsonReport} under `json`.
+   * @param isDetailShown - `--debug`: print each diagnostic's `detail` under its message.
    */
-  reportReleaseStatus(outcome: IReleaseStatusOutcome, format: OutputFormat): void {
+  reportReleaseStatus(
+    outcome: IReleaseStatusOutcome,
+    format: OutputFormat,
+    isDetailShown: boolean,
+  ): void {
     const reporter = this.diagnosticsReporterService;
     if (format === OutputFormat.json) {
       const report: IReleaseStatusJsonReport = {
@@ -57,7 +62,7 @@ export class ReleaseStatusReporterService {
     reporter.writeOut(`${lines.join('\n')}\n`);
     if (outcome.diagnostics.length > 0) {
       const findings = outcome.diagnostics.map((diagnostic) =>
-        reporter.renderDiagnostic(diagnostic),
+        reporter.renderDiagnostic(diagnostic, isDetailShown),
       );
       reporter.writeErr(`${findings.join('\n')}\n`);
     }

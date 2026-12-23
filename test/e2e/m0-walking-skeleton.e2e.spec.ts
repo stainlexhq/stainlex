@@ -134,7 +134,7 @@ describe('M0 walking skeleton: stainlex build on the acme fixture', () => {
       // reports it as a Note (F6), which is below every threshold but `note`.
       const report: unknown = JSON.parse(firstBuild.stdout);
       expect(report).toEqual({
-        schemaVersion: 6,
+        schemaVersion: 7,
         isFailing: false,
         diagnostics: [
           expect.objectContaining({ code: 'Endpoint/NotConfigured', severity: 'note' }),

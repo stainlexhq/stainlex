@@ -197,7 +197,7 @@ describe('stainlex release status', () => {
     expect(validate(report)).toBe(true);
     expect(validate.errors ?? []).toEqual([]);
     expect(report).toMatchObject({
-      schemaVersion: 6,
+      schemaVersion: 7,
       currentVersion: '0.1.0-alpha.1',
       nextVersion: '0.1.0-alpha.2',
     });
