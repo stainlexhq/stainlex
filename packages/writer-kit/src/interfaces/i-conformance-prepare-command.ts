@@ -5,9 +5,10 @@ import type { IToolCommand } from './i-tool-command.js';
  */
 export interface IConformancePrepareCommand extends IToolCommand {
   /**
-   * Whether the command only asks if what the driver needs is already in the cache, under `--offline`:
-   * its failure is the clean refusal `ConformanceSeedMissingException` (exit `2`), not a fixture build
-   * failure. Absent for an ordinary prepare command.
+   * For a command that asks, under `--offline`, whether what the driver needs is already in the cache: the
+   * output that says it is not, such as Go's `module lookup disabled by GOPROXY=off`. Its failure with that
+   * output is the clean refusal `ConformanceSeedMissingException` (exit `2`); any other failure is a fixture
+   * build failure (fix round 2). Absent for an ordinary prepare command.
    */
-  isCacheProbe?: boolean;
+  cacheMissPattern?: RegExp;
 }

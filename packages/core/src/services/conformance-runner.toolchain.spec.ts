@@ -473,12 +473,28 @@ describe('ConformanceRunnerService, a driver on another toolchain', () => {
     await expect(running).rejects.toThrow('uv pip install failed');
   });
 
-  it('refuses with exit 2 when a cache probe fails, before the compile', async () => {
+  it.each([
+    {
+      ending: 'a missing module is the refusal, exit 2',
+      output: 'go: github.com/tidwall/gjson@v1.18.0: module lookup disabled by GOPROXY=off',
+      refusal: ConformanceSeedMissingException,
+    },
+    {
+      ending: 'any other failure is a fixture build failure',
+      output:
+        'conformance/main.go:3:1: syntax error: non-declaration statement outside function body',
+      refusal: ConformanceFixtureBuildException,
+    },
+  ])('a failed cache probe, before the compile: $ending', async ({ output, refusal }) => {
     const { parts, recorded } = createParts(goToolchain);
     const probingDriver: IConformanceDriver = {
       ...builtBinaryDriver,
       prepareCommands: () => [
-        { ...goCompileCommand, args: ['-C', 'conformance', 'mod', 'download'], isCacheProbe: true },
+        {
+          ...goCompileCommand,
+          args: ['-C', 'conformance', 'list', '-deps', '.'],
+          cacheMissPattern: /module lookup disabled by GOPROXY=off/u,
+        },
         goCompileCommand,
       ],
     };
@@ -488,13 +504,13 @@ describe('ConformanceRunnerService, a driver on another toolchain', () => {
       drivers: [probingDriver],
       runChildProcess: (request): Promise<IChildProcessOutcome> => {
         recorded.compiles.push(request);
-        return Promise.resolve(failedProbeOutcome);
+        return Promise.resolve({ ...failedProbeOutcome, stderr: output, output });
       },
     }).run({ ...goRequest, isOffline: true });
 
-    await expect(running).rejects.toThrow(ConformanceSeedMissingException);
+    await expect(running).rejects.toThrow(refusal);
     expect(recorded.compiles.map(({ args }) => args)).toEqual([
-      ['-C', 'conformance', 'mod', 'download'],
+      ['-C', 'conformance', 'list', '-deps', '.'],
     ]);
   });
 });

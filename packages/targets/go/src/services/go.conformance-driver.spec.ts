@@ -327,7 +327,7 @@ describe('GoConformanceDriver (M5 task 461, ON-11)', () => {
           toolchain: ToolchainKind.go,
           args: ['-C', 'conformance', 'list', '-deps', '.'],
           env,
-          isCacheProbe: true,
+          cacheMissPattern: /module lookup disabled by GOPROXY=off/u,
         },
         {
           command: 'go',

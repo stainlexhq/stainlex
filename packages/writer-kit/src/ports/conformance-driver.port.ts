@@ -63,7 +63,7 @@ export interface IConformanceDriver {
    * @param resolveInstalledPath - finds a package, or a file inside one, in stainlex's own
    *   installation, for an argument that must name an installed path (such as a type root).
    * @param isOffline - whether `conformance --offline` is on: outside a checkout, only what is already
-   *   in the cache may be used, and a cache probe (`IConformancePrepareCommand.isCacheProbe`) says
+   *   in the cache may be used, and a cache probe (`IConformancePrepareCommand.cacheMissPattern`) says
    *   whether it is (M18 task 1355).
    * @returns the commands; empty for a target that runs its sources directly, or whose environment
    *   the runner prepares (`resolveCachedEnvironment`). For `nodePackage` a command is a package bin

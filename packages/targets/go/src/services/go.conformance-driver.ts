@@ -21,6 +21,7 @@ import {
   goDriverModulePath,
   goEnvironmentFilePath,
   goFixtureModulePathPrefix,
+  goCacheMissPattern,
   goOfflineProxy,
   goPackageEnvironment,
   goSdkDirectoryName,
@@ -139,7 +140,7 @@ export class GoConformanceDriver implements IConformanceDriver {
       toolchain: ToolchainKind.go,
       args: ['-C', 'conformance', 'list', '-deps', '.'],
       env,
-      isCacheProbe: true,
+      cacheMissPattern: goCacheMissPattern,
     };
     return [probe, build];
   }

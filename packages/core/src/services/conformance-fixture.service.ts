@@ -395,7 +395,7 @@ export class ConformanceFixtureService {
       throw new ConformanceStoppedException(fixture);
     }
     if (outcome.timedOut || outcome.exitCode !== 0) {
-      throw prepareCommand.isCacheProbe === true
+      throw prepareCommand.cacheMissPattern?.test(outcome.output) === true
         ? new ConformanceSeedMissingException(driver.target)
         : ConformanceFixtureBuildException.fromCompileOutcome(fixture, outcome);
     }

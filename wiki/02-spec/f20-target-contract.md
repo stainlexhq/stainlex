@@ -343,6 +343,8 @@ npm package. This supersedes design 3 §9.5's "`tools/seeds/*.json` ship in the 
   from the missing marker. Go detects it with a cache probe run before the compile, with `GOPROXY=off`. The probe
   is `go list -deps .`, not the ruling's `go mod download`: verified locally, `go mod download all` passed on a
   cache that the SDK's own checks had warmed, while the compile still needed `pretty@v1.2.0`, which `gjson`
-  requires. `go list` loads the same module graph as the compile.
+  requires. `go list` loads the same module graph as the compile. Only a probe failure that says a module is
+  missing (`module lookup disabled by GOPROXY=off`) is a cold cache; any other failure is a fixture build failure
+  (fix round 2).
 
 **Note, 2026-12-23 (M18 task 1313, review M2).** `build --skip-unsupported` cascades a skipped model to the methods and models that name it, but not to webhook-unwrap or WebSocket event types: a written one that names a skipped model is refused again, and since that refusal belongs to no method, model or pagination scheme, the target blocks instead of cascading.

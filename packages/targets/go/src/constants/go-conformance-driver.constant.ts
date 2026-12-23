@@ -46,6 +46,12 @@ export const goPackageEnvironment: readonly IToolEnvironmentVariable[] = [
   { name: 'GOWORK', value: 'off' },
 ];
 
+/**
+ * What Go prints when `GOPROXY=off` stops it fetching a module the cache lacks (`go: <module>: module lookup
+ * disabled by GOPROXY=off`, observed on go1.27.3): only this makes a failed cache probe a cold cache (fix round 2).
+ */
+export const goCacheMissPattern = /module lookup disabled by GOPROXY=off/u;
+
 /** What `conformance --offline` adds outside a checkout: Go may use only its module cache. */
 export const goOfflineProxy: IToolEnvironmentVariable = { name: 'GOPROXY', value: 'off' };
 
