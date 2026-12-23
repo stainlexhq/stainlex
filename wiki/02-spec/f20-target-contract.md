@@ -348,3 +348,5 @@ npm package. This supersedes design 3 §9.5's "`tools/seeds/*.json` ship in the 
   (fix round 2).
 
 **Note, 2026-12-23 (M18 task 1313, review M2).** `build --skip-unsupported` cascades a skipped model to the methods and models that name it, but not to webhook-unwrap or WebSocket event types: a written one that names a skipped model is refused again, and since that refusal belongs to no method, model or pagination scheme, the target blocks instead of cascading.
+
+**Note, 2026-12-23 (M18 task 1368).** A target writes a model's, an inline object's and a params object's fields in the SDK model's order, which follows Stainless's sort unless `settings.sort_schema_properties: false` ([F7](f07-models-and-naming.md) update of that date); no target sorts them again on its own. For TypeScript this reorders interface members and the generated tests' arguments; member order is not part of the call surface, so it is not a breaking change.

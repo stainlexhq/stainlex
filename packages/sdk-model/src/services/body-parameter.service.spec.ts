@@ -114,7 +114,7 @@ describe('readOnly and writeOnly properties (F19, ruling F-d)', () => {
     const build = await buildInlineSdkModel(specYaml, config);
     const { responseType } = findMethod(build, 'create');
 
-    expect(listPropertyNames(responseType)).toEqual(['name', 'created_at', 'profile']);
+    expect(listPropertyNames(responseType)).toEqual(['created_at', 'name', 'profile']);
     const profile =
       responseType?.kind === TypeReferenceKind.object
         ? responseType.properties.find(({ wireName }) => wireName === 'profile')

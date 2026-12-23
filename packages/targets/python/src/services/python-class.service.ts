@@ -54,8 +54,8 @@ import type { PythonNamingService } from './python-naming.service.js';
  *   A params class orders each group alphabetically (`orderRequestFields`, M7 parity round 1:
  *   lumaai's hash-matched spec shows it), or in spec order under `settings.sort_schema_properties:
  *   false`, as I keeps it (`I types/reranking_create_params.py:13-65@12b6674`). A
- *   model keeps the order its properties come in within each group, which the writer sorts before
- *   (`applySchemaPropertyOrder`, task 1329: `id` first, then alphabetically, as H writes
+ *   model keeps the order its properties come in within each group, which the SDK model sorts
+ *   (`applySchemaPropertyOrder`, tasks 1329 and 1368: `id` first, then alphabetically, as H writes
  *   `types/deriver_status.py:10-40`, `types/workspace.py:11-18@9be4f05`), or spec order when
  *   `settings.sort_schema_properties` is `false`, as I keeps it.
  * - A class with no fields is `pass` (UNCONFIRMED: no observed class is empty).

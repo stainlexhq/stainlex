@@ -26,8 +26,8 @@ import type { IPythonField } from '../interfaces/i-python-field.js';
  * lists them; `I types/reranking_create_params.py:13-65@12b6674` likewise), and its config alone sets
  * `settings.sort_schema_properties: false`
  * (`test/fixtures/config/real/isaacus-dev-openapi/stainless.yml:108`). So under that key each group
- * keeps the order given (`isSorted` false), as a model's properties do (`applySchemaPropertyOrder`,
- * task 1329); the groups stay, UNCONFIRMED: I's spec lists its required fields first. Whether the
+ * keeps the order given (`isSorted` false), as a model's properties do (`applySchemaPropertyOrder`
+ * in the SDK model, tasks 1329 and 1368); the groups stay, UNCONFIRMED: I's spec lists its required fields first. Whether the
  * sort key is the Python or the wire name is UNCONFIRMED: no pinned name orders differently under
  * the two.
  *

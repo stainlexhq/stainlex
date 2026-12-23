@@ -30,6 +30,10 @@ export {
 } from './constants/parameter-presence.constant.js';
 export { findDeclaredResponseType } from './constants/paginated-response.constant.js';
 export {
+  applySchemaPropertyOrder,
+  orderSchemaFields,
+} from './constants/schema-property-order.constant.js';
+export {
   isSpreadBody,
   listSpreadBodyFieldNames,
 } from './constants/whole-body-placement.constant.js';

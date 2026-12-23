@@ -1,0 +1,15 @@
+# settings.sort_schema_properties: false keeps spec order (M18 task 1368; isaacus sets it).
+organization: { name: acme }
+environments:
+  production: https://production.property-order.invalid
+resources:
+  instances:
+    models: { instance: Instance, volume_mount: VolumeMount }
+    methods:
+      create: post /instances
+targets:
+  typescript: { package_name: acme }
+  python: { package_name: acme }
+  go: { package_name: acme, options: { go_module_path_override: property-order.invalid/acme-go, enable_v2: true } }
+settings:
+  sort_schema_properties: false

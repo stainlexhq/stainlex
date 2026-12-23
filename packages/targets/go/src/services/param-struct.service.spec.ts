@@ -365,8 +365,8 @@ describe('the v2 params (M5b task 449)', () => {
     const model = await buildInlineModel(root, refusedSpec, paramsConfig);
 
     expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
-      'method items.create: body parameter owner',
       'method items.create: body parameter either',
+      'method items.create: body parameter owner',
       'method items.create: body parameter parent',
       'method items.list: query parameter page',
       'method items.upload: query parameter dry_run beside a body (no pin shows one)',

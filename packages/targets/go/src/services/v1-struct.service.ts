@@ -11,8 +11,8 @@ import { listWrittenVariants } from '../constants/go-v1-union-scope.constant.js'
 import { goTarget } from '../constants/go-target.constant.js';
 import { listResponseProperties } from '../constants/go-written-scope.constant.js';
 import { joinGoDoc } from '../constants/go-deprecation.constant.js';
-import { orderGoFields, orderV1ParamsFields } from '../constants/go-field-order.constant.js';
 import {
+  orderV1ParamsFields,
   toV1MarshalJsonMethod,
   toV1MultipartMethodLines,
   toV1ParamsFieldParts,
@@ -42,7 +42,7 @@ const lowerCasePattern = /[a-z]/;
  * params struct of `param.Field[T]`, and string enums with `IsKnown()`.
  *
  * @remarks
- * - **A response struct** (O:agency.go:94-131@f279718): fields in `orderGoFields` order; tags
+ * - **A response struct** (O:agency.go:94-131@f279718): fields in the SDK model's order; tags
  *   `json:"x"` plus `api:"required"`, `api:"nullable"` or `api:"required,nullable"`, then a
  *   `format` tag (L:account.go:129-131@008aeaf); then
  *   `JSON xxxJSON` tagged `json:"-"`. The metadata struct holds one `apijson.Field` per field,
@@ -106,7 +106,7 @@ export class V1StructService {
    */
   renderResponseStruct(struct: IGoV1ResponseStruct, context: IGoTypeContext): string {
     const { name, ownerName } = struct;
-    const properties = orderGoFields(listResponseProperties(struct.properties));
+    const properties = listResponseProperties(struct.properties);
     const metadataName = this.toMetadataName(name);
     const fields = properties.map((property) => this.toResponseField(property, ownerName, context));
     return [
@@ -135,7 +135,8 @@ export class V1StructService {
    * Writes a params struct, its `MarshalJSON` or `URLQuery`, then its inline enums when it declares
    * them, a list's items' too (`V1InlineEnumService.listInlineEnums`, 457-E). A struct of header
    * fields alone declares neither, as v2's declare none (A:betafile.go:229-233@80df704), since the
-   * method sends `nil` in its place (M18 task 1331; UNCONFIRMED on v1, no pin has one).
+   * method sends `nil` in its place (M18 task 1331; UNCONFIRMED on v1, no pin has one). Its fields
+   * come in `orderV1ParamsFields` order.
    *
    * @param struct - the struct's name, description, fields and enum owner.
    * @param context - the SDK model and its naming.
@@ -143,7 +144,7 @@ export class V1StructService {
    */
   renderParams(struct: IGoV1ParamsStruct, context: IGoTypeContext): string {
     const { typeName, enumOwnerName, encoding, arrayBody } = struct;
-    const ordered = orderV1ParamsFields(struct.fields);
+    const ordered = orderV1ParamsFields(struct.fields, context.model.sortsSchemaProperties);
     const encoder =
       encoding === GoParamsEncoding.query
         ? this.renderUrlQuery(typeName, context)
@@ -239,7 +240,7 @@ export class V1StructService {
    * @returns the response unions.
    */
   listInlineUnions(definition: IModelDefinition, context: IGoTypeContext): IGoV1Union[] {
-    return orderGoFields(listResponseProperties(definition.properties)).flatMap((property) => {
+    return listResponseProperties(definition.properties).flatMap((property) => {
       const union = this.toInlineUnion(property, definition.name, context);
       return union === null ? [] : [union];
     });

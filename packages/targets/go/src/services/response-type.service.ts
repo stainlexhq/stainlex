@@ -9,7 +9,6 @@ import {
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 
-import { orderGoFields } from '../constants/go-field-order.constant.js';
 import {
   findMethodResponseMap,
   findMethodResponseObject,
@@ -273,7 +272,7 @@ export class ResponseTypeService {
   ): IGoUnionField[] | null {
     const fields = new Map<string, IGoUnionField>();
     for (const variant of variants) {
-      for (const property of orderGoFields(listResponseProperties(variant.properties))) {
+      for (const property of listResponseProperties(variant.properties)) {
         const field = this.toUnionField(type, variant, property, context);
         const known = fields.get(property.wireName);
         if (field === null || (known !== undefined && known.goType !== field.goType)) {

@@ -2,7 +2,6 @@ import { type IModelDefinition, type ISdkModel, ResponseKind } from '@stainlex/s
 import type { IOutputFile } from '@stainlex/writer-kit';
 
 import { pythonImports } from '../constants/python-imports.constant.js';
-import { sortsSchemaProperties } from '../constants/schema-property-order.constant.js';
 import type { IPythonCodeBlock } from '../interfaces/i-python-code-block.js';
 import type { IPythonResourceLocation } from '../interfaces/i-python-resource-location.js';
 import type { IResourceClassNames } from '../interfaces/i-resource-class-names.js';
@@ -66,7 +65,7 @@ export class ResourceFileService {
           resourceHeaders: resource.defaultHeaders,
           typesDirectory: location.typesDirectory,
           streamingHandlers: model.streamingHandlers,
-          sortsRequestFields: sortsSchemaProperties(model),
+          sortsRequestFields: model.sortsSchemaProperties,
         }),
       );
     const subresources = this.listSubresourceAccessors(model, location);

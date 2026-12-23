@@ -1,6 +1,7 @@
 import {
   type IMethodModel,
   type IParameterModel,
+  orderSchemaFields,
   ParameterLocation,
   type TypeReference,
   TypeReferenceKind,
@@ -10,7 +11,6 @@ import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import { GoParamsFieldRun, goParamsFieldRunOrder } from '../enums/go-params-field-run.enum.js';
 import type { IGoParamsField } from '../interfaces/i-go-params-field.js';
 import type { IGoParamsStruct } from '../interfaces/i-go-params-struct.js';
-import { orderGoFields } from './go-field-order.constant.js';
 import { isBarePrimitive } from './go-params-scope.constant.js';
 import { findRawBody } from './go-raw-content.constant.js';
 import { findArrayBody, listV1ParamsFields } from './go-written-scope.constant.js';
@@ -285,7 +285,8 @@ export function toParamsFieldTag(
 }
 
 /**
- * Orders a params struct's fields in six runs, each in `orderGoFields` order: the required
+ * Orders a params struct's fields in six runs, each in `orderSchemaFields` order (the SDK's
+ * field order, `settings.sort_schema_properties`): the required
  * `param.Opt` fields, the other required fields, the optional `param.Opt` fields, the other
  * optional fields, the constants, then the header fields (`ParamStructService`; moved here in task 639, unchanged).
  *
@@ -306,9 +307,10 @@ export function toParamsFieldTag(
  */
 export function orderParamsFields(
   fields: readonly IGoParamsField[],
+  isSorted: boolean,
   toGoType: (field: IGoParamsField) => string,
 ): IGoParamsField[] {
   const runs = new Map(fields.map((field) => [field, toFieldRun(field, toGoType(field))]));
-  const ordered = orderGoFields(fields);
+  const ordered = orderSchemaFields(fields, isSorted);
   return goParamsFieldRunOrder.flatMap((run) => ordered.filter((field) => runs.get(field) === run));
 }

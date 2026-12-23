@@ -1,7 +1,6 @@
 import type { IModelDefinition, ISdkModel } from '@stainlex/sdk-model';
 import type { IOutputFile, ITargetWarning } from '@stainlex/writer-kit';
 
-import { sortsSchemaProperties } from '../constants/schema-property-order.constant.js';
 import type { IMethodTestContext } from '../interfaces/i-method-test-context.js';
 import type { IPythonCodeBlock } from '../interfaces/i-python-code-block.js';
 import type { IPythonImport } from '../interfaces/i-python-import.js';
@@ -116,7 +115,7 @@ export class PythonTestFileService {
         resourceHeaders: location.resource.defaultHeaders,
         typesDirectory: location.typesDirectory,
         streamingHandlers: model.streamingHandlers,
-        sortsRequestFields: sortsSchemaProperties(model),
+        sortsRequestFields: model.sortsSchemaProperties,
       },
     };
   }

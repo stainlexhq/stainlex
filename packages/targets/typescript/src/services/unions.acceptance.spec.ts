@@ -156,7 +156,7 @@ describe('unions, written (F21, F7)', () => {
     const { files } = await buildUnionFixture('unions', 'openapi.yml', 'stainless.yml');
     const test = readWritten(files, 'tests/api-resources/messages.test.ts');
 
-    expect(test).toContain("content: { type: 'text', text: 'text' }");
+    expect(test).toContain("content: { text: 'text', type: 'text' }");
     expect(test).toContain("model: 'model'");
   });
 

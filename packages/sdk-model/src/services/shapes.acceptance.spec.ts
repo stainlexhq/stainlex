@@ -176,12 +176,12 @@ describe('enums, unions, composition and value constraints (F7)', () => {
     const properties = listResponseProperties(model, 'payments');
 
     expect(properties.map(({ wireName, isRequired }) => [wireName, isRequired])).toEqual([
-      ['created_at', true],
       ['id', true],
-      ['amount', false],
-      ['tags', false],
-      ['status', false],
+      ['created_at', true],
       ['method', true],
+      ['amount', false],
+      ['status', false],
+      ['tags', false],
     ]);
   });
 
@@ -243,15 +243,6 @@ describe('enums, unions, composition and value constraints (F7)', () => {
 
     expect(modelInfo?.properties.map(({ wireName, type }) => [wireName, type])).toEqual([
       [
-        'capabilities',
-        {
-          kind: TypeReferenceKind.model,
-          name: 'ModelCapabilities',
-          isNullable: true,
-          isEmptyObject: false,
-        },
-      ],
-      [
         'id',
         {
           kind: TypeReferenceKind.primitive,
@@ -260,6 +251,15 @@ describe('enums, unions, composition and value constraints (F7)', () => {
           constraints: null,
           isNullable: false,
           isRecursionCut: false,
+        },
+      ],
+      [
+        'capabilities',
+        {
+          kind: TypeReferenceKind.model,
+          name: 'ModelCapabilities',
+          isNullable: true,
+          isEmptyObject: false,
         },
       ],
       [

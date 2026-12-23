@@ -496,10 +496,10 @@ describe('the v1 types and params (M5b task 454)', () => {
     const model = await buildInlineModel(root, refusedSpec, shapesConfig);
 
     expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
-      'method cards.create: body parameter shipping',
       'method cards.create: body parameter born',
       'method cards.create: body parameter either',
       'method cards.create: body parameter note',
+      'method cards.create: body parameter shipping',
       'model Card: property shipping',
       'model Card: property toggle',
       'model ShippingMethod: an enum v1 does not write: not a string enum, renamed or nominal, or a value with no observed Go name (ON-50)',

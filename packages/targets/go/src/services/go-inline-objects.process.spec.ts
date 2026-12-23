@@ -288,8 +288,8 @@ describe('inline objects on the v2 Go surface (M7 task 636 part B, GH1, GA1)', (
 
     expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
       'method machines.create: body parameter credentials',
-      'method machines.create: body parameter spare_gpu',
       'method machines.create: body parameter gpu',
+      'method machines.create: body parameter spare_gpu',
       'method machines.create_template: body parameter template',
       'method machines.search: query parameter filter',
       'method machines.upload: body parameter meta',

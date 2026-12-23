@@ -34,11 +34,6 @@ export interface IPythonTargetModel extends IConfiguredTargetModel {
   standardwebhooksExtraName?: string;
   /** The PyPI trove classifier for the licence: `settings.python.license_classifier`. */
   licenseClassifier?: string;
-  /**
-   * Whether the models' properties are sorted (`id` first, then alphabetically) rather than kept in
-   * spec order: `settings.sort_schema_properties`, sorted unless `false` (task 1329).
-   */
-  sortsSchemaProperties?: boolean;
   /** The HTTP client's connection limits: `client_settings.python.default_http_limits`. */
   defaultHttpLimits?: IPythonHttpLimitsModel;
 }

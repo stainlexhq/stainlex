@@ -4,12 +4,44 @@ import {
   type IPropertyModel,
   type IQuerySettingsModel,
   NestedFormat,
+  orderSchemaFields,
+  ParameterLocation,
 } from '@stainlex/sdk-model';
 
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import type { IGoV1ParamsStruct } from '../interfaces/i-go-v1-params-struct.js';
-import { isHeaderField } from './go-field-order.constant.js';
 import { toGoStringLiteral } from './go-string-literal.constant.js';
+
+/**
+ * Whether a params field is a header field, which a v1 params struct declares last and tags
+ * `header:` (L:card.go:1324@008aeaf; M18 task 1331).
+ *
+ * @param field - a method's parameter or a model's property.
+ * @returns whether it is a header parameter.
+ */
+export const isHeaderField = (field: IParameterModel | IPropertyModel): boolean =>
+  'location' in field && field.location === ParameterLocation.header;
+
+/**
+ * Orders a v1 params struct's fields: its body or query fields, then its header fields, as L
+ * declares `IdempotencyKey` after every body field (L:card.go:1303-1324@008aeaf); each run in the
+ * SDK model's order (`orderSchemaFields`, M18 task 1368), so headers stay last under
+ * `settings.sort_schema_properties: false` too.
+ *
+ * @param fields - a method's params fields or a model's properties.
+ * @param isSorted - `false` under `settings.sort_schema_properties: false`.
+ * @returns them in the order the struct declares them.
+ */
+export const orderV1ParamsFields = (
+  fields: ReadonlyArray<IParameterModel | IPropertyModel>,
+  isSorted: boolean,
+): Array<IParameterModel | IPropertyModel> => [
+  ...orderSchemaFields(
+    fields.filter((field) => !isHeaderField(field)),
+    isSorted,
+  ),
+  ...orderSchemaFields(fields.filter(isHeaderField), isSorted),
+];
 
 /** What the embedded `paramObj` promotes onto every params struct (`param.APIObject`'s methods). */
 export const promotedMethodNames: readonly string[] = [

@@ -94,25 +94,25 @@ describe('test values that respect the spec (F35, D41)', () => {
     expect(unwritableShapes).toEqual([]);
     expect(test).toContain(
       [
-        'limit: 1,',
-        'offset: 1,',
-        'ratio: 0.5,',
-        "site: 'https://example.com',",
-        "contact: 'user@example.com',",
-        "ident: '00000000-0000-4000-8000-000000000000',",
-        "since: '2024-01-01',",
-        "at: '2024-01-01T00:00:00Z',",
-        "code: 'AAA-0000',",
-        "slug: 'aaaaaaaa',",
-        "label: 'labelx',",
-        "tags: ['tags', 'tags'],",
-        'nothing: [],',
-        "composed: 'user@example.com',",
-        "composed_list: ['composed_list'],",
-        "blob: 'AAAAAAAA',",
-        "host: 'example.com',",
         "address: '192.0.2.1',",
         "address6: '2001:db8::1',",
+        "at: '2024-01-01T00:00:00Z',",
+        "blob: 'AAAAAAAA',",
+        "code: 'AAA-0000',",
+        "composed: 'user@example.com',",
+        "composed_list: ['composed_list'],",
+        "contact: 'user@example.com',",
+        "host: 'example.com',",
+        "ident: '00000000-0000-4000-8000-000000000000',",
+        "label: 'labelx',",
+        'limit: 1,',
+        'nothing: [],',
+        'offset: 1,',
+        'ratio: 0.5,',
+        "since: '2024-01-01',",
+        "site: 'https://example.com',",
+        "slug: 'aaaaaaaa',",
+        "tags: ['tags', 'tags'],",
       ]
         .map((line) => `      ${line}`)
         .join('\n'),
@@ -139,20 +139,24 @@ describe('test values that respect the spec (F35, D41)', () => {
 
     expect(unwritableShapes).toEqual([
       refused(
-        '/paths/~1items/get/parameters/0',
-        'parameter lookahead of method items.list: lookahead is a string whose pattern ^(?=.*\\d)[a-z0-9]+$ holds a lookaround or a construct the generator writes no value for',
-        'lookahead',
+        '/paths/~1items/get/parameters/2',
+        'parameter crossed_bounds of method items.list: crossed_bounds is a schema of type integer whose bounds leave no value a test can send',
+        'crossed_bounds',
       ),
       refused(
         '/paths/~1items/get/parameters/1',
         'parameter crossed_lengths of method items.list: crossed_lengths is a schema of type string whose bounds leave no value a test can send',
         'crossed_lengths',
       ),
-      refused(
-        '/paths/~1items/get/parameters/2',
-        'parameter crossed_bounds of method items.list: crossed_bounds is a schema of type integer whose bounds leave no value a test can send',
-        'crossed_bounds',
-      ),
+      {
+        kind: UnwritableShapeKind.unsatisfiableComposition,
+        specPointer: '/paths/~1items/get/parameters/5',
+        configKeyPath: null,
+        owner: 'F35 (phase 2)',
+        description:
+          'parameter crossed_unions of method items.list: its parts are not all objects, lists or scalars, so no test value satisfies every part',
+        userPhrase: 'an allOf asks for values no one test value satisfies',
+      },
       {
         kind: UnwritableShapeKind.unsatisfiableComposition,
         specPointer: '/paths/~1items/get/parameters/3',
@@ -171,15 +175,11 @@ describe('test values that respect the spec (F35, D41)', () => {
           'parameter list_with_fields of method items.list: a list is composed with own properties, so no test value satisfies every part',
         userPhrase: 'an allOf asks for values no one test value satisfies',
       },
-      {
-        kind: UnwritableShapeKind.unsatisfiableComposition,
-        specPointer: '/paths/~1items/get/parameters/5',
-        configKeyPath: null,
-        owner: 'F35 (phase 2)',
-        description:
-          'parameter crossed_unions of method items.list: its parts are not all objects, lists or scalars, so no test value satisfies every part',
-        userPhrase: 'an allOf asks for values no one test value satisfies',
-      },
+      refused(
+        '/paths/~1items/get/parameters/0',
+        'parameter lookahead of method items.list: lookahead is a string whose pattern ^(?=.*\\d)[a-z0-9]+$ holds a lookaround or a construct the generator writes no value for',
+        'lookahead',
+      ),
       refused(
         '/paths/~1items/post/requestBody/content/application~1json/schema/properties/code',
         `parameter code of method items.create: code is ${patternReason}`,
@@ -243,7 +243,7 @@ describe('a declared model that is a lone allOf of another model with a required
       expect(resource).toContain('export type NullablePost = Post;');
       expect(resource).toContain('maybe: NullablePost | null;');
       expect(test).toContain(
-        "await client.posts.create({ post: { title: 'title' }, maybe: { note: 'note' } });",
+        "await client.posts.create({ maybe: { note: 'note' }, post: { title: 'title' } });",
       );
     },
   );

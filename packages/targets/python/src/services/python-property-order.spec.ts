@@ -1,4 +1,5 @@
 import {
+  applySchemaPropertyOrder,
   type IModelDefinition,
   type IPropertyModel,
   type ISdkModel,
@@ -7,10 +8,6 @@ import {
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { buildConformanceFixtureModel } from '../../test/fixture-model.js';
-import {
-  applySchemaPropertyOrder,
-  sortsSchemaProperties,
-} from '../constants/schema-property-order.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import type { IPythonResourceLocation } from '../interfaces/i-python-resource-location.js';
 import { isaacusSurface } from '../test-support/python-surface-fixtures.spec-support.js';
@@ -93,7 +90,7 @@ describe('a model orders its fields as Stainless does (task 1329)', () => {
   });
 
   it('writes the required fields first, id first and then alphabetically, then the optional ones alphabetically (H types/workspace.py:11-18, types/deriver_status.py:10-40@9be4f05)', async () => {
-    expect(await listItemFields(applySchemaPropertyOrder(model))).toEqual([
+    expect(await listItemFields(applySchemaPropertyOrder(model, true))).toEqual([
       'id',
       'name',
       'alpha',
@@ -102,13 +99,7 @@ describe('a model orders its fields as Stainless does (task 1329)', () => {
   });
 
   it('keeps spec order within each group under settings.sort_schema_properties: false, as isaacus does (I types/embedding_response.py:10-17@12b6674)', async () => {
-    const pythonTarget = model.pythonTarget;
-    if (pythonTarget === null) {
-      throw new Error('the fixture model has a Python target');
-    }
-    const unsorted = { ...model, pythonTarget: { ...pythonTarget, sortsSchemaProperties: false } };
-
-    expect(await listItemFields(applySchemaPropertyOrder(unsorted))).toEqual([
+    expect(await listItemFields(applySchemaPropertyOrder(model, false))).toEqual([
       'name',
       'id',
       'zeta',
@@ -179,7 +170,7 @@ describe('a params class and its method keep spec order under settings.sort_sche
       .slice(12, 65)
       .join('\n');
 
-    expect(sortsSchemaProperties(isaacus)).toBe(false);
+    expect(isaacus.sortsSchemaProperties).toBe(false);
     expect(await listRootFields(false)).toEqual(
       [...pinned.matchAll(fieldLinePattern)].map(([, name]) => name ?? ''),
     );

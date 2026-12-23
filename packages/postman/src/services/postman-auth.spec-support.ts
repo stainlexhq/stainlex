@@ -13,6 +13,7 @@ import {
   type IClientOptionModel,
   type IEnvironmentModel,
   type IMethodModel,
+  type IReadmeModel,
   type ISdkModel,
   type ISecurityRequirementModel,
   type ISecuritySchemeModel,
@@ -91,6 +92,17 @@ export const fixtureOptions: readonly IClientOptionModel[] = [
   buildCredentialOption('query_key', 'QueryKey'),
 ];
 
+/** The README settings of `buildAuthModel`: the defaults, nothing set. */
+const authReadme: IReadmeModel = {
+  title: null,
+  pythonTitle: null,
+  goTitle: null,
+  screencastUrl: null,
+  clientVariableName: 'client',
+  includeAttribution: true,
+  exampleTypes: [],
+};
+
 /**
  * An SDK model whose client has only the schemes, options and environments given.
  *
@@ -129,6 +141,7 @@ export function buildAuthModel(
     resources: [],
     models: [],
     casing: { initialisms: defaultInitialisms, overrides: [] },
+    sortsSchemaProperties: true,
     packageConstants: [],
     configuredEndpointCount: 0,
     specHash: '',
@@ -137,15 +150,7 @@ export function buildAuthModel(
     docsUrl: null,
     organizationName: 'conformance',
     readmeExamples: [],
-    readme: {
-      title: null,
-      pythonTitle: null,
-      goTitle: null,
-      screencastUrl: null,
-      clientVariableName: 'client',
-      includeAttribution: true,
-      exampleTypes: [],
-    },
+    readme: authReadme,
     paginationSchemes: [],
     querySettings: {
       arrayFormat: ArrayFormat.comma,

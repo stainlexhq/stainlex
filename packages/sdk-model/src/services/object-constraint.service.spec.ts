@@ -97,7 +97,7 @@ describe('readOnly on the property or beside its $ref, never through it (T3, rul
     );
     const create = findCreate(build);
 
-    expect(create.parameters.map(({ wireName }) => wireName)).toEqual(['version', 'name', 'child']);
+    expect(create.parameters.map(({ wireName }) => wireName)).toEqual(['name', 'child', 'version']);
     const child = create.parameters.find(({ wireName }) => wireName === 'child');
     expect(listPropertyNames(child?.type)).toEqual(['key', 'note']);
   });
@@ -111,9 +111,9 @@ describe('readOnly on the property or beside its $ref, never through it (T3, rul
 
     expect(thing.properties.map(({ wireName, isReadOnly }) => [wireName, isReadOnly])).toEqual([
       ['id', true],
-      ['version', false],
       ['name', false],
       ['child', false],
+      ['version', false],
     ]);
   });
 });

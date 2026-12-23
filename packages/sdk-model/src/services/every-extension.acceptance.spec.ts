@@ -200,14 +200,14 @@ const extensionFieldCases: readonly IExtensionFieldCase[] = [
     name: 'x-stainless-pagination-property',
     assertField: (model): void => {
       expect(findProperty(model, 'next_page').paginationPurpose).toBe('next_cursor_field');
-      expect(findMethod(model, 'list').parameters[1]?.paginationPurpose).toBe('next_cursor_param');
+      expect(findMethod(model, 'list').parameters[0]?.paginationPurpose).toBe('next_cursor_param');
     },
   },
   {
     // F19 (M1b) sends the default; the TypeScript writer refuses it until then.
     name: 'x-stainless-useDefault',
     assertField: (model): void => {
-      expect(findMethod(model, 'list').parameters[0]).toMatchObject({
+      expect(findMethod(model, 'list').parameters[1]).toMatchObject({
         defaultValue: 20,
         isDefaultSent: true,
       });
@@ -216,7 +216,7 @@ const extensionFieldCases: readonly IExtensionFieldCase[] = [
   {
     name: 'x-stainless-soft-required',
     assertField: (model): void => {
-      expect(findMethod(model, 'list').parameters[0]?.isSoftRequired).toBe(true);
+      expect(findMethod(model, 'list').parameters[1]?.isSoftRequired).toBe(true);
     },
   },
   {

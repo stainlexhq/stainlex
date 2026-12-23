@@ -303,7 +303,7 @@ describe('a whole non-object body beside other params in TypeScript (M2-Q30, CF-
     );
     expect(apps).toContain('export declare namespace AppCreateParams {');
     expect(apps).toMatch(
-      /export interface SelfHostedApp \{\n {4}\/\*\*\n {5}\* Body param\n {5}\*\/\n {4}domain: string;\n\n {4}\/\*\*\n {5}\* Body param\n {5}\*\/\n {4}type: 'self_hosted';\n\n {4}\/\*\*\n {5}\* Path param\n {5}\*\/\n {4}account_id: string;\n\n {4}\/\*\*\n {5}\* Body param\n {5}\*\/\n {4}session\?: string;\n\n {4}\/\*\*\n {5}\* Body param\n {5}\*\/\n {4}policy\?: AppCreateParams\.SelfHostedApp\.Policy;\n\n {4}\/\*\*\n {5}\* Body param\n {5}\*\/\n {4}exclude\?: Exclude;\n {2}\}/,
+      /export interface SelfHostedApp \{\n {4}\/\*\*\n {5}\* Body param\n {5}\*\/\n {4}domain: string;\n\n {4}\/\*\*\n {5}\* Body param\n {5}\*\/\n {4}type: 'self_hosted';\n\n {4}\/\*\*\n {5}\* Path param\n {5}\*\/\n {4}account_id: string;\n\n {4}\/\*\*\n {5}\* Body param\n {5}\*\/\n {4}exclude\?: Exclude;\n\n {4}\/\*\*\n {5}\* Body param\n {5}\*\/\n {4}policy\?: AppCreateParams\.SelfHostedApp\.Policy;\n\n {4}\/\*\*\n {5}\* Body param\n {5}\*\/\n {4}session\?: string;\n {2}\}/,
     );
     expect(apps).toMatch(/export namespace SelfHostedApp \{\n {4}export interface Policy \{/);
     expect(apps).toContain('const { account_id: accountID, ...body } = params;');
