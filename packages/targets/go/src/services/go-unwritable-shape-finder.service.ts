@@ -281,7 +281,7 @@ export class GoUnwritableShapeFinder {
         : [{ row: methodRows.httpVerb, reason: `the ${method.httpMethod} verb` }]),
       ...this.parts.paginationSchemeService.listUnwrittenMethodParts(method, typeContext),
       ...listUnwrittenContentParts(method, surface, hasResultType),
-      ...this.listUnwrittenParameters(resource, withoutRawBody(method, surface), typeContext),
+      ...this.listUnwrittenParameters(resource, withoutRawBody(method), typeContext),
     ];
     return refusals.map(({ row, reason = row.reason, userDetail }) =>
       toRowShape(

@@ -103,6 +103,8 @@ const refusalsByFixture: Readonly<Record<string, readonly string[]>> = {
   parameters: [
     // M18 tasks 1330 and 1331's fixture: a header parameter, re-owned on F22 (task 436)
     'method pets.delete: parameter api_key: a header parameter',
+    // M18 task 1335: a raw body beside a query parameter, which Python sends whole (F22's refusal)
+    'method pets.upload_image: a body sent whole',
   ],
   // task 1336: the offset scheme of `pagination` alone; no pinned Python SDK shows its page yet
   'pagination-offset': [

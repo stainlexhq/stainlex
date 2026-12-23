@@ -13,6 +13,16 @@ stainless_keys: []
 Dated status notes kept out of [Go target](f23-go.md) to hold that page under the 400-line budget. Front matter and
 `stainless_keys` stay on the main page.
 
+## Update, 2026-12-23: a raw body on v1, beside query parameters (M18 task 1335, U-9)
+
+- **v1** writes a binary or `text/*` request body as v2 does, in CG's v1 form: a positional `body io.Reader` before
+  the params argument, sent with `option.WithRequestBody("<media type>", body)` prepended after the options merge
+  (CG `r2/bucketobject.go:169, 178@08b721e2`). Its params argument is `params`, and the params struct declares
+  CG's `MarshalMultipart` (`zero_trust/dlpdatasetupload.go:311-324`), which the body option overrides, before its
+  `URLQuery`. A raw body beside query fields is **UNCONFIRMED** (no pin has both; H shows it on v2), as is a
+  `text/*` body. A raw response stays refused on v1. Conformance scenario `f15-binary-body-query` (fixture
+  `parameters`) sends bytes beside a query parameter.
+
 ## Update, 2026-12-23: a JSON body that is a list, sent whole (M18 task 1334, U-7)
 
 - **v1** writes the list in the Stainless Petstore form: the params struct holds one bare list field named for the

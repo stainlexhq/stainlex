@@ -36,7 +36,6 @@ import {
 } from '../constants/go-params-struct.constant.js';
 import { toGoStringLiteral } from '../constants/go-string-literal.constant.js';
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
-import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoDeclaredName } from '../interfaces/i-go-declared-name.js';
 import type { IGoParamStructParts } from '../interfaces/i-go-param-struct-parts.js';
 import type { IGoParamsField } from '../interfaces/i-go-params-field.js';
@@ -102,7 +101,7 @@ export class ParamStructService {
       ...toMethodScope(method, typeName),
       typeName,
       docLines: [],
-      isBesideRawBody: findRawBody(method, GoSurface.v2) !== null,
+      isBesideRawBody: findRawBody(method) !== null,
       wholeBodyFieldName:
         wholeBodyName === null
           ? null

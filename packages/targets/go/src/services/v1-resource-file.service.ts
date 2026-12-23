@@ -24,6 +24,8 @@ import {
   toV1ParamsEncoding,
 } from '../constants/go-written-scope.constant.js';
 import { listWrittenVariants } from '../constants/go-v1-union-scope.constant.js';
+import { findRawBody } from '../constants/go-raw-content.constant.js';
+import { listV1ParamsImports } from '../constants/go-params-struct.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
@@ -124,6 +126,7 @@ export class V1ResourceFileService {
             fields: listV1ParamsFields(method),
             encoding: toV1ParamsEncoding(method),
             arrayBody: findArrayBody(method),
+            isBesideRawBody: findRawBody(method) !== null,
           },
           context,
         );
@@ -207,10 +210,9 @@ export class V1ResourceFileService {
 
   /**
    * The packages a file's types use, each only when a declaration needs it, so no import is unused:
-   * `apijson` for a struct, a JSON params struct or a registration; `param` for a params form or a
-   * params field, a header one included (M18 task 1331), but not for a list sent whole, a bare list
-   * (`findArrayBody`, M18 task 1334); `net/url` and `apiquery` for a query params struct
-   * (O:arrivalanddeparture.go:10,15@f279718);
+   * `apijson` for a struct, a JSON params struct or a registration; `param` and the packages of a
+   * params struct beside a raw body (`listV1ParamsImports`); `net/url` and `apiquery` for a query
+   * params struct (O:arrivalanddeparture.go:10,15@f279718);
    * `reflect`, `gjson` and `shared` for a registration; `time` for a `time.Time` field.
    */
   private listImports(
@@ -228,9 +230,6 @@ export class V1ResourceFileService {
     const hasStruct = objectModels.some(({ wireUse }) => wireUse !== ModelWireUse.request);
     const hasParamForm = objectModels.some(({ wireUse }) => wireUse !== ModelWireUse.response);
     const hasParams = isEncodedAs(GoParamsEncoding.json) || hasParamForm;
-    const hasParamField = paramsMethods.some((method) =>
-      listV1ParamsFields(method).some((field) => field !== findArrayBody(method)),
-    );
     const fields = [
       ...objectModels.flatMap((definition) => this.listFields(definition, context)),
       ...paramsFields,
@@ -241,7 +240,7 @@ export class V1ResourceFileService {
       ...this.listFieldImports(fields, hasQuery, modulePath),
       ...(hasRegistration ? ['reflect', 'github.com/tidwall/gjson', `${modulePath}/shared`] : []),
       ...(hasRegistration || hasStruct || hasParams ? [`${modulePath}/internal/apijson`] : []),
-      ...(hasParamForm || hasParamField ? [`${modulePath}/internal/param`] : []),
+      ...listV1ParamsImports(paramsMethods, hasParamForm, modulePath),
     ];
   }
 
@@ -313,6 +312,7 @@ export class V1ResourceFileService {
       fields: listRequestProperties(definition.properties),
       encoding: GoParamsEncoding.json,
       arrayBody: null,
+      isBesideRawBody: false,
     };
     return [
       ...(hasResponseForm

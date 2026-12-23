@@ -171,6 +171,14 @@ keep their surface (P2), new SDKs follow current Stainless Go.
 - **Stainless.** Y `volume.go:76-82, 185-222` (v2: `body io.Reader` plus a query struct). No v1 pin (L's upload is
   hand-written, `go-raw-content.constant.ts:104-105`). The v1 port is UNCONFIRMED.
 - **Design.** Port Y's raw body and query form to v1. **Tests.** A golden; a conformance upload case. **Size M.**
+- **Note (2026-12-23, task 1335; maintainer ruling on task 1310, U-9).** The Stainless Petstore upload is multipart,
+  not a raw body (WG `pet.go:101, 330-333`). A v1 raw body is CG's form: a positional `body io.Reader` before the
+  params, sent with `option.WithRequestBody(<media type>, body)` prepended after the options merge, and the params
+  struct beside it, named `params`, declares `MarshalMultipart` (CG `r2/bucketobject.go:169, 178`,
+  `zero_trust/dlpdatasetupload.go:67, 70, 311-324@08b721e2`). A raw body together with query fields (then
+  `MarshalMultipart` before `URLQuery`, as H on v2) is **UNCONFIRMED** on v1: no pin has both on one method. A
+  `text/*` body takes the same form, UNCONFIRMED as on v2. Conformance scenario `f15-binary-body-query` (fixture
+  `parameters`).
 
 ### 8.5 G4 and G5 — a whole body that is an array (`users.create_with_list`)
 

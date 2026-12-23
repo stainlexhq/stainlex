@@ -80,7 +80,7 @@ export class GoDriverCallService {
   ): string[] {
     const { namingContext } = context;
     const pathArguments = listPathArguments(method);
-    const rawBody = findRawBody(method, namingContext.surface);
+    const rawBody = findRawBody(method);
     const positionalArguments = rawBody === null ? pathArguments : [...pathArguments, rawBody];
     const fields = this.listFields(method, context);
     const streamSwitch = method.streaming?.paramDiscriminator ?? null;

@@ -8,5 +8,6 @@ resources:
       retrieve: get /pets/{pet_id}
       delete: delete /pets/{pet_id}
       create_batch: { endpoint: post /pets/batch, body_param_name: items }
+      upload_image: post /pets/{pet_id}/image
 targets:
   typescript: { package_name: conformance-parameters }

@@ -328,7 +328,7 @@ export class NameCollisionService {
     const scope = `method ${resource.resourcePath.join('.')}.${method.name}`;
     const hasResult = responseTypeService.toMethodResultType(method, context) !== null;
     const hasParams = listParamsFields(method).length > 0;
-    const rawBody = findRawBody(method, context.namingContext.surface);
+    const rawBody = findRawBody(method);
     return [
       ...[
         ...goMethodScopeNames,

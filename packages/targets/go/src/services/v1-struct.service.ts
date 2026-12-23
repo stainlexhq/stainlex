@@ -14,6 +14,7 @@ import { joinGoDoc } from '../constants/go-deprecation.constant.js';
 import { orderGoFields, orderV1ParamsFields } from '../constants/go-field-order.constant.js';
 import {
   toV1MarshalJsonMethod,
+  toV1MultipartMethodLines,
   toV1ParamsFieldParts,
   toV1UrlQueryMethodLines,
 } from '../constants/go-params-methods.constant.js';
@@ -164,6 +165,7 @@ export class V1StructService {
         description: struct.description,
         fields,
       }),
+      ...(struct.isBesideRawBody ? [toV1MultipartMethodLines(typeName).join('\n')] : []),
       ...(encoding === GoParamsEncoding.headers ? [] : [encoder]),
       ...inlineEnums,
     ].join('\n\n');

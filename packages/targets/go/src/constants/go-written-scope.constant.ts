@@ -17,6 +17,7 @@ import {
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
+import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
 import { goTarget, sharedResourceName } from './go-target.constant.js';
 
@@ -283,7 +284,8 @@ export const isBodyFieldParameter = (method: IMethodModel, parameter: IParameter
 
 /**
  * A method's JSON body fields: its body parameters the SDK does not fill itself and Go does not
- * exclude (`x-stainless-skip`).
+ * exclude (`x-stainless-skip`), less a raw body, which is an argument of its own (`findRawBody`,
+ * on v1 since M18 task 1335; `isBodyFieldParameter`).
  *
  * @param method - a written method.
  * @returns the parameters, in model order.
@@ -291,7 +293,7 @@ export const isBodyFieldParameter = (method: IMethodModel, parameter: IParameter
 export const listBodyFields = (method: IMethodModel): IParameterModel[] =>
   method.parameters.filter(
     (parameter) =>
-      parameter.location === ParameterLocation.body &&
+      isBodyFieldParameter(method, parameter) &&
       !isParameterFilledBySdk(parameter) &&
       !parameter.excludedTargets.includes(goTarget) &&
       !isStreamSwitch(method, parameter),
@@ -495,14 +497,53 @@ export const toParamsArgumentName = (method: IMethodModel): string => {
  * @returns the argument name.
  */
 const toEncodedArgumentName = (method: IMethodModel): string => {
-  const hasRawBody = method.parameters.some(
-    (parameter) =>
-      parameter.location === ParameterLocation.body && !isBodyFieldParameter(method, parameter),
-  );
-  if (hasRawBody) {
+  if (hasRawBodyArgument(method)) {
     return 'params';
   }
   return listV2BodyFields(method).length > 0 ? 'body' : 'query';
+};
+
+/**
+ * Whether a written method takes a body argument of its own: a positional body that is no params
+ * field, which the shape finder lets through only as a raw body (`findRawBody`).
+ *
+ * @param method - a written method.
+ * @returns whether it has one.
+ */
+const hasRawBodyArgument = (method: IMethodModel): boolean =>
+  method.parameters.some(
+    (parameter) =>
+      parameter.location === ParameterLocation.body && !isBodyFieldParameter(method, parameter),
+  );
+
+/**
+ * A method's params argument name on its surface, or `null` when it has none (moved out of
+ * `GoServiceRenderer` in M18 task 1335).
+ *
+ * @remarks
+ * - On v1: `body` for JSON body fields, `query` for query fields, and beside a header field v2's
+ *   rule (`toParamsArgumentName`: `params` as L:card.go:52@008aeaf, UNCONFIRMED for a header
+ *   alone); `params` beside a raw body (CG:r2/bucketobject.go:169@08b721e2; M18 task 1335).
+ * - On v2 by its params fields (`toParamsArgumentName`, task 449).
+ *
+ * @param method - a written method.
+ * @param surface - the SDK's surface.
+ * @returns the argument name, or `null`.
+ */
+export const toSurfaceParamsArgumentName = (
+  method: IMethodModel,
+  surface: GoSurface,
+): string | null => {
+  if (surface === GoSurface.v2) {
+    return listParamsFields(method).length > 0 ? toParamsArgumentName(method) : null;
+  }
+  if (listV1ParamsFields(method).length === 0) {
+    return null;
+  }
+  if (listHeaderFields(method).length > 0 || hasRawBodyArgument(method)) {
+    return toParamsArgumentName(method);
+  }
+  return listBodyFields(method).length > 0 ? 'body' : 'query';
 };
 
 /**

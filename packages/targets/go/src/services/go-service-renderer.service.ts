@@ -26,14 +26,12 @@ import {
 } from '../constants/go-raw-content.constant.js';
 import {
   listWrittenChildResources,
-  listBodyFields,
-  listV1ParamsFields,
   listHeaderFields,
-  listParamsFields,
   listPathArguments,
   listPathParameters,
   listWrittenMethods,
   toParamsArgumentName,
+  toSurfaceParamsArgumentName,
 } from '../constants/go-written-scope.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoMethodArguments } from '../interfaces/i-go-method-arguments.js';
@@ -153,7 +151,7 @@ export class GoServiceRenderer {
         : []),
       ...(hasPathArguments ? ['fmt'] : []),
       ...(hasStringPathValues ? ['errors'] : []),
-      ...listRawBodyImports(methods, context.namingContext.surface),
+      ...listRawBodyImports(methods),
       ...(hasHeaderFields ? ['fmt'] : []),
       ...(methods.some(({ requestDefaults }) => (requestDefaults?.timeoutMs ?? null) !== null)
         ? ['time']
@@ -228,7 +226,7 @@ export class GoServiceRenderer {
       resource.resourcePath,
       namingContext,
     );
-    const paramsArgument = this.toParamsArgument(method, namingContext.surface);
+    const paramsArgument = toSurfaceParamsArgumentName(method, namingContext.surface);
     const pathValues = listPathParameters(method).map((parameter) =>
       this.toPathValue(method, parameter, context),
     );
@@ -242,7 +240,7 @@ export class GoServiceRenderer {
       ...result.declarationLines,
       ...this.renderHeaderLoops(method, paramsArgument, context),
       toOptionsMergeLine(method),
-      ...toRawBodyOptionLines(method, namingContext.surface),
+      ...toRawBodyOptionLines(method),
       ...toSecurityLines(method, context.model.client),
       ...prependResourceHeaders(result.preludeLines, resource.defaultHeaders),
       ...toPathLines(method.path, pathValues, result.errorReturn),
@@ -295,14 +293,13 @@ export class GoServiceRenderer {
     const argumentNames = pathArguments.map(({ name }) =>
       this.parts.goNamingService.toLocalName(name, namingContext),
     );
-    const paramsArgument = this.toParamsArgument(method, namingContext.surface);
+    const paramsArgument = toSurfaceParamsArgumentName(method, namingContext.surface);
     const paramsTypeName = this.parts.goNamingService.toParamsTypeName(
       resource.resourcePath,
       method.name,
       namingContext,
     );
-    const rawBodyName =
-      findRawBody(method, namingContext.surface) === null ? null : goRawBodyArgumentName;
+    const rawBodyName = findRawBody(method) === null ? null : goRawBodyArgumentName;
     return {
       declarations: [
         'ctx context.Context',
@@ -320,24 +317,6 @@ export class GoServiceRenderer {
         ...(paramsArgument === null ? [] : [paramsArgument]),
       ],
     };
-  }
-
-  /**
-   * A method's params argument name, or `null` when it has none: on v1 `body` for JSON body fields,
-   * `query` for query fields, and beside a header field v2's rule (`toParamsArgumentName`: `params`
-   * as L:card.go:52@008aeaf, UNCONFIRMED for a header alone); on v2 by its params fields (task 449).
-   */
-  private toParamsArgument(method: IMethodModel, surface: GoSurface): string | null {
-    if (surface === GoSurface.v1) {
-      if (listV1ParamsFields(method).length === 0) {
-        return null;
-      }
-      if (listHeaderFields(method).length > 0) {
-        return toParamsArgumentName(method);
-      }
-      return listBodyFields(method).length > 0 ? 'body' : 'query';
-    }
-    return listParamsFields(method).length > 0 ? toParamsArgumentName(method) : null;
   }
 
   /**

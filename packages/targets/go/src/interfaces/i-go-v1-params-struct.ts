@@ -30,4 +30,10 @@ export interface IGoV1ParamsStruct {
    * marshalled as the body (WG:user.go:177-183@21c4647e; M18 task 1334); `null` for any other struct.
    */
   arrayBody: IParameterModel | null;
+  /**
+   * Whether its method also takes a raw body (`findRawBody`), so it declares `MarshalMultipart`,
+   * which the body option overrides, before its `URLQuery` (CG:zero_trust/dlpdatasetupload.go:311-324@08b721e2;
+   * M18 task 1335).
+   */
+  isBesideRawBody: boolean;
 }

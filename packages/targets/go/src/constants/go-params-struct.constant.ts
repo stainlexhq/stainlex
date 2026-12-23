@@ -1,4 +1,5 @@
 import {
+  type IMethodModel,
   type IParameterModel,
   ParameterLocation,
   type TypeReference,
@@ -11,6 +12,8 @@ import type { IGoParamsField } from '../interfaces/i-go-params-field.js';
 import type { IGoParamsStruct } from '../interfaces/i-go-params-struct.js';
 import { orderGoFields } from './go-field-order.constant.js';
 import { isBarePrimitive } from './go-params-scope.constant.js';
+import { findRawBody } from './go-raw-content.constant.js';
+import { findArrayBody, listV1ParamsFields } from './go-written-scope.constant.js';
 import { toGoStringLiteral, toGoStructTag } from './go-string-literal.constant.js';
 
 /** The prefix of an optional or nullable primitive's Go type. */
@@ -18,6 +21,33 @@ export const optPrefix = 'param.Opt[';
 
 /** The prefix of a constant's Go type. */
 export const constantPrefix = 'constant.';
+
+/**
+ * The packages a v1 file's params structs use beyond `apijson` (moved out of
+ * `V1ResourceFileService` in M18 task 1335): `param` for a params form or any params field, a
+ * header one included (M18 task 1331), but not for a list sent whole, a bare list (`findArrayBody`,
+ * M18 task 1334); `bytes`, `mime/multipart` and `apiform` for a params struct beside a raw body,
+ * whose `MarshalMultipart` uses them (M18 task 1335).
+ *
+ * @param paramsMethods - the file's methods with a params struct.
+ * @param hasParamForm - whether the file declares a model's params form.
+ * @param modulePath - the SDK's module path.
+ * @returns the import paths.
+ */
+export const listV1ParamsImports = (
+  paramsMethods: readonly IMethodModel[],
+  hasParamForm: boolean,
+  modulePath: string,
+): string[] => {
+  const hasParamField = paramsMethods.some((method) =>
+    listV1ParamsFields(method).some((field) => field !== findArrayBody(method)),
+  );
+  const isBesideRawBody = paramsMethods.some((method) => findRawBody(method) !== null);
+  return [
+    ...(hasParamForm || hasParamField ? [`${modulePath}/internal/param`] : []),
+    ...(isBesideRawBody ? ['bytes', 'mime/multipart', `${modulePath}/internal/apiform`] : []),
+  ];
+};
 
 /**
  * The run a params field is ordered in, by its requiredness and Go type (`ParamStructService`'s

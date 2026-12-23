@@ -102,7 +102,7 @@ export class GoTestCallService {
     const { namingContext, packageName } = context;
     const omissions: IGoTestOmissions = { leftOut: [], blocking: [], unfilledArguments: [] };
     const positionalArguments = this.buildPositionalArguments(method, context, source, omissions);
-    const rawBody = findRawBody(method, namingContext.surface);
+    const rawBody = findRawBody(method);
     const fieldArguments = this.listFields(method, context, source, omissions);
     const servicePath = resource.resourcePath
       .map((name) => this.parts.goNamingService.toExportedName(name, namingContext))

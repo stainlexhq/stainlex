@@ -60,6 +60,33 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Pet'
+  /pets/{pet_id}/image:
+    post:
+      operationId: uploadPetImage
+      parameters:
+        - name: pet_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+        - name: caption
+          in: query
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '200':
+          description: The pet.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pet'
 components:
   schemas:
     Pet:

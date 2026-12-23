@@ -146,6 +146,31 @@ export const toV1UrlQueryMethodLines = (
 ];
 
 /**
+ * A v1 params struct's `MarshalMultipart()` beside a raw body (`IGoV1ParamsStruct.isBesideRawBody`):
+ * CG's, which writes no extra fields, as a v1 struct has none
+ * (CG:zero_trust/dlpdatasetupload.go:311-324@08b721e2; M18 task 1335).
+ *
+ * @param typeName - the struct's type name.
+ * @returns the method's lines.
+ */
+export const toV1MultipartMethodLines = (typeName: string): string[] => [
+  `func (r ${typeName}) MarshalMultipart() (data []byte, contentType string, err error) {`,
+  '	buf := bytes.NewBuffer(nil)',
+  '	writer := multipart.NewWriter(buf)',
+  '	err = apiform.MarshalRoot(r, writer)',
+  '	if err != nil {',
+  '		writer.Close()',
+  '		return nil, "", err',
+  '	}',
+  '	err = writer.Close()',
+  '	if err != nil {',
+  '		return nil, "", err',
+  '	}',
+  '	return buf.Bytes(), writer.FormDataContentType(), nil',
+  '}',
+];
+
+/**
  * The body of a v2 multipart params struct's `MarshalMultipart()`, after its signature line
  * (H:build.go:279-295@8dd4897).
  */
