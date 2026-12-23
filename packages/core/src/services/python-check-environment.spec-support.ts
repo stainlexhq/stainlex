@@ -1,5 +1,5 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import type {
   IChildProcessOutcome,
@@ -56,34 +56,64 @@ export class FakeProcessRunner implements IProcessRunner {
 
   failingUv = false;
 
-  /** What `uv python list` reports: by default only a stable 3.14 uv would download. */
   /** What `uv python list` prints instead of `pythonList`, such as output a changed uv would print. */
   pythonListOutput: string | null = null;
 
+  /** What `uv python list` reports: by default only a stable 3.14 uv would download. */
   pythonList: IUvPythonListEntry[] = [
     { implementation: 'cpython', version: '3.14.3', path: null, variant: 'default' },
   ];
 
-  constructor(private readonly purelib: string) {}
+  /** The base Python's folder every venv the fake creates names as its `home`; a spec removes it to drop it. */
+  readonly pythonHome: string;
+
+  constructor(private readonly purelib: string) {
+    this.pythonHome = join(dirname(purelib), 'base-python');
+  }
 
   run(request: IChildProcessRequest): Promise<IChildProcessOutcome> {
     this.requests.push(request);
-    const { args } = request;
+    return Promise.resolve(this.answer(request.args));
+  }
+
+  /** How one command ends, and what it leaves behind: a venv's `pyvenv.cfg`, or pyright's entry. */
+  private answer(args: readonly string[]): IChildProcessOutcome {
     if (args[0] === 'python' && args[1] === 'list') {
-      return Promise.resolve(
-        toOutcome(0, this.pythonListOutput ?? JSON.stringify(this.pythonList)),
-      );
+      return toOutcome(0, this.pythonListOutput ?? JSON.stringify(this.pythonList));
     }
     if (args.includes('-c')) {
-      return Promise.resolve(toOutcome(0, `${this.purelib}\n`));
+      return toOutcome(0, `${this.purelib}\n`);
     }
     if (args.includes('--prefix')) {
-      const prefix = args[args.indexOf('--prefix') + 1] ?? '';
-      mkdirSync(join(prefix, 'node_modules', 'pyright'), { recursive: true });
-      writeFileSync(join(prefix, pyrightEntryPath), '// pyright\n');
-      return Promise.resolve(toOutcome(0));
+      return this.installPyright(args);
     }
-    return Promise.resolve(toOutcome(this.failingUv ? 2 : 0));
+    return this.runUv(args);
+  }
+
+  /** "Installs" pyright where npm's `--prefix` says. */
+  private installPyright(args: readonly string[]): IChildProcessOutcome {
+    const prefix = args[args.indexOf('--prefix') + 1] ?? '';
+    mkdirSync(join(prefix, 'node_modules', 'pyright'), { recursive: true });
+    writeFileSync(join(prefix, pyrightEntryPath), '// pyright\n');
+    return toOutcome(0);
+  }
+
+  /** Ends a uv command: exit `2` when `failingUv` is set, else `0`, a `uv venv` leaving its `pyvenv.cfg`. */
+  private runUv(args: readonly string[]): IChildProcessOutcome {
+    if (this.failingUv) {
+      return toOutcome(2);
+    }
+    if (args[0] === 'venv') {
+      this.createVenv(args.at(-1) ?? '');
+    }
+    return toOutcome(0);
+  }
+
+  /** Writes the `pyvenv.cfg` `uv venv` would, naming `pythonHome` as the base Python's folder. */
+  private createVenv(venv: string): void {
+    mkdirSync(this.pythonHome, { recursive: true });
+    mkdirSync(venv, { recursive: true });
+    writeFileSync(join(venv, 'pyvenv.cfg'), `home = ${this.pythonHome}\nversion_info = 3.14.3\n`);
   }
 
   /** The first argument of each request, the subcommand of uv and npm's script aside. */

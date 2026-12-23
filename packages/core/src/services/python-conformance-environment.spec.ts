@@ -261,6 +261,22 @@ describe('PythonCheckEnvironmentService.prepareConformance (M18 task 1355)', () 
     expect(runner.listSubcommands()).toEqual(['python']);
   });
 
+  it('rebuilds a cached venv whose base Python is gone, and treats it as cold under --offline', async () => {
+    const service = createService();
+    await service.prepareConformance(toConformanceRequest(false));
+    rmSync(runner.pythonHome, { recursive: true, force: true });
+    runner.requests.length = 0;
+
+    const offline = service.prepareConformance(toConformanceRequest(true));
+
+    await expect(offline).rejects.toMatchObject({ isCacheCold: true });
+    expect(runner.requests).toEqual([]);
+
+    await service.prepareConformance(toConformanceRequest(false));
+
+    expect(runner.listSubcommands()).toEqual(['python', 'venv', 'pip', 'venv', '-I', '-I']);
+  });
+
   it('installs nothing under --offline with a cold cache, and says the cache is cold', async () => {
     const preparing = createService().prepareConformance(toConformanceRequest(true));
 

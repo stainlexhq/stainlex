@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 import { type IChildProcessOutcome, pyrightGoldenToolchainVersion } from '@stainlex/writer-kit';
@@ -26,6 +26,12 @@ const lockPinPattern = /^[a-z0-9][a-z0-9.-]*==/u;
 
 /** A final release's version, such as `3.14.3`; a pre-release (`3.14.0rc1`) does not match. */
 const stableVersionPattern = /^\d+\.\d+\.(\d+)$/u;
+
+/** The file a venv records its base Python in. */
+const venvConfigName = 'pyvenv.cfg';
+
+/** The `home = <folder of the base Python>` line of `pyvenv.cfg`. */
+const venvHomePattern = /^home\s*=(.*)$/mu;
 
 /** The variant of a regular CPython build, as uv lists it; free-threaded and debug builds are never picked. */
 const defaultPythonVariant = 'default';
@@ -79,7 +85,8 @@ export class PythonVenvService {
   }
 
   /**
-   * Installs an environment's venv when its marker is missing, then writes the marker.
+   * Installs an environment's venv when its marker is missing, or its base Python is gone (fix round 2), then
+   * writes the marker.
    *
    * @param directory - the environment's folder, locked.
    * @param isOffline - whether installing is refused.
@@ -92,17 +99,35 @@ export class PythonVenvService {
     install: (venv: string) => Promise<void>,
   ): Promise<void> {
     const markerPath = join(directory, checkEnvironmentMarkerName);
-    if (existsSync(markerPath)) {
+    const venv = join(directory, checkVenvFolder);
+    if (existsSync(markerPath) && (await this.hasBasePython(venv))) {
       return;
     }
+    // A venv whose base Python was removed (uv uninstalled it, a system upgrade) is rebuilt, not reused.
+    await rm(markerPath, { force: true });
     if (isOffline) {
       throw new CheckEnvironmentUnavailableException(
         `its check environment is not in the cache, ${checkEnvironmentOfflineHint}`,
         true,
       );
     }
-    await install(join(directory, checkVenvFolder));
+    await install(venv);
     await writeFile(markerPath, `${pyrightGoldenToolchainVersion}\n`, 'utf8');
+  }
+
+  /**
+   * Whether a venv's base Python still exists: the `home` folder its `pyvenv.cfg` names (fix round 2).
+   *
+   * @param venv - the venv's folder.
+   * @returns `false` when the venv has no `pyvenv.cfg`, it names no `home`, or that folder is gone.
+   */
+  private async hasBasePython(venv: string): Promise<boolean> {
+    const configPath = join(venv, venvConfigName);
+    if (!existsSync(configPath)) {
+      return false;
+    }
+    const home = venvHomePattern.exec(await readFile(configPath, 'utf8'))?.[1]?.trim();
+    return home !== undefined && existsSync(home);
   }
 
   /**
