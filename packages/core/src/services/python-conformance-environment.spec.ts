@@ -204,6 +204,16 @@ describe('PythonCheckEnvironmentService.prepareConformance (M18 task 1355)', () 
     expect(runner.listSubcommands()).toEqual(['python']);
   });
 
+  it('fails the install with the environment failure, creating no venv, when uv prints a list it cannot read', async () => {
+    runner.pythonListOutput = 'warning: something changed';
+
+    const preparing = createService().prepareConformance(toConformanceRequest(false));
+
+    await expect(preparing).rejects.toThrow(CheckEnvironmentUnavailableException);
+    await expect(preparing).rejects.toThrow('uv python list printed no list of interpreters');
+    expect(runner.listSubcommands()).toEqual(['python']);
+  });
+
   it('installs nothing under --offline with a cold cache, and says the cache is cold', async () => {
     const preparing = createService().prepareConformance(toConformanceRequest(true));
 

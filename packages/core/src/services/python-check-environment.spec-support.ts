@@ -57,6 +57,9 @@ export class FakeProcessRunner implements IProcessRunner {
   failingUv = false;
 
   /** What `uv python list` reports: by default only a stable 3.14 uv would download. */
+  /** What `uv python list` prints instead of `pythonList`, such as output a changed uv would print. */
+  pythonListOutput: string | null = null;
+
   pythonList: IUvPythonListEntry[] = [{ implementation: 'cpython', version: '3.14.3', path: null }];
 
   constructor(private readonly purelib: string) {}
@@ -65,7 +68,9 @@ export class FakeProcessRunner implements IProcessRunner {
     this.requests.push(request);
     const { args } = request;
     if (args[0] === 'python' && args[1] === 'list') {
-      return Promise.resolve(toOutcome(0, JSON.stringify(this.pythonList)));
+      return Promise.resolve(
+        toOutcome(0, this.pythonListOutput ?? JSON.stringify(this.pythonList)),
+      );
     }
     if (args.includes('-c')) {
       return Promise.resolve(toOutcome(0, `${this.purelib}\n`));

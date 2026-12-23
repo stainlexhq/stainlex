@@ -18,8 +18,8 @@ import {
 } from '../constants/python-check-environment.constant.js';
 import { CheckEnvironmentUnavailableException } from '../exceptions/check-environment-unavailable.exception.js';
 import type { IPythonCheckEnvironmentParts } from '../interfaces/i-python-check-environment-parts.js';
-import type { IUvPythonListEntry } from '../interfaces/i-uv-python-list-entry.js';
 import { acquireCheckEnvironmentLock } from './check-environment-lock.function.js';
+import { parseUvPythonList } from './uv-python-list.function.js';
 
 /** A `requirements-dev.lock` pin line: a normalised name, then `==`. */
 const lockPinPattern = /^[a-z0-9][a-z0-9.-]*==/u;
@@ -111,7 +111,8 @@ export class PythonVenvService {
    * @param cwd - where uv runs.
    * @returns the installed interpreter's path, the newest installed stable release, or else the version of the
    *   newest stable release uv would download, for `uv venv --python`.
-   * @throws CheckEnvironmentUnavailableException when uv lists no stable release, installed or downloadable.
+   * @throws CheckEnvironmentUnavailableException when uv lists no stable release, installed or downloadable, or
+   *   prints a list stainlex cannot read.
    */
   async selectStablePython(uv: string, minor: string, cwd: string): Promise<string> {
     const outcome = await this.runInstallStep(
@@ -120,7 +121,7 @@ export class PythonVenvService {
       ['python', 'list', minor, '--output-format', 'json'],
       cwd,
     );
-    const stableEntries = (JSON.parse(outcome.stdout) as IUvPythonListEntry[])
+    const stableEntries = parseUvPythonList(outcome.stdout)
       .filter(
         ({ implementation, version }) =>
           implementation === 'cpython' && stableVersionPattern.test(version),
