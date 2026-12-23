@@ -12,6 +12,11 @@ export interface IDeclaredModel {
   name: string;
   /** As `IModelDefinition.nameBeforeClassRename`. */
   nameBeforeClassRename: string | null;
+  /**
+   * As `IModelDefinition.configKeyPath`: its key under `resources.<r>.models`, or `null` for one an
+   * `x-stainless-model` extension or a shared inline schema declares.
+   */
+  configKeyPath: string | null;
   /** The snake_case name it is declared under, for example `account`. */
   configName: string;
   /** As `IModelDefinition.resourcePath`, for example `['accounts']` or `['$shared']`. */

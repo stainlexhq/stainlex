@@ -26,6 +26,13 @@ export interface IBuildRequest {
    */
   isTestStepSkipped: boolean;
   /**
+   * Whether `build --skip-unsupported` (or `preview --skip-unsupported`) is on: each method, model or
+   * pagination scheme a target cannot write yet is left out of that target's SDK with one
+   * `Unsupported/Skipped` Warning, instead of blocking the target (design v1 §4, H-5 (d), H-6 (a);
+   * task 1313). Absent is off, as for `lint` and every other command.
+   */
+  isSkippingUnsupported?: boolean;
+  /**
    * A directory every enabled target is written under, as `<scratchOutputRoot>/<target>`, instead of
    * its workspace output path; absent for a run that writes where the workspace says. Set only by
    * `diff`, whose builds must never touch an output path (F41; stainlex-own, UNCONFIRMED).

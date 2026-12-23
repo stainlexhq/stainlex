@@ -26,6 +26,10 @@ stainlex build [flags]
 
   skip the SDK's tests after generation (the type-check still runs)
 
+- `--skip-unsupported`
+
+  leave out each method or model a target cannot write yet, with an Unsupported/Skipped warning each, instead of not building the target
+
 - `--integrate`
 
   build in a scratch directory and commit onto the 'generated' branch of the clone at each target's output_path (which must be a clone of its production_repo)
@@ -55,6 +59,12 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - `--integrate` needs each `output_path` to be a clone of that target's `production_repo`.
 - `--target` is repeatable. Without it, every enabled target is built. It works with or without `--integrate`.
 - `--skip-tests` skips the SDK's tests. The type-check still runs.
+- `--skip-unsupported` leaves out each method or model a target cannot write yet, as `skip: [<target>]` in the config would, instead of not building that target. It is off by default.
+  - Each member left out raises one `Unsupported/Skipped` warning.
+  - A method that uses a skipped model, and a model that uses one, is left out too.
+  - A pagination scheme the target cannot write is dropped with every method that uses it.
+  - A shape of the client or the package as a whole still blocks the target.
+  - To make a skip permanent, run `stainlex lint --fix`. It adds `skip: [<target>]` to each refused method, and to each refused model the config declares that no other method or model uses. A model in use gets no patch, because skipping it alone would leave its users naming a missing type.
 - `--target` must name a target in the config. Otherwise the command exits 2 and lists the targets it can build.
 
 ## Examples
@@ -72,6 +82,20 @@ note Endpoint/NotConfigured openapi.yml:46:5 /paths/~1internal~1health/get
   get /internal/health is not bound to any method in the config, so no code is generated for it.
 Wrote typescript to out/typescript (68 files); lint and tests passed.
 2 diagnostic(s); the run succeeded.
+```
+
+**Build what each target can write**
+
+```sh
+$ stainlex build --skip-unsupported
+```
+
+```text
+warning Unsupported/Skipped [python] openapi.yml:181:5 /paths/~1pet~1{petId}/get
+  Skipped `pets.retrieve` in the python SDK: non-string positional path parameters are not supported yet. To keep this out of the SDK on purpose, add `skip: [python]` to the method (`stainlex lint --fix` does it).
+Wrote python to out/python (61 files); no lint or test command was run for this target.
+python: written without 1 method (see the Warnings).
+1 diagnostic(s); the run succeeded.
 ```
 
 **Push without integrating**
@@ -98,15 +122,15 @@ error: --config-branch builds locally; it takes neither --push nor --resume.
 
 | Code | Meaning |
 |---|---|
-| 0 | Every target was built and its checks passed. |
-| 1 | A diagnostic at or above `--fail-on`, or a failed build, format, lint or test step. |
+| 0 | Every target was built and its checks passed. Under `--skip-unsupported`, also when members were left out. |
+| 1 | A diagnostic at or above `--fail-on`, or a failed build, format, lint or test step. A target blocked by a shape it cannot write yet. Under `--skip-unsupported --fail-on warning`, any member left out. |
 | 2 | Invalid usage, such as a flag that needs `--integrate`, or an unknown target. |
 | 3 | Internal error. |
 | 130, 143 | Interrupted. The first signal stops the pipeline cleanly. |
 
 ## JSON output
 
-`--format json` prints the same document as [`lint`](lint.md), with `writtenTargets` and `failedTargets` filled in. Print the schema with [`stainlex schema --result`](schema.md).
+`--format json` prints the same document as [`lint`](lint.md), with `writtenTargets` and `failedTargets` filled in, and `skipped` listing each member `--skip-unsupported` left out (`{ "target": "python", "member": "pets.retrieve", "kind": "method" }`). Print the schema with [`stainlex schema --result`](schema.md).
 
 ## See also
 

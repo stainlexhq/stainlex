@@ -50,6 +50,7 @@ const card: IModelDefinition = {
   namingOverrides: [],
   name: 'Card',
   nameBeforeClassRename: null,
+  configKeyPath: null,
   isReachedByMethod: true,
   isReachedByForcedModel: false,
   specPointer: null,

@@ -107,7 +107,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
   return {
     version: stainlexVersion,
     configSchema: stainlessConfigSchema,
-    ...createInitMethod(options, shippedWriters, {
+    ...createInitMethod(options, shippedWriters, modelNamingService, {
       configModule,
       openapiModule,
       diagnosticsModule,

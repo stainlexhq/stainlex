@@ -1,5 +1,6 @@
 import { type Command, Option } from 'commander';
 
+import { createSkipUnsupportedOption } from '../constants/skip-unsupported-option.constant.js';
 import { ExitCode } from '../enums/exit-code.enum.js';
 import type { IBuildCommandOptions } from '../interfaces/i-build-command-options.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
@@ -12,7 +13,7 @@ import type { PipelineRunner } from '../interfaces/pipeline-runner.js';
  */
 export class BuildCommandRegistrationService {
   /**
-   * Adds `build [--target <target>]... [--skip-tests] [--integrate [--push] [--resume]
+   * Adds `build [--target <target>]... [--skip-tests] [--skip-unsupported] [--integrate [--push] [--resume]
    * [--config-branch <name>]]`. `--target` is repeatable, as `--spec` is, and is honoured with or
    * without `--integrate` (D110); none builds every enabled target.
    *
@@ -38,6 +39,7 @@ export class BuildCommandRegistrationService {
         "skip the SDK's tests after generation (the type-check still runs)",
         false,
       )
+      .addOption(createSkipUnsupportedOption())
       .option(
         '--integrate',
         "build in a scratch directory and commit onto the 'generated' branch of the clone at each target's output_path (which must be a clone of its production_repo)",
@@ -64,6 +66,7 @@ export class BuildCommandRegistrationService {
             ...request,
             selectedTargets: options.target.length === 0 ? undefined : options.target,
             isTestStepSkipped: options.skipTests,
+            isSkippingUnsupported: options.skipUnsupported,
             isIntegrating: options.integrate,
             isPushing: options.push,
             isResuming: options.resume,

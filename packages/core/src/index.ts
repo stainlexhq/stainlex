@@ -6,6 +6,7 @@ export { childProcessKillGraceMs } from './constants/child-process-kill-grace.co
 export { stainlexVersion } from './constants/stainlex-version.constant.js';
 export { createStainlexCore } from './core.module.js';
 export { BuildStage } from './enums/build-stage.enum.js';
+export { ShapeMemberKind } from './enums/shape-member-kind.enum.js';
 export { ConformanceDriverMissingException } from './exceptions/conformance-driver-missing.exception.js';
 export { ConformanceFixtureBuildException } from './exceptions/conformance-fixture-build.exception.js';
 export { ConformanceBuildVariantUnknownException } from './exceptions/conformance-build-variant-unknown.exception.js';
@@ -81,6 +82,8 @@ export type { IPreviewOutcome } from './interfaces/i-preview-outcome.js';
 export type { IPreviewRequest } from './interfaces/i-preview-request.js';
 export type { IInitRequest } from './interfaces/i-init-request.js';
 export type { IRelativeWorkspace } from './interfaces/i-relative-workspace.js';
+export type { IShapeMember } from './interfaces/i-shape-member.js';
+export type { ISkippedMember } from './interfaces/i-skipped-member.js';
 export type { ISpecOutcome } from './interfaces/i-spec-outcome.js';
 export type { IStainlexCore } from './interfaces/i-stainlex-core.js';
 export type { ITargetsOutcome } from './interfaces/i-targets-outcome.js';
