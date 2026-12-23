@@ -3,7 +3,8 @@ import { DomainException } from '@stainlex/diagnostics';
 /**
  * Raised when `build --target <t>` names a target the build cannot build: one the config's
  * `targets` does not list, one it lists with `skip: true`, or one stainlex has no writer for, which
- * the build would pass over without writing anything (D110).
+ * the build would pass over without writing anything (D110). `init --target <t>` raises it too, for a
+ * name with no writer (F9, H-23).
  *
  * @remarks
  * Exit `2`, invalid usage: the selection is wrong, not the inputs. It is raised once the config is

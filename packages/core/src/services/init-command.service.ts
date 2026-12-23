@@ -17,15 +17,18 @@ import {
   PipelineStoppedException,
 } from '@stainlex/diagnostics';
 import type { ISpecDocument } from '@stainlex/openapi';
+import type { ITargetWriter } from '@stainlex/writer-kit';
 
 import {
   initAlongsideConfigFileName,
   initConfigFileName,
   initOutputDirectory,
 } from '../constants/init-file-names.constant.js';
+import { initTargets } from '../constants/init-targets.constant.js';
 import { noTargetsOutcome } from '../constants/no-targets-outcome.constant.js';
 import { InitConfigExistsException } from '../exceptions/init-config-exists.exception.js';
 import { InitConfigInvalidException } from '../exceptions/init-config-invalid.exception.js';
+import { TargetSelectionInvalidException } from '../exceptions/target-selection-invalid.exception.js';
 import type { IInitConfigTarget } from '../interfaces/i-init-config-target.js';
 import type { IInitOutcome } from '../interfaces/i-init-outcome.js';
 import type { IInitParts } from '../interfaces/i-init-parts.js';
@@ -74,16 +77,17 @@ export class InitCommandService {
     const directory = resolve(request.startDirectory);
     const specPath = this.resolveSpecPath(directory, request);
     const target = this.resolveConfigTarget(directory);
+    const writers = this.resolveTargetWriters(request);
     const guessCollector = this.parts.diagnosticsModule.createCollector();
     const spec = await this.loadSpec(specPath, request, guessCollector);
     if (spec === null) {
       return this.toUnwrittenOutcome(directory, guessCollector.list());
     }
-    const text = this.guessConfig(spec, request, guessCollector);
+    const text = this.guessConfig(spec, request, writers, guessCollector);
     this.assertConfigLoads(target.path, text);
     this.writeConfig(target.path, text);
     const workspaceFilePath =
-      target.existingPath === null ? this.writeWorkspaceFile(directory, specPath, target) : null;
+      target.existingPath === null ? this.writeWorkspaceFile(directory, specPath, target, writers) : null;
     const lintOutcome = await this.parts.buildService.lint({
       ...request,
       startDirectory: directory,
@@ -109,6 +113,23 @@ export class InitCommandService {
           ? null
           : this.renderDiff(directory, target.existingPath, target.path, text),
     };
+  }
+
+  /**
+   * The writers of the targets the config enables: the ones `--target` named, else `initTargets`.
+   *
+   * @returns the registered writers of those targets, in the registry's order.
+   * @throws TargetSelectionInvalidException when a name has no registered writer.
+   */
+  private resolveTargetWriters(request: IInitRequest): readonly ITargetWriter[] {
+    const named = request.targets ?? [];
+    const selected = named.length === 0 ? initTargets : named;
+    const registered = this.parts.writers.map(({ target }) => target);
+    const unknown = selected.find((target) => !registered.includes(target));
+    if (unknown !== undefined) {
+      throw new TargetSelectionInvalidException(unknown, 'stainlex has no writer', registered);
+    }
+    return this.parts.writers.filter(({ target }) => selected.includes(target));
   }
 
   /**
@@ -203,6 +224,7 @@ export class InitCommandService {
   private guessConfig(
     spec: ISpecDocument,
     request: IInitRequest,
+    writers: readonly ITargetWriter[],
     collector: DiagnosticCollector,
   ): string {
     const { document, positions } = spec;
@@ -217,9 +239,11 @@ export class InitCommandService {
       pagination: bootstrap.paginationGuessService.guessPagination(document, methods),
       auth: bootstrap.authGuessService.guess(document, {
         org: organizationName,
-        targets: this.parts.writers.map(({ target }) => target),
+        collector,
+        positions,
+        targets: writers.map(({ target }) => target),
         isClientOptionNameFree: (optionName, schemeNames) =>
-          this.parts.writers.every(({ languageProfile }) =>
+          writers.every(({ languageProfile }) =>
             languageProfile.isClientOptionNameFree(optionName, schemeNames),
           ),
       }),
@@ -291,13 +315,14 @@ export class InitCommandService {
     directory: string,
     specPath: string,
     target: IInitConfigTarget,
+    writers: readonly ITargetWriter[],
   ): string | null {
     try {
       const workspace = this.parts.configModule.workspaceFileWriterService.write({
         directory,
         specPaths: [specPath],
         configPath: target.path,
-        targetOutputPaths: this.parts.writers.map(({ target }) => ({
+        targetOutputPaths: writers.map(({ target }) => ({
           target,
           outputPath: `${initOutputDirectory}/${target}`,
         })),

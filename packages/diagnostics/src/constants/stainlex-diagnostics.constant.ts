@@ -49,6 +49,7 @@ export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'Config/SchemaViolation', allowedSeverities: [DiagnosticSeverity.error], owner: 'F2' },
   { code: 'Config/DuplicateKey', allowedSeverities: [DiagnosticSeverity.error], owner: 'F2' },
   { code: 'Config/DefaultApplied', allowedSeverities: [DiagnosticSeverity.note], owner: 'F2' },
+  { code: 'Init/RelativeServerUrl', allowedSeverities: [DiagnosticSeverity.note], owner: 'F9' },
   { code: 'Config/IgnoreWithoutReason', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F4' },
   { code: 'Config/UnusedIgnore', allowedSeverities: [DiagnosticSeverity.note], owner: 'F4' },
   { code: 'Config/FatalNotSuppressible', allowedSeverities: [DiagnosticSeverity.error], owner: 'F4' },
