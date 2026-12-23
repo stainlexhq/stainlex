@@ -143,6 +143,52 @@ describe('InitCommandService', () => {
     expect(config).not.toMatch(/^ {2}go:/mu);
   });
 
+  it('writes python and go with their output paths', async () => {
+    const directory = createPetstoreDirectory('petstore-chosen-targets');
+
+    await createCore().init({ ...requestFor(directory), targets: ['python', 'go'] });
+
+    const config = readFileSync(join(directory, 'stainlex.yml'), 'utf8');
+    expect(config).toMatch(/^ {2}python:/mu);
+    expect(config).toMatch(/^ {2}go:/mu);
+    expect(config).not.toMatch(/^ {2}typescript:/mu);
+    const workspace = readFileSync(join(directory, '.stainless/workspace.json'), 'utf8');
+    expect(workspace).toContain('sdks/python');
+    expect(workspace).toContain('sdks/go');
+    expect(workspace).not.toContain('sdks/typescript');
+  });
+
+  it('refuses a target no writer exists for, writing nothing', async () => {
+    const directory = createPetstoreDirectory('petstore-unknown-target');
+
+    await expect(
+      createCore().init({ ...requestFor(directory), targets: ['kotlin'] }),
+    ).rejects.toMatchObject({ code: 'targetSelectionInvalid', exitCode: 2 });
+    expect(existsSync(join(directory, 'stainlex.yml'))).toBe(false);
+  });
+
+  it('keeps a relative server URL as written, comments it and Notes it', async () => {
+    const directory = createPetstoreDirectory('petstore-relative-server');
+    const specPath = join(directory, 'openapi.yml');
+    writeFileSync(
+      specPath,
+      readFileSync(specPath, 'utf8').replace(
+        /servers:\n {2}- url: https:\/\/petstore\.swagger\.io\/v2\n {2}- url: http:\/\/petstore\.swagger\.io\/v2/u,
+        'servers:\n  - url: /api/v3',
+      ),
+    );
+
+    const outcome = await createCore().init(requestFor(directory));
+
+    const config = readFileSync(join(directory, 'stainlex.yml'), 'utf8');
+    expect(config).toMatch(/# init: server-url-relative .*make it absolute.*\n\s+environment_1: \/api\/v3/u);
+    const note = outcome.diagnostics.find(({ code }) => code === 'Init/RelativeServerUrl');
+    expect(note).toMatchObject({ severity: DiagnosticSeverity.note });
+    expect(note?.location.spec).not.toBeNull();
+    const relint = await createCore().lint({ ...requestFor(directory), configOverride: null });
+    expect(relint.diagnostics.map(({ code }) => code)).toContain('Environment/InvalidURL');
+  });
+
   it('gives byte-identical files in two directories', async () => {
     const first = createPetstoreDirectory('identical-1');
     const second = createPetstoreDirectory('identical-2');

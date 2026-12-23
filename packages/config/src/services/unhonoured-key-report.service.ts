@@ -388,7 +388,9 @@ export class UnhonouredKeyReportService {
     subject: string,
     scope: IUnhonouredKeyReportScope,
   ): void {
-    const suggestion = this.keyOwnershipRegistryService.nearestDocumentedKey(keyPath);
+    const suggestion =
+      this.keyOwnershipRegistryService.nearestDocumentedKey(keyPath) ??
+      this.keyOwnershipRegistryService.findDocumentedOptionsPlacement(keyPath);
     scope.collector.add(
       this.buildDiagnostic(scope.document, keyPath, {
         code: 'Config/UndocumentedKey',

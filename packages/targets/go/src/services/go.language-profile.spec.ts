@@ -41,13 +41,14 @@ describe('GoLanguageProfile (M4 task 326)', () => {
     expect(languageProfile.isClientOptionNameFree('api_key', [])).toBe(true);
   });
 
-  it('is given the licence, the README, api.md and .stats.yml, the rest owned by F23 (M5)', () => {
+  it('is given the licence, the README, api.md, .stats.yml and the mock spec, the rest owned by F23 (M5)', () => {
     expect(languageProfile.artefactSupport).toEqual({
       writtenArtefacts: [
         ArtefactKind.license,
         ArtefactKind.readme,
         ArtefactKind.apiMd,
         ArtefactKind.stats,
+        ArtefactKind.mockSpec,
       ],
       owner: 'F23 (M5)',
     });

@@ -9,7 +9,7 @@ import type {
 import { YamlSourceService } from '@stainlex/source-positions';
 import { describe, expect, it } from 'vitest';
 
-import { createTestBootstrapModule } from './bootstrap.spec-support.js';
+import { createTestBootstrapModule, noPositions } from './bootstrap.spec-support.js';
 import type { IAssistProvider } from '../ports/assist-provider.port.js';
 
 const {
@@ -75,6 +75,8 @@ function emitFor(
     pagination: paginationGuessService.guessPagination(document, methods),
     auth: authGuessService.guess(document, {
       org: 'Acme Inc',
+      collector: new DiagnosticCollector(diagnosticCatalogue),
+      positions: noPositions,
       targets: ['typescript'],
       isClientOptionNameFree: () => true,
     }),
@@ -216,6 +218,8 @@ describe('InitYamlEmitterService', () => {
       pagination: paginationGuessService.guessPagination(document, methods),
       auth: authGuessService.guess(document, {
         org: 'Acme',
+        collector: new DiagnosticCollector(diagnosticCatalogue),
+        positions: noPositions,
         targets: [],
         isClientOptionNameFree: () => true,
       }),

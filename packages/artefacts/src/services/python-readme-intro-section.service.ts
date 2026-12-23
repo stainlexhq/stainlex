@@ -21,8 +21,8 @@ const apiMdSentence = 'The full API of this library can be found in [api.md](api
  * is an artefact of its own client name (a blank line inside the description), I's form is used
  * (`I README.md:1-10@12b6674`). Where the SDK has no README example the section has its prose and
  * no call, because inventing a call would mean inventing its arguments. Two things are not O's:
- * the title is `<Client> Python API library`, because `readme_title` is a TypeScript target key,
- * and the placeholder of a required option that is not read from the environment (UNCONFIRMED).
+ * the title is `<Client> Python API library` when `targets.python.readme_title` is unset, and the
+ * placeholder of a required option that is not read from the environment (UNCONFIRMED).
  */
 export class PythonReadmeIntroSectionService implements IReadmeSectionSource {
   /**
@@ -58,16 +58,17 @@ export class PythonReadmeIntroSectionService implements IReadmeSectionSource {
   buildIntroduction(context: IReadmeSectionContext): string {
     const { model } = context;
     const { className } = model.client;
+    const libraryName = model.readme.pythonTitle ?? `${className} Python`;
     const distribution = this.pythonReadmeSnippetService.toDistributionName(context);
     const version = this.pythonReadmeSnippetService.findMinimumPythonVersion(model);
     return [
-      `# ${className} Python API library`,
+      `# ${libraryName} API library`,
       [
         '<!-- prettier-ignore -->',
         `[![PyPI version](https://img.shields.io/pypi/v/${distribution}.svg?label=pypi%20(stable))](https://pypi.org/project/${distribution}/)`,
       ].join('\n'),
       [
-        `The ${className} Python library provides convenient access to the ${className} REST API from any Python ${version}+`,
+        `The ${libraryName} library provides convenient access to the ${className} REST API from any Python ${version}+`,
         'application. The library includes type definitions for all request params and response fields,',
         'and offers both synchronous and asynchronous clients powered by [httpx](https://github.com/encode/httpx).',
       ].join('\n'),

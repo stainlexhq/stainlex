@@ -754,6 +754,14 @@ describe('a diagnostic with a detail (design v1 §5.2, task 1311)', () => {
     );
   });
 
+  it('prints the detail with --debug given before the command', async () => {
+    const { reporter } = await runDetailed(['--debug', 'lint']);
+
+    expect(reporter.stdout).toContain(
+      '  detail: Owner: F22 (M5). Reason: method pets.retrieve: a shape.',
+    );
+  });
+
   it('writes detail in --format json', async () => {
     const validate = new Ajv({ allErrors: true }).compile(cliResultSchema);
     const { reporter } = await runDetailed(['lint', '--format', 'json']);

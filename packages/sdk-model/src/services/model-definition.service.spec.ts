@@ -26,6 +26,7 @@ import { NamingOverrideExtensionService } from './naming-override-extension.serv
 import { NestedTypeNamingService } from './nested-type-naming.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import { SchemaExtensionService } from './schema-extension.service.js';
+import { SharedModelClosureService } from './shared-model-closure.service.js';
 import { TargetAttributeService } from './target-attribute.service.js';
 import { createTypeReferenceService, defaultCasing } from './type-reference.spec-support.js';
 
@@ -79,6 +80,7 @@ const modelDefinitionService = new ModelDefinitionService({
   nestedTypeNamingService: new NestedTypeNamingService(new ModelNamingService()),
   namingOverrideExtensionService,
   modelNamingService,
+  sharedModelClosureService: new SharedModelClosureService(new KeyPathService()),
 });
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-model-definition-'));
 

@@ -7,6 +7,7 @@ import type { DiagnosticCollector } from '@stainlex/diagnostics';
 import { mockServerHost, testBaseUrlVariable } from '@stainlex/sdk-model';
 import { ArtefactKind, TargetCheckStep } from '@stainlex/writer-kit';
 
+import { TargetCheckOutcome } from '../enums/target-check-outcome.enum.js';
 import type { ITargetCheckParts } from '../interfaces/i-target-check-parts.js';
 import type { ITargetCheckRequest } from '../interfaces/i-target-check-request.js';
 
@@ -42,7 +43,9 @@ export class TargetCheckService {
    *   and whether the test step is skipped.
    * @param collector - receives a failed step's diagnostic, and each README block's that does not
    *   type-check.
-   * @returns `true` when every step that ran passed.
+   * @returns `passed` when every step that ran passed, `failed` when one did not, and `notChecked`
+   *   when the target's toolchain is not found: its checks are then not run, one `Toolchain/NotFound` Warning is raised and the SDK is
+   *   written (H-17 (a)).
    * @remarks
    * - The checks run from the config directory, where `tsc -p tsconfig.json` and `jest` find the
    *   check-only configs, which point them back at the SDK. A target with no check-only configs
@@ -52,8 +55,19 @@ export class TargetCheckService {
    * - Deleting it is best effort: a leftover in the operating system's temp directory is clutter,
    *   and must not hide the check's own outcome.
    */
-  async check(request: ITargetCheckRequest, collector: DiagnosticCollector): Promise<boolean> {
+  async check(
+    request: ITargetCheckRequest,
+    collector: DiagnosticCollector,
+  ): Promise<TargetCheckOutcome> {
     const { selectedTarget, model, sdkPath } = request;
+    if (
+      this.parts.checkCommandRunnerService.reportMissingToolchain(
+        selectedTarget.writer.target,
+        collector,
+      )
+    ) {
+      return TargetCheckOutcome.notChecked;
+    }
     const configDirectory = await mkdtemp(join(tmpdir(), checkDirectoryPrefix));
     try {
       const configFiles = selectedTarget.writer.buildCheckConfigFiles(model, {
@@ -68,11 +82,12 @@ export class TargetCheckService {
       for (const file of configFiles) {
         await writeFile(join(configDirectory, file.path), file.content, 'utf8');
       }
-      return await this.runChecks(
+      const isPassed = await this.runChecks(
         request,
         configFiles.length === 0 ? sdkPath : configDirectory,
         collector,
       );
+      return isPassed ? TargetCheckOutcome.passed : TargetCheckOutcome.failed;
     } finally {
       await rm(configDirectory, { recursive: true, force: true }).catch(() => undefined);
     }

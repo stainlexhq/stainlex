@@ -84,8 +84,7 @@ export class GoReadmeService {
   ): string | undefined {
     const { packageName, modulePath, goVersion } = identity;
     const dynamicSections: Readonly<Partial<Record<ReadmeSectionKind, () => string>>> = {
-      [ReadmeSectionKind.introduction]: () =>
-        this.buildIntroduction(model.client.className, model.docsUrl, modulePath),
+      [ReadmeSectionKind.introduction]: () => this.buildIntroduction(model, modulePath),
       [ReadmeSectionKind.installation]: () =>
         [
           '## Installation',
@@ -106,18 +105,22 @@ export class GoReadmeService {
   /**
    * Writes the title, the pkg.go.dev badge and the description (`K README.md:1-6@4b86a0d`).
    *
-   * @param className - the client's name.
-   * @param docsUrl - `organization.docs`, or `null`.
+   * @param model - the SDK model: the client's name, `organization.docs` and `readme_title`.
    * @param modulePath - the module path the badge links to.
-   * @returns the section. The REST API is a link to the docs when the config gives them.
+   * @returns the section. The REST API is a link to the docs when the config gives them. A
+   *   `targets.go.readme_title` replaces `<Client> Go` in the heading and the first sentence, as
+   *   Python's does (UNCONFIRMED for Go, F34).
    */
-  private buildIntroduction(className: string, docsUrl: string | null, modulePath: string): string {
+  private buildIntroduction(model: ISdkModel, modulePath: string): string {
+    const { className } = model.client;
+    const { docsUrl } = model;
     const restApi =
       docsUrl === null ? `${className} REST API` : `[${className} REST API](${docsUrl})`;
+    const libraryName = model.readme.goTitle ?? `${className} Go`;
     return [
-      `# ${className} Go API Library`,
+      `# ${libraryName} API Library`,
       `<a href="${goDocumentationHost}/${modulePath}"><img src="${goDocumentationHost}/badge/${modulePath}.svg" alt="Go Reference"></a>`,
-      `The ${className} Go library provides convenient access to the ${restApi}\nfrom applications written in Go.`,
+      `The ${libraryName} library provides convenient access to the ${restApi}\nfrom applications written in Go.`,
     ].join('\n\n');
   }
 

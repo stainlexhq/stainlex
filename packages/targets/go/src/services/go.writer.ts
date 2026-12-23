@@ -11,6 +11,7 @@ import {
   TargetReleaseState,
 } from '@stainlex/writer-kit';
 
+import { goCheckCommands } from '../constants/go-check-commands.constant.js';
 import {
   streamUnconfiguredEventStream,
   streamUnconfiguredEventStreams,
@@ -47,9 +48,9 @@ import type { IGoWriterParts } from '../interfaces/i-go-writer-parts.js';
  *   (`Unsupported/BehaviourNotWritten`), lists `Go/NameNotAllowed` for an enum value no pin names
  *   and `Config/NotYetHonoured` for an unhonoured spec extension, each beside its refused shape, so
  *   nothing is dropped silently (P1).
- * - It has no check commands yet: a build needs no Go toolchain, so a TypeScript build or
- *   conformance run of a config that also enables `go` never needs Go installed. The gofmt and
- *   compile checks are the specs' and the conformance driver's.
+ * - Its check commands are `go build`, `go vet` and `go test` (task 1351): a build of a config that
+ *   enables `go` runs them when the Go toolchain is found, and otherwise writes the SDK with one
+ *   `Toolchain/NotFound` Warning. A TypeScript-only build never needs Go installed.
  * - It reserves no type names: no observed Go output qualifies a global inside a nested type
  *   (UNCONFIRMED), so it leaves the other targets' nested names unchanged.
  */
@@ -65,7 +66,7 @@ export class GoWriter implements ITargetWriter {
 
   readonly reservedTypeNames: readonly string[] = [];
 
-  readonly checkCommands: readonly ITargetCheckCommand[] = [];
+  readonly checkCommands: readonly ITargetCheckCommand[] = goCheckCommands;
 
   /** The skeleton writes no README, so there are no README code blocks to check. */
   readonly readmeCheckCommand: IToolCommand | null = null;
@@ -218,7 +219,7 @@ export class GoWriter implements ITargetWriter {
    * {@inheritDoc ITargetWriter.buildCheckConfigFiles}
    *
    * @remarks
-   * Go: none, because the skeleton has no check commands.
+   * Go: none, because the check commands run in the SDK itself.
    */
   buildCheckConfigFiles(): readonly IOutputFile[] {
     return [];

@@ -1,0 +1,36 @@
+{
+  "tests": {
+    "repository": "AndooBomber/example-stainless-go",
+    "commit": "24923850d29484edc7cb8d576c5e3d21171921c7",
+    "cacheDirectory": "example-stainless-go-24923850-source",
+    "include": [
+      "^pet/pet[.]go$",
+      "^store/store[.]go$",
+      "^user/user[.]go$",
+      "^go[.]mod$",
+      "^[.]stats[.]yml$"
+    ],
+    "files": [
+      {
+        "path": ".stats.yml",
+        "sha256": "eaf5e73f5c4d2b73f0111fecac263ecea7dad16d54baf8cba6c1b0b108cb9c37"
+      },
+      {
+        "path": "go.mod",
+        "sha256": "28bbd88900eb3fc5799a17180d7eee7434be6a91bf45906e6485462fcc30003c"
+      },
+      {
+        "path": "pet/pet.go",
+        "sha256": "445cf5993d588f6204c7ac473a416c7949a02a61703a1e3ee35f77db49b6ca8e"
+      },
+      {
+        "path": "store/store.go",
+        "sha256": "0ed59e46bc19665af3dfffc6a5bd0660c3caf338a54f2cad74f682f181abc8d5"
+      },
+      {
+        "path": "user/user.go",
+        "sha256": "03640c1501873cfc071ca8225c675108e5723bef122785dce9df746b47314d75"
+      }
+    ]
+  }
+}

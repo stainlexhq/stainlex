@@ -155,7 +155,7 @@ export const goClientRefusalRows = {
   ),
   missingCredentialOption: toGoRefusalRow(
     'operations that require credentials no client option supplies',
-    'some operations need credentials no client option supplies',
+    'some operations need credentials no client option supplies; bind a client option to each scheme named here with client_settings.opts.<name>.auth: { security_scheme: <scheme> }',
     ShapeEvidence.notApplicable,
   ),
   methodNameCollision: toGoRefusalRow(

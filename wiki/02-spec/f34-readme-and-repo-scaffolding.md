@@ -52,7 +52,8 @@ the CI workflows, and `.stats.yml`. Every file is generated deterministically an
     slot inherits `default`). A slot left with no endpoint is `ReadmeExample/EndpointNotConfigured`. The
     settings (`readme_title`, `screencast`, the client variable, attribution, `example_types`) are in
     `ISdkModel.readme`, for the TypeScript target only (`targets.typescript.readme_title` and
-    `screencast`). The example's own `name` holds the slot; there is no separate `slot` field. These keys
+    `screencast`; M18 task 1328 adds `targets.python.readme_title` and `targets.go.readme_title` as `pythonTitle` and
+    `goTitle`, the Python one from H `README.md:1,6@9be4f056`, the Go one UNCONFIRMED). The example's own `name` holds the slot; there is no separate `slot` field. These keys
     are carried, and each is honoured as the README writer renders it: task 132 (2026-11-07) renders `readme_title`,
     `screencast`, the client variable, attribution, and the `default`, `headline`, `errors`, `retries`,
     `timeouts`, `pagination`, `raw_response`, `default_headers`, `nested_params` and `http_agent` slots (a slot's

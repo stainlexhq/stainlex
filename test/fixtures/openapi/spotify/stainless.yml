@@ -1,0 +1,73 @@
+organization:
+  name: spotify
+edition: 2026-05-06
+environments:
+  production: https://api.spotify.com/v1
+client_settings:
+  opts:
+    access_token:
+      type: string
+      nullable: true
+      read_env: SPOTIFY_ACCESS_TOKEN
+      auth:
+        security_scheme: oauth_2_0
+        role: value
+readme: {}
+pagination:
+  - name: offset_page
+    type: offset
+    request:
+      offset: { type: integer, x-stainless-pagination-property: { purpose: offset_count_param } }
+      limit: { type: integer }
+    response:
+      items: { type: array, x-stainless-pagination-property: { purpose: items } }
+      total: { type: integer, x-stainless-pagination-property: { purpose: offset_total_count_field } }
+targets:
+  typescript:
+    package_name: spotify
+    edition: typescript.2025-10-10
+  python:
+    package_name: spotify
+  go:
+    package_name: spotify
+    module_path: example.com/spotify-go
+resources:
+  albums:
+    methods:
+      retrieve: get /albums/{id}
+      list: get /albums
+    subresources:
+      tracks:
+        methods:
+          list:
+            endpoint: get /albums/{id}/tracks
+            paginated: offset_page
+  artists:
+    methods:
+      retrieve: get /artists/{id}
+      list: get /artists
+    subresources:
+      albums:
+        methods:
+          list:
+            endpoint: get /artists/{id}/albums
+            paginated: offset_page
+  tracks:
+    methods:
+      retrieve: get /tracks/{id}
+      list: get /tracks
+  shows:
+    methods:
+      retrieve: get /shows/{id}
+  search:
+    methods:
+      query: get /search
+  me:
+    methods:
+      retrieve: get /me
+    subresources:
+      top_artists:
+        methods:
+          list:
+            endpoint: get /me/top/artists
+            paginated: offset_page

@@ -38,11 +38,13 @@ export class MonitorReporterService {
    *   the paths written, so a refused write lists none.
    * @param format - `--format`: a line per path and per diagnostic under `pretty`, the outcome as one JSON document
    *   with its diagnostics in F4's shape under `json`.
+   * @param isDetailShown - `--debug`: print each diagnostic's `detail` under its message.
    */
   reportWrite(
     outcome: IMonitorWriteOutcome | IRunscopeImportOutcome,
     format: OutputFormat,
     isDryRun: boolean,
+    isDetailShown: boolean,
   ): void {
     if (format === OutputFormat.json) {
       this.writeJson({
@@ -56,7 +58,7 @@ export class MonitorReporterService {
     const lines = [
       ...paths.map((path) => `${verb} ${path}`),
       ...outcome.diagnostics.map((diagnostic) =>
-        this.diagnosticsReporterService.renderDiagnostic(diagnostic),
+        this.diagnosticsReporterService.renderDiagnostic(diagnostic, isDetailShown),
       ),
     ];
     this.writeLines(lines);
@@ -73,9 +75,10 @@ export class MonitorReporterService {
    *
    * @param outcome - the write outcome and the bundle's summary (`null` when refused).
    * @param format - `--format`.
+   * @param isDetailShown - `--debug`: print each diagnostic's `detail` under its message.
    */
-  reportBundle(outcome: IMonitorBundleOutcome, format: OutputFormat): void {
-    this.reportWrite(outcome, format, false);
+  reportBundle(outcome: IMonitorBundleOutcome, format: OutputFormat, isDetailShown: boolean): void {
+    this.reportWrite(outcome, format, false, isDetailShown);
     if (format !== OutputFormat.json && outcome.summary !== null) {
       const scriptNote =
         outcome.summary.scripts > 0
@@ -109,8 +112,9 @@ export class MonitorReporterService {
    * @param outcome - the setup's outcome.
    * @param format - `--format`: lines under `pretty`, the outcome as one JSON document with its diagnostics in F4's
    *   shape under `json`. The JSON's `fetchedUrls` drop each URL's query and fragment, as the announced lines do.
+   * @param isDetailShown - `--debug`: print each diagnostic's `detail` under its message.
    */
-  reportSetup(outcome: IDenoSetupOutcome, format: OutputFormat): void {
+  reportSetup(outcome: IDenoSetupOutcome, format: OutputFormat, isDetailShown: boolean): void {
     if (format === OutputFormat.json) {
       this.writeJson({
         ...outcome,
@@ -120,7 +124,7 @@ export class MonitorReporterService {
       return;
     }
     const diagnosticLines = outcome.diagnostics.map((diagnostic) =>
-      this.diagnosticsReporterService.renderDiagnostic(diagnostic),
+      this.diagnosticsReporterService.renderDiagnostic(diagnostic, isDetailShown),
     );
     if (outcome.diagnostics.length > 0 || outcome.denoPath === null) {
       this.writeLines(diagnosticLines);

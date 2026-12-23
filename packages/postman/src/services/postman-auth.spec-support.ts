@@ -139,6 +139,8 @@ export function buildAuthModel(
     readmeExamples: [],
     readme: {
       title: null,
+      pythonTitle: null,
+      goTitle: null,
       screencastUrl: null,
       clientVariableName: 'client',
       includeAttribution: true,

@@ -93,7 +93,7 @@ const importCascadingToolchains: readonly ToolchainKind[] = [
  * - TypeScript runs its writer's lint step, `tsc --noEmit`, from the writer's check-only configs
  *   built from the run's SDK model, which give it stainlex's installed toolchain and type packages
  *   by absolute path (ruling G42), so it needs no `node_modules` and no network.
- * - A target whose writer declares no lint step runs `integratedTreeCheckCommands`' first command
+ * - A target with `integratedTreeCheckCommands` runs its first command
  *   whose toolchain resolves: pyright, else mypy, for Python; `go vet` for Go.
  * - pyright is given `--pythonpath` with the Python toolchain's interpreter (G2 round 2, as the
  *   parity check does), so it resolves the SDK's dependencies through the declared toolchain
@@ -345,8 +345,8 @@ export class IntegratedTreeCheckService {
   }
 
   /**
-   * Chooses a target's type check: its writer's lint step, else the first of its vetting commands
-   * whose toolchain resolves.
+   * Chooses a target's type check: the first of its vetting commands whose toolchain resolves (pinned,
+   * so a verdict never depends on the machine), else its writer's lint step.
    *
    * @param writer - the target's writer.
    * @returns the command.
@@ -354,11 +354,11 @@ export class IntegratedTreeCheckService {
    * @throws Error, an internal fault, for a target with neither: every shipped target has one.
    */
   private selectCommand(writer: ITargetWriter): IToolCommand {
+    const commands = integratedTreeCheckCommands.get(writer.target) ?? [];
     const lintCommand = writer.checkCommands.find(({ step }) => step === TargetCheckStep.lint);
-    if (lintCommand !== undefined) {
+    if (lintCommand !== undefined && commands.length === 0) {
       return lintCommand;
     }
-    const commands = integratedTreeCheckCommands.get(writer.target) ?? [];
     const [lastCommand] = commands.slice(-1);
     if (lastCommand === undefined) {
       throw new Error(`The ${writer.target} target declares no type check to vet a merge with.`);
