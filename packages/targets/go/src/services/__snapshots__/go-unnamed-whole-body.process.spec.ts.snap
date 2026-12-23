@@ -346,3 +346,108 @@ func (r *PeerRemoveParams) UnmarshalJSON(data []byte) error {
 }
 "
 `;
+
+exports[`a v1 params field that is a map of a declared model (M18 task 1425 review, M4, UNCONFIRMED) > types it map[string]<Model>Param in a param.Field, as snapshotted > peer.go v1, a map field 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package petstore
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"slices"
+
+	"example.invalid/petstore-go/internal/apijson"
+	"example.invalid/petstore-go/internal/param"
+	"example.invalid/petstore-go/internal/requestconfig"
+	"example.invalid/petstore-go/option"
+)
+
+// PeerService contains methods and other services that help with interacting with
+// the petstore API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewPeerService] method instead.
+type PeerService struct {
+	Options []option.RequestOption
+}
+
+// NewPeerService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewPeerService(opts ...option.RequestOption) (r *PeerService) {
+	r = &PeerService{}
+	r.Options = opts
+	return
+}
+
+func (r *PeerService) Add(ctx context.Context, sessionID string, body PeerAddParams, opts ...option.RequestOption) (res *Session, err error) {
+	opts = slices.Concat(r.Options, opts)
+	if sessionID == "" {
+		err = errors.New("missing required session_id parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("sessions/%s/peers", sessionID)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, &res, opts...)
+	return res, err
+}
+
+func (r *PeerService) Remove(ctx context.Context, sessionID string, body PeerRemoveParams, opts ...option.RequestOption) (res *Session, err error) {
+	opts = slices.Concat(r.Options, opts)
+	if sessionID == "" {
+		err = errors.New("missing required session_id parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("sessions/%s/peers", sessionID)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodDelete, path, body, &res, opts...)
+	return res, err
+}
+
+type PeerConfigParam struct {
+	ObserveMe param.Field[bool] \`json:"observe_me"\`
+}
+
+func (r PeerConfigParam) MarshalJSON() (data []byte, err error) {
+	return apijson.MarshalRoot(r)
+}
+
+type Session struct {
+	ID   string      \`json:"id"\`
+	JSON sessionJSON \`json:"-"\`
+}
+
+// sessionJSON contains the JSON metadata for the struct [Session]
+type sessionJSON struct {
+	ID          apijson.Field
+	raw         string
+	ExtraFields map[string]apijson.Field
+}
+
+func (r *Session) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r sessionJSON) RawJSON() string {
+	return r.raw
+}
+
+type PeerAddParams struct {
+	Peers param.Field[map[string]PeerConfigParam] \`json:"peers"\`
+}
+
+func (r PeerAddParams) MarshalJSON() (data []byte, err error) {
+	return apijson.MarshalRoot(r)
+}
+
+type PeerRemoveParams struct {
+	Body []string \`json:"body,required"\`
+}
+
+func (r PeerRemoveParams) MarshalJSON() (data []byte, err error) {
+	return apijson.MarshalRoot(r.Body)
+}
+"
+`;

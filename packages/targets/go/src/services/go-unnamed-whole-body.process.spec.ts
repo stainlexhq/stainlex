@@ -223,3 +223,71 @@ describe("Honcho's form on v2: the body beside a path field (M18 task 1425, UNCO
     },
   );
 });
+
+/** A JSON body whose `peers` field is a map of a declared model, not the whole body. */
+const peerFieldSpec = toPeersSpec('', '').replace(
+  '            schema:\n              type: object\n              additionalProperties:',
+  '            schema:\n              type: object\n              properties:\n                peers:\n                  additionalProperties:',
+);
+
+/** The SDK's own test: the map field is sent as a JSON object under its own key. */
+const peerFieldTest = `package petstore_test
+
+import (
+	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"example.invalid/petstore-go"
+	"example.invalid/petstore-go/option"
+)
+
+func TestModelMapField(t *testing.T) {
+	seen := []string{}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		seen = append(seen, r.Method+" "+r.URL.RequestURI()+" "+string(body))
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(\`{"id":"s1"}\`))
+	}))
+	defer server.Close()
+	client := petstore.NewClient(option.WithBaseURL(server.URL+"/"), option.WithMaxRetries(0))
+	peers := petstore.F(${peerMap[GoSurface.v1]})
+	if _, err := client.Peers.Add(context.Background(), "s1", petstore.PeerAddParams{Peers: peers}); err != nil {
+		t.Fatalf("add %v", err)
+	}
+	want := "POST /sessions/s1/peers {\\"peers\\":{\\"p1\\":{\\"observe_me\\":true}}}"
+	if len(seen) != 1 || seen[0] != want {
+		t.Fatalf("requests %q", seen)
+	}
+}
+`;
+
+describe('a v1 params field that is a map of a declared model (M18 task 1425 review, M4, UNCONFIRMED)', () => {
+  const goWriter = createShapeWriter();
+  let model: ISdkModel;
+  let files: readonly IOutputFile[];
+
+  beforeAll(async () => {
+    model = await buildShapeModel(peerFieldSpec, toPeersConfig(GoSurface.v1, ''));
+    files = await writeShapeSdk(goWriter, model);
+  });
+
+  it('types it map[string]<Model>Param in a param.Field, as snapshotted', () => {
+    const source = files.find(({ path }) => path === 'peer.go')?.content ?? '';
+
+    expect(goWriter.inspect(model).shapes).toEqual([]);
+    expect(source).toMatch(/\tPeers +param\.Field\[map\[string\]PeerConfigParam\]/);
+    expect(source).toMatchSnapshot('peer.go v1, a map field');
+  });
+
+  it(
+    'the SDK is gofmt-clean, vets, and sends the map under its key',
+    { timeout: goColdBuildTimeoutMs },
+    async () => {
+      await expect(checkShapeSdk(files, 'map_field_test.go', peerFieldTest)).resolves.toEqual([]);
+    },
+  );
+});

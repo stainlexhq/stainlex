@@ -13,6 +13,8 @@ import {
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import type { IGoParamsScope } from '../interfaces/i-go-params-scope.js';
 import type { IGoParamsStruct } from '../interfaces/i-go-params-struct.js';
+import type { IGoV1ParamsStruct } from '../interfaces/i-go-v1-params-struct.js';
+import { isQueryField } from './go-field-order.constant.js';
 import {
   isBodyFieldParameter,
   listEncodedFields,
@@ -103,13 +105,20 @@ export function isBarePrimitive(goType: string): boolean {
  * - alone on a GET: H's DELETE rule, `nil` sent in the struct's place, with the argument named
  *   `query` as a GET's header fields alone are (A:betafile.go:90@80df704) (dated 2026-12-24, M18
  *   task 1424).
- * No pin contradicts any.
+ * No pin contradicts any. Beside query fields and a raw body (a positional body, the whole body as
+ * one argument, `findRawBody`) no pin shows a path field, so it is refused (dated 2026-12-24, M18
+ * task 1424 review, I2).
  *
  * @param method - a written method.
  * @param scope - its params struct's scope.
  * @returns whether its path fields are written.
  */
 export function isWrittenPathFieldScope(method: IMethodModel, scope: IGoParamsScope): boolean {
+  if (scope.encoding === GoParamsEncoding.query) {
+    return !method.parameters.some(
+      ({ location, isPositional }) => location === ParameterLocation.body && isPositional,
+    );
+  }
   if (scope.encoding !== GoParamsEncoding.headers) {
     return true;
   }
@@ -164,22 +173,24 @@ export const isWrittenListEncoding = (items: TypeReference, encoding: GoParamsEn
   (encoding === GoParamsEncoding.query && items.kind !== TypeReferenceKind.model);
 
 /**
- * Whether a v2 params struct holds query fields beside its JSON body (M18 task 1420): its fields
- * keep their query tags, and it declares `URLQuery` after its JSON methods, as openai-go's
- * `ItemNewParams` (openai-go:conversations/item.go:1149-1173@e75e3aaf, sent by POST at :54; a
- * Castiron build, D103, taken as the pin by the controller's ruling R37). The field order is the
- * struct's own rule (`orderParamsFields`); the pin's one required body field before its optional
- * query field agrees with it.
+ * Whether a params struct, on either surface, holds query fields beside its JSON body (M18 task
+ * 1420): its fields keep their query tags, and it declares `URLQuery` after its JSON methods, as
+ * openai-go's `ItemNewParams` (OG:conversations/item.go:828-852@a157b3db, sent by POST at :52);
+ * on v1 that is v2's form in v1's types, UNCONFIRMED. The field order is the struct's own rule
+ * (`orderParamsFields`); the pin's one required body field before its optional query field agrees
+ * with it. A multipart body never holds query fields: they are refused beside it
+ * (`queryBesideBody`).
  *
  * @param struct - the struct's encoding and fields.
- * @returns whether it holds query fields beside a body.
+ * @returns whether it holds query fields beside a JSON body.
  */
 export const hasQueryBesideBody = ({
   encoding,
   fields,
-}: Pick<IGoParamsStruct, 'encoding' | 'fields'>): boolean =>
-  encoding !== GoParamsEncoding.query &&
-  fields.some(({ location }) => location === ParameterLocation.query);
+}:
+  | Pick<IGoParamsStruct, 'encoding' | 'fields'>
+  | Pick<IGoV1ParamsStruct, 'encoding' | 'fields'>): boolean =>
+  encoding === GoParamsEncoding.json && fields.some(isQueryField);
 
 /**
  * The encoding a v2 params field is typed and tagged in: a query field's is the query string's,
@@ -193,24 +204,3 @@ export const toFieldEncoding = (
   location: ParameterLocation,
   encoding: GoParamsEncoding,
 ): GoParamsEncoding => (location === ParameterLocation.query ? GoParamsEncoding.query : encoding);
-
-/**
- * A params map of a declared model, `map[string]<Model>Param`, on either surface (M18 task 1425):
- * pinned on v2 as a params field (`Configs map[string]BetaMCPToolConfigParam`,
- * A:betamessage.go:4164@80df704), and on v1 by the analogy of K's named map of params forms
- * (`InlinePreferenceSetRequestParam map[string]PreferenceSetRequestParam`,
- * K:recipientpreference.go:34@4b86a0d), UNCONFIRMED. Nullable values are refused.
- *
- * @param values - the map's value type (`GoTypeService.findMapValues`), or `null` for no map.
- * @param toFormName - the surface's Go name of a model's params form, or `null` when it is not
- *   written.
- * @returns the map's Go type, or `null` when the values are no written params form.
- */
-export const toFormMapType = (
-  values: TypeReference | null,
-  toFormName: (modelName: string) => string | null,
-): string | null => {
-  const isModelMap = values?.kind === TypeReferenceKind.model && !values.isNullable;
-  const formName = isModelMap ? toFormName(values.name) : null;
-  return formName === null ? null : `map[string]${formName}`;
-};

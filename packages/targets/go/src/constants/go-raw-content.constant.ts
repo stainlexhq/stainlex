@@ -129,7 +129,7 @@ export const findRawBody = (method: IMethodModel): IParameterModel | null => {
 /**
  * What a method's content asks for that its surface does not write, for the shape finder: a
  * response that is neither typed nor raw, a named whole body that is neither a written raw body
- * nor a list sent whole (`findWholeBody`; NDJSON bodies among them, design §5), and JSON-encoded
+ * nor a list or map sent whole (`findWholeBody`; NDJSON bodies among them, design §5), and JSON-encoded
  * multipart parts, which no pin's params struct declares (v2 multipart fields are primitives and
  * files, `ParamTypeService`).
  *

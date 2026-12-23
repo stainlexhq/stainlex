@@ -25,8 +25,8 @@ export const constantPrefix = 'constant.';
 /**
  * The packages a v1 file's params structs use beyond `apijson` (moved out of
  * `V1ResourceFileService` in M18 task 1335): `param` for a params form or any params field, a
- * header one included (M18 task 1331), but not for a list sent whole, a bare list (`findWholeBody`,
- * M18 task 1334); `bytes`, `mime/multipart` and `apiform` for a params struct beside a raw body,
+ * header one included (M18 task 1331), but not for a list or map sent whole, a bare list or map
+ * (`findWholeBody`, M18 tasks 1334 and 1425); `bytes`, `mime/multipart` and `apiform` for a params struct beside a raw body,
  * whose `MarshalMultipart` uses them (M18 task 1335).
  *
  * @param paramsMethods - the file's methods with a params struct.
@@ -247,6 +247,27 @@ export function toDocumentedEnumType(type: TypeReference): TypeReference {
     ? type.items
     : type;
 }
+
+/**
+ * A params map of a declared model, `map[string]<Model>Param`, on either surface (M18 task 1425):
+ * pinned on v2 as a params field (`Configs map[string]BetaMCPToolConfigParam`,
+ * A:betamessage.go:4164@80df704), and on v1 by the analogy of K's named map of params forms
+ * (`InlinePreferenceSetRequestParam map[string]PreferenceSetRequestParam`,
+ * K:recipientpreference.go:34@4b86a0d), UNCONFIRMED. Nullable values are refused.
+ *
+ * @param values - the map's value type (`GoTypeService.findMapValues`), or `null` for no map.
+ * @param toFormName - the surface's Go name of a model's params form, or `null` when it is not
+ *   written.
+ * @returns the map's Go type, or `null` when the values are no written params form.
+ */
+export const toFormMapType = (
+  values: TypeReference | null,
+  toFormName: (modelName: string) => string | null,
+): string | null => {
+  const isModelMap = values?.kind === TypeReferenceKind.model && !values.isNullable;
+  const formName = isModelMap ? toFormName(values.name) : null;
+  return formName === null ? null : `map[string]${formName}`;
+};
 
 /**
  * A params field's tags, by its location, encoding and Go type (`ParamStructService`'s tag rule;

@@ -1,6 +1,6 @@
 import { PrimitiveKind, type TypeReference, TypeReferenceKind } from '@stainlex/sdk-model';
 
-import { toFormMapType } from '../constants/go-params-scope.constant.js';
+import { toFormMapType } from '../constants/go-params-struct.constant.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import type { GoTypeService } from './go-type.service.js';
 import type { ParamTypeService } from './param-type.service.js';
@@ -77,10 +77,15 @@ export class ParamCollectionTypeService {
   }
 
   /** A declared object model's written params form, qualified; `null` for a declared enum or an unwritten form. */
-  private toFormName(name: string, context: IGoTypeContext, seen: readonly string[]): string | null {
+  private toFormName(
+    name: string,
+    context: IGoTypeContext,
+    seen: readonly string[],
+  ): string | null {
     const definition = this.responseTypeService.findModel(name, context);
     const isWrittenForm =
-      definition !== undefined && this.paramTypeService.isWrittenParamForm(definition, context, seen);
+      definition !== undefined &&
+      this.paramTypeService.isWrittenParamForm(definition, context, seen);
     return isWrittenForm
       ? this.goTypeService.qualifyModelName(this.goTypeService.toParamFormName(name), name, context)
       : null;

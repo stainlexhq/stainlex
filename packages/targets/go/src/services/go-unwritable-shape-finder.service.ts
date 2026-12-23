@@ -343,7 +343,7 @@ export class GoUnwritableShapeFinder {
 
   /**
    * Whether v1 writes a parameter: a positional path argument, a query, header or JSON body field,
-   * the list a body sends whole among them (`findWholeBody`, M18 task 1334).
+   * the list or map a body sends whole among them (`findWholeBody`, M18 tasks 1334 and 1425).
    */
   private isWrittenV1Parameter(
     method: IMethodModel,

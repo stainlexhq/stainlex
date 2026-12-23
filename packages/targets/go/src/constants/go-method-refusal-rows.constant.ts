@@ -16,9 +16,9 @@ import { goPhase3Owner } from './go-written-scope.constant.js';
  * `v1PaginationScheme` on v1. The integer path parameter (U-2) is written since task 1330; a
  * positional path parameter of any other type is refused by its own row, `pathParameter`. Since
  * M18 task 1420, `queryBesideBody` covers a query parameter beside a multipart body only: beside a
- * JSON body it is written (openai-go:conversations/item.go:1149-1173@e75e3aaf, ruling R37). Since
- * M18 task 1424, `pathField` covers a v2 path field alone on a PUT or a PATCH only
- * (`isWrittenPathFieldScope`).
+ * JSON body it is written (OG:conversations/item.go:828-852@a157b3db). Since
+ * M18 task 1424, `pathField` covers a v2 path field alone on a PUT or a PATCH, or beside a raw body
+ * and query fields, only (`isWrittenPathFieldScope`).
  */
 export const goMethodRefusalRows = {
   httpVerb: toGoRefusalRow(
@@ -84,8 +84,8 @@ export const goMethodRefusalRows = {
     ShapeEvidence.unseen,
   ),
   pathField: toGoRefusalRow(
-    'a path parameter that is not positional, alone on a PUT or a PATCH, which no pin shows',
-    'a non-positional path parameter alone on this HTTP method is not supported',
+    'a path parameter that is not positional, alone on a PUT or a PATCH or beside a raw body and query parameters, which no pin shows',
+    'a non-positional path parameter in this position is not supported',
     ShapeEvidence.unseen,
   ),
   queryBesideBody: toGoRefusalRow(

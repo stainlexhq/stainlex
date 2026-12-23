@@ -366,7 +366,7 @@ export const listWholeBodyModelNames = (
  * The fields of a v1 method's params struct: its JSON body fields, then its query fields
  * (O:arrivalanddeparture.go:756-789@f279718), then its header fields (`listHeaderFields`), last as
  * L's `IdempotencyKey` (L:card.go:1324@008aeaf; M18 task 1331). Body and query fields together are
- * one JSON struct with `URLQuery` too, v2's form (openai-go:conversations/item.go:1149-1173@e75e3aaf)
+ * one JSON struct with `URLQuery` too, v2's form (OG:conversations/item.go:828-852@a157b3db)
  * in v1's, UNCONFIRMED: no v1 pin has both (M18 task 1420).
  *
  * @param method - a written method.
@@ -382,8 +382,8 @@ export const listV1ParamsFields = (method: IMethodModel): IParameterModel[] => [
  * A v2 method's JSON or multipart body fields, the constants the SDK fills in among them: v2 writes
  * such a constant as an elidable `constant.<Name>` field that marshals its value when left zero
  * (A:message.go:6613-6614@80df704), so it is a field, never dropped. A positional body, the whole
- * body as one argument (`findRawBody`), is not a field; a list sent whole (`findWholeBody`) is
- * (`isBodyFieldParameter`, M18 task 1334).
+ * body as one argument (`findRawBody`), is not a field; a list or map sent whole (`findWholeBody`)
+ * is (`isBodyFieldParameter`, M18 tasks 1334 and 1425).
  *
  * @param method - a written method.
  * @returns the parameters, in the SDK model's order.
@@ -436,7 +436,7 @@ export const toV1ParamsEncoding = (method: IMethodModel): GoParamsEncoding => {
 
 /**
  * The fields of a v2 method's body or query string: its body fields, then its query fields, in the
- * pin's order (`Items` before `Include`, openai-go:conversations/item.go:1149-1157@e75e3aaf; M18 task
+ * pin's order (`Items` before `Include`, OG:conversations/item.go:828-836@a157b3db; M18 task
  * 1420). Query fields beside a JSON body are written (`hasQueryBesideBody`); beside a multipart body
  * they are refused (`ParamTypeService.listUnwrittenMethodParams`), as no pin shows one.
  *
@@ -468,7 +468,7 @@ export const listParamsFields = (method: IMethodModel): IParameterModel[] => [
  *
  * @remarks
  * - With no header field: `query` when it sends only query fields, `params` for body and query
- *   fields together (openai-go:conversations/item.go:46@e75e3aaf; M18 task 1420), else `body`, as in
+ *   fields together (OG:conversations/item.go:45@a157b3db; M18 task 1420), else `body`, as in
  *   all 26 H methods with a params argument and no path field in it (H:volume.go:46, 54@8dd4897).
  * - With a header field beside body or query fields: `params` (A:betamessage.go:54,
  *   betafile.go:48, 122@80df704). A's query beside a header is only on paginated `List` methods, which take `params` too
@@ -505,7 +505,7 @@ export const toParamsArgumentName = (method: IMethodModel): string => {
 /**
  * The params argument's name for body or query fields with no header or path field: `params`
  * beside a raw body (a positional body, `findRawBody`) or for body and query fields together
- * (`New(ctx, conversationID, params ItemNewParams, …)`, openai-go:conversations/item.go:46@e75e3aaf;
+ * (`New(ctx, conversationID, params ItemNewParams, …)`, OG:conversations/item.go:45@a157b3db;
  * M18 task 1420), else `body` or `query`.
  *
  * @param method - a written method with body or query fields.

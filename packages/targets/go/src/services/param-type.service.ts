@@ -245,7 +245,11 @@ export class ParamTypeService {
       !isPositional &&
       !isWrittenPathFieldScope(method, scope)
     ) {
-      const reason = `path parameter ${wireName}, not positional, alone on the ${method.httpMethod} verb (no pin shows one)`;
+      const position =
+        scope.encoding === GoParamsEncoding.headers
+          ? `alone on the ${method.httpMethod} verb`
+          : 'beside a raw body and query parameters';
+      const reason = `path parameter ${wireName}, not positional, ${position} (no pin shows one)`;
       return { row: goMethodRefusalRows.pathField, reason, userDetail };
     }
     return location === ParameterLocation.query && scope.encoding === GoParamsEncoding.multipart
@@ -330,11 +334,14 @@ export class ParamTypeService {
   ): string | null {
     if (type.kind === TypeReferenceKind.object) {
       const isMapEncoding = [GoParamsEncoding.json, GoParamsEncoding.query].includes(encoding);
-      const formMapType =
-        encoding === GoParamsEncoding.json
-          ? this.paramCollectionTypeService.toModelMapType(type, context, seen)
-          : null;
-      return isMapEncoding ? (this.goTypeService.toMapType(type, GoSurface.v2) ?? formMapType) : null;
+      if (!isMapEncoding) {
+        return null;
+      }
+      const mapType = this.goTypeService.toMapType(type, GoSurface.v2);
+      if (mapType !== null || encoding !== GoParamsEncoding.json) {
+        return mapType;
+      }
+      return this.paramCollectionTypeService.toModelMapType(type, context, seen);
     }
     return type.kind === TypeReferenceKind.array && isWrittenListEncoding(type.items, encoding)
       ? this.paramCollectionTypeService.toListType(type.items, context, seen)

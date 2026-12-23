@@ -12,8 +12,8 @@ import { goTarget } from '../constants/go-target.constant.js';
 import { listResponseProperties } from '../constants/go-written-scope.constant.js';
 import { joinGoDoc } from '../constants/go-deprecation.constant.js';
 import { orderGoFields, orderV1ParamsFields } from '../constants/go-field-order.constant.js';
+import { hasQueryBesideBody } from '../constants/go-params-scope.constant.js';
 import {
-  hasV1QueryBesideBody,
   toV1MarshalJsonMethod,
   toV1MultipartMethodLines,
   toV1ParamsFieldParts,
@@ -134,7 +134,7 @@ export class V1StructService {
 
   /**
    * Writes a params struct, its `MarshalJSON` or `URLQuery`, both for query fields beside a JSON
-   * body (M18 task 1420, UNCONFIRMED: v2's order, openai-go:conversations/item.go:1160-1173@e75e3aaf),
+   * body (M18 task 1420, UNCONFIRMED: v2's order, OG:conversations/item.go:838-852@a157b3db),
    * then its inline enums when it declares them, a list's items' too (`V1InlineEnumService.listInlineEnums`, 457-E). A struct of header
    * fields alone declares neither, as v2's declare none (A:betafile.go:229-233@80df704), since the
    * method sends `nil` in its place (M18 task 1331; UNCONFIRMED on v1, no pin has one).
@@ -169,7 +169,7 @@ export class V1StructService {
       }),
       ...(struct.isBesideRawBody ? [toV1MultipartMethodLines(typeName).join('\n')] : []),
       ...(encoding === GoParamsEncoding.headers ? [] : [encoder]),
-      ...(hasV1QueryBesideBody(struct) ? [this.renderUrlQuery(typeName, context)] : []),
+      ...(hasQueryBesideBody(struct) ? [this.renderUrlQuery(typeName, context)] : []),
       ...inlineEnums,
     ].join('\n\n');
   }

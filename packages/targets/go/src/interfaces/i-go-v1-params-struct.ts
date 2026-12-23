@@ -26,8 +26,9 @@ export interface IGoV1ParamsStruct {
    */
   encoding: GoParamsEncoding;
   /**
-   * The list its method sends whole (`findWholeBody`), its one body field, typed as the bare list and
-   * marshalled as the body (WG:user.go:177-183@21c4647e; M18 task 1334); `null` for any other struct.
+   * The list or map its method sends whole (`findWholeBody`), its one body field, typed as the bare
+   * list or map and marshalled as the body (WG:user.go:177-183@21c4647e; M18 tasks 1334 and 1425);
+   * `null` for any other struct.
    */
   wholeBody: IParameterModel | null;
   /**

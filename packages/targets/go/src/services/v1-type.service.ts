@@ -15,7 +15,7 @@ import {
   listRequestProperties,
   listResponseProperties,
 } from '../constants/go-written-scope.constant.js';
-import { toFormMapType } from '../constants/go-params-scope.constant.js';
+import { toFormMapType } from '../constants/go-params-struct.constant.js';
 import { goV1SharedUnionTypes } from '../constants/go-v1-shared-union-types.constant.js';
 import {
   hasDistinctVariants,

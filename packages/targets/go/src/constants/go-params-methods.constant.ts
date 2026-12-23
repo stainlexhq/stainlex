@@ -64,8 +64,8 @@ export const toWholeBodyMarshalMethodLines = (typeName: string, fieldName: strin
 
 /**
  * A v1 JSON params struct's `MarshalJSON`: the struct itself through `apijson.MarshalRoot`
- * (L:card.go@008aeaf), or the one field that holds a list sent whole (`findWholeBody`), marshalled
- * as the body (WG:user.go:181-183@21c4647e; M18 task 1334).
+ * (L:card.go@008aeaf), or the one field that holds a list or map sent whole (`findWholeBody`),
+ * marshalled as the body (WG:user.go:181-183@21c4647e; M18 tasks 1334 and 1425).
  *
  * @param typeName - the struct's type name.
  * @param wholeBodyFieldName - the Go name of the field that holds the body whole, or `null`.
@@ -89,7 +89,7 @@ const v1ParamsFieldPattern = /^param\.Field\[(.+)\]$/;
  *   a query field beside a JSON body too (M18 task 1420, UNCONFIRMED: L's query tag composed with
  *   L's JSON struct; no v1 pin has both), then
  *   `api:"required"` when required, then its `format` tag.
- * - The field that holds a list sent whole (`IGoV1ParamsStruct.wholeBody`) is the bare list, not a
+ * - The field that holds a list or map sent whole (`IGoV1ParamsStruct.wholeBody`) is bare, not a
  *   `param.Field`, tagged `json:"<name>,required"` whether the body is required or not
  *   (`Items []UserParam \`json:"items,required"\``, WG:user.go:177-178@21c4647e).
  *
@@ -246,7 +246,7 @@ export const toParamsMethodLines = (
  * `URLQuery`, after `MarshalMultipart` when the method also takes a raw body
  * (H:volume.go:197-222@8dd4897); else its encoding's methods (`toParamsMethodLines`). Query fields
  * beside a body add `URLQuery` after the body's methods (`hasQueryBesideBody`,
- * openai-go:conversations/item.go:1160-1173@e75e3aaf).
+ * OG:conversations/item.go:838-852@a157b3db).
  *
  * @param struct - the struct.
  * @param querySettings - the SDK's `query_settings`.
@@ -271,14 +271,3 @@ export const toStructMethodLines = (
   }
   return [...toParamsMethodLines(typeName, encoding, querySettings), ...queryLines];
 };
-
-/**
- * Whether a v1 params struct holds query fields beside its JSON body, so it declares `URLQuery`
- * after its `MarshalJSON` (M18 task 1420, UNCONFIRMED: v2's form in v1's,
- * openai-go:conversations/item.go:1160-1173@e75e3aaf).
- *
- * @param struct - the struct.
- * @returns whether it does.
- */
-export const hasV1QueryBesideBody = ({ encoding, fields }: IGoV1ParamsStruct): boolean =>
-  encoding === GoParamsEncoding.json && fields.some(isQueryField);

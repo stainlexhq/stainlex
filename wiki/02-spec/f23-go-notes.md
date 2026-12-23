@@ -189,9 +189,10 @@ the form (`go-nullable-body.process.spec.ts`, gofmt-, vet- and test-clean on v1 
 
 - **v2** writes a method's query parameters beside its JSON body in one params struct: the body fields `json:"x"`,
   the query fields `query:"x,omitzero" json:"-"`, the shadow `MarshalJSON` and `UnmarshalJSON`, then `URLQuery`, as
-  openai-go's `ItemNewParams` (`conversations/item.go:1149-1173@e75e3aaf`, sent by POST at `:54`; a Castiron build,
-  D103, taken as the pin by the controller's ruling R37). The argument is `params` (`:46`). The field order is the
-  struct's own run order, which agrees with the pin's one required body field before its optional query field.
+  openai-go's `ItemNewParams` (OG `conversations/item.go:828-852@a157b3db`, tag v2.7.1, sent by POST at `:52`). The
+  argument is `params` (`:45`). The field order is the struct's own run order, which agrees with the pin's one
+  required body field before its optional query field. (Re-cited 2026-12-24 by ruling R46: the first cite,
+  openai-go@e75e3aaf, is Castiron output, which D103 item 2 does not admit.)
 - **v1** writes the same struct in v1's form, `param.Field[T]` tagged `json:` or `query:`, `MarshalJSON` through
   `apijson.MarshalRoot`, then `URLQuery`. **UNCONFIRMED**: no v1 pin has both on one struct; it is L's two forms
   composed.
