@@ -78,6 +78,17 @@ describe('resolveRepositorySlug', () => {
     expect(resolveRepositorySlug(null)).toBeNull();
   });
 
+  it("accepts only GitHub's owner/name characters, with one / between them (R45)", () => {
+    for (const named of ['acme/acme-go', 'acme/acme.py_v2', 'acme/acme-go#next']) {
+      expect(resolveProductionRepo(named, undefined)).toBe(named);
+    }
+    for (const refused of ['a\b/c', 'c:/x', '../x', 'acme/..', 'acme/.', 'acme/a b', 'acme/b/c']) {
+      expect(resolveRepositorySlug(refused)).toBeNull();
+      expect(resolveProductionRepo(refused, 'acme')).toBeUndefined();
+    }
+    expect(resolveProductionRepo('..', 'acme')).toBeUndefined();
+  });
+
   it('is the one rule Go and the clone check read: org/repo with an optional #branch', () => {
     expect(productionRepoPattern.test('acme/sdk#release')).toBe(true);
     expect(productionRepoPattern.test('sdk')).toBe(false);

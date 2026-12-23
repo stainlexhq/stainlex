@@ -2,11 +2,14 @@ import type { ISkippableTargetConfig } from '../interfaces/i-skippable-target-co
 import type { ITargetsConfig } from '../interfaces/i-targets-config.js';
 
 /**
- * The forms `targets.<target>.production_repo` names a repository in: `org/repo`, with an optional
- * `#branch` (F37). The one rule every reader shares: Go's module path, the `build --integrate` clone
- * check and the Python repository links (ruling R44).
+ * The forms `targets.<target>.production_repo` names a repository in: `owner/name`, with an optional
+ * `#branch` (F37). The owner and the name each hold only GitHub's characters (`A-Z`, `a-z`, `0-9`,
+ * `_`, `.`, `-`), neither is dots alone, and exactly one `/` separates them, so no `\`, `:`, space
+ * or `..` segment ever names a repository (ruling R45). The one rule every reader shares: Go's module
+ * path, the `build --integrate` clone check, adoption and the Python repository links (R44).
  */
-export const productionRepoPattern = /^(?<organisation>[^/#\s]+)\/(?<repository>[^/#\s]+)(?:#.*)?$/;
+export const productionRepoPattern =
+  /^(?!\.+\/)(?<organisation>[\w.-]+)\/(?!\.+(?:#|$))(?<repository>[\w.-]+)(?:#.*)?$/;
 
 /**
  * Resolves a target's repository, the one answer every reader of `production_repo` shares: the SDK
