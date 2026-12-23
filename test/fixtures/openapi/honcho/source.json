@@ -1,0 +1,13 @@
+{
+  "name": "Honcho API",
+  "url": "https://github.com/plastic-labs/honcho-stainless-config/blob/d0fe5dada0aca83c7b541f3e14566ddbdb7a6c99/openapi.json",
+  "repository": "https://github.com/plastic-labs/honcho-stainless-config",
+  "commit": "d0fe5dada0aca83c7b541f3e14566ddbdb7a6c99",
+  "path": "openapi.json",
+  "configPath": "openapi.stainless.yml",
+  "licence": "AGPL-3.0-only",
+  "retrievedOn": "2026-12-15",
+  "upstreamSha256": "cc407763cfbc676ef548e4ef890bbcd25799e136490c1c82371d16518b2b59ae",
+  "vendoredSha256": "ad9d5c0355565dfd29d4138eb83b93060bb5badbddf96791de83d590e5625f07",
+  "modifications": "Copies of openapi.json (OpenAPI 3.1.0, info.version 2.4.0, from plastic-labs/honcho) and, as stainless.yml, openapi.stainless.yml, with line endings normalised from CRLF to LF and no other change (upstreamSha256 is of the CRLF original, vendoredSha256 of the LF file). The commit is the honcho-stainless-config v2.4.0 update (2025-10-08). The licence is the one the spec declares in info.license (plastic-labs/honcho); the config repository carries no licence file of its own. The Stainless-hosted copy of the spec is the openapi_spec_url in the published honcho-python .stats.yml; it is not the file vendored here."
+}
