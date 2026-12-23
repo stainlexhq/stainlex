@@ -25,6 +25,7 @@ import {
   checkedSdkLinkName,
   checkEnvironmentLockName,
   pyrightEntryPath,
+  silentCheckEnvironmentListener,
 } from '../constants/python-check-environment.constant.js';
 import { CheckEnvironmentState } from '../enums/check-environment-state.enum.js';
 import { TargetCheckOutcome } from '../enums/target-check-outcome.enum.js';
@@ -125,6 +126,7 @@ describe('PythonCheckEnvironmentService (M18 task 1350)', () => {
       toolchainService: new ToolchainService(new EnvService()),
       cacheDirectory,
       timeoutMs: 1_000,
+      listener: silentCheckEnvironmentListener,
     });
   }
 
@@ -317,6 +319,28 @@ describe('PythonCheckEnvironmentService (M18 task 1350)', () => {
         severity: DiagnosticSeverity.error,
         message:
           'The python SDK was not checked: pyright 1.1.399 is not in the cache, and --offline installs nothing; build once without --offline to install it.',
+      }),
+    ]);
+  });
+
+  it('fails the target with an EnvironmentUnavailable Error under --offline when pyright is cached but the venv is cold', async () => {
+    const pyrightEntry = join(cacheDirectory, 'pyright', '1.1.399', pyrightEntryPath);
+    mkdirSync(join(pyrightEntry, '..'), { recursive: true });
+    writeFileSync(pyrightEntry, '// pyright\n');
+
+    const lease = await createService().prepare(
+      { writer: pythonWriter, sdkPath, isOffline: true },
+      collector,
+    );
+
+    expect(lease.state).toBe(CheckEnvironmentState.unavailable);
+    expect(runner.requests).toEqual([]);
+    expect(collector.list()).toEqual([
+      expect.objectContaining({
+        code: 'Toolchain/EnvironmentUnavailable',
+        severity: DiagnosticSeverity.error,
+        message:
+          'The python SDK was not checked: its check environment is not in the cache, and --offline installs nothing; build once without --offline to install it.',
       }),
     ]);
   });
