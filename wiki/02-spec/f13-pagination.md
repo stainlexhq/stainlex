@@ -278,6 +278,7 @@ one a field's `required` flag selects is UNCONFIRMED. Only A has a bannered `pag
   - The fixture's `numbered_page` has no current page field, so it stays refused.
   - The page's fields now follow config order around the items field, as H puts `total` before `items`. This is observed in
     H alone, since A's and L's configs are not pinned.
+  - A response field with no purpose (H's `total` and `size`, `openapi.stainless.yml:136-165`) is a plain `Optional[T] = None` field of the page, in config order (`H pagination.py:13-17`, `@9be4f05`; task 1321). It was refused before.
 - **Still refused, with no pinned Python page** (re-owned on F22 for gate 425's `notWritten` list):
   - `cursor_url`;
   - `offset`;

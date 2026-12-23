@@ -81,15 +81,18 @@ const writtenKinds: ReadonlyMap<PaginationKind, IPageKindPurposes> = new Map([
  *   `page`, `page_number`, at `openapi.stainless.yml:136-165@d0fe5dad`); a scheme without either
  *   field has no observed page, since H reads the page from the response, never the request.
  *
- * A request field with no purpose (A's `limit`) is a plain parameter of each paginated method: no
+ * A response field with no purpose (H's `total` and `size`, declared with none at
+ * `openapi.stainless.yml:136-165@d0fe5dad`) is a plain optional field of the page, `Optional[T] = None`
+ * in config order (`H pagination.py:13-17@9be4f05`; task 1321). A request field with no purpose
+ * (A's `limit`) is a plain parameter of each paginated method: no
  * page reads or sends it (`A pagination.py:13-47@40155da`, whose pages send only `after_id` and
  * `before_id`, beside the `limit` argument of `A resources/models.py:89-94@40155da`; M7 parity round 1).
  *
  * Refused for lack of an observed page: `offset` and `cursor_url` schemes (A, L, P and H show none);
  * a `page_number` scheme without its current page or total page count field;
  * `continue_on_empty_items`; a `description` (no page has one); a previous cursor sent in the body; a
- * field read from a header or nested; a response that is itself the item array; a response field of
- * no purpose; and a field with a purpose no observed page has.
+ * field read from a header or nested; a response that is itself the item array; and a field with a
+ * purpose no observed page has.
  */
 export class PaginationSchemeService {
   /**
@@ -195,9 +198,12 @@ export class PaginationSchemeService {
     if (!property.isItemField && property.path.length > 1) {
       return 'is nested in another field';
     }
-    return allowedPurposes.includes(property.paginationPurpose ?? '')
+    if (property.paginationPurpose === null) {
+      return null;
+    }
+    return allowedPurposes.includes(property.paginationPurpose)
       ? null
-      : `has the purpose ${property.paginationPurpose ?? 'none'}`;
+      : `has the purpose ${property.paginationPurpose}`;
   }
 
   /**
