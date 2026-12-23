@@ -93,11 +93,11 @@ describe('PythonLanguageProfile', () => {
     expect(profile.hasApiMdTitle).toBe(false);
   });
 
-  it('leaves the organisation files, MIGRATION.md and the mock spec to phase 3 (task 433)', () => {
+  it('leaves the organisation files and MIGRATION.md to phase 3 (task 433), and writes the mock spec (task 1350)', () => {
     const { writtenArtefacts, owner } = profile.artefactSupport;
     expect(writtenArtefacts).not.toContain(ArtefactKind.organisationFiles);
     expect(writtenArtefacts).not.toContain(ArtefactKind.migrationGuide);
-    expect(writtenArtefacts).not.toContain(ArtefactKind.mockSpec);
+    expect(writtenArtefacts).toContain(ArtefactKind.mockSpec);
     expect(owner).toBe('phase 3, re-check on new evidence');
   });
 

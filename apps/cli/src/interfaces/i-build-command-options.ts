@@ -10,6 +10,11 @@ export interface IBuildCommandOptions {
   /** `--skip-tests`: skip each SDK's test step after generation; the type-check still runs. */
   skipTests: boolean;
   /**
+   * `--offline`: take each target's check environment only from the cache and install nothing; a
+   * cold one fails the target with `Toolchain/EnvironmentUnavailable` (M18 task 1350).
+   */
+  offline: boolean;
+  /**
    * `--integrate`: build each target in a scratch directory and commit it onto the `generated`
    * branch of the clone at its output path, instead of replacing the output path (F37).
    */

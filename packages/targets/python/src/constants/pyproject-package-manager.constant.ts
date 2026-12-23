@@ -16,6 +16,12 @@ export const devDependencyHead: readonly string[] = [
   'time-machine',
 ];
 
+/**
+ * The dev dependency only the Rye form lists, between the head and the tail: the session runner its
+ * `noxfile.py` imports (`I pyproject.toml:57@12b6674`).
+ */
+export const ryeNoxDependency = 'nox';
+
 /** The dev dependencies both forms list after Rye's `nox` (`I pyproject.toml:58-61@12b6674`, `A pyproject.toml:78-82@40155da`, less A's `boto3-stubs`). */
 export const devDependencyTail: readonly string[] = [
   'dirty-equals>=0.6.0',

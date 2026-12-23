@@ -1,0 +1,80 @@
+import { join } from 'node:path';
+
+import { ToolchainKind } from '@stainlex/writer-kit';
+
+/**
+ * The folder, under the stainlex cache directory, holding one Python check environment per hash of an
+ * SDK's `pyproject.toml` and lock (design 3 §9.2; names page: the user cache dir, not the project).
+ */
+export const pythonCheckCacheFolder = 'python-check';
+
+/** The folder, under the stainlex cache directory, holding one pinned pyright install per version. */
+export const pyrightCacheFolder = 'pyright';
+
+/** The npm package of the pinned pyright (stack decisions v3, S10). */
+export const pyrightPackageName = 'pyright';
+
+/** The pinned pyright's entry point inside its install directory: the npm package's Node script. */
+export const pyrightEntryPath = join('node_modules', 'pyright', 'index.js');
+
+/** The virtual environment's folder inside a check environment's folder. */
+export const checkVenvFolder = 'venv';
+
+/** The venv's Python, by platform. */
+export const checkVenvPythonPath =
+  process.platform === 'win32' ? join('Scripts', 'python.exe') : join('bin', 'python');
+
+/** The file written last into a check environment's folder, once everything is installed. */
+export const checkEnvironmentMarkerName = 'ready';
+
+/**
+ * The lock file in a check environment's folder: held from relinking the SDK until its checks end, so
+ * two builds of the same SDK never check each other's code (ruling on task 1350, Q4).
+ */
+export const checkEnvironmentLockName = 'check.lock';
+
+/**
+ * The `.pth` file that links the checked SDK's `src` into the venv, as hatchling's editable install
+ * does (`hatchling/builders/wheel.py:541-552`); one, so each build replaces the last link.
+ */
+export const checkedSdkLinkName = '_stainlex_checked_sdk.pth';
+
+/** How often a build waiting for another's lock looks again. */
+export const checkEnvironmentLockPollMs = 500;
+
+/**
+ * How old a lock may be before it is taken as left by a build that died: well past one install and
+ * the three check commands at their time limit each.
+ */
+export const checkEnvironmentStaleLockMs = 60 * 60 * 1000;
+
+/** The most characters kept of an install command's output, for the diagnostic's excerpt. */
+export const checkEnvironmentOutputLimitChars = 4000;
+
+/**
+ * The toolchains a check environment provides: a command on one of them runs on the environment's
+ * Python or pinned pyright, never on one found on `PATH`.
+ */
+export const checkEnvironmentToolchains: readonly ToolchainKind[] = [
+  ToolchainKind.python,
+  ToolchainKind.pyright,
+];
+
+/**
+ * The SDK's pinned Python (`3.9.18`), whose minor the venv is created on, as the SDK's own `rye sync`
+ * or `uv sync` creates it: mypy and pyright then check the code paths of the lowest supported Python.
+ */
+export const pythonVersionFileName = '.python-version';
+
+/** The SDK files whose bytes key a check environment, in hashing order; a missing one is skipped. */
+export const checkEnvironmentKeyFiles: readonly string[] = [
+  'pyproject.toml',
+  'requirements-dev.lock',
+  pythonVersionFileName,
+];
+
+/** How many hex characters of the SHA-256 name an environment's folder: short for Windows paths. */
+export const checkEnvironmentKeyLength = 16;
+
+/** The extra the SDK's dependencies are installed with, which clears B5 (design 3 §9.4). */
+export const checkEnvironmentExtra = 'aiohttp';

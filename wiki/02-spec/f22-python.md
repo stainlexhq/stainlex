@@ -133,6 +133,19 @@ natively. This feature is the Python target writer: it turns the SDK model into 
    use uv.
 5. `pyright` and `mypy` report no errors on the generated package.
 
+**Note, 2026-12-23 (M18 task 1350, H-17 (a), H-18 (a)).** `build` now runs these checks itself, and then `pytest`
+against the bundled mock server (design 3 §9.2). They run in a uv venv in the user cache directory. The venv is
+created on the minor of the SDK's `.python-version` and holds the SDK's dependencies with the `aiohttp` extra, plus
+mypy, `nox` and the test stack at the `pyproject.toml` pins. It is keyed by the hash of `pyproject.toml`, the lock and
+`.python-version`. The SDK's `src` is linked into the venv with a `.pth` file under a lock, as hatchling's editable
+install links it. pyright is the pinned npm package (`STAINLEX_TOOLCHAIN_PYRIGHT`, else `pyright@1.1.399` installed
+into the cache), never a pyright on `PATH`.
+
+The first build installs online; `--offline` uses only the cache. A missing uv is a `Toolchain/NotFound` Warning, and
+a failed online install a `Toolchain/EnvironmentUnavailable` Warning: in both cases the SDK is written, not checked.
+Until the dev lock (task 1353) pins pydantic, an online install resolves pydantic past 2.12.5, and pyright then
+reports the two B4 `model_dump` override errors.
+
 **Note, 2026-11-10 (task 311, open list update).** The [observed-output page, section 15](../03-stainless-reference/python-output-observed-v1-2.md)
 reads openai-python (surface only, provenance rule applied). It settles part of what was open here:
 

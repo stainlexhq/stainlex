@@ -245,7 +245,7 @@ export class TargetBuildService {
       ...artefactFiles,
       ...publishFiles,
     ]);
-    const checksPassed = await this.parts.targetCheckService
+    const checkOutcome = await this.parts.targetCheckService
       .check(
         {
           selectedTarget,
@@ -254,6 +254,7 @@ export class TargetBuildService {
           mockSpecPath: join(prepared.temporaryPath, mockSpecFile.path),
           readmeContent: artefactFiles.find(({ path }) => path === readmeFilePath)?.content ?? null,
           isTestStepSkipped: inputs.isTestStepSkipped,
+          isOffline: inputs.isOffline,
         },
         collector,
       )
@@ -263,7 +264,7 @@ export class TargetBuildService {
         await outputFileWriterService.discard(prepared).catch(() => undefined);
         throw error;
       });
-    if (!checksPassed) {
+    if (!checkOutcome.passed) {
       await outputFileWriterService.discard(prepared);
       return null;
     }
@@ -275,11 +276,8 @@ export class TargetBuildService {
       target: writer.target,
       outputPath,
       fileCount: prepared.files.length,
-      hasCheckCommands:
-        writer.checkCommands.length > 0 &&
-        !collector
-          .list()
-          .some(({ code, target }) => code === 'Toolchain/NotFound' && target === writer.target),
+      hasCheckCommands: writer.checkCommands.length > 0,
+      uncheckedReason: checkOutcome.uncheckedReason,
     };
   }
 

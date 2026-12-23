@@ -23,6 +23,7 @@ import { buildAcmeTargetInputs } from './acme-model.spec-support.js';
 import { CheckCommandRunnerService } from './check-command-runner.service.js';
 import { ChildProcessService } from './child-process.service.js';
 import { EnvService } from './env.service.js';
+import { PythonCheckEnvironmentService } from './python-check-environment.service.js';
 import { ReadmeBlockCheckService } from './readme-block-check.service.js';
 import { TargetBuildService } from './target-build.service.js';
 import { TargetCheckService } from './target-check.service.js';
@@ -68,6 +69,12 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
       1_000,
     ),
     mockServer: createMockServerModule(childProcessService).mockServer,
+    pythonCheckEnvironmentService: new PythonCheckEnvironmentService({
+      processRunner: childProcessService,
+      toolchainService: new ToolchainService(new EnvService()),
+      cacheDirectory: temporaryRoot,
+      timeoutMs: 1_000,
+    }),
   });
   const targetBuildService = new TargetBuildService({
     writerArtefacts: writers.map((writer) => ({
@@ -111,7 +118,9 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
         outputPath: join(temporaryRoot, target),
       })),
     };
-    check = vi.spyOn(targetCheckService, 'check').mockResolvedValue(true);
+    check = vi
+      .spyOn(targetCheckService, 'check')
+      .mockResolvedValue({ passed: true, uncheckedReason: null });
     outcome = await targetBuildService.buildTargets(
       inputs,
       new DiagnosticCollector(diagnosticCatalogue),
@@ -180,7 +189,7 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
     const readmeCheck = vi.spyOn(ReadmeBlockCheckService.prototype, 'check');
     check.mockRestore();
 
-    const passed = await targetCheckService.check(
+    const { passed } = await targetCheckService.check(
       { ...stubRequest, sdkPath: join(temporaryRoot, 'stub') },
       new DiagnosticCollector(diagnosticCatalogue),
     );

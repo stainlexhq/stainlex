@@ -32,6 +32,7 @@ import { buildFixtureModel } from '../../../targets/go/test/fixture-model.js';
 import { CheckCommandRunnerService } from './check-command-runner.service.js';
 import { ChildProcessService } from './child-process.service.js';
 import { EnvService } from './env.service.js';
+import { PythonCheckEnvironmentService } from './python-check-environment.service.js';
 import { ReadmeBlockCheckService } from './readme-block-check.service.js';
 import { TargetCheckService } from './target-check.service.js';
 import { ToolchainService } from './toolchain.service.js';
@@ -141,8 +142,14 @@ describe('TargetCheckService on a written Go SDK (M18 task 1351)', () => {
         checkTimeoutMs,
       ),
       mockServer: createMockServerModule(processes).mockServer,
+      pythonCheckEnvironmentService: new PythonCheckEnvironmentService({
+        processRunner: processes,
+        toolchainService: new ToolchainService(new EnvService()),
+        cacheDirectory: scratchRoot,
+        timeoutMs: checkTimeoutMs,
+      }),
     });
-    const passed = await check.check(
+    const { passed } = await check.check(
       {
         selectedTarget: {
           writer: goWriter,
@@ -158,6 +165,7 @@ describe('TargetCheckService on a written Go SDK (M18 task 1351)', () => {
         mockSpecPath: join(staged, 'openapi.yml'),
         readmeContent: null,
         isTestStepSkipped,
+        isOffline: false,
       },
       collector,
     );

@@ -59,10 +59,21 @@ describe('PythonWriter', () => {
     files = await pythonWriter.write(model, { generatorVersion });
   });
 
-  it('answers to the python target, with the PascalCase keywords reserved and no check command', () => {
+  it('answers to the python target, with the PascalCase keywords reserved, checked by pyright, mypy and pytest', () => {
     expect(pythonWriter.target).toBe('python');
     expect(pythonWriter.reservedTypeNames).toEqual(['False', 'None', 'True']);
-    expect(pythonWriter.checkCommands).toEqual([]);
+    expect(
+      pythonWriter.checkCommands.map(({ step, command, toolchain, args }) => [
+        step,
+        command,
+        toolchain,
+        ...args,
+      ]),
+    ).toEqual([
+      ['lint', 'pyright', 'pyright'],
+      ['lint', 'mypy', 'python', '-m', 'mypy', '.'],
+      ['test', 'pytest', 'python', '-m', 'pytest'],
+    ]);
   });
 
   it('finds nothing to refuse in the skeleton fixture, and raises no finding (task 432)', () => {

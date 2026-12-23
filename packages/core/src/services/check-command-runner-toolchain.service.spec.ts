@@ -16,7 +16,7 @@ import {
   TargetWriterRegistryService,
   ToolchainKind,
 } from '@stainlex/writer-kit';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { externalToolchains } from '../constants/external-toolchains.constant.js';
 import { ToolchainNotFoundException } from '../exceptions/toolchain-not-found.exception.js';
@@ -162,7 +162,7 @@ describe('CheckCommandRunnerService toolchains', () => {
         commandTimeoutMs,
       );
 
-      expect(goRunner.reportMissingToolchain('go-stub', collector)).toBe(true);
+      expect(goRunner.reportMissingToolchain('go-stub', collector, [])).toBe('Go was not found');
       expect(collector.list()).toHaveLength(1);
       expect(collector.list()[0]).toMatchObject({
         code: 'Toolchain/NotFound',
@@ -179,7 +179,7 @@ describe('CheckCommandRunnerService toolchains', () => {
         commandTimeoutMs,
       );
 
-      expect(foundRunner.reportMissingToolchain('python-stub', collector)).toBe(false);
+      expect(foundRunner.reportMissingToolchain('python-stub', collector, [])).toBeNull();
       expect(collector.list()).toEqual([]);
     });
 
@@ -211,6 +211,89 @@ describe('CheckCommandRunnerService toolchains', () => {
       await expect(runner.run(pythonRequest(), collector)).resolves.toBe(false);
       expect(collector.list()).toHaveLength(1);
       expect(collector.list()[0]?.message).toContain('first');
+    });
+  });
+  describe('a check environment (M18 task 1350)', () => {
+    const environmentWriter: ITargetWriter = {
+      ...typeScriptWriter,
+      write: typeScriptWriter.write.bind(typeScriptWriter),
+      inspect: typeScriptWriter.inspect.bind(typeScriptWriter),
+      buildCheckConfigFiles: typeScriptWriter.buildCheckConfigFiles.bind(typeScriptWriter),
+      target: 'python-env-stub',
+      checkCommands: [
+        {
+          step: TargetCheckStep.lint,
+          command: 'pyright',
+          toolchain: ToolchainKind.pyright,
+          args: [],
+        },
+        {
+          step: TargetCheckStep.lint,
+          command: 'mypy',
+          toolchain: ToolchainKind.python,
+          args: ['-m', 'mypy', '.'],
+        },
+      ],
+    };
+    const environmentRunner = new CheckCommandRunnerService(
+      new TargetWriterRegistryService([environmentWriter]),
+      childProcessService,
+      {
+        resolve: (kind): string => {
+          if (kind === ToolchainKind.nodePackage) {
+            return 'node';
+          }
+          throw new ToolchainNotFoundException(externalToolchains.python);
+        },
+      },
+      commandTimeoutMs,
+    );
+
+    it('runs python on the environment and pyright with --pythonpath, never a PATH toolchain', async () => {
+      const run = vi.spyOn(childProcessService, 'run').mockResolvedValue({
+        exitCode: 0,
+        signal: null,
+        timedOut: false,
+        spawnError: null,
+        stdout: '',
+        stderr: '',
+        output: '',
+        outputHead: '',
+        outputChars: 0,
+        isOutputCut: false,
+      });
+
+      const passed = await environmentRunner.run(
+        {
+          target: 'python-env-stub',
+          step: TargetCheckStep.lint,
+          workingDirectory: outputPath,
+          environment: {},
+          checkEnvironment: {
+            pythonInterpreter: '/venv/python',
+            pyright: '/cache/pyright/index.js',
+          },
+        },
+        collector,
+      );
+      const invocations = run.mock.calls.map(([request]) => [request.command, ...request.args]);
+      run.mockRestore();
+
+      expect(passed).toBe(true);
+      expect(invocations).toEqual([
+        ['node', '/cache/pyright/index.js', '--pythonpath', '/venv/python'],
+        ['/venv/python', '-m', 'mypy', '.'],
+      ]);
+    });
+
+    it('does not look for the toolchains the environment provides', () => {
+      expect(
+        environmentRunner.reportMissingToolchain('python-env-stub', collector, [
+          ToolchainKind.python,
+          ToolchainKind.pyright,
+        ]),
+      ).toBeNull();
+      expect(collector.list()).toEqual([]);
     });
   });
 });

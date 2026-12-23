@@ -13,11 +13,16 @@ export interface IWrittenTarget {
   /** How many files the output path now holds. */
   fileCount: number;
   /**
-   * Whether its writer declares any check command and its toolchain was found. A preview writer may
-   * declare none, and a target whose toolchain is missing is written unchecked
-   * (`Toolchain/NotFound` Warning); then no lint or test step ran, so nothing passed.
+   * Whether its writer declares any check command. A preview writer may declare none, and then no
+   * lint or test step ran, so nothing passed.
    */
   hasCheckCommands: boolean;
+  /**
+   * Why its declared checks were not run, such as `uv was not found`, with a `Toolchain/NotFound` or
+   * `Toolchain/EnvironmentUnavailable` Warning raised (H-17 (a)); `null` when they ran or it declares
+   * none.
+   */
+  uncheckedReason: string | null;
   /**
    * Under `--integrate`, the branch its build was committed onto: `generated`, or `codegen/<B>`
    * under `--config-branch` (569-W). Absent for a target written to its output path.

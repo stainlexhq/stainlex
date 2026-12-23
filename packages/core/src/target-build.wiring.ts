@@ -28,6 +28,7 @@ import type { ITargetRegistryPublisher } from './interfaces/i-target-registry-pu
 import { CheckCommandRunnerService } from './services/check-command-runner.service.js';
 import type { ChildProcessService } from './services/child-process.service.js';
 import { EnvService } from './services/env.service.js';
+import { PythonCheckEnvironmentService } from './services/python-check-environment.service.js';
 import { ReadmeBlockCheckService } from './services/readme-block-check.service.js';
 import { TargetBuildService } from './services/target-build.service.js';
 import { TargetCheckService } from './services/target-check.service.js';
@@ -104,6 +105,12 @@ export function createTargetBuildWiring(
       checkCommandRunnerService,
       childProcessService,
       resolveToolchainModulesDirectory: () => toolchainService.resolveModulesDirectory(),
+      pythonCheckEnvironmentService: new PythonCheckEnvironmentService({
+        processRunner: childProcessService,
+        toolchainService,
+        cacheDirectory: new EnvService().resolveCacheDirectory(),
+        timeoutMs: checkCommandTimeoutMs,
+      }),
     }),
   };
 }
@@ -127,8 +134,12 @@ function createTargetBuildService(
   writerKitModule: IWriterKitModule,
   checkWiring: ITargetCheckWiring,
 ): TargetBuildService {
-  const { checkCommandRunnerService, childProcessService, resolveToolchainModulesDirectory } =
-    checkWiring;
+  const {
+    checkCommandRunnerService,
+    childProcessService,
+    resolveToolchainModulesDirectory,
+    pythonCheckEnvironmentService,
+  } = checkWiring;
   const registryPublishers = createRegistryPublishers();
   return new TargetBuildService({
     generatorVersion: targetParts.generatorVersion,
@@ -155,6 +166,7 @@ function createTargetBuildService(
       ),
       mockServer: createMockServerModule(childProcessService, resolveToolchainModulesDirectory)
         .mockServer,
+      pythonCheckEnvironmentService,
     }),
   });
 }

@@ -13,6 +13,7 @@ import {
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
+import { pythonCheckCommands } from '../constants/python-check-commands.constant.js';
 import { reservedTypeNames } from '../constants/python-keywords.constant.js';
 import { hasJsonLinesMethod } from '../constants/runtime-templates.constant.js';
 import { pythonCommentMarker, pythonTarget } from '../constants/python-target.constant.js';
@@ -41,8 +42,9 @@ const pythonSourceSuffix = '.py';
  * - It is `shipped` (ruling ON-22, task 520-P, 2026-12-05): `build`, `lint` and `watch` write an enabled
  *   `targets.python`, as well as `stainlex conformance --target python`. It was `preview` until the M5a
  *   gate (the Python lane proof) and F22 acceptance 5 (task 427) were met.
- * - It declares no check command yet: linting and testing the Python output (pyright, pytest) come
- *   with the writer's build-out and task 327.
+ * - Its check commands are `pyright` and `mypy .`, then `pytest` against the shipped mock server
+ *   (`pythonCheckCommands`, M18 task 1350): a build runs them in the Python check environment core
+ *   prepares when uv is found, and otherwise writes the SDK with one `Toolchain/NotFound` Warning.
  */
 export class PythonWriter implements ITargetWriter {
   readonly releaseState = TargetReleaseState.shipped;
@@ -52,7 +54,7 @@ export class PythonWriter implements ITargetWriter {
   /** The PascalCase keywords (`None`, `True`, `False`). */
   readonly reservedTypeNames = reservedTypeNames;
 
-  readonly checkCommands: readonly ITargetCheckCommand[] = [];
+  readonly checkCommands: readonly ITargetCheckCommand[] = pythonCheckCommands;
 
   /** No README check yet: the README block check is TypeScript-shaped (M5 task 423). */
   readonly readmeCheckCommand: IToolCommand | null = null;
@@ -69,7 +71,7 @@ export class PythonWriter implements ITargetWriter {
   ) {}
 
   /**
-   * No check-only configs: the skeleton declares no check command.
+   * No check-only configs: the check commands run in the SDK itself, under its own `pyproject.toml`.
    *
    * @returns none.
    */

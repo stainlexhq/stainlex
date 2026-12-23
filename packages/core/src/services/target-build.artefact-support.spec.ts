@@ -25,6 +25,7 @@ import { buildAcmeTargetInputs } from './acme-model.spec-support.js';
 import { CheckCommandRunnerService } from './check-command-runner.service.js';
 import { ChildProcessService } from './child-process.service.js';
 import { EnvService } from './env.service.js';
+import { PythonCheckEnvironmentService } from './python-check-environment.service.js';
 import { ReadmeBlockCheckService } from './readme-block-check.service.js';
 import { TargetBuildService } from './target-build.service.js';
 import { TargetCheckService } from './target-check.service.js';
@@ -88,6 +89,12 @@ describe('TargetBuildService writes only the artefacts a profile provides', () =
         1_000,
       ),
       mockServer: createMockServerModule(childProcessService).mockServer,
+      pythonCheckEnvironmentService: new PythonCheckEnvironmentService({
+        processRunner: childProcessService,
+        toolchainService: new ToolchainService(new EnvService()),
+        cacheDirectory: temporaryRoot,
+        timeoutMs: 1_000,
+      }),
     }),
     generatorVersion: '0.0.0-test',
     targetFindingMapperService: new TargetFindingMapperService(new SpecPointerService()),

@@ -292,6 +292,7 @@ export class BuildService {
       blockedTargets,
       targetOutputPaths: sources.workspace.targetOutputPaths,
       isTestStepSkipped: request.isTestStepSkipped,
+      isOffline: request.isOffline ?? false,
     };
     const targetsOutcome = request.isIntegrating
       ? await this.parts.integrationService.integrate(targetInputs, request, collector)

@@ -12,6 +12,7 @@ import {
   type ILaunchedProcess,
   type ISpecOutcome,
   type IStainlexCore,
+  type IWrittenTarget,
   MissingOutputPathException,
   MissingTargetWriterException,
 } from '@stainlex/core';
@@ -245,6 +246,47 @@ describe('CliProgramService build --target (D110)', () => {
   );
 });
 
+/** A target written with its checks passed. */
+const writtenTypescriptTarget: IWrittenTarget = {
+  target: 'typescript',
+  outputPath: 'out/typescript',
+  fileCount: 3,
+  hasCheckCommands: true,
+  uncheckedReason: null,
+};
+
+describe('CliProgramService build checks (M18 task 1350)', () => {
+  it('passes --offline to the pipeline, and online without it', async () => {
+    const offline = await runCli(['build', '--offline']);
+    const online = await runCli(['build']);
+
+    expect(offline.requests[0]?.isOffline).toBe(true);
+    expect(online.requests[0]?.isOffline).toBe(false);
+  });
+
+  it('says a target was written but not checked, and why, instead of "no lint or test"', async () => {
+    const { reporter } = await runCli(['build'], () =>
+      Promise.resolve({
+        ...passingOutcome,
+        writtenTargets: [
+          {
+            target: 'python',
+            outputPath: 'out/python',
+            fileCount: 3,
+            hasCheckCommands: true,
+            uncheckedReason: 'uv was not found',
+          },
+        ],
+      }),
+    );
+
+    expect(reporter.stdout).toContain(
+      'Wrote python to out/python (3 files); not checked (uv was not found).',
+    );
+    expect(reporter.stdout).not.toContain('no lint or test');
+  });
+});
+
 describe('CliProgramService', () => {
   /** The services the signal cases create, killed after each case even when an assertion failed. */
   const signalledServices: ChildProcessService[] = [];
@@ -389,14 +431,7 @@ describe('CliProgramService', () => {
       'a written target',
       {
         ...passingOutcome,
-        writtenTargets: [
-          {
-            target: 'typescript',
-            outputPath: 'out/typescript',
-            fileCount: 3,
-            hasCheckCommands: true,
-          },
-        ],
+        writtenTargets: [writtenTypescriptTarget],
       },
     ],
   ])(

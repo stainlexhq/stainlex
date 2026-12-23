@@ -1,4 +1,5 @@
 export { pythonTarget } from './constants/python-target.constant.js';
+export { pythonCheckRequirements } from './constants/python-check-commands.constant.js';
 export { defaultPythonRuntimeLeg } from './constants/python-runtime-leg.constant.js';
 export type { IPythonRuntimeLeg } from './interfaces/i-python-runtime-leg.js';
 export type { IPythonModule } from './interfaces/i-python-module.js';

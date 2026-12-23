@@ -429,12 +429,17 @@ export class DiagnosticsReporterService {
 
   /**
    * One written target. Only a target whose lint and test steps passed is written; a target whose
-   * writer declares no check command says that none ran, never that they passed.
+   * checks could not run says why (`not checked (uv was not found)`, H-17 (a)), and one whose writer
+   * declares no check command says that none ran, never that they passed.
    */
   private renderWrittenTarget(writtenTarget: IWrittenTarget): string {
-    const checks = writtenTarget.hasCheckCommands
-      ? 'lint and tests passed'
-      : 'no lint or test command was run for this target';
+    const { uncheckedReason } = writtenTarget;
+    let checks = 'no lint or test command was run for this target';
+    if (uncheckedReason !== null) {
+      checks = `not checked (${uncheckedReason})`;
+    } else if (writtenTarget.hasCheckCommands) {
+      checks = 'lint and tests passed';
+    }
     if (writtenTarget.committedBranch !== undefined) {
       return `Committed ${writtenTarget.target} to the '${writtenTarget.committedBranch}' branch of ${writtenTarget.outputPath} (${writtenTarget.fileCount} files; nothing is committed when it already matches the branch tip); the working tree is untouched; ${checks}.`;
     }

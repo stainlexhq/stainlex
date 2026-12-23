@@ -12,7 +12,7 @@ import type { PipelineRunner } from '../interfaces/pipeline-runner.js';
  */
 export class BuildCommandRegistrationService {
   /**
-   * Adds `build [--target <target>]... [--skip-tests] [--integrate [--push] [--resume]
+   * Adds `build [--target <target>]... [--skip-tests] [--offline] [--integrate [--push] [--resume]
    * [--config-branch <name>]]`. `--target` is repeatable, as `--spec` is, and is honoured with or
    * without `--integrate` (D110); none builds every enabled target.
    *
@@ -36,6 +36,11 @@ export class BuildCommandRegistrationService {
       .option(
         '--skip-tests',
         "skip the SDK's tests after generation (the type-check still runs)",
+        false,
+      )
+      .option(
+        '--offline',
+        "check each SDK only with check environments already in the cache, installing nothing (Python's uv venv and pinned pyright); a target whose environment is not cached fails",
         false,
       )
       .option(
@@ -64,6 +69,7 @@ export class BuildCommandRegistrationService {
             ...request,
             selectedTargets: options.target.length === 0 ? undefined : options.target,
             isTestStepSkipped: options.skipTests,
+            isOffline: options.offline,
             isIntegrating: options.integrate,
             isPushing: options.push,
             isResuming: options.resume,
