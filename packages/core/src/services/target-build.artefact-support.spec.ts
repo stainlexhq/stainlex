@@ -28,6 +28,7 @@ import { EnvService } from './env.service.js';
 import { ReadmeBlockCheckService } from './readme-block-check.service.js';
 import { ShapeMemberService } from './shape-member.service.js';
 import { SkippedMemberCascadeService } from './skipped-member-cascade.service.js';
+import { SkippedReadmeExampleService } from './skipped-readme-example.service.js';
 import { TargetBuildService } from './target-build.service.js';
 import { TargetCheckService } from './target-check.service.js';
 import { TargetFindingMapperService } from './target-finding-mapper.service.js';
@@ -99,6 +100,7 @@ describe('TargetBuildService writes only the artefacts a profile provides', () =
     unsupportedSkipService: new UnsupportedSkipService(
       new ShapeMemberService(),
       new SkippedMemberCascadeService(new ShapeMemberService()),
+      new SkippedReadmeExampleService(new ShapeMemberService()),
     ),
   });
   const collector = new DiagnosticCollector(diagnosticCatalogue);

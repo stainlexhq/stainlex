@@ -129,7 +129,7 @@ export class TargetBuildService {
     if (isSkippingUnsupported) {
       return this.parts.unsupportedSkipService.skipUnsupported(writer, model, inspection);
     }
-    return { writtenModel: model, inspection, skippedMembers: [] };
+    return { writtenModel: model, inspection, skippedMembers: [], readmeFallbacks: [] };
   }
 
   /**
@@ -176,6 +176,7 @@ export class TargetBuildService {
       ...outcome.skippedMembers.map((skippedMember) =>
         targetFindingMapperService.toSkippedMemberDiagnostic(skippedMember, sources),
       ),
+      ...targetFindingMapperService.toReadmeFallbackDiagnostics(outcome.readmeFallbacks, sources),
       ...shapes.map((shape) =>
         targetFindingMapperService.toUnwritableShapeDiagnostic(
           writer,

@@ -7,6 +7,7 @@ import type { IRefusedMember } from '../interfaces/i-refused-member.js';
 import type { ITargetSkipOutcome } from '../interfaces/i-target-skip-outcome.js';
 import type { ShapeMemberService } from './shape-member.service.js';
 import type { SkippedMemberCascadeService } from './skipped-member-cascade.service.js';
+import type { SkippedReadmeExampleService } from './skipped-readme-example.service.js';
 
 /**
  * `build --skip-unsupported` (design v1 §4.2-§4.4, H-5 (d), H-7 (a); task 1313): leaves each method
@@ -20,6 +21,8 @@ import type { SkippedMemberCascadeService } from './skipped-member-cascade.servi
  * - A refused method or model is skipped; a refused pagination scheme is dropped from the target
  *   with every method that uses it (ruling Q4 (b)); every model and method that names a skipped
  *   model is skipped too (`SkippedMemberCascadeService`, ruling Q3 (a)).
+ * - A README example that called a skipped method calls another instead
+ *   (`SkippedReadmeExampleService`, task 1367).
  * - A shape of the client, the package or a resource as a whole, or one a skip does not clear,
  *   blocks the target as it does without the flag (ruling (c)): nothing is skipped and that pass's
  *   shapes are reported.
@@ -28,10 +31,12 @@ export class UnsupportedSkipService {
   /**
    * @param shapeMemberService - finds the member each shape belongs to.
    * @param skippedMemberCascadeService - closes the skips over model uses and writes them in.
+   * @param skippedReadmeExampleService - moves README examples off the methods left out.
    */
   constructor(
     private readonly shapeMemberService: ShapeMemberService,
     private readonly skippedMemberCascadeService: SkippedMemberCascadeService,
+    private readonly skippedReadmeExampleService: SkippedReadmeExampleService,
   ) {}
 
   /**
@@ -61,13 +66,23 @@ export class UnsupportedSkipService {
           writtenModel: model,
           inspection: { ...firstInspection, shapes: seenShapes },
           skippedMembers: [],
+          readmeFallbacks: [],
         };
       }
       skippedMemberCascadeService.closeOverModelUses(model, skips);
       writtenModel = skippedMemberCascadeService.applySkips(model, skips);
       inspection = writer.inspect(writtenModel);
     }
-    return { writtenModel, inspection, skippedMembers: skips.skippedMembers };
+    const { readmeExamples, fallbacks } = this.skippedReadmeExampleService.resolveReadmeExamples(
+      writtenModel,
+      skips.target,
+    );
+    return {
+      writtenModel: { ...writtenModel, readmeExamples },
+      inspection,
+      skippedMembers: skips.skippedMembers,
+      readmeFallbacks: fallbacks,
+    };
   }
 
   /**
