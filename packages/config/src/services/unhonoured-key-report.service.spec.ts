@@ -145,6 +145,19 @@ describe('UnhonouredKeyReportService', () => {
     );
   });
 
+  it('warns on targets.go.enable_v2 with a fix', () => {
+    const diagnostics = reportFixture('go-enabled-misplaced-enable-v2.yml', ['typescript', 'go']);
+
+    expect(summarise(diagnostics)).toContainEqual([
+      'Config/UndocumentedKey',
+      DiagnosticSeverity.warning,
+      'targets.go.enable_v2',
+    ]);
+    expect(diagnostics.find(({ code }) => code === 'Config/UndocumentedKey')?.fix).toBe(
+      'Did you mean targets.go.options.enable_v2?',
+    );
+  });
+
   it('targets.python.skip true raises no target Warning', () => {
     expect(reportFixture('python-skipped.yml', ['typescript'])).toEqual([]);
   });

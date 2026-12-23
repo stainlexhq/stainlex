@@ -17,8 +17,8 @@ const defaultClientVariableName = 'client';
  * @remarks
  * `readme.include_stainless_attribution` defaults to `true`, as the config reference cites; a
  * migrated SDK keeps what its README shows, which adoption (not this service) decides. Only the
- * TypeScript target's `readme_title` and `screencast` are read: another target's joins with its
- * writer.
+ * TypeScript target's `screencast` is read; the `readme_title` of the TypeScript, Python and Go
+ * targets is read, each for its own writer.
  */
 export class ReadmeModelService {
   /**
@@ -30,6 +30,7 @@ export class ReadmeModelService {
   buildReadmeModel(config: IStainlessConfig): IReadmeModel {
     return {
       ...this.readTypeScriptSettings(config.targets?.typescript),
+      ...this.readTargetTitles(config.targets),
       clientVariableName:
         config.client_settings?.default_client_example_name ?? defaultClientVariableName,
       includeAttribution: config.readme?.include_stainless_attribution ?? true,
@@ -42,6 +43,16 @@ export class ReadmeModelService {
     target: ITypeScriptTargetConfig | undefined,
   ): Pick<IReadmeModel, 'title' | 'screencastUrl'> {
     return { title: target?.readme_title ?? null, screencastUrl: target?.screencast ?? null };
+  }
+
+  /** Reads the Python and Go targets' `readme_title`, each `null` when unset. */
+  private readTargetTitles(
+    targets: IStainlessConfig['targets'],
+  ): Pick<IReadmeModel, 'pythonTitle' | 'goTitle'> {
+    return {
+      pythonTitle: targets?.python?.readme_title ?? null,
+      goTitle: targets?.go?.readme_title ?? null,
+    };
   }
 
   /** Lists the `readme.example_types` entries the config sets, in the schema's form order. */

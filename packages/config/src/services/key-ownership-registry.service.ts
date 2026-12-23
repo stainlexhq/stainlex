@@ -66,6 +66,28 @@ export class KeyOwnershipRegistryService {
   }
 
   /**
+   * Finds the documented `options` placement of a target key written directly under its target.
+   *
+   * @param keyPath - the undocumented key, for example `targets.go.enable_v2`.
+   * @returns `targets.<target>.options.<name>` when that key is documented, or `null` when the key
+   *   is not one level under a target or its `options` placement is not documented.
+   */
+  findDocumentedOptionsPlacement(keyPath: string): string | null {
+    const tokens = this.keyPathService.parse(keyPath);
+    const [section, targetName, optionName] = tokens;
+    if (tokens.length !== 3 || section !== targetsSection || optionName === undefined) {
+      return null;
+    }
+    const optionsPlacement = this.keyPathService.format([
+      section,
+      targetName ?? '',
+      'options',
+      optionName,
+    ]);
+    return this.ownerOf(optionsPlacement) === null ? null : optionsPlacement;
+  }
+
+  /**
    * Suggests which of some documented names a misspelt one was probably meant to be.
    *
    * @param misspeltName - the name nothing documents.
