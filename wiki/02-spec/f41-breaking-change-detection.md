@@ -209,6 +209,16 @@ target before.
 
 **Note, 2026-11-28 (M6 task 598): two open entries close.** Task 591 (merged `ba9755e0`, fix round 3 wiring the real `ReleaseBreakFinderService`) makes the action's `release` mode detect the release PR's breaks, so acceptance 3 holds in the product path as well as in the e2e. Task 587 (merged `483050fd`) puts F41's result in the preview comment, byte-equal to `stainlex diff --breaking` (`f41-acceptance-4`), so the PR-comment half of "where results go" is built too. The front matter drops the 591 entry and narrows the other to the Studio view. The compile check for Java, Kotlin, Ruby, PHP and C# stays open. Python and Go breaks are read by their surface readers (539, 547) in release mode, but only a TypeScript SDK reaches a release until task 520.
 
+**Note, 2026-12-23 (M18 tasks 1352, 1354, 1356).** `diff --breaking` type-checks Python with the pinned pyright from the
+cached check environment `build` uses ([F22](f22-python.md), [F35](f35-tests-and-mock-server.md)), with `--pythonpath` set to
+its venv, never a `pyright` on `PATH`; the environment is the head SDK's, held until the check ends. `diff --offline` has
+`build --offline`'s semantics: only a cached environment, and a cold cache is a `Toolchain/EnvironmentUnavailable` Error. A
+missing uv, npm or failed install stops the check with the reason alone (no "written but not checked" Warning). Before any
+baseline check the environment imports `pytest`, `respx` and `pytest_asyncio`; a missing one is one
+`Toolchain/TestDependencyMissing` Error and the check is not run, instead of one `Breaking/BaselineTestFailed` per test.
+`Breaking/BaselineTestFailed` is now one Error per test file (the file, then each failing symbol), for every target, so a
+TypeScript or Go break that fails several tests in one file reports fewer diagnostics than before. Stainlex-own, UNCONFIRMED.
+
 ---
 
 **Depends on:** [F20](f20-target-contract.md), [F35](f35-tests-and-mock-server.md)

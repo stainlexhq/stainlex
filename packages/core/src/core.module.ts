@@ -125,7 +125,11 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
       directories: options.conformanceDirectories ?? defaultConformanceDirectories,
     }),
     ...createDiffAndPreviewMethods(pipelineParts, buildPipeline, writers),
-    ...createMigrateMethod(pipelineParts, buildService, [sdkModelModule, yamlSourceService, tools]),
+    ...createMigrateMethod(pipelineParts, buildPipeline, [
+      sdkModelModule,
+      yamlSourceService,
+      tools,
+    ]),
     ...createReleaseStatusMethod(pipelineParts, buildService, yamlSourceService, options.clock),
     ...createExternalServiceMethods(pipelineParts, buildService, yamlSourceService, options),
     ...createProcessControls(childProcessService),

@@ -9,7 +9,7 @@ import { goTarget, type IToolCommand, ToolchainKind } from '@stainlex/writer-kit
  * writer's check-only configs (ruling G42).
  *
  * @remarks
- * - Python: pyright when it is seeded (`STAINLEX_TOOLCHAIN_PYRIGHT`, or `pyright` on `PATH`), else
+ * - Python: pyright when it is seeded (`STAINLEX_TOOLCHAIN_PYRIGHT`; never one on `PATH`), else
  *   mypy through the Python toolchain (stack decisions v3, S10 and S11). Both read the SDK's own
  *   `pyproject.toml` settings.
  * - Go: `go vet ./...`, with the Go merge's pinned environment (offline, no `GOFLAGS`, `GOENV=off`,
