@@ -1,10 +1,11 @@
-import type {
-  IGoOptionsConfig,
-  INpmPublishConfig,
-  IPypiPublishConfig,
-  ISkippableTargetConfig,
-  IStainlessConfig,
-  ITargetsConfig,
+import {
+  type IGoOptionsConfig,
+  type INpmPublishConfig,
+  type IPypiPublishConfig,
+  type ISkippableTargetConfig,
+  type IStainlessConfig,
+  type ITargetsConfig,
+  resolveProductionRepo,
 } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 
@@ -286,7 +287,7 @@ export class TargetOptionModelService {
       target: 'python',
       packageName: python.package_name,
       projectName: python.project_name,
-      productionRepo: this.resolveProductionRepo(python.production_repo, config),
+      productionRepo: resolveProductionRepo(python.production_repo, config.organization.github_org),
       useUv: this.resolveUseUv(options.use_uv, isUvDefault),
       useEagerIterables: options.use_eager_iterables,
       pythonVersionRange: options.python_version_range,
@@ -325,7 +326,7 @@ export class TargetOptionModelService {
       target: 'go',
       packageName: go.package_name,
       modulePath: go.module_path,
-      productionRepo: this.resolveProductionRepo(go.production_repo, config),
+      productionRepo: resolveProductionRepo(go.production_repo, config.organization.github_org),
       ...this.readGoOptions(go.options),
       nullableMapItems:
         go.options?.nullable_map_items ?? (isNullableMapItemsDefault ? true : undefined),
@@ -370,38 +371,6 @@ export class TargetOptionModelService {
       nullableMapItems: options.nullable_map_items,
       backCompatOptionsFieldName: options.back_compat_options_field_name,
     };
-  }
-
-  /**
-   * Resolves a target's repository: `production_repo` as written when it names its organisation, a
-   * bare `repo[#branch]` filed under `organization.github_org` (F37, task 1374).
-   *
-   * @remarks
-   * Every pinned config that sets `github_org` also sets each `production_repo` as `org/repo` with
-   * the same organisation (H `openapi.stainless.yml:7,86,96@d0fe5da`,
-   * `test/fixtures/config/real/knocklabs-docs/stainless.yml:8,29,37`), and the SDKs link that repository (H `pyproject.toml:38-39@9be4f05`,
-   * knock-go `go.mod:1@4b86a0d`), so a `production_repo` that names its organisation wins. The bare
-   * form taking `github_org` is F37's reading of `github_org` as the default organisation,
-   * UNCONFIRMED: no pin shows it. `github_org` alone derives no repository, UNCONFIRMED too: no pin
-   * shows a target without `production_repo`, and Stainless's own unpublished repository is its
-   * staging one, whose organisation is not `github_org` (knock-go
-   * `.github/workflows/ci.yml:15@4b86a0d` names its staging repository under `github_org: knocklabs`).
-   *
-   * @param productionRepo - `targets.<target>.production_repo`, if set.
-   * @param config - the validated config, for `organization.github_org`.
-   * @returns the repository as `org/repo[#branch]`, or `productionRepo` unchanged.
-   */
-  private resolveProductionRepo(
-    productionRepo: string | null | undefined,
-    config: IStainlessConfig,
-  ): string | null | undefined {
-    const githubOrg = config.organization.github_org;
-    const [repository = ''] = (productionRepo ?? '').split('#');
-    const isBare = repository !== '' && !repository.includes('/');
-    if (githubOrg === undefined || !isBare) {
-      return productionRepo;
-    }
-    return `${githubOrg}/${productionRepo ?? ''}`;
   }
 
   /** Tells whether `skip: true` lists the target without generating it (F20). */

@@ -53,13 +53,20 @@ describe('stainlex migrate', () => {
     rmSync(temporaryRoot, { recursive: true, force: true });
   });
 
-  /** Copies the acme fixture, with text appended to its config. */
-  function prepareDirectory(configAddition: string): string {
+  /**
+   * Copies the acme fixture, with text appended to its config and a target entry placed first under
+   * its `targets`, wherever that section sits.
+   */
+  function prepareDirectory(configAddition: string, targetEntry = ''): string {
     counter += 1;
     const directory = join(temporaryRoot, `project-${String(counter)}`);
     cpSync(fixtureDirectory, directory, { recursive: true });
     const configPath = join(directory, 'stainless.yml');
-    writeFileSync(configPath, `${readFileSync(configPath, 'utf8')}${configAddition}`);
+    const config = readFileSync(configPath, 'utf8').replace(
+      '\ntargets:\n',
+      `\ntargets:\n${targetEntry}`,
+    );
+    writeFileSync(configPath, `${config}${configAddition}`);
     return directory;
   }
 
@@ -88,7 +95,7 @@ describe('stainlex migrate', () => {
   });
 
   it('validates the JSON against the schema and against schema --result', async () => {
-    const directory = prepareDirectory(unshippedKey);
+    const directory = prepareDirectory('', unshippedKey);
     const report = JSON.parse(
       (await runCli(directory, ['migrate', '--format', 'json'])).stdout,
     ) as IMigrateJsonReport;
@@ -143,10 +150,8 @@ describe('stainlex migrate', () => {
   });
 
   it('exits 1 on an unsuppressed error and 0 once it is ignored', async () => {
-    const failing = await runCli(prepareDirectory(unshippedKey), ['migrate']);
-    const ignored = await runCli(prepareDirectory(`${unshippedKey}${ignoreUnshippedKey}`), [
-      'migrate',
-    ]);
+    const failing = await runCli(prepareDirectory('', unshippedKey), ['migrate']);
+    const ignored = await runCli(prepareDirectory(ignoreUnshippedKey, unshippedKey), ['migrate']);
 
     expect(failing.exitCode).toBe(ExitCode.failed);
     expect(failing.stdout).toContain('Result: FAILED (1 error, 0 warnings)');

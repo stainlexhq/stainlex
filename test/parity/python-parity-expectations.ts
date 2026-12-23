@@ -3,6 +3,10 @@ import { ParityCheckStatus } from '@stainlex/migrate';
 import type { IParityExpectation } from './interfaces/i-parity-expectation.js';
 import { phase3Owner, phase3Reason } from './parity-run-support.js';
 
+/** Why a row that builds has check rows nobody owns yet: M18's gate (task 1373) triages them. */
+const m18GateReason =
+  "Builds since tasks 1374 and 1375 (2026-12-23); its check rows are recorded as measured and are not triaged yet: M18's gate (task 1373) owns them.";
+
 /**
  * Check 1 failed at its compile step (pyright reports errors in the baseline's tests), check 2
  * failed, and check 3 did not run: the compile failed, or, for a tier C row, the matrix runs none.
@@ -91,12 +95,12 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
       // 5 → 0. The SDK model reads a nullable model body as the model, so its fields are spread as H
       // spreads them (H resources/workspaces/workspaces.py:135-183@9be4f05).
     ],
-    // Task 1375 (2026-12-23): the first written run. Check 1 2 rows, check 2 91, check 3 40.
+    // Task 1375 (2026-12-23): the first written run. Check 1 2 rows, check 2 91, check 3 40; task 1377
+    // (2026-12-24) re-measured them unchanged: the repository links are files the checks do not compare.
     checkStatuses: [ParityCheckStatus.failed, ParityCheckStatus.failed, ParityCheckStatus.failed],
     differenceCounts: [2, 91, 40],
     owner: phase3Owner,
-    ownerReason:
-      "Builds since tasks 1374 and 1375 (2026-12-23); its check rows are recorded as measured and are not triaged yet: M18's gate (task 1373) owns them.",
+    ownerReason: m18GateReason,
     ownersByCheck: [],
   },
   {

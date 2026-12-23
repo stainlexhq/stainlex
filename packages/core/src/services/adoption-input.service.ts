@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { isDeepStrictEqual } from 'node:util';
 
-import type { IJsonObject, ITargetsConfig } from '@stainlex/config';
+import { type IJsonObject, type ITargetsConfig, resolveProductionRepo } from '@stainlex/config';
 import { FailOnThreshold } from '@stainlex/diagnostics';
 import {
   type IAdoptionInputCandidate,
@@ -147,17 +147,18 @@ export class AdoptionInputService {
   }
 
   /**
-   * Lists each target's `production_repo`, which picks the target that is T1 (task 620).
+   * Lists each target's resolved `production_repo` (`resolveProductionRepo`), which picks the target that is T1 (task 620).
    *
    * @param loaded - what the run loaded; a config that did not validate has no targets.
-   * @returns `production_repo` by target name, for the targets that set one.
+   * @returns the resolved `production_repo` by target name, for the targets that set one.
    */
   private listProductionRepositories(loaded: IBuildLoaded): Readonly<Record<string, string>> {
     const targets: ITargetsConfig = loaded.config?.targets ?? {};
+    const githubOrg = loaded.config?.organization.github_org;
     const repositories: Record<string, string> = {};
     for (const target of Object.keys(targets)) {
       const productionRepo = this.isListedTarget(targets, target)
-        ? targets[target]?.production_repo
+        ? resolveProductionRepo(targets[target]?.production_repo, githubOrg)
         : undefined;
       if (typeof productionRepo === 'string') {
         repositories[target] = productionRepo;

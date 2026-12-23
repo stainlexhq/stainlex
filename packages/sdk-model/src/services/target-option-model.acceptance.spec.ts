@@ -227,12 +227,16 @@ describe('organization.github_org in the Python and Go repository (task 1374, F3
    * Builds the SDK model of a config whose organisation names a GitHub organisation.
    *
    * @param productionRepoLine - the `production_repo` line of both targets, or none.
+   * @param githubOrg - the organisation's `github_org`.
    * @returns the model and every finding.
    */
-  function buildWithGithubOrg(productionRepoLine: string | null): Promise<IInlineBuild> {
+  function buildWithGithubOrg(
+    productionRepoLine: string | null,
+    githubOrg = 'plastic-labs',
+  ): Promise<IInlineBuild> {
     const repoLines = productionRepoLine === null ? [] : [`    ${productionRepoLine}`];
     const configYaml = [
-      'organization: { name: honcho, github_org: plastic-labs }',
+      `organization: { name: honcho, github_org: '${githubOrg}' }`,
       'environments: { production: https://api.acme.example }',
       'targets:',
       '  python:',
@@ -269,5 +273,12 @@ describe('organization.github_org in the Python and Go repository (task 1374, F3
 
     expect(model.pythonTarget?.productionRepo).toBeUndefined();
     expect(model.goTarget?.productionRepo).toBeUndefined();
+  });
+
+  it('treats an empty github_org as unset: a bare production_repo stays as written', async () => {
+    const { model } = await buildWithGithubOrg('production_repo: honcho-python-core', '');
+
+    expect(model.pythonTarget?.productionRepo).toBe('honcho-python-core');
+    expect(model.goTarget?.productionRepo).toBe('honcho-python-core');
   });
 });

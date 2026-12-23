@@ -32,6 +32,7 @@ const processSpecs = [
   'packages/core/src/services/target-check.go.process.spec.ts',
   'packages/core/src/services/target-check.python.process.spec.ts',
   'packages/core/src/services/skip-unsupported.process.spec.ts',
+  'packages/core/src/services/integration.github-org.spec.ts',
   'packages/core/src/services/integration.skip-unsupported.spec.ts',
   'test/support/registry-fakes.spec.ts',
   'test/support/go-publish-by-tag.spec.ts',

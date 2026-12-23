@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import {
   type ISkippableTargetConfig,
   type ITargetsConfig,
+  resolveProductionRepo,
   resolveReleaseBranch,
 } from '@stainlex/config';
 import { type DiagnosticCollector, DomainException } from '@stainlex/diagnostics';
@@ -150,7 +151,11 @@ export class IntegrationService {
       const cloneRequest: IProductionCloneRequest = {
         target,
         outputPath,
-        productionRepo: targetBlock?.production_repo ?? null,
+        productionRepo:
+          resolveProductionRepo(
+            targetBlock?.production_repo,
+            inputs.config.organization.github_org,
+          ) ?? null,
       };
       await this.parts.productionCloneService.assertClone(cloneRequest);
       const integratedBranch = await integrationChainService.prepareIntegratedBranch(
