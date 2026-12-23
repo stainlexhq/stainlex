@@ -21,13 +21,3 @@ targetExceptions:
     kind: notWritten
     owner: 'F22 (M18 task 1384)'
     reason: 'pagination scheme numbered_page: the request page with a total and no current page field (composed, GP and LP, PG-7)'
-  - target: go
-    kind: notWritten
-    buildVariant: v2
-    owner: 'F23 (M18 task 1393)'
-    reason: 'numbered_page: a page of kind page_number with a total (seen in XG packages/pagination/pagination.go:387-425)'
-  - target: go
-    kind: notWritten
-    buildVariant: v1
-    owner: 'F23 (M18 task 1393)'
-    reason: 'numbered_page on v1: a page of kind page_number with a total (UNCONFIRMED on v1, PG-7)'

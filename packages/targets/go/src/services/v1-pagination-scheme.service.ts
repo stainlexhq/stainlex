@@ -22,6 +22,7 @@ import { isV1CursorPage } from '../constants/go-cursor-page.constant.js';
 import { isV1CursorUrlPage } from '../constants/go-cursor-url-page.constant.js';
 import { isWrittenOffsetPage } from '../constants/go-offset-page.constant.js';
 import { findPagePurpose } from '../constants/go-page-field.constant.js';
+import { isV1PageNumberPage } from '../constants/go-page-number-page.constant.js';
 import { toPageNavigation } from '../constants/go-page-navigation.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
@@ -48,6 +49,9 @@ const purposePrimitives: ReadonlyMap<string, PrimitiveKind> = new Map([
   ['has_next_page', PrimitiveKind.boolean],
   ['offset_count_param', PrimitiveKind.integer],
   ['offset_total_count_field', PrimitiveKind.integer],
+  ['page_number_param', PrimitiveKind.integer],
+  ['current_page_number_field', PrimitiveKind.integer],
+  ['total_page_count_field', PrimitiveKind.integer],
 ]);
 
 /** Each kind module's check of the forms v1 writes, one per kind. */
@@ -55,6 +59,7 @@ const v1PageForms: ReadonlyArray<(scheme: IPaginationSchemeModel) => boolean> = 
   isV1CursorPage,
   isV1CursorIdPage,
   isV1CursorUrlPage,
+  isV1PageNumberPage,
   isWrittenOffsetPage,
 ];
 
@@ -86,6 +91,9 @@ const goPrimitiveTypes: ReadonlyMap<PrimitiveKind, string> = new Map([
  * - **A `cursor_url` page** (task 1392): the items and a top-level next URL, SG's v2 lines
  *   (SG:packages/pagination/pagination.go:22-75@16d4fcb9) in L's v1 page shape; no v1 pin shows
  *   the kind (PG-7, UNCONFIRMED, U-29).
+ * - **A `page_number` page** (task 1393): DG's request page plus one
+ *   (DG:packages/pagination/pagination.go:16-54@9734396e); with a current page or a total field,
+ *   XG's v2 lines in L's v1 shape (PG-7, UNCONFIRMED, U-31).
  * - **An offset page** (task 1336): the items and a total at the top level, and an integer offset
  *   parameter (`isWrittenOffsetPage`), ported from GG's v2 `OffsetPage`
  *   (GG:packages/pagination/pagination.go:124-186@b5bb6af9) into L's v1 page shape. No pinned v1

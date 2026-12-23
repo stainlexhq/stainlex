@@ -2,24 +2,15 @@ import {
   type IPaginationPropertyModel,
   type IPaginationSchemeModel,
   PaginationKind,
-  PrimitiveKind,
-  TypeReferenceKind,
 } from '@stainlex/sdk-model';
 
 import type { IGoOffsetNavigation, IGoPageScheme } from '../interfaces/i-go-page-scheme.js';
-import { findPagePurpose } from './go-page-field.constant.js';
+import { findPagePurpose, isPlainInteger } from './go-page-field.constant.js';
 import { toEmptyPageStopLines } from './go-page-lines.constant.js';
 import { toGoStringLiteral } from './go-string-literal.constant.js';
 
 /** The response purposes an offset page reads: its items and the stated total. */
 const offsetResponsePurposes: readonly string[] = ['items', 'offset_total_count_field'];
-
-/** Whether a pagination property is a top-level `integer` with no `format`. */
-const isPlainInteger = ({ type, path }: IPaginationPropertyModel): boolean =>
-  path.length === 1 &&
-  type.kind === TypeReferenceKind.primitive &&
-  type.primitive === PrimitiveKind.integer &&
-  type.format === null;
 
 /**
  * Lists what an `offset` scheme has beyond the one page a Stainless Go SDK shows, gcore-go's

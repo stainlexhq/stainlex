@@ -1,7 +1,6 @@
-import { PaginationKind } from '@stainlex/sdk-model';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
-import { toNextPageLines } from '../constants/go-page-navigation.constant.js';
+import { listPageImports, toNextPageLines } from '../constants/go-page-navigation.constant.js';
 import {
   goPaginationFilePath,
   goPaginationPackageName,
@@ -69,19 +68,7 @@ export class PaginationFileService {
     }
     const { modulePath } = context;
     const imports = this.goSourceService.renderImports([
-      'net/http',
-      ...(pages.some(({ navigation }) => navigation.kind === PaginationKind.cursorUrl)
-        ? ['net/url']
-        : []),
-      ...(pages.some(({ navigation }) => navigation.kind === PaginationKind.cursorId)
-        ? ['reflect']
-        : []),
-      ...(pages.some(({ navigation }) => navigation.kind === PaginationKind.offset)
-        ? ['strconv']
-        : []),
-      `${modulePath}/internal/apijson`,
-      `${modulePath}/internal/requestconfig`,
-      `${modulePath}/option`,
+      ...listPageImports(pages, modulePath),
       `${modulePath}/packages/param`,
       `${modulePath}/packages/respjson`,
     ]);

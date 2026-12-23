@@ -23,6 +23,7 @@ import {
 } from '../constants/go-cursor-page.constant.js';
 import { listOffsetPageProblems } from '../constants/go-offset-page.constant.js';
 import { findPagePurpose } from '../constants/go-page-field.constant.js';
+import { listPageNumberPageProblems } from '../constants/go-page-number-page.constant.js';
 import { toPageNavigation } from '../constants/go-page-navigation.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
@@ -44,6 +45,7 @@ const writtenKinds: readonly PaginationKind[] = [
   PaginationKind.cursorId,
   PaginationKind.cursorUrl,
   PaginationKind.offset,
+  PaginationKind.pageNumber,
 ];
 
 /**
@@ -60,6 +62,9 @@ const writtenKinds: readonly PaginationKind[] = [
  *   PG-8, task 1391), paging forward only; a previous parameter is a plain method parameter (PG-2);
  * - a `cursor_url` scheme whose next URL is a top-level field: SG's `CursorURLPage`
  *   (SG:packages/pagination/pagination.go:22-75@16d4fcb9, task 1392);
+ * - a `page_number` scheme, sending the request's page plus one, with or without a current page and
+ *   a total field (GG:packages/pagination/pagination.go:560-604@b5bb6af9; XG:43-77,
+ *   387-425@f400f98a, task 1393);
  * - an `offset` scheme with the items, a total and an integer offset parameter: GG's `OffsetPage`
  *   (GG:124-186, task 1336).
  *
@@ -235,6 +240,16 @@ export class PaginationSchemeService {
     ];
   }
 
+  /** What a scheme's kind's module refuses of its fields: an offset's, a page number's, or a cursor's. */
+  private listKindProblems(scheme: IPaginationSchemeModel): string[] {
+    if (scheme.kind === PaginationKind.offset) {
+      return listOffsetPageProblems(scheme);
+    }
+    return scheme.kind === PaginationKind.pageNumber
+      ? listPageNumberPageProblems(scheme)
+      : listCursorTypeProblems(scheme, (type) => this.goTypeService.toPrimitiveType(type));
+  }
+
   /**
    * What is wrong with a scheme's kind, location and fields: a cursor page's by A's forms, an offset
    * page's by GG's (`listOffsetPageProblems`), and any other kind as not written.
@@ -263,9 +278,7 @@ export class PaginationSchemeService {
       ...(scheme.continuesOnEmptyItems ? ['continue_on_empty_items'] : []),
       ...(isOffset ? [] : listCursorFieldProblems(scheme)),
       ...fieldProblems,
-      ...(isOffset
-        ? listOffsetPageProblems(scheme)
-        : listCursorTypeProblems(scheme, (type) => this.goTypeService.toPrimitiveType(type))),
+      ...this.listKindProblems(scheme),
     ];
   }
 

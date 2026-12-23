@@ -18,13 +18,12 @@ const context = { generatorVersion: '0.0.0-test' };
 
 /**
  * Every shape the Go writer refuses of the shared `pagination` conformance fixture on v2, in model
- * order. Only `accounts.list` (`cursor_page`), `cards.list` (`cursor_id_page`, task 1391) and
- * `payouts.list` (`offset_page`, task 1336) are written; each other scheme is refused by name.
+ * order. `accounts.list` (`cursor_page`), `cards.list` (`cursor_id_page`, task 1391),
+ * `invoices.list` (`numbered_page`, task 1393) and `payouts.list` (`offset_page`, task 1336) are
+ * written; each other scheme is refused by name.
  */
 const v2Refusals = [
   'method transfers.list: pagination scheme link_page: field next is nested, per item, from a header or a top-level array',
-  'method invoices.list: pagination scheme numbered_page: a page of kind page_number is not written',
-  'method invoices.list: pagination scheme numbered_page: field total_pages of purpose total_page_count_field and type integer',
   'method events.list: pagination scheme single_page: a page of kind fake_page is not written',
   'method events.list: pagination scheme single_page: field items is nested, per item, from a header or a top-level array',
   'method charges.search: pagination scheme search_page: next-page parameters sent in the body',
@@ -43,6 +42,10 @@ const writtenPageCells: readonly string[] = [
   'pagination-cursor-page@v2',
   'pagination-cursor-url@v1',
   'pagination-cursor-url@v2',
+  'pagination-page-number-no-fields@v1',
+  'pagination-page-number-no-fields@v2',
+  'pagination-page-number@v1',
+  'pagination-page-number@v2',
 ];
 
 describe('the shared pagination fixture with a Go target (M5 task 452)', () => {
@@ -85,7 +88,7 @@ describe('the shared pagination fixture with a Go target (M5 task 452)', () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  it('refuses every scheme but cursor_page, cursor_id_page and offset_page by name on v2', async () => {
+  it('refuses every scheme v2 does not write by name', async () => {
     const model = await buildModel(', enable_v2: true');
 
     expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual(
@@ -93,7 +96,7 @@ describe('the shared pagination fixture with a Go target (M5 task 452)', () => {
     );
   });
 
-  it('writes the page file of the three written schemes as snapshotted', async () => {
+  it('writes the page file of the written schemes as snapshotted', async () => {
     const model = await buildModel(', enable_v2: true');
     const files = await goWriter.write(model, context);
 
@@ -103,16 +106,17 @@ describe('the shared pagination fixture with a Go target (M5 task 452)', () => {
     expect(files.find(({ path }) => path === 'account.go')?.content).toMatchSnapshot('account.go');
   });
 
-  it('refuses every paged method but the cursor, cursor_id and offset ones on v1 as an evidence gap owned by phase 3 (tasks 464, 1390, 1391)', async () => {
+  it('refuses every paged method v1 does not write as an evidence gap owned by phase 3 (task 464; lifted by tasks 1390 to 1398)', async () => {
     const model = await buildModel('');
     const paged = goWriter
       .inspect(model)
       .shapes.filter(({ description }) => description.includes('pagination'));
 
-    expect(paged).toHaveLength(5);
+    expect(paged).toHaveLength(4);
     expect(paged.some(({ description }) => description.includes('payouts.list'))).toBe(false);
     expect(paged.some(({ description }) => description.includes('accounts.list'))).toBe(false);
     expect(paged.some(({ description }) => description.includes('cards.list'))).toBe(false);
+    expect(paged.some(({ description }) => description.includes('invoices.list'))).toBe(false);
     expect(paged.every(({ owner }) => owner === 'phase 3, re-check on new evidence')).toBe(true);
     expect(paged.map(({ description }) => description)).toContain(
       "method transfers.list: pagination scheme link_page on v1, a cursor_url page in a form no pinned v1 Go SDK shows whole (v1 writes L's forward cursor_id page (L:pagination.go:14-121@008aeaf), K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d) and an offset page with a total)",

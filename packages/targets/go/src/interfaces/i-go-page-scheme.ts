@@ -68,6 +68,21 @@ export interface IGoCursorUrlNavigation {
 }
 
 /**
+ * A `page_number` page's navigation: the page parameter, and the fields its next page is read and
+ * stopped from (GG:packages/pagination/pagination.go:560-604@b5bb6af9; XG:43-77, 387-425@f400f98a).
+ */
+export interface IGoPageNumberNavigation {
+  /** The kind. */
+  kind: PaginationKind.pageNumber;
+  /** The wire name of the query parameter the next page is sent as, for example `page`. */
+  paramName: string;
+  /** The selector of the current page from `r`, or `null` to read the request's page parameter. */
+  currentPageSelector: string | null;
+  /** The selector of the stated page total from `r`, or `null` for a page with none. */
+  totalSelector: string | null;
+}
+
+/**
  * An `offset` page's navigation (task 1336, GG:packages/pagination/pagination.go:124-186@b5bb6af9):
  * the query parameter the next offset is sent as, and the field holding the stated total.
  */
@@ -82,7 +97,11 @@ export interface IGoOffsetNavigation {
 
 /** How a page asks for the next one, by its kind. */
 export type GoPageNavigation =
-  IGoCursorNavigation | IGoCursorIdNavigation | IGoCursorUrlNavigation | IGoOffsetNavigation;
+  | IGoCursorNavigation
+  | IGoCursorIdNavigation
+  | IGoCursorUrlNavigation
+  | IGoOffsetNavigation
+  | IGoPageNumberNavigation;
 
 /**
  * A pagination scheme resolved to its page, the same on both surfaces: each surface writes the

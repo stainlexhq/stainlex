@@ -1,4 +1,8 @@
-import type { IPaginationPropertyModel } from '@stainlex/sdk-model';
+import {
+  type IPaginationPropertyModel,
+  PrimitiveKind,
+  TypeReferenceKind,
+} from '@stainlex/sdk-model';
 
 /**
  * Finds a scheme's field of one pagination purpose.
@@ -38,3 +42,16 @@ export const toPagePlacement = (properties: readonly IPaginationPropertyModel[])
     .map(({ path, paginationPurpose }) => `${paginationPurpose ?? 'holder'}:${path.join('.')}`)
     .sort()
     .join(',');
+
+/**
+ * Whether a pagination property is a top-level `integer` with no `format`, as every pinned offset
+ * and page number is (GG:pagination.go:152@b5bb6af9; XG:65@f400f98a).
+ *
+ * @param property - a request or response field.
+ * @returns whether it is a plain top-level integer.
+ */
+export const isPlainInteger = ({ type, path }: IPaginationPropertyModel): boolean =>
+  path.length === 1 &&
+  type.kind === TypeReferenceKind.primitive &&
+  type.primitive === PrimitiveKind.integer &&
+  type.format === null;
