@@ -1,0 +1,17 @@
+organization: { name: acme }
+environments:
+  production: https://production.conformance.invalid
+# A cursor_url scheme whose next URL is a body field (SP's and SG's CursorURLPage), alone (task 1381).
+pagination:
+  - name: link_page
+    type: cursor_url
+    response:
+      data: { type: array, x-stainless-pagination-property: { purpose: items } }
+      next: { type: string, x-stainless-pagination-property: { purpose: cursor_url_field } }
+resources:
+  transfers:
+    models: { transfer: Transfer }
+    methods:
+      list: { endpoint: get /transfers, paginated: link_page }
+targets:
+  typescript: { package_name: conformance-pagination-cursor-url }

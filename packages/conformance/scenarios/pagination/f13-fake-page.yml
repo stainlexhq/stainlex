@@ -1,4 +1,4 @@
-fixture: pagination
+fixture: pagination-fake-page-array
 description: 'F13 contract 2, fake_page: the body is the item array, and a fake page forms no next request, so the list takes 1 request.'
 client: {}
 routes:
@@ -15,15 +15,15 @@ divergences: []
 targetExceptions:
   - target: python
     kind: notWritten
-    owner: F22 (M5)
-    reason: 'pagination scheme single_page: response field items is the whole body (ON-65)'
+    owner: 'F22 (M18 task 1386)'
+    reason: 'pagination scheme single_page: response field items is the whole body (seen in GP src/gcore/pagination.py:400-406)'
   - target: go
     kind: notWritten
     buildVariant: v2
-    owner: 'phase 3, re-check on new evidence'
-    reason: 'cursor_id page: PARTIALLY PINNED, v1 only (L packages/pagination/pagination.go:14-69); no v2 Stainless Go SDK shows it; offset, page_number, cursor_url (Link), the top-level-array fake page and continue_on_empty_items: NOT PINNED (task 463 evidence survey; openai-go is not Stainless-generated, D103)'
+    owner: 'F23 (M18 task 1396)'
+    reason: 'single_page: a fake_page whose items are the whole body (seen in GG packages/pagination/pagination.go:756-757)'
   - target: go
     kind: notWritten
     buildVariant: v1
-    owner: 'phase 3, re-check on new evidence'
-    reason: 'notWritten on go v1: its own method events.list is refused (single_page, a top-level-array fake_page: NOT PINNED; the fixture also holds cursor_url, offset, page_number, a top-level-array fake_page, continue_on_empty_items and a body cursor (each NOT PINNED on v1; L SinglePage, pagination.go:123-180@008aeaf, is the object form)) (task 464 v1 survey of K, L and O; openai-go is not Stainless-generated, D103); re-check on new evidence'
+    owner: 'F23 (M18 task 1396)'
+    reason: 'single_page on v1: a fake_page whose items are the whole body (seen in TG packages/pagination/pagination.go:13-14)'

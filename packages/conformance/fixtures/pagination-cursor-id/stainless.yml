@@ -1,0 +1,32 @@
+organization: { name: acme }
+environments:
+  production: https://production.conformance.invalid
+client_settings:
+  idempotency:
+    header: Idempotency-Key
+# The cursor_id scheme of `pagination-cursor` alone, with its backward ending_before cursor, so a
+# target that writes it but refuses that fixture's other schemes still runs its scenarios (task 1381).
+pagination:
+  - name: cursor_id_page
+    type: cursor_id
+    request:
+      starting_after:
+        { type: string, x-stainless-pagination-property: { purpose: next_cursor_id_param } }
+      ending_before:
+        { type: string, x-stainless-pagination-property: { purpose: previous_cursor_id_param } }
+    response:
+      data:
+        type: array
+        x-stainless-pagination-property: { purpose: items }
+        items:
+          type: object
+          properties:
+            id: { type: string, x-stainless-pagination-property: { purpose: cursor_item_id } }
+      has_more: { type: boolean, x-stainless-pagination-property: { purpose: has_next_page } }
+resources:
+  cards:
+    models: { card: Card }
+    methods:
+      list: { endpoint: get /cards, paginated: cursor_id_page }
+targets:
+  typescript: { package_name: conformance-pagination-cursor-id }
