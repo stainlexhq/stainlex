@@ -1,0 +1,30 @@
+openapi: 3.0.3
+info:
+  title: Conformance Pagination Body Cursor API
+  version: 1.0.0
+paths:
+  /charges/search:
+    post:
+      operationId: searchCharges
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                cursor: { type: string }
+                status: { type: string }
+      responses:
+        '200':
+          description: A page of matching charges.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Charge' } }
+                  next_cursor: { type: string, nullable: true }
+components:
+  schemas:
+    Charge: { type: object, required: [id], properties: { id: { type: string } } }

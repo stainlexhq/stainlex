@@ -1,0 +1,20 @@
+organization: { name: acme }
+environments:
+  production: https://production.conformance.invalid
+# The body-located cursor scheme of `pagination-cursor` alone (task 1381).
+pagination:
+  - name: search_page
+    type: cursor
+    param_location: body
+    request:
+      cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_param } }
+    response:
+      data: { type: array, x-stainless-pagination-property: { purpose: items } }
+      next_cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }
+resources:
+  charges:
+    models: { charge: Charge }
+    methods:
+      search: { endpoint: post /charges/search, paginated: search_page }
+targets:
+  typescript: { package_name: conformance-pagination-body-cursor }

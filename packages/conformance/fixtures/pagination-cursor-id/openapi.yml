@@ -1,0 +1,26 @@
+openapi: 3.0.3
+info:
+  title: Conformance Pagination Cursor ID API
+  version: 1.0.0
+paths:
+  /cards:
+    get:
+      operationId: listCards
+      parameters:
+        - { name: limit, in: query, schema: { type: integer } }
+        - { name: starting_after, in: query, schema: { type: string } }
+        - { name: ending_before, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: A page of cards.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Card' } }
+                  has_more: { type: boolean }
+components:
+  schemas:
+    Card: { type: object, required: [id], properties: { id: { type: string } } }
