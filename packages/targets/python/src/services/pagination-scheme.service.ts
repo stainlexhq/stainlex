@@ -13,12 +13,14 @@ import {
 } from '@stainlex/writer-kit';
 
 import { pythonClientRefusalRows as rows } from '../constants/python-client-refusal-rows.constant.js';
+import { isLinkHeader } from '../constants/python-page-build.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import { toNotYetWrittenShape } from '../constants/unwritable-shape-rules.constant.js';
 import type { IPageCursorPurposes } from '../interfaces/i-page-cursor-purposes.js';
 import type { IPythonPageKindWriter } from '../interfaces/i-python-page-kind-writer.js';
 import type { IPythonField } from '../interfaces/i-python-field.js';
 import type { IPythonPageCursor } from '../interfaces/i-python-page-cursor.js';
+import type { IPythonPageHeaderField } from '../interfaces/i-python-page-header-field.js';
 import type { IPythonPageScheme } from '../interfaces/i-python-page-scheme.js';
 import type { IShapeSubject } from '../interfaces/i-shape-subject.js';
 import type { PythonNamingService } from './python-naming.service.js';
@@ -28,7 +30,7 @@ import type { PythonNamingService } from './python-naming.service.js';
  * classes are written from.
  *
  * @remarks
- * Five kinds have an observed page, so they are the only ones written, each by its
+ * Six kinds have an observed page, so they are the only ones written, each by its
  * `IPythonPageKindWriter`, which also lists the purposes a scheme of its kind may give its fields; a
  * response field with any other purpose, or none, has no observed field, so the scheme is refused.
  * `max_per_page` is documentation only (F13) and is accepted on the request alone. Every other shape
@@ -47,7 +49,10 @@ import type { PythonNamingService } from './python-naming.service.js';
  * - `offset`: the request's offset plus the items received, sent as the offset parameter while it
  *   is below the total count field (`GP pagination.py:91-116@a64efa11`, gcore-python, `offset` and
  *   `count`; task 1326). A scheme without the total count field, with `offset_count_start_field`
- *   (GP reads the start from the request alone), or sent in the body has no observed page.
+ *   (GP reads the start from the request alone), or sent in the body has no observed page;
+ * - `cursor_url`: a field holds the next page's URL, requested as given
+ *   (`SP src/spotted/pagination.py:15-52@b51a3cc6`, task 1383); read from the `Link` header, its
+ *   `rel="next"` target, set by the page's `build` (UNCONFIRMED, PG-1).
  *
  * A response field with no purpose (H's `total` and `size`, declared with none at
  * `openapi.stainless.yml:136-165@d0fe5dad`) is a plain optional field of the page, `Optional[T] = None`
@@ -56,12 +61,11 @@ import type { PythonNamingService } from './python-naming.service.js';
  * page reads or sends it (`A pagination.py:13-47@40155da`, whose pages send only `after_id` and
  * `before_id`, beside the `limit` argument of `A resources/models.py:89-94@40155da`; M7 parity round 1).
  *
- * Refused for lack of an observed page: `cursor_url` schemes (A, L, P and H show none); an
- * `offset` scheme sent in the body;
+ * Refused for lack of an observed page: an `offset` scheme sent in the body;
  * a `page_number` scheme without its current page or total page count field;
  * `continue_on_empty_items`; a `description` (no page has one); a previous cursor sent in the body; a
- * field read from a header or nested; a response that is itself the item array; and a field with a
- * purpose no observed page has.
+ * field read from a header (but a `cursor_url` field read from `Link`) or nested; a response that is
+ * itself the item array; and a field with a purpose no observed page has.
  */
 export class PaginationSchemeService {
   /**
@@ -111,6 +115,8 @@ export class PaginationSchemeService {
       hasNextPage: hasNextPage === undefined ? null : this.toField(hasNextPage),
       totalPageCountField: this.findTotalPageCountField(scheme),
       offsetTotalCountField: this.findOffsetTotalCountField(scheme),
+      cursorUrlField: this.findField(scheme, 'cursor_url_field'),
+      headerFields: this.listHeaderFields(scheme),
       next,
       previous,
       itemCursorField: itemCursor === undefined ? null : this.toField(itemCursor),
@@ -169,7 +175,7 @@ export class PaginationSchemeService {
     property: IPaginationPropertyModel,
     allowedPurposes: readonly string[],
   ): string | null {
-    if (property.fromHeader !== null) {
+    if (property.fromHeader !== null && !this.isLinkUrlField(property)) {
       return 'is read from a header';
     }
     if (property.isTopLevelArray) {
@@ -247,6 +253,31 @@ export class PaginationSchemeService {
     return scheme.kind === PaginationKind.offset && field !== undefined
       ? this.toField(field)
       : null;
+  }
+
+  /**
+   * Whether a property is a `cursor_url` page's next URL read from the `Link` header, the one header
+   * field written (UNCONFIRMED, PG-1).
+   */
+  private isLinkUrlField({ fromHeader, paginationPurpose }: IPaginationPropertyModel): boolean {
+    return (
+      fromHeader !== null && isLinkHeader(fromHeader) && paginationPurpose === 'cursor_url_field'
+    );
+  }
+
+  /** The response fields read from a header, as the page's `build` sets them, in config order. */
+  private listHeaderFields(scheme: IPaginationSchemeModel): IPythonPageHeaderField[] {
+    return scheme.responseProperties.flatMap(({ fromHeader, wireName }) =>
+      fromHeader === null
+        ? []
+        : [{ memberName: this.pythonNamingService.toMemberName(wireName), headerName: fromHeader }],
+    );
+  }
+
+  /** The response field with a purpose as a page field, or `null` when the scheme has none. */
+  private findField(scheme: IPaginationSchemeModel, purpose: string): IPythonField | null {
+    const property = this.findProperty(scheme.responseProperties, purpose);
+    return property === undefined ? null : this.toField(property);
   }
 
   /** The property with a purpose, or `undefined`. */

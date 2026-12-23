@@ -1,6 +1,7 @@
 import type { IPythonPageKindWriter } from './interfaces/i-python-page-kind-writer.js';
 import { CursorIdPageWriter } from './services/cursor-id-page-writer.service.js';
 import { CursorPageWriter } from './services/cursor-page-writer.service.js';
+import { CursorUrlPageWriter } from './services/cursor-url-page-writer.service.js';
 import { FakePageWriter } from './services/fake-page-writer.service.js';
 import { OffsetPageWriter } from './services/offset-page-writer.service.js';
 import { PageNumberPageWriter } from './services/page-number-page-writer.service.js';
@@ -20,6 +21,7 @@ export function createPaginationSchemeService(
   const pageKindWriters: readonly IPythonPageKindWriter[] = [
     new CursorPageWriter(),
     new CursorIdPageWriter(),
+    new CursorUrlPageWriter(pythonNamingService),
     new PageNumberPageWriter(pythonNamingService),
     new OffsetPageWriter(),
     new FakePageWriter(),

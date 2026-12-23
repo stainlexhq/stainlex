@@ -144,8 +144,8 @@ export const pythonClientRefusalRows = {
     'a previous-page cursor sent in the request body is not supported',
     ShapeEvidence.unsurveyed,
   ),
-  // The offset kind is written since task 1326 (GP pagination.py:91-116@a64efa11); what is left,
-  // cursor_url, no pinned Python SDK shows.
+  // The offset kind is written since task 1326 (GP pagination.py:91-116@a64efa11) and cursor_url
+  // since task 1383 (SP pagination.py:15-52@b51a3cc6), so every kind the config accepts has a page.
   paginationOffsetInBody: toPythonRefusalRow(
     'an offset sent in the body',
     'offset pagination with its offset in the request body is not supported',

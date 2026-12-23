@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { type ISdkModel } from '@stainlex/sdk-model';
+import { type ISdkModel, ParameterLocation } from '@stainlex/sdk-model';
 import { type IOutputFile, UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
@@ -271,14 +271,19 @@ describe('PythonWriter', () => {
     });
 
     it('refuses a scheme no observed page covers at its config key, and writes nothing for it', async () => {
-      const refused = withSchemes('cursor_page', 'link_page');
+      const covered = withSchemes('cursor_page', 'offset_page');
+      const refused = {
+        ...covered,
+        paginationSchemes: covered.paginationSchemes.map((scheme) =>
+          scheme.name === 'offset_page'
+            ? { ...scheme, paramLocation: ParameterLocation.body }
+            : scheme,
+        ),
+      };
       const { shapes } = pythonWriter.inspect(refused);
 
       expect(shapes.map(({ configKeyPath, description }) => [configKeyPath, description])).toEqual([
-        [
-          'pagination[1]',
-          'pagination scheme link_page: the cursor_url kind, which no observed page covers',
-        ],
+        ['pagination[1]', 'pagination scheme offset_page: an offset sent in the body'],
       ]);
       await expect(pythonWriter.write(refused, { generatorVersion })).rejects.toBeInstanceOf(
         UnwritableSdkModelException,

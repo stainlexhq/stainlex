@@ -35,10 +35,11 @@ import {
  *   then rises by exactly the listed rows". The scenarios are a fixed set, so by the controller's
  *   ruling on gate 425 (fix round 1) the floor is every written scenario covered: per variant,
  *   `pass + divergence` is exactly the {@link scenarioCount} scenarios less the `notWritten` and
- *   `notApplicable` ones (85 on `sync`, 86 on `async`; task 1381's five pagination scenarios added
+ *   `notApplicable` ones (87 on `sync`, 88 on `async`; task 1381's five pagination scenarios added
  *   one written; `f19-query-and-body` joined in task py-writer-gaps, 2026-12-06,
- *   `f19-whole-body-array` in task 1324 and `f13-offset` in task 1326), and every variant has a
- *   result for each.
+ *   `f19-whole-body-array` in task 1324, `f13-offset` in task 1326, and
+ *   `f13-cursor-url-query-authoritative` and `f13-acceptance-3` in task 1383), and every variant has
+ *   a result for each.
  * - `notApplicable` is the 4 browser-only scenarios, and `errors/f16-acceptance-4` for `sync` only:
  *   the sync client has no cancellation surface (dated ruling of 2026-11-14 on task 425).
  * - A full run takes about two minutes on Windows, so the suite has its own limit.
@@ -80,13 +81,11 @@ const reownedScenarioIds: readonly string[] = [
   'f10-server-variable',
   // auth-shared-header: a second scheme on the authorization header (task 438)
   'f11-shared-header',
-  // pagination: the cursor_url, offset without a total, page_number, fake_page and continuing
-  // schemes (task 434), each on its own single-scheme fixture since task 1381, lifted by its task
-  // (1383 to 1388); the offset scheme with a total is written since task 1326
-  'f13-acceptance-3',
+  // pagination: the offset without a total, page_number, fake_page and continuing schemes (task
+  // 434), each on its own single-scheme fixture since task 1381, lifted by its task (1384 to 1388);
+  // the offset scheme with a total is written since task 1326, cursor_url since task 1383
   'f13-acceptance-4-b',
   'f13-cursor-header',
-  'f13-cursor-url-query-authoritative',
   'f13-fake-page',
   'f13-nested-cursor',
   'f13-offset-no-total',

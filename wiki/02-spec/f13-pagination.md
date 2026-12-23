@@ -327,3 +327,14 @@ the `page_number` page's total (UNCONFIRMED: GP's `count` is required). Still re
 without `offset_total_count_field` (`paginationCursor`), one with `offset_count_start_field` (GP reads the start from the
 request alone; `paginationField`), and one sent in the body (`paginationOffsetInBody`), none of which a pin shows. On the `pagination-offset` fixture `f13-offset` is written and run for Python too, its `notWritten`
 exception removed.
+
+**Update 2026-12-23 (M18 task 1383, Python).** `cursor_url` is written, from spotted-py (SP `b51a3cc6`,
+`src/spotted/pagination.py:15-52`, [reference SDKs v4](../03-stainless-reference/reference-sdks-v4.md) §2.1): the URL
+field is `Optional[str] = None`; `next_page_info` returns `None` when it is `None`, else `PageInfo(url=httpx.URL(url))`.
+The generated page equals SP's lines for SP's fields. **Divergence from contract 2:** the Stainless Python base client
+lays the next URL's query over the call's (A `_base_client.py:200-216@40155da`, H `:191-207@9be4f05`), so a call key
+the URL leaves out is carried over; `f13-cursor-url-query-authoritative` and `f13-acceptance-3` record it as a Python
+divergence. **UNCONFIRMED (PG-1, U-21):** a URL field read from the `Link` header, which no Python pin shows, is set by the
+page's `build` classmethod (TP's form, `src/modern_treasury/pagination.py:43-52@2ea32535`) from the header's
+`rel="next"` target through httpx's `Response.links`, by analogy with the TypeScript writer. On `pagination-cursor-url`
+and `pagination-cursor-url-header` both scenarios are run for Python, their `notWritten` exceptions removed. The Python page writer is split per kind since task 1382 (no output change).

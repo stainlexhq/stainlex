@@ -2,6 +2,7 @@ import type { ParameterLocation, PaginationKind } from '@stainlex/sdk-model';
 
 import type { IPythonField } from './i-python-field.js';
 import type { IPythonPageCursor } from './i-python-page-cursor.js';
+import type { IPythonPageHeaderField } from './i-python-page-header-field.js';
 import type { IPythonPageKindWriter } from './i-python-page-kind-writer.js';
 
 /**
@@ -11,7 +12,7 @@ import type { IPythonPageKindWriter } from './i-python-page-kind-writer.js';
 export interface IPythonPageScheme {
   /** The class name without its `Sync` or `Async` prefix, such as `CursorPage`. */
   className: string;
-  /** The page kind: `cursor`, `cursor_id`, `page_number`, `offset` or `fake_page`, the five with an observed page. */
+  /** The page kind: `cursor`, `cursor_id`, `cursor_url`, `page_number`, `offset` or `fake_page`. */
   kind: PaginationKind;
   /** The writer of the kind's page, which writes its `next_page_info`. */
   kindWriter: IPythonPageKindWriter;
@@ -30,6 +31,10 @@ export interface IPythonPageScheme {
   totalPageCountField: IPythonField | null;
   /** The total count field an `offset` page stops at, or `null` for another kind (task 1326). */
   offsetTotalCountField: IPythonField | null;
+  /** The field a `cursor_url` page reads the next page's URL from, or `null` for another kind. */
+  cursorUrlField: IPythonField | null;
+  /** The fields read from a response header, in config order; the page's `build` sets them. */
+  headerFields: readonly IPythonPageHeaderField[];
   /** The cursor the next page is requested with, or `null` for a page that never has one. */
   next: IPythonPageCursor | null;
   /** The cursor the previous page is requested with, or `null` when the scheme only pages forward. */

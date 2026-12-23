@@ -28,6 +28,14 @@ const pinnedOffsetPagination = fileURLToPath(
   ),
 );
 
+/** SP `pagination.py` at `b51a3cc6` (spotted-py), when the pinned source is cached (`pnpm reference:fetch`). */
+const pinnedCursorUrlPagination = fileURLToPath(
+  new URL(
+    '../../../../../test/reference/.cache/spotted-py-b51a3cc6-source/src/spotted/pagination.py',
+    import.meta.url,
+  ),
+);
+
 /** Finds one scheme of the conformance `pagination` fixture by its configured name. */
 function requireScheme(model: ISdkModel, name: string): IPaginationSchemeModel {
   const scheme = model.paginationSchemes.find((candidate) => candidate.name === name);
@@ -186,7 +194,6 @@ describe('PaginationFileService', () => {
   });
 
   it.each([
-    ['link_page', 'the cursor_url kind, which no observed page covers'],
     ['numbered_page', 'a cursor without its page_number_param or current_page_number_field'],
     ['single_page', 'response field items is the whole body'],
     ['continuing_page', 'continue_on_empty_items, which no observed page overrides'],
@@ -201,6 +208,77 @@ describe('PaginationFileService', () => {
       expect(findRefusalReason(refused)).toBe(reason);
     },
   );
+
+  /**
+   * The fixture's `link_page` with its next URL in the body, as SP declares its page: the URL field
+   * `next` before the items `items`.
+   *
+   * @returns the scheme.
+   */
+  function toSpottedCursorUrlScheme(): IPaginationSchemeModel {
+    const link = requireScheme(model, 'link_page');
+    const [items, next] = link.responseProperties;
+    if (items === undefined || next === undefined) {
+      throw new Error('link_page has data and next');
+    }
+    return {
+      ...link,
+      name: 'cursor_url_page',
+      responseProperties: [
+        { ...next, fromHeader: null },
+        { ...items, wireName: 'items', path: ['items'] },
+      ],
+    };
+  }
+
+  it('writes a cursor_url page that follows the next URL', async () => {
+    const file = paginationFileService.buildPaginationFile(
+      withPythonPackage({ ...model, paginationSchemes: [toSpottedCursorUrlScheme()] }, 'acme'),
+    );
+    const source = file === null ? '' : await formatPythonSource(file);
+
+    expect(source).toContain('import httpx\n');
+    expect(source).toContain(
+      '        url = self.next\n        if url is None:\n            return None\n\n        return PageInfo(url=httpx.URL(url))\n',
+    );
+    expect(source).not.toContain('def build(');
+    expect(source).toMatchSnapshot();
+  });
+
+  it.skipIf(!existsSync(pinnedCursorUrlPagination))(
+    'spotted-py-b51a3cc6: writes a cursor_url page as SP does (SP pagination.py:15-52@b51a3cc6)',
+    async () => {
+      const file = paginationFileService.buildPaginationFile(
+        withPythonPackage({ ...model, paginationSchemes: [toSpottedCursorUrlScheme()] }, 'acme'),
+      );
+      const written = (file === null ? '' : await formatPythonSource(file)).split('\n');
+      const pinned = readFileSync(pinnedCursorUrlPagination, 'utf8').split('\n');
+      const start = written.findIndex((line) => line.startsWith('class SyncCursorURLPage'));
+
+      expect(written.slice(start, start + 38)).toEqual(pinned.slice(14, 52));
+    },
+  );
+
+  it('writes a cursor_url page read from the Link header: its build sets the URL field from the rel="next" target (UNCONFIRMED, PG-1)', async () => {
+    const source = await writeSchemes('link_page');
+
+    expect(source).toContain('_BaseModelT = TypeVar("_BaseModelT", bound=BaseModel)\n');
+    expect(source).toContain('    next: Optional[str] = None\n');
+    expect(source).toContain(
+      [
+        '    @classmethod',
+        '    def build(cls: Type[_BaseModelT], *, response: Response, data: object) -> _BaseModelT:  # noqa: ARG003',
+        '        return cls.construct(',
+        '            None,',
+        '            **{',
+        '                **(cast(Mapping[str, Any], data) if is_mapping(data) else {"data": data}),',
+        '                "next": response.links.get("next", {}).get("url"),',
+        '            },',
+        '        )',
+      ].join('\n'),
+    );
+    expect(source).toMatchSnapshot();
+  });
 
   /**
    * The fixture's `offset_page` as GP declares its page: items `results`, a required total `count`.

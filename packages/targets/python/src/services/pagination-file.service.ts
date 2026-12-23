@@ -3,6 +3,11 @@ import type { IOutputFile } from '@stainlex/writer-kit';
 
 import { pythonImports } from '../constants/python-imports.constant.js';
 import {
+  hasPageBuild,
+  pageModelTypeVar,
+  renderPageBuild,
+} from '../constants/python-page-build.constant.js';
+import {
   indentPythonLines,
   toItemProtocolName,
 } from '../constants/python-page-method.constant.js';
@@ -39,7 +44,9 @@ const paginationModulePath: readonly string[] = ['pagination'];
  *   `required` flag selects is UNCONFIRMED;
  * - `next_page_info`, written by the scheme's `IPythonPageKindWriter`, one per kind, each citing its
  *   page; a `cursor_id` page's item `Protocol` is written here, before the classes
- *   (`L pagination.py:14-16@a345491`).
+ *   (`L pagination.py:14-16@a345491`);
+ * - a `build` classmethod after `next_page_info` when a field is read from a header, typed with a
+ *   `_BaseModelT` declared before `_T` (`renderPageBuild`; `TP pagination.py:14,43-52@2ea32535`).
  */
 export class PaginationFileService {
   /**
@@ -74,7 +81,11 @@ export class PaginationFileService {
       modulePath: paginationModulePath,
       exportedName: 'pagination',
       publicNames: schemes.flatMap(({ className }) => [`Sync${className}`, `Async${className}`]),
-      blocks: [typeVar, ...schemes.flatMap((scheme) => this.renderScheme(scheme, model.casing))],
+      blocks: [
+        ...(schemes.some(hasPageBuild) ? [pageModelTypeVar] : []),
+        typeVar,
+        ...schemes.flatMap((scheme) => this.renderScheme(scheme, model.casing)),
+      ],
       hasFutureAnnotations: false,
     });
     return {
@@ -135,6 +146,7 @@ export class PaginationFileService {
     const { itemsName } = scheme;
     const base = isAsync ? 'BaseAsyncPage' : 'BaseSyncPage';
     const nextPageInfo = scheme.kindWriter.renderNextPageInfo(scheme);
+    const build = hasPageBuild(scheme) ? renderPageBuild(scheme) : { lines: [], imports: [] };
     const fieldLines = fields.map(({ text }) => `    ${text}`);
     fieldLines.splice(scheme.itemsPosition, 0, `    ${itemsName}: List[_T]`);
     return {
@@ -152,6 +164,7 @@ export class PaginationFileService {
         '',
         '    @override',
         ...indentPythonLines(nextPageInfo.lines),
+        ...build.lines,
       ],
       imports: [
         pythonImports.list,
@@ -161,6 +174,7 @@ export class PaginationFileService {
         isAsync ? pythonImports.baseAsyncPage : pythonImports.baseSyncPage,
         ...fields.flatMap(({ imports }) => imports),
         ...nextPageInfo.imports,
+        ...build.imports,
       ],
     };
   }
