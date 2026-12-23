@@ -50,6 +50,7 @@ const purposePrimitives: ReadonlyMap<string, PrimitiveKind> = new Map([
   ['has_next_page', PrimitiveKind.boolean],
   ['offset_count_param', PrimitiveKind.integer],
   ['offset_total_count_field', PrimitiveKind.integer],
+  ['offset_count_start_field', PrimitiveKind.integer],
   ['page_number_param', PrimitiveKind.integer],
   ['current_page_number_field', PrimitiveKind.integer],
   ['total_page_count_field', PrimitiveKind.integer],
@@ -99,10 +100,11 @@ const goPrimitiveTypes: ReadonlyMap<PrimitiveKind, string> = new Map([
  * - **A `fake_page` page** (task 1394): FG's `SinglePage`
  *   (FG:packages/pagination/pagination.go:15-50@088c68e8), with L's `has_next_page` check when the
  *   scheme has one (L:123-160@008aeaf).
- * - **An offset page** (task 1336): the items and a total at the top level, and an integer offset
- *   parameter (`isWrittenOffsetPage`), ported from GG's v2 `OffsetPage`
- *   (GG:packages/pagination/pagination.go:124-186@b5bb6af9) into L's v1 page shape. No pinned v1
- *   SDK shows an offset page, so the v1 form is UNCONFIRMED (task 1310, U-3).
+ * - **An offset page** (tasks 1336, 1395): the items and an integer offset parameter, with a
+ *   total or none, and the page's own offset field or the request's (`isWrittenOffsetPage`). With
+ *   no total: SL's (SL:packages/pagination/pagination.go:14-60@ae48daa2); with a start field and a
+ *   total: FG's (FG:211-255@088c68e8); with the request's offset and a total: composed from SL's
+ *   request offset (SL:44-52) and FG's total stop (FG:248) (U-3).
  *
  * Every other scheme is an evidence gap owned by phase 3. That includes a request or response
  * field no form names, and a nested item id.

@@ -27,13 +27,3 @@ targetExceptions:
     kind: notWritten
     owner: 'F22 (M18 task 1385)'
     reason: 'pagination scheme offset_page: an offset page with no total (seen in GP src/gcore/pagination.py:435-463)'
-  - target: go
-    kind: notWritten
-    buildVariant: v2
-    owner: 'F23 (M18 task 1395)'
-    reason: 'offset_page: an offset page with no offset_total_count_field (seen in GG packages/pagination/pagination.go:854-900)'
-  - target: go
-    kind: notWritten
-    buildVariant: v1
-    owner: 'F23 (M18 task 1395)'
-    reason: 'offset_page on v1: an offset page with no offset_total_count_field (seen in SL packages/pagination/pagination.go:14-60)'

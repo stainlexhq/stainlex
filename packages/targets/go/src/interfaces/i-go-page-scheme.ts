@@ -90,15 +90,21 @@ export interface IGoFakePageNavigation {
 
 /**
  * An `offset` page's navigation (task 1336, GG:packages/pagination/pagination.go:124-186@b5bb6af9):
- * the query parameter the next offset is sent as, and the field holding the stated total.
+ * the query parameter the next offset is sent as, the field holding the stated total when the
+ * scheme has one, and the field holding the page's own offset when the scheme has one (task 1395).
  */
 export interface IGoOffsetNavigation {
   /** The kind. */
   kind: PaginationKind.offset;
   /** The wire name of the query parameter the next offset is sent as, for example `offset`. */
   paramName: string;
-  /** The Go field of the page that holds the total, for example `Count`. */
-  totalFieldName: string;
+  /** The selector of the stated total from `r`, for example `Count`, or `null` for a page with none. */
+  totalSelector: string | null;
+  /**
+   * The selector of the page's own offset from `r` (`offset_count_start_field`,
+   * FG:pagination.go:243@088c68e8), or `null` to read the request's offset parameter.
+   */
+  startSelector: string | null;
 }
 
 /** How a page asks for the next one, by its kind. */

@@ -96,6 +96,8 @@ const writtenFixtureNames: readonly string[] = [
   'pagination-fake-page@v1',
   'pagination-fake-page@v2',
   'pagination-nested@v1',
+  'pagination-offset-no-total@v1',
+  'pagination-offset-no-total@v2',
   'pagination-offset@v1',
   'pagination-offset@v2',
   'pagination-page-number-no-fields@v1',
