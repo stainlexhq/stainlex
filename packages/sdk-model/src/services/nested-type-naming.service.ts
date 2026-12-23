@@ -2,6 +2,7 @@ import { DiagnosticSeverity, type IDiagnosticLocation } from '@stainlex/diagnost
 
 import { firstFallbackSuffix } from '../constants/name-fallback.constant.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
+import type { IObjectTypeReference } from '../interfaces/i-object-type-reference.js';
 import type { INestedNameSource } from '../interfaces/i-nested-name-source.js';
 import type { INestedNamingScope } from '../interfaces/i-nested-naming-scope.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
@@ -97,8 +98,10 @@ export class NestedTypeNamingService {
    *   `x-stainless-empty-object` object is named like any other (`EveryoneRule.Everyone`, erratum
    *   39-R1; evidence CF, `typescript-output-observed.md`: good evidence for the shape, compared
    *   with a nearby public spec, `cloudflare/api-schemas` at 37e7a4ae; not for a name taken from a
-   *   `title`), so it is a named empty interface; a map and a name that cannot start a type stay
-   *   unnamed.
+   *   `title`), so it is a named empty interface. A map is no type of its own and stays unnamed, but the
+   *   object it holds is named after the property (`sessions` gives `Sessions`, not singularised;
+   *   H `types/deriver_status.py:7-40@9be4f056`, M18 task 1325; the TypeScript naming is UNCONFIRMED,
+   *   U-19); a name that cannot start a type stays unnamed.
    */
   nameNestedType(
     type: TypeReference,
@@ -119,6 +122,19 @@ export class NestedTypeNamingService {
         { ...scope, pathNames: [...scope.pathNames, propertyName] },
         takenNames,
       );
+    }
+    if (type.kind === TypeReferenceKind.object && this.isMap(type)) {
+      return type.additionalProperties === null
+        ? type
+        : {
+            ...type,
+            additionalProperties: this.nameNestedType(
+              type.additionalProperties,
+              wireName,
+              scope,
+              takenNames,
+            ),
+          };
     }
     return this.nameNestedObject(
       type,
@@ -193,9 +209,11 @@ export class NestedTypeNamingService {
     scope: INestedNamingScope,
     takenNames: string[],
   ): TypeReference {
-    const isMap =
-      type.kind === TypeReferenceKind.object && type.properties.length === 0 && !type.isEmptyObject;
-    if (type.kind !== TypeReferenceKind.object || isMap || !typeStartPattern.test(name)) {
+    if (
+      type.kind !== TypeReferenceKind.object ||
+      this.isMap(type) ||
+      !typeStartPattern.test(name)
+    ) {
       return type;
     }
     const clash = this.describeNameClash(name, scope, takenNames);
@@ -243,6 +261,11 @@ export class NestedTypeNamingService {
       ...property,
       type: this.nameNestedType(property.type, property.wireName, scope, takenNames),
     }));
+  }
+
+  /** Whether an object is a map: no properties and not an `x-stainless-empty-object`. */
+  private isMap(type: IObjectTypeReference): boolean {
+    return type.properties.length === 0 && !type.isEmptyObject;
   }
 
   /** The name itself when no sibling or ancestor has it, else the first free `<name><n>`. */
