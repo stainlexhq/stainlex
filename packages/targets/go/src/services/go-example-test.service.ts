@@ -358,6 +358,6 @@ export class GoExampleTestService {
       return errorLines;
     }
     const logged = this.toResultExpression(resultName, target.example.responseProperty, context);
-    return [...errorLines, `	t.Logf("%+v\n", ${logged})`];
+    return [...errorLines, `\tt.Logf("%+v\\n", ${logged})`];
   }
 }
