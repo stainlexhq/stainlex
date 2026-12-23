@@ -9,4 +9,9 @@ export interface IUvPythonListEntry {
   version: string;
   /** The installed interpreter's executable, or `null` for one uv would download. */
   path: string | null;
+  /**
+   * The build: `default`, or a free-threaded or debug build (`freethreaded`, `debug`, `freethreaded+debug`), which
+   * stainlex never picks (fix round 2).
+   */
+  variant: string;
 }

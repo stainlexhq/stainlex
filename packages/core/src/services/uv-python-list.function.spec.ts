@@ -16,12 +16,16 @@ describe('parseUvPythonList (M18 task 1355, fix round 2)', () => {
   it.each([
     ['output that is not JSON', 'error: no such command'],
     ['a JSON object, not a list', '{"version":"3.14.3"}'],
-    ['an entry without a version', '[{"implementation":"cpython","path":null}]'],
+    [
+      'an entry without a version',
+      '[{"implementation":"cpython","path":null,"variant":"default"}]',
+    ],
     [
       'an entry whose path is a number',
-      '[{"implementation":"cpython","version":"3.14.3","path":1}]',
+      '[{"implementation":"cpython","version":"3.14.3","path":1,"variant":"default"}]',
     ],
     ['a list holding null', '[null]'],
+    ['an entry without a variant', '[{"implementation":"cpython","version":"3.14.3","path":null}]'],
   ])('refuses %s with the environment failure, never a raw parse error', (_case, stdout) => {
     expect(() => parseUvPythonList(stdout)).toThrow(CheckEnvironmentUnavailableException);
     expect(() => parseUvPythonList(stdout)).toThrow(

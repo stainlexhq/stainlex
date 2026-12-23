@@ -60,7 +60,9 @@ export class FakeProcessRunner implements IProcessRunner {
   /** What `uv python list` prints instead of `pythonList`, such as output a changed uv would print. */
   pythonListOutput: string | null = null;
 
-  pythonList: IUvPythonListEntry[] = [{ implementation: 'cpython', version: '3.14.3', path: null }];
+  pythonList: IUvPythonListEntry[] = [
+    { implementation: 'cpython', version: '3.14.3', path: null, variant: 'default' },
+  ];
 
   constructor(private readonly purelib: string) {}
 

@@ -27,6 +27,9 @@ const lockPinPattern = /^[a-z0-9][a-z0-9.-]*==/u;
 /** A final release's version, such as `3.14.3`; a pre-release (`3.14.0rc1`) does not match. */
 const stableVersionPattern = /^\d+\.\d+\.(\d+)$/u;
 
+/** The variant of a regular CPython build, as uv lists it; free-threaded and debug builds are never picked. */
+const defaultPythonVariant = 'default';
+
 /** Asks a venv's Python where its packages go, so a link is written there. */
 const purelibQuery = 'import sysconfig; print(sysconfig.get_path("purelib"))';
 
@@ -103,7 +106,8 @@ export class PythonVenvService {
   }
 
   /**
-   * Picks the newest stable CPython of a minor version, never a pre-release (fix round 1): uv's own request
+   * Picks the newest stable, regular CPython of a minor version, never a pre-release (fix round 1) nor a
+   * free-threaded or debug build (fix round 2): uv's own request
    * `3.14` takes an installed `3.14.0rc1`, on which Pydantic v2 cannot define a model.
    *
    * @param uv - uv's executable.
@@ -123,8 +127,10 @@ export class PythonVenvService {
     );
     const stableEntries = parseUvPythonList(outcome.stdout)
       .filter(
-        ({ implementation, version }) =>
-          implementation === 'cpython' && stableVersionPattern.test(version),
+        ({ implementation, version, variant }) =>
+          implementation === 'cpython' &&
+          variant === defaultPythonVariant &&
+          stableVersionPattern.test(version),
       )
       .sort((left, right) => this.toPatch(right.version) - this.toPatch(left.version));
     const chosen = stableEntries.find(({ path }) => path !== null) ?? stableEntries[0];

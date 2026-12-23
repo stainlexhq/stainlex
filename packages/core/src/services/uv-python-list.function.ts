@@ -4,7 +4,7 @@ import type { IUvPythonListEntry } from '../interfaces/i-uv-python-list-entry.js
 
 /**
  * Whether one parsed element is an interpreter as `uv python list --output-format json` prints it: a string
- * `implementation` and `version`, and a string or `null` `path`.
+ * `implementation`, `version` and `variant`, and a string or `null` `path`.
  *
  * @param value - one element of the parsed array.
  * @returns whether it has the fields stainlex reads, typed.
@@ -16,6 +16,7 @@ function isUvPythonListEntry(value: unknown): value is IUvPythonListEntry {
   return (
     hasStringField(value, 'implementation') &&
     hasStringField(value, 'version') &&
+    hasStringField(value, 'variant') &&
     'path' in value &&
     (typeof value.path === 'string' || value.path === null)
   );

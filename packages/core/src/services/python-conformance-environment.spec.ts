@@ -169,32 +169,79 @@ describe('PythonCheckEnvironmentService.prepareConformance (M18 task 1355)', () 
     {
       installed: 'only 3.14.0rc1 installed',
       pythonList: [
-        { implementation: 'cpython', version: '3.14.3', path: null },
-        { implementation: 'cpython', version: '3.14.0rc1', path: '/uv/cpython-3.14.0rc1/python' },
+        { implementation: 'cpython', version: '3.14.3', path: null, variant: 'default' },
+        {
+          implementation: 'cpython',
+          version: '3.14.0rc1',
+          path: '/uv/cpython-3.14.0rc1/python',
+          variant: 'default',
+        },
       ],
       selected: '3.14.3',
     },
     {
       installed: 'a stable 3.14.2 and 3.14.0rc1 installed',
       pythonList: [
-        { implementation: 'cpython', version: '3.14.3', path: null },
-        { implementation: 'cpython', version: '3.14.0rc1', path: '/uv/cpython-3.14.0rc1/python' },
-        { implementation: 'cpython', version: '3.14.2', path: '/usr/bin/python3.14' },
-        { implementation: 'pypy', version: '3.14.9', path: '/usr/bin/pypy3.14' },
+        { implementation: 'cpython', version: '3.14.3', path: null, variant: 'default' },
+        {
+          implementation: 'cpython',
+          version: '3.14.0rc1',
+          path: '/uv/cpython-3.14.0rc1/python',
+          variant: 'default',
+        },
+        {
+          implementation: 'cpython',
+          version: '3.14.2',
+          path: '/usr/bin/python3.14',
+          variant: 'default',
+        },
+        {
+          implementation: 'pypy',
+          version: '3.14.9',
+          path: '/usr/bin/pypy3.14',
+          variant: 'default',
+        },
       ],
       selected: '/usr/bin/python3.14',
     },
-  ])('never picks a pre-release interpreter: $installed', async ({ pythonList, selected }) => {
-    runner.pythonList = pythonList;
+    {
+      installed: 'only free-threaded and debug builds of a newer 3.14 installed',
+      pythonList: [
+        {
+          implementation: 'cpython',
+          version: '3.14.4',
+          path: '/uv/314t/python',
+          variant: 'freethreaded',
+        },
+        { implementation: 'cpython', version: '3.14.4', path: '/uv/314d/python', variant: 'debug' },
+        { implementation: 'cpython', version: '3.14.3', path: null, variant: 'default' },
+      ],
+      selected: '3.14.3',
+    },
+  ])(
+    'never picks a pre-release, free-threaded or debug interpreter: $installed',
+    async ({ pythonList, selected }) => {
+      runner.pythonList = pythonList;
 
-    await createService().prepareConformance(toConformanceRequest(false));
+      await createService().prepareConformance(toConformanceRequest(false));
 
-    expect(runner.requests[1]?.args.slice(0, 4)).toEqual(['venv', '--clear', '--python', selected]);
-  });
+      expect(runner.requests[1]?.args.slice(0, 4)).toEqual([
+        'venv',
+        '--clear',
+        '--python',
+        selected,
+      ]);
+    },
+  );
 
   it('fails the install, creating no venv, when uv offers only a pre-release', async () => {
     runner.pythonList = [
-      { implementation: 'cpython', version: '3.14.0rc1', path: '/uv/cpython-3.14.0rc1/python' },
+      {
+        implementation: 'cpython',
+        version: '3.14.0rc1',
+        path: '/uv/cpython-3.14.0rc1/python',
+        variant: 'default',
+      },
     ];
 
     const preparing = createService().prepareConformance(toConformanceRequest(false));
