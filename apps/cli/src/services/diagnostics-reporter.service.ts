@@ -88,6 +88,7 @@ export class DiagnosticsReporterService {
       return;
     }
     const lines = [
+      ...(outcome.appliedPatches ?? []).map(({ code, description }) => `${description} (${code})`),
       ...outcome.diagnostics.map((diagnostic) => this.renderDiagnostic(diagnostic, isDetailShown)),
       ...outcome.writtenTargets.map((writtenTarget) => this.renderWrittenTarget(writtenTarget)),
       ...outcome.failedTargets.map(
@@ -373,6 +374,7 @@ export class DiagnosticsReporterService {
         member: name,
         kind,
       })),
+      applied: outcome.appliedPatches ?? [],
       error:
         outcome.error === null
           ? null

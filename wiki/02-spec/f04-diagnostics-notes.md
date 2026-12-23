@@ -96,3 +96,10 @@ and raised: `Go/ModulePathConflict` (task 443, `module-path.service.ts`) and `Go
 `Test/NotWritten` (task 466) and `Unsupported/ReadmeBlockOmitted` (task 467); the names `Test/NotWritten` and
 `Unsupported/ReadmeBlockOmitted` are still to be confirmed. The other eight Stainless `Go/*` codes are not raised
 ([F23 status](f23-go-status.md), the 2026-12-06 corrections).
+
+**Note, 2026-12-23 (M18 task 1365: `lint --fix` says what it changed, design 3 §11.5).** `lint --fix` reports each
+patch it applied, one line per patch and every operation kind (`set`, `remove`, `move`, `expand`, `append`): the
+patch's operations in words, then the diagnostic's code, for example ``added `readme: {}` (Config/DefaultApplied)``.
+A patch that changed nothing is not listed. `--format json` lists them under `applied` (`{ code, description }`),
+empty for every other run; the result schema stays version 7 (additive, as `skipped`). See
+[F42](f42-stainlex-cli.md).

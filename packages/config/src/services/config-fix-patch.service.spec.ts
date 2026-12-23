@@ -155,4 +155,20 @@ describe('ConfigFixPatchService', () => {
   it('returns the text unchanged for a patch with no operations', () => {
     expect(service.applyFixPatch(config, { operations: [] })).toBe(config);
   });
+
+  it('describes each operation kind, one clause per operation (M18 task 1365)', () => {
+    const patch: IFixPatch = {
+      operations: [
+        { kind: FixOperationKind.set, keyPath: 'readme', value: {} },
+        { kind: FixOperationKind.remove, keyPath: 'diagnostics.ignored.X', value: null },
+        { kind: FixOperationKind.move, keyPath: 'a.b', value: 'c.d' },
+        { kind: FixOperationKind.expand, keyPath: 'r.m', value: 'endpoint' },
+        { kind: FixOperationKind.append, keyPath: 'r.m.skip', value: 'python' },
+      ],
+    };
+
+    expect(service.describeFixPatch(patch)).toBe(
+      'added `readme: {}`; removed `diagnostics.ignored.X`; moved `a.b` to `c.d`; expanded `r.m` under `endpoint`; added `python` to `r.m.skip`',
+    );
+  });
 });

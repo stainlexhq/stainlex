@@ -83,6 +83,7 @@ export type { IPreviewRequest } from './interfaces/i-preview-request.js';
 export type { IInitRequest } from './interfaces/i-init-request.js';
 export type { IRelativeWorkspace } from './interfaces/i-relative-workspace.js';
 export type { IShapeMember } from './interfaces/i-shape-member.js';
+export type { IAppliedPatch } from './interfaces/i-applied-patch.js';
 export type { ISkippedMember } from './interfaces/i-skipped-member.js';
 export type { ISpecOutcome } from './interfaces/i-spec-outcome.js';
 export type { IStainlexCore } from './interfaces/i-stainlex-core.js';
