@@ -405,7 +405,7 @@ describe('formats and maps on both Go surfaces (M7 task 636, GH1, GA1, GO2)', ()
       'method disks.create: body parameter note',
       'method disks.list: query parameter lon',
       'method disks.list: query parameter day',
-      'method disks.list: query parameter since',
+      // A date-time query field (`since`) is written since M18 task 1422 (UNCONFIRMED on v2).
       'model Disk: property day',
     ]);
   });

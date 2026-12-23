@@ -65,10 +65,12 @@ export const goMethodRefusalRows = {
     ShapeEvidence.unsurveyed,
   ),
   /**
-   * Since M18 task 1421 a JSON body field of unknown values (`any` and `map[string]any` on v2;
-   * `param.Field[interface{}]` and its map and list on v1) is written; one in the query string or a
-   * multipart body, a list of them on v2, or a nullable one on v2, stays refused here (no pin shows
-   * one).
+   * Since M18 task 1421 a JSON body field of unknown values (`any`, `map[string]any` and,
+   * UNCONFIRMED, `[]any` on v2; `param.Field[interface{}]` and its map and list on v1) is written;
+   * one in the query string or a multipart body stays refused here (no pin shows one). Since M18
+   * task 1422 a nullable list or map in v2 params, a map of a params form and a `time.Time` in the
+   * query string are written (UNCONFIRMED compositions, ruling R37), so they no longer reach this
+   * row or `paramForm`.
    */
   parameter: toGoRefusalRow(
     'a parameter the surface does not write',

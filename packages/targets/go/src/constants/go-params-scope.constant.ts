@@ -189,3 +189,19 @@ export const isWrittenMapEncoding = (
 ): boolean =>
   encoding === GoParamsEncoding.json ||
   (encoding === GoParamsEncoding.query && !isGoUnknownType(values));
+
+/**
+ * Whether v2 refuses a params field for being nullable: anything nullable but a list or a map,
+ * which is the plain slice or map set to null with `param.NullSlice` / `param.NullMap`
+ * (H:packages/param/null.go:5-19@0.21.0), UNCONFIRMED: no pin pairs a nullable spec list or map
+ * with its params field (M18 task 1422, ruling R37). A nullable primitive is `param.Opt[T]`, typed
+ * before this check (`ParamTypeService.toParamsFieldType`).
+ *
+ * @param type - the field's type.
+ * @param mapValues - its map values (`GoTypeService.findMapValues`), or `null` when it is no map.
+ * @returns whether the field is refused for being nullable.
+ */
+export const isUnwrittenV2Nullable = (
+  type: TypeReference,
+  mapValues: TypeReference | null,
+): boolean => type.isNullable && type.kind !== TypeReferenceKind.array && mapValues === null;

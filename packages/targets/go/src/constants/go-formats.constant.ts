@@ -49,7 +49,10 @@ export const goFormats: ReadonlyMap<string, IGoFormat> = new Map([
  * moved here in M18 task 1338): a required, non-nullable `string` in a JSON body
  * (A's `Data` field, `format:"byte"`, A:message.go:109@80df704), and a
  * `time.Time` in a JSON body, required or not, v1's `date-time` field
- * (L:authrulev2backtest.go:204-206@008aeaf) in v2's form, UNCONFIRMED: no v2 pin shows one.
+ * (L:authrulev2backtest.go:204-206@008aeaf) in v2's form, UNCONFIRMED: no v2 pin shows one. Since
+ * M18 task 1422 a `time.Time` in the query string too, required or not, nullable or not (`param.Opt`
+ * when optional or nullable), tagged `format:"date-time"`: v1's query field
+ * (O:arrivalanddeparture.go:779@f279718) in v2's form, UNCONFIRMED (ruling R37).
  *
  * @param goType - the format's Go type.
  * @param isRequiredValue - whether the field is required and not nullable.
@@ -61,5 +64,6 @@ export const isWrittenV2TaggedParam = (
   isRequiredValue: boolean,
   encoding: GoParamsEncoding,
 ): boolean =>
-  encoding === GoParamsEncoding.json &&
-  ((goType === 'string' && isRequiredValue) || goType === 'time.Time');
+  (encoding === GoParamsEncoding.json &&
+    ((goType === 'string' && isRequiredValue) || goType === 'time.Time')) ||
+  (encoding === GoParamsEncoding.query && goType === 'time.Time');
