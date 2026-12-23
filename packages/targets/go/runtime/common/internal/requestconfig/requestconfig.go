@@ -562,6 +562,9 @@ func (cfg *RequestConfig) Clone(ctx context.Context) *RequestConfig {
 	}
 	req := cfg.Request.Clone(ctx)
 	if req.Body != nil {
+		if req.GetBody == nil {
+			return nil
+		}
 		body, err := req.GetBody()
 		if err != nil {
 			return nil

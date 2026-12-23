@@ -161,3 +161,15 @@ func TestExecuteSendsABodyThatCannotBeReadAgainOnce(t *testing.T) {
 		t.Fatalf("attempts = %d, want 1", attempts)
 	}
 }
+
+func TestCloneReturnsNilForABodyThatCannotBeReadAgain(t *testing.T) {
+	body := struct{ io.Reader }{strings.NewReader("{}")}
+	cfg, err := NewRequestConfig(context.Background(), http.MethodPost, "once", body, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.attachBody()
+	if clone := cfg.Clone(context.Background()); clone != nil {
+		t.Fatalf("Clone with a one-shot body = %v, want nil", clone)
+	}
+}
