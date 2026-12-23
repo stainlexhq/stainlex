@@ -205,26 +205,6 @@ describe('v1 pagination (M5 task 464-P)', () => {
 
   it.each([
     {
-      form: 'a next cursor with has_more (basic)',
-      edit: (config: string): string =>
-        config.replace(
-          '      channels: { type: array, x-stainless-pagination-property: { purpose: items } }\n',
-          '      channels: { type: array, x-stainless-pagination-property: { purpose: items } }\n      has_more: { type: boolean, x-stainless-pagination-property: { purpose: has_next_page } }\n',
-        ),
-      description:
-        "method channels.list: pagination scheme slack_channels_cursor on v1, a cursor page in a form no pinned v1 Go SDK shows whole (v1 writes L's forward cursor_id page (L:pagination.go:14-121@008aeaf), K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d) and an offset page with a total)",
-    },
-    {
-      form: 'a backward cursor_id cursor',
-      edit: (config: string): string =>
-        config.replace(
-          '      starting_after: { type: string, x-stainless-pagination-property: { purpose: next_cursor_id_param } }\n',
-          '      starting_after: { type: string, x-stainless-pagination-property: { purpose: next_cursor_id_param } }\n      ending_before: { type: string, x-stainless-pagination-property: { purpose: previous_cursor_id_param } }\n',
-        ),
-      description:
-        "method cards.list: pagination scheme cursor_page on v1, a cursor_id page in a form no pinned v1 Go SDK shows whole (v1 writes L's forward cursor_id page (L:pagination.go:14-121@008aeaf), K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d) and an offset page with a total)",
-    },
-    {
       form: 'a request field with no purpose, listed before the cursor (limit)',
       edit: (config: string): string =>
         config.replace(
@@ -245,11 +225,11 @@ describe('v1 pagination (M5 task 464-P)', () => {
         "method channels.list: pagination scheme slack_channels_cursor on v1, a cursor page in a form no pinned v1 Go SDK shows whole (v1 writes L's forward cursor_id page (L:pagination.go:14-121@008aeaf), K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d) and an offset page with a total)",
     },
     {
-      form: 'a response field with no purpose',
+      form: 'a response field with no purpose that is not a plain primitive (task 1378)',
       edit: (config: string): string =>
         config.replace(
           '      next_cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }\n',
-          '      next_cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }\n      has_more: { type: boolean }\n',
+          '      next_cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }\n      score: { type: number }\n',
         ),
       description:
         "method channels.list: pagination scheme slack_channels_cursor on v1, a cursor page in a form no pinned v1 Go SDK shows whole (v1 writes L's forward cursor_id page (L:pagination.go:14-121@008aeaf), K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d) and an offset page with a total)",
@@ -260,6 +240,47 @@ describe('v1 pagination (M5 task 464-P)', () => {
     expect(shapes.filter((shape) => shape.description.includes('pagination'))).toEqual([
       expect.objectContaining({ owner: 'phase 3, re-check on new evidence', description }),
     ]);
+  });
+
+  it("refuses a v1 scheme whose page is named like another page's holder struct (review of task 1397, I-2)", async () => {
+    const config = listsConfig
+      .replace('  - name: slack_channels_cursor\n', '  - name: entries_cursor_page_info\n')
+      .replace('paginated: slack_channels_cursor }', 'paginated: entries_cursor_page_info }');
+    const { shapes } = goWriter.inspect(await buildModel(config));
+
+    expect(shapes).toContainEqual(
+      expect.objectContaining({
+        description:
+          'the name EntriesCursorPageInfo in package pagination, declared by pagination scheme EntriesCursorPageInfo and pagination scheme EntriesCursor',
+        userPhrase: 'two parts of the SDK would have the same Go name',
+      }),
+    );
+  });
+
+  it.each([
+    {
+      form: "a page field named like its metadata struct's ExtraFields",
+      from: '      next_cursor: { type: string,',
+      to: '      extra_fields: { type: string,',
+      scope: 'type SlackChannelsCursor',
+      source: 'SlackChannelsCursor',
+    },
+    {
+      form: "a holder field named like its metadata struct's ExtraFields",
+      from: '          after: { type: string,',
+      to: '          extra_fields: { type: string,',
+      scope: 'type EntriesCursorPageInfo',
+      source: 'EntriesCursor',
+    },
+  ])('refuses $form on v1 (review r1 m-1)', async ({ from, to, scope, source }) => {
+    const { shapes } = goWriter.inspect(await buildModel(listsConfig.replace(from, to)));
+
+    expect(shapes).toContainEqual(
+      expect.objectContaining({
+        description: `the name ExtraFields in ${scope}, declared by pagination scheme ${source} and pagination scheme ${source}`,
+        userPhrase: 'two parts of the SDK would have the same Go name',
+      }),
+    );
   });
 
   it('refuses an item id nested in the item on v1 as an evidence gap owned by phase 3', async () => {

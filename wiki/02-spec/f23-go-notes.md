@@ -189,3 +189,66 @@ the form (`go-nullable-body.process.spec.ts`, gofmt-, vet- and test-clean on v1 
 
 v2 writes `[]<Owner><Singular>`, the item's inline types under the singular (`AlbumListResponseAlbumArtist`), as v2's
 params lists (A `messagebatch.go:534@80df704`), **UNCONFIRMED** (ruling (a); openai-go is Castiron). Spotify: pagination only.
+
+## Update, 2026-12-23: body cursors through a body-preserving clone (M18 task 1398, PG-4, U-35)
+
+A forward-only `cursor` scheme sent in the body (`param_location: body`) is written on both surfaces, on a verb that
+carries a body: POST (SL's), PUT or PATCH. On any other verb the `pageVerb` row refuses it on both surfaces, since a
+GET or DELETE sends no body and would ask for the same page again (review r1 I-1, ruling R43): `GetNextPage` applies `option.WithJSONSet("<param>", next)` to the cloned
+request, as SL does (`packages/pagination/pagination.go:739-744@ae48daa2`, v1; on v2 UNCONFIRMED). The generated
+lines stay SL's.
+- **Runtime change (ruling R33, UNCONFIRMED, departs from H).** H's `Clone` does not copy `Body`, and `Execute`
+  attaches `Body` only when the request has none (H `internal/requestconfig/requestconfig.go:394, 575-599@8dd4897`), so
+  SL's line is never sent with the pinned runtime. Stainlex's `Clone` now copies `Body`, and `WithJSONSet` and
+  `WithJSONDel` drop the request's built body (`Body`, `GetBody`, `ContentLength`), so `Execute` attaches the edited
+  body. A retry rereads it through `GetBody`, so every attempt sends the whole edited body. A request with no body edit
+  is sent as before. Runtime tests (`option/requestoption_test.go`) cover pages 2 and 3, a retry and `WithJSONDel`.
+- **Goldens:** `pagination-body-cursor@v1/@v2`. `f13-body-location` passes on v1 and v2 (its `notWritten`
+  exceptions are removed); no Go `f13-*` scenario keeps a `notWritten` exception.
+
+## Update, 2026-12-24: pagination tail review r1 (ruling R43)
+
+- **Body cursor verbs.** Written only on POST, PUT and PATCH; any other verb is refused through the `pageVerb` row on
+  both surfaces ("a body cursor on a verb other than POST, PUT or PATCH"). The SDK model already drops a GET's body,
+  so a GET body cursor is never paged.
+- **A body read once (UNCONFIRMED).** H's `Clone` returns nil when the body cannot be read again, and no pinned
+  `GetNextPage` checks for nil (every pin applies an option to the clone or reads its request at once). The generated
+  lines stay SL's; the runtime's `Clone` instead returns a configuration whose `Apply` and `Execute` return
+  `requestconfig.ErrBodyNotReplayable`, so every page kind's auto-pager ends with that error rather than a panic.
+  A `go test` in the written `pagination-body-cursor` SDK covers it on v1 and v2.
+- **A next URL with no query (UNCONFIRMED).** A `cursor_url` next URL with no query pair (a cursor in its path) stops
+  paging instead of sending the same request again; SG has no such stop.
+- **`Link` parse.** TypeScript's `readNextLink` now parses as Go does (links split only outside `<...>`, the target
+  only inside them, the first `rel=next` wins, a bare value is the URL), so the two targets match (U-28). `rel`
+  is matched as a whole token of its space-separated list on both (RFC 8288 §3.3): `rel="prev next"` is next,
+  `rel=nextfoo` is not.
+
+## Update, 2026-12-24: page fields with no purpose (M18 task 1378)
+
+- A response field with no purpose that is a plain string, integer or boolean (not nullable, not read from a header,
+  not per item) is declared as a page field and never read, on both surfaces: v2 as OG's `Page` declares `Object`
+  (OG `packages/pagination/pagination.go:22-34@a157b3db`), v1 as CG's `CursorPaginationResultInfo` declares `Count`
+  and `PerPage` (CG `packages/pagination/pagination.go:312-327@08b721e2`), at the top level or in a holder. It is
+  set aside before each kind's check (`isUnreadPageField`, `toLeafScheme`), so every kind admits it.
+- A field with no purpose of another type (a `number`, a nullable one) is still refused: no pin shows one.
+- Honcho's `page` scheme (`total` and `size`) is written, so its 7 `list`s no longer raise `paginationScheme` (v2)
+  or `v1PaginationScheme` (v1); the 5 POST `list`s now raise `pageVerb` on v1 instead (task 1379).
+
+## Update, 2026-12-23: `cursor_url` from the `Link` header (M18 task 1392, PG-1)
+
+Both surfaces write a `cursor_url` page whose next URL is the `Link` header's `rel="next"` target
+(UNCONFIRMED, U-28: no Go pin reads `Link`), parsed as TypeScript's `readNextLink` parses it (ruling R34): the
+target only inside `<...>`, links split only outside the brackets, so a comma in a target is kept, the first
+link whose space-separated `rel` holds the token `next` wins (`rel="prev next"` is next, `rel=nextfoo` is not), and a value not in the `Link` form is the URL itself. Its query is merged over the request's, each pair applied
+with `option.WithQuery` as the field form does (SG `packages/pagination/pagination.go:56-65@16d4fcb9`),
+matching the pinned Python base client (anthropic-sdk-python `_base_client.py:200-216@40155da`), which merges a
+next URL's query over the call's. `f13-acceptance-3` is a recorded Go divergence on all four Go editions:
+the second request carries `limit=2&page=2` where the scenario expects `page=2`.
+
+## Update, 2026-12-23: the v2-only refusals on Petstore v3 and Spotify (M18 task 1338, U-11)
+
+- v2 now writes, each **UNCONFIRMED** (v1's form in v2's types): `integer/int32` as `int64`; a query list of
+  primitives or inline string enums as `[]string`; a `date-time` JSON body field as `time.Time`. Petstore v3 then
+  refuses only `$shared.pet`'s use of `Category` and `Tag` on both surfaces (task 1366). The follow-up, a list of
+  inline objects in a v2 response, is task 1342's. `go-fixture-refusals.spec.ts`
+  pins both fixtures' exact refusals on each surface.

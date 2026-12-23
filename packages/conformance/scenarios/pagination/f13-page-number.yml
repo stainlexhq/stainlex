@@ -16,14 +16,3 @@ expect:
     - { method: GET, path: /invoices, rawQuery: page=3 }
   outcomes: [{ result: [{ id: inv_1 }, { id: inv_2 }, { id: inv_3 }] }]
 divergences: []
-targetExceptions:
-  - target: go
-    kind: notWritten
-    buildVariant: v2
-    owner: 'F23 (M18 task 1393)'
-    reason: 'numbered_page: a page of kind page_number with a total (seen in XG packages/pagination/pagination.go:387-425)'
-  - target: go
-    kind: notWritten
-    buildVariant: v1
-    owner: 'F23 (M18 task 1393)'
-    reason: 'numbered_page on v1: a page of kind page_number with a total (UNCONFIRMED on v1, PG-7)'

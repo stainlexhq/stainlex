@@ -18,9 +18,3 @@ expect:
     - { method: GET, path: /zones, rawQuery: cursor=c2 }
   outcomes: [{ result: [{ id: zn_1 }, { id: zn_2 }] }]
 divergences: []
-targetExceptions:
-  - target: go
-    kind: notWritten
-    buildVariant: v2
-    owner: 'F23 (M18 task 1397)'
-    reason: 'nested_cursor_page: a next cursor nested in a holder (seen in XG packages/pagination/pagination.go:991-1023)'

@@ -14,14 +14,3 @@ expect:
     - { method: GET, path: /refunds, query: { after: { equals: c2 } } }
   outcomes: [{ result: [{ id: rf_1 }] }]
 divergences: []
-targetExceptions:
-  - target: go
-    kind: notWritten
-    buildVariant: v2
-    owner: 'F23 (M18 task 1398)'
-    reason: 'continuing_page: continue_on_empty_items (form seen in MG packages/pagination/pagination.go:91-115, key UNCONFIRMED, PG-3)'
-  - target: go
-    kind: notWritten
-    buildVariant: v1
-    owner: 'F23 (M18 task 1398)'
-    reason: 'continuing_page on v1: continue_on_empty_items (form seen in TG packages/pagination/pagination.go:82-102, key UNCONFIRMED, PG-3)'

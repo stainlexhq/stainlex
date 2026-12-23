@@ -147,15 +147,20 @@ describe('offset pagination on both Go surfaces (M18 task 1336, G8, U-3)', () =>
    *
    * @param configYaml - the config.
    * @param name - the SDK's directory name.
+   * @param testFile - the Go test file run beside it.
    * @returns the test output.
    */
-  async function writeAndRun(configYaml: string, name: string): Promise<string> {
+  async function writeAndRun(
+    configYaml: string,
+    name: string,
+    testFile = 'offset_pagination_test.go',
+  ): Promise<string> {
     const model = await buildModel(offsetSpec, configYaml);
     const directory = join(root, name);
     writeTree(directory, await goWriter.write(model, context));
     writeFileSync(
-      join(directory, 'offset_pagination_test.go'),
-      readFileSync(join(goTestsDirectory, 'offset_pagination_test.go'), 'utf8'),
+      join(directory, testFile),
+      readFileSync(join(goTestsDirectory, testFile), 'utf8'),
     );
     expect(listUnformattedGoFiles(toolchain, directory)).toEqual([]);
     await expect(runGoOffline(directory, ['vet', './...'])).resolves.toBeTypeOf('string');
@@ -181,7 +186,7 @@ describe('offset pagination on both Go surfaces (M18 task 1336, G8, U-3)', () =>
     expect(files.find(({ path }) => path === 'album.go')?.content).toMatchSnapshot('album.go');
   });
 
-  it('refuses an offset page no pin shows: no total, a start field, or a total that is not an integer', async () => {
+  it('writes an offset page with no total or with a start field, and refuses a total that is not an integer (task 1395)', async () => {
     const totalLine =
       '      total: { type: integer, x-stainless-pagination-property: { purpose: offset_total_count_field } }\n';
     const cases: ReadonlyArray<readonly [string, string]> = [
@@ -211,20 +216,23 @@ describe('offset pagination on both Go surfaces (M18 task 1336, G8, U-3)', () =>
           return goWriter.inspect(model).shapes.map(({ description }) => description);
         }),
       );
+    const [startSpec, startConfig] = cases[1] ?? ['', ''];
+    const startModel = await buildModel(startSpec, startConfig);
+    const startPage =
+      (await goWriter.write(startModel, context)).find(
+        ({ path }) => path === 'packages/pagination/pagination.go',
+      )?.content ?? '';
 
     const scheme = 'method albums.list: pagination scheme offset_page';
     expect(await listRefusals(true)).toEqual([
-      [`${scheme}: an offset page with no offset_total_count_field`],
-      [`${scheme}: field start of purpose offset_count_start_field`],
+      [],
+      [],
       [`${scheme}: total field total that is not an integer`],
     ]);
     const v1Refusals = await listRefusals(false);
-    expect(v1Refusals.map((descriptions) => descriptions.length)).toEqual([1, 1, 1]);
-    expect(
-      v1Refusals
-        .flat()
-        .every((description) => description.includes(`${scheme} on v1, a offset page`)),
-    ).toBe(true);
+    expect(v1Refusals.map((descriptions) => descriptions.length)).toEqual([0, 0, 1]);
+    expect(v1Refusals[2]?.[0]).toContain(`${scheme} on v1, a offset page`);
+    expect(startPage).toContain('\toffset := r.Start\n');
   });
 
   it.skipIf(!existsSync(gcorePagination))(
@@ -279,6 +287,28 @@ describe('offset pagination on both Go surfaces (M18 task 1336, G8, U-3)', () =>
 
       expect(output).toContain('--- PASS: TestOffsetPagingStopsOnTheTotal');
       expect(output).toContain('--- PASS: TestOffsetPagingStopsOnAnEmptyPage');
+    },
+  );
+
+  it.each([
+    ['v1', offsetConfig],
+    ['v2', offsetV2Config],
+  ])(
+    'walks the offset pages with no total in Go on %s: stops on an empty page (task 1395)',
+    { timeout: goColdBuildTimeoutMs },
+    async (surface, config) => {
+      requireGoModuleCache(repositoryRoot);
+      const noTotalConfig = config.replace(
+        '      total: { type: integer, x-stainless-pagination-property: { purpose: offset_total_count_field } }\n',
+        '',
+      );
+      const output = await writeAndRun(
+        noTotalConfig,
+        `${surface}-no-total`,
+        'offset_no_total_pagination_test.go',
+      );
+
+      expect(output).toContain('--- PASS: TestOffsetPagingWithNoTotalStopsOnAnEmptyPage');
     },
   );
 });

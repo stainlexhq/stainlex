@@ -46,8 +46,9 @@ const readNextLinkName = 'readNextLink';
  *
  * @remarks
  * A field read from a header (`from_header`) is a string or `null`. A `cursor_url` field read from
- * the `Link` header takes the URL whose `rel` is `next`, and a value that is not in the `Link` form
- * is taken as the URL itself (UNCONFIRMED, D38: how Stainless reads `Link` is not documented).
+ * the `Link` header takes the target inside `<...>` of the first link whose `rel` is `next`, links
+ * split only outside the brackets, and a value that is not in the `Link` form is taken as the URL
+ * itself (UNCONFIRMED, D38, U-28: how Stainless reads `Link` is not documented).
  */
 export class PageFieldService {
   /**
@@ -78,7 +79,7 @@ export class PageFieldService {
         name: readNextLinkName,
         isExported: false,
         docComment:
-          "Reads the next page's URL from a `Link` header: the target whose `rel` is `next`, or the\nwhole value when it is not in the `Link` form.",
+          "Reads the next page's URL from a `Link` header: the target, inside `<...>`, of the first link\nwhose space-separated `rel` holds the token `next`, or the whole value when it is not in the\n`Link` form. Links are told apart only outside the brackets, so a comma in a target is part of it.",
         heritage: null,
         members: [],
         initializer: [
@@ -86,8 +87,12 @@ export class PageFieldService {
           "if (value === null || !value.trimStart().startsWith('<')) {",
           'return value;',
           '}',
-          'const next = value.split(\',\').find((link) => /;\\s*rel="?next"?/i.test(link));',
-          'return next?.match(/<([^>]*)>/)?.[1] ?? null;',
+          "for (const [, target = '', params = ''] of value.matchAll(/<([^>]*)>([^<]*)/g)) {",
+          'if (params.toLowerCase().split(\';\').slice(1).some((param) => /^rel="?(?:[^"]*\\s)?next(?:[\\s",]|$)/.test(param.trim()))) {',
+          'return target;',
+          '}',
+          '}',
+          'return null;',
           '}',
         ].join('\n'),
       },

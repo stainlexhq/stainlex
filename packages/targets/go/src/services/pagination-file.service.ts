@@ -1,6 +1,7 @@
-import { type IOutputFile, UnwritableSdkModelException } from '@stainlex/writer-kit';
+import type { IOutputFile } from '@stainlex/writer-kit';
 
-import { toOffsetNextPageLines } from '../constants/go-offset-page.constant.js';
+import { listPageImports, toNextPageLines } from '../constants/go-page-navigation.constant.js';
+import { toAutoPagerNextLines } from '../constants/go-page-lines.constant.js';
 import {
   goPaginationFilePath,
   goPaginationPackageName,
@@ -10,9 +11,12 @@ import {
   listWrittenResources,
 } from '../constants/go-written-scope.constant.js';
 import { toGoStringLiteral, toGoStructTag } from '../constants/go-string-literal.constant.js';
-import { goTarget } from '../constants/go-target.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
-import type { IGoPageCursor, IGoPageField, IGoPageScheme } from '../interfaces/i-go-page-scheme.js';
+import type {
+  IGoPageField,
+  IGoPageScheme,
+  IGoPageStructShape,
+} from '../interfaces/i-go-page-scheme.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { GoSourceService } from './go-source.service.js';
 import type { PaginationSchemeService } from './pagination-scheme.service.js';
@@ -37,11 +41,8 @@ const getNextPageDoc = [
  * - **An offset page** (GG:packages/pagination/pagination.go:124-186@b5bb6af9, task 1336) has no
  *   `has_next_page` check; its `GetNextPage` sends the request's offset plus the items received
  *   while that is below the total (`toOffsetNextPageLines`).
- * - **`GetNextPage`** stops on an empty page, then when `has_next_page` is present and false
- *   (A:49-55), then on an empty cursor. A forward-only scheme reads the next cursor and sends it as
- *   its query parameter, testing `len(next) == 0` (A:165-181, 271-287); a scheme with a previous
- *   cursor too sends the previous one when the request already carries its parameter, else the next
- *   one, testing `next == ""` (A:56-75). Both end in the same request (A:76-84).
+ * - **`GetNextPage`** opens with its kind's lines (`toNextPageLines`, the same module on both
+ *   surfaces), then sends the request (A:76-84).
  * - **Auto-pager** (A:95-138@80df704): `page`, `cur`, `idx`, `run`, `err` and the embedded
  *   `paramObj`, `NewXAutoPager`, `Next`, `Current`, `Err` and `Index`.
  */
@@ -72,18 +73,20 @@ export class PaginationFileService {
     }
     const { modulePath } = context;
     const imports = this.goSourceService.renderImports([
-      'net/http',
-      ...(pages.some(({ offset }) => offset !== null) ? ['strconv'] : []),
-      `${modulePath}/internal/apijson`,
-      `${modulePath}/internal/requestconfig`,
-      `${modulePath}/option`,
+      ...listPageImports(pages, modulePath),
       `${modulePath}/packages/param`,
       `${modulePath}/packages/respjson`,
     ]);
     const body = [
       '// aliased to make [param.APIUnion] private when embedding\ntype paramUnion = param.APIUnion',
       '// aliased to make [param.APIObject] private when embedding\ntype paramObj = param.APIObject',
-      ...pages.flatMap((page) => [this.renderPage(page), this.renderAutoPager(page)]),
+      ...pages.flatMap((page) => [
+        ...page.structs.map(({ typeName, fields, isGeneric }) =>
+          this.renderStruct(typeName, fields, { isGeneric, isPage: false }),
+        ),
+        this.renderPage(page),
+        this.renderAutoPager(page),
+      ]),
     ].join('\n\n');
     return {
       path: goPaginationFilePath,
@@ -97,48 +100,68 @@ export class PaginationFileService {
    * @param field - the page field.
    * @returns the struct tag as a Go literal, its wire name escaped (`toGoStringLiteral`).
    */
-  private toTag({ wireName, isNullable }: IGoPageField): string {
+  private toTag({ wireName, isNullable, isInline }: IGoPageField): string {
+    if (isInline) {
+      return toGoStructTag('json:",inline"');
+    }
     return toGoStructTag(
       `json:${toGoStringLiteral(wireName)}${isNullable ? ' api:"nullable"' : ''}`,
     );
   }
 
-  /** A page type with its methods. */
-  private renderPage(page: IGoPageScheme): string {
-    const { typeName } = page;
+  /**
+   * A struct with its `respjson` metadata, `RawJSON` and `UnmarshalJSON`: a holder as GG's
+   * `OffsetPageCDNLogsMeta` (GG:pagination.go:961-975@b5bb6af9), generic when it holds the items
+   * (CG's shape, CG:pagination.go:17-36@08b721e2, composed on v2, UNCONFIRMED); a page as A's,
+   * with its private `cfg` and `res` (A:pagination.go:21-43@80df704).
+   *
+   * @param typeName - the struct's name.
+   * @param structFields - its fields, in config order.
+   * @param shape - whether it takes the type parameter `T`, and whether it is a page type.
+   * @returns the declarations.
+   */
+  private renderStruct(
+    typeName: string,
+    structFields: readonly IGoPageField[],
+    { isGeneric, isPage }: IGoPageStructShape,
+  ): string {
+    const name = isGeneric ? `${typeName}[T]` : typeName;
     const rows = [
-      ...page.fields.map(({ fieldName }) => [fieldName, 'respjson.Field']),
+      ...structFields.map(({ fieldName }) => [fieldName, 'respjson.Field']),
       ['ExtraFields', 'map[string]respjson.Field'],
       ['raw', 'string'],
     ];
-    const fields = page.fields.map((field) => ({
+    const fields = structFields.map((field) => ({
       description: null,
       cells: [field.fieldName, field.goType, this.toTag(field)],
     }));
     return [
-      `type ${typeName}[T any] struct {`,
+      `type ${isGeneric ? `${typeName}[T any]` : typeName} struct {`,
       ...this.goSourceService.renderStructFields(fields),
       '\t// JSON contains metadata for fields, check presence with [respjson.Field.Valid].',
       '\tJSON struct {',
       ...this.goSourceService.alignColumns(rows, '\t\t'),
       '\t} `json:"-"`',
-      '\tcfg *requestconfig.RequestConfig',
-      '\tres *http.Response',
+      ...(isPage ? ['\tcfg *requestconfig.RequestConfig', '\tres *http.Response'] : []),
       '}',
       '',
       '// Returns the unmodified JSON received from the API',
-      `func (r ${typeName}[T]) RawJSON() string { return r.JSON.raw }`,
-      `func (r *${typeName}[T]) UnmarshalJSON(data []byte) error {`,
+      `func (r ${name}) RawJSON() string { return r.JSON.raw }`,
+      `func (r *${name}) UnmarshalJSON(data []byte) error {`,
       '\treturn apijson.UnmarshalRoot(data, r)',
       '}',
+    ].join('\n');
+  }
+
+  /** A page type with its methods. */
+  private renderPage(page: IGoPageScheme): string {
+    const { typeName } = page;
+    return [
+      this.renderStruct(typeName, page.fields, { isGeneric: true, isPage: true }),
       '',
       ...getNextPageDoc,
       `func (r *${typeName}[T]) GetNextPage() (res *${typeName}[T], err error) {`,
-      `\tif len(r.${page.itemsFieldName}) == 0 {`,
-      '\t\treturn nil, nil',
-      '\t}',
-      ...this.renderHasNextLines(page.hasNextFieldName),
-      ...this.renderCursorLines(page),
+      ...toNextPageLines(page, GoSurface.v2),
       '\tvar raw *http.Response',
       '\tcfg.ResponseInto = &raw',
       '\tcfg.ResponseBodyInto = &res',
@@ -158,74 +181,6 @@ export class PaginationFileService {
       '\tr.res = res',
       '}',
     ].join('\n');
-  }
-
-  /**
-   * The stop on a present, false `has_next_page` after a blank line (A:49-55@80df704); none for an
-   * offset page, which has no such field (GG:142-146@b5bb6af9).
-   */
-  private renderHasNextLines(hasNextFieldName: string | null): string[] {
-    return hasNextFieldName === null
-      ? []
-      : [
-          '',
-          `\tif r.JSON.${hasNextFieldName}.Valid() && r.${hasNextFieldName} == false {`,
-          '\t\treturn nil, nil',
-          '\t}',
-        ];
-  }
-
-  /**
-   * The lines that read the cursor and apply it as a query: forward only (A:173-181@80df704), or
-   * previous when the request already sent the previous parameter, else next (A:56-75@80df704); an
-   * offset page's next offset (`toOffsetNextPageLines`, GG:148-167@b5bb6af9).
-   *
-   * @throws UnwritableSdkModelException for a cursor page with no next cursor (a form the check missed).
-   */
-  private renderCursorLines(page: IGoPageScheme): string[] {
-    if (page.offset !== null) {
-      return toOffsetNextPageLines(page.itemsFieldName, page.offset);
-    }
-    if (page.next === null) {
-      throw new UnwritableSdkModelException(
-        goTarget,
-        `pagination scheme ${page.typeName}`,
-        'its next cursor',
-      );
-    }
-    const apply = (cursor: IGoPageCursor, indent: string): string[] =>
-      [
-        `next := r.${cursor.fieldName}`,
-        'if next == "" {',
-        '\treturn nil, nil',
-        '}',
-        `err = cfg.Apply(option.WithQuery(${toGoStringLiteral(cursor.paramName)}, next))`,
-        'if err != nil {',
-        '\treturn nil, err',
-        '}',
-      ].map((line) => `${indent}${line}`);
-    if (page.previous === null) {
-      const { fieldName, paramName } = page.next;
-      return [
-        `\tnext := r.${fieldName}`,
-        '\tif len(next) == 0 {',
-        '\t\treturn nil, nil',
-        '\t}',
-        '\tcfg := r.cfg.Clone(r.cfg.Context)',
-        `\terr = cfg.Apply(option.WithQuery(${toGoStringLiteral(paramName)}, next))`,
-        '\tif err != nil {',
-        '\t\treturn nil, err',
-        '\t}',
-      ];
-    }
-    return [
-      '\tcfg := r.cfg.Clone(r.cfg.Context)',
-      `\tif r.cfg.Request.URL.Query().Has(${toGoStringLiteral(page.previous.paramName)}) {`,
-      ...apply(page.previous, '\t\t'),
-      '\t} else {',
-      ...apply(page.next, '\t\t'),
-      '\t}',
-    ];
   }
 
   /** A page's auto-pager (A:95-138@80df704). */
@@ -250,20 +205,7 @@ export class PaginationFileService {
       '}',
       '',
       `func (r *${pager}[T]) Next() bool {`,
-      `\tif r.page == nil || len(r.page.${page.itemsFieldName}) == 0 {`,
-      '\t\treturn false',
-      '\t}',
-      `\tif r.idx >= len(r.page.${page.itemsFieldName}) {`,
-      '\t\tr.idx = 0',
-      '\t\tr.page, r.err = r.page.GetNextPage()',
-      `\t\tif r.err != nil || r.page == nil || len(r.page.${page.itemsFieldName}) == 0 {`,
-      '\t\t\treturn false',
-      '\t\t}',
-      '\t}',
-      `\tr.cur = r.page.${page.itemsFieldName}[r.idx]`,
-      '\tr.run += 1',
-      '\tr.idx += 1',
-      '\treturn true',
+      ...toAutoPagerNextLines(page.itemsFieldName, page.continuesOnEmptyItems),
       '}',
       '',
       `func (r *${pager}[T]) Current() T {`,

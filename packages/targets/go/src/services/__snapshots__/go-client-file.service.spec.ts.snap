@@ -284,7 +284,8 @@ func WithQueryDel(key string) RequestOption {
 
 // WithJSONSet sets a value in the JSON body, at a key in the [sjson format].
 // It starts a body when there is none, and fails on a body that is not
-// JSON in a [*bytes.Buffer].
+// JSON in a [*bytes.Buffer]. The edited body replaces any body the request
+// already carries, so it is sent on a cloned request too.
 //
 // [sjson format]: https://github.com/tidwall/sjson
 func WithJSONSet(key string, value any) RequestOption {
@@ -302,12 +303,14 @@ func WithJSONSet(key string, value any) RequestOption {
 			return err
 		}
 		r.Body = bytes.NewBuffer(content)
+		discardBuiltBody(r)
 		return nil
 	})
 }
 
 // WithJSONDel removes the value at a key in the [sjson format] from the JSON
-// body. It fails on a body that is not JSON in a [*bytes.Buffer].
+// body. It fails on a body that is not JSON in a [*bytes.Buffer]. The edited
+// body replaces any body the request already carries.
 //
 // [sjson format]: https://github.com/tidwall/sjson
 func WithJSONDel(key string) RequestOption {
@@ -321,8 +324,20 @@ func WithJSONDel(key string) RequestOption {
 			return err
 		}
 		r.Body = bytes.NewBuffer(content)
+		discardBuiltBody(r)
 		return nil
 	})
+}
+
+// discardBuiltBody drops the body already attached to the request, as on a
+// cloned request, so that Execute attaches the edited one in its place.
+func discardBuiltBody(r *requestconfig.RequestConfig) {
+	if r.Request == nil {
+		return
+	}
+	r.Request.Body = nil
+	r.Request.GetBody = nil
+	r.Request.ContentLength = 0
 }
 
 // WithResponseBodyInto decodes the response body into dst, in place of the

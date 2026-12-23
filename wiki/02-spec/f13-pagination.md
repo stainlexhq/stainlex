@@ -173,6 +173,14 @@ the user can iterate item by item across every page, or step through by hand.
 - A `cursor_url` next URL is requested as given, absolute URLs included, so the client's
   authentication headers go to whatever host the field or `Link` header names. The reference SDK's
   absolute-URL handling does the same.
+- Go (M18, 2026-12-23) reads the `Link` header's `rel="next"` target as TypeScript does (the target only
+  inside `<...>`, links split only outside the brackets, the first link whose space-separated `rel`
+  holds the token `next` wins, so `rel="prev next"` is next and `rel=nextfoo` is not, a value not in
+  the `Link` form is the URL itself; ruling R34, UNCONFIRMED, U-28) and merges
+  its query over the request's, as its field form does (SG `packages/pagination/pagination.go:56-65`)
+  and as the pinned Python base client merges a next URL's query over the call's (anthropic-sdk-python
+  `_base_client.py:200-216@40155da`). So `f13-acceptance-3` is a recorded Go divergence: the second request
+  keeps the call's `limit=2` beside `page=2`.
 
 Still to build: Python and Go; the per-item `<Items>Page` type alias the reference declares beside
 each list method; `max_per_page` in docs.
@@ -384,16 +392,5 @@ lines. A nested request or header field stays refused (`paginationField`). A hol
 declared model is no clash (R39). A camelCase items or holder wire name is aliased as a model field is
 (**UNCONFIRMED** for a page); `build` keys by wire name. `f13-nested-cursor` runs for Python.
 
-**Update 2026-12-23 (M18 task 1388, Python).** The last refused options are written. `continue_on_empty_items`
-overrides `has_next_page` to return `self.next_page_info() is not None` (seen: TP `2ea32535`,
-`src/modern_treasury/pagination.py:31-33`; MP `baf83a03`, `src/metronome/pagination.py:87-89`; the key behind the form
-is **UNCONFIRMED**, PG-3, U-24), after a `has_next_page` field that is `False` when there is one (**UNCONFIRMED**, as
-TypeScript, R39); F13's I1 refusal (no stop field) stays in the SDK model. A scheme `description` is accepted and
-written nowhere, as no pinned page class has a docstring (PG-5, **UNCONFIRMED**, U-27). A `max_per_page` response
-field is a plain page field with no behaviour (PG-6, **UNCONFIRMED**, U-26; TP's `per_page`, `:21`). A next cursor
-sent in the body is `PageInfo(json={...})`, now seen (MP `:97`; LP `a1c45653`, `src/llama_cloud/pagination.py:319`; ZP
-`af5259da`, `src/zeroentropy/pagination.py:39`); a previous cursor sent in the body is sent the same way and its
-parameter read back from the JSON body, `is_mapping(self._options.json_data) and
-self._options.json_data.get("<param>")` (**UNCONFIRMED**, PG-4, U-25). The generated TP page and LP body page equal
-the pinned lines. The rows `paginationContinueOnEmpty`, `paginationDescription` and `paginationPreviousCursorInBody`
-are removed. `f13-acceptance-4-b` is run for Python, its `notWritten` exception removed; `f13-body-location` passes.
+**Later dated notes.** The 2026-12-23 updates of M18 task 1388 (Python, the last refused options) and task 1398 (Go,
+body cursors) moved to [F13 dated notes](f13-pagination-notes.md) to keep this page under its budget.

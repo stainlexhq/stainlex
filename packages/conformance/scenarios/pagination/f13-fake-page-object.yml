@@ -12,14 +12,3 @@ expect:
     - { method: GET, path: /events, rawQuery: '' }
   outcomes: [{ result: [[{ id: ev_1 }, { id: ev_2 }]] }]
 divergences: []
-targetExceptions:
-  - target: go
-    kind: notWritten
-    buildVariant: v2
-    owner: 'F23 (M18 task 1394)'
-    reason: 'single_page: a page of kind fake_page (seen in OG packages/pagination/pagination.go:22-60)'
-  - target: go
-    kind: notWritten
-    buildVariant: v1
-    owner: 'F23 (M18 task 1394)'
-    reason: 'single_page on v1: a page of kind fake_page (seen in FG packages/pagination/pagination.go:15-50)'

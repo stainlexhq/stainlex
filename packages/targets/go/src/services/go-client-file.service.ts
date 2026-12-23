@@ -20,7 +20,12 @@ import type { GoNamingService } from './go-naming.service.js';
 import type { GoSourceRenderer } from './go-source-renderer.service.js';
 import type { GoSourceService } from './go-source.service.js';
 
-/** The fields `Clone` copies before the client options' own (H:internal/requestconfig/requestconfig.go:587-594@8dd4897). */
+/**
+ * The fields `Clone` copies before the client options' own (H:internal/requestconfig/requestconfig.go:587-594@8dd4897),
+ * and `Body`, which H's `Clone` drops (ruling R33, M18 task 1398, UNCONFIRMED: no pin copies it). With
+ * it, and `WithJSONSet`/`WithJSONDel` discarding the request's built body, SL's body cursor set on the
+ * clone (SL:pagination.go:739-744@ae48daa2) is the body the next page sends.
+ */
 const fixedCloneFields: ReadonlyArray<readonly string[]> = [
   ['MaxRetries:', 'cfg.MaxRetries,'],
   ['RequestTimeout:', 'cfg.RequestTimeout,'],
@@ -29,6 +34,7 @@ const fixedCloneFields: ReadonlyArray<readonly string[]> = [
   ['BaseURL:', 'cfg.BaseURL,'],
   ['HTTPClient:', 'cfg.HTTPClient,'],
   ['Middlewares:', 'cfg.Middlewares,'],
+  ['Body:', 'cfg.Body,'],
 ];
 
 /** The client section's function that reads the defaults from the environment (H:client.go:34@8dd4897). */

@@ -27,14 +27,3 @@ divergences:
         - { method: GET, path: /transfers, rawQuery: limit=10 }
         - { method: GET, path: /transfers, rawQuery: limit=5&cursor=c2 }
       outcomes: [{ result: [{ id: tr_1 }, { id: tr_2 }] }]
-targetExceptions:
-  - target: go
-    kind: notWritten
-    buildVariant: v2
-    owner: 'F23 (M18 task 1392)'
-    reason: 'link_page: a page of kind cursor_url (seen in SG packages/pagination/pagination.go:22-75)'
-  - target: go
-    kind: notWritten
-    buildVariant: v1
-    owner: 'F23 (M18 task 1392)'
-    reason: 'link_page on v1: a page of kind cursor_url (UNCONFIRMED on v1, PG-7)'
