@@ -12,6 +12,7 @@ import {
 } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
+import { silentCheckEnvironmentListener } from '../constants/python-check-environment.constant.js';
 import { TargetCheckOutcome } from '../enums/target-check-outcome.enum.js';
 import type { ITargetBuildInputs } from '../interfaces/i-target-build-inputs.js';
 import { createStubLanguageProfile } from '../../../writer-kit/src/services/language-profile.spec-support.js';
@@ -52,7 +53,11 @@ describe('createTargetBuildWiring binds the PyPI publisher to the Python target 
     const { targetBuildService } = createTargetBuildWiring(
       stubWriters,
       writerKitModule,
-      { generatorVersion: '0.0.0-test', specPointerService: new SpecPointerService() },
+      {
+        generatorVersion: '0.0.0-test',
+        specPointerService: new SpecPointerService(),
+        checkEnvironmentListener: silentCheckEnvironmentListener,
+      },
       new ChildProcessService(new EnvService(), 1_000),
     );
     vi.spyOn(TargetCheckService.prototype, 'check').mockResolvedValue({

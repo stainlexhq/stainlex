@@ -130,7 +130,9 @@ export class PythonCheckEnvironmentService {
       await this.computeKey(request.sdkPath),
     );
     await mkdir(directory, { recursive: true });
-    const release = await acquireCheckEnvironmentLock(directory);
+    const release = await acquireCheckEnvironmentLock(directory, () =>
+      this.parts.listener.onWaitingForLock(directory),
+    );
     try {
       await this.ensureVenv(uv, directory, request);
       const pythonInterpreter = join(directory, checkVenvFolder, checkVenvPythonPath);

@@ -31,7 +31,11 @@ export function createBuildPipeline(
   const targetBuildWiring = createTargetBuildWiring(
     writers,
     parts.writerKitModule,
-    { generatorVersion, specPointerService: openapiModule.specPointerService },
+    {
+      generatorVersion,
+      specPointerService: openapiModule.specPointerService,
+      checkEnvironmentListener: parts.checkEnvironmentListener,
+    },
     parts.childProcessService,
   );
   const buildService = createBuildService(

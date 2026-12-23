@@ -145,7 +145,11 @@ export class DiagnosticsReporterService {
    * The YAML is written without anchors or aliases and without folding long lines, so it reads as
    * the document is, in source key order.
    */
-  reportSpecOutcome(outcome: ISpecOutcome, format: OutputFormat, display: IDiagnosticDisplay): void {
+  reportSpecOutcome(
+    outcome: ISpecOutcome,
+    format: OutputFormat,
+    display: IDiagnosticDisplay,
+  ): void {
     if (format === OutputFormat.json) {
       if (outcome.document !== null) {
         this.writeJson(outcome.document);
@@ -203,7 +207,11 @@ export class DiagnosticsReporterService {
    * @param stepLines - what the steps found, one line each, already worded.
    * @param display - `--debug` and `--verbose`: each diagnostic's `detail`, and every Note rather than one line per Note code.
    */
-  reportAdopt(outcome: IAdoptOutcome, stepLines: readonly string[], display: IDiagnosticDisplay): void {
+  reportAdopt(
+    outcome: IAdoptOutcome,
+    stepLines: readonly string[],
+    display: IDiagnosticDisplay,
+  ): void {
     const lines = [
       ...this.renderDiagnostics(outcome.diagnostics, display),
       ...stepLines,
@@ -339,6 +347,16 @@ export class DiagnosticsReporterService {
   }
 
   /**
+   * Says on stderr that a build waits for another build's Python check environment, so a pause is never silent (M18
+   * task 1350, fix round 1). Bound to the core as its check environment listener.
+   *
+   * @param directory - the check environment's folder.
+   */
+  reportCheckEnvironmentWait(directory: string): void {
+    this.writeErr(`Waiting for another build's Python check environment (${directory}).\n`);
+  }
+
+  /**
    * Writes one JSON document on stdout: two-space indented, ending in a line feed.
    */
   private writeJson(
@@ -382,10 +400,7 @@ export class DiagnosticsReporterService {
    * @param diagnostics - the findings, in print order.
    * @param display - `--debug` and `--verbose`.
    */
-  renderDiagnostics(
-    diagnostics: readonly IDiagnostic[],
-    display: IDiagnosticDisplay,
-  ): string[] {
+  renderDiagnostics(diagnostics: readonly IDiagnostic[], display: IDiagnosticDisplay): string[] {
     const isNote = (diagnostic: IDiagnostic): boolean =>
       diagnostic.severity === DiagnosticSeverity.note;
     const noteCounts = new Map<string, number>();

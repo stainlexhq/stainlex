@@ -16,6 +16,7 @@ import {
 } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it, type MockInstance, vi } from 'vitest';
 
+import { silentCheckEnvironmentListener } from '../constants/python-check-environment.constant.js';
 import { createStubLanguageProfile } from '../../../writer-kit/src/services/language-profile.spec-support.js';
 import { TargetCheckOutcome } from '../enums/target-check-outcome.enum.js';
 import type { ITargetBuildInputs } from '../interfaces/i-target-build-inputs.js';
@@ -75,6 +76,7 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
       toolchainService: new ToolchainService(new EnvService()),
       cacheDirectory: temporaryRoot,
       timeoutMs: 1_000,
+      listener: silentCheckEnvironmentListener,
     }),
   });
   const targetBuildService = new TargetBuildService({

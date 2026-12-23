@@ -19,6 +19,7 @@ import {
 } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { silentCheckEnvironmentListener } from '../constants/python-check-environment.constant.js';
 import { createStubLanguageProfile } from '../../../writer-kit/src/services/language-profile.spec-support.js';
 import type { ITargetsOutcome } from '../interfaces/i-targets-outcome.js';
 import { buildAcmeTargetInputs } from './acme-model.spec-support.js';
@@ -94,6 +95,7 @@ describe('TargetBuildService writes only the artefacts a profile provides', () =
         toolchainService: new ToolchainService(new EnvService()),
         cacheDirectory: temporaryRoot,
         timeoutMs: 1_000,
+        listener: silentCheckEnvironmentListener,
       }),
     }),
     generatorVersion: '0.0.0-test',

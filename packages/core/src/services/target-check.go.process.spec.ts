@@ -26,6 +26,7 @@ import {
 } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { silentCheckEnvironmentListener } from '../constants/python-check-environment.constant.js';
 import { planGoSeed, requireGoModuleCache } from '../../../../tools/seed-go-modules.mjs';
 import { buildFixtureModel } from '../../../targets/go/test/fixture-model.js';
 import { TargetCheckOutcome } from '../enums/target-check-outcome.enum.js';
@@ -193,6 +194,7 @@ describe('TargetCheckService on a written Go SDK (M18 task 1351)', () => {
         toolchainService: new ToolchainService(new EnvService()),
         cacheDirectory: scratchRoot,
         timeoutMs: checkTimeoutMs,
+        listener: silentCheckEnvironmentListener,
       }),
     });
     const { outcome } = await check.check(

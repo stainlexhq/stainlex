@@ -17,6 +17,7 @@ import { TargetWriterRegistryService } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { parseDocument } from 'yaml';
 
+import { silentCheckEnvironmentListener } from '../constants/python-check-environment.constant.js';
 import { requirePythonWheelhouse } from '../../../../tools/seed-python-wheelhouse.mjs';
 import { stubSeededCheckEnvironment } from '../../../../test/support/seeded-check-environment.mjs';
 import { buildFixtureModel } from '../../../targets/python/test/fixture-model.js';
@@ -147,6 +148,7 @@ describe('TargetCheckService on a written Python SDK (M18 task 1350)', () => {
         toolchainService: new ToolchainService(new EnvService()),
         cacheDirectory: join(scratchRoot, 'cache'),
         timeoutMs: checkTimeoutMs,
+        listener: silentCheckEnvironmentListener,
       }),
     });
     const { outcome } = await check.check(

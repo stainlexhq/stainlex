@@ -11,6 +11,7 @@ import { createGoModule } from '@stainlex/target-go';
 import { TargetWriterRegistryService } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 
+import { silentCheckEnvironmentListener } from '../constants/python-check-environment.constant.js';
 import { externalToolchains } from '../constants/external-toolchains.constant.js';
 import { TargetCheckOutcome } from '../enums/target-check-outcome.enum.js';
 import { ToolchainNotFoundException } from '../exceptions/toolchain-not-found.exception.js';
@@ -51,6 +52,7 @@ describe('TargetCheckService when the check toolchain is not found (H-17 (a))', 
         toolchainService: new ToolchainService(new EnvService()),
         cacheDirectory: 'unused',
         timeoutMs: 1_000,
+        listener: silentCheckEnvironmentListener,
       }),
     });
     const collector = new DiagnosticCollector(diagnosticCatalogue);

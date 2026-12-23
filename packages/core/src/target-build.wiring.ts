@@ -92,7 +92,8 @@ export function createTargetBuildWiring(
   targetParts: ITargetBuildWiringInputs,
   childProcessService: ChildProcessService,
 ): ITargetBuildWiring {
-  const toolchainService = new ToolchainService(new EnvService());
+  const envService = new EnvService();
+  const toolchainService = new ToolchainService(envService);
   const checkCommandRunnerService = new CheckCommandRunnerService(
     writerKitModule.targetWriterRegistryService,
     childProcessService,
@@ -108,8 +109,9 @@ export function createTargetBuildWiring(
       pythonCheckEnvironmentService: new PythonCheckEnvironmentService({
         processRunner: childProcessService,
         toolchainService,
-        cacheDirectory: new EnvService().resolveCacheDirectory(),
+        cacheDirectory: envService.resolveCacheDirectory(),
         timeoutMs: checkCommandTimeoutMs,
+        listener: targetParts.checkEnvironmentListener,
       }),
     }),
   };

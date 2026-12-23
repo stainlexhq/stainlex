@@ -2,6 +2,8 @@ import { join } from 'node:path';
 
 import { ToolchainKind } from '@stainlex/writer-kit';
 
+import type { ICheckEnvironmentListener } from '../interfaces/i-check-environment-listener.js';
+
 /**
  * The folder, under the stainlex cache directory, holding one Python check environment per hash of an
  * SDK's `pyproject.toml` and lock (design 3 §9.2; names page: the user cache dir, not the project).
@@ -43,10 +45,20 @@ export const checkedSdkLinkName = '_stainlex_checked_sdk.pth';
 export const checkEnvironmentLockPollMs = 500;
 
 /**
- * How old a lock may be before it is taken as left by a build that died: well past one install and
- * the three check commands at their time limit each.
+ * How old a lock may be before it is taken as left by a build that died, when its holder cannot be checked (another
+ * machine shares the cache directory, or the lock cannot be read): well past one install and the three check commands
+ * at their time limit each. A lock whose holder ran on this machine is stale as soon as its process is gone.
  */
 export const checkEnvironmentStaleLockMs = 60 * 60 * 1000;
+
+/**
+ * The file a waiter creates exclusively while it replaces a stale lock, so of two waiters only one takes the lock
+ * over; it is left in place for no longer than one takeover.
+ */
+export const checkEnvironmentTakeoverName = 'check.lock.takeover';
+
+/** How old a takeover file may be before it is taken as left by a waiter that died mid-takeover. */
+export const checkEnvironmentStaleTakeoverMs = 60 * 1000;
 
 /** The most characters kept of an install command's output, for the diagnostic's excerpt. */
 export const checkEnvironmentOutputLimitChars = 4000;
@@ -84,3 +96,8 @@ export const checkEnvironmentKeyLength = 16;
 
 /** The extra the SDK's dependencies are installed with, which clears B5 (design 3 §9.4). */
 export const checkEnvironmentExtra = 'aiohttp';
+
+/** The listener of a run with no front end to tell: it hears a wait and says nothing. */
+export const silentCheckEnvironmentListener: ICheckEnvironmentListener = {
+  onWaitingForLock: () => undefined,
+};
