@@ -7,12 +7,17 @@
       "^src/gcore/pagination[.]py$",
       "^src/gcore/resources/fastedge/apps/apps[.]py$",
       "^[.]stats[.]yml$",
+      "^CONTRIBUTING[.]md$",
       "^requirements-dev[.]lock$"
     ],
     "files": [
       {
         "path": ".stats.yml",
         "sha256": "1dc1caaeff873b1241fad549a019a600bc261855ced2d0ddff91d9dad07398b5"
+      },
+      {
+        "path": "CONTRIBUTING.md",
+        "sha256": "20078bce70078e801c8d1217964303acffcac1b7fd02d1ebc2843a7029bbb70f"
       },
       {
         "path": "requirements-dev.lock",
