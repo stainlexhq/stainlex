@@ -136,3 +136,33 @@ F23 is `built` by the user's decision of 2026-12-06 ([D116](../06-decisions/deci
   [code conventions amendments](../07-implementation/conventions/code-conventions-amendments-v1.md) name as Go's one
   version in `pnpm check`, it mirrors `m4-python-skeleton`, and the ubuntu CI toolchain job lists it. Retiring it would
   mean editing that page and `.github/workflows/ci.yml` too.
+
+## Update, 2026-12-23: a map response is a named map type (M18 task 1332, G6, U-8)
+
+A method whose whole JSON response is a map (an object with only `additionalProperties`, its values a
+primitive the surface writes untagged) now returns `res *<Prefix><Method>Response`, and its resource file
+declares `type <Prefix><Method>Response map[string]<T>` where a method's own response struct goes, with no doc
+comment: Petstore's `store.inventory` is `type StoreInventoryResponse map[string]int64` (WG `store.go:45, 52`
+and EG `store/store.go:45, 52`, pinned in [reference SDKs v3](../03-stainless-reference/reference-sdks-v3.md)).
+This follows the maintainer's ruling on task 1310 (U-8) over the design's `res *map[string]int64`. Seen on v1
+only; the same form on v2 is **UNCONFIRMED** (no v2 pin answers with a top-level map). Map values that are
+objects, nullable or of a tagged format, and a nullable map, stay refused (`its response`); on v2 an `int32`
+value stays refused with the `int32` property rule (G10).
+
+## Update, 2026-12-23: offset pagination (M18 task 1336, G8, U-3)
+
+An `offset` scheme with the items, a total (`offset_total_count_field`) and an integer offset parameter
+(`offset_count_param`), all top level, is written on both surfaces as `OffsetPage[T]` and `OffsetPageAutoPager[T]` in
+`packages/pagination/pagination.go`, named from the config scheme like the other page kinds; its paged methods return
+`*pagination.OffsetPage[T]` and have the usual `ListAutoPaging` twin.
+- **v2 (seen):** gcore-go's `OffsetPage` (GG `packages/pagination/pagination.go:124-230@b5bb6af9`): the page struct
+  with `respjson` metadata, `GetNextPage` (the request's offset plus the items received, sent as `offset` while below the
+  total) and the auto-pager. A cache-gated spec compares the generated declarations with GG's.
+- **v1 (UNCONFIRMED):** no pinned v1 Go SDK has an offset page (task 1310); v1 writes the same `GetNextPage` lines in
+  L's v1 page shape (`apijson` metadata, `api:"required"` from the config).
+- GG's `Count` carries `api:"required"`; the v2 page keeps A's untagged fields, since GG's config is not pinned
+  (UNCONFIRMED).
+- Spotify's `offset_page` (`test/fixtures/openapi/spotify/stainless.yml:16-24`) is no longer refused. Spotify still does
+  not build Go without `--skip-unsupported`: v1 refuses `artists.albums.list` (its item is not a declared model) and v2
+  refuses `albums.list` and `search.query` (responses), `search.query`'s `type` query parameter and the same page item,
+  all G10 shapes (task 1338).

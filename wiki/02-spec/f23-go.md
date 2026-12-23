@@ -366,17 +366,7 @@ Later dated notes: [Go target v2 runtime notes](f23-go-v2-runtime.md).
 
 M5 design decision 10 ("no lock files", so no `go.sum`, because resolving needs the network) is superseded for Go. The writer now emits a constant `go.sum` (`goModuleSums`), the ten lines the pinned SDKs commit for the same four requirements (`H:go.sum@8dd4897`, the `tidwall` lines), so `go build` works with no network and no `go mod tidy` (`GOFLAGS=-mod=readonly`). `scripts/bootstrap` still runs `go mod tidy -e`. A requirement bump without its sums fails the constant's spec.
 
-## Update, 2026-12-23: a map response is a named map type (M18 task 1332, G6, U-8)
-
-A method whose whole JSON response is a map (an object with only `additionalProperties`, its values a
-primitive the surface writes untagged) now returns `res *<Prefix><Method>Response`, and its resource file
-declares `type <Prefix><Method>Response map[string]<T>` where a method's own response struct goes, with no doc
-comment: Petstore's `store.inventory` is `type StoreInventoryResponse map[string]int64` (WG `store.go:45, 52`
-and EG `store/store.go:45, 52`, pinned in [reference SDKs v3](../03-stainless-reference/reference-sdks-v3.md)).
-This follows the maintainer's ruling on task 1310 (U-8) over the design's `res *map[string]int64`. Seen on v1
-only; the same form on v2 is **UNCONFIRMED** (no v2 pin answers with a top-level map). Map values that are
-objects, nullable or of a tagged format, and a nullable map, stay refused (`its response`); on v2 an `int32`
-value stays refused with the `int32` property rule (G10).
+**Notes of 2026-12-23** (M18 tasks 1332 and 1336, a map response and offset pagination): [F23 notes](f23-go-notes.md).
 
 ---
 

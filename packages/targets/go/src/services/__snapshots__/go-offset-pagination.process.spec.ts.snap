@@ -1,0 +1,448 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`offset pagination on both Go surfaces (M18 task 1336, G8, U-3) > writes OffsetPage and its auto-pager on v1 as snapshotted > album.go 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package offco
+
+import (
+	"context"
+	"net/http"
+	"net/url"
+	"slices"
+
+	"example.invalid/offco-go/internal/apijson"
+	"example.invalid/offco-go/internal/apiquery"
+	"example.invalid/offco-go/internal/param"
+	"example.invalid/offco-go/internal/requestconfig"
+	"example.invalid/offco-go/option"
+	"example.invalid/offco-go/packages/pagination"
+)
+
+// AlbumService contains methods and other services that help with interacting with
+// the offco API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewAlbumService] method instead.
+type AlbumService struct {
+	Options []option.RequestOption
+}
+
+// NewAlbumService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewAlbumService(opts ...option.RequestOption) (r *AlbumService) {
+	r = &AlbumService{}
+	r.Options = opts
+	return
+}
+
+func (r *AlbumService) List(ctx context.Context, query AlbumListParams, opts ...option.RequestOption) (res *pagination.OffsetPage[Album], err error) {
+	var raw *http.Response
+	opts = slices.Concat(r.Options, opts)
+	opts = append([]option.RequestOption{option.WithResponseInto(&raw)}, opts...)
+	path := "albums"
+	cfg, err := requestconfig.NewRequestConfig(ctx, http.MethodGet, path, query, &res, opts...)
+	if err != nil {
+		return nil, err
+	}
+	err = cfg.Execute()
+	if err != nil {
+		return nil, err
+	}
+	res.SetPageConfig(cfg, raw)
+	return res, nil
+}
+
+func (r *AlbumService) ListAutoPaging(ctx context.Context, query AlbumListParams, opts ...option.RequestOption) *pagination.OffsetPageAutoPager[Album] {
+	return pagination.NewOffsetPageAutoPager(r.List(ctx, query, opts...))
+}
+
+type Album struct {
+	ID   string    \`json:"id" api:"required"\`
+	JSON albumJSON \`json:"-"\`
+}
+
+// albumJSON contains the JSON metadata for the struct [Album]
+type albumJSON struct {
+	ID          apijson.Field
+	raw         string
+	ExtraFields map[string]apijson.Field
+}
+
+func (r *Album) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r albumJSON) RawJSON() string {
+	return r.raw
+}
+
+type AlbumListParams struct {
+	Limit  param.Field[int64] \`query:"limit"\`
+	Offset param.Field[int64] \`query:"offset"\`
+}
+
+// URLQuery serializes [AlbumListParams]'s query parameters as \`url.Values\`.
+func (r AlbumListParams) URLQuery() (v url.Values) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatComma,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
+}
+"
+`;
+
+exports[`offset pagination on both Go surfaces (M18 task 1336, G8, U-3) > writes OffsetPage and its auto-pager on v1 as snapshotted > pagination.go 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package pagination
+
+import (
+	"net/http"
+	"strconv"
+
+	"example.invalid/offco-go/internal/apijson"
+	"example.invalid/offco-go/internal/requestconfig"
+	"example.invalid/offco-go/option"
+)
+
+type OffsetPage[T any] struct {
+	Items []T            \`json:"items"\`
+	Total int64          \`json:"total"\`
+	JSON  offsetPageJSON \`json:"-"\`
+	cfg   *requestconfig.RequestConfig
+	res   *http.Response
+}
+
+// offsetPageJSON contains the JSON metadata for the struct [OffsetPage[T]]
+type offsetPageJSON struct {
+	Items       apijson.Field
+	Total       apijson.Field
+	raw         string
+	ExtraFields map[string]apijson.Field
+}
+
+func (r *OffsetPage[T]) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r offsetPageJSON) RawJSON() string {
+	return r.raw
+}
+
+// GetNextPage returns the next page as defined by this pagination style. When
+// there is no next page, this function will return a 'nil' for the page value, but
+// will not return an error
+func (r *OffsetPage[T]) GetNextPage() (res *OffsetPage[T], err error) {
+	if len(r.Items) == 0 {
+		return nil, nil
+	}
+	cfg := r.cfg.Clone(r.cfg.Context)
+
+	q := cfg.Request.URL.Query()
+	offset, err := strconv.ParseInt(q.Get("offset"), 10, 64)
+	if err != nil {
+		offset = 0
+	}
+	length := int64(len(r.Items))
+	next := offset + length
+
+	if next < r.Total && next != 0 {
+		err = cfg.Apply(option.WithQuery("offset", strconv.FormatInt(next, 10)))
+		if err != nil {
+			return nil, err
+		}
+	} else {
+		return nil, nil
+	}
+	var raw *http.Response
+	cfg.ResponseInto = &raw
+	cfg.ResponseBodyInto = &res
+	err = cfg.Execute()
+	if err != nil {
+		return nil, err
+	}
+	res.SetPageConfig(cfg, raw)
+	return res, nil
+}
+
+func (r *OffsetPage[T]) SetPageConfig(cfg *requestconfig.RequestConfig, res *http.Response) {
+	if r == nil {
+		r = &OffsetPage[T]{}
+	}
+	r.cfg = cfg
+	r.res = res
+}
+
+type OffsetPageAutoPager[T any] struct {
+	page *OffsetPage[T]
+	cur  T
+	idx  int
+	run  int
+	err  error
+}
+
+func NewOffsetPageAutoPager[T any](page *OffsetPage[T], err error) *OffsetPageAutoPager[T] {
+	return &OffsetPageAutoPager[T]{
+		page: page,
+		err:  err,
+	}
+}
+
+func (r *OffsetPageAutoPager[T]) Next() bool {
+	if r.page == nil || len(r.page.Items) == 0 {
+		return false
+	}
+	if r.idx >= len(r.page.Items) {
+		r.idx = 0
+		r.page, r.err = r.page.GetNextPage()
+		if r.err != nil || r.page == nil || len(r.page.Items) == 0 {
+			return false
+		}
+	}
+	r.cur = r.page.Items[r.idx]
+	r.run += 1
+	r.idx += 1
+	return true
+}
+
+func (r *OffsetPageAutoPager[T]) Current() T {
+	return r.cur
+}
+
+func (r *OffsetPageAutoPager[T]) Err() error {
+	return r.err
+}
+
+func (r *OffsetPageAutoPager[T]) Index() int {
+	return r.run
+}
+"
+`;
+
+exports[`offset pagination on both Go surfaces (M18 task 1336, G8, U-3) > writes OffsetPage and its auto-pager on v2 as snapshotted > album.go 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package offco
+
+import (
+	"context"
+	"net/http"
+	"net/url"
+	"slices"
+
+	"example.invalid/offco-go/internal/apijson"
+	"example.invalid/offco-go/internal/apiquery"
+	"example.invalid/offco-go/internal/requestconfig"
+	"example.invalid/offco-go/option"
+	"example.invalid/offco-go/packages/pagination"
+	"example.invalid/offco-go/packages/param"
+	"example.invalid/offco-go/packages/respjson"
+)
+
+// AlbumService contains methods and other services that help with interacting with
+// the offco API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewAlbumService] method instead.
+type AlbumService struct {
+	Options []option.RequestOption
+}
+
+// NewAlbumService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewAlbumService(opts ...option.RequestOption) (r AlbumService) {
+	r = AlbumService{}
+	r.Options = opts
+	return
+}
+
+func (r *AlbumService) List(ctx context.Context, query AlbumListParams, opts ...option.RequestOption) (res *pagination.OffsetPage[Album], err error) {
+	var raw *http.Response
+	opts = slices.Concat(r.Options, opts)
+	opts = append([]option.RequestOption{option.WithResponseInto(&raw)}, opts...)
+	path := "albums"
+	cfg, err := requestconfig.NewRequestConfig(ctx, http.MethodGet, path, query, &res, opts...)
+	if err != nil {
+		return nil, err
+	}
+	err = cfg.Execute()
+	if err != nil {
+		return nil, err
+	}
+	res.SetPageConfig(cfg, raw)
+	return res, nil
+}
+
+func (r *AlbumService) ListAutoPaging(ctx context.Context, query AlbumListParams, opts ...option.RequestOption) *pagination.OffsetPageAutoPager[Album] {
+	return pagination.NewOffsetPageAutoPager(r.List(ctx, query, opts...))
+}
+
+type Album struct {
+	ID string \`json:"id" api:"required"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		ID          respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+}
+
+// Returns the unmodified JSON received from the API
+func (r Album) RawJSON() string { return r.JSON.raw }
+func (r *Album) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type AlbumListParams struct {
+	Limit  param.Opt[int64] \`query:"limit,omitzero" json:"-"\`
+	Offset param.Opt[int64] \`query:"offset,omitzero" json:"-"\`
+	paramObj
+}
+
+// URLQuery serializes [AlbumListParams]'s query parameters as \`url.Values\`.
+func (r AlbumListParams) URLQuery() (v url.Values, err error) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatComma,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
+}
+"
+`;
+
+exports[`offset pagination on both Go surfaces (M18 task 1336, G8, U-3) > writes OffsetPage and its auto-pager on v2 as snapshotted > pagination.go 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package pagination
+
+import (
+	"net/http"
+	"strconv"
+
+	"example.invalid/offco-go/internal/apijson"
+	"example.invalid/offco-go/internal/requestconfig"
+	"example.invalid/offco-go/option"
+	"example.invalid/offco-go/packages/param"
+	"example.invalid/offco-go/packages/respjson"
+)
+
+// aliased to make [param.APIUnion] private when embedding
+type paramUnion = param.APIUnion
+
+// aliased to make [param.APIObject] private when embedding
+type paramObj = param.APIObject
+
+type OffsetPage[T any] struct {
+	Items []T   \`json:"items"\`
+	Total int64 \`json:"total"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Items       respjson.Field
+		Total       respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+	cfg *requestconfig.RequestConfig
+	res *http.Response
+}
+
+// Returns the unmodified JSON received from the API
+func (r OffsetPage[T]) RawJSON() string { return r.JSON.raw }
+func (r *OffsetPage[T]) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// GetNextPage returns the next page as defined by this pagination style. When
+// there is no next page, this function will return a 'nil' for the page value, but
+// will not return an error
+func (r *OffsetPage[T]) GetNextPage() (res *OffsetPage[T], err error) {
+	if len(r.Items) == 0 {
+		return nil, nil
+	}
+	cfg := r.cfg.Clone(r.cfg.Context)
+
+	q := cfg.Request.URL.Query()
+	offset, err := strconv.ParseInt(q.Get("offset"), 10, 64)
+	if err != nil {
+		offset = 0
+	}
+	length := int64(len(r.Items))
+	next := offset + length
+
+	if next < r.Total && next != 0 {
+		err = cfg.Apply(option.WithQuery("offset", strconv.FormatInt(next, 10)))
+		if err != nil {
+			return nil, err
+		}
+	} else {
+		return nil, nil
+	}
+	var raw *http.Response
+	cfg.ResponseInto = &raw
+	cfg.ResponseBodyInto = &res
+	err = cfg.Execute()
+	if err != nil {
+		return nil, err
+	}
+	res.SetPageConfig(cfg, raw)
+	return res, nil
+}
+
+func (r *OffsetPage[T]) SetPageConfig(cfg *requestconfig.RequestConfig, res *http.Response) {
+	if r == nil {
+		r = &OffsetPage[T]{}
+	}
+	r.cfg = cfg
+	r.res = res
+}
+
+type OffsetPageAutoPager[T any] struct {
+	page *OffsetPage[T]
+	cur  T
+	idx  int
+	run  int
+	err  error
+	paramObj
+}
+
+func NewOffsetPageAutoPager[T any](page *OffsetPage[T], err error) *OffsetPageAutoPager[T] {
+	return &OffsetPageAutoPager[T]{
+		page: page,
+		err:  err,
+	}
+}
+
+func (r *OffsetPageAutoPager[T]) Next() bool {
+	if r.page == nil || len(r.page.Items) == 0 {
+		return false
+	}
+	if r.idx >= len(r.page.Items) {
+		r.idx = 0
+		r.page, r.err = r.page.GetNextPage()
+		if r.err != nil || r.page == nil || len(r.page.Items) == 0 {
+			return false
+		}
+	}
+	r.cur = r.page.Items[r.idx]
+	r.run += 1
+	r.idx += 1
+	return true
+}
+
+func (r *OffsetPageAutoPager[T]) Current() T {
+	return r.cur
+}
+
+func (r *OffsetPageAutoPager[T]) Err() error {
+	return r.err
+}
+
+func (r *OffsetPageAutoPager[T]) Index() int {
+	return r.run
+}
+"
+`;

@@ -212,7 +212,7 @@ describe('v1 pagination (M5 task 464-P)', () => {
           '      channels: { type: array, x-stainless-pagination-property: { purpose: items } }\n      has_more: { type: boolean, x-stainless-pagination-property: { purpose: has_next_page } }\n',
         ),
       description:
-        "method channels.list: pagination scheme slack_channels_cursor on v1, a cursor page in a form no pinned v1 Go SDK shows whole (v1 writes L's forward cursor_id page (L:pagination.go:14-121@008aeaf) and K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d))",
+        "method channels.list: pagination scheme slack_channels_cursor on v1, a cursor page in a form no pinned v1 Go SDK shows whole (v1 writes L's forward cursor_id page (L:pagination.go:14-121@008aeaf), K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d) and an offset page with a total)",
     },
     {
       form: 'a backward cursor_id cursor',
@@ -222,7 +222,7 @@ describe('v1 pagination (M5 task 464-P)', () => {
           '      starting_after: { type: string, x-stainless-pagination-property: { purpose: next_cursor_id_param } }\n      ending_before: { type: string, x-stainless-pagination-property: { purpose: previous_cursor_id_param } }\n',
         ),
       description:
-        "method cards.list: pagination scheme cursor_page on v1, a cursor_id page in a form no pinned v1 Go SDK shows whole (v1 writes L's forward cursor_id page (L:pagination.go:14-121@008aeaf) and K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d))",
+        "method cards.list: pagination scheme cursor_page on v1, a cursor_id page in a form no pinned v1 Go SDK shows whole (v1 writes L's forward cursor_id page (L:pagination.go:14-121@008aeaf), K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d) and an offset page with a total)",
     },
     {
       form: 'a request field with no purpose, listed before the cursor (limit)',
@@ -232,7 +232,7 @@ describe('v1 pagination (M5 task 464-P)', () => {
           '      limit: { type: integer }\n      starting_after: { type: string, x-stainless-pagination-property: { purpose: next_cursor_id_param } }\n',
         ),
       description:
-        "method cards.list: pagination scheme cursor_page on v1, a cursor_id page in a form no pinned v1 Go SDK shows whole (v1 writes L's forward cursor_id page (L:pagination.go:14-121@008aeaf) and K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d))",
+        "method cards.list: pagination scheme cursor_page on v1, a cursor_id page in a form no pinned v1 Go SDK shows whole (v1 writes L's forward cursor_id page (L:pagination.go:14-121@008aeaf), K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d) and an offset page with a total)",
     },
     {
       form: "K's nested query parameter (query_options.cursor, K:pagination.go:289@4b86a0d)",
@@ -242,7 +242,7 @@ describe('v1 pagination (M5 task 464-P)', () => {
           '      query_options:\n        type: object\n        properties:\n          cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_param } }\n',
         ),
       description:
-        "method channels.list: pagination scheme slack_channels_cursor on v1, a cursor page in a form no pinned v1 Go SDK shows whole (v1 writes L's forward cursor_id page (L:pagination.go:14-121@008aeaf) and K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d))",
+        "method channels.list: pagination scheme slack_channels_cursor on v1, a cursor page in a form no pinned v1 Go SDK shows whole (v1 writes L's forward cursor_id page (L:pagination.go:14-121@008aeaf), K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d) and an offset page with a total)",
     },
     {
       form: 'a response field with no purpose',
@@ -252,7 +252,7 @@ describe('v1 pagination (M5 task 464-P)', () => {
           '      next_cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }\n      has_more: { type: boolean }\n',
         ),
       description:
-        "method channels.list: pagination scheme slack_channels_cursor on v1, a cursor page in a form no pinned v1 Go SDK shows whole (v1 writes L's forward cursor_id page (L:pagination.go:14-121@008aeaf) and K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d))",
+        "method channels.list: pagination scheme slack_channels_cursor on v1, a cursor page in a form no pinned v1 Go SDK shows whole (v1 writes L's forward cursor_id page (L:pagination.go:14-121@008aeaf), K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d) and an offset page with a total)",
     },
   ])('refuses $form on v1 as an evidence gap owned by phase 3', async ({ edit, description }) => {
     const { shapes } = goWriter.inspect(await buildModel(edit(listsConfig)));
@@ -277,7 +277,7 @@ describe('v1 pagination (M5 task 464-P)', () => {
       expect.objectContaining({
         owner: 'phase 3, re-check on new evidence',
         description:
-          "method cards.list: pagination scheme cursor_page on v1, a cursor_id page in a form no pinned v1 Go SDK shows whole (v1 writes L's forward cursor_id page (L:pagination.go:14-121@008aeaf) and K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d))",
+          "method cards.list: pagination scheme cursor_page on v1, a cursor_id page in a form no pinned v1 Go SDK shows whole (v1 writes L's forward cursor_id page (L:pagination.go:14-121@008aeaf), K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d) and an offset page with a total)",
       }),
     ]);
   });
