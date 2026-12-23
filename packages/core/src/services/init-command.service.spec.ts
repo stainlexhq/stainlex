@@ -143,6 +143,30 @@ describe('InitCommandService', () => {
     expect(config).not.toMatch(/^ {2}go:/mu);
   });
 
+  it('writes python and go with their output paths', async () => {
+    const directory = createPetstoreDirectory('petstore-chosen-targets');
+
+    await createCore().init({ ...requestFor(directory), targets: ['python', 'go'] });
+
+    const config = readFileSync(join(directory, 'stainlex.yml'), 'utf8');
+    expect(config).toMatch(/^ {2}python:/mu);
+    expect(config).toMatch(/^ {2}go:/mu);
+    expect(config).not.toMatch(/^ {2}typescript:/mu);
+    const workspace = readFileSync(join(directory, '.stainless/workspace.json'), 'utf8');
+    expect(workspace).toContain('sdks/python');
+    expect(workspace).toContain('sdks/go');
+    expect(workspace).not.toContain('sdks/typescript');
+  });
+
+  it('refuses a target no writer exists for, writing nothing', async () => {
+    const directory = createPetstoreDirectory('petstore-unknown-target');
+
+    await expect(
+      createCore().init({ ...requestFor(directory), targets: ['kotlin'] }),
+    ).rejects.toMatchObject({ code: 'targetSelectionInvalid', exitCode: 2 });
+    expect(existsSync(join(directory, 'stainlex.yml'))).toBe(false);
+  });
+
   it('gives byte-identical files in two directories', async () => {
     const first = createPetstoreDirectory('identical-1');
     const second = createPetstoreDirectory('identical-2');

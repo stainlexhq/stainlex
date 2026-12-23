@@ -8,7 +8,6 @@ import { OutputFormat } from '../enums/output-format.enum.js';
 import { CommandNotYetAvailableException } from '../exceptions/command-not-yet-available.exception.js';
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
-import type { IInitCommandOptions } from '../interfaces/i-init-command-options.js';
 import type { ILintCommandOptions } from '../interfaces/i-lint-command-options.js';
 import type { IPreviewCommandOptions } from '../interfaces/i-preview-command-options.js';
 import type { ISchemaCommandOptions } from '../interfaces/i-schema-command-options.js';
@@ -17,6 +16,7 @@ import { resultSchema } from '../schemas/result.schema.js';
 import { AdoptCommandService } from './adopt-command.service.js';
 import { ConformanceCommandService } from './conformance-command.service.js';
 import { DiffCommandService } from './diff-command.service.js';
+import { InitCommandService } from './init-command.service.js';
 import { BuildCommandRegistrationService } from './build-command-registration.service.js';
 import { MigrateCommandService } from './migrate-command.service.js';
 import { MonitorCommandService } from './monitor-command.service.js';
@@ -100,7 +100,11 @@ export class CommandRegistrationService {
         "print the spec after the config's openapi.transforms have run",
       )
       .action((_options, command: Command) => this.runSpecTransform(commandRun, command));
-    this.addInitCommand(program, commandRun);
+    new InitCommandService(this.diagnosticsReporterService, this.exitCodeService).register(
+      program,
+      commandRun,
+      (globals) => this.toBuildRequest(globals, commandRun.startDirectory),
+    );
     this.addServiceCommands(program, commandRun);
     new ConformanceCommandService(this.diagnosticsReporterService, this.exitCodeService).register(
       program,
@@ -192,35 +196,6 @@ export class CommandRegistrationService {
       commandRun,
       toBuildRequest,
     );
-  }
-
-  /**
-   * Adds `init [--org <name>]` (F9): writes `stainlex.yml` and the workspace file, or
-   * `stainlex.init.yml` beside an existing config, then prints the diagnostic pass over it.
-   */
-  private addInitCommand(program: Command, commandRun: ICommandRun): void {
-    program
-      .command('init')
-      .description('Write a first config guessed from the spec, never over a file, and lint it.')
-      .option(
-        '--org <name>',
-        "the name organization.name and the read_env prefix take (default: the spec's title)",
-      )
-      .action(async (options: IInitCommandOptions, command: Command) => {
-        const globals = command.optsWithGlobals<ICliOptions>();
-        if (globals.config !== undefined) {
-          command.error(
-            'error: init writes a config and does not read one, so it takes no --config; name the spec with --spec.',
-            { exitCode: ExitCode.usage, code: 'stainlex.initConfigFlag' },
-          );
-        }
-        const outcome = await commandRun.stainlexCore.init({
-          ...this.toBuildRequest(globals, commandRun.startDirectory),
-          org: options.org ?? null,
-        });
-        commandRun.exitCode = this.exitCodeService.resolveOutcomeExitCode(outcome);
-        this.diagnosticsReporterService.reportInit(outcome, globals.format, commandRun.exitCode);
-      });
   }
 
   /**
