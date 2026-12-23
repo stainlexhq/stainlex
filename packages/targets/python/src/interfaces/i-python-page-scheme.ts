@@ -1,4 +1,4 @@
-import type { ParameterLocation, PaginationKind } from '@stainlex/sdk-model';
+import type { ParameterLocation } from '@stainlex/sdk-model';
 
 import type { IPythonField } from './i-python-field.js';
 import type { IPythonPageCursor } from './i-python-page-cursor.js';
@@ -14,9 +14,10 @@ import type { IPythonPageKindWriter } from './i-python-page-kind-writer.js';
 export interface IPythonPageScheme {
   /** The class name without its `Sync` or `Async` prefix, such as `CursorPage`. */
   className: string;
-  /** The page kind: `cursor`, `cursor_id`, `cursor_url`, `page_number`, `offset` or `fake_page`. */
-  kind: PaginationKind;
-  /** The writer of the kind's page, which writes its `next_page_info`. */
+  /**
+   * The writer of the scheme's kind (`cursor`, `cursor_id`, `cursor_url`, `page_number`, `offset` or
+   * `fake_page`), which writes its `next_page_info`.
+   */
   kindWriter: IPythonPageKindWriter;
   /** The Python name of the field holding the items: the last of {@link items}' member path. */
   itemsName: string;
@@ -53,7 +54,10 @@ export interface IPythonPageScheme {
   itemsFromWholeBody: boolean;
   /** The fields read from a response header, in config order; the page's `build` sets them. */
   headerFields: readonly IPythonPageHeaderField[];
-  /** The cursor the next page is requested with, or `null` for a page that never has one. */
+  /**
+   * The cursor the next page is requested with, or `null` for a kind that requests it with no cursor
+   * (`page_number`, `offset`, `cursor_url`) or never pages (`fake_page`).
+   */
   next: IPythonPageCursor | null;
   /** The cursor the previous page is requested with, or `null` when the scheme only pages forward. */
   previous: IPythonPageCursor | null;

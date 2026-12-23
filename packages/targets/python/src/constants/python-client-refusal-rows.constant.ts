@@ -144,8 +144,6 @@ export const pythonClientRefusalRows = {
     'a previous-page cursor sent in the request body is not supported',
     ShapeEvidence.unsurveyed,
   ),
-  // The offset kind is written since task 1326 (GP pagination.py:91-116@a64efa11) and cursor_url
-  // since task 1383 (SP pagination.py:15-52@b51a3cc6), so every kind the config accepts has a page.
   paginationOffsetInBody: toPythonRefusalRow(
     'an offset sent in the body',
     'offset pagination with its offset in the request body is not supported',
@@ -156,6 +154,9 @@ export const pythonClientRefusalRows = {
     'page_number pagination with no current page field and its page in the request body is not supported',
     ShapeEvidence.unsurveyed,
   ),
+  // The offset kind is written since task 1326 (GP pagination.py:91-116@a64efa11) and cursor_url
+  // since task 1383 (SP pagination.py:15-52@b51a3cc6), so every kind the config accepts has a page:
+  // this row only guards a kind added to the SDK model before its Python page.
   paginationKind: toPythonRefusalRow(
     'a kind no observed page covers',
     'this pagination type is not supported',
@@ -172,7 +173,7 @@ export const pythonClientRefusalRows = {
     ShapeEvidence.unseen,
   ),
   paginationField: toPythonRefusalRow(
-    'a field read from a header, nested, the whole body, or of another purpose',
+    'a request field nested, a field read from a header as a type no page coerces or into a holder, or of another purpose',
     'a pagination field of this kind is not supported',
     ShapeEvidence.unsurveyed,
   ),

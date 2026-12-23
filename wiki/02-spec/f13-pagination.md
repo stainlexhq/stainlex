@@ -363,8 +363,8 @@ run for Python, its `notWritten` exception removed.
 
 **Update 2026-12-23 (M18 task 1386, Python).** A response that is the item array itself (`is_top_level_array`) and a
 field read from a header (`from_header`) are written through the page's `build` classmethod
-([reference SDKs v4](../03-stainless-reference/reference-sdks-v4.md) §2.1): `cls.construct(None, **{**(data if
-is_mapping(data) else {"<items>": data}), "<field>": response.headers.get("<Header>")})`, with `_BaseModelT` declared
+([reference SDKs v4](../03-stainless-reference/reference-sdks-v4.md) §2.1): `cls.construct(None, **{**(cast(Mapping[str, Any],
+data) if is_mapping(data) else {"<items>": data}), "<field>": response.headers.get("<Header>")})`, with `_BaseModelT` declared
 before `_T` (GP `a64efa11`, `src/gcore/pagination.py:400-406`; TP `2ea32535`, `src/modern_treasury/pagination.py:14,
 19-52`). An integer header goes through `maybe_coerce_integer` (TP `:49`), a boolean through `maybe_coerce_boolean`
 (**UNCONFIRMED**, U-23: TP has none); both helpers are in the Python runtime's `_utils`. A header field of any other

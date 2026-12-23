@@ -16,7 +16,7 @@ const paginationFixtureDirectory = fileURLToPath(
 );
 
 /** GP `pagination.py` at `a64efa11` (gcore-python), when the pinned source is cached (`pnpm reference:fetch`). */
-const pinnedOffsetPagination = fileURLToPath(
+const pinnedGcorePagination = fileURLToPath(
   new URL(
     '../../../../../test/reference/.cache/gcore-python-a64efa11-source/src/gcore/pagination.py',
     import.meta.url,
@@ -24,7 +24,7 @@ const pinnedOffsetPagination = fileURLToPath(
 );
 
 /** LP `pagination.py` at `a1c45653` (llama-parse-py), when the pinned source is cached (`pnpm reference:fetch`). */
-const pinnedPageNumberPagination = fileURLToPath(
+const pinnedLlamaParsePagination = fileURLToPath(
   new URL(
     '../../../../../test/reference/.cache/llama-parse-py-a1c45653-source/src/llama_cloud/pagination.py',
     import.meta.url,
@@ -86,11 +86,11 @@ describe('PaginationFileService against the pinned page_number and offset pages 
     return (file === null ? '' : await formatPythonSource(file)).split('\n');
   }
 
-  it.skipIf(!existsSync(pinnedOffsetPagination))(
+  it.skipIf(!existsSync(pinnedGcorePagination))(
     'gcore-python-a64efa11: writes a page_number scheme with no page field as GP does: the request page plus one, an empty page ending the list (GP pagination.py:315-329@a64efa11)',
     async () => {
       const written = await writeSchemeLines(toNumberedScheme('results', []));
-      const pinned = readFileSync(pinnedOffsetPagination, 'utf8').split('\n');
+      const pinned = readFileSync(pinnedGcorePagination, 'utf8').split('\n');
       const start = written.findIndex((line) => line.startsWith('class SyncNumberedPage'));
 
       expect(written.slice(start + 1, start + 15)).toEqual(pinned.slice(315, 329));
@@ -98,7 +98,7 @@ describe('PaginationFileService against the pinned page_number and offset pages 
     },
   );
 
-  it.skipIf(!existsSync(pinnedPageNumberPagination))(
+  it.skipIf(!existsSync(pinnedLlamaParsePagination))(
     'llama-parse-py-a1c45653: writes a page_number scheme with a current page and an optional total as LP does (LP pagination.py:212-234@a1c45653)',
     async () => {
       const written = await writeSchemeLines(
@@ -107,7 +107,7 @@ describe('PaginationFileService against the pinned page_number and offset pages 
           ['total_page_count_field', 'pages'],
         ]),
       );
-      const pinned = readFileSync(pinnedPageNumberPagination, 'utf8').split('\n');
+      const pinned = readFileSync(pinnedLlamaParsePagination, 'utf8').split('\n');
       const start = written.findIndex((line) => line.startsWith('class SyncNumberedPage'));
 
       expect(written.slice(start + 1, start + 23)).toEqual(pinned.slice(212, 234));
@@ -145,14 +145,14 @@ describe('PaginationFileService against the pinned page_number and offset pages 
     };
   }
 
-  it.skipIf(!existsSync(pinnedOffsetPagination))(
+  it.skipIf(!existsSync(pinnedGcorePagination))(
     'gcore-python-a64efa11: writes an offset scheme with a required total as GP does: the request offset plus the items, while below the total (GP pagination.py:91-144@a64efa11)',
     async () => {
       const file = paginationFileService.buildPaginationFile(
         withPythonPackage({ ...model, paginationSchemes: [toGcoreOffsetScheme()] }, 'acme'),
       );
       const written = (file === null ? '' : await formatPythonSource(file)).split('\n');
-      const pinned = readFileSync(pinnedOffsetPagination, 'utf8').split('\n');
+      const pinned = readFileSync(pinnedGcorePagination, 'utf8').split('\n');
       const start = written.findIndex((line) => line.startsWith('class SyncOffsetPage'));
 
       expect(written.slice(start, start + 54)).toEqual(pinned.slice(90, 144));
@@ -189,18 +189,18 @@ describe('PaginationFileService against the pinned page_number and offset pages 
     };
   }
 
-  it.skipIf(!existsSync(pinnedOffsetPagination))(
+  it.skipIf(!existsSync(pinnedGcorePagination))(
     'gcore-python-a64efa11: writes an offset scheme with no total as GP does: the request offset plus the items, an empty page ending the list (GP pagination.py:435-454@a64efa11)',
     async () => {
       const written = await writeSchemeLines(toOffsetScheme('items', []));
-      const pinned = readFileSync(pinnedOffsetPagination, 'utf8').split('\n');
+      const pinned = readFileSync(pinnedGcorePagination, 'utf8').split('\n');
       const start = written.findIndex((line) => line.startsWith('class SyncOffsetPage'));
 
       expect(written.slice(start + 1, start + 20)).toEqual(pinned.slice(435, 454));
     },
   );
 
-  it.skipIf(!existsSync(pinnedPageNumberPagination))(
+  it.skipIf(!existsSync(pinnedLlamaParsePagination))(
     'llama-parse-py-a1c45653: writes an offset scheme with a start field and a total as LP does (LP pagination.py:26-55@a1c45653)',
     async () => {
       const written = await writeSchemeLines(
@@ -209,7 +209,7 @@ describe('PaginationFileService against the pinned page_number and offset pages 
           ['offset_count_start_field', 'offset'],
         ]),
       );
-      const pinned = readFileSync(pinnedPageNumberPagination, 'utf8').split('\n');
+      const pinned = readFileSync(pinnedLlamaParsePagination, 'utf8').split('\n');
       const start = written.findIndex((line) => line.startsWith('class SyncOffsetPage'));
 
       expect(written.slice(start + 1, start + 30)).toEqual(pinned.slice(26, 55));
@@ -227,7 +227,7 @@ describe('PaginationFileService against the pinned page_number and offset pages 
     expect(source).toMatchSnapshot();
   });
 
-  it.skipIf(!existsSync(pinnedOffsetPagination))(
+  it.skipIf(!existsSync(pinnedGcorePagination))(
     'gcore-python-a64efa11: writes a page whose response is the item array with GP build (GP pagination.py:383-406@a64efa11)',
     async () => {
       const numbered = toNumberedScheme('items', []);
@@ -239,7 +239,7 @@ describe('PaginationFileService against the pinned page_number and offset pages 
         })),
       };
       const written = await writeSchemeLines(wholeBody);
-      const pinned = readFileSync(pinnedOffsetPagination, 'utf8').split('\n');
+      const pinned = readFileSync(pinnedGcorePagination, 'utf8').split('\n');
       const start = written.findIndex((line) => line.startsWith('class SyncNumberedPage'));
 
       expect(written.slice(start + 1, start + 24)).toEqual(pinned.slice(383, 406));

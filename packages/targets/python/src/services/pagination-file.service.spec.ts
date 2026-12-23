@@ -352,6 +352,26 @@ describe('PaginationFileService', () => {
     expect(source).toBe(await writeSchemes('cursor_page'));
   });
 
+  it('refuses a next cursor read from the Link header, whose next URL only a cursor_url page follows (review M1)', () => {
+    const cursor = requireScheme(model, 'cursor_page');
+    const linkCursor = {
+      ...cursor,
+      responseProperties: cursor.responseProperties.map((property) =>
+        property.paginationPurpose === 'next_cursor_field'
+          ? { ...property, fromHeader: 'Link' }
+          : property,
+      ),
+    };
+    const refused = (): unknown =>
+      paginationFileService.buildPaginationFile(
+        withPythonPackage({ ...model, paginationSchemes: [linkCursor] }, 'acme'),
+      );
+
+    expect(findRefusalReason(refused)).toBe(
+      'response field next_cursor is read from the Link header, whose next URL only a cursor_url_field follows',
+    );
+  });
+
   it('refuses a description, which no observed page carries', () => {
     const described = { ...requireScheme(model, 'cursor_page'), description: 'Accounts.' };
 

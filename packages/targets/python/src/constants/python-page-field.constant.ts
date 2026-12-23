@@ -1,7 +1,7 @@
 import type { IPaginationPropertyModel, IPaginationSchemeModel } from '@stainlex/sdk-model';
 
 import type { IPythonField } from '../interfaces/i-python-field.js';
-import { findHeaderCoercion } from './python-page-build.constant.js';
+import { findHeaderCoercion, isLinkHeader } from './python-page-build.constant.js';
 
 /**
  * Lists the response fields of a scheme directly under a path: the page's own for `[]`, a holder's
@@ -53,6 +53,9 @@ function findHeaderProblem(property: IPaginationPropertyModel, isNested: boolean
   }
   if (findHeaderCoercion(property.type) === undefined) {
     return 'is read from a header as a type no page coerces';
+  }
+  if (isLinkHeader(property.fromHeader) && property.paginationPurpose !== 'cursor_url_field') {
+    return 'is read from the Link header, whose next URL only a cursor_url_field follows';
   }
   return isNested ? 'is read from a header into another field' : null;
 }

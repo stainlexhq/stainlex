@@ -118,7 +118,6 @@ export class PaginationSchemeService {
     const itemCursor = this.findProperty(scheme.responseProperties, 'cursor_item_id');
     return {
       className,
-      kind: scheme.kind,
       kindWriter,
       itemsName: this.pythonNamingService.toMemberName(items.wireName),
       items: this.toPageField(items),
