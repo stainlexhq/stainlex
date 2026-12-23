@@ -24,12 +24,7 @@ import {
   SurfaceDiffService,
 } from '@stainlex/surface';
 import { createPythonModule } from '@stainlex/target-python';
-import type {
-  IChildProcessOutcome,
-  IChildProcessRequest,
-  IProcessRunner,
-  IToolchain,
-} from '@stainlex/writer-kit';
+import type { IToolchain } from '@stainlex/writer-kit';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { childProcessKillGraceMs } from '../constants/child-process-kill-grace.constant.js';
@@ -48,6 +43,7 @@ import { ChildProcessService } from './child-process.service.js';
 import { DiffSurfaceService } from './diff-surface.service.js';
 import { EnvService } from './env.service.js';
 import { PythonCheckEnvironmentService } from './python-check-environment.service.js';
+import { FakeProcessRunner } from './python-check-environment.spec-support.js';
 import { ToolchainService } from './toolchain.service.js';
 
 /** A reader that reads every SDK as an empty surface: only the baseline routing is under test. */
@@ -177,38 +173,6 @@ class FakeCheckEnvironments {
         return Promise.resolve();
       },
     });
-  }
-}
-
-/**
- * A process runner that runs nothing (P8): it records each request, answers the venv Python's `purelib`
- * question with a scratch directory, and "installs" pyright and the venv where uv and npm are asked to.
- */
-class RecordingProcessRunner implements IProcessRunner {
-  readonly requests: IChildProcessRequest[] = [];
-
-  constructor(private readonly purelib: string) {}
-
-  run(request: IChildProcessRequest): Promise<IChildProcessOutcome> {
-    this.requests.push(request);
-    const stdout = request.args.includes('-c') ? `${this.purelib}\n` : '';
-    return Promise.resolve({
-      exitCode: 0,
-      signal: null,
-      timedOut: false,
-      spawnError: null,
-      stdout,
-      stderr: '',
-      output: stdout,
-      outputHead: '',
-      outputChars: stdout.length,
-      isOutputCut: false,
-    });
-  }
-
-  /** The requests that would download or install something: uv's and npm's, never the venv Python's. */
-  listInstallSteps(): IChildProcessRequest[] {
-    return this.requests.filter(({ args }) => !args.includes('-c'));
   }
 }
 
@@ -423,7 +387,7 @@ describe('DiffSurfaceService: whose baseline each target is checked against (M6 
     let root: string;
     let cacheDirectory: string;
     let headOutputRoot: string;
-    let processes: RecordingProcessRunner;
+    let processes: FakeProcessRunner;
 
     /** The real environment service, whose cache is the temporary one, never the user's. */
     function createEnvironments(): PythonCheckEnvironmentService {
@@ -443,7 +407,7 @@ describe('DiffSurfaceService: whose baseline each target is checked against (M6 
       mkdirSync(join(headOutputRoot, 'python'), { recursive: true });
       writeFileSync(join(headOutputRoot, 'python', 'pyproject.toml'), '[project]\nname = "acme"\n');
       writeFileSync(join(headOutputRoot, 'python', 'requirements-dev.lock'), 'pydantic==2.12.5\n');
-      processes = new RecordingProcessRunner(join(root, 'site-packages'));
+      processes = new FakeProcessRunner(join(root, 'site-packages'));
       mkdirSync(join(root, 'site-packages'), { recursive: true });
       vi.stubEnv('STAINLEX_CACHE_DIR', cacheDirectory);
       // Any executable file stands for uv: the fake runner never starts it.
@@ -478,7 +442,8 @@ describe('DiffSurfaceService: whose baseline each target is checked against (M6 
         headOutputRoot,
       });
 
-      expect(processes.listInstallSteps()).toEqual([]);
+      // Only the venv Python's `purelib` question runs; nothing uv or npm would download.
+      expect(processes.requests.filter(({ args }) => !args.includes('-c'))).toEqual([]);
       expect(routing.diagnostics).toEqual([]);
       expect(routing.environments.filter((environment) => environment !== undefined)).toHaveLength(
         1,
