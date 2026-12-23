@@ -24,6 +24,7 @@ export { undocumentedEffectKeys } from './constants/undocumented-effect-keys.con
 export { ConfigDiscoveryStep } from './enums/config-discovery-step.enum.js';
 export { EditionSwitch } from './enums/edition-switch.enum.js';
 export { ConfigFileNotFoundException } from './exceptions/config-file-not-found.exception.js';
+export { FixPatchMoveDestinationInvalidException } from './exceptions/fix-patch-move-destination-invalid.exception.js';
 export { OutputPathOverlapException } from './exceptions/output-path-overlap.exception.js';
 export { SpecFileNotFoundException } from './exceptions/spec-file-not-found.exception.js';
 export { TooManyWorkspaceSpecsException } from './exceptions/too-many-workspace-specs.exception.js';

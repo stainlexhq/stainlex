@@ -1,6 +1,7 @@
 import { Document, isMap, isScalar, parseDocument } from 'yaml';
 
 import type { IYamlComment } from '../interfaces/i-yaml-comment.js';
+import type { IYamlPairLocation } from '../interfaces/i-yaml-pair-location.js';
 
 /**
  * Edits one key of a YAML document through the parser's document model, so comments, key order and
@@ -53,7 +54,7 @@ export class YamlEditService {
   }
 
   /**
-   * Moves a key, with its value and comments, to another key path, adding the destination's missing
+   * Moves a key as a whole pair, its value and the comment lines above it, to another key path, adding the destination's missing
    * parents.
    *
    * @param text - the YAML document.
@@ -65,13 +66,40 @@ export class YamlEditService {
    */
   moveIn(text: string, from: readonly string[], to: readonly string[]): string {
     const document = this.parse(text);
-    if (!document.hasIn(from)) {
+    const source = this.findPair(document, from);
+    if (source === undefined || !isScalar(source.pair.key)) {
       return text;
     }
-    const node = document.getIn(from, true);
-    document.deleteIn(from);
-    document.setIn(to, node);
+    this.detachPair(source);
+    document.setIn(to, null);
+    const placeholder = this.findPair(document, to);
+    if (placeholder === undefined) {
+      return text;
+    }
+    source.pair.key.value = to.at(-1);
+    placeholder.map.items.splice(placeholder.map.items.indexOf(placeholder.pair), 1, source.pair);
     return this.print(document);
+  }
+
+  /** Finds the entry a key path names, or `undefined` when its parent is not a mapping or lacks it. */
+  private findPair(document: Document, path: readonly string[]): IYamlPairLocation | undefined {
+    const map = document.getIn(path.slice(0, -1), true);
+    const pair = isMap(map)
+      ? map.items.find(({ key }) => (isScalar(key) ? key.value : key) === path.at(-1))
+      : undefined;
+    return isMap(map) && pair !== undefined ? { map, pair } : undefined;
+  }
+
+  /**
+   * Takes an entry out of its mapping. The parser files the comment above a mapping's first key on
+   * the mapping itself, so it is handed to the key, which carries it away.
+   */
+  private detachPair({ map, pair }: IYamlPairLocation): void {
+    if (map.items[0] === pair && map.commentBefore !== undefined && isScalar(pair.key)) {
+      pair.key.commentBefore = map.commentBefore;
+      map.commentBefore = undefined;
+    }
+    map.items.splice(map.items.indexOf(pair), 1);
   }
 
   /**

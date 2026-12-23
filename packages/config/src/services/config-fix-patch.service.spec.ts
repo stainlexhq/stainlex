@@ -2,6 +2,7 @@ import { FixOperationKind } from '@stainlex/diagnostics';
 import { YamlEditService } from '@stainlex/source-positions';
 import { describe, expect, it } from 'vitest';
 
+import { FixPatchMoveDestinationInvalidException } from '../exceptions/fix-patch-move-destination-invalid.exception.js';
 import { ConfigFixPatchService } from './config-fix-patch.service.js';
 import { KeyPathService } from './key-path.service.js';
 
@@ -77,6 +78,14 @@ describe('ConfigFixPatchService', () => {
         '',
       ].join('\n'),
     );
+  });
+
+  it('refuses a move with no destination instead of deleting the key', () => {
+    expect(() =>
+      service.applyFixPatch(config, {
+        operations: [{ kind: FixOperationKind.move, keyPath: 'targets.typescript', value: null }],
+      }),
+    ).toThrow(FixPatchMoveDestinationInvalidException);
   });
 
   it('returns the text unchanged for a patch with no operations', () => {
