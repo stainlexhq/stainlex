@@ -7,4 +7,9 @@ export enum FixOperationKind {
   set = 'set',
   /** Deletes the key at the key path, with its value. */
   remove = 'remove',
+  /**
+   * Moves the key at the key path, with its value, to the key path `value` names, adding the
+   * destination's missing parents. A source already gone changes nothing.
+   */
+  move = 'move',
 }

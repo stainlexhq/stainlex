@@ -257,7 +257,7 @@ describe('shared/shared.go on v2 (M5b task 451)', () => {
     const model = await buildSharedModel(root, config);
 
     expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
-      'model Tag: uses the model Note, which is not shared',
+      'model Tag: uses the model Note, which is not shared (Model/SharedUsesUnshared)',
     ]);
   });
 
