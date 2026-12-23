@@ -156,6 +156,7 @@ makes generated output fail its own compiler or formatter.
 | 1350–1355 | checks | 3 S, 2 M, 1 L | Python and Go checks in `build`, pinned pyright, lock, prerequisites, conformance from npm ([tasks 3](m18-python-go-gaps-plan-tasks-3-v1.md)) | H-3, H-17–H-20 |
 | 1360–1366 | tooling | 4 S, 2 M, 1 L | Breaking-change policy and messages, `init --target`, relative URL, `explode`, `lint --fix` report, `init` names ([tasks 3](m18-python-go-gaps-plan-tasks-3-v1.md)) | H-22, H-23 |
 | 1370–1373 | close | 3 M, gate | Support matrix, fidelity report, names and proof, the gate ([tasks 3](m18-python-go-gaps-plan-tasks-3-v1.md)) | H-11, H-24 |
+| 1380–1399 | seam, python, go, close | 3 S, 15 M, 1 L | Pagination completeness: every F13 kind and option in Python and Go v1/v2, from the [reference SDKs v4](../../03-stainless-reference/reference-sdks-v4.md) pins ([tasks 4](m18-python-go-gaps-plan-tasks-4-v1.md)) | PG-1–PG-9 |
 
 **Order (H-25, recommended, pending the maintainer's decision; design §2.4).**
 - **Hotfix first**, one lane: 1300–1305 and 1307 in parallel worktrees if slots allow, then 1306.
@@ -181,3 +182,6 @@ makes generated output fail its own compiler or formatter.
   UNCONFIRMED analogies.
 - **Human steps, separate:** ruling on H-1 to H-26 and the names page (about 1.5 h); merging the 0.1.4 PR (about
   15 min); approving 1310's read-only fetches (H-12); approving the two release PRs.
+- **2026-12-23 (task 1380):** the maintainer ruled that every pagination kind the config accepts is written by Python
+  and Go (both surfaces) in M18; [tasks 4](m18-python-go-gaps-plan-tasks-4-v1.md) adds 1381–1399 (about 12–15 agent
+  hours wall clock in two lanes, after 1326 and 1336), waiting on the rulings PG-1 to PG-9.
