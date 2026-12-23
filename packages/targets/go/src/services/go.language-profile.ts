@@ -19,6 +19,7 @@ import {
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
+import { renderGoContributingGuide } from '../constants/go-contributing.constant.js';
 import { isStreamOnly } from '../constants/go-streaming.constant.js';
 import { goTarget } from '../constants/go-target.constant.js';
 import { isGoOptionNameTaken } from '../constants/go-taken-option-names.constant.js';
@@ -67,6 +68,7 @@ export class GoLanguageProfile implements ILanguageProfile {
    */
   readonly artefactSupport: IArtefactSupport = {
     writtenArtefacts: [
+      ArtefactKind.organisationFiles,
       ArtefactKind.license,
       ArtefactKind.readme,
       ArtefactKind.apiMd,
@@ -390,6 +392,11 @@ export class GoLanguageProfile implements ILanguageProfile {
    */
   renderReadmeSection(kind: ReadmeSectionKind, model: ISdkModel): string | null {
     return this.goReadmeService.renderSection(kind, model);
+  }
+
+  /** {@inheritDoc ILanguageProfile.renderContributingGuide} */
+  renderContributingGuide(model: ISdkModel): string {
+    return renderGoContributingGuide(model.client.className);
   }
 
   /**
