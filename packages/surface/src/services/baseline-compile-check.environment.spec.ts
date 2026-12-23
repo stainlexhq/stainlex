@@ -2,7 +2,11 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
+import {
+  DiagnosticCollector,
+  DiagnosticSeverity,
+  diagnosticCatalogue,
+} from '@stainlex/diagnostics';
 import { GitRepositoryService } from '@stainlex/repo';
 import {
   type IChildProcessOutcome,
@@ -36,6 +40,16 @@ const pythonReader: ISurfaceReader = {
   read: () => Promise.reject(new Error('Not used by this spec.')),
   parseCheckFailures: parsePyrightCheckFailures,
 };
+
+/** One pyright error report line for a file, in pyright's JSON shape. */
+function pyrightError(file: string, name: string): IPyrightDiagnostic {
+  return {
+    file,
+    severity: 'error',
+    message: `Cannot access attribute "${name}" for class "Client"`,
+    rule: 'reportAttributeAccessIssue',
+  };
+}
 
 /**
  * Stands in for the processes of a Python baseline check: the environment's Python prints the
@@ -86,7 +100,7 @@ class FakePythonCheckRunner implements IProcessRunner {
   }
 }
 
-describe('BaselineCompileCheckService on a Python check environment (M18 task 1352)', () => {
+describe('BaselineCompileCheckService on a Python check environment (M18 tasks 1352, 1354)', () => {
   const root = mkdtempSync(join(tmpdir(), 'stainlex-baseline-environment-spec-'));
   const newOutputDirectory = join(root, 'new');
   const baselineDirectory = join(root, 'base');
@@ -129,6 +143,60 @@ describe('BaselineCompileCheckService on a Python check environment (M18 task 13
     await service.checkDirectory(request, baselineDirectory, collector);
     return collector.list();
   }
+
+  it('raises one error for a missing pytest', async () => {
+    const runner = new FakePythonCheckRunner(['pytest'], [pyrightError('x', 'a')]);
+
+    const diagnostics = await check(runner);
+
+    expect(diagnostics).toHaveLength(1);
+    expect(diagnostics[0]?.code).toBe('Toolchain/TestDependencyMissing');
+    expect(diagnostics[0]?.severity).toBe(DiagnosticSeverity.error);
+    expect(diagnostics[0]?.message).toContain('`pytest`');
+    expect(runner.requests).toHaveLength(1);
+    expect(runner.requests[0]?.args.slice(-3)).toEqual(['pytest', 'respx', 'pytest_asyncio']);
+  });
+
+  it('raises one error per missing package and runs no pyright', async () => {
+    const runner = new FakePythonCheckRunner(['respx', 'pytest_asyncio'], []);
+
+    const diagnostics = await check(runner);
+
+    expect(diagnostics.map(({ message }) => /`(\w+)`/u.exec(message)?.[1])).toEqual([
+      'respx',
+      'pytest_asyncio',
+    ]);
+    expect(runner.requests.every(({ command }) => command === environment.pythonInterpreter)).toBe(
+      true,
+    );
+  });
+
+  it('groups failures per file', async () => {
+    const testFile = 'tests/test_client.py';
+    const resourceFile = 'tests/api_resources/test_messages.py';
+    const runner = new FakePythonCheckRunner(
+      [],
+      [
+        pyrightError(testFile, 'one'),
+        pyrightError(testFile, 'two'),
+        pyrightError(resourceFile, 'three'),
+      ],
+    );
+
+    const diagnostics = await check(runner);
+
+    expect(diagnostics.map(({ code }) => code)).toEqual([
+      'Breaking/BaselineTestFailed',
+      'Breaking/BaselineTestFailed',
+    ]);
+    expect(diagnostics[0]?.message).toContain(
+      'tests/api_resources/test_messages.py (symbol three)',
+    );
+    expect(diagnostics[1]?.message).toContain('tests/test_client.py no longer type-checks');
+    expect(diagnostics[1]?.message).toContain('(2 errors)');
+    expect(diagnostics[1]?.message).toContain('(symbol one)');
+    expect(diagnostics[1]?.message).toContain('(symbol two)');
+  });
 
   it('runs pyright from the environment, not from PATH', async () => {
     const runner = new FakePythonCheckRunner([], []);

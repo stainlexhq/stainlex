@@ -81,6 +81,7 @@ export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'Test/NotWritten', allowedSeverities: [DiagnosticSeverity.note], owner: 'F35' },
   { code: 'Toolchain/NotFound', allowedSeverities: [DiagnosticSeverity.warning, DiagnosticSeverity.error], owner: 'F20' },
   { code: 'Toolchain/EnvironmentUnavailable', allowedSeverities: [DiagnosticSeverity.warning, DiagnosticSeverity.error], owner: 'F35' },
+  { code: 'Toolchain/TestDependencyMissing', allowedSeverities: [DiagnosticSeverity.error], owner: 'F41' },
   { code: 'Toolchain/VersionMismatch', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F37' },
   { code: 'Go/ModulePathConflict', allowedSeverities: [DiagnosticSeverity.error], owner: 'F23' },
   { code: 'Conformance/ExceptionNowPasses', allowedSeverities: [DiagnosticSeverity.error], owner: 'F20' },

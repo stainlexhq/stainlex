@@ -26,17 +26,18 @@ import type { IScratchCheckRun } from '../interfaces/i-scratch-check-run.js';
 import type { IUnblamedFailureSource } from '../interfaces/i-unblamed-failure-source.js';
 import type { IScratchFile } from '../interfaces/i-scratch-file.js';
 import type { ISurfaceReader } from '../ports/surface-reader.port.js';
+import { buildBaselineFailureDiagnostics } from './baseline-failure-diagnostics.js';
 import {
   buildPyrightMismatchDiagnostic,
   readPyrightVersion,
   resolveToolInvocation,
 } from './baseline-check-invocation.js';
+import { findMissingTestDependencies } from './baseline-test-dependencies.js';
 import {
   compareFailures,
   hideScratchDirectories,
   readBaselineTestFiles,
   toFailureKey,
-  toForwardSlashes,
   toScratchRelativePath,
 } from './baseline-test-files.js';
 
@@ -144,9 +145,10 @@ export class BaselineCompileCheckService {
    * @param baselineDirectory - the directory holding the baseline's tree with its tests (the base
    *   output, or the SDK repository's baseline), which the same commands check, with the request's
    *   `baseConfigFiles`, when the new output fails a test.
-   * @param collector - receives one `Toolchain/VersionMismatch` (a Warning) when the check's pyright
-   *   is not the pinned one, and one `Breaking/BaselineTestFailed` (an Error) per test failing on the
-   *   new output alone.
+   * @param collector - receives one `Toolchain/TestDependencyMissing` (an Error) per package the
+   *   check environment lacks, and then no more; else one `Toolchain/VersionMismatch` (a Warning) when
+   *   the check's pyright is not the pinned one, and one `Breaking/BaselineTestFailed` (an Error) per
+   *   test file with a test failing on the new output alone.
    * @returns what was checked and what failed on the new output alone; `baselineRevision` is `null`.
    * @throws BaselineCheckUnavailableException when a command cannot start or runs past its limit.
    * @throws ToolchainNotFoundException when a command's toolchain is not on the machine.
@@ -158,18 +160,20 @@ export class BaselineCompileCheckService {
     collector: DiagnosticCollector,
   ): Promise<IBaselineCompileOutcome> {
     const files = await readBaselineTestFiles(baselineDirectory, request.reader.baselineTests);
+    const missingDependencies = await findMissingTestDependencies(
+      this.runner,
+      this.limits,
+      request,
+    );
+    if (missingDependencies.length > 0) {
+      missingDependencies.forEach((diagnostic) => collector.add(diagnostic));
+      return { baselineRevision: null, checkedFiles: [], failures: [] };
+    }
     await this.warnOnUnpinnedPyright(request, collector);
     const headFailures = await this.listFailuresOver(request, request.newOutputDirectory, files);
     const failures = await this.dropBaseFailures(request, baselineDirectory, files, headFailures);
-    for (const failure of failures) {
-      collector.add({
-        code: 'Breaking/BaselineTestFailed',
-        severity: DiagnosticSeverity.error,
-        message: this.describeFailure(failure),
-        location: { spec: null, config: null, surface: null },
-        target: request.target,
-        fix: null,
-      });
+    for (const diagnostic of buildBaselineFailureDiagnostics(request.target, failures)) {
+      collector.add(diagnostic);
     }
     return { baselineRevision: null, checkedFiles: files.map((file) => file.path), failures };
   }
@@ -477,21 +481,5 @@ export class BaselineCompileCheckService {
       symbol: null,
       message: `${opening}: ${output.slice(-outputTailChars)}`,
     };
-  }
-
-  /**
-   * Writes a failure as the diagnostic's message, naming the test file and the symbol. A check that
-   * failed with no test to blame (a crash, a config error, an error in the new SDK's own code) has
-   * no file, and its message says what the command printed.
-   *
-   * @param failure - the failing test, or the failed check.
-   * @returns the message.
-   */
-  private describeFailure(failure: IBaselineTestFailure): string {
-    if (failure.testFile === null) {
-      return `The baseline check failed outside the baseline tests: ${failure.message}`;
-    }
-    const symbol = failure.symbol === null ? '' : ` (symbol ${failure.symbol})`;
-    return `The baseline test ${toForwardSlashes(failure.testFile)}${symbol} no longer type-checks against the new output: ${failure.message}`;
   }
 }
