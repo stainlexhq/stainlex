@@ -201,7 +201,8 @@ jobs:
   #   5. `go-checks`: the Go vet, build and gofmt gate and the Go 1.22.12 conformance matrix (M5b task 468),
   #      alone because it runs ~13 minutes beside the other Go files; it has its own `timeoutMinutes`.
   #   6. `release-tarball`: the packed CLI installed offline with npm from the release-install seed and run
-  #      from its install (release 0.1, R3, task 1122); `release.yml` runs the same shard.
+  #      from its install (release 0.1, R3, task 1122); `release.yml` runs the same shard. Its Python and Go
+  #      conformance cases (M18 task 1355) need uv, Go and the seeded wheelhouse and module cache.
   # Every file under `test/e2e` belongs to exactly one shard: `tools/ci-e2e-shards.spec.ts` fails otherwise.
   e2e:
     name: E2E ${{ matrix.shard.name }}
@@ -330,12 +331,14 @@ jobs:
             .cache/deno-registry
           key: ${{ steps.release-install-seed-cache.outputs.cache-primary-key }}
       # The `python-go` shard's toolchains and offline caches (the Pythons, Go, wheelhouse, Go modules and
-      # reference SDKs), the same action `build-and-unit` uses.
+      # reference SDKs), the same action `build-and-unit` uses. `release-tarball` needs them too: its Python and
+      # Go conformance cases build their environments from the installed package on the seeded caches (M18
+      # task 1355).
       - name: Set up the toolchains and seeds
-        if: matrix.shard.name == 'python-go' || matrix.shard.name == 'go-checks'
+        if: matrix.shard.name == 'python-go' || matrix.shard.name == 'go-checks' || matrix.shard.name == 'release-tarball'
         uses: ./.github/actions/setup-toolchains
         with:
-          python-wheelhouse: ${{ matrix.shard.name == 'python-go' }}
+          python-wheelhouse: ${{ matrix.shard.name == 'python-go' || matrix.shard.name == 'release-tarball' }}
       - name: Check the toolchains
         if: matrix.shard.name == 'python-go'
         run: pnpm check:toolchains
