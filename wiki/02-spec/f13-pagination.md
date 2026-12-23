@@ -383,3 +383,17 @@ lines. A nested request field and a nested header field stay refused (`paginatio
 declared model is `Model/GeneratedNameClash` (Error) beside a `paginationHolderName` refusal (**UNCONFIRMED** trigger:
 the holder lives in `pagination.py`, so no pinned SDK shows the clash). `f13-nested-cursor` is run for Python, its
 `notWritten` exception removed.
+
+**Update 2026-12-23 (M18 task 1388, Python).** The last refused options are written. `continue_on_empty_items`
+overrides `has_next_page` to return `self.next_page_info() is not None` (seen: TP `2ea32535`,
+`src/modern_treasury/pagination.py:31-33`; MP `baf83a03`, `src/metronome/pagination.py:87-89`; the key behind the
+form is **UNCONFIRMED**, PG-3, U-24); F13's I1 refusal (no stop field) stays in the SDK model. A scheme `description`
+is accepted and written nowhere, as no pinned page class has a docstring (PG-5, **UNCONFIRMED**, U-27). A
+`max_per_page` response field is a plain page field with no behaviour (PG-6, **UNCONFIRMED**, U-26; TP's `per_page`,
+`:21`). A next cursor sent in the body is `PageInfo(json={...})`, now seen (MP `:97`; LP `a1c45653`,
+`src/llama_cloud/pagination.py:319`; ZP `af5259da`, `src/zeroentropy/pagination.py:39`); a previous cursor sent in
+the body is sent the same way and its parameter read back from the JSON body,
+`is_mapping(self._options.json_data) and self._options.json_data.get("<param>")` (**UNCONFIRMED**, PG-4, U-25). The
+generated TP page and LP body page equal the pinned lines. The rows `paginationContinueOnEmpty`,
+`paginationDescription` and `paginationPreviousCursorInBody` are removed. `f13-acceptance-4-b` is run for Python, its
+`notWritten` exception removed; `f13-body-location` passes.

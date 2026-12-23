@@ -50,6 +50,11 @@ export interface IPythonPageScheme {
   offsetStartField: IPythonPageField | null;
   /** The field a `cursor_url` page reads the next page's URL from, or `null` for another kind. */
   cursorUrlField: IPythonPageField | null;
+  /**
+   * Whether an empty page goes on to the next while one can be requested (`continue_on_empty_items`),
+   * which `has_next_page` reads from `next_page_info` alone.
+   */
+  continuesOnEmptyItems: boolean;
   /** Whether the response is the item array itself (`is_top_level_array`), which `build` wraps. */
   itemsFromWholeBody: boolean;
   /** The fields read from a response header, in config order; the page's `build` sets them. */

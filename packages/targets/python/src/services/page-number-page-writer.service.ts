@@ -34,7 +34,7 @@ export class PageNumberPageWriter implements IPythonPageKindWriter {
 
   /** @inheritdoc */
   readonly purposes: IPageKindPurposes = {
-    response: ['items', 'current_page_number_field', 'total_page_count_field'],
+    response: ['items', 'current_page_number_field', 'total_page_count_field', 'max_per_page'],
     request: ['page_number_param', 'max_per_page'],
     next: null,
     previous: null,

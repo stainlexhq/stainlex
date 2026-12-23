@@ -41,10 +41,8 @@ export const refusalsByFixture: Readonly<Record<string, readonly string[]>> = {
   ],
   // task 425: client-quiet without its server variable and option defaults
   'client-quiet-static': [],
-  pagination: [
-    // task 434: no pinned Python SDK shows the page, re-owned on F22 for gate 425's notWritten list
-    'pagination scheme continuing_page: continue_on_empty_items, which no observed page overrides',
-  ],
+  // task 1388: every scheme is written
+  pagination: [],
   // task 1336: the offset scheme of `pagination` alone, which Python writes since task 1326
   'pagination-offset': [],
   // task 425: pagination with only its cursor schemes
@@ -52,9 +50,7 @@ export const refusalsByFixture: Readonly<Record<string, readonly string[]>> = {
   'pagination-single': [],
   // task 1381: one scheme per fixture; each refusal is lifted by its task (1383 to 1388)
   'pagination-body-cursor': [],
-  'pagination-continue-on-empty': [
-    'pagination scheme continuing_page: continue_on_empty_items, which no observed page overrides',
-  ],
+  'pagination-continue-on-empty': [],
   'pagination-cursor-header': [],
   'pagination-cursor-id': [],
   'pagination-cursor-page': [],

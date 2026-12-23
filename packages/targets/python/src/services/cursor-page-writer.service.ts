@@ -2,11 +2,13 @@ import { PaginationKind } from '@stainlex/sdk-model';
 
 import {
   indentPythonLines,
+  listRequestValueImports,
   noNextPageInfoMethod,
   toNextPageInfoMethod,
   toPageFieldRead,
   toPageFieldVariable,
   toPageInfoCall,
+  toRequestValueRead,
 } from '../constants/python-page-method.constant.js';
 import type { IPageKindPurposes } from '../interfaces/i-page-kind-purposes.js';
 import type { IPythonCodeBlock } from '../interfaces/i-python-code-block.js';
@@ -31,7 +33,13 @@ export class CursorPageWriter implements IPythonPageKindWriter {
 
   /** @inheritdoc */
   readonly purposes: IPageKindPurposes = {
-    response: ['items', 'has_next_page', 'next_cursor_field', 'previous_cursor_field'],
+    response: [
+      'items',
+      'has_next_page',
+      'next_cursor_field',
+      'previous_cursor_field',
+      'max_per_page',
+    ],
     request: ['next_cursor_param', 'previous_cursor_param', 'max_per_page'],
     next: { param: 'next_cursor_param', field: 'next_cursor_field' },
     previous: { param: 'previous_cursor_param', field: 'previous_cursor_field' },
@@ -63,12 +71,12 @@ export class CursorPageWriter implements IPythonPageKindWriter {
     }
     return toNextPageInfoMethod(
       [
-        `if self._options.params.get(${JSON.stringify(previous.paramName)}):`,
+        `if ${toRequestValueRead(scheme, JSON.stringify(previous.paramName))}:`,
         ...indentPythonLines(toPage(previous)),
         '',
         ...toPage(next),
       ],
-      [],
+      listRequestValueImports(scheme),
     );
   }
 }

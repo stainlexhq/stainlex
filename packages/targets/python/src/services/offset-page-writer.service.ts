@@ -35,7 +35,7 @@ export class OffsetPageWriter implements IPythonPageKindWriter {
 
   /** @inheritdoc */
   readonly purposes: IPageKindPurposes = {
-    response: ['items', 'offset_total_count_field', 'offset_count_start_field'],
+    response: ['items', 'offset_total_count_field', 'offset_count_start_field', 'max_per_page'],
     request: ['offset_count_param', 'max_per_page'],
     next: null,
     previous: null,

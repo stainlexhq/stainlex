@@ -139,11 +139,6 @@ export const pythonClientRefusalRows = {
     'pagination schemes with no items field are not supported',
     ShapeEvidence.notApplicable,
   ),
-  paginationPreviousCursorInBody: toPythonRefusalRow(
-    'a previous cursor sent in the body',
-    'a previous-page cursor sent in the request body is not supported',
-    ShapeEvidence.unsurveyed,
-  ),
   paginationOffsetInBody: toPythonRefusalRow(
     'an offset sent in the body',
     'offset pagination with its offset in the request body is not supported',
@@ -160,16 +155,6 @@ export const pythonClientRefusalRows = {
   paginationKind: toPythonRefusalRow(
     'a kind no observed page covers',
     'this pagination type is not supported',
-    ShapeEvidence.unseen,
-  ),
-  paginationContinueOnEmpty: toPythonRefusalRow(
-    'continue_on_empty_items, which no observed page overrides',
-    'continue_on_empty_items is not supported',
-    ShapeEvidence.unseen,
-  ),
-  paginationDescription: toPythonRefusalRow(
-    'a description, which no observed page carries',
-    'a description on a pagination scheme is not supported',
     ShapeEvidence.unseen,
   ),
   paginationField: toPythonRefusalRow(

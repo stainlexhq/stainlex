@@ -27,7 +27,7 @@ export class CursorUrlPageWriter implements IPythonPageKindWriter {
 
   /** @inheritdoc */
   readonly purposes: IPageKindPurposes = {
-    response: ['items', 'has_next_page', 'cursor_url_field'],
+    response: ['items', 'has_next_page', 'cursor_url_field', 'max_per_page'],
     request: ['max_per_page'],
     next: null,
     previous: null,

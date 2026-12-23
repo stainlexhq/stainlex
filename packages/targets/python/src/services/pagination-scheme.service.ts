@@ -41,7 +41,8 @@ import type { PythonNamingService } from './python-naming.service.js';
  * Six kinds have an observed page, so they are the only ones written, each by its
  * `IPythonPageKindWriter`, which also lists the purposes a scheme of its kind may give its fields; a
  * response field with any other purpose, or none, has no observed field, so the scheme is refused.
- * `max_per_page` is documentation only (F13) and is accepted on the request alone. Every other shape
+ * `max_per_page` is documentation only (F13): a request parameter of the method, or a plain response
+ * field (PG-6, UNCONFIRMED, U-26; TP's `per_page`, `TP pagination.py:21@2ea32535`). Every other shape
  * is refused (`Unsupported/NotYetWritten`) rather than written to the F13 contract, which would
  * invent an output shape (P1):
  * - `cursor`: a response field holds the next cursor, sent as a request parameter, with a second pair
@@ -72,12 +73,15 @@ import type { PythonNamingService } from './python-naming.service.js';
  * `before_id`, beside the `limit` argument of `A resources/models.py:89-94@40155da`; M7 parity round 1).
  *
  * Refused for lack of an observed page: an `offset` scheme sent in the body; a `page_number` scheme
- * with no current page field sent in the body;
- * `continue_on_empty_items`; a `description` (no page has one); a previous cursor sent in the body; a
- * field nested, or read from a header as a type other than a string, an integer or a boolean; and a
- * field with a purpose no observed page has. A response that is itself the item array, and a field
- * read from a header, are set by the page's `build` (`TP pagination.py:43-52@2ea32535`,
- * `GP pagination.py:400-406@a64efa11`; task 1386).
+ * with no current page field sent in the body; a request field nested in another; a field read from
+ * a header as a type other than a string, an integer or a boolean, into a holder, or from `Link`
+ * other than a `cursor_url_field`; and a field with a purpose no observed page has. A response field
+ * nested in a holder is read through it (task 1387). A response that is itself the item array, and a
+ * field read from a header, are set by the page's `build` (`TP pagination.py:43-52@2ea32535`,
+ * `GP pagination.py:400-406@a64efa11`; task 1386). `continue_on_empty_items` overrides
+ * `has_next_page` (task 1388); a scheme `description` is accepted and written nowhere, as no pinned
+ * page class has a docstring (PG-5, UNCONFIRMED, U-27); a previous cursor sent in the body is sent
+ * and read back as the next one is (UNCONFIRMED, PG-4, U-25).
  */
 export class PaginationSchemeService {
   /**
@@ -108,9 +112,6 @@ export class PaginationSchemeService {
     }
     const next = this.toCursor(scheme, purposes.next, true);
     const previous = this.toCursor(scheme, purposes.previous, false);
-    if (previous !== null && scheme.paramLocation === ParameterLocation.body) {
-      throw this.toRefusal(scheme, rows.paginationPreviousCursorInBody);
-    }
     this.assertRequestReadInQuery(scheme);
     const className = this.pythonNamingService.toTypeName(scheme.name, model.casing);
     const holders = this.listHolders(scheme, className, items, model.casing);
@@ -131,6 +132,7 @@ export class PaginationSchemeService {
       offsetStartField: this.findPageField(scheme, 'offset_count_start_field'),
       cursorUrlField: this.findPageField(scheme, 'cursor_url_field'),
       itemsFromWholeBody: items.isTopLevelArray,
+      continuesOnEmptyItems: scheme.continuesOnEmptyItems,
       headerFields: this.listHeaderFields(scheme),
       next,
       previous,
@@ -180,12 +182,6 @@ export class PaginationSchemeService {
         rows.paginationKind,
         `the ${scheme.kind} kind, which no observed page covers`,
       );
-    }
-    if (scheme.continuesOnEmptyItems) {
-      throw this.toRefusal(scheme, rows.paginationContinueOnEmpty);
-    }
-    if (scheme.description !== null) {
-      throw this.toRefusal(scheme, rows.paginationDescription);
     }
     const { purposes } = kindWriter;
     this.assertProperties(scheme, scheme.responseProperties, purposes.response, 'response');

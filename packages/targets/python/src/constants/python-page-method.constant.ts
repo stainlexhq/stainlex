@@ -53,17 +53,47 @@ export function toPageFieldVariable({ memberPath }: IPythonPageField): string {
 
 /**
  * The `PageInfo` that requests a page with a value: in the query, or in the JSON body, which the
- * base client's `PageInfo` takes (`O _base_client.py:106-143@b90fe1f`; no page shows the body form,
- * UNCONFIRMED).
+ * base client's `PageInfo` takes (`O _base_client.py:106-143@b90fe1f`), as MP, LP and ZP send a
+ * next cursor (`MP src/metronome/pagination.py:97@baf83a03`;
+ * `LP src/llama_cloud/pagination.py:319@a1c45653`; `ZP src/zeroentropy/pagination.py:39@af5259da`).
  *
  * @param scheme - the scheme, whose parameter location picks `params` or `json`.
  * @param paramName - the request parameter the value is sent as, spelled as on the wire.
  * @param value - the Python expression of the value.
  * @returns the call.
  */
-export function toPageInfoCall(scheme: IPythonPageScheme, paramName: string, value: string): string {
+export function toPageInfoCall(
+  scheme: IPythonPageScheme,
+  paramName: string,
+  value: string,
+): string {
   const argument = scheme.paramLocation === ParameterLocation.body ? 'json' : 'params';
   return `PageInfo(${argument}={${JSON.stringify(paramName)}: ${value}})`;
+}
+
+/**
+ * Reads a value the request was sent with, by the arguments of `.get`: from the query
+ * (`A pagination.py:35-47@40155da`), or, sent in the body, from the JSON body when it is a mapping
+ * (UNCONFIRMED, PG-4, U-25: no pin reads a body cursor back; by analogy with `PageInfo(json=...)`).
+ *
+ * @param scheme - the scheme, whose parameter location picks the query or the body.
+ * @param getArguments - the arguments of `.get`, such as `"before_id"`.
+ * @returns the Python expression, which needs `is_mapping` for a body.
+ */
+export function toRequestValueRead(scheme: IPythonPageScheme, getArguments: string): string {
+  return scheme.paramLocation === ParameterLocation.body
+    ? `is_mapping(self._options.json_data) and self._options.json_data.get(${getArguments})`
+    : `self._options.params.get(${getArguments})`;
+}
+
+/**
+ * The imports {@link toRequestValueRead} needs: `is_mapping` for a body.
+ *
+ * @param scheme - the scheme.
+ * @returns the imports.
+ */
+export function listRequestValueImports(scheme: IPythonPageScheme): IPythonImport[] {
+  return scheme.paramLocation === ParameterLocation.body ? [pythonImports.isMapping] : [];
 }
 
 /**

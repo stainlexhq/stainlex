@@ -1,19 +1,32 @@
-import { PaginationKind } from '@stainlex/sdk-model';
+import { PaginationKind, ParameterLocation } from '@stainlex/sdk-model';
 
 import { pythonImports } from '../constants/python-imports.constant.js';
 import {
   indentPythonLines,
+  listRequestValueImports,
   noNextPageInfoMethod,
   toItemProtocolName,
   toNextPageInfoMethod,
   toPageFieldRead,
   toPageInfoCall,
+  toRequestValueRead,
 } from '../constants/python-page-method.constant.js';
 import type { IPageKindPurposes } from '../interfaces/i-page-kind-purposes.js';
 import type { IPythonCodeBlock } from '../interfaces/i-python-code-block.js';
 import type { IPythonPageCursor } from '../interfaces/i-python-page-cursor.js';
 import type { IPythonPageKindWriter } from '../interfaces/i-python-page-kind-writer.js';
 import type { IPythonPageScheme } from '../interfaces/i-python-page-scheme.js';
+
+/**
+ * Whether the request asked for the previous page: its previous parameter, read from the query
+ * (`L pagination.py:38-40@a345491`) or the body, parenthesised there for `not`.
+ *
+ * @returns the Python expression.
+ */
+function toBackwardRead(scheme: IPythonPageScheme, previous: IPythonPageCursor): string {
+  const read = toRequestValueRead(scheme, `${JSON.stringify(previous.paramName)}, False`);
+  return scheme.paramLocation === ParameterLocation.body ? `(${read})` : read;
+}
 
 /**
  * Writes a `cursor_id` page: the last or first item's own field is the cursor, read through the
@@ -29,7 +42,7 @@ export class CursorIdPageWriter implements IPythonPageKindWriter {
 
   /** @inheritdoc */
   readonly purposes: IPageKindPurposes = {
-    response: ['items', 'has_next_page', 'cursor_item_id'],
+    response: ['items', 'has_next_page', 'cursor_item_id', 'max_per_page'],
     request: ['next_cursor_id_param', 'previous_cursor_id_param', 'max_per_page'],
     next: { param: 'next_cursor_id_param', field: 'cursor_item_id' },
     previous: { param: 'previous_cursor_id_param', field: 'cursor_item_id' },
@@ -68,7 +81,7 @@ export class CursorIdPageWriter implements IPythonPageKindWriter {
       previous === null
         ? [...empty, ...toPage(next, '-1')]
         : [
-            `is_forwards = not self._options.params.get(${JSON.stringify(previous.paramName)}, False)`,
+            `is_forwards = not ${toBackwardRead(scheme, previous)}`,
             '',
             ...empty,
             'if is_forwards:',
@@ -76,6 +89,10 @@ export class CursorIdPageWriter implements IPythonPageKindWriter {
             'else:',
             ...indentPythonLines(toPage(previous, '0')),
           ];
-    return toNextPageInfoMethod(body, [pythonImports.any, pythonImports.cast]);
+    return toNextPageInfoMethod(body, [
+      pythonImports.any,
+      pythonImports.cast,
+      ...(previous === null ? [] : listRequestValueImports(scheme)),
+    ]);
   }
 }

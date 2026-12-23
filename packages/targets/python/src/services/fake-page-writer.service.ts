@@ -15,7 +15,7 @@ export class FakePageWriter implements IPythonPageKindWriter {
 
   /** @inheritdoc */
   readonly purposes: IPageKindPurposes = {
-    response: ['items', 'has_next_page'],
+    response: ['items', 'has_next_page', 'max_per_page'],
     request: ['max_per_page'],
     next: null,
     previous: null,

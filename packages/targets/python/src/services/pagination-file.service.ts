@@ -276,8 +276,21 @@ export class PaginationFileService {
     };
   }
 
-  /** The `has_next_page` override of a scheme with that field, as lines of a class body. */
-  private renderHasNextPage({ hasNextPage }: IPythonPageScheme): string[] {
+  /**
+   * The `has_next_page` override, as lines of a class body: from `next_page_info` alone for a scheme
+   * that continues past empty pages (`TP src/modern_treasury/pagination.py:31-33@2ea32535`;
+   * `MP src/metronome/pagination.py:87-89@baf83a03`; the form is seen, the key behind it
+   * UNCONFIRMED, PG-3, U-24), else from the scheme's `has_next_page` field when it has one.
+   */
+  private renderHasNextPage({ hasNextPage, continuesOnEmptyItems }: IPythonPageScheme): string[] {
+    if (continuesOnEmptyItems) {
+      return [
+        '',
+        '    @override',
+        '    def has_next_page(self) -> bool:',
+        '        return self.next_page_info() is not None',
+      ];
+    }
     if (hasNextPage === null) {
       return [];
     }

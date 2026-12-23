@@ -202,20 +202,6 @@ describe('PaginationFileService', () => {
     expect(source).toMatchSnapshot();
   });
 
-  it.each([
-    ['continuing_page', 'continue_on_empty_items, which no observed page overrides'],
-  ])(
-    'refuses %s with Unsupported/NotYetWritten, since no observed page covers it',
-    (name, reason) => {
-      const refused = (): unknown =>
-        paginationFileService.buildPaginationFile(
-          withPythonPackage({ ...model, paginationSchemes: [requireScheme(model, name)] }, 'acme'),
-        );
-
-      expect(findRefusalReason(refused)).toBe(reason);
-    },
-  );
-
   /**
    * The fixture's `link_page` with its next URL in the body, as SP declares its page: the URL field
    * `next` before the items `items`.
@@ -370,15 +356,5 @@ describe('PaginationFileService', () => {
     expect(findRefusalReason(refused)).toBe(
       'response field next_cursor is read from the Link header, whose next URL only a cursor_url_field follows',
     );
-  });
-
-  it('refuses a description, which no observed page carries', () => {
-    const described = { ...requireScheme(model, 'cursor_page'), description: 'Accounts.' };
-
-    expect(() =>
-      paginationFileService.buildPaginationFile(
-        withPythonPackage({ ...model, paginationSchemes: [described] }, 'acme'),
-      ),
-    ).toThrow(UnwritableSdkModelException);
   });
 });
