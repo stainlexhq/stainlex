@@ -279,9 +279,7 @@ describe.each([GoSurface.v1, GoSurface.v2])(
 
       expect(shapes.map(({ subject }) => subject)).toEqual(['pets.retrieve', 'pets.touch']);
       expect(shapes.map(({ description }) => description)).toEqual([
-        surface === GoSurface.v1
-          ? 'method pets.retrieve: header parameter X-Tenant'
-          : 'method pets.retrieve: header parameter X-Tenant, a second header (no pin shows two)',
+        'method pets.retrieve: header parameter X-Tenant, a second header (no pin shows two)',
         'method pets.touch: header parameter X-Request-Id',
       ]);
       expect(new Set(shapes.map(({ userPhrase }) => (userPhrase ?? '').split(' (')[0]))).toEqual(

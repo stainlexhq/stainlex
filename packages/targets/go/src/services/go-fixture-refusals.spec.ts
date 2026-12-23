@@ -8,6 +8,10 @@ import { describe, expect, it } from 'vitest';
 import { buildFixtureModel } from '../../test/fixture-model.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import { createShapeWriter } from '../test-support/go-shape-sdk.spec-support.js';
+import { SurfaceSelectionService } from './surface-selection.service.js';
+
+/** Resolves the surface a built model is written on, to prove the config rewrite took. */
+const surfaceSelectionService = new SurfaceSelectionService();
 
 /** The vendored real-API fixtures (test/fixtures/openapi/). */
 const fixturesRoot = fileURLToPath(
@@ -24,7 +28,8 @@ interface IRefusalFixture {
 
 /**
  * Builds a vendored fixture's SDK model on one surface: its spec and its config unchanged, but for
- * `options: { enable_v2: true }` under `targets.go` on v2.
+ * `options: { enable_v2: true }` under `targets.go` on v2; it asserts the model resolves to the
+ * surface asked for.
  *
  * @param fixture - the fixture.
  * @param surface - the surface written.
@@ -42,6 +47,8 @@ async function listRefusals(fixture: IRefusalFixture, surface: GoSurface): Promi
       config.replace(/(\n {2}go:\n(?: {4}.*\n)*? {4}module_path: .*)/, goOptions),
     );
     const model = await buildFixtureModel(directory, ['go']);
+    // The rewrite must take: a config the pattern misses would silently test v1 as v2.
+    expect(surfaceSelectionService.resolveNamingContext(model).surface).toBe(surface);
     return createShapeWriter()
       .inspect(model)
       .shapes.map(({ description }) => description);

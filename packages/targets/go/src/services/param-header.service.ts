@@ -6,7 +6,9 @@ import {
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
+import type { IShapeRefusal } from '@stainlex/writer-kit';
 
+import { toParameterRefusal } from '../constants/go-method-refusal-rows.constant.js';
 import { listHeaderFields, listV2BodyFields } from '../constants/go-written-scope.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
@@ -21,6 +23,9 @@ import type { ResponseTypeService } from './response-type.service.js';
  * POST as `body` (A:betafile.go:74, 90, betamessagebatch.go:153@80df704).
  */
 const headerOnlyVerbs: readonly HttpMethod[] = [HttpMethod.get, HttpMethod.delete, HttpMethod.post];
+
+/** Why a method's second header is refused, on both surfaces (review of M18 task 1331). */
+const secondHeaderReason = 'a second header (no pin shows two)';
 
 /** The scalar Go types a header is sent as, through `fmt.Sprintf("%v", …)` (M18 task 1331). */
 const headerScalarTypes: readonly string[] = ['string', 'int64', 'float64', 'bool'];
@@ -105,12 +110,33 @@ export class ParamHeaderService {
    * @returns whether v1 writes it.
    */
   isWrittenV1Header(method: IMethodModel, parameter: IParameterModel): boolean {
+    return listHeaderFields(method)[0] === parameter && this.isWrittenV1HeaderAlone(parameter);
+  }
+
+  /**
+   * Describes a parameter v1 does not write: a header v1 would write were it the method's only one
+   * as v2 words it (`listUnpinnedHeaders`), `header parameter <name>, a second header (no pin shows
+   * two)`; any other by its location and wire name (`toParameterRefusal`).
+   *
+   * @param parameter - a parameter v1 does not write.
+   * @returns its refusal.
+   */
+  toV1ParameterRefusal(parameter: IParameterModel): IShapeRefusal {
+    const refusal = toParameterRefusal(parameter);
+    const isSecondHeader =
+      parameter.location === ParameterLocation.header && this.isWrittenV1HeaderAlone(parameter);
+    return isSecondHeader
+      ? { ...refusal, reason: `${refusal.reason}, ${secondHeaderReason}` }
+      : refusal;
+  }
+
+  /** Whether v1 writes a header parameter when it is its method's only header. */
+  private isWrittenV1HeaderAlone(parameter: IParameterModel): boolean {
     return (
       !parameter.isClientManaged &&
       !parameter.isDefaultSent &&
       !parameter.isSoftRequired &&
       !parameter.isRequired &&
-      listHeaderFields(method)[0] === parameter &&
       this.toScalarHeaderType(parameter.type, GoSurface.v1) !== null
     );
   }
@@ -155,7 +181,7 @@ export class ParamHeaderService {
         return [`${subject} beside a constant (no pin shows one)`];
       }
       if (index > 0) {
-        return [`${subject}, a second header (no pin shows two)`];
+        return [`${subject}, ${secondHeaderReason}`];
       }
       return isAloneOnOtherVerb
         ? [`${subject} alone on a ${method.httpMethod} method (no pin shows one)`]

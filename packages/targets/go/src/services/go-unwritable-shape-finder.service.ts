@@ -33,10 +33,7 @@ import {
   goClientRefusalRows as clientRows,
   toConfigShape,
 } from '../constants/go-client-refusal-rows.constant.js';
-import {
-  goMethodRefusalRows as methodRows,
-  toParameterRefusal,
-} from '../constants/go-method-refusal-rows.constant.js';
+import { goMethodRefusalRows as methodRows } from '../constants/go-method-refusal-rows.constant.js';
 import { listWebhookRefusals } from '../constants/go-webhook-refusal.constant.js';
 import {
   isBodyFieldParameter,
@@ -339,7 +336,9 @@ export class GoUnwritableShapeFinder {
       .filter(
         (parameter) => !this.isWrittenV1Parameter(method, parameter, paramsTypeName, typeContext),
       )
-      .map(toParameterRefusal);
+      .map((parameter) =>
+        this.parts.paramTypeService.paramHeaderService.toV1ParameterRefusal(parameter),
+      );
   }
 
   /**
