@@ -76,7 +76,9 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
       // query and body parameters together. Task py-writer-gaps (2026-12-06): 10 → 10. Query and
       // body together is written now, and those two methods (peers.sessions.list,
       // sessions.messages.list) refuse instead as a body sent whole (8 such rows in all).
-      { code: 'Unsupported/NotYetWritten', count: 10 },
+      // Task 1321: 10 → 9. The `page` scheme's `total` and `size` have no purpose and are plain
+      // page fields now (H pagination.py:13-37@9be4f05), so the scheme is written, not refused.
+      { code: 'Unsupported/NotYetWritten', count: 9 },
     ],
     checkStatuses: [],
     differenceCounts: [],

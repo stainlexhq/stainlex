@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 import { DiagnosticSeverity, FailOnThreshold, type IDiagnostic } from '@stainlex/diagnostics';
 import type { ISdkModel } from '@stainlex/sdk-model';
+import { GoWriter } from '@stainlex/target-go';
 import { TypeScriptWriter } from '@stainlex/target-typescript';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
@@ -19,6 +20,9 @@ const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url));
 
 /** The Petstore fixture: a Swagger 2 spec converted to OpenAPI 3, and the config that binds its JSON operations. */
 const petstoreDirectory = join(repositoryRoot, 'test/fixtures/openapi/petstore-swagger2');
+
+/** The acme M0 fixture: one resource, one model, two methods. */
+const acmeDirectory = join(repositoryRoot, 'test/fixtures/acme/m0');
 
 /**
  * The Petstore config's OAuth2 scheme, bound as a client option: without it the Go target is
@@ -67,6 +71,12 @@ const accountShape: IUnwritableShape = {
   description: 'model Account: a test refusal',
   userPhrase: 'test shapes are not supported',
 };
+
+/** A refusal of a model the acme config declares and nothing uses (`stageAcmeWithUnusedModel`). */
+const noteShape: IUnwritableShape = { ...accountShape, specPointer: '/components/schemas/Note' };
+
+/** A refusal of the Petstore `Pet` model, which most of its methods use. */
+const petShape: IUnwritableShape = { ...accountShape, specPointer: '/components/schemas/Pet' };
 
 /** A refusal of the acme client as a whole. */
 const clientShape: IUnwritableShape = {
@@ -122,6 +132,34 @@ describe('build --skip-unsupported', () => {
       .replace(/^(\s{4}api_key:.*\n)/mu, `$1${petstoreOAuthOption}`)
       .replace(/^ {2}typescript: .*\n/mu, petstoreTargets);
     writeFileSync(join(directory, 'stainless.yml'), config);
+    return createAcmeBuildRequest(directory);
+  }
+
+  /**
+   * Stages the acme fixture with a `Note` model declared beside `Account` that no method uses.
+   *
+   * @returns a request for the staged copy.
+   */
+  function stageAcmeWithUnusedModel(): IBuildRequest {
+    counter += 1;
+    const directory = join(temporaryRoot, `acme-${String(counter)}`);
+    cpSync(acmeDirectory, directory, { recursive: true });
+    const specPath = join(directory, 'openapi.yml');
+    writeFileSync(
+      specPath,
+      readFileSync(specPath, 'utf8').replace(
+        '  securitySchemes:',
+        '    Note:\n      type: object\n      properties:\n        text:\n          type: string\n  securitySchemes:',
+      ),
+    );
+    const configPath = join(directory, 'stainless.yml');
+    writeFileSync(
+      configPath,
+      readFileSync(configPath, 'utf8').replace(
+        'models: { account: Account }',
+        'models: { account: Account, note: Note }',
+      ),
+    );
     return createAcmeBuildRequest(directory);
   }
 
@@ -238,7 +276,7 @@ describe('build --skip-unsupported', () => {
     ).toEqual([
       'Skipped `accounts.retrieve` in the typescript SDK: it uses `Account`, which is skipped. To keep this out of the SDK on purpose, add `skip: [typescript]` to the method.',
       'Skipped `accounts.create` in the typescript SDK: it uses `Account`, which is skipped. To keep this out of the SDK on purpose, add `skip: [typescript]` to the method.',
-      'Skipped `Account` in the typescript SDK: test shapes are not supported yet. To keep this out of the SDK on purpose, add `skip: [typescript]` to the model (`stainlex lint --fix` does it).',
+      'Skipped `Account` in the typescript SDK: test shapes are not supported yet. To keep this out of the SDK on purpose, add `skip: [typescript]` to the model.',
     ]);
   });
 
@@ -282,27 +320,66 @@ describe('build --skip-unsupported', () => {
     expect(withoutFlag.isFailing).toBe(true);
   });
 
-  it('names the ways forward on a member refusal, and carries the skip patch', async () => {
+  it('offers only --skip-unsupported, and no patch, for a model that written members use', async () => {
     refuseAccountModel();
 
     const { diagnostics } = await core.lint(createAcmeBuildRequest());
+    const refusal = diagnostics.find(({ code }) => code === 'Unsupported/NotYetWritten');
+
+    expect(refusal).toMatchObject({
+      message:
+        'The typescript SDK cannot include `Account` yet: test shapes are not supported. Build with `--skip-unsupported` to leave it out with the methods and models that use it.',
+      fix: null,
+      location: { config: null },
+    });
+    expect(refusal?.patch).toBeUndefined();
+  });
+
+  it('keeps the skip patch, and prints the remedy once, for a model nothing else uses', async () => {
+    const request = stageAcmeWithUnusedModel();
+    vi.spyOn(TypeScriptWriter.prototype, 'inspect').mockImplementation((model: ISdkModel) => {
+      const note = model.models.find(({ name }) => name === 'Note');
+      const isWritten = note !== undefined && !note.excludedTargets.includes('typescript');
+      return { shapes: isWritten ? [noteShape] : [], warnings: [] };
+    });
+
+    const { diagnostics } = await core.lint(request);
 
     expect(diagnostics.find(({ code }) => code === 'Unsupported/NotYetWritten')).toMatchObject({
       message:
-        'The typescript SDK cannot include `Account` yet: test shapes are not supported. Skip it with `skip: [typescript]` on the model, or build with `--skip-unsupported`.',
-      fix: 'Add `skip: [typescript]` to the model.',
-      location: { config: { keyPath: 'resources.accounts.models.account' } },
+        'The typescript SDK cannot include `Note` yet: test shapes are not supported. Skip it with `skip: [typescript]` on the model, or build with `--skip-unsupported`.',
+      fix: null,
+      location: { config: { keyPath: 'resources.accounts.models.note' } },
       patch: {
         operations: [
-          { kind: 'expand', keyPath: 'resources.accounts.models.account', value: 'openapi_uri' },
-          {
-            kind: 'append',
-            keyPath: 'resources.accounts.models.account.skip',
-            value: 'typescript',
-          },
+          { kind: 'expand', keyPath: 'resources.accounts.models.note', value: 'openapi_uri' },
+          { kind: 'append', keyPath: 'resources.accounts.models.note.skip', value: 'typescript' },
         ],
       },
     });
+  });
+
+  it('never leaves a Go type naming a skipped model after lint --fix and a build without the flag', async () => {
+    const request = stagePetstore();
+    // Only the `Pet` refusal stands in for Go's inspection: the case is about that one model.
+    vi.spyOn(GoWriter.prototype, 'inspect').mockImplementation((model: ISdkModel) => {
+      const pet = model.models.find(({ name }) => name === 'Pet');
+      const isWritten = pet !== undefined && !pet.excludedTargets.includes('go');
+      return { shapes: isWritten ? [petShape] : [], warnings: [] };
+    });
+
+    await core.fixLint(request);
+    const config = readFileSync(join(request.startDirectory, 'stainless.yml'), 'utf8');
+    const { inputs, diagnostics } = await buildStubbed(request);
+
+    expect(config).toContain('models: { pet: Pet, category: Category, tag: Tag }');
+    expect(inputs.blockedTargets).toContain('go');
+    expect(
+      diagnostics.find(
+        ({ code, target, message }) =>
+          code === 'Unsupported/NotYetWritten' && target === 'go' && message.includes('`Pet`'),
+      )?.patch,
+    ).toBeUndefined();
   });
 
   it('adds skip: [python] with lint --fix', async () => {
@@ -311,6 +388,8 @@ describe('build --skip-unsupported', () => {
     const outcome = await core.fixLint(request);
     const config = readFileSync(join(request.startDirectory, 'stainless.yml'), 'utf8');
 
+    // The same run's `Config/DefaultApplied` patch is a `set`, which prints the document back, so
+    // its flow sequences gain inner spaces; the skip patches alone keep the file's own spacing.
     expect(config).toContain(
       '      retrieve: { endpoint: "get /pet/{petId}", skip: [ python, go ] }',
     );

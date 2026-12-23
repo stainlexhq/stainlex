@@ -146,4 +146,19 @@ describe('UnsupportedSkipService', () => {
     expect(outcome.skippedMembers).toEqual([]);
     expect(outcome.writtenModel).toBe(acmeModel);
   });
+
+  it('reports the shapes of every pass when a later pass blocks', () => {
+    const methodShape = toShape({ specPointer: '/paths/~1accounts/post', configKeyPath: null });
+    const clientShape = toShape({ specPointer: null, configKeyPath: 'client_settings.opts' });
+    const writer = createWriter((model) => {
+      const create = model.resources[0]?.methods.find(({ name }) => name === 'create');
+      return create?.excludedTargets.includes('python') === true ? [clientShape] : [methodShape];
+    });
+
+    const outcome = service.skipUnsupported(writer, acmeModel, writer.inspect(acmeModel));
+
+    expect(outcome.inspection.shapes).toEqual([methodShape, clientShape]);
+    expect(outcome.skippedMembers).toEqual([]);
+    expect(outcome.writtenModel).toBe(acmeModel);
+  });
 });

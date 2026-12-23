@@ -70,10 +70,12 @@ export class GoResourceFileService {
     const sections = [
       this.parts.goServiceRenderer.renderService(resource, context),
       ...this.renderModels(models, context),
-      ...methodResponses.map(({ name, type }) =>
-        this.parts.responseStructService
-          .renderStruct(name, null, type.properties, context)
-          .join('\n\n'),
+      ...methodResponses.map(({ name, type, mapType }) =>
+        mapType === null
+          ? this.parts.responseStructService
+              .renderStruct(name, null, type.properties, context)
+              .join('\n\n')
+          : `type ${name} ${mapType}`,
       ),
       ...methodParams.map((struct) => paramStructService.renderParamsStruct(struct, context)),
     ];
@@ -145,22 +147,24 @@ export class GoResourceFileService {
   /**
    * The packages methods' own response structs use: `apijson` and `respjson`, `encoding/json` for an
    * inline union, and `shared/constant` and `time` by their fields, as a model's struct
-   * (`listModelImports`, `hasFieldPackageUse`).
+   * (`listModelImports`, `hasFieldPackageUse`). A named map type uses none (`toMapType` writes only
+   * untagged primitive values).
    */
   private listMethodResponseImports(
     responses: readonly IGoMethodResponse[],
     context: IGoSdkContext,
   ): string[] {
+    const structs = responses.filter(({ mapType }) => mapType === null);
     const usesPackage = (typePrefix: string): boolean =>
-      responses.some(({ name, type }) =>
+      structs.some(({ name, type }) =>
         this.hasFieldOfPackage(type.properties, name, context, typePrefix),
       );
-    const hasInlineUnion = responses.some(({ type }) =>
+    const hasInlineUnion = structs.some(({ type }) =>
       listResponseProperties(type.properties).some(
         (property) => property.type.kind === TypeReferenceKind.union,
       ),
     );
-    return responses.length === 0
+    return structs.length === 0
       ? []
       : [
           ...(hasInlineUnion ? ['encoding/json'] : []),

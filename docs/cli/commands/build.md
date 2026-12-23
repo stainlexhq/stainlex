@@ -64,7 +64,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
   - A method that uses a skipped model, and a model that uses one, is left out too.
   - A pagination scheme the target cannot write is dropped with every method that uses it.
   - A shape of the client or the package as a whole still blocks the target.
-  - To make a skip permanent, run `stainlex lint --fix`. It adds `skip: [<target>]` to each method or model the config declares.
+  - To make a skip permanent, run `stainlex lint --fix`. It adds `skip: [<target>]` to each refused method, and to each refused model the config declares that no other method or model uses. A model in use gets no patch, because skipping it alone would leave its users naming a missing type.
 - `--target` must name a target in the config. Otherwise the command exits 2 and lists the targets it can build.
 
 ## Examples
@@ -93,7 +93,7 @@ $ stainlex build --skip-unsupported
 ```text
 warning Unsupported/Skipped [python] openapi.yml:181:5 /paths/~1pet~1{petId}/get
   Skipped `pets.retrieve` in the python SDK: non-string positional path parameters are not supported yet. To keep this out of the SDK on purpose, add `skip: [python]` to the method (`stainlex lint --fix` does it).
-Wrote python to out/python (61 files); lint and tests passed.
+Wrote python to out/python (61 files); no lint or test command was run for this target.
 python: written without 1 method (see the Warnings).
 1 diagnostic(s); the run succeeded.
 ```

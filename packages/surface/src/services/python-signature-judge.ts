@@ -1,3 +1,5 @@
+import { ModelWireUse } from '@stainlex/sdk-model';
+
 import { CompatibilityVerdict } from '../enums/compatibility-verdict.enum.js';
 import { PythonParameterConvention } from '../enums/python-parameter-convention.enum.js';
 import type { IPythonParameter } from '../interfaces/i-python-parameter.js';
@@ -60,7 +62,8 @@ function judgeConvention(before: IPythonParameter, after: IPythonParameter): Com
  *
  * @param before - the base's parameter.
  * @param after - the head's.
- * @returns the worst verdict of how it is passed, its type and its default.
+ * @returns the worst verdict of how it is passed, its type (judged at the request position: a
+ *   parameter is what a caller sends) and its default.
  */
 function judgeMatched(before: IPythonParameter, after: IPythonParameter): CompatibilityVerdict {
   let defaultVerdict = CompatibilityVerdict.neutral;
@@ -71,7 +74,7 @@ function judgeMatched(before: IPythonParameter, after: IPythonParameter): Compat
   }
   return takeWorst([
     judgeConvention(before, after),
-    judgeTypeText(before.typeText, after.typeText),
+    judgeTypeText(before.typeText, after.typeText, ModelWireUse.request),
     defaultVerdict,
   ]);
 }
@@ -93,7 +96,8 @@ function judgeAddedParameter(added: IPythonParameter): CompatibilityVerdict {
  *
  * @param before - the base's signature.
  * @param after - the head's.
- * @returns the worst verdict of its async-ness, return type, matched parameters and added parameters;
+ * @returns the worst verdict of its async-ness, return type (at the response position), matched
+ *   parameters and added parameters;
  *   a parameter with no match (removed, or a keyword renamed) is `breaking`.
  */
 export function judgeSignature(
@@ -111,7 +115,7 @@ export function judgeSignature(
   });
   return takeWorst([
     before.isAsync === after.isAsync ? CompatibilityVerdict.neutral : CompatibilityVerdict.breaking,
-    judgeTypeText(before.returnTypeText, after.returnTypeText),
+    judgeTypeText(before.returnTypeText, after.returnTypeText, ModelWireUse.response),
     ...parameterVerdicts,
     ...after.parameters.filter((parameter) => !matched.has(parameter)).map(judgeAddedParameter),
   ]);

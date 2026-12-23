@@ -12,6 +12,13 @@ import {
 } from '@stainlex/sdk-model';
 import { type IUnwritableShapeRow, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import {
+  dateFormat,
+  dateTimeFormat,
+  toDateFormattedValue,
+  toDateTimeFormattedValue,
+  toFormattedAnnotation,
+} from '../constants/formatted-param.constant.js';
 import { findListParamHead } from '../constants/list-param-heads.constant.js';
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
@@ -26,18 +33,6 @@ import type { IPythonImport } from '../interfaces/i-python-import.js';
 import type { IPythonTypeScope } from '../interfaces/i-python-type-scope.js';
 import type { PythonLayoutService } from './python-layout.service.js';
 import type { PythonNamingService } from './python-naming.service.js';
-
-/** The OpenAPI string format written as a `datetime` (python-output-observed-v1.md, topic 5). */
-const dateTimeFormat = 'date-time';
-
-/** The string format written as a `date`, in a param and an argument only (task 477). */
-const dateFormat = 'date';
-
-/** The `PropertyInfo` format a date-time param is sent in (`A _utils/_transform.py:41-44@40155da`). */
-const dateTimeParamText = 'Annotated[Union[str, datetime], PropertyInfo(format="iso8601")]';
-
-/** The `PropertyInfo` format a date param is sent in (`O types/schedule_for_stop_retrieve_params.py:15@b90fe1f`). */
-const dateParamText = 'Annotated[Union[str, datetime.date], PropertyInfo(format="iso8601")]';
 
 /**
  * Writes the Python annotation of an SDK model type, for a response model, a params type or a
@@ -235,12 +230,12 @@ export class PythonAnnotationService {
    * `datetime`; in an argument, the bare union (`O resources/arrival_and_departure.py:105@b90fe1f`).
    */
   private toDateTimeAnnotation(side: PythonTypeSide): IPythonAnnotation {
-    const { annotated, union, datetime, propertyInfo } = pythonImports;
+    const { union, datetime } = pythonImports;
     if (side === PythonTypeSide.model) {
       return { text: 'datetime', imports: [datetime] };
     }
     return side === PythonTypeSide.params
-      ? { text: dateTimeParamText, imports: [annotated, union, datetime, propertyInfo] }
+      ? toFormattedAnnotation(toDateTimeFormattedValue(), null)
       : { text: 'Union[str, datetime]', imports: [union, datetime] };
   }
 
@@ -250,12 +245,12 @@ export class PythonAnnotationService {
    * shows one.
    */
   private toDateAnnotation(scope: IPythonTypeScope): IPythonAnnotation {
-    const { annotated, union, propertyInfo, date, datetimeModule } = pythonImports;
+    const { union, date } = pythonImports;
     if (scope.side === PythonTypeSide.model) {
       return this.refuse(scope, typeRows.dateFormat);
     }
     return scope.side === PythonTypeSide.params
-      ? { text: dateParamText, imports: [annotated, union, datetimeModule, propertyInfo] }
+      ? toFormattedAnnotation(toDateFormattedValue(), null)
       : { text: 'Union[str, date]', imports: [union, date] };
   }
 

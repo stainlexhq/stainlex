@@ -119,8 +119,8 @@ describe('ConfigFixPatchService', () => {
           'resources:',
           '  pets:',
           '    methods:',
-          '      retrieve: { endpoint: "get /pets/{id}", skip: [ python ] } # by id',
-          '      list: { endpoint: get /pets, skip: [ go ] }',
+          '      retrieve: { endpoint: "get /pets/{id}", skip: [python] } # by id',
+          '      list: { endpoint: get /pets, skip: [go] }',
           '',
         ].join('\n'),
       );
@@ -130,7 +130,7 @@ describe('ConfigFixPatchService', () => {
       const once = service.applyFixPatch(methods, skipPatch('list', 'python'));
       const twice = service.applyFixPatch(once, skipPatch('list', 'python'));
 
-      expect(once).toContain('list: { endpoint: get /pets, skip: [ go, python ] }');
+      expect(once).toContain('list: { endpoint: get /pets, skip: [go, python] }');
       expect(twice).toBe(once);
     });
 
@@ -140,7 +140,58 @@ describe('ConfigFixPatchService', () => {
         skipPatch('retrieve', 'go'),
       );
 
-      expect(patched).toContain('retrieve: { endpoint: "get /pets/{id}", skip: [ python, go ] }');
+      expect(patched).toContain('retrieve: { endpoint: "get /pets/{id}", skip: [python, go] }');
+    });
+
+    it('edits only what it adds, keeping every other byte as the file had it (review M6)', () => {
+      const untouched = [
+        'organization:   { name: acme }   # spaced as written',
+        'targets: [ typescript ]',
+        '',
+      ].join('\n');
+
+      expect(service.applyFixPatch(`${untouched}${methods}`, skipPatch('retrieve', 'go'))).toBe(
+        `${untouched}${methods.replace('get /pets/{id} #', '{ endpoint: "get /pets/{id}", skip: [go] } #')}`,
+      );
+    });
+
+    it('adds a line to a block skip list and a block method, indented as their last entry', () => {
+      const blockMethods = [
+        'resources:',
+        '  pets:',
+        '    methods:',
+        '      list:',
+        '        endpoint: get /pets',
+        '        skip:',
+        '          - go # not yet',
+        '      retrieve:',
+        '        endpoint: get /pets/{id}',
+        'targets: {}',
+        '',
+      ].join('\n');
+
+      const patched = service.applyFixPatch(
+        service.applyFixPatch(blockMethods, skipPatch('list', 'python')),
+        skipPatch('retrieve', 'python'),
+      );
+
+      expect(patched).toBe(
+        [
+          'resources:',
+          '  pets:',
+          '    methods:',
+          '      list:',
+          '        endpoint: get /pets',
+          '        skip:',
+          '          - go # not yet',
+          '          - python',
+          '      retrieve:',
+          '        endpoint: get /pets/{id}',
+          '        skip: [python]',
+          'targets: {}',
+          '',
+        ].join('\n'),
+      );
     });
 
     it('refuses an append with no value', () => {

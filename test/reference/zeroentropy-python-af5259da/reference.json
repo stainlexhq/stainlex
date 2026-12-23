@@ -1,0 +1,21 @@
+{
+  "tests": {
+    "repository": "zeroentropy-ai/zeroentropy-python",
+    "commit": "af5259da1e25304a9307146f2a03ba0d8eac442d",
+    "cacheDirectory": "zeroentropy-python-af5259da-source",
+    "include": [
+      "^src/zeroentropy/pagination[.]py$",
+      "^[.]stats[.]yml$"
+    ],
+    "files": [
+      {
+        "path": ".stats.yml",
+        "sha256": "afe9273bfebadf536f7aee0d4e1ae455b95139f75e33a6cb01db58fa57846a82"
+      },
+      {
+        "path": "src/zeroentropy/pagination.py",
+        "sha256": "0db97cf0e6c3431875576e7ca728f7d481b77910e7b15446446de5b17fb1a953"
+      }
+    ]
+  }
+}

@@ -4,6 +4,7 @@
     "commit": "08b721e253f34fed956bfad978b71f0eed919377",
     "cacheDirectory": "cloudflare-go-08b721e2-source",
     "include": [
+      "^packages/pagination/pagination[.]go$",
       "^r2/bucketobject[.]go$",
       "^zero_trust/dlpdatasetupload[.]go$",
       "^go[.]mod$",
@@ -17,6 +18,10 @@
       {
         "path": "go.mod",
         "sha256": "4722e701d1344a599ade05b86ab87e59a07bd0200d68a43e3489ef4a9c77f9da"
+      },
+      {
+        "path": "packages/pagination/pagination.go",
+        "sha256": "fc4c889cb1842ef1236b1f44f964ed60b015b712d170ffb4473038cb1629184e"
       },
       {
         "path": "r2/bucketobject.go",

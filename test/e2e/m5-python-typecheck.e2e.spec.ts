@@ -85,6 +85,7 @@ const refusedFixtureNames: readonly string[] = [
   'client-core',
   'client-quiet',
   'pagination',
+  'pagination-offset',
   'serialisation',
   'serialisation-repeat-dots',
   'streaming-default',

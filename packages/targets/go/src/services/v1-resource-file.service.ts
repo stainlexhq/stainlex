@@ -167,10 +167,14 @@ export class V1ResourceFileService {
   /**
    * A method's own response struct (`V1InlineObjectService.toMethodResponse`), after the models and
    * before the params, in method order (L:card.go:375-943 models, 944-1180 method structs, 1181 params@008aeaf; O:arrivalanddeparture.go:65,
-   * 399, 756@f279718).
+   * 399, 756@f279718); a map response is its named map type there, with no doc comment
+   * (WG:store.go:52-54@21c4647e).
    */
   private renderMethodResponse(response: IGoV1MethodResponse, context: IGoSdkContext): string {
-    const { name, type, embeddedTypeName } = response;
+    const { name, type, mapType, embeddedTypeName } = response;
+    if (mapType !== null) {
+      return `type ${name} ${mapType}`;
+    }
     return this.parts.v1StructService.renderResponseStruct(
       {
         name,
@@ -184,19 +188,23 @@ export class V1ResourceFileService {
     );
   }
 
-  /** The packages methods' own response structs use: `apijson`, and `time` for a `time.Time` field at any depth. */
+  /**
+   * The packages methods' own response structs use: `apijson`, and `time` for a `time.Time` field at
+   * any depth. A named map type uses none (`toMapType` writes only untagged primitive values).
+   */
   private listMethodResponseImports(
     responses: readonly IGoV1MethodResponse[],
     context: IGoSdkContext,
   ): string[] {
     const { v1InlineObjectService } = this.parts.v1TypeService;
-    const fields = responses.flatMap(({ name, type }) => [
+    const structs = responses.filter(({ mapType }) => mapType === null);
+    const fields = structs.flatMap(({ name, type }) => [
       ...listResponseProperties(type.properties),
       ...v1InlineObjectService
         .listInlineObjects(type.properties, name, context)
         .flatMap((inlineObject) => listResponseProperties(inlineObject.type.properties)),
     ]);
-    return responses.length === 0
+    return structs.length === 0
       ? []
       : [`${context.modulePath}/internal/apijson`, ...this.listFieldImports(fields, false, '')];
   }

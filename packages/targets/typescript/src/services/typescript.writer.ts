@@ -201,6 +201,7 @@ export class TypeScriptWriter implements ITargetWriter {
         sdkModel,
         sourceFiles.map(({ path }) => path),
       ),
+      this.parts.surfacePositionService.buildFile(model),
     ];
   }
 

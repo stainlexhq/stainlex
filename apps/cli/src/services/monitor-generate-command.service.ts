@@ -50,7 +50,7 @@ export class MonitorGenerateCommandService {
           outcome,
           globals.format,
           options.dryRun,
-          globals.debug,
+          globals,
         );
       });
   }

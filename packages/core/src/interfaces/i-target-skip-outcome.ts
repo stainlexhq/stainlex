@@ -10,8 +10,8 @@ export interface ITargetSkipOutcome {
   /** The SDK model the target's writer writes: the skips written in, or the model itself. */
   writtenModel: ISdkModel;
   /**
-   * The writer's last inspection: of the written model, with no shape, when every shape was
-   * skipped; else of the pass that met a shape no skip clears, whose shapes block the target.
+   * The writer's last inspection, of the written model, with no shape, when every shape was
+   * skipped; else, for a blocked target, its first inspection with every shape any pass met.
    */
   inspection: ITargetInspection;
   /** The methods and models left out, in the order they were found; none for a blocked target. */

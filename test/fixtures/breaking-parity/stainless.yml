@@ -1,0 +1,58 @@
+# The product evaluation's spec-change baseline (notes/product-eval/spec-change, commit bdfeb78, SC
+# cases 10a-10i3), with the go target added, for m18-breaking-parity (task 1360). `stainlex init`
+# wrote it, hence the `# init:` lines.
+# init: organization-name
+organization:
+  name: Acme Pets API
+# init: edition-newest-verified
+edition: 2026-05-06
+# init: environments-from-servers
+environments:
+  environment_1: https://api.acme.example
+# init: targets-shipped-writers
+targets:
+  typescript:
+    package_name: acme-pets-api
+    edition: typescript.2025-10-10
+  python:
+    package_name: acme_pets_api
+    edition: python.2025-11-20
+  go:
+    package_name: acmepetsapi
+    options: { go_module_path_override: example.invalid/acme-pets-go }
+# init: pagination-matched-lists
+pagination:
+  - name: cursor_page
+    type: cursor
+    request:
+      cursor:
+        type: string
+        x-stainless-pagination-property:
+          purpose: next_cursor_param
+    response:
+      data:
+        type: array
+        x-stainless-pagination-property:
+          purpose: items
+      next_cursor:
+        type: string
+        x-stainless-pagination-property:
+          purpose: next_cursor_field
+resources:
+  # init: resource-from-path
+  owners:
+    # init: method-names-from-rest-shape
+    methods:
+      list: get /owners
+  # init: resource-from-path
+  pets:
+    models:
+      # init: model-retrieve_response
+      pet: "#/components/schemas/Pet"
+      # init: model-repeated_reference
+      pet_status: "#/components/schemas/PetStatus"
+    # init: method-names-from-rest-shape
+    methods:
+      list: get /pets
+      create: post /pets
+      retrieve: get /pets/{petId}

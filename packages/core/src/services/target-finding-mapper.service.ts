@@ -14,7 +14,7 @@ import {
 
 import { ShapeMemberKind } from '../enums/shape-member-kind.enum.js';
 import type { IBuildSources } from '../interfaces/i-build-sources.js';
-import type { IShapeMember } from '../interfaces/i-shape-member.js';
+import type { IRefusedMember } from '../interfaces/i-refused-member.js';
 import type { ISkippedMember } from '../interfaces/i-skipped-member.js';
 
 /**
@@ -117,7 +117,7 @@ export class TargetFindingMapperService {
     writer: ITargetWriter,
     shape: IUnwritableShape,
     sources: IBuildSources,
-    member: IShapeMember | null,
+    member: IRefusedMember | null,
   ): IDiagnostic {
     const { spec, configDocument } = sources.modelSource;
     const { target } = writer;
@@ -190,7 +190,7 @@ export class TargetFindingMapperService {
   private toUnwritableShapeMessage(
     target: string,
     shape: IUnwritableShape,
-    member: IShapeMember | null,
+    member: IRefusedMember | null,
   ): string {
     const { userPhrase } = shape;
     if (userPhrase === undefined) {
@@ -204,9 +204,12 @@ export class TargetFindingMapperService {
     if (member === null) {
       return sentence;
     }
+    if (member.isSkippableInConfig) {
+      return `${sentence} Skip it with \`skip: [${target}]\` on the ${member.kind}, or build with \`--skip-unsupported\`.`;
+    }
     return member.kind === ShapeMemberKind.paginationScheme
       ? `${sentence} Build with \`--skip-unsupported\` to leave out the methods that use it.`
-      : `${sentence} Skip it with \`skip: [${target}]\` on the ${member.kind}, or build with \`--skip-unsupported\`.`;
+      : `${sentence} Build with \`--skip-unsupported\` to leave it out with the methods and models that use it.`;
   }
 
   /**
@@ -222,7 +225,7 @@ export class TargetFindingMapperService {
   private addSkipPatch(
     diagnostic: IDiagnostic,
     target: string,
-    member: IShapeMember,
+    member: IRefusedMember,
     sources: IBuildSources,
   ): IDiagnostic {
     const { kind, configKeyPath } = member;
@@ -230,13 +233,13 @@ export class TargetFindingMapperService {
       configKeyPath === null
         ? null
         : sources.modelSource.configDocument.positions.positionOf(configKeyPath);
-    if (kind === ShapeMemberKind.paginationScheme || configKeyPath === null || config === null) {
+    if (!member.isSkippableInConfig || configKeyPath === null || config === null) {
       return diagnostic;
     }
+    // The message already names the `skip` remedy, so no separate `fix` line repeats it (review M1).
     return {
       ...diagnostic,
       location: { ...diagnostic.location, config },
-      fix: `Add \`skip: [${target}]\` to the ${kind}.`,
       patch: {
         operations: [
           {

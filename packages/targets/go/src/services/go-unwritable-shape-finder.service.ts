@@ -88,7 +88,6 @@ export class GoUnwritableShapeFinder {
       warnings: [
         ...goBehaviourWarningService.listWarnings(model),
         ...goBehaviourWarningService.listNameNotes(model),
-        ...goBehaviourWarningService.listReadmeNotes(),
         ...extensions.warnings,
       ],
     };

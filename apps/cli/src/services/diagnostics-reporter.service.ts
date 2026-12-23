@@ -8,11 +8,11 @@ import {
   type IDiffOutcome,
   type ISpecOutcome,
   type IWorkspaceStatus,
-  type IWrittenTarget,
-  ShapeMemberKind,
 } from '@stainlex/core';
 import {
+  DiagnosticSeverity,
   DomainException,
+  noteGroupPhrases,
   type DiagnosticJsonService,
   type IConfigLocation,
   type IDiagnostic,
@@ -24,8 +24,10 @@ import { stringify } from 'yaml';
 
 import { ExitCode } from '../enums/exit-code.enum.js';
 import { OutputFormat } from '../enums/output-format.enum.js';
+import type { IDiagnosticDisplay } from '../interfaces/i-diagnostic-display.js';
 import type { IJsonReport } from '../interfaces/i-json-report.js';
 import type { IWorkspaceStatusReport } from '../interfaces/i-workspace-status-report.js';
+import { renderBuildOutcomeLines } from './build-outcome-lines.function.js';
 
 /**
  * The CLI's only writer to stdout and stderr (conventions §3, P6).
@@ -70,13 +72,14 @@ export class DiagnosticsReporterService {
    * @param format - `--format`.
    * @param exitCode - the exit code the run ends with; the JSON result's `isFailing` is whether it
    *   is `1`.
-   * @param isDetailShown - `--debug`: print each diagnostic's `detail` under its message.
+   * @param display - `--debug` and `--verbose`: whether to print each diagnostic's `detail`, and
+   *   every Note rather than one line per Note code.
    */
   reportOutcome(
     outcome: IBuildOutcome,
     format: OutputFormat,
     exitCode: ExitCode,
-    isDetailShown: boolean,
+    display: IDiagnosticDisplay,
   ): void {
     if (format === OutputFormat.json) {
       this.writeJson(this.toJsonReport(outcome, exitCode === ExitCode.failed));
@@ -89,14 +92,8 @@ export class DiagnosticsReporterService {
     }
     const lines = [
       ...(outcome.appliedPatches ?? []).map(({ code, description }) => `${description} (${code})`),
-      ...outcome.diagnostics.map((diagnostic) => this.renderDiagnostic(diagnostic, isDetailShown)),
-      ...outcome.writtenTargets.map((writtenTarget) => this.renderWrittenTarget(writtenTarget)),
-      ...outcome.failedTargets.map(
-        (target) =>
-          `Did not write ${target}: it has a shape it cannot write yet (Unsupported/NotYetWritten) or a failed lint or test step, so its output path is unchanged.`,
-      ),
-      ...this.renderSkippedSummaries(outcome),
-      this.renderSummary(outcome),
+      ...this.renderDiagnostics(outcome.diagnostics, display),
+      ...renderBuildOutcomeLines(outcome),
     ];
     this.writeOut(`${lines.join('\n')}\n`);
     if (outcome.error !== null) {
@@ -112,13 +109,13 @@ export class DiagnosticsReporterService {
    * @param outcome - what `init` wrote and the findings.
    * @param format - `--format`.
    * @param exitCode - the exit code the run ends with.
-   * @param isDetailShown - `--debug`: print each diagnostic's `detail` under its message.
+   * @param display - `--debug` and `--verbose`, as for {@link reportOutcome}.
    */
   reportInit(
     outcome: IInitOutcome,
     format: OutputFormat,
     exitCode: ExitCode,
-    isDetailShown: boolean,
+    display: IDiagnosticDisplay,
   ): void {
     if (format === OutputFormat.pretty) {
       const written = [outcome.configPath, outcome.workspaceFilePath]
@@ -129,7 +126,7 @@ export class DiagnosticsReporterService {
         this.writeOut(`${lines.join('\n')}\n`);
       }
     }
-    this.reportOutcome(outcome, format, exitCode, isDetailShown);
+    this.reportOutcome(outcome, format, exitCode, display);
   }
 
   /**
@@ -139,12 +136,16 @@ export class DiagnosticsReporterService {
    * @param outcome - the transformed document and the findings.
    * @param format - `--format`: YAML or JSON for the document, lines or F4's JSON array for the
    *   diagnostics.
-   * @param isDetailShown - `--debug`: print each diagnostic's `detail` under its message.
+   * @param display - `--debug` and `--verbose`: each diagnostic's `detail`, and every Note rather than one line per Note code.
    * @remarks
    * The YAML is written without anchors or aliases and without folding long lines, so it reads as
    * the document is, in source key order.
    */
-  reportSpecOutcome(outcome: ISpecOutcome, format: OutputFormat, isDetailShown: boolean): void {
+  reportSpecOutcome(
+    outcome: ISpecOutcome,
+    format: OutputFormat,
+    display: IDiagnosticDisplay,
+  ): void {
     if (format === OutputFormat.json) {
       if (outcome.document !== null) {
         this.writeJson(outcome.document);
@@ -156,10 +157,7 @@ export class DiagnosticsReporterService {
       this.writeOut(stringify(outcome.document, { aliasDuplicateObjects: false, lineWidth: 0 }));
     }
     if (outcome.diagnostics.length > 0) {
-      const lines = outcome.diagnostics.map((diagnostic) =>
-        this.renderDiagnostic(diagnostic, isDetailShown),
-      );
-      this.writeErr(`${lines.join('\n')}\n`);
+      this.writeErr(`${this.renderDiagnostics(outcome.diagnostics, display).join('\n')}\n`);
     }
   }
 
@@ -168,14 +166,14 @@ export class DiagnosticsReporterService {
    *
    * @param outcome - the changes, the findings and the acknowledged breaks.
    * @param format - `--format`.
-   * @param isDetailShown - `--debug`: print each diagnostic's `detail` under its message.
+   * @param display - `--debug` and `--verbose`: each diagnostic's `detail`, and every Note rather than one line per Note code.
    * @remarks
    * Under `json` it prints `DiffReportService`'s document, whose `isFailing` is the outcome's
    * verdict, the same verdict the exit code is decided from.
    * Under `pretty` it prints a line per change (`<verdict> <kind> <target>:<path>`), a line per
    * baseline check, each finding, a line per acknowledged break with its reason, and a summary.
    */
-  reportDiff(outcome: IDiffOutcome, format: OutputFormat, isDetailShown: boolean): void {
+  reportDiff(outcome: IDiffOutcome, format: OutputFormat, display: IDiagnosticDisplay): void {
     if (format === OutputFormat.json) {
       this.writeOut(this.diffReportService.renderJson(outcome));
       return;
@@ -188,7 +186,7 @@ export class DiagnosticsReporterService {
         ({ target, checkedFiles }) =>
           `Checked ${checkedFiles.length} baseline test file(s) of ${target}.`,
       ),
-      ...outcome.diagnostics.map((diagnostic) => this.renderDiagnostic(diagnostic, isDetailShown)),
+      ...this.renderDiagnostics(outcome.diagnostics, display),
       ...outcome.acknowledged.map(
         ({ diagnostic, reason }) =>
           `acknowledged ${diagnostic.code} ${diagnostic.location.surface?.target ?? ''}:${diagnostic.location.surface?.symbol ?? ''} (${reason ?? 'no reason given'})`,
@@ -203,11 +201,15 @@ export class DiagnosticsReporterService {
    *
    * @param outcome - the run's findings and whether it failed.
    * @param stepLines - what the steps found, one line each, already worded.
-   * @param isDetailShown - `--debug`: print each diagnostic's `detail` under its message.
+   * @param display - `--debug` and `--verbose`: each diagnostic's `detail`, and every Note rather than one line per Note code.
    */
-  reportAdopt(outcome: IAdoptOutcome, stepLines: readonly string[], isDetailShown: boolean): void {
+  reportAdopt(
+    outcome: IAdoptOutcome,
+    stepLines: readonly string[],
+    display: IDiagnosticDisplay,
+  ): void {
     const lines = [
-      ...outcome.diagnostics.map((diagnostic) => this.renderDiagnostic(diagnostic, isDetailShown)),
+      ...this.renderDiagnostics(outcome.diagnostics, display),
       ...stepLines,
       `${String(outcome.diagnostics.length)} diagnostic(s); the run ${outcome.isFailing ? 'failed' : 'succeeded'}.`,
     ];
@@ -231,13 +233,13 @@ export class DiagnosticsReporterService {
    * @param format - `--format`: lines on stdout and each finding on stderr under `pretty`,
    *   {@link IWorkspaceStatusReport} on stdout under `json`.
    * @param isWritten - whether `workspace init` just wrote its file, which `pretty` says first.
-   * @param isDetailShown - `--debug`: print each diagnostic's `detail` under its message.
+   * @param display - `--debug` and `--verbose`: each diagnostic's `detail`, and every Note rather than one line per Note code.
    */
   reportWorkspace(
     status: IWorkspaceStatus,
     format: OutputFormat,
     isWritten: boolean,
-    isDetailShown: boolean,
+    display: IDiagnosticDisplay,
   ): void {
     const { workspace } = status;
     if (format === OutputFormat.json) {
@@ -255,10 +257,7 @@ export class DiagnosticsReporterService {
     }
     this.writeOut(`${this.renderWorkspace(status, isWritten).join('\n')}\n`);
     if (status.diagnostics.length > 0) {
-      const findings = status.diagnostics.map((diagnostic) =>
-        this.renderDiagnostic(diagnostic, isDetailShown),
-      );
-      this.writeErr(`${findings.join('\n')}\n`);
+      this.writeErr(`${this.renderDiagnostics(status.diagnostics, display).join('\n')}\n`);
     }
   }
 
@@ -387,6 +386,45 @@ export class DiagnosticsReporterService {
   }
 
   /**
+   * The diagnostics' lines. Unless `--verbose`, Notes of one code print as one line with their count,
+   * at the place of the first of them; a single Note, and every Warning and Error, print in full.
+   *
+   * @param diagnostics - the findings, in print order.
+   * @param display - `--debug` and `--verbose`.
+   */
+  renderDiagnostics(diagnostics: readonly IDiagnostic[], display: IDiagnosticDisplay): string[] {
+    const isNote = (diagnostic: IDiagnostic): boolean =>
+      diagnostic.severity === DiagnosticSeverity.note;
+    const noteCounts = new Map<string, number>();
+    for (const diagnostic of diagnostics.filter(isNote)) {
+      noteCounts.set(diagnostic.code, (noteCounts.get(diagnostic.code) ?? 0) + 1);
+    }
+    const printedCodes = new Set<string>();
+    return diagnostics.flatMap((diagnostic) => {
+      const count = noteCounts.get(diagnostic.code) ?? 0;
+      if (display.verbose || !isNote(diagnostic) || count < 2) {
+        return [this.renderDiagnostic(diagnostic, display.debug)];
+      }
+      if (printedCodes.has(diagnostic.code)) {
+        return [];
+      }
+      printedCodes.add(diagnostic.code);
+      return [`${this.renderNoteGroup(diagnostic.code, count)}; \`--verbose\` lists them.`];
+    });
+  }
+
+  /**
+   * What a run of repeated Notes of one code says: its plural phrase from `noteGroupPhrases`, or the
+   * generic `note <code>: <n> notes` for a code with none.
+   */
+  private renderNoteGroup(code: string, count: number): string {
+    const phrase = noteGroupPhrases[code];
+    return phrase === undefined
+      ? `note ${code}: ${String(count)} notes`
+      : phrase.replace('{count}', String(count));
+  }
+
+  /**
    * One diagnostic: severity, code and location, then the message, the fix and, under `--debug`, the
    * detail, indented.
    *
@@ -416,49 +454,5 @@ export class DiagnosticsReporterService {
   private renderLocation(location: ISpecLocation | IConfigLocation): string {
     const place = 'keyPath' in location ? location.keyPath : location.jsonPointer;
     return `${location.file}:${location.line}:${location.column} ${place}`;
-  }
-
-  /**
-   * One written target. Only a target whose lint and test steps passed is written; a target whose
-   * writer declares no check command says that none ran, never that they passed.
-   */
-  private renderWrittenTarget(writtenTarget: IWrittenTarget): string {
-    const checks = writtenTarget.hasCheckCommands
-      ? 'lint and tests passed'
-      : 'no lint or test command was run for this target';
-    if (writtenTarget.committedBranch !== undefined) {
-      return `Committed ${writtenTarget.target} to the '${writtenTarget.committedBranch}' branch of ${writtenTarget.outputPath} (${writtenTarget.fileCount} files; nothing is committed when it already matches the branch tip); the working tree is untouched; ${checks}.`;
-    }
-    return `Wrote ${writtenTarget.target} to ${writtenTarget.outputPath} (${writtenTarget.fileCount} files); ${checks}.`;
-  }
-
-  /**
-   * One line per written target `build --skip-unsupported` left members out of (design v1 §4.4,
-   * task 1313): "python: written without 6 methods (see the Warnings).", naming the models too when
-   * any was left out.
-   */
-  private renderSkippedSummaries(outcome: IBuildOutcome): string[] {
-    const skippedMembers = outcome.skippedMembers ?? [];
-    return outcome.writtenTargets.flatMap(({ target }) => {
-      const counts = [ShapeMemberKind.method, ShapeMemberKind.model]
-        .map((kind) => ({
-          kind,
-          count: skippedMembers.filter((member) => member.target === target && member.kind === kind)
-            .length,
-        }))
-        .filter(({ count }) => count > 0)
-        .map(({ kind, count }) => `${String(count)} ${kind}${count === 1 ? '' : 's'}`);
-      return counts.length === 0
-        ? []
-        : [`${target}: written without ${counts.join(' and ')} (see the Warnings).`];
-    });
-  }
-
-  /**
-   * The count of diagnostics and whether the run failed.
-   */
-  private renderSummary(outcome: IBuildOutcome): string {
-    const result = outcome.isFailing ? 'failed' : 'succeeded';
-    return `${outcome.diagnostics.length} diagnostic(s); the run ${result}.`;
   }
 }

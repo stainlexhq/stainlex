@@ -28,6 +28,7 @@ function property(
     isTypeOnly: false,
     isProtected: false,
     owner: null,
+    position: null,
     ...flags,
   };
 }

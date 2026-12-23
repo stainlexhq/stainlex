@@ -6,8 +6,8 @@ export interface IPythonTestArgument {
   name: string;
   /** The value, as Python source. */
   value: string;
-  /** Whether it is a path parameter, which `test_path_params_<m>` empties in turn. */
-  isPath: boolean;
+  /** Whether it is a string path parameter, which the method guards and `test_path_params_<m>` empties in turn. */
+  isGuardedPath: boolean;
   /** Whether it is the method's positional argument, written bare when it is the only parameter. */
   isPositional: boolean;
 }
