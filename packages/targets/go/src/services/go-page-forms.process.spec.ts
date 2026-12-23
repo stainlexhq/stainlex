@@ -126,6 +126,38 @@ const pageForms: readonly IPageFormCase[] = [
     ],
   },
   {
+    form: "a page_number page with Honcho's total and size, fields with no purpose (OG:pagination.go:22-34@a157b3db; CG:pagination.go:312-327@08b721e2)",
+    fixture: 'pagination-page-number',
+    edits: [
+      [
+        '                  total_pages: { type: integer }\n',
+        '                  total: { type: integer }\n                  total_pages: { type: integer }\n                  size: { type: integer }\n',
+      ],
+      [
+        '      data: { type: array, x-stainless-pagination-property: { purpose: items } }\n',
+        '      total: { type: integer }\n      data: { type: array, x-stainless-pagination-property: { purpose: items } }\n',
+      ],
+      [
+        '        { type: integer, x-stainless-pagination-property: { purpose: total_page_count_field } }\n',
+        '        { type: integer, x-stainless-pagination-property: { purpose: total_page_count_field } }\n      size: { type: integer }\n',
+      ],
+    ],
+  },
+  {
+    form: "a page_number page with fields of no purpose in its holder (CG's Count and PerPage, CG:pagination.go:312-327@08b721e2)",
+    fixture: 'pagination-page-number',
+    edits: [
+      [
+        '                  total_pages: { type: integer }\n',
+        '                  result_info:\n                    type: object\n                    properties:\n                      count: { type: integer }\n                      total_pages: { type: integer }\n                      per_page: { type: integer }\n',
+      ],
+      [
+        '      total_pages:\n        { type: integer, x-stainless-pagination-property: { purpose: total_page_count_field } }\n',
+        '      result_info:\n        type: object\n        properties:\n          count: { type: integer }\n          total_pages:\n            { type: integer, x-stainless-pagination-property: { purpose: total_page_count_field } }\n          per_page: { type: integer }\n',
+      ],
+    ],
+  },
+  {
     form: 'a cursor page past empty pages with has_next_page (no pin, UNCONFIRMED; review of task 1398, m-4)',
     fixture: 'pagination-continue-on-empty',
     edits: [

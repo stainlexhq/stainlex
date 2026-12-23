@@ -33,8 +33,9 @@ const pageNumberRequestPurposes: ReadonlyArray<string | null> = [
 /**
  * Lists what a `page_number` scheme has beyond the pinned pages: a response field of another
  * purpose, a request field of another purpose, or a page parameter, current page or total that is
- * not a plain top-level integer. Location, header, nested and `continue_on_empty_items` checks are
- * the caller's.
+ * not a plain top-level integer. A field no page reads (`isUnreadPageField`, task 1378) is set
+ * aside before this check (`toLeafScheme`). Location, header, nested and `continue_on_empty_items`
+ * checks are the caller's.
  *
  * @param scheme - a `page_number` scheme.
  * @returns the problems; empty when the page is written.

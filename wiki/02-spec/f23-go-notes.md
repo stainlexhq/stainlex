@@ -209,3 +209,14 @@ lines stay SL's.
   only inside them, the first `rel=next` wins, a bare value is the URL), so the two targets match (U-28). `rel`
   is matched as a whole token of its space-separated list on both (RFC 8288 §3.3): `rel="prev next"` is next,
   `rel=nextfoo` is not.
+
+## Update, 2026-12-24: page fields with no purpose (M18 task 1378)
+
+- A response field with no purpose that is a plain string, integer or boolean (not nullable, not read from a header,
+  not per item) is declared as a page field and never read, on both surfaces: v2 as OG's `Page` declares `Object`
+  (OG `packages/pagination/pagination.go:22-34@a157b3db`), v1 as CG's `CursorPaginationResultInfo` declares `Count`
+  and `PerPage` (CG `packages/pagination/pagination.go:312-327@08b721e2`), at the top level or in a holder. It is
+  set aside before each kind's check (`isUnreadPageField`, `toLeafScheme`), so every kind admits it.
+- A field with no purpose of another type (a `number`, a nullable one) is still refused: no pin shows one.
+- Honcho's `page` scheme (`total` and `size`) is written, so its 7 `list`s no longer raise `paginationScheme` (v2)
+  or `v1PaginationScheme` (v1); the 5 POST `list`s now raise `pageVerb` on v1 instead (task 1379).

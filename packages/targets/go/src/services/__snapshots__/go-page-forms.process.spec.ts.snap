@@ -265,6 +265,265 @@ func (r *ContinuingPageAutoPager[T]) Index() int {
 "
 `;
 
+exports[`the Go page forms no conformance fixture holds, written whole and built (F23) > writes a page_number page with Honcho's total and size, fields with no purpose (OG:pagination.go:22-34@a157b3db; CG:pagination.go:312-327@08b721e2) @v1 whole, its page file as snapshotted, gofmt-canonical, vetted and built 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package pagination
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"strconv"
+
+	"example.invalid/page-forms-go/internal/apijson"
+	"example.invalid/page-forms-go/internal/requestconfig"
+)
+
+type NumberedPage[T any] struct {
+	Total      int64            \`json:"total"\`
+	Data       []T              \`json:"data"\`
+	TotalPages int64            \`json:"total_pages"\`
+	Size       int64            \`json:"size"\`
+	JSON       numberedPageJSON \`json:"-"\`
+	cfg        *requestconfig.RequestConfig
+	res        *http.Response
+}
+
+// numberedPageJSON contains the JSON metadata for the struct [NumberedPage[T]]
+type numberedPageJSON struct {
+	Total       apijson.Field
+	Data        apijson.Field
+	TotalPages  apijson.Field
+	Size        apijson.Field
+	raw         string
+	ExtraFields map[string]apijson.Field
+}
+
+func (r *NumberedPage[T]) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r numberedPageJSON) RawJSON() string {
+	return r.raw
+}
+
+// GetNextPage returns the next page as defined by this pagination style. When
+// there is no next page, this function will return a 'nil' for the page value, but
+// will not return an error
+func (r *NumberedPage[T]) GetNextPage() (res *NumberedPage[T], err error) {
+	if len(r.Data) == 0 {
+		return nil, nil
+	}
+	u := r.cfg.Request.URL
+	currentPage, err := strconv.ParseInt(u.Query().Get("page"), 10, 64)
+	if err != nil {
+		currentPage = 1
+	}
+	if r.TotalPages > 0 && currentPage >= r.TotalPages {
+		return nil, nil
+	}
+	cfg := r.cfg.Clone(context.Background())
+	query := cfg.Request.URL.Query()
+	query.Set("page", fmt.Sprintf("%d", currentPage+1))
+	cfg.Request.URL.RawQuery = query.Encode()
+	var raw *http.Response
+	cfg.ResponseInto = &raw
+	cfg.ResponseBodyInto = &res
+	err = cfg.Execute()
+	if err != nil {
+		return nil, err
+	}
+	res.SetPageConfig(cfg, raw)
+	return res, nil
+}
+
+func (r *NumberedPage[T]) SetPageConfig(cfg *requestconfig.RequestConfig, res *http.Response) {
+	if r == nil {
+		r = &NumberedPage[T]{}
+	}
+	r.cfg = cfg
+	r.res = res
+}
+
+type NumberedPageAutoPager[T any] struct {
+	page *NumberedPage[T]
+	cur  T
+	idx  int
+	run  int
+	err  error
+}
+
+func NewNumberedPageAutoPager[T any](page *NumberedPage[T], err error) *NumberedPageAutoPager[T] {
+	return &NumberedPageAutoPager[T]{
+		page: page,
+		err:  err,
+	}
+}
+
+func (r *NumberedPageAutoPager[T]) Next() bool {
+	if r.page == nil || len(r.page.Data) == 0 {
+		return false
+	}
+	if r.idx >= len(r.page.Data) {
+		r.idx = 0
+		r.page, r.err = r.page.GetNextPage()
+		if r.err != nil || r.page == nil || len(r.page.Data) == 0 {
+			return false
+		}
+	}
+	r.cur = r.page.Data[r.idx]
+	r.run += 1
+	r.idx += 1
+	return true
+}
+
+func (r *NumberedPageAutoPager[T]) Current() T {
+	return r.cur
+}
+
+func (r *NumberedPageAutoPager[T]) Err() error {
+	return r.err
+}
+
+func (r *NumberedPageAutoPager[T]) Index() int {
+	return r.run
+}
+"
+`;
+
+exports[`the Go page forms no conformance fixture holds, written whole and built (F23) > writes a page_number page with Honcho's total and size, fields with no purpose (OG:pagination.go:22-34@a157b3db; CG:pagination.go:312-327@08b721e2) @v2 whole, its page file as snapshotted, gofmt-canonical, vetted and built 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package pagination
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"strconv"
+
+	"example.invalid/page-forms-go/internal/apijson"
+	"example.invalid/page-forms-go/internal/requestconfig"
+	"example.invalid/page-forms-go/packages/param"
+	"example.invalid/page-forms-go/packages/respjson"
+)
+
+// aliased to make [param.APIUnion] private when embedding
+type paramUnion = param.APIUnion
+
+// aliased to make [param.APIObject] private when embedding
+type paramObj = param.APIObject
+
+type NumberedPage[T any] struct {
+	Total      int64 \`json:"total"\`
+	Data       []T   \`json:"data"\`
+	TotalPages int64 \`json:"total_pages"\`
+	Size       int64 \`json:"size"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Total       respjson.Field
+		Data        respjson.Field
+		TotalPages  respjson.Field
+		Size        respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+	cfg *requestconfig.RequestConfig
+	res *http.Response
+}
+
+// Returns the unmodified JSON received from the API
+func (r NumberedPage[T]) RawJSON() string { return r.JSON.raw }
+func (r *NumberedPage[T]) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// GetNextPage returns the next page as defined by this pagination style. When
+// there is no next page, this function will return a 'nil' for the page value, but
+// will not return an error
+func (r *NumberedPage[T]) GetNextPage() (res *NumberedPage[T], err error) {
+	if len(r.Data) == 0 {
+		return nil, nil
+	}
+	u := r.cfg.Request.URL
+	currentPage, err := strconv.ParseInt(u.Query().Get("page"), 10, 64)
+	if err != nil {
+		currentPage = 1
+	}
+	if r.TotalPages > 0 && currentPage >= r.TotalPages {
+		return nil, nil
+	}
+	cfg := r.cfg.Clone(context.Background())
+	query := cfg.Request.URL.Query()
+	query.Set("page", fmt.Sprintf("%d", currentPage+1))
+	cfg.Request.URL.RawQuery = query.Encode()
+	var raw *http.Response
+	cfg.ResponseInto = &raw
+	cfg.ResponseBodyInto = &res
+	err = cfg.Execute()
+	if err != nil {
+		return nil, err
+	}
+	res.SetPageConfig(cfg, raw)
+	return res, nil
+}
+
+func (r *NumberedPage[T]) SetPageConfig(cfg *requestconfig.RequestConfig, res *http.Response) {
+	if r == nil {
+		r = &NumberedPage[T]{}
+	}
+	r.cfg = cfg
+	r.res = res
+}
+
+type NumberedPageAutoPager[T any] struct {
+	page *NumberedPage[T]
+	cur  T
+	idx  int
+	run  int
+	err  error
+	paramObj
+}
+
+func NewNumberedPageAutoPager[T any](page *NumberedPage[T], err error) *NumberedPageAutoPager[T] {
+	return &NumberedPageAutoPager[T]{
+		page: page,
+		err:  err,
+	}
+}
+
+func (r *NumberedPageAutoPager[T]) Next() bool {
+	if r.page == nil || len(r.page.Data) == 0 {
+		return false
+	}
+	if r.idx >= len(r.page.Data) {
+		r.idx = 0
+		r.page, r.err = r.page.GetNextPage()
+		if r.err != nil || r.page == nil || len(r.page.Data) == 0 {
+			return false
+		}
+	}
+	r.cur = r.page.Data[r.idx]
+	r.run += 1
+	r.idx += 1
+	return true
+}
+
+func (r *NumberedPageAutoPager[T]) Current() T {
+	return r.cur
+}
+
+func (r *NumberedPageAutoPager[T]) Err() error {
+	return r.err
+}
+
+func (r *NumberedPageAutoPager[T]) Index() int {
+	return r.run
+}
+"
+`;
+
 exports[`the Go page forms no conformance fixture holds, written whole and built (F23) > writes a page_number page with a current page field (XG:65@f400f98a; v1 U-31) @v1 whole, its page file as snapshotted, gofmt-canonical, vetted and built 1`] = `
 "// File generated from our OpenAPI spec by stainlex 0.0.0-test.
 
@@ -438,6 +697,302 @@ func (r *NumberedPage[T]) GetNextPage() (res *NumberedPage[T], err error) {
 	}
 	currentPage := r.CurrentPage
 	if r.TotalPages > 0 && currentPage >= r.TotalPages {
+		return nil, nil
+	}
+	cfg := r.cfg.Clone(context.Background())
+	query := cfg.Request.URL.Query()
+	query.Set("page", fmt.Sprintf("%d", currentPage+1))
+	cfg.Request.URL.RawQuery = query.Encode()
+	var raw *http.Response
+	cfg.ResponseInto = &raw
+	cfg.ResponseBodyInto = &res
+	err = cfg.Execute()
+	if err != nil {
+		return nil, err
+	}
+	res.SetPageConfig(cfg, raw)
+	return res, nil
+}
+
+func (r *NumberedPage[T]) SetPageConfig(cfg *requestconfig.RequestConfig, res *http.Response) {
+	if r == nil {
+		r = &NumberedPage[T]{}
+	}
+	r.cfg = cfg
+	r.res = res
+}
+
+type NumberedPageAutoPager[T any] struct {
+	page *NumberedPage[T]
+	cur  T
+	idx  int
+	run  int
+	err  error
+	paramObj
+}
+
+func NewNumberedPageAutoPager[T any](page *NumberedPage[T], err error) *NumberedPageAutoPager[T] {
+	return &NumberedPageAutoPager[T]{
+		page: page,
+		err:  err,
+	}
+}
+
+func (r *NumberedPageAutoPager[T]) Next() bool {
+	if r.page == nil || len(r.page.Data) == 0 {
+		return false
+	}
+	if r.idx >= len(r.page.Data) {
+		r.idx = 0
+		r.page, r.err = r.page.GetNextPage()
+		if r.err != nil || r.page == nil || len(r.page.Data) == 0 {
+			return false
+		}
+	}
+	r.cur = r.page.Data[r.idx]
+	r.run += 1
+	r.idx += 1
+	return true
+}
+
+func (r *NumberedPageAutoPager[T]) Current() T {
+	return r.cur
+}
+
+func (r *NumberedPageAutoPager[T]) Err() error {
+	return r.err
+}
+
+func (r *NumberedPageAutoPager[T]) Index() int {
+	return r.run
+}
+"
+`;
+
+exports[`the Go page forms no conformance fixture holds, written whole and built (F23) > writes a page_number page with fields of no purpose in its holder (CG's Count and PerPage, CG:pagination.go:312-327@08b721e2) @v1 whole, its page file as snapshotted, gofmt-canonical, vetted and built 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package pagination
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"strconv"
+
+	"example.invalid/page-forms-go/internal/apijson"
+	"example.invalid/page-forms-go/internal/requestconfig"
+)
+
+type NumberedPageResultInfo struct {
+	Count      int64                      \`json:"count"\`
+	TotalPages int64                      \`json:"total_pages"\`
+	PerPage    int64                      \`json:"per_page"\`
+	JSON       numberedPageResultInfoJSON \`json:"-"\`
+}
+
+// numberedPageResultInfoJSON contains the JSON metadata for the struct
+// [NumberedPageResultInfo]
+type numberedPageResultInfoJSON struct {
+	Count       apijson.Field
+	TotalPages  apijson.Field
+	PerPage     apijson.Field
+	raw         string
+	ExtraFields map[string]apijson.Field
+}
+
+func (r *NumberedPageResultInfo) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r numberedPageResultInfoJSON) RawJSON() string {
+	return r.raw
+}
+
+type NumberedPage[T any] struct {
+	Data       []T                    \`json:"data"\`
+	ResultInfo NumberedPageResultInfo \`json:"result_info"\`
+	JSON       numberedPageJSON       \`json:"-"\`
+	cfg        *requestconfig.RequestConfig
+	res        *http.Response
+}
+
+// numberedPageJSON contains the JSON metadata for the struct [NumberedPage[T]]
+type numberedPageJSON struct {
+	Data        apijson.Field
+	ResultInfo  apijson.Field
+	raw         string
+	ExtraFields map[string]apijson.Field
+}
+
+func (r *NumberedPage[T]) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r numberedPageJSON) RawJSON() string {
+	return r.raw
+}
+
+// GetNextPage returns the next page as defined by this pagination style. When
+// there is no next page, this function will return a 'nil' for the page value, but
+// will not return an error
+func (r *NumberedPage[T]) GetNextPage() (res *NumberedPage[T], err error) {
+	if len(r.Data) == 0 {
+		return nil, nil
+	}
+	u := r.cfg.Request.URL
+	currentPage, err := strconv.ParseInt(u.Query().Get("page"), 10, 64)
+	if err != nil {
+		currentPage = 1
+	}
+	if r.ResultInfo.TotalPages > 0 && currentPage >= r.ResultInfo.TotalPages {
+		return nil, nil
+	}
+	cfg := r.cfg.Clone(context.Background())
+	query := cfg.Request.URL.Query()
+	query.Set("page", fmt.Sprintf("%d", currentPage+1))
+	cfg.Request.URL.RawQuery = query.Encode()
+	var raw *http.Response
+	cfg.ResponseInto = &raw
+	cfg.ResponseBodyInto = &res
+	err = cfg.Execute()
+	if err != nil {
+		return nil, err
+	}
+	res.SetPageConfig(cfg, raw)
+	return res, nil
+}
+
+func (r *NumberedPage[T]) SetPageConfig(cfg *requestconfig.RequestConfig, res *http.Response) {
+	if r == nil {
+		r = &NumberedPage[T]{}
+	}
+	r.cfg = cfg
+	r.res = res
+}
+
+type NumberedPageAutoPager[T any] struct {
+	page *NumberedPage[T]
+	cur  T
+	idx  int
+	run  int
+	err  error
+}
+
+func NewNumberedPageAutoPager[T any](page *NumberedPage[T], err error) *NumberedPageAutoPager[T] {
+	return &NumberedPageAutoPager[T]{
+		page: page,
+		err:  err,
+	}
+}
+
+func (r *NumberedPageAutoPager[T]) Next() bool {
+	if r.page == nil || len(r.page.Data) == 0 {
+		return false
+	}
+	if r.idx >= len(r.page.Data) {
+		r.idx = 0
+		r.page, r.err = r.page.GetNextPage()
+		if r.err != nil || r.page == nil || len(r.page.Data) == 0 {
+			return false
+		}
+	}
+	r.cur = r.page.Data[r.idx]
+	r.run += 1
+	r.idx += 1
+	return true
+}
+
+func (r *NumberedPageAutoPager[T]) Current() T {
+	return r.cur
+}
+
+func (r *NumberedPageAutoPager[T]) Err() error {
+	return r.err
+}
+
+func (r *NumberedPageAutoPager[T]) Index() int {
+	return r.run
+}
+"
+`;
+
+exports[`the Go page forms no conformance fixture holds, written whole and built (F23) > writes a page_number page with fields of no purpose in its holder (CG's Count and PerPage, CG:pagination.go:312-327@08b721e2) @v2 whole, its page file as snapshotted, gofmt-canonical, vetted and built 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package pagination
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"strconv"
+
+	"example.invalid/page-forms-go/internal/apijson"
+	"example.invalid/page-forms-go/internal/requestconfig"
+	"example.invalid/page-forms-go/packages/param"
+	"example.invalid/page-forms-go/packages/respjson"
+)
+
+// aliased to make [param.APIUnion] private when embedding
+type paramUnion = param.APIUnion
+
+// aliased to make [param.APIObject] private when embedding
+type paramObj = param.APIObject
+
+type NumberedPageResultInfo struct {
+	Count      int64 \`json:"count"\`
+	TotalPages int64 \`json:"total_pages"\`
+	PerPage    int64 \`json:"per_page"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Count       respjson.Field
+		TotalPages  respjson.Field
+		PerPage     respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+}
+
+// Returns the unmodified JSON received from the API
+func (r NumberedPageResultInfo) RawJSON() string { return r.JSON.raw }
+func (r *NumberedPageResultInfo) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type NumberedPage[T any] struct {
+	Data       []T                    \`json:"data"\`
+	ResultInfo NumberedPageResultInfo \`json:"result_info"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Data        respjson.Field
+		ResultInfo  respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+	cfg *requestconfig.RequestConfig
+	res *http.Response
+}
+
+// Returns the unmodified JSON received from the API
+func (r NumberedPage[T]) RawJSON() string { return r.JSON.raw }
+func (r *NumberedPage[T]) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// GetNextPage returns the next page as defined by this pagination style. When
+// there is no next page, this function will return a 'nil' for the page value, but
+// will not return an error
+func (r *NumberedPage[T]) GetNextPage() (res *NumberedPage[T], err error) {
+	if len(r.Data) == 0 {
+		return nil, nil
+	}
+	u := r.cfg.Request.URL
+	currentPage, err := strconv.ParseInt(u.Query().Get("page"), 10, 64)
+	if err != nil {
+		currentPage = 1
+	}
+	if r.ResultInfo.TotalPages > 0 && currentPage >= r.ResultInfo.TotalPages {
 		return nil, nil
 	}
 	cfg := r.cfg.Clone(context.Background())

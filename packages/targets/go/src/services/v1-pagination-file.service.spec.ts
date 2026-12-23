@@ -225,11 +225,11 @@ describe('v1 pagination (M5 task 464-P)', () => {
         "method channels.list: pagination scheme slack_channels_cursor on v1, a cursor page in a form no pinned v1 Go SDK shows whole (v1 writes L's forward cursor_id page (L:pagination.go:14-121@008aeaf), K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d) and an offset page with a total)",
     },
     {
-      form: 'a response field with no purpose',
+      form: 'a response field with no purpose that is not a plain primitive (task 1378)',
       edit: (config: string): string =>
         config.replace(
           '      next_cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }\n',
-          '      next_cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }\n      has_more: { type: boolean }\n',
+          '      next_cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }\n      score: { type: number }\n',
         ),
       description:
         "method channels.list: pagination scheme slack_channels_cursor on v1, a cursor page in a form no pinned v1 Go SDK shows whole (v1 writes L's forward cursor_id page (L:pagination.go:14-121@008aeaf), K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d) and an offset page with a total)",

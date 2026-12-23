@@ -109,7 +109,8 @@ export const describeRefusedPageVerb = (scheme: IPaginationSchemeModel | undefin
 /**
  * Lists a v2 cursor page's fields whose purpose or type no pin shows: items an array, cursors
  * strings, `has_next_page` a boolean (A:pagination.go:21-350@80df704; OG:119-157@a157b3db), and
- * every cursor parameter a string.
+ * every cursor parameter a string. A field no page reads (`isUnreadPageField`, task 1378) is set
+ * aside before this check (`toLeafScheme`).
  *
  * @param scheme - a scheme that is not `offset`.
  * @param toPrimitiveType - the Go type of a primitive, `null` for any other type.

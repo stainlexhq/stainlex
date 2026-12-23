@@ -23,6 +23,38 @@ export const findPagePurpose = (
 ): IPaginationPropertyModel | undefined =>
   properties.find(({ paginationPurpose }) => paginationPurpose === purpose);
 
+/** The primitives a field of no purpose may have: Go's `string`, `int64` and `bool`. */
+const unreadPagePrimitives: readonly PrimitiveKind[] = [
+  PrimitiveKind.string,
+  PrimitiveKind.integer,
+  PrimitiveKind.boolean,
+];
+
+/**
+ * Whether a response field is one a page declares as a plain field and never reads: no purpose,
+ * not per item, not read from a header, and a plain primitive (a string, integer or boolean, not
+ * nullable; a config field is typed from its `type` alone). v2 declares it as OG's `Page` declares
+ * `Object` (OG:packages/pagination/pagination.go:22-34@a157b3db), v1 as CG's
+ * `CursorPaginationResultInfo` declares `Count` and `PerPage`
+ * (CG:packages/pagination/pagination.go:312-327@08b721e2), at the top level or in a holder (task
+ * 1378). No pin shows a `number` or a nullable one.
+ *
+ * @param property - a response field.
+ * @returns whether the page declares it and never reads it.
+ */
+export const isUnreadPageField = ({
+  paginationPurpose,
+  isItemField,
+  fromHeader,
+  type,
+}: IPaginationPropertyModel): boolean =>
+  paginationPurpose === null &&
+  !isItemField &&
+  fromHeader === null &&
+  type.kind === TypeReferenceKind.primitive &&
+  unreadPagePrimitives.includes(type.primitive) &&
+  !type.isNullable;
+
 /** The purposes no pin or analogy reads from a header: the items and `has_next_page`. */
 const unreadHeaderPurposes: readonly string[] = ['items', 'has_next_page'];
 

@@ -29,8 +29,9 @@ const offsetResponsePurposes: readonly string[] = [
  * UNCONFIRMED, PG-7, U-32). Which config purposes produced the pinned fields is read from F13's
  * offset rules, not seen (UNCONFIRMED). Refused, as no pin shows them: `has_next_page` or any other
  * response field, a request field of another purpose, and a total, start or offset that is not a
- * plain top-level integer. Location, header, nested and `continue_on_empty_items` checks are the
- * caller's.
+ * plain top-level integer. A field no page reads (`isUnreadPageField`, task 1378) is set aside
+ * before this check (`toLeafScheme`). Location, header, nested and `continue_on_empty_items` checks
+ * are the caller's.
  *
  * @param scheme - an `offset` scheme.
  * @returns the problems; empty when the page is written.

@@ -26,6 +26,7 @@ import { isV1FakePage } from '../constants/go-fake-page.constant.js';
 import { isWrittenOffsetPage } from '../constants/go-offset-page.constant.js';
 import {
   findPagePurpose,
+  isUnreadPageField,
   listHeaderAndArrayProblems,
   listLocationAndContinueProblems,
   toHeaderIntegers,
@@ -124,8 +125,11 @@ const goPrimitiveTypes: ReadonlyMap<PrimitiveKind, string> = new Map([
  *   total: FG's (FG:211-255@088c68e8); with the request's offset and a total: composed from SL's
  *   request offset (SL:44-52) and FG's total stop (FG:248) (U-3).
  *
- * Every other scheme is an evidence gap owned by phase 3. That includes a request or response
- * field no form names, and a nested item id.
+ * A response field of no purpose that is a plain primitive is declared and never read, at the top
+ * level or in a holder, as CG's `Count` and `PerPage`
+ * (CG:packages/pagination/pagination.go:312-327@08b721e2, `isUnreadPageField`, task 1378). Every
+ * other scheme is an evidence gap owned by phase 3. That includes a request field or another
+ * response field no form names, and a nested item id.
  *
  * **A nested request parameter is refused too.** K sends its `query_options.cursor` as the dotted
  * key (K:pagination.go:289@4b86a0d), but there the method's own param is the object
@@ -290,8 +294,22 @@ export class V1PaginationSchemeService {
   }
 
   /**
+   * The primitive a page or struct field is typed by: a field never read by its own
+   * (`isUnreadPageField`, CG:pagination.go:312-327@08b721e2), the rest by purpose.
+   *
+   * @param property - a response field.
+   * @returns the primitive, or `undefined` for the items, a holder or a field of no such type.
+   */
+  private toFieldPrimitive(property: IPaginationPropertyModel): PrimitiveKind | undefined {
+    const { type } = property;
+    return type.kind === TypeReferenceKind.primitive && isUnreadPageField(property)
+      ? type.primitive
+      : purposePrimitives.get(property.paginationPurpose ?? '');
+  }
+
+  /**
    * A page or struct field: the items are `[]T`, a holder is typed by its struct, the rest by
-   * purpose.
+   * their primitive (`toFieldPrimitive`).
    *
    * @throws UnwritableSdkModelException for a field of no type the form check admits.
    */
@@ -301,7 +319,7 @@ export class V1PaginationSchemeService {
     typeName: string,
     toName: (wireName: string) => string,
   ): IGoPageField {
-    const primitive = purposePrimitives.get(property.paginationPurpose ?? '');
+    const primitive = this.toFieldPrimitive(property);
     const struct = structs.find(
       (candidate) => candidate.typeName === `${typeName}${toName(property.wireName)}`,
     );

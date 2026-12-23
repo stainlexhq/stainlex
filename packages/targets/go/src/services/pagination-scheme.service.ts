@@ -87,8 +87,10 @@ const writtenKinds: readonly PaginationKind[] = [
  * corroboration, PG-9; task 1396), and a top-level-array response's items are tagged
  * `json:",inline"` (GG:756-757). A field nested one level is held in a struct `<Page><Holder>`
  * (GG:961-975; task 1397), generic when it holds the items (CG:17-36@08b721e2, v1; on v2
- * UNCONFIRMED), and read through it. A forward-only cursor may be sent in the body with
- * `option.WithJSONSet` (PG-4, UNCONFIRMED on v2), on any verb, and may page past empty pages (MG,
+ * UNCONFIRMED), and read through it. A response field of no purpose that is a plain primitive is
+ * declared and never read, as OG's `Page` declares `Object`
+ * (OG:packages/pagination/pagination.go:22-34@a157b3db, `isUnreadPageField`, task 1378). A
+ * forward-only cursor may be sent in the body with `option.WithJSONSet` (PG-4, UNCONFIRMED on v2), on any verb, and may page past empty pages (MG,
  * PG-3; task 1398). Refused, each by name: every other page kind, a body parameter or
  * `continue_on_empty_items` `listLocationAndContinueProblems` refuses, a nested field `listNestedFieldProblems` refuses, and a
  * header or top-level-array field `listHeaderAndArrayProblems` refuses. v1 pages

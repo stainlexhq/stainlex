@@ -278,6 +278,48 @@ describe('v2 pagination (M5 task 452)', () => {
     expect(refusals.filter((description) => description.includes('pagination'))).toEqual([]);
   });
 
+  it.each([
+    ['v2', pagedConfig],
+    ['v1', pagedConfig.replace(', enable_v2: true', '')],
+  ])(
+    "declares a cursor page's field of no purpose, a plain primitive, and never reads it on %s (task 1378; OG:pagination.go:22-34@a157b3db)",
+    async (_surface, config) => {
+      const model = await buildInlineModel(
+        root,
+        pagedSpec,
+        config.replace(
+          purpose('next_page', 'next_cursor_field'),
+          `${purpose('next_page', 'next_cursor_field')}\n      object: { type: string }`,
+        ),
+      );
+      const pageFile = (await goWriter.write(model, context)).find(
+        ({ path }) => path === 'packages/pagination/pagination.go',
+      );
+
+      expect(
+        goWriter
+          .inspect(model)
+          .shapes.filter(({ description }) => description.includes('pagination')),
+      ).toEqual([]);
+      expect(pageFile?.content).toMatch(/Object +string +`json:"object/);
+      expect(pageFile?.content).not.toContain('r.Object');
+    },
+  );
+
+  it('refuses a field of no purpose that is not a plain primitive (task 1378)', async () => {
+    const refusals = await listRefusals(
+      pagedSpec,
+      pagedConfig.replace(
+        purpose('next_page', 'next_cursor_field'),
+        `${purpose('next_page', 'next_cursor_field')}\n      score: { type: number }`,
+      ),
+    );
+
+    expect(refusals).toContain(
+      'method versions.list: pagination scheme token_page: field score of purpose none and type number',
+    );
+  });
+
   it('refuses a cursor that is not a string, naming the parameter and the field types', async () => {
     const refusals = await listRefusals(
       pagedSpec.replace(

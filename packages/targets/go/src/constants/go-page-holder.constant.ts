@@ -1,6 +1,7 @@
 import type { IPaginationPropertyModel, IPaginationSchemeModel } from '@stainlex/sdk-model';
 
 import type { IGoPageField, IGoPageStruct } from '../interfaces/i-go-page-scheme.js';
+import { isUnreadPageField } from './go-page-field.constant.js';
 
 /**
  * The fields a holder holds, one level under it, in config order.
@@ -62,9 +63,10 @@ export const isPageHolder = (
   listHolderFields(scheme, property).length > 0;
 
 /**
- * A scheme as each kind's checks read it: its holders set aside and each field nested in one read
- * at its leaf, so a check of the pinned top-level forms admits the same purposes one level down.
- * Which fields may be nested at all is `listNestedFieldProblems`'s.
+ * A scheme as each kind's checks read it: its holders and the fields it never reads
+ * (`isUnreadPageField`, task 1378) set aside, and each field nested in one read at its leaf, so a
+ * check of the pinned top-level forms admits the same purposes one level down. Which fields may be
+ * nested at all is `listNestedFieldProblems`'s.
  *
  * @param scheme - a scheme.
  * @returns the scheme with its response fields flattened.
@@ -72,7 +74,7 @@ export const isPageHolder = (
 export const toLeafScheme = (scheme: IPaginationSchemeModel): IPaginationSchemeModel => ({
   ...scheme,
   responseProperties: scheme.responseProperties
-    .filter((property) => !isPageHolder(property, scheme))
+    .filter((property) => !isPageHolder(property, scheme) && !isUnreadPageField(property))
     .map((property) =>
       !property.isItemField && property.path.length === 2
         ? { ...property, path: property.path.slice(1) }
