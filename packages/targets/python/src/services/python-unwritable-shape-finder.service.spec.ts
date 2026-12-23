@@ -101,9 +101,8 @@ const refusalsByFixture: Readonly<Record<string, readonly string[]>> = {
     'pagination scheme continuing_page: continue_on_empty_items, which no observed page overrides',
   ],
   parameters: [
-    // M18 task 1330's fixture: an integer path parameter, which M18 task 1320 writes
-    'method pets.retrieve: parameter pet_id: positional, and no string path parameter',
-    'method pets.delete: parameter pet_id: positional, and no string path parameter',
+    // M18 tasks 1330 and 1331's fixture: a header parameter, re-owned on F22 (task 436)
+    'method pets.delete: parameter api_key: a header parameter',
   ],
   // task 1336: the offset scheme of `pagination` alone; no pinned Python SDK shows its page yet
   'pagination-offset': [

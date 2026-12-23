@@ -99,8 +99,7 @@ const reownedScenarioIds: readonly string[] = [
   'f19-acceptance-3-b',
   'f19-const-filled',
   'f19-header-parameter',
-  // parameters: an integer path parameter (M18 task 1330's fixture; task 1320 writes it) and a
-  // header parameter (task 1331's)
+  // parameters (M18 tasks 1330 and 1331's fixture): its header parameter refuses the fixture
   'f19-header-optional',
   'f19-integer-path',
 ];
