@@ -23,7 +23,7 @@ export function createPaginationSchemeService(
     new CursorIdPageWriter(),
     new CursorUrlPageWriter(pythonNamingService),
     new PageNumberPageWriter(pythonNamingService),
-    new OffsetPageWriter(),
+    new OffsetPageWriter(pythonNamingService),
     new FakePageWriter(),
   ];
   return new PaginationSchemeService(

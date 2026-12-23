@@ -349,3 +349,14 @@ list. With the request page and a total but no current page field, GP's request 
 (composed, **UNCONFIRMED**, PG-7, U-22). The generated pages equal GP's and LP's lines. A `page_number` scheme with no
 current page field sent in the body is refused (`paginationPageInBody`: no page reads the page from the request body).
 `f13-page-number` and `f13-page-number-no-fields` are run for Python, their `notWritten` exceptions removed.
+
+**Update 2026-12-23 (M18 task 1385, Python).** `offset` is written without a total and with a start field
+([reference SDKs v4](../03-stainless-reference/reference-sdks-v4.md) §2.1). With no `offset_total_count_field`, the
+page is gcore-python's `OffsetPageCDN` (GP `a64efa11`, `src/gcore/pagination.py:435-463`): the request's offset plus
+the items received is always requested, and an empty page ends the list. With `offset_count_start_field`, the page is
+llama-parse-py's (LP `a1c45653`, `src/llama_cloud/pagination.py:26-55`): `offset = self.<start>` (no next page when it
+is `None`), then the next offset while it is below the total, with no next page when the total is `None`; with a start
+field and no total, the next offset is always requested (composed, **UNCONFIRMED**). The generated pages equal GP's and
+LP's lines. A scheme sent in the body stays refused (`paginationOffsetInBody`), as does F13's I1
+(`continue_on_empty_items` with no stop field, `Config/NotYetHonoured` in the SDK model). `f13-offset-no-total` is
+run for Python, its `notWritten` exception removed.

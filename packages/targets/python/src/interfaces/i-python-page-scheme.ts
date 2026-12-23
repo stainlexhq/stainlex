@@ -28,16 +28,18 @@ export interface IPythonPageScheme {
   /** The `has_next_page` field, or `null` when the scheme has none. */
   hasNextPage: IPythonField | null;
   /**
-   * The request parameter a `page_number` page sends its page as, spelled as on the wire, or `null`
-   * for another kind.
+   * The request parameter a `page_number` page sends its page as, or an `offset` page its offset,
+   * spelled as on the wire, or `null` for another kind.
    */
   pageParamName: string | null;
   /** The current page field a `page_number` page reads, or `null` when it has none. */
   currentPageField: IPythonField | null;
   /** The total page count field a `page_number` page stops at, or `null` when it has none. */
   totalPageCountField: IPythonField | null;
-  /** The total count field an `offset` page stops at, or `null` for another kind (task 1326). */
+  /** The total count field an `offset` page stops at, or `null` when it has none (task 1326). */
   offsetTotalCountField: IPythonField | null;
+  /** The field an `offset` page reads its start offset from, or `null` when it reads the request's. */
+  offsetStartField: IPythonField | null;
   /** The field a `cursor_url` page reads the next page's URL from, or `null` for another kind. */
   cursorUrlField: IPythonField | null;
   /** The fields read from a response header, in config order; the page's `build` sets them. */

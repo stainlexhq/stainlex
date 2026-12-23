@@ -20,26 +20,10 @@ const paginationFixtureDirectory = fileURLToPath(
   new URL('../../../../conformance/fixtures/pagination/', import.meta.url),
 );
 
-/** GP `pagination.py` at `a64efa11` (gcore-python), when the pinned source is cached (`pnpm reference:fetch`). */
-const pinnedOffsetPagination = fileURLToPath(
-  new URL(
-    '../../../../../test/reference/.cache/gcore-python-a64efa11-source/src/gcore/pagination.py',
-    import.meta.url,
-  ),
-);
-
 /** SP `pagination.py` at `b51a3cc6` (spotted-py), when the pinned source is cached (`pnpm reference:fetch`). */
 const pinnedCursorUrlPagination = fileURLToPath(
   new URL(
     '../../../../../test/reference/.cache/spotted-py-b51a3cc6-source/src/spotted/pagination.py',
-    import.meta.url,
-  ),
-);
-
-/** LP `pagination.py` at `a1c45653` (llama-parse-py), when the pinned source is cached (`pnpm reference:fetch`). */
-const pinnedPageNumberPagination = fileURLToPath(
-  new URL(
-    '../../../../../test/reference/.cache/llama-parse-py-a1c45653-source/src/llama_cloud/pagination.py',
     import.meta.url,
   ),
 );
@@ -201,83 +185,6 @@ describe('PaginationFileService', () => {
     expect(source).toMatchSnapshot();
   });
 
-  /**
-   * The fixture's `numbered_page` with its response fields replaced, the items renamed.
-   *
-   * @param itemsName - the items field's wire name.
-   * @param pageFields - the current page and total fields to keep, by purpose, each with its wire name.
-   * @returns the scheme.
-   */
-  function toNumberedScheme(
-    itemsName: string,
-    pageFields: ReadonlyArray<readonly [string, string]>,
-  ): IPaginationSchemeModel {
-    const numbered = requireScheme(model, 'numbered_page');
-    const [items, totalPages] = numbered.responseProperties;
-    if (items === undefined || totalPages === undefined) {
-      throw new Error('numbered_page has data and total_pages');
-    }
-    return {
-      ...numbered,
-      responseProperties: [
-        { ...items, wireName: itemsName, path: [itemsName] },
-        ...pageFields.map(([purpose, wireName]) => ({
-          ...totalPages,
-          wireName,
-          path: [wireName],
-          paginationPurpose: purpose,
-        })),
-      ],
-    };
-  }
-
-  /** Writes one scheme, formatted, as lines. */
-  async function writeSchemeLines(scheme: IPaginationSchemeModel): Promise<string[]> {
-    const file = paginationFileService.buildPaginationFile(
-      withPythonPackage({ ...model, paginationSchemes: [scheme] }, 'acme'),
-    );
-    return (file === null ? '' : await formatPythonSource(file)).split('\n');
-  }
-
-  it.skipIf(!existsSync(pinnedOffsetPagination))(
-    'gcore-python-a64efa11: writes a page_number scheme with no page field as GP does: the request page plus one, an empty page ending the list (GP pagination.py:315-329@a64efa11)',
-    async () => {
-      const written = await writeSchemeLines(toNumberedScheme('results', []));
-      const pinned = readFileSync(pinnedOffsetPagination, 'utf8').split('\n');
-      const start = written.findIndex((line) => line.startsWith('class SyncNumberedPage'));
-
-      expect(written.slice(start + 1, start + 15)).toEqual(pinned.slice(315, 329));
-      expect(written).toContain('from typing import List, Generic, TypeVar, Optional, cast');
-    },
-  );
-
-  it.skipIf(!existsSync(pinnedPageNumberPagination))(
-    'llama-parse-py-a1c45653: writes a page_number scheme with a current page and an optional total as LP does (LP pagination.py:212-234@a1c45653)',
-    async () => {
-      const written = await writeSchemeLines(
-        toNumberedScheme('items', [
-          ['current_page_number_field', 'page'],
-          ['total_page_count_field', 'pages'],
-        ]),
-      );
-      const pinned = readFileSync(pinnedPageNumberPagination, 'utf8').split('\n');
-      const start = written.findIndex((line) => line.startsWith('class SyncNumberedPage'));
-
-      expect(written.slice(start + 1, start + 23)).toEqual(pinned.slice(212, 234));
-    },
-  );
-
-  it('writes a page_number scheme with a current page field and no total to page on until an empty page (LP form, no total stop)', async () => {
-    const source = (
-      await writeSchemeLines(toNumberedScheme('data', [['current_page_number_field', 'page']]))
-    ).join('\n');
-
-    expect(source).toContain(
-      '        current_page = self.page\n        if current_page is None:\n            current_page = 1\n\n        return PageInfo(params={"page": current_page + 1})\n',
-    );
-    expect(source).not.toContain('total_pages');
-  });
-
   it('writes the fixture page_number scheme, the request page with a total, as GP reads the page and LP stops (composed, UNCONFIRMED, PG-7)', async () => {
     const source = await writeSchemes('numbered_page');
 
@@ -381,40 +288,6 @@ describe('PaginationFileService', () => {
     expect(source).toMatchSnapshot();
   });
 
-  /**
-   * The fixture's `offset_page` as GP declares its page: items `results`, a required total `count`.
-   *
-   * @returns the scheme.
-   */
-  function toGcoreOffsetScheme(): IPaginationSchemeModel {
-    const offset = requireScheme(model, 'offset_page');
-    const [items, total] = offset.responseProperties;
-    if (items === undefined || total === undefined) {
-      throw new Error('offset_page has data and total');
-    }
-    return {
-      ...offset,
-      responseProperties: [
-        { ...items, wireName: 'results', path: ['results'] },
-        { ...total, wireName: 'count', path: ['count'], isRequired: true },
-      ],
-    };
-  }
-
-  it.skipIf(!existsSync(pinnedOffsetPagination))(
-    'gcore-python-a64efa11: writes an offset scheme with a required total as GP does: the request offset plus the items, while below the total (GP pagination.py:91-144@a64efa11)',
-    async () => {
-      const file = paginationFileService.buildPaginationFile(
-        withPythonPackage({ ...model, paginationSchemes: [toGcoreOffsetScheme()] }, 'acme'),
-      );
-      const written = (file === null ? '' : await formatPythonSource(file)).split('\n');
-      const pinned = readFileSync(pinnedOffsetPagination, 'utf8').split('\n');
-      const start = written.findIndex((line) => line.startsWith('class SyncOffsetPage'));
-
-      expect(written.slice(start, start + 54)).toEqual(pinned.slice(90, 144));
-    },
-  );
-
   it('writes the fixture offset scheme, whose total may be missing, to stop only at a present total (F13), an empty page ending the list through has_next_page', async () => {
     const source = await writeSchemes('offset_page');
 
@@ -459,24 +332,6 @@ describe('PaginationFileService', () => {
       expect(findRefusalReason(refused)).toBe(reason);
     },
   );
-
-  it('refuses an offset scheme without its total count field, which the GP page stops at', () => {
-    const offset = requireScheme(model, 'offset_page');
-    const withoutTotal = {
-      ...offset,
-      responseProperties: offset.responseProperties.filter(
-        ({ paginationPurpose }) => paginationPurpose !== 'offset_total_count_field',
-      ),
-    };
-    const refused = (): unknown =>
-      paginationFileService.buildPaginationFile(
-        withPythonPackage({ ...model, paginationSchemes: [withoutTotal] }, 'acme'),
-      );
-
-    expect(findRefusalReason(refused)).toBe(
-      'a cursor without its offset_count_param or offset_total_count_field',
-    );
-  });
 
   it('anthropic-sdk-python-0.90.0: writes a request field of no purpose, such as limit, into no page, as A does (parity round 1, M7; A pagination.py:13-47@40155da)', async () => {
     const cursorPage = requireScheme(model, 'cursor_page');

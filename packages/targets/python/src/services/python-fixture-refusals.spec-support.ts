@@ -70,9 +70,7 @@ export const refusalsByFixture: Readonly<Record<string, readonly string[]>> = {
   'pagination-nested': [
     'pagination scheme nested_cursor_page: response field cursor is nested in another field',
   ],
-  'pagination-offset-no-total': [
-    'pagination scheme offset_page: a cursor without its offset_count_param or offset_total_count_field',
-  ],
+  'pagination-offset-no-total': [],
   'pagination-page-number': [],
   'pagination-page-number-no-fields': [],
   serialisation: [

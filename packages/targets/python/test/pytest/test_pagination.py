@@ -10,6 +10,7 @@ from _stainlex_pkg.pagination import (
     SyncURLPage,
     SyncLinkPage,
     SyncOffsetPage,
+    SyncOpenOffsetPage,
     SyncSinglePage,
     SyncSearchPage,
     SyncTokenPage,
@@ -88,6 +89,14 @@ URL_PAGES: Dict[Optional[str], Dict[str, Any]] = {
 }
 LINK_NEXT = f'<{BASE_URL}/links?page=0>; rel="prev", <{BASE_URL}/links?page=2>; rel="next"'
 
+# Pages chained by the `offset` query parameter with no total (task 1385): only the empty page ends
+# the list.
+OPEN_OFFSET_PAGES: Dict[Optional[str], Dict[str, Any]] = {
+    None: {"data": [{"id": "po_1"}, {"id": "po_2"}]},
+    "2": {"data": [{"id": "po_3"}]},
+    "3": {"data": []},
+}
+
 
 def _transport(requests: List[httpx.Request]) -> httpx.MockTransport:
     def reply(request: httpx.Request) -> httpx.Response:
@@ -99,6 +108,8 @@ def _transport(requests: List[httpx.Request]) -> httpx.MockTransport:
             if params.get("page") == "2":
                 return httpx.Response(200, json={"data": [{"id": "l2"}]})
             return httpx.Response(200, json={"data": [{"id": "l1"}]}, headers={"Link": LINK_NEXT})
+        if request.url.path == "/open-payouts":
+            return httpx.Response(200, json=OPEN_OFFSET_PAGES[params.get("offset")])
         if request.url.path == "/payouts":
             return httpx.Response(200, json=OFFSET_PAGES[params.get("offset")])
         if request.url.path == "/short-payouts":
@@ -262,3 +273,11 @@ def test_a_cursor_url_list_read_from_the_link_header_follows_rel_next() -> None:
 
     assert [item.id for item in page] == ["l1", "l2"]
     assert [request.url.params.get("page") for request in requests] == [None, "2"]
+
+
+def test_an_offset_list_with_no_total_walks_until_an_empty_page() -> None:
+    requests: List[httpx.Request] = []
+    page = _sync_resource(requests)._get_api_list("/open-payouts", model=Card, page=SyncOpenOffsetPage[Card])
+
+    assert [item.id for item in page] == ["po_1", "po_2", "po_3"]
+    assert [request.url.params.get("offset") for request in requests] == [None, "2", "3"]

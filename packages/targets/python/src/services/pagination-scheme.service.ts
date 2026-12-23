@@ -48,9 +48,10 @@ import type { PythonNamingService } from './python-naming.service.js';
  *   (`GP src/gcore/pagination.py:315-329@a64efa11`), with the total stop when there is a total
  *   (composed, UNCONFIRMED, PG-7; task 1384);
  * - `offset`: the request's offset plus the items received, sent as the offset parameter while it
- *   is below the total count field (`GP pagination.py:91-116@a64efa11`, gcore-python, `offset` and
- *   `count`; task 1326). A scheme without the total count field, with `offset_count_start_field`
- *   (GP reads the start from the request alone), or sent in the body has no observed page;
+ *   is below the total count field (`GP pagination.py:91-116@a64efa11`, gcore-python, task 1326),
+ *   with no total until an empty page (`GP :435-463`), or from `offset_count_start_field`
+ *   (`LP src/llama_cloud/pagination.py:26-55@a1c45653`; task 1385). One sent in the body has no
+ *   observed page;
  * - `cursor_url`: a field holds the next page's URL, requested as given
  *   (`SP src/spotted/pagination.py:15-52@b51a3cc6`, task 1383); read from the `Link` header, its
  *   `rel="next"` target, set by the page's `build` (UNCONFIRMED, PG-1).
@@ -112,10 +113,11 @@ export class PaginationSchemeService {
         .filter(({ paginationPurpose }) => paginationPurpose !== 'items')
         .map((property) => this.toField(property)),
       hasNextPage: hasNextPage === undefined ? null : this.toField(hasNextPage),
-      pageParamName: this.findProperty(scheme.requestProperties, 'page_number_param')?.wireName ?? null,
+      pageParamName: this.findPageParamName(scheme),
       currentPageField: this.findField(scheme, 'current_page_number_field'),
       totalPageCountField: this.findField(scheme, 'total_page_count_field'),
-      offsetTotalCountField: this.findOffsetTotalCountField(scheme),
+      offsetTotalCountField: this.findField(scheme, 'offset_total_count_field'),
+      offsetStartField: this.findField(scheme, 'offset_count_start_field'),
       cursorUrlField: this.findField(scheme, 'cursor_url_field'),
       headerFields: this.listHeaderFields(scheme),
       next,
@@ -246,17 +248,12 @@ export class PaginationSchemeService {
     }
   }
 
-  /**
-   * The total count field an `offset` page stops at; `toCursor` has already refused a scheme
-   * without one.
-   *
-   * @returns the field, or `null` for another kind.
-   */
-  private findOffsetTotalCountField(scheme: IPaginationSchemeModel): IPythonField | null {
-    const field = this.findProperty(scheme.responseProperties, 'offset_total_count_field');
-    return scheme.kind === PaginationKind.offset && field !== undefined
-      ? this.toField(field)
-      : null;
+  /** The page or offset parameter's wire name; a kind's purposes admit at most one of the two. */
+  private findPageParamName({ requestProperties }: IPaginationSchemeModel): string | null {
+    const param =
+      this.findProperty(requestProperties, 'page_number_param') ??
+      this.findProperty(requestProperties, 'offset_count_param');
+    return param?.wireName ?? null;
   }
 
   /**

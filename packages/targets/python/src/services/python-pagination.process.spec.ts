@@ -23,18 +23,20 @@ const paginationFixtureDirectory = fileURLToPath(
 );
 
 /**
- * The three schemes the fixture lacks, built from its own: a `cursor` scheme with a previous pair
+ * The four schemes the fixture lacks, built from its own: a `cursor` scheme with a previous pair
  * (`token_page`: `before` and `first` beside `after` and `next_cursor`), a `fake_page` whose items
  * are a field of the body (`single_page`, which the fixture makes the whole body) and a `cursor_url`
- * scheme whose next URL is a body field (`url_page`, from `link_page`'s `Link` header field).
+ * scheme whose next URL is a body field (`url_page`, from `link_page`'s `Link` header field), and an
+ * `offset` scheme with no total (`open_offset_page`, from `offset_page`).
  *
  * @param schemes - the fixture's schemes.
- * @returns `token_page`, `single_page` and `url_page`.
+ * @returns `token_page`, `single_page`, `url_page` and `open_offset_page`.
  */
 function buildVariantSchemes(schemes: readonly IPaginationSchemeModel[]): IPaginationSchemeModel[] {
   const cursor = requireScheme(schemes, 'cursor_page');
   const single = requireScheme(schemes, 'single_page');
   const link = requireScheme(schemes, 'link_page');
+  const offset = requireScheme(schemes, 'offset_page');
   const [nextParam] = cursor.requestProperties;
   const nextField = cursor.responseProperties.find(
     ({ paginationPurpose }) => paginationPurpose === 'next_cursor_field',
@@ -79,6 +81,13 @@ function buildVariantSchemes(schemes: readonly IPaginationSchemeModel[]): IPagin
         ...property,
         fromHeader: null,
       })),
+    },
+    {
+      ...offset,
+      name: 'open_offset_page',
+      responseProperties: offset.responseProperties.filter(
+        ({ paginationPurpose }) => paginationPurpose !== 'offset_total_count_field',
+      ),
     },
   ];
 }
@@ -150,7 +159,7 @@ describe('the generated pagination.py, tested offline with pytest (M5 task 412)'
   });
 
   it.each([2, 1] as const)(
-    'imports and walks two pages of a cursor and a cursor_id list, an offset list to its total or an empty page (task 1326), and a cursor_url list to its last URL, from the body or the Link header (task 1383), under Pydantic v%i, through _get_api_list, with the items built as the model',
+    'imports and walks two pages of a cursor and a cursor_id list, an offset list to its total or an empty page (task 1326), a cursor_url list to its last URL, from the body or the Link header (task 1383), and an offset list with no total to an empty page (task 1385), under Pydantic v%i, through _get_api_list, with the items built as the model',
     async (pydanticMajor) => {
       const report = await runPytest(pythons.get(pydanticMajor) ?? '', sdkDirectory);
 
@@ -167,6 +176,7 @@ describe('the generated pagination.py, tested offline with pytest (M5 task 412)'
         'test_an_offset_list_stops_on_an_empty_page_before_its_total',
         'test_a_cursor_url_list_walks_three_pages_and_stops_on_a_missing_url',
         'test_a_cursor_url_list_read_from_the_link_header_follows_rel_next',
+        'test_an_offset_list_with_no_total_walks_until_an_empty_page',
       ]) {
         expect(report).toContain(`test_pagination.py::${name} PASSED`);
       }
