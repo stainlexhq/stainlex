@@ -73,7 +73,7 @@ rest of the v2 client. Each rule and its pin:
 ## What stays refused
 
 - **A `$shared` model that uses a model of a resource.** Package `shared` cannot import the root package, where the
-  resource's models are written. The refusal names the model (`uses the model <name>, which is not shared`).
+  resource's models are written. The refusal names the model (`uses the model <name>, which is not shared (Model/SharedUsesUnshared)`); the lint Error of that code, with a patch that moves the models into `$shared`, is raised first (M18 task 1333).
 - **A union outside `shared` that has a `$shared` model as a variant** (declared, or a property's inline union).
   The union writes a marker method on each variant, and Go cannot define a method on a type of another package, so the
   output would not build. No pin shows the shape (`union variant <name> is a shared model`). *Fix round 1.*

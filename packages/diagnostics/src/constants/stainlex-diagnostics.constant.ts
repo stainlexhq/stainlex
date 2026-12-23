@@ -31,6 +31,7 @@ export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'Adoption/PublicSurfaceDrift', allowedSeverities: [DiagnosticSeverity.error], owner: 'F4' },
   { code: 'Adoption/CustomCodeChanged', allowedSeverities: [DiagnosticSeverity.fatal], owner: 'F4' },
   { code: 'Adoption/StaleReleasePr', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F4' },
+  { code: 'Model/SharedUsesUnshared', allowedSeverities: [DiagnosticSeverity.error], owner: 'F7' },
   { code: 'Parity/PublicSurfaceChanged', allowedSeverities: [DiagnosticSeverity.error], owner: 'F4' },
   { code: 'Parity/BaselineMissing', allowedSeverities: [DiagnosticSeverity.error], owner: 'F4' },
   { code: 'OAS/Swagger2Upgraded', allowedSeverities: [DiagnosticSeverity.note], owner: 'F1' },

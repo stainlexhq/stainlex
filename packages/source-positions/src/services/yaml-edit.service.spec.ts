@@ -125,4 +125,13 @@ describe('YamlEditService', () => {
         .join('\n'),
     );
   });
+
+  it('moves a key with its value and comment, adding the destination parents, and is idempotent', () => {
+    const text = ['a:', '  b: 1 # keep', '  c: 2', 'd: x', ''].join('\n');
+
+    const moved = service.moveIn(text, ['a', 'b'], ['e', 'f', 'b']);
+
+    expect(moved).toBe(['a:', '  c: 2', 'd: x', 'e:', '  f:', '    b: 1 # keep', ''].join('\n'));
+    expect(service.moveIn(moved, ['a', 'b'], ['e', 'f', 'b'])).toBe(moved);
+  });
 });

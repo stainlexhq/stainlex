@@ -53,6 +53,28 @@ export class YamlEditService {
   }
 
   /**
+   * Moves a key, with its value and comments, to another key path, adding the destination's missing
+   * parents.
+   *
+   * @param text - the YAML document.
+   * @param from - the key to move, from the root.
+   * @param to - where the key goes, from the root.
+   * @returns the edited document, or `text` itself when the source is absent. The destination's
+   *   value is replaced when it already exists, so moving twice changes nothing the second time.
+   *   A source mapping left without keys prints as `{}`.
+   */
+  moveIn(text: string, from: readonly string[], to: readonly string[]): string {
+    const document = this.parse(text);
+    if (!document.hasIn(from)) {
+      return text;
+    }
+    const node = document.getIn(from, true);
+    document.deleteIn(from);
+    document.setIn(to, node);
+    return this.print(document);
+  }
+
+  /**
    * Tells whether a key is present.
    *
    * @param text - the YAML document.

@@ -51,6 +51,34 @@ describe('ConfigFixPatchService', () => {
     );
   });
 
+  it('moves a key to the key path its value names', () => {
+    const patched = service.applyFixPatch(config, {
+      operations: [
+        {
+          kind: FixOperationKind.move,
+          keyPath: 'targets.typescript',
+          value: 'resources.$shared.typescript',
+        },
+      ],
+    });
+
+    expect(patched).toBe(
+      [
+        '# The acme SDK.',
+        'organization: { name: acme }',
+        'diagnostics:',
+        '  ignored:',
+        '    "Config/Odd.Code": true',
+        '    OpenAPISpecFatalError: true # dropped',
+        'targets: {}',
+        'resources:',
+        '  $shared:',
+        '    typescript: { package_name: acme }',
+        '',
+      ].join('\n'),
+    );
+  });
+
   it('returns the text unchanged for a patch with no operations', () => {
     expect(service.applyFixPatch(config, { operations: [] })).toBe(config);
   });

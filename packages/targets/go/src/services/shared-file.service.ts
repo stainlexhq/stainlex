@@ -125,7 +125,7 @@ export class SharedFileService {
         ...(isOpenEnum ? [sharedOpenEnumReason] : []),
         ...(isV2 || isV1Object ? [] : [sharedV1Reason]),
         ...this.listUnsharedModelUses(definition, context).map(
-          (name) => `uses the model ${name}, which is not shared`,
+          (name) => `uses the model ${name}, which is not shared (Model/SharedUsesUnshared)`,
         ),
       ];
     }

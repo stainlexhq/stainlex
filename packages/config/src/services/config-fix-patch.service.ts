@@ -26,18 +26,27 @@ export class ConfigFixPatchService {
    * @remarks
    * - Each `keyPath` is read with the config's own key-path syntax, so a quoted name
    *   (`["Config/Odd.Code"]`) or a sequence index (`[0]`) addresses what it addresses in a location.
+   * - A `move` carries its destination key path as `value`, read the same way.
    * - One ambiguity: `KeyPathService.parse` returns an unquoted name bare, so a quoted key whose
    *   name is itself `[n]` (`["[0]"]`) reads as the sequence index `n`. No Stainless key or
    *   diagnostic code has such a name, and no patch built today writes one.
    */
   applyFixPatch(text: string, patch: IFixPatch): string {
-    return patch.operations.reduce((current, operation) => {
-      const segments = this.keyPathService
-        .parse(operation.keyPath)
-        .map((token) => (this.keyPathService.isIndexToken(token) ? token.slice(1, -1) : token));
-      return operation.kind === FixOperationKind.set
-        ? this.yamlEditService.setIn(current, segments, operation.value)
+    return patch.operations.reduce((current, { kind, keyPath, value }) => {
+      const segments = this.toSegments(keyPath);
+      if (kind === FixOperationKind.move && typeof value === 'string') {
+        return this.yamlEditService.moveIn(current, segments, this.toSegments(value));
+      }
+      return kind === FixOperationKind.set
+        ? this.yamlEditService.setIn(current, segments, value)
         : this.yamlEditService.removeIn(current, segments);
     }, text);
+  }
+
+  /** Reads a key path into the plain segments `YamlEditService` addresses, a sequence index bare. */
+  private toSegments(keyPath: string): string[] {
+    return this.keyPathService
+      .parse(keyPath)
+      .map((token) => (this.keyPathService.isIndexToken(token) ? token.slice(1, -1) : token));
   }
 }
