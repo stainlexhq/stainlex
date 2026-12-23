@@ -88,8 +88,9 @@ export const refusalsByFixture: Readonly<Record<string, readonly string[]>> = {
   parameters: [
     // M18 tasks 1330 and 1331's fixture: a header parameter, re-owned on F22 (task 436)
     'method pets.delete: parameter api_key: a header parameter',
-    // M18 task 1335: a raw body beside a query parameter, which Python sends whole (F22's refusal)
-    'method pets.upload_image: a body sent whole',
+    // M18 task 1335: a raw body beside a query parameter, which Python sends whole; task 1324 writes
+    // only a map or array body sent whole, so this one is still F22's refusal
+    'method pets.upload_image: a body sent whole, but for a map or an array in the params object',
   ],
   serialisation: [
     // task 436: no pinned Python SDK shows either, re-owned on F22 for gate 425's notWritten list
