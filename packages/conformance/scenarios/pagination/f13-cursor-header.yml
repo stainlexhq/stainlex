@@ -1,0 +1,34 @@
+fixture: pagination-cursor-header
+description: 'F13 contract 2, a field read from a header: the next cursor is the X-After-Cursor response header, and its absence ends the list.'
+client: {}
+routes:
+  - method: GET
+    path: /documents
+    responses:
+      - action: respond
+        status: 200
+        headers: { X-After-Cursor: c2 }
+        body: { data: [{ id: doc_1 }] }
+      - { action: respond, status: 200, body: { data: [{ id: doc_2 }] } }
+calls: [{ target: documents.list, mode: iterateAll }]
+expect:
+  requests:
+    - { method: GET, path: /documents, rawQuery: '' }
+    - { method: GET, path: /documents, rawQuery: after_cursor=c2 }
+  outcomes: [{ result: [{ id: doc_1 }, { id: doc_2 }] }]
+divergences: []
+targetExceptions:
+  - target: python
+    kind: notWritten
+    owner: 'F22 (M18 task 1386)'
+    reason: 'pagination scheme header_cursor_page: response field after_cursor is read from a header (seen in TP src/modern_treasury/pagination.py:19-52)'
+  - target: go
+    kind: notWritten
+    buildVariant: v2
+    owner: 'F23 (M18 task 1396)'
+    reason: 'header_cursor_page: a next cursor read from a header (seen in RG packages/pagination/pagination.go:44, corroboration, PG-9)'
+  - target: go
+    kind: notWritten
+    buildVariant: v1
+    owner: 'F23 (M18 task 1396)'
+    reason: 'header_cursor_page on v1: a next cursor read from a header (seen in TG packages/pagination/pagination.go:38-44)'

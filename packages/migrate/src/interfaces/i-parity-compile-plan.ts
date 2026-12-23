@@ -1,4 +1,8 @@
-import type { IBaselineCommandScopeResolver, IScratchConfigBuilder } from '@stainlex/surface';
+import type {
+  IBaselineCommandScopeResolver,
+  ICheckEnvironment,
+  IScratchConfigBuilder,
+} from '@stainlex/surface';
 import type { IToolCommand } from '@stainlex/writer-kit';
 
 /**
@@ -12,4 +16,6 @@ export interface IParityCompilePlan {
   readonly buildConfigFiles: IScratchConfigBuilder | null;
   /** What points each tree's check at its own SDK (Python); absent when none is needed. */
   readonly commandScope?: IBaselineCommandScopeResolver;
+  /** The Python check environment the commands run on, instead of tools on `PATH`; absent for a target with none. */
+  readonly checkEnvironment?: ICheckEnvironment;
 }

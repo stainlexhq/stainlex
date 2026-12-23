@@ -1,7 +1,8 @@
-import { FixOperationKind, type IFixPatch } from '@stainlex/diagnostics';
+import { FixOperationKind, type IFixOperation, type IFixPatch } from '@stainlex/diagnostics';
 import type { YamlEditService } from '@stainlex/source-positions';
 
 import { FixPatchMoveDestinationInvalidException } from '../exceptions/fix-patch-move-destination-invalid.exception.js';
+import { FixPatchValueInvalidException } from '../exceptions/fix-patch-value-invalid.exception.js';
 import type { KeyPathService } from './key-path.service.js';
 
 /**
@@ -36,16 +37,78 @@ export class ConfigFixPatchService {
   applyFixPatch(text: string, patch: IFixPatch): string {
     return patch.operations.reduce((current, { kind, keyPath, value }) => {
       const segments = this.toSegments(keyPath);
-      if (kind === FixOperationKind.move) {
-        if (typeof value !== 'string') {
-          throw new FixPatchMoveDestinationInvalidException(keyPath);
-        }
-        return this.yamlEditService.moveIn(current, segments, this.toSegments(value));
+      switch (kind) {
+        case FixOperationKind.move:
+          return this.yamlEditService.moveIn(
+            current,
+            segments,
+            this.toSegments(this.requireString(kind, keyPath, value)),
+          );
+        case FixOperationKind.expand:
+          return this.yamlEditService.expandIn(
+            current,
+            segments,
+            this.requireString(kind, keyPath, value),
+          );
+        case FixOperationKind.append:
+          return this.yamlEditService.appendIn(
+            current,
+            segments,
+            this.requireString(kind, keyPath, value),
+          );
+        case FixOperationKind.set:
+          return this.yamlEditService.setIn(current, segments, value);
+        case FixOperationKind.remove:
+          return this.yamlEditService.removeIn(current, segments);
       }
-      return kind === FixOperationKind.set
-        ? this.yamlEditService.setIn(current, segments, value)
-        : this.yamlEditService.removeIn(current, segments);
     }, text);
+  }
+
+  /**
+   * Describes what a patch does to the config, for `lint --fix` to report (M18 task 1365).
+   *
+   * @param patch - the diagnostic's patch.
+   * @returns one clause per operation, in order, joined by `; `: ``added `readme: {}` ``, ``removed `k` ``,
+   *   ``moved `a` to `b` ``, ``expanded `k` under `endpoint` ``, ``added `x` to `k` ``.
+   */
+  describeFixPatch(patch: IFixPatch): string {
+    return patch.operations
+      .map(({ kind, keyPath, value }) => {
+        const operand = typeof value === 'string' ? value : '';
+        switch (kind) {
+          case FixOperationKind.set:
+            return `added \`${keyPath}: ${JSON.stringify(value)}\``;
+          case FixOperationKind.remove:
+            return `removed \`${keyPath}\``;
+          case FixOperationKind.move:
+            return `moved \`${keyPath}\` to \`${operand}\``;
+          case FixOperationKind.expand:
+            return `expanded \`${keyPath}\` under \`${operand}\``;
+          case FixOperationKind.append:
+            return `added \`${operand}\` to \`${keyPath}\``;
+        }
+      })
+      .join('; ');
+  }
+
+  /**
+   * Narrows the value of an operation that needs a string: a `move`'s destination key path, the
+   * key an `expand` holds the scalar under, or the string an `append` adds.
+   *
+   * @throws FixPatchMoveDestinationInvalidException for a `move` without one, before any edit, so
+   *   the key is never deleted; FixPatchValueInvalidException for an `expand` or `append` without one.
+   */
+  private requireString(
+    kind: FixOperationKind,
+    keyPath: string,
+    value: IFixOperation['value'],
+  ): string {
+    if (typeof value === 'string') {
+      return value;
+    }
+    throw kind === FixOperationKind.move
+      ? new FixPatchMoveDestinationInvalidException(keyPath)
+      : new FixPatchValueInvalidException(kind, keyPath);
   }
 
   /** Reads a key path into the plain segments `YamlEditService` addresses, a sequence index bare. */

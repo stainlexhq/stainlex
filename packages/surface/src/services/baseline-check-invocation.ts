@@ -14,6 +14,7 @@ import {
 
 import { BaselineCheckUnavailableException } from '../exceptions/baseline-check-unavailable.exception.js';
 import type { IBaselineCheckLimits } from '../interfaces/i-baseline-check-limits.js';
+import type { ICheckEnvironment } from '../interfaces/i-check-environment.js';
 import type { IToolInvocation } from '../interfaces/i-tool-invocation.js';
 
 const nodeRequire = createRequire(import.meta.url);
@@ -70,8 +71,14 @@ function resolveNodePackageInvocation(
  * command, Node with the script for a pyright that resolves to its npm `index.js`, the toolchain's
  * own executable with the command's arguments for any other kind.
  *
+ * @remarks
+ * With a Python check environment (M18 task 1352), a `pyright` command runs the environment's pinned
+ * pyright with `--pythonpath` set to its interpreter, and a `python` command runs on its interpreter;
+ * neither is looked up on `PATH`.
+ *
  * @param toolchain - finds each toolchain's executable.
  * @param command - the command.
+ * @param environment - the Python check environment, when the target has one.
  * @returns the executable and its arguments.
  * @throws ToolchainNotFoundException when the command's toolchain is not on the machine.
  * @throws BaselineCheckUnavailableException when a `nodePackage` command's package is not installed.
@@ -79,18 +86,45 @@ function resolveNodePackageInvocation(
 export function resolveToolInvocation(
   toolchain: IToolchain,
   command: IToolCommand,
+  environment?: ICheckEnvironment,
 ): IToolInvocation {
-  const executable = toolchain.resolve(command.toolchain);
+  const { executable, args } = resolveProgram(toolchain, command, environment);
   if (command.toolchain === ToolchainKind.pyright && executable.toLowerCase().endsWith('.js')) {
     // A seeded pyright is the npm package's `index.js`, a Node script (stack decisions v4, S10, carried from v3).
     return {
       executable: toolchain.resolve(ToolchainKind.nodePackage),
-      args: [executable, ...command.args],
+      args: [executable, ...args],
     };
   }
   return command.toolchain === ToolchainKind.nodePackage
     ? resolveNodePackageInvocation(toolchain, executable, command)
-    : { executable, args: command.args };
+    : { executable, args };
+}
+
+/**
+ * Picks the program a command starts and its arguments: the check environment's interpreter or pinned
+ * pyright (with `--pythonpath`) when it has one for the command's toolchain, else the toolchain's own.
+ *
+ * @param toolchain - finds each toolchain's executable.
+ * @param command - the command.
+ * @param environment - the Python check environment, when the target has one.
+ * @returns the program, which may still be a Node script, and its arguments.
+ */
+function resolveProgram(
+  toolchain: IToolchain,
+  command: IToolCommand,
+  environment?: ICheckEnvironment,
+): IToolInvocation {
+  if (environment !== undefined && command.toolchain === ToolchainKind.python) {
+    return { executable: environment.pythonInterpreter, args: command.args };
+  }
+  if (environment !== undefined && command.toolchain === ToolchainKind.pyright) {
+    return {
+      executable: environment.pyright,
+      args: [...command.args, '--pythonpath', environment.pythonInterpreter],
+    };
+  }
+  return { executable: toolchain.resolve(command.toolchain), args: command.args };
 }
 
 /**
@@ -100,6 +134,7 @@ export function resolveToolInvocation(
  * @param toolchain - finds pyright, and the Node it runs on when it is the npm package's script.
  * @param runner - runs `pyright --version`.
  * @param limits - the time and output bounds of the run.
+ * @param environment - the Python check environment whose pyright is read, when the target has one.
  * @returns the version, such as `1.1.399`; or `null` when the command fails or prints none.
  * @throws ToolchainNotFoundException when pyright is not on the machine.
  */
@@ -107,8 +142,9 @@ export async function readPyrightVersion(
   toolchain: IToolchain,
   runner: IProcessRunner,
   limits: IBaselineCheckLimits,
+  environment?: ICheckEnvironment,
 ): Promise<string | null> {
-  const invocation = resolveToolInvocation(toolchain, pyrightVersionCommand);
+  const invocation = resolveToolInvocation(toolchain, pyrightVersionCommand, environment);
   const outcome = await runner.run({
     command: invocation.executable,
     args: invocation.args,

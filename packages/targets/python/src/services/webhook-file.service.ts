@@ -264,6 +264,7 @@ export class WebhookFileService {
       name,
       nameBeforeClassRename: null,
       specPointer: null,
+      configKeyPath: null,
       resourcePath: [resourceName],
       isStandaloneApi: false,
       properties: event.properties,

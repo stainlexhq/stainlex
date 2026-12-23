@@ -1,0 +1,39 @@
+fixture: pagination-offset-no-total
+description: 'F13 contract 2, offset with no total: the next offset is the start plus the items received, and only an empty page ends the list.'
+client: {}
+routes:
+  - method: GET
+    path: /payouts
+    responses:
+      - { action: respond, status: 200, body: { data: [{ id: po_1 }, { id: po_2 }] } }
+      - { action: respond, status: 200, body: { data: [{ id: po_3 }] } }
+      - { action: respond, status: 200, body: { data: [] } }
+calls: [{ target: payouts.list, args: { limit: 2 }, mode: iterateAll }]
+expect:
+  requests:
+    - method: GET
+      path: /payouts
+      query: { limit: { equals: '2' }, offset: { absent: true } }
+    - method: GET
+      path: /payouts
+      query: { limit: { equals: '2' }, offset: { equals: '2' } }
+    - method: GET
+      path: /payouts
+      query: { limit: { equals: '2' }, offset: { equals: '3' } }
+  outcomes: [{ result: [{ id: po_1 }, { id: po_2 }, { id: po_3 }] }]
+divergences: []
+targetExceptions:
+  - target: python
+    kind: notWritten
+    owner: 'F22 (M18 task 1385)'
+    reason: 'pagination scheme offset_page: an offset page with no total (seen in GP src/gcore/pagination.py:435-463)'
+  - target: go
+    kind: notWritten
+    buildVariant: v2
+    owner: 'F23 (M18 task 1395)'
+    reason: 'offset_page: an offset page with no offset_total_count_field (seen in GG packages/pagination/pagination.go:854-900)'
+  - target: go
+    kind: notWritten
+    buildVariant: v1
+    owner: 'F23 (M18 task 1395)'
+    reason: 'offset_page on v1: an offset page with no offset_total_count_field (seen in SL packages/pagination/pagination.go:14-60)'

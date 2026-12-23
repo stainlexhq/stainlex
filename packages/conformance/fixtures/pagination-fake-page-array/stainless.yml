@@ -1,0 +1,20 @@
+organization: { name: acme }
+environments:
+  production: https://production.conformance.invalid
+# The top-level-array fake_page scheme of `pagination` alone (task 1381).
+pagination:
+  - name: single_page
+    type: fake_page
+    response:
+      items:
+        {
+          type: array,
+          x-stainless-pagination-property: { purpose: items, is_top_level_array: true },
+        }
+resources:
+  events:
+    models: { event: Event }
+    methods:
+      list: { endpoint: get /events, paginated: single_page }
+targets:
+  typescript: { package_name: conformance-pagination-fake-page-array }

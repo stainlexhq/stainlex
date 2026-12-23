@@ -7,6 +7,7 @@ import type {
 } from '@stainlex/surface';
 import type { IProcessRunner, IToolchain } from '@stainlex/writer-kit';
 
+import type { IParityCheckEnvironmentLessor } from '../ports/parity-check-environment.port.js';
 import type { WireComparisonService } from '../services/wire-comparison.service.js';
 import type { WireRecordingService } from '../services/wire-recording.service.js';
 import type { IParitySuite } from './i-parity-suite.js';
@@ -27,6 +28,8 @@ export interface IParityRunnerParts {
   wireRecordingService: WireRecordingService;
   /** Check 3's comparison (output parity §5). */
   wireComparisonService: WireComparisonService;
+  /** The Python check environment check 1's compile step type-checks in, never a pyright on `PATH`. */
+  checkEnvironments: IParityCheckEnvironmentLessor;
   /** The compile and run commands of every target whose tests checks 1 and 3 can run. */
   suites: readonly IParitySuite[];
   /** Runs the Python import guard before each Python suite run. */

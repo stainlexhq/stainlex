@@ -13,14 +13,15 @@ import type { PythonReadmeSnippetService } from './python-readme-snippet.service
 const advancedHeading = '## Advanced';
 
 /**
- * Writes the Python README's Advanced sections, Versioning and Requirements (F34).
+ * Writes the Python README's Advanced sections, Versioning, Requirements and Contributing (F34).
  *
  * @remarks
  * Every text is O's (`O README.md:197-360@b90fe1f`) with the SDK's names substituted, in the order
  * O has them. Three substitutions are not a name: the link to the response classes is relative to
  * the package, because the SDK's repository is not known; the invitation to open an issue names no
- * link for the same reason; and the Contributing section is left out, because it links a
- * `CONTRIBUTING.md` that Python does not write yet. The HTTP client section is written without a
+ * link for the same reason; and the Contributing section is the one I, L and GP end with
+ * (`I README.md:446-448@12b6674`, `L README.md:525-527@a345491`, `GP README.md:472-474@a64efa1`),
+ * linking the `CONTRIBUTING.md` the target writes (task 1349). The HTTP client section is written without a
  * `http_agent` slot call, as O's example sets two client options and calls no method. The
  * `raw_response` slot's call, else `default`'s, is shown in the raw response example, and in the
  * streaming response example unless `readme.example_requests.python.raw_streaming_response` is set
@@ -45,6 +46,7 @@ export class PythonReadmeAdvancedSectionService implements IReadmeSectionSource 
       [ReadmeSectionKind.httpResources]: (context) => this.buildHttpResources(context),
       [ReadmeSectionKind.versioning]: (context) => this.buildVersioning(context),
       [ReadmeSectionKind.requirements]: (context) => this.buildRequirements(context),
+      [ReadmeSectionKind.contributing]: () => this.buildContributing(),
     };
   }
 
@@ -262,5 +264,15 @@ export class PythonReadmeAdvancedSectionService implements IReadmeSectionSource 
   buildRequirements(context: IReadmeSectionContext): string {
     const version = this.pythonReadmeSnippetService.findMinimumPythonVersion(context.model);
     return ['## Requirements', `Python ${version} or higher.`].join('\n\n');
+  }
+
+  /**
+   * Writes the Contributing section, a link to the guide the target writes
+   * (`I README.md:446-448@12b6674`, `L README.md:525-527@a345491`).
+   */
+  buildContributing(): string {
+    return ['## Contributing', 'See [the contributing documentation](./CONTRIBUTING.md).'].join(
+      '\n\n',
+    );
   }
 }

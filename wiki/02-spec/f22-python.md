@@ -133,6 +133,36 @@ natively. This feature is the Python target writer: it turns the SDK model into 
    use uv.
 5. `pyright` and `mypy` report no errors on the generated package.
 
+**Note, 2026-12-23 (M18 task 1350, H-17 (a), H-18 (a)).** `build` now runs these checks itself, and then `pytest`
+against the bundled mock server (design 3 §9.2). They run in a uv venv in the user cache directory. The venv is
+created on the minor of the SDK's `.python-version` and holds every package of the SDK's `requirements-dev.lock`, less
+pyright, `nodeenv`, ruff and `importlib-metadata` with `zipp`, plus the SDK's dependencies with the `aiohttp` extra.
+It is keyed by the hash of `pyproject.toml`, the lock and
+`.python-version`. The SDK's `src` is linked into the venv with a `.pth` file under a lock, as hatchling's editable
+install links it. pyright is the pinned npm package (`STAINLEX_TOOLCHAIN_PYRIGHT`, else `pyright@1.1.399` installed
+into the cache), never a pyright on `PATH`.
+
+The first build installs online; `--offline` uses only the cache. A missing uv is a `Toolchain/NotFound` Warning, and
+a failed online install a `Toolchain/EnvironmentUnavailable` Warning: in both cases the SDK is written, not checked.
+The lock pins pydantic 2.12.5, so an online install no longer resolves the pydantic past 2.12.5 that made pyright
+report the two B4 `model_dump` override errors.
+
+**Note, 2026-12-23 (M18 task 1353, H-20 (a)).** The SDK ships `requirements-dev.lock` in its form's shape (reference
+SDKs v3, U-16):
+- **Rye form:** lumaai-python's (`requirements-dev.lock:1-12@6360134a`). The header is Rye's, then `-e file:.`, then
+  one CPython 3.9 Linux resolution with every extra. Each package is followed by one `# via` line per dependant.
+- **uv form:** A's export (`requirements-dev.lock:1-3@40155da`). The header is uv's, then `-e .`, then one universal
+  resolution from 3.9. It pins the `aiohttp` extra's closure in A's line form (fix round 1); A's own lock leaves the
+  extra out, because its `uv export` runs without `--all-extras`. UNCONFIRMED against a uv-form SDK that pins an
+  extra. Each version that holds for some Pythons only carries its marker, and several
+  dependants go in a `# via` block.
+
+Both tables were resolved once by uv from the generated `pyproject.toml`'s dependencies and dev dependencies. The
+offline wheelhouse's pins were the constraints, plus A's pins for the five packages the wheelhouse lacks. The tables
+are constants, never resolved at build time (P3).
+
+UNCONFIRMED: an SDK whose `python_version_range` starts above 3.9 gets the same 3.9 Rye resolution.
+
 **Note, 2026-11-10 (task 311, open list update).** The [observed-output page, section 15](../03-stainless-reference/python-output-observed-v1-2.md)
 reads openai-python (surface only, provenance rule applied). It settles part of what was open here:
 

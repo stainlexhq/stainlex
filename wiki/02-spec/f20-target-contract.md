@@ -314,3 +314,5 @@ in [M2b close: pending work](../05-roadmap/pending-work-m2b-close.md).
   that F3 owns (M5 design, decision 5).
 
 **Status note, 2026-12-08 (M7 close, [D114](../06-decisions/decision-log-phase-2-close.md)).** By the user's decision of 2026-12-06 (triage B-1), acceptance 4's second half, that only the stainlex-defined Go edition introduces the 60 s default, is owned by phase 3, as M5 design decision 5 proposed. The first half stays met. The page stays `in-progress`, with every open entry owned by phase 3.
+
+**Note, 2026-12-23 (M18 task 1313, review M2).** `build --skip-unsupported` cascades a skipped model to the methods and models that name it, but not to webhook-unwrap or WebSocket event types: a written one that names a skipped model is refused again, and since that refusal belongs to no method, model or pagination scheme, the target blocks instead of cascading.

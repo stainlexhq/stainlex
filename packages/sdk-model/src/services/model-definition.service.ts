@@ -98,6 +98,7 @@ export class ModelDefinitionService {
           name: declaredModel.name,
           nameBeforeClassRename: declaredModel.nameBeforeClassRename,
           specPointer: declaredModel.reference?.slice('#'.length) ?? null,
+          configKeyPath: declaredModel.configKeyPath,
           resourcePath: declaredModel.resourcePath,
           isStandaloneApi: declaredModel.isStandaloneApi,
           description: declaredModel.schema?.description ?? null,

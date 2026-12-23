@@ -1,6 +1,7 @@
 import type { IProcessRunner, ITargetWriter } from '@stainlex/writer-kit';
 
 import type { CheckCommandRunnerService } from '../services/check-command-runner.service.js';
+import type { PythonCheckEnvironmentService } from '../services/python-check-environment.service.js';
 import type { TargetBuildService } from '../services/target-build.service.js';
 
 /**
@@ -20,6 +21,8 @@ export interface IIntegrationWiring {
   writers: readonly ITargetWriter[];
   /** Runs those type checks, as it runs the build's own check steps. */
   checkCommandRunnerService: CheckCommandRunnerService;
+  /** Resolves, and installs when absent, the pinned pyright those checks run. */
+  pythonCheckEnvironmentService: PythonCheckEnvironmentService;
   /** The generator's version. */
   generatorVersion: string;
 }

@@ -56,7 +56,7 @@ describe('the Python README and api.md', () => {
     clientCore = await buildFixtureModel(clientCoreDirectory, ['python']);
   });
 
-  it("has O's headings in O's order on client-core (O README.md@b90fe1f, no Contributing)", () => {
+  it("has O's headings in O's order on client-core, ending with Contributing (O README.md@b90fe1f, I README.md:446@12b6674)", () => {
     expect(listHeadings(readmeFileService.build(clientCore).content)).toEqual([
       '# Acme Python API library',
       '## Documentation',
@@ -82,6 +82,7 @@ describe('the Python README and api.md', () => {
       '## Versioning',
       '### Determining the installed version',
       '## Requirements',
+      '## Contributing',
     ]);
   });
 

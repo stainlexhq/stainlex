@@ -31,6 +31,10 @@ stainlex diff <base> [head] [flags]
 
   the SDK repository whose baseline tests the compile check uses (default: the base build's own tests)
 
+- `--offline`
+
+  check each SDK only with check environments already in the cache, installing nothing (Python's uv venv and pinned pyright); a target whose environment is not cached fails
+
 **Global flags**
 
 Every command also takes the [global flags](../global-flags.md): `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.
@@ -42,6 +46,8 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - Without `--breaking`, `diff` prints `breaking` lines but exits 0, because it raises no `Breaking/*` diagnostics.
 - With `--breaking`, an unacknowledged break is an Error, and the command exits 1. Breaks acknowledged in `diagnostics.ignored` do not fail it.
 - `--sdk-repo` names the repository whose baseline tests the compile check uses. The default is the base build's own tests.
+- For Python, the baseline check type-checks with the pinned pyright in the same cached uv environment `build` uses; it never uses a `pyright` on `PATH`. Before checking, it imports `pytest`, `respx` and `pytest_asyncio` there, and a missing one is a `Toolchain/TestDependencyMissing` Error.
+- `--offline` takes that environment only from the cache and installs nothing, as `build --offline` does. A cold cache is a `Toolchain/EnvironmentUnavailable` Error.
 - A side that does not build, or a missing toolchain, exits 2.
 
 ## Examples

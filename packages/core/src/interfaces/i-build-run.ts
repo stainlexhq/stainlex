@@ -4,6 +4,7 @@ import type { ISdkModel } from '@stainlex/sdk-model';
 import type { BuildStage } from '../enums/build-stage.enum.js';
 import type { IBuildLoaded } from './i-build-loaded.js';
 import type { IRelativePathScope } from './i-relative-path-scope.js';
+import type { ISkippedMember } from './i-skipped-member.js';
 
 /**
  * The state one run carries from stage to stage.
@@ -40,4 +41,9 @@ export interface IBuildRun {
    * outcome, and what `inspectModel` returns from a run that stops at the model.
    */
   model: ISdkModel | null;
+  /**
+   * The members `build --skip-unsupported` left out of a written target (task 1313), empty until the
+   * SDK-model stage reports them: what the outcome's `skippedMembers` lists.
+   */
+  skippedMembers: readonly ISkippedMember[];
 }

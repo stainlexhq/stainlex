@@ -27,6 +27,7 @@ import { DiffSideBuildService } from './services/diff-side-build.service.js';
 import { DiffSurfaceService } from './services/diff-surface.service.js';
 import { DiffService } from './services/diff.service.js';
 import { EnvService } from './services/env.service.js';
+import type { PythonCheckEnvironmentService } from './services/python-check-environment.service.js';
 import { ToolchainService } from './services/toolchain.service.js';
 import { WorkspaceRelativePathService } from './services/workspace-relative-path.service.js';
 import { createConfigBuilder } from './writer-check.wiring.js';
@@ -38,6 +39,8 @@ import { createConfigBuilder } from './writer-check.wiring.js';
 export interface IDiffWiring extends IWriterCheckWiring {
   /** Builds each side of the diff. */
   buildService: BuildService;
+  /** Prepares the Python check environment the baseline check's pyright runs on. */
+  pythonCheckEnvironmentService: PythonCheckEnvironmentService;
   /** Runs git, the readers' programs and the check commands, so `stop` and `kill` reach them. */
   childProcessService: ChildProcessService;
 }
@@ -91,6 +94,8 @@ export function createDiffMethod(wiring: IDiffWiring): Pick<IStainlexCore, 'diff
         { timeoutMs: checkCommandTimeoutMs, outputLimitChars: baselineCheckOutputLimitChars },
       ),
       checkCommandsByTarget,
+      pythonCheckEnvironmentService: wiring.pythonCheckEnvironmentService,
+      writers: wiring.writers,
       createConfigBuilder: (target, model): IScratchConfigBuilder | null =>
         createConfigBuilder(wiring, target, model),
     }),

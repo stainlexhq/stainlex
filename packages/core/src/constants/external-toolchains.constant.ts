@@ -55,7 +55,8 @@ export const externalToolchains: Readonly<Record<ExternalToolchainKind, IExterna
   },
   pyright: {
     tool: 'pyright',
-    executableNames: ['pyright'],
+    // No `executableNames`: pyright is never taken from `PATH`, only from `STAINLEX_TOOLCHAIN_PYRIGHT` or the
+    // pinned install in the cache (M18 tasks 1350, 1352, 1357).
     environmentVariable: 'STAINLEX_TOOLCHAIN_PYRIGHT',
     installHint:
       'Install it from npm (the `pyright` package) and set STAINLEX_TOOLCHAIN_PYRIGHT to its `index.js`, which runs on Node.',

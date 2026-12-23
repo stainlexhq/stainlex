@@ -1,0 +1,19 @@
+organization: { name: acme }
+environments:
+  production: https://production.conformance.invalid
+# A page_number scheme with no page field in the response (GP's and CP's page, GG v2, DG v1): only
+# an empty page ends the list (task 1381).
+pagination:
+  - name: numbered_page
+    type: page_number
+    request:
+      page: { type: integer, x-stainless-pagination-property: { purpose: page_number_param } }
+    response:
+      data: { type: array, x-stainless-pagination-property: { purpose: items } }
+resources:
+  invoices:
+    models: { invoice: Invoice }
+    methods:
+      list: { endpoint: get /invoices, paginated: numbered_page }
+targets:
+  typescript: { package_name: conformance-pagination-page-number-no-fields }

@@ -1,4 +1,9 @@
-import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
+import {
+  DiagnosticSeverity,
+  FixOperationKind,
+  type IDiagnostic,
+  type IDiagnosticLocation,
+} from '@stainlex/diagnostics';
 import type { SpecPointerService } from '@stainlex/openapi';
 import {
   type ITargetWarning,
@@ -7,7 +12,11 @@ import {
   type TargetConfigurationException,
 } from '@stainlex/writer-kit';
 
+import { ShapeMemberKind } from '../enums/shape-member-kind.enum.js';
 import type { IBuildSources } from '../interfaces/i-build-sources.js';
+import type { IReadmeExampleFallback } from '../interfaces/i-readme-example-fallback.js';
+import type { IRefusedMember } from '../interfaces/i-refused-member.js';
+import type { ISkippedMember } from '../interfaces/i-skipped-member.js';
 
 /**
  * Maps what a target writer finds when it inspects the SDK model to the diagnostics core raises:
@@ -85,18 +94,31 @@ export class TargetFindingMapperService {
    * Describes one unwritable shape as its `Unsupported/NotYetWritten` finding (design v1 §5.2, H-9).
    *
    * @remarks
-   * The message holds only what the user can act on: with the shape's `subject` and `userPhrase`
-   * (a refusal registry row, task 1312) it is "The python SDK cannot include `pets.retrieve` yet:
-   * integer path parameters are not supported."; with a user phrase alone, a shape of the client
-   * or the package as a whole, "The python SDK cannot be built yet: <phrase>."; without either it
-   * names the shape's description and that the target is not built. The owner and the internal
-   * reason, evidence refs included, go to `detail`, which the CLI prints only under `--debug` and
-   * always writes in `--format json`.
+   * - The message holds only what the user can act on: with the shape's `userPhrase` (a refusal
+   *   registry row, task 1312) it is "The python SDK cannot include `pets.retrieve` yet: integer path
+   *   parameters are not supported.", naming the shape's `subject`, else its member's name; with
+   *   neither, a shape of the client or the package as a whole, "The python SDK cannot be built yet:
+   *   <phrase>."; without a user phrase it names the shape's description and that the target is not
+   *   built. The owner and the internal reason, evidence refs included, go to `detail`, which the CLI
+   *   prints only under `--debug` and always writes in `--format json`.
+   * - A shape of one method or model adds the two ways forward (design v1 §5.2, task 1313): "Skip it
+   *   with `skip: [python]` on the method, or build with `--skip-unsupported`."; a pagination
+   *   scheme's offers only the flag, since no Stainless key skips a scheme. When the config declares
+   *   the method or model, the finding also carries the patch `lint --fix` applies (design v1 §4.2):
+   *   the member's short form turned into its object form, then the target added to its `skip`
+   *   list, and it is located at that config key as well as its spec node.
+   *
+   * @param writer - the target that cannot write it.
+   * @param shape - the shape.
+   * @param sources - the spec and config that locate it.
+   * @param member - the member it belongs to (`ShapeMemberService`), or `null` for the client, the
+   *   package or a resource as a whole.
    */
   toUnwritableShapeDiagnostic(
     writer: ITargetWriter,
     shape: IUnwritableShape,
     sources: IBuildSources,
+    member: IRefusedMember | null,
   ): IDiagnostic {
     const { spec, configDocument } = sources.modelSource;
     const { target } = writer;
@@ -104,37 +126,186 @@ export class TargetFindingMapperService {
     const configLocation =
       (shape.configKeyPath === null ? null : positions.positionOf(shape.configKeyPath)) ??
       positions.positionOf(`targets.${target}`);
-    return {
+    const location: IDiagnosticLocation =
+      shape.specPointer === null
+        ? { spec: null, config: configLocation, surface: null }
+        : this.specPointerService.locateNode(spec.positions, shape.specPointer);
+    const diagnostic: IDiagnostic = {
       code: 'Unsupported/NotYetWritten',
       severity: DiagnosticSeverity.error,
-      message: this.toUnwritableShapeMessage(target, shape),
-      location:
-        shape.specPointer === null
-          ? { spec: null, config: configLocation, surface: null }
-          : this.specPointerService.locateNode(spec.positions, shape.specPointer),
+      message: this.toUnwritableShapeMessage(target, shape, member),
+      location,
       target,
       fix: null,
-      detail: `Owner: ${shape.owner}. Reason: ${shape.description}.`,
+      detail: this.toShapeDetail(shape),
+    };
+    return member === null ? diagnostic : this.addSkipPatch(diagnostic, target, member, sources);
+  }
+
+  /**
+   * Describes every README example fallback of a target, in order.
+   *
+   * @param fallbacks - the target's fallbacks.
+   * @param sources - the config that locates them.
+   */
+  toReadmeFallbackDiagnostics(
+    fallbacks: readonly IReadmeExampleFallback[],
+    sources: IBuildSources,
+  ): IDiagnostic[] {
+    return fallbacks.map((fallback) => this.toReadmeFallbackDiagnostic(fallback, sources));
+  }
+
+  /**
+   * Describes README examples that `build --skip-unsupported` moved off a skipped method as one
+   * `ReadmeExample/MethodSkipped` Warning (task 1367, ruling RD-1): it names the skipped method, the
+   * method the examples call instead, or that the README writes no call, and the slots. Located at
+   * the first slot's `endpoint`, else at `readme.example_requests`.
+   *
+   * @param fallback - the skipped method and what replaced it.
+   * @param sources - the config that locates it.
+   */
+  private toReadmeFallbackDiagnostic(
+    fallback: IReadmeExampleFallback,
+    sources: IBuildSources,
+  ): IDiagnostic {
+    const { positions } = sources.modelSource.configDocument;
+    const { target, skippedMethod, fallbackMethod, slots } = fallback;
+    const slotList = slots.map((slot) => `\`${slot}\``).join(', ');
+    const outcome =
+      fallbackMethod === null
+        ? 'and no written method takes no argument, so the README has no call for them'
+        : `so they call \`${fallbackMethod}\` instead`;
+    return {
+      code: 'ReadmeExample/MethodSkipped',
+      severity: DiagnosticSeverity.warning,
+      message: `The README examples ${slotList} call \`${skippedMethod}\`, which --skip-unsupported left out of the ${target} SDK, ${outcome}.`,
+      location: {
+        spec: null,
+        config:
+          positions.positionOf(`readme.example_requests.${slots[0] ?? 'default'}.endpoint`) ??
+          positions.positionOf('readme.example_requests'),
+        surface: null,
+      },
+      target,
+      fix: `Point readme.example_requests at a method the ${target} SDK writes, or stop skipping \`${skippedMethod}\`.`,
+    };
+  }
+
+  /**
+   * Describes one member `build --skip-unsupported` left out as its `Unsupported/Skipped` Warning
+   * (design v1 §4.4, H-7 (a)): "Skipped `pets.retrieve` in the python SDK: integer path parameters
+   * are not supported yet. To keep this out of the SDK on purpose, add `skip: [python]` to the
+   * method (`stainlex lint --fix` does it)." The parenthesis is left out when `lint --fix` has no
+   * patch for it. Located at its spec node, else its config key, else `targets.<target>`.
+   *
+   * @param skippedMember - the member and why it was left out.
+   * @param sources - the spec and config that locate it.
+   */
+  toSkippedMemberDiagnostic(skippedMember: ISkippedMember, sources: IBuildSources): IDiagnostic {
+    const { spec, configDocument } = sources.modelSource;
+    const { positions } = configDocument;
+    const { target, kind, name, reason, configKeyPath, specPointer, refusal } = skippedMember;
+    const configLocation =
+      (configKeyPath === null ? null : positions.positionOf(configKeyPath)) ??
+      positions.positionOf(`targets.${target}`);
+    const lintFixHint = skippedMember.isPatchable ? ' (`stainlex lint --fix` does it)' : '';
+    return {
+      code: 'Unsupported/Skipped',
+      severity: DiagnosticSeverity.warning,
+      message: `Skipped \`${name}\` in the ${target} SDK: ${reason}. To keep this out of the SDK on purpose, add \`skip: [${target}]\` to the ${kind}${lintFixHint}.`,
+      location:
+        specPointer === null
+          ? { spec: null, config: configLocation, surface: null }
+          : {
+              ...this.specPointerService.locateNode(spec.positions, specPointer),
+              config: configKeyPath === null ? null : configLocation,
+            },
+      target,
+      fix: null,
+      ...(refusal === undefined ? {} : { detail: this.toShapeDetail(refusal) }),
     };
   }
 
   /**
    * The user's message for an unwritable shape: in the user's words when the shape carries its
-   * user phrase (from its refusal registry row), naming its subject when it belongs to one member,
-   * else the target as a whole; else its description; never its owner.
+   * user phrase (from its refusal registry row), naming its subject, else its member, when it
+   * belongs to one, else the target as a whole, with the ways forward for a member; else its
+   * description; never its owner.
    *
    * @param target - the target that cannot write it.
    * @param shape - the shape.
-   * @returns one sentence.
+   * @param member - the member it belongs to, or `null`.
+   * @returns one sentence, or two with the ways forward.
    */
-  private toUnwritableShapeMessage(target: string, shape: IUnwritableShape): string {
-    const { subject, userPhrase } = shape;
+  private toUnwritableShapeMessage(
+    target: string,
+    shape: IUnwritableShape,
+    member: IRefusedMember | null,
+  ): string {
+    const { userPhrase } = shape;
     if (userPhrase === undefined) {
       return `The ${target} target cannot write ${shape.description} yet, so ${target} is not built.`;
     }
-    return subject === undefined
-      ? `The ${target} SDK cannot be built yet: ${userPhrase}.`
-      : `The ${target} SDK cannot include \`${subject}\` yet: ${userPhrase}.`;
+    const subject = shape.subject ?? member?.name;
+    if (subject === undefined) {
+      return `The ${target} SDK cannot be built yet: ${userPhrase}.`;
+    }
+    const sentence = `The ${target} SDK cannot include \`${subject}\` yet: ${userPhrase}.`;
+    if (member === null) {
+      return sentence;
+    }
+    if (member.isSkippableInConfig) {
+      return `${sentence} Skip it with \`skip: [${target}]\` on the ${member.kind}, or build with \`--skip-unsupported\`.`;
+    }
+    return member.kind === ShapeMemberKind.paginationScheme
+      ? `${sentence} Build with \`--skip-unsupported\` to leave out the methods that use it.`
+      : `${sentence} Build with \`--skip-unsupported\` to leave it out with the methods and models that use it.`;
+  }
+
+  /**
+   * Adds to a method's or model's finding the patch that adds the target to its `skip` list: its
+   * short form (`retrieve: get /pets/{id}`, `pet: Pet`) turned into its object form under
+   * `endpoint` or `openapi_uri`, then the target appended to `skip`. Both operations are
+   * idempotent, so two targets' patches on one member compose (ruling Q1 (a)). The finding is
+   * located at the member's config key too, the file the patch edits.
+   *
+   * @returns the finding with its patch, or as it is for a pagination scheme, which no Stainless
+   *   key skips, and for a member the config does not declare.
+   */
+  private addSkipPatch(
+    diagnostic: IDiagnostic,
+    target: string,
+    member: IRefusedMember,
+    sources: IBuildSources,
+  ): IDiagnostic {
+    const { kind, configKeyPath } = member;
+    const config =
+      configKeyPath === null
+        ? null
+        : sources.modelSource.configDocument.positions.positionOf(configKeyPath);
+    if (!member.isSkippableInConfig || configKeyPath === null || config === null) {
+      return diagnostic;
+    }
+    // The message already names the `skip` remedy, so no separate `fix` line repeats it (review M1).
+    return {
+      ...diagnostic,
+      location: { ...diagnostic.location, config },
+      patch: {
+        operations: [
+          {
+            kind: FixOperationKind.expand,
+            keyPath: configKeyPath,
+            value: kind === ShapeMemberKind.method ? 'endpoint' : 'openapi_uri',
+          },
+          { kind: FixOperationKind.append, keyPath: `${configKeyPath}.skip`, value: target },
+        ],
+      },
+    };
+  }
+
+  /** A refusal's owner and internal reason, for a finding's `detail`. */
+  private toShapeDetail(shape: IUnwritableShape): string {
+    return `Owner: ${shape.owner}. Reason: ${shape.description}.`;
   }
 
   /**

@@ -170,6 +170,7 @@ async function resolveModels(
 const accountAliasDefinition: IModelDefinition = {
   name: 'AccountAlias',
   nameBeforeClassRename: null,
+  configKeyPath: 'resources.accounts.models.account_alias',
   specPointer: '/components/schemas/AccountAlias',
   resourcePath: ['accounts'],
   isStandaloneApi: false,

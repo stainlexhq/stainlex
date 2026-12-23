@@ -1,0 +1,26 @@
+organization: { name: acme }
+environments:
+  production: https://production.conformance.invalid
+# A cursor scheme whose next cursor is read from a response header (TP's and TG's X-After-Cursor),
+# alone (task 1381).
+pagination:
+  - name: header_cursor_page
+    type: cursor
+    request:
+      after_cursor:
+        { type: string, x-stainless-pagination-property: { purpose: next_cursor_param } }
+    response:
+      data: { type: array, x-stainless-pagination-property: { purpose: items } }
+      after_cursor:
+        {
+          type: string,
+          x-stainless-pagination-property:
+            { purpose: next_cursor_field, from_header: X-After-Cursor },
+        }
+resources:
+  documents:
+    models: { document: Document }
+    methods:
+      list: { endpoint: get /documents, paginated: header_cursor_page }
+targets:
+  typescript: { package_name: conformance-pagination-cursor-header }
