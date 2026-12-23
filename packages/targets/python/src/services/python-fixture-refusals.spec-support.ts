@@ -41,13 +41,8 @@ export const refusalsByFixture: Readonly<Record<string, readonly string[]>> = {
   ],
   // task 425: client-quiet without its server variable and option defaults
   'client-quiet-static': [],
-  pagination: [
-    // task 434: no pinned Python SDK shows the page, re-owned on F22 for gate 425's notWritten list
-    'pagination scheme link_page: the cursor_url kind, which no observed page covers',
-    'pagination scheme numbered_page: a cursor without its page_number_param or current_page_number_field',
-    'pagination scheme single_page: response field items is the whole body',
-    'pagination scheme continuing_page: continue_on_empty_items, which no observed page overrides',
-  ],
+  // task 1388: every scheme is written
+  pagination: [],
   // task 1336: the offset scheme of `pagination` alone, which Python writes since task 1326
   'pagination-offset': [],
   // task 425: pagination with only its cursor schemes
@@ -55,36 +50,20 @@ export const refusalsByFixture: Readonly<Record<string, readonly string[]>> = {
   'pagination-single': [],
   // task 1381: one scheme per fixture; each refusal is lifted by its task (1383 to 1388)
   'pagination-body-cursor': [],
-  'pagination-continue-on-empty': [
-    'pagination scheme continuing_page: continue_on_empty_items, which no observed page overrides',
-  ],
-  'pagination-cursor-header': [
-    'pagination scheme header_cursor_page: response field after_cursor is read from a header',
-  ],
+  // task 1388 review I4: two body-located schemes with a previous cursor, for the typecheck gate
+  'pagination-body-cursor-two-way': [],
+  'pagination-continue-on-empty': [],
+  'pagination-cursor-header': [],
   'pagination-cursor-id': [],
   'pagination-cursor-page': [],
-  'pagination-cursor-url': [
-    'pagination scheme link_page: the cursor_url kind, which no observed page covers',
-  ],
-  'pagination-cursor-url-header': [
-    'pagination scheme link_page: the cursor_url kind, which no observed page covers',
-  ],
+  'pagination-cursor-url': [],
+  'pagination-cursor-url-header': [],
   'pagination-fake-page': [],
-  'pagination-fake-page-array': [
-    'pagination scheme single_page: response field items is the whole body',
-  ],
-  'pagination-nested': [
-    'pagination scheme nested_cursor_page: response field cursor is nested in another field',
-  ],
-  'pagination-offset-no-total': [
-    'pagination scheme offset_page: a cursor without its offset_count_param or offset_total_count_field',
-  ],
-  'pagination-page-number': [
-    'pagination scheme numbered_page: a cursor without its page_number_param or current_page_number_field',
-  ],
-  'pagination-page-number-no-fields': [
-    'pagination scheme numbered_page: a cursor without its page_number_param or current_page_number_field',
-  ],
+  'pagination-fake-page-array': [],
+  'pagination-nested': [],
+  'pagination-offset-no-total': [],
+  'pagination-page-number': [],
+  'pagination-page-number-no-fields': [],
   parameters: [
     // M18 tasks 1330 and 1331's fixture: a header parameter, re-owned on F22 (task 436)
     'method pets.delete: parameter api_key: a header parameter',

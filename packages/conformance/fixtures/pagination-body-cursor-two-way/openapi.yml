@@ -1,0 +1,53 @@
+openapi: 3.0.3
+info:
+  title: Conformance Pagination Body Cursor Two-Way API
+  version: 1.0.0
+paths:
+  /refunds/search:
+    post:
+      operationId: searchRefunds
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                after: { type: string }
+                before: { type: string }
+      responses:
+        '200':
+          description: A page of refunds, with the cursors either side.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Refund' } }
+                  next_cursor: { type: string, nullable: true }
+                  previous_cursor: { type: string, nullable: true }
+  /disputes/search:
+    post:
+      operationId: searchDisputes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                starting_after: { type: string }
+                ending_before: { type: string }
+      responses:
+        '200':
+          description: A page of disputes, read either way from an item's id.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Dispute' } }
+components:
+  schemas:
+    Refund: { type: object, required: [id], properties: { id: { type: string } } }
+    Dispute: { type: object, required: [id], properties: { id: { type: string } } }

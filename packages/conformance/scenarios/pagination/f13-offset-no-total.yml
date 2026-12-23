@@ -23,10 +23,6 @@ expect:
   outcomes: [{ result: [{ id: po_1 }, { id: po_2 }, { id: po_3 }] }]
 divergences: []
 targetExceptions:
-  - target: python
-    kind: notWritten
-    owner: 'F22 (M18 task 1385)'
-    reason: 'pagination scheme offset_page: an offset page with no total (seen in GP src/gcore/pagination.py:435-463)'
   - target: go
     kind: notWritten
     buildVariant: v2

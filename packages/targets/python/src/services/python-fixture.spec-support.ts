@@ -17,13 +17,13 @@ import {
 import type { IOutputFile } from '@stainlex/writer-kit';
 
 import { createPythonModule } from '../python.module.js';
+import { createPaginationSchemeService } from '../python-pagination.module.js';
 import type { IPythonModule } from '../interfaces/i-python-module.js';
 import type { IPythonTypeModule } from '../interfaces/i-python-type-module.js';
 import type { ITestTypesServices } from '../interfaces/i-test-types-services.js';
 import type { ITypesFileParts } from '../interfaces/i-types-file-parts.js';
 import { ModelFileService } from './model-file.service.js';
 import { PaginationFileService } from './pagination-file.service.js';
-import { PaginationSchemeService } from './pagination-scheme.service.js';
 import { ParamsFileService } from './params-file.service.js';
 import { PythonAnnotationService } from './python-annotation.service.js';
 import { PythonClassService } from './python-class.service.js';
@@ -89,7 +89,7 @@ export function createTestTypesServices(): ITestTypesServices {
     pythonClassService: new PythonClassService(pythonAnnotationService, pythonNamingService),
     typesModuleService,
   };
-  const paginationSchemeService = new PaginationSchemeService(pythonNamingService);
+  const paginationSchemeService = createPaginationSchemeService(pythonNamingService);
   return {
     pythonLayoutService,
     paginationSchemeService,

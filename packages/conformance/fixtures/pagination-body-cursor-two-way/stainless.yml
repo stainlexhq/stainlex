@@ -1,0 +1,44 @@
+organization: { name: acme }
+environments:
+  production: https://production.conformance.invalid
+# Two body-located schemes with a previous cursor, `cursor` and `cursor_id`, which no scenario runs:
+# the Python typecheck gate checks their body read-back (task 1388 review, I4).
+pagination:
+  - name: two_way_search_page
+    type: cursor
+    param_location: body
+    request:
+      after: { type: string, x-stainless-pagination-property: { purpose: next_cursor_param } }
+      before: { type: string, x-stainless-pagination-property: { purpose: previous_cursor_param } }
+    response:
+      data: { type: array, x-stainless-pagination-property: { purpose: items } }
+      next_cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }
+      previous_cursor:
+        { type: string, x-stainless-pagination-property: { purpose: previous_cursor_field } }
+  - name: two_way_search_id_page
+    type: cursor_id
+    param_location: body
+    request:
+      starting_after:
+        { type: string, x-stainless-pagination-property: { purpose: next_cursor_id_param } }
+      ending_before:
+        { type: string, x-stainless-pagination-property: { purpose: previous_cursor_id_param } }
+    response:
+      data:
+        type: array
+        x-stainless-pagination-property: { purpose: items }
+        items:
+          type: object
+          properties:
+            id: { type: string, x-stainless-pagination-property: { purpose: cursor_item_id } }
+resources:
+  refunds:
+    models: { refund: Refund }
+    methods:
+      search: { endpoint: post /refunds/search, paginated: two_way_search_page }
+  disputes:
+    models: { dispute: Dispute }
+    methods:
+      search: { endpoint: post /disputes/search, paginated: two_way_search_id_page }
+targets:
+  typescript: { package_name: conformance-pagination-body-cursor-two-way }
