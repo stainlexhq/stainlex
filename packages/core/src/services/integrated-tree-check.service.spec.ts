@@ -10,9 +10,14 @@ import {
   TargetWriterRegistryService,
   ToolchainKind,
 } from '@stainlex/writer-kit';
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { externalToolchains } from '../constants/external-toolchains.constant.js';
+import {
+  silentCheckEnvironmentListener,
+  pyrightEntryPath,
+} from '../constants/python-check-environment.constant.js';
+import { CheckEnvironmentUnavailableException } from '../exceptions/check-environment-unavailable.exception.js';
 import { CheckCommandUnavailableException } from '../exceptions/check-command-unavailable.exception.js';
 import { MissingTargetWriterException } from '../exceptions/missing-target-writer.exception.js';
 import { ToolchainNotFoundException } from '../exceptions/toolchain-not-found.exception.js';
@@ -22,6 +27,8 @@ import { CheckCommandRunnerService } from './check-command-runner.service.js';
 import { ChildProcessService } from './child-process.service.js';
 import { EnvService } from './env.service.js';
 import { IntegratedTreeCheckService } from './integrated-tree-check.service.js';
+import { PythonCheckEnvironmentService } from './python-check-environment.service.js';
+import { ToolchainService } from './toolchain.service.js';
 
 /**
  * Records every child it is asked to run and answers with one scripted ending.
@@ -74,6 +81,22 @@ function toolchainWithout(...missing: ToolchainKind[]): IToolchain {
   };
 }
 
+/**
+ * The pinned pyright the check environment service resolves, as a fake that answers one path.
+ *
+ * @param path - the pyright it finds.
+ * @returns the service.
+ */
+function pinnedPyright(path: string): Pick<PythonCheckEnvironmentService, 'ensurePyright'> {
+  return { ensurePyright: () => Promise.resolve(path) };
+}
+
+/** A pinned pyright that is neither installed nor installable: npm is not on the machine. */
+const pyrightNotFound: Pick<PythonCheckEnvironmentService, 'ensurePyright'> = {
+  ensurePyright: () =>
+    Promise.reject(new ToolchainNotFoundException(externalToolchains[ToolchainKind.npm])),
+};
+
 /** The real writers, as `build` registers them: TypeScript, Python and Go. */
 const { writers } = createTargetModules(new ModelNamingService());
 
@@ -88,14 +111,19 @@ let children: ScriptedChildProcessService;
  * @param toolchain - the toolchain both the runner and the service resolve with.
  * @returns the service.
  */
-function createService(toolchain: IToolchain): IntegratedTreeCheckService {
+function createService(
+  toolchain: IToolchain,
+  pyright: Pick<PythonCheckEnvironmentService, 'ensurePyright'> = pinnedPyright(
+    '/opt/pyright/bin/pyright',
+  ),
+): IntegratedTreeCheckService {
   const runner = new CheckCommandRunnerService(
     new TargetWriterRegistryService(writers),
     children,
     toolchain,
     5_000,
   );
-  return new IntegratedTreeCheckService(writers, runner, toolchain);
+  return new IntegratedTreeCheckService(writers, runner, toolchain, pyright);
 }
 
 describe('IntegratedTreeCheckService (task 570-V)', () => {
@@ -113,7 +141,7 @@ describe('IntegratedTreeCheckService (task 570-V)', () => {
   });
 
   it('vets Go with go vet in the tree, offline and on the pinned platform', async () => {
-    const check = createService(toolchainWithout()).bindModel(model);
+    const check = createService(toolchainWithout()).bindModel(model, false);
 
     const outcome = await check.check({ target: 'go', treeDirectory });
 
@@ -162,7 +190,7 @@ describe('IntegratedTreeCheckService (task 570-V)', () => {
       target: 'python',
       treeDirectory,
     });
-    const mypy = await createService(toolchainWithout(ToolchainKind.pyright)).check(model, {
+    const mypy = await createService(toolchainWithout(), pyrightNotFound).check(model, {
       target: 'python',
       treeDirectory,
     });
@@ -193,28 +221,81 @@ describe('IntegratedTreeCheckService (task 570-V)', () => {
     expect(go.treeModuleNames).toEqual([]);
   });
 
-  it('runs pyright without --pythonpath when no Python toolchain resolves (G2 round 2)', async () => {
-    await createService(toolchainWithout(ToolchainKind.python)).check(model, {
+  it('runs no Python check when no Python toolchain resolves, pyright and mypy both needing one', async () => {
+    const check = createService(toolchainWithout(ToolchainKind.python)).check(model, {
       target: 'python',
       treeDirectory,
     });
 
-    expect(children.requests.map(({ command, args }) => [command, ...args])).toEqual([
-      ['/opt/pyright/bin/pyright'],
-    ]);
+    await expect(check).rejects.toBeInstanceOf(ToolchainNotFoundException);
+    expect(children.requests).toEqual([]);
   });
 
   it('runs a seeded pyright, an index.js, on Node', async () => {
-    const seeded: IToolchain = {
-      resolve: (kind) =>
-        kind === ToolchainKind.pyright ? '/seed/pyright/index.js' : process.execPath,
-    };
+    const seeded: IToolchain = { resolve: () => process.execPath };
 
-    await createService(seeded).check(model, { target: 'python', treeDirectory });
+    await createService(seeded, pinnedPyright('/seed/pyright/index.js')).check(model, {
+      target: 'python',
+      treeDirectory,
+    });
 
     expect(children.requests[0]).toMatchObject({
       command: process.execPath,
       args: ['/seed/pyright/index.js', '--pythonpath', process.execPath],
+    });
+  });
+
+  describe('with the real pinned pyright resolution and no STAINLEX_TOOLCHAIN_PYRIGHT', () => {
+    let cacheDirectory: string;
+
+    /** The service over the real toolchain and pyright resolution, whose cache is the temporary one. */
+    function createPinnedService(): IntegratedTreeCheckService {
+      const toolchain = new ToolchainService(new EnvService());
+      const environments = new PythonCheckEnvironmentService({
+        processRunner: children,
+        toolchainService: toolchain,
+        cacheDirectory,
+        timeoutMs: 1_000,
+        listener: silentCheckEnvironmentListener,
+      });
+      return createService(toolchain, environments);
+    }
+
+    beforeEach(() => {
+      cacheDirectory = join(treeDirectory, 'cache');
+      vi.stubEnv('STAINLEX_CACHE_DIR', cacheDirectory);
+      vi.stubEnv('STAINLEX_TOOLCHAIN_PYRIGHT', '');
+      // Any executable file stands for the toolchain's Python: the scripted runner never starts it.
+      vi.stubEnv('STAINLEX_TOOLCHAIN_PYTHON', process.execPath);
+    });
+
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it('vets with the pinned pyright installed in the user cache', async () => {
+      const pyrightDirectory = new ToolchainService(
+        new EnvService(),
+      ).resolvePinnedPyrightDirectory();
+      mkdirSync(join(pyrightDirectory, 'node_modules', 'pyright'), { recursive: true });
+      writeFileSync(join(pyrightDirectory, pyrightEntryPath), '// pyright');
+
+      await createPinnedService().check(model, { target: 'python', treeDirectory });
+
+      expect(children.requests[0]).toMatchObject({
+        command: process.execPath,
+        args: [join(pyrightDirectory, pyrightEntryPath), '--pythonpath', process.execPath],
+      });
+    });
+
+    it('refuses to install the pinned pyright when the run is offline and it is not cached', async () => {
+      const check = createPinnedService().bindModel(model, true).check({
+        target: 'python',
+        treeDirectory,
+      });
+
+      await expect(check).rejects.toBeInstanceOf(CheckEnvironmentUnavailableException);
+      expect(children.requests).toEqual([]);
     });
   });
 

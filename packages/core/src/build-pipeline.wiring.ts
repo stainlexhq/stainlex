@@ -50,6 +50,7 @@ export function createBuildPipeline(
         shippedTargets: writers.map((writer) => writer.target),
         writers,
         checkCommandRunnerService: targetBuildWiring.checkCommandRunnerService,
+        pythonCheckEnvironmentService: targetBuildWiring.pythonCheckEnvironmentService,
         generatorVersion,
       }),
     },

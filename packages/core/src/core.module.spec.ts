@@ -722,6 +722,9 @@ describe('the package modules', () => {
               .mockServer,
             limits: { timeoutMs: 1_000, outputLimitChars: 1_000 },
             inheritedPythonPath: null,
+            checkEnvironments: {
+              lease: () => Promise.reject(new Error('no check environment in this spec')),
+            },
           },
         ),
       ),

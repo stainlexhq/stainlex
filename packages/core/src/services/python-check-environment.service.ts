@@ -154,12 +154,16 @@ export class PythonCheckEnvironmentService {
   }
 
   /**
-   * Finds the pinned pyright, installing it online when it is not there.
+   * Finds the pinned pyright, installing it online when it is not there: `STAINLEX_TOOLCHAIN_PYRIGHT`
+   * when set, else the pinned npm package in the user cache. The one resolution every Python check
+   * uses, the build's, the diff's and the integrated-tree check's.
    *
    * @param isOffline - whether installing is refused.
    * @returns its entry point or executable.
+   * @throws ToolchainNotFoundException when npm is not found for the install, or the variable names no file.
+   * @throws CheckEnvironmentUnavailableException when it is not cached offline, or the install fails.
    */
-  private async ensurePyright(isOffline: boolean): Promise<string> {
+  async ensurePyright(isOffline: boolean): Promise<string> {
     const { toolchainService } = this.parts;
     const found = toolchainService.resolvePinnedPyright();
     if (found !== null) {
