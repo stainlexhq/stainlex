@@ -63,6 +63,8 @@ belongs to [F13](f13-pagination.md). The full key → feature table is the
     - **Warning** when the key enables a whole target whose writer has not shipped. The target is
       skipped and every other target still builds, so an unchanged `stainless.yml` keeps producing
       the targets stainlex supports (P1).
+    - **Note** when the key changes the published OpenAPI spec, not the SDK: `openapi.code_samples` and
+      `openapi.code_sample_languages` (M18 task 1375, [F36](f36-code-samples.md)). The build continues.
     - **Error** when the key would change the output of a target stainlex *is* generating, so the build
       fails rather than silently diverging from Stainless output (P2).
     - **Note** otherwise.

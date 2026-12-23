@@ -20,6 +20,7 @@ export { nodeTargetSynonyms, typescriptTarget } from './constants/node-target-sy
 export { defaultReleaseBranch, resolveReleaseBranch } from './constants/release-branch.constant.js';
 export { findTargetsNamingRepository } from './constants/target-repository.constant.js';
 export { headerNamePattern, languageNames } from './constants/schema-fragments.constant.js';
+export { publishedSpecKeys } from './constants/published-spec-keys.constant.js';
 export { undocumentedEffectKeys } from './constants/undocumented-effect-keys.constant.js';
 export { ConfigDiscoveryStep } from './enums/config-discovery-step.enum.js';
 export { EditionSwitch } from './enums/edition-switch.enum.js';

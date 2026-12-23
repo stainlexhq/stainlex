@@ -36,7 +36,8 @@ const unknownTargetSubject = 'a known Stainless target';
  * 3. A documented key that is not honoured raises `Config/NotYetHonoured`, unless it is set to the
  *    documented default its report waits for (`documentedDefaultKeys`). F2's tiers set the
  *    severity, in order: a key of a target with no writer is a Warning (the target is skipped); a
- *    key whose effect Stainless never documented is a Warning (D22); a key that would change a
+ *    key that changes the published OpenAPI spec, not the SDK, is a Note (`publishedSpecKeys`, F36);
+ *    a key whose effect Stainless never documented is a Warning (D22); a key that would change a
  *    generated target's output is an Error (P2); anything else is a Note. The walk continues into
  *    its documented keys, but a descendant is reported only when no reported ancestor already
  *    covers it with the same feature and severity. So one `pagination` block is one Error, while a
@@ -318,11 +319,13 @@ export class UnhonouredKeyReportService {
     ) {
       return this.resolveNoWriterTier(ownerTargets);
     }
-    if (
-      this.rules.undocumentedEffectKeys.some((keyPattern) =>
-        this.keyPathService.matches(keyPattern, tokens),
-      )
-    ) {
+    if (this.matchesAny(this.rules.publishedSpecKeys, tokens)) {
+      return {
+        severity: DiagnosticSeverity.note,
+        reason: 'it changes the published OpenAPI spec, not the SDK',
+      };
+    }
+    if (this.matchesAny(this.rules.undocumentedEffectKeys, tokens)) {
       return {
         severity: DiagnosticSeverity.warning,
         reason: 'Stainless never documented its effect, so the build continues',
@@ -416,6 +419,11 @@ export class UnhonouredKeyReportService {
       location: { spec: null, config: document.positions.positionOf(keyPath), surface: null },
       target: section === targetsSection && targetName !== undefined ? targetName : null,
     };
+  }
+
+  /** Tells whether a key matches one of a rules list's patterns. */
+  private matchesAny(keyPatterns: readonly string[], tokens: readonly string[]): boolean {
+    return keyPatterns.some((keyPattern) => this.keyPathService.matches(keyPattern, tokens));
   }
 
   private isWithin(tokens: readonly string[], ancestorTokens: readonly string[]): boolean {

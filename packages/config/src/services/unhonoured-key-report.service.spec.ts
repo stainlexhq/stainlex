@@ -278,6 +278,41 @@ describe('UnhonouredKeyReportService', () => {
     ]);
   });
 
+  it('reports openapi.code_samples as a Note, not an Error', () => {
+    const generatedTargets = ['typescript', 'python', 'go'];
+    const report = (fixtureName: string): readonly IDiagnostic[] => {
+      const collector = new DiagnosticCollector(diagnosticCatalogue);
+      const document = configModule.configLoaderService.load(
+        join(fixtureDirectory, fixtureName),
+        collector,
+      );
+      configModule.unhonouredKeyReportService.report(
+        document,
+        generatedTargets,
+        generatedTargets,
+        collector,
+      );
+      return collector.list();
+    };
+    const noteReason = 'it changes the published OpenAPI spec, not the SDK';
+
+    expect(report('code-samples.yml')).toEqual([
+      expect.objectContaining({
+        code: 'Config/NotYetHonoured',
+        severity: DiagnosticSeverity.note,
+        message: `openapi.code_samples is not honoured yet; ${noteReason}.`,
+      }),
+      expect.objectContaining({
+        code: 'Config/NotYetHonoured',
+        severity: DiagnosticSeverity.note,
+        message: `openapi.code_sample_languages is not honoured yet; ${noteReason}.`,
+      }),
+    ]);
+    expect(summarise(report('code-samples-map.yml'))).toEqual([
+      ['Config/NotYetHonoured', DiagnosticSeverity.note, 'openapi.code_samples'],
+    ]);
+  });
+
   it('honours the streaming handlers and a method streaming block (F14), but not method_name (MB-7)', () => {
     const diagnostics = reportFixture('streaming.yml');
 
@@ -293,8 +328,8 @@ describe('UnhonouredKeyReportService', () => {
 
   it('raises nothing for the transform keys F5 honours, and still reports what it does not read', () => {
     expect(summarise(reportFixture('openapi-transforms.yml'))).toEqual([
-      ['Config/NotYetHonoured', DiagnosticSeverity.error, 'openapi.code_samples'],
       ['Config/UndocumentedKey', DiagnosticSeverity.warning, 'openapi.transforms[3].args.ref'],
+      ['Config/NotYetHonoured', DiagnosticSeverity.note, 'openapi.code_samples'],
     ]);
   });
 

@@ -20,8 +20,12 @@ const fixtureDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/acme/m0/', import.meta.url),
 );
 
-/** A documented key whose feature has not shipped and which would change the output: an Error. */
-const unshippedKey = "openapi: { code_samples: 'mintlify' }\n";
+/**
+ * A documented key whose feature has not shipped and which would change the output: an Error. It
+ * adds a Python target under the fixture's `targets` (`openapi.code_samples`, used before, is a
+ * Note since task 1375).
+ */
+const unshippedKey = '  python: { package_name: acme, options: { use_eager_iterables: true } }\n';
 
 /** Accepts that Error, with a reason, as the config's `diagnostics.ignored` does. */
 const ignoreUnshippedKey = `diagnostics:
@@ -105,15 +109,20 @@ describe('stainlex migrate', () => {
       specPaths: ['openapi.yml'],
       discoveryRule: "the workspace file's stainless_config",
     });
-    expect(report.keys.find(({ key }) => key === 'openapi.code_samples')).toEqual({
-      key: 'openapi.code_samples',
+    expect(
+      report.keys.find(({ key }) => key === 'targets.python.options.use_eager_iterables'),
+    ).toEqual({
+      key: 'targets.python.options.use_eager_iterables',
       status: 'notYetHonoured',
-      owner: 'F36',
+      owner: 'F22',
       diagnosticCode: 'Config/NotYetHonoured',
       replacement: null,
     });
     expect(report.findings).toEqual([
-      expect.objectContaining({ code: 'Config/NotYetHonoured', key: 'openapi.code_samples' }),
+      expect.objectContaining({
+        code: 'Config/NotYetHonoured',
+        key: 'targets.python.options.use_eager_iterables',
+      }),
     ]);
   });
 

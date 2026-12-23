@@ -46,8 +46,9 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
     fixtureId: 'isaacus-python-12b6674c',
     // 4 → 2 (task 1374, measured 2026-12-23): `targets.python.readme_title` is honoured (1a42f7cdb, F34)
     // and so is `organization.github_org` (F37); left: `openapi.code_samples` (F36) and
-    // `readme.example_requests.nested_params.response_property` (F34).
-    refusingCodes: [{ code: 'Config/NotYetHonoured', count: 2 }],
+    // `readme.example_requests.nested_params.response_property` (F34). 2 → 1 (task 1375):
+    // `openapi.code_samples` is a Note, as it changes the published spec, not the SDK (F36, F2).
+    refusingCodes: [{ code: 'Config/NotYetHonoured', count: 1 }],
     checkStatuses: [],
     differenceCounts: [],
     owner: phase3Owner,
@@ -74,8 +75,8 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
     fixtureId: 'honcho-python-core-9be4f056',
     refusingCodes: [
       // 3 → 2 since `readme_title` is honoured for Python (1a42f7cdb, F34); 2 → 1 since
-      // `organization.github_org` is (task 1374, F37); left: `openapi.code_samples` (F36, phase 4).
-      { code: 'Config/NotYetHonoured', count: 1 },
+      // `organization.github_org` is (task 1374, F37); 1 → 0 since `openapi.code_samples` is a Note
+      // (task 1375, F36, F2): the build writes the SDK (measured 2026-12-23).
       // Task 636: 29 → 10. Its 23 keyword path parameters are written now (beside sent ones as
       // H writes them, fix round 1); the methods they hid show 3 more bodies sent whole and 2 with
       // query and body parameters together. Task py-writer-gaps (2026-12-06): 10 → 10. Query and
@@ -90,10 +91,12 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
       // 5 → 0. The SDK model reads a nullable model body as the model, so its fields are spread as H
       // spreads them (H resources/workspaces/workspaces.py:135-183@9be4f05).
     ],
-    checkStatuses: [],
-    differenceCounts: [],
+    // Task 1375 (2026-12-23): the first written run. Check 1 2 rows, check 2 91, check 3 40.
+    checkStatuses: [ParityCheckStatus.failed, ParityCheckStatus.failed, ParityCheckStatus.failed],
+    differenceCounts: [2, 91, 40],
     owner: phase3Owner,
-    ownerReason: phase3Reason,
+    ownerReason:
+      "Builds since tasks 1374 and 1375 (2026-12-23); its check rows are recorded as measured and are not triaged yet: M18's gate (task 1373) owns them.",
     ownersByCheck: [],
   },
   {
