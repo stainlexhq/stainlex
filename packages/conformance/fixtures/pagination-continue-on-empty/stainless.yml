@@ -1,0 +1,20 @@
+organization: { name: acme }
+environments:
+  production: https://production.conformance.invalid
+# The continue_on_empty_items cursor scheme of `pagination` alone (task 1381).
+pagination:
+  - name: continuing_page
+    type: cursor
+    continue_on_empty_items: true
+    request:
+      after: { type: string, x-stainless-pagination-property: { purpose: next_cursor_param } }
+    response:
+      data: { type: array, x-stainless-pagination-property: { purpose: items } }
+      next_cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }
+resources:
+  refunds:
+    models: { refund: Refund }
+    methods:
+      list: { endpoint: get /refunds, paginated: continuing_page }
+targets:
+  typescript: { package_name: conformance-pagination-continue-on-empty }

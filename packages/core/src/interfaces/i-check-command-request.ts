@@ -1,5 +1,7 @@
 import type { TargetCheckStep } from '@stainlex/writer-kit';
 
+import type { ICheckEnvironment } from './i-check-environment.js';
+
 /**
  * One check step to run against one target's generated output.
  */
@@ -18,4 +20,10 @@ export interface ICheckCommandRequest {
    * `TEST_API_BASE_URL` for a test step that runs against the mock server. Empty when none.
    */
   environment: Readonly<Record<string, string>>;
+  /**
+   * The target's check environment (M18 task 1350): a `python` command runs on its interpreter and a
+   * `pyright` one on its pinned pyright, given `--pythonpath` with that interpreter. Absent for a
+   * target whose commands need none.
+   */
+  checkEnvironment?: ICheckEnvironment;
 }

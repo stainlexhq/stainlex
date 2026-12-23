@@ -133,6 +133,7 @@ describe('BuildSourceService reserved type names', () => {
       areInputPathsComplete: false,
       loaded: null,
       model: null,
+      skippedMembers: [],
     };
     const sources = await buildSourceService.loadSources(
       {

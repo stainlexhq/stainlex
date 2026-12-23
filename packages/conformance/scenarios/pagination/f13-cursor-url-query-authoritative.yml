@@ -1,4 +1,4 @@
-fixture: pagination
+fixture: pagination-cursor-url
 description: "F13 contract 2, cursor_url: the next URL's query is authoritative, so the call's limit=10 is not carried over and the next request sends exactly cursor=c2 and limit=5."
 client: {}
 routes:
@@ -7,10 +7,10 @@ routes:
     responses:
       - action: respond
         status: 200
-        headers:
-          Link: '<https://production.conformance.invalid/transfers?cursor=c2&limit=5>; rel="next"'
-        body: { data: [{ id: tr_1 }] }
-      - { action: respond, status: 200, body: { data: [{ id: tr_2 }] } }
+        body:
+          data: [{ id: tr_1 }]
+          next: 'https://production.conformance.invalid/transfers?cursor=c2&limit=5'
+      - { action: respond, status: 200, body: { data: [{ id: tr_2 }], next: null } }
 calls: [{ target: transfers.list, args: { limit: 10 }, mode: iterateAll }]
 expect:
   requests:
@@ -21,15 +21,15 @@ divergences: []
 targetExceptions:
   - target: python
     kind: notWritten
-    owner: F22 (M5)
-    reason: 'pagination scheme link_page: the cursor_url kind, which no observed page covers (ON-65)'
+    owner: 'F22 (M18 task 1383)'
+    reason: 'pagination scheme link_page: the cursor_url kind (seen in SP src/spotted/pagination.py:15-52)'
   - target: go
     kind: notWritten
     buildVariant: v2
-    owner: 'phase 3, re-check on new evidence'
-    reason: 'cursor_id page: PARTIALLY PINNED, v1 only (L packages/pagination/pagination.go:14-69); no v2 Stainless Go SDK shows it; offset, page_number, cursor_url (Link), the top-level-array fake page and continue_on_empty_items: NOT PINNED (task 463 evidence survey; openai-go is not Stainless-generated, D103)'
+    owner: 'F23 (M18 task 1392)'
+    reason: 'link_page: a page of kind cursor_url (seen in SG packages/pagination/pagination.go:22-75)'
   - target: go
     kind: notWritten
     buildVariant: v1
-    owner: 'phase 3, re-check on new evidence'
-    reason: 'notWritten on go v1: its own method transfers.list is refused (link_page, cursor_url from the Link header: NOT PINNED; the fixture also holds cursor_url, offset, page_number, a top-level-array fake_page, continue_on_empty_items and a body cursor (each NOT PINNED on v1; L SinglePage, pagination.go:123-180@008aeaf, is the object form)) (task 464 v1 survey of K, L and O; openai-go is not Stainless-generated, D103); re-check on new evidence'
+    owner: 'F23 (M18 task 1392)'
+    reason: 'link_page on v1: a page of kind cursor_url (UNCONFIRMED on v1, PG-7)'

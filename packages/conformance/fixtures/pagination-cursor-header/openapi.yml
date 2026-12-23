@@ -1,0 +1,23 @@
+openapi: 3.0.3
+info:
+  title: Conformance Pagination Cursor Header API
+  version: 1.0.0
+paths:
+  /documents:
+    get:
+      operationId: listDocuments
+      parameters:
+        - { name: after_cursor, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: A page of documents; the X-After-Cursor header names the next one.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Document' } }
+components:
+  schemas:
+    Document: { type: object, required: [id], properties: { id: { type: string } } }

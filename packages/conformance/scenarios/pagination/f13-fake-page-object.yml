@@ -1,0 +1,25 @@
+fixture: pagination-fake-page
+description: 'F13 contract 2, fake_page in an object: the items are a body field, and a fake page forms no next request, so the list takes 1 request.'
+client: {}
+routes:
+  - method: GET
+    path: /events
+    responses:
+      - { action: respond, status: 200, body: { data: [{ id: ev_1 }, { id: ev_2 }] } }
+calls: [{ target: events.list, mode: pages }]
+expect:
+  requests:
+    - { method: GET, path: /events, rawQuery: '' }
+  outcomes: [{ result: [[{ id: ev_1 }, { id: ev_2 }]] }]
+divergences: []
+targetExceptions:
+  - target: go
+    kind: notWritten
+    buildVariant: v2
+    owner: 'F23 (M18 task 1394)'
+    reason: 'single_page: a page of kind fake_page (seen in OG packages/pagination/pagination.go:22-60)'
+  - target: go
+    kind: notWritten
+    buildVariant: v1
+    owner: 'F23 (M18 task 1394)'
+    reason: 'single_page on v1: a page of kind fake_page (seen in FG packages/pagination/pagination.go:15-50)'

@@ -306,6 +306,15 @@ one a field's `required` flag selects is UNCONFIRMED. Only A has a bannered `pag
   refuses, to its own `pagination-offset` fixture (the `offset_page` scheme alone). It passes for Go on v1 and v2;
   Python keeps its `notWritten` exception until task 1326. Process specs also walk the offset pages in Go on both
   surfaces (three pages, a stop on the total and on an empty page).
+- **One fixture per kind and option** (2026-12-23, M18 task 1381). Every `f13-*` scenario now runs on a fixture that
+  holds only its own scheme, so a target that refuses another kind never refuses it: `pagination-cursor-id`,
+  `-cursor-page`, `-body-cursor`, `-cursor-url` (a body next URL), `-cursor-url-header` (`Link`), `-page-number`,
+  `-page-number-no-fields`, `-fake-page` (an object), `-fake-page-array`, `-continue-on-empty`, `-offset-no-total`,
+  `-cursor-header` (`X-After-Cursor`) and `-nested` (`result_info.cursor`). Five scenarios were added:
+  `f13-fake-page-object`, `f13-page-number-no-fields`, `f13-offset-no-total`, `f13-cursor-header` and
+  `f13-nested-cursor`. TypeScript passes all 19. Each `notWritten` exception names only its own scheme's refusal and
+  the M18 task that lifts it; the split alone lifts `f13-acceptance-2` and `-4-a` on Go v2, `f13-nested-cursor` on Go
+  v1 (K's nested form) and `f13-fake-page-object` in Python.
 
 **Update 2026-12-23 (M18 task 1326, Python).** `offset` is written, from gcore-python (GP `a64efa11`,
 `src/gcore/pagination.py:91-144`, seen in task 1310, U-3): `Sync<Name>`/`Async<Name>` with the items and the

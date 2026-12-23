@@ -5,6 +5,7 @@ import { denoCacheLayout, denoLambdaPlatform, denoPins } from '@stainlex/monitor
 import {
   executableSuffix,
   type IToolchain,
+  pyrightGoldenToolchainVersion,
   ToolchainKind,
   UnresolvableToolchainException,
 } from '@stainlex/writer-kit';
@@ -15,6 +16,10 @@ import {
   npmCliScriptPaths,
   toolchainModulesVariable,
 } from '../constants/external-toolchains.constant.js';
+import {
+  pyrightCacheFolder,
+  pyrightEntryPath,
+} from '../constants/python-check-environment.constant.js';
 import { ToolchainNotFoundException } from '../exceptions/toolchain-not-found.exception.js';
 import type { IExternalToolchain } from '../interfaces/i-external-toolchain.js';
 import type { EnvService } from './env.service.js';
@@ -111,6 +116,39 @@ export class ToolchainService implements IToolchain {
           denoCacheLayout.executableName,
         )
       : this.resolve(ToolchainKind.deno);
+  }
+
+  /**
+   * Resolves the pyright a build's Python checks run (M18 task 1350, ruling Q1): the pinned version,
+   * never a pyright on `PATH`.
+   *
+   * @returns `STAINLEX_TOOLCHAIN_PYRIGHT` when set, resolved as {@link resolve} resolves it; else the
+   *   pinned npm package's `index.js` under {@link resolvePinnedPyrightDirectory} when it is installed;
+   *   else `null`, for the caller to install it.
+   * @throws ToolchainNotFoundException when the variable is set and names no executable file.
+   */
+  resolvePinnedPyright(): string | null {
+    const override = this.envService.resolveChildEnvironment({})[
+      externalToolchains[ToolchainKind.pyright].environmentVariable
+    ];
+    if (override !== undefined && override !== '') {
+      return this.resolve(ToolchainKind.pyright);
+    }
+    const installed = join(this.resolvePinnedPyrightDirectory(), pyrightEntryPath);
+    return this.isNonEmptyFile(installed) ? installed : null;
+  }
+
+  /**
+   * Names where the pinned pyright is installed for a build's Python checks.
+   *
+   * @returns `<cache>/pyright/<pyrightGoldenToolchainVersion>`, whether or not it exists.
+   */
+  resolvePinnedPyrightDirectory(): string {
+    return join(
+      this.envService.resolveCacheDirectory(),
+      pyrightCacheFolder,
+      pyrightGoldenToolchainVersion,
+    );
   }
 
   /** {@inheritDoc IToolchain.resolve} */

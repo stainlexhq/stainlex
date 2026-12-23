@@ -67,7 +67,13 @@ export class BuildOutcomeService {
       targetsOutcome.writtenTargets,
       run.pathScope,
     );
-    return { diagnostics, ...targetsOutcome, writtenTargets, isFailing };
+    return {
+      diagnostics,
+      ...targetsOutcome,
+      writtenTargets,
+      isFailing,
+      skippedMembers: run.skippedMembers,
+    };
   }
 
   /**
