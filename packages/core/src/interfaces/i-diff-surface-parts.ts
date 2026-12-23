@@ -5,7 +5,9 @@ import type {
   IScratchConfigBuilder,
   ISurfaceReader,
 } from '@stainlex/surface';
-import type { IToolCommand } from '@stainlex/writer-kit';
+import type { IToolCommand, ITargetWriter } from '@stainlex/writer-kit';
+
+import type { PythonCheckEnvironmentService } from '../services/python-check-environment.service.js';
 
 /**
  * The collaborators of `DiffSurfaceService`, grouped so the constructor stays within the parameter
@@ -18,6 +20,10 @@ export interface IDiffSurfaceParts {
   breakingClassifierService: BreakingClassifierService;
   /** Lays baseline tests over the head build and type-checks them. */
   baselineCompileCheckService: BaselineCompileCheckService;
+  /** Prepares the Python check environment the baseline check runs on. */
+  pythonCheckEnvironmentService: Pick<PythonCheckEnvironmentService, 'prepare'>;
+  /** The registered writers, whose check commands say which target needs a check environment. */
+  writers: readonly ITargetWriter[];
   /** Each target's type-check commands for the baseline compile check. */
   checkCommandsByTarget: ReadonlyMap<string, readonly IToolCommand[]>;
   /**

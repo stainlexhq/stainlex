@@ -101,15 +101,16 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
     httpRequester: new NodeHttpRequester(new GlobalMonotonicClock()),
     checkEnvironmentListener: options.checkEnvironmentListener ?? silentCheckEnvironmentListener,
   };
-  const { buildService, checkCommandRunnerService } = createBuildPipeline(
-    pipelineParts,
-    shippedWriters,
-  );
+  const buildPipeline = createBuildPipeline(pipelineParts, shippedWriters);
+  const { buildService, checkCommandRunnerService } = buildPipeline;
   const tools: IWriterCheckWiring = { writers, checkCommandRunnerService };
   return {
     version: stainlexVersion,
     configSchema: stainlessConfigSchema,
-    ...createInitMethod(options, shippedWriters, modelNamingService, { ...pipelineParts, buildService }),
+    ...createInitMethod(options, shippedWriters, modelNamingService, {
+      ...pipelineParts,
+      buildService,
+    }),
     ...createBuildMethods(buildService),
     ...createWorkspaceAndWatchMethods(
       buildService,
@@ -126,8 +127,12 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
       drivers,
       directories: options.conformanceDirectories ?? defaultConformanceDirectories,
     }),
-    ...createDiffAndPreviewMethods(pipelineParts, buildService, checkCommandRunnerService, writers),
-    ...createMigrateMethod(pipelineParts, buildService, [sdkModelModule, yamlSourceService, tools]),
+    ...createDiffAndPreviewMethods(pipelineParts, buildPipeline, writers),
+    ...createMigrateMethod(pipelineParts, buildPipeline, [
+      sdkModelModule,
+      yamlSourceService,
+      tools,
+    ]),
     ...createReleaseStatusMethod(pipelineParts, buildService, yamlSourceService, options.clock),
     ...createExternalServiceMethods(pipelineParts, buildService, yamlSourceService, options),
     ...createProcessControls(childProcessService),

@@ -152,6 +152,8 @@ export { ParityTargetUnsupportedException } from './exceptions/parity-target-uns
 export type { IParityCheckOutcome } from './interfaces/i-parity-check-outcome.js';
 export type { IParityComparison } from './interfaces/i-parity-comparison.js';
 export type { IParityFixtureRequest } from './interfaces/i-parity-fixture-request.js';
+export type { IParityCheckEnvironmentLease } from './interfaces/i-parity-check-environment-lease.js';
+export type { IParityCheckEnvironmentLessor } from './ports/parity-check-environment.port.js';
 export type { IParityModuleParts } from './interfaces/i-parity-module-parts.js';
 export type { IParityResult } from './interfaces/i-parity-result.js';
 export type { IParityRunnerParts } from './interfaces/i-parity-runner-parts.js';

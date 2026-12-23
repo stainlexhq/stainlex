@@ -13,6 +13,8 @@ import {
   SurfaceExtractionException,
 } from '@stainlex/surface';
 
+import { leaseBaselineCheckEnvironment } from './baseline-environment-lease.function.js';
+import { CheckEnvironmentState } from '../enums/check-environment-state.enum.js';
 import type { IDiffBaseline } from '../interfaces/i-diff-baseline.js';
 import type { IDiffChange } from '../interfaces/i-diff-change.js';
 import type { IDiffRequest } from '../interfaces/i-diff-request.js';
@@ -142,36 +144,53 @@ export class DiffSurfaceService {
   ): Promise<IDiffBaseline> {
     const { target } = reader;
     const repositoryPath = this.resolveSdkRepository(request, target);
-    const checkRequest: IBaselineCheckRequest = {
-      target,
-      reader,
-      newOutputDirectory: join(head.outputRoot, target),
-      buildConfigFiles: this.parts.createConfigBuilder(target, head.model),
-      baseConfigFiles:
-        repositoryPath === null ? this.parts.createConfigBuilder(target, base.model) : null,
-      checkCommands: this.parts.checkCommandsByTarget.get(target) ?? [],
-    };
-    const { baselineCompileCheckService } = this.parts;
-    const outcome: IBaselineCompileOutcome =
-      repositoryPath === null
-        ? await baselineCompileCheckService.checkDirectory(
-            checkRequest,
-            join(base.outputRoot, target),
-            collector,
-          )
-        : await baselineCompileCheckService.check(
-            {
-              ...checkRequest,
-              repositoryPath,
-              releaseBranch: resolveReleaseBranch(head.targets, target),
-            },
-            collector,
-          );
-    return {
-      target,
-      baselineRevision: outcome.baselineRevision,
-      checkedFiles: outcome.checkedFiles,
-    };
+    const lease = await leaseBaselineCheckEnvironment(
+      {
+        parts: this.parts,
+        target,
+        sdkPath: join(head.outputRoot, target),
+        isOffline: request.isOffline ?? false,
+      },
+      collector,
+    );
+    try {
+      if (lease.state === CheckEnvironmentState.unavailable) {
+        return { target, baselineRevision: null, checkedFiles: [] };
+      }
+      const checkRequest: IBaselineCheckRequest = {
+        target,
+        reader,
+        newOutputDirectory: join(head.outputRoot, target),
+        buildConfigFiles: this.parts.createConfigBuilder(target, head.model),
+        baseConfigFiles:
+          repositoryPath === null ? this.parts.createConfigBuilder(target, base.model) : null,
+        checkCommands: this.parts.checkCommandsByTarget.get(target) ?? [],
+        checkEnvironment: lease.environment ?? undefined,
+      };
+      const { baselineCompileCheckService } = this.parts;
+      const outcome: IBaselineCompileOutcome =
+        repositoryPath === null
+          ? await baselineCompileCheckService.checkDirectory(
+              checkRequest,
+              join(base.outputRoot, target),
+              collector,
+            )
+          : await baselineCompileCheckService.check(
+              {
+                ...checkRequest,
+                repositoryPath,
+                releaseBranch: resolveReleaseBranch(head.targets, target),
+              },
+              collector,
+            );
+      return {
+        target,
+        baselineRevision: outcome.baselineRevision,
+        checkedFiles: outcome.checkedFiles,
+      };
+    } finally {
+      await lease.release();
+    }
   }
 
   /**

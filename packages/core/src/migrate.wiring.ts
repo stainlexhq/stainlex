@@ -1,5 +1,9 @@
 import type { ISdkModelModule } from '@stainlex/sdk-model';
-import { createMigrateModule, type IParityWriterCheck } from '@stainlex/migrate';
+import {
+  createMigrateModule,
+  type IParityCheckEnvironmentLessor,
+  type IParityWriterCheck,
+} from '@stainlex/migrate';
 import { createMockServerModule } from '@stainlex/mock-server';
 import {
   GitBranchService,
@@ -14,16 +18,18 @@ import { NodeFileSystem } from '@stainlex/writer-kit';
 import { baselineCheckOutputLimitChars } from './constants/baseline-check-output-limit.constant.js';
 import { githubApiUrlVariable, githubTokenVariable } from './constants/adoption-forge.constant.js';
 import { checkCommandTimeoutMs } from './constants/check-command-timeout.constant.js';
+import type { IBuildPipeline } from './interfaces/i-build-pipeline.js';
 import type { IAdoptOutcome } from './interfaces/i-adopt-outcome.js';
 import type { IAdoptionWiring } from './interfaces/i-adoption-wiring.js';
 import type { IPipelineParts } from './interfaces/i-pipeline-parts.js';
 import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
 import type { IWriterCheckWiring } from './interfaces/i-writer-check-wiring.js';
+import { leaseBaselineCheckEnvironment } from './services/baseline-environment-lease.function.js';
 import { AdoptionInputService } from './services/adoption-input.service.js';
 import { AdoptionResumeService } from './services/adoption-resume.service.js';
 import { AdoptionService } from './services/adoption.service.js';
 import { AdoptionStepsService } from './services/adoption-steps.service.js';
-import type { BuildService } from './services/build.service.js';
+import type { PythonCheckEnvironmentService } from './services/python-check-environment.service.js';
 import { MigrateCommandService } from './services/migrate-command.service.js';
 import { EnvService } from './services/env.service.js';
 import { MigrateWriteService } from './services/migrate-write.service.js';
@@ -35,7 +41,8 @@ import { createWriterCheck } from './writer-check.wiring.js';
  * to the adoption services, over the migrate module and the build.
  *
  * @param pipelineParts - the shared config, openapi and diagnostics modules and path service.
- * @param buildService - runs the source stages the report's findings come from, and builds T1.
+ * @param buildPipeline - its build service runs the source stages the report's findings come from and
+ *   builds T1; its Python check environment is the one the parity compile check type-checks in.
  * @param sdkModelModule - the SDK model's services, whose extension scan lists the extensions a spec uses.
  * @param yamlSourceService - parses `adopt`'s exported transformed spec.
  * @param writerCheckWiring - the writers and the check runner, for T1's writer check (task 633).
@@ -43,7 +50,7 @@ import { createWriterCheck } from './writer-check.wiring.js';
  */
 export function createMigrateMethod(
   pipelineParts: IPipelineParts,
-  buildService: BuildService,
+  buildPipeline: IBuildPipeline,
   [sdkModelModule, yamlSourceService, writerCheckWiring]: readonly [
     ISdkModelModule,
     YamlSourceService,
@@ -51,6 +58,7 @@ export function createMigrateMethod(
   ],
 ): Pick<IStainlexCore, 'adopt' | 'migrate' | 'resumeAdoption' | 'rollBackAdoption'> {
   const { childProcessService } = pipelineParts;
+  const { buildService, pythonCheckEnvironmentService } = buildPipeline;
   const gitRepositoryService = new GitRepositoryService(childProcessService, 'git');
   const envService = new EnvService();
   const toolchain = new ToolchainService(envService);
@@ -70,6 +78,11 @@ export function createMigrateMethod(
       ).mockServer,
       limits: { timeoutMs: checkCommandTimeoutMs, outputLimitChars: baselineCheckOutputLimitChars },
       inheritedPythonPath: envService.resolveProcessEnvironment().PYTHONPATH ?? null,
+      checkEnvironments: createParityCheckEnvironments(
+        pipelineParts,
+        writerCheckWiring,
+        pythonCheckEnvironmentService,
+      ),
     },
   );
   const migrateCommandService = new MigrateCommandService({
@@ -92,6 +105,34 @@ export function createMigrateMethod(
       yamlSourceService,
       writerCheckWiring,
     }),
+  };
+}
+
+/**
+ * Binds the parity compile check's Python check environment to the one `build` and `diff` use (M18
+ * task 1357): the same cached venv and pinned pyright, never a pyright on `PATH`.
+ *
+ * @param pipelineParts - the diagnostics module whose collector receives the environment's findings.
+ * @param writerCheckWiring - the writers, whose check commands say which target needs an environment.
+ * @param pythonCheckEnvironmentService - prepares the environment.
+ * @returns the lessor the parity runner takes its environment from.
+ */
+function createParityCheckEnvironments(
+  pipelineParts: IPipelineParts,
+  writerCheckWiring: IWriterCheckWiring,
+  pythonCheckEnvironmentService: PythonCheckEnvironmentService,
+): IParityCheckEnvironmentLessor {
+  return {
+    lease: (target, sdkPath) =>
+      leaseBaselineCheckEnvironment(
+        {
+          parts: { writers: writerCheckWiring.writers, pythonCheckEnvironmentService },
+          target,
+          sdkPath,
+          isOffline: false,
+        },
+        pipelineParts.diagnosticsModule.createCollector(),
+      ),
   };
 }
 

@@ -34,6 +34,7 @@ import { ToolchainNotFoundException } from '../exceptions/toolchain-not-found.ex
 import type { ICheckEnvironmentLease } from '../interfaces/i-check-environment-lease.js';
 import type { ICheckEnvironmentRequest } from '../interfaces/i-check-environment-request.js';
 import type { IPythonCheckEnvironmentParts } from '../interfaces/i-python-check-environment-parts.js';
+import { warnTargetNotChecked } from './check-environment-warning.function.js';
 import { acquireCheckEnvironmentLock } from './check-environment-lock.function.js';
 
 /** What `offline` adds to a cold-cache reason. */
@@ -102,10 +103,12 @@ export class PythonCheckEnvironmentService {
       return await this.prepareNeeded(request);
     } catch (error) {
       if (error instanceof ToolchainNotFoundException) {
-        this.warn(request, error.message, collector, error.diagnosticCode);
+        warnTargetNotChecked(request, error.message, collector, error.diagnosticCode);
         return this.toLease(
           CheckEnvironmentState.notChecked,
-          `${error.toolchain.tool} was not found`,
+          request.isWarningSilenced === true
+            ? error.message
+            : `${error.toolchain.tool} was not found`,
         );
       }
       if (!(error instanceof CheckEnvironmentUnavailableException)) {
@@ -151,12 +154,16 @@ export class PythonCheckEnvironmentService {
   }
 
   /**
-   * Finds the pinned pyright, installing it online when it is not there.
+   * Finds the pinned pyright, installing it online when it is not there: `STAINLEX_TOOLCHAIN_PYRIGHT`
+   * when set, else the pinned npm package in the user cache. The one resolution every Python check
+   * uses, the build's, the diff's and the integrated-tree check's.
    *
    * @param isOffline - whether installing is refused.
    * @returns its entry point or executable.
+   * @throws ToolchainNotFoundException when npm is not found for the install, or the variable names no file.
+   * @throws CheckEnvironmentUnavailableException when it is not cached offline, or the install fails.
    */
-  private async ensurePyright(isOffline: boolean): Promise<string> {
+  async ensurePyright(isOffline: boolean): Promise<string> {
     const { toolchainService } = this.parts;
     const found = toolchainService.resolvePinnedPyright();
     if (found !== null) {
@@ -406,27 +413,11 @@ export class PythonCheckEnvironmentService {
       });
       return this.toLease(CheckEnvironmentState.unavailable, null);
     }
-    this.warn(request, error.message, collector, error.diagnosticCode);
-    return this.toLease(CheckEnvironmentState.notChecked, installFailedReason);
-  }
-
-  /**
-   * Raises the Warning of a target written but not checked.
-   */
-  private warn(
-    request: ICheckEnvironmentRequest,
-    reason: string,
-    collector: DiagnosticCollector,
-    code: string,
-  ): void {
-    collector.add({
-      code,
-      severity: DiagnosticSeverity.warning,
-      message: `The ${request.writer.target} SDK was written but not checked: ${reason}`,
-      location: { spec: null, config: null, surface: null },
-      target: request.writer.target,
-      fix: null,
-    });
+    warnTargetNotChecked(request, error.message, collector, error.diagnosticCode);
+    return this.toLease(
+      CheckEnvironmentState.notChecked,
+      request.isWarningSilenced === true ? error.message : installFailedReason,
+    );
   }
 
   /**

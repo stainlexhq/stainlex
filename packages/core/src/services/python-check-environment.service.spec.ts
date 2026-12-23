@@ -274,6 +274,35 @@ describe('PythonCheckEnvironmentService (M18 task 1350)', () => {
     expect(collector.list()).toEqual([]);
   });
 
+  it('raises no Warning and gives the full reason when the request silences it (diff)', async () => {
+    runner.failingUv = true;
+
+    const lease = await createService().prepare(
+      { writer: pythonWriter, sdkPath, isOffline: false, isWarningSilenced: true },
+      collector,
+    );
+
+    expect(lease.state).toBe(CheckEnvironmentState.notChecked);
+    expect(lease.uncheckedReason).toMatch(
+      /^its check environment could not be installed: uv venv exited with code 2/u,
+    );
+    expect(collector.list()).toEqual([]);
+  });
+
+  it('gives the full uv-not-found reason, install hint included, when the request silences it (diff)', async () => {
+    vi.stubEnv('STAINLEX_TOOLCHAIN_UV', join(temporaryRoot, 'no-uv-here'));
+
+    const lease = await createService().prepare(
+      { writer: pythonWriter, sdkPath, isOffline: false, isWarningSilenced: true },
+      collector,
+    );
+
+    expect(lease.state).toBe(CheckEnvironmentState.notChecked);
+    expect(lease.uncheckedReason).toMatch(/^uv was not found\./u);
+    expect(lease.uncheckedReason?.length).toBeGreaterThan('uv was not found'.length);
+    expect(collector.list()).toEqual([]);
+  });
+
   it('writes the SDK unchecked when it has no requirements-dev.lock to install from (task 1353)', async () => {
     rmSync(join(sdkPath, 'requirements-dev.lock'));
 

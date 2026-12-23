@@ -61,12 +61,7 @@ describe('IntegratedTreeCheckService on the seeded pyright (G2 round 2, fix roun
   it('reads a missing pytest as an unresolved third-party import with cascading follow-ons', async () => {
     const python = requireSeededPython();
     const toolchain: IToolchain = {
-      resolve: (kind) => {
-        if (kind === ToolchainKind.pyright) {
-          return resolvePyrightEntry(repositoryRoot);
-        }
-        return kind === ToolchainKind.python ? python : process.execPath;
-      },
+      resolve: (kind) => (kind === ToolchainKind.python ? python : process.execPath),
     };
     const { writers } = createTargetModules(new ModelNamingService());
     const runner = new CheckCommandRunnerService(
@@ -85,7 +80,9 @@ describe('IntegratedTreeCheckService on the seeded pyright (G2 round 2, fix roun
       'import pytest\n\n\n@pytest.mark.parametrize("x", [1])\ndef test_x(x: int) -> None:\n    assert x\n',
     );
 
-    const outcome = await new IntegratedTreeCheckService(writers, runner, toolchain).check(model, {
+    const outcome = await new IntegratedTreeCheckService(writers, runner, toolchain, {
+      ensurePyright: (): Promise<string> => Promise.resolve(resolvePyrightEntry(repositoryRoot)),
+    }).check(model, {
       target: 'python',
       treeDirectory,
     });
