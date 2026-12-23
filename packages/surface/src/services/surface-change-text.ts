@@ -31,7 +31,8 @@ export function describeFlagFlips(base: ISurfaceSymbol, head: ISurfaceSymbol): s
  */
 function describeChanged(change: ISurfaceChange): string {
   const clause = `${change.path} changed from ${change.base?.typeText ?? 'its base type'} to ${change.head?.typeText ?? 'its head type'}`;
-  const flips = change.base !== null && change.head !== null ? describeFlagFlips(change.base, change.head) : [];
+  const flips =
+    change.base !== null && change.head !== null ? describeFlagFlips(change.base, change.head) : [];
   return flips.length === 0 ? clause : `${clause} (${flips.join('; ')})`;
 }
 
