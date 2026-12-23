@@ -120,6 +120,33 @@ export const checkEnvironmentRecipe = JSON.stringify({
   extra: checkEnvironmentExtra,
 });
 
+/**
+ * The folder, under the stainlex cache directory, holding one Python conformance environment per hash of
+ * a runtime leg and an SDK's `pyproject.toml`, used outside a stainlex source checkout (M18 task 1355,
+ * ruling Q1).
+ */
+export const pythonConformanceCacheFolder = 'python-conformance';
+
+/**
+ * The `.pth` file in a conformance fixture's own venv that puts the cached environment's packages and the
+ * fixture SDK's `src` on its path: the environment through `site.addsitedir`, so its own `.pth` files are
+ * read too, the SDK as hatchling's editable install links it (`checkedSdkLinkName`).
+ */
+export const conformanceLinkName = '_stainlex_conformance.pth';
+
+/**
+ * The install recipe a conformance environment was built with, hashed into its key beside the runtime leg
+ * and the SDK's `pyproject.toml`: raised whenever the install steps change.
+ */
+export const conformanceEnvironmentRecipe = JSON.stringify({ version: 1 });
+
+/** What `offline` adds to a cold-cache reason. */
+export const checkEnvironmentOfflineHint =
+  'and --offline installs nothing; build once without --offline to install it';
+
+/** The reason the build summary gives for a check environment that could not be installed. */
+export const checkEnvironmentInstallFailedReason = 'its check environment could not be installed';
+
 /** The listener of a run with no front end to tell: it hears a wait and says nothing. */
 export const silentCheckEnvironmentListener: ICheckEnvironmentListener = {
   onWaitingForLock: () => undefined,

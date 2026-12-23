@@ -1,0 +1,210 @@
+import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+
+import { type IChildProcessOutcome, pyrightGoldenToolchainVersion } from '@stainlex/writer-kit';
+
+import {
+  checkEnvironmentInstallFailedReason,
+  checkEnvironmentKeyLength,
+  checkEnvironmentMarkerName,
+  checkEnvironmentOfflineHint,
+  checkEnvironmentOutputLimitChars,
+  checkVenvFolder,
+  checkVenvPythonPath,
+  conformanceLinkName,
+} from '../constants/python-check-environment.constant.js';
+import { CheckEnvironmentUnavailableException } from '../exceptions/check-environment-unavailable.exception.js';
+import type { IPythonCheckEnvironmentParts } from '../interfaces/i-python-check-environment-parts.js';
+import { acquireCheckEnvironmentLock } from './check-environment-lock.function.js';
+
+/** Asks a venv's Python where its packages go, so a link is written there. */
+const purelibQuery = 'import sysconfig; print(sysconfig.get_path("purelib"))';
+
+/**
+ * The steps every cached Python environment is built with (M18 tasks 1350 and 1355): its key, its lock, its
+ * install-once marker, its install commands and the `.pth` links written into a venv. Both of
+ * `PythonCheckEnvironmentService`'s recipes, the check environment and the conformance environment, use them, so
+ * the two share one mechanism.
+ */
+export class PythonVenvService {
+  /**
+   * @param parts - the process runner, the time limit and the lock listener.
+   */
+  constructor(private readonly parts: IPythonCheckEnvironmentParts) {}
+
+  /**
+   * Keys an environment by its recipe and the SDK files it is installed from.
+   *
+   * @param sdkPath - the prepared SDK.
+   * @param recipe - how the environment is installed.
+   * @param keyFiles - the SDK files whose bytes key it, in hashing order; a missing one is skipped.
+   * @returns the first {@link checkEnvironmentKeyLength} hex characters of the SHA-256 of the recipe and
+   *   each key file there, with its name.
+   */
+  async computeKey(sdkPath: string, recipe: string, keyFiles: readonly string[]): Promise<string> {
+    const hash = createHash('sha256').update(`${recipe}\0`);
+    for (const name of keyFiles) {
+      const path = join(sdkPath, name);
+      if (existsSync(path)) {
+        hash.update(`\0${name}\0`).update(await readFile(path));
+      }
+    }
+    return hash.digest('hex').slice(0, checkEnvironmentKeyLength);
+  }
+
+  /**
+   * Creates an environment's folder and takes its lock, saying so when another build holds it.
+   *
+   * @param directory - the environment's folder.
+   * @returns the lock's release.
+   */
+  async lockEnvironment(directory: string): Promise<() => Promise<void>> {
+    await mkdir(directory, { recursive: true });
+    return acquireCheckEnvironmentLock(directory, () =>
+      this.parts.listener.onWaitingForLock(directory),
+    );
+  }
+
+  /**
+   * Installs an environment's venv when its marker is missing, then writes the marker.
+   *
+   * @param directory - the environment's folder, locked.
+   * @param isOffline - whether installing is refused.
+   * @param install - installs the venv at the path it is given.
+   * @throws CheckEnvironmentUnavailableException when it is not cached and `isOffline` is on.
+   */
+  async ensureInstalled(
+    directory: string,
+    isOffline: boolean,
+    install: (venv: string) => Promise<void>,
+  ): Promise<void> {
+    const markerPath = join(directory, checkEnvironmentMarkerName);
+    if (existsSync(markerPath)) {
+      return;
+    }
+    if (isOffline) {
+      throw new CheckEnvironmentUnavailableException(
+        `its check environment is not in the cache, ${checkEnvironmentOfflineHint}`,
+        true,
+      );
+    }
+    await install(join(directory, checkVenvFolder));
+    await writeFile(markerPath, `${pyrightGoldenToolchainVersion}\n`, 'utf8');
+  }
+
+  /**
+   * Gives a conformance fixture its own venv, offline, on a shared environment's Python, and links the
+   * shared venv's packages and the fixture's SDK into it (M18 task 1355): every fixture's SDK is the same
+   * `acme` package and the fixtures run at once, so no one link in the shared venv serves them.
+   *
+   * @param uv - uv's executable.
+   * @param sharedPython - the shared, installed venv's Python.
+   * @param fixtureVenv - the fixture's venv folder, replaced if there.
+   * @param sdkSource - the fixture SDK's `src`.
+   */
+  async createFixtureVenv(
+    uv: string,
+    sharedPython: string,
+    fixtureVenv: string,
+    sdkSource: string,
+  ): Promise<void> {
+    await this.runInstallStep(
+      'uv venv',
+      uv,
+      [
+        'venv',
+        '--clear',
+        '--offline',
+        '--no-python-downloads',
+        '--python',
+        sharedPython,
+        fixtureVenv,
+      ],
+      dirname(fixtureVenv),
+    );
+    // `addsitedir`, not a bare path, so the shared venv's own `.pth` files are read too.
+    const sharedPurelib = await this.readPurelib(sharedPython);
+    await this.writeLink(join(fixtureVenv, checkVenvPythonPath), conformanceLinkName, [
+      `import site; site.addsitedir(${JSON.stringify(sharedPurelib)})`,
+      sdkSource,
+    ]);
+  }
+
+  /**
+   * Writes a `.pth` link into a venv's packages, replacing the last one of that name: the checked SDK's
+   * `src`, or a conformance fixture's shared packages and SDK.
+   *
+   * @param pythonInterpreter - the venv's Python.
+   * @param linkName - the `.pth` file's name.
+   * @param lines - its lines: a folder to add to the path, or an `import` line Python runs.
+   */
+  async writeLink(
+    pythonInterpreter: string,
+    linkName: string,
+    lines: readonly string[],
+  ): Promise<void> {
+    await writeFile(
+      join(await this.readPurelib(pythonInterpreter), linkName),
+      `${lines.join('\n')}\n`,
+      'utf8',
+    );
+  }
+
+  /**
+   * Asks a venv's Python where its packages go.
+   *
+   * @param pythonInterpreter - the venv's Python.
+   * @returns its `purelib` folder.
+   */
+  async readPurelib(pythonInterpreter: string): Promise<string> {
+    const outcome = await this.runInstallStep(
+      'the venv Python',
+      pythonInterpreter,
+      ['-I', '-c', purelibQuery],
+      dirname(pythonInterpreter),
+    );
+    return outcome.stdout.trim();
+  }
+
+  /**
+   * Runs one install command, and turns its failure into the environment's.
+   *
+   * @param label - what the command is, for the message.
+   * @param command - the executable.
+   * @param args - its arguments.
+   * @param cwd - its working directory.
+   * @returns how it ended, when it exited `0`.
+   * @throws CheckEnvironmentUnavailableException when it did not.
+   * @remarks
+   * It runs with stainlex's own environment, so uv's own variables (an index, a mirror, `UV_OFFLINE`)
+   * reach it.
+   */
+  async runInstallStep(
+    label: string,
+    command: string,
+    args: readonly string[],
+    cwd: string,
+  ): Promise<IChildProcessOutcome> {
+    const outcome = await this.parts.processRunner.run({
+      command,
+      args,
+      cwd,
+      environment: {},
+      timeoutMs: this.parts.timeoutMs,
+      outputLimitChars: checkEnvironmentOutputLimitChars,
+      isEnvironmentIsolated: false,
+    });
+    if (outcome.exitCode === 0 && !outcome.timedOut) {
+      return outcome;
+    }
+    const ending =
+      outcome.spawnError ??
+      (outcome.timedOut ? 'timed out' : `exited with code ${String(outcome.exitCode)}`);
+    throw new CheckEnvironmentUnavailableException(
+      `${checkEnvironmentInstallFailedReason}: ${label} ${ending}\n${outcome.output.replace(/\r\n?/gu, '\n').trim()}`,
+      false,
+    );
+  }
+}

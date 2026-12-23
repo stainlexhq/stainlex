@@ -1,5 +1,9 @@
 import { type Command, Option } from 'commander';
 
+import {
+  conformanceOfflineOptionDescription,
+  offlineOptionFlags,
+} from '../constants/offline-option.constant.js';
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
 import type { IConformanceCommandOptions } from '../interfaces/i-conformance-command-options.js';
@@ -26,8 +30,8 @@ export class ConformanceCommandService {
   }
 
   /**
-   * Adds `conformance --target <t> [--scenario <pattern>]... [--build-variant <name>]` (F42, MB-14,
-   * M5 task 463): runs the scenarios that match, or every scenario with the row audit when no
+   * Adds `conformance --target <t> [--scenario <pattern>]... [--build-variant <name>] [--offline]` (F42,
+   * MB-14, M5 task 463, M18 task 1355): runs the scenarios that match, or every scenario with the row audit when no
    * `--scenario` is given, under every build variant of the driver or the one named, prints the
    * report and records its exit code.
    *
@@ -60,6 +64,7 @@ export class ConformanceCommandService {
         '--build-variant <name>',
         "run only the driver's build variant <name>, such as v2 for go (default: every build variant)",
       )
+      .option(offlineOptionFlags, conformanceOfflineOptionDescription, false)
       .action(async (options: IConformanceCommandOptions, command: Command) => {
         const { format } = command.optsWithGlobals<ICliOptions>();
         const report = await commandRun.stainlexCore.runConformance({
@@ -68,6 +73,7 @@ export class ConformanceCommandService {
           runtime: options.runtime ?? null,
           isIsolated: options.isolated,
           buildVariant: options.buildVariant ?? null,
+          isOffline: options.offline,
         });
         commandRun.exitCode = this.exitCodeService.resolveConformanceExitCode(report);
         this.conformanceReporterService.reportConformance(report, format, commandRun.exitCode);

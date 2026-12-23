@@ -1,14 +1,10 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { type ISdkModel, ModelNamingService } from '@stainlex/sdk-model';
-import {
-  ConformanceCallShape,
-  ConformanceSeedMissingException,
-  ToolchainKind,
-} from '@stainlex/writer-kit';
+import { ConformanceCallShape, ToolchainKind } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { buildFixtureModel } from '../../test/fixture-model.js';
@@ -48,6 +44,23 @@ const subresourcesFixtureDirectory = fileURLToPath(
 /** The repository root, where the offline caches are. */
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
 
+/**
+ * A stand-in source checkout: the repository's Python seed file and an empty `.cache/`, which is what
+ * marks a checkout, so the checkout case runs whether or not this machine seeded its caches.
+ *
+ * @returns its root; the caller removes it.
+ */
+function createSeededCheckout(): string {
+  const checkout = mkdtempSync(join(tmpdir(), 'stainlex-checkout-'));
+  mkdirSync(join(checkout, '.cache'));
+  mkdirSync(join(checkout, 'tools/seeds'), { recursive: true });
+  cpSync(
+    join(repositoryRoot, 'tools/seeds/python-environment.json'),
+    join(checkout, 'tools/seeds/python-environment.json'),
+  );
+  return checkout;
+}
+
 /** The fixture's venv Python, by platform. */
 const venvPython = process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python';
 
@@ -84,12 +97,18 @@ describe('PythonConformanceDriver', () => {
   ] as const)(
     'prepares a uv venv on the seeded Python $pythonVersion and installs the SDK with $pydanticRequirement into it offline from the wheelhouse',
     ({ leg, pythonVersion, pydanticRequirement }) => {
+      const checkout = createSeededCheckout();
       const env = [
-        { name: 'UV_PYTHON_INSTALL_DIR', value: join(repositoryRoot, '.cache', 'uv-python') },
+        { name: 'UV_PYTHON_INSTALL_DIR', value: join(checkout, '.cache', 'uv-python') },
         { name: 'UV_PYTHON_PREFERENCE', value: 'only-managed' },
       ];
-      const driver = createPythonModule(new ModelNamingService(), leg).pythonConformanceDriver;
+      const driver = createPythonModule(
+        new ModelNamingService(),
+        leg,
+        checkout,
+      ).pythonConformanceDriver;
 
+      expect(driver.resolveCachedEnvironment()).toBeNull();
       expect(driver.prepareCommands()).toEqual([
         {
           command: 'uv',
@@ -114,7 +133,7 @@ describe('PythonConformanceDriver', () => {
             '--offline',
             '--no-index',
             '-f',
-            join(repositoryRoot, '.cache', 'wheelhouse'),
+            join(checkout, '.cache', 'wheelhouse'),
             '--python',
             '.venv',
             './sdk',
@@ -123,6 +142,7 @@ describe('PythonConformanceDriver', () => {
           env,
         },
       ]);
+      rmSync(checkout, { recursive: true, force: true });
     },
   );
 
@@ -310,19 +330,33 @@ describe('PythonConformanceDriver', () => {
     ]);
   });
 
-  it('refuses with exit 2 when the seeds are absent', () => {
-    const emptyDirectory = mkdtempSync(join(tmpdir(), 'stainlex-no-seeds-'));
-    try {
-      const { pythonConformanceDriver: installedDriver } = createPythonModule(
-        new ModelNamingService(),
-        undefined,
-        emptyDirectory,
-      );
+  it.each([
+    { leg: undefined, pythonVersion: '3.14', pydanticRequirement: 'pydantic>=2' },
+    {
+      leg: { pythonVersion: '3.9', pydanticMajor: 1 },
+      pythonVersion: '3.9',
+      pydanticRequirement: 'pydantic<2',
+    },
+  ] as const)(
+    'outside a checkout asks the runner for Python $pythonVersion with $pydanticRequirement and prepares nothing itself',
+    ({ leg, pythonVersion, pydanticRequirement }) => {
+      const installedTree = mkdtempSync(join(tmpdir(), 'stainlex-installed-'));
+      try {
+        const { pythonConformanceDriver: installedDriver } = createPythonModule(
+          new ModelNamingService(),
+          leg,
+          installedTree,
+        );
 
-      expect(() => installedDriver.prepareCommands()).toThrow(ConformanceSeedMissingException);
-      expect(() => installedDriver.prepareCommands()).toThrow(/source checkout/);
-    } finally {
-      rmSync(emptyDirectory, { recursive: true, force: true });
-    }
-  });
+        expect(installedDriver.prepareCommands()).toEqual([]);
+        expect(installedDriver.resolveCachedEnvironment()).toEqual({
+          pythonVersion,
+          requirements: [pydanticRequirement],
+          venvDirectoryName: '.venv',
+        });
+      } finally {
+        rmSync(installedTree, { recursive: true, force: true });
+      }
+    },
+  );
 });

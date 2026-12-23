@@ -8,6 +8,7 @@ import type {
 
 import type { IBuildRequest } from './i-build-request.js';
 import type { IBuildWithModel } from './i-build-with-model.js';
+import type { IConformanceEnvironmentRequest } from './i-conformance-environment-request.js';
 import type { IFixtureDirectories } from './i-fixture-directories.js';
 
 /**
@@ -34,4 +35,9 @@ export interface IConformanceRunnerParts extends IFixtureDirectories {
   cpuCount: number;
   /** How long a driver's compile may run, in milliseconds. */
   compileTimeoutMs: number;
+  /**
+   * Prepares the Python environment a driver asks for outside a source checkout
+   * (`IConformanceDriver.resolveCachedEnvironment`): `PythonCheckEnvironmentService.prepareConformance`.
+   */
+  prepareCachedEnvironment: (request: IConformanceEnvironmentRequest) => Promise<void>;
 }

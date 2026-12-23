@@ -40,6 +40,10 @@ stainlex conformance [flags]
 
   run only the driver's build variant <name>, such as v2 for go (default: every build variant)
 
+- `--offline`
+
+  outside a stainlex source checkout, use only the Python environment or Go modules already in the cache, installing nothing; a cold cache exits 2
+
 **Global flags**
 
 Every command also takes the [global flags](../global-flags.md): `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.
@@ -49,7 +53,11 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 
 - `--target` is required.
 - A target must have a driver: today `typescript`, `python` and `go`. The Python driver needs uv or Python, and the Go driver needs Go.
-- The Python and Go drivers run from a stainlex source checkout, which holds the offline caches they build from. The npm package does not carry them, so `stainlex conformance --target python` and `--target go` exit `2` with a message that says so. The TypeScript driver runs from the package.
+- In a stainlex source checkout, the Python and Go drivers build offline from the seeded caches under `.cache/`.
+- From the npm package, they build online on first use:
+  - Python: a uv venv for the runtime Python (3.14) and its Pydantic, cached in the stainlex cache directory and reused. uv downloads a managed CPython when none is installed. Each fixture gets its own venv over it, with its SDK linked in.
+  - Go: the driver compiles with your own `GOPROXY`, `GOSUMDB` and module cache. Only `GOFLAGS=-mod=mod` and `GOWORK=off` are added, so checksums are still verified.
+- `--offline` uses only what is already cached, and installs nothing. A cold cache exits `2` with a message that says so. In a checkout it changes nothing.
 - `--scenario` is repeatable. A pattern matches `<row>/<id>` or `<id>`, and `*` matches any run of characters except `/`.
 - A filtered run skips the row-coverage audit.
 - `--runtime` takes the path of a JS runtime executable, not a command name. The default is stainlex's own Node.
@@ -98,14 +106,14 @@ $ stainlex conformance --target nope
 error: The nope target has no conformance driver. Targets with one: typescript, python, go.
 ```
 
-**Run Python conformance from the npm package**
+**Run Python conformance offline before its environment is cached**
 
 ```sh
-$ stainlex conformance --target python
+$ stainlex conformance --target python --offline
 ```
 
 ```text
-error: Python conformance runs from a stainlex source checkout, not from the installed package. See docs/cli/commands/conformance.md.
+error: python conformance needs its environment in the cache, and --offline installs nothing; run it once without --offline. See docs/cli/commands/conformance.md.
 ```
 
 ## Exit codes
@@ -114,7 +122,7 @@ error: Python conformance runs from a stainlex source checkout, not from the ins
 |---|---|
 | 0 | Every scenario passed. |
 | 1 | A scenario failed, or an unfiltered run left a contract row uncovered. |
-| 2 | Invalid usage, a target with no driver, a Python or Go run from the npm package, an invalid scenario, or no scenario matched. |
+| 2 | Invalid usage, a target with no driver, a cold cache under `--offline`, an invalid scenario, or no scenario matched. |
 | 3 | Internal error. |
 
 ## JSON output

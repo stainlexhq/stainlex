@@ -12,9 +12,10 @@ import { DiagnosticSeverity, FailOnThreshold, type IDiagnostic } from '@stainlex
 import type { ISdkModel } from '@stainlex/sdk-model';
 import { YamlEditService } from '@stainlex/source-positions';
 import {
+  ConformanceSeedMissingException,
   type IConformanceBuildVariant,
   type IConformanceDriver,
-  type IToolCommand,
+  type IConformancePrepareCommand,
   ToolchainKind,
 } from '@stainlex/writer-kit';
 
@@ -23,6 +24,7 @@ import { compileOutputLimitChars } from '../constants/conformance-output-limit.c
 import { toToolEnvironment } from '../constants/tool-environment.constant.js';
 import { ConformanceFixtureBuildException } from '../exceptions/conformance-fixture-build.exception.js';
 import { ConformancePackageLinkBlockedException } from '../exceptions/conformance-package-link-blocked.exception.js';
+import { CheckEnvironmentUnavailableException } from '../exceptions/check-environment-unavailable.exception.js';
 import { ConformanceStoppedException } from '../exceptions/conformance-stopped.exception.js';
 import type { IBuildOutcome } from '../interfaces/i-build-outcome.js';
 import type { IConformanceRunnerParts } from '../interfaces/i-conformance-runner-parts.js';
@@ -59,6 +61,10 @@ const overlayPackageName = 'acme';
  *   are never read, and the fixture under `fixtures/` is never written.
  * - A build the target's writer refuses is reported, not thrown, when a scenario expects it
  *   (`notWritten`, M5 task 401).
+ * - Outside a stainlex source checkout, the environment a driver asks for
+ *   (`resolveCachedEnvironment`) is prepared before its prepare commands, online on first use; under
+ *   `--offline` a cold cache, or a failed cache probe, is the refusal `ConformanceSeedMissingException`
+ *   (exit `2`, M18 task 1355).
  */
 export class ConformanceFixtureService {
   /**
@@ -81,6 +87,8 @@ export class ConformanceFixtureService {
    *   no model, or a prepare command fails.
    * @throws ConformanceStoppedException when a prepare command is refused because stainlex is
    *   stopping.
+   * @throws ConformanceSeedMissingException when `--offline` finds the driver's environment or modules
+   *   not in the cache.
    */
   async prepareFixture(preparation: IFixturePreparation): Promise<boolean> {
     const { driver, fixture, directories } = preparation;
@@ -105,8 +113,41 @@ export class ConformanceFixtureService {
       throw new ConformanceFixtureBuildException(fixture, this.describeBuildFailure(outcome));
     }
     await this.writeDriver(driver, model, fixtureRoot);
-    await this.runPrepareCommands(driver, fixture, fixtureRoot);
+    await this.prepareCachedEnvironment(preparation, fixtureRoot);
+    await this.runPrepareCommands(preparation, fixtureRoot);
     return false;
+  }
+
+  /**
+   * Prepares the environment the driver asks for outside a source checkout, if any.
+   *
+   * @throws ConformanceSeedMissingException when it is not cached under `--offline`.
+   * @throws ConformanceFixtureBuildException when installing or linking it fails.
+   */
+  private async prepareCachedEnvironment(
+    preparation: IFixturePreparation,
+    fixtureRoot: string,
+  ): Promise<void> {
+    const { driver, fixture, isOffline } = preparation;
+    const environment = driver.resolveCachedEnvironment?.() ?? null;
+    if (environment === null) {
+      return;
+    }
+    try {
+      await this.parts.prepareCachedEnvironment({
+        environment,
+        sdkPath: join(fixtureRoot, driver.sdkDirectoryName),
+        fixtureRoot,
+        isOffline,
+      });
+    } catch (error) {
+      if (!(error instanceof CheckEnvironmentUnavailableException)) {
+        throw error;
+      }
+      throw isOffline && error.isCacheCold
+        ? new ConformanceSeedMissingException(driver.target)
+        : new ConformanceFixtureBuildException(fixture, error.message);
+    }
   }
 
   /**
@@ -308,16 +349,17 @@ export class ConformanceFixtureService {
    * @throws ToolchainNotFoundException when a command's toolchain is not installed.
    * @throws ConformanceStoppedException when a command is refused because stainlex is stopping.
    * @throws ConformanceFixtureBuildException with the command's output excerpt when it fails.
+   * @throws ConformanceSeedMissingException when a cache probe fails.
    */
   private async runPrepareCommands(
-    driver: IConformanceDriver,
-    fixture: string,
+    preparation: IFixturePreparation,
     fixtureRoot: string,
   ): Promise<void> {
+    const { driver } = preparation;
     const resolveInstalled = (specifier: string): string =>
       this.parts.resolveInstalledPath(driver.target, specifier);
-    for (const prepareCommand of driver.prepareCommands(resolveInstalled)) {
-      await this.runPrepareCommand(prepareCommand, resolveInstalled, fixture, fixtureRoot);
+    for (const prepareCommand of driver.prepareCommands(resolveInstalled, preparation.isOffline)) {
+      await this.runPrepareCommand(prepareCommand, resolveInstalled, preparation, fixtureRoot);
     }
   }
 
@@ -328,11 +370,12 @@ export class ConformanceFixtureService {
    * @remarks
    * The command inherits stainlex's environment on purpose, as a check command does, with its own
    * `env` over it: the compiler is a toolchain, and only the driver run is isolated (D70 layer 4).
+   * A failed cache probe is the refusal `ConformanceSeedMissingException`, not a build failure.
    */
   private async runPrepareCommand(
-    prepareCommand: IToolCommand,
+    prepareCommand: IConformancePrepareCommand,
     resolveInstalled: (specifier: string) => string,
-    fixture: string,
+    { driver, fixture }: IFixturePreparation,
     fixtureRoot: string,
   ): Promise<void> {
     const { command, toolchain, args } = prepareCommand;
@@ -352,7 +395,9 @@ export class ConformanceFixtureService {
       throw new ConformanceStoppedException(fixture);
     }
     if (outcome.timedOut || outcome.exitCode !== 0) {
-      throw ConformanceFixtureBuildException.fromCompileOutcome(fixture, outcome);
+      throw prepareCommand.isCacheProbe === true
+        ? new ConformanceSeedMissingException(driver.target)
+        : ConformanceFixtureBuildException.fromCompileOutcome(fixture, outcome);
     }
   }
 

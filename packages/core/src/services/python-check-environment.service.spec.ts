@@ -24,11 +24,14 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import {
   checkedSdkLinkName,
   checkEnvironmentLockName,
+  conformanceLinkName,
   pyrightEntryPath,
   silentCheckEnvironmentListener,
 } from '../constants/python-check-environment.constant.js';
 import { CheckEnvironmentState } from '../enums/check-environment-state.enum.js';
 import { TargetCheckOutcome } from '../enums/target-check-outcome.enum.js';
+import { CheckEnvironmentUnavailableException } from '../exceptions/check-environment-unavailable.exception.js';
+import type { IConformanceEnvironmentRequest } from '../interfaces/i-conformance-environment-request.js';
 import { buildAcmeSdkModel } from './acme-model.spec-support.js';
 import { CheckCommandRunnerService } from './check-command-runner.service.js';
 import { ChildProcessService } from './child-process.service.js';
@@ -432,5 +435,99 @@ describe('PythonCheckEnvironmentService (M18 task 1350)', () => {
 
     expect(lease.environment?.pyright).toBe(process.execPath);
     expect(runner.listSubcommands()).toEqual(['venv', 'pip', '-I']);
+  });
+
+  describe('prepareConformance (M18 task 1355)', () => {
+    /** One conformance fixture outside a checkout: its root holds the SDK the build wrote. */
+    function toConformanceRequest(isOffline: boolean): IConformanceEnvironmentRequest {
+      return {
+        environment: {
+          pythonVersion: '3.14',
+          requirements: ['pydantic>=2'],
+          venvDirectoryName: '.venv',
+        },
+        sdkPath,
+        fixtureRoot: join(sdkPath, '..', 'fixture'),
+        isOffline,
+      };
+    }
+
+    it('builds the environment outside a checkout', async () => {
+      const service = createService();
+      const request = toConformanceRequest(false);
+
+      await service.prepareConformance(request);
+
+      expect(runner.listSubcommands()).toEqual(['venv', 'pip', 'venv', '-I', '-I']);
+      const [shared, install, fixtureVenv] = runner.requests;
+      const environmentDirectory = shared?.cwd ?? '';
+      expect(environmentDirectory.startsWith(join(cacheDirectory, 'python-conformance'))).toBe(
+        true,
+      );
+      // Online: uv may find or download the leg's Python.
+      expect(shared?.args).toEqual([
+        'venv',
+        '--clear',
+        '--python',
+        '3.14',
+        join(environmentDirectory, 'venv'),
+      ]);
+      expect(install?.args).toEqual(
+        expect.arrayContaining([
+          '-r',
+          join(sdkPath, 'pyproject.toml'),
+          'pydantic>=2',
+          '--compile-bytecode',
+        ]),
+      );
+      expect(install?.args).not.toContain('--offline');
+      // The fixture's own venv, offline, on the shared venv's Python, with the SDK linked in.
+      expect(fixtureVenv?.args).toEqual(
+        expect.arrayContaining([
+          '--offline',
+          '--no-python-downloads',
+          join(request.fixtureRoot, '.venv'),
+        ]),
+      );
+      expect(readFileSync(join(purelib, conformanceLinkName), 'utf8')).toBe(
+        `import site; site.addsitedir(${JSON.stringify(purelib)})
+${join(sdkPath, 'src')}
+`,
+      );
+      expect(existsSync(join(environmentDirectory, 'ready'))).toBe(true);
+      expect(existsSync(join(environmentDirectory, checkEnvironmentLockName))).toBe(false);
+
+      runner.requests.length = 0;
+      await service.prepareConformance(toConformanceRequest(true));
+
+      expect(runner.listSubcommands()).toEqual(['venv', '-I', '-I']);
+    });
+
+    it('keys the environment by the runtime leg', async () => {
+      const service = createService();
+      await service.prepareConformance(toConformanceRequest(false));
+      const pydanticTwo = runner.requests[0]?.cwd;
+      runner.requests.length = 0;
+
+      await service.prepareConformance({
+        ...toConformanceRequest(false),
+        environment: {
+          pythonVersion: '3.9',
+          requirements: ['pydantic<2'],
+          venvDirectoryName: '.venv',
+        },
+      });
+
+      expect(runner.requests[0]?.cwd).not.toBe(pydanticTwo);
+      expect(runner.requests[0]?.args).toEqual(expect.arrayContaining(['--python', '3.9']));
+    });
+
+    it('installs nothing under --offline with a cold cache, and says the cache is cold', async () => {
+      const preparing = createService().prepareConformance(toConformanceRequest(true));
+
+      await expect(preparing).rejects.toThrow(CheckEnvironmentUnavailableException);
+      await expect(preparing).rejects.toMatchObject({ isCacheCold: true });
+      expect(runner.requests).toEqual([]);
+    });
   });
 });

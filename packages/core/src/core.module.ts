@@ -119,8 +119,8 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
       pipelineParts.workspaceRelativePathService,
     ),
     ...createConformanceMethod({
+      ...buildPipeline,
       buildServicesByTarget: createConformanceBuildServices(pipelineParts, writers),
-      checkCommandRunnerService,
       childProcessService,
       yamlSourceService,
       toolchain: new ToolchainService(new EnvService()),
@@ -186,6 +186,8 @@ function createConformanceMethod(
     builtFixturesDirectory: directories.builtFixturesDirectory,
     cpuCount: availableParallelism(),
     compileTimeoutMs: checkCommandTimeoutMs,
+    prepareCachedEnvironment: (request) =>
+      wiring.pythonCheckEnvironmentService.prepareConformance(request),
   };
   return {
     runConformance: (request): Promise<IConformanceReport> => {

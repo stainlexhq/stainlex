@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -7,11 +7,7 @@ import { createConfigModule } from '@stainlex/config';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import {
-  ConformanceSeedMissingException,
-  type IOutputFile,
-  ToolchainKind,
-} from '@stainlex/writer-kit';
+import { type IOutputFile, ToolchainKind } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { EnvService, ToolchainService } from '../../../../core/src/index.js';
@@ -29,15 +25,27 @@ const { modelNamingService } = createSdkModelModule(
 const toolchain = new ToolchainService(new EnvService());
 
 /**
+ * A stand-in source checkout: the repository's Go seed file and an empty `.cache/`, which is what marks
+ * a checkout, so the checkout cases run whether or not this machine seeded its caches.
+ */
+const checkout = mkdtempSync(join(tmpdir(), 'stainlex-checkout-'));
+mkdirSync(join(checkout, '.cache'));
+mkdirSync(join(checkout, 'tools/seeds'), { recursive: true });
+cpSync(
+  join(repositoryRoot, 'tools/seeds/go-environment.json'),
+  join(checkout, 'tools/seeds/go-environment.json'),
+);
+
+/**
  * The offline variables every driver compile gets from `tools/seeds/go-environment.json`, in its
  * order: the repo-local module cache and its file proxy, no checksum database, `-mod=mod` and no
  * workspace file.
  */
 const offlineEnvironment = [
-  { name: 'GOMODCACHE', value: join(repositoryRoot, '.cache/gomod') },
+  { name: 'GOMODCACHE', value: join(checkout, '.cache/gomod') },
   {
     name: 'GOPROXY',
-    value: pathToFileURL(join(repositoryRoot, '.cache/gomod/cache/download')).href,
+    value: pathToFileURL(join(checkout, '.cache/gomod/cache/download')).href,
   },
   { name: 'GOSUMDB', value: 'off' },
   { name: 'GOFLAGS', value: '-mod=mod' },
@@ -57,6 +65,11 @@ function readDriverFile(files: readonly IOutputFile[], path: string): string {
 
 describe('GoConformanceDriver (M5 task 461, ON-11)', () => {
   const { goConformanceDriver } = createGoModule(modelNamingService);
+  const { goConformanceDriver: checkoutDriver } = createGoModule(
+    modelNamingService,
+    undefined,
+    checkout,
+  );
   const driverBinary = process.platform === 'win32' ? 'driver.exe' : 'driver';
   const models = new Map<GoSurface, ISdkModel>();
   const root = mkdtempSync(join(tmpdir(), 'stainlex-go-driver-'));
@@ -83,6 +96,7 @@ describe('GoConformanceDriver (M5 task 461, ON-11)', () => {
 
   afterAll(() => {
     rmSync(root, { recursive: true, force: true });
+    rmSync(checkout, { recursive: true, force: true });
   });
 
   it('gives a fixture a module path from its name, on a host that never resolves, unless it sets one', () => {
@@ -100,7 +114,7 @@ describe('GoConformanceDriver (M5 task 461, ON-11)', () => {
     ]);
     expect(goConformanceDriver.runVariants).toEqual(['default']);
     expect(goConformanceDriver.sdkDirectoryName).toBe('sdk-go');
-    expect(goConformanceDriver.prepareCommands()).toEqual([
+    expect(checkoutDriver.prepareCommands()).toEqual([
       {
         command: 'go',
         toolchain: ToolchainKind.go,
@@ -108,6 +122,10 @@ describe('GoConformanceDriver (M5 task 461, ON-11)', () => {
         env: [...offlineEnvironment, { name: 'GOTOOLCHAIN', value: 'local' }],
       },
     ]);
+    // --offline changes nothing in a checkout, which builds from the seeded caches either way.
+    expect(checkoutDriver.prepareCommands(undefined, true)).toEqual(
+      checkoutDriver.prepareCommands(),
+    );
     expect(goConformanceDriver.runCommand(join('/fixtures', 'client-core'))).toEqual({
       command: join('/fixtures', 'client-core', 'build', driverBinary),
       toolchain: ToolchainKind.builtBinary,
@@ -116,7 +134,11 @@ describe('GoConformanceDriver (M5 task 461, ON-11)', () => {
   });
 
   it('compiles on the Go toolchain the module is given, such as a matrix cell names', () => {
-    const { goConformanceDriver: matrixDriver } = createGoModule(modelNamingService, 'go1.22.12');
+    const { goConformanceDriver: matrixDriver } = createGoModule(
+      modelNamingService,
+      'go1.22.12',
+      checkout,
+    );
 
     expect(matrixDriver.prepareCommands()[0]?.env).toEqual([
       ...offlineEnvironment,
@@ -233,19 +255,64 @@ describe('GoConformanceDriver (M5 task 461, ON-11)', () => {
     }
   });
 
-  it('refuses with exit 2 when the seeds are absent', () => {
-    const emptyDirectory = mkdtempSync(join(tmpdir(), 'stainlex-no-seeds-'));
+  it("outside a checkout compiles on the user's Go environment, adding only -mod=mod and GOWORK=off", () => {
+    const installedTree = mkdtempSync(join(tmpdir(), 'stainlex-installed-'));
     try {
       const { goConformanceDriver: installedDriver } = createGoModule(
         modelNamingService,
         undefined,
-        emptyDirectory,
+        installedTree,
       );
 
-      expect(() => installedDriver.prepareCommands()).toThrow(ConformanceSeedMissingException);
-      expect(() => installedDriver.prepareCommands()).toThrow(/source checkout/);
+      expect(installedDriver.prepareCommands()).toEqual([
+        {
+          command: 'go',
+          toolchain: ToolchainKind.go,
+          args: ['-C', 'conformance', 'build', '-o', `../build/${driverBinary}`, '.'],
+          env: [
+            { name: 'GOFLAGS', value: '-mod=mod' },
+            { name: 'GOWORK', value: 'off' },
+            { name: 'GOTOOLCHAIN', value: 'local' },
+          ],
+        },
+      ]);
     } finally {
-      rmSync(emptyDirectory, { recursive: true, force: true });
+      rmSync(installedTree, { recursive: true, force: true });
+    }
+  });
+
+  it('outside a checkout under --offline probes the module cache first, with no proxy', () => {
+    const installedTree = mkdtempSync(join(tmpdir(), 'stainlex-installed-'));
+    try {
+      const { goConformanceDriver: installedDriver } = createGoModule(
+        modelNamingService,
+        undefined,
+        installedTree,
+      );
+      const env = [
+        { name: 'GOFLAGS', value: '-mod=mod' },
+        { name: 'GOWORK', value: 'off' },
+        { name: 'GOPROXY', value: 'off' },
+        { name: 'GOTOOLCHAIN', value: 'local' },
+      ];
+
+      expect(installedDriver.prepareCommands(undefined, true)).toEqual([
+        {
+          command: 'go',
+          toolchain: ToolchainKind.go,
+          args: ['-C', 'conformance', 'list', '-deps', '.'],
+          env,
+          isCacheProbe: true,
+        },
+        {
+          command: 'go',
+          toolchain: ToolchainKind.go,
+          args: ['-C', 'conformance', 'build', '-o', `../build/${driverBinary}`, '.'],
+          env,
+        },
+      ]);
+    } finally {
+      rmSync(installedTree, { recursive: true, force: true });
     }
   });
 });

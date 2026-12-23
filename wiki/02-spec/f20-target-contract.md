@@ -315,4 +315,22 @@ in [M2b close: pending work](../05-roadmap/pending-work-m2b-close.md).
 
 **Status note, 2026-12-08 (M7 close, [D114](../06-decisions/decision-log-phase-2-close.md)).** By the user's decision of 2026-12-06 (triage B-1), acceptance 4's second half, that only the stainlex-defined Go edition introduces the 60 s default, is owned by phase 3, as M5 design decision 5 proposed. The first half stays met. The page stays `in-progress`, with every open entry owned by phase 3.
 
+**Note, 2026-12-23 (M18 task 1355, H-3 (c); maintainer rulings Q1–Q4).** Python and Go conformance now run from the
+npm package. This supersedes design 3 §9.5's "`tools/seeds/*.json` ship in the tarball": no seeds ship (ruling Q4).
+- **Checkout or package.** A driver tells a source checkout from the installed package by whether its repository root
+  holds `.cache/`. In a checkout it builds offline from the seeded caches, as before.
+- **Python from the package** (Q1). The runner asks `PythonCheckEnvironmentService.prepareConformance` for a venv in
+  `<cache>/python-conformance/<key>`, using the same lock, marker and link code as the check environment. The key
+  covers the runtime leg's Python, its Pydantic requirement and the SDK's `pyproject.toml`. The venv is installed
+  online once, and uv may download a managed CPython (Q2). Each fixture gets its own offline `.venv` over it, whose
+  `.pth` adds the shared packages and links its SDK's `src`. The driver reaches this through the port hook
+  `IConformanceDriver.resolveCachedEnvironment`.
+- **Go from the package** (Q2). The compile uses the user's `GOPROXY`, `GOSUMDB` and module cache, adding only
+  `GOFLAGS=-mod=mod` and `GOWORK=off`, so checksums are still verified.
+- **`conformance --offline`** (Q3). A cold cache exits `2` with `conformanceSeedMissing`, reworded. Python detects it
+  from the missing marker. Go detects it with a cache probe run before the compile, with `GOPROXY=off`. The probe
+  is `go list -deps .`, not the ruling's `go mod download`: verified locally, `go mod download all` passed on a
+  cache that the SDK's own checks had warmed, while the compile still needed `pretty@v1.2.0`, which `gjson`
+  requires. `go list` loads the same module graph as the compile.
+
 **Note, 2026-12-23 (M18 task 1313, review M2).** `build --skip-unsupported` cascades a skipped model to the methods and models that name it, but not to webhook-unwrap or WebSocket event types: a written one that names a skipped model is refused again, and since that refusal belongs to no method, model or pagination scheme, the target blocks instead of cascading.

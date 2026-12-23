@@ -250,8 +250,8 @@ longer answers "lands in phase N".
   passing scenario is listed in `uncoveredRows` and fails the run.
 - **Exit codes.** `0` everything passed; `1` a failed scenario or an uncovered row; `2` an unknown target
   (`conformanceDriverMissing`), an invalid scenario (`scenarioInvalid`), a pattern matching nothing
-  (`scenarioPatternUnmatched`) or a Python or Go run in an installed package, which does not ship the
-  seed files (`conformanceSeedMissing`); `3` internal. As for the other commands, a failure that exits `2` prints
+  (`scenarioPatternUnmatched`) or a Python or Go run under `--offline` outside a source checkout whose
+  environment or modules are not cached (`conformanceSeedMissing`, M18 task 1355); `3` internal. As for the other commands, a failure that exits `2` prints
   no JSON document, only a message on stderr.
 - **Output.** `pretty` prints one `PASS` or `FAIL <row>/<id>` line per scenario, each failure indented
   below it, one `UNCOVERED <row>` line per uncovered row, then `N passed, M failed; rows covered k/12`.

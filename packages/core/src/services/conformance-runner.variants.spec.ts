@@ -110,6 +110,7 @@ describe('ConformanceRunnerService, driver port v2 (M5 task 402)', () => {
       builtFixturesDirectory: join(temporaryRoot, `run-${counter}`, '.fixtures'),
       cpuCount: 1,
       compileTimeoutMs: 1_000,
+      prepareCachedEnvironment: () => Promise.resolve(),
     };
     return { parts, recorded };
   }
