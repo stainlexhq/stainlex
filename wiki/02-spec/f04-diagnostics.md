@@ -122,6 +122,7 @@ These codes do not exist in Stainless. They are the complete set used anywhere i
 | `Adoption/PublicSurfaceDrift` | Error | Generator drift touches the public surface | [repo adoption](../04-migration/repo-adoption.md) |
 | `Adoption/CustomCodeChanged` | Fatal | The custom-code invariant does not hold | [repo adoption](../04-migration/repo-adoption.md) |
 | `Adoption/StaleReleasePr` | Warning | The open release PR is more than 60 days old | [repo adoption](../04-migration/repo-adoption.md) |
+| `Model/SharedUsesUnshared` | Error | A `$shared` model uses a model of a resource, which package `shared` cannot import (Stainless's shared models use only shared models); the patch moves the used models, and what they use, into `$shared` | [F7](f07-models-and-naming.md), [M18 design 2 §8.7](../07-implementation/phase-3/m18-python-go-gaps-design-2-v1.md) |
 | `Parity/PublicSurfaceChanged` | Error | One public-surface item differs from the baseline | [output parity](../04-migration/output-parity.md) |
 | `Parity/BaselineMissing` | Error | The parity baseline cannot be found | [output parity](../04-migration/output-parity.md) |
 | `OAS/Swagger2Upgraded` | Note | A Swagger 2.0 document is upgraded to OpenAPI 3.0 in-process | [F1](f01-openapi-ingestion.md) |
@@ -346,6 +347,8 @@ user's confirmation.
   linting again removes exactly that finding and leaves every other diagnostic and every other line of
   the config unchanged: `f4-acceptance-6` in `packages/core/src/fix-patch.acceptance.spec.ts`. With it,
   every F4 criterion passes and the row is ready to flip to `built` at the M3 close.
+
+**Note, 2026-12-23 (M18 task 1333: the `move` operation).** A patch operation may also be `move`: `keyPath` is the key to move and `value` is the destination key path, a string; the key keeps its value and comments, the destination's missing parents are added, and a source already gone changes nothing (idempotent). The first code to carry it is `Model/SharedUsesUnshared`, whose patch moves each model a `$shared` model uses, and what those use, to `resources.$shared.models`; it carries no patch when a model to move is declared by `x-stainless-model` (no config entry). The `--format json` operation `value` schema gains the string form.
 
 **Note, 2026-11-10 (M3 task 231 fix round, ruling OM-5).** In `--format json`, `patch` is printed only
 when the diagnostic has one, and the result schema moves to version `2` instead of staying additive

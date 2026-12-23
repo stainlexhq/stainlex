@@ -20,8 +20,8 @@ export const nullableStringSchema = { anyOf: [nullValueSchema, { type: 'string' 
  * @remarks
  * - Closed, every key required, because the reporter always writes every key, `null` included.
  * - Except `patch` (F4, result schema v2): the reporter writes it only when the diagnostic has one,
- *   so it is optional. An operation's `value` is the empty mapping a `set` writes, or `null` for a
- *   `remove`.
+ *   so it is optional. An operation's `value` is the empty mapping a `set` writes, the destination
+ *   key path of a `move` (result schema v7), or `null` for a `remove`.
  * - And `detail` (F4, result schema v7): the owner, phase and evidence a message leaves out,
  *   written only when the diagnostic has one.
  */
@@ -103,6 +103,7 @@ export const diagnosticSchema: JSONSchemaType<IDiagnostic> = {
               value: {
                 anyOf: [
                   nullValueSchema,
+                  { type: 'string' },
                   { type: 'object', additionalProperties: false, required: [] },
                 ],
               },

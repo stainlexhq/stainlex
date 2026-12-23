@@ -88,7 +88,7 @@ export class SdkModelBuilderService {
       collector,
     );
     const client = this.buildClientModel(source, context, tree);
-    const declaredDefinitions = this.parts.modelDefinitionService.buildModelDefinitions(
+    const declaredDefinitions = this.parts.modelDefinitionService.defineDeclaredModels(
       declaredModels,
       context,
     );
