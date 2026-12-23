@@ -263,7 +263,7 @@ export class CommandRegistrationService {
           outcome,
           options.format,
           exitCode,
-          options.debug,
+          options,
         );
       },
       (error) => this.diagnosticsReporterService.reportError(error, options.debug),
@@ -286,7 +286,7 @@ export class CommandRegistrationService {
       outcome,
       options.format,
       commandRun.exitCode,
-      options.debug,
+      options,
     );
   }
 
@@ -299,7 +299,7 @@ export class CommandRegistrationService {
     const outcome = await commandRun.stainlexCore.transformSpec(
       this.toBuildRequest(options, commandRun.startDirectory),
     );
-    this.diagnosticsReporterService.reportSpecOutcome(outcome, options.format, options.debug);
+    this.diagnosticsReporterService.reportSpecOutcome(outcome, options.format, options);
     commandRun.exitCode = outcome.isFailing ? ExitCode.failed : ExitCode.success;
   }
 
