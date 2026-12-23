@@ -1,4 +1,4 @@
-import { Document, isMap, isScalar, parseDocument } from 'yaml';
+import { Document, isMap, isScalar, isSeq, parseDocument } from 'yaml';
 
 import type { IYamlComment } from '../interfaces/i-yaml-comment.js';
 import type { IYamlPairLocation } from '../interfaces/i-yaml-pair-location.js';
@@ -100,6 +100,60 @@ export class YamlEditService {
       map.commentBefore = undefined;
     }
     map.items.splice(map.items.indexOf(pair), 1);
+  }
+
+  /**
+   * Turns a scalar into a flow mapping that holds it under one key, as a config entry written in
+   * its short form (`retrieve: get /pets/{id}`) becomes its object form
+   * (`retrieve: { endpoint: get /pets/{id} }`).
+   *
+   * @param text - the YAML document.
+   * @param segments - the key whose value is turned, from the root.
+   * @param key - the key the scalar is held under, for example `endpoint`.
+   * @returns the edited document, or `text` itself when the key is absent or does not hold a
+   *   scalar: a mapping is already in its object form, so expanding twice changes nothing. A
+   *   comment after the scalar stays after the mapping. The scalar is quoted when the flow mapping
+   *   needs it (`"get /pets/{id}"`).
+   */
+  expandIn(text: string, segments: readonly string[], key: string): string {
+    const document = this.parse(text);
+    const node = document.getIn(segments, true);
+    if (!isScalar(node)) {
+      return text;
+    }
+    const mapping = document.createNode({ [key]: node.value });
+    mapping.flow = true;
+    // The comment after the short form stays after the entry.
+    mapping.comment = node.comment;
+    document.setIn(segments, mapping);
+    return this.print(document);
+  }
+
+  /**
+   * Adds a string to the sequence at a key, adding the key, as a flow sequence after its siblings,
+   * when it is absent.
+   *
+   * @param text - the YAML document.
+   * @param segments - the key of the sequence, from the root.
+   * @param item - the string to add.
+   * @returns the edited document, or `text` itself when the sequence already lists the item or the
+   *   key holds anything but a sequence (for example `skip: true`), so appending twice changes
+   *   nothing.
+   */
+  appendIn(text: string, segments: readonly string[], item: string): string {
+    const document = this.parse(text);
+    const node = document.getIn(segments, true);
+    if (node === undefined) {
+      const sequence = document.createNode([item]);
+      sequence.flow = true;
+      document.setIn(segments, sequence);
+      return this.print(document);
+    }
+    if (!isSeq(node) || node.items.some((entry) => isScalar(entry) && entry.value === item)) {
+      return text;
+    }
+    node.add(document.createNode(item));
+    return this.print(document);
   }
 
   /**
