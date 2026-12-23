@@ -189,7 +189,7 @@ export class PythonClassService {
     const clash = objects
       .filter((object) => this.isTypedOrMap(object))
       .map((object) => toNameClashRefusal(this.toTypedName(object), typedNameScope))
-      .find(({ isRefused }) => isRefused);
+      .find((check) => check !== undefined);
     if (clash !== undefined) {
       const { row, reason = row.reason } = clash;
       throw new UnwritableSdkModelException(pythonTarget, scope.subject, reason, row);

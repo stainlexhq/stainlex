@@ -16,6 +16,7 @@ import { type IWrittenResource, UnwritableSdkModelException } from '@stainlex/wr
 
 import { isJoinedHeaderList } from '../constants/header-parameters.constant.js';
 import { toPythonName } from '../constants/python-identifier.constant.js';
+import { pythonClientRefusalRows } from '../constants/python-client-refusal-rows.constant.js';
 import { pythonTypeRefusalRows } from '../constants/python-type-refusal-rows.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import {
@@ -58,6 +59,7 @@ export class PythonLayoutService {
         pythonTarget,
         'the package',
         'targets.python.package_name is not set',
+        pythonClientRefusalRows.packageNameNotSet,
       );
     }
     return packageName;

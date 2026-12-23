@@ -18,6 +18,7 @@ import {
 import { goClientRefusalRows } from '../constants/go-client-refusal-rows.constant.js';
 import {
   goMethodRefusalRows as rows,
+  reOwnedRowByRow,
   toPropertyRefusal,
 } from '../constants/go-method-refusal-rows.constant.js';
 import { goTarget } from '../constants/go-target.constant.js';
@@ -118,9 +119,10 @@ export class GoModelShapeFinder {
   }
 
   /**
-   * Picks the registry row a refusal is built from, by the types of its subject: the phase 3 row
-   * (`reOwnedType`) when one of them is, or holds inline, a nominal enum or constant, or a string
-   * enum or constant with a value no Go name is observed for (design §5); its own row otherwise.
+   * Picks the registry row a refusal is built from, by the types of its subject: its row's phase 3
+   * twin (`reOwnedRowByRow`; `reOwnedType` for a row with none), keeping its phrase, when one of
+   * them is, or holds inline, a nominal enum or constant, or a string enum or constant with a value
+   * no Go name is observed for (design §5); its own row otherwise.
    *
    * @param row - the refusal's own row.
    * @param types - the refused subject's types.
@@ -132,7 +134,9 @@ export class GoModelShapeFinder {
     types: readonly TypeReference[],
     typeContext: IGoTypeContext,
   ): IUnwritableShapeRow {
-    return types.some((type) => this.hasReOwnedCause(type, typeContext)) ? rows.reOwnedType : row;
+    return types.some((type) => this.hasReOwnedCause(type, typeContext))
+      ? (reOwnedRowByRow.get(row) ?? rows.reOwnedType)
+      : row;
   }
 
   /**

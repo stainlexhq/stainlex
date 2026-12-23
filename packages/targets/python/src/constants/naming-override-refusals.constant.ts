@@ -58,12 +58,13 @@ export function toNamingOverrideRefusals(definition: IModelDefinition): IRefusal
   if (pythonOverrides.length === 0) {
     return [];
   }
+  const clash = toNameClashRefusal(definition.name, typeNameScope);
   return [
     {
       isRefused: !classNamePattern.test(definition.name),
       row: typeRows.typeNameNotClass,
       reason: `the type name ${definition.name}, which is no Python class identifier`,
     },
-    toNameClashRefusal(definition.name, typeNameScope),
+    ...(clash === undefined ? [] : [clash]),
   ];
 }

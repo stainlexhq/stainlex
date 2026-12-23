@@ -291,9 +291,12 @@ export function toClientNameScope(optionNames: readonly string[]): IPythonNameSc
  *
  * @param name - the name, as Python writes it.
  * @param scope - where it lands.
- * @returns the refusal check: the first clash, or not refused.
+ * @returns the refusal check of the first clash, or `undefined` when the name clashes with nothing.
  */
-export function toNameClashRefusal(name: string, scope: IPythonNameScope): IRefusalCheck {
+export function toNameClashRefusal(
+  name: string,
+  scope: IPythonNameScope,
+): IRefusalCheck | undefined {
   const checks: readonly IRefusalCheck[] = [
     {
       isRefused: scope.isParameter && name === 'self',
@@ -325,7 +328,7 @@ export function toNameClashRefusal(name: string, scope: IPythonNameScope): IRefu
       reason: `the name ${name}, which the generated method body already uses for its params module`,
     },
   ];
-  return checks.find(({ isRefused }) => isRefused) ?? { isRefused: false, row: typeRows.selfName };
+  return checks.find(({ isRefused }) => isRefused);
 }
 
 /**
@@ -337,12 +340,12 @@ export function toNameClashRefusal(name: string, scope: IPythonNameScope): IRefu
  * @param parameter - the parameter, named as written.
  * @param paramsModulePath - the dotted path of the method's params module, which its body reads by
  *   the path's last segment, or `null` when it has none.
- * @returns the refusal check, refused for a name Python does not take.
+ * @returns the refusal check for a name Python does not take, or `undefined` for one it takes.
  */
 export function toParameterNameRefusal(
   parameter: IParameterModel,
   paramsModulePath: string | null,
-): IRefusalCheck {
+): IRefusalCheck | undefined {
   if (!isWritablePythonName(parameter.name)) {
     return { isRefused: true, row: clientRows.nameNotIdentifier };
   }
@@ -356,15 +359,15 @@ export function toParameterNameRefusal(
  * Turns a subject's refusal checks into its shapes, each from its registry row.
  *
  * @param subject - what the checks are about, and where.
- * @param checks - the checks.
+ * @param checks - the checks; `undefined` for a check that found nothing (`toNameClashRefusal`).
  * @returns one shape per refused check, in order.
  */
 export function toRefusedShapes(
   subject: IShapeSubject,
-  checks: readonly IRefusalCheck[],
+  checks: ReadonlyArray<IRefusalCheck | undefined>,
 ): IUnwritableShape[] {
   return checks
-    .filter(({ isRefused }) => isRefused)
+    .filter((check): check is IRefusalCheck => check?.isRefused === true)
     .map((refusal) => toNotYetWrittenShape(subject, refusal));
 }
 
@@ -431,6 +434,7 @@ export function listParameterRefusals(
   const isPath = location === ParameterLocation.path;
   const isKeyword = location === ParameterLocation.query || location === ParameterLocation.body;
   const isHeader = isJoinedHeaderList(parameter, modelsByName);
+  const nameRefusal = toParameterNameRefusal(parameter, paramsModulePath);
   return [
     {
       isRefused: !isPath && !isKeyword && !isHeader,
@@ -442,7 +446,7 @@ export function listParameterRefusals(
       isRefused: isPath && !isPositional && findScalarAnnotation(parameter.type) !== 'str',
       row: methodRows.pathParameterType,
     },
-    toParameterNameRefusal(parameter, paramsModulePath),
+    ...(nameRefusal === undefined ? [] : [nameRefusal]),
     {
       isRefused: isNameTaken,
       row: methodRows.parameterNameTaken,

@@ -137,6 +137,11 @@ export const pythonTypeRefusalRows = {
     'a shared model used in a request is not supported',
     ShapeEvidence.seen,
   ),
+  shadowedModule: toPythonRefusalRow(
+    'a whole module beside a name of the same name imported from another module, which no pinned SDK shows',
+    'a module import that a name of the same module would shadow is not supported',
+    ShapeEvidence.unseen,
+  ),
   selfName: toPythonRefusalRow(
     "the name self, which a generated method's first parameter already has",
     'a parameter named self is not supported',

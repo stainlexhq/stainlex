@@ -54,7 +54,7 @@ describe('the Python refusal registry (task 1312)', () => {
     const unmatched = shapes.filter(
       (shape) =>
         !pythonRefusalRegistry.some(
-          (row) =>
+          ({ row }) =>
             row.kind === shape.kind &&
             row.owner === shape.owner &&
             (shape.userPhrase === row.userPhrase ||
@@ -68,8 +68,14 @@ describe('the Python refusal registry (task 1312)', () => {
 
   it('keeps owners, phases and evidence refs out of every user phrase', () => {
     expect(
-      pythonRefusalRegistry.filter(({ userPhrase }) => internalReference.test(userPhrase)),
+      pythonRefusalRegistry.filter(({ row }) => internalReference.test(row.userPhrase)),
     ).toEqual([]);
+  });
+
+  it('gives every row a stable id of its own, for the support matrix', () => {
+    const ids = pythonRefusalRegistry.map(({ id }) => id);
+
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   it('names the member of a method, a resource or a model refusal', () => {

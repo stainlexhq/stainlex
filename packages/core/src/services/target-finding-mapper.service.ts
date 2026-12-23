@@ -89,8 +89,9 @@ export class TargetFindingMapperService {
    * (a refusal registry row, task 1312) it is "The python SDK cannot include `pets.retrieve` yet:
    * integer path parameters are not supported."; with a user phrase alone, a shape of the client
    * or the package as a whole, "The python SDK cannot be built yet: <phrase>."; without either it
-   * names the shape's description and that the target is not built. The owner and the internal reason, evidence refs included,
-   * go to `detail`, which the CLI prints only under `--debug` and always writes in `--format json`.
+   * names the shape's description and that the target is not built. The owner and the internal
+   * reason, evidence refs included, go to `detail`, which the CLI prints only under `--debug` and
+   * always writes in `--format json`.
    */
   toUnwritableShapeDiagnostic(
     writer: ITargetWriter,

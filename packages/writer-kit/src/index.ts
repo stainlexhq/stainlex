@@ -52,7 +52,7 @@ export {
   testValueShapeOwner,
   testValueShapeRows,
 } from './constants/test-value-shape-rows.constant.js';
-export { toRowShape } from './constants/unwritable-shape-row.constant.js';
+export { listRegistryEntries, toRowShape } from './constants/unwritable-shape-row.constant.js';
 export { ArtefactKind } from './enums/artefact-kind.enum.js';
 export { ConformanceCallShape } from './enums/conformance-call-shape.enum.js';
 export { PatternFailure } from './enums/pattern-failure.enum.js';
@@ -115,6 +115,7 @@ export type { TestValue } from './interfaces/i-test-value.js';
 export type { IToolCommand } from './interfaces/i-tool-command.js';
 export type { IToolEnvironmentVariable } from './interfaces/i-tool-environment-variable.js';
 export type { IUnionPart } from './interfaces/i-union-part.js';
+export type { IRefusalRegistryEntry } from './interfaces/i-refusal-registry-entry.js';
 export type { IShapeRefusal } from './interfaces/i-shape-refusal.js';
 export type { IUnwritableShape } from './interfaces/i-unwritable-shape.js';
 export type { IUnwritableShapeOrigin } from './interfaces/i-unwritable-shape-origin.js';

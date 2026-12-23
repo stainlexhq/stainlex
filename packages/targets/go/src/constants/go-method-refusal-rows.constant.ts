@@ -1,4 +1,4 @@
-import { type IShapeRefusal, ShapeEvidence } from '@stainlex/writer-kit';
+import { type IShapeRefusal, type IUnwritableShapeRow, ShapeEvidence } from '@stainlex/writer-kit';
 
 import { toGoRefusalRow } from './go-client-refusal-rows.constant.js';
 import { goPhase3Owner } from './go-written-scope.constant.js';
@@ -122,6 +122,41 @@ export const goMethodRefusalRows = {
     goPhase3Owner,
   ),
 };
+
+/**
+ * A row re-owned to phase 3 (design §5): its phrase and reason kept, its owner phase 3, for a
+ * refusal whose subject's type is, or holds inline, a nominal enum or constant, or a string value
+ * no Go name is observed for (`GoModelShapeFinder.resolveTypeRow`).
+ *
+ * @param row - the row a refusal is built from otherwise.
+ * @returns the re-owned row.
+ */
+const toReOwnedRow = (row: IUnwritableShapeRow): IUnwritableShapeRow => ({
+  ...row,
+  owner: goPhase3Owner,
+  evidence: ShapeEvidence.unseen,
+});
+
+/**
+ * The phase 3 twins of the rows a re-owned refusal names its subject alone through: a parameter,
+ * a property, or the model's own kind (`GoModelShapeFinder`'s remarks).
+ */
+export const goReOwnedRefusalRows = {
+  parameter: toReOwnedRow(goMethodRefusalRows.parameter),
+  property: toReOwnedRow(goMethodRefusalRows.property),
+  modelKind: toReOwnedRow(goMethodRefusalRows.modelKind),
+  v1ModelKind: toReOwnedRow(goMethodRefusalRows.v1ModelKind),
+  v1Enum: toReOwnedRow(goMethodRefusalRows.v1Enum),
+};
+
+/** Each re-ownable row's phase 3 twin, by the row. */
+export const reOwnedRowByRow: ReadonlyMap<IUnwritableShapeRow, IUnwritableShapeRow> = new Map([
+  [goMethodRefusalRows.parameter, goReOwnedRefusalRows.parameter],
+  [goMethodRefusalRows.property, goReOwnedRefusalRows.property],
+  [goMethodRefusalRows.modelKind, goReOwnedRefusalRows.modelKind],
+  [goMethodRefusalRows.v1ModelKind, goReOwnedRefusalRows.v1ModelKind],
+  [goMethodRefusalRows.v1Enum, goReOwnedRefusalRows.v1Enum],
+]);
 
 /**
  * A model property's refusal: of a type the surface does not write, named in the user's message.

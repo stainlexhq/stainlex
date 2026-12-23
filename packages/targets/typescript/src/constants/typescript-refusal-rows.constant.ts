@@ -1,4 +1,6 @@
 import {
+  type IRefusalRegistryEntry,
+  listRegistryEntries,
   type IUnwritableShapeRow,
   ShapeEvidence,
   testValueShapeRows,
@@ -319,3 +321,12 @@ export const typeScriptRefusalRows: Readonly<Record<UnwritableShapeKind, IUnwrit
     evidence: ShapeEvidence.unsurveyed,
   },
 };
+
+/**
+ * The TypeScript refusal registry for the support matrix (task 1370): each kind's row with its
+ * stable id, `kind.<kind>`, in kind order.
+ */
+export const typeScriptRefusalRegistry: readonly IRefusalRegistryEntry[] = listRegistryEntries(
+  'kind',
+  typeScriptRefusalRows,
+);

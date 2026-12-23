@@ -278,8 +278,7 @@ describe('GoUnwritableShapeFinder (M5b task 460)', () => {
           owner: 'phase 3, re-check on new evidence',
           description,
           subject: 'Gadget',
-          userPhrase:
-            'nominal enums and enum values with no Go name are not supported (`interval`)',
+          userPhrase: 'properties of this type are not supported (`interval`)',
         })),
       );
       expect(warnings.filter(({ code }) => code === 'Go/NameNotAllowed')).toEqual([

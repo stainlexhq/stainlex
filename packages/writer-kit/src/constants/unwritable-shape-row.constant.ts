@@ -1,3 +1,4 @@
+import type { IRefusalRegistryEntry } from '../interfaces/i-refusal-registry-entry.js';
 import type { IUnwritableShape } from '../interfaces/i-unwritable-shape.js';
 import type { IUnwritableShapeOrigin } from '../interfaces/i-unwritable-shape-origin.js';
 import type { IUnwritableShapeRow } from '../interfaces/i-unwritable-shape-row.js';
@@ -28,3 +29,17 @@ export const toRowShape = (
     userPhrase: userDetail === undefined ? row.userPhrase : `${row.userPhrase} (\`${userDetail}\`)`,
   };
 };
+
+/**
+ * Lists one keyed row table of a refusal registry as entries with stable ids, in key order (task
+ * 1312, for the support matrix of task 1370).
+ *
+ * @param table - the table's name, the ids' prefix, for example `method`.
+ * @param rows - the table's rows by key.
+ * @returns one entry per row, its id `<table>.<key>`.
+ */
+export const listRegistryEntries = (
+  table: string,
+  rows: Readonly<Record<string, IUnwritableShapeRow>>,
+): IRefusalRegistryEntry[] =>
+  Object.entries(rows).map(([key, row]) => ({ id: `${table}.${key}`, row }));

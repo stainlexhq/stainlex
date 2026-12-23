@@ -226,7 +226,7 @@ export const pythonWebhookRefusalRows = {
   ),
   webhookCustomResource: toPythonRefusalRow(
     'custom: true',
-    'custom resources are not supported',
+    'custom webhooks resources are not supported',
     ShapeEvidence.unseen,
     pythonPhase3Owner,
   ),

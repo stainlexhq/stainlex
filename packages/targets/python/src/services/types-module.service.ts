@@ -1,5 +1,6 @@
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import { pythonTypeRefusalRows } from '../constants/python-type-refusal-rows.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import type { IPythonImport } from '../interfaces/i-python-import.js';
 import type { IPythonModuleSource } from '../interfaces/i-python-module-source.js';
@@ -76,6 +77,7 @@ export class TypesModuleService {
           pythonTarget,
           `a module of ${directory.join('.')}`,
           `the ${shadowingName} module beside the name ${shadowingName} imported from ${module}, which no pinned SDK shows`,
+          pythonTypeRefusalRows.shadowedModule,
         );
       }
     }
