@@ -76,6 +76,17 @@ describe('the Python README and api.md', () => {
     ]);
   });
 
+  it("opens with the readme_title as H does (H README.md:1,6@9be4f056): '# honcho-ai API library' and the title as the subject", () => {
+    const titled = { ...clientCore, readme: { ...clientCore.readme, pythonTitle: 'honcho-ai' } };
+
+    const lines = readmeFileService.build(titled).content.split('\n');
+
+    expect(lines[0]).toBe('# honcho-ai API library');
+    expect(lines.find((line) => line.startsWith('The '))).toContain(
+      'The honcho-ai library provides convenient access to the Acme REST API',
+    );
+  });
+
   it("writes O's usage text with the SDK's names", () => {
     const { content } = readmeFileService.build(clientCore);
     expect(content).toContain('```sh\n# install from PyPI\npip install acme\n```');

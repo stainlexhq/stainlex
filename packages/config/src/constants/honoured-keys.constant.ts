@@ -455,6 +455,8 @@ export const honouredKeys: readonly string[] = [
   'readme.example_requests.python.raw_streaming_response.assign_to',
   'readme.example_requests.python.raw_streaming_response.response_property',
   'targets.typescript.readme_title',
+  'targets.python.readme_title',
+  'targets.go.readme_title',
   'targets.typescript.screencast',
   'readme.include_stainless_attribution',
   'client_settings.default_client_example_name',
