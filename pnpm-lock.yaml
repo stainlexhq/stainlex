@@ -604,6 +604,9 @@ importers:
       '@stainlex/repo':
         specifier: workspace:*
         version: link:../repo
+      '@stainlex/sdk-model':
+        specifier: workspace:*
+        version: link:../sdk-model
       '@stainlex/writer-kit':
         specifier: workspace:*
         version: link:../writer-kit

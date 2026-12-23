@@ -21,7 +21,10 @@ import type { SourceFileRendererService } from './services/source-file-renderer.
 import type { TypeScriptNamingService } from './services/typescript-naming.service.js';
 import { MethodTypeDeclarationService } from './services/method-type-declaration.service.js';
 import { StreamingMethodService } from './services/streaming-method.service.js';
+import { TypeScriptSurfacePositionService } from './services/typescript-surface-position.service.js';
 import type { IDeclarationServices } from './interfaces/i-declaration-services.js';
+import type { ITypeScriptWriterParts } from './interfaces/i-typescript-writer-parts.js';
+import { ResourceIndexFileService } from './services/resource-index-file.service.js';
 
 /**
  * Wires the services that write a resource's file: the layout, the method writer, the type
@@ -144,7 +147,7 @@ function createMethodWriters(
  * @param typePositionService - builds each type's scope and lists the models a type uses.
  * @param typeScriptNamingService - names page aliases, websocket types and split params keys.
  * @returns the resource type declaration, method-owned type, method type declaration and resource
- *   namespace services.
+ *   namespace services, and the surface-positions sidecar writer that reads their names.
  */
 function createDeclarationServices(
   resourceLayoutService: ResourceLayoutService,
@@ -172,16 +175,58 @@ function createDeclarationServices(
     typePositionService,
     typeScriptNamingService,
   );
+  const resourceNamespaceService = new ResourceNamespaceService(
+    resourceLayoutService,
+    resourceTypeDeclarationService,
+    methodOwnedTypeService,
+    typePositionService,
+  );
   return {
     resourceTypeDeclarationService,
     methodTypeDeclarationService,
     methodOwnedTypeService,
     pageParamsService,
-    resourceNamespaceService: new ResourceNamespaceService(
+    resourceNamespaceService,
+    surfacePositionService: new TypeScriptSurfacePositionService({
       resourceLayoutService,
+      resourceNamespaceService,
       resourceTypeDeclarationService,
-      methodOwnedTypeService,
+      methodTypeDeclarationService,
       typePositionService,
-    ),
+    }),
+  };
+}
+
+/**
+ * Wires the writers of the resource files and of the resource index beside the layout they share.
+ *
+ * @param sourceFileRendererService - renders the index file's declarations.
+ * @param resourceServices - the layout, method, type declaration and resource file services.
+ * @returns the resource file, resource index file, resource layout and WebSocket file services, and
+ *   the surface-positions sidecar writer.
+ */
+export function createResourceFileParts(
+  sourceFileRendererService: SourceFileRendererService,
+  resourceServices: IResourceServices,
+): Pick<
+  ITypeScriptWriterParts,
+  | 'resourceFileService'
+  | 'resourceIndexFileService'
+  | 'resourceLayoutService'
+  | 'webSocketFileService'
+  | 'surfacePositionService'
+> {
+  const { resourceLayoutService, resourceFileService, webSocketFileService } = resourceServices;
+  return {
+    resourceFileService,
+    webSocketFileService,
+    resourceIndexFileService: new ResourceIndexFileService({
+      resourceLayoutService,
+      resourceTypeDeclarationService: resourceServices.resourceTypeDeclarationService,
+      sourceFileRendererService,
+      resourceNamespaceService: resourceServices.resourceNamespaceService,
+    }),
+    resourceLayoutService,
+    surfacePositionService: resourceServices.surfacePositionService,
   };
 }

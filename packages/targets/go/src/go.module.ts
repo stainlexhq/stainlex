@@ -44,6 +44,7 @@ import { ParamTypeService } from './services/param-type.service.js';
 import { ResponseStructService } from './services/response-struct.service.js';
 import { ResponseTypeService } from './services/response-type.service.js';
 import { UnionService } from './services/union.service.js';
+import { GoSurfacePositionService } from './services/go-surface-position.service.js';
 
 /**
  * Wires the target-go package (F23, the walking skeleton of M4 task 326, and the v1 types,
@@ -86,6 +87,7 @@ export function createGoModule(
     sharedFileService,
     goStreamHandlerRenderer: new GoStreamHandlerRenderer(),
     modelWireUseService: new ModelWireUseService(),
+    goSurfacePositionService: new GoSurfacePositionService(shared.goNamingService),
     goLanguageProfile: createGoLanguageProfile(shared, modulePathService, surfaceSelectionService),
     ...createGoTestServices(shared),
   });

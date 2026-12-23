@@ -26,6 +26,7 @@ import {
   ToolchainKind,
   type IOutputFile,
   type IUnwritableShape,
+  surfacePositionsFilePath,
   UnwritableShapeKind,
 } from '@stainlex/writer-kit';
 import ts from 'typescript';
@@ -282,14 +283,17 @@ const packageFilesService = new TypeScriptPackageFilesService(
 );
 
 /**
- * Keeps the files the writer formats and stamps: everything it writes but its package files.
+ * Keeps the files the writer formats and stamps: everything it writes but its package files and
+ * the surface-positions sidecar (task 1360).
  *
  * @param model - the SDK model the files were written from.
  * @param writtenFiles - everything `write` returned.
  */
 function listSourceFiles(model: ISdkModel, writtenFiles: readonly IOutputFile[]): IOutputFile[] {
   const packageFilePaths = new Set(packageFilesService.build(model, []).map(({ path }) => path));
-  return writtenFiles.filter(({ path }) => !packageFilePaths.has(path));
+  return writtenFiles.filter(
+    ({ path }) => !packageFilePaths.has(path) && path !== surfacePositionsFilePath,
+  );
 }
 
 describe('TypeScriptWriter', () => {
@@ -418,7 +422,9 @@ describe('TypeScriptWriter', () => {
 
   it('adds the package files, unformatted, with an exports map from the paths of the files above', () => {
     const sourceFiles = listSourceFiles(model, files);
-    const packageFiles = files.filter((file) => !sourceFiles.includes(file));
+    const packageFiles = files.filter(
+      (file) => !sourceFiles.includes(file) && file.path !== surfacePositionsFilePath,
+    );
 
     expect(packageFiles).toEqual(
       packageFilesService.build(
@@ -426,6 +432,15 @@ describe('TypeScriptWriter', () => {
         sourceFiles.map(({ path }) => path),
       ),
     );
+  });
+
+  it('writes the surface-positions sidecar, each type at its namespaced paths (task 1360)', () => {
+    expect(JSON.parse(contentOf(files, surfacePositionsFilePath))).toEqual({
+      'Acme.Account': 'response',
+      'Acme.AccountCreateParams': 'request',
+      'Acme.Accounts.Account': 'response',
+      'Acme.Accounts.AccountCreateParams': 'request',
+    });
   });
 
   it('stamps every source file with the generator version', () => {
