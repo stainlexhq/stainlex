@@ -10,8 +10,12 @@ milestone: M17
 This page ties each acceptance test of [appendix §E](m17-monitor-gaps-design-appendix-v1.md) to its spec, the commit
 that added it and a run made on 2026-12-22 from the lane root of `feat/m17-monitor-gaps` at `390a1e549` with
 `npx vitest run --maxWorkers=2 <files>`. The run was one invocation over the ten files below: 10 files, 132 tests,
-all passed. It does not replace the full gate (task 1262). The names as built are on
-[names to confirm v2](m17-monitor-gaps-names-to-confirm-v2.md).
+all passed. The full gate (task 1262) is in [section 5](#5-the-m17-gate-task-1262). The names as built are on
+[names to confirm v2](m17-monitor-gaps-names-to-confirm-v2.md), confirmed by the maintainer on 2026-12-22. The user
+guides written for M17 (task 1260) are [alert channels](../../../docs/cli/guides/monitor-alert-channels.md),
+[history and dashboard](../../../docs/cli/guides/monitor-history-and-dashboard.md),
+[conditions](../../../docs/cli/guides/monitor-conditions.md), [locations](../../../docs/cli/guides/monitor-locations.md) and the agents page
+[monitor history, alerts and conditions](../../../docs/agents/monitor-history-alerts-conditions.md).
 
 ## 1. Acceptance tests
 
@@ -38,7 +42,7 @@ Pass counts are per spec file (all tests in the file passed on 2026-12-22).
 
 Not proven here: the determinism compare, the deno sandbox suites (`pnpm seed:deno` is needed; the Lambda deno spec
 was not run), the 1440-run daemon spec (timed out under load on its baseline too, task 1230), and the e2e
-`runs the guide's first check` (needs a built `apps/cli/dist`). Task 1262 runs these. The two `Monitor/*` rows
+`runs the guide's first check` (needs a built `apps/cli/dist`). Task 1262 ran these: see section 5. The two `Monitor/*` rows
 `AlertSecretMissing` and `AlertDeliveryFailed` are raised (feat fix 2, `ca1e363` to `3f92d33`).
 
 ## 2. Open decisions
@@ -46,9 +50,9 @@ was not run), the 1440-run daemon spec (timed out under load on its baseline too
 Decisions G-1 to G-27 were all ruled on 2026-12-15 (design §0); none is open. Open items are the rulings awaiting the
 maintainer's confirmation of names, listed on names v2 §3, and:
 
-1. Push and publish are blocked on the fake `sk_live_` test key in history (the maintainer's choice is pending).
+1. Push: the fake `sk_live_` test key in history was released by the maintainer through GitHub's push-protection bypass (2026-12-22, reason "used in tests"); the branch is pushed and raised to `develop` (2026-12-23). The final gate (task 1262) is that PR's CI run.
 2. Task 1240 (a real Runscope export) was not run; see section 3.
-3. `--out` against `--output` for `monitor dashboard`.
+3. `--out` against `--output` for `monitor dashboard`: answered 2026-12-22, `--out` is kept.
 
 ## 3. UNCONFIRMED provider facts
 
@@ -78,18 +82,27 @@ One line each, with the ruling.
 3. D1 summary writes about 102 rows a run at 100 checks, so a 1-minute interval exceeds the free tier (design cost note; chunked layout R25).
 4. R2 records written unconditionally; a repeated run id can overwrite and double-fold the summary (G3, task 1211).
 5. A refused PagerDuty resolve (400) is final and reported once; a refused trigger retries while failing (R18).
-6. Quorum fails open to `alone` plus `QuorumUnavailable`; a quorum phase is bounded at 10 s (R49), and a store call past it is not cancelled and can keep a one-shot CLI alive (check in 1262).
-7. A page is lost while its owner location cannot deliver (R49; noted in the 1260 guide).
+6. Quorum fails open to `alone` plus `QuorumUnavailable`; a quorum phase is bounded at 10 s (R49). A store call past
+   the bound is not cancelled, so it keeps a one-shot CLI alive for as long as that request lasts (checked in task
+   1262): the file store is local, a Cloud Storage request ends at 30 s (`gcpRequestTimeoutMs`), and an S3 request has
+   no timeout (the AWS SDK's `requestTimeout` defaults to 0). A hung S3 endpoint therefore holds the process, but the
+   run's own history write to the same store, which the run awaits, would hang as well, so it is not a quorum defect.
+   An S3 request timeout is the maintainer's decision (section 5).
+7. A page is lost while its owner location cannot deliver (R49; stated in the
+   [locations guide](../../../docs/cli/guides/monitor-locations.md#a-limitation-the-page-has-one-owner)).
 8. Under a quorum, held checks send no missed-run messages and the dashboard reads claims without a quorum and merges stores by seq (task 1251).
 9. The history record's `heartbeat` stays `null` because the ping runs after the history write (R45).
 10. A half-set S3 key pair fails the Lambda cold start naming the variable, and is a history warning elsewhere (R43, R44).
-11. `--history` on the dashboard CLI cannot read Workers R2 or D1 bindings (task 1260).
+11. `--history` on the dashboard CLI cannot read Workers R2 or D1 bindings (task 1260; stated in the
+    [history and dashboard guide](../../../docs/cli/guides/monitor-history-and-dashboard.md#write-the-dashboard)).
 12. The standalone `monitor dashboard` exits 1 on an unwritten page; `--dashboard` on a run fails open (R29).
 13. Dashboard uptime counts by UTC day; pre-change summaries show no check facts until the next run (R29, task 1215).
 14. Stored summary deliveries are not validated for attempts or status code; description, schedule and alerts are redacted in history only, not in the JSON run report (task 1215, parked).
 15. A daemon pass whose check load throws sends no heartbeat ping (task 1230, parked).
 16. A named Slack channel's per-run failure messages stay at the winner location under a quorum (R49).
-17. `LazyAwsSdkS3ObjectClient` has no spec; no Lambda-specific cold-start spec for the key pair (tasks 1213, 1250, parked).
-18. The sentinel-scan sweep over history files, init-generated deploy files and the stderr lines is still to do in 1262 (tasks 1223, 1224, 1230).
+17. No Lambda-specific cold-start spec for the S3 key pair (task 1250, parked). `LazyAwsSdkS3ObjectClient` has its
+    spec, `lazy.aws-sdk.s3-object-client.spec.ts` (task 1250).
+18. Closed in task 1262: the sentinel scan now covers the stderr of `run`, `serve` and `daemon` on a failed delivery,
+    the run history and state files, and the deploy files `monitor init` writes for every target (section 5).
 19. `smtp://:pw@h` drops auth silently (task 1220a, parked); a failed STARTTLS stays retryable inside bounded retries (R38).
 20. The retry constants keep their `slack*` names though the fan-out reuses them (task 1204).
