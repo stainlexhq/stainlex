@@ -305,29 +305,6 @@ export class ResponseTypeService {
   }
 
   /**
-   * Lists what v2 cannot write of a declared model's response side, for the shape finder:
-   * anything but a plain object of written types, a string enum or a written response union.
-   *
-   * @param definition - a declared model.
-   * @param context - the SDK model and its naming.
-   * @returns each part, worded for the shape's description; empty when it is written.
-   */
-  listUnwrittenModelParts(definition: IModelDefinition, context: IGoTypeContext): string[] {
-    const kind = this.toModelKind(definition, context);
-    if (kind === null) {
-      return [
-        'not a plain object, a string enum, an open enum or a discriminated union of object models used only in responses',
-      ];
-    }
-    if (kind !== GoModelKind.object || definition.wireUse === ModelWireUse.request) {
-      return [];
-    }
-    return listResponseProperties(definition.properties)
-      .filter((property) => this.toResponseFieldType(property, definition.name, context) === null)
-      .map(({ wireName }) => `property ${wireName}`);
-  }
-
-  /**
    * Names a struct field.
    *
    * @param wireName - its wire name.

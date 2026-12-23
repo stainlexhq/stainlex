@@ -5,7 +5,7 @@ import {
   ResponseKind,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import { UnwritableSdkModelException } from '@stainlex/writer-kit';
+import { type IUnwritableShapeRow, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { renderSecurityArgument } from '../constants/auth-scheme-shapes.constant.js';
 import {
@@ -19,6 +19,7 @@ import { orderRequestFields } from '../constants/request-field-order.constant.js
 import { verbByHttpMethod } from '../constants/resource-verbs.constant.js';
 import { listParameterRefusals } from '../constants/unwritable-shape-rules.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
+import { pythonMethodRefusalRows as methodRows } from '../constants/python-method-refusal-rows.constant.js';
 import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
 import type { IPythonArgument } from '../interfaces/i-python-argument.js';
 import type { IPythonHeaderArgument } from '../interfaces/i-python-header-argument.js';
@@ -177,7 +178,7 @@ export class ResourceMethodPartsService {
       ({ name }) => !pathArguments.pathTemplateNames.includes(name),
     );
     if (isSending && scope.nestedClassModule === null) {
-      this.refuse(scope, 'keyword arguments with no params type');
+      this.refuse(scope, methodRows.keywordArgumentsWithoutParams);
     }
     return { ...pathArguments, keywordArguments };
   }
@@ -264,7 +265,8 @@ export class ResourceMethodPartsService {
     );
     const refusal = refusals.find(({ isRefused }) => isRefused);
     if (refusal !== undefined) {
-      this.refuse(scope, `parameter ${parameter.wireName}: ${refusal.reason}`);
+      const { row, reason = row.reason } = refusal;
+      this.refuse(scope, row, `parameter ${parameter.wireName}: ${reason}`);
     }
   }
 
@@ -284,6 +286,7 @@ export class ResourceMethodPartsService {
     if (parameter !== null) {
       this.refuse(
         scope,
+        methodRows.requestOptionName,
         `parameter ${parameter.wireName}: the name of the request option ${parameter.name}`,
       );
     }
@@ -320,7 +323,7 @@ export class ResourceMethodPartsService {
   ): IPythonHeaderArgument[] {
     const headers = parameters.filter(({ location }) => location === ParameterLocation.header);
     if (headers.length > 1) {
-      this.refuse(scope, 'two header parameters, which no pinned SDK shows');
+      this.refuse(scope, methodRows.headerParameterCount);
     }
     return headers.map(({ name, wireName, type, location, description }) => ({
       name,
@@ -353,7 +356,7 @@ export class ResourceMethodPartsService {
       keywordArguments.some(({ location }) => location === sent),
     );
     if (isSendingBoth && (method.streaming !== null || upload !== null)) {
-      this.refuse(scope, 'query and body parameters together');
+      this.refuse(scope, methodRows.queryAndBody);
     }
   }
 
@@ -367,6 +370,7 @@ export class ResourceMethodPartsService {
       verbByHttpMethod.get(method.httpMethod) ??
       this.refuse(
         scope,
+        methodRows.httpVerb,
         `the HTTP verb ${method.httpMethod}, which the resource base does not bind`,
       )
     );
@@ -415,7 +419,7 @@ export class ResourceMethodPartsService {
       !responseType.isNullable &&
       scope.modelsByName.has(responseType.name);
     if (!isJson || !isDeclaredModel || method.responseEnvelopeProperty !== null) {
-      return this.refuse(scope, 'a response that is not a declared model');
+      return this.refuse(scope, methodRows.responseNotModel);
     }
     return this.pythonAnnotationService.toAnnotation(responseType, {
       ...scope,
@@ -423,8 +427,19 @@ export class ResourceMethodPartsService {
     });
   }
 
-  /** Refuses a shape the writer does not write yet. */
-  private refuse(scope: IPythonTypeScope, reason: string): never {
-    throw new UnwritableSdkModelException(pythonTarget, scope.subject, reason);
+  /**
+   * Refuses a shape the writer does not write yet, through its refusal registry row.
+   *
+   * @param scope - where the shape is written: its subject names the refused shape.
+   * @param row - the row.
+   * @param reason - the specific reason, when it names more than the row's.
+   * @throws UnwritableSdkModelException always.
+   */
+  private refuse(
+    scope: IPythonTypeScope,
+    row: IUnwritableShapeRow,
+    reason: string = row.reason,
+  ): never {
+    throw new UnwritableSdkModelException(pythonTarget, scope.subject, reason, row);
   }
 }

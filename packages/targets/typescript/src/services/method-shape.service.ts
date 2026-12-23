@@ -104,9 +104,11 @@ export class MethodShapeService {
     scope: ITypeScope,
   ): IUnwritableShape[] {
     const { casing } = model;
-    const subject = `method ${ownerPath}.${method.name}`;
-    const shape: MethodShapeFactory = (kind, reason, specPointer = method.specPointer) =>
-      toUnwritableShape(kind, specPointer, `${subject}: ${reason}`);
+    const memberPath = `${ownerPath}.${method.name}`;
+    const shape: MethodShapeFactory = (kind, reason, specPointer = method.specPointer) => ({
+      ...toUnwritableShape(kind, specPointer, `method ${memberPath}: ${reason}`),
+      subject: memberPath,
+    });
     return [
       ...(clientHttpHelperMethods.includes(method.httpMethod)
         ? []

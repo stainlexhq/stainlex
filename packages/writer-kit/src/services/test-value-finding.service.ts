@@ -12,16 +12,15 @@ import {
 } from '../constants/mock-unserved-operation.constant.js';
 import { noFiniteValueReason } from '../constants/test-value-omission-reason.constant.js';
 import { testValueOmittedCode } from '../constants/test-value-omitted-code.constant.js';
-import { testValueShapeOwner } from '../constants/test-value-shape-owner.constant.js';
+import { testValueShapeRows } from '../constants/test-value-shape-rows.constant.js';
+import { toRowShape } from '../constants/unwritable-shape-row.constant.js';
 import { TestValueKind } from '../enums/test-value-kind.enum.js';
-import { UnwritableShapeKind } from '../enums/unwritable-shape-kind.enum.js';
 import { UnwritableSdkModelException } from '../exceptions/unwritable-sdk-model.exception.js';
 import type { IScalarComposition } from '../interfaces/i-scalar-composition.js';
 import type { ITargetWarning } from '../interfaces/i-target-warning.js';
 import type { ITestOmittedValue } from '../interfaces/i-test-omitted-value.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
 import type { TestValue } from '../interfaces/i-test-value.js';
-import type { IUnwritableShape } from '../interfaces/i-unwritable-shape.js';
 
 /**
  * Records the values `TestValueDeriverService` cannot give as findings for the unwritable-shape
@@ -79,11 +78,11 @@ export class TestValueFindingService {
       );
     }
     findings.shapes.push(
-      this.toTestValueShape(
-        UnwritableShapeKind.unsatisfiableComposition,
-        findings.specPointer,
-        `${findings.subject}: ${reason}, so no test value satisfies every part`,
-      ),
+      toRowShape(testValueShapeRows.unsatisfiableComposition, {
+        description: `${findings.subject}: ${reason}, so no test value satisfies every part`,
+        specPointer: findings.specPointer,
+        configKeyPath: null,
+      }),
     );
     return { kind: TestValueKind.object, entries: [] };
   }
@@ -192,11 +191,12 @@ export class TestValueFindingService {
       );
     }
     findings.shapes.push(
-      this.toTestValueShape(
-        UnwritableShapeKind.testValue,
-        findings.specPointer,
-        `${findings.subject}: ${name} is ${reason}, so no test value satisfies the spec`,
-      ),
+      toRowShape(testValueShapeRows.testValue, {
+        description: `${findings.subject}: ${name} is ${reason}, so no test value satisfies the spec`,
+        specPointer: findings.specPointer,
+        configKeyPath: null,
+        userDetail: name,
+      }),
     );
     return null;
   }
@@ -216,15 +216,6 @@ export class TestValueFindingService {
       specPointer,
       description: `${subject ?? name}: ${consequence}, because ${name} is ${reason}`,
     };
-  }
-
-  /** Builds a shape the deriver records, owned by F35 (`testValueShapeOwner`). */
-  private toTestValueShape(
-    kind: UnwritableShapeKind,
-    specPointer: string | null,
-    description: string,
-  ): IUnwritableShape {
-    return { kind, specPointer, configKeyPath: null, owner: testValueShapeOwner, description };
   }
 
   /**

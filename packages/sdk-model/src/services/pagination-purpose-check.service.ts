@@ -100,7 +100,8 @@ export class PaginationPurposeCheckService {
       : {
           code: 'Config/NotYetHonoured',
           severity: DiagnosticSeverity.error,
-          message: `The ${scheme.kind} scheme ${scheme.name} continues past empty pages but tags no field with ${stopPurposes.join(' or ')}, so paging would never stop; continue_on_empty_items without a stop field is not honoured yet (F13), and an empty page stops paging.`,
+          message: `The ${scheme.kind} scheme ${scheme.name} continues past empty pages but tags no field with ${stopPurposes.join(' or ')}, so paging would never stop; continue_on_empty_items without a stop field is not honoured yet, and an empty page stops paging.`,
+          detail: 'Owner: F13.',
           keyTokens: [...tokens, 'continue_on_empty_items'],
           fix: `Tag a response field with x-stainless-pagination-property: { purpose: ${stopPurposes[0] ?? ''} }, or remove continue_on_empty_items.`,
         };

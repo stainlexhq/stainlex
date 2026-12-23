@@ -12,6 +12,7 @@ import { findPageItemClassName } from '../constants/method-responses.constant.js
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
+import { pythonMethodRefusalRows as methodRows } from '../constants/python-method-refusal-rows.constant.js';
 import type { IPageItemSource } from '../interfaces/i-page-item-source.js';
 import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
 import type { IPythonTypeScope } from '../interfaces/i-python-type-scope.js';
@@ -78,8 +79,9 @@ export class ResourcePagePartsService {
     }
     const { itemType } = pagination;
     const refusal = this.findPageRefusal(method, itemType, context);
-    if (refusal !== null) {
-      throw new UnwritableSdkModelException(pythonTarget, scope.subject, refusal);
+    if (refusal !== undefined) {
+      const { row, reason = row.reason } = refusal;
+      throw new UnwritableSdkModelException(pythonTarget, scope.subject, reason, row);
     }
     const item = this.toItem(method, itemType, { context, scope });
     const className = this.pythonNamingService.toTypeName(pagination.schemeName, context.casing);
@@ -131,37 +133,40 @@ export class ResourcePagePartsService {
   /**
    * Says why a paginated method cannot be written (see the class remarks).
    *
-   * @returns the first reason, or `null` when it can.
+   * @returns the first refused check, with its registry row, or `undefined` when it can.
    */
   private findPageRefusal(
     method: IMethodModel,
     itemType: TypeReference,
     context: IResourceMethodContext,
-  ): string | null {
+  ): IRefusalCheck | undefined {
     const { requestEncoding, responseKind, httpMethod } = method;
     const isDeclaredItem =
       itemType.kind === TypeReferenceKind.model &&
       !itemType.isNullable &&
       context.modelsByName.has(itemType.name);
     const refusals: readonly IRefusalCheck[] = [
-      { isRefused: method.streaming !== null, reason: 'a paginated stream' },
+      { isRefused: method.streaming !== null, row: methodRows.paginatedStream },
       {
         isRefused: requestEncoding !== null && requestEncoding !== RequestEncoding.json,
+        row: methodRows.paginatedBody,
         reason: `a paginated method with a ${requestEncoding ?? ''} body`,
       },
       {
         isRefused: responseKind !== ResponseKind.json,
+        row: methodRows.paginatedResponse,
         reason: `a paginated method with a ${responseKind} response`,
       },
       {
         isRefused: !pagedHttpMethods.has(httpMethod),
+        row: methodRows.paginatedVerb,
         reason: `a paginated ${httpMethod.toUpperCase()}, which no pinned Python SDK shows`,
       },
       {
         isRefused: !isDeclaredItem && findPageItemClassName(method) === null,
-        reason: 'a page item that is neither a declared model nor an inline object',
+        row: methodRows.pageItem,
       },
     ];
-    return refusals.find(({ isRefused }) => isRefused)?.reason ?? null;
+    return refusals.find(({ isRefused }) => isRefused);
   }
 }

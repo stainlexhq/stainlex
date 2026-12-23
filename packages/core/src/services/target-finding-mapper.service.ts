@@ -49,6 +49,7 @@ export class TargetFindingMapperService {
           : this.specPointerService.locateNode(spec.positions, warning.specPointer),
       target,
       fix: null,
+      ...(warning.detail === undefined ? {} : { detail: warning.detail }),
     };
   }
 
@@ -86,9 +87,11 @@ export class TargetFindingMapperService {
    * @remarks
    * The message holds only what the user can act on: with the shape's `subject` and `userPhrase`
    * (a refusal registry row, task 1312) it is "The python SDK cannot include `pets.retrieve` yet:
-   * integer path parameters are not supported."; without them it names the shape's description
-   * and that the target is not built. The owner and the internal reason, evidence refs included,
-   * go to `detail`, which the CLI prints only under `--debug` and always writes in `--format json`.
+   * integer path parameters are not supported."; with a user phrase alone, a shape of the client
+   * or the package as a whole, "The python SDK cannot be built yet: <phrase>."; without either it
+   * names the shape's description and that the target is not built. The owner and the internal
+   * reason, evidence refs included, go to `detail`, which the CLI prints only under `--debug` and
+   * always writes in `--format json`.
    */
   toUnwritableShapeDiagnostic(
     writer: ITargetWriter,
@@ -117,7 +120,8 @@ export class TargetFindingMapperService {
 
   /**
    * The user's message for an unwritable shape: in the user's words when the shape carries its
-   * subject and user phrase, else its description; never its owner.
+   * user phrase (from its refusal registry row), naming its subject when it belongs to one member,
+   * else the target as a whole; else its description; never its owner.
    *
    * @param target - the target that cannot write it.
    * @param shape - the shape.
@@ -125,10 +129,12 @@ export class TargetFindingMapperService {
    */
   private toUnwritableShapeMessage(target: string, shape: IUnwritableShape): string {
     const { subject, userPhrase } = shape;
-    if (subject !== undefined && userPhrase !== undefined) {
-      return `The ${target} SDK cannot include \`${subject}\` yet: ${userPhrase}.`;
+    if (userPhrase === undefined) {
+      return `The ${target} target cannot write ${shape.description} yet, so ${target} is not built.`;
     }
-    return `The ${target} target cannot write ${shape.description} yet, so ${target} is not built.`;
+    return subject === undefined
+      ? `The ${target} SDK cannot be built yet: ${userPhrase}.`
+      : `The ${target} SDK cannot include \`${subject}\` yet: ${userPhrase}.`;
   }
 
   /**

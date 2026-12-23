@@ -1,0 +1,171 @@
+import { type IShapeRefusal, type IUnwritableShapeRow, ShapeEvidence } from '@stainlex/writer-kit';
+
+import { toGoRefusalRow } from './go-client-refusal-rows.constant.js';
+import { goPhase3Owner } from './go-written-scope.constant.js';
+
+/**
+ * The Go refusal registry's rows for a method (its verb, pagination, content and parameters) and
+ * for a declared model (its placement and what its surface writes of it), task 1312, design v1
+ * §6.2. A shape's description keeps the parameter, property or page it names beside the row.
+ *
+ * @remarks
+ * Task 1310's evidence table (`reference-sdks-v3.md`) shows a non-string path parameter on both
+ * surfaces (U-2) and a v2 offset page (U-3), which a parameter or pagination row covers among
+ * others, so those rows stay `unsurveyed` until their lane splits them out.
+ */
+export const goMethodRefusalRows = {
+  httpVerb: toGoRefusalRow(
+    'an HTTP verb',
+    'this HTTP method is not supported',
+    ShapeEvidence.unsurveyed,
+  ),
+  paginationScheme: toGoRefusalRow(
+    'a pagination scheme that is not configured, or one the writer does not write',
+    'this pagination scheme is not supported',
+    ShapeEvidence.unsurveyed,
+  ),
+  v1PaginationScheme: toGoRefusalRow(
+    'a page in a form no pinned v1 Go SDK shows whole',
+    'this pagination scheme is not supported with the v1 Go surface',
+    ShapeEvidence.unseen,
+    goPhase3Owner,
+  ),
+  pageItem: toGoRefusalRow(
+    'pagination of an item that is not a declared object model',
+    'pagination of items that are not object models is not supported',
+    ShapeEvidence.unsurveyed,
+  ),
+  pageVerb: toGoRefusalRow(
+    'pagination on a verb other than GET',
+    'pagination on a method other than GET is not supported',
+    ShapeEvidence.unsurveyed,
+  ),
+  response: toGoRefusalRow(
+    'its response',
+    'its response type is not supported',
+    ShapeEvidence.unsurveyed,
+  ),
+  namedWholeBody: toGoRefusalRow(
+    'a named whole body',
+    'request bodies sent whole are not supported',
+    ShapeEvidence.unsurveyed,
+  ),
+  jsonMultipartParts: toGoRefusalRow(
+    'JSON-encoded multipart parts',
+    'multipart parts sent as JSON are not supported',
+    ShapeEvidence.unsurveyed,
+  ),
+  parameter: toGoRefusalRow(
+    'a parameter the surface does not write',
+    'parameters of this type or location are not supported',
+    ShapeEvidence.unsurveyed,
+  ),
+  enumListParameter: toGoRefusalRow(
+    'a list of a declared closed enum, or of an open enum in a JSON body',
+    'lists of this enum are not supported here',
+    ShapeEvidence.unseen,
+  ),
+  pathField: toGoRefusalRow(
+    'a path parameter that is not positional, beside fields no pin shows it with',
+    'a non-positional path parameter beside these parameters is not supported',
+    ShapeEvidence.unseen,
+  ),
+  queryBesideBody: toGoRefusalRow(
+    'a query parameter beside a body, which no pin shows',
+    'query parameters beside a request body are not supported',
+    ShapeEvidence.unseen,
+  ),
+  headerParameter: toGoRefusalRow(
+    'a header parameter in a form no pin shows',
+    'header parameters of this kind are not supported',
+    ShapeEvidence.unseen,
+  ),
+  modelPlacement: toGoRefusalRow(
+    'a model declared where the Go package layout cannot place it',
+    'a model shared this way between resources is not supported',
+    ShapeEvidence.unsurveyed,
+  ),
+  modelKind: toGoRefusalRow(
+    'not a plain object, a string enum, an open enum or a discriminated union of object models used only in responses',
+    'models of this kind are not supported',
+    ShapeEvidence.unsurveyed,
+  ),
+  v1ModelKind: toGoRefusalRow(
+    'not a plain object, a string enum or a union of primitives and models',
+    'models of this kind are not supported with the v1 Go surface',
+    ShapeEvidence.unsurveyed,
+  ),
+  v1Enum: toGoRefusalRow(
+    'an enum v1 does not write: not a string enum, renamed or nominal, or a value with no observed Go name',
+    'enums of this kind are not supported with the v1 Go surface',
+    ShapeEvidence.unseen,
+  ),
+  property: toGoRefusalRow(
+    'a property of a type the surface does not write',
+    'properties of this type are not supported',
+    ShapeEvidence.unsurveyed,
+  ),
+  paramForm: toGoRefusalRow(
+    'its params form',
+    'this model cannot be used in a request yet',
+    ShapeEvidence.unseen,
+  ),
+  paramsOnlyEnum: toGoRefusalRow(
+    'an inline enum only its params form declares',
+    'a request-only inline enum on a model used in responses too is not supported',
+    ShapeEvidence.unseen,
+  ),
+  reOwnedType: toGoRefusalRow(
+    'a nominal enum or constant, or a string value with no observed Go name',
+    'nominal enums and enum values with no Go name are not supported',
+    ShapeEvidence.unseen,
+    goPhase3Owner,
+  ),
+};
+
+/**
+ * A row re-owned to phase 3 (design §5): its phrase and reason kept, its owner phase 3, for a
+ * refusal whose subject's type is, or holds inline, a nominal enum or constant, or a string value
+ * no Go name is observed for (`GoModelShapeFinder.resolveTypeRow`).
+ *
+ * @param row - the row a refusal is built from otherwise.
+ * @returns the re-owned row.
+ */
+const toReOwnedRow = (row: IUnwritableShapeRow): IUnwritableShapeRow => ({
+  ...row,
+  owner: goPhase3Owner,
+  evidence: ShapeEvidence.unseen,
+});
+
+/**
+ * The phase 3 twins of the rows a re-owned refusal names its subject alone through: a parameter,
+ * a property, or the model's own kind (`GoModelShapeFinder`'s remarks).
+ */
+export const goReOwnedRefusalRows = {
+  parameter: toReOwnedRow(goMethodRefusalRows.parameter),
+  property: toReOwnedRow(goMethodRefusalRows.property),
+  modelKind: toReOwnedRow(goMethodRefusalRows.modelKind),
+  v1ModelKind: toReOwnedRow(goMethodRefusalRows.v1ModelKind),
+  v1Enum: toReOwnedRow(goMethodRefusalRows.v1Enum),
+};
+
+/** Each re-ownable row's phase 3 twin, by the row. */
+export const reOwnedRowByRow: ReadonlyMap<IUnwritableShapeRow, IUnwritableShapeRow> = new Map([
+  [goMethodRefusalRows.parameter, goReOwnedRefusalRows.parameter],
+  [goMethodRefusalRows.property, goReOwnedRefusalRows.property],
+  [goMethodRefusalRows.modelKind, goReOwnedRefusalRows.modelKind],
+  [goMethodRefusalRows.v1ModelKind, goReOwnedRefusalRows.v1ModelKind],
+  [goMethodRefusalRows.v1Enum, goReOwnedRefusalRows.v1Enum],
+]);
+
+/**
+ * A model property's refusal: of a type the surface does not write, named in the user's message.
+ *
+ * @param wireName - the property's wire name.
+ * @returns the refusal, described `property <wire name>`.
+ */
+export const toPropertyRefusal = (wireName: string): IShapeRefusal => ({
+  row: goMethodRefusalRows.property,
+  reason: `property ${wireName}`,
+  userDetail: wireName,
+});

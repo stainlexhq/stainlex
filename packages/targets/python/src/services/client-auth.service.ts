@@ -4,6 +4,7 @@ import {
   type IClientOptionModel,
   SecuritySchemeKind,
 } from '@stainlex/sdk-model';
+import type { IShapeRefusal } from '@stainlex/writer-kit';
 
 import {
   authorizationHeaderName,
@@ -12,6 +13,7 @@ import {
   listRequiredRoles,
   resolveSchemeHeaderName,
 } from '../constants/auth-scheme-shapes.constant.js';
+import { pythonClientRefusalRows } from '../constants/python-client-refusal-rows.constant.js';
 import { schemeScopeRules } from '../constants/unwritable-shape-rules.constant.js';
 import type { IAuthSchemeRefusal } from '../interfaces/i-auth-scheme-refusal.js';
 import type { IClientAuthScheme } from '../interfaces/i-client-auth-scheme.js';
@@ -78,21 +80,28 @@ export class ClientAuthService {
         description: `security scheme ${scheme.name}`,
         specPointer: scheme.specPointer,
         configKeyPath: null,
+        name: scheme.name,
       };
-      const reasons = [
-        ...schemeScopeRules.filter((rule) => rule.isRefused(scheme)).map(({ reason }) => reason),
+      const refusals: IShapeRefusal[] = [
+        ...schemeScopeRules.filter((rule) => rule.isRefused(scheme)).map(({ row }) => ({ row })),
         ...listRequiredRoles(scheme)
           .filter((role) => !optionsByRole.has(role))
-          .map((role) => `no client option for its ${role}`),
+          .map((role) => ({
+            row: pythonClientRefusalRows.schemeWithoutOption,
+            reason: `no client option for its ${role}`,
+          })),
       ];
       const header = resolveSchemeHeaderName(scheme)?.toLowerCase() ?? null;
       if (header !== null && writtenHeaders.has(header)) {
-        reasons.push(`it writes the ${header} header another scheme writes`);
+        refusals.push({
+          row: pythonClientRefusalRows.schemeHeaderTaken,
+          reason: `it writes the ${header} header another scheme writes`,
+        });
       }
       if (header !== null) {
         writtenHeaders.add(header);
       }
-      return reasons.map((reason) => ({ subject, reason }));
+      return refusals.map((refusal) => ({ subject, ...refusal }));
     });
   }
 

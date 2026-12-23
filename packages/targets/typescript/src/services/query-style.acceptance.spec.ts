@@ -402,6 +402,8 @@ describe('query style in TypeScript (F19, D41)', () => {
         owner: 'F19 (phase 2)',
         description:
           'method items.list: query parameter filter is serialised with content (text/plain), not style',
+        subject: 'items.list',
+        userPhrase: 'parameters serialised with content are not supported',
       },
     ]);
   });
@@ -417,6 +419,8 @@ describe('query style in TypeScript (F19, D41)', () => {
         owner: 'F19 (phase 2)',
         description:
           'method items.retrieve: path parameter filter is serialised with content (application/json), not style',
+        subject: 'items.retrieve',
+        userPhrase: 'parameters serialised with content are not supported',
       },
     ]);
   });

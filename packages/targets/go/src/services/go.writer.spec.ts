@@ -179,7 +179,7 @@ describe('GoWriter on client-core (M4 task 326)', () => {
         'client: environment regional server variable',
       ].map((behaviour) => ({
         code: 'Unsupported/BehaviourNotWritten',
-        description: `${behaviour} is not written yet (F23 (M5))`,
+        description: `${behaviour} is not written yet`,
       })),
     );
   });

@@ -48,12 +48,17 @@ export { readmeUnitDirectory } from './constants/readme-unit-directory.constant.
 export { listReachedHandlers } from './constants/streaming-handlers.constant.js';
 export { requirePackageName } from './constants/target-package.constant.js';
 export { typeNameCategory } from './constants/type-name-category.constant.js';
-export { testValueShapeOwner } from './constants/test-value-shape-owner.constant.js';
+export {
+  testValueShapeOwner,
+  testValueShapeRows,
+} from './constants/test-value-shape-rows.constant.js';
+export { listRegistryEntries, toRowShape } from './constants/unwritable-shape-row.constant.js';
 export { ArtefactKind } from './enums/artefact-kind.enum.js';
 export { ConformanceCallShape } from './enums/conformance-call-shape.enum.js';
 export { PatternFailure } from './enums/pattern-failure.enum.js';
 export { ReadmeSectionKind } from './enums/readme-section-kind.enum.js';
 export { RuntimeAdmissionClause } from './enums/runtime-admission-clause.enum.js';
+export { ShapeEvidence } from './enums/shape-evidence.enum.js';
 export { TargetCheckStep } from './enums/target-check-step.enum.js';
 export { TargetReleaseState } from './enums/target-release-state.enum.js';
 export { TestValueKind } from './enums/test-value-kind.enum.js';
@@ -110,7 +115,11 @@ export type { TestValue } from './interfaces/i-test-value.js';
 export type { IToolCommand } from './interfaces/i-tool-command.js';
 export type { IToolEnvironmentVariable } from './interfaces/i-tool-environment-variable.js';
 export type { IUnionPart } from './interfaces/i-union-part.js';
+export type { IRefusalRegistryEntry } from './interfaces/i-refusal-registry-entry.js';
+export type { IShapeRefusal } from './interfaces/i-shape-refusal.js';
 export type { IUnwritableShape } from './interfaces/i-unwritable-shape.js';
+export type { IUnwritableShapeOrigin } from './interfaces/i-unwritable-shape-origin.js';
+export type { IUnwritableShapeRow } from './interfaces/i-unwritable-shape-row.js';
 export type { IWriterKitModule } from './interfaces/i-writer-kit-module.js';
 export type { IWrittenResource } from './interfaces/i-written-resource.js';
 export type { IClock } from './ports/clock.port.js';

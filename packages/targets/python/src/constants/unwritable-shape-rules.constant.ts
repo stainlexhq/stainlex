@@ -10,7 +10,7 @@ import {
   PrimitiveKind,
   SecuritySchemeKind,
 } from '@stainlex/sdk-model';
-import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
+import { type IShapeRefusal, type IUnwritableShape, toRowShape } from '@stainlex/writer-kit';
 
 import type { IPythonNameScope } from '../interfaces/i-python-name-scope.js';
 import type { IPythonResourceLocation } from '../interfaces/i-python-resource-location.js';
@@ -21,26 +21,36 @@ import { bodyBoundNames } from './body-bound-names.constant.js';
 import { isJoinedHeaderList } from './header-parameters.constant.js';
 import { isWritablePythonName, toPythonName } from './python-identifier.constant.js';
 import { clientMemberNames, resourceMemberNames } from './python-keywords.constant.js';
-import { pythonSkeletonOwner, pythonTarget } from './python-target.constant.js';
+import {
+  pythonClientRefusalRows as clientRows,
+  pythonWebhookRefusalRows as webhookRows,
+} from './python-client-refusal-rows.constant.js';
+import { pythonMethodRefusalRows as methodRows } from './python-method-refusal-rows.constant.js';
+import { pythonTarget } from './python-target.constant.js';
+import { pythonTypeRefusalRows as typeRows } from './python-type-refusal-rows.constant.js';
 import { listWrittenWebhookMethods } from './webhook-method.constant.js';
 import { findScalarAnnotation } from './written-primitives.constant.js';
 
 /**
- * Describes one shape M5a has still to write: kind `notYetWritten`, owner F22 (M5), located where its
- * subject is (`PythonUnwritableShapeFinder`, `PythonModelShapeFinder`).
+ * Describes one shape the Python writer refuses, from its refusal registry row (task 1312): the
+ * row's kind, owner and user phrase, located where its subject is (`PythonUnwritableShapeFinder`,
+ * `PythonModelShapeFinder`, `WebhookScopeService`).
  *
- * @param subject - what the shape is about, and where.
- * @param reason - why it is refused.
+ * @param subject - what the shape is about, and where; its `name` is the message's subject.
+ * @param refusal - the row it is refused through, and the specific reason when it names more.
  * @returns the shape, described `<subject>: <reason>`.
  */
-export function toNotYetWrittenShape(subject: IShapeSubject, reason: string): IUnwritableShape {
-  return {
-    kind: UnwritableShapeKind.notYetWritten,
+export function toNotYetWrittenShape(
+  subject: IShapeSubject,
+  { row, reason = row.reason, userDetail }: IShapeRefusal,
+): IUnwritableShape {
+  return toRowShape(row, {
+    description: `${subject.description}: ${reason}`,
     specPointer: subject.specPointer,
     configKeyPath: subject.configKeyPath,
-    owner: pythonSkeletonOwner,
-    description: `${subject.description}: ${reason}`,
-  };
+    subject: subject.name,
+    userDetail,
+  });
 }
 
 /**
@@ -59,22 +69,22 @@ export function toNotYetWrittenShape(subject: IShapeSubject, reason: string): IU
  * shows an option renamed (UNCONFIRMED, task 476).
  */
 export const optionScopeRules: ReadonlyArray<IScopeRule<IClientOptionModel>> = [
-  { reason: 'not a string', isRefused: (option) => option.type !== PrimitiveKind.string },
-  { reason: 'a server variable', isRefused: (option) => option.serverVariable !== null },
-  { reason: 'a default value', isRefused: (option) => option.defaultValue !== null },
+  { row: clientRows.optionNotString, isRefused: (option) => option.type !== PrimitiveKind.string },
+  { row: clientRows.optionServerVariable, isRefused: (option) => option.serverVariable !== null },
+  { row: clientRows.optionDefault, isRefused: (option) => option.defaultValue !== null },
   {
-    reason: 'sent beside its scheme',
+    row: clientRows.credentialSentBesideScheme,
     isRefused: (option) => option.securitySchemeName !== null && option.transport !== null,
   },
   {
-    reason: 'sent outside a header',
+    row: clientRows.optionSentOutsideHeader,
     isRefused: ({ securitySchemeName, transport }) =>
       securitySchemeName === null &&
       transport !== null &&
       transport.location !== OptionTransportLocation.header,
   },
   {
-    reason: 'a name that is no snake_case Python identifier',
+    row: clientRows.nameNotIdentifier,
     isRefused: (option) => !isWritablePythonName(option.name),
   },
 ];
@@ -85,9 +95,9 @@ export const optionScopeRules: ReadonlyArray<IScopeRule<IClientOptionModel>> = [
  * F11 leaves to phase 2.
  */
 export const schemeScopeRules: ReadonlyArray<IScopeRule<ISecuritySchemeModel>> = [
-  { reason: 'a digest scheme', isRefused: ({ kind }) => kind === SecuritySchemeKind.digest },
+  { row: clientRows.digestScheme, isRefused: ({ kind }) => kind === SecuritySchemeKind.digest },
   {
-    reason: 'an API key in a cookie',
+    row: clientRows.cookieApiKey,
     isRefused: ({ kind, apiKeyLocation }) =>
       kind === SecuritySchemeKind.apiKey && apiKeyLocation === ParameterLocation.cookie,
   },
@@ -99,14 +109,17 @@ export const schemeScopeRules: ReadonlyArray<IScopeRule<ISecuritySchemeModel>> =
  * environment variable (`L _client.py:138,181-183@a345491`).
  */
 export const webhookKeyOptionScopeRules: ReadonlyArray<IScopeRule<IClientOptionModel>> = [
-  { reason: 'not a string', isRefused: (option) => option.type !== PrimitiveKind.string },
-  { reason: 'a credential', isRefused: (option) => option.securitySchemeName !== null },
-  { reason: 'required', isRefused: (option) => option.isRequired },
-  { reason: 'a server variable', isRefused: (option) => option.serverVariable !== null },
-  { reason: 'a default value', isRefused: (option) => option.defaultValue !== null },
-  { reason: 'sent beside its scheme', isRefused: (option) => option.transport !== null },
+  { row: clientRows.optionNotString, isRefused: (option) => option.type !== PrimitiveKind.string },
   {
-    reason: 'a name that is no snake_case Python identifier',
+    row: clientRows.keyOptionCredential,
+    isRefused: (option) => option.securitySchemeName !== null,
+  },
+  { row: clientRows.keyOptionRequired, isRefused: (option) => option.isRequired },
+  { row: clientRows.optionServerVariable, isRefused: (option) => option.serverVariable !== null },
+  { row: clientRows.optionDefault, isRefused: (option) => option.defaultValue !== null },
+  { row: clientRows.keyOptionSent, isRefused: (option) => option.transport !== null },
+  {
+    row: clientRows.nameNotIdentifier,
     isRefused: (option) => !isWritablePythonName(option.name),
   },
 ];
@@ -120,9 +133,9 @@ export const webhookKeyOptionScopeRules: ReadonlyArray<IScopeRule<IClientOptionM
  * of is refused.
  */
 export const resourceScopeRules: ReadonlyArray<IScopeRule<IResourceModel>> = [
-  { reason: 'custom: true', isRefused: (resource) => resource.isCustom },
+  { row: clientRows.customResource, isRefused: (resource) => resource.isCustom },
   {
-    reason: 'a name that is no snake_case Python identifier',
+    row: clientRows.nameNotIdentifier,
     isRefused: (resource) => !isWritablePythonName(toPythonName(resource.name)),
   },
 ];
@@ -135,10 +148,9 @@ export const resourceScopeRules: ReadonlyArray<IScopeRule<IResourceModel>> = [
  * refused once, by this rule.
  */
 export const webhookResourceScopeRules: ReadonlyArray<IScopeRule<IResourceModel>> = [
-  { reason: 'custom: true', isRefused: (resource) => resource.isCustom },
+  { row: webhookRows.webhookCustomResource, isRefused: (resource) => resource.isCustom },
   {
-    reason:
-      'a webhooks resource name that is no snake_case Python identifier, which no pinned SDK shows renamed',
+    row: webhookRows.webhooksResourceName,
     isRefused: (resource) => !isWritablePythonName(resource.name),
   },
 ];
@@ -152,16 +164,16 @@ export const webhookResourceScopeRules: ReadonlyArray<IScopeRule<IResourceModel>
  */
 export const subresourceScopeRules: ReadonlyArray<IScopeRule<IPythonResourceLocation>> = [
   {
-    reason: 'webhook-unwrap methods in a sub-resource, which no pinned Python SDK shows',
+    row: clientRows.subresourceWebhookMethods,
     isRefused: ({ resource }) => listWrittenWebhookMethods(resource).length > 0,
   },
   {
-    reason: 'a WebSocket method in a sub-resource, which no pinned Python SDK shows',
+    row: clientRows.subresourceWebSocketMethod,
     isRefused: ({ resource: { webSocketMethod } }) =>
       webSocketMethod !== null && !webSocketMethod.excludedTargets.includes(pythonTarget),
   },
   {
-    reason: "a sub-resource named like its parent, whose module would be the parent's own",
+    row: clientRows.subresourceNamedLikeParent,
     isRefused: ({ propertyPath }) => propertyPath.at(-2) === propertyPath.at(-1),
   },
 ];
@@ -173,7 +185,7 @@ export const subresourceScopeRules: ReadonlyArray<IScopeRule<IPythonResourceLoca
  */
 export const resourceMemberScopeRules: ReadonlyArray<IScopeRule<IPythonResourceLocation>> = [
   {
-    reason: 'a method named like one of its sub-resources, which no pinned Python SDK shows',
+    row: clientRows.methodNamedLikeSubresource,
     isRefused: ({ resource, subresources }) =>
       resource.methods.some(
         ({ name, excludedTargets }) =>
@@ -192,14 +204,14 @@ export const resourceMemberScopeRules: ReadonlyArray<IScopeRule<IPythonResourceL
  * check runs (task 410).
  */
 export const methodScopeRules: ReadonlyArray<IScopeRule<IMethodModel>> = [
-  { reason: 'an alias', isRefused: (method) => method.aliasOf !== null },
+  { row: methodRows.alias, isRefused: (method) => method.aliasOf !== null },
   {
-    reason: 'a max_retries request default',
+    row: methodRows.maxRetriesDefault,
     isRefused: ({ requestDefaults }) => (requestDefaults?.maxRetries ?? null) !== null,
   },
-  { reason: 'unmodelled shapes', isRefused: (method) => method.unmodelledShapes.length > 0 },
+  { row: methodRows.unmodelledShapes, isRefused: (method) => method.unmodelledShapes.length > 0 },
   {
-    reason: 'a name that is no snake_case Python identifier',
+    row: clientRows.nameNotIdentifier,
     isRefused: (method) => !isWritablePythonName(method.name),
   },
 ];
@@ -279,36 +291,44 @@ export function toClientNameScope(optionNames: readonly string[]): IPythonNameSc
  *
  * @param name - the name, as Python writes it.
  * @param scope - where it lands.
- * @returns the refusal check: the first clash, or not refused.
+ * @returns the refusal check of the first clash, or `undefined` when the name clashes with nothing.
  */
-export function toNameClashRefusal(name: string, scope: IPythonNameScope): IRefusalCheck {
+export function toNameClashRefusal(
+  name: string,
+  scope: IPythonNameScope,
+): IRefusalCheck | undefined {
   const checks: readonly IRefusalCheck[] = [
     {
       isRefused: scope.isParameter && name === 'self',
-      reason: "the name self, which a generated method's first parameter already has",
+      row: typeRows.selfName,
     },
     {
       isRefused: scope.memberNames.includes(name),
+      row: typeRows.memberName,
       reason: `the name of the ${scope.owner} member ${name}`,
     },
     {
       isRefused: scope.importedNames.includes(name),
+      row: typeRows.importedName,
       reason: `the name ${name}, which the generated modules import`,
     },
     {
       isRefused: scope.isPrivateNameTaken && name.startsWith('_'),
+      row: typeRows.leadingUnderscore,
       reason: `a leading underscore, which the ${scope.owner}'s private members take`,
     },
     {
       isRefused: bodyBoundNames.includes(name),
+      row: typeRows.boundName,
       reason: `the name ${name}, which the generated code already binds for an imported helper or local`,
     },
     {
       isRefused: scope.paramsModuleName === name,
+      row: typeRows.paramsModuleName,
       reason: `the name ${name}, which the generated method body already uses for its params module`,
     },
   ];
-  return checks.find(({ isRefused }) => isRefused) ?? { isRefused: false, reason: '' };
+  return checks.find(({ isRefused }) => isRefused);
 }
 
 /**
@@ -320,14 +340,14 @@ export function toNameClashRefusal(name: string, scope: IPythonNameScope): IRefu
  * @param parameter - the parameter, named as written.
  * @param paramsModulePath - the dotted path of the method's params module, which its body reads by
  *   the path's last segment, or `null` when it has none.
- * @returns the refusal check, refused for a name Python does not take.
+ * @returns the refusal check for a name Python does not take, or `undefined` for one it takes.
  */
 export function toParameterNameRefusal(
   parameter: IParameterModel,
   paramsModulePath: string | null,
-): IRefusalCheck {
+): IRefusalCheck | undefined {
   if (!isWritablePythonName(parameter.name)) {
-    return { isRefused: true, reason: 'a name that is no snake_case Python identifier' };
+    return { isRefused: true, row: clientRows.nameNotIdentifier };
   }
   return toNameClashRefusal(
     parameter.name,
@@ -336,19 +356,19 @@ export function toParameterNameRefusal(
 }
 
 /**
- * Turns a subject's refusal checks into its shapes.
+ * Turns a subject's refusal checks into its shapes, each from its registry row.
  *
  * @param subject - what the checks are about, and where.
- * @param checks - the checks.
+ * @param checks - the checks; `undefined` for a check that found nothing (`toNameClashRefusal`).
  * @returns one shape per refused check, in order.
  */
 export function toRefusedShapes(
   subject: IShapeSubject,
-  checks: readonly IRefusalCheck[],
+  checks: ReadonlyArray<IRefusalCheck | undefined>,
 ): IUnwritableShape[] {
   return checks
-    .filter(({ isRefused }) => isRefused)
-    .map(({ reason }) => toNotYetWrittenShape(subject, reason));
+    .filter((check): check is IRefusalCheck => check?.isRefused === true)
+    .map((refusal) => toNotYetWrittenShape(subject, refusal));
 }
 
 /**
@@ -364,7 +384,7 @@ export function toRefusedShapes(
 export function toSentDefaultRefusal(parameter: IParameterModel): IRefusalCheck {
   return {
     isRefused: parameter.isDefaultSent && parameter.defaultValue !== null,
-    reason: 'a default sent by x-stainless-useDefault, which no pinned Python SDK shows',
+    row: methodRows.sentDefault,
   };
 }
 
@@ -380,7 +400,7 @@ function toPositionalRefusal({ location, isPositional, type }: IParameterModel):
   const isRawBody = location === ParameterLocation.body;
   return {
     isRefused: isPositional && !isRawBody && (!isPath || findScalarAnnotation(type) !== 'str'),
-    reason: 'positional, and no string path parameter',
+    row: methodRows.positionalParameter,
   };
 }
 
@@ -414,18 +434,27 @@ export function listParameterRefusals(
   const isPath = location === ParameterLocation.path;
   const isKeyword = location === ParameterLocation.query || location === ParameterLocation.body;
   const isHeader = isJoinedHeaderList(parameter, modelsByName);
+  const nameRefusal = toParameterNameRefusal(parameter, paramsModulePath);
   return [
-    { isRefused: !isPath && !isKeyword && !isHeader, reason: `a ${location} parameter` },
+    {
+      isRefused: !isPath && !isKeyword && !isHeader,
+      row: methodRows.parameterLocation,
+      reason: `a ${location} parameter`,
+    },
     toPositionalRefusal(parameter),
     {
       isRefused: isPath && !isPositional && findScalarAnnotation(parameter.type) !== 'str',
-      reason: 'a path parameter that is neither positional nor a string',
+      row: methodRows.pathParameterType,
     },
-    toParameterNameRefusal(parameter, paramsModulePath),
-    { isRefused: isNameTaken, reason: `the Python name ${parameter.name} of another parameter` },
+    ...(nameRefusal === undefined ? [] : [nameRefusal]),
+    {
+      isRefused: isNameTaken,
+      row: methodRows.parameterNameTaken,
+      reason: `the Python name ${parameter.name} of another parameter`,
+    },
     {
       isRefused: !isHeader && nameSeparatorPattern.test(parameter.wireName),
-      reason: 'a wire name with a dot or a hyphen',
+      row: methodRows.wireNameSeparator,
     },
     toSentDefaultRefusal(parameter),
   ];

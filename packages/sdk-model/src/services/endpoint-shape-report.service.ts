@@ -86,7 +86,8 @@ export class EndpointShapeReportService {
       code: 'Config/NotYetHonoured',
       severity: DiagnosticSeverity.error,
       message:
-        'x-stainless-param is not honoured yet (F8 (phase 2)): the request body is sent whole, as one argument, so no params type takes its name.',
+        'x-stainless-param is not honoured yet: the request body is sent whole, as one argument, so no params type takes its name.',
+      detail: 'Owner: F8 (phase 2).',
       jsonPointer,
       fix: "Remove x-stainless-param, or name the argument with the method's body_param_name.",
     });

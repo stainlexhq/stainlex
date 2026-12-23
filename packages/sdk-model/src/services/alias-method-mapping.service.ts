@@ -88,8 +88,13 @@ export class AliasMethodMappingService {
   ): void {
     this.methodConfigReadService.reportIgnoredKey(
       [...methodTokens, 'endpoint'],
-      declaration.endpoint === undefined ? null : 'Config/KeyNotApplicable',
-      'an alias binds the endpoint of the method it points to, so endpoint does not apply',
+      declaration.endpoint === undefined
+        ? null
+        : {
+            code: 'Config/KeyNotApplicable',
+            problem:
+              'an alias binds the endpoint of the method it points to, so endpoint does not apply',
+          },
       context,
     );
     const overrideKeys: ReadonlyArray<[string, boolean]> = [
@@ -102,8 +107,12 @@ export class AliasMethodMappingService {
     for (const [key, isSet] of overrideKeys) {
       this.methodConfigReadService.reportIgnoredKey(
         [...methodTokens, key],
-        isSet ? 'Config/NotYetHonoured' : null,
-        `${key} is not honoured on an alias yet, so the alias calls the method it points to with that method's own`,
+        isSet
+          ? {
+              code: 'Config/NotYetHonoured',
+              problem: `${key} is not honoured on an alias yet, so the alias calls the method it points to with that method's own`,
+            }
+          : null,
         context,
       );
     }

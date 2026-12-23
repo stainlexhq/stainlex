@@ -217,8 +217,12 @@ export class ResourceMappingService {
     const { methodConfigReadService } = this.parts;
     methodConfigReadService.reportIgnoredKey(
       [...methodTokens, 'to'],
-      declaration.to === undefined ? null : 'Config/KeyNotApplicable',
-      'an http method is not an alias, so to does not apply',
+      declaration.to === undefined
+        ? null
+        : {
+            code: 'Config/KeyNotApplicable',
+            problem: 'an http method is not an alias, so to does not apply',
+          },
       context,
     );
     methodConfigReadService.reportForeignVariantKeys(
@@ -274,10 +278,11 @@ export class ResourceMappingService {
     context.collector.add({
       code: 'Config/NotYetHonoured',
       severity: DiagnosticSeverity.error,
-      message: `${location.config?.keyPath ?? 'The method'} is a ${type} method, which is not honoured yet under $client (F17), so it is not generated.`,
+      message: `${location.config?.keyPath ?? 'The method'} is a ${type} method, which is not honoured yet under $client, so it is not generated.`,
       location,
       target: null,
       fix: null,
+      detail: 'Owner: F17.',
     });
   }
 }

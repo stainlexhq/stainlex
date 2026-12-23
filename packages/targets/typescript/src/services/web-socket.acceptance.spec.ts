@@ -423,6 +423,7 @@ describe('what TypeScript refuses about a websocket method (F14, P1 writer rule)
       owner: 'F14 (phase 2)',
       description:
         'websocket method realtime.connect: its path /realtime/{session_id} has path parameters, which the WebSocket classes cannot fill',
+      userPhrase: 'WebSocket methods with path parameters are not supported',
     });
   });
 
@@ -464,6 +465,7 @@ describe('what TypeScript refuses about a websocket method (F14, P1 writer rule)
       owner: 'F14 (phase 2)',
       description:
         'websocket method realtime.connect: its server events are not all objects declaring type, which the WebSocket classes need',
+      userPhrase: 'WebSocket events or queries of this shape are not supported',
     });
   });
 
@@ -500,6 +502,7 @@ describe('what TypeScript refuses about a websocket method (F14, P1 writer rule)
       owner: 'F14 (phase 2)',
       description:
         'websocket method realtime.connect: its type name RealtimeServerEvent is a name another type already has',
+      userPhrase: 'a WebSocket event or query type name is already taken by another type',
     });
   });
 

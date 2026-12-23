@@ -17,6 +17,7 @@ import { pythonTarget } from '../constants/python-target.constant.js';
 import { orderRequestFields } from '../constants/request-field-order.constant.js';
 import { toNameClashRefusal } from '../constants/unwritable-shape-rules.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
+import { pythonTypeRefusalRows as typeRows } from '../constants/python-type-refusal-rows.constant.js';
 import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
 import type { IPythonClassHeader } from '../interfaces/i-python-class-header.js';
 import type { IPythonCodeBlock } from '../interfaces/i-python-code-block.js';
@@ -170,6 +171,7 @@ export class PythonClassService {
         pythonTarget,
         scope.subject,
         `two nested types named ${sharedName}`,
+        typeRows.nestedTypeNameTaken,
       );
     }
     const objects = declarations.filter(
@@ -187,9 +189,10 @@ export class PythonClassService {
     const clash = objects
       .filter((object) => this.isTypedOrMap(object))
       .map((object) => toNameClashRefusal(this.toTypedName(object), typedNameScope))
-      .find(({ isRefused }) => isRefused);
+      .find((check) => check !== undefined);
     if (clash !== undefined) {
-      throw new UnwritableSdkModelException(pythonTarget, scope.subject, clash.reason);
+      const { row, reason = row.reason } = clash;
+      throw new UnwritableSdkModelException(pythonTarget, scope.subject, reason, row);
     }
     return {
       blocks: declarations.flatMap((declaration) =>
@@ -263,6 +266,7 @@ export class PythonClassService {
         pythonTarget,
         scope.subject,
         `field ${field.wireName}: a name Python casing does not make an identifier`,
+        typeRows.fieldName,
       );
     }
     const alias = name === field.wireName ? null : field.wireName;
@@ -320,6 +324,7 @@ export class PythonClassService {
           pythonTarget,
           scope.subject,
           `param ${field.wireName}: an alias on a formatted value`,
+          typeRows.aliasOnFormattedValue,
         );
       }
       typed = {
@@ -353,7 +358,8 @@ export class PythonClassService {
       throw new UnwritableSdkModelException(
         pythonTarget,
         scope.subject,
-        'an object with properties and a map of inline objects, whose alias would name a class declared after it',
+        typeRows.mapOfInlineObjects.reason,
+        typeRows.mapOfInlineObjects,
       );
     }
     const typedName = this.toTypedName(object);
@@ -410,7 +416,12 @@ export class PythonClassService {
           this.pythonNamingService.toNestedTypeName(declaration.nestedName)
         : this.pythonNamingService.toUnionAliasName(declaration);
     if (name === null) {
-      throw new UnwritableSdkModelException(pythonTarget, 'an inline object', 'no nested name');
+      throw new UnwritableSdkModelException(
+        pythonTarget,
+        'an inline object',
+        'no nested name',
+        typeRows.unnamedInlineObject,
+      );
     }
     return name;
   }

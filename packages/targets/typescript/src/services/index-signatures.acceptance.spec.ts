@@ -263,6 +263,7 @@ describe('objects with properties beside additionalProperties (F7, D41)', () => 
       configKeyPath: null,
       owner: 'F21 (phase 2)',
       description,
+      userPhrase: 'additional properties that conflict with the other properties are not supported',
     });
 
     expect(files).toEqual([]);

@@ -2,17 +2,25 @@ import {
   type ICasingModel,
   type IPaginationPropertyModel,
   type IPaginationSchemeModel,
+  type ISdkModel,
   PaginationKind,
   ParameterLocation,
 } from '@stainlex/sdk-model';
-import { UnwritableSdkModelException } from '@stainlex/writer-kit';
+import {
+  type IUnwritableShape,
+  type IUnwritableShapeRow,
+  UnwritableSdkModelException,
+} from '@stainlex/writer-kit';
 
+import { pythonClientRefusalRows as rows } from '../constants/python-client-refusal-rows.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
+import { toNotYetWrittenShape } from '../constants/unwritable-shape-rules.constant.js';
 import type { IPageCursorPurposes } from '../interfaces/i-page-cursor-purposes.js';
 import type { IPageKindPurposes } from '../interfaces/i-page-kind-purposes.js';
 import type { IPythonField } from '../interfaces/i-python-field.js';
 import type { IPythonPageCursor } from '../interfaces/i-python-page-cursor.js';
 import type { IPythonPageScheme } from '../interfaces/i-python-page-scheme.js';
+import type { IShapeSubject } from '../interfaces/i-shape-subject.js';
 import type { PythonNamingService } from './python-naming.service.js';
 
 /**
@@ -101,12 +109,12 @@ export class PaginationSchemeService {
     const purposes = this.requireWrittenPurposes(scheme);
     const items = this.findProperty(scheme.responseProperties, 'items');
     if (items === undefined) {
-      throw this.toRefusal(scheme, 'no items field');
+      throw this.toRefusal(scheme, rows.paginationItemsField);
     }
     const next = this.toCursor(scheme, purposes.next, true);
     const previous = this.toCursor(scheme, purposes.previous, false);
     if (previous !== null && scheme.paramLocation === ParameterLocation.body) {
-      throw this.toRefusal(scheme, 'a previous cursor sent in the body');
+      throw this.toRefusal(scheme, rows.paginationPreviousCursorInBody);
     }
     const hasNextPage = this.findProperty(scheme.responseProperties, 'has_next_page');
     const itemCursor = this.findProperty(scheme.responseProperties, 'cursor_item_id');
@@ -136,13 +144,17 @@ export class PaginationSchemeService {
   private requireWrittenPurposes(scheme: IPaginationSchemeModel): IPageKindPurposes {
     const purposes = writtenKinds.get(scheme.kind);
     if (purposes === undefined) {
-      throw this.toRefusal(scheme, `the ${scheme.kind} kind, which no observed page covers`);
+      throw this.toRefusal(
+        scheme,
+        rows.paginationKind,
+        `the ${scheme.kind} kind, which no observed page covers`,
+      );
     }
     if (scheme.continuesOnEmptyItems) {
-      throw this.toRefusal(scheme, 'continue_on_empty_items, which no observed page overrides');
+      throw this.toRefusal(scheme, rows.paginationContinueOnEmpty);
     }
     if (scheme.description !== null) {
-      throw this.toRefusal(scheme, 'a description, which no observed page carries');
+      throw this.toRefusal(scheme, rows.paginationDescription);
     }
     this.assertProperties(scheme, scheme.responseProperties, purposes.response, 'response');
     // A request field of no purpose is a plain parameter of the method, never read by the page.
@@ -164,7 +176,7 @@ export class PaginationSchemeService {
       const subject = `${side} field ${property.wireName}`;
       const problem = this.findPropertyProblem(property, allowedPurposes);
       if (problem !== null) {
-        throw this.toRefusal(scheme, `${subject} ${problem}`);
+        throw this.toRefusal(scheme, rows.paginationField, `${subject} ${problem}`);
       }
     }
   }
@@ -207,7 +219,11 @@ export class PaginationSchemeService {
     const field = this.findProperty(scheme.responseProperties, purposes.field);
     if (param === undefined || field === undefined) {
       if (isRequired || param !== undefined) {
-        throw this.toRefusal(scheme, `a cursor without its ${purposes.param} or ${purposes.field}`);
+        throw this.toRefusal(
+          scheme,
+          rows.paginationCursor,
+          `a cursor without its ${purposes.param} or ${purposes.field}`,
+        );
       }
       return null;
     }
@@ -229,10 +245,7 @@ export class PaginationSchemeService {
     }
     const field = this.findProperty(scheme.responseProperties, 'total_page_count_field');
     if (field === undefined) {
-      throw this.toRefusal(
-        scheme,
-        'no total_page_count_field, which the observed page_number page stops at',
-      );
+      throw this.toRefusal(scheme, rows.paginationTotalPageCount);
     }
     return this.toField(field);
   }
@@ -260,12 +273,52 @@ export class PaginationSchemeService {
     };
   }
 
-  /** The refusal of a scheme, for the reason given. */
-  private toRefusal(scheme: IPaginationSchemeModel, reason: string): UnwritableSdkModelException {
+  /**
+   * Refuses each pagination scheme no observed page covers, at its config key, for
+   * `PythonUnwritableShapeFinder` (moved here in task 1312). The reason is the one `resolveScheme`
+   * throws, so what is refused is exactly what the writer would throw on.
+   *
+   * @param model - the SDK model: its schemes and casing.
+   * @returns one shape per refused scheme, in config order.
+   */
+  findSchemeShapes(model: ISdkModel): IUnwritableShape[] {
+    return model.paginationSchemes.flatMap((scheme, index) => {
+      try {
+        this.resolveScheme(scheme, model.casing);
+        return [];
+      } catch (error) {
+        if (error instanceof UnwritableSdkModelException && error.row !== undefined) {
+          const subject: IShapeSubject = {
+            description: `pagination scheme ${scheme.name}`,
+            specPointer: null,
+            configKeyPath: `pagination[${index}]`,
+            name: scheme.name,
+          };
+          return [toNotYetWrittenShape(subject, { row: error.row, reason: error.reason })];
+        }
+        throw error;
+      }
+    });
+  }
+
+  /**
+   * The refusal of a scheme, through its refusal registry row.
+   *
+   * @param scheme - the scheme.
+   * @param row - the row.
+   * @param reason - the specific reason, when it names more than the row's.
+   * @returns the exception to throw.
+   */
+  private toRefusal(
+    scheme: IPaginationSchemeModel,
+    row: IUnwritableShapeRow,
+    reason: string = row.reason,
+  ): UnwritableSdkModelException {
     return new UnwritableSdkModelException(
       pythonTarget,
       `pagination scheme ${scheme.name}`,
       reason,
+      row,
     );
   }
 }

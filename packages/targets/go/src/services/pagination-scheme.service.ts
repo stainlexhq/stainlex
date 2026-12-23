@@ -7,6 +7,7 @@ import {
   ParameterLocation,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
+import type { IShapeRefusal } from '@stainlex/writer-kit';
 
 import {
   goAutoPagingSuffix,
@@ -15,6 +16,7 @@ import {
   goPaginationPackageName,
   goPaginationPackageScope,
 } from '../constants/go-pagination.constant.js';
+import { goMethodRefusalRows } from '../constants/go-method-refusal-rows.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoDeclaredName } from '../interfaces/i-go-declared-name.js';
@@ -116,10 +118,11 @@ export class PaginationSchemeService {
    *
    * @param method - a written method.
    * @param context - the SDK model and its naming.
-   * @returns the reasons; empty for a method that is not paginated, that is written, or that is on
-   *   v1 (`V1PaginationSchemeService.listShapes` decides those).
+   * @returns the refusals, each through its registry row; empty for a method that is not
+   *   paginated, that is written, or that is on v1 (`V1PaginationSchemeService.listShapes` decides
+   *   those).
    */
-  listUnwrittenMethodParts(method: IMethodModel, context: IGoTypeContext): string[] {
+  listUnwrittenMethodParts(method: IMethodModel, context: IGoTypeContext): IShapeRefusal[] {
     const { pagination } = method;
     if (pagination === null || context.namingContext.surface === GoSurface.v1) {
       return [];
@@ -134,12 +137,18 @@ export class PaginationSchemeService {
       this.isObjectModel(itemType.name, context);
     return [
       ...(scheme === undefined
-        ? [`pagination scheme ${pagination.schemeName}, which is not configured`]
-        : this.resolveScheme(scheme, context).problems.map(
-            (problem) => `pagination scheme ${scheme.name}: ${problem}`,
-          )),
-      ...(isWrittenItem ? [] : ['pagination of an item that is not a declared object model']),
-      ...(method.httpMethod === HttpMethod.get ? [] : ['pagination on a verb other than GET']),
+        ? [
+            {
+              row: goMethodRefusalRows.paginationScheme,
+              reason: `pagination scheme ${pagination.schemeName}, which is not configured`,
+            },
+          ]
+        : this.resolveScheme(scheme, context).problems.map((problem) => ({
+            row: goMethodRefusalRows.paginationScheme,
+            reason: `pagination scheme ${scheme.name}: ${problem}`,
+          }))),
+      ...(isWrittenItem ? [] : [{ row: goMethodRefusalRows.pageItem }]),
+      ...(method.httpMethod === HttpMethod.get ? [] : [{ row: goMethodRefusalRows.pageVerb }]),
     ];
   }
 
