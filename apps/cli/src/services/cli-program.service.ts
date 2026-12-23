@@ -226,7 +226,15 @@ export class CliProgramService {
           .default(FailOnThreshold.error),
       )
       .option('--verbose', 'report each discovery step and the resolved editions as notes', false)
-      .option('--debug', 'print the stack trace of an internal error', false)
+      .option(
+        '--debug',
+        "print the stack trace of an internal error and each diagnostic's detail (owner, phase and evidence)",
+        false,
+      )
+      .hook('preAction', (_program, actionCommand) => {
+        this.diagnosticsReporterService.isDetailShown =
+          actionCommand.optsWithGlobals<ICliOptions>().debug;
+      })
       .exitOverride()
       .configureOutput({
         writeOut: (text) => this.diagnosticsReporterService.writeOut(text),

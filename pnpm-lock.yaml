@@ -361,6 +361,9 @@ importers:
 
   packages/migrate:
     dependencies:
+      '@stainlex/artefacts':
+        specifier: workspace:*
+        version: link:../artefacts
       '@stainlex/config':
         specifier: workspace:*
         version: link:../config

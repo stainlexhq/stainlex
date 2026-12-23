@@ -54,9 +54,17 @@ import type { IWorkspaceStatusReport } from '../interfaces/i-workspace-status-re
  *   `pretty`, {@link IWorkspaceStatusReport} under `json`.
  * - A run that never produced an outcome (a usage error, an internal fault) is reported on stderr,
  *   in either format.
+ * - A diagnostic's `detail` (its owner, phase and evidence, design v1 §5.2) is printed under its
+ *   message only with `--debug`; every JSON document carries it whenever the diagnostic has one.
  * - Every write is one string with LF line endings, so output is the same on every platform (P3).
  */
 export class DiagnosticsReporterService {
+  /**
+   * `--debug`: whether each diagnostic printed from now on shows its `detail` under its message. Set
+   * once a command's global flags are parsed, before the command runs.
+   */
+  isDetailShown = false;
+
   /**
    * @param diagnosticJsonService - renders diagnostics in F4's JSON shape.
    * @param diffReportService - writes the `diff --format json` document, which the action's
@@ -403,7 +411,8 @@ export class DiagnosticsReporterService {
   }
 
   /**
-   * One diagnostic: severity, code and location, then the message and the fix, indented.
+   * One diagnostic: severity, code and location, then the message, the fix and, under `--debug`, the
+   * detail, indented.
    */
   renderDiagnostic(diagnostic: IDiagnostic): string {
     const location = diagnostic.location.spec ?? diagnostic.location.config;
@@ -416,7 +425,10 @@ export class DiagnosticsReporterService {
       .filter((part) => part !== null)
       .join(' ');
     const fix = diagnostic.fix === null ? [] : [`  fix: ${diagnostic.fix}`];
-    return [header, `  ${diagnostic.message.replaceAll('\n', '\n  ')}`, ...fix].join('\n');
+    const shownDetail = this.isDetailShown ? diagnostic.detail : undefined;
+    const detail = shownDetail === undefined ? [] : [`  detail: ${shownDetail}`];
+    const message = `  ${diagnostic.message.replaceAll('\n', '\n  ')}`;
+    return [header, message, ...fix, ...detail].join('\n');
   }
 
   /**

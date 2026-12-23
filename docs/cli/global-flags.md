@@ -45,7 +45,7 @@ order: 2
 
 - `--debug`
 
-  print the stack trace of an internal error
+  print the stack trace of an internal error and each diagnostic's detail (owner, phase and evidence)
 
 - `-h, --help`
 
@@ -62,7 +62,7 @@ order: 2
 - `--format` picks how the result is printed. `jsonl` is only for `lint --watch`, `preview --watch` and `monitor daemon`. `junit` is only for `monitor run`. Any other use exits 2 before the command starts. See [Output formats](output-formats.md).
 - `--fail-on` sets the lowest severity that makes a run exit 1. `never` ignores diagnostics. Severities run `note`, `warning`, `error`, `fatal`. An invalid value exits 2. See [Exit codes](exit-codes.md).
 - `--verbose` adds notes that report each discovery step and the resolved editions.
-- `--debug` prints the stack trace of an internal error (exit 3).
+- `--debug` prints the stack trace of an internal error (exit 3), and prints each diagnostic's `detail` line under its message: who owns the gap, in which phase, and the evidence behind it. See [Output formats](output-formats.md#diagnostic-detail).
 - `--version` and `--help` print and exit 0.
 - `--allow-remote-refs` lets stainlex fetch remote `$ref` documents over HTTPS. It is off by default.
 - Two commands read the global flags in a special way: `init` refuses `--config`, because it writes one, and `adopt` takes `--spec` and `--config` together or not at all.

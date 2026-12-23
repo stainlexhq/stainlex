@@ -334,7 +334,7 @@ describe('CliProgramService', () => {
 
       expect(exitCode).toBe(expectedExitCode);
       expect(JSON.parse(reporter.stdout)).toMatchObject({
-        schemaVersion: 6,
+        schemaVersion: 7,
         isFailing: expectedIsFailing,
       });
     },
@@ -529,7 +529,7 @@ describe('CliProgramService', () => {
     expect(json.reporter.stderr).toBe('');
     const report: unknown = JSON.parse(json.reporter.stdout);
     expect(report).toEqual({
-      schemaVersion: 6,
+      schemaVersion: 7,
       isFailing: false,
       diagnostics: [expect.objectContaining({ code: 'Config/UndocumentedKey' })],
       writtenTargets: [],
@@ -716,5 +716,52 @@ describe('the adopt command', () => {
 describe('the migrate command', () => {
   it('no longer lists migrate as a later-phase command', () => {
     expect(laterPhaseCommands.map(({ name }) => name)).not.toContain('migrate');
+  });
+});
+
+describe('a diagnostic with a detail (design v1 §5.2, task 1311)', () => {
+  const detailedOutcome: IBuildOutcome = {
+    diagnostics: [
+      {
+        code: 'Unsupported/NotYetWritten',
+        severity: DiagnosticSeverity.error,
+        message: 'The python SDK cannot include `pets.retrieve` yet: a shape.',
+        location: { spec: null, config: null, surface: null },
+        target: 'python',
+        fix: null,
+        detail: 'Owner: F22 (M5). Reason: method pets.retrieve: a shape.',
+      },
+    ],
+    writtenTargets: [],
+    failedTargets: ['python'],
+    error: null,
+    isFailing: true,
+  };
+  const runDetailed = (args: readonly string[]): Promise<ICliRunResult> =>
+    runCli(args, () => Promise.resolve(detailedOutcome));
+
+  it('prints the detail with --debug', async () => {
+    const plain = await runDetailed(['lint']);
+    const debug = await runDetailed(['lint', '--debug']);
+
+    expect(plain.reporter.stdout).not.toContain('F22');
+    expect(debug.reporter.stdout).toContain(
+      [
+        'error Unsupported/NotYetWritten [python]',
+        '  The python SDK cannot include `pets.retrieve` yet: a shape.',
+        '  detail: Owner: F22 (M5). Reason: method pets.retrieve: a shape.',
+      ].join('\n'),
+    );
+  });
+
+  it('writes detail in --format json', async () => {
+    const validate = new Ajv({ allErrors: true }).compile(cliResultSchema);
+    const { reporter } = await runDetailed(['lint', '--format', 'json']);
+    const report: unknown = JSON.parse(reporter.stdout);
+
+    expect(validate(report)).toBe(true);
+    expect(report).toMatchObject({
+      diagnostics: [{ detail: 'Owner: F22 (M5). Reason: method pets.retrieve: a shape.' }],
+    });
   });
 });

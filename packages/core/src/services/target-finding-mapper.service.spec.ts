@@ -84,6 +84,52 @@ describe('TargetFindingMapperService', () => {
     expect(lines).toEqual([14, 17, 17]);
   });
 
+  it('keeps owners and evidence out of the message', async () => {
+    vi.spyOn(TypeScriptWriter.prototype, 'inspect').mockReturnValue({
+      shapes: [
+        {
+          kind: UnwritableShapeKind.notYetWritten,
+          specPointer: null,
+          configKeyPath: null,
+          owner: 'F23 (M5)',
+          description:
+            "method pets.list: a page v1 does not write (L's page, L:pagination.go:14-121@008aeaf)",
+          subject: 'pets.list',
+          userPhrase: 'this pagination scheme is not supported',
+        },
+        {
+          kind: UnwritableShapeKind.notYetWritten,
+          specPointer: null,
+          configKeyPath: null,
+          owner: 'phase 3, re-check on new evidence',
+          description: 'method pets.retrieve: parameter petId: positional',
+        },
+      ],
+      warnings: [],
+    });
+
+    const { diagnostics } = await core.lint(createAcmeBuildRequest());
+
+    expect(
+      diagnostics
+        .filter(({ code }) => code === 'Unsupported/NotYetWritten')
+        .map(({ message, detail }) => ({ message, detail })),
+    ).toEqual([
+      {
+        message:
+          'The typescript SDK cannot include `pets.list` yet: this pagination scheme is not supported.',
+        detail:
+          "Owner: F23 (M5). Reason: method pets.list: a page v1 does not write (L's page, L:pagination.go:14-121@008aeaf).",
+      },
+      {
+        message:
+          'The typescript target cannot write method pets.retrieve: parameter petId: positional yet, so typescript is not built.',
+        detail:
+          'Owner: phase 3, re-check on new evidence. Reason: method pets.retrieve: parameter petId: positional.',
+      },
+    ]);
+  });
+
   it('beside a refused shape, raises a writer finding that carries a Note or Error severity and drops a plain Warning', async () => {
     vi.spyOn(TypeScriptWriter.prototype, 'inspect').mockReturnValue({
       shapes: [

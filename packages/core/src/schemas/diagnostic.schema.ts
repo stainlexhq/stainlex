@@ -22,6 +22,8 @@ export const nullableStringSchema = { anyOf: [nullValueSchema, { type: 'string' 
  * - Except `patch` (F4, result schema v2): the reporter writes it only when the diagnostic has one,
  *   so it is optional. An operation's `value` is the empty mapping a `set` writes, or `null` for a
  *   `remove`.
+ * - And `detail` (F4, result schema v7): the owner, phase and evidence a message leaves out,
+ *   written only when the diagnostic has one.
  */
 export const diagnosticSchema: JSONSchemaType<IDiagnostic> = {
   type: 'object',
@@ -109,5 +111,6 @@ export const diagnosticSchema: JSONSchemaType<IDiagnostic> = {
         },
       },
     },
+    detail: { type: 'string', nullable: true },
   },
 };

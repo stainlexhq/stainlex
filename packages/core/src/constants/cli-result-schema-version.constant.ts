@@ -21,5 +21,8 @@
  *
  * Version 6 (M7 task 628-W): the `adopt` document gains `push` and `rollback`, what `--push` and
  * `--rollback` changed on the remote, which the closed v5 adopt schema refuses.
+ *
+ * Version 7 (M18 task 1311): a diagnostic may carry `detail` (F4), the owner, phase and evidence its
+ * message leaves out, which the closed v6 diagnostic schema refuses.
  */
-export const cliResultSchemaVersion = 6;
+export const cliResultSchemaVersion = 7;

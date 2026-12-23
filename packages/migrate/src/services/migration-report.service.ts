@@ -1,3 +1,4 @@
+import { stainlexSiteUrl } from '@stainlex/artefacts';
 import {
   DiagnosticSeverity,
   type FailOnPolicyService,
@@ -15,8 +16,8 @@ import type { IMigrationResult } from '../interfaces/i-migration-result.js';
 import type { IMigrationStatusCount } from '../interfaces/i-migration-status-count.js';
 import type { IMigrationSummary } from '../interfaces/i-migration-summary.js';
 
-/** The page the report points a customer to for every hosted service it lists. */
-const publishingHandoverPage = 'wiki/04-migration/publishing-handover.md';
+/** The public docs page the report points a customer to for every hosted service it lists. */
+const publishingHandoverPage = `${stainlexSiteUrl}/docs/publishing-handover`;
 
 /** The column names of a table of keys or extensions. */
 const keyTableHeader: readonly string[] = ['Name', 'Status', 'Owner', 'Diagnostic', 'Read as'];
