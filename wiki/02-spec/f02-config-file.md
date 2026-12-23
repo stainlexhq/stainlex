@@ -173,3 +173,12 @@ below is kept as history.
 `targets.node` is no longer an unshipped target that is skipped with a Warning. It is now read as
 `targets.typescript` with `Migration/DeprecatedTarget`, as the [F21](f21-typescript.md) status note of
 the same date describes.
+
+**Status note, 2026-12-24 (M18 task 1376, rulings R41 and R44).** A key under `targets.<t>` belongs to
+target `<t>` at any depth, so only `<t>`'s output can make it an Error. Under `build --target`, a target
+that is enabled and shipped but not selected is not generated in that run: its config keys, its edition
+switches and the spec extensions its feature owns (F23's Go, F29's Terraform) are Notes, as for a target
+that is not generated. Without `--target` every verdict is unchanged. The selection narrows only the
+verdicts: the targets that drive output (media types, README example fit, naming overrides) stay every
+enabled and shipped target, so a selected target's output is byte for byte a full build's (D110).
+Tested: `unhonoured-key-report.service.spec.ts`, `core.module.spec.ts`.

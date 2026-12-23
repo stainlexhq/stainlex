@@ -1,3 +1,4 @@
+import { resolveRepositorySlug } from '@stainlex/config';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import { initialSdkVersion, type IOutputFile } from '@stainlex/writer-kit';
 
@@ -81,7 +82,7 @@ export class PyprojectFileService {
     const requiresPython = target?.pythonVersionRange ?? defaultRequiresPython;
     const lowestMinor = this.pythonVersionRangeService.findLowestMinor(requiresPython);
     const ruffTarget = lowestMinor === 9 ? ruffSettings['target-version'] : `py3${lowestMinor}`;
-    const repository = this.readRepository(model);
+    const repository = resolveRepositorySlug(model.pythonTarget?.productionRepo);
     const tables = [
       this.renderProjectTable(model, packageName, requiresPython, repository !== null),
       renderProjectUrlLines(repository),
@@ -156,18 +157,6 @@ export class PyprojectFileService {
         ? ['    # via', ...dependants.map((dependant) => `    #   ${dependant}`)]
         : dependants.map((dependant) => `    # via ${dependant}`);
     return [`${lockPackage.name}==${lockPackage.version}${marker}`, ...viaLines];
-  }
-
-  /**
-   * Reads the SDK's repository from the resolved `production_repo`, which the project URLs and the
-   * readme hook are written from (F22, F37, task 1377).
-   *
-   * @param model - the SDK model.
-   * @returns `org/repo` without its `#branch`, or `null` when no repository resolves.
-   */
-  private readRepository(model: ISdkModel): string | null {
-    const [repository = ''] = (model.pythonTarget?.productionRepo ?? '').split('#');
-    return repository === '' ? null : repository;
   }
 
   /**

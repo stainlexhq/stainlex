@@ -37,21 +37,24 @@ export function resolveOutputEffectTier(
 
 /**
  * Applies F2's tiers to a spec extension that is not honoured yet: a feature that owns a target has
- * its extension judged by whether that target is enabled at all (F23's Go, F29's Terraform).
+ * its extension judged by whether that target is enabled at all (F23's Go, F29's Terraform), and by
+ * whether this run builds it (`build --target`, R41).
  *
  * @param ownerTargets - the targets the extension's feature owns; none for a feature that owns none.
  * @param enabledTargets - the targets the config enables.
  * @param generatedTargets - the enabled targets that are shipped.
- * @returns a Note when no owner target is enabled, a Warning when one is but has no writer, otherwise
- *   the tier the output effect sets.
+ * @param verdictTargets - the generated targets this run builds: all of them without `--target`.
+ * @returns a Note when no owner target is enabled, a Warning when one is but has no writer, a Note
+ *   when this run builds none, otherwise the tier the output effect sets.
  */
 export function resolveOwnedExtensionTier(
   ownerTargets: readonly string[],
   enabledTargets: readonly string[],
   generatedTargets: readonly string[],
+  verdictTargets: readonly string[],
 ): INotYetHonouredOutcome {
   if (ownerTargets.length === 0) {
-    return resolveOutputEffectTier(generatedTargets);
+    return resolveOutputEffectTier(verdictTargets);
   }
   const enabledOwnerTargets = ownerTargets.filter((target) => enabledTargets.includes(target));
   if (enabledOwnerTargets.length === 0) {
@@ -63,7 +66,8 @@ export function resolveOwnedExtensionTier(
   if (!enabledOwnerTargets.some((target) => generatedTargets.includes(target))) {
     return resolveNoWriterTier(enabledOwnerTargets);
   }
-  return resolveOutputEffectTier(generatedTargets);
+  const isBuilt = enabledOwnerTargets.some((target) => verdictTargets.includes(target));
+  return resolveOutputEffectTier(isBuilt ? verdictTargets : []);
 }
 
 /**

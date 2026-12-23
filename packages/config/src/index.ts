@@ -20,7 +20,9 @@ export { nodeTargetSynonyms, typescriptTarget } from './constants/node-target-sy
 export { defaultReleaseBranch, resolveReleaseBranch } from './constants/release-branch.constant.js';
 export {
   findTargetsNamingRepository,
+  productionRepoPattern,
   resolveProductionRepo,
+  resolveRepositorySlug,
 } from './constants/target-repository.constant.js';
 export { headerNamePattern, languageNames } from './constants/schema-fragments.constant.js';
 export { publishedSpecKeys } from './constants/published-spec-keys.constant.js';

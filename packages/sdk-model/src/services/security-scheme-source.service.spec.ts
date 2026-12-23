@@ -483,12 +483,12 @@ describe('SecuritySchemeSourceService', () => {
     );
     const document = configModule.configLoaderService.load(configPath, collector);
     configModule.configValidationService.validate(document, collector);
-    configModule.unhonouredKeyReportService.report(
+    configModule.unhonouredKeyReportService.report({
       document,
-      ['typescript'],
-      ['typescript'],
+      enabledTargets: ['typescript'],
+      shippedTargets: ['typescript'],
       collector,
-    );
+    });
 
     rmSync(directory, { recursive: true, force: true });
 

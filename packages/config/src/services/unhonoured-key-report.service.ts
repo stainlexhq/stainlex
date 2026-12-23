@@ -1,8 +1,4 @@
-import {
-  type DiagnosticCollector,
-  DiagnosticSeverity,
-  type IDiagnostic,
-} from '@stainlex/diagnostics';
+import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 
 import { targetsSection } from '../constants/config-sections.constant.js';
 import { nodeTargetSynonyms } from '../constants/node-target-synonyms.constant.js';
@@ -16,6 +12,7 @@ import { targetDependencies } from '../constants/target-dependencies.constant.js
 import type { IConfigDocument } from '../interfaces/i-config-document.js';
 import type { IKeyOwnershipEntry } from '../interfaces/i-key-ownership-entry.js';
 import type { INotYetHonouredOutcome } from '../interfaces/i-not-yet-honoured-outcome.js';
+import type { IUnhonouredKeyReportRequest } from '../interfaces/i-unhonoured-key-report-request.js';
 import type { IUnhonouredKeyReportScope } from '../interfaces/i-unhonoured-key-report-scope.js';
 import type { IUnhonouredKeyRules } from '../interfaces/i-unhonoured-key-rules.js';
 import type { KeyOwnershipRegistryService } from './key-ownership-registry.service.js';
@@ -65,52 +62,27 @@ export class UnhonouredKeyReportService {
    * @param keyOwnershipRegistryService - says who owns a key and suggests corrections.
    * @param keyPathService - reads key paths and matches them against patterns.
    * @param rules - the honoured, D22 and documented-default key lists.
-   * @param selectedTargets - the targets `build --target` selected, if any (R41).
    */
   constructor(
     private readonly keyOwnershipRegistryService: KeyOwnershipRegistryService,
     private readonly keyPathService: KeyPathService,
     private readonly rules: IUnhonouredKeyRules,
-    private readonly selectedTargets?: readonly string[],
   ) {}
-
-  /**
-   * Narrows the report to a target selection: an enabled target that is not selected is not generated
-   * in this run, so its keys take the non-generated tier (R41, F2).
-   *
-   * @param selectedTargets - the targets `build --target` selected; none selected leaves the report as is.
-   * @returns a report that judges only the selected targets' output.
-   */
-  withSelection(selectedTargets: readonly string[] | undefined): UnhonouredKeyReportService {
-    return new UnhonouredKeyReportService(
-      this.keyOwnershipRegistryService,
-      this.keyPathService,
-      this.rules,
-      selectedTargets,
-    );
-  }
 
   /**
    * Reports every unhonoured and undocumented key of one config.
    *
-   * @param document - the loaded config.
-   * @param enabledTargets - the targets the config enables; `node` is read as `typescript`.
-   * @param shippedTargets - the targets with a registered writer.
-   * @param collector - receives the findings.
+   * @param request - the loaded config, the targets it enables (`node` is read as `typescript`),
+   *   the targets with a registered writer, the `build --target` selection, if any (R41), and the
+   *   collector that receives the findings.
    */
-  report(
-    document: IConfigDocument,
-    enabledTargets: readonly string[],
-    shippedTargets: readonly string[],
-    collector: DiagnosticCollector,
-  ): void {
-    const targets = enabledTargets.map((target) => this.resolveTargetName(target));
+  report(request: IUnhonouredKeyReportRequest): void {
+    const { document, shippedTargets, selectedTargets } = request;
+    const targets = request.enabledTargets.map((target) => this.resolveTargetName(target));
     const scope: IUnhonouredKeyReportScope = {
-      document,
+      ...request,
       enabledTargets: targets,
-      shippedTargets,
-      generatedTargets: this.listGeneratedTargets(targets, shippedTargets),
-      collector,
+      generatedTargets: this.listGeneratedTargets(targets, shippedTargets, selectedTargets),
       reportedBlocks: [],
     };
     // Key paths come parent first, so a skipped block is the run of paths just after its root.
@@ -124,18 +96,21 @@ export class UnhonouredKeyReportService {
   }
 
   /**
-   * Decides which targets are generated: enabled and shipped (R16). Only their output an
-   * unhonoured key, or an edition switch, can change.
+   * Decides which targets are generated: enabled and shipped (R16) and, under `build --target`,
+   * selected (R41). Only their output an unhonoured key, an extension or an edition switch can
+   * change, so they are the targets a verdict counts.
    *
    * @param enabledTargets - the targets the config enables.
    * @param shippedTargets - the targets with a registered writer.
+   * @param selectedTargets - the targets `build --target` selected; every target when absent.
    * @returns the enabled targets that are shipped and, under `--target`, selected, in the enabled order.
    */
   listGeneratedTargets(
     enabledTargets: readonly string[],
     shippedTargets: readonly string[],
+    selectedTargets: readonly string[] | undefined,
   ): readonly string[] {
-    return filterGeneratedTargets(enabledTargets, shippedTargets, this.selectedTargets);
+    return filterGeneratedTargets(enabledTargets, shippedTargets, selectedTargets);
   }
 
   /**
@@ -377,24 +352,29 @@ export class UnhonouredKeyReportService {
   /**
    * Applies F2's tiers to a spec extension that is not honoured yet. Unlike a config key, an
    * extension names no target: a feature that owns one (F23's Go, F29's Terraform) has its extension
-   * judged by whether that target is enabled at all.
+   * judged by whether that target is enabled at all, and, as a config key is, by whether this run
+   * generates it (`build --target`, R41).
    *
    * @param feature - the feature that owns the extension, for example `F29`.
    * @param enabledTargets - the targets the config enables.
    * @param generatedTargets - the enabled targets that are shipped.
+   * @param verdictTargets - the generated targets this run builds (`listGeneratedTargets` with the
+   *   `--target` selection): the only output an Error may name.
    * @returns a Note when the owner's target is not enabled, a Warning when it is enabled but has no
-   *   writer, otherwise the tier the extension's output effect sets: an Error when a target is
-   *   generated, else a Note.
+   *   writer, a Note when this run does not build it, otherwise the tier the extension's output
+   *   effect sets: an Error when a target is built, else a Note.
    */
   resolveExtensionTier(
     feature: string,
     enabledTargets: readonly string[],
     generatedTargets: readonly string[],
+    verdictTargets: readonly string[],
   ): INotYetHonouredOutcome {
     return resolveOwnedExtensionTier(
       this.keyOwnershipRegistryService.listTargetsOwnedBy(feature),
       enabledTargets,
       generatedTargets,
+      verdictTargets,
     );
   }
 

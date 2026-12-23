@@ -384,6 +384,15 @@ These sit in other lanes; the numbers are the maintainer's. Each follows the
   `integration.github-org.spec.ts`, `release-target.service.spec.ts`.
 - **Commit:** `fix(config): one resolved production repository for every reader (F37)`.
 
+### Rulings R41 and R44: `--target` narrows the verdicts; one repository rule (S)
+- **R41.** `listGeneratedTargets` counts enabled, shipped and selected targets; `BuildSourceService` passes
+  `request.selectedTargets`. Commit `fix(config): --target narrows which targets a key's verdict counts (F2)`.
+- **R44.** `report()` takes the selection in `IUnhonouredKeyReportRequest` (no `withSelection`);
+  `IExtensionScanTargets.verdictTargets` narrows extension verdicts, `generatedTargets` still drives output (D110);
+  `productionRepoPattern`, `resolveRepositorySlug` and a stricter `resolveProductionRepo` in `@stainlex/config`.
+  Tests: `core.module.spec.ts`, `target-repository.constant.spec.ts`, the Python link specs. Commit
+  `fix(config): review findings for 1377 and R41, one repository rule and extension verdicts (F37, F2)`.
+
 ---
 
 ## 4. Decisions (ruled 2026-12-23)

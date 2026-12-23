@@ -1,4 +1,4 @@
-import { pythonRawStreamingSlot } from '@stainlex/config';
+import { pythonRawStreamingSlot, resolveRepositorySlug } from '@stainlex/config';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import { ReadmeSectionKind } from '@stainlex/writer-kit';
 
@@ -231,26 +231,16 @@ export class PythonReadmeAdvancedSectionService implements IReadmeSectionSource 
   }
 
   /**
-   * Reads the SDK's repository from the resolved `production_repo`.
-   *
-   * @param model - the SDK model.
-   * @returns `org/repo` without its `#branch`, or `null` when no repository resolves.
-   */
-  private readRepository(model: ISdkModel): string | null {
-    const [repository = ''] = (model.pythonTarget?.productionRepo ?? '').split('#');
-    return repository === '' ? null : repository;
-  }
-
-  /**
    * Writes the two lines that name the response classes, each linking `_response.py`: its `tree/main`
-   * link in the repository (`H README.md:347,349@9be4f05`), else a path relative to the README.
+   * link in the repository (`H README.md:347,349@9be4f05`), else a path relative to the README. Under
+   * a `#branch` naming another release branch (F37, F38) the link is UNCONFIRMED, so `main` is kept.
    *
    * @param model - the SDK model.
    * @param packageName - the Python package.
    * @returns the two lines.
    */
   private renderResponseClassLines(model: ISdkModel, packageName: string): string[] {
-    const repository = this.readRepository(model);
+    const repository = resolveRepositorySlug(model.pythonTarget?.productionRepo);
     const path = `src/${packageName}/_response.py`;
     const link =
       repository === null ? `./${path}` : `https://github.com/${repository}/tree/main/${path}`;
@@ -268,7 +258,7 @@ export class PythonReadmeAdvancedSectionService implements IReadmeSectionSource 
    * @returns the Markdown link, or the word `issue`.
    */
   private renderIssuesLink(model: ISdkModel): string {
-    const repository = this.readRepository(model);
+    const repository = resolveRepositorySlug(model.pythonTarget?.productionRepo);
     return repository === null ? 'issue' : `[issue](https://www.github.com/${repository}/issues)`;
   }
 

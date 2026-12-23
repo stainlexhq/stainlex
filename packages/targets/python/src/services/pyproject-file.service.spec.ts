@@ -200,6 +200,8 @@ describe('PyprojectFileService', () => {
     for (const pyproject of [
       buildPyproject(model),
       buildPyproject(model, { productionRepo: null }),
+      // A bare repo no organisation files names no repository (R44).
+      buildPyproject(model, { productionRepo: 'honcho-python-core' }),
     ]) {
       expect(pyproject).not.toContain('project.urls');
       expect(pyproject).not.toContain('fancy-pypi-readme');

@@ -358,6 +358,7 @@ export class ExtensionScanService {
           definition.owner,
           context.enabledTargets,
           context.generatedTargets,
+          context.verdictTargets ?? context.generatedTargets,
         )
       : {
           severity: DiagnosticSeverity.note,

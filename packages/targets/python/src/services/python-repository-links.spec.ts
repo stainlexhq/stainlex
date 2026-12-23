@@ -37,15 +37,21 @@ afterAll(() => {
  * Builds the Honcho model from a copy of the fixture whose Python `production_repo` is rewritten.
  *
  * @param productionRepo - the `production_repo` value written for the Python target.
+ * @param githubOrgLine - the config's `github_org` line; empty drops it.
  * @returns the SDK model, through the real pipeline with Python enabled.
  */
-function buildHonchoModel(productionRepo: string): Promise<ISdkModel> {
+function buildHonchoModel(
+  productionRepo: string,
+  githubOrgLine = '  github_org: plastic-labs',
+): Promise<ISdkModel> {
   const directory = mkdtempSync(join(tmpdir(), 'stainlex-honcho-'));
   scratchDirectories.push(directory);
-  const config = readFileSync(join(honchoDirectory, 'stainless.yml'), 'utf8').replace(
-    'production_repo: plastic-labs/honcho-python-core',
-    `production_repo: ${productionRepo}`,
-  );
+  const config = readFileSync(join(honchoDirectory, 'stainless.yml'), 'utf8')
+    .replace(
+      'production_repo: plastic-labs/honcho-python-core',
+      `production_repo: ${productionRepo}`,
+    )
+    .replace('  github_org: plastic-labs\n', githubOrgLine === '' ? '' : `${githubOrgLine}\n`);
   writeFileSync(join(directory, 'stainless.yml'), config);
   writeFileSync(
     join(directory, 'openapi.json'),
@@ -92,5 +98,12 @@ describe('the Python repository links under organization.github_org (task 1374, 
       ...honchoRepositoryLinks,
       ...honchoRepositoryLinks,
     ]);
+  });
+
+  it('writes no link from a bare production_repo no organisation files (R44)', async () => {
+    const model = await buildHonchoModel('honcho-python-core', '');
+
+    expect(model.pythonTarget?.productionRepo).toBeUndefined();
+    expect(writeKeysRepositoryLinks(model)).toEqual([]);
   });
 });

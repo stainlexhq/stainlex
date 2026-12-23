@@ -1,14 +1,13 @@
 import { stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { resolveRepositorySlug } from '@stainlex/config';
+
 import { generatedBranch, productionRemote } from '../constants/generated-commit.constant.js';
 import { IntegrateRepoInvalidException } from '../exceptions/integrate-repo-invalid.exception.js';
 import type { IProductionCloneRequest } from '../interfaces/i-production-clone-request.js';
 import type { GeneratedBranchService } from './generated-branch.service.js';
 import type { GitRepositoryService } from './git-repository.service.js';
-
-/** `org/repo`: two plain names, each without `/`, `\`, `:`, `#` or white space. */
-const repositorySlugPattern = /^[^/\\:#\s]+\/[^/\\:#\s]+$/;
 
 /**
  * Decides whether a directory is a clone `build --integrate` may commit onto (F37).
@@ -25,7 +24,8 @@ const repositorySlugPattern = /^[^/\\:#\s]+\/[^/\\:#\s]+$/;
  * `production_repo` is `org/repo[#branch]` (F37); the `#branch` names the release branch and does
  * not matter here. The caller gives the resolved value (`resolveProductionRepo`, ruling R36): a bare
  * `repo` is filed under `organization.github_org` before it reaches this check, so one is refused
- * only when no organisation files it.
+ * only when no organisation files it. What names a repository is the rule every reader shares
+ * (`resolveRepositorySlug`, R44).
  */
 export class ProductionCloneService {
   /**
@@ -96,8 +96,8 @@ export class ProductionCloneService {
         `targets.${target}.production_repo is not set`,
       );
     }
-    const [slug = ''] = productionRepo.split('#');
-    if (!repositorySlugPattern.test(slug)) {
+    const slug = resolveRepositorySlug(productionRepo);
+    if (slug === null) {
       throw new IntegrateRepoInvalidException(
         target,
         outputPath,

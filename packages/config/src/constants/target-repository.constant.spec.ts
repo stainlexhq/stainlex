@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import {
   findTargetsNamingRepository,
+  productionRepoPattern,
   resolveProductionRepo,
+  resolveRepositorySlug,
 } from './target-repository.constant.js';
 
 describe('findTargetsNamingRepository', () => {
@@ -45,7 +47,7 @@ describe('resolveProductionRepo', () => {
   it('keeps a production_repo that names its organisation, and one that is unset', () => {
     expect(resolveProductionRepo('o/r#next', 'acme')).toBe('o/r#next');
     expect(resolveProductionRepo(undefined, 'acme')).toBeUndefined();
-    expect(resolveProductionRepo(null, 'acme')).toBeNull();
+    expect(resolveProductionRepo(null, 'acme')).toBeUndefined();
   });
 
   it('files a bare repo, with its #branch, under github_org', () => {
@@ -55,7 +57,29 @@ describe('resolveProductionRepo', () => {
 
   it('derives nothing from github_org alone, and treats an empty github_org as unset', () => {
     expect(resolveProductionRepo(undefined, 'acme')).toBeUndefined();
-    expect(resolveProductionRepo('acme-go', undefined)).toBe('acme-go');
-    expect(resolveProductionRepo('acme-go', '')).toBe('acme-go');
+    expect(resolveProductionRepo('acme-go', '')).toBeUndefined();
+  });
+
+  it('resolves no repository from a bare repo no organisation files, or from a value that is not org/repo (R44)', () => {
+    expect(resolveProductionRepo('honcho-python-core', undefined)).toBeUndefined();
+    expect(resolveProductionRepo('honcho-python-core#next', undefined)).toBeUndefined();
+    expect(resolveProductionRepo('a/b/c', 'acme')).toBeUndefined();
+    expect(resolveProductionRepo('', 'acme')).toBeUndefined();
+  });
+});
+
+describe('resolveRepositorySlug', () => {
+  it('reads org/repo without its #branch, and none from a value that names no repository (R44)', () => {
+    expect(resolveRepositorySlug('acme/sdk#next')).toBe('acme/sdk');
+    expect(resolveRepositorySlug('acme/sdk')).toBe('acme/sdk');
+    expect(resolveRepositorySlug('honcho-python-core')).toBeNull();
+    expect(resolveRepositorySlug('a/b/c')).toBeNull();
+    expect(resolveRepositorySlug(undefined)).toBeNull();
+    expect(resolveRepositorySlug(null)).toBeNull();
+  });
+
+  it('is the one rule Go and the clone check read: org/repo with an optional #branch', () => {
+    expect(productionRepoPattern.test('acme/sdk#release')).toBe(true);
+    expect(productionRepoPattern.test('sdk')).toBe(false);
   });
 });

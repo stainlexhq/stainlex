@@ -151,11 +151,10 @@ export class IntegrationService {
       const cloneRequest: IProductionCloneRequest = {
         target,
         outputPath,
-        productionRepo:
-          resolveProductionRepo(
-            targetBlock?.production_repo,
-            inputs.config.organization.github_org,
-          ) ?? null,
+        productionRepo: this.resolveCloneRepository(
+          targetBlock,
+          inputs.config.organization.github_org,
+        ),
       };
       await this.parts.productionCloneService.assertClone(cloneRequest);
       const integratedBranch = await integrationChainService.prepareIntegratedBranch(
@@ -231,6 +230,22 @@ export class IntegrationService {
     target: string,
   ): ISkippableTargetConfig | undefined {
     return this.isListedTarget(targets, target) ? targets[target] : undefined;
+  }
+
+  /**
+   * Reads the repository the clone check compares `origin` with (F37).
+   *
+   * @param targetBlock - the target's block, if the config lists it.
+   * @param githubOrg - `organization.github_org`, which files a bare `production_repo`.
+   * @returns the resolved `production_repo` (`resolveProductionRepo`); a value that names no
+   *   repository as written, so the check's refusal quotes it (R44); `null` when unset.
+   */
+  private resolveCloneRepository(
+    targetBlock: ISkippableTargetConfig | undefined,
+    githubOrg: string | undefined,
+  ): string | null {
+    const productionRepo = targetBlock?.production_repo;
+    return resolveProductionRepo(productionRepo, githubOrg) ?? productionRepo ?? null;
   }
 
   /**

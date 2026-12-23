@@ -23,7 +23,12 @@ function reportGoFixture(fixtureName: string): Array<Array<string | undefined>> 
     join(fixtureDirectory, fixtureName),
     collector,
   );
-  configModule.unhonouredKeyReportService.report(document, ['go'], ['go'], collector);
+  configModule.unhonouredKeyReportService.report({
+    document,
+    enabledTargets: ['go'],
+    shippedTargets: ['go'],
+    collector,
+  });
   return collector
     .list()
     .map((diagnostic) => [

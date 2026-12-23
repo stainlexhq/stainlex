@@ -168,6 +168,8 @@ export function renderProjectUrlLines(repository: string | null): readonly strin
  * The readme hook: the README is the package's dynamic readme, its relative links rewritten to the
  * repository's absolute ones (`H pyproject.toml:118-127@9be4f05`; the same in A, I, L, G and O). Every
  * pinned SDK has a repository; what Stainless writes without one is UNCONFIRMED, so none is written.
+ * Every pin links `tree/main`; what it links for a `production_repo` whose `#branch` names another
+ * release branch (F37, F38) is UNCONFIRMED, so `main` is kept.
  *
  * @param repository - `org/repo` without a `#branch`, or `null` when no repository resolves.
  * @returns the lines; none without a repository.

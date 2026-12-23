@@ -11,6 +11,8 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { describe, expect, it } from 'vitest';
 
 import { createConfigModule } from '../config.module.js';
+import { publishedSpecKeys } from '../constants/published-spec-keys.constant.js';
+import type { INotYetHonouredOutcome } from '../interfaces/i-not-yet-honoured-outcome.js';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/config/', import.meta.url),
@@ -34,12 +36,12 @@ function reportFixture(
     join(fixtureDirectory, fixtureName),
     collector,
   );
-  configModule.unhonouredKeyReportService.report(
+  configModule.unhonouredKeyReportService.report({
     document,
     enabledTargets,
     shippedTargets,
     collector,
-  );
+  });
   return collector.list();
 }
 
@@ -286,12 +288,12 @@ describe('UnhonouredKeyReportService', () => {
         join(fixtureDirectory, fixtureName),
         collector,
       );
-      configModule.unhonouredKeyReportService.report(
+      configModule.unhonouredKeyReportService.report({
         document,
-        generatedTargets,
-        generatedTargets,
+        enabledTargets: generatedTargets,
+        shippedTargets: generatedTargets,
         collector,
-      );
+      });
       return collector.list();
     };
     const noteReason = 'it changes the published OpenAPI spec, not the SDK';
@@ -323,9 +325,13 @@ describe('UnhonouredKeyReportService', () => {
         join(fixtureDirectory, 'node-mcp-server.yml'),
         collector,
       );
-      configModule.unhonouredKeyReportService
-        .withSelection(selectedTargets)
-        .report(document, generatedTargets, ['typescript', 'python'], collector);
+      configModule.unhonouredKeyReportService.report({
+        document,
+        enabledTargets: generatedTargets,
+        shippedTargets: ['typescript', 'python'],
+        selectedTargets,
+        collector,
+      });
       return collector.list();
     };
 
@@ -356,9 +362,13 @@ describe('UnhonouredKeyReportService', () => {
         ),
         collector,
       );
-      configModule.unhonouredKeyReportService
-        .withSelection(selectedTargets)
-        .report(document, ['node', 'python'], ['typescript', 'python'], collector);
+      configModule.unhonouredKeyReportService.report({
+        document,
+        enabledTargets: ['node', 'python'],
+        shippedTargets: ['typescript', 'python'],
+        selectedTargets,
+        collector,
+      });
       return collector
         .list()
         .filter(({ message }) => message.startsWith('targets.node.options.mcp_server is'));
@@ -426,21 +436,46 @@ describe('UnhonouredKeyReportService', () => {
     });
   });
 
+  it("reads the published-spec keys from F36's key-ownership row, which must exist (F36)", () => {
+    expect(publishedSpecKeys).toEqual(expect.arrayContaining(['openapi.code_samples']));
+  });
+
   describe('resolveExtensionTier', () => {
     const { unhonouredKeyReportService } = configModule;
 
     it('is a Note when the owner target is not enabled, a Warning when it has no writer, an Error when it is generated', () => {
       const tier = (enabled: readonly string[], generated: readonly string[]): string =>
-        unhonouredKeyReportService.resolveExtensionTier('F29', enabled, generated).severity;
+        unhonouredKeyReportService.resolveExtensionTier('F29', enabled, generated, generated)
+          .severity;
 
       expect(tier(['typescript'], ['typescript'])).toBe('note');
       expect(tier(['typescript', 'terraform'], ['typescript'])).toBe('warning');
       expect(tier(['terraform'], ['terraform'])).toBe('error');
     });
 
+    it('is a Note when this run does not build the owner target (--target, R41, R44)', () => {
+      const tier = (verdict: readonly string[]): INotYetHonouredOutcome =>
+        unhonouredKeyReportService.resolveExtensionTier(
+          'F23',
+          ['go', 'python'],
+          ['go', 'python'],
+          verdict,
+        );
+
+      expect(tier(['python'])).toEqual({
+        severity: 'note',
+        reason: 'no target being generated depends on it',
+      });
+      expect(tier(['go', 'python'])).toEqual({
+        severity: 'error',
+        reason: 'it would change the go and python output, which must match Stainless',
+      });
+    });
+
     it('is judged by the generated targets alone for a feature that owns no target', () => {
       const tier = (generated: readonly string[]): string =>
-        unhonouredKeyReportService.resolveExtensionTier('F7', ['typescript'], generated).severity;
+        unhonouredKeyReportService.resolveExtensionTier('F7', ['typescript'], generated, generated)
+          .severity;
 
       expect(tier(['typescript'])).toBe('error');
       expect(tier([])).toBe('note');

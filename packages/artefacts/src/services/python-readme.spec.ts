@@ -255,9 +255,17 @@ describe('the Python README raw and streaming response examples (F22, F34)', () 
   });
 
   it('keeps the relative link and the plain invitation without a repository (UNCONFIRMED)', async () => {
-    const { content } = readmeFileService.build(await buildModel(false));
+    const model = await buildModel(false);
+    // A bare repo no organisation files names no repository (R44).
+    const bare = {
+      ...model,
+      pythonTarget: { target: 'python', packageName: 'acme', productionRepo: 'honcho-python-core' },
+    } as const;
 
-    expect(content).toContain('[`APIResponse`](./src/acme/_response.py) object.');
-    expect(content).toContain('please open an issue with questions, bugs, or suggestions.');
+    for (const { content } of [readmeFileService.build(model), readmeFileService.build(bare)]) {
+      expect(content).toContain('[`APIResponse`](./src/acme/_response.py) object.');
+      expect(content).toContain('please open an issue with questions, bugs, or suggestions.');
+      expect(content).not.toContain('honcho-python-core');
+    }
   });
 });

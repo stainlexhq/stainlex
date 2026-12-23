@@ -6,6 +6,6 @@ export interface IProductionCloneRequest {
   readonly target: string;
   /** The target's `output_path`: the directory that must be a clone. */
   readonly outputPath: string;
-  /** `targets.<target>.production_repo`, `org/repo` or `org/repo#branch`, or `null` when unset. */
+  /** The resolved `targets.<target>.production_repo` (`resolveProductionRepo`), `org/repo` or `org/repo#branch`, or `null` when unset. */
   readonly productionRepo: string | null;
 }

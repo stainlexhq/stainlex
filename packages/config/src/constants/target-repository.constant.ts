@@ -2,8 +2,15 @@ import type { ISkippableTargetConfig } from '../interfaces/i-skippable-target-co
 import type { ITargetsConfig } from '../interfaces/i-targets-config.js';
 
 /**
+ * The forms `targets.<target>.production_repo` names a repository in: `org/repo`, with an optional
+ * `#branch` (F37). The one rule every reader shares: Go's module path, the `build --integrate` clone
+ * check and the Python repository links (ruling R44).
+ */
+export const productionRepoPattern = /^(?<organisation>[^/#\s]+)\/(?<repository>[^/#\s]+)(?:#.*)?$/;
+
+/**
  * Resolves a target's repository, the one answer every reader of `production_repo` shares: the SDK
- * model, `build --integrate`, adoption and release mode (F37, task 1374, ruling R36).
+ * model, `build --integrate`, adoption and release mode (F37, task 1374, rulings R36 and R44).
  *
  * @remarks
  * A `production_repo` that names its organisation is kept as written: every pinned config that sets
@@ -14,26 +21,36 @@ import type { ITargetsConfig } from '../interfaces/i-targets-config.js';
  * default organisation, UNCONFIRMED, since no pin shows a bare `production_repo`. `github_org` alone
  * derives no repository, UNCONFIRMED too: no pin shows a target without `production_repo`, and
  * Stainless's own unpublished repository is its staging one, whose organisation is not `github_org`
- * (knock-go `.github/workflows/ci.yml:15@4b86a0d`). An empty `github_org` is no organisation.
+ * (knock-go `.github/workflows/ci.yml:15@4b86a0d`). An empty `github_org` is no organisation. A bare
+ * repo no organisation files, or any value that is not `org/repo[#branch]` (`productionRepoPattern`),
+ * names no repository, so no reader links, derives or clones one from it (R44).
  *
  * @param productionRepo - `targets.<target>.production_repo`, if set.
  * @param githubOrg - `organization.github_org`, if set.
- * @returns the repository as `org/repo[#branch]`, or `productionRepo` unchanged when it names its
- *   organisation, is unset, or no organisation can file it.
+ * @returns the repository as `org/repo[#branch]`, or `undefined` when it names none.
  */
 export const resolveProductionRepo = (
   productionRepo: string | null | undefined,
   githubOrg: string | undefined,
-): string | null | undefined => {
+): string | undefined => {
   if (productionRepo === null || productionRepo === undefined) {
-    return productionRepo;
+    return undefined;
   }
-  const [repository = ''] = productionRepo.split('#');
-  const isBare = repository !== '' && !repository.includes('/');
-  if (!isBare || githubOrg === undefined || githubOrg === '') {
-    return productionRepo;
-  }
-  return `${githubOrg}/${productionRepo}`;
+  // An unset or empty organisation leaves `/repo`, which the pattern refuses.
+  const filed = `${githubOrg ?? ''}/${productionRepo}`;
+  return [productionRepo, filed].find((candidate) => productionRepoPattern.test(candidate));
+};
+
+/**
+ * Reads the repository a resolved `production_repo` names, without its `#branch`: what the SDKs
+ * link and the clone's `origin` must end in (F22, F37, R44).
+ *
+ * @param productionRepo - the resolved `production_repo` (`resolveProductionRepo`), if any.
+ * @returns `org/repo`, or `null` when the value names no repository (`productionRepoPattern`).
+ */
+export const resolveRepositorySlug = (productionRepo: string | null | undefined): string | null => {
+  const repository = productionRepoPattern.exec(productionRepo ?? '')?.groups;
+  return repository === undefined ? null : `${repository.organisation}/${repository.repository}`;
 };
 
 /**
@@ -56,11 +73,11 @@ export const findTargetsNamingRepository = (
 ): string[] => {
   const blocks: Readonly<Record<string, ISkippableTargetConfig | undefined>> = { ...targets };
   return Object.keys(blocks)
-    .filter((name) => {
-      const [slug = ''] = (
-        resolveProductionRepo(blocks[name]?.production_repo, githubOrg) ?? ''
-      ).split('#');
-      return slug !== '' && slug.toLowerCase() === repository.toLowerCase();
-    })
+    .filter(
+      (name) =>
+        resolveRepositorySlug(
+          resolveProductionRepo(blocks[name]?.production_repo, githubOrg),
+        )?.toLowerCase() === repository.toLowerCase(),
+    )
     .sort((left, right) => (left < right ? -1 : Number(left > right)));
 };

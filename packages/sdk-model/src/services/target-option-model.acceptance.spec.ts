@@ -275,10 +275,10 @@ describe('organization.github_org in the Python and Go repository (task 1374, F3
     expect(model.goTarget?.productionRepo).toBeUndefined();
   });
 
-  it('treats an empty github_org as unset: a bare production_repo stays as written', async () => {
+  it('treats an empty github_org as unset: a bare production_repo then names no repository (R44)', async () => {
     const { model } = await buildWithGithubOrg('production_repo: honcho-python-core', '');
 
-    expect(model.pythonTarget?.productionRepo).toBe('honcho-python-core');
-    expect(model.goTarget?.productionRepo).toBe('honcho-python-core');
+    expect(model.pythonTarget?.productionRepo).toBeUndefined();
+    expect(model.goTarget?.productionRepo).toBeUndefined();
   });
 });

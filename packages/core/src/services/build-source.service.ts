@@ -74,7 +74,10 @@ export class BuildSourceService {
     return {
       workspace: this.redirectOutputPaths(workspace, request, config),
       enabledTargets: this.listEnabledTargets(config),
-      modelSource: this.toModelSource(spec, configDocument, config, editions),
+      modelSource: this.toModelSource(
+        { spec, configDocument, config, editions },
+        request.selectedTargets,
+      ),
     };
   }
 
@@ -206,26 +209,36 @@ export class BuildSourceService {
 
   /**
    * Gathers what the SDK model is built from, including the targets that set the severity of an
-   * unhonoured spec extension (F2's tiers, the same ones the config's report uses).
+   * unhonoured spec extension: the verdict targets are the ones the config's report counts (F2's
+   * tiers, narrowed by `--target`, R41), while the generated targets that drive output are never
+   * narrowed, so a selected target's output stays byte for byte a full build's (D110).
+   *
+   * @param inputs - the spec, the config as read and validated, and its editions.
+   * @param selectedTargets - the targets `--target` selected, absent for every enabled target.
    */
   private toModelSource(
-    spec: ISpecDocument,
-    configDocument: IConfigDocument,
-    config: IStainlessConfig,
-    editions: IResolvedEditions,
+    inputs: Pick<ISdkModelSource, 'spec' | 'configDocument' | 'config' | 'editions'>,
+    selectedTargets: IBuildSourceRequest['selectedTargets'],
   ): ISdkModelSource {
-    const enabledTargets = this.listEnabledTargets(config);
-    const generatedTargets =
-      this.parts.configModule.unhonouredKeyReportService.listGeneratedTargets(
-        enabledTargets,
-        this.parts.shippedTargets,
-      );
+    const { unhonouredKeyReportService } = this.parts.configModule;
+    const { shippedTargets } = this.parts;
+    const enabledTargets = this.listEnabledTargets(inputs.config);
+    const generatedTargets = unhonouredKeyReportService.listGeneratedTargets(
+      enabledTargets,
+      shippedTargets,
+      undefined,
+    );
     return {
-      spec,
-      configDocument,
-      config,
-      editions,
-      extensionScanTargets: { enabledTargets, generatedTargets },
+      ...inputs,
+      extensionScanTargets: {
+        enabledTargets,
+        generatedTargets,
+        verdictTargets: unhonouredKeyReportService.listGeneratedTargets(
+          enabledTargets,
+          shippedTargets,
+          selectedTargets,
+        ),
+      },
       reservedTypeNames: this.listReservedTypeNames(generatedTargets),
     };
   }
@@ -330,8 +343,9 @@ export class BuildSourceService {
    * run, so its keys are not reported a second time.
    *
    * @remarks
-   * Both reports judge severity by the same generated targets, decided once by the unhonoured-key
-   * report (R16), so a skipped target's keys and its edition switches agree (G51).
+   * Both reports, and the extension scan (`toModelSource`), judge severity by the same generated
+   * targets: enabled, shipped and, under `--target`, selected (R16, R41), so a skipped or unselected
+   * target's keys, its edition switches and its spec extensions agree (G51).
    */
   private reportUnhonouredKeys(
     { configDocument, config, editions }: IBuildLoadedConfig,
@@ -341,12 +355,16 @@ export class BuildSourceService {
     if (config === null || editions === null) {
       return;
     }
-    const { editionService } = this.parts.configModule;
-    const unhonouredKeyReportService =
-      this.parts.configModule.unhonouredKeyReportService.withSelection(selectedTargets);
+    const { editionService, unhonouredKeyReportService } = this.parts.configModule;
     const { shippedTargets } = this.parts;
     const enabledTargets = this.listEnabledTargets(config);
-    unhonouredKeyReportService.report(configDocument, enabledTargets, shippedTargets, collector);
+    unhonouredKeyReportService.report({
+      document: configDocument,
+      enabledTargets,
+      shippedTargets,
+      selectedTargets,
+      collector,
+    });
     editionService.reportAmbiguousPlacements(config, configDocument.positions, collector);
     editionService.reportUnhonouredSwitches(
       {
@@ -356,6 +374,7 @@ export class BuildSourceService {
         generatedTargets: unhonouredKeyReportService.listGeneratedTargets(
           enabledTargets,
           shippedTargets,
+          selectedTargets,
         ),
       },
       collector,
