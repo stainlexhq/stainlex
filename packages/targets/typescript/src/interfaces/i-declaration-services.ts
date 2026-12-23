@@ -3,6 +3,7 @@ import type { MethodTypeDeclarationService } from '../services/method-type-decla
 import type { PageParamsService } from '../services/page-params.service.js';
 import type { ResourceNamespaceService } from '../services/resource-namespace.service.js';
 import type { ResourceTypeDeclarationService } from '../services/resource-type-declaration.service.js';
+import type { TypeScriptSurfacePositionService } from '../services/typescript-surface-position.service.js';
 
 /** The type declaration services `createResourceServices` shares among the resource writers. */
 export interface IDeclarationServices {
@@ -16,4 +17,6 @@ export interface IDeclarationServices {
   pageParamsService: PageParamsService;
   /** Writes a resource's namespace and names the types its file exports. */
   resourceNamespaceService: ResourceNamespaceService;
+  /** Writes the surface-positions sidecar (F41, design 3 §10.2). */
+  surfacePositionService: TypeScriptSurfacePositionService;
 }

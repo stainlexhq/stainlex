@@ -1,3 +1,5 @@
+import { ModelWireUse } from '@stainlex/sdk-model';
+
 import { CompatibilityVerdict } from '../enums/compatibility-verdict.enum.js';
 import { ParameterPassing } from '../enums/parameter-passing.enum.js';
 import { SurfaceChangeKind } from '../enums/surface-change-kind.enum.js';
@@ -5,7 +7,32 @@ import type { ISurfaceChange } from '../interfaces/i-surface-change.js';
 import type { ISurfaceParameter } from '../interfaces/i-surface-parameter.js';
 import type { ISurfaceSymbol } from '../interfaces/i-surface-symbol.js';
 import type { ICompatibilityRules } from '../ports/compatibility-rules.port.js';
-import { judgeAddedSymbol, takeWorst } from './compatibility-verdicts.js';
+import { takeWorst } from './compatibility-verdicts.js';
+import { listUnionMembers } from './typescript-type-text.js';
+import {
+  judgeAddedSymbol,
+  judgeAlternatives,
+  judgeWideningFlag,
+  resolveChangePosition,
+} from './position-policy.js';
+
+/**
+ * Judges a type text change by its union members, at a position.
+ *
+ * @param before - the base's type text.
+ * @param after - the head's.
+ * @param position - where the type sits.
+ * @returns the policy's verdict on the members added and removed.
+ */
+function judgeTypeText(
+  before: string,
+  after: string,
+  position: ModelWireUse,
+): CompatibilityVerdict {
+  return before === after
+    ? CompatibilityVerdict.neutral
+    : judgeAlternatives(listUnionMembers(before), listUnionMembers(after), position);
+}
 
 /**
  * Judges a flag that makes a symbol less reachable when set (type-only, protected).
@@ -27,17 +54,19 @@ function judgeRestriction(before: boolean, after: boolean): CompatibilityVerdict
  *
  * @param before - the base's parameter.
  * @param after - the head's parameter at the same position.
- * @returns `breaking` for another type or passing, or an optional made required; `additive` for a
- *   required one made optional; else `neutral`.
+ * @returns `breaking` for another passing; else the policy's verdict on its type and its optional
+ *   flag at the request position (a parameter is what a caller sends): a widened type or a required
+ *   parameter made optional is `additive`, a narrowed or other type or an optional one made required
+ *   `breaking`.
  */
 function judgeParameter(before: ISurfaceParameter, after: ISurfaceParameter): CompatibilityVerdict {
-  if (before.passing !== after.passing || before.typeText !== after.typeText) {
+  if (before.passing !== after.passing) {
     return CompatibilityVerdict.breaking;
   }
-  if (before.isOptional === after.isOptional) {
-    return CompatibilityVerdict.neutral;
-  }
-  return before.isOptional ? CompatibilityVerdict.breaking : CompatibilityVerdict.additive;
+  return takeWorst([
+    judgeTypeText(before.typeText, after.typeText, ModelWireUse.request),
+    judgeWideningFlag(before.isOptional, after.isOptional, ModelWireUse.request),
+  ]);
 }
 
 /**
@@ -54,7 +83,7 @@ function judgeAddedParameter(added: ISurfaceParameter): CompatibilityVerdict {
 
 /**
  * Judges a callable with one signature on each side, parameter by position: a parameter the head no
- * longer has, or another return type, is `breaking`.
+ * longer has is `breaking`; its return type is judged at the response position.
  *
  * @param before - the base's callable.
  * @param after - the head's.
@@ -63,9 +92,7 @@ function judgeAddedParameter(added: ISurfaceParameter): CompatibilityVerdict {
 function judgeSignature(before: ISurfaceSymbol, after: ISurfaceSymbol): CompatibilityVerdict {
   const shared = Math.min(before.parameters.length, after.parameters.length);
   return takeWorst([
-    before.returnTypeText === after.returnTypeText
-      ? CompatibilityVerdict.neutral
-      : CompatibilityVerdict.breaking,
+    judgeTypeText(before.returnTypeText ?? '', after.returnTypeText ?? '', ModelWireUse.response),
     before.parameters.length > shared
       ? CompatibilityVerdict.breaking
       : CompatibilityVerdict.neutral,
@@ -78,19 +105,26 @@ function judgeSignature(before: ISurfaceSymbol, after: ISurfaceSymbol): Compatib
 
 /**
  * Judges a change of a symbol's type: a callable with one signature on each side is judged parameter
- * by parameter, anything else by its type text, which any change breaks.
+ * by parameter, anything else by its type text's union members and its nullable flag at the
+ * symbol's position.
  *
  * @param before - the base's symbol.
  * @param after - the head's.
+ * @param position - where the symbol sits.
  * @returns the verdict.
  */
-function judgeType(before: ISurfaceSymbol, after: ISurfaceSymbol): CompatibilityVerdict {
+function judgeType(
+  before: ISurfaceSymbol,
+  after: ISurfaceSymbol,
+  position: ModelWireUse,
+): CompatibilityVerdict {
   if (before.returnTypeText !== null && after.returnTypeText !== null) {
     return judgeSignature(before, after);
   }
-  return before.typeText === after.typeText
-    ? CompatibilityVerdict.neutral
-    : CompatibilityVerdict.breaking;
+  return takeWorst([
+    judgeTypeText(before.typeText, after.typeText, position),
+    judgeWideningFlag(before.isNullable, after.isNullable, position),
+  ]);
 }
 
 /**
@@ -98,18 +132,24 @@ function judgeType(before: ISurfaceSymbol, after: ISurfaceSymbol): Compatibility
  *
  * @param before - the base's symbol.
  * @param after - the head's.
- * @returns `breaking` for another kind or an optional flag that flipped, else the worst of
+ * @param position - where the symbol sits.
+ * @returns `breaking` for another kind, else the worst of the policy's verdict on its optional flag,
  *   {@link judgeRestriction} on the type-only and protected flags and {@link judgeType}; `neutral`
  *   when only parameter names differ.
  */
-function judgeChanged(before: ISurfaceSymbol, after: ISurfaceSymbol): CompatibilityVerdict {
-  if (before.kind !== after.kind || before.isOptional !== after.isOptional) {
+function judgeChanged(
+  before: ISurfaceSymbol,
+  after: ISurfaceSymbol,
+  position: ModelWireUse,
+): CompatibilityVerdict {
+  if (before.kind !== after.kind) {
     return CompatibilityVerdict.breaking;
   }
   return takeWorst([
+    judgeWideningFlag(before.isOptional, after.isOptional, position),
     judgeRestriction(before.isTypeOnly, after.isTypeOnly),
     judgeRestriction(before.isProtected, after.isProtected),
-    judgeType(before, after),
+    judgeType(before, after, position),
   ]);
 }
 
@@ -118,23 +158,22 @@ function judgeChanged(before: ISurfaceSymbol, after: ISurfaceSymbol): Compatibil
  * arguments by position, and a compile check of their old code is what Stainless calls breaking.
  *
  * @remarks
- * - `added` is `additive`, except a required property (of a type the base already had: the diff folds
- *   a new type's members into its one change), which is `breaking`; an `ownerMoved` is `neutral`,
+ * Language facts only (design 3 §10.2): a type's values are its top-level union members, a parameter
+ * is passed by position, and the type-only and protected flags restrict a name. What a widened,
+ * narrowed, newly required or newly nullable value costs is the shared position policy's
+ * (`position-policy.ts`), judged at the symbol's position, a parameter's at `request` and a return
+ * type's at `response`.
+ * - `added` is the policy's (a required property of an existing type breaks a request, not a
+ *   response; the diff folds a new type's members into its one change); an `ownerMoved` is `neutral`,
  *   since a name that only moves its member listing keeps every member reachable; `removed` and
  *   `renamed` are `breaking`.
- * - `changed` is `breaking` for another kind, another type text, an optional flag that flipped (either
- *   way), a type-only or protected flag set, a parameter dropped, retyped or made required, a new
- *   required parameter, or another return type. It is `additive` for a new optional or rest
- *   parameter, a required parameter made optional, or a flag cleared, and `neutral` for a renamed
- *   parameter.
+ * - `changed` is `breaking` for another kind, a type-only or protected flag set, a parameter dropped
+ *   or passed another way, or a type whose members were both added and removed. It is `additive`
+ *   for a new optional or rest parameter, or a flag cleared, and `neutral` for a renamed parameter.
+ *   The optional and nullable flags and the union members follow the policy.
  *
- * Stainlex-own and UNCONFIRMED against Stainless (controller ruling ON-29): the model records no input
- * or output direction, so each of these leans toward `breaking`, because a missed break costs users
- * and a false positive costs one acknowledgement:
- * - a widened type is `breaking` (a request type may gain a member harmlessly, a response type not);
- * - a required property made optional is `breaking` (a reader may now see `undefined`);
- * - a new required property of an existing type is `breaking` (a request type breaks callers, though
- *   a response type may gain one harmlessly).
+ * A symbol with no recorded position (an SDK with no sidecar, a runtime class) is judged as `both`:
+ * the stricter verdict, as ON-29 leaned before positions were recorded.
  */
 export class TypeScriptCompatibilityRules implements ICompatibilityRules {
   readonly target = 'typescript';
@@ -146,14 +185,15 @@ export class TypeScriptCompatibilityRules implements ICompatibilityRules {
    * @returns what the change means for existing callers.
    */
   judge(change: ISurfaceChange): CompatibilityVerdict {
+    const position = resolveChangePosition(change);
     if (change.kind === SurfaceChangeKind.added) {
-      return judgeAddedSymbol(change.head);
+      return judgeAddedSymbol(change.head, position);
     }
     if (change.kind === SurfaceChangeKind.ownerMoved) {
       return CompatibilityVerdict.neutral;
     }
     if (change.kind === SurfaceChangeKind.changed && change.base !== null && change.head !== null) {
-      return judgeChanged(change.base, change.head);
+      return judgeChanged(change.base, change.head, position);
     }
     return CompatibilityVerdict.breaking;
   }

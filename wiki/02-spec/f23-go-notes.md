@@ -136,3 +136,14 @@ F23 is `built` by the user's decision of 2026-12-06 ([D116](../06-decisions/deci
   [code conventions amendments](../07-implementation/conventions/code-conventions-amendments-v1.md) name as Go's one
   version in `pnpm check`, it mirrors `m4-python-skeleton`, and the ubuntu CI toolchain job lists it. Retiring it would
   mean editing that page and `.github/workflows/ci.yml` too.
+
+## 2026-12-23: two parity cases wait on Go shapes (M18 task 1360)
+
+`test/e2e/m18-breaking-parity.e2e.spec.ts` replays the product evaluation's spec-change cases in TypeScript, Python
+and Go ([F41](f41-breaking-change-detection.md) note of this date). Two cases depart from the evaluation because Go
+refuses their shape, and each is an `open_in_later_phase` row on [Go target](f23-go.md):
+- **SC 10b2** binds an endpoint whose response is a top-level array of strings, which Go does not write yet; the spec
+  returns an object holding the array instead. When Go writes the array, the case returns to the evaluation's form.
+- **SC 10i3** makes a page's items a model that uses an unshared model, which Go refuses (`uses the model PetStatus,
+  which is not shared yet`); the case runs without the go target. When Go writes it, the case runs with Go again.
+

@@ -134,6 +134,7 @@ export class GoWriter implements ITargetWriter {
         : this.listV2TypeFiles(sdk);
     const streamSlots = this.parts.goStreamHandlerRenderer.buildSlots(model.streamingHandlers);
     return Promise.resolve([
+      this.parts.goSurfacePositionService.buildFile(sdk),
       ...this.parts.goPackageFilesService.listFiles(sdk),
       goClientFileService.buildVersionFile(sdk),
       goClientFileService.buildAliasesFile(sdk, sharedAliases),

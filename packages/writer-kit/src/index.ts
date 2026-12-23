@@ -7,6 +7,10 @@ export {
   singleConformanceRunVariants,
 } from './constants/conformance-variants.constant.js';
 export { initialSdkVersion } from './constants/initial-sdk-version.constant.js';
+export {
+  buildSurfacePositionsFile,
+  surfacePositionsFilePath,
+} from './constants/surface-positions-file.constant.js';
 export { executableSuffix } from './constants/executable-suffix.constant.js';
 export { goTarget } from './constants/go-target.constant.js';
 export {
@@ -87,6 +91,7 @@ export type { IConformanceWebSocketEntry } from './interfaces/i-conformance-web-
 export type { IDiscriminatorSetting } from './interfaces/i-discriminator-setting.js';
 export type { IFileSystemEntry } from './interfaces/i-file-system-entry.js';
 export type { IOutputFile } from './interfaces/i-output-file.js';
+export type { ISurfacePosition } from './interfaces/i-surface-position.js';
 export type { IPackageManagerCommands } from './interfaces/i-package-manager-commands.js';
 export type { IPreparedOutput } from './interfaces/i-prepared-output.js';
 export type { IApiMdMethodOwner } from './interfaces/i-api-md-method-owner.js';

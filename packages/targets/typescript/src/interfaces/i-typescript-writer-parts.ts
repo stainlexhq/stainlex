@@ -19,6 +19,7 @@ import type { StreamingHandlerFillService } from '../services/streaming-handler-
 import type { TypeScriptPackageFilesService } from '../services/typescript-package-files.service.js';
 import type { UnwritableShapeFinderService } from '../services/unwritable-shape-finder.service.js';
 import type { WebSocketFileService } from '../services/web-socket-file.service.js';
+import type { TypeScriptSurfacePositionService } from '../services/typescript-surface-position.service.js';
 
 /**
  * The services the TypeScript writer runs, one per kind of output file, plus the renderer and the
@@ -69,4 +70,6 @@ export interface ITypeScriptWriterParts {
   namingOverrideService: NamingOverrideService;
   /** Omits the properties, body fields and union variants excluded from TypeScript. */
   memberExclusionService: MemberExclusionService;
+  /** Writes the surface-positions sidecar (F41, design 3 §10.2). */
+  surfacePositionService: TypeScriptSurfacePositionService;
 }

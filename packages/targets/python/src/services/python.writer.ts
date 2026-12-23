@@ -17,6 +17,7 @@ import { reservedTypeNames } from '../constants/python-keywords.constant.js';
 import { hasJsonLinesMethod } from '../constants/runtime-templates.constant.js';
 import { pythonCommentMarker, pythonTarget } from '../constants/python-target.constant.js';
 import type { ISdkTestFiles } from '../interfaces/i-sdk-test-files.js';
+import type { IPythonTypeModule } from '../interfaces/i-python-type-module.js';
 import type { IPythonWriterParts } from '../interfaces/i-python-writer-parts.js';
 
 /** The suffix of a Python source file: what is formatted and given the generated-file header. */
@@ -143,10 +144,11 @@ export class PythonWriter implements ITargetWriter {
       context.generatorVersion,
       pythonCommentMarker,
     );
+    const typeModules = this.buildTypeModules(model);
     const generatedFiles = [
       ...templateFiles.bannered,
       ...oauthFiles,
-      ...this.buildGeneratedFiles(model),
+      ...this.buildGeneratedFiles(model, typeModules),
       ...testFiles.bannered,
     ].map((file) => ({
       path: file.path,
@@ -158,12 +160,23 @@ export class PythonWriter implements ITargetWriter {
           ? this.formatter.format(file)
           : Promise.resolve(file),
       ),
-    ).then((files) => [
-      ...files,
+    ).then((files) => [...files, ...this.buildUnformattedFiles(model, typeModules)]);
+  }
+
+  /**
+   * The files written as they are built, with no header and no formatting: `pyproject.toml`, the
+   * repository tooling, the scripts and the surface-positions sidecar.
+   */
+  private buildUnformattedFiles(
+    model: ISdkModel,
+    typeModules: readonly IPythonTypeModule[],
+  ): IOutputFile[] {
+    return [
       this.parts.pyprojectFileService.buildPyproject(model),
       ...this.parts.repositoryToolingFileService.buildToolingFiles(model),
       ...this.parts.pythonScriptsService.buildScriptFiles(model),
-    ]);
+      this.parts.pythonSurfacePositionService.buildFile(model, typeModules),
+    ];
   }
 
   /**
@@ -180,17 +193,40 @@ export class PythonWriter implements ITargetWriter {
   }
 
   /**
-   * The generated Python modules: the client, the package files, the resources, and the `types/`
-   * package (the models, their params twins, the methods' params types and the index files).
+   * The `types/` package's modules: the models and their params twins, the methods' params types,
+   * the methods' response types and the webhook event types.
    */
-  private buildGeneratedFiles(model: ISdkModel): IOutputFile[] {
+  private buildTypeModules(model: ISdkModel): IPythonTypeModule[] {
+    const { pythonLayoutService, modelFileService, paramsFileService, webhookFileService } =
+      this.parts;
+    const resources = pythonLayoutService.listWrittenResources(model);
+    const modelsByName = modelFileService.mapModelsByName(model);
+    return [
+      ...modelFileService.buildModelModules(model),
+      ...paramsFileService.buildParamsModules(resources, modelsByName, model.casing),
+      ...modelFileService.buildResponseModules(resources, modelsByName, model.casing),
+      ...pythonLayoutService
+        .listWebhookResources(model)
+        .flatMap((location) =>
+          webhookFileService.buildEventModules(location, modelsByName, model.casing),
+        ),
+    ];
+  }
+
+  /**
+   * The generated Python modules: the client, the package files, the resources, and the `types/`
+   * package (its modules, built by `buildTypeModules`, and the index files).
+   */
+  private buildGeneratedFiles(
+    model: ISdkModel,
+    typeModules: readonly IPythonTypeModule[],
+  ): IOutputFile[] {
     const {
       pythonLayoutService,
       clientFileService,
       packageFileService,
       resourceFileService,
       modelFileService,
-      paramsFileService,
       paginationFileService,
       typesIndexService,
       webhookFileService,
@@ -199,14 +235,6 @@ export class PythonWriter implements ITargetWriter {
     const resources = pythonLayoutService.listWrittenResources(model);
     const topLevelResources = resources.filter(({ names }) => names.length === 1);
     const modelsByName = modelFileService.mapModelsByName(model);
-    const typeModules = [
-      ...modelFileService.buildModelModules(model),
-      ...paramsFileService.buildParamsModules(resources, modelsByName, model.casing),
-      ...modelFileService.buildResponseModules(resources, modelsByName, model.casing),
-      ...webhookResources.flatMap((location) =>
-        webhookFileService.buildEventModules(location, modelsByName, model.casing),
-      ),
-    ];
     const paginationFile = paginationFileService.buildPaginationFile(model);
     return [
       clientFileService.buildClientFile(model, topLevelResources),

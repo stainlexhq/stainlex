@@ -18,6 +18,7 @@ import type { SharedFileService } from '../services/shared-file.service.js';
 import type { SurfaceSelectionService } from '../services/surface-selection.service.js';
 import type { V1PaginationFileService } from '../services/v1-pagination-file.service.js';
 import type { V1ResourceFileService } from '../services/v1-resource-file.service.js';
+import type { GoSurfacePositionService } from '../services/go-surface-position.service.js';
 
 /**
  * The services the Go writer composes.
@@ -61,4 +62,6 @@ export interface IGoWriterParts {
   goReadmeExampleService: GoReadmeExampleService;
   /** The target's language profile. */
   goLanguageProfile: ILanguageProfile;
+  /** Writes the surface-positions sidecar (F41, design 3 §10.2). */
+  goSurfacePositionService: GoSurfacePositionService;
 }
