@@ -53,7 +53,7 @@ export const toHasNextStopLines = (
  * @param optionName - the `option` function that sets it, `WithQuery` by default.
  * @returns the lines.
  */
-export const toApplyQueryLines = (
+export const toApplyCursorLines = (
   paramName: string,
   value: string,
   indent: string,

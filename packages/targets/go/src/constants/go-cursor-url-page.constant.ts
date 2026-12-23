@@ -55,11 +55,11 @@ export const toCursorUrlNavigation = (
 
 /**
  * The lines that read the `rel="next"` target of the `Link` header into `rawURL`, as TypeScript's
- * `readNextLink` does (page-field.service.ts:85-91): a value that does not open with `<` is the URL
- * itself; otherwise the target is taken only from inside `<...>`, links are split only outside the
- * brackets (so a comma in a target is part of it), and the first link whose parameters hold
- * `rel=next` wins, the name and value matched case-insensitively with the quote optional
- * (PG-1, UNCONFIRMED, U-28).
+ * `readNextLink` does (page-field.service.ts:85-95): a value that does not open with `<` is the URL
+ * itself; otherwise each link is a target inside `<...>` and its parameters up to the next `<`, so
+ * a comma in a target is part of it, and the first link with a parameter `rel=` whose value, its
+ * quote optional, starts with `next` wins, matched case-insensitively. A multi-value
+ * `rel="prev next"` is not read as next on either target (PG-1, UNCONFIRMED, U-28).
  *
  * @param value - the Go expression of the header's value.
  * @returns the lines, tab-indented.
@@ -93,7 +93,9 @@ const toLinkNextUrlLines = (value: string): string[] => [
  * stop on an empty page, on a present, false `has_next_page` when the scheme has one (no pin shows
  * it on this kind: A's and L's stop composed, A:52@80df704, L:46@008aeaf, UNCONFIRMED), and on an
  * empty URL; then parse the URL and apply each of its query pairs on a clone of the request, so
- * the request's path is kept and each key the URL names replaces the request's. Seen on v2; on v1
+ * the request's path is kept and each key the URL names replaces the request's. A URL with no query
+ * pair (a cursor in its path) stops, rather than sending the same request again (SG applies its
+ * pairs with no such stop, so the stop is UNCONFIRMED, ruling R43, review r1 m-2). Seen on v2; on v1
  * the same lines are UNCONFIRMED (PG-7, U-29). A `Link` header's URL is its `rel="next"` target
  * (`toLinkNextUrlLines`), UNCONFIRMED on both (PG-1, U-28), its query merged as the field's is, as
  * the pinned Python base client merges a next URL's query over the call's
@@ -126,7 +128,11 @@ export const toCursorUrlNextPageLines = (
   '\tif err != nil {',
   '\t\treturn nil, err',
   '\t}',
-  '\tfor key, values := range parsedURL.Query() {',
+  '\tnextQuery := parsedURL.Query()',
+  '\tif len(nextQuery) == 0 {',
+  '\t\treturn nil, nil',
+  '\t}',
+  '\tfor key, values := range nextQuery {',
   '\t\terr = cfg.Apply(option.WithQuery(key, values[0]))',
   '\t\tif err != nil {',
   '\t\t\treturn nil, err',

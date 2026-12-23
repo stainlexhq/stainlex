@@ -16,7 +16,7 @@ import type {
 } from '../interfaces/i-go-page-scheme.js';
 import { findPagePurpose, toPagePlacement, toPageValue } from './go-page-field.constant.js';
 import {
-  toApplyQueryLines,
+  toApplyCursorLines,
   toEmptyPageStopLines,
   toHasNextStopLines,
 } from './go-page-lines.constant.js';
@@ -73,8 +73,15 @@ export const listCursorFieldProblems = (scheme: IPaginationSchemeModel): string[
     : [];
 
 /**
- * Whether a paged method's verb is written: GET, as every query-paged pin pages, or any verb for a
- * scheme that sends its cursor in the body (SL's `POST` search pages, SL:pagination.go:739-744@ae48daa2).
+ * The verbs that carry a request body, the only ones a body cursor is written on: SL pages `POST`
+ * (SL:pagination.go:739-744@ae48daa2); `PUT` and `PATCH` send a JSON body the same way. A GET or
+ * DELETE sends none, so its edited body would be dropped and the same page asked for again.
+ */
+const bodyCursorVerbs: readonly HttpMethod[] = [HttpMethod.post, HttpMethod.put, HttpMethod.patch];
+
+/**
+ * Whether a paged method's verb is written: GET, as every query-paged pin pages, or a verb with a
+ * body (`bodyCursorVerbs`) for a scheme that sends its cursor in the body.
  *
  * @param httpMethod - the method's verb.
  * @param scheme - its scheme, when configured.
@@ -83,7 +90,21 @@ export const listCursorFieldProblems = (scheme: IPaginationSchemeModel): string[
 export const isWrittenPageVerb = (
   httpMethod: HttpMethod,
   scheme: IPaginationSchemeModel | undefined,
-): boolean => httpMethod === HttpMethod.get || scheme?.paramLocation === ParameterLocation.body;
+): boolean =>
+  scheme?.paramLocation === ParameterLocation.body
+    ? bodyCursorVerbs.includes(httpMethod)
+    : httpMethod === HttpMethod.get;
+
+/**
+ * Names the verbs a refused paged method's `pageVerb` refusal speaks of (`isWrittenPageVerb`).
+ *
+ * @param scheme - its scheme, when configured.
+ * @returns the phrase, after "pagination on".
+ */
+export const describeRefusedPageVerb = (scheme: IPaginationSchemeModel | undefined): string =>
+  scheme?.paramLocation === ParameterLocation.body
+    ? 'a body cursor on a verb other than POST, PUT or PATCH'
+    : 'a verb other than GET';
 
 /**
  * Lists a v2 cursor page's fields whose purpose or type no pin shows: items an array, cursors
@@ -240,7 +261,7 @@ export const toCursorNextPageLines = (
       '\t\treturn nil, nil',
       '\t}',
       '\tcfg := r.cfg.Clone(r.cfg.Context)',
-      ...toApplyQueryLines(next.paramName, 'next', '\t', optionName),
+      ...toApplyCursorLines(next.paramName, 'next', '\t', optionName),
     ];
   }
   const sendLines = (cursor: IGoPageCursor): string[] => [
@@ -248,7 +269,7 @@ export const toCursorNextPageLines = (
     '\t\tif next == "" {',
     '\t\t\treturn nil, nil',
     '\t\t}',
-    ...toApplyQueryLines(cursor.paramName, 'next', '\t\t', optionName),
+    ...toApplyCursorLines(cursor.paramName, 'next', '\t\t', optionName),
   ];
   return [
     ...openingLines,

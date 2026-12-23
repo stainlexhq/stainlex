@@ -18,7 +18,9 @@ export const goPaginationFixedNames: readonly string[] = ['paramUnion', 'paramOb
 
 /**
  * The members of a page type besides its response fields (A:pagination.go:21-93@80df704): the
- * metadata, the unmarshalling and paging methods, and the private request state.
+ * metadata, the unmarshalling and paging methods, and the private request state; and the metadata
+ * struct's own `ExtraFields` and `raw` beside one member per field (A:27-34; on v1 the `…JSON`
+ * struct, v1-pagination-file.service.ts), which a field of that name would declare twice.
  */
 export const goPageMemberNames: readonly string[] = [
   'JSON',
@@ -26,13 +28,22 @@ export const goPageMemberNames: readonly string[] = [
   'UnmarshalJSON',
   'GetNextPage',
   'SetPageConfig',
+  'ExtraFields',
+  'raw',
 ];
 
 /**
  * The members of a struct a page holds besides its fields (GG:pagination.go:961-975@b5bb6af9): the
- * metadata and the unmarshalling methods.
+ * metadata and the unmarshalling methods, and the metadata struct's `ExtraFields` and `raw`
+ * (GG:965-966).
  */
-export const goPageStructMemberNames: readonly string[] = ['JSON', 'RawJSON', 'UnmarshalJSON'];
+export const goPageStructMemberNames: readonly string[] = [
+  'JSON',
+  'RawJSON',
+  'UnmarshalJSON',
+  'ExtraFields',
+  'raw',
+];
 
 /**
  * Lists the names the pages declare, for the name-clash check, the same on both surfaces: each page

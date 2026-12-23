@@ -69,20 +69,27 @@ describe('the shared pagination fixture with a Go target (M5 task 452)', () => {
   let root: string;
 
   /**
-   * Copies a fixture, `pagination` by default, swaps its TypeScript target for a Go one, and drops
-   * the config lines `droppedLines` matches.
+   * Copies a fixture, `pagination` by default, swaps its TypeScript target for a Go one, drops the
+   * config lines `droppedLines` matches and, given a `verb`, moves its `post` endpoint to that verb.
    */
   async function buildModel(
     options: string,
     fixture = 'pagination',
     droppedLines = /^$/,
+    verb = 'post',
   ): Promise<ISdkModel> {
     const directory = mkdtempSync(join(root, 'fixture-'));
     cpSync(join(fixturesDirectory, fixture), directory, { recursive: true });
+    const openapiPath = join(directory, 'openapi.yml');
+    writeFileSync(
+      openapiPath,
+      readFileSync(openapiPath, 'utf8').replace('    post:', `    ${verb}:`),
+    );
     const config = readFileSync(join(directory, 'stainless.yml'), 'utf8')
       .split('\n')
       .filter((line) => line === '' || !droppedLines.test(line))
       .join('\n')
+      .replace('post /', `${verb} /`)
       .replace(
         /targets:[\s\S]*$/,
         `targets:\n  go: { package_name: pagfixture, options: { go_module_path_override: example.invalid/pagination-go${options} } }\n`,
@@ -153,6 +160,31 @@ describe('the shared pagination fixture with a Go target (M5 task 452)', () => {
       files.find(({ path }) => path === 'packages/pagination/pagination.go')?.content,
     ).toMatchSnapshot();
   });
+
+  /** A GET's body is dropped by the SDK model, so its method is not paged and never reaches Go. */
+  it.each(['delete@v1', 'delete@v2'])(
+    'refuses a body cursor on %s, a verb with no body, through the pageVerb row (SL:pagination.go:739-744@ae48daa2)',
+    async (cell) => {
+      const [verb, surface] = cell.split('@');
+      const options = surface === 'v2' ? ', enable_v2: true' : '';
+      const model = await buildModel(options, 'pagination-body-cursor', /^$/, verb);
+
+      expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toContainEqual(
+        expect.stringContaining('a body cursor on a verb other than POST, PUT or PATCH'),
+      );
+    },
+  );
+
+  it.each(['put@v1', 'put@v2', 'patch@v1', 'patch@v2'])(
+    'writes a body cursor on %s, a verb that carries a body',
+    async (cell) => {
+      const [verb, surface] = cell.split('@');
+      const options = surface === 'v2' ? ', enable_v2: true' : '';
+      const model = await buildModel(options, 'pagination-body-cursor', /^$/, verb);
+
+      expect(goWriter.inspect(model).shapes).toEqual([]);
+    },
+  );
 
   it("writes GG's cursor page with no has_next_page on v2 (GG:pagination.go:24-77@b5bb6af9, task 1390)", async () => {
     const model = await buildModel(', enable_v2: true', 'pagination-cursor-page', /has_more:/);

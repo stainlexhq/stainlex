@@ -127,19 +127,31 @@ export const toPageValue = (
 };
 
 /**
- * The integer purposes each kind's page reads or sends, in the order its refusals name them: an
- * offset page's total, start and offset parameter, a `page_number` page's page parameter, current
- * page and total. No other kind has an integer. The one list both the kinds' integer checks and the
- * integer header locals (`toHeaderIntegers`) read (review of task 1397, m-3).
+ * The integer purposes each kind's page reads or sends, each with the words its refusal names the
+ * field by, in the order the refusals name them: an offset page's total, start and offset
+ * parameter, a `page_number` page's page parameter, current page and total. No other kind has an
+ * integer. The one list both the kinds' integer checks and the integer header locals
+ * (`toHeaderIntegers`) read (reviews of task 1397, m-3 and r1 m-5).
  */
-export const goPageIntegerPurposes: ReadonlyMap<PaginationKind, readonly string[]> = new Map([
+export const goPageIntegerPurposes: ReadonlyMap<
+  PaginationKind,
+  ReadonlyMap<string, string>
+> = new Map([
   [
     PaginationKind.offset,
-    ['offset_total_count_field', 'offset_count_start_field', 'offset_count_param'],
+    new Map([
+      ['offset_total_count_field', 'total field'],
+      ['offset_count_start_field', 'start field'],
+      ['offset_count_param', 'offset parameter'],
+    ]),
   ],
   [
     PaginationKind.pageNumber,
-    ['page_number_param', 'current_page_number_field', 'total_page_count_field'],
+    new Map([
+      ['page_number_param', 'field'],
+      ['current_page_number_field', 'field'],
+      ['total_page_count_field', 'field'],
+    ]),
   ],
 ]);
 
@@ -159,7 +171,7 @@ export const toHeaderIntegers = (
     .filter(
       (property) =>
         isIntegerHeader(property) &&
-        (goPageIntegerPurposes.get(scheme.kind) ?? []).includes(property.paginationPurpose ?? ''),
+        goPageIntegerPurposes.get(scheme.kind)?.has(property.paginationPurpose ?? '') === true,
     )
     .map((property) => ({
       localName: toHeaderLocalName(property, toName),

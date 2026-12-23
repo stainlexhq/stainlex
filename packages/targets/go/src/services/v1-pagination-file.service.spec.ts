@@ -257,6 +257,32 @@ describe('v1 pagination (M5 task 464-P)', () => {
     );
   });
 
+  it.each([
+    {
+      form: "a page field named like its metadata struct's ExtraFields",
+      from: '      next_cursor: { type: string,',
+      to: '      extra_fields: { type: string,',
+      scope: 'type SlackChannelsCursor',
+      source: 'SlackChannelsCursor',
+    },
+    {
+      form: "a holder field named like its metadata struct's ExtraFields",
+      from: '          after: { type: string,',
+      to: '          extra_fields: { type: string,',
+      scope: 'type EntriesCursorPageInfo',
+      source: 'EntriesCursor',
+    },
+  ])('refuses $form on v1 (review r1 m-1)', async ({ from, to, scope, source }) => {
+    const { shapes } = goWriter.inspect(await buildModel(listsConfig.replace(from, to)));
+
+    expect(shapes).toContainEqual(
+      expect.objectContaining({
+        description: `the name ExtraFields in ${scope}, declared by pagination scheme ${source} and pagination scheme ${source}`,
+        userPhrase: 'two parts of the SDK would have the same Go name',
+      }),
+    );
+  });
+
   it('refuses an item id nested in the item on v1 as an evidence gap owned by phase 3', async () => {
     const nestedIdSpec = listsSpec.replace(
       '    Card: { type: object, required: [id], properties: { id: { type: string } } }',

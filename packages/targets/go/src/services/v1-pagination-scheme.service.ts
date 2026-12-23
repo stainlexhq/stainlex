@@ -16,7 +16,11 @@ import {
 import { goTarget } from '../constants/go-target.constant.js';
 import { goMethodRefusalRows as rows } from '../constants/go-method-refusal-rows.constant.js';
 import { isV1CursorIdPage } from '../constants/go-cursor-id-page.constant.js';
-import { isV1CursorPage, isWrittenPageVerb } from '../constants/go-cursor-page.constant.js';
+import {
+  describeRefusedPageVerb,
+  isV1CursorPage,
+  isWrittenPageVerb,
+} from '../constants/go-cursor-page.constant.js';
 import { isV1CursorUrlPage } from '../constants/go-cursor-url-page.constant.js';
 import { isV1FakePage } from '../constants/go-fake-page.constant.js';
 import { isWrittenOffsetPage } from '../constants/go-offset-page.constant.js';
@@ -253,7 +257,7 @@ export class V1PaginationSchemeService {
         : [toShape(rows.pageItem, `${subject}, of an item that is not a declared object model`)]),
       ...(isWrittenPageVerb(method.httpMethod, scheme)
         ? []
-        : [toShape(rows.pageVerb, `${subject}, on a verb other than GET`)]),
+        : [toShape(rows.pageVerb, `${subject}, on ${describeRefusedPageVerb(scheme)}`)]),
     ];
   }
 

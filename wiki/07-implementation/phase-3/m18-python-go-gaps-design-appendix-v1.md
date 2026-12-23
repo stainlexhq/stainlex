@@ -73,7 +73,7 @@ Each is placed with the feature that owns it, for that feature's next milestone 
 | U-25 | Python previous cursor sent in the body (`PageInfo(json=…)`) | no pin (v4 §2.1, PG-4) | 1388 |
 | U-26 | Python `max_per_page` response field, a plain field | effect UNCONFIRMED in F13; TP `:21` purpose unknown (PG-6) | 1388 |
 | U-27 | Python scheme `description` accepted and not written | no pinned page class has a docstring (PG-5) | 1388 |
-| U-28 | Go `cursor_url` read from a `Link` header, both surfaces | no Go pin (v4 §2.2, §2.3; PG-1) | 1392 |
+| U-28 | Go `cursor_url` read from a `Link` header, both surfaces, parsed as TypeScript's `readNextLink` parses it (rulings R34, R43): the target only inside `<...>`, links split only outside the brackets, the first link whose `rel` value starts with `next` wins, a value not in the `Link` form is the URL itself. A multi-value `rel="prev next"` (RFC 8288 §3.3) is not read as next on either target; noted, not implemented (review r1 m-3) | no Go pin (v4 §2.2, §2.3; PG-1) | 1392 |
 | U-29 | Go v1 `cursor_url` page | SG's v2 lines in the v1 shape (v4 §2.3, PG-7) | 1392 |
 | U-30 | Go v1 `cursor` with `has_next_page` | composed, L `:46` + K `:255-289` (v4 §2.3, PG-7) | 1390 |
 | U-31 | Go v1 `page_number` with a current page or a total field | XG's v2 lines in the v1 shape (v4 §2.3, PG-7) | 1393 |

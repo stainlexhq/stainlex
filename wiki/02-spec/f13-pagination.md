@@ -325,8 +325,8 @@ one a field's `required` flag selects is UNCONFIRMED. Only A has a bannered `pag
   v1 (K's nested form) and `f13-fake-page-object` in Python.
 
 **Update 2026-12-23 (M18 task 1398, Go): body cursors.** A forward-only `cursor` scheme with `param_location: body`
-is written on both surfaces, on any verb: `GetNextPage` sets the next cursor on the cloned request with
-`option.WithJSONSet("<param>", next)`, SL's line (`packages/pagination/pagination.go:739-744@ae48daa2`, v1; the same
+is written on both surfaces, on POST, PUT or PATCH (a verb with no body is refused, ruling R43): `GetNextPage`
+sets the next cursor on the cloned request with `option.WithJSONSet("<param>", next)`, SL's line (`packages/pagination/pagination.go:739-744@ae48daa2`, v1; the same
 line on v2 is UNCONFIRMED, PG-4, U-35). A body-located previous cursor and a body parameter on another kind stay
 refused. The pinned runtime does not send that line's edit: H's `Clone` drops `Body` and its `Execute` keeps the
 request's built body (H `internal/requestconfig/requestconfig.go:394, 575-599@8dd4897`). By ruling R33 the Go runtime

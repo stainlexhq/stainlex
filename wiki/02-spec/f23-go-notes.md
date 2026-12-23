@@ -179,8 +179,9 @@ An `offset` scheme with the items, a total (`offset_total_count_field`) and an i
 
 ## Update, 2026-12-23: body cursors through a body-preserving clone (M18 task 1398, PG-4, U-35)
 
-A forward-only `cursor` scheme sent in the body (`param_location: body`) is written on both surfaces, on any verb
-(the GET-only check is lifted for it): `GetNextPage` applies `option.WithJSONSet("<param>", next)` to the cloned
+A forward-only `cursor` scheme sent in the body (`param_location: body`) is written on both surfaces, on a verb that
+carries a body: POST (SL's), PUT or PATCH. On any other verb the `pageVerb` row refuses it on both surfaces, since a
+GET or DELETE sends no body and would ask for the same page again (review r1 I-1, ruling R43): `GetNextPage` applies `option.WithJSONSet("<param>", next)` to the cloned
 request, as SL does (`packages/pagination/pagination.go:739-744@ae48daa2`, v1; on v2 UNCONFIRMED). The generated
 lines stay SL's.
 - **Runtime change (ruling R33, UNCONFIRMED, departs from H).** H's `Clone` does not copy `Body`, and `Execute`
@@ -191,3 +192,19 @@ lines stay SL's.
   is sent as before. Runtime tests (`option/requestoption_test.go`) cover pages 2 and 3, a retry and `WithJSONDel`.
 - **Goldens:** `pagination-body-cursor@v1/@v2`. `f13-body-location` passes on v1 and v2 (its `notWritten`
   exceptions are removed); no Go `f13-*` scenario keeps a `notWritten` exception.
+
+## Update, 2026-12-24: pagination tail review r1 (ruling R43)
+
+- **Body cursor verbs.** Written only on POST, PUT and PATCH; any other verb is refused through the `pageVerb` row on
+  both surfaces ("a body cursor on a verb other than POST, PUT or PATCH"). The SDK model already drops a GET's body,
+  so a GET body cursor is never paged.
+- **A body read once (UNCONFIRMED).** H's `Clone` returns nil when the body cannot be read again, and no pinned
+  `GetNextPage` checks for nil (every pin applies an option to the clone or reads its request at once). The generated
+  lines stay SL's; the runtime's `Clone` instead returns a configuration whose `Apply` and `Execute` return
+  `requestconfig.ErrBodyNotReplayable`, so every page kind's auto-pager ends with that error rather than a panic.
+  A `go test` in the written `pagination-body-cursor` SDK covers it on v1 and v2.
+- **A next URL with no query (UNCONFIRMED).** A `cursor_url` next URL with no query pair (a cursor in its path) stops
+  paging instead of sending the same request again; SG has no such stop.
+- **`Link` parse.** TypeScript's `readNextLink` now parses as Go does (links split only outside `<...>`, the target
+  only inside them, the first `rel=next` wins, a bare value is the URL), so the two targets match (U-28). A
+  multi-value `rel="prev next"` is not read as next on either; noted under U-28, not implemented.

@@ -4,7 +4,7 @@ import type { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoCursorIdNavigation, IGoPageScheme } from '../interfaces/i-go-page-scheme.js';
 import { findPagePurpose, toPagePlacement } from './go-page-field.constant.js';
 import {
-  toApplyQueryLines,
+  toApplyCursorLines,
   toEmptyPageStopLines,
   toHasNextStopLines,
 } from './go-page-lines.constant.js';
@@ -81,5 +81,5 @@ export const toCursorIdNextPageLines = (
   '\tcfg := r.cfg.Clone(r.cfg.Context)',
   '\tvalue := reflect.ValueOf(items[len(items)-1])',
   `\tfield := value.FieldByName(${toGoStringLiteral(navigation.itemFieldName)})`,
-  ...toApplyQueryLines(navigation.paramName, 'field.Interface().(string)', '\t'),
+  ...toApplyCursorLines(navigation.paramName, 'field.Interface().(string)', '\t'),
 ];

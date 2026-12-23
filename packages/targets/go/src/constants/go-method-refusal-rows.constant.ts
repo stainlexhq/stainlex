@@ -39,8 +39,8 @@ export const goMethodRefusalRows = {
     ShapeEvidence.unsurveyed,
   ),
   pageVerb: toGoRefusalRow(
-    'pagination on a verb other than GET',
-    'pagination on a method other than GET is not supported',
+    'pagination on a verb other than GET, or a body cursor on a verb with no body',
+    'pagination on this HTTP method is not supported',
     ShapeEvidence.unsurveyed,
   ),
   response: toGoRefusalRow(

@@ -1415,7 +1415,11 @@ func (r *LinkPage[T]) GetNextPage() (res *LinkPage[T], err error) {
 	if err != nil {
 		return nil, err
 	}
-	for key, values := range parsedURL.Query() {
+	nextQuery := parsedURL.Query()
+	if len(nextQuery) == 0 {
+		return nil, nil
+	}
+	for key, values := range nextQuery {
 		err = cfg.Apply(option.WithQuery(key, values[0]))
 		if err != nil {
 			return nil, err
@@ -1546,7 +1550,11 @@ func (r *LinkPage[T]) GetNextPage() (res *LinkPage[T], err error) {
 	if err != nil {
 		return nil, err
 	}
-	for key, values := range parsedURL.Query() {
+	nextQuery := parsedURL.Query()
+	if len(nextQuery) == 0 {
+		return nil, nil
+	}
+	for key, values := range nextQuery {
 		err = cfg.Apply(option.WithQuery(key, values[0]))
 		if err != nil {
 			return nil, err
@@ -1693,7 +1701,11 @@ func (r *LinkPage[T]) GetNextPage() (res *LinkPage[T], err error) {
 	if err != nil {
 		return nil, err
 	}
-	for key, values := range parsedURL.Query() {
+	nextQuery := parsedURL.Query()
+	if len(nextQuery) == 0 {
+		return nil, nil
+	}
+	for key, values := range nextQuery {
 		err = cfg.Apply(option.WithQuery(key, values[0]))
 		if err != nil {
 			return nil, err
@@ -1843,7 +1855,11 @@ func (r *LinkPage[T]) GetNextPage() (res *LinkPage[T], err error) {
 	if err != nil {
 		return nil, err
 	}
-	for key, values := range parsedURL.Query() {
+	nextQuery := parsedURL.Query()
+	if len(nextQuery) == 0 {
+		return nil, nil
+	}
+	for key, values := range nextQuery {
 		err = cfg.Apply(option.WithQuery(key, values[0]))
 		if err != nil {
 			return nil, err
@@ -3784,7 +3800,11 @@ func (r *LinkPage[T]) GetNextPage() (res *LinkPage[T], err error) {
 	if err != nil {
 		return nil, err
 	}
-	for key, values := range parsedURL.Query() {
+	nextQuery := parsedURL.Query()
+	if len(nextQuery) == 0 {
+		return nil, nil
+	}
+	for key, values := range nextQuery {
 		err = cfg.Apply(option.WithQuery(key, values[0]))
 		if err != nil {
 			return nil, err

@@ -226,7 +226,15 @@ type RequestConfig struct {
 	// ResponseInto receives the *http.Response of the request.
 	ResponseInto **http.Response
 	Body         io.Reader
+	// cloneErr is set on a clone whose body could not be read again: Apply
+	// and Execute return it, so the clone sends nothing.
+	cloneErr error
 }
+
+// ErrBodyNotReplayable is returned by a configuration cloned from a request
+// whose body could not be read again, such as a page past the first of a
+// request sent with a body that is read once.
+var ErrBodyNotReplayable = fmt.Errorf("requestconfig: the request body cannot be read again for a new request")
 
 // middleware is the option package's Middleware type, declared again here
 // because that package imports this one.
@@ -448,6 +456,9 @@ func (cfg *RequestConfig) send(handler middlewareNext) sendResult {
 // into ResponseBodyInto. A response with a status of 400 or more is returned
 // as an [*apierror.Error]; a transport error is returned as it is.
 func (cfg *RequestConfig) Execute() error {
+	if cfg.cloneErr != nil {
+		return cfg.cloneErr
+	}
 	if err := cfg.resolveRequestURL(); err != nil {
 		return err
 	}
@@ -554,30 +565,45 @@ func ExecuteNewRequest(ctx context.Context, method string, u string, body any, d
 }
 
 // Clone copies the configuration for a new request under ctx, with the body
-// read again. It returns nil when the body cannot be read again. Body is kept,
-// so an option such as WithJSONSet edits the body the clone sends.
+// read again. Body is kept, so an option such as WithJSONSet edits the body
+// the clone sends. When the body cannot be read again, the clone's Apply and
+// Execute return [ErrBodyNotReplayable], so a caller that pages on the clone
+// gets an error, never a nil configuration.
 func (cfg *RequestConfig) Clone(ctx context.Context) *RequestConfig {
 	if cfg == nil {
 		return nil
 	}
 	req := cfg.Request.Clone(ctx)
+	var cloneErr error
 	if req.Body != nil {
-		if req.GetBody == nil {
-			return nil
-		}
-		body, err := req.GetBody()
-		if err != nil {
-			return nil
-		}
-		req.Body = body
+		req.Body, cloneErr = readBodyAgain(req)
 	}
-	return &RequestConfig{
+	clone := &RequestConfig{
 		// stainlex:slot clone-fields
 	}
+	clone.cloneErr = cloneErr
+	return clone
 }
 
-// Apply applies each option in order, and stops at the first error.
+// readBodyAgain reads a request's body again for a clone, through GetBody. A
+// body with no GetBody is read once and cannot be read again.
+func readBodyAgain(req *http.Request) (io.ReadCloser, error) {
+	if req.GetBody == nil {
+		return nil, ErrBodyNotReplayable
+	}
+	body, err := req.GetBody()
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrBodyNotReplayable, err)
+	}
+	return body, nil
+}
+
+// Apply applies each option in order, and stops at the first error. On a
+// clone whose body could not be read again, it returns that error first.
 func (cfg *RequestConfig) Apply(opts ...RequestOption) error {
+	if cfg.cloneErr != nil {
+		return cfg.cloneErr
+	}
 	for _, opt := range opts {
 		if err := opt.Apply(cfg); err != nil {
 			return err

@@ -21,13 +21,6 @@ const offsetResponsePurposes: readonly string[] = [
   'offset_count_start_field',
 ];
 
-/** The words a refusal names each integer field of an offset page by (`goPageIntegerPurposes`). */
-const offsetIntegerLabels: ReadonlyMap<string, string> = new Map([
-  ['offset_total_count_field', 'total field'],
-  ['offset_count_start_field', 'start field'],
-  ['offset_count_param', 'offset parameter'],
-]);
-
 /**
  * Lists what an `offset` scheme has beyond the pinned offset pages: GG's `OffsetPage` with a
  * total (GG:packages/pagination/pagination.go:124-186@b5bb6af9, v2), GG's `OffsetPageCDN` and SL's
@@ -45,14 +38,14 @@ const offsetIntegerLabels: ReadonlyMap<string, string> = new Map([
 export const listOffsetPageProblems = (scheme: IPaginationSchemeModel): string[] => {
   const purposeOf = ({ paginationPurpose }: IPaginationPropertyModel): string =>
     paginationPurpose ?? 'none';
-  const integerPurposes = goPageIntegerPurposes.get(PaginationKind.offset) ?? [];
-  const integerProblems = integerPurposes.flatMap((purpose) => {
+  const integerPurposes = [...(goPageIntegerPurposes.get(PaginationKind.offset) ?? [])];
+  const integerProblems = integerPurposes.flatMap(([purpose, label]) => {
     const property =
       findPagePurpose(scheme.responseProperties, purpose) ??
       findPagePurpose(scheme.requestProperties, purpose);
     return property === undefined || isPlainInteger(property)
       ? []
-      : [`${offsetIntegerLabels.get(purpose) ?? ''} ${property.wireName} that is not an integer`];
+      : [`${label} ${property.wireName} that is not an integer`];
   });
   const responseProblems = scheme.responseProperties
     .filter((property) => !offsetResponsePurposes.includes(purposeOf(property)))

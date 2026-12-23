@@ -16,6 +16,7 @@ import {
 } from '../constants/go-pagination.constant.js';
 import { goMethodRefusalRows } from '../constants/go-method-refusal-rows.constant.js';
 import {
+  describeRefusedPageVerb,
   listCursorFieldProblems,
   listCursorTypeProblems,
   isWrittenPageVerb,
@@ -202,7 +203,12 @@ export class PaginationSchemeService {
       ...(isWrittenItem ? [] : [{ row: goMethodRefusalRows.pageItem }]),
       ...(isWrittenPageVerb(method.httpMethod, scheme)
         ? []
-        : [{ row: goMethodRefusalRows.pageVerb }]),
+        : [
+            {
+              row: goMethodRefusalRows.pageVerb,
+              reason: `pagination on ${describeRefusedPageVerb(scheme)}`,
+            },
+          ]),
     ];
   }
 

@@ -42,7 +42,7 @@ const pageNumberRequestPurposes: ReadonlyArray<string | null> = [
 export const listPageNumberPageProblems = (scheme: IPaginationSchemeModel): string[] => {
   const purposeOf = ({ paginationPurpose }: IPaginationPropertyModel): string =>
     paginationPurpose ?? 'none';
-  const integerFields = (goPageIntegerPurposes.get(PaginationKind.pageNumber) ?? [])
+  const integerFields = [...(goPageIntegerPurposes.get(PaginationKind.pageNumber)?.keys() ?? [])]
     .map(
       (purpose) =>
         findPagePurpose(scheme.requestProperties, purpose) ??

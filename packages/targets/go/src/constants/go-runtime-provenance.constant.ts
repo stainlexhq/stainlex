@@ -50,7 +50,7 @@ const commonEntries: readonly IRuntimeProvenanceEntry[] = [
   },
   {
     path: 'internal/requestconfig/requestconfig.go',
-    citation: `H internal/requestconfig/requestconfig.go:1-642${hypeman} (retries :246-271, :273-326, :363-378, "window" :41, and Clone keeps Body, which H's Clone :575-599 drops, UNCONFIRMED by ruling R33, M18 task 1398); O internal/requestconfig/requestconfig.go:1-646${oneBusAway} (:250-275, :277-330, :367-382, :42, the v1 slots :25, :119, :196-202, the escape-html slot :144, H and A :147, filled from escape_html_in_json, task 457, and O's interface{} at :91, :229, :571 is kept as any, one type); A internal/requestconfig/requestconfig.go:118-122${anthropic}`,
+    citation: `H internal/requestconfig/requestconfig.go:1-642${hypeman} (retries :246-271, :273-326, :363-378, "window" :41, and Clone keeps Body, which H's Clone :575-599 drops, UNCONFIRMED by ruling R33, M18 task 1398, and where H's Clone returns nil for a body it cannot read again, which no pinned GetNextPage checks, the clone carries ErrBodyNotReplayable, returned by its Apply and Execute, UNCONFIRMED by ruling R43); O internal/requestconfig/requestconfig.go:1-646${oneBusAway} (:250-275, :277-330, :367-382, :42, the v1 slots :25, :119, :196-202, the escape-html slot :144, H and A :147, filled from escape_html_in_json, task 457, and O's interface{} at :91, :229, :571 is kept as any, one type); A internal/requestconfig/requestconfig.go:118-122${anthropic}`,
     clause: RuntimeAdmissionClause.a,
   },
   {

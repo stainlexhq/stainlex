@@ -88,3 +88,14 @@ func TestLinkWithoutNextStops(t *testing.T) {
 		t.Fatalf("transfers %v, queries %v, want one request", ids, queries)
 	}
 }
+
+// A next URL with no query (a cursor in its path) has no pair to apply, so the
+// list ends rather than sending the same request again (UNCONFIRMED, ruling R43).
+func TestLinkWithoutQueryStops(t *testing.T) {
+	ids, queries := pageTransfers(t, func(serverURL string) string {
+		return "<" + serverURL + `/transfers/page-2>; rel="next"`
+	})
+	if len(queries) != 1 || len(ids) != 1 {
+		t.Fatalf("transfers %v, queries %v, want one request", ids, queries)
+	}
+}
