@@ -239,6 +239,8 @@ export class InitCommandService {
       pagination: bootstrap.paginationGuessService.guessPagination(document, methods),
       auth: bootstrap.authGuessService.guess(document, {
         org: organizationName,
+        collector,
+        positions,
         targets: writers.map(({ target }) => target),
         isClientOptionNameFree: (optionName, schemeNames) =>
           writers.every(({ languageProfile }) =>

@@ -11,6 +11,7 @@ export const initRuleIds = {
   environments: 'environments-from-servers',
   clientOptions: 'client-options-from-security-schemes',
   securitySchemeOption: 'option-from-security-scheme',
+  relativeServerUrl: 'server-url-relative',
   serverVariableOption: 'option-from-server-variable',
   targets: 'targets-shipped-writers',
   pagination: 'pagination-matched-lists',
