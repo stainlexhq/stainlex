@@ -2,6 +2,14 @@ import { ArrayFormat } from '../enums/array-format.enum.js';
 import { NestedFormat } from '../enums/nested-format.enum.js';
 import type { IQueryStyleSent } from '../interfaces/i-query-style-sent.js';
 
+/**
+ * Appended to the fix of an array declaration under a format other than `repeat`: Stainless's
+ * per-parameter array format is UNCONFIRMED (U-17), so `explode: true` cannot be honoured on one
+ * parameter, and only the SDK-wide format sends every array as one pair per item.
+ */
+const repeatArrayFix =
+  'To send every array as one pair per item, set query_settings.array_format: repeat (it applies to all array parameters, not one alone).';
+
 /** What the SDK sends for an array, by `query_settings.array_format` (F19 contract 1). */
 export const arrayStyleSentByFormat: ReadonlyMap<ArrayFormat, IQueryStyleSent> = new Map([
   [
@@ -10,7 +18,7 @@ export const arrayStyleSentByFormat: ReadonlyMap<ArrayFormat, IQueryStyleSent> =
       style: 'form',
       explode: false,
       description: 'the array is sent comma separated ({name}=a,b)',
-      fix: 'Use style: form with explode: false, or leave style and explode out.',
+      fix: `Use style: form with explode: false, or leave style and explode out. ${repeatArrayFix}`,
     },
   ],
   [
@@ -28,7 +36,7 @@ export const arrayStyleSentByFormat: ReadonlyMap<ArrayFormat, IQueryStyleSent> =
       style: null,
       explode: null,
       description: 'the array is sent with an index in each key ({name}[0]=a&{name}[1]=b)',
-      fix: 'Leave style and explode out: no OpenAPI style describes array_format: indices.',
+      fix: `Leave style and explode out: no OpenAPI style describes array_format: indices. ${repeatArrayFix}`,
     },
   ],
   [
@@ -37,7 +45,7 @@ export const arrayStyleSentByFormat: ReadonlyMap<ArrayFormat, IQueryStyleSent> =
       style: null,
       explode: null,
       description: 'the array is sent with [] after each key ({name}[]=a&{name}[]=b)',
-      fix: 'Leave style and explode out: no OpenAPI style describes array_format: brackets.',
+      fix: `Leave style and explode out: no OpenAPI style describes array_format: brackets. ${repeatArrayFix}`,
     },
   ],
 ]);
