@@ -263,6 +263,8 @@ export class PythonCheckEnvironmentService {
         join(request.sdkPath, 'pyproject.toml'),
         '--extra',
         checkEnvironmentExtra,
+        // Compiled once here, in parallel, not by every first import in pyright's and mypy's runs.
+        '--compile-bytecode',
       ],
       directory,
     );

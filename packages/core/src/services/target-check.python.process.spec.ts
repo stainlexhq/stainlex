@@ -14,12 +14,12 @@ import { SpecPointerService } from '@stainlex/openapi';
 import { ModelNamingService } from '@stainlex/sdk-model';
 import { createPythonModule } from '@stainlex/target-python';
 import { TargetWriterRegistryService } from '@stainlex/writer-kit';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parseDocument } from 'yaml';
 
 import { silentCheckEnvironmentListener } from '../constants/python-check-environment.constant.js';
 import { requirePythonWheelhouse } from '../../../../tools/seed-python-wheelhouse.mjs';
-import { stubSeededCheckEnvironment } from '../../../../test/support/seeded-check-environment.mjs';
+import { useSeededCheckEnvironment } from '../../../../test/support/seeded-check-environment.mjs';
 import { buildFixtureModel } from '../../../targets/python/test/fixture-model.js';
 import { TargetCheckOutcome } from '../enums/target-check-outcome.enum.js';
 import type { IFixtureCheck } from '../interfaces/i-fixture-check.js';
@@ -86,7 +86,7 @@ const processes = new ChildProcessService(new EnvService(), checkTimeoutMs);
  * against the shipped Prism on the spec.
  *
  * @remarks
- * - The environment is the one every spec that drives `build` sets (`stubSeededCheckEnvironment`):
+ * - The environment is the one every spec that drives `build` sets (`useSeededCheckEnvironment`):
  *   uv offline on the seeded wheelhouse and interpreters, and the seeded pyright.
  * - Spotify is built without the `offset_page` scheme and its three methods, which the Python writer still
  *   refuses (`withoutOffsetPages`). Petstore and Honcho are left to M18's acceptance specs (design 3 §14).
@@ -102,11 +102,10 @@ describe('TargetCheckService on a written Python SDK (M18 task 1350)', () => {
 
   beforeAll(() => {
     requirePythonWheelhouse(repositoryRoot);
-    stubSeededCheckEnvironment();
   });
+  useSeededCheckEnvironment();
 
   afterAll(() => {
-    vi.unstubAllEnvs();
     rmSync(scratchRoot, { recursive: true, force: true });
   });
 

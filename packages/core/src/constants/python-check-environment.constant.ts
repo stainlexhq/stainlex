@@ -104,7 +104,7 @@ export const checkEnvironmentExtra = 'aiohttp';
  * extra installed. A changed recipe builds a new environment instead of reusing one installed the old way.
  */
 export const checkEnvironmentRecipe = JSON.stringify({
-  version: 1,
+  version: 2,
   unneededPackages: pythonCheckUnneededPackages,
   extra: checkEnvironmentExtra,
 });

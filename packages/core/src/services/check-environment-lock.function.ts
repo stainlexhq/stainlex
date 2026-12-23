@@ -160,6 +160,12 @@ async function isOlderThan(path: string, ageMs: number): Promise<boolean> {
  * @param staleHolder - the owner the lock held when it was found stale.
  * @param owner - this hold.
  * @returns `true` when this call took the lock over.
+ * @remarks
+ * A takeover file left by a waiter that died mid-takeover is deleted, and this call returns `false` so the waiter
+ * polls again and re-checks the lock from the start. Two waiters may both delete the same dead takeover file: the
+ * second deletion finds nothing and is ignored (`force`). Neither creates a takeover file in the same poll, so a
+ * fresh one can only be deleted if a third waiter creates it in the instant between another's check and deletion;
+ * even then that third waiter re-reads the lock's owner before replacing it.
  */
 async function takeOver(
   directory: string,
