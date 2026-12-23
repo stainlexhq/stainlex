@@ -94,14 +94,23 @@ export class ParamHeaderService {
    * non-string scalar is written by the same rule, UNCONFIRMED (L's are strings). A header the client
    * sends itself (`isClientManaged`) stays refused on v1, as before task 1331.
    *
+   * @remarks
+   * L pins one optional header beside a body. As on v2, a required header (whose `.Present` send
+   * would not enforce it) and a second header on one method are refused: no pin shows either
+   * (review of task 1331). A header beside query fields, in a `params` struct with `URLQuery`, is
+   * written by the same rule, UNCONFIRMED.
+   *
+   * @param method - the header's method.
    * @param parameter - a header parameter the client does not send itself.
    * @returns whether v1 writes it.
    */
-  isWrittenV1Header(parameter: IParameterModel): boolean {
+  isWrittenV1Header(method: IMethodModel, parameter: IParameterModel): boolean {
     return (
       !parameter.isClientManaged &&
       !parameter.isDefaultSent &&
       !parameter.isSoftRequired &&
+      !parameter.isRequired &&
+      listHeaderFields(method)[0] === parameter &&
       this.toScalarHeaderType(parameter.type, GoSurface.v1) !== null
     );
   }

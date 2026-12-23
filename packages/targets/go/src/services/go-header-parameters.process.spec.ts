@@ -213,3 +213,80 @@ describe('header parameters on v2, by analogy (M18 task 1331, UNCONFIRMED)', () 
     );
   });
 });
+
+/**
+ * A required header, and two headers on one method, neither of which any pin shows (M18 review of
+ * task 1331): `PUT /pet/{petId}` with a required `X-Request-Id`, and `GET /pet/{petId}` with two
+ * optional headers.
+ */
+const unpinnedHeadersSpec = `openapi: 3.0.3
+info: { title: Petstore, version: 1.0.0 }
+paths:
+  /pet/{petId}:
+    get:
+      operationId: getPet
+      parameters:
+        - { name: petId, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: X-Trace-Id, in: header, schema: { type: string } }
+        - { name: X-Tenant, in: header, schema: { type: string } }
+      responses:
+        '200':
+          description: The pet.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Pet' }
+    put:
+      operationId: touchPet
+      parameters:
+        - { name: petId, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: X-Request-Id, in: header, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Touched. }
+components:
+  schemas:
+    Pet:
+      type: object
+      required: [id]
+      properties:
+        id: { type: integer, format: int64 }
+`;
+
+/**
+ * The config of the unpinned headers, on one surface.
+ *
+ * @param surface - the surface written.
+ * @returns the `stainless.yml`.
+ */
+function toUnpinnedHeadersConfig(surface: GoSurface): string {
+  return [
+    'organization: { name: petstore }\n',
+    'environments: { production: https://petstore.invalid/api/v3 }\n',
+    'resources:\n  pets:\n    models: { pet: Pet }\n    methods:\n',
+    '      retrieve: get /pet/{petId}\n',
+    '      touch: put /pet/{petId}\n',
+    toShapeGoTarget(surface),
+  ].join('');
+}
+
+describe.each([GoSurface.v1, GoSurface.v2])(
+  'header parameters no pin shows on %s (review of M18 task 1331)',
+  (surface) => {
+    const goWriter = createShapeWriter();
+
+    it('refuses a required header and a second header through the header row, as v2 does', async () => {
+      const model = await buildShapeModel(unpinnedHeadersSpec, toUnpinnedHeadersConfig(surface));
+      const shapes = goWriter.inspect(model).shapes;
+
+      expect(shapes.map(({ subject }) => subject)).toEqual(['pets.retrieve', 'pets.touch']);
+      expect(shapes.map(({ description }) => description)).toEqual([
+        surface === GoSurface.v1
+          ? 'method pets.retrieve: header parameter X-Tenant'
+          : 'method pets.retrieve: header parameter X-Tenant, a second header (no pin shows two)',
+        'method pets.touch: header parameter X-Request-Id',
+      ]);
+      expect(new Set(shapes.map(({ userPhrase }) => (userPhrase ?? '').split(' (')[0]))).toEqual(
+        new Set(['header parameters of this kind are not supported']),
+      );
+    });
+  },
+);

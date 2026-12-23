@@ -39,6 +39,10 @@ Dated status notes kept out of [Go target](f23-go.md) to hold that page under th
   nullable or second header, or one beside a body constant, stays refused, now by the `method.headerParameter` row
   on both surfaces. Conformance scenario `f19-header-optional` (fixture `parameters`) checks a set and an unset
   header.
+- **Since the review of task 1331 (2026-12-23)** v1 refuses what v2 refuses and no pin shows: a required header
+  (its `.Present` send would not enforce it) and a second header on one method, through the same
+  `method.headerParameter` row. A v1 header beside query fields (a `params` struct with `URLQuery`) stays written,
+  **UNCONFIRMED** (L's one header sits beside a body).
 
 ## Update, 2026-12-23: integer path parameters (M18 task 1330, U-2)
 
