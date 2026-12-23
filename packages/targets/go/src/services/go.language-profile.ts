@@ -61,7 +61,8 @@ export class GoLanguageProfile implements ILanguageProfile {
 
   /**
    * The licence and `.stats.yml`, whose text does not depend on the language, and the README and
-   * `api.md`, which this profile writes (task 467); every other artefact raises its
+   * `api.md`, which this profile writes (task 467), and `scripts/mock-spec.json`, which `go test`
+   * runs against in `build` (task 1351); every other artefact raises its
    * `Unsupported/BehaviourNotWritten` Warning, owned by F23's M5 lane (ruling ON-25).
    */
   readonly artefactSupport: IArtefactSupport = {
@@ -70,6 +71,7 @@ export class GoLanguageProfile implements ILanguageProfile {
       ArtefactKind.readme,
       ArtefactKind.apiMd,
       ArtefactKind.stats,
+      ArtefactKind.mockSpec,
     ],
     owner: goShapeOwner,
   };
