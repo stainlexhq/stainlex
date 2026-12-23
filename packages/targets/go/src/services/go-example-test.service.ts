@@ -1,4 +1,4 @@
-import { type IReadmeExampleModel, type IParameterModel, retryDefaults } from '@stainlex/sdk-model';
+import { type IParameterModel, type IReadmeExampleModel, retryDefaults } from '@stainlex/sdk-model';
 import {
   DiagnosticSeverity,
   type IOutputFile,
@@ -9,6 +9,7 @@ import {
 } from '@stainlex/writer-kit';
 
 import { renderClientTestDeclarations } from '../constants/go-client-test.constant.js';
+import { goExampleResultName } from '../constants/go-readme-example.constant.js';
 import { isStreamOnly } from '../constants/go-streaming.constant.js';
 import {
   listMockTestImports,
@@ -41,9 +42,6 @@ const usageTestSlot: IGoExampleTestSlot = {
   path: 'usage_test.go',
   subject: 'its test calls',
 };
-
-/** The variable a usage test assigns its result to when the example names none (K, H). */
-const defaultResultName = 'response';
 
 /**
  * Writes the two tests that call a README example (F35, F23, M5b task 466; go-output-observed-v1,
@@ -206,10 +204,14 @@ export class GoExampleTestService {
   }
 
   /**
-   * The example in a slot and the written method it names, or `null` when the config sets none or the
-   * method is the client's own or only streams.
+   * Finds the README example in a slot and the written method it names.
+   *
+   * @param slot - the `readme.example_requests` slot.
+   * @param context - the SDK.
+   * @returns the example, its resource and its method, or `null` when the config sets no such slot
+   *   or the method is the client's own or only streams.
    */
-  private findTarget(slot: string, context: IGoSdkContext): IGoExampleTestTarget | null {
+  findTarget(slot: string, context: IGoSdkContext): IGoExampleTestTarget | null {
     const example = context.model.readmeExamples.find(({ name }) => name === slot);
     if (example === undefined) {
       return null;
@@ -226,18 +228,13 @@ export class GoExampleTestService {
     return { example, resource, method };
   }
 
-  /** The example's call: each param it lists, as the method's arguments take it. */
-  private buildCall(target: IGoExampleTestTarget, context: IGoSdkContext): IGoTestCall {
-    return this.parts.goTestCallService.buildCall(
-      target.resource,
-      target.method,
-      context,
-      this.toExampleSource(target.example),
-    );
-  }
-
-  /** The values a README example lists, each a JSON scalar, by wire name. */
-  private toExampleSource(example: IReadmeExampleModel): IGoTestValueSource {
+  /**
+   * Reads the values a README example lists, each a JSON scalar, by wire name.
+   *
+   * @param example - the README example.
+   * @returns the value source of a call that sets the listed params and every optional one among them.
+   */
+  toExampleSource(example: IReadmeExampleModel): IGoTestValueSource {
     return {
       includesOptional: true,
       isSet: ({ wireName }: IParameterModel): boolean => Object.hasOwn(example.params, wireName),
@@ -248,6 +245,39 @@ export class GoExampleTestService {
           : null;
       },
     };
+  }
+
+  /**
+   * Writes what an example logs of its result: the whole result, or its `response_property`.
+   *
+   * @param resultName - the variable the result is assigned to.
+   * @param responseProperty - the example's `response_property`, or `null`.
+   * @param context - the SDK.
+   * @returns for example `card` or `card.Token`.
+   */
+  toResultExpression(
+    resultName: string,
+    responseProperty: string | null,
+    context: IGoSdkContext,
+  ): string {
+    if (responseProperty === null) {
+      return resultName;
+    }
+    const fieldName =
+      context.namingContext.surface === GoSurface.v1
+        ? this.parts.v1TypeService.toFieldName(responseProperty, context)
+        : this.parts.responseTypeService.toFieldName(responseProperty, context);
+    return `${resultName}.${fieldName}`;
+  }
+
+  /** The example's call: each param it lists, as the method's arguments take it. */
+  private buildCall(target: IGoExampleTestTarget, context: IGoSdkContext): IGoTestCall {
+    return this.parts.goTestCallService.buildCall(
+      target.resource,
+      target.method,
+      context,
+      this.toExampleSource(target.example),
+    );
   }
 
   /** `client_test.go`: the closure transport and the client tests, each calling the example. */
@@ -285,7 +315,7 @@ export class GoExampleTestService {
     const { goTestCallService } = this.parts;
     const call = this.buildCall(target, context);
     const resultName = this.parts.goNamingService.toLocalName(
-      target.example.assignTo ?? defaultResultName,
+      target.example.assignTo ?? goExampleResultName,
       context.namingContext,
     );
     const lines = [
@@ -327,13 +357,7 @@ export class GoExampleTestService {
     if (resultName === null) {
       return errorLines;
     }
-    const { responseProperty } = target.example;
-    if (responseProperty === null) {
-      return [...errorLines, `\tt.Logf("%+v\\n", ${resultName})`];
-    }
-    const fieldName = isV1
-      ? this.parts.v1TypeService.toFieldName(responseProperty, context)
-      : this.parts.responseTypeService.toFieldName(responseProperty, context);
-    return [...errorLines, `\tt.Logf("%+v\\n", ${resultName}.${fieldName})`];
+    const logged = this.toResultExpression(resultName, target.example.responseProperty, context);
+    return [...errorLines, `	t.Logf("%+v\n", ${logged})`];
   }
 }

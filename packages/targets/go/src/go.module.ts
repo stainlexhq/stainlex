@@ -72,6 +72,7 @@ export function createGoModule(
   );
   const modulePathService = new ModulePathService();
   const surfaceSelectionService = new SurfaceSelectionService();
+  const testServices = createGoTestServices(shared);
   const goWriter = new GoWriter({
     goUnwritableShapeFinder: createUnwritableShapeFinder(shared, {
       sharedFileService,
@@ -86,8 +87,13 @@ export function createGoModule(
     sharedFileService,
     goStreamHandlerRenderer: new GoStreamHandlerRenderer(),
     modelWireUseService: new ModelWireUseService(),
-    goLanguageProfile: createGoLanguageProfile(shared, modulePathService, surfaceSelectionService),
-    ...createGoTestServices(shared),
+    goLanguageProfile: createGoLanguageProfile(
+      shared,
+      modulePathService,
+      surfaceSelectionService,
+      testServices.goReadmeExampleService,
+    ),
+    ...testServices,
   });
   return {
     goWriter,
