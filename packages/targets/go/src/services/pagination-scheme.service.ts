@@ -17,7 +17,13 @@ import {
   goPaginationPackageScope,
 } from '../constants/go-pagination.constant.js';
 import { goMethodRefusalRows } from '../constants/go-method-refusal-rows.constant.js';
+import {
+  listCursorFieldProblems,
+  listCursorTypeProblems,
+} from '../constants/go-cursor-page.constant.js';
 import { listOffsetPageProblems } from '../constants/go-offset-page.constant.js';
+import { findPagePurpose } from '../constants/go-page-field.constant.js';
+import { toPageNavigation } from '../constants/go-page-navigation.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoDeclaredName } from '../interfaces/i-go-declared-name.js';
@@ -31,9 +37,6 @@ import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import type { GoNamingService } from './go-naming.service.js';
 import type { GoTypeService } from './go-type.service.js';
 import type { ResponseTypeService } from './response-type.service.js';
-
-/** The response purposes a page holds besides its items and `has_next_page`. */
-const cursorFieldPurposes: readonly string[] = ['next_cursor_field', 'previous_cursor_field'];
 
 /**
  * Decides which pagination schemes and paged methods the Go writer writes, and names their types.
@@ -72,71 +75,26 @@ export class PaginationSchemeService {
    */
   resolveScheme(scheme: IPaginationSchemeModel, context: IGoTypeContext): IGoPageSchemeResolution {
     const problems = this.listSchemeProblems(scheme);
-    const items = this.findResponse(scheme, 'items');
+    const items = findPagePurpose(scheme.responseProperties, 'items');
     if (problems.length > 0 || items === undefined) {
       return { page: null, problems };
     }
     const toName = (wireName: string): string =>
       this.goNamingService.toExportedName(wireName, context.namingContext);
-    const base = {
-      typeName: toName(scheme.name),
-      fields: scheme.responseProperties.map((property) => this.toField(property, toName)),
-      itemsFieldName: toName(items.wireName),
-    };
+    const hasNext = findPagePurpose(scheme.responseProperties, 'has_next_page');
+    const navigation = toPageNavigation(scheme, toName);
     const page =
-      scheme.kind === PaginationKind.offset
-        ? this.toOffsetPage(scheme, base, toName)
-        : this.toCursorPage(scheme, base, toName);
+      navigation === null
+        ? null
+        : {
+            typeName: toName(scheme.name),
+            fields: scheme.responseProperties.map((property) => this.toField(property, toName)),
+            itemsFieldName: toName(items.wireName),
+            hasNextFieldName: hasNext === undefined ? null : toName(hasNext.wireName),
+            cursorStruct: null,
+            navigation,
+          };
     return { page, problems };
-  }
-
-  /** A cursor page (A's three), or `null` when a field its next request needs is missing. */
-  private toCursorPage(
-    scheme: IPaginationSchemeModel,
-    base: Pick<IGoPageScheme, 'typeName' | 'fields' | 'itemsFieldName'>,
-    toName: (wireName: string) => string,
-  ): IGoPageScheme | null {
-    const hasNext = this.findResponse(scheme, 'has_next_page');
-    const next = this.findResponse(scheme, 'next_cursor_field');
-    const nextParam = this.findRequest(scheme, 'next_cursor_param');
-    if (hasNext === undefined || next === undefined || nextParam === undefined) {
-      return null;
-    }
-    const previous = this.findResponse(scheme, 'previous_cursor_field');
-    const previousParam = this.findRequest(scheme, 'previous_cursor_param');
-    return {
-      ...base,
-      hasNextFieldName: toName(hasNext.wireName),
-      next: { fieldName: toName(next.wireName), paramName: nextParam.wireName },
-      previous:
-        previous === undefined || previousParam === undefined
-          ? null
-          : { fieldName: toName(previous.wireName), paramName: previousParam.wireName },
-      offset: null,
-    };
-  }
-
-  /**
-   * An offset page (GG:packages/pagination/pagination.go:124-186@b5bb6af9, task 1336), which
-   * `listOffsetPageProblems` admitted, or `null` when its parameter or total is missing.
-   */
-  private toOffsetPage(
-    scheme: IPaginationSchemeModel,
-    base: Pick<IGoPageScheme, 'typeName' | 'fields' | 'itemsFieldName'>,
-    toName: (wireName: string) => string,
-  ): IGoPageScheme | null {
-    const param = this.findRequest(scheme, 'offset_count_param');
-    const total = this.findResponse(scheme, 'offset_total_count_field');
-    if (param === undefined || total === undefined) {
-      return null;
-    }
-    return {
-      ...base,
-      hasNextFieldName: null,
-      next: null,
-      previous: null,
-      offset: { paramName: param.wireName, totalFieldName: toName(total.wireName) },
-    };
   }
 
   /**
@@ -284,69 +242,12 @@ export class PaginationSchemeService {
         ? []
         : ['next-page parameters sent in the body']),
       ...(scheme.continuesOnEmptyItems ? ['continue_on_empty_items'] : []),
-      ...(isOffset ? [] : this.listCursorFieldProblems(scheme)),
+      ...(isOffset ? [] : listCursorFieldProblems(scheme)),
       ...fieldProblems,
-      ...(isOffset ? listOffsetPageProblems(scheme) : this.listFieldTypeProblems(scheme)),
+      ...(isOffset
+        ? listOffsetPageProblems(scheme)
+        : listCursorTypeProblems(scheme, (type) => this.goTypeService.toPrimitiveType(type))),
     ];
-  }
-
-  /** A cursor page's missing `has_next_page`, and a previous cursor without its parameter or the reverse. */
-  private listCursorFieldProblems(scheme: IPaginationSchemeModel): string[] {
-    const hasPreviousField = this.findResponse(scheme, 'previous_cursor_field') !== undefined;
-    const hasPreviousParam = this.findRequest(scheme, 'previous_cursor_param') !== undefined;
-    return [
-      ...(this.findResponse(scheme, 'has_next_page') === undefined
-        ? ['no has_next_page field']
-        : []),
-      ...(hasPreviousField === hasPreviousParam
-        ? []
-        : ['a previous cursor field without its parameter, or the reverse']),
-    ];
-  }
-
-  /** The fields whose type or purpose no pin shows: items an array, cursors strings, has_next_page a boolean. */
-  private listFieldTypeProblems(scheme: IPaginationSchemeModel): string[] {
-    const responseProblems = scheme.responseProperties
-      .filter((property) => !this.isWrittenResponseField(property))
-      .map(
-        ({ wireName, paginationPurpose, type }) =>
-          `field ${wireName} of purpose ${paginationPurpose ?? 'none'} and type ${this.describeType(type)}`,
-      );
-    const requestProblems = scheme.requestProperties
-      .filter(({ paginationPurpose }) => paginationPurpose?.endsWith('_cursor_param') === true)
-      .filter(({ type }) => this.goTypeService.toPrimitiveType(type) !== 'string')
-      .map(({ wireName }) => `cursor parameter ${wireName} that is not a string`);
-    return [...responseProblems, ...requestProblems];
-  }
-
-  /** A type's kind for a refusal, a primitive by its own name. */
-  private describeType(type: IPaginationPropertyModel['type']): string {
-    return type.kind === TypeReferenceKind.primitive ? type.primitive : type.kind;
-  }
-
-  /** Whether a response field is one a pin shows, by its purpose and type. */
-  private isWrittenResponseField(property: IPaginationPropertyModel): boolean {
-    const goType = this.goTypeService.toPrimitiveType(property.type);
-    const purpose = property.paginationPurpose ?? '';
-    return (
-      (purpose === 'items' && property.type.kind === TypeReferenceKind.array) ||
-      (purpose === 'has_next_page' && goType === 'bool') ||
-      (cursorFieldPurposes.includes(purpose) && goType === 'string')
-    );
-  }
-
-  private findResponse(
-    scheme: IPaginationSchemeModel,
-    purpose: string,
-  ): IPaginationPropertyModel | undefined {
-    return scheme.responseProperties.find(({ paginationPurpose }) => paginationPurpose === purpose);
-  }
-
-  private findRequest(
-    scheme: IPaginationSchemeModel,
-    purpose: string,
-  ): IPaginationPropertyModel | undefined {
-    return scheme.requestProperties.find(({ paginationPurpose }) => paginationPurpose === purpose);
   }
 
   /** A response property as a page field: the items are the page's type parameter `T` in a list. */
@@ -362,6 +263,7 @@ export class PaginationSchemeService {
           ? '[]T'
           : (this.goTypeService.toPrimitiveType(property.type) ?? ''),
       isNullable: property.type.isNullable,
+      isRequired: property.isRequired,
     };
   }
 

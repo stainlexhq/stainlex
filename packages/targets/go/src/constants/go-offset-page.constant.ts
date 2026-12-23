@@ -6,8 +6,9 @@ import {
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 
-import type { IGoPageOffset } from '../interfaces/i-go-page-scheme.js';
-import type { IGoV1PageScheme } from '../interfaces/i-go-v1-page-scheme.js';
+import type { IGoOffsetNavigation, IGoPageScheme } from '../interfaces/i-go-page-scheme.js';
+import { findPagePurpose } from './go-page-field.constant.js';
+import { toEmptyPageStopLines } from './go-page-lines.constant.js';
 import { toGoStringLiteral } from './go-string-literal.constant.js';
 
 /** The response purposes an offset page reads: its items and the stated total. */
@@ -77,39 +78,46 @@ export const isWrittenOffsetPage = (scheme: IPaginationSchemeModel): boolean =>
   listOffsetPageProblems(scheme).length === 0;
 
 /**
- * A v1 offset page from its base (task 1336): no `has_next_page`, item cursor or cursor struct, and
- * its offset sent as the page's next-page parameter.
+ * An offset page's navigation: its offset parameter and the field of its total.
  *
- * @param base - the page's name, fields, items field and offset parameter.
- * @param totalFieldName - the Go field of the total.
- * @returns the page.
+ * @param scheme - an `offset` scheme.
+ * @param toName - names one wire segment as an exported Go field.
+ * @returns the navigation, or `null` when the parameter or the total is missing.
  */
-export const toV1OffsetPage = (
-  base: Pick<IGoV1PageScheme, 'typeName' | 'fields' | 'itemsFieldName' | 'nextParamName'>,
-  totalFieldName: string,
-): IGoV1PageScheme => ({
-  ...base,
-  hasNextFieldName: null,
-  itemCursorFieldName: null,
-  nextCursorSelector: null,
-  cursorStruct: null,
-  offset: { paramName: base.nextParamName, totalFieldName },
-});
+export const toOffsetNavigation = (
+  scheme: IPaginationSchemeModel,
+  toName: (wireName: string) => string,
+): IGoOffsetNavigation | null => {
+  const param = findPagePurpose(scheme.requestProperties, 'offset_count_param');
+  const total = findPagePurpose(scheme.responseProperties, 'offset_total_count_field');
+  return param === undefined || total === undefined
+    ? null
+    : {
+        kind: PaginationKind.offset,
+        paramName: param.wireName,
+        totalFieldName: toName(total.wireName),
+      };
+};
 
 /**
- * The lines of an offset page's `GetNextPage` after its empty-page check, which read the request's
- * offset (`0` when absent or not a number), add the items received, and send the sum as the offset
+ * The lines of an offset page's `GetNextPage` before its request: stop on an empty page
+ * (GG:pagination.go:142-144@b5bb6af9), then read the request's offset (`0` when absent or not a number), add the items received, and send the sum as the offset
  * parameter while it is below the total and not `0`, else stop (GG:pagination.go:148-167@b5bb6af9;
  * F13 offset rules). Seen on v2; on v1, where no pin shows an offset page, the same lines are
  * UNCONFIRMED (task 1336, U-3).
  *
- * @param itemsFieldName - the Go field of the items.
+ * @param page - the page.
  * @param offset - the offset parameter and the total field.
  * @returns the lines, tab-indented, ending before the request.
  */
-export const toOffsetNextPageLines = (itemsFieldName: string, offset: IGoPageOffset): string[] => {
+export const toOffsetNextPageLines = (
+  page: IGoPageScheme,
+  offset: IGoOffsetNavigation,
+): string[] => {
   const param = toGoStringLiteral(offset.paramName);
+  const itemsFieldName = page.itemsFieldName;
   return [
+    ...toEmptyPageStopLines(itemsFieldName),
     '\tcfg := r.cfg.Clone(r.cfg.Context)',
     '',
     '\tq := cfg.Request.URL.Query()',

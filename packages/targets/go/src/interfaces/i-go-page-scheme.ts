@@ -1,4 +1,6 @@
-/** One response field of a page type. */
+import type { PaginationKind } from '@stainlex/sdk-model';
+
+/** One response field of a page type or of a struct it holds. */
 export interface IGoPageField {
   /** The wire name, for the `json` tag. */
   wireName: string;
@@ -6,45 +8,87 @@ export interface IGoPageField {
   fieldName: string;
   /** The Go type. */
   goType: string;
-  /** Whether the field is nullable, which tags it `api:"nullable"` (A:pagination.go:24@80df704). */
+  /**
+   * Whether the field is nullable, which tags it `api:"nullable"` (A:pagination.go:24@80df704;
+   * L:pagination.go:16@008aeaf).
+   */
   isNullable: boolean;
+  /**
+   * Whether the config marks it required, which tags it `api:"required"` on v1
+   * (L:pagination.go:16@008aeaf); v2 tags no page field required (A:pagination.go:23@80df704).
+   */
+  isRequired: boolean;
+}
+
+/** A struct a page holds as one of its fields, as K's `page_info` (K:pagination.go:13-32@4b86a0d). */
+export interface IGoPageStruct {
+  /** The struct's name: the page's name, then the field's, for example `EntriesCursorPageInfo`. */
+  typeName: string;
+  /** Its fields, in config order. */
+  fields: readonly IGoPageField[];
 }
 
 /** A cursor: the response field read and the query parameter sent back. */
 export interface IGoPageCursor {
-  /** The Go field of the page that holds the cursor. */
-  fieldName: string;
+  /** The selector of the cursor from the page `r`, for example `LastID` or `PageInfo.After`. */
+  selector: string;
   /** The wire name of the query parameter the cursor is sent as. */
   paramName: string;
 }
 
+/** A `cursor` page's navigation: the next cursor, and the previous one when the scheme pages back. */
+export interface IGoCursorNavigation {
+  /** The kind. */
+  kind: PaginationKind.cursor;
+  /** The next-page cursor. */
+  next: IGoPageCursor;
+  /** The previous-page cursor, or `null` for a scheme that pages forward only. */
+  previous: IGoPageCursor | null;
+}
+
+/** A `cursor_id` page's navigation: the last item's id sent as the parameter (L:pagination.go:54-56@008aeaf). */
+export interface IGoCursorIdNavigation {
+  /** The kind. */
+  kind: PaginationKind.cursorId;
+  /** The Go field of an item that holds its id, read by reflection. */
+  itemFieldName: string;
+  /** The wire name of the query parameter the id is sent as. */
+  paramName: string;
+}
+
 /**
- * An offset page's paging state (task 1336, GG:packages/pagination/pagination.go:124-186@b5bb6af9):
+ * An `offset` page's navigation (task 1336, GG:packages/pagination/pagination.go:124-186@b5bb6af9):
  * the query parameter the next offset is sent as, and the field holding the stated total.
  */
-export interface IGoPageOffset {
+export interface IGoOffsetNavigation {
+  /** The kind. */
+  kind: PaginationKind.offset;
   /** The wire name of the query parameter the next offset is sent as, for example `offset`. */
   paramName: string;
   /** The Go field of the page that holds the total, for example `Count`. */
   totalFieldName: string;
 }
 
-/** A pagination scheme resolved to what its page type is written from. */
+/** How a page asks for the next one, by its kind. */
+export type GoPageNavigation = IGoCursorNavigation | IGoCursorIdNavigation | IGoOffsetNavigation;
+
+/**
+ * A pagination scheme resolved to its page, the same on both surfaces: each surface writes the
+ * page's shape (A's `respjson` metadata on v2, L's `<Page>JSON` struct on v1) around it.
+ */
 export interface IGoPageScheme {
   /** The page type's name, for example `TokenPage`. */
   typeName: string;
-  /** The response fields in config order, the items first when the config puts them first. */
+  /** The page's top-level response fields, in config order. */
   fields: readonly IGoPageField[];
   /** The Go field of the items array. */
   itemsFieldName: string;
-  /** The Go field of `has_next_page`, or `null` for an offset page, which has none. */
+  /** The Go field of `has_next_page`, or `null` for a page with none. */
   hasNextFieldName: string | null;
-  /** The next-page cursor, or `null` for an offset page. */
-  next: IGoPageCursor | null;
-  /** The previous-page cursor, or `null` for a scheme that pages forward only. */
-  previous: IGoPageCursor | null;
-  /** The offset an offset page sends and its total, or `null` for a cursor page. */
-  offset: IGoPageOffset | null;
+  /** The struct a nested next cursor sits in (v1, K), or `null` when every field is top level. */
+  cursorStruct: IGoPageStruct | null;
+  /** How the page asks for the next one. */
+  navigation: GoPageNavigation;
 }
 
 /** A scheme's resolution: the page it is written as, or why it is not written. */

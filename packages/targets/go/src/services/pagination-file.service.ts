@@ -1,6 +1,7 @@
-import { type IOutputFile, UnwritableSdkModelException } from '@stainlex/writer-kit';
+import { PaginationKind } from '@stainlex/sdk-model';
+import type { IOutputFile } from '@stainlex/writer-kit';
 
-import { toOffsetNextPageLines } from '../constants/go-offset-page.constant.js';
+import { toNextPageLines } from '../constants/go-page-navigation.constant.js';
 import {
   goPaginationFilePath,
   goPaginationPackageName,
@@ -10,9 +11,8 @@ import {
   listWrittenResources,
 } from '../constants/go-written-scope.constant.js';
 import { toGoStringLiteral, toGoStructTag } from '../constants/go-string-literal.constant.js';
-import { goTarget } from '../constants/go-target.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
-import type { IGoPageCursor, IGoPageField, IGoPageScheme } from '../interfaces/i-go-page-scheme.js';
+import type { IGoPageField, IGoPageScheme } from '../interfaces/i-go-page-scheme.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { GoSourceService } from './go-source.service.js';
 import type { PaginationSchemeService } from './pagination-scheme.service.js';
@@ -37,11 +37,8 @@ const getNextPageDoc = [
  * - **An offset page** (GG:packages/pagination/pagination.go:124-186@b5bb6af9, task 1336) has no
  *   `has_next_page` check; its `GetNextPage` sends the request's offset plus the items received
  *   while that is below the total (`toOffsetNextPageLines`).
- * - **`GetNextPage`** stops on an empty page, then when `has_next_page` is present and false
- *   (A:49-55), then on an empty cursor. A forward-only scheme reads the next cursor and sends it as
- *   its query parameter, testing `len(next) == 0` (A:165-181, 271-287); a scheme with a previous
- *   cursor too sends the previous one when the request already carries its parameter, else the next
- *   one, testing `next == ""` (A:56-75). Both end in the same request (A:76-84).
+ * - **`GetNextPage`** opens with its kind's lines (`toNextPageLines`, the same module on both
+ *   surfaces), then sends the request (A:76-84).
  * - **Auto-pager** (A:95-138@80df704): `page`, `cur`, `idx`, `run`, `err` and the embedded
  *   `paramObj`, `NewXAutoPager`, `Next`, `Current`, `Err` and `Index`.
  */
@@ -73,7 +70,12 @@ export class PaginationFileService {
     const { modulePath } = context;
     const imports = this.goSourceService.renderImports([
       'net/http',
-      ...(pages.some(({ offset }) => offset !== null) ? ['strconv'] : []),
+      ...(pages.some(({ navigation }) => navigation.kind === PaginationKind.cursorId)
+        ? ['reflect']
+        : []),
+      ...(pages.some(({ navigation }) => navigation.kind === PaginationKind.offset)
+        ? ['strconv']
+        : []),
       `${modulePath}/internal/apijson`,
       `${modulePath}/internal/requestconfig`,
       `${modulePath}/option`,
@@ -134,11 +136,7 @@ export class PaginationFileService {
       '',
       ...getNextPageDoc,
       `func (r *${typeName}[T]) GetNextPage() (res *${typeName}[T], err error) {`,
-      `\tif len(r.${page.itemsFieldName}) == 0 {`,
-      '\t\treturn nil, nil',
-      '\t}',
-      ...this.renderHasNextLines(page.hasNextFieldName),
-      ...this.renderCursorLines(page),
+      ...toNextPageLines(page, GoSurface.v2),
       '\tvar raw *http.Response',
       '\tcfg.ResponseInto = &raw',
       '\tcfg.ResponseBodyInto = &res',
@@ -158,74 +156,6 @@ export class PaginationFileService {
       '\tr.res = res',
       '}',
     ].join('\n');
-  }
-
-  /**
-   * The stop on a present, false `has_next_page` after a blank line (A:49-55@80df704); none for an
-   * offset page, which has no such field (GG:142-146@b5bb6af9).
-   */
-  private renderHasNextLines(hasNextFieldName: string | null): string[] {
-    return hasNextFieldName === null
-      ? []
-      : [
-          '',
-          `\tif r.JSON.${hasNextFieldName}.Valid() && r.${hasNextFieldName} == false {`,
-          '\t\treturn nil, nil',
-          '\t}',
-        ];
-  }
-
-  /**
-   * The lines that read the cursor and apply it as a query: forward only (A:173-181@80df704), or
-   * previous when the request already sent the previous parameter, else next (A:56-75@80df704); an
-   * offset page's next offset (`toOffsetNextPageLines`, GG:148-167@b5bb6af9).
-   *
-   * @throws UnwritableSdkModelException for a cursor page with no next cursor (a form the check missed).
-   */
-  private renderCursorLines(page: IGoPageScheme): string[] {
-    if (page.offset !== null) {
-      return toOffsetNextPageLines(page.itemsFieldName, page.offset);
-    }
-    if (page.next === null) {
-      throw new UnwritableSdkModelException(
-        goTarget,
-        `pagination scheme ${page.typeName}`,
-        'its next cursor',
-      );
-    }
-    const apply = (cursor: IGoPageCursor, indent: string): string[] =>
-      [
-        `next := r.${cursor.fieldName}`,
-        'if next == "" {',
-        '\treturn nil, nil',
-        '}',
-        `err = cfg.Apply(option.WithQuery(${toGoStringLiteral(cursor.paramName)}, next))`,
-        'if err != nil {',
-        '\treturn nil, err',
-        '}',
-      ].map((line) => `${indent}${line}`);
-    if (page.previous === null) {
-      const { fieldName, paramName } = page.next;
-      return [
-        `\tnext := r.${fieldName}`,
-        '\tif len(next) == 0 {',
-        '\t\treturn nil, nil',
-        '\t}',
-        '\tcfg := r.cfg.Clone(r.cfg.Context)',
-        `\terr = cfg.Apply(option.WithQuery(${toGoStringLiteral(paramName)}, next))`,
-        '\tif err != nil {',
-        '\t\treturn nil, err',
-        '\t}',
-      ];
-    }
-    return [
-      '\tcfg := r.cfg.Clone(r.cfg.Context)',
-      `\tif r.cfg.Request.URL.Query().Has(${toGoStringLiteral(page.previous.paramName)}) {`,
-      ...apply(page.previous, '\t\t'),
-      '\t} else {',
-      ...apply(page.next, '\t\t'),
-      '\t}',
-    ];
   }
 
   /** A page's auto-pager (A:95-138@80df704). */
