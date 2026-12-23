@@ -4,8 +4,9 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { DiagnosticSeverity, FailOnThreshold } from '@stainlex/diagnostics';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { stubSeededCheckEnvironment } from '../../../../test/support/seeded-check-environment.mjs';
 import { createStainlexCore } from '../core.module.js';
 
 const fixtureDirectory = fileURLToPath(
@@ -28,6 +29,15 @@ const workspaceWithGo =
  * with no writer.
  */
 describe('which targets build writes', () => {
+  // Its builds write Python (and Go) SDKs, whose checks run offline on the seeded caches (task 1350, P8).
+  beforeAll(() => {
+    stubSeededCheckEnvironment();
+  });
+
+  afterAll(() => {
+    vi.unstubAllEnvs();
+  });
+
   const core = createStainlexCore({
     clock: { now: () => new Date(0) },
     random: { nextFloat: () => 0.5 },

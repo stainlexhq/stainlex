@@ -16,12 +16,8 @@ import { createPythonModule } from '@stainlex/target-python';
 import { TargetWriterRegistryService } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { planPyrightSeed } from '../../../../tools/seed-pyright.mjs';
-import {
-  planPythonSeed,
-  requirePythonWheelhouse,
-  resolvePythonEnvironment,
-} from '../../../../tools/seed-python-wheelhouse.mjs';
+import { requirePythonWheelhouse } from '../../../../tools/seed-python-wheelhouse.mjs';
+import { stubSeededCheckEnvironment } from '../../../../test/support/seeded-check-environment.mjs';
 import { buildFixtureModel } from '../../../targets/python/test/fixture-model.js';
 import { TargetCheckOutcome } from '../enums/target-check-outcome.enum.js';
 import type { IFixtureCheck } from '../interfaces/i-fixture-check.js';
@@ -58,8 +54,8 @@ const processes = new ChildProcessService(new EnvService(), checkTimeoutMs);
  * against the shipped Prism on the spec.
  *
  * @remarks
- * - The wheelhouse pins mypy 1.17.1 where the SDK lists `mypy==1.17`, so uv is given an override for
- *   that one pin; nothing else differs from what a user's first online build installs.
+ * - The environment is the one every spec that drives `build` sets (`stubSeededCheckEnvironment`):
+ *   uv offline on the seeded wheelhouse and interpreters, and the seeded pyright.
  * - Petstore, Spotify and Honcho are M18's acceptance specs (design 3 §14): the Python writer still
  *   refuses shapes in each until the shape lanes land, so they are not written here yet.
  */
@@ -74,18 +70,7 @@ describe('TargetCheckService on a written Python SDK (M18 task 1350)', () => {
 
   beforeAll(() => {
     requirePythonWheelhouse(repositoryRoot);
-    const overrides = join(scratchRoot, 'overrides.txt');
-    writeFileSync(overrides, 'mypy==1.17.1\n');
-    const seededPython = resolvePythonEnvironment(repositoryRoot);
-    for (const [name, value] of Object.entries(seededPython)) {
-      vi.stubEnv(name, value);
-    }
-    vi.stubEnv('UV_OFFLINE', '1');
-    vi.stubEnv('UV_NO_INDEX', '1');
-    vi.stubEnv('UV_PYTHON_DOWNLOADS', 'never');
-    vi.stubEnv('UV_FIND_LINKS', planPythonSeed(repositoryRoot, scratchRoot).wheelhouseDirectory);
-    vi.stubEnv('UV_OVERRIDE', overrides);
-    vi.stubEnv('STAINLEX_TOOLCHAIN_PYRIGHT', planPyrightSeed(repositoryRoot).entryPath);
+    stubSeededCheckEnvironment();
   });
 
   afterAll(() => {

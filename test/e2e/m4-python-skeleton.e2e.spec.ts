@@ -161,6 +161,7 @@ describe('M4 Python walking skeleton: client/f10-acceptance-1 through the Python
       'scripts/format',
       'scripts/lint',
       'scripts/mock',
+      'scripts/mock-spec.json',
       'scripts/test',
       'scripts/utils/ruffen-docs.py',
       'tests/__init__.py',

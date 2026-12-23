@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { createStainlexCore } from '@stainlex/core';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import { Ajv } from 'ajv';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
 
 import { ExitCode } from '../enums/exit-code.enum.js';
@@ -24,6 +24,7 @@ import { CliProgramService } from './cli-program.service.js';
 import { CapturingReporter, FakeHostProcess } from './cli-program.spec-support.js';
 import { ExitCodeService } from './exit-code.service.js';
 import { replaceOnce } from '../../../../test/support/replace-once.mjs';
+import { stubSeededCheckEnvironment } from '../../../../test/support/seeded-check-environment.mjs';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/acme/m0/', import.meta.url),
@@ -65,6 +66,15 @@ interface IAcceptanceRun {
  * limits, so the file is a `unit-process` spec (code conventions, amendment of 2026-11-06).
  */
 describe('stainlex CLI acceptance', () => {
+  // Its builds write Python (and Go) SDKs, whose checks run offline on the seeded caches (task 1350, P8).
+  beforeAll(() => {
+    stubSeededCheckEnvironment();
+  });
+
+  afterAll(() => {
+    vi.unstubAllEnvs();
+  });
+
   const temporaryRoot = mkdtempSync(join(tmpdir(), 'stainlex-cli-acceptance-'));
   let counter = 0;
 
