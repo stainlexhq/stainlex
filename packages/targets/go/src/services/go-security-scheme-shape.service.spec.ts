@@ -171,7 +171,7 @@ describe('GoSecuritySchemeShapeService (M5c task 458)', () => {
     const security = 'security:\n  - BearerAuth: []\n';
 
     expect(await listRefusals(schemes, options, security)).toEqual([
-      'client: 1 operation(s) require credentials that no client option supplies, for example notes.retrieve (one of: BearerAuth)',
+      'client: 1 operation(s) require credentials that no client option supplies, for example notes.retrieve (one of: BearerAuth). Schemes with no option: BearerAuth. Bind a client option to each scheme of one alternative with client_settings.opts.<name>.auth: { security_scheme: <scheme> }',
     ]);
     expect(
       await listRefusals(schemes, options, 'security:\n  - BearerAuth: []\n  - KeyOne: []\n'),

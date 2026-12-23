@@ -57,7 +57,7 @@ Each is placed with the feature that owns it, for that feature's next milestone 
 | U-9 | Go v1 raw body with query | v2 evidence only (Y) | 1310, then 1335 |
 | U-10 | why v2 refuses the optional `api_key` header | not traced | 1331 |
 | U-11 | causes of G10's v2 rows beyond `int32` | not traced | 1338 |
-| U-12 | the G13 credentials refusal | not traced | 1341 |
+| U-12 | the G13 credentials refusal | traced 1341: correct config-gap refusal (`petstore_auth` unbound); message now names the scheme (F23 status) | 1341 |
 | U-13 | the 2-versus-1 exit code for one blocked build (C8) | not traced | 1314 |
 | U-14 | `Pet2`/`User2` from `init` | not reproduced | 1366 |
 | U-15 | `_files.py` exclusion on Windows under mypy | not traced | 1353 |
