@@ -27,7 +27,9 @@ const headerCoercions: ReadonlyMap<PrimitiveKind, IPythonImport | null> = new Ma
  * @returns the helper, `null` for a string, or `undefined` for a type no page reads from a header.
  */
 export function findHeaderCoercion(type: TypeReference): IPythonImport | null | undefined {
-  return type.kind === TypeReferenceKind.primitive ? headerCoercions.get(type.primitive) : undefined;
+  return type.kind === TypeReferenceKind.primitive
+    ? headerCoercions.get(type.primitive)
+    : undefined;
 }
 
 /**

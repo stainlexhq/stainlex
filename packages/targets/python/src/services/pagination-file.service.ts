@@ -218,7 +218,9 @@ export class PaginationFileService {
     const { pythonClassService } = this.parts;
     const rendered = fields.map((field): IPythonCodeBlock => {
       const memberPath = [...parentPath, this.parts.pythonNamingService.toMemberName(field.name)];
-      const holder = scheme.holders.find((candidate) => isSamePath(candidate.memberPath, memberPath));
+      const holder = scheme.holders.find((candidate) =>
+        isSamePath(candidate.memberPath, memberPath),
+      );
       let line: IPythonAnnotation;
       if (isSamePath(memberPath, scheme.items.memberPath)) {
         const items = isInHolder
