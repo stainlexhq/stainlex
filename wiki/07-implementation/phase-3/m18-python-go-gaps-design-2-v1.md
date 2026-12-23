@@ -182,6 +182,10 @@ keep their surface (P2), new SDKs follow current Stainless Go.
   `res *map[...]`. UNCONFIRMED until task 1310.
 - **Design.** A primitive-valued map result `res *map[string]int64`, decoded by `apijson`.
 - **Tests.** A golden; a mock round-trip. **Size S.**
+- **Note, 2026-12-23 (task 1332; maintainer ruling on task 1310, U-8).** The pinned evidence overrides the
+  design line above: Stainless declares a named type, `type StoreInventoryResponse map[string]int64`, and the
+  method returns `res *StoreInventoryResponse` (WG `store.go:45, 52@21c4647e`, EG `store/store.go:45, 52`). Both
+  surfaces write that form; it is seen on v1 only and UNCONFIRMED on v2.
 
 ### 8.7 G7 — a `$shared` model using a resource model (`Pet` → `Category`, `Tag`)
 
