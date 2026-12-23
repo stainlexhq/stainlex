@@ -24,35 +24,40 @@ import { toGoStringLiteral } from './go-string-literal.constant.js';
 const cursorFieldPurposes: readonly string[] = ['next_cursor_field', 'previous_cursor_field'];
 
 /**
- * The placements of K's v1 next-cursor pages, matched against `toPagePlacement`: the request's
- * one top-level next-cursor parameter (K:pagination.go:67@4b86a0d), and the response's items with
- * a top-level next cursor (K:255-258) or one in a struct field holding nothing else (K:13-16, 34-37).
+ * The placements of the v1 next-cursor pages, matched against `toPagePlacement`: the request's
+ * top-level next-cursor parameter (K:pagination.go:67@4b86a0d) and an optional previous one, a
+ * plain method parameter never sent (SL:pagination.go:1123-1162@ae48daa2, PG-2), and the
+ * response's items with a top-level next cursor (K:255-258) or one in a struct field holding
+ * nothing else (K:13-16, 34-37), once `v1OptionalResponsePurposes` are set aside.
  */
 const v1Placements = {
-  request: /^next_cursor_param:[^.,]+$/,
+  request: /^next_cursor_param:[^.,]+(,previous_cursor_param:[^.,]+)?$/,
   response: /^items:[^.,]+,next_cursor_field:[^.,]+$/,
   nestedResponse: /^holder:([^.,]+),items:[^.,]+,next_cursor_field:\1\.[^.,]+$/,
 } as const;
 
 /**
- * Lists what a v2 page of any kind but `offset` lacks of A's cursor pages
- * (A:packages/pagination/pagination.go:21-350@80df704): `has_next_page`, and a previous cursor
- * field with its parameter (or neither).
+ * The top-level response fields a v1 next-cursor page may hold beside K's form: `has_next_page`,
+ * checked as L checks it (L:pagination.go:46@008aeaf, composed, v4 §2.3, PG-7, UNCONFIRMED, U-30), and
+ * a previous cursor, declared and never read (SL:pagination.go:1125@ae48daa2).
+ */
+const v1OptionalResponsePurposes: readonly string[] = ['has_next_page', 'previous_cursor_field'];
+
+/**
+ * Lists what a v2 page of any kind but `offset` lacks of the pinned cursor pages: a previous
+ * cursor field with its parameter, or neither (A:packages/pagination/pagination.go:21-93@80df704).
+ * `has_next_page` is optional: A's pages check it (A:52), GG's `CursorPageWaap` has none
+ * (GG:packages/pagination/pagination.go:24-77@b5bb6af9; MG:21-52@92cc7230).
  *
  * @param scheme - a scheme that is not `offset`.
- * @returns the problems; empty when A's fields are there.
+ * @returns the problems; empty when the fields fit.
  */
 export const listCursorFieldProblems = (scheme: IPaginationSchemeModel): string[] => {
   const previousField = findPagePurpose(scheme.responseProperties, 'previous_cursor_field');
   const previousParam = findPagePurpose(scheme.requestProperties, 'previous_cursor_param');
-  return [
-    ...(findPagePurpose(scheme.responseProperties, 'has_next_page') === undefined
-      ? ['no has_next_page field']
-      : []),
-    ...((previousField === undefined) === (previousParam === undefined)
-      ? []
-      : ['a previous cursor field without its parameter, or the reverse']),
-  ];
+  return (previousField === undefined) === (previousParam === undefined)
+    ? []
+    : ['a previous cursor field without its parameter, or the reverse'];
 };
 
 /**
@@ -93,15 +98,21 @@ export const listCursorTypeProblems = (
 };
 
 /**
- * Whether a `cursor` scheme is one of K's v1 pages (K:pagination.go:13-133, 255-354@4b86a0d): a
+ * Whether a `cursor` scheme is a v1 next-cursor page (K:pagination.go:13-133, 255-354@4b86a0d): a
  * top-level next-cursor parameter, and the items with a next cursor at the top level or in a
- * struct field holding only it.
+ * struct field holding only it; optionally `has_next_page` and a previous cursor field and
+ * parameter (`v1OptionalResponsePurposes`).
  *
  * @param scheme - a scheme.
  * @returns whether v1 writes it as K does.
  */
 export const isV1CursorPage = (scheme: IPaginationSchemeModel): boolean => {
-  const response = toPagePlacement(scheme.responseProperties);
+  const response = toPagePlacement(
+    scheme.responseProperties.filter(
+      ({ path, paginationPurpose }) =>
+        path.length > 1 || !v1OptionalResponsePurposes.includes(paginationPurpose ?? ''),
+    ),
+  );
   return (
     scheme.kind === PaginationKind.cursor &&
     v1Placements.request.test(toPagePlacement(scheme.requestProperties)) &&
@@ -140,10 +151,13 @@ export const toCursorNavigation = (
 
 /**
  * A cursor page's `GetNextPage` lines before its request. v2 stops on an empty page first
- * (A:48-50@80df704), v1 does not (K:61-66@4b86a0d); then a present, false `has_next_page` stops
- * (A:52-54). A forward-only page reads the next cursor, stops when it is empty and sends it
- * (A:165-181, 271-287@80df704; K:61-67@4b86a0d); a page with a previous cursor sends the
- * previous one when the request already carried its parameter, else the next one (A:55-75).
+ * (A:48-50@80df704; GG:48-50@b5bb6af9); v1 does too when it checks `has_next_page`
+ * (SL:pagination.go:1150-1152@ae48daa2), and K's page with none does not (K:61-66@4b86a0d). Then
+ * a present, false `has_next_page` stops (A:52-54; on v1 L:46@008aeaf, composed with K's lines,
+ * UNCONFIRMED, PG-7). A forward-only page reads the next cursor, stops when it is empty and sends
+ * it (A:165-181, 271-287@80df704; GG:51-58; K:61-67@4b86a0d); a v2 page with a previous cursor
+ * sends the previous one when the request already carried its parameter, else the next one
+ * (A:55-75). v1 pages forward only: its previous cursor is never sent (SL:1123-1162, PG-2).
  *
  * @param page - the page.
  * @param navigation - its cursors.
@@ -155,11 +169,14 @@ export const toCursorNextPageLines = (
   navigation: IGoCursorNavigation,
   surface: GoSurface,
 ): string[] => {
+  const { hasNextFieldName } = page;
+  const isEmptyPageStopped = surface === GoSurface.v2 || hasNextFieldName !== null;
   const openingLines = [
-    ...(surface === GoSurface.v2 ? toEmptyPageStopLines(page.itemsFieldName) : []),
-    ...(page.hasNextFieldName === null ? [] : toHasNextStopLines(page.hasNextFieldName, surface)),
+    ...(isEmptyPageStopped ? toEmptyPageStopLines(page.itemsFieldName) : []),
+    ...(hasNextFieldName === null ? [] : toHasNextStopLines(hasNextFieldName, surface)),
   ];
-  const { next, previous } = navigation;
+  const { next } = navigation;
+  const previous = surface === GoSurface.v2 ? navigation.previous : null;
   if (previous === null) {
     return [
       ...openingLines,

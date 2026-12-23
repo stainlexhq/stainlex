@@ -39,6 +39,8 @@ const purposePrimitives: ReadonlyMap<string, PrimitiveKind> = new Map([
   ['next_cursor_id_param', PrimitiveKind.string],
   ['next_cursor_param', PrimitiveKind.string],
   ['next_cursor_field', PrimitiveKind.string],
+  ['previous_cursor_param', PrimitiveKind.string],
+  ['previous_cursor_field', PrimitiveKind.string],
   ['cursor_item_id', PrimitiveKind.string],
   ['has_next_page', PrimitiveKind.boolean],
   ['offset_count_param', PrimitiveKind.integer],
@@ -63,7 +65,10 @@ const goPrimitiveTypes: ReadonlyMap<PrimitiveKind, string> = new Map([
  * - **L's `cursor_id` page** (L:pagination.go:14-121@008aeaf): the items, `has_next_page`, and
  *   each item's own top-level id sent forward as the one request parameter.
  * - **K's next-cursor page** (K:pagination.go:255-354@4b86a0d): the items and a top-level
- *   next-cursor field, with no `has_next_page`, and a top-level parameter.
+ *   next-cursor field, and a top-level parameter. With `has_next_page` it is checked as L checks
+ *   it, after SL's empty-page stop (L:pagination.go:46@008aeaf, SL:1150-1152@ae48daa2, composed,
+ *   task 1390, PG-7, UNCONFIRMED, U-30); a previous cursor field and parameter are declared and never
+ *   sent (SL:pagination.go:1123-1162@ae48daa2, PG-2).
  * - **K's nested next-cursor page** (K:pagination.go:13-133@4b86a0d): the items and a struct field
  *   holding only the next cursor (`page_info.after`), with a top-level parameter.
  *
@@ -72,9 +77,8 @@ const goPrimitiveTypes: ReadonlyMap<PrimitiveKind, string> = new Map([
  *   (GG:packages/pagination/pagination.go:124-186@b5bb6af9) into L's v1 page shape. No pinned v1
  *   SDK shows an offset page, so the v1 form is UNCONFIRMED (task 1310, U-3).
  *
- * Every other scheme is an evidence gap owned by phase 3. That includes a next-cursor field with
- * `has_next_page`, which K shows only without `has_more` and L shows only with `cursor_id`, a
- * request or response field no form names, and a nested item id.
+ * Every other scheme is an evidence gap owned by phase 3. That includes a request or response
+ * field no form names, and a nested item id.
  *
  * **A nested request parameter is refused too.** K sends its `query_options.cursor` as the dotted
  * key (K:pagination.go:289@4b86a0d), but there the method's own param is the object

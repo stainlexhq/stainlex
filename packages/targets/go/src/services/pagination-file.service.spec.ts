@@ -222,21 +222,19 @@ describe('v2 pagination (M5 task 452)', () => {
     ]);
   });
 
-  it('refuses a v1 cursor page with has_more as an evidence gap owned by phase 3 (task 464)', async () => {
+  it("writes A's cursor pages with has_more on v1 too, forward only (task 1390, U-30)", async () => {
     const model = await buildInlineModel(
       root,
       pagedSpec,
       pagedConfig.replace(', enable_v2: true', ''),
     );
     const { shapes } = goWriter.inspect(model);
+    const files = await goWriter.write(model, context);
+    const pageFile = files.find(({ path }) => path === 'packages/pagination/pagination.go');
 
-    expect(shapes).toContainEqual(
-      expect.objectContaining({
-        owner: 'phase 3, re-check on new evidence',
-        description:
-          "method files.list: pagination scheme page on v1, a cursor page in a form no pinned v1 Go SDK shows whole (v1 writes L's forward cursor_id page (L:pagination.go:14-121@008aeaf), K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d) and an offset page with a total)",
-      }),
-    );
+    expect(shapes.filter(({ description }) => description.includes('pagination'))).toEqual([]);
+    expect(pageFile?.content).toContain('FirstID string');
+    expect(pageFile?.content).not.toContain('"before_id"');
   });
 
   it('refuses a method named like another one is auto-paging twin', async () => {
@@ -271,11 +269,6 @@ describe('v2 pagination (M5 task 452)', () => {
           '      unused: { type: string }',
         ),
       'a previous cursor field without its parameter, or the reverse',
-    ],
-    [
-      'a response with no has_next_page',
-      (config: string): string => config.replace(/\n {6}has_more: [^\n]*has_next_page[^\n]*/, ''),
-      'no has_next_page field',
     ],
   ])('refuses %s, naming the scheme', async (_name, edit, reason) => {
     const refusals = await listRefusals(pagedSpec, edit(pagedConfig));

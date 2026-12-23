@@ -173,20 +173,14 @@ const notApplicableScenarioIds: readonly string[] = [
 /** The suffix of every v2 result id. */
 const resultIdSuffix = '@v2/default';
 
-/** How many scenarios pass on v1 (D105, amended by tasks 464, 464-P, 1336 and 1381). */
-const v1PassCount = 33;
+/** How many scenarios pass on v1 (D105, amended by tasks 464, 464-P, 1336, 1381 and 1390). */
+const v1PassCount = 37;
 
 /**
  * The v2 notWritten scenarios that v1 writes: L's `cursor_id` page (task 464-P) and K's nested
  * next-cursor page (task 1381's `pagination-nested`).
  */
 const v1WrittenScenarioIds: readonly string[] = ['f13-acceptance-5', 'f13-nested-cursor'];
-
-/**
- * The v2 scenarios v1 does not write: a next cursor with `has_next_page`, which no pinned v1 Go SDK
- * shows whole (task 1390, U-30).
- */
-const v1CursorPageScenarioIds: readonly string[] = ['f13-acceptance-2', 'f13-acceptance-4-a'];
 
 /** The suffix of every v1 result id. */
 const v1ResultIdSuffix = '@v1/default';
@@ -209,22 +203,8 @@ const v1StreamingScenarioIds: readonly string[] = [
   'f14-user-break',
 ];
 
-/**
- * The `basic` scenarios, notWritten on v1 as casualties of `accounts.list`, whose `cursor_page`
- * (a next-cursor field with `has_more`) no pinned v1 Go SDK shows (task 464).
- */
-const v1BasicScenarioIds: readonly string[] = [
-  'f18-acceptance-1',
-  'f18-acceptance-4',
-  'harness-smoke-1',
-];
-
-/** The v2 divergences whose scenarios are notWritten on v1: two streams and `basic`'s log. */
-const v2OnlyDivergenceIds: readonly string[] = [
-  'f14-acceptance-2',
-  'f14-acceptance-4',
-  'f18-acceptance-4',
-];
+/** The v2 divergences whose scenarios are notWritten on v1: two streams. */
+const v2OnlyDivergenceIds: readonly string[] = ['f14-acceptance-2', 'f14-acceptance-4'];
 
 /**
  * Lists the scenario ids of one build variant's results with one outcome.
@@ -318,18 +298,19 @@ describe.skipIf(isV2Skipped)('M5b gate 463: Go v2 conformance green', () => {
 
 /**
  * M5b gate 464 (`f23-acceptance-1`, v1): the same run on `--build-variant v1`. The floor is the v1
- * evidence ceiling (D105, amended by tasks 464, 464-P, 1336 and 1381): 33 pass and 11 divergence, 0 fail.
+ * evidence ceiling (D105, amended by tasks 464, 464-P, 1336, 1381 and 1390): 37 pass and 12 divergence,
+ * 0 fail.
  *
  * @remarks
- * - **`notWritten` (79):** v2's 62 less `f13-acceptance-5` and `f13-nested-cursor`, plus the 14
- *   streaming scenarios (no v1 pin streams), the 3 `basic` casualties of `accounts.list` and the 2
- *   `pagination-cursor-page` scenarios (task 1390). On v1 the other pagination,
+ * - **`notWritten` (74):** v2's 62 less `f13-acceptance-5` and `f13-nested-cursor`, plus the 14
+ *   streaming scenarios (no v1 pin streams). Since task 1390 v1 writes a next cursor with
+ *   `has_next_page`, so `basic` and `pagination-cursor-page` build. On v1 the other pagination,
  *   serialisation and uploads scenarios carry their own `buildVariant: v1` reasons from the task 464
  *   v1 survey of K, L and O.
  * - **`f13-acceptance-5` passes:** task 464-P writes L's `cursor_id` page and K's next-cursor pages;
  *   `f13-offset` passes on both surfaces since task 1336 writes the offset page, and
  *   `f13-nested-cursor` on v1 since task 1381 gave it K's nested next-cursor form.
- * - **`divergence` (11):** v2's 14 less the three whose scenarios are notWritten on v1. Each scenario
+ * - **`divergence` (12):** v2's 14 less the two streams that are notWritten on v1. Each scenario
  *   file cites O for v1 too.
  */
 describe.skipIf(isV1Skipped)('M5b gate 464: Go v1 conformance green', () => {
@@ -352,8 +333,6 @@ describe.skipIf(isV1Skipped)('M5b gate 464: Go v1 conformance green', () => {
       ...phase3ScenarioIds,
       ...reownedScenarioIds.filter((id) => !v1WrittenScenarioIds.includes(id)),
       ...v1StreamingScenarioIds,
-      ...v1BasicScenarioIds,
-      ...v1CursorPageScenarioIds,
     ];
 
     expect(failing).toEqual([]);
