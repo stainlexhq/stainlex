@@ -2,6 +2,11 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import {
+  DiagnosticCollector,
+  diagnosticCatalogue,
+  DiagnosticSeverity,
+} from '@stainlex/diagnostics';
 import { type ISdkModel, ModelNamingService } from '@stainlex/sdk-model';
 import {
   type IChildProcessOutcome,
@@ -141,7 +146,11 @@ describe('IntegratedTreeCheckService (task 570-V)', () => {
   });
 
   it('vets Go with go vet in the tree, offline and on the pinned platform', async () => {
-    const check = createService(toolchainWithout()).bindModel(model, false);
+    const check = createService(toolchainWithout()).bindModel(
+      model,
+      false,
+      new DiagnosticCollector(diagnosticCatalogue),
+    );
 
     const outcome = await check.check({ target: 'go', treeDirectory });
 
@@ -221,6 +230,35 @@ describe('IntegratedTreeCheckService (task 570-V)', () => {
     expect(go.treeModuleNames).toEqual([]);
   });
 
+  it('vets with mypy, once warned, when the pinned pyright cannot be installed online (Q5)', async () => {
+    const installFailed: Pick<PythonCheckEnvironmentService, 'ensurePyright'> = {
+      ensurePyright: vi.fn(() =>
+        Promise.reject(
+          new CheckEnvironmentUnavailableException('npm install exited with code 1', false),
+        ),
+      ),
+    };
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+    const check = createService(toolchainWithout(), installFailed).bindModel(
+      model,
+      false,
+      collector,
+    );
+
+    const parent = await check.check({ target: 'python', treeDirectory });
+    const merged = await check.check({ target: 'python', treeDirectory });
+
+    expect([parent.command, merged.command]).toEqual(['mypy -m mypy .', 'mypy -m mypy .']);
+    expect(installFailed.ensurePyright).toHaveBeenCalledTimes(1);
+    expect(collector.list()).toEqual([
+      expect.objectContaining({
+        code: 'Toolchain/EnvironmentUnavailable',
+        severity: DiagnosticSeverity.warning,
+        target: 'python',
+      }),
+    ]);
+  });
+
   it('runs no Python check when no Python toolchain resolves, pyright and mypy both needing one', async () => {
     const check = createService(toolchainWithout(ToolchainKind.python)).check(model, {
       target: 'python',
@@ -289,10 +327,12 @@ describe('IntegratedTreeCheckService (task 570-V)', () => {
     });
 
     it('refuses to install the pinned pyright when the run is offline and it is not cached', async () => {
-      const check = createPinnedService().bindModel(model, true).check({
-        target: 'python',
-        treeDirectory,
-      });
+      const check = createPinnedService()
+        .bindModel(model, true, new DiagnosticCollector(diagnosticCatalogue))
+        .check({
+          target: 'python',
+          treeDirectory,
+        });
 
       await expect(check).rejects.toBeInstanceOf(CheckEnvironmentUnavailableException);
       expect(children.requests).toEqual([]);

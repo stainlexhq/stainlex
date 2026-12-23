@@ -7,6 +7,11 @@ import type {
   IIntegratedTreeCheckOutcome,
   IIntegratedTreeCheckRequest,
 } from '@stainlex/repo';
+import {
+  DiagnosticCollector,
+  diagnosticCatalogue,
+  DiagnosticSeverity,
+} from '@stainlex/diagnostics';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import {
   type IToolchain,
@@ -18,6 +23,7 @@ import {
 
 import { integratedTreeCheckCommands } from '../constants/integrated-tree-check-commands.constant.js';
 import type { IVettingCheck } from '../interfaces/i-vetting-check.js';
+import { CheckEnvironmentUnavailableException } from '../exceptions/check-environment-unavailable.exception.js';
 import { MissingTargetWriterException } from '../exceptions/missing-target-writer.exception.js';
 import { ToolchainNotFoundException } from '../exceptions/toolchain-not-found.exception.js';
 import type { ITreeErrorLine } from '../interfaces/i-tree-error-line.js';
@@ -102,7 +108,9 @@ const importCascadingToolchains: readonly ToolchainKind[] = [
  *   `PATH`), given `--pythonpath` with the Python toolchain's interpreter (G2 round 2, as the parity
  *   check does), so it resolves the SDK's dependencies through the declared toolchain
  *   (`STAINLEX_TOOLCHAIN_PYTHON`, else `PATH`), as mypy already does, and the command shows which.
- *   With no Python toolchain pyright is skipped, as mypy is.
+ *   With no Python toolchain pyright is skipped, as mypy is. When its online install fails, the
+ *   vet raises a `Toolchain/EnvironmentUnavailable` Warning and runs mypy, as `build` writes the SDK
+ *   unchecked (ruling on task 1350, Q5); offline with pyright not cached, it throws.
  * - A check that cannot run (its toolchain is missing, it cannot start, it times out) throws: no
  *   review can fix that, so the run fails before anything is pushed.
  * - The files the output names inside the tree are its flagged paths, read from everything the
@@ -136,10 +144,29 @@ export class IntegratedTreeCheckService {
    *
    * @param model - the SDK model the run built.
    * @param isOffline - whether the run is offline, so the pinned pyright is not installed.
-   * @returns the check the merge chain runs over each merged pick.
+   * @param collector - receives the Warning of a pinned pyright that could not be installed.
+   * @returns the check the merge chain runs over each merged pick. It chooses each target's command
+   *   once, so every tree it vets, a merged one and its parent, is checked by the same checker, and a
+   *   failed pyright install is tried and warned of once.
    */
-  bindModel(model: ISdkModel, isOffline: boolean): IIntegratedTreeCheck {
-    return { check: (request) => this.check(model, request, isOffline) };
+  bindModel(
+    model: ISdkModel,
+    isOffline: boolean,
+    collector: DiagnosticCollector,
+  ): IIntegratedTreeCheck {
+    const checksByTarget = new Map<string, Promise<IVettingCheck>>();
+    return {
+      check: async (request): Promise<IIntegratedTreeCheckOutcome> => {
+        const writer = this.writers.find((candidate) => candidate.target === request.target);
+        if (writer === undefined) {
+          throw new MissingTargetWriterException(request.target);
+        }
+        const vettingCheck =
+          checksByTarget.get(writer.target) ?? this.selectCheck(writer, isOffline, collector);
+        checksByTarget.set(writer.target, vettingCheck);
+        return this.runCheck(model, request, writer, await vettingCheck);
+      },
+    };
   }
 
   /**
@@ -148,23 +175,40 @@ export class IntegratedTreeCheckService {
    * @param model - the SDK model the check-only configs are built from.
    * @param request - the target and the tree.
    * @param isOffline - whether the pinned pyright may not be installed; `false` by default.
+   * @param collector - receives the Warning of a pinned pyright that could not be installed online;
+   *   a collector of the check's own by default, whose findings no one reads.
    * @returns whether it passed, the command as typed, and the excerpt of what it printed.
    * @throws MissingTargetWriterException when no writer is registered for the target.
    * @throws ToolchainNotFoundException when the command's toolchain is not on the machine.
-   * @throws CheckEnvironmentUnavailableException when the pinned pyright is not cached offline, or its install fails.
+   * @throws CheckEnvironmentUnavailableException when the pinned pyright is not cached offline.
    * @throws CheckCommandUnavailableException when the command cannot start or times out.
    */
-  async check(
+  check(
     model: ISdkModel,
     request: IIntegratedTreeCheckRequest,
     isOffline = false,
+    collector = new DiagnosticCollector(diagnosticCatalogue),
+  ): Promise<IIntegratedTreeCheckOutcome> {
+    return this.bindModel(model, isOffline, collector).check(request);
+  }
+
+  /**
+   * Runs a chosen check over one tree, from the check-only configs its writer builds.
+   *
+   * @param model - the SDK model the check-only configs are built from.
+   * @param request - the target and the tree.
+   * @param writer - the target's writer.
+   * @param vettingCheck - the command, and for pyright the environment it runs in.
+   * @returns whether it passed, the command as typed, and the excerpt of what it printed.
+   * @throws CheckCommandUnavailableException when the command cannot start or times out.
+   */
+  private async runCheck(
+    model: ISdkModel,
+    request: IIntegratedTreeCheckRequest,
+    writer: ITargetWriter,
+    { command, checkEnvironment }: IVettingCheck,
   ): Promise<IIntegratedTreeCheckOutcome> {
     const { target, treeDirectory } = request;
-    const writer = this.writers.find((candidate) => candidate.target === target);
-    if (writer === undefined) {
-      throw new MissingTargetWriterException(target);
-    }
-    const { command, checkEnvironment } = await this.selectCheck(writer, isOffline);
     const configDirectory = await mkdtemp(join(tmpdir(), configDirectoryPrefix));
     try {
       const configFiles = writer.buildCheckConfigFiles(model, {
@@ -369,12 +413,17 @@ export class IntegratedTreeCheckService {
    *
    * @param writer - the target's writer.
    * @param isOffline - whether the pinned pyright may not be installed.
+   * @param collector - receives the Warning of a pinned pyright that could not be installed online.
    * @returns the check.
    * @throws ToolchainNotFoundException when no vetting command's toolchain is on the machine.
-   * @throws CheckEnvironmentUnavailableException when pyright is not cached offline, or its install fails.
+   * @throws CheckEnvironmentUnavailableException when pyright is not cached offline.
    * @throws Error, an internal fault, for a target with neither: every shipped target has one.
    */
-  private async selectCheck(writer: ITargetWriter, isOffline: boolean): Promise<IVettingCheck> {
+  private async selectCheck(
+    writer: ITargetWriter,
+    isOffline: boolean,
+    collector: DiagnosticCollector,
+  ): Promise<IVettingCheck> {
     const commands = integratedTreeCheckCommands.get(writer.target) ?? [];
     const lintCommand = writer.checkCommands.find(({ step }) => step === TargetCheckStep.lint);
     if (lintCommand !== undefined && commands.length === 0) {
@@ -385,7 +434,7 @@ export class IntegratedTreeCheckService {
       throw new Error(`The ${writer.target} target declares no type check to vet a merge with.`);
     }
     for (const command of commands) {
-      const check = await this.resolveCheck(command, isOffline);
+      const check = await this.resolveCheck(command, writer.target, isOffline, collector);
       if (check !== null) {
         return check;
       }
@@ -399,13 +448,19 @@ export class IntegratedTreeCheckService {
    * from whichever `python` pyright finds itself (G2 round 2, P3); the runner adds `--pythonpath`.
    *
    * @param command - the vetting command.
+   * @param target - the target the tree is of, for the Warning.
    * @param isOffline - whether the pinned pyright may not be installed.
-   * @returns the check; `null` when its toolchain is not on the machine, or, for pyright, no Python is.
-   * @throws CheckEnvironmentUnavailableException when pyright is not cached offline, or its install fails.
+   * @param collector - receives the `Toolchain/EnvironmentUnavailable` Warning when pyright's online
+   *   install fails, so the next command vets instead (ruling on task 1350, Q5).
+   * @returns the check; `null` when its toolchain is not on the machine, or, for pyright, no Python
+   *   is or its online install failed.
+   * @throws CheckEnvironmentUnavailableException when pyright is not cached offline.
    */
   private async resolveCheck(
     command: IToolCommand,
+    target: string,
     isOffline: boolean,
+    collector: DiagnosticCollector,
   ): Promise<IVettingCheck | null> {
     if (command.toolchain !== ToolchainKind.pyright) {
       return this.isToolchainPresent(command.toolchain) ? { command } : null;
@@ -418,11 +473,45 @@ export class IntegratedTreeCheckService {
       const pythonInterpreter = this.toolchain.resolve(ToolchainKind.python);
       return { command, checkEnvironment: { pythonInterpreter, pyright } };
     } catch (error) {
-      if (error instanceof ToolchainNotFoundException) {
-        return null;
-      }
+      return this.recoverFromPyrightFailure(error, target, isOffline, collector);
+    }
+  }
+
+  /**
+   * Tells what a pinned pyright that could not be had means for the vet: with npm or node missing,
+   * or its online install failed, the next command vets; the install failure also raises the
+   * `Toolchain/EnvironmentUnavailable` Warning, as `build` does (ruling on task 1350, Q5).
+   *
+   * @param error - what `ensurePyright` threw.
+   * @param target - the target the tree is of, for the Warning.
+   * @param isOffline - whether the run is offline.
+   * @param collector - receives the Warning.
+   * @returns `null`, so the next command is tried.
+   * @throws the error itself when pyright is not cached offline, or it is not a resolution failure.
+   */
+  private recoverFromPyrightFailure(
+    error: unknown,
+    target: string,
+    isOffline: boolean,
+    collector: DiagnosticCollector,
+  ): null {
+    if (error instanceof ToolchainNotFoundException) {
+      return null;
+    }
+    const isInstallFailure =
+      error instanceof CheckEnvironmentUnavailableException && !(isOffline && error.isCacheCold);
+    if (!isInstallFailure) {
       throw error;
     }
+    collector.add({
+      code: error.diagnosticCode,
+      severity: DiagnosticSeverity.warning,
+      message: `The ${target} merged tree was not vetted with pyright, so mypy vets it: ${error.message}`,
+      location: { spec: null, config: null, surface: null },
+      target,
+      fix: null,
+    });
+    return null;
   }
 
   /**
