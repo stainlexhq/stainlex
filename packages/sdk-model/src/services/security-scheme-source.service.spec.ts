@@ -525,8 +525,8 @@ describe('a header an auth scheme sends is client-managed (OD-59 follow-up)', ()
     });
 
     expect(listClientManaged(model)).toEqual([
-      [ParameterLocation.header, 'x-api-key', true],
       [ParameterLocation.query, 'x-api-key', false],
+      [ParameterLocation.header, 'x-api-key', true],
     ]);
     expect(listFindings(diagnostics, 'Security/SchemeNotFound')).toEqual([]);
   });

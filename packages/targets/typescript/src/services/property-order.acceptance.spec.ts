@@ -53,7 +53,7 @@ function listMembers(text: string, name: string): string[] {
   }
   const indent = /^ */.exec(lines[start] ?? '')?.[0] ?? '';
   const end = lines.indexOf(`${indent}}`, start);
-  const memberPattern = new RegExp(`^${indent} {2}(\\w+)\\??:`);
+  const memberPattern = new RegExp(`^${indent} {2}'?([\\w-]+)'?\\??:`);
   return lines.slice(start + 1, end).flatMap((line) => memberPattern.exec(line)?.[1] ?? []);
 }
 
@@ -67,7 +67,7 @@ function listWrittenMembers(files: readonly IOutputFile[], name: string): string
 }
 
 describe('TypeScript writes fields in the SDK model order (F20, M18 task 1368)', () => {
-  it('sorts models, inline objects and params as Stainless does by default', async () => {
+  it('sorts models, inline objects and params as Stainless does by default, a header block after the body one (grid-js-sdk transfer-in.ts:76-98@417cbde7)', async () => {
     const files = await writePropertyOrder('stainless.yml');
 
     expect(listWrittenMembers(files, 'VolumeMount')).toEqual([
@@ -91,6 +91,7 @@ describe('TypeScript writes fields in the SDK model order (F20, M18 task 1368)',
       'name',
       'cmd',
       'vcpus',
+      'Idempotency-Key',
     ]);
   });
 
@@ -105,6 +106,7 @@ describe('TypeScript writes fields in the SDK model order (F20, M18 task 1368)',
       'overlay_size',
     ]);
     expect(listWrittenMembers(files, 'InstanceCreateParams')).toEqual([
+      'Idempotency-Key',
       'name',
       'image',
       'vcpus',

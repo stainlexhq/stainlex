@@ -136,10 +136,11 @@ export class SdkModelBuilderService {
   /**
    * Defines the `$shared` models after the others and records each model's wire use (TS-2), then
    * reads the pagination schemes and pages the methods by them (F13): paging waits for every
-   * model, because a page's fields may sit on one.
+   * model, because a page's fields may sit on one. Last, it orders every field as Stainless does
+   * unless `settings.sort_schema_properties` is `false` (`applySchemaPropertyOrder`, F7).
    *
-   * @returns every model, the client and the resources with each method's page set, and the
-   *   schemes.
+   * @returns every model, the client and the resources with each method's page set and their fields
+   *   ordered, the schemes, and whether the fields are sorted.
    */
   private buildPagedModels(
     tree: IResourceTree,

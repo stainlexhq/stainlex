@@ -2,10 +2,11 @@ import type { IClientModel } from '../interfaces/i-client-model.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { IModelDefinition } from '../interfaces/i-model-definition.js';
 import type { IObjectTypeReference } from '../interfaces/i-object-type-reference.js';
+import type { IOrderedSdkModelParts } from '../interfaces/i-ordered-sdk-model-parts.js';
 import type { IParameterModel } from '../interfaces/i-parameter-model.js';
 import type { IPropertyModel } from '../interfaces/i-property-model.js';
 import type { IResourceModel } from '../interfaces/i-resource-model.js';
-import type { ISdkModel } from '../interfaces/i-sdk-model.js';
+import type { ISchemaField } from '../interfaces/i-schema-field.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
@@ -13,11 +14,21 @@ import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 /** The wire names that lead their group, in this order (UNCONFIRMED: which leads when both appear). */
 const leadingWireNames: readonly string[] = ['id', 'token'];
 
-/** The fields `orderSchemaFields` orders: a property or a parameter. */
-type SchemaField = Pick<IPropertyModel, 'wireName' | 'isRequired'>;
-
-/** The parts of the SDK model whose fields are ordered: the models, the client and the resources. */
-type OrderedSdkModelParts = Pick<ISdkModel, 'models' | 'client' | 'resources'>;
+/**
+ * The locations of a params object's non-path fields, in the order their blocks are written: query
+ * before body (H `resources/workspaces/sessions/messages.py:185-194@9be4f05`, task 1329's Python
+ * rule), headers last (grid-js-sdk `417cbde7` `src/resources/transfer-in.ts:76-98`,
+ * `quotes.ts:391-477`, `cards.ts`, `transfer-out.ts`, whose `Body param` block always precedes the
+ * `Header param` one; Go keeps headers last too, `goParamsFieldRunOrder`). A cookie, never written,
+ * goes after them. No pin shows a query and a body block in one TypeScript params type
+ * (UNCONFIRMED there).
+ */
+const parameterLocationOrder: readonly ParameterLocation[] = [
+  ParameterLocation.query,
+  ParameterLocation.body,
+  ParameterLocation.header,
+  ParameterLocation.cookie,
+];
 
 /**
  * Ranks a field within its group: `id`, then `token`, then the rest.
@@ -25,7 +36,7 @@ type OrderedSdkModelParts = Pick<ISdkModel, 'models' | 'client' | 'resources'>;
  * @param field - a field.
  * @returns its rank, lower first.
  */
-const rankLead = ({ wireName }: SchemaField): number => {
+const rankLead = ({ wireName }: ISchemaField): number => {
   const index = leadingWireNames.indexOf(wireName);
   return index < 0 ? leadingWireNames.length : index;
 };
@@ -37,7 +48,7 @@ const rankLead = ({ wireName }: SchemaField): number => {
  * @param right - another field.
  * @returns the comparison, negative when `left` comes first.
  */
-const compareFields = (left: SchemaField, right: SchemaField): number => {
+const compareFields = (left: ISchemaField, right: ISchemaField): number => {
   const rankDifference = rankLead(left) - rankLead(right);
   if (rankDifference !== 0) {
     return rankDifference;
@@ -78,7 +89,7 @@ const compareFields = (left: SchemaField, right: SchemaField): number => {
  * @param isSorted - whether to sort them; `false` under `settings.sort_schema_properties: false`.
  * @returns them, ordered.
  */
-export const orderSchemaFields = <T extends SchemaField>(
+export const orderSchemaFields = <T extends ISchemaField>(
   fields: readonly T[],
   isSorted: boolean,
 ): T[] =>
@@ -152,8 +163,9 @@ const sortDefinition = (definition: IModelDefinition): IModelDefinition => ({
 /**
  * Sorts a method's parameters and the inline objects they and its response hold. The positional
  * and path parameters keep their place first, in the order given (`MethodParameterService`); the
- * others follow in `orderSchemaFields` order, whatever their location: where a target splits them
- * by location it does so itself (Python's query before body, Go's runs).
+ * others follow one location block at a time (`parameterLocationOrder`), each block in
+ * `orderSchemaFields` order (maintainer re-rule R32, task 1368 fix round 1). Go's params struct
+ * keeps its own runs (`orderParamsFields`).
  */
 const sortMethod = (method: IMethodModel): IMethodModel => {
   const parameters = method.parameters.map((parameter) => ({
@@ -166,9 +178,13 @@ const sortMethod = (method: IMethodModel): IMethodModel => {
     ...method,
     parameters: [
       ...parameters.filter(isLeading),
-      ...orderSchemaFields(
-        parameters.filter((parameter) => !isLeading(parameter)),
-        true,
+      ...parameterLocationOrder.flatMap((location) =>
+        orderSchemaFields(
+          parameters.filter(
+            (parameter) => !isLeading(parameter) && parameter.location === location,
+          ),
+          true,
+        ),
       ),
     ],
     responseType: method.responseType === null ? null : sortTypeProperties(method.responseType),
@@ -198,7 +214,7 @@ const sortClient = (client: IClientModel): IClientModel => ({
  * @param isSorted - `false` under `settings.sort_schema_properties: false`.
  * @returns them ordered, or themselves when not sorted.
  */
-export const applySchemaPropertyOrder = <T extends OrderedSdkModelParts>(
+export const applySchemaPropertyOrder = <T extends IOrderedSdkModelParts>(
   parts: T,
   isSorted: boolean,
 ): T =>

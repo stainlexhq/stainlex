@@ -1,4 +1,11 @@
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -35,7 +42,14 @@ const { goWriter } = createGoModule(modelNamingService);
 async function writePropertyOrder(configFile: string): Promise<string> {
   const directory = mkdtempSync(join(tmpdir(), 'stainlex-go-property-order-'));
   try {
-    copyFileSync(join(fixtureDirectory, 'openapi.yml'), join(directory, 'openapi.yml'));
+    // The fixture's header parameter is left out: Go writes headers in their own last run.
+    writeFileSync(
+      join(directory, 'openapi.yml'),
+      readFileSync(join(fixtureDirectory, 'openapi.yml'), 'utf8').replace(
+        /^ {6}parameters:\n.*Idempotency-Key.*\n/m,
+        '',
+      ),
+    );
     copyFileSync(join(fixtureDirectory, configFile), join(directory, 'stainless.yml'));
     const model = await buildFixtureModel(directory, ['go']);
     const files = await goWriter.write(model, { generatorVersion: '0.0.0-test' });

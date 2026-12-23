@@ -148,11 +148,13 @@ describe('the SDK model carries the order (M18 task 1368)', () => {
       'volumes',
     ]);
     expect(listGpuFields(model)).toEqual(['mdev_uuid', 'profile']);
+    // One location block at a time, the header after the body (re-rule R32).
     expect(requireCreate(model).parameters.map(({ wireName }) => wireName)).toEqual([
       'image',
       'name',
       'cmd',
       'vcpus',
+      'Idempotency-Key',
     ]);
   });
 
@@ -169,6 +171,7 @@ describe('the SDK model carries the order (M18 task 1368)', () => {
     ]);
     expect(listGpuFields(model)).toEqual(['profile', 'mdev_uuid']);
     expect(requireCreate(model).parameters.map(({ wireName }) => wireName)).toEqual([
+      'Idempotency-Key',
       'name',
       'image',
       'vcpus',

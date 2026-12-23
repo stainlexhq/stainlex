@@ -1,11 +1,15 @@
 # Shaped like hypeman's spec (hypeman ebac6953 openapi.yml:60-83, 534-546; M18 task 1368): every
 # object lists its properties out of Stainless's order, so the order a target writes shows the rule.
+# The header parameter is listed before the body, which writes it after (grid-js-sdk 417cbde7
+# src/resources/transfer-in.ts:76-98; re-rule R32).
 openapi: 3.0.3
 info: { title: Property order, version: 1.0.0 }
 paths:
   /instances:
     post:
       operationId: createInstance
+      parameters:
+        - { name: Idempotency-Key, in: header, schema: { type: string } }
       requestBody:
         required: true
         content:
