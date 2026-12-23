@@ -58,8 +58,9 @@ export const toCursorUrlNavigation = (
  * `readNextLink` does (page-field.service.ts:85-95): a value that does not open with `<` is the URL
  * itself; otherwise each link is a target inside `<...>` and its parameters up to the next `<`, so
  * a comma in a target is part of it, and the first link with a parameter `rel=` whose value, its
- * quote optional, starts with `next` wins, matched case-insensitively. A multi-value
- * `rel="prev next"` is not read as next on either target (PG-1, UNCONFIRMED, U-28).
+ * quote optional, holds `next` as a whole token of its space-separated list wins, matched
+ * case-insensitively (RFC 8288 §3.3): `rel="next"`, `rel=next` and `rel="prev next"` are next,
+ * `rel=nextfoo` is not (PG-1, UNCONFIRMED, U-28).
  *
  * @param value - the Go expression of the header's value.
  * @returns the lines, tab-indented.
@@ -78,10 +79,11 @@ const toLinkNextUrlLines = (value: string): string[] => [
   '\t\t\tattrs, _, _ := strings.Cut(rest, "<")',
   '\t\t\tlinks = rest',
   '\t\t\tfor _, attr := range strings.Split(strings.ToLower(attrs), ";")[1:] {',
-  '\t\t\t\trelation, isRel := strings.CutPrefix(strings.TrimSpace(attr), "rel=")',
-  '\t\t\t\tif isRel && strings.HasPrefix(strings.TrimPrefix(relation, `"`), "next") {',
-  '\t\t\t\t\trawURL, isNext = target, true',
-  '\t\t\t\t\tbreak',
+  '\t\t\t\trelations, isRel := strings.CutPrefix(strings.Trim(attr, " \\t,"), "rel=")',
+  '\t\t\t\tfor _, relation := range strings.Fields(strings.Trim(relations, `"`)) {',
+  '\t\t\t\t\tif isRel && relation == "next" {',
+  '\t\t\t\t\t\trawURL, isNext = target, true',
+  '\t\t\t\t\t}',
   '\t\t\t\t}',
   '\t\t\t}',
   '\t\t}',

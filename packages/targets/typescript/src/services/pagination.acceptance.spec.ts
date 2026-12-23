@@ -99,6 +99,16 @@ describe('F13 TypeScript: how a list pages, and which scheme pages it', () => {
       (origin: string): string =>
         `<${origin}/cards?page=9>; rel="prev", <${origin}/cards?page=2>; rel="next", <${origin}/cards?page=7>; rel="next"`,
     ],
+    [
+      'next as one token of its rel list, after a rel that only starts with next',
+      (origin: string): string =>
+        `<${origin}/cards?page=9>; rel=nextfoo, <${origin}/cards?page=2>; rel="prev next"`,
+    ],
+    [
+      'an unquoted next before another link',
+      (origin: string): string =>
+        `<${origin}/cards?page=2>; rel=next, <${origin}/cards?page=9>; rel="prev"`,
+    ],
     ['a bare value', (origin: string): string => `${origin}/cards?page=2`],
   ])('a Link header with %s follows the first next target only', async (_case, toLink) => {
     const client = await startSdk(linkScheme, ['list_cards: get /cards'], (request, origin) =>
@@ -113,10 +123,16 @@ describe('F13 TypeScript: how a list pages, and which scheme pages it', () => {
     expect(stubServer.received.map((request) => queryOf(request, 'page'))).toEqual([null, '2']);
   });
 
-  it('a Link header with no next link stops after one request', async () => {
+  it.each([
+    ['no next link', (origin: string): string => `<${origin}/cards?page=9>; rel="prev"`],
+    [
+      'only a rel that starts with next',
+      (origin: string): string => `<${origin}/cards?page=9>; rel="nextfoo"`,
+    ],
+  ])('a Link header with %s stops after one request', async (_case, toLink) => {
     const client = await startSdk(linkScheme, ['list_cards: get /cards'], (_request, origin) => ({
       body: { data: cards(1, 2) },
-      headers: { link: `<${origin}/cards?page=9>; rel="prev"` },
+      headers: { link: toLink(origin) },
     }));
 
     expect(await collect(callList(client, 'listCards', { limit: 2 }))).toEqual([

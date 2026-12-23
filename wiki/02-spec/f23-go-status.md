@@ -18,7 +18,7 @@ Dated status notes kept out of [Go target](f23-go.md) to hold that page under th
 Both surfaces write a `cursor_url` page whose next URL is the `Link` header's `rel="next"` target
 (UNCONFIRMED, U-28: no Go pin reads `Link`), parsed as TypeScript's `readNextLink` parses it (ruling R34): the
 target only inside `<...>`, links split only outside the brackets, so a comma in a target is kept, the first
-`rel="next"` wins, and a value not in the `Link` form is the URL itself. Its query is merged over the request's, each pair applied
+link whose space-separated `rel` holds the token `next` wins (`rel="prev next"` is next, `rel=nextfoo` is not), and a value not in the `Link` form is the URL itself. Its query is merged over the request's, each pair applied
 with `option.WithQuery` as the field form does (SG `packages/pagination/pagination.go:56-65@16d4fcb9`),
 matching the pinned Python base client (anthropic-sdk-python `_base_client.py:200-216@40155da`), which merges a
 next URL's query over the call's. `f13-acceptance-3` is a recorded Go divergence on all four Go editions:

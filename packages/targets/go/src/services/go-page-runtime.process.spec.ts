@@ -46,6 +46,8 @@ const pageRuntimeCases: readonly IPageRuntimeCase[] = [
     testNames: [
       'TestLinkTargetWithACommaIsReadWhole',
       'TestLinkFirstNextWins',
+      'TestLinkRelIsMatchedAsAWholeToken',
+      'TestLinkRelPrefixIsNotNext',
       'TestLinkBareValueIsTheURL',
       'TestLinkWithoutNextStops',
       'TestLinkWithoutQueryStops',

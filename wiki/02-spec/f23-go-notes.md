@@ -206,5 +206,6 @@ lines stay SL's.
 - **A next URL with no query (UNCONFIRMED).** A `cursor_url` next URL with no query pair (a cursor in its path) stops
   paging instead of sending the same request again; SG has no such stop.
 - **`Link` parse.** TypeScript's `readNextLink` now parses as Go does (links split only outside `<...>`, the target
-  only inside them, the first `rel=next` wins, a bare value is the URL), so the two targets match (U-28). A
-  multi-value `rel="prev next"` is not read as next on either; noted under U-28, not implemented.
+  only inside them, the first `rel=next` wins, a bare value is the URL), so the two targets match (U-28). `rel`
+  is matched as a whole token of its space-separated list on both (RFC 8288 §3.3): `rel="prev next"` is next,
+  `rel=nextfoo` is not.

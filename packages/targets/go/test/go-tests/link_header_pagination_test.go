@@ -71,6 +71,25 @@ func TestLinkFirstNextWins(t *testing.T) {
 	requireSecondPage(t, ids, queries, url.Values{"page": {"2"}})
 }
 
+// U-28: rel is a space-separated list matched by whole token (RFC 8288 §3.3), so rel=nextfoo is not
+// next and rel="prev next" is.
+func TestLinkRelIsMatchedAsAWholeToken(t *testing.T) {
+	ids, queries := pageTransfers(t, func(serverURL string) string {
+		return "<" + serverURL + `/transfers?page=9>; rel=nextfoo, <` + serverURL + `/transfers?page=2>; rel="prev next"`
+	})
+	requireSecondPage(t, ids, queries, url.Values{"page": {"2"}})
+}
+
+// U-28: a link whose only rel token merely starts with next ends the list after the first page.
+func TestLinkRelPrefixIsNotNext(t *testing.T) {
+	ids, queries := pageTransfers(t, func(serverURL string) string {
+		return "<" + serverURL + `/transfers?page=2>; rel="nextfoo"`
+	})
+	if len(queries) != 1 || len(ids) != 1 {
+		t.Fatalf("transfers %v, queries %v, want one request", ids, queries)
+	}
+}
+
 // U-28: a value not in the Link form is the next URL itself, as in TypeScript.
 func TestLinkBareValueIsTheURL(t *testing.T) {
 	ids, queries := pageTransfers(t, func(serverURL string) string {

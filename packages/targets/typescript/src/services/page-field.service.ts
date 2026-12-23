@@ -79,7 +79,7 @@ export class PageFieldService {
         name: readNextLinkName,
         isExported: false,
         docComment:
-          "Reads the next page's URL from a `Link` header: the target, inside `<...>`, of the first link\nwhose `rel` is `next`, or the whole value when it is not in the `Link` form. Links are told\napart only outside the brackets, so a comma in a target is part of it.",
+          "Reads the next page's URL from a `Link` header: the target, inside `<...>`, of the first link\nwhose space-separated `rel` holds the token `next`, or the whole value when it is not in the\n`Link` form. Links are told apart only outside the brackets, so a comma in a target is part of it.",
         heritage: null,
         members: [],
         initializer: [
@@ -88,7 +88,7 @@ export class PageFieldService {
           'return value;',
           '}',
           "for (const [, target = '', params = ''] of value.matchAll(/<([^>]*)>([^<]*)/g)) {",
-          "if (params.toLowerCase().split(';').slice(1).some((param) => /^rel=\"?next/.test(param.trim()))) {",
+          'if (params.toLowerCase().split(\';\').slice(1).some((param) => /^rel="?(?:[^"]*\\s)?next(?:[\\s",]|$)/.test(param.trim()))) {',
           'return target;',
           '}',
           '}',

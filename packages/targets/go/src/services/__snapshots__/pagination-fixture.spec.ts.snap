@@ -1683,10 +1683,11 @@ func (r *LinkPage[T]) GetNextPage() (res *LinkPage[T], err error) {
 			attrs, _, _ := strings.Cut(rest, "<")
 			links = rest
 			for _, attr := range strings.Split(strings.ToLower(attrs), ";")[1:] {
-				relation, isRel := strings.CutPrefix(strings.TrimSpace(attr), "rel=")
-				if isRel && strings.HasPrefix(strings.TrimPrefix(relation, \`"\`), "next") {
-					rawURL, isNext = target, true
-					break
+				relations, isRel := strings.CutPrefix(strings.Trim(attr, " \\t,"), "rel=")
+				for _, relation := range strings.Fields(strings.Trim(relations, \`"\`)) {
+					if isRel && relation == "next" {
+						rawURL, isNext = target, true
+					}
 				}
 			}
 		}
@@ -1837,10 +1838,11 @@ func (r *LinkPage[T]) GetNextPage() (res *LinkPage[T], err error) {
 			attrs, _, _ := strings.Cut(rest, "<")
 			links = rest
 			for _, attr := range strings.Split(strings.ToLower(attrs), ";")[1:] {
-				relation, isRel := strings.CutPrefix(strings.TrimSpace(attr), "rel=")
-				if isRel && strings.HasPrefix(strings.TrimPrefix(relation, \`"\`), "next") {
-					rawURL, isNext = target, true
-					break
+				relations, isRel := strings.CutPrefix(strings.Trim(attr, " \\t,"), "rel=")
+				for _, relation := range strings.Fields(strings.Trim(relations, \`"\`)) {
+					if isRel && relation == "next" {
+						rawURL, isNext = target, true
+					}
 				}
 			}
 		}
@@ -3782,10 +3784,11 @@ func (r *LinkPage[T]) GetNextPage() (res *LinkPage[T], err error) {
 			attrs, _, _ := strings.Cut(rest, "<")
 			links = rest
 			for _, attr := range strings.Split(strings.ToLower(attrs), ";")[1:] {
-				relation, isRel := strings.CutPrefix(strings.TrimSpace(attr), "rel=")
-				if isRel && strings.HasPrefix(strings.TrimPrefix(relation, \`"\`), "next") {
-					rawURL, isNext = target, true
-					break
+				relations, isRel := strings.CutPrefix(strings.Trim(attr, " \\t,"), "rel=")
+				for _, relation := range strings.Fields(strings.Trim(relations, \`"\`)) {
+					if isRel && relation == "next" {
+						rawURL, isNext = target, true
+					}
 				}
 			}
 		}
