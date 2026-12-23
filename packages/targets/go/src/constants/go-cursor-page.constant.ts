@@ -157,13 +157,16 @@ export const toCursorNavigation = (
         kind: PaginationKind.cursor,
         next,
         previous: toCursor('previous_cursor_field', 'previous_cursor_param'),
+        hasPreviousField:
+          findPagePurpose(scheme.responseProperties, 'previous_cursor_field') !== undefined,
       };
 };
 
 /**
  * A cursor page's `GetNextPage` lines before its request. v2 stops on an empty page first
  * (A:48-50@80df704; GG:48-50@b5bb6af9); v1 does too when it checks `has_next_page`
- * (SL:pagination.go:1150-1152@ae48daa2), and K's page with none does not (K:61-66@4b86a0d). Then
+ * (L:pagination.go:42-46@008aeaf) or holds a previous cursor field (SL:pagination.go:1154-1156@ae48daa2),
+ * and K's page with neither does not (K:61-66@4b86a0d). Then
  * a present, false `has_next_page` stops (A:52-54; on v1 L:46@008aeaf, composed with K's lines,
  * UNCONFIRMED, PG-7). A forward-only page reads the next cursor, stops when it is empty and sends
  * it (A:165-181, 271-287@80df704; GG:51-58; K:61-67@4b86a0d); a v2 page with a previous cursor
@@ -181,7 +184,8 @@ export const toCursorNextPageLines = (
   surface: GoSurface,
 ): string[] => {
   const { hasNextFieldName } = page;
-  const isEmptyPageStopped = surface === GoSurface.v2 || hasNextFieldName !== null;
+  const isEmptyPageStopped =
+    surface === GoSurface.v2 || hasNextFieldName !== null || navigation.hasPreviousField;
   const openingLines = [
     ...(isEmptyPageStopped ? toEmptyPageStopLines(page.itemsFieldName) : []),
     ...(hasNextFieldName === null ? [] : toHasNextStopLines(hasNextFieldName, surface)),

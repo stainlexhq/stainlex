@@ -96,7 +96,8 @@ const toUrlQueryLines = (isLinkHeader: boolean): string[] =>
 
 /**
  * A `cursor_url` page's `GetNextPage` lines before its request (SG:pagination.go:44-65@16d4fcb9):
- * stop on an empty page, on a present, false `has_next_page` when the scheme has one, and on an
+ * stop on an empty page, on a present, false `has_next_page` when the scheme has one (no pin shows
+ * it on this kind: A's and L's stop composed, A:52@80df704, L:46@008aeaf, UNCONFIRMED), and on an
  * empty URL; then parse the URL and put its query on a clone of the request, the path kept
  * (`toUrlQueryLines`). Seen on v2; on v1 the same lines are UNCONFIRMED (PG-7, U-29). A `Link`
  * header's URL is its `rel="next"` target (`toLinkNextUrlLines`), UNCONFIRMED on both (PG-1, U-28).

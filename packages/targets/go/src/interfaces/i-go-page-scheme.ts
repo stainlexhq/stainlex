@@ -57,6 +57,11 @@ export interface IGoCursorNavigation {
   next: IGoPageCursor;
   /** The previous-page cursor, or `null` for a scheme that pages forward only. */
   previous: IGoPageCursor | null;
+  /**
+   * Whether the page holds a previous cursor field, which v1 declares and never reads, with SL's
+   * empty-page stop (SL:pagination.go:1154-1156@ae48daa2).
+   */
+  hasPreviousField: boolean;
 }
 
 /** A `cursor_id` page's navigation: the last item's id sent as the parameter (L:pagination.go:54-56@008aeaf). */
@@ -121,7 +126,7 @@ export interface IGoOffsetNavigation {
   totalValue: string | null;
   /**
    * The Go expression (`toPageValue`) of the page's own offset (`offset_count_start_field`,
-   * FG:pagination.go:243@088c68e8), or `null` to read the request's offset parameter.
+   * FG:pagination.go:244@088c68e8), or `null` to read the request's offset parameter.
    */
   startValue: string | null;
 }

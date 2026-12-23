@@ -89,9 +89,9 @@ const goPrimitiveTypes: ReadonlyMap<PrimitiveKind, string> = new Map([
  *   each item's own top-level id sent forward as the one request parameter.
  * - **K's next-cursor page** (K:pagination.go:255-354@4b86a0d): the items and a top-level
  *   next-cursor field, and a top-level parameter. With `has_next_page` it is checked as L checks
- *   it, after SL's empty-page stop (L:pagination.go:46@008aeaf, SL:1150-1152@ae48daa2, composed,
+ *   it, after its empty-page stop (L:pagination.go:42-46@008aeaf, composed with K's lines,
  *   task 1390, PG-7, UNCONFIRMED, U-30); a previous cursor field and parameter are declared and never
- *   sent (SL:pagination.go:1123-1162@ae48daa2, PG-2).
+ *   sent, after SL's empty-page stop (SL:pagination.go:1123-1162, 1154-1156@ae48daa2, PG-2).
  * - **K's nested next-cursor page** (K:pagination.go:13-133@4b86a0d): the items and a struct field
  *   holding only the next cursor (`page_info.after`), with a top-level parameter.
  *

@@ -1,6 +1,7 @@
 import {
   type IPaginationPropertyModel,
   type IPaginationSchemeModel,
+  PaginationKind,
   PrimitiveKind,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
@@ -125,7 +126,17 @@ export const toPageValue = (
 };
 
 /**
- * The integer header fields of a scheme, each with the local `GetNextPage` parses it into.
+ * The integer purposes each kind's `GetNextPage` reads: an offset page's total and start, a
+ * `page_number` page's current page and total. No other kind reads an integer.
+ */
+const readIntegerPurposes: ReadonlyMap<PaginationKind, readonly string[]> = new Map([
+  [PaginationKind.offset, ['offset_total_count_field', 'offset_count_start_field']],
+  [PaginationKind.pageNumber, ['current_page_number_field', 'total_page_count_field']],
+]);
+
+/**
+ * The integer header fields of a scheme that its kind's `GetNextPage` reads, each with the local
+ * it is parsed into: a local no line reads would fail `go build` ("declared and not used").
  *
  * @param scheme - a scheme.
  * @param toName - names one wire segment as an exported Go field.
@@ -135,10 +146,16 @@ export const toHeaderIntegers = (
   scheme: IPaginationSchemeModel,
   toName: (wireName: string) => string,
 ): IGoPageHeaderInteger[] =>
-  scheme.responseProperties.filter(isIntegerHeader).map((property) => ({
-    localName: toHeaderLocalName(property, toName),
-    headerName: property.fromHeader ?? '',
-  }));
+  scheme.responseProperties
+    .filter(
+      (property) =>
+        isIntegerHeader(property) &&
+        (readIntegerPurposes.get(scheme.kind) ?? []).includes(property.paginationPurpose ?? ''),
+    )
+    .map((property) => ({
+      localName: toHeaderLocalName(property, toName),
+      headerName: property.fromHeader ?? '',
+    }));
 
 /**
  * A scheme's fields as `<purpose>:<path>`, sorted and joined by commas, a field with no purpose

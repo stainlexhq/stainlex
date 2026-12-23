@@ -100,7 +100,7 @@ export const toOffsetNavigation = (
 /**
  * The lines of an offset page's `GetNextPage` before its request: stop on an empty page
  * (GG:pagination.go:142-144@b5bb6af9); read the page's offset, from its start field
- * (FG:packages/pagination/pagination.go:243@088c68e8) or else from the request (`0` when absent or
+ * (FG:packages/pagination/pagination.go:244@088c68e8) or else from the request (`0` when absent or
  * not a number, GG:150-155); add the items received; and send the sum as the offset parameter
  * while it is below the total and not `0` (GG:158-167), or, with no total, while the page held
  * items and the sum is not `0` (GG:888-897; SL:pagination.go:48-57@ae48daa2), else stop. Seen on
