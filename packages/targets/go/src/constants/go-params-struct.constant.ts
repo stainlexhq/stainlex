@@ -117,14 +117,17 @@ export const toParamsStructFields = (
   parameters: readonly IParameterModel[],
   wholeBodyModelName: string | null,
 ): IGoParamsField[] => {
-  const fields = parameters.map(({ wireName, name, type, isRequired, description, location }) => ({
-    wireName,
-    name,
-    type,
-    isRequired,
-    description,
-    location,
-  }));
+  const fields = parameters.map(
+    ({ wireName, name, type, isRequired, description, deprecation, location }) => ({
+      wireName,
+      name,
+      type,
+      isRequired,
+      description,
+      deprecation,
+      location,
+    }),
+  );
   const bodyIndex = fields.findIndex(({ location }) => location === ParameterLocation.body);
   if (wholeBodyModelName === null || bodyIndex < 0) {
     return fields;
@@ -140,6 +143,7 @@ export const toParamsStructFields = (
     },
     isRequired: true,
     description: null,
+    deprecation: null,
     location: ParameterLocation.body,
   };
   const otherFields = fields.filter(({ location }) => location !== ParameterLocation.body);

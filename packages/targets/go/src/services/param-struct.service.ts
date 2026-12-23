@@ -7,6 +7,7 @@ import {
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import { joinGoDoc } from '../constants/go-deprecation.constant.js';
 import { orderGoFields } from '../constants/go-field-order.constant.js';
 import { findRawBody } from '../constants/go-raw-content.constant.js';
 import { goRootPackageScope, goTarget } from '../constants/go-target.constant.js';
@@ -139,12 +140,13 @@ export class ParamStructService {
     context: IGoTypeContext,
   ): IGoParamsStruct {
     const fields = listRequestProperties(properties).map(
-      ({ wireName, type, isRequired, description }) => ({
+      ({ wireName, type, isRequired, description, deprecation }) => ({
         wireName,
         name: wireName,
         type,
         isRequired,
         description,
+        deprecation,
         location: ParameterLocation.body,
       }),
     );
@@ -340,9 +342,8 @@ export class ParamStructService {
       enumValues.length === 0
         ? null
         : `Any of ${enumValues.map((value) => toGoStringLiteral(value)).join(', ')}.`;
-    const lines = [field.description, valueLine ?? enumLine].filter((line) => line !== null);
     return {
-      description: lines.length === 0 ? null : lines.join('\n\n'),
+      description: joinGoDoc([field.description, valueLine ?? enumLine], field.deprecation),
       cells: [
         fieldName,
         goType,
