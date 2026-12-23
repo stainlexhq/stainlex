@@ -22,17 +22,17 @@ const claimHook = vi.hoisted(() => ({ beforeTakeoverClaim: null as (() => void) 
 const startTimeReads = vi.hoisted(() => ({
   byPid: new Map<number, number>(),
   /** Answers a read instead of the operating system, when a case sets it. */
-  answer: null as ((pid: number) => number | null) | null,
+  answer: null as ((pid: number) => IProcessReading) | null,
 }));
 
 vi.mock('./process-start-time.function.js', async (importOriginal) => {
   const original = await importOriginal<typeof StartTimeModule>();
   return {
     ...original,
-    readProcessStartTime: (pid: number): Promise<number | null> => {
+    readProcessReading: (pid: number): Promise<IProcessReading> => {
       startTimeReads.byPid.set(pid, (startTimeReads.byPid.get(pid) ?? 0) + 1);
       return startTimeReads.answer === null
-        ? original.readProcessStartTime(pid)
+        ? original.readProcessReading(pid)
         : Promise.resolve(startTimeReads.answer(pid));
     },
   };
@@ -58,12 +58,17 @@ import {
   checkEnvironmentStartTimeCacheMs,
   checkEnvironmentStartTimeToleranceMs,
 } from '../constants/python-check-environment.constant.js';
+import type { IProcessReading } from '../interfaces/i-process-reading.js';
 import type { ICheckEnvironmentLockOwner } from '../interfaces/i-check-environment-lock-owner.js';
 import {
   acquireCheckEnvironmentLock,
   resolveTakeoverPath,
 } from './check-environment-lock.function.js';
-import { readOwnProcessStart, readProcessStartTime } from './process-start-time.function.js';
+import {
+  readOwnProcessStart,
+  readOwnProcessTicks,
+  readProcessReading,
+} from './process-start-time.function.js';
 
 /** Starts a Node process that exits at once, and resolves with its ID once it has: a PID that is not alive. */
 function findDeadPid(): Promise<number> {
@@ -84,30 +89,41 @@ async function isSettled(promise: Promise<unknown>): Promise<boolean> {
   return (await Promise.race([promise, Promise.resolve(pending)])) !== pending;
 }
 
+const root = mkdtempSync(join(tmpdir(), 'stainlex-check-lock-'));
+let counter = 0;
+
+afterAll(() => {
+  rmSync(root, { recursive: true, force: true });
+});
+
+/** A fresh environment folder for one case. */
+function createDirectory(): string {
+  counter += 1;
+  const directory = join(root, `env-${String(counter)}`);
+  mkdirSync(directory);
+  return directory;
+}
+
+/** Writes an owner file on this machine: a lock or a takeover file. */
+function writeOwnerFile(path: string, pid: number, token: string): void {
+  const owner: ICheckEnvironmentLockOwner = {
+    pid,
+    host: hostname(),
+    token,
+    processStart: null,
+    processTicks: null,
+  };
+  writeFileSync(path, JSON.stringify(owner));
+}
+
+/** Sets a file's modification time to a number of milliseconds ago. */
+function ageFile(path: string, ageMs: number): void {
+  const then = new Date(Date.now() - ageMs);
+  utimesSync(path, then, then);
+}
+
 describe('acquireCheckEnvironmentLock (M18 task 1350, fix round 1)', () => {
-  const root = mkdtempSync(join(tmpdir(), 'stainlex-check-lock-'));
-  let counter = 0;
   let deadPid = 0;
-
-  /** A fresh environment folder for one case. */
-  function createDirectory(): string {
-    counter += 1;
-    const directory = join(root, `env-${String(counter)}`);
-    mkdirSync(directory);
-    return directory;
-  }
-
-  /** Writes an owner file on this machine: a lock or a takeover file. */
-  function writeOwnerFile(path: string, pid: number, token: string): void {
-    const owner: ICheckEnvironmentLockOwner = { pid, host: hostname(), token, processStart: null };
-    writeFileSync(path, JSON.stringify(owner));
-  }
-
-  /** Sets a file's modification time to a number of milliseconds ago. */
-  function ageFile(path: string, ageMs: number): void {
-    const then = new Date(Date.now() - ageMs);
-    utimesSync(path, then, then);
-  }
 
   /** Writes a lock left by a build that was hard-killed on this machine. */
   function writeDeadLock(directory: string): void {
@@ -121,10 +137,6 @@ describe('acquireCheckEnvironmentLock (M18 task 1350, fix round 1)', () => {
 
   beforeAll(async () => {
     deadPid = await findDeadPid();
-  });
-
-  afterAll(() => {
-    rmSync(root, { recursive: true, force: true });
   });
 
   it('records this process as the owner, and deletes the lock on release', async () => {
@@ -181,6 +193,7 @@ describe('acquireCheckEnvironmentLock (M18 task 1350, fix round 1)', () => {
       host: hostname(),
       token: 'other-hold',
       processStart: null,
+      processTicks: null,
     };
     writeFileSync(join(directory, checkEnvironmentLockName), JSON.stringify(other));
 
@@ -342,7 +355,9 @@ describe('acquireCheckEnvironmentLock (M18 task 1350, fix round 1)', () => {
     expect(existsSync(leftoverPath)).toBe(false);
     await release();
   });
+});
 
+describe('acquireCheckEnvironmentLock process identity (M18 task 1358, F3)', () => {
   it('records this process start time in the lock (task 1358, F3)', async () => {
     const directory = createDirectory();
     startTimeReads.byPid.clear();
@@ -363,6 +378,7 @@ describe('acquireCheckEnvironmentLock (M18 task 1350, fix round 1)', () => {
       host: hostname(),
       token: 'reused-pid',
       processStart: 0,
+      processTicks: null,
     };
     writeFileSync(join(directory, checkEnvironmentLockName), JSON.stringify(lockOwner));
     const onWaiting = vi.fn();
@@ -383,6 +399,7 @@ describe('acquireCheckEnvironmentLock (M18 task 1350, fix round 1)', () => {
       host: hostname(),
       token: 'live-hold',
       processStart,
+      processTicks: null,
     };
     writeFileSync(lockPath, JSON.stringify(lockOwner));
     ageFile(lockPath, 2 * checkEnvironmentStaleLockMs);
@@ -424,6 +441,7 @@ describe('acquireCheckEnvironmentLock (M18 task 1350, fix round 1)', () => {
       host: hostname(),
       token,
       processStart,
+      processTicks: null,
     };
     writeFileSync(join(directory, checkEnvironmentLockName), JSON.stringify(lockOwner));
   }
@@ -444,7 +462,7 @@ describe('acquireCheckEnvironmentLock (M18 task 1350, fix round 1)', () => {
     const lockPath = join(directory, checkEnvironmentLockName);
     await withChildOwner(async (pid) => {
       let liveStart = 1_000_000;
-      startTimeReads.answer = (): number => liveStart;
+      startTimeReads.answer = (): IProcessReading => ({ startTimeMs: liveStart, ticks: null });
       writeChildLock(directory, pid, 'owner-x', 1_000_000);
 
       const acquiring = acquireCheckEnvironmentLock(directory, () => undefined);
@@ -471,7 +489,7 @@ describe('acquireCheckEnvironmentLock (M18 task 1350, fix round 1)', () => {
     try {
       await withChildOwner(async (pid) => {
         let liveStart = 1_000_000;
-        startTimeReads.answer = (): number => liveStart;
+        startTimeReads.answer = (): IProcessReading => ({ startTimeMs: liveStart, ticks: null });
         writeChildLock(directory, pid, 'owner-a', 1_000_000);
 
         const acquiring = acquireCheckEnvironmentLock(directory, () => undefined);
@@ -501,7 +519,10 @@ describe('acquireCheckEnvironmentLock (M18 task 1350, fix round 1)', () => {
       const directory = createDirectory();
       const lockPath = join(directory, checkEnvironmentLockName);
       await withChildOwner(async (pid) => {
-        startTimeReads.answer = (): number => 5_000_000 + difference;
+        startTimeReads.answer = (): IProcessReading => ({
+          startTimeMs: 5_000_000 + difference,
+          ticks: null,
+        });
         writeChildLock(directory, pid, 'owner-t', 5_000_000);
 
         const acquiring = acquireCheckEnvironmentLock(directory, () => undefined);
@@ -519,17 +540,63 @@ describe('acquireCheckEnvironmentLock (M18 task 1350, fix round 1)', () => {
     30_000,
   );
 
+  /** Writes a lock held by a live child that recorded an exact Linux identity. */
+  function writeTicksLock(directory: string, pid: number, ticks: string): void {
+    const lockOwner: ICheckEnvironmentLockOwner = {
+      pid,
+      host: hostname(),
+      token: 'owner-ticks',
+      processStart: null,
+      processTicks: ticks,
+    };
+    writeFileSync(join(directory, checkEnvironmentLockName), JSON.stringify(lockOwner));
+  }
+
+  it('records this process exact Linux identity in the lock, and none elsewhere (task 1358, F3)', async () => {
+    const directory = createDirectory();
+
+    const release = await acquireCheckEnvironmentLock(directory, () => undefined);
+
+    expect(readLockOwner(directory).processTicks).toBe(await readOwnProcessTicks());
+    expect(readLockOwner(directory).processTicks === null).toBe(process.platform !== 'linux');
+    await release();
+  });
+
+  it('compares the exact Linux identity: a different one takes the lock over at once, the same one waits', async () => {
+    await withChildOwner(async (pid) => {
+      const reusedDirectory = createDirectory();
+      startTimeReads.answer = (): IProcessReading => ({ startTimeMs: null, ticks: 'boot-1:2001' });
+      writeTicksLock(reusedDirectory, pid, 'boot-1:2000');
+      const release = await acquireCheckEnvironmentLock(reusedDirectory, () => undefined);
+      expect(readLockOwner(reusedDirectory).token).not.toBe('owner-ticks');
+      await release();
+
+      const liveDirectory = createDirectory();
+      startTimeReads.answer = (): IProcessReading => ({ startTimeMs: null, ticks: 'boot-1:2000' });
+      writeTicksLock(liveDirectory, pid, 'boot-1:2000');
+      const acquiring = acquireCheckEnvironmentLock(liveDirectory, () => undefined);
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      expect(await isSettled(acquiring)).toBe(false);
+      rmSync(join(liveDirectory, checkEnvironmentLockName));
+      await (
+        await acquiring
+      )();
+    });
+  }, 30_000);
+
   it("reads a waited-on owner's start time once over ten polls (task 1358, F3)", async () => {
     const directory = createDirectory();
     const lockPath = join(directory, checkEnvironmentLockName);
     const child = spawn(process.execPath, ['-e', 'setTimeout(() => undefined, 60000)']);
     try {
       const childPid = child.pid ?? 0;
+      const childReading = await readProcessReading(childPid);
       const lockOwner: ICheckEnvironmentLockOwner = {
         pid: childPid,
         host: hostname(),
         token: 'child-hold',
-        processStart: (await readProcessStartTime(childPid)) ?? 0,
+        processStart: childReading.startTimeMs,
+        processTicks: childReading.ticks,
       };
       writeFileSync(lockPath, JSON.stringify(lockOwner));
       startTimeReads.byPid.clear();

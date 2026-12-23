@@ -14,4 +14,9 @@ export interface ICheckEnvironmentLockOwner {
    * reused the PID.
    */
   processStart: number | null;
+  /**
+   * On Linux, the holding process's exact identity, `<boot id>:<start ticks>` from `/proc/self/stat`, compared with
+   * no tick-rate conversion; `null` elsewhere, where `processStart` is used.
+   */
+  processTicks: string | null;
 }

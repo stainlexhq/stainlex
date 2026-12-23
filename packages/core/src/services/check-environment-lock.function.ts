@@ -18,7 +18,12 @@ import type {
   IStaleCheckEnvironmentLock,
   StartTimeCache,
 } from '../interfaces/i-stale-check-environment-lock.js';
-import { readOwnProcessStart, readProcessStartTime } from './process-start-time.function.js';
+import type { IProcessReading } from '../interfaces/i-process-reading.js';
+import {
+  readOwnProcessStart,
+  readOwnProcessTicks,
+  readProcessReading,
+} from './process-start-time.function.js';
 
 /** What a takeover subject names for an owner that could not be read. */
 const unreadableOwner = 'unreadable';
@@ -56,6 +61,7 @@ export async function acquireCheckEnvironmentLock(
     host: hostname(),
     token: `${String(Date.now())}-${randomUUID()}`,
     processStart: readOwnProcessStart(),
+    processTicks: await readOwnProcessTicks(),
   };
   const startTimes: StartTimeCache = new Map();
   let hasAnnouncedWait = false;
@@ -142,15 +148,23 @@ function isOwner(value: unknown): value is ICheckEnvironmentLockOwner {
   return (
     typeof value === 'object' &&
     value !== null &&
-    'pid' in value &&
-    typeof value.pid === 'number' &&
-    'host' in value &&
-    typeof value.host === 'string' &&
-    'token' in value &&
-    typeof value.token === 'string' &&
-    'processStart' in value &&
-    (value.processStart === null || typeof value.processStart === 'number')
+    hasField(value, 'pid', 'number', false) &&
+    hasField(value, 'host', 'string', false) &&
+    hasField(value, 'token', 'string', false) &&
+    hasField(value, 'processStart', 'number', true) &&
+    hasField(value, 'processTicks', 'string', true)
   );
+}
+
+/** Tells whether an object has a field of one type, which may also be `null` where it is nullable. */
+function hasField(
+  value: object,
+  key: string,
+  type: 'number' | 'string',
+  isNullable: boolean,
+): boolean {
+  const field: unknown = Reflect.get(value, key);
+  return Reflect.has(value, key) && (typeof field === type || (isNullable && field === null));
 }
 
 /**
@@ -175,27 +189,28 @@ async function isStale(
 }
 
 /**
- * Reads a holder's live start time, reusing a read of the same hold for {@link checkEnvironmentStartTimeCacheMs}.
+ * Reads what identifies a holder's live process, reusing a read of the same hold for
+ * {@link checkEnvironmentStartTimeCacheMs}.
  *
  * @remarks
  * Keyed by the hold's token, never by the PID alone: a new hold on a reused PID is a new key and is read afresh,
  * and an older entry is read again, so a PID reused after a read is noticed within that time. A hold of this very
- * process needs no read: its start is known.
+ * process needs no read: its own identity is known.
  */
-function readCachedStartTime(
+async function readCachedReading(
   holder: ICheckEnvironmentLockOwner,
   startTimes: StartTimeCache,
-): Promise<number | null> {
+): Promise<IProcessReading> {
   if (holder.pid === process.pid) {
-    return Promise.resolve(readOwnProcessStart());
+    return { startTimeMs: readOwnProcessStart(), ticks: await readOwnProcessTicks() };
   }
   const cached = startTimes.get(holder.token);
   if (cached !== undefined && Date.now() - cached.readAtMs < checkEnvironmentStartTimeCacheMs) {
-    return cached.startTime;
+    return cached.reading;
   }
-  const startTime = readProcessStartTime(holder.pid);
-  startTimes.set(holder.token, { readAtMs: Date.now(), startTime });
-  return startTime;
+  const reading = readProcessReading(holder.pid);
+  startTimes.set(holder.token, { readAtMs: Date.now(), reading });
+  return reading;
 }
 
 /**
@@ -203,10 +218,10 @@ function readCachedStartTime(
  *
  * @param path - the file.
  * @param holder - its owner, whose PID is alive.
- * @param ageLimitMs - how old the file may be before it is stale when a start time is missing.
- * @returns `true` when the recorded start time differs from the live process's by more than
- *   {@link checkEnvironmentStartTimeToleranceMs}; when either cannot be read, whether
- *   the file is older than its age limit (a bounded hold).
+ * @param ageLimitMs - how old the file may be before it is stale when an identity is missing.
+ * @returns `true` when the recorded identity differs from the live process's: the exact Linux ticks, else the start
+ *   time by more than {@link checkEnvironmentStartTimeToleranceMs}. When either side cannot be read, whether the
+ *   file is older than its age limit (a bounded hold).
  */
 async function isPidReused(
   path: string,
@@ -214,12 +229,17 @@ async function isPidReused(
   ageLimitMs: number,
   startTimes: StartTimeCache,
 ): Promise<boolean> {
-  const liveStart =
-    holder.processStart === null ? null : await readCachedStartTime(holder, startTimes);
-  if (holder.processStart === null || liveStart === null) {
+  if (holder.processTicks === null && holder.processStart === null) {
     return isOlderThan(path, ageLimitMs);
   }
-  return Math.abs(liveStart - holder.processStart) > checkEnvironmentStartTimeToleranceMs;
+  const live = await readCachedReading(holder, startTimes);
+  if (holder.processTicks !== null) {
+    return live.ticks === null ? isOlderThan(path, ageLimitMs) : live.ticks !== holder.processTicks;
+  }
+  if (holder.processStart === null || live.startTimeMs === null) {
+    return isOlderThan(path, ageLimitMs);
+  }
+  return Math.abs(live.startTimeMs - holder.processStart) > checkEnvironmentStartTimeToleranceMs;
 }
 
 /**

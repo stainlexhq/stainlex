@@ -1,11 +1,16 @@
 import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 
+import type { IProcessReading } from '../interfaces/i-process-reading.js';
+
 /** How long the platform's process listing may take before the start time counts as unreadable. */
 const startTimeLookupTimeoutMs = 10_000;
 
-/** The Linux clock tick `/proc/<pid>/stat` counts a start time in (`sysconf(_SC_CLK_TCK)`, 100 on every common build). */
-const linuxTickMs = 10;
+/** Where Linux names this boot, so start ticks of two boots are never compared. */
+const linuxBootIdPath = '/proc/sys/kernel/random/boot_id';
+
+/** This process's own Linux identity, read once: it never changes. */
+let ownProcessTicks: Promise<string | null> | null = null;
 
 /** The whole environment `ps` runs in: its `lstart` text depends on the locale and the time zone otherwise. */
 const psEnvironment = { LC_ALL: 'C', TZ: 'UTC' };
@@ -44,15 +49,12 @@ export function parsePsStartTime(text: string): number | null {
  * from the process that wrote a lock (M18 task 1358, F3).
  *
  * @param pid - the process's ID.
- * @returns the start in milliseconds since the epoch, to the second or better: `/proc` start ticks plus the boot
- *   time on Linux, `ps`'s `lstart` on macOS, PowerShell's `StartTime` on Windows; `null` when the process is gone,
- *   the platform is another, or the lookup fails.
+ * @returns the start in milliseconds since the epoch, to the second or better: `ps`'s `lstart` on macOS, PowerShell's
+ *   `StartTime` on Windows; `null` when the process is gone, on Linux (see {@link readProcessReading}), on another
+ *   platform, or when the lookup fails.
  */
 export async function readProcessStartTime(pid: number): Promise<number | null> {
   try {
-    if (process.platform === 'linux') {
-      return await readLinuxStartTime(pid);
-    }
     if (process.platform === 'darwin') {
       const text = await runLookup('/bin/ps', ['-o', 'lstart=', '-p', String(pid)], psEnvironment);
       return parsePsStartTime(text ?? '');
@@ -72,14 +74,56 @@ export async function readProcessStartTime(pid: number): Promise<number | null> 
   }
 }
 
-/** Field 22 of `/proc/<pid>/stat` (counted after the command name, which may hold spaces) on top of `btime`. */
-async function readLinuxStartTime(pid: number): Promise<number | null> {
-  const stat = await readFile(`/proc/${String(pid)}/stat`, 'utf8');
-  const startTicks = Number(stat.slice(stat.lastIndexOf(')') + 2).split(' ')[19]);
-  const bootSeconds = /^btime (\d+)$/mu.exec(await readFile('/proc/stat', 'utf8'))?.[1];
-  return Number.isNaN(startTicks) || bootSeconds === undefined
-    ? null
-    : Number(bootSeconds) * 1000 + startTicks * linuxTickMs;
+/**
+ * Reads the `starttime` field (22) of a `/proc/<pid>/stat` text, in the kernel's own clock ticks.
+ *
+ * @param stat - the file's text; the command name in it may hold spaces and parentheses, so the fields are counted
+ *   after its last `)`.
+ * @returns the ticks as text, or `null` when the text has no such field.
+ */
+export function parseLinuxStartTicks(stat: string): string | null {
+  const ticks = stat.slice(stat.lastIndexOf(')') + 2).split(' ')[19];
+  return ticks !== undefined && /^\d+$/u.test(ticks) ? ticks : null;
+}
+
+/**
+ * Reads a Linux process's identity: this boot's ID and its start ticks, compared exactly, with no tick-rate
+ * conversion.
+ *
+ * @param pid - the process's ID, or `self`.
+ * @returns `<boot id>:<ticks>`, or `null` when the process is gone or `/proc` cannot be read.
+ */
+async function readLinuxTicks(pid: number | 'self'): Promise<string | null> {
+  try {
+    const ticks = parseLinuxStartTicks(await readFile(`/proc/${String(pid)}/stat`, 'utf8'));
+    const bootId = (await readFile(linuxBootIdPath, 'utf8')).trim();
+    return ticks === null || bootId === '' ? null : `${bootId}:${ticks}`;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Reads this process's own Linux identity from `/proc/self/stat` (a file read, no spawn).
+ *
+ * @returns `<boot id>:<ticks>`; `null` off Linux or when `/proc` cannot be read.
+ */
+export function readOwnProcessTicks(): Promise<string | null> {
+  ownProcessTicks ??= process.platform === 'linux' ? readLinuxTicks('self') : Promise.resolve(null);
+  return ownProcessTicks;
+}
+
+/**
+ * Reads what identifies another process now: its exact Linux identity on Linux, else its start time.
+ *
+ * @param pid - the process's ID.
+ * @returns the reading; each field is `null` where the platform does not give it or it cannot be read.
+ */
+export async function readProcessReading(pid: number): Promise<IProcessReading> {
+  if (process.platform === 'linux') {
+    return { startTimeMs: null, ticks: await readLinuxTicks(pid) };
+  }
+  return { startTimeMs: await readProcessStartTime(pid), ticks: null };
 }
 
 /** Runs a lookup command and returns its trimmed output, `null` when it printed nothing. */
@@ -99,7 +143,7 @@ function runLookup(
       },
       (error, stdout) => {
         if (error !== null) {
-          reject(error instanceof Error ? error : new Error(String(error)));
+          reject(error instanceof Error ? error : new Error('the start time lookup failed'));
           return;
         }
         const text = stdout.trim();

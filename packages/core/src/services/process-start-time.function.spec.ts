@@ -4,35 +4,44 @@ import { describe, expect, it } from 'vitest';
 
 import { checkEnvironmentStartTimeToleranceMs } from '../constants/python-check-environment.constant.js';
 import {
+  parseLinuxStartTicks,
   parsePsStartTime,
+  readOwnProcessTicks,
   readOwnProcessStart,
+  readProcessReading,
   readProcessStartTime,
 } from './process-start-time.function.js';
 
 describe('process start times (M18 task 1358, F3)', () => {
-  it("reads this process's own start from the clock and uptime, within the tolerance of the operating system's", async () => {
-    const own = readOwnProcessStart();
-    const reported = await readProcessStartTime(process.pid);
+  it.skipIf(process.platform === 'linux')(
+    "reads this process's own start from the clock and uptime, within the tolerance of the operating system's",
+    async () => {
+      const own = readOwnProcessStart();
+      const reported = await readProcessStartTime(process.pid);
 
-    expect(reported).not.toBeNull();
-    expect(Math.abs(own - (reported ?? 0))).toBeLessThanOrEqual(
-      checkEnvironmentStartTimeToleranceMs,
-    );
-  });
+      expect(reported).not.toBeNull();
+      expect(Math.abs(own - (reported ?? 0))).toBeLessThanOrEqual(
+        checkEnvironmentStartTimeToleranceMs,
+      );
+    },
+  );
 
-  it('reads another live process as started when it was spawned', async () => {
-    const before = Date.now();
-    const child = spawn(process.execPath, ['-e', 'setTimeout(() => undefined, 20000)']);
-    try {
-      const start = await readProcessStartTime(child.pid ?? 0);
+  it.skipIf(process.platform === 'linux')(
+    'reads another live process as started when it was spawned',
+    async () => {
+      const before = Date.now();
+      const child = spawn(process.execPath, ['-e', 'setTimeout(() => undefined, 20000)']);
+      try {
+        const start = await readProcessStartTime(child.pid ?? 0);
 
-      expect(start).not.toBeNull();
-      expect(start ?? 0).toBeGreaterThan(before - checkEnvironmentStartTimeToleranceMs);
-      expect(start ?? 0).toBeLessThan(Date.now() + checkEnvironmentStartTimeToleranceMs);
-    } finally {
-      child.kill();
-    }
-  });
+        expect(start).not.toBeNull();
+        expect(start ?? 0).toBeGreaterThan(before - checkEnvironmentStartTimeToleranceMs);
+        expect(start ?? 0).toBeLessThan(Date.now() + checkEnvironmentStartTimeToleranceMs);
+      } finally {
+        child.kill();
+      }
+    },
+  );
 
   it('reads nothing for a process that is gone', async () => {
     const child = spawn(process.execPath, ['-e', '0']);
@@ -53,6 +62,25 @@ describe('process start times (M18 task 1358, F3)', () => {
     'parses %j as no start time',
     (text) => {
       expect(parsePsStartTime(text)).toBeNull();
+    },
+  );
+
+  it('reads the starttime ticks (field 22) from fixed /proc/<pid>/stat text, whatever the command name holds', () => {
+    const fields = '1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 123456 23 24';
+
+    expect(parseLinuxStartTicks(`4242 (node) S ${fields}`)).toBe('123456');
+    expect(parseLinuxStartTicks(`4242 (a b) c) S ${fields}`)).toBe('123456');
+    expect(parseLinuxStartTicks('4242 (node) S 1 2')).toBeNull();
+    expect(parseLinuxStartTicks('')).toBeNull();
+  });
+
+  it.runIf(process.platform === 'linux')(
+    'on Linux, reads exact ticks for this process, equal from both sources',
+    async () => {
+      const own = await readOwnProcessTicks();
+
+      expect(own).toMatch(/^[0-9a-f-]+:\d+$/u);
+      expect((await readProcessReading(process.pid)).ticks).toBe(own);
     },
   );
 });
