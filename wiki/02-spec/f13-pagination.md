@@ -302,7 +302,7 @@ one a field's `required` flag selects is UNCONFIRMED. Only A has a bannered `pag
 - **Refused** (no pin): an offset scheme with no `offset_total_count_field`, with `offset_count_start_field`,
   `has_next_page` or any other response field, a request field of another purpose, or a total or offset that is not a
   plain integer; `continue_on_empty_items`, a body offset and nested or header fields as before.
-- The `f13-offset` conformance scenario still cannot run for Go: its `pagination` fixture holds schemes Go refuses
-  (`cursor_url`, `page_number`, a top-level-array `fake_page`, a body cursor, `continue_on_empty_items`), so the
-  fixture's build is refused. Process specs walk the offset pages in Go on both surfaces instead (three pages, a stop on
-  the total and on an empty page).
+- **Conformance** (maintainer ruling (a)). `f13-offset` moved from the `pagination` fixture, whose other schemes Go
+  refuses, to its own `pagination-offset` fixture (the `offset_page` scheme alone). It passes for Go on v1 and v2;
+  Python keeps its `notWritten` exception until task 1326. Process specs also walk the offset pages in Go on both
+  surfaces (three pages, a stop on the total and on an empty page).

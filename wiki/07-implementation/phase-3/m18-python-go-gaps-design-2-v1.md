@@ -207,8 +207,8 @@ keep their surface (P2), new SDKs follow current Stainless Go.
 - **Tests.** The F13 offset conformance scenarios; a golden; go parity. **Size L.**
 - **Note, 2026-12-23 (task 1336).** Task 1310 found a v2 pin: gcore-go's `OffsetPage`
   (GG `packages/pagination/pagination.go:124-230@b5bb6af9`), so v2 follows it rather than an analogy with AG's `Page`;
-  v1 ports it into L's page shape and stays UNCONFIRMED. The `f13-offset` scenario's fixture also holds schemes Go
-  refuses, so its build is refused; the conformance part waits on a ruling (see the task 1332/1336 report).
+  v1 ports it into L's page shape and stays UNCONFIRMED. By the maintainer's ruling (a), `f13-offset` moved to its own
+  `pagination-offset` fixture, since `pagination` also holds schemes Go refuses; it passes on both Go surfaces.
 
 ### 8.9 G9 — `targets.go.enable_v2` silently ignored
 
