@@ -554,7 +554,8 @@ func ExecuteNewRequest(ctx context.Context, method string, u string, body any, d
 }
 
 // Clone copies the configuration for a new request under ctx, with the body
-// read again. It returns nil when the body cannot be read again.
+// read again. It returns nil when the body cannot be read again. Body is kept,
+// so an option such as WithJSONSet edits the body the clone sends.
 func (cfg *RequestConfig) Clone(ctx context.Context) *RequestConfig {
 	if cfg == nil {
 		return nil

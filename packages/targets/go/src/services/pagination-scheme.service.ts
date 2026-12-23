@@ -1,5 +1,4 @@
 import {
-  HttpMethod,
   type IMethodModel,
   type IPaginationPropertyModel,
   type IPaginationSchemeModel,
@@ -20,6 +19,7 @@ import { goMethodRefusalRows } from '../constants/go-method-refusal-rows.constan
 import {
   listCursorFieldProblems,
   listCursorTypeProblems,
+  isWrittenPageVerb,
   listLocationProblems,
 } from '../constants/go-cursor-page.constant.js';
 import { listOffsetPageProblems } from '../constants/go-offset-page.constant.js';
@@ -87,8 +87,9 @@ const writtenKinds: readonly PaginationKind[] = [
  * corroboration, PG-9; task 1396), and a top-level-array response's items are tagged
  * `json:",inline"` (GG:756-757). A field nested one level is held in a struct `<Page><Holder>`
  * (GG:961-975; task 1397), generic when it holds the items (CG:17-36@08b721e2, v1; on v2
- * UNCONFIRMED), and read through it. A cursor may page past empty pages (MG, PG-3; task 1398).
- * Refused, each by name: every other page kind, a body parameter or
+ * UNCONFIRMED), and read through it. A forward-only cursor may be sent in the body with
+ * `option.WithJSONSet` (PG-4, UNCONFIRMED on v2), on any verb, and may page past empty pages (MG,
+ * PG-3; task 1398). Refused, each by name: every other page kind, a body parameter or
  * `continue_on_empty_items` `listLocationProblems` refuses, a nested field `listNestedFieldProblems` refuses, and a
  * header or top-level-array field `listHeaderAndArrayProblems` refuses. v1 pages
  * are `V1PaginationSchemeService`'s (task 464-P). The type's name is the scheme's name in
@@ -196,7 +197,9 @@ export class PaginationSchemeService {
             reason: `pagination scheme ${scheme.name}: ${problem}`,
           }))),
       ...(isWrittenItem ? [] : [{ row: goMethodRefusalRows.pageItem }]),
-      ...(method.httpMethod === HttpMethod.get ? [] : [{ row: goMethodRefusalRows.pageVerb }]),
+      ...(isWrittenPageVerb(method.httpMethod, scheme)
+        ? []
+        : [{ row: goMethodRefusalRows.pageVerb }]),
     ];
   }
 

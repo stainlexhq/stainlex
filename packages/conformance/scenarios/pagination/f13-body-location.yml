@@ -17,14 +17,3 @@ expect:
       body: { json: { status: paid, cursor: c2 } }
   outcomes: [{ result: [{ id: ch_1 }, { id: ch_2 }] }]
 divergences: []
-targetExceptions:
-  - target: go
-    kind: notWritten
-    buildVariant: v2
-    owner: 'F23 (M18 task 1398)'
-    reason: 'search_page: a next cursor sent in the body, UNCONFIRMED on v2 (PG-4), on a POST method'
-  - target: go
-    kind: notWritten
-    buildVariant: v1
-    owner: 'F23 (M18 task 1398)'
-    reason: 'search_page on v1: a next cursor sent in the body (SL packages/pagination/pagination.go:739-744)'

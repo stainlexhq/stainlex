@@ -321,3 +321,12 @@ one a field's `required` flag selects is UNCONFIRMED. Only A has a bannered `pag
   `f13-nested-cursor`. TypeScript passes all 19. Each `notWritten` exception names only its own scheme's refusal and
   the M18 task that lifts it; the split alone lifts `f13-acceptance-2` and `-4-a` on Go v2, `f13-nested-cursor` on Go
   v1 (K's nested form) and `f13-fake-page-object` in Python.
+
+**Update 2026-12-23 (M18 task 1398, Go): body cursors.** A forward-only `cursor` scheme with `param_location: body`
+is written on both surfaces, on any verb: `GetNextPage` sets the next cursor on the cloned request with
+`option.WithJSONSet("<param>", next)`, SL's line (`packages/pagination/pagination.go:739-744@ae48daa2`, v1; the same
+line on v2 is UNCONFIRMED, PG-4, U-35). A body-located previous cursor and a body parameter on another kind stay
+refused. The pinned runtime does not send that line's edit: H's `Clone` drops `Body` and its `Execute` keeps the
+request's built body (H `internal/requestconfig/requestconfig.go:394, 575-599@8dd4897`). By ruling R33 the Go runtime
+departs from H, UNCONFIRMED: `Clone` keeps `Body`, and `WithJSONSet`/`WithJSONDel` discard the request's built body so
+that `Execute` attaches the edited one; a retry resends the whole edited body. `f13-body-location` passes on Go v1 and v2.

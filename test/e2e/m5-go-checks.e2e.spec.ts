@@ -87,6 +87,8 @@ const writtenFixtureNames: readonly string[] = [
   'browser@v2',
   'client-core-static@v1',
   'client-core-static@v2',
+  'pagination-body-cursor@v1',
+  'pagination-body-cursor@v2',
   'pagination-continue-on-empty@v1',
   'pagination-continue-on-empty@v2',
   'pagination-cursor-header@v1',

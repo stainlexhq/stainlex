@@ -176,3 +176,18 @@ An `offset` scheme with the items, a total (`offset_total_count_field`) and an i
   not build Go without `--skip-unsupported`: v1 refuses `artists.albums.list` (its item is not a declared model) and v2
   refuses `albums.list` and `search.query` (responses), `search.query`'s `type` query parameter and the same page item,
   all G10 shapes (task 1338).
+
+## Update, 2026-12-23: body cursors through a body-preserving clone (M18 task 1398, PG-4, U-35)
+
+A forward-only `cursor` scheme sent in the body (`param_location: body`) is written on both surfaces, on any verb
+(the GET-only check is lifted for it): `GetNextPage` applies `option.WithJSONSet("<param>", next)` to the cloned
+request, as SL does (`packages/pagination/pagination.go:739-744@ae48daa2`, v1; on v2 UNCONFIRMED). The generated
+lines stay SL's.
+- **Runtime change (ruling R33, UNCONFIRMED, departs from H).** H's `Clone` does not copy `Body`, and `Execute`
+  attaches `Body` only when the request has none (H `internal/requestconfig/requestconfig.go:394, 575-599@8dd4897`), so
+  SL's line is never sent with the pinned runtime. Stainlex's `Clone` now copies `Body`, and `WithJSONSet` and
+  `WithJSONDel` drop the request's built body (`Body`, `GetBody`, `ContentLength`), so `Execute` attaches the edited
+  body. A retry rereads it through `GetBody`, so every attempt sends the whole edited body. A request with no body edit
+  is sent as before. Runtime tests (`option/requestoption_test.go`) cover pages 2 and 3, a retry and `WithJSONDel`.
+- **Goldens:** `pagination-body-cursor@v1/@v2`. `f13-body-location` passes on v1 and v2 (its `notWritten`
+  exceptions are removed); no Go `f13-*` scenario keeps a `notWritten` exception.

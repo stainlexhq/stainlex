@@ -37,17 +37,24 @@ export const toHasNextStopLines = (hasNextFieldName: string, surface: GoSurface)
 };
 
 /**
- * The lines that send a value as a query parameter of the cloned request and return its error
- * (A:pagination.go:62-65@80df704; L:pagination.go:57-60@008aeaf).
+ * The lines that send a value as a parameter of the cloned request and return its error: a query
+ * parameter (A:pagination.go:62-65@80df704; L:pagination.go:57-60@008aeaf), or with `WithJSONSet` a
+ * field of the JSON body (SL:pagination.go:739-744@ae48daa2).
  *
- * @param paramName - the wire name of the query parameter.
+ * @param paramName - the wire name of the parameter.
  * @param value - the Go expression sent.
  * @param indent - the indent of each line.
+ * @param optionName - the `option` function that sets it, `WithQuery` by default.
  * @returns the lines.
  */
-export const toApplyQueryLines = (paramName: string, value: string, indent: string): string[] =>
+export const toApplyQueryLines = (
+  paramName: string,
+  value: string,
+  indent: string,
+  optionName = 'WithQuery',
+): string[] =>
   [
-    `err = cfg.Apply(option.WithQuery(${toGoStringLiteral(paramName)}, ${value}))`,
+    `err = cfg.Apply(option.${optionName}(${toGoStringLiteral(paramName)}, ${value}))`,
     'if err != nil {',
     '\treturn nil, err',
     '}',

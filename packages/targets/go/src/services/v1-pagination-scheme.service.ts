@@ -1,5 +1,4 @@
 import {
-  HttpMethod,
   type IMethodModel,
   type IPaginationPropertyModel,
   type IPaginationSchemeModel,
@@ -17,7 +16,11 @@ import {
 import { goTarget } from '../constants/go-target.constant.js';
 import { goMethodRefusalRows as rows } from '../constants/go-method-refusal-rows.constant.js';
 import { isV1CursorIdPage } from '../constants/go-cursor-id-page.constant.js';
-import { isV1CursorPage, listLocationProblems } from '../constants/go-cursor-page.constant.js';
+import {
+  isV1CursorPage,
+  isWrittenPageVerb,
+  listLocationProblems,
+} from '../constants/go-cursor-page.constant.js';
 import { isV1CursorUrlPage } from '../constants/go-cursor-url-page.constant.js';
 import { isV1FakePage } from '../constants/go-fake-page.constant.js';
 import { isWrittenOffsetPage } from '../constants/go-offset-page.constant.js';
@@ -87,8 +90,8 @@ const goPrimitiveTypes: ReadonlyMap<PrimitiveKind, string> = new Map([
  * resolves each written scheme to its page.
  *
  * @remarks
- * Every form is sent in the query, a cursor page may page past empty pages (`listLocationProblems`,
- * task 1398), and a form has no header and no top-level
+ * Every form is sent in the query but a forward-only cursor, which may be sent in the body and page
+ * past empty pages (`listLocationProblems`, task 1398); a form has no header and no top-level
  * array but those `listHeaderAndArrayProblems` admits, and holds no field beyond the form's (each kind's module checks its placements). v1 writes the forms a pinned v1 SDK
  * shows whole:
  * - **L's `cursor_id` page** (L:pagination.go:14-121@008aeaf): the items, `has_next_page`, and
@@ -232,7 +235,7 @@ export class V1PaginationSchemeService {
       ...(this.isWrittenItem(pagination.itemType, context)
         ? []
         : [toShape(rows.pageItem, `${subject}, of an item that is not a declared object model`)]),
-      ...(method.httpMethod === HttpMethod.get
+      ...(isWrittenPageVerb(method.httpMethod, scheme)
         ? []
         : [toShape(rows.pageVerb, `${subject}, on a verb other than GET`)]),
     ];

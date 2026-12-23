@@ -1,4 +1,5 @@
 import {
+  HttpMethod,
   type IPaginationPropertyModel,
   type IPaginationSchemeModel,
   PaginationKind,
@@ -72,25 +73,39 @@ export const listCursorFieldProblems = (scheme: IPaginationSchemeModel): string[
     : [];
 
 /**
+ * Whether a paged method's verb is written: GET, as every query-paged pin pages, or any verb for a
+ * scheme that sends its cursor in the body (SL's `POST` search pages, SL:pagination.go:739-744@ae48daa2).
+ *
+ * @param httpMethod - the method's verb.
+ * @param scheme - its scheme, when configured.
+ * @returns whether the verb is written.
+ */
+export const isWrittenPageVerb = (
+  httpMethod: HttpMethod,
+  scheme: IPaginationSchemeModel | undefined,
+): boolean => httpMethod === HttpMethod.get || scheme?.paramLocation === ParameterLocation.body;
+
+/**
  * Lists what a scheme's location and `continue_on_empty_items` ask that Go does not write, the same
- * on both surfaces. A `cursor` page may page past empty pages (MG:91-115@92cc7230, v2;
- * TG:82-102@d2cad611, v1; the key UNCONFIRMED, PG-3); no pin shows it on another kind. A body
- * location is refused pending a ruling: SL's `option.WithJSONSet` on the cloned request
- * (SL:pagination.go:739-744@ae48daa2) is not sent by the pinned runtime, whose `Clone` drops the
- * body and whose `Execute` keeps the request's built one (H:internal/requestconfig/requestconfig.go:394,
- * 575-599@0.21.0).
+ * on both surfaces. A forward-only `cursor` page may send its cursor in the JSON body
+ * (SL:pagination.go:739-744@ae48daa2, v1; on v2 UNCONFIRMED, PG-4) and may page past empty pages
+ * (MG:91-115@92cc7230, v2; TG:82-102@d2cad611, v1; the key UNCONFIRMED, PG-3); no pin shows either
+ * on another kind or a body-located previous cursor.
  *
  * @param scheme - a scheme.
  * @returns the problems; empty when both are written.
  */
-export const listLocationProblems = (scheme: IPaginationSchemeModel): string[] => [
-  ...(scheme.paramLocation === ParameterLocation.query
-    ? []
-    : ['next-page parameters sent in the body']),
-  ...(scheme.continuesOnEmptyItems && scheme.kind !== PaginationKind.cursor
-    ? ['continue_on_empty_items']
-    : []),
-];
+export const listLocationProblems = (scheme: IPaginationSchemeModel): string[] => {
+  const isCursor = scheme.kind === PaginationKind.cursor;
+  const isForwardOnly =
+    findPagePurpose(scheme.requestProperties, 'previous_cursor_param') === undefined;
+  return [
+    ...(scheme.paramLocation === ParameterLocation.query || (isCursor && isForwardOnly)
+      ? []
+      : ['next-page parameters sent in the body']),
+    ...(scheme.continuesOnEmptyItems && !isCursor ? ['continue_on_empty_items'] : []),
+  ];
+};
 
 /**
  * Lists a v2 cursor page's fields whose purpose or type no pin shows: items an array, cursors
@@ -179,6 +194,7 @@ export const toCursorNavigation = (
         previous: toCursor('previous_cursor_field', 'previous_cursor_param'),
         hasPreviousField:
           findPagePurpose(scheme.responseProperties, 'previous_cursor_field') !== undefined,
+        isBodyLocated: scheme.paramLocation === ParameterLocation.body,
       };
 };
 
@@ -210,7 +226,8 @@ const isEmptyPageStopped = (
  * UNCONFIRMED, PG-7). A forward-only page reads the next cursor, stops when it is empty and sends
  * it (A:165-181, 271-287@80df704; GG:51-58; K:61-67@4b86a0d); a v2 page with a previous cursor
  * sends the previous one when the request already carried its parameter, else the next one
- * (A:55-75). v1 pages forward only: its previous cursor is never sent (SL:1123-1162, PG-2).
+ * (A:55-75). v1 pages forward only: its previous cursor is never sent (SL:1123-1162, PG-2). A
+ * body-located cursor is set with `option.WithJSONSet` (SL:739-744; on v2 UNCONFIRMED, PG-4).
  *
  * @param page - the page.
  * @param navigation - its cursors.
@@ -223,6 +240,7 @@ export const toCursorNextPageLines = (
   surface: GoSurface,
 ): string[] => {
   const { hasNextFieldName } = page;
+  const optionName = navigation.isBodyLocated ? 'WithJSONSet' : 'WithQuery';
   const openingLines = [
     ...(isEmptyPageStopped(page, navigation, surface)
       ? toEmptyPageStopLines(page.itemsFieldName)
@@ -243,7 +261,7 @@ export const toCursorNextPageLines = (
       '\t\treturn nil, nil',
       '\t}',
       '\tcfg := r.cfg.Clone(r.cfg.Context)',
-      ...toApplyQueryLines(next.paramName, 'next', '\t'),
+      ...toApplyQueryLines(next.paramName, 'next', '\t', optionName),
     ];
   }
   const sendLines = (cursor: IGoPageCursor): string[] => [
@@ -251,7 +269,7 @@ export const toCursorNextPageLines = (
     '\t\tif next == "" {',
     '\t\t\treturn nil, nil',
     '\t\t}',
-    ...toApplyQueryLines(cursor.paramName, 'next', '\t\t'),
+    ...toApplyQueryLines(cursor.paramName, 'next', '\t\t', optionName),
   ];
   return [
     ...openingLines,

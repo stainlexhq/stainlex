@@ -76,6 +76,12 @@ export interface IGoCursorNavigation {
    * empty-page stop (SL:pagination.go:1154-1156@ae48daa2).
    */
   hasPreviousField: boolean;
+  /**
+   * Whether the cursors are sent in the JSON body (`param_location: body`) with
+   * `option.WithJSONSet` (SL:pagination.go:739-744@ae48daa2, v1; on v2 UNCONFIRMED, PG-4), rather
+   * than in the query.
+   */
+  isBodyLocated: boolean;
 }
 
 /** A `cursor_id` page's navigation: the last item's id sent as the parameter (L:pagination.go:54-56@008aeaf). */
