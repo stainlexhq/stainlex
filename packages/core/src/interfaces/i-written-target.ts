@@ -13,8 +13,9 @@ export interface IWrittenTarget {
   /** How many files the output path now holds. */
   fileCount: number;
   /**
-   * Whether its writer declares any check command. A preview writer may declare none, and then no
-   * lint or test step ran, so nothing passed.
+   * Whether its writer declares any check command and its checks ran. A preview writer may declare
+   * none, and a target whose toolchain or check environment could not be had is written unchecked
+   * (`uncheckedReason`); then no lint or test step ran, so nothing passed.
    */
   hasCheckCommands: boolean;
   /**

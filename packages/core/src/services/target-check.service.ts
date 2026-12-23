@@ -10,7 +10,8 @@ import { ArtefactKind, TargetCheckStep } from '@stainlex/writer-kit';
 import { checkEnvironmentToolchains } from '../constants/python-check-environment.constant.js';
 import { CheckEnvironmentState } from '../enums/check-environment-state.enum.js';
 import type { ICheckEnvironment } from '../interfaces/i-check-environment.js';
-import type { ITargetCheckOutcome } from '../interfaces/i-target-check-outcome.js';
+import { TargetCheckOutcome } from '../enums/target-check-outcome.enum.js';
+import type { ITargetCheckResult } from '../interfaces/i-target-check-result.js';
 import type { ITargetCheckParts } from '../interfaces/i-target-check-parts.js';
 import type { ITargetCheckRequest } from '../interfaces/i-target-check-request.js';
 
@@ -45,7 +46,9 @@ export class TargetCheckService {
    *   whether the test step is skipped and whether the build is offline.
    * @param collector - receives a failed step's diagnostic, each README block's that does not
    *   type-check, and the Warning or Error of a toolchain or environment that could not be had.
-   * @returns whether the target may be written, and why its checks were not run when they were not.
+   * @returns `passed` when every step that ran passed, `failed` when one did not or an offline
+   *   environment is cold, and `notChecked`, with the reason, when a toolchain or environment could not
+   *   be had: its checks are then not run and the SDK is written (H-17 (a)).
    * @remarks
    * - A Python target's checks run in the environment `PythonCheckEnvironmentService` prepares, held
    *   until they end (M18 task 1350).
@@ -56,7 +59,7 @@ export class TargetCheckService {
   async check(
     request: ITargetCheckRequest,
     collector: DiagnosticCollector,
-  ): Promise<ITargetCheckOutcome> {
+  ): Promise<ITargetCheckResult> {
     const { writer } = request.selectedTarget;
     const lease = await this.parts.pythonCheckEnvironmentService.prepare(
       { writer, sdkPath: request.sdkPath, isOffline: request.isOffline },
@@ -64,7 +67,7 @@ export class TargetCheckService {
     );
     try {
       if (lease.state === CheckEnvironmentState.unavailable) {
-        return { passed: false, uncheckedReason: null };
+        return { outcome: TargetCheckOutcome.failed, uncheckedReason: null };
       }
       const providedToolchains = lease.environment === null ? [] : checkEnvironmentToolchains;
       const uncheckedReason =
@@ -75,14 +78,17 @@ export class TargetCheckService {
           providedToolchains,
         );
       if (uncheckedReason !== null) {
-        return { passed: true, uncheckedReason };
+        return { outcome: TargetCheckOutcome.notChecked, uncheckedReason };
       }
       const passed = await this.checkFromConfigDirectory(
         request,
         lease.environment ?? undefined,
         collector,
       );
-      return { passed, uncheckedReason: null };
+      return {
+        outcome: passed ? TargetCheckOutcome.passed : TargetCheckOutcome.failed,
+        uncheckedReason: null,
+      };
     } finally {
       await lease.release();
     }

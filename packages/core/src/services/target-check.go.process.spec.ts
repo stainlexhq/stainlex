@@ -29,7 +29,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { planGoSeed, requireGoModuleCache } from '../../../../tools/seed-go-modules.mjs';
 import { buildFixtureModel } from '../../../targets/go/test/fixture-model.js';
 import { TargetCheckOutcome } from '../enums/target-check-outcome.enum.js';
-import type { IGoFixtureCheck } from '../interfaces/i-go-fixture-check.js';
+import type { IFixtureCheck } from '../interfaces/i-fixture-check.js';
 import { CheckCommandRunnerService } from './check-command-runner.service.js';
 import { ChildProcessService } from './child-process.service.js';
 import { EnvService } from './env.service.js';
@@ -143,7 +143,7 @@ describe('TargetCheckService on a written Go SDK (M18 task 1351)', () => {
     specFile: string,
     name: string,
     isTestStepSkipped: boolean,
-  ): Promise<IGoFixtureCheck> {
+  ): Promise<IFixtureCheck> {
     const staged = join(scratchRoot, `${name}-source`);
     cpSync(fixtureDirectory, staged, { recursive: true });
     cpSync(join(fixtureDirectory, specFile), join(staged, 'openapi.yml'));
@@ -195,7 +195,7 @@ describe('TargetCheckService on a written Go SDK (M18 task 1351)', () => {
         timeoutMs: checkTimeoutMs,
       }),
     });
-    const { passed } = await check.check(
+    const { outcome } = await check.check(
       {
         selectedTarget: {
           writer: goWriter,

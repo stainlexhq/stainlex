@@ -56,7 +56,7 @@ describe('createTargetBuildWiring binds the PyPI publisher to the Python target 
       new ChildProcessService(new EnvService(), 1_000),
     );
     vi.spyOn(TargetCheckService.prototype, 'check').mockResolvedValue({
-      passed: true,
+      outcome: TargetCheckOutcome.passed,
       uncheckedReason: null,
     });
     const acmeInputs = await buildAcmeTargetInputs();

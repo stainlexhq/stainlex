@@ -246,7 +246,7 @@ export class TargetBuildService {
       ...artefactFiles,
       ...publishFiles,
     ]);
-    const checkOutcome = await this.parts.targetCheckService
+    const checkResult = await this.parts.targetCheckService
       .check(
         {
           selectedTarget,
@@ -265,7 +265,7 @@ export class TargetBuildService {
         await outputFileWriterService.discard(prepared).catch(() => undefined);
         throw error;
       });
-    if (!checkOutcome.passed) {
+    if (checkResult.outcome === TargetCheckOutcome.failed) {
       await outputFileWriterService.discard(prepared);
       return null;
     }
@@ -277,8 +277,9 @@ export class TargetBuildService {
       target: writer.target,
       outputPath,
       fileCount: prepared.files.length,
-      hasCheckCommands: writer.checkCommands.length > 0,
-      uncheckedReason: checkOutcome.uncheckedReason,
+      hasCheckCommands:
+        writer.checkCommands.length > 0 && checkResult.outcome === TargetCheckOutcome.passed,
+      uncheckedReason: checkResult.uncheckedReason,
     };
   }
 

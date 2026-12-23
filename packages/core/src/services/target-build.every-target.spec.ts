@@ -120,9 +120,10 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
         outputPath: join(temporaryRoot, target),
       })),
     };
+    buildInputs = inputs;
     check = vi
       .spyOn(targetCheckService, 'check')
-      .mockResolvedValue({ passed: true, uncheckedReason: null });
+      .mockResolvedValue({ outcome: TargetCheckOutcome.passed, uncheckedReason: null });
     outcome = await targetBuildService.buildTargets(
       inputs,
       new DiagnosticCollector(diagnosticCatalogue),
@@ -191,18 +192,21 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
     const readmeCheck = vi.spyOn(ReadmeBlockCheckService.prototype, 'check');
     check.mockRestore();
 
-    const { passed } = await targetCheckService.check(
+    const { outcome } = await targetCheckService.check(
       { ...stubRequest, sdkPath: join(temporaryRoot, 'stub') },
       new DiagnosticCollector(diagnosticCatalogue),
     );
 
-    expect(passed).toBe(TargetCheckOutcome.passed);
+    expect(outcome).toBe(TargetCheckOutcome.passed);
     expect(buildCheckConfigFiles).toHaveBeenCalledTimes(1);
     expect(readmeCheck).not.toHaveBeenCalled();
   });
 
   it('writes a target whose toolchain is not found and says its checks did not run', async () => {
-    vi.spyOn(targetCheckService, 'check').mockResolvedValueOnce(TargetCheckOutcome.notChecked);
+    vi.spyOn(targetCheckService, 'check').mockResolvedValueOnce({
+      outcome: TargetCheckOutcome.notChecked,
+      uncheckedReason: 'Go was not found',
+    });
     const unchecked = await targetBuildService.buildTargets(
       buildInputs,
       new DiagnosticCollector(diagnosticCatalogue),
@@ -218,5 +222,6 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
       false,
       false,
     ]);
+    expect(unchecked.writtenTargets[0]?.uncheckedReason).toBe('Go was not found');
   });
 });

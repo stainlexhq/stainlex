@@ -23,6 +23,8 @@ import {
   resolvePythonEnvironment,
 } from '../../../../tools/seed-python-wheelhouse.mjs';
 import { buildFixtureModel } from '../../../targets/python/test/fixture-model.js';
+import { TargetCheckOutcome } from '../enums/target-check-outcome.enum.js';
+import type { IFixtureCheck } from '../interfaces/i-fixture-check.js';
 import { CheckCommandRunnerService } from './check-command-runner.service.js';
 import { ChildProcessService } from './child-process.service.js';
 import { EnvService } from './env.service.js';
@@ -100,7 +102,7 @@ describe('TargetCheckService on a written Python SDK (M18 task 1350)', () => {
     fixtureDirectory: string,
     specFile: string,
     name: string,
-  ): Promise<{ passed: boolean; collector: DiagnosticCollector }> {
+  ): Promise<IFixtureCheck> {
     const staged = join(scratchRoot, `${name}-source`);
     cpSync(fixtureDirectory, staged, { recursive: true });
     cpSync(join(fixtureDirectory, specFile), join(staged, 'openapi.yml'));
@@ -130,7 +132,7 @@ describe('TargetCheckService on a written Python SDK (M18 task 1350)', () => {
         timeoutMs: checkTimeoutMs,
       }),
     });
-    const { passed } = await check.check(
+    const { outcome } = await check.check(
       {
         selectedTarget: {
           writer: pythonWriter,
@@ -150,13 +152,13 @@ describe('TargetCheckService on a written Python SDK (M18 task 1350)', () => {
       },
       collector,
     );
-    return { passed, collector };
+    return { outcome, collector };
   }
 
   it(
     'passes pyright, mypy and pytest against Prism for the client-core SDK',
     async () => {
-      const { passed, collector } = await checkFixture(
+      const { outcome, collector } = await checkFixture(
         clientCoreDirectory,
         'openapi.yml',
         'client-core',
@@ -165,7 +167,7 @@ describe('TargetCheckService on a written Python SDK (M18 task 1350)', () => {
       expect(
         collector.list().filter(({ severity }) => severity !== DiagnosticSeverity.note),
       ).toEqual([]);
-      expect(passed).toBe(true);
+      expect(outcome).toBe(TargetCheckOutcome.passed);
     },
     checkTimeoutMs,
   );

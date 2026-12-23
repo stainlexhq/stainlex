@@ -27,6 +27,7 @@ import {
   pyrightEntryPath,
 } from '../constants/python-check-environment.constant.js';
 import { CheckEnvironmentState } from '../enums/check-environment-state.enum.js';
+import { TargetCheckOutcome } from '../enums/target-check-outcome.enum.js';
 import { buildAcmeSdkModel } from './acme-model.spec-support.js';
 import { CheckCommandRunnerService } from './check-command-runner.service.js';
 import { ChildProcessService } from './child-process.service.js';
@@ -174,7 +175,10 @@ describe('PythonCheckEnvironmentService (M18 task 1350)', () => {
       collector,
     );
 
-    expect(outcome).toEqual({ passed: true, uncheckedReason: 'uv was not found' });
+    expect(outcome).toEqual({
+      outcome: TargetCheckOutcome.notChecked,
+      uncheckedReason: 'uv was not found',
+    });
     expect(collector.list()).toHaveLength(1);
     expect(collector.list()[0]).toMatchObject({
       code: 'Toolchain/NotFound',
