@@ -1,0 +1,12 @@
+organization: { name: conformance }
+environments:
+  production: https://api.conformance.invalid
+# A JSON array body sent whole beside a keyword path parameter, the form H writes for
+# sessions.peers.remove (H resources/workspaces/sessions/peers.py:201-238@9be4f05; task 1324).
+resources:
+  tags:
+    models: { item: Item }
+    methods:
+      replace: put /groups/{group_id}/items/{item_id}/tags
+targets:
+  typescript: { package_name: conformance-serialisation-whole-body }

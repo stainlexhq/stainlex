@@ -194,6 +194,20 @@ export const anthropicSurface: ISurfaceFixture = {
 };
 
 /** The three checklist SDKs, in the order the brief names them. */
+/**
+ * The honcho pin (`9be4f056`, Stainless-generated) from its fetched, hash-pinned config, with no
+ * Python overlay since that config declares `targets.python`.
+ */
+export const honchoSurface: ISurfaceFixture = {
+  ...anthropicSurface,
+  name: 'honcho',
+  referenceDirectory: 'honcho-python-core-9be4f056',
+  configPath: 'test/reference/.cache/honcho-d0fe5dad-openapi.stainless.yml',
+  pythonTargetOverlay: null,
+  configInsertions: [],
+  packageName: 'honcho_core',
+};
+
 export const surfaceFixtures: readonly ISurfaceFixture[] = [
   anthropicSurface,
   isaacusSurface,

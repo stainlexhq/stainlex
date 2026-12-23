@@ -9,7 +9,10 @@ import { toPythonRefusalRow } from './python-target.constant.js';
  *
  * @remarks
  * The evidence is what the code records, and task 1310's evidence table (`reference-sdks-v3.md`):
- * the body sent whole (H `peers.py:112-238@9be4f056`) is `seen`.
+ * the body sent whole (H `peers.py:112-238@9be4f056`) is `seen`, and its map and array forms are
+ * written since task 1324; what the row still refuses is chiefly H's nullable model body, which H
+ * spreads into the model's fields (`H resources/workspaces/workspaces.py:135-183@9be4f056`), also
+ * `seen`; a positional one, or one of another type, has no survey recorded.
  * The non-string path parameter (U-1, gcore-python `app_id: int`) is written since task 1320; what
  * its two rows still refuse, a path parameter that is no scalar, no survey recorded. The parameter
  * name clash (U-5) of a path parameter and a body field is written since task 1323; the names that
@@ -163,8 +166,8 @@ export const pythonMethodRefusalRows = {
     ShapeEvidence.unsurveyed,
   ),
   bodySentWhole: toPythonRefusalRow(
-    'a body sent whole',
-    'request bodies sent whole are not supported',
+    'a body sent whole, but for a map or an array in the params object',
+    'request bodies sent whole other than a map or an array beside a path parameter are not supported',
     ShapeEvidence.seen,
   ),
   bodyComposition: toPythonRefusalRow(

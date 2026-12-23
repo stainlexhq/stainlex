@@ -210,7 +210,11 @@ export class BodyParameterService {
       isPositional: true,
       isSoftRequired: false,
       isClientManaged: false,
-      description: null,
+      // The body schema's own description documents the parameter, as H documents `body` with it
+      // (`H resources/workspaces/sessions/peers.py:133,222`,
+      // `types/workspaces/sessions/peer_add_params.py:17@9be4f05`); a declared model's documents its
+      // own type, not the parameter (OD-71), as for a body field.
+      description: type.kind === TypeReferenceKind.model ? null : (bodySchema.description ?? null),
       example: null,
       defaultValue: null,
       isDefaultSent: false,

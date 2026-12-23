@@ -13,6 +13,7 @@ import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import { pythonMethodRefusalRows as methodRows } from '../constants/python-method-refusal-rows.constant.js';
+import { findWholeBodyParameter, isWrittenWholeBody } from '../constants/whole-body.constant.js';
 import type { IPythonField } from '../interfaces/i-python-field.js';
 import type { IPythonModuleBody } from '../interfaces/i-python-module-body.js';
 import type { IPythonResourceLocation } from '../interfaces/i-python-resource-location.js';
@@ -40,7 +41,12 @@ import type { IRefusalCheck } from '../interfaces/i-refusal-check.js';
  *   `<Name>Streaming(<Name>Base)` adds it as `Required[Literal[True]]`; and
  *   `<Name> = Union[<Name>NonStreaming, <Name>Streaming]` closes the module, left out of `__all__`.
  *
- * Refused (UNCONFIRMED, so `Unsupported/NotYetWritten`): a body sent whole, a body composing
+ * A body sent whole is the one field `body: Required[...]`, typed from its schema and documented by
+ * its description (`H types/workspaces/sessions/peer_add_params.py:13-17`,
+ * `peer_remove_params.py:13-17@9be4f05`; task 1324).
+ *
+ * Refused (UNCONFIRMED, so `Unsupported/NotYetWritten`): a body sent whole other than a map or an
+ * array in the params object (`isWrittenWholeBody`), a body composing
  * declared models, a body spread over its variants, a soft-required or cookie param, a
  * `params_type_name` that differs from the params type, and a discriminator that is not a boolean
  * or that Python casing renames.
@@ -234,7 +240,7 @@ export class ParamsFileService {
     const baseName = method.streaming?.paramsBaseName ?? method.paramsTypeName;
     const refusals: readonly IRefusalCheck[] = [
       { isRefused: method.paramsTypeName === null, row: methodRows.noParamsType },
-      { isRefused: method.bodyParameterName !== null, row: methodRows.bodySentWhole },
+      { isRefused: this.isUnwrittenWholeBody(method), row: methodRows.bodySentWhole },
       {
         isRefused: method.paramsComposedModels.length > 0,
         row: methodRows.bodyComposition,
@@ -256,6 +262,14 @@ export class ParamsFileService {
       );
     }
     return method.paramsTypeName;
+  }
+
+  /**
+   * Whether the method sends a body whole in a shape the writer does not write (`isWrittenWholeBody`).
+   */
+  private isUnwrittenWholeBody(method: IMethodModel): boolean {
+    const wholeBody = findWholeBodyParameter(method, method.parameters);
+    return wholeBody !== null && !isWrittenWholeBody(wholeBody);
   }
 
   /**

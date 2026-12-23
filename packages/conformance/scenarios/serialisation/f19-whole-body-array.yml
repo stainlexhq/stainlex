@@ -1,0 +1,26 @@
+fixture: serialisation-whole-body
+description: 'F19 contract 1: a JSON array body sent whole travels as the body itself, its path parameters in the path.'
+client: {}
+routes:
+  - method: PUT
+    path: /groups/g1/items/i1/tags
+    responses: [{ action: respond, status: 200, body: { id: i1, tags: [a, b] } }]
+calls:
+  - { target: tags.replace, args: { group_id: g1, item_id: i1, body: [a, b] }, mode: await }
+expect:
+  requests:
+    - { method: PUT, path: /groups/g1/items/i1/tags, body: { json: [a, b] } }
+  outcomes: [{ result: { id: i1, tags: [a, b] } }]
+  origins: [https://api.conformance.invalid]
+divergences: []
+targetExceptions:
+  - target: go
+    kind: notWritten
+    buildVariant: v2
+    owner: 'phase 3, re-check on new evidence'
+    reason: 'method tags.replace: a named whole body; a v2 array whole body is NOT PINNED (task 1310, U-7: WG and EG are v1)'
+  - target: go
+    kind: notWritten
+    buildVariant: v1
+    owner: 'phase 3, re-check on new evidence'
+    reason: "method tags.replace: a named whole body and the keyword path parameter group_id; the v1 array whole body (task 1310, U-7, WG user.go:86,177-182@21c4647e) is task 1334's"

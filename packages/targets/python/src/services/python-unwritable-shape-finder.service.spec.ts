@@ -120,6 +120,8 @@ const refusalsByFixture: Readonly<Record<string, readonly string[]>> = {
   // task 425: serialisation without its constant, sent default and header parameter
   'serialisation-plain': [],
   'serialisation-plain-repeat-dots': [],
+  // task 1324: an array body sent whole beside a keyword path parameter
+  'serialisation-whole-body': [],
   streaming: [],
   'streaming-default': [
     // task 437: no pinned Python SDK shows the stream, re-owned on F22 for gate 425's notWritten list

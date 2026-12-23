@@ -78,7 +78,10 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
       // sessions.messages.list) refuse instead as a body sent whole (8 such rows in all).
       // Task 1321: 10 → 9. The `page` scheme's `total` and `size` have no purpose and are plain
       // page fields now (H pagination.py:13-37@9be4f05), so the scheme is written, not refused.
-      { code: 'Unsupported/NotYetWritten', count: 9 },
+      // Task 1324: 9 → 6. The map and array bodies sent whole of sessions.peers.add, set and remove
+      // are written (H resources/workspaces/sessions/peers.py:112-238@9be4f05); the five left are
+      // nullable model bodies, which H spreads into their fields, and DeriverStatus.
+      { code: 'Unsupported/NotYetWritten', count: 6 },
     ],
     checkStatuses: [],
     differenceCounts: [],

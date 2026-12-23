@@ -9,7 +9,10 @@ import { buildConformanceFixtureModel, buildFixtureModel } from '../../test/fixt
 
 import type { IPythonResourceLocation } from '../interfaces/i-python-resource-location.js';
 import type { ISurfaceFixture } from '../interfaces/i-surface-fixture.js';
-import { anthropicSurface } from '../test-support/python-surface-fixtures.spec-support.js';
+import {
+  anthropicSurface,
+  honchoSurface,
+} from '../test-support/python-surface-fixtures.spec-support.js';
 import { buildSurfaceModel, readPinnedFile } from '../test-support/python-surface.spec-support.js';
 import { PythonApiMdLineService } from './python-api-md-line.service.js';
 import {
@@ -48,17 +51,6 @@ const anthropicCompileSurface: ISurfaceFixture = {
   configPath: 'test/parity/anthropic-0.85.0/compile.stainless.yml',
   pythonTargetOverlay: null,
   configInsertions: [],
-};
-
-/** The honcho pin (`9be4f056`, Stainless-generated) from its fetched, hash-pinned config. */
-const honchoSurface: ISurfaceFixture = {
-  ...anthropicSurface,
-  name: 'honcho',
-  referenceDirectory: 'honcho-python-core-9be4f056',
-  configPath: 'test/reference/.cache/honcho-d0fe5dad-openapi.stainless.yml',
-  pythonTargetOverlay: null,
-  configInsertions: [],
-  packageName: 'honcho_core',
 };
 
 /**

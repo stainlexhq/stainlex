@@ -73,6 +73,7 @@ const writtenFixtureNames: readonly string[] = [
   'pagination-single',
   'serialisation-plain',
   'serialisation-plain-repeat-dots',
+  'serialisation-whole-body',
   'streaming',
   'streaming-jsonl',
   'uploads-files',

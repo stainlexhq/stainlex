@@ -1,8 +1,11 @@
 import { ParameterLocation } from '@stainlex/sdk-model';
 
 import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
+import type { IPythonArgument } from '../interfaces/i-python-argument.js';
+import type { IPythonWholeBody } from '../interfaces/i-python-whole-body.js';
 import type { IResourceMethodParts } from '../interfaces/i-resource-method-parts.js';
 import type { IResourceStreamParts } from '../interfaces/i-resource-stream-parts.js';
+import type { ISentArguments } from '../interfaces/i-sent-arguments.js';
 import { pythonImports } from './python-imports.constant.js';
 
 /**
@@ -10,40 +13,69 @@ import { pythonImports } from './python-imports.constant.js';
  * `maybe_transform({...}, x_params.XParams)` (`O resources/arrival_and_departure.py:78-97@b90fe1f`),
  * awaited through `async_maybe_transform` in an awaited async twin
  * (`I resources/embeddings.py:194-196@12b6674`); for a streaming method, the type picked by the
- * discriminator (`A resources/completions.py:395-410@40155da`); `body` itself for an upload. A keyword
+ * discriminator (`A resources/completions.py:395-410@40155da`); `body` itself for an upload; a body
+ * sent whole itself, by the params type or, for an array, by its own annotation
+ * (`H resources/workspaces/sessions/peers.py:149,238@9be4f05`, task 1324). A keyword
  * path parameter travels in the path alone, as its location is `path`.
  *
  * @param parts - the method.
  * @param stream - the stream a param switches on, or `null`.
  * @param isAwaited - whether the call is awaited: the async twin's, unless it is paginated.
- * @param location - the body or the query.
+ * @param sent - the arguments sent in the body or the query, and the body sent whole among them.
  * @returns the transform, empty when the method sends no keyword argument there.
  */
 function renderParamsTransform(
   parts: IResourceMethodParts,
   stream: IResourceStreamParts | null,
   isAwaited: boolean,
-  location: ParameterLocation,
+  sent: ISentArguments,
 ): IPythonAnnotation {
   const { paramsModuleImport, paramsTypeName } = parts;
-  const sent = parts.keywordArguments.filter((argument) => argument.location === location);
-  if (sent.length === 0 || paramsModuleImport === null || paramsTypeName === null) {
+  if (sent.arguments.length === 0 || paramsModuleImport === null || paramsTypeName === null) {
     return { text: '', imports: [] };
   }
-  const entries = sent.map(({ name }) => `${JSON.stringify(name)}: ${name}`).join(', ');
-  const transformed = parts.upload === null ? `{${entries}}` : 'body';
+  const transformName = isAwaited ? 'await async_maybe_transform' : 'maybe_transform';
+  const transformImport = isAwaited
+    ? pythonImports.asyncMaybeTransform
+    : pythonImports.maybeTransform;
+  const module = paramsModuleImport.name;
   const paramsType =
     stream === null
-      ? `${paramsModuleImport.name}.${paramsTypeName}`
-      : `${paramsModuleImport.name}.${stream.streamingParamsTypeName} if ${stream.discriminator} else ${paramsModuleImport.name}.${stream.nonStreamingParamsTypeName}`;
-  const transformName = isAwaited ? 'await async_maybe_transform' : 'maybe_transform';
+      ? `${module}.${paramsTypeName}`
+      : `${module}.${stream.streamingParamsTypeName} if ${stream.discriminator} else ${module}.${stream.nonStreamingParamsTypeName}`;
+  const target = toTransformTarget(parts, sent, {
+    text: paramsType,
+    imports: [paramsModuleImport],
+  });
   return {
-    text: `${transformName}(${transformed}, ${paramsType})`,
-    imports: [
-      isAwaited ? pythonImports.asyncMaybeTransform : pythonImports.maybeTransform,
-      paramsModuleImport,
-    ],
+    text: `${transformName}(${target.text})`,
+    imports: [transformImport, ...target.imports],
   };
+}
+
+/**
+ * What a transform is given: the value and the type it is transformed by. A body sent whole is
+ * itself, by its own annotation for an array, else by the params type; the other arguments are a
+ * dict of them, or `body` for an upload, by the params type.
+ *
+ * @param parts - the method.
+ * @param sent - the arguments sent in one location.
+ * @param paramsType - the params type, or the one the discriminator picks, and its import.
+ * @returns the two arguments' text, and the imports they need.
+ */
+function toTransformTarget(
+  parts: IResourceMethodParts,
+  sent: ISentArguments,
+  paramsType: IPythonAnnotation,
+): IPythonAnnotation {
+  const { wholeBody } = sent;
+  const arrayAnnotation = wholeBody?.transformAnnotation ?? null;
+  if (wholeBody !== null && arrayAnnotation !== null) {
+    return { text: `${wholeBody.name}, ${arrayAnnotation.text}`, imports: arrayAnnotation.imports };
+  }
+  const entries = sent.arguments.map(({ name }) => `${JSON.stringify(name)}: ${name}`).join(', ');
+  const transformed = parts.upload === null ? (wholeBody?.name ?? `{${entries}}`) : 'body';
+  return { text: `${transformed}, ${paramsType.text}`, imports: paramsType.imports };
 }
 
 /**
@@ -61,15 +93,25 @@ function renderParamsTransform(
  * @param parts - the method.
  * @param stream - the stream a param switches on, or `null`.
  * @param isAwaited - whether the call is awaited: the async twin's, unless it is paginated.
+ * @param wholeBody - the body sent whole, or `null` (`findWholeBodyArgument`, task 1324).
  * @returns the body transform and the query transform, each empty when nothing travels there.
  */
 export function renderParamsTransforms(
   parts: IResourceMethodParts,
   stream: IResourceStreamParts | null,
   isAwaited: boolean,
+  wholeBody: IPythonWholeBody | null,
 ): [IPythonAnnotation, IPythonAnnotation] {
+  const sentIn = (location: ParameterLocation): readonly IPythonArgument[] =>
+    parts.keywordArguments.filter((argument) => argument.location === location);
   return [
-    renderParamsTransform(parts, stream, isAwaited, ParameterLocation.body),
-    renderParamsTransform(parts, stream, isAwaited, ParameterLocation.query),
+    renderParamsTransform(parts, stream, isAwaited, {
+      arguments: sentIn(ParameterLocation.body),
+      wholeBody,
+    }),
+    renderParamsTransform(parts, stream, isAwaited, {
+      arguments: sentIn(ParameterLocation.query),
+      wholeBody: null,
+    }),
   ];
 }

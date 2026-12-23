@@ -3,8 +3,8 @@ import { ParameterLocation } from '@stainlex/sdk-model';
 import type { IPythonField } from '../interfaces/i-python-field.js';
 
 /**
- * Orders what a request sends, the required first, then the optional, each group by Python name in
- * code-point order: the keyword arguments of a method (and so its `body=`/`query=` dict, its
+ * Orders what a request sends: the keyword path parameters first, in the order given (path order),
+ * then the required, then the optional, each group by Python name in code-point order: the keyword arguments of a method (and so its `body=`/`query=` dict, its
  * docstring's `Args:` and its `@required_args`) and the fields of a params `TypedDict`, nested
  * classes too.
  *
@@ -36,6 +36,12 @@ import type { IPythonField } from '../interfaces/i-python-field.js';
  * parameter, so where a required body field goes against a required query field is UNCONFIRMED: the
  * split is applied within each group.
  *
+ * A keyword path parameter comes before every other field, whatever its name: H writes
+ * `workspace_id` before `body` and `workspace_id, session_id` in path order, in the signature and the
+ * params class (`H resources/workspaces/sessions/peers.py:112-118,289-294`,
+ * `types/workspaces/sessions/peer_add_params.py:13-17`,
+ * `types/workspaces/sessions/peer_set_config_params.py:12-15@9be4f05`; task 1324).
+ *
  * @param fields - the arguments or fields, in spec order.
  * @returns them, ordered.
  */
@@ -58,8 +64,11 @@ export function orderRequestFields<
           ...group.filter(isBody).sort(byName),
         ]
       : [...group].sort(byName);
+  const isPath = ({ location }: T): boolean => location === ParameterLocation.path;
+  const sent = fields.filter((field) => !isPath(field));
   return [
-    ...orderGroup(fields.filter(({ isRequired }) => isRequired)),
-    ...orderGroup(fields.filter(({ isRequired }) => !isRequired)),
+    ...fields.filter(isPath),
+    ...orderGroup(sent.filter(({ isRequired }) => isRequired)),
+    ...orderGroup(sent.filter(({ isRequired }) => !isRequired)),
   ];
 }
