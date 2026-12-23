@@ -176,12 +176,11 @@ describe('a keyword path parameter (M7 parity round 1)', () => {
       [71, 72, 73, 74, 75, 76, 102, 103, 104, 105],
     );
     const params = await formatTypeModule(
-      paramsFileService.buildParamsModule(
-        requireOnlyMethod(location),
-        location.typesDirectory,
-        modelFileService.mapModelsByName(honcho),
-        honcho.casing,
-      ),
+      paramsFileService.buildParamsModule(requireOnlyMethod(location), location.typesDirectory, {
+        modelsByName: modelFileService.mapModelsByName(honcho),
+        casing: honcho.casing,
+        sortsRequestFields: true,
+      }),
     );
 
     expect(written).toContain(pinned.slice(0, 6).join('\n'));
@@ -380,12 +379,11 @@ describe('query and body parameters together (F22, py-writer-gaps)', () => {
   it('orders the params TypedDict the same way (H types/workspaces/sessions/message_list_params.py:11-23@9be4f05)', async () => {
     const location = requireResource(shaped, ['messages'], 'search');
     const params = await formatTypeModule(
-      paramsFileService.buildParamsModule(
-        requireOnlyMethod(location),
-        location.typesDirectory,
-        modelFileService.mapModelsByName(shaped),
-        shaped.casing,
-      ),
+      paramsFileService.buildParamsModule(requireOnlyMethod(location), location.typesDirectory, {
+        modelsByName: modelFileService.mapModelsByName(shaped),
+        casing: shaped.casing,
+        sortsRequestFields: true,
+      }),
     );
 
     expect([...params.matchAll(/^ {4}(\w+): /gm)].map(([, name]) => name)).toEqual([

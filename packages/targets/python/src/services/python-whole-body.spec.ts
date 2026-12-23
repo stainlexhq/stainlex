@@ -73,12 +73,11 @@ async function writeParamsLines(
   if (method === undefined) {
     throw new Error('the resource keeps no method');
   }
-  const module = paramsFileService.buildParamsModule(
-    method,
-    location.typesDirectory,
-    modelFileService.mapModelsByName(model),
-    model.casing,
-  );
+  const module = paramsFileService.buildParamsModule(method, location.typesDirectory, {
+    modelsByName: modelFileService.mapModelsByName(model),
+    casing: model.casing,
+    sortsRequestFields: true,
+  });
   return (await formatTypeModule(module)).split('\n');
 }
 

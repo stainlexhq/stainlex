@@ -166,14 +166,14 @@ export class WebhookFileService {
         casing,
         subject,
         nestedClassModule: null,
+        sortsRequestFields: true,
       },
     );
     return [
       ...eventDefinitions.map((definition) =>
         this.modelFileService.buildModelModule(
           definition,
-          scopeModels,
-          casing,
+          { modelsByName: scopeModels, casing, sortsRequestFields: true },
           PythonTypeSide.model,
         ),
       ),

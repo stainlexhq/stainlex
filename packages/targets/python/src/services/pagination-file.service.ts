@@ -342,6 +342,7 @@ export class PaginationFileService {
       casing,
       subject: `pagination scheme ${scheme.className}`,
       nestedClassModule: null,
+      sortsRequestFields: true,
     };
   }
 

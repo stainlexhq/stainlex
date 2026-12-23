@@ -52,7 +52,8 @@ import type { PythonNamingService } from './python-naming.service.js';
  * - Required fields come first, then the others (`O types/agency_retrieve_response.py:15-33@b90fe1f`
  *   against its spec's alphabetical `Agency`; `A types/completion_create_params.py:26-101@40155da`).
  *   A params class orders each group alphabetically (`orderRequestFields`, M7 parity round 1:
- *   lumaai's hash-matched spec shows it, I's `settings.sort_schema_properties: false` aside). A
+ *   lumaai's hash-matched spec shows it), or in spec order under `settings.sort_schema_properties:
+ *   false`, as I keeps it (`I types/reranking_create_params.py:13-65@12b6674`). A
  *   model keeps the order its properties come in within each group, which the writer sorts before
  *   (`applySchemaPropertyOrder`, task 1329: `id` first, then alphabetically, as H writes
  *   `types/deriver_status.py:10-40`, `types/workspace.py:11-18@9be4f05`), or spec order when
@@ -87,7 +88,7 @@ export class PythonClassService {
     const { name, base, description } = header;
     const ordered =
       scope.side === PythonTypeSide.params
-        ? orderRequestFields(fields)
+        ? orderRequestFields(fields, scope.sortsRequestFields)
         : [
             ...fields.filter(({ isRequired }) => isRequired),
             ...fields.filter(({ isRequired }) => !isRequired),

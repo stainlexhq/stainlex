@@ -22,4 +22,11 @@ export interface IPythonTypeScope {
    * `null` where the classes are declared in the module being written.
    */
   nestedClassModule: string | null;
+  /**
+   * Whether a params class and a method's keyword arguments sort each group of their fields by name
+   * (`orderRequestFields`): `false` under `settings.sort_schema_properties: false`, which keeps spec
+   * order (`I resources/rerankings.py:50-56@12b6674`). Read on the params and argument sides only;
+   * a scope that writes neither (a response, a page, a webhook event) sets `true`, the default.
+   */
+  sortsRequestFields: boolean;
 }

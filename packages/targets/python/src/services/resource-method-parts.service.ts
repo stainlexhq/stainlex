@@ -112,6 +112,7 @@ export class ResourceMethodPartsService {
       casing,
       subject: `method ${method.name}`,
       nestedClassModule: paramsModulePath?.join('.') ?? null,
+      sortsRequestFields: context.sortsRequestFields,
     };
     const parameters = this.pythonLayoutService.listWrittenParameters(method);
     this.assertWritableParameters(method, parameters, context, scope);
@@ -313,7 +314,7 @@ export class ResourceMethodPartsService {
         location,
         description,
       }));
-    return orderRequestFields(keywordArguments);
+    return orderRequestFields(keywordArguments, scope.sortsRequestFields);
   }
 
   /**

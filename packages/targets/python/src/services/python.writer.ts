@@ -17,7 +17,10 @@ import { pythonCheckCommands } from '../constants/python-check-commands.constant
 import { reservedTypeNames } from '../constants/python-keywords.constant.js';
 import { hasJsonLinesMethod } from '../constants/runtime-templates.constant.js';
 import { pythonCommentMarker, pythonTarget } from '../constants/python-target.constant.js';
-import { applySchemaPropertyOrder } from '../constants/schema-property-order.constant.js';
+import {
+  applySchemaPropertyOrder,
+  sortsSchemaProperties,
+} from '../constants/schema-property-order.constant.js';
 import type { ISdkTestFiles } from '../interfaces/i-sdk-test-files.js';
 import type { IPythonTypeModule } from '../interfaces/i-python-type-module.js';
 import type { IPythonWriterParts } from '../interfaces/i-python-writer-parts.js';
@@ -218,7 +221,11 @@ export class PythonWriter implements ITargetWriter {
     const modelsByName = modelFileService.mapModelsByName(model);
     return [
       ...modelFileService.buildModelModules(model),
-      ...paramsFileService.buildParamsModules(resources, modelsByName, model.casing),
+      ...paramsFileService.buildParamsModules(resources, {
+        modelsByName,
+        casing: model.casing,
+        sortsRequestFields: sortsSchemaProperties(model),
+      }),
       ...modelFileService.buildResponseModules(resources, modelsByName, model.casing),
       ...pythonLayoutService
         .listWebhookResources(model)

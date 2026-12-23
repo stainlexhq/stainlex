@@ -67,7 +67,11 @@ async function writeModelModule(
   const modelsByName = new Map(modelFileService.mapModelsByName(model));
   modelsByName.set(definition.name, definition);
   return formatTypeModule(
-    modelFileService.buildModelModule(definition, modelsByName, model.casing, side),
+    modelFileService.buildModelModule(
+      definition,
+      { modelsByName, casing: model.casing, sortsRequestFields: true },
+      side,
+    ),
   );
 }
 
@@ -87,7 +91,11 @@ function findRefusal(
   const modelsByName = new Map(modelFileService.mapModelsByName(model));
   modelsByName.set(definition.name, definition);
   try {
-    modelFileService.buildModelModule(definition, modelsByName, model.casing, side);
+    modelFileService.buildModelModule(
+      definition,
+      { modelsByName, casing: model.casing, sortsRequestFields: true },
+      side,
+    );
     return null;
   } catch (error) {
     if (error instanceof UnwritableSdkModelException) {

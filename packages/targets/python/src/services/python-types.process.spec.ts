@@ -65,11 +65,11 @@ async function writeTypesPackage(
   }));
   const modules = [
     ...modelFileService.buildModelModules(model),
-    ...paramsFileService.buildParamsModules(
-      resources,
-      modelFileService.mapModelsByName(model),
-      model.casing,
-    ),
+    ...paramsFileService.buildParamsModules(resources, {
+      modelsByName: modelFileService.mapModelsByName(model),
+      casing: model.casing,
+      sortsRequestFields: true,
+    }),
   ];
   const typeFiles = await Promise.all(
     modules.map(async (module) => ({

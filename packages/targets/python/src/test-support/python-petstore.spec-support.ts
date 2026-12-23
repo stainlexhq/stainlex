@@ -87,11 +87,10 @@ export async function writePetstoreParams(
     throw new Error(`resource ${location.names.join('.')} has no such method`);
   }
   return formatTypeModule(
-    paramsFileService.buildParamsModule(
-      method,
-      location.typesDirectory,
-      modelFileService.mapModelsByName(model),
-      model.casing,
-    ),
+    paramsFileService.buildParamsModule(method, location.typesDirectory, {
+      modelsByName: modelFileService.mapModelsByName(model),
+      casing: model.casing,
+      sortsRequestFields: true,
+    }),
   );
 }

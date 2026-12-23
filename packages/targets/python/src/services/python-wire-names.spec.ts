@@ -88,12 +88,11 @@ function writeParamsLines(model: ISdkModel, name: string): string[] {
   if (method === undefined) {
     throw new Error(`resource ${name} has no method`);
   }
-  const module = paramsFileService.buildParamsModule(
-    method,
-    ['types'],
-    modelFileService.mapModelsByName(model),
-    model.casing,
-  );
+  const module = paramsFileService.buildParamsModule(method, ['types'], {
+    modelsByName: modelFileService.mapModelsByName(model),
+    casing: model.casing,
+    sortsRequestFields: true,
+  });
   return listTrimmedLines(module.content);
 }
 

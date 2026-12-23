@@ -86,8 +86,11 @@ describe('ModelFileService and TypesIndexService (M5a task 409)', () => {
     const content = await formatTypeModule(
       modelFileService.buildModelModule(
         aliased,
-        new Map([['Item', aliased]]),
-        defaultCasing,
+        {
+          modelsByName: new Map([['Item', aliased]]),
+          casing: defaultCasing,
+          sortsRequestFields: true,
+        },
         PythonTypeSide.model,
       ),
     );
@@ -113,8 +116,11 @@ describe('ModelFileService and TypesIndexService (M5a task 409)', () => {
     const content = await formatTypeModule(
       modelFileService.buildModelModule(
         nullable,
-        new Map([['Item', nullable]]),
-        defaultCasing,
+        {
+          modelsByName: new Map([['Item', nullable]]),
+          casing: defaultCasing,
+          sortsRequestFields: true,
+        },
         PythonTypeSide.model,
       ),
     );
@@ -147,8 +153,7 @@ describe('ModelFileService and TypesIndexService (M5a task 409)', () => {
       expect(() =>
         modelFileService.buildModelModule(
           definition,
-          modelsByName,
-          defaultCasing,
+          { modelsByName, casing: defaultCasing, sortsRequestFields: true },
           PythonTypeSide.model,
         ),
       ).toThrow(/a recursive model/);
@@ -272,8 +277,11 @@ describe('ModelFileService and TypesIndexService (M5a task 409)', () => {
     };
     const module = modelFileService.buildModelModule(
       shared,
-      new Map([['Card', shared]]),
-      defaultCasing,
+      {
+        modelsByName: new Map([['Card', shared]]),
+        casing: defaultCasing,
+        sortsRequestFields: true,
+      },
       PythonTypeSide.params,
     );
 

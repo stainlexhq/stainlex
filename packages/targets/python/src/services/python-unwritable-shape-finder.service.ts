@@ -20,6 +20,7 @@ import {
 import { pythonClientRefusalRows as clientRows } from '../constants/python-client-refusal-rows.constant.js';
 import { pythonMethodRefusalRows as methodRows } from '../constants/python-method-refusal-rows.constant.js';
 import { findShadowingParameterError } from '../constants/request-options.constant.js';
+import { sortsSchemaProperties } from '../constants/schema-property-order.constant.js';
 import { listWebhookKeyOptionNames } from '../constants/webhook-method.constant.js';
 import {
   methodScopeRules,
@@ -188,6 +189,7 @@ export class PythonUnwritableShapeFinder {
       hasIdempotencyHeader: model.client.idempotencyHeader !== null,
       casing: model.casing,
       streamingHandlers: model.streamingHandlers,
+      sortsRequestFields: sortsSchemaProperties(model),
     };
     return [
       ...this.parts.webhookScopeService.findShapes(model),
@@ -320,12 +322,7 @@ export class PythonUnwritableShapeFinder {
         typesDirectory,
       });
       if (this.parts.pythonLayoutService.findParamsTypeName(method, modelsByName) !== null) {
-        this.parts.paramsFileService.buildParamsModule(
-          method,
-          typesDirectory,
-          modelsByName,
-          casing,
-        );
+        this.parts.paramsFileService.buildParamsModule(method, typesDirectory, context);
       }
       this.parts.modelFileService.buildResponseModule(method, typesDirectory, modelsByName, casing);
       return null;

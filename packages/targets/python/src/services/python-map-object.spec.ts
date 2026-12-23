@@ -51,8 +51,7 @@ async function writeDeriverStatus(honcho: ISdkModel): Promise<string> {
   }
   const module = modelFileService.buildModelModule(
     { ...definition, wireUse: ModelWireUse.response },
-    modelsByName,
-    honcho.casing,
+    { modelsByName, casing: honcho.casing, sortsRequestFields: true },
     PythonTypeSide.model,
   );
   return formatTypeModule(module);

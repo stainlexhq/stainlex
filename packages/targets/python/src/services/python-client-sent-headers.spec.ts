@@ -264,8 +264,11 @@ describe('a header the client sends, and a header parameter, as A writes them (M
     const module = paramsFileService.buildParamsModule(
       requireMethod(declared, 'models', 'list'),
       ['types'],
-      modelFileService.mapModelsByName(declared),
-      declared.casing,
+      {
+        modelsByName: modelFileService.mapModelsByName(declared),
+        casing: declared.casing,
+        sortsRequestFields: true,
+      },
     );
     const params = (await formatTypeModule(module)).split('\n').map((line) => line.trim());
     const models = (await listResourceLines(declared, 'models')).join('\n');
@@ -301,7 +304,11 @@ describe('a header the client sends, and a header parameter, as A writes them (M
       requireLocation(declared, 'beta.files'),
     ];
     const modules = paramsFileService
-      .buildParamsModules(resources, modelFileService.mapModelsByName(declared), declared.casing)
+      .buildParamsModules(resources, {
+        modelsByName: modelFileService.mapModelsByName(declared),
+        casing: declared.casing,
+        sortsRequestFields: true,
+      })
       .map(({ modulePath }) => modulePath.join('/'));
     const owner = { clientPath: 'client.models', filePath: 'src/anthropic/resources/models.py' };
     const retrieve = createApiMdLineService().renderMethodLine(
@@ -363,12 +370,11 @@ describe('a header the client sends, and a header parameter, as A writes them (M
 
   it('writes the inline betas item of the parity config as a list of the union (task 480; A types/model_list_params.py:33@40155da with anthropic_beta_param.py:10)', async () => {
     const content = await formatTypeModule(
-      paramsFileService.buildParamsModule(
-        requireMethod(anthropic, 'models', 'list'),
-        ['types'],
-        modelFileService.mapModelsByName(anthropic),
-        anthropic.casing,
-      ),
+      paramsFileService.buildParamsModule(requireMethod(anthropic, 'models', 'list'), ['types'], {
+        modelsByName: modelFileService.mapModelsByName(anthropic),
+        casing: anthropic.casing,
+        sortsRequestFields: true,
+      }),
     );
 
     const collapsed = content.replace(/\s+/g, '');

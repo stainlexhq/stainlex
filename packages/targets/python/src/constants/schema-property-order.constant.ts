@@ -33,6 +33,18 @@ const compareProperties = (left: IPropertyModel, right: IPropertyModel): number 
 };
 
 /**
+ * Whether the SDK sorts its schemas' properties as Stainless does: unless
+ * `settings.sort_schema_properties` is `false` (task 1329), which keeps spec order for a model's
+ * properties (`applySchemaPropertyOrder`) and a params class's fields (`orderRequestFields`), as
+ * isaacus-python keeps both (`I types/embedding_response.py:10-17`, `I resources/rerankings.py:50-56@12b6674`).
+ *
+ * @param model - the SDK model.
+ * @returns `false` only when the key is `false`.
+ */
+export const sortsSchemaProperties = (model: ISdkModel): boolean =>
+  model.pythonTarget?.sortsSchemaProperties !== false;
+
+/**
  * Sorts an object's properties, and those of every object a type holds, at every depth.
  *
  * @param properties - the properties, in spec order.
@@ -120,17 +132,17 @@ const sortResource = (resource: IResourceModel): IResourceModel => ({
  * keeps spec order (`types/embedding_response.py:10-17`: `index`, then `embedding`).
  *
  * Only declared models and the inline objects of models and responses are sorted here: a params
- * type orders its fields itself (`orderRequestFields`), whatever the key says (UNCONFIRMED for
- * `false`: I keeps its params in spec order, `I resources/rerankings.py:50-56@12b6674`).
+ * type orders its fields itself (`orderRequestFields`), in spec order too when the key is `false`
+ * (`sortsSchemaProperties`; I keeps its params so, `I resources/rerankings.py:50-56@12b6674`).
  *
  * @param model - the SDK model.
  * @returns the model, its properties sorted, or the model itself when the key is `false`.
  */
 export const applySchemaPropertyOrder = (model: ISdkModel): ISdkModel =>
-  model.pythonTarget?.sortsSchemaProperties === false
-    ? model
-    : {
+  sortsSchemaProperties(model)
+    ? {
         ...model,
         models: model.models.map(sortDefinition),
         resources: model.resources.map(sortResource),
-      };
+      }
+    : model;
