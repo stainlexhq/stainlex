@@ -1,3 +1,4 @@
+import { type IParameterModel, ParameterLocation } from '@stainlex/sdk-model';
 import { type IShapeRefusal, type IUnwritableShapeRow, ShapeEvidence } from '@stainlex/writer-kit';
 
 import { toGoRefusalRow } from './go-client-refusal-rows.constant.js';
@@ -9,9 +10,10 @@ import { goPhase3Owner } from './go-written-scope.constant.js';
  * §6.2. A shape's description keeps the parameter, property or page it names beside the row.
  *
  * @remarks
- * Task 1310's evidence table (`reference-sdks-v3.md`) shows a non-string path parameter on both
- * surfaces (U-2) and a v2 offset page (U-3), which a parameter or pagination row covers among
- * others, so those rows stay `unsurveyed` until their lane splits them out.
+ * Task 1310's evidence table (`reference-sdks-v3.md`) shows a v2 offset page (U-3), which the
+ * pagination row covers among others, so it stays `unsurveyed` until its lane splits it out. Its
+ * integer path parameter (U-2) is written since task 1330; a positional path parameter of any other
+ * type is refused by its own row, `pathParameter`.
  */
 export const goMethodRefusalRows = {
   httpVerb: toGoRefusalRow(
@@ -59,6 +61,11 @@ export const goMethodRefusalRows = {
     'a parameter the surface does not write',
     'parameters of this type or location are not supported',
     ShapeEvidence.unsurveyed,
+  ),
+  pathParameter: toGoRefusalRow(
+    'a positional path parameter that is not a string, an integer or a number',
+    'path parameters of this type are not supported',
+    ShapeEvidence.unseen,
   ),
   enumListParameter: toGoRefusalRow(
     'a list of a declared closed enum, or of an open enum in a JSON body',
@@ -167,5 +174,25 @@ export const reOwnedRowByRow: ReadonlyMap<IUnwritableShapeRow, IUnwritableShapeR
 export const toPropertyRefusal = (wireName: string): IShapeRefusal => ({
   row: goMethodRefusalRows.property,
   reason: `property ${wireName}`,
+  userDetail: wireName,
+});
+
+/**
+ * A parameter's refusal by its location and wire name: a positional path parameter by the
+ * `pathParameter` row (its type is one no surface writes, task 1330), any other by `parameter`.
+ *
+ * @param parameter - the refused parameter.
+ * @returns the refusal, described `<location> parameter <wire name>`.
+ */
+export const toParameterRefusal = ({
+  location,
+  wireName,
+  isPositional,
+}: IParameterModel): IShapeRefusal => ({
+  row:
+    location === ParameterLocation.path && isPositional
+      ? goMethodRefusalRows.pathParameter
+      : goMethodRefusalRows.parameter,
+  reason: `${location} parameter ${wireName}`,
   userDetail: wireName,
 });

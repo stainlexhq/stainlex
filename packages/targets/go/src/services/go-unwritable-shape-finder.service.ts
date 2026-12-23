@@ -33,7 +33,10 @@ import {
   goClientRefusalRows as clientRows,
   toConfigShape,
 } from '../constants/go-client-refusal-rows.constant.js';
-import { goMethodRefusalRows as methodRows } from '../constants/go-method-refusal-rows.constant.js';
+import {
+  goMethodRefusalRows as methodRows,
+  toParameterRefusal,
+} from '../constants/go-method-refusal-rows.constant.js';
 import { listWebhookRefusals } from '../constants/go-webhook-refusal.constant.js';
 import {
   listProblemParameterTypes,
@@ -310,7 +313,8 @@ export class GoUnwritableShapeFinder {
 
   /**
    * The parameters a method's surface does not write: on v2 `ParamTypeService`'s rule (task 449),
-   * on v1 a positional string path argument or a JSON body field of a type v1 writes.
+   * on v1 a positional path argument (`GoTypeService.toPathArgumentType`) or a JSON body field of
+   * a type v1 writes.
    */
   private listUnwrittenParameters(
     resource: IGoWrittenResource,
@@ -335,14 +339,10 @@ export class GoUnwritableShapeFinder {
       .filter(
         (parameter) => !this.isWrittenV1Parameter(method, parameter, paramsTypeName, typeContext),
       )
-      .map(({ wireName, location }) => ({
-        row: methodRows.parameter,
-        reason: `${location} parameter ${wireName}`,
-        userDetail: wireName,
-      }));
+      .map(toParameterRefusal);
   }
 
-  /** Whether v1 writes a parameter: a positional string path argument, or a JSON body field. */
+  /** Whether v1 writes a parameter: a positional path argument, or a JSON body field. */
   private isWrittenV1Parameter(
     method: IMethodModel,
     parameter: IParameterModel,
@@ -355,7 +355,7 @@ export class GoUnwritableShapeFinder {
     if (parameter.location === ParameterLocation.path) {
       return (
         parameter.isPositional &&
-        this.parts.goTypeService.toParamsFieldType(parameter.type, true) === 'string'
+        this.parts.goTypeService.toPathArgumentType(parameter.type, GoSurface.v1) !== null
       );
     }
     if (parameter.location === ParameterLocation.query) {

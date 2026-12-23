@@ -13,6 +13,17 @@ stainless_keys: []
 Dated status notes kept out of [Go target](f23-go.md) to hold that page under the 400-line budget. Front matter and
 `stainless_keys` stay on the main page.
 
+## Update, 2026-12-23: integer path parameters (M18 task 1330, U-2)
+
+Both surfaces write a positional path parameter of an integer type as an `int64` argument (`petID int64`) and put it
+in the path with `%v` (`fmt.Sprintf("pet/%v", petID)`); a string keeps `%s` and its empty-value check, and an integer
+has no such check. Seen on v1 (WG `pet.go:50, 52@21c4647e`; CG `zero_trust/dlpdatasetupload.go:67, 79@08b721e2`,
+a string and an integer in one path) and v2 (GG `fastedge/app.go:109, 111@b5bb6af9`). A number is written the same way
+as `float64`, **UNCONFIRMED** (no pin has one). Any other positional path type (a boolean, a formatted string, an
+enum) is still refused, now by its own registry row `method.pathParameter`. The generated tests and the conformance
+driver pass the argument as its Go type; conformance scenario `f19-integer-path` (fixture `parameters`) checks
+`0` → `/pets/0`.
+
 ## Update, 2026-12-23: the credentials refusal traced (M18 task 1341, U-12)
 
 SG `06` printed `7 operation(s) require credentials that no client option supplies` for Petstore. The refusal is

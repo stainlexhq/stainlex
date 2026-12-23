@@ -15,6 +15,7 @@ import {
 } from './go-written-scope.constant.js';
 import { toGoStringLiteral } from './go-string-literal.constant.js';
 import type { IGoMethodResult } from '../interfaces/i-go-method-result.js';
+import type { IGoPathValue } from '../interfaces/i-go-path-value.js';
 
 /**
  * How a paged method reads its page (A:messagebatch.go:83-98@80df704): `var raw` first, the raw
@@ -167,22 +168,55 @@ export const toSecurityLines = (method: IMethodModel, client: IClientModel): str
 };
 
 /**
- * The path, relative to the base URL: a string literal, or `fmt.Sprintf` with one `%s` per
- * path parameter in path order, with no escaping (go-output-observed-v1, "Query, multipart and path";
- * O:agency.go:44@f279718).
+ * The path, relative to the base URL: a string literal, or `fmt.Sprintf` with one verb per path
+ * parameter in path order, with no escaping (go-output-observed-v1, "Query, multipart and path";
+ * O:agency.go:44@f279718): `%s` for a string, `%v` for any other type (WG pet.go:52@21c4647e on
+ * v1; GG fastedge/app.go:111@b5bb6af9 on v2; CG zero_trust/dlpdatasetupload.go:79@08b721e2, both
+ * in one path).
  *
  * @param path - the method's path template.
- * @param valueExpressions - what fills each path parameter, in path order.
+ * @param values - what fills each path parameter, in path order.
  * @returns the Go expression.
  */
-export const toPathExpression = (path: string, valueExpressions: readonly string[]): string => {
+export const toPathExpression = (path: string, values: readonly IGoPathValue[]): string => {
   const relativePath = path.replace(/^\//, '');
-  if (valueExpressions.length === 0) {
+  if (values.length === 0) {
     return toGoStringLiteral(relativePath);
   }
-  const format = relativePath.replaceAll('%', '%%').replace(pathParameterPattern, '%s');
-  return `fmt.Sprintf(${toGoStringLiteral(format)}, ${valueExpressions.join(', ')})`;
+  const verbs = values.map(({ isString }) => (isString ? '%s' : '%v'));
+  let index = 0;
+  const format = relativePath
+    .replaceAll('%', '%%')
+    .replace(pathParameterPattern, () => verbs[index++] ?? '%s');
+  const expressions = values.map(({ expression }) => expression);
+  return `fmt.Sprintf(${toGoStringLiteral(format)}, ${expressions.join(', ')})`;
 };
+
+/**
+ * A method's path lines: each string path value refused when empty, naming its wire name
+ * (L:card.go:66-69@008aeaf), none for an integer or a number (WG pet.go:50-52@21c4647e), then the
+ * path (`toPathExpression`).
+ *
+ * @param path - the method's path template.
+ * @param values - what fills each path parameter, in path order.
+ * @param errorReturn - the method's return on an error, for example `return nil, err`.
+ * @returns the lines.
+ */
+export const toPathLines = (
+  path: string,
+  values: readonly IGoPathValue[],
+  errorReturn: string,
+): string[] => [
+  ...values
+    .filter(({ isString }) => isString)
+    .flatMap(({ expression, wireName }) => [
+      `\tif ${expression} == "" {`,
+      `\t\terr = errors.New("missing required ${wireName} parameter")`,
+      `\t\t${errorReturn}`,
+      '\t}',
+    ]),
+  `\tpath := ${toPathExpression(path, values)}`,
+];
 
 /**
  * The request and the return: `ExecuteNewRequest` for an unpaged method, `NewRequestConfig` then

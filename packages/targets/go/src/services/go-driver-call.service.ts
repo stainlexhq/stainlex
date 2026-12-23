@@ -39,7 +39,7 @@ const rawJsonAccessors: Readonly<Record<GoSurface, string>> = {
  * reflection: every case is written from the SDK model, as the writer writes the method.
  *
  * @remarks
- * - The arguments are the method's: each path argument, a `string`, then a raw body, read by
+ * - The arguments are the method's: each path argument, of its Go type, then a raw body, read by
  *   `readerArg` from a string or a harness file (task 457), then its params struct, the
  *   body fields on v1 and every params field on v2 (`GoServiceRenderer`), each set by its Go field
  *   name. An argument the method does not take is a fault, as is a required one left out.
@@ -102,7 +102,7 @@ export class GoDriverCallService {
       ...positionalArguments.flatMap((parameter, index) => [
         parameter === rawBody
           ? `\t\targ${index}, err := readerArg(call.Args, ${toGoStringLiteral(parameter.wireName)})`
-          : `\t\targ${index}, err := requireArg[string](call.Args, ${toGoStringLiteral(parameter.wireName)})`,
+          : `\t\targ${index}, err := requireArg[${this.parts.goTypeService.requirePathArgumentType(parameter.type, namingContext.surface, `path parameter ${parameter.wireName}`)}](call.Args, ${toGoStringLiteral(parameter.wireName)})`,
         '\t\tif err != nil {',
         ...argumentFaultLines,
       ]),

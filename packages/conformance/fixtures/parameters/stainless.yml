@@ -1,0 +1,10 @@
+organization: { name: conformance }
+environments:
+  production: https://api.conformance.invalid
+resources:
+  pets:
+    models: { pet: Pet }
+    methods:
+      retrieve: get /pets/{pet_id}
+targets:
+  typescript: { package_name: conformance-parameters }

@@ -16,6 +16,7 @@ import { goTarget, resolveGoClientName } from '../constants/go-target.constant.j
 import {
   goTestScalarTypes,
   isOfGoTestType,
+  toGoPathLiteral,
   writeGoTestLiteral,
 } from '../constants/go-test-literal.constant.js';
 import {
@@ -292,7 +293,7 @@ export class GoTestCallService {
   /**
    * Writes one value: a scalar of the surface's form, or why it cannot be written.
    *
-   * @param isPositional - whether it is a positional `string` argument rather than a struct field.
+   * @param isPositional - whether it is a positional path argument rather than a struct field.
    */
   private renderScalar(
     parameter: IParameterModel,
@@ -308,14 +309,14 @@ export class GoTestCallService {
       return goType;
     }
     const scalar = isPositional
-      ? this.resolvePathText(parameter, source)
+      ? this.resolvePathLiteral(parameter, source, goType)
       : this.resolveScalar(parameter, source, goType);
     if (typeof scalar === 'object') {
       return scalar;
     }
     const isBare = parameter.isRequired && !parameter.type.isNullable;
     const expression = isPositional
-      ? JSON.stringify(scalar)
+      ? String(scalar)
       : writeGoTestLiteral(scalar, goType, context, isBare);
     return { expression, imports: [] };
   }
@@ -344,24 +345,23 @@ export class GoTestCallService {
   }
 
   /**
-   * The text of a path argument: a string as it is, a number or a boolean as the text the request's
-   * path carries, since every Go path argument is a `string` (`K:client_test.go:41@4b86a0d` passes
-   * the `default` example's `"dnedry"`). A README example may give a path param as a number, which no
-   * pin shows (UNCONFIRMED); its text is what the SDK would send. Anything else has no text.
+   * The literal of a path argument (`toGoPathLiteral`): a `string` argument's text quoted, a number or
+   * a boolean as the text the request's path carries (`K:client_test.go:41@4b86a0d` passes the
+   * `default` example's `"dnedry"`; a README example may give a path param as a number, which no pin
+   * shows, UNCONFIRMED); an `int64` or `float64` argument's number bare. Anything else has none.
    */
-  private resolvePathText(
+  private resolvePathLiteral(
     parameter: IParameterModel,
     source: IGoTestValueSource,
+    goType: string,
   ): string | IGoTestOmission {
     const value = source.resolveValue(parameter);
     if (value?.kind === TestValueKind.omitted) {
       return this.toOmission(parameter, value.reason);
     }
     const scalar = value?.kind === TestValueKind.scalar ? value.value : null;
-    if (scalar === null) {
-      return this.toOmission(parameter, 'a value the test has no path text for');
-    }
-    return String(scalar);
+    const literal = scalar === null ? null : toGoPathLiteral(scalar, goType);
+    return literal ?? this.toOmission(parameter, 'a value the test has no path text for');
   }
 
   /** Whether a v2 field is a file, which the test fills with its example reader. */
@@ -374,8 +374,9 @@ export class GoTestCallService {
   }
 
   /**
-   * The Go scalar type a value is written as: a positional argument's `string`, else the field's
-   * untagged primitive; or why the field's shape is not written.
+   * The Go scalar type a value is written as: a positional argument's
+   * (`GoTypeService.toPathArgumentType`), whose bare literal is an untyped constant, else the
+   * field's untagged primitive; or why the field's shape is not written.
    */
   private resolveGoType(
     parameter: IParameterModel,
@@ -389,10 +390,10 @@ export class GoTestCallService {
         toNotWrittenReason(this.describeShape(type, context.model)),
       );
     }
-    if (isPositional) {
-      return 'string';
-    }
-    const goType = this.parts.goTypeService.toFormattedType(type, context.namingContext.surface);
+    const { surface } = context.namingContext;
+    const goType = isPositional
+      ? this.parts.goTypeService.toPathArgumentType(type, surface)
+      : this.parts.goTypeService.toFormattedType(type, surface);
     if (goType === null || !goTestScalarTypes.has(goType)) {
       return this.toOmission(parameter, toNotWrittenReason(`a ${goType ?? type.primitive}`));
     }

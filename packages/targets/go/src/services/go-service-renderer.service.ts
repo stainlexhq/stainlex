@@ -7,7 +7,7 @@ import {
   prependResourceHeaders,
   toDecodedResult,
   toOptionsMergeLine,
-  toPathExpression,
+  toPathLines,
   toRequestLines,
   toSecurityLines,
   toPagedResult,
@@ -37,6 +37,7 @@ import { toGoStringLiteral } from '../constants/go-string-literal.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoMethodArguments } from '../interfaces/i-go-method-arguments.js';
 import type { IGoMethodResult } from '../interfaces/i-go-method-result.js';
+import type { IGoPathValue } from '../interfaces/i-go-path-value.js';
 import type { IGoServiceRendererParts } from '../interfaces/i-go-service-renderer-parts.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
@@ -124,7 +125,8 @@ export class GoServiceRenderer {
   /**
    * The packages a resource's service section uses (O:agency.go:5-15@f279718): the service always
    * names `option`; a method also uses `context`, `net/http`, `slices` and `requestconfig`, a path
-   * argument `errors` and `fmt`, and a v2 header field `fmt` (A:betamessage.go:56@80df704).
+   * argument `fmt`, a string one `errors` for its empty-value check (none for an integer, WG
+   * pet.go:50-52@21c4647e), and a v2 header field `fmt` (A:betamessage.go:56@80df704).
    *
    * @param resource - a written resource, top-level or nested.
    * @param context - the SDK.
@@ -133,6 +135,11 @@ export class GoServiceRenderer {
   listImports(resource: IGoWrittenResource, context: IGoSdkContext): string[] {
     const methods = listWrittenMethods(resource.methods);
     const hasPathArguments = methods.some((method) => listPathParameters(method).length > 0);
+    const hasStringPathValues = methods.some((method) =>
+      listPathParameters(method).some(
+        (parameter) => this.toPathValue(method, parameter, context).isString,
+      ),
+    );
     const hasHeaderFields =
       context.namingContext.surface === GoSurface.v2 &&
       methods.some((method) => listHeaderFields(method).length > 0);
@@ -144,7 +151,8 @@ export class GoServiceRenderer {
       ...(methods.some(({ pagination }) => pagination !== null)
         ? [`${modulePath}/packages/${goPaginationPackageName}`]
         : []),
-      ...(hasPathArguments ? ['errors', 'fmt'] : []),
+      ...(hasPathArguments ? ['fmt'] : []),
+      ...(hasStringPathValues ? ['errors'] : []),
       ...listRawBodyImports(methods, context.namingContext.surface),
       ...(hasHeaderFields ? ['fmt'] : []),
       ...(methods.some(({ requestDefaults }) => (requestDefaults?.timeoutMs ?? null) !== null)
@@ -221,9 +229,8 @@ export class GoServiceRenderer {
       namingContext,
     );
     const paramsArgument = this.toParamsArgument(method, namingContext.surface);
-    const pathParameters = listPathParameters(method);
-    const pathExpressions = pathParameters.map((parameter) =>
-      this.toPathValueExpression(method, parameter, context),
+    const pathValues = listPathParameters(method).map((parameter) =>
+      this.toPathValue(method, parameter, context),
     );
     const { declarations } = this.toMethodArguments(resource, method, context);
     const parameters = [...declarations, 'opts ...option.RequestOption'];
@@ -236,13 +243,7 @@ export class GoServiceRenderer {
       ...toRawBodyOptionLines(method, namingContext.surface),
       ...toSecurityLines(method, context.model.client),
       ...prependResourceHeaders(result.preludeLines, resource.defaultHeaders),
-      ...pathParameters.flatMap((parameter, index) => [
-        `\tif ${pathExpressions[index] ?? ''} == "" {`,
-        `\t\terr = errors.New("missing required ${parameter.wireName} parameter")`,
-        `\t\t${result.errorReturn}`,
-        '\t}',
-      ]),
-      `\tpath := ${toPathExpression(method.path, pathExpressions)}`,
+      ...toPathLines(method.path, pathValues, result.errorReturn),
       ...toRequestLines(method, paramsArgument, result),
       '}',
     ].join('\n');
@@ -288,7 +289,8 @@ export class GoServiceRenderer {
     context: IGoTypeContext,
   ): IGoMethodArguments {
     const { namingContext } = context;
-    const argumentNames = listPathArguments(method).map(({ name }) =>
+    const pathArguments = listPathArguments(method);
+    const argumentNames = pathArguments.map(({ name }) =>
       this.parts.goNamingService.toLocalName(name, namingContext),
     );
     const paramsArgument = this.toParamsArgument(method, namingContext.surface);
@@ -302,7 +304,10 @@ export class GoServiceRenderer {
     return {
       declarations: [
         'ctx context.Context',
-        ...argumentNames.map((name) => `${name} string`),
+        ...pathArguments.map(
+          ({ name, type }) =>
+            `${this.parts.goNamingService.toLocalName(name, namingContext)} ${this.parts.goTypeService.requirePathArgumentType(type, namingContext.surface, `path parameter ${name}`)}`,
+        ),
         ...(rawBodyName === null ? [] : [`${rawBodyName} io.Reader`]),
         ...(paramsArgument === null ? [] : [`${paramsArgument} ${paramsTypeName}`]),
       ],
@@ -383,16 +388,27 @@ export class GoServiceRenderer {
    * What fills one path parameter: its positional argument, or on v2 its params field, `params.ID`
    * or `body.ID` (H:instancevolume.go:39-47, 56-64@8dd4897; A:betaskillversion.go:67-75@80df704).
    * A path field exists only on v2 (v1 refuses one), where the params argument is always
-   * `toParamsArgumentName`'s, so `isPositional` alone decides.
+   * `toParamsArgumentName`'s, so `isPositional` alone decides. A path field is a `string`; a
+   * positional argument has its `GoTypeService.toPathArgumentType`.
    */
-  private toPathValueExpression(
+  private toPathValue(
     method: IMethodModel,
     parameter: IParameterModel,
     context: IGoSdkContext,
-  ): string {
-    if (parameter.isPositional) {
-      return this.parts.goNamingService.toLocalName(parameter.name, context.namingContext);
+  ): IGoPathValue {
+    const { name, type } = parameter;
+    if (!parameter.isPositional) {
+      const fieldName = this.parts.responseTypeService.toFieldName(name, context);
+      const expression = `${toParamsArgumentName(method)}.${fieldName}`;
+      return { expression, wireName: parameter.wireName, isString: true };
     }
-    return `${toParamsArgumentName(method)}.${this.parts.responseTypeService.toFieldName(parameter.name, context)}`;
+    const { goNamingService, goTypeService } = this.parts;
+    const { surface } = context.namingContext;
+    const goType = goTypeService.requirePathArgumentType(type, surface, `path parameter ${name}`);
+    return {
+      expression: goNamingService.toLocalName(name, context.namingContext),
+      wireName: parameter.wireName,
+      isString: goType === 'string',
+    };
   }
 }

@@ -438,6 +438,44 @@ export class GoTypeService {
   }
 
   /**
+   * Writes the type of a positional path argument: a plain `string`, or an integer or a number as
+   * the surface writes its field (`toFormattedType`), `int64` or `float64`. An integer is pinned on
+   * both surfaces as `petID int64` (WG pet.go:50@21c4647e, v1; GG fastedge/app.go:109@b5bb6af9,
+   * v2; CG zero_trust/dlpdatasetupload.go:67@08b721e2, v1, beside string arguments); a number
+   * (`float64`) is written by the same rule, UNCONFIRMED: no pin has one.
+   *
+   * @param type - the path parameter's type.
+   * @param surface - the Go surface written.
+   * @returns the Go type, or `null` for anything else: a nullable type, a formatted string, a
+   *   boolean, an enum or a model.
+   */
+  toPathArgumentType(type: TypeReference, surface: GoSurface): string | null {
+    if (type.kind !== TypeReferenceKind.primitive || type.isNullable) {
+      return null;
+    }
+    const isFormattedString = type.primitive === PrimitiveKind.string && type.format !== null;
+    const goType = isFormattedString ? null : this.toFormattedType(type, surface);
+    return goType !== null && ['string', 'int64', 'float64'].includes(goType) ? goType : null;
+  }
+
+  /**
+   * Writes the type of a positional path argument the shape finder let through.
+   *
+   * @param type - the path parameter's type.
+   * @param surface - the Go surface written.
+   * @param subject - what holds it, for the exception.
+   * @returns the Go type, as `toPathArgumentType` writes it.
+   * @throws UnwritableSdkModelException when the surface cannot write it (a missed shape).
+   */
+  requirePathArgumentType(type: TypeReference, surface: GoSurface, subject: string): string {
+    const goType = this.toPathArgumentType(type, surface);
+    if (goType === null) {
+      throw new UnwritableSdkModelException(goTarget, subject, 'its type');
+    }
+    return goType;
+  }
+
+  /**
    * Writes a map, an object with only `additionalProperties`, as `map[string]T` wherever it is used,
    * with no declaration of its own: H's `Tags` schema is `Tags map[string]string` in a response, a
    * JSON body and the query string (H:build.go:138, device.go:195, build.go:299@8dd4897) and no

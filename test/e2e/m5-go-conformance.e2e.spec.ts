@@ -21,7 +21,7 @@ import { repositoryRoot } from './e2e-support.js';
  * @remarks
  * - The run is `--isolated`, so it never shares `packages/conformance/.fixtures/`.
  * - **The floor is the evidence ceiling (D105), not the planned 101.** Every scenario has a result.
- *   There are 0 `fail`, and `pass + divergence` is the 58 scenarios whose shape a pinned Stainless Go
+ *   There are 0 `fail`, and `pass + divergence` is the 59 scenarios whose shape a pinned Stainless Go
  *   SDK shows on v2, or that the contract writes as private behaviour.
  * - **`notWritten` (60), each in its scenario file with its owner:**
  *   - the 11 webhook and 4 WebSocket scenarios (phase 3, task 459);
@@ -55,10 +55,10 @@ const isV1Skipped = matrixGoSurface === 'v2';
 const conformanceTimeoutMs = 1_800_000;
 
 /** The shipped scenarios, each with one result on v2. */
-const scenarioCount = 122;
+const scenarioCount = 123;
 
 /** How many scenarios pass on v2 (D105). */
-const passCount = 44;
+const passCount = 45;
 
 /** The webhook (task 459, ON-50) and WebSocket (task 459) scenarios, owned by phase 3. */
 const phase3ScenarioIds: readonly string[] = [
@@ -166,7 +166,7 @@ const notApplicableScenarioIds: readonly string[] = [
 const resultIdSuffix = '@v2/default';
 
 /** How many scenarios pass on v1 (D105, amended by tasks 464 and 464-P). */
-const v1PassCount = 31;
+const v1PassCount = 32;
 
 /** The v2 notWritten scenarios that v1 writes: L's `cursor_id` page (task 464-P). */
 const v1WrittenScenarioIds: readonly string[] = ['f13-acceptance-5'];
@@ -295,13 +295,14 @@ describe.skipIf(isV2Skipped)('M5b gate 463: Go v2 conformance green', () => {
   it('the run passes, with every contract row covered or excepted', () => {
     expect(report.isFailing).toBe(false);
     expect(report.uncoveredRows).toEqual([]);
-    expect(report.exceptedRows).toEqual(['pagination', 'uploads', 'webhooks', 'serialisation']);
+    // `serialisation` is covered since f19-integer-path passes (M18 task 1330).
+    expect(report.exceptedRows).toEqual(['pagination', 'uploads', 'webhooks']);
   });
 });
 
 /**
  * M5b gate 464 (`f23-acceptance-1`, v1): the same run on `--build-variant v1`. The floor is the v1
- * evidence ceiling (D105, amended by tasks 464 and 464-P): 31 pass and 11 divergence, 0 fail.
+ * evidence ceiling (D105, amended by tasks 464, 464-P and M18 1330): 32 pass and 11 divergence, 0 fail.
  *
  * @remarks
  * - **`notWritten` (76):** v2's 60 less `f13-acceptance-5`, plus the 14 streaming scenarios (no
@@ -359,6 +360,6 @@ describe.skipIf(isV1Skipped)('M5b gate 464: Go v1 conformance green', () => {
     expect(report.isFailing).toBe(false);
     expect(report.uncoveredRows).toEqual([]);
     // `pagination` is covered on v1 since f13-acceptance-5 passes (task 464-P).
-    expect(report.exceptedRows).toEqual(['streaming', 'uploads', 'webhooks', 'serialisation']);
+    expect(report.exceptedRows).toEqual(['streaming', 'uploads', 'webhooks']);
   });
 });

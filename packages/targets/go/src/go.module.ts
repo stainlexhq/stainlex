@@ -294,18 +294,9 @@ function createResourceFileServices(
     paramStructService,
     unionService,
     responseStructService,
-    paginationSchemeService,
-    goStreamingMethodService,
     v1PaginationSchemeService,
   } = shared;
-  const goServiceRenderer = new GoServiceRenderer({
-    goNamingService,
-    responseTypeService,
-    v1TypeService,
-    goSourceService,
-    paginationSchemeService,
-    goStreamingMethodService,
-  });
+  const goServiceRenderer = new GoServiceRenderer(shared);
   const v1UnionService = new V1UnionService(goSourceService);
   const v1StructService = new V1StructService(
     v1TypeService,

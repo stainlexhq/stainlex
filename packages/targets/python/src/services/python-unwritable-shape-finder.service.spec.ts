@@ -100,6 +100,10 @@ const refusalsByFixture: Readonly<Record<string, readonly string[]>> = {
     'pagination scheme single_page: response field items is the whole body',
     'pagination scheme continuing_page: continue_on_empty_items, which no observed page overrides',
   ],
+  parameters: [
+    // M18 task 1330's fixture: an integer path parameter, which M18 task 1320 writes
+    'method pets.retrieve: parameter pet_id: positional, and no string path parameter',
+  ],
   // task 425: pagination with only its cursor schemes
   'pagination-cursor': [],
   'pagination-single': [],

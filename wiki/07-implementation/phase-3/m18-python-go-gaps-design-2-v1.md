@@ -144,6 +144,11 @@ keep their surface (P2), new SDKs follow current Stainless Go.
 - **Design.** Integer and number positional arguments (`petID int64`), formatted with `%v` (as L formats headers).
 - **Tests.** A golden (gofmt and `go vet`); a conformance fixture with `{id: integer}`; `go-parity-refusals.ts`
   updated. **Size M** (both surfaces).
+- **Note (2026-12-23, task 1330, from task 1310's evidence).** The "Stainless" line above is superseded: U-2 shows
+  an integer path argument on both surfaces (WG `pet.go:50, 52`, CG `dlpdatasetupload.go:67, 79` on v1; GG
+  `fastedge/app.go:109, 111` on v2). The verb is per argument: `%v` for an integer, `%s` kept for a string (CG mixes
+  both in one path), and only a string keeps its empty-value check. A number (`float64`) stays UNCONFIRMED.
+  `go-parity-refusals.ts` needed no change: no parity fixture has a non-string path parameter.
 
 ### 8.3 G2 — header parameters (`api_key`)
 
