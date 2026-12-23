@@ -16,6 +16,7 @@ export const requiredFixtureNames: readonly string[] = [
   'determinism/python',
   'determinism/go',
   'init/petstore-swagger2',
+  'postman/petstore-swagger2',
 ];
 
 /** The prefix of every conformance fixture's manifest key. */

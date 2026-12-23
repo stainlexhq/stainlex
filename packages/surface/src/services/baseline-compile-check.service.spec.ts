@@ -1,5 +1,13 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -9,16 +17,26 @@ import {
   diagnosticCatalogue,
 } from '@stainlex/diagnostics';
 import { GitRepositoryService } from '@stainlex/repo';
-import { type IToolCommand, ToolchainKind } from '@stainlex/writer-kit';
+import {
+  type IToolchain,
+  type IToolCommand,
+  pyrightGoldenToolchainVersion,
+  ToolchainKind,
+} from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
   goBaselineCheckCommands,
   goBaselineTests,
+  pythonBaselineCheckCommands,
+  pythonBaselineTests,
 } from '../constants/baseline-test-layouts.constant.js';
 import { BaselineCheckUnavailableException } from '../exceptions/baseline-check-unavailable.exception.js';
+import type { IBaselineCheckRequest } from '../interfaces/i-baseline-check-request.js';
 import type { IBaselineCompileRequest } from '../interfaces/i-baseline-compile-request.js';
 import type { IBaselineTestFailure } from '../interfaces/i-baseline-test-failure.js';
+import type { IScratchConfigBuilder } from '../interfaces/i-scratch-config-builder.js';
+import type { IScratchFile } from '../interfaces/i-scratch-file.js';
 import type { ISurfaceReader } from '../ports/surface-reader.port.js';
 import {
   commitBaseline,
@@ -28,10 +46,25 @@ import {
 } from './baseline-check.spec-support.js';
 import { BaselineCompileCheckService } from './baseline-compile-check.service.js';
 import { parseGoCheckFailures } from './parse-go-check-failures.js';
+import { parsePyrightCheckFailures } from './parse-pyright-check-failures.js';
 import { TypeScriptSurfaceReader } from './typescript.surface-reader.js';
 import { goColdBuildTimeoutMs } from '../../../../test/support/go-build-limit.mjs';
 
 const limits = { timeoutMs: 120_000, outputLimitChars: 100_000 };
+
+/** A check-only `tsconfig.json` that extends the checked tree's own, as the TypeScript writer's does. */
+const buildExtendingTsconfig: IScratchConfigBuilder = (sdkPath) => [
+  {
+    path: 'tsconfig.json',
+    bytes: Buffer.from(JSON.stringify({ extends: join(sdkPath, 'tsconfig.json') })),
+  },
+];
+
+/** A request's two config builders when neither side builds check-only configs. */
+const noConfigBuilders: Pick<IBaselineCheckRequest, 'buildConfigFiles' | 'baseConfigFiles'> = {
+  buildConfigFiles: null,
+  baseConfigFiles: null,
+};
 
 /** The command the TypeScript writer declares for its type check (`tsc --noEmit -p tsconfig.json`). */
 const tscCommand: IToolCommand = {
@@ -170,7 +203,7 @@ describe('BaselineCompileCheckService', () => {
         target: 'typescript',
         reader: new TypeScriptSurfaceReader(),
         releaseBranch: 'main',
-        buildConfigFiles: null,
+        ...noConfigBuilders,
         checkCommands: [tscCommand],
       },
       collector,
@@ -212,7 +245,7 @@ describe('BaselineCompileCheckService', () => {
         target: 'typescript',
         reader: new TypeScriptSurfaceReader(),
         releaseBranch: 'main',
-        buildConfigFiles: null,
+        ...noConfigBuilders,
         checkCommands: [tscCommand],
       },
       collector,
@@ -235,7 +268,7 @@ describe('BaselineCompileCheckService', () => {
         target: 'typescript',
         reader: new TypeScriptSurfaceReader(),
         releaseBranch: 'main',
-        buildConfigFiles: null,
+        ...noConfigBuilders,
         checkCommands: [tscCommand],
       },
       collector,
@@ -263,7 +296,7 @@ describe('BaselineCompileCheckService', () => {
           target: 'typescript',
           reader: new TypeScriptSurfaceReader(),
           releaseBranch: 'main',
-          buildConfigFiles: null,
+          ...noConfigBuilders,
           checkCommands: [tscCommand],
         },
         collector,
@@ -292,7 +325,7 @@ describe('BaselineCompileCheckService', () => {
         target: 'typescript',
         reader: new TypeScriptSurfaceReader(),
         releaseBranch: 'main',
-        buildConfigFiles: null,
+        ...noConfigBuilders,
         checkCommands: [{ ...tscCommand, args: ['--noEmit', '-p', 'missing.json'] }],
       },
       collector,
@@ -312,7 +345,7 @@ describe('BaselineCompileCheckService', () => {
         target: 'typescript',
         reader: new TypeScriptSurfaceReader(),
         releaseBranch: 'main',
-        buildConfigFiles: null,
+        ...noConfigBuilders,
         checkCommands: [tscCommand],
       },
       collector,
@@ -342,7 +375,7 @@ describe('BaselineCompileCheckService', () => {
           target: 'typescript',
           reader: new TypeScriptSurfaceReader(),
           releaseBranch: 'main',
-          buildConfigFiles: null,
+          ...noConfigBuilders,
           checkCommands: [tscCommand],
         },
         collector,
@@ -367,7 +400,7 @@ describe('BaselineCompileCheckService', () => {
           target: 'typescript',
           reader: new TypeScriptSurfaceReader(),
           releaseBranch: 'main',
-          buildConfigFiles: null,
+          ...noConfigBuilders,
           checkCommands: [tscCommand],
           commandScope: (treeDirectory) => {
             treeDirectories.push(treeDirectory);
@@ -402,7 +435,7 @@ describe('BaselineCompileCheckService', () => {
           target: 'typescript',
           reader: new TypeScriptSurfaceReader(),
           releaseBranch: 'main',
-          buildConfigFiles: null,
+          ...noConfigBuilders,
           checkCommands: [{ ...tscCommand, command: 'not-a-package/bin/nothing' }],
         },
         collector,
@@ -413,7 +446,7 @@ describe('BaselineCompileCheckService', () => {
   });
 
   it(
-    'runs go vet and a no-match go test over a baseline test whose method was renamed',
+    'runs go vet and a no-match go test offline over a baseline test whose method was renamed',
     async () => {
       requireGo();
       const goFiles = (method: string): Record<string, string> => ({
@@ -426,7 +459,7 @@ describe('BaselineCompileCheckService', () => {
         { ...goFiles('Make'), 'client_test.go': goTest },
         goFiles('Send'),
       );
-      const { service, collector } = createService();
+      const { service, runner, collector } = createService();
 
       const outcome = await service.check(
         {
@@ -434,7 +467,7 @@ describe('BaselineCompileCheckService', () => {
           target: 'go',
           reader: goReader,
           releaseBranch: 'main',
-          buildConfigFiles: null,
+          ...noConfigBuilders,
           checkCommands: goBaselineCheckCommands,
         },
         collector,
@@ -447,6 +480,10 @@ describe('BaselineCompileCheckService', () => {
           message: 'client.Messages.Make undefined (type *Messages has no field or method Make)',
         },
       ]);
+      // A module the machine's cache lacks must fail, never be downloaded (P8, task 1304's go.sum).
+      const goRuns = runner.requests.filter(({ args }) => args[0] === 'vet' || args[0] === 'test');
+      expect(goRuns).not.toEqual([]);
+      expect(goRuns.filter(({ environment }) => environment.GOPROXY !== 'off')).toEqual([]);
     },
     goColdBuildTimeoutMs,
   );
@@ -464,7 +501,7 @@ describe('BaselineCompileCheckService', () => {
         newOutputDirectory: directories.newOutputDirectory,
         target: 'typescript',
         reader: new TypeScriptSurfaceReader(),
-        buildConfigFiles: null,
+        ...noConfigBuilders,
         checkCommands: [tscCommand],
       },
       baselineDirectory,
@@ -492,12 +529,8 @@ describe('BaselineCompileCheckService', () => {
         newOutputDirectory: directories.newOutputDirectory,
         target: 'typescript',
         reader: new TypeScriptSurfaceReader(),
-        buildConfigFiles: (sdkPath) => [
-          {
-            path: 'tsconfig.json',
-            bytes: Buffer.from(JSON.stringify({ extends: join(sdkPath, 'tsconfig.json') })),
-          },
-        ],
+        buildConfigFiles: buildExtendingTsconfig,
+        baseConfigFiles: buildExtendingTsconfig,
         checkCommands: [tscCommand],
       },
       baselineDirectory,
@@ -518,6 +551,8 @@ describe('BaselineCompileCheckService', () => {
     const directories = setUpCase(
       {
         ...typeScriptFiles('create'),
+        'src/index.ts': `${sdkSource('create')}export type Gone = string;
+`,
         'tests/models.test.ts':
           "import type * as sdk from '../src/index.js';\nexport type Gone = sdk.Gone;\n",
       },
@@ -531,7 +566,7 @@ describe('BaselineCompileCheckService', () => {
         target: 'typescript',
         reader: new TypeScriptSurfaceReader(),
         releaseBranch: 'main',
-        buildConfigFiles: null,
+        ...noConfigBuilders,
         checkCommands: [tscCommand],
       },
       collector,
@@ -540,5 +575,372 @@ describe('BaselineCompileCheckService', () => {
     expect(outcome.failures).toHaveLength(1);
     expect(outcome.failures[0]?.message).toContain('has no exported member');
     expect(outcome.failures[0]?.message).not.toContain('stainlex-baseline-');
+  });
+});
+
+/** A Python reader for the spec: Python's layout and pyright's parser. */
+const pythonReader: ISurfaceReader = {
+  target: 'python',
+  baselineTests: pythonBaselineTests,
+  read: () => Promise.reject(new Error('Not used by this spec.')),
+  parseCheckFailures: (output: string): IBaselineTestFailure[] => parsePyrightCheckFailures(output),
+};
+
+/**
+ * A stand-in pyright, a Node script as the npm package's `index.js` is: `--version` prints the
+ * version it is given; a check always reports the deprecation pyright 1.1.414 raises on
+ * `tests/utils.py` (SC `10a-diff-breaking-noop.txt`), and an unknown attribute in
+ * `tests/test_client.py` only over a tree holding `renamed.txt`. Over a tree holding `clean.txt` it
+ * reports nothing; given `--outside`, it reports only an error in the SDK's own code, which no
+ * baseline test is to blame for. Run in a check-only config directory, it names files under the tree
+ * its `sdk-root.txt` holds, as a `tsconfig.json` that extends the SDK's points at the SDK's files.
+ *
+ * @param version - what `--version` prints after `pyright `.
+ * @returns the script's text.
+ */
+function buildStubPyright(version: string): string {
+  return `const { existsSync, readFileSync } = require('node:fs');
+const { join } = require('node:path');
+if (process.argv.includes('--version')) {
+  console.log('pyright ${version}');
+  process.exit(0);
+}
+const root = existsSync('sdk-root.txt') ? readFileSync('sdk-root.txt', 'utf8') : process.cwd();
+const at = (file) => join(root, file).replaceAll('\\\\', '/');
+const report = (generalDiagnostics) => {
+  console.log(JSON.stringify({ generalDiagnostics }));
+  process.exit(generalDiagnostics.length === 0 ? 0 : 1);
+};
+if (existsSync('clean.txt')) {
+  report([]);
+}
+if (process.argv.includes('--outside')) {
+  report([{ file: at('src/sdk/__init__.py'), severity: 'error', rule: 'reportGeneralTypeIssues', message: 'Outside the tests' }]);
+}
+const generalDiagnostics = [
+  { file: at('tests/utils.py'), severity: 'error', rule: 'reportDeprecated', message: 'The function "contextmanager" is deprecated' },
+];
+if (existsSync('renamed.txt')) {
+  generalDiagnostics.push({ file: at('tests/test_client.py'), severity: 'error', rule: 'reportAttributeAccessIssue', message: 'Cannot access attribute "create" for class "Messages"' });
+}
+report(generalDiagnostics);
+`;
+}
+
+describe('BaselineCompileCheckService against the baseline too (H-2 (d), task 1301)', () => {
+  const root = mkdtempSync(join(tmpdir(), 'stainlex-base-output-spec-'));
+  let caseNumber = 0;
+
+  afterAll(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  /**
+   * Makes a directory holding the new output and, when baseline files are given, a repository whose
+   * one commit holds them.
+   *
+   * @param baselineFiles - the baseline commit's files, or `null` for no repository.
+   * @param newFiles - the new output's files.
+   * @returns the request's two directories.
+   */
+  function setUpCase(
+    baselineFiles: Readonly<Record<string, string>> | null,
+    newFiles: Readonly<Record<string, string>>,
+  ): Pick<IBaselineCompileRequest, 'newOutputDirectory' | 'repositoryPath'> {
+    caseNumber += 1;
+    const repositoryPath = join(root, `repository-${String(caseNumber)}`);
+    const newOutputDirectory = join(root, `output-${String(caseNumber)}`);
+    if (baselineFiles !== null) {
+      mkdirSync(repositoryPath, { recursive: true });
+      commitBaseline(repositoryPath, baselineFiles);
+    }
+    writeTextFiles(newOutputDirectory, newFiles);
+    return { repositoryPath, newOutputDirectory };
+  }
+
+  const pythonFiles: Readonly<Record<string, string>> = {
+    'src/sdk/__init__.py': 'class Messages:\n    def create(self) -> None: ...\n',
+    'tests/__init__.py': '',
+    'tests/utils.py': 'import contextlib\n',
+    'tests/test_client.py': 'from sdk import Messages\n',
+  };
+
+  /**
+   * Builds the service over a recording runner whose pyright is the stand-in script.
+   *
+   * @param version - the version the stand-in reports.
+   * @returns the service, the runner and a fresh collector.
+   */
+  function createPythonService(version: string): {
+    service: BaselineCompileCheckService;
+    runner: RecordingProcessRunner;
+    collector: DiagnosticCollector;
+  } {
+    caseNumber += 1;
+    const stubPath = join(root, `pyright-${String(caseNumber)}.js`);
+    writeFileSync(stubPath, buildStubPyright(version));
+    const toolchain: IToolchain = {
+      resolve: (kind) =>
+        kind === ToolchainKind.pyright ? stubPath : machineToolchain.resolve(kind),
+    };
+    const runner = new RecordingProcessRunner();
+    return {
+      service: new BaselineCompileCheckService(
+        new GitRepositoryService(runner, 'git'),
+        runner,
+        toolchain,
+        limits,
+      ),
+      runner,
+      collector: new DiagnosticCollector(diagnosticCatalogue),
+    };
+  }
+
+  it('reports nothing for diff --breaking HEAD HEAD', async () => {
+    const { newOutputDirectory } = setUpCase(null, pythonFiles);
+    const baseOutputDirectory = join(root, `base-output-${String(caseNumber)}`);
+    writeTextFiles(baseOutputDirectory, pythonFiles);
+    const { service, collector } = createPythonService(pyrightGoldenToolchainVersion);
+
+    const outcome = await service.checkDirectory(
+      {
+        newOutputDirectory,
+        target: 'python',
+        reader: pythonReader,
+        ...noConfigBuilders,
+        checkCommands: pythonBaselineCheckCommands,
+      },
+      baseOutputDirectory,
+      collector,
+    );
+
+    expect(outcome.failures).toEqual([]);
+    expect(collector.list()).toEqual([]);
+  });
+
+  it('reports an error new in the head', async () => {
+    const directories = setUpCase(pythonFiles, { ...pythonFiles, 'renamed.txt': '' });
+    const { service, collector } = createPythonService(pyrightGoldenToolchainVersion);
+
+    const outcome = await service.check(
+      {
+        ...directories,
+        target: 'python',
+        reader: pythonReader,
+        releaseBranch: 'main',
+        ...noConfigBuilders,
+        checkCommands: pythonBaselineCheckCommands,
+      },
+      collector,
+    );
+
+    expect(outcome.failures).toEqual([
+      {
+        testFile: 'tests/test_client.py',
+        symbol: 'create',
+        message: 'Cannot access attribute "create" for class "Messages"',
+      },
+    ]);
+    expect(collector.list().map(({ code }) => code)).toEqual(['Breaking/BaselineTestFailed']);
+  });
+
+  /**
+   * Counts the type-check runs a check made, leaving out the version read.
+   *
+   * @param runner - the runner that recorded them.
+   * @returns how many pyright checks ran.
+   */
+  function countCheckRuns(runner: RecordingProcessRunner): number {
+    return runner.requests.filter(({ args }) => args.includes('--outputjson')).length;
+  }
+
+  it('never drops a failure with no file, even when the baseline has the same one', async () => {
+    const { newOutputDirectory } = setUpCase(null, pythonFiles);
+    const baseOutputDirectory = join(root, `base-output-${String(caseNumber)}`);
+    writeTextFiles(baseOutputDirectory, pythonFiles);
+    const { service, runner, collector } = createPythonService(pyrightGoldenToolchainVersion);
+
+    const outcome = await service.checkDirectory(
+      {
+        newOutputDirectory,
+        target: 'python',
+        reader: pythonReader,
+        ...noConfigBuilders,
+        checkCommands: [
+          ...pythonBaselineCheckCommands,
+          {
+            command: 'pyright',
+            toolchain: ToolchainKind.pyright,
+            args: ['--outputjson', '--outside'],
+          },
+        ],
+      },
+      baseOutputDirectory,
+      collector,
+    );
+
+    expect(countCheckRuns(runner)).toBe(4);
+    expect(outcome.failures.map(({ testFile }) => testFile)).toEqual([null]);
+    expect(outcome.failures[0]?.message).toContain('src/sdk/__init__.py: Outside the tests');
+  });
+
+  it('never runs the baseline when the new output is clean', async () => {
+    const { newOutputDirectory } = setUpCase(null, { ...pythonFiles, 'clean.txt': '' });
+    const baseOutputDirectory = join(root, `base-output-${String(caseNumber)}`);
+    writeTextFiles(baseOutputDirectory, pythonFiles);
+    const { service, runner, collector } = createPythonService(pyrightGoldenToolchainVersion);
+
+    const outcome = await service.checkDirectory(
+      {
+        newOutputDirectory,
+        target: 'python',
+        reader: pythonReader,
+        ...noConfigBuilders,
+        checkCommands: pythonBaselineCheckCommands,
+      },
+      baseOutputDirectory,
+      collector,
+    );
+
+    expect(outcome.failures).toEqual([]);
+    expect(countCheckRuns(runner)).toBe(1);
+  });
+
+  /**
+   * Builds a check-only config builder that records each tree it is called for and writes
+   * `sdk-root.txt` (so the stand-in names the tree's files) and the given extra files.
+   *
+   * @param calls - receives the SDK path of each call.
+   * @param extraPaths - empty files written next to `sdk-root.txt`, such as `renamed.txt`.
+   * @returns the builder.
+   */
+  function recordConfigBuilder(
+    calls: string[],
+    extraPaths: readonly string[],
+  ): IScratchConfigBuilder {
+    return (sdkPath): readonly IScratchFile[] => {
+      calls.push(sdkPath);
+      return [
+        { path: 'sdk-root.txt', bytes: Buffer.from(sdkPath) },
+        ...extraPaths.map((path) => ({ path, bytes: Buffer.alloc(0) })),
+      ];
+    };
+  }
+
+  it('drops a failure the baseline shares when the request builds check-only configs for both sides (U2)', async () => {
+    const { newOutputDirectory } = setUpCase(null, pythonFiles);
+    const baseOutputDirectory = join(root, `base-output-${String(caseNumber)}`);
+    writeTextFiles(baseOutputDirectory, pythonFiles);
+    const { service, runner, collector } = createPythonService(pyrightGoldenToolchainVersion);
+
+    const outcome = await service.checkDirectory(
+      {
+        newOutputDirectory,
+        target: 'python',
+        reader: pythonReader,
+        buildConfigFiles: () => [],
+        baseConfigFiles: () => [],
+        checkCommands: pythonBaselineCheckCommands,
+      },
+      baseOutputDirectory,
+      collector,
+    );
+
+    expect(outcome.failures).toEqual([]);
+    expect(collector.list()).toEqual([]);
+    expect(countCheckRuns(runner)).toBe(2);
+  });
+
+  it("runs the baseline with the base builder's config files, and the new output with the head's (U2)", async () => {
+    const { newOutputDirectory } = setUpCase(null, pythonFiles);
+    const baseOutputDirectory = join(root, `base-output-${String(caseNumber)}`);
+    writeTextFiles(baseOutputDirectory, pythonFiles);
+    const { service, collector } = createPythonService(pyrightGoldenToolchainVersion);
+    const headCalls: string[] = [];
+    const baseCalls: string[] = [];
+
+    await service.checkDirectory(
+      {
+        newOutputDirectory,
+        target: 'python',
+        reader: pythonReader,
+        buildConfigFiles: recordConfigBuilder(headCalls, []),
+        baseConfigFiles: recordConfigBuilder(baseCalls, []),
+        checkCommands: pythonBaselineCheckCommands,
+      },
+      baseOutputDirectory,
+      collector,
+    );
+
+    expect(headCalls).toHaveLength(1);
+    expect(baseCalls).toHaveLength(1);
+    expect(baseCalls[0]).not.toBe(headCalls[0]);
+  });
+
+  it('still reports a head failure when the head and base configs differ, as a renamed TypeScript package makes them (U2)', async () => {
+    const { newOutputDirectory } = setUpCase(null, pythonFiles);
+    const baseOutputDirectory = join(root, `base-output-${String(caseNumber)}`);
+    writeTextFiles(baseOutputDirectory, pythonFiles);
+    const { service, runner, collector } = createPythonService(pyrightGoldenToolchainVersion);
+
+    const outcome = await service.checkDirectory(
+      {
+        newOutputDirectory,
+        target: 'python',
+        reader: pythonReader,
+        buildConfigFiles: recordConfigBuilder([], ['renamed.txt']),
+        baseConfigFiles: recordConfigBuilder([], []),
+        checkCommands: pythonBaselineCheckCommands,
+      },
+      baseOutputDirectory,
+      collector,
+    );
+
+    expect(outcome.failures).toEqual([
+      {
+        testFile: 'tests/test_client.py',
+        symbol: 'create',
+        message: 'Cannot access attribute "create" for class "Messages"',
+      },
+    ]);
+    expect(collector.list().map(({ code }) => code)).toEqual(['Breaking/BaselineTestFailed']);
+    expect(countCheckRuns(runner)).toBe(2);
+  });
+
+  it('warns once when pyright is not the pinned version', async () => {
+    const { newOutputDirectory } = setUpCase(null, pythonFiles);
+    const baseOutputDirectory = join(root, `base-output-${String(caseNumber)}`);
+    writeTextFiles(baseOutputDirectory, pythonFiles);
+    const { service, runner, collector } = createPythonService('1.1.414');
+
+    await service.checkDirectory(
+      {
+        newOutputDirectory,
+        target: 'python',
+        reader: pythonReader,
+        ...noConfigBuilders,
+        checkCommands: pythonBaselineCheckCommands,
+      },
+      baseOutputDirectory,
+      collector,
+    );
+
+    const [warning, ...others] = collector.list();
+    expect(others).toEqual([]);
+    expect(warning?.code).toBe('Toolchain/VersionMismatch');
+    expect(warning?.severity).toBe(DiagnosticSeverity.warning);
+    expect(warning?.target).toBe('python');
+    expect(warning?.message).toContain('1.1.414');
+    expect(warning?.message).toContain(pyrightGoldenToolchainVersion);
+    expect(runner.requests.filter(({ args }) => args.includes('--version'))).toHaveLength(1);
+  });
+
+  it('pins the pyright that tools/seeds/pyright.txt seeds', () => {
+    const seed = readFileSync(
+      new URL('../../../../tools/seeds/pyright.txt', import.meta.url),
+      'utf8',
+    );
+
+    expect(seed).toContain(`pyright@${pyrightGoldenToolchainVersion}\n`);
   });
 });

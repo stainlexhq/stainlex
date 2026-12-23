@@ -66,6 +66,8 @@ import { TypesModuleService } from './services/types-module.service.js';
  *   names the writer, its profile and its driver share.
  * @param runtimeLeg - the Python and the Pydantic major the conformance driver's venv gets (M5 task
  *   426); {@link defaultPythonRuntimeLeg}, 3.14 with Pydantic v2, by default.
+ * @param repositoryDirectory - where the conformance driver looks for its seeds; its own repository
+ *   root by default.
  * @returns the Python writer, its formatter and its conformance driver. Every service is stateless
  *   apart from the formatter's ruff workspace, which holds only its settings, so one instance serves
  *   the whole run.
@@ -73,6 +75,7 @@ import { TypesModuleService } from './services/types-module.service.js';
 export function createPythonModule(
   modelNamingService: ModelNamingService,
   runtimeLeg: IPythonRuntimeLeg = defaultPythonRuntimeLeg,
+  repositoryDirectory?: string,
 ): IPythonModule {
   const pythonNamingService = new PythonNamingService(modelNamingService);
   const pythonLayoutService = new PythonLayoutService(pythonNamingService);
@@ -100,20 +103,13 @@ export function createPythonModule(
         webhookScopeService: webhookServices.webhookScopeService,
       }),
       clientFileService: createClientFileService(typesFileParts, clientServices),
-      packageFileService: new PackageFileService(
-        pythonLayoutService,
-        clientServices.clientEnvironmentService,
-      ),
       ...createPyprojectFileParts(pythonLayoutService),
+      ...createPackageIndexFileParts(pythonLayoutService, clientServices, typesFileParts),
       resourceFileService: createResourceFileService(typesFileParts, resourceMethodService),
       modelFileService,
       paramsFileService,
       paginationFileService: new PaginationFileService(paginationSchemeService, typesFileParts),
       webhookFileService: webhookServices.webhookFileService,
-      typesIndexService: new TypesIndexService(
-        pythonLayoutService,
-        typesFileParts.typesModuleService,
-      ),
       clientSecurityService: clientServices.clientSecurityService,
       ...createRuntimeParts(typesFileParts, modelFileService, modelNamingService),
     },
@@ -127,6 +123,7 @@ export function createPythonModule(
       pythonLayoutService,
       clientServices.clientEnvironmentService,
       runtimeLeg,
+      repositoryDirectory,
     ),
   };
 }
@@ -307,6 +304,31 @@ function createClientFileService(
     clientEnvironmentService,
     clientWrapperService: new ClientWrapperService(parts.pythonNamingService),
   });
+}
+
+/**
+ * Wires the writer of the package's files and the writer of the types index.
+ *
+ * @param pythonLayoutService - names the package.
+ * @param clientServices - the client's writers, whose environment service the package file reads.
+ * @param typesFileParts - the types file's services, whose module service the index reads.
+ * @returns the two writers.
+ */
+function createPackageIndexFileParts(
+  pythonLayoutService: PythonLayoutService,
+  clientServices: IClientServices,
+  typesFileParts: ITypesFileParts,
+): Pick<IPythonWriterParts, 'packageFileService' | 'typesIndexService'> {
+  return {
+    packageFileService: new PackageFileService(
+      pythonLayoutService,
+      clientServices.clientEnvironmentService,
+    ),
+    typesIndexService: new TypesIndexService(
+      pythonLayoutService,
+      typesFileParts.typesModuleService,
+    ),
+  };
 }
 
 /**

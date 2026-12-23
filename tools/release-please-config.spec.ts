@@ -37,7 +37,12 @@ interface IReleasePleaseConfig {
 
 /** One step of a workflow job. */
 interface IWorkflowStep {
+  readonly name?: string;
+  readonly id?: string;
+  readonly if?: string;
   readonly uses?: string;
+  readonly run?: string;
+  readonly env?: Readonly<Record<string, string>>;
 }
 
 /** The part of the release-please workflow the checks read. */
@@ -56,8 +61,8 @@ const manifest = JSON.parse(readRepositoryFile('.release-please-manifest.json'))
 const versionConstantPath = 'packages/core/src/constants/stainlex-version.constant.ts';
 const workflowText = readRepositoryFile('.github/workflows/release-please.yml');
 const workflow = parse(workflowText) as IReleasePleaseWorkflow;
-const releasePleaseUses = Object.values(workflow.jobs)
-  .flatMap((job) => job.steps)
+const workflowSteps = Object.values(workflow.jobs).flatMap((job) => job.steps);
+const releasePleaseUses = workflowSteps
   .map((step) => step.uses ?? '')
   .find((uses) => uses.startsWith('googleapis/release-please-action@'));
 
@@ -90,9 +95,35 @@ describe('the release-please configuration', () => {
     expect(rootPackage?.['include-component-in-tag']).toBe(false);
   });
 
-  it('runs on push to main with the two write permissions only', () => {
+  it('runs on push to main with the write permissions it needs, actions included for the dispatches', () => {
     expect(workflow.on.push.branches).toEqual(['main']);
-    expect(workflow.permissions).toEqual({ contents: 'write', 'pull-requests': 'write' });
+    expect(workflow.permissions).toEqual({
+      contents: 'write',
+      'pull-requests': 'write',
+      actions: 'write',
+    });
+  });
+
+  it('dispatches the required checks on the release PR branch, never after a release, from the environment only', () => {
+    const step = workflowSteps.find(
+      (candidate) => candidate.name === 'Run the required checks on the release PR',
+    );
+    expect(step?.if).toMatch(
+      /^\$\{\{ steps\.release\.outputs\.pr != '' && steps\.release\.outputs\.release_created != 'true' \}\}$/u,
+    );
+    expect(step?.env?.RELEASE_PR).toMatch(/^\$\{\{ steps\.release\.outputs\.pr \}\}$/u);
+    expect(step?.run).toContain('gh workflow run ci.yml');
+    expect(step?.run).toContain('gh workflow run pr-source-branch.yml');
+    expect(step?.run).not.toMatch(/\$\{\{/u);
+  });
+
+  it('dispatches a real release on the new tag only when release-please created one', () => {
+    const step = workflowSteps.find((candidate) => candidate.name === 'Start the release');
+    expect(step?.if).toMatch(/^\$\{\{ steps\.release\.outputs\.release_created == 'true' \}\}$/u);
+    expect(step?.env?.TAG_NAME).toMatch(/^\$\{\{ steps\.release\.outputs\.tag_name \}\}$/u);
+    expect(step?.run).toContain('gh workflow run release.yml');
+    expect(step?.run).toContain('-f dry-run=false');
+    expect(step?.run).not.toMatch(/\$\{\{/u);
   });
 
   it('pins the release-please action by SHA', () => {

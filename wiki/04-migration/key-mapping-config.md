@@ -251,7 +251,7 @@ Source: https://www.stainless.com/docs/sdks/configure/readme/ (retrieved 2026-10
 | `readme.example_types.*.model` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 | A dotted model path, which must resolve to a declared model. |
 | `readme.example_types.*.property` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 | Object, nullable, union and intersection forms. |
 | `readme.example_types.*.option` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 | Enum form. |
-| `readme.include_stainless_attribution` | honoured (local) | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 | `false` omits the generator attribution line. That is free here, where Stainless charged for it ([P10](../01-principles/principles.md)). `true` (or absent) writes an attribution naming stainlex, because naming Stainless for code it did not generate would be false. The README changes, but no API changes. Raises `Migration/HostedServiceKey`. |
+| `readme.include_stainless_attribution` | honoured (local) | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 | `false` omits the generator attribution line. That is free here, where Stainless charged for it ([P10](../01-principles/principles.md)). `true` (or absent) writes an attribution that links stainlex as the generator and names Stainless only as the product stainlex is an alternative to, because naming Stainless as the generator of code it did not generate would be false (wording set 2026-12-17; it was `This SDK was generated with stainlex, an open-source SDK generator.`). The README changes, but no API changes. Raises `Migration/HostedServiceKey`. |
 
 ---
 

@@ -1,13 +1,32 @@
 import { existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
-import { type IToolchain, type IToolCommand, ToolchainKind } from '@stainlex/writer-kit';
+import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
+import {
+  type IProcessRunner,
+  type IToolchain,
+  type IToolCommand,
+  pyrightGoldenToolchainVersion,
+  ToolchainKind,
+} from '@stainlex/writer-kit';
 
 import { BaselineCheckUnavailableException } from '../exceptions/baseline-check-unavailable.exception.js';
+import type { IBaselineCheckLimits } from '../interfaces/i-baseline-check-limits.js';
 import type { IToolInvocation } from '../interfaces/i-tool-invocation.js';
 
 const nodeRequire = createRequire(import.meta.url);
+
+/** The command that prints pyright's version, `pyright 1.1.399`. */
+const pyrightVersionCommand: IToolCommand = {
+  command: 'pyright',
+  toolchain: ToolchainKind.pyright,
+  args: ['--version'],
+};
+
+/** The version in what `pyright --version` prints. */
+const pyrightVersionPattern = /pyright (\d+\.\d+\.\d+)/;
 
 /**
  * Finds a `nodePackage` command's installed bin and says to run it on Node.
@@ -72,4 +91,63 @@ export function resolveToolInvocation(
   return command.toolchain === ToolchainKind.nodePackage
     ? resolveNodePackageInvocation(toolchain, executable, command)
     : { executable, args: command.args };
+}
+
+/**
+ * Reads the version of the pyright a check runs on, by running `pyright --version` the way the check
+ * runs pyright (through `resolveToolInvocation`), so the version read is the one that checks.
+ *
+ * @param toolchain - finds pyright, and the Node it runs on when it is the npm package's script.
+ * @param runner - runs `pyright --version`.
+ * @param limits - the time and output bounds of the run.
+ * @returns the version, such as `1.1.399`; or `null` when the command fails or prints none.
+ * @throws ToolchainNotFoundException when pyright is not on the machine.
+ */
+export async function readPyrightVersion(
+  toolchain: IToolchain,
+  runner: IProcessRunner,
+  limits: IBaselineCheckLimits,
+): Promise<string | null> {
+  const invocation = resolveToolInvocation(toolchain, pyrightVersionCommand);
+  const outcome = await runner.run({
+    command: invocation.executable,
+    args: invocation.args,
+    cwd: tmpdir(),
+    environment: {},
+    timeoutMs: limits.timeoutMs,
+    outputLimitChars: limits.outputLimitChars,
+    isEnvironmentIsolated: false,
+  });
+  return outcome.exitCode === 0 ? (pyrightVersionPattern.exec(outcome.output)?.[1] ?? null) : null;
+}
+
+/**
+ * Builds the `Toolchain/VersionMismatch` Warning of a baseline check whose pyright is not the pinned
+ * one (M18 decision H-2 (d)): the check still runs on it, and the Warning says why its errors may
+ * differ from the pinned version's.
+ *
+ * @param target - the target the Warning names.
+ * @param foundVersion - what `readPyrightVersion` read, or `null` when it read none.
+ * @returns the Warning naming the found and the pinned version; or `null` when pyright is the
+ *   pinned version.
+ */
+export function buildPyrightMismatchDiagnostic(
+  target: string,
+  foundVersion: string | null,
+): IDiagnostic | null {
+  if (foundVersion === pyrightGoldenToolchainVersion) {
+    return null;
+  }
+  const found =
+    foundVersion === null
+      ? 'a pyright whose version is unreadable (`pyright --version` failed)'
+      : `pyright ${foundVersion}`;
+  return {
+    code: 'Toolchain/VersionMismatch',
+    severity: DiagnosticSeverity.warning,
+    message: `The baseline check runs ${found}, not the pinned pyright ${pyrightGoldenToolchainVersion}, so its errors may differ from the pinned version's; only the errors the baseline does not have are reported.`,
+    location: { spec: null, config: null, surface: null },
+    target,
+    fix: null,
+  };
 }

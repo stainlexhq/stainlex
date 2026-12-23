@@ -192,6 +192,5 @@ function createParityRunnerService(
     toolchain,
     limits,
     inheritedPythonPath,
-    createCollector: () => new DiagnosticCollector(diagnosticCatalogue),
   });
 }

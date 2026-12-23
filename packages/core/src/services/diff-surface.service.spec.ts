@@ -10,6 +10,7 @@ import {
   type IBaselineCompileRequest,
   type IBreakingClassification,
   type IPublicSurface,
+  type IScratchConfigBuilder,
   type ISurfaceReader,
   SurfaceDiffService,
 } from '@stainlex/surface';
@@ -61,8 +62,10 @@ interface IBaselineSource {
 class RecordingBaselineCheck extends BaselineCompileCheckService {
   readonly sources: IBaselineSource[] = [];
   readonly releaseBranches: IBaselineSource[] = [];
+  readonly configSides: IBaselineSource[] = [];
 
   override check(request: IBaselineCompileRequest): Promise<IBaselineCompileOutcome> {
+    this.recordConfigSides(request);
     this.sources.push({ target: request.target, source: `repository ${request.repositoryPath}` });
     this.releaseBranches.push({ target: request.target, source: request.releaseBranch });
     return Promise.resolve({
@@ -76,11 +79,25 @@ class RecordingBaselineCheck extends BaselineCompileCheckService {
     request: IBaselineCheckRequest,
     baselineDirectory: string,
   ): Promise<IBaselineCompileOutcome> {
+    this.recordConfigSides(request);
     this.sources.push({
       target: request.target,
       source: `directory ${baselineDirectory.replaceAll('\\', '/')}`,
     });
     return Promise.resolve({ baselineRevision: null, checkedFiles: [], failures: [] });
+  }
+
+  /**
+   * Records which side's model each of the request's two config builders was made from, read from
+   * the one file each builds.
+   *
+   * @param request - the check request.
+   */
+  private recordConfigSides(request: IBaselineCheckRequest): void {
+    const sides = [request.buildConfigFiles, request.baseConfigFiles].map(
+      (builder) => builder?.('', '')[0]?.path ?? 'none',
+    );
+    this.configSides.push({ target: request.target, source: sides.join(' then ') });
   }
 }
 
@@ -88,6 +105,7 @@ class RecordingBaselineCheck extends BaselineCompileCheckService {
 interface IBaselineRouting {
   sources: readonly IBaselineSource[];
   releaseBranches: readonly IBaselineSource[];
+  configSides: readonly IBaselineSource[];
   baselines: readonly IDiffBaseline[];
 }
 
@@ -122,11 +140,17 @@ describe('DiffSurfaceService: whose baseline each target is checked against (M6 
       breakingClassifierService: new NoChangeClassifier(),
       baselineCompileCheckService: baselineCheck,
       checkCommandsByTarget: new Map(),
-      createConfigBuilder: (): null => null,
+      createConfigBuilder:
+        (_target, sideModel): IScratchConfigBuilder =>
+        () => [{ path: sideModel === model ? 'head model' : 'base model', bytes: Buffer.alloc(0) }],
     });
-    const side = (outputRoot: string, sideTargets: ITargetsConfig = {}): IDiffSide => ({
+    const side = (
+      outputRoot: string,
+      sideModel: ISdkModel,
+      sideTargets: ITargetsConfig = {},
+    ): IDiffSide => ({
       outputRoot,
-      model,
+      model: sideModel,
       targets: sideTargets,
       writtenTargets: targets,
       suppressionRules: [],
@@ -146,13 +170,14 @@ describe('DiffSurfaceService: whose baseline each target is checked against (M6 
         isBreaking: true,
         ...repositories,
       },
-      base: side('/scratch/base-output'),
-      head: side('/scratch/head-output', headTargets),
+      base: side('/scratch/base-output', { ...model }),
+      head: side('/scratch/head-output', model, headTargets),
       collector: createDiagnosticsModule().createCollector(),
     });
     return {
       sources: baselineCheck.sources,
       releaseBranches: baselineCheck.releaseBranches,
+      configSides: baselineCheck.configSides,
       baselines: outcome.baselines,
     };
   }
@@ -217,6 +242,29 @@ describe('DiffSurfaceService: whose baseline each target is checked against (M6 
       { target: 'go', source: 'main' },
       { target: 'python', source: 'release' },
       { target: 'typescript', source: 'develop' },
+    ]);
+  });
+
+  it("builds the head's check configs from the head model and the base build's from the base model (U2)", async () => {
+    const { configSides } = await compare({ sdkRepository: null });
+
+    expect(configSides).toEqual([
+      { target: 'go', source: 'head model then base model' },
+      { target: 'python', source: 'head model then base model' },
+      { target: 'typescript', source: 'head model then base model' },
+    ]);
+  });
+
+  it("checks an SDK repository's baseline with no check configs, as its released tree may name another package than the base model (U2)", async () => {
+    const { configSides } = await compare({
+      sdkRepository: null,
+      sdkRepositoryByTarget: new Map([['typescript', '/repos/acme-node']]),
+    });
+
+    expect(configSides).toEqual([
+      { target: 'go', source: 'head model then base model' },
+      { target: 'python', source: 'head model then base model' },
+      { target: 'typescript', source: 'head model then none' },
     ]);
   });
 });

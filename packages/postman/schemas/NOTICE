@@ -1,0 +1,11 @@
+postman-collection-v2.1.json is the Postman Collection Format v2.1.0 JSON Schema (JSON Schema draft-04).
+
+Source:    https://schema.getpostman.com/json/collection/v2.1.0/collection.json
+Project:   postmanlabs/schemas, https://github.com/postmanlabs/schemas
+Copyright: Postdot Technologies, Inc. (Postman)
+Licence:   Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0
+Retrieved: 2026-12-17
+
+The file is committed unchanged; stainlex has made no modification to it. Its SHA-256 is
+0b99c704ae77a22cdedc841b67212eae9d72cc1fe24389d21b8c6e9ec05889df (40,702 bytes), byte for byte what the source serves
+(which now redirects to https://schema.postman.com/json/collection/v2.1.0/collection.json), checked 2026-12-17.

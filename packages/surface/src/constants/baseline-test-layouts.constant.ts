@@ -1,4 +1,4 @@
-import { type IToolCommand, ToolchainKind } from '@stainlex/writer-kit';
+import { goOfflineEnvironment, type IToolCommand, ToolchainKind } from '@stainlex/writer-kit';
 
 import type { IBaselineTestLayout } from '../interfaces/i-baseline-test-layout.js';
 
@@ -44,10 +44,29 @@ export const pythonBaselineCheckCommands: readonly IToolCommand[] = [
 ];
 
 /**
+ * The variables both Go check commands run with: offline (`goOfflineEnvironment`), as every `go`
+ * command stainlex runs, so a module the machine's cache lacks is a failure, never a download.
+ */
+const goBaselineCheckEnvironment = Object.entries(goOfflineEnvironment).map(([name, value]) => ({
+  name,
+  value,
+}));
+
+/**
  * Go's check: `go vet`, then a test run that matches no test, so every `_test.go` file is compiled
  * and nothing runs. Both print what `parseGoCheckFailures` reads.
  */
 export const goBaselineCheckCommands: readonly IToolCommand[] = [
-  { command: 'go', toolchain: ToolchainKind.go, args: ['vet', './...'] },
-  { command: 'go', toolchain: ToolchainKind.go, args: ['test', '-run', '^$', './...'] },
+  {
+    command: 'go',
+    toolchain: ToolchainKind.go,
+    args: ['vet', './...'],
+    env: goBaselineCheckEnvironment,
+  },
+  {
+    command: 'go',
+    toolchain: ToolchainKind.go,
+    args: ['test', '-run', '^$', './...'],
+    env: goBaselineCheckEnvironment,
+  },
 ];

@@ -61,8 +61,10 @@ export async function findForeignDirectory(target: IDenoSetupTarget): Promise<st
  * @returns `false` only for a missing path (`ENOENT`), or a directory that holds the marker or nothing but
  *   `ownEntries`; `true` for any other directory and for a path that cannot be read as one (a regular file,
  *   `ENOTDIR`; no permission, `EACCES`), which `replaceDirectory` would otherwise delete.
+ * @remarks
+ * `postman setup` (F49) reuses it for the converter directory, whose marker is the same {@link denoSetupMarkerName}.
  */
-async function isForeignDirectory(
+export async function isForeignDirectory(
   directory: string,
   ownEntries: readonly string[],
 ): Promise<boolean> {
@@ -223,7 +225,8 @@ export async function placeExecutable(
 }
 
 /**
- * Replaces a directory with another beside it: the old one is removed, then the new one renamed onto its name.
+ * Replaces a directory with another beside it: the old one is removed, then the new one renamed onto its name. Also
+ * `postman setup`'s (F49).
  *
  * @param source - the filled directory, on the same volume.
  * @param destination - the directory to replace.

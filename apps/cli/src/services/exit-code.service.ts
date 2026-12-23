@@ -8,6 +8,7 @@ import type {
 } from '@stainlex/core';
 import { DomainException } from '@stainlex/diagnostics';
 import type { IDenoSetupOutcome, IMonitorRunReport, IMonitorWriteOutcome } from '@stainlex/monitor';
+import type { IPostmanGenerateOutcome } from '@stainlex/postman';
 import { CommanderError } from 'commander';
 
 import { ExitCode } from '../enums/exit-code.enum.js';
@@ -110,6 +111,18 @@ export class ExitCodeService {
    * @returns `1` when a `Monitor/*` Error was raised (the outcome's `isFailing`), else `0`.
    */
   resolveMonitorWriteExitCode(outcome: IMonitorWriteOutcome): ExitCode {
+    return outcome.isFailing ? ExitCode.failed : ExitCode.success;
+  }
+
+  /**
+   * The exit code of a `stainlex postman generate` that finished (F49).
+   *
+   * @param outcome - what `generate` wrote or listed.
+   * @returns `1` when the run stopped before the SDK model (the outcome's `isFailing`), as `lint` does, else `0`.
+   *   `Postman/ConverterMissing` (2) and `Postman/ConversionFailed` (1) throw instead, and exit through
+   *   {@link resolveErrorExitCode}.
+   */
+  resolvePostmanGenerateExitCode(outcome: IPostmanGenerateOutcome): ExitCode {
     return outcome.isFailing ? ExitCode.failed : ExitCode.success;
   }
 

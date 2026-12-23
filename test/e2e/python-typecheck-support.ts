@@ -173,6 +173,25 @@ export async function buildAnthropicSdk(scratchRoot: string): Promise<IPythonSdk
 }
 
 /**
+ * Creates a venv of the seeded interpreter of one Python minor with no package installed, offline:
+ * a checker that resolves no third-party import, the same on every machine.
+ *
+ * @param scratchRoot - the suite's scratch directory.
+ * @param pythonMinor - the Python minor, such as `3.9`.
+ * @returns the venv's Python.
+ */
+export async function createBareVenv(scratchRoot: string, pythonMinor: string): Promise<string> {
+  const uv = new ToolchainService(new EnvService()).resolve(ToolchainKind.uv);
+  const venv = join(scratchRoot, `venv-${pythonMinor}`);
+  await execFileText(
+    uv,
+    ['venv', '--offline', '--no-python-downloads', '--python', pythonMinor, venv],
+    { env: new EnvService().resolveChildEnvironment(resolvePythonEnvironment(repositoryRoot)) },
+  );
+  return join(venv, venvPython);
+}
+
+/**
  * Creates the venv the checkers resolve imports in: the seeded interpreter of one Python minor with
  * every pinned wheel for Pydantic v2 (the runtime, the test harness and mypy), offline.
  *
@@ -182,18 +201,12 @@ export async function buildAnthropicSdk(scratchRoot: string): Promise<IPythonSdk
  */
 export async function createCheckerVenv(scratchRoot: string, pythonMinor: string): Promise<string> {
   const uv = new ToolchainService(new EnvService()).resolve(ToolchainKind.uv);
-  const venv = join(scratchRoot, `venv-${pythonMinor}`);
   const requirements = join(scratchRoot, 'requirements.txt');
   writeFileSync(requirements, renderInstallRequirements(repositoryRoot, 2));
   const seeded = {
     env: new EnvService().resolveChildEnvironment(resolvePythonEnvironment(repositoryRoot)),
   };
-  await execFileText(
-    uv,
-    ['venv', '--offline', '--no-python-downloads', '--python', pythonMinor, venv],
-    seeded,
-  );
-  const python = join(venv, venvPython);
+  const python = await createBareVenv(scratchRoot, pythonMinor);
   const { installFlags } = planPythonSeed(repositoryRoot, scratchRoot);
   await execFileText(
     uv,

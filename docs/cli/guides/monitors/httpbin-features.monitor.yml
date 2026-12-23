@@ -1,0 +1,79 @@
+# One step per request feature: basic auth, query, headers, form, multipart, text, gzip, headers out.
+name: httpbin-features
+description: Request shapes and assertion sources against httpbin.
+environment: demo
+schedule: { cron: '*/15 * * * *' }
+notify: every-run
+steps:
+  - name: basic auth
+    request:
+      method: GET
+      url: '{{httpbinUrl}}/basic-auth/{{env.HTTPBIN_USER}}/{{env.HTTPBIN_PASSWORD}}'
+      basicAuth: { username: '{{env.HTTPBIN_USER}}', password: '{{env.HTTPBIN_PASSWORD}}' }
+    assert:
+      - { source: status, is: equals, value: 200 }
+      - { source: json, path: $.authenticated, is: equals, value: true }
+
+  - name: query + custom headers echoed
+    request:
+      method: GET
+      url: '{{httpbinUrl}}/get'
+      query: { page: '2', sort: '-createdAt' }
+      headers: { X-Correlation-Id: '{{requestId}}' }
+    scripts:
+      before: variables.set("requestId", "req-" + Math.random().toString(16).slice(2, 10));
+    assert:
+      - { source: json, path: $.args.page, is: equals, value: '2' }
+      - { source: json, path: "$.headers['X-Correlation-Id']", is: equals, value: '{{requestId}}' }
+      - { source: json, path: $.url, is: contains, value: 'sort=-createdAt' }
+
+  - name: form body
+    request:
+      method: POST
+      url: '{{httpbinUrl}}/post'
+      form: { amount: '12.50', currency: GBP }
+    assert:
+      - { source: json, path: $.form.currency, is: equals, value: GBP }
+      - { source: json, path: $.json, is: isNull }
+
+  - name: multipart upload
+    request:
+      method: POST
+      url: '{{httpbinUrl}}/post'
+      multipart:
+        - { name: description, value: invoice }
+        - {
+            name: file,
+            value: "id,amount\n1,12.50\n",
+            fileName: invoice.csv,
+            contentType: text/csv,
+          }
+    assert:
+      - { source: json, path: $.files.file, is: contains, value: '1,12.50' }
+      - { source: json, path: $.form.description, is: equals, value: invoice }
+
+  - name: raw text body
+    request:
+      method: PUT
+      url: '{{httpbinUrl}}/anything'
+      headers: { Content-Type: text/plain }
+      text: hello from stainlex
+    assert:
+      - { source: json, path: $.data, is: equals, value: hello from stainlex }
+      - { source: json, path: $.method, is: notEquals, value: POST }
+
+  - name: response headers and size
+    request:
+      method: GET
+      url: '{{httpbinUrl}}/response-headers'
+      query: { X-Rate-Limit-Remaining: '42' }
+    assert:
+      - { source: header, name: X-Rate-Limit-Remaining, is: equals, value: '42' }
+      - { source: responseSize, is: lessThan, value: 2048 }
+    extract:
+      - { from: header, name: X-Rate-Limit-Remaining, as: remaining }
+      - { from: status, as: lastStatus }
+    scripts:
+      after: |
+        assert.isAtLeast(parseInt(variables.get("remaining"), 10), 10, "rate-limit headroom");
+        assert.equal(variables.get("lastStatus"), "200");

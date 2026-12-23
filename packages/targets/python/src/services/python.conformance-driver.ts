@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -10,6 +10,7 @@ import {
 } from '@stainlex/sdk-model';
 import {
   ConformanceCallShape,
+  ConformanceSeedMissingException,
   type IConformanceDriver,
   type IOutputFile,
   type IToolCommand,
@@ -142,11 +143,14 @@ export class PythonConformanceDriver implements IConformanceDriver {
    * @param clientEnvironmentService - tells whether the client takes an `environment` argument.
    * @param runtimeLeg - the Python and the Pydantic major the venv gets;
    *   {@link defaultPythonRuntimeLeg} by default.
+   * @param repositoryDirectory - the folder holding `tools/seeds/` and `.cache/`; the repository
+   *   root this file sits in by default, which an installed package does not have.
    */
   constructor(
     private readonly pythonLayoutService: PythonLayoutService,
     private readonly clientEnvironmentService: ClientEnvironmentService,
     private readonly runtimeLeg: IPythonRuntimeLeg = defaultPythonRuntimeLeg,
+    private readonly repositoryDirectory: string = repositoryRoot,
   ) {}
 
   /**
@@ -159,10 +163,13 @@ export class PythonConformanceDriver implements IConformanceDriver {
    * and `uv venv --help` reads "Remove any existing files or directories at the target path"), then
    * `uv pip install --offline --no-index -f <wheelhouse>` of `./sdk` and the leg's Pydantic
    * requirement (`pydantic<2` or `pydantic>=2`) into that venv.
+   *
+   * @throws ConformanceSeedMissingException when the seed file is absent, as in the installed
+   *   package, before anything is built (exit `2`).
    */
   prepareCommands(): readonly IToolCommand[] {
     const env = this.resolvePythonEnvironment();
-    const wheelhouse = join(repositoryRoot, '.cache', 'wheelhouse');
+    const wheelhouse = join(this.repositoryDirectory, '.cache', 'wheelhouse');
     const sdkArgument = `./${pythonSdkDirectoryName}`;
     return [
       {
@@ -204,15 +211,20 @@ export class PythonConformanceDriver implements IConformanceDriver {
    * read too (`tools/seeds/python-environment.json`), so the two cannot drift.
    *
    * @returns `UV_PYTHON_INSTALL_DIR`, resolved against the repository root, and `UV_PYTHON_PREFERENCE`.
+   * @throws ConformanceSeedMissingException when the seed file is absent.
    */
   private resolvePythonEnvironment(): IToolEnvironmentVariable[] {
+    const environmentFile = join(this.repositoryDirectory, pythonEnvironmentFilePath);
+    if (!existsSync(environmentFile)) {
+      throw new ConformanceSeedMissingException('Python');
+    }
     const { repositoryPaths, values } = JSON.parse(
-      readFileSync(join(repositoryRoot, pythonEnvironmentFilePath), 'utf8'),
+      readFileSync(environmentFile, 'utf8'),
     ) as IPythonEnvironmentFile;
     return [
       ...Object.entries(repositoryPaths).map(([name, path]) => ({
         name,
-        value: join(repositoryRoot, path),
+        value: join(this.repositoryDirectory, path),
       })),
       ...Object.entries(values).map(([name, value]) => ({ name, value })),
     ];

@@ -7,6 +7,13 @@ name: Release PR
 #
 # The action is pinned to the commit of its tag v5.0.2, looked up on GitHub's API on 2026-12-13. v5's only breaking
 # change from v4 is the node24 runtime; the inputs are unchanged.
+#
+# release-please runs with the built-in GITHUB_TOKEN, and GitHub starts no workflow from an event that token
+# creates: its release PR would get no `CI` or `Source branch` run (both required on `main`), and its `v` tag would
+# not start `release.yml`. `workflow_dispatch` is the one trigger that token may fire (D141), so this workflow
+# dispatches them itself: the two checks on the release PR's branch, whose head commit then carries the required
+# check runs, and `release.yml` on the new tag for the real release (its npm job still waits for the
+# `npm-first-publish` Environment approval).
 on:
   push:
     branches: [main]
@@ -14,12 +21,39 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  actions: write
 
 jobs:
   release-please:
     runs-on: ubuntu-latest
     steps:
-      - uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
+      - id: release
+        uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+      # Values reach the scripts only through the environment, never spliced into their text.
+      # Not after a release: then `pr` names the PR that just merged, and its checks would run on `main` for nothing.
+      - name: Run the required checks on the release PR
+        if: ${{ steps.release.outputs.pr != '' && steps.release.outputs.release_created != 'true' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_PR: ${{ steps.release.outputs.pr }}
+        run: |
+          set -euo pipefail
+          branch="$(jq -r '.headBranchName' <<<"${RELEASE_PR}")"
+          gh workflow run ci.yml --repo "${GITHUB_REPOSITORY}" --ref "${branch}"
+          gh workflow run pr-source-branch.yml --repo "${GITHUB_REPOSITORY}" --ref "${branch}"
+
+      - name: Start the release
+        if: ${{ steps.release.outputs.release_created == 'true' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ steps.release.outputs.tag_name }}
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          gh workflow run release.yml --repo "${GITHUB_REPOSITORY}" --ref "${TAG_NAME}"             -f version="${VERSION}" -f dry-run=false -f rehearse=false

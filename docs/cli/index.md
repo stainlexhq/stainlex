@@ -83,6 +83,15 @@ The CLI needs Node 24.18 or later.
 | [`stainlex monitor bundle`](commands/monitor-bundle.md) | Write a deployable bundle of the checks for a serverless runner, never over a file. |
 | [`stainlex monitor explain`](commands/monitor-explain.md) | Explain each failed check of a run report and say what to run next. |
 | [`stainlex monitor schema`](commands/monitor-schema.md) | Print the bundled check-file JSON schema. |
+
+### Postman
+
+| Command | What it does |
+|---|---|
+| [`stainlex postman`](commands/postman.md) | Generate a Postman collection from your SDK and push it to Postman. |
+| [`stainlex postman setup`](commands/postman-setup.md) | Install the pinned Postman converter into the stainlex cache, so postman generate works offline. |
+| [`stainlex postman generate`](commands/postman-generate.md) | Write the Postman collection and its environment files from your SDK and spec, offline. |
+| [`stainlex postman push`](commands/postman-push.md) | Upload the collection postman generate wrote into your Postman collection, keeping your team's edits. |
 <!-- generated:end -->
 
 ## Topics

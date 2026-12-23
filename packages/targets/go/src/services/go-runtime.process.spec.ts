@@ -130,6 +130,19 @@ describe('the Go runtime, compiled and tested offline (M5 tasks 445, 446 and 453
     },
   );
 
+  it.each([
+    ['v2', (): string => v2Directory],
+    ['v1', (): string => v1Directory],
+  ])(
+    'builds on %s with go.sum alone, with no module resolved (GOFLAGS=-mod=readonly)',
+    { timeout: goColdBuildTimeoutMs },
+    async (_surface, resolveDirectory) => {
+      await expect(
+        runGoOffline(resolveDirectory(), ['build', './...'], { GOFLAGS: '-mod=readonly' }),
+      ).resolves.toBeTypeOf('string');
+    },
+  );
+
   it(
     'passes its v2 Go unit tests: retries, debug-log redaction, the param.Opt round trip, respjson metadata, paramutil and ssestream',
     { timeout: goColdBuildTimeoutMs },

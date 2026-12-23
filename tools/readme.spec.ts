@@ -20,6 +20,6 @@ describe('the repository README (R6)', () => {
   it('installs from npm and runs the published monitor image', () => {
     expect(userFacingReadme).toContain('npm i -g @stainlex/cli');
     expect(userFacingReadme).toContain('npx @stainlex/cli');
-    expect(userFacingReadme).toContain('ghcr.io/stainlexhq/stainlex-monitor:0.1.2');
+    expect(userFacingReadme).toContain('ghcr.io/stainlexhq/stainlex-monitor:latest');
   });
 });

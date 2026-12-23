@@ -9,6 +9,7 @@ import type {
 import {
   gitCommandTimeoutMs,
   gitFileLimitChars,
+  gitListLimitChars,
   gitOutputLimitChars,
 } from '../constants/git-command-limits.constant.js';
 import { gitIdentityEnvironment } from '../constants/git-identity.constant.js';
@@ -155,6 +156,27 @@ export class GitCommandService {
     stdin?: string,
   ): Promise<IChildProcessOutcome> {
     return this.runner.run({ ...this.toRequest(repositoryPath, gitArguments, environment), stdin });
+  }
+
+  /**
+   * Runs one git command that lists refs, commits, paths or trailers and must see all of it, as
+   * {@link runGit} does but keeping up to {@link gitListLimitChars} characters instead of the short
+   * output limit.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param gitArguments - the subcommand and its arguments, such as `cherry <upstream> <head>`.
+   * @param environment - variables the command needs on top of the fixed identity.
+   * @returns how the command ended; `isOutputCut` when the list is longer than the limit.
+   */
+  runGitList(
+    repositoryPath: string,
+    gitArguments: readonly string[],
+    environment: Readonly<Record<string, string>>,
+  ): Promise<IChildProcessOutcome> {
+    return this.runner.run({
+      ...this.toRequest(repositoryPath, gitArguments, environment),
+      outputLimitChars: gitListLimitChars,
+    });
   }
 
   /**

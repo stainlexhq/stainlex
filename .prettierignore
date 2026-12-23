@@ -16,6 +16,10 @@ test/fixtures
 .superpowers
 .claude
 
+# Postman's published collection schema, vendored byte for byte, and a converter output recorded as it came out.
+packages/postman/schemas/postman-collection-v2.1.json
+packages/postman/test/fixtures
+
 # The conformance fixtures' SDKs, built by the pipeline on every conformance run (D78).
 packages/conformance/.fixtures
 

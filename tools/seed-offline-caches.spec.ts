@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { crc32, deflateRawSync } from 'node:zlib';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,6 +10,7 @@ import {
   extractDenoExecutable,
   type IDenoPins,
 } from '@stainlex/monitor';
+import { computePinnedSetupKey } from '@stainlex/postman';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ISeedCommand } from './interfaces/seed-plan.interface.ts';
@@ -33,6 +34,7 @@ import {
   seedCommand as denoSeedCommand,
   seedDeno,
 } from './seed-deno.mjs';
+import { planPostmanSeed, seedPostman } from './seed-postman-converter.mjs';
 import {
   computePythonCacheKey,
   describePrereleaseInterpreter,
@@ -342,6 +344,83 @@ function applyPatch(directory: Buffer, patch?: IZipFixturePatch): void {
     directory.writeUInt16LE(patch.value, patch.offset);
   }
 }
+
+describe('the Postman converter seed', () => {
+  /** A pinned directory holding the two files, with the given lock. */
+  function writePinned(lock: string): string {
+    const pinned = mkdtempSync(join(tmpdir(), 'stainlex-seed-postman-pinned-'));
+    writeFileSync(join(pinned, 'package.json'), '{"name":"converter"}');
+    writeFileSync(join(pinned, 'package-lock.json'), lock);
+    return pinned;
+  }
+
+  it('keys the cache by the lock', () => {
+    const pinned = writePinned('{"lockfileVersion":3}');
+    const relocked = writePinned('{"lockfileVersion":3,"packages":{}}');
+    try {
+      const key = computePinnedSetupKey(pinned);
+      expect(key).toBe(createHash('sha256').update('{"lockfileVersion":3}').digest('hex'));
+      expect(planPostmanSeed(repositoryRoot, pinned).cacheKey).toBe(key);
+      expect(computePinnedSetupKey(relocked)).not.toBe(key);
+    } finally {
+      rmSync(pinned, { recursive: true, force: true });
+      rmSync(relocked, { recursive: true, force: true });
+    }
+  });
+
+  it('plans npm ci from the lock into .cache/postman-converter', () => {
+    const plan = planPostmanSeed(repositoryRoot);
+    expect(plan.converterDirectory).toBe(join(repositoryRoot, '.cache/postman-converter'));
+    expect(plan.installCommand.args).toEqual([
+      'ci',
+      '--ignore-scripts',
+      '--no-audit',
+      '--no-fund',
+      '--omit=dev',
+      '--update-notifier=false',
+    ]);
+    expect(plan.installCommand.cwd).toBe(plan.converterDirectory);
+  });
+
+  it('copies the pinned files, installs, then writes the lock hash as the marker without a newline', () => {
+    const root = mkdtempSync(join(tmpdir(), 'stainlex-seed-postman-spec-'));
+    const pinned = writePinned('{"lockfileVersion":3}');
+    try {
+      const ran: ISeedCommand[] = [];
+      const key = seedPostman(root, (step) => ran.push(step), pinned);
+      const directory = join(root, '.cache/postman-converter');
+      expect(ran).toHaveLength(1);
+      expect(readFileSync(join(directory, 'package-lock.json'), 'utf8')).toBe(
+        '{"lockfileVersion":3}',
+      );
+      expect(readFileSync(join(directory, '.seed-key'), 'utf8')).toBe(key);
+      expect(key).toBe(computePinnedSetupKey(pinned));
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+      rmSync(pinned, { recursive: true, force: true });
+    }
+  });
+
+  it('leaves no marker when the install fails', () => {
+    const root = mkdtempSync(join(tmpdir(), 'stainlex-seed-postman-spec-'));
+    const pinned = writePinned('{"lockfileVersion":3}');
+    try {
+      expect(() =>
+        seedPostman(
+          root,
+          () => {
+            throw new Error('npm ci failed');
+          },
+          pinned,
+        ),
+      ).toThrow('npm ci failed');
+      expect(existsSync(join(root, '.cache/postman-converter/.seed-key'))).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+      rmSync(pinned, { recursive: true, force: true });
+    }
+  });
+});
 
 describe('the Deno seed', () => {
   const windows = { platform: 'win32', arch: 'x64' };

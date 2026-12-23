@@ -287,6 +287,11 @@ Dated 2026-12-15; ruled by the maintainer on 2026-12-15. Replaces the manual, CI
   `hotfix/*` and release-please's own `release-please--*` branch.
 - **CI.** `ci.yml` runs on pull requests into `main` and `develop`, on pushes to `release/**` and `hotfix/**`, and by
   hand. It is no longer a reusable workflow. The aggregate job `CI` is the required status check.
+  *Amended 2026-12-16 by the maintainer, after the 0.1.4 release spawned duplicate runs:* no `push` trigger (a
+  push to a branch with a PR ran the pipeline twice); one run per branch, a newer one cancelling the older whatever
+  started it; a release-please PR that changes release files only (`tools/ci-change-scope.mjs`) runs the cheap stage
+  alone, since `main` already passed every gate; release-please dispatches no CI after creating a release; and
+  `cancel-closed-pr.yml` cancels a closed PR's runs.
 - **Source branch.** Rulesets cannot restrict a pull request's source branch, so a small required check, `Source
   branch` (`pr-source-branch.yml`), fails a PR into `main` from any other branch.
 - **Release.** `release.yml` keeps its name, its job that publishes in the Environment `npm-first-publish` with
@@ -302,6 +307,14 @@ Dated 2026-12-15; ruled by the maintainer on 2026-12-15. Replaces the manual, CI
 
 **Cost if wrong.** Low. The branch rules are repository settings and the workflows are small; reverting means
 restoring `gate` and the manual run. A hotfix skips `develop`, so it must be merged back into `develop` after release.
+
+**Amended 2026-12-15.** release-please runs with the built-in `GITHUB_TOKEN`, and GitHub starts no workflow from an
+event that token creates. Its release PR would never get the required `CI` and `Source branch` runs, and its `v`
+tag would never start `release.yml`. Since `workflow_dispatch` is the one trigger that token may fire,
+`release-please.yml` dispatches `ci.yml` and `pr-source-branch.yml` on the release PR's branch, so its head
+commit carries the required checks. When it creates a release, it dispatches `release.yml` on the new tag with
+`dry-run=false`, and the npm job still waits for the Environment approval. No personal token or GitHub App is
+needed.
 
 ### D142 — Run history in the user's store, and a self-hosted dashboard (approved 2026-12-15)
 

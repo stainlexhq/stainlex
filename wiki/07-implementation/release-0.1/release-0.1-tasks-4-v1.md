@@ -135,9 +135,11 @@ Steps 1170-1180 above are the history of 0.1 and stay as written. From 0.1.3 on,
 5. **Publish.** The tag push starts `release.yml`, a real release: `version` checks the tag and `stainlexVersion`;
    `build` packs once; `npm` waits for the `npm-first-publish` Environment's reviewer, then publishes through OIDC with
    provenance; `image` builds, scans, pushes and signs; `github-release` attaches the assets and un-drafts last.
-6. **Back-merge.** Merge `main` back into `develop` so the version bump and `CHANGELOG.md` reach it.
-7. **Hotfix.** Branch `hotfix/<name>` from `main`, open a PR into `main`, then go to step 4. Back-merge into
-   `develop` and into any open `release/*` branch.
+6. **Back-merge (automatic).** Each push to `main` makes `back-merge.yml` open a `main` -> `develop` PR when `main`
+   has commits `develop` lacks (one open at a time) and dispatch `CI` on it. Merge it with a merge commit so the
+   version bump and `CHANGELOG.md` reach `develop`. A conflict is resolved by a person on that PR.
+7. **Hotfix.** Branch `hotfix/<name>` from `main`, open a PR into `main`, then go to step 4. The back-merge PR of
+   step 6 brings it into `develop` automatically; merge it into any open `release/*` branch by hand.
 
 A dry run or a rehearsal is still `gh workflow run Release --ref v<version> -f version=<version>` on an existing tag,
 with `dry-run` ticked (and `rehearse` for the image rehearsal).

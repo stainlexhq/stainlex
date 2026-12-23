@@ -35,18 +35,23 @@ import {
   copySideAssets,
   copyWorkspaceAssets,
   createAssetTreePlugin,
+  postmanConverterWorkspacePath,
+  postmanSchemasWorkspacePath,
   shippedTreeDirectory,
 } from '../../../tools/lib/ship-assets.mjs';
 
 /**
  * The workspace paths the CLI's packages read from `import.meta.url`: the action's, plus the monitor's
- * script sandbox, its deploy templates and the prebuilt runner runtimes `monitor bundle` copies.
+ * script sandbox, its deploy templates and the prebuilt runner runtimes `monitor bundle` copies, and the pinned
+ * Postman converter's manifest and lock (F49, D161) and the vendored collection schema (F49, D160).
  */
 const cliWorkspacePaths = [
   ...actionWorkspacePaths,
   'packages/monitor/sandbox',
   'packages/monitor/templates',
   'packages/monitor-runners/dist/runtime',
+  postmanConverterWorkspacePath,
+  postmanSchemasWorkspacePath,
 ];
 
 /**

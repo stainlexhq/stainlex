@@ -148,6 +148,7 @@ documented key at exactly one owning feature.
 | **F46** | [Stainless migration](f46-stainless-migration.md) | platform | 2 | in-progress |
 | **F47** | [stainlex MCP server](f47-stainlex-mcp.md) | platform | 3 | specified |
 | **F48** | [stainlex monitor](f48-stainlex-monitor.md) | platform | 3 | specified |
+| **F49** | [Postman collection generation and sync](f49-postman-collection.md) | platform | 3 | built |
 
 ---
 
@@ -159,7 +160,7 @@ The sequencing rationale is in [build order](../05-roadmap/build-order.md).
 [F47](f47-stainlex-mcp.md) (new, D130), the Studio and language server phase 4, the remaining languages phase 5, and
 F29, F33 and F45 phase 6 ([decision log — phase 3](../06-decisions/decision-log-phase-3.md)). The F-pages' `phase:`
 front-matter, the table above and the groups below change together in M8, with the generated key-ownership constant
-([phase 3 plan](../07-implementation/phase-3-plan-v1.md)). F47 already carries phase 3. [F48](f48-stainlex-monitor.md) joins phase 3 and is built first (D132).
+([phase 3 plan](../07-implementation/phase-3-plan-v1.md)). F47 already carries phase 3. [F48](f48-stainlex-monitor.md) joins phase 3 and is built first (D132). [F49](f49-postman-collection.md), Postman collection generation and sync, joins phase 3 on 2026-12-17 (D155).
 
 **Phase 1 — Foundation and TypeScript** (23 features)
 [F1](f01-openapi-ingestion.md) [F2](f02-config-file.md) [F3](f03-editions.md) [F4](f04-diagnostics.md)
@@ -200,7 +201,7 @@ Status-note companion pages (dated notes split from the feature page, no status 
 | target | F20–F33 |
 | artefact | F34–F36 |
 | workflow | F37–F41 |
-| platform | F42–F48 |
+| platform | F42–F49 |
 
 **M3 close, status flips round 3 (2026-11-10, task 240, D86).** F8, F11 and F14 are `built` under ruling M74: every acceptance criterion passes and what each still lists is owned by phase 2 (F8: carried-only output on Go, Terraform, snippets and examples, `x-stainless-param`; F11: OD-43 `duplicateAuthHeader` lift; F14: `streamingMethodShape`, WebSocket kinds, the 401 replay, and `stream_event_model` as a config input for `stainlex adopt`). F15, F20 and F21 still wait on the CI runtime-matrix record.
 

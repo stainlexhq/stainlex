@@ -116,7 +116,7 @@ that page marks UNCONFIRMED or competitor-sourced keeps that label here.
 - **Hosted UI and docs.** Scalar and the hosted tools have web dashboards and docs portals. Stainlex's Studio is phase
   3, and its docs site (F45) is phase 5.
 - **Maturity and support.** Commercial vendors offer paid support and longer track records. Stainlex is new: it installs with
-  `npm i -g @stainlex/cli` from 0.1.2.
+  `npm i -g @stainlex/cli` from npm.
 
 ## Search terms this positioning answers
 

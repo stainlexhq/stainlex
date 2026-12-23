@@ -1,0 +1,18 @@
+# Reusable subtest: logs in and leaves {{token}} for the calling check.
+name: booker-auth
+description: Log in to restful-booker and save the session token.
+environment: demo
+steps:
+  - name: create auth token
+    request:
+      method: POST
+      url: '{{bookerUrl}}/auth'
+      json:
+        username: '{{env.BOOKER_USERNAME}}'
+        password: '{{env.BOOKER_PASSWORD}}'
+    assert:
+      - { source: status, is: equals, value: 200 }
+      - { source: json, path: $.token, is: notEmpty }
+      - { source: responseTime, is: lessThan, value: 5000 }
+    extract:
+      - { from: json, path: $.token, as: token }

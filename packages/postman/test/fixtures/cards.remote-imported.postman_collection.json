@@ -1,0 +1,698 @@
+{
+  "info": {
+    "_postman_id": "0c9b5e2a-6f3d-4e8a-9b1c-2d4e6f8a0b1c",
+    "name": "Monitor Cards API",
+    "schema": "https://schema.postman.com/json/collection/v2.1.0/collection.json",
+    "description": {
+      "content": "",
+      "type": "text/plain"
+    },
+    "uid": "31415926-0c9b5e2a-6f3d-4e8a-9b1c-2d4e6f8a0b1c",
+    "createdAt": "2026-12-01T09:00:00.000Z",
+    "updatedAt": "2026-12-01T09:00:00.000Z",
+    "lastUpdatedBy": "31415926"
+  },
+  "item": [
+    {
+      "name": "cards",
+      "description": "",
+      "item": [
+        {
+          "id": "93705c05-ba89-4ea8-a815-b8aa97faac03",
+          "name": "list Cards",
+          "request": {
+            "name": "list Cards",
+            "description": {},
+            "url": {
+              "path": [
+                "cards"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [
+                {
+                  "disabled": false,
+                  "description": {
+                    "content": "",
+                    "type": "text/plain"
+                  },
+                  "key": "limit",
+                  "value": "<integer>"
+                },
+                {
+                  "disabled": false,
+                  "description": {
+                    "content": "",
+                    "type": "text/plain"
+                  },
+                  "key": "status",
+                  "value": "<string>"
+                }
+              ],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET",
+            "body": {},
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{bearerToken}}"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "id": "09451124-4c94-4126-94fd-d4412134cf43",
+              "name": "The cards.",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "cards"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [
+                    {
+                      "disabled": false,
+                      "description": {
+                        "content": "",
+                        "type": "text/plain"
+                      },
+                      "key": "limit",
+                      "value": "<integer>"
+                    },
+                    {
+                      "disabled": false,
+                      "description": {
+                        "content": "",
+                        "type": "text/plain"
+                      },
+                      "key": "status",
+                      "value": "<string>"
+                    }
+                  ],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "GET",
+                "body": {}
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "[\n  {\n    \"id\": \"<string>\",\n    \"nickname\": \"<string>\"\n  },\n  {\n    \"id\": \"<string>\",\n    \"nickname\": \"<string>\"\n  }\n]",
+              "cookie": [],
+              "_postman_previewlanguage": "json",
+              "uid": "31415926-09451124-4c94-4126-94fd-d4412134cf43"
+            }
+          ],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "uid": "31415926-93705c05-ba89-4ea8-a815-b8aa97faac03"
+        },
+        {
+          "id": "8d776d15-feef-44d4-aae5-d8a4b3abe482",
+          "name": "create Card",
+          "request": {
+            "name": "create Card",
+            "description": {},
+            "url": {
+              "path": [
+                "cards"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"holder\": \"<string>\",\n  \"limit\": \"<integer>\"\n}",
+              "options": {
+                "raw": {
+                  "headerFamily": "json",
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "apikey",
+              "apikey": [
+                {
+                  "key": "key",
+                  "value": "X-Api-Key"
+                },
+                {
+                  "key": "value",
+                  "value": "{{apiKey}}"
+                },
+                {
+                  "key": "in",
+                  "value": "header"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "id": "e9537cd8-30db-477d-bd84-508f2e9d660a",
+              "name": "The card.",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "cards"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"holder\": \"<string>\",\n  \"limit\": \"<integer>\"\n}",
+                  "options": {
+                    "raw": {
+                      "headerFamily": "json",
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"<string>\",\n  \"nickname\": \"<string>\"\n}",
+              "cookie": [],
+              "_postman_previewlanguage": "json",
+              "uid": "31415926-e9537cd8-30db-477d-bd84-508f2e9d660a"
+            }
+          ],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "uid": "31415926-8d776d15-feef-44d4-aae5-d8a4b3abe482"
+        },
+        {
+          "name": "{card_id}",
+          "description": "",
+          "item": [
+            {
+              "id": "0987440a-97d7-41a5-a528-a0c33fa62d64",
+              "name": "get Card",
+              "request": {
+                "name": "get Card",
+                "description": {},
+                "url": {
+                  "path": [
+                    "cards",
+                    ":card_id"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "type": "any",
+                      "value": "<string>",
+                      "key": "card_id",
+                      "disabled": false,
+                      "description": {
+                        "content": "(Required) ",
+                        "type": "text/plain"
+                      }
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "GET",
+                "body": {},
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{bearerToken}}"
+                    }
+                  ]
+                }
+              },
+              "response": [
+                {
+                  "id": "22483fb4-66db-4cf9-b6b1-1942e2ba5c17",
+                  "name": "The card.",
+                  "originalRequest": {
+                    "url": {
+                      "path": [
+                        "cards",
+                        ":card_id"
+                      ],
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "query": [],
+                      "variable": [
+                        {
+                          "disabled": false,
+                          "description": {
+                            "content": "(Required) ",
+                            "type": "text/plain"
+                          },
+                          "type": "any",
+                          "value": "<string>",
+                          "key": "card_id"
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "method": "GET",
+                    "body": {}
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"id\": \"<string>\",\n  \"nickname\": \"<string>\"\n}",
+                  "cookie": [],
+                  "_postman_previewlanguage": "json",
+                  "uid": "31415926-22483fb4-66db-4cf9-b6b1-1942e2ba5c17"
+                }
+              ],
+              "event": [],
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
+              "uid": "31415926-0987440a-97d7-41a5-a528-a0c33fa62d64"
+            },
+            {
+              "id": "e2d1ef45-f22f-4711-980b-5bb397bc2526",
+              "name": "delete Card",
+              "request": {
+                "name": "delete Card",
+                "description": {},
+                "url": {
+                  "path": [
+                    "cards",
+                    ":card_id"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "type": "any",
+                      "value": "<string>",
+                      "key": "card_id",
+                      "disabled": false,
+                      "description": {
+                        "content": "(Required) ",
+                        "type": "text/plain"
+                      }
+                    }
+                  ]
+                },
+                "method": "DELETE",
+                "body": {},
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{bearerToken}}"
+                    }
+                  ]
+                }
+              },
+              "response": [
+                {
+                  "id": "3332a3a4-b922-4c07-8327-0a2a2c01d041",
+                  "name": "Deleted.",
+                  "originalRequest": {
+                    "url": {
+                      "path": [
+                        "cards",
+                        ":card_id"
+                      ],
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "query": [],
+                      "variable": [
+                        {
+                          "disabled": false,
+                          "description": {
+                            "content": "(Required) ",
+                            "type": "text/plain"
+                          },
+                          "type": "any",
+                          "value": "<string>",
+                          "key": "card_id"
+                        }
+                      ]
+                    },
+                    "method": "DELETE",
+                    "body": {}
+                  },
+                  "status": "No Content",
+                  "code": 204,
+                  "header": [],
+                  "cookie": [],
+                  "_postman_previewlanguage": "text",
+                  "uid": "31415926-3332a3a4-b922-4c07-8327-0a2a2c01d041"
+                }
+              ],
+              "event": [],
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
+              "uid": "31415926-e2d1ef45-f22f-4711-980b-5bb397bc2526"
+            },
+            {
+              "name": "freeze",
+              "description": "",
+              "item": [
+                {
+                  "id": "ec687bbe-c71f-4085-99e3-2c2ada60e22d",
+                  "name": "freeze Card",
+                  "request": {
+                    "name": "freeze Card",
+                    "description": {},
+                    "url": {
+                      "path": [
+                        "cards",
+                        ":card_id",
+                        "freeze"
+                      ],
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "query": [],
+                      "variable": [
+                        {
+                          "type": "any",
+                          "value": "<string>",
+                          "key": "card_id",
+                          "disabled": false,
+                          "description": {
+                            "content": "(Required) ",
+                            "type": "text/plain"
+                          }
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "method": "POST",
+                    "body": {},
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{bearerToken}}"
+                        }
+                      ]
+                    }
+                  },
+                  "response": [
+                    {
+                      "id": "a2271eaf-d50c-4d99-99fc-b2e39ebbcad6",
+                      "name": "The frozen card.",
+                      "originalRequest": {
+                        "url": {
+                          "path": [
+                            "cards",
+                            ":card_id",
+                            "freeze"
+                          ],
+                          "host": [
+                            "{{baseUrl}}"
+                          ],
+                          "query": [],
+                          "variable": [
+                            {
+                              "disabled": false,
+                              "description": {
+                                "content": "(Required) ",
+                                "type": "text/plain"
+                              },
+                              "type": "any",
+                              "value": "<string>",
+                              "key": "card_id"
+                            }
+                          ]
+                        },
+                        "header": [
+                          {
+                            "key": "Accept",
+                            "value": "application/json"
+                          }
+                        ],
+                        "method": "POST",
+                        "body": {}
+                      },
+                      "status": "OK",
+                      "code": 200,
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"id\": \"<string>\",\n  \"nickname\": \"<string>\"\n}",
+                      "cookie": [],
+                      "_postman_previewlanguage": "json",
+                      "uid": "31415926-a2271eaf-d50c-4d99-99fc-b2e39ebbcad6"
+                    }
+                  ],
+                  "event": [],
+                  "protocolProfileBehavior": {
+                    "disableBodyPruning": true
+                  },
+                  "uid": "31415926-ec687bbe-c71f-4085-99e3-2c2ada60e22d"
+                }
+              ],
+              "id": "7a0c1d2e-0000-4000-8000-000000000003",
+              "uid": "31415926-7a0c1d2e-0000-4000-8000-000000000003"
+            }
+          ],
+          "id": "7a0c1d2e-0000-4000-8000-000000000002",
+          "uid": "31415926-7a0c1d2e-0000-4000-8000-000000000002"
+        }
+      ],
+      "id": "7a0c1d2e-0000-4000-8000-000000000001",
+      "uid": "31415926-7a0c1d2e-0000-4000-8000-000000000001"
+    },
+    {
+      "name": "accounts",
+      "description": "",
+      "item": [
+        {
+          "name": "{account_id}",
+          "description": "",
+          "item": [
+            {
+              "name": "cards",
+              "description": "",
+              "item": [
+                {
+                  "id": "ed8c3070-7e6b-4984-90f4-7e8334b2f674",
+                  "name": "list Account Cards",
+                  "request": {
+                    "name": "list Account Cards",
+                    "description": {},
+                    "url": {
+                      "path": [
+                        "accounts",
+                        ":account_id",
+                        "cards"
+                      ],
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "query": [],
+                      "variable": [
+                        {
+                          "type": "any",
+                          "value": "<string>",
+                          "key": "account_id",
+                          "disabled": false,
+                          "description": {
+                            "content": "(Required) ",
+                            "type": "text/plain"
+                          }
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "method": "GET",
+                    "body": {},
+                    "auth": {
+                      "type": "basic",
+                      "basic": [
+                        {
+                          "key": "username",
+                          "value": "{{basicAuthUsername}}"
+                        },
+                        {
+                          "key": "password",
+                          "value": "{{basicAuthPassword}}"
+                        }
+                      ]
+                    }
+                  },
+                  "response": [
+                    {
+                      "id": "400854a9-8a77-472b-8a1b-9b0aa7b4318a",
+                      "name": "The account's cards.",
+                      "originalRequest": {
+                        "url": {
+                          "path": [
+                            "accounts",
+                            ":account_id",
+                            "cards"
+                          ],
+                          "host": [
+                            "{{baseUrl}}"
+                          ],
+                          "query": [],
+                          "variable": [
+                            {
+                              "disabled": false,
+                              "description": {
+                                "content": "(Required) ",
+                                "type": "text/plain"
+                              },
+                              "type": "any",
+                              "value": "<string>",
+                              "key": "account_id"
+                            }
+                          ]
+                        },
+                        "header": [
+                          {
+                            "key": "Accept",
+                            "value": "application/json"
+                          }
+                        ],
+                        "method": "GET",
+                        "body": {}
+                      },
+                      "status": "OK",
+                      "code": 200,
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "[\n  {\n    \"id\": \"<string>\",\n    \"nickname\": \"<string>\"\n  },\n  {\n    \"id\": \"<string>\",\n    \"nickname\": \"<string>\"\n  }\n]",
+                      "cookie": [],
+                      "_postman_previewlanguage": "json",
+                      "uid": "31415926-400854a9-8a77-472b-8a1b-9b0aa7b4318a"
+                    }
+                  ],
+                  "event": [],
+                  "protocolProfileBehavior": {
+                    "disableBodyPruning": true
+                  },
+                  "uid": "31415926-ed8c3070-7e6b-4984-90f4-7e8334b2f674"
+                }
+              ],
+              "id": "7a0c1d2e-0000-4000-8000-000000000006",
+              "uid": "31415926-7a0c1d2e-0000-4000-8000-000000000006"
+            }
+          ],
+          "id": "7a0c1d2e-0000-4000-8000-000000000005",
+          "uid": "31415926-7a0c1d2e-0000-4000-8000-000000000005"
+        }
+      ],
+      "id": "7a0c1d2e-0000-4000-8000-000000000004",
+      "uid": "31415926-7a0c1d2e-0000-4000-8000-000000000004"
+    }
+  ],
+  "event": [],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "/"
+    }
+  ]
+}

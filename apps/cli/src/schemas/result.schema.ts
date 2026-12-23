@@ -5,6 +5,7 @@ import { adoptResultSchema } from './adopt-result.schema.js';
 import { cliResultSchema } from './cli-result.schema.js';
 import { conformanceResultSchema } from './conformance-result.schema.js';
 import { migrateResultSchema } from './migrate-result.schema.js';
+import { postmanPushResultSchema, postmanResultSchema } from './postman-result.schema.js';
 import { previewResultSchema } from './preview-result.schema.js';
 import { releaseStatusResultSchema } from './release-status-result.schema.js';
 import { workspaceStatusSchema } from './workspace-status.schema.js';
@@ -17,7 +18,7 @@ import { workspaceStatusSchema } from './workspace-status.schema.js';
  * - An `anyOf` of the closed result schemas, so a consumer validates any result against the one
  *   published schema: the build and lint result (`cliResultSchema`), the conformance result
  *   (`conformanceResultSchema`), the diff result (`diffResultSchema`) and the migrate result
- *   (`migrateResultSchema`), the adopt result (`adoptResultSchema`), the preview result (`previewResultSchema`), the release status result (`releaseStatusResultSchema`) and the workspace status and init document (`workspaceStatusSchema`). They are disjoint, since each is closed and requires keys the
+ *   (`migrateResultSchema`), the adopt result (`adoptResultSchema`), the preview result (`previewResultSchema`), the `postman generate` result (`postmanResultSchema`), the `postman push` result (`postmanPushResultSchema`), the release status result (`releaseStatusResultSchema`) and the workspace status and init document (`workspaceStatusSchema`). They are disjoint, since each is closed and requires keys the
  *   other lacks.
  * - Every member carries `schemaVersion` as the constant `cliResultSchemaVersion`, so the
  *   published schema has one version.
@@ -36,6 +37,8 @@ export const resultSchema: SchemaObject = {
     conformanceResultSchema,
     diffResultSchema,
     migrateResultSchema,
+    postmanResultSchema,
+    postmanPushResultSchema,
     previewResultSchema,
     releaseStatusResultSchema,
     workspaceStatusSchema,

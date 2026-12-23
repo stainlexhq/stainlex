@@ -31,7 +31,7 @@ If you installed it globally, run `npm i -g @stainlex/cli@latest`. With `npx`, u
 
 ## How do I pin a version in CI?
 
-Name the version in the command, for example `npx @stainlex/cli@0.1.2 monitor run`. Then CI runs the same CLI until you change the number. See [Troubleshooting](troubleshooting.md#npx-runs-an-old-version).
+Name the version in the command: `npx @stainlex/cli@<version> monitor run`, with the version from `npm view @stainlex/cli version`. Then CI runs the same CLI until you change it. See [Troubleshooting](troubleshooting.md#npx-runs-an-old-version).
 
 ## Can I use it without Stainless?
 

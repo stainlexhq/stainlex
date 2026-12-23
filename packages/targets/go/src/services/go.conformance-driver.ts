@@ -1,9 +1,10 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import type { ISdkModel } from '@stainlex/sdk-model';
 import {
+  ConformanceSeedMissingException,
   type IConformanceDriver,
   type IConformanceOverlayDefault,
   type IOutputFile,
@@ -73,10 +74,13 @@ export class GoConformanceDriver implements IConformanceDriver {
    * @param parts - the module path, source and driver-file services.
    * @param goToolchain - the `GOTOOLCHAIN` the driver compiles on; {@link defaultGoToolchain},
    *   `local`, by default.
+   * @param repositoryDirectory - the folder holding `tools/seeds/` and `.cache/`; the repository
+   *   root this file sits in by default, which an installed package does not have.
    */
   constructor(
     private readonly parts: IGoConformanceDriverParts,
     private readonly goToolchain: string = defaultGoToolchain,
+    private readonly repositoryDirectory: string = repositoryRoot,
   ) {}
 
   /**
@@ -98,6 +102,9 @@ export class GoConformanceDriver implements IConformanceDriver {
    * @remarks
    * One command, `go -C conformance build -o ../build/driver[.exe] .`, run in the fixture root
    * against the seeded module proxy.
+   *
+   * @throws ConformanceSeedMissingException when the seed file is absent, as in the installed
+   *   package, before anything is built (exit `2`).
    */
   prepareCommands(): readonly IToolCommand[] {
     return [
@@ -116,16 +123,21 @@ export class GoConformanceDriver implements IConformanceDriver {
    *
    * @returns `GOMODCACHE`, resolved against the repository root, `GOPROXY`, the `file://` URL of the
    *   proxy inside it (relative to `GOMODCACHE`), then the fixed values, in the file's order.
+   * @throws ConformanceSeedMissingException when the seed file is absent.
    */
   private resolveGoEnvironment(): IToolEnvironmentVariable[] {
+    const environmentFile = join(this.repositoryDirectory, goEnvironmentFilePath);
+    if (!existsSync(environmentFile)) {
+      throw new ConformanceSeedMissingException('Go');
+    }
     const { repositoryPaths, moduleCacheFileUrls, values } = JSON.parse(
-      readFileSync(join(repositoryRoot, goEnvironmentFilePath), 'utf8'),
+      readFileSync(environmentFile, 'utf8'),
     ) as IGoEnvironmentFile;
-    const moduleCache = join(repositoryRoot, repositoryPaths.GOMODCACHE);
+    const moduleCache = join(this.repositoryDirectory, repositoryPaths.GOMODCACHE);
     return [
       ...Object.entries(repositoryPaths).map(([name, path]) => ({
         name,
-        value: join(repositoryRoot, path),
+        value: join(this.repositoryDirectory, path),
       })),
       ...Object.entries(moduleCacheFileUrls).map(([name, path]) => ({
         name,

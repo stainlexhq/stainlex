@@ -12,6 +12,7 @@ import {
   SystemClock,
 } from '@stainlex/core';
 import { createDiagnosticsModule } from '@stainlex/diagnostics';
+import { GlobalMonotonicClock, NodeHttpRequester } from '@stainlex/monitor';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
@@ -119,6 +120,8 @@ export function createPreviewBuildService(target: string): BuildService {
       workspaceRelativePathService: new WorkspaceRelativePathService(),
       generatorVersion: createStainlexCore({ clock, random }).version,
       clock,
+      modelNamingService,
+      httpRequester: new NodeHttpRequester(new GlobalMonotonicClock()),
     },
     writers,
   );

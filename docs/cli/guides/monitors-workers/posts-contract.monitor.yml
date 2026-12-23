@@ -1,0 +1,25 @@
+# JSON array assertions: indexes, negative indexes, nested relations. No script: Workers cannot run one.
+name: posts-contract
+description: List/detail contract on jsonplaceholder.
+environment: demo
+schedule: { every: 1h }
+steps:
+  - name: list posts for a user
+    request:
+      method: GET
+      url: '{{jsonphUrl}}/posts'
+      query: { userId: '1' }
+    assert:
+      - { source: status, is: equals, value: 200 }
+      - { source: json, path: '$[0].userId', is: equals, value: 1 }
+      - { source: json, path: '$[-1].id', is: equals, value: 10 }
+      - { source: json, path: '$[0]', is: hasKey, value: body }
+    extract:
+      - { from: json, path: '$[-1].id', as: lastPostId }
+  - name: comments of last post
+    request:
+      method: GET
+      url: '{{jsonphUrl}}/posts/{{lastPostId}}/comments'
+    assert:
+      - { source: json, path: '$[0].postId', is: equals, value: '{{lastPostId}}' }
+      - { source: json, path: '$[0].email', is: contains, value: '@' }

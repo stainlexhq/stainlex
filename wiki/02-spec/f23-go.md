@@ -362,6 +362,10 @@ Later dated notes: [Go target v2 runtime notes](f23-go-v2-runtime.md).
 
 **Note, 2026-12-04 (M7 task 635).** The Go writer has no `checkCommands` yet. The parity proof's preview build refuses any `go`/`gofmt` it starts (`test/parity/preview-build-pipeline.ts`), so when this page adds them, first route them through the seeded offline Go environment (`tools/seeds/go-environment.json`, `GOENV=off`).
 
+## Update, 2026-12-16: `go.sum` is written (M18 task 1304, decision H-21)
+
+M5 design decision 10 ("no lock files", so no `go.sum`, because resolving needs the network) is superseded for Go. The writer now emits a constant `go.sum` (`goModuleSums`), the ten lines the pinned SDKs commit for the same four requirements (`H:go.sum@8dd4897`, the `tidwall` lines), so `go build` works with no network and no `go mod tidy` (`GOFLAGS=-mod=readonly`). `scripts/bootstrap` still runs `go mod tidy -e`. A requirement bump without its sums fails the constant's spec.
+
 ---
 
 **Depends on:** [F3](f03-editions.md), [F10](f10-client-and-environments.md),

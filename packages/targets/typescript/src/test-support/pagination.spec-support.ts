@@ -90,14 +90,15 @@ export const stubServer = createStubServer();
  * @param pagination - the `pagination` block's lines.
  * @param methods - the `cards` methods, each indented six spaces.
  * @param models - the `cards` resource's models, as the body of a flow mapping.
- * @param clientMethods - methods of the client itself, each indented six spaces.
+ * @param otherResources - the lines of the resources after `cards`, such as `$client` and its
+ *   methods, each indented as it is in the file.
  * @returns the config text.
  */
 function renderConfig(
   pagination: readonly string[],
   methods: readonly string[],
   models: string,
-  clientMethods: readonly string[],
+  otherResources: readonly string[],
 ): string {
   return [
     'organization: { name: acme }',
@@ -111,8 +112,7 @@ function renderConfig(
     `    models: { ${models} }`,
     '    methods:',
     ...methods.map((method) => `      ${method}`),
-    ...(clientMethods.length === 0 ? [] : ['  $client:', '    methods:']),
-    ...clientMethods.map((method) => `      ${method}`),
+    ...otherResources,
     '',
   ].join('\n');
 }
@@ -123,20 +123,21 @@ function renderConfig(
  * @param pagination - the `pagination` block's lines.
  * @param methods - the `cards` methods, each indented six spaces.
  * @param models - the `cards` resource's models, as the body of a flow mapping.
- * @param clientMethods - methods of the client itself, each indented six spaces.
+ * @param otherResources - the lines of the resources after `cards`, such as `$client` and its
+ *   methods, each indented as it is in the file.
  * @returns the SDK model, its findings and the written files (none when the build has errors).
  */
 export async function buildSdk(
   pagination: readonly string[],
   methods: readonly string[],
   models = 'card: Card',
-  clientMethods: readonly string[] = [],
+  otherResources: readonly string[] = [],
 ): Promise<IBuiltSdk> {
   const directory = mkdtempSync(join(temporaryDirectory, 'build-'));
   const specPath = join(directory, 'openapi.yml');
   const configPath = join(directory, 'stainless.yml');
   writeFileSync(specPath, cardsSpec);
-  writeFileSync(configPath, renderConfig(pagination, methods, models, clientMethods));
+  writeFileSync(configPath, renderConfig(pagination, methods, models, otherResources));
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const configDocument = configModule.configLoaderService.load(configPath, collector);
   const config = configModule.configValidationService.validate(configDocument, collector);

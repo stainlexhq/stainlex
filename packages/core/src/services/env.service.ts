@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path';
 
 import { denoCacheLayout, denoPins } from '@stainlex/monitor';
 import { runnerEnvironmentVariables } from '@stainlex/monitor-runners';
+import { postmanConverterCacheFolder, postmanConverterVersion } from '@stainlex/postman';
 
 import { isolatedEnvironmentKeys } from '../constants/isolated-environment-keys.constant.js';
 
@@ -34,6 +35,41 @@ export class EnvService {
     return configured === undefined || configured === ''
       ? join(this.resolveCacheDirectory(), denoCacheLayout.denoDirectory)
       : configured;
+  }
+
+  /**
+   * Reads the directory `stainlex postman setup` installs the pinned converter into and `postman generate` loads it
+   * from (`STAINLEX_POSTMAN_CONVERTER_DIR`, F49 design §2.5, D161).
+   *
+   * @returns the variable's value, or `postman-converter/<pinned version>` under the cache directory when it is unset
+   *   or empty.
+   */
+  resolvePostmanConverterDirectory(): string {
+    return (
+      this.readSetVariable('STAINLEX_POSTMAN_CONVERTER_DIR') ??
+      join(this.resolveCacheDirectory(), postmanConverterCacheFolder, postmanConverterVersion)
+    );
+  }
+
+  /**
+   * Reads the Postman collection `stainlex postman push` updates when `--collection` is not given
+   * (`POSTMAN_COLLECTION_UID`, F49 design 2 §5.1, names page §2).
+   *
+   * @returns the variable's value, or `null` when it is unset or empty.
+   */
+  resolvePostmanCollectionUid(): string | null {
+    return this.readSetVariable('POSTMAN_COLLECTION_UID');
+  }
+
+  /**
+   * Reads the Postman API key `stainlex postman push` sends, from the variable `--api-key-env` names (default
+   * `POSTMAN_API_KEY`, F49 design 2 §5.2).
+   *
+   * @param variableName - the variable that holds the key.
+   * @returns the key, or `null` when the variable is unset or empty. The caller never prints, logs or writes it.
+   */
+  resolvePostmanApiKey(variableName: string): string | null {
+    return this.readSetVariable(variableName);
   }
 
   /**

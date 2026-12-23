@@ -161,11 +161,12 @@ describe('ReadmeSectionService', () => {
     );
   });
 
-  it('include_stainless_attribution true names stainlex, never Stainless', () => {
+  it('include_stainless_attribution true links stainlex and calls it the open-source Stainless alternative', () => {
     const content = render(withReadme([createDefault], { includeAttribution: true }));
 
-    expect(content).toContain('stainlex');
-    expect(content).not.toMatch(/stainless/i);
+    expect(content).toContain(
+      'This SDK was generated with [stainlex](https://stainlex.dev), the open-source Stainless alternative.',
+    );
   });
 
   it('readme_title and the screencast head the README', () => {

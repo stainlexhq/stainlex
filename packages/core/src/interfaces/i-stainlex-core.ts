@@ -1,5 +1,6 @@
 import type { IWorkspaceInitRequest } from '@stainlex/config';
 import type { IMonitorCore } from '@stainlex/monitor';
+import type { IPostmanModule } from '@stainlex/postman';
 import type { SchemaObject } from 'ajv';
 
 import type { IAdoptOutcome } from './i-adopt-outcome.js';
@@ -37,6 +38,9 @@ export interface IStainlexCore {
    * and the check-file and run-report schemas `monitor schema` prints.
    */
   readonly monitor: IMonitorCore;
+
+  /** The Postman collection generator (F49, design §2.4): `postman setup` so far. */
+  readonly postman: IPostmanModule;
 
   /**
    * Runs every stage and writes each enabled, shipped target to its output path.

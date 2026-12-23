@@ -2,6 +2,7 @@ import { hasPaginatedMethod } from '@stainlex/sdk-model';
 import { type ILanguageProfile, ReadmeSectionKind } from '@stainlex/writer-kit';
 
 import { defaultItemName, defaultResultName } from '../constants/readme-example-names.constant.js';
+import { stainlexSiteUrl } from '../constants/stainlex-site-url.constant.js';
 import type { IReadmeSectionContext } from '../interfaces/i-readme-section-context.js';
 import {
   type IReadmeSectionSource,
@@ -317,13 +318,15 @@ export class ReadmeSectionService implements IReadmeSectionSource {
    * Writes the attribution line.
    *
    * @param context - the section context.
-   * @returns the line, or `null` when `readme.include_stainless_attribution` is `false`. It names
-   *   stainlex, which generated the SDK, and never Stainless (key mapping, F34). The wording is
-   *   stainlex's own and UNCONFIRMED against any Stainless text (D38).
+   * @returns the line, or `null` when `readme.include_stainless_attribution` is `false`. It links
+   *   stainlex's site, `stainlexSiteUrl`, as the generator of the SDK and names Stainless only as
+   *   the product stainlex is an open-source alternative to (key mapping, F34). The wording is
+   *   stainlex's own, set by the maintainer (2026-12-17), and UNCONFIRMED against any Stainless
+   *   text (D38).
    */
   buildAttribution(context: IReadmeSectionContext): string | null {
     return context.model.readme.includeAttribution
-      ? 'This SDK was generated with stainlex, an open-source SDK generator.'
+      ? `This SDK was generated with [stainlex](${stainlexSiteUrl}), the open-source Stainless alternative.`
       : null;
   }
 

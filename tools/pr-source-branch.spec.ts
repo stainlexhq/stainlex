@@ -38,8 +38,8 @@ ${script}`,
 }
 
 describe('the Source branch workflow', () => {
-  it('runs on pull requests into main only, with no permissions', () => {
-    expect(workflow.on).toEqual({ pull_request: { branches: ['main'] } });
+  it('runs on pull requests into main, and when dispatched for the release PR, with no permissions', () => {
+    expect(workflow.on).toEqual({ pull_request: { branches: ['main'] }, workflow_dispatch: null });
     expect(workflow.permissions).toEqual({});
     expect(job?.name).toBe('Source branch');
   });
@@ -48,7 +48,9 @@ describe('the Source branch workflow', () => {
     expect(job?.steps).toHaveLength(1);
     expect(job?.steps?.[0]?.uses).toBeUndefined();
     expect(script).not.toMatch(/\$\{\{/u);
-    expect(job?.steps?.[0]?.env.HEAD_REF).toMatch(/^\$\{\{ github\.head_ref \}\}$/u);
+    expect(job?.steps?.[0]?.env.HEAD_REF).toMatch(
+      /^\$\{\{ github\.head_ref \|\| github\.ref_name \}\}$/u,
+    );
   });
 
   it.each([

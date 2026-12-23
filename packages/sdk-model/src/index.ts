@@ -76,6 +76,7 @@ export type { IEnvironmentModel } from './interfaces/i-environment-model.js';
 export type { IHeaderEntryModel } from './interfaces/i-header-entry-model.js';
 export type { IMediaTypeModel } from './interfaces/i-media-type-model.js';
 export type { IMethodExampleModel } from './interfaces/i-method-example-model.js';
+export type { ILocatedMethod } from './interfaces/i-located-method.js';
 export type { IMethodModel } from './interfaces/i-method-model.js';
 export type { IMethodStreamingModel } from './interfaces/i-method-streaming-model.js';
 export type { IMultipartSettingsModel } from './interfaces/i-multipart-settings-model.js';

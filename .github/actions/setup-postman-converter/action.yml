@@ -1,0 +1,43 @@
+name: Set up the Postman converter
+description: >-
+  Restores the pinned `openapi-to-postmanv2` seed from `.cache/postman-converter` and, on a miss, seeds it
+  once, online. Run it after `pnpm build`: the key is read through `@stainlex/postman`'s build.
+
+# Shared by `build-and-unit` (the converter specs and the Postman goldens, which save the seed), the `rest`
+# e2e shard (`f49-postman`) and the `determinism` job (the `postman/*` fixtures), so the key lives in one place.
+inputs:
+  save:
+    description: >-
+      `true` to save the cache right after a seed that missed. Only `build-and-unit` saves; the jobs that
+      need it restore what that job saved.
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    # The key is `computePinnedSetupKey` from `@stainlex/postman`'s build (the SHA-256 of the pinned lock), so
+    # as for Deno it is read after `pnpm build`. A miss seeds once, online; the specs then run offline.
+    - name: Compute the Postman converter seed cache key
+      id: postman-seed-key
+      shell: bash
+      run: |
+        node --input-type=module -e "
+        import { computePinnedSetupKey } from '@stainlex/postman';
+        console.log('postman=' + computePinnedSetupKey());
+        " >> "$GITHUB_OUTPUT"
+    - name: Restore the Postman converter seed
+      id: postman-seed-cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .cache/postman-converter
+        key: postman-converter-${{ steps.postman-seed-key.outputs.postman }}
+    - name: Seed the Postman converter
+      if: steps.postman-seed-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: pnpm seed:postman
+    - name: Save the Postman converter seed
+      if: inputs.save == 'true' && steps.postman-seed-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .cache/postman-converter
+        key: ${{ steps.postman-seed-cache.outputs.cache-primary-key }}

@@ -21,8 +21,9 @@ export interface IDiffSurfaceParts {
   /** Each target's type-check commands for the baseline compile check. */
   checkCommandsByTarget: ReadonlyMap<string, readonly IToolCommand[]>;
   /**
-   * Builds a target's check-only config files for the head build's model, or returns `null` when
-   * the target has no writer: what the baseline check's type check reads to find its toolchain.
+   * Builds a target's check-only config files for one side's model, or returns `null` when the
+   * target has no writer: what the baseline check's type check reads to find its toolchain. Called
+   * with the head build's model for the head's run and the base build's for the baseline's own run.
    */
   createConfigBuilder(target: string, model: ISdkModel): IScratchConfigBuilder | null;
 }

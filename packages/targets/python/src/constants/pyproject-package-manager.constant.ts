@@ -1,3 +1,5 @@
+import { pyrightGoldenToolchainVersion } from '@stainlex/writer-kit';
+
 import { packageNameToken } from './pyproject-tool-sections.constant.js';
 
 /**
@@ -5,7 +7,7 @@ import { packageNameToken } from './pyproject-tool-sections.constant.js';
  * stack and the time and ruff helpers (`I pyproject.toml:50-56@12b6674`, `A pyproject.toml:71-77@40155da`).
  */
 export const devDependencyHead: readonly string[] = [
-  'pyright==1.1.399',
+  `pyright==${pyrightGoldenToolchainVersion}`,
   'mypy==1.17',
   'respx',
   'pytest',

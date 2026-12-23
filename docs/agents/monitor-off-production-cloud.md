@@ -186,7 +186,7 @@ reference. Replace `SLACK_WEBHOOK_URL` with your own names.
 ## 7. GCP Cloud Run
 
 Cloud Run runs a container, so there is no bundle. The stainlex monitor image is published as
-`ghcr.io/stainlexhq/stainlex-monitor:0.1.2`; you do not build it. The generated `Dockerfile.cloud-run` starts from
+`ghcr.io/stainlexhq/stainlex-monitor:latest`; you do not build it. The generated `Dockerfile.cloud-run` starts from
 that image and adds your `monitors/` directory, and `deploy-cloud-run.sh` builds that small image and pushes it. Write
 the deploy files next to your `monitors/` directory:
 

@@ -119,3 +119,10 @@ modules the run never reaches, with their Node built-ins. A module of these pack
 effect: no global or prototype change, no registration, no import for effect alone. A module the run does reach imports
 no Node built-in (imported or `require`d) and names no `Buffer`, `process` or `setImmediate`; the runtime build's scan
 fails on any of them, and on `eval`, `new Function` and esbuild's `__require(`.
+
+## Amendment, 2026-12-17 (F49 task 1401)
+
+This amends the §1 table; the text above stays as written. One adapter suffix goes in `services/`:
+`*.collection-converter.ts` (the `ICollectionConverter` of `@stainlex/postman`, e.g.
+`openapi-to-postman.collection-converter.ts`, [F49 design §2.2](../phase-3/f49-postman-design-v1.md)). The placement
+checker has the row. The new package declares `"sideEffects": false`, like the monitor's.

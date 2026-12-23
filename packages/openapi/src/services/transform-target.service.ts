@@ -183,7 +183,7 @@ export class TransformTargetService {
   private evaluate(document: IJsonObject, path: string | readonly string[]): string[] {
     let pointers: unknown;
     try {
-      pointers = JSONPath<unknown>({
+      pointers = JSONPath({
         path: typeof path === 'string' ? path : [...path],
         json: document,
         resultType: 'pointer',

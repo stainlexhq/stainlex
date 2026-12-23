@@ -6,6 +6,10 @@ import { fileURLToPath } from 'node:url';
 import { stainlexVersion } from '@stainlex/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import {
+  postmanConverterWorkspacePath,
+  postmanSchemasWorkspacePath,
+} from '../../../../tools/lib/ship-assets.mjs';
 import { findNpmCli } from '../../../../tools/lib/npm-cli.mjs';
 import { runTool } from '../../../../test/support/registry-tool-runner.mts';
 import { startFakeNpmRegistry } from '../../../../test/support/fake-npm-registry.mts';
@@ -221,6 +225,24 @@ describe('pack-cli', () => {
       'package/README.md',
       'package/npm-shrinkwrap.json',
       'package/package.json',
+    ]);
+  });
+
+  it('ships the pinned Postman converter manifest and lock', () => {
+    const converterDirectory = `package/dist/tree/${postmanConverterWorkspacePath}`;
+
+    expect(paths.filter((path) => path.startsWith(`${converterDirectory}/`)).sort()).toEqual([
+      `${converterDirectory}/package-lock.json`,
+      `${converterDirectory}/package.json`,
+    ]);
+  });
+
+  it('ships the vendored Postman collection schema and its NOTICE', () => {
+    const schemasDirectory = `package/dist/tree/${postmanSchemasWorkspacePath}`;
+
+    expect(paths.filter((path) => path.startsWith(`${schemasDirectory}/`)).sort()).toEqual([
+      `${schemasDirectory}/NOTICE`,
+      `${schemasDirectory}/postman-collection-v2.1.json`,
     ]);
   });
 

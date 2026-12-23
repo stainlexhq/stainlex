@@ -97,3 +97,4 @@ error Monitor/ImportTargetExists
 - [`monitor init`](monitor-init.md)
 - [`monitor generate`](monitor-generate.md)
 - [stainlex monitor on a serverless runner](../../agents/monitor-serverless.md)
+- Step-by-step deploy guides: [AWS Lambda](../guides/aws-lambda.md), [Cloudflare Workers](../guides/cloudflare-workers.md)

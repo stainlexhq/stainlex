@@ -48,7 +48,7 @@ describe('F13 TypeScript: a paginated method’s params extend its page params (
       cursorIdScheme,
       ['retrieve: get /cards/{card_id}'],
       'card: Card',
-      ['list_all: get /cards'],
+      ['  $client:', '    methods:', '      list_all: get /cards'],
     );
     const topLevel = files.find(({ path }) => path === 'src/resources/top-level.ts')?.content ?? '';
 
@@ -134,6 +134,30 @@ describe('F13 TypeScript: which page params a params type extends (223a fix roun
     expect(cardsFileOf(files)).toMatch(
       /export type CardFilterParams = CursorPageParams &\s+CardFilter & \{/,
     );
+    expectCompiles(files);
+  });
+});
+
+describe('F13 TypeScript: a page item another resource declares (hotfix 0.1.4, U4)', () => {
+  it('a subresource that pages over a cousin resource model imports that model and compiles', async () => {
+    const { files } = await buildSdk(
+      cursorIdScheme,
+      ['retrieve: get /cards/{card_id}'],
+      'card: Card',
+      [
+        '  holders:',
+        '    models: { wallet_card_list: WalletCardList }',
+        '    subresources:',
+        '      wallets:',
+        '        methods:',
+        '          list: { endpoint: get /wallet_cards, paginated: true }',
+      ],
+    );
+    const wallets =
+      files.find(({ path }) => path === 'src/resources/holders/wallets.ts')?.content ?? '';
+
+    expect(wallets).toContain('PagePromise<CardsCursorIDPage, Card>');
+    expect(wallets).toMatch(/import type \{[^}]*Card[^}]*\} from '\.\.\/cards';/);
     expectCompiles(files);
   });
 });

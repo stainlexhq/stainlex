@@ -55,6 +55,24 @@ export class MonitorCommandService {
   }
 
   /**
+   * Fills the build source from the global `--config` and `--spec` flags only (pre-flight C23): the one mapping the
+   * `monitor` subcommands and `postman generate` both build the SDK model from.
+   *
+   * @param globals - the global flags.
+   * @param startDirectory - where stainlex was run.
+   * @returns the source.
+   */
+  static toBuildSource(globals: ICliOptions, startDirectory: string): IMonitorBuildSource {
+    return {
+      startDirectory,
+      configOverride: globals.config ?? null,
+      specOverrides: globals.spec,
+      isVerbose: globals.verbose,
+      allowRemoteRefs: globals.allowRemoteRefs,
+    };
+  }
+
+  /**
    * Adds `monitor` and its ten subcommands to the program.
    *
    * @param program - the program with its global flags.
@@ -65,7 +83,8 @@ export class MonitorCommandService {
       .command('monitor')
       .description('Run API checks against your SDK and its API.');
     const inputs: IMonitorCommandInputs = {
-      toBuildSource: (globals) => this.toBuildSource(globals, commandRun.startDirectory),
+      toBuildSource: (globals) =>
+        MonitorCommandService.toBuildSource(globals, commandRun.startDirectory),
       resolveEnvironment: () => this.resolveEnvironment(),
       resolveRepositoryRoot: () => this.resolveRepositoryRoot(commandRun.startDirectory),
     };
@@ -109,19 +128,6 @@ export class MonitorCommandService {
     );
     new MonitorExplainCommandService(this.monitorReporterService).register(monitor, commandRun);
     new MonitorSchemaCommandService(this.monitorReporterService).register(monitor, commandRun);
-  }
-
-  /**
-   * Fills the build source from the global `--config` and `--spec` flags only (pre-flight C23).
-   */
-  private toBuildSource(globals: ICliOptions, startDirectory: string): IMonitorBuildSource {
-    return {
-      startDirectory,
-      configOverride: globals.config ?? null,
-      specOverrides: globals.spec,
-      isVerbose: globals.verbose,
-      allowRemoteRefs: globals.allowRemoteRefs,
-    };
   }
 
   /**

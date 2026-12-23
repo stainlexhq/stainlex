@@ -47,7 +47,8 @@ export interface IFixtureSource {
   readonly directory: string;
   /**
    * The one target built (`build --target`), so a fixture that enables other targets, such as a
-   * conformance fixture's `go`, still writes exactly one SDK to hash.
+   * conformance fixture's `go`, still writes exactly one SDK to hash. `postman` runs
+   * `postman generate` instead and hashes the collection and environment files it writes.
    */
   readonly target: string;
   /**
@@ -55,6 +56,11 @@ export interface IFixtureSource {
    * before the build; null for a fixture that carries its own config.
    */
   readonly initSpecFileName: string | null;
+  /**
+   * For a `postman` fixture whose directory holds more than one spec, the one spec file passed as
+   * `--spec`; null to discover it.
+   */
+  readonly postmanSpecFileName: string | null;
 }
 
 /** What a finished child process left behind, reduced to what the build check reads. */

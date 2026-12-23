@@ -1,0 +1,52 @@
+name: Back-merge
+
+# Branch model (D141): develop -> release/* | hotfix/* -> main. Every release (and every hotfix) leaves `main` with
+# commits `develop` lacks: the version bump, `CHANGELOG.md` and the merge commits. This workflow opens the
+# `main` -> `develop` pull request that brings them back, so the step is no longer done by hand.
+#
+# On each push to `main` it does nothing unless `main` is ahead of `develop`. When it is, it opens the back-merge PR,
+# or reuses the one that is already open (one at a time, never a duplicate). A merge conflict is left to a person: the
+# PR stays open and GitHub shows the conflict on it.
+#
+# A PR opened with the built-in GITHUB_TOKEN starts no workflow, so the PR would never get the required `CI` check.
+# `workflow_dispatch` is the one trigger that token may fire (D141), so this workflow dispatches `ci.yml` on `main`
+# itself, the same pattern as `release-please.yml`: the PR's head commit is the tip of `main`, so it then carries the
+# check run. The dispatch also runs when a PR is already open, because the push has moved its head to a new commit.
+on:
+  push:
+    branches: [main]
+
+# Two quick pushes to `main` would both find no open PR and both create one; the second `gh pr create` would fail.
+# Serialised, the second run finds the first's PR and reuses it. Never cancelled: a run may be mid-dispatch.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  pull-requests: write
+  actions: write
+
+jobs:
+  back-merge:
+    runs-on: ubuntu-latest
+    steps:
+      # Values reach the scripts only through the environment, never spliced into their text.
+      - name: Open the main to develop back-merge PR
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ahead_by="$(gh api "repos/${GITHUB_REPOSITORY}/compare/develop...main" --jq '.ahead_by')"
+          if [ "${ahead_by}" -eq 0 ]; then
+            echo "main has nothing develop lacks; no back-merge needed."
+            exit 0
+          fi
+          open_prs="$(gh pr list --repo "${GITHUB_REPOSITORY}" --head main --base develop --state open --json number --jq 'length')"
+          if [ "${open_prs}" -eq 0 ]; then
+            gh pr create --repo "${GITHUB_REPOSITORY}" --head main --base develop \
+              --title "chore: merge main back into develop" \
+              --body "main has ${ahead_by} commit(s) develop lacks, usually the release version bump and CHANGELOG.md. Merge this PR with a merge commit so develop gets them. If it shows a conflict, resolve it on a branch off develop; main must never take develop's commits."
+          fi
+          gh workflow run ci.yml --repo "${GITHUB_REPOSITORY}" --ref main

@@ -21,6 +21,14 @@ export interface IBaselineCheckRequest {
    * `tsconfig.json` alone finds neither the Node nor the test runner types.
    */
   readonly buildConfigFiles: IScratchConfigBuilder | null;
+  /**
+   * Builds the check-only configs the same commands run with over the baseline's own tree, from the
+   * baseline's model, or `null` to run them over that scratch directory itself. Read only when the new
+   * output fails a test, to drop the failures the baseline has too: configs built from the new
+   * model would name the new package, so a renamed package would fail both trees alike and hide the
+   * break. A caller that compares against the baseline itself (`listTestFailures`) passes `null`.
+   */
+  readonly baseConfigFiles: IScratchConfigBuilder | null;
   /** The target's type-check commands (F20), run in order over the new output with the tests laid over it. */
   readonly checkCommands: readonly IToolCommand[];
   /**

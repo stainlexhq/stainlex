@@ -96,6 +96,7 @@ describe('requireExpectedFixtures', () => {
     'determinism/python',
     'determinism/go',
     'init/petstore-swagger2',
+    'postman/petstore-swagger2',
   ];
 
   it('accepts the fixed list plus a conformance fixture', () => {
@@ -104,7 +105,7 @@ describe('requireExpectedFixtures', () => {
 
   it('fails when a fixed fixture is missing', () => {
     expect(() => requireExpectedFixtures(['acme/m0', 'conformance/basic'])).toThrow(
-      'missing: acme/m1, readme, endpoints-30, determinism/python, determinism/go, init/petstore-swagger2',
+      'missing: acme/m1, readme, endpoints-30, determinism/python, determinism/go, init/petstore-swagger2, postman/petstore-swagger2',
     );
   });
 
@@ -133,12 +134,15 @@ describe('parseDeterminismManifest', () => {
 
 describe('hash-build-output --cli', () => {
   /**
-   * A stand-in CLI: for every command it writes `out/marker.txt` in the working directory and prints
-   * the JSON report of one written target, so the tool hashes exactly what this bin produced.
+   * A stand-in CLI: for every command it writes `out/marker.txt` (and `postman/marker.txt`, where
+   * `postman generate` writes) in the working directory and prints the JSON report of one written
+   * target, so the tool hashes exactly what this bin produced.
    */
   const fakeCliSource = `import { mkdirSync, writeFileSync } from 'node:fs';
 mkdirSync('out', { recursive: true });
 writeFileSync('out/marker.txt', 'written by the given cli');
+mkdirSync('postman', { recursive: true });
+writeFileSync('postman/marker.txt', 'written by the given cli');
 console.log(JSON.stringify({ error: null, writtenTargets: [{ target: 'typescript', outputPath: 'out', fileCount: 1 }], failedTargets: [] }));
 `;
 

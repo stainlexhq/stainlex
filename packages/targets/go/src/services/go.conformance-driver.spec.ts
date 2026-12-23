@@ -7,7 +7,11 @@ import { createConfigModule } from '@stainlex/config';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { type IOutputFile, ToolchainKind } from '@stainlex/writer-kit';
+import {
+  ConformanceSeedMissingException,
+  type IOutputFile,
+  ToolchainKind,
+} from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { EnvService, ToolchainService } from '../../../../core/src/index.js';
@@ -226,6 +230,22 @@ describe('GoConformanceDriver (M5 task 461, ON-11)', () => {
 
       expect(goConformanceDriver.files(model)).toEqual(files);
       expect(listUnformattedGoFiles(toolchain, join(root, surface))).toEqual([]);
+    }
+  });
+
+  it('refuses with exit 2 when the seeds are absent', () => {
+    const emptyDirectory = mkdtempSync(join(tmpdir(), 'stainlex-no-seeds-'));
+    try {
+      const { goConformanceDriver: installedDriver } = createGoModule(
+        modelNamingService,
+        undefined,
+        emptyDirectory,
+      );
+
+      expect(() => installedDriver.prepareCommands()).toThrow(ConformanceSeedMissingException);
+      expect(() => installedDriver.prepareCommands()).toThrow(/source checkout/);
+    } finally {
+      rmSync(emptyDirectory, { recursive: true, force: true });
     }
   });
 });

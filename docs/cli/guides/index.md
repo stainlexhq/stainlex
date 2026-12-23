@@ -1,0 +1,30 @@
+---
+title: Guides
+description: "Step-by-step guides: run stainlex monitor checks on a schedule on five platforms, and keep a Postman collection up to date from GitHub Actions."
+order: 1
+group: Guides
+---
+
+# Guides
+
+## Deploy stainlex monitor
+
+Each guide takes the same example checks from your machine to a schedule on one platform: the files `stainlex monitor init` writes, the deploy, a check that it runs, what a failure looks like, the limits and the tear-down.
+
+| Guide | Runs on | Every | Scripts |
+|---|---|---|---|
+| [Schedule API tests in GitHub Actions](github-actions.md) | a GitHub Actions cron workflow | 5 minutes at most | yes |
+| [GitLab scheduled pipeline for API tests](gitlab-ci.md) | a GitLab pipeline schedule | 5 minutes at most; hourly on GitLab.com Free | yes |
+| [API monitoring with EventBridge Scheduler and AWS Lambda](aws-lambda.md) | a Lambda function | 1 minute | yes, in a Deno layer |
+| [Cloudflare Workers cron API monitoring](cloudflare-workers.md) | a Worker with a Cron Trigger | 1 minute | no |
+| [API monitoring with Cloud Scheduler and Cloud Run](gcp-cloud-run.md) | a private Cloud Run service | 1 minute | yes |
+
+The example checks are in [`monitors/`](monitors/), and the script-free set for Workers in [`monitors-workers/`](monitors-workers/).
+
+## Postman
+
+| Guide | What it does |
+|---|---|
+| [Keep a Postman collection up to date from GitHub Actions](postman.md) | generates the collection from your spec and pushes it to Postman when a release is published |
+
+For every command and flag, see the [CLI reference](../index.md).

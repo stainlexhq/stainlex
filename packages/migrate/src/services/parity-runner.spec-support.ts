@@ -2,7 +2,6 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import { diagnosticCatalogue, DiagnosticCollector } from '@stainlex/diagnostics';
 import { GitRepositoryService } from '@stainlex/repo';
 import {
   BaselineCompileCheckService,
@@ -121,7 +120,6 @@ export function createParityRunnerParts(parts: IParitySpecParts): IParityRunnerP
     toolchain,
     limits: parityLimits,
     inheritedPythonPath: null,
-    createCollector: () => new DiagnosticCollector(diagnosticCatalogue),
   };
 }
 

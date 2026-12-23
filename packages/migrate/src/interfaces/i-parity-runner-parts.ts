@@ -1,4 +1,3 @@
-import type { DiagnosticCollector } from '@stainlex/diagnostics';
 import type { GitRepositoryService } from '@stainlex/repo';
 import type {
   BaselineCompileCheckService,
@@ -41,9 +40,4 @@ export interface IParityRunnerParts {
    * it is not set.
    */
   inheritedPythonPath: string | null;
-  /**
-   * Makes the collector the compile check reports into, which the runner discards: its failures
-   * become parity differences, never `Breaking/BaselineTestFailed`.
-   */
-  createCollector: () => DiagnosticCollector;
 }

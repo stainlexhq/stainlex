@@ -287,6 +287,7 @@ describe('stainlex lint --watch', () => {
       preview: unused,
       watchPreview: unused,
       monitor: uncalledWorkspaceWatchAndConformanceMethods.monitor,
+      postman: uncalledWorkspaceWatchAndConformanceMethods.postman,
       watchLint: async (_request, onOutcome, onFault, signal): Promise<void> => {
         watchCalls.push(signal);
         fixFlags.push(false);

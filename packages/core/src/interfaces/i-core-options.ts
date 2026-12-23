@@ -1,6 +1,7 @@
 import type { IAssistProvider } from '@stainlex/bootstrap';
 import type { IConformanceDirectories } from '@stainlex/conformance';
 import type { IMonitorModuleParts } from '@stainlex/monitor';
+import type { IPostmanModuleParts } from '@stainlex/postman';
 import type { IClock, IRandom } from '@stainlex/writer-kit';
 
 /**
@@ -34,4 +35,10 @@ export interface ICoreOptions {
    * `httpRequester`, so an overriding requester reaches them too.
    */
   monitorPartOverrides?: Partial<IMonitorModuleParts>;
+  /**
+   * Parts of the Postman module that replace the ones `postman.wiring.ts` binds (F49, design §2.4). Left out, every
+   * part is the bound one. Only a spec passes any, such as a fake converter or model loader, so no spec needs the
+   * converter cache or reaches the network.
+   */
+  postmanPartOverrides?: Partial<IPostmanModuleParts>;
 }

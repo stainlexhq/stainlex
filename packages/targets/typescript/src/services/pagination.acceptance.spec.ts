@@ -446,7 +446,7 @@ describe('F13 TypeScript: the <Items>Page alias and max_per_page (Task 54)', () 
       cursorIdScheme,
       ['retrieve: get /cards/{card_id}'],
       'card: Card',
-      ['list_all: get /cards'],
+      ['  $client:', '    methods:', '      list_all: get /cards'],
     );
     const topLevel = files.find(({ path }) => path === 'src/resources/top-level.ts')?.content ?? '';
 

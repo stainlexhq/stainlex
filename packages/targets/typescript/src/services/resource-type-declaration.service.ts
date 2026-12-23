@@ -254,7 +254,8 @@ export class ResourceTypeDeclarationService {
    * @param methods - the file's written methods.
    * @param model - the SDK model.
    * @returns the model names, with repeats, in use order. A params type uses a model with a params
-   *   model as that params model; a response uses the model itself.
+   *   model as that params model; a response, and the item of a paginated method's page, use the
+   *   model itself.
    */
   listUsedModelNames(
     ownModelsPath: readonly string[] | null,
@@ -280,6 +281,12 @@ export class ResourceTypeDeclarationService {
           ? []
           : this.parts.typePositionService.listModelNames(method.responseType, responseScope)),
         ...this.parts.methodTypeDeclarationService.listEventModelNames(method, responseScope),
+        ...(method.pagination === null
+          ? []
+          : this.parts.typePositionService.listModelNames(
+              method.pagination.itemType,
+              responseScope,
+            )),
         ...this.parts.typePositionService
           .resolveComposedModels(method.paramsComposedModels, requestScope)
           .map(({ name }) => name),

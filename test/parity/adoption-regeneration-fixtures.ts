@@ -157,7 +157,11 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
     // of its own: it fails go vet only on the machine (the constructed N0 has no go.sum). Each pick
     // still lands as Repo/MergeVetAlreadyFailing, as on hypeman-ts, because a parent that fails only
     // on unresolved modules is "already failing" under the G2 rule (merge-chain.vetting.spec.ts).
-    unresolvedPackages: ['github.com/tidwall/gjson', 'github.com/tidwall/sjson'],
+    // Re-measured 2026-12-16 (task 1304, the Go writer writes go.sum; the spec reads the seeded module
+    // cache): G0's go.sum resolves the SDK's own modules, so the vet reaches lib/'s imports, which the
+    // constructed N0's go.mod (G0's) does not require: lib/cp.go's websocket, lib/push.go's
+    // go-containerregistry.
+    unresolvedPackages: ['github.com/gorilla/websocket', 'github.com/google/go-containerregistry'],
     checkerPythonMinor: null,
     // Observed 2026-12-08 (task go-regens round 2): patch 08 changes no .go file. The Go writer
     // writes no method doc from an operation's description (the SDK model carries none, as
@@ -176,8 +180,10 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
     conflictVerdict: ConflictMeasurementVerdict.thin,
     // Observed 2026-12-06: 45 are lib's public items (the pinned tree as G0 carries the custom lib/,
     // which T1 lacks); 2 are check 1's compile errors (missing go.sum entries for tidwall/gjson and
-    // tidwall/sjson against the new SDK).
-    pinnedTreeRefusals: [{ code: 'Adoption/PublicSurfaceDrift', count: 47 }],
+    // tidwall/sjson against the new SDK). 47 → 46 (task 1304, 2026-12-16): T1's go.sum resolves
+    // gjson and sjson, so check 1's one compile error is lib/cp_test.go's websocket, which T1's go.mod
+    // does not require.
+    pinnedTreeRefusals: [{ code: 'Adoption/PublicSurfaceDrift', count: 46 }],
     layoutNote:
       "constructed: G0 is stainlex's own build of the pinned spec and config with --target go, at the manifest version 0.21.0 (written where the pinned release config puts it: internal/version.go and README.md, its extra-files); N0 is G0 plus the real lib/ and the synthetic Go overlay, then the pinned release files, tagged v0.21.0",
   },

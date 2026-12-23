@@ -64,6 +64,7 @@ export const uncalledWorkspaceWatchAndConformanceMethods: Pick<
   | 'preview'
   | 'watchPreview'
   | 'monitor'
+  | 'postman'
 > = {
   init: failUncalled,
   initWorkspace: failUncalled,
@@ -92,6 +93,11 @@ export const uncalledWorkspaceWatchAndConformanceMethods: Pick<
     bundle: failUncalled,
     setUpDeno: failUncalled,
     explain: failUncalled,
+  },
+  postman: {
+    setUpConverter: failUncalled,
+    generate: failUncalled,
+    push: failUncalled,
   },
 };
 

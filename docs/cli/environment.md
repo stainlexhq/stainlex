@@ -12,7 +12,7 @@ The CLI reads its environment in one place. An empty value counts as unset, exce
 
 | Variable | Default | Meaning | Commands |
 |---|---|---|---|
-| `STAINLEX_CACHE_DIR` | The platform cache directory plus `stainlex`: `%LOCALAPPDATA%` on Windows, `~/Library/Caches` on macOS, `$XDG_CACHE_HOME` or `~/.cache` elsewhere. A relative value is resolved against the working directory. | Where stainlex keeps writable state: conformance builds, the Deno download and `deno-dir`. | `monitor setup`, `monitor run`, `monitor bundle`, `conformance` |
+| `STAINLEX_CACHE_DIR` | The platform cache directory plus `stainlex`: `%LOCALAPPDATA%` on Windows, `~/Library/Caches` on macOS, `$XDG_CACHE_HOME` or `~/.cache` elsewhere. A relative value is resolved against the working directory. | Where stainlex keeps writable state: conformance builds, the Deno download and `deno-dir`. | `monitor setup`, `monitor run`, `monitor bundle`, `conformance`, `postman setup`, `postman generate` |
 | `STAINLEX_TOOLCHAIN_NPM`, `_PYTHON`, `_UV`, `_GO`, `_BASH`, `_PYRIGHT` | npm: the npm bundled beside stainlex's Node. The others: the first match on `PATH`. | The executable to use for that toolchain. A set variable wins even when it names nothing, so a typo is reported. On Windows the value needs its extension, such as `python.exe`. | `build`, `diff`, `preview`, `conformance`, for the matching target |
 | `STAINLEX_TOOLCHAIN_NODE_MODULES` | Unset. | A `node_modules` directory that holds `typescript`, `jest`, `ts-jest`, `@types/*` and Prism. It is searched before stainlex's own. It is resolved against the working directory. | `build`, `diff`, `preview` |
 
@@ -45,6 +45,15 @@ The CLI does not read these.
 
 - `STAINLEX_MONITOR_STATE` and `STAINLEX_MONITOR_REPORTS`: the Cloud Run Dockerfile that `monitor init --target gcp-cloud-run` writes expands them into the flags of `monitor serve`.
 - `STAINLEX_MONITOR_BUCKET`, `STAINLEX_MONITOR_DB`, `STAINLEX_MONITOR_REPORT_BUCKET` and `STAINLEX_MONITOR_REPORT_BUCKET_NAME`: read by the generated Lambda and Workers entries.
+
+## Postman
+
+| Variable | Default | Meaning | Commands |
+|---|---|---|---|
+| `STAINLEX_POSTMAN_CONVERTER_DIR` | `<cache>/postman-converter/<pinned version>` | Where `postman setup` installs the pinned Postman converter, and where `postman generate` loads it from. | `postman setup`, `postman generate` |
+| `NPM_CONFIG_REGISTRY` | Unset: npm's own registry. | The registry npm installs the converter from. | `postman setup` |
+| `POSTMAN_API_KEY` | Set by `--api-key-env`. | The Postman API key, sent only in the `X-API-Key` header and never printed. If it is missing, the command exits 2 with `Postman/ApiKeyMissing` before any request. | `postman push` |
+| `POSTMAN_COLLECTION_UID` | Unset. | The collection `postman push` updates when `--collection` is absent. | `postman push` |
 
 ## See also
 

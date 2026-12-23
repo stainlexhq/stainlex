@@ -1,0 +1,51 @@
+{
+  "openapi": "3.0.3",
+  "info": { "title": "Cards", "version": "1.0.0" },
+  "servers": [{ "url": "https://api.example.com" }],
+  "paths": {
+    "/cards": {
+      "get": {
+        "operationId": "listCards",
+        "summary": "List cards",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": { "type": "string", "enum": ["active", "frozen", "closed", "pending", "expired"] }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The cards",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Card" } }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createCard",
+        "summary": "Create a card",
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Card" } } }
+        },
+        "responses": { "201": { "description": "Created" } }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Card": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "status": { "type": "string", "enum": ["active", "frozen", "closed", "pending", "expired"] },
+          "limit": { "type": "integer" },
+          "active": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}

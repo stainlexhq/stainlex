@@ -44,6 +44,7 @@ const processSpecs = [
   'packages/monitor/src/services/deno.script-sandbox.lock.spec.ts',
   'packages/monitor/src/services/step-executor.script.spec.ts',
   'apps/cli/src/services/aws-lambda.deno.acceptance.spec.ts',
+  'packages/postman/src/services/openapi-to-postman.collection-converter.process.spec.ts',
 ];
 
 /**

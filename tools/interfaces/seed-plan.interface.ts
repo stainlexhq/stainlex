@@ -254,6 +254,18 @@ export interface IDenoSeedPlan {
   readonly moduleSource: string;
 }
 
+/** What `tools/seed-postman-converter.mjs` will do, decided without running anything. */
+export interface IPostmanSeedPlan {
+  /** The pinned directory holding `package.json` and `package-lock.json`. */
+  readonly pinnedDirectory: string;
+  /** Where the converter is installed, `.cache/postman-converter/`. */
+  readonly converterDirectory: string;
+  /** The SHA-256 of the pinned lock's bytes, which the marker holds exactly as `stainlex postman setup` writes it. */
+  readonly cacheKey: string;
+  /** The `npm ci` run inside `converterDirectory`. */
+  readonly installCommand: ISeedCommand;
+}
+
 /** One Deno release zip the release-install seed keeps, as `.cache/deno-archive/<asset>`. */
 export interface IReleaseInstallArchive {
   /** The zip's file name, such as `deno-x86_64-unknown-linux-gnu.zip`. */

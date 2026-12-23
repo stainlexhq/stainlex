@@ -1,0 +1,28 @@
+{
+  "name": "@stainlex/postman",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --root ../.. --project unit --project unit-process packages/postman/"
+  },
+  "dependencies": {
+    "@stainlex/config": "workspace:*",
+    "@stainlex/diagnostics": "workspace:*",
+    "@stainlex/monitor": "workspace:*",
+    "@stainlex/sdk-model": "workspace:*",
+    "@stainlex/writer-kit": "workspace:*",
+    "ajv": "^8.20.0",
+    "ajv-draft-04": "1.0.0"
+  }
+}

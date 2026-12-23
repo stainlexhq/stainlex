@@ -10,7 +10,8 @@ export const gitCommandTimeoutMs = 120_000;
 
 /**
  * The most characters kept of a git command's output. A revision is forty or sixty-four
- * characters, and a failure's message is a few lines, so this keeps enough to read either.
+ * characters, and a failure's message is a few lines, so this keeps enough to read either. A
+ * command that lists many lines is read under {@link gitListLimitChars} instead.
  */
 export const gitOutputLimitChars = 20_000;
 
@@ -20,6 +21,14 @@ export const gitOutputLimitChars = 20_000;
  * blob raises `GitFileTooLongException` instead of filling memory.
  */
 export const gitFileLimitChars = 8_000_000;
+
+/**
+ * The most characters kept of a git command that lists a repository's refs, commits, paths or
+ * trailers and must see all of it: eight million, as {@link gitFileLimitChars} is for a file. A
+ * cut list would be silently incomplete, so a list above this limit raises
+ * `GitCommandFailedException` ("its output was too long") instead.
+ */
+export const gitListLimitChars = 8_000_000;
 
 /**
  * How many times a fast-forward push is tried before it raises `Repo/PushRejected` (M6 plan,

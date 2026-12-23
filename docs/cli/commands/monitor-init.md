@@ -106,3 +106,4 @@ It exits 2 and writes nothing. A missing check directory fails the same way as i
 - [API monitoring CLI quickstart](../quickstarts/monitor.md)
 - [stainlex monitor on a serverless runner](../../agents/monitor-serverless.md)
 - [Run your monitor off your production cloud](../../agents/monitor-off-production-cloud.md)
+- Step-by-step deploy guides: [GitHub Actions](../guides/github-actions.md), [GitLab CI](../guides/gitlab-ci.md), [AWS Lambda](../guides/aws-lambda.md), [Cloudflare Workers](../guides/cloudflare-workers.md), [Google Cloud Run](../guides/gcp-cloud-run.md)

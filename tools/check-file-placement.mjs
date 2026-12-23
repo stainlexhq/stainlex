@@ -66,6 +66,7 @@ const projectRoot = resolveProjectRoot();
  * M16 task 1006).
  * `process.runner-environment.ts` and `worker-binding.runner-environment.ts` (the serverless runners'
  * `IRunnerEnvironment`, M16 task 1009).
+ * `openapi-to-postman.collection-converter.ts` (the `ICollectionConverter` adapter of `@stainlex/postman`, F49 task 1401).
  * `*.spec-support.ts` holds fixtures shared by specs, and sits in `services/` beside the specs that
  * load it.
  */
@@ -101,6 +102,7 @@ const folderBySuffix = [
   { suffix: '.timer.ts', folder: 'services' },
   { suffix: '.validator-source.ts', folder: 'services' },
   { suffix: '.runner-environment.ts', folder: 'services' },
+  { suffix: '.collection-converter.ts', folder: 'services' },
   { suffix: '.spec-support.ts', folder: 'services' },
   { suffix: '.port.ts', folder: 'ports' },
   { suffix: '.enum.ts', folder: 'enums' },

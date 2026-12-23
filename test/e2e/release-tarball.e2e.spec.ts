@@ -185,6 +185,23 @@ describe('the packed CLI installed with npm', () => {
     },
     testTimeoutMs,
   );
+
+  it.each(['python', 'go'])(
+    'refuses %s conformance with exit 2, because the package carries no seeds',
+    async (target) => {
+      const run = await runInstalledCli(installed, installed.scratchDirectory, [
+        'conformance',
+        '--target',
+        target,
+        '--isolated',
+      ]);
+
+      expect(run.exitCode, run.output).toBe(2);
+      expect(run.output).toContain('conformance runs from a stainlex source checkout');
+      expect(run.output).toContain('docs/cli/commands/conformance.md');
+    },
+    testTimeoutMs,
+  );
 });
 
 /** The lines `monitor setup` prints after the URLs once it has set this machine up. */

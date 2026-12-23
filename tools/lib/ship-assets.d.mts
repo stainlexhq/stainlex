@@ -12,6 +12,12 @@ export function copyWorkspaceAssets(
 /** The workspace paths the action ships, which the CLI's list extends. */
 export const actionWorkspacePaths: readonly string[];
 
+/** The Postman converter's manifest and lock directory, shipped whole in the CLI's tree (F49, D161). */
+export const postmanConverterWorkspacePath: string;
+
+/** The vendored Postman collection v2.1 schema and its NOTICE, shipped whole in the CLI's tree (F49, D160). */
+export const postmanSchemasWorkspacePath: string;
+
 /** The bundle banner's lines, defining `require`, `__filename` and `__dirname` for CommonJS dependencies. */
 export const commonJsShim: readonly string[];
 

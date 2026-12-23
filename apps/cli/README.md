@@ -33,6 +33,7 @@ pnpm and yarn ignore a shrinkwrap file and resolve the dependency ranges in `pac
 | `stainlex build` | Builds every enabled target and runs its checks. |
 | `stainlex migrate` | Migrates a Stainless config to a stainlex one. |
 | `stainlex adopt` | Adopts an existing Stainless-generated SDK repository, keeping its custom code. |
+| `stainlex postman` | Generates a Postman collection from your SDK and pushes it to Postman. |
 
 Run `stainlex <command> --help` for each command's flags. The full documentation is at
 <https://github.com/stainlexhq/stainlex>.
@@ -50,6 +51,19 @@ stainlex monitor init --target github   # write the workflow that runs them on a
 ```
 
 To run the checks as a service, use the image `ghcr.io/stainlexhq/stainlex-monitor` (linux/amd64 only).
+
+## Postman quick start
+
+`stainlex postman` writes a Postman collection shaped like your SDK and keeps your team's collection in Postman up to date.
+
+```sh
+stainlex postman setup      # install the pinned converter, once
+stainlex postman generate   # write the collection and environment files, offline
+stainlex postman push       # upload the collection, keeping your team's edits
+```
+
+Set `POSTMAN_API_KEY` and `POSTMAN_COLLECTION_UID` for `push`. To push from CI, see the
+[Postman guide](https://github.com/stainlexhq/stainlex/blob/main/docs/cli/guides/postman.md).
 
 ## Verify a release
 

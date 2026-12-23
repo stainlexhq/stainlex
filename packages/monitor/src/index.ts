@@ -276,10 +276,13 @@ export {
   denoChildEnvironment,
   denoLambdaPlatform,
   denoRegistryRecordName,
+  denoSetupMarkerName,
 } from './constants/deno-setup.constant.js';
 export { extractDenoExecutable } from './services/deno-archive.function.js';
 export {
   findRegistryRefusal,
+  isForeignDirectory,
+  replaceDirectory,
   toNpmRegistryUrl,
   toRegistryRecord,
 } from './services/deno-setup.function.js';

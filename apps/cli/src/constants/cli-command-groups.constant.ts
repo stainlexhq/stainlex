@@ -8,7 +8,7 @@ import type { ICliCommandGroup } from '../interfaces/i-cli-command-group.js';
  * @remarks
  * A command with no group, or a group naming a command that is not registered, fails
  * `cli-reference.spec.ts` and the generator. A parent (`release`, `workspace`, `monitor`,
- * `monitor import`) is listed in its subcommands' group, ahead of them.
+ * `monitor import`, `postman`) is listed in its subcommands' group, ahead of them.
  */
 export const cliCommandGroups: readonly ICliCommandGroup[] = [
   { name: 'Get started', order: 1, commands: ['init', 'lint', 'schema', 'spec'] },
@@ -40,5 +40,10 @@ export const cliCommandGroups: readonly ICliCommandGroup[] = [
       'monitor explain',
       'monitor schema',
     ],
+  },
+  {
+    name: 'Postman',
+    order: 6,
+    commands: ['postman', 'postman setup', 'postman generate', 'postman push'],
   },
 ];

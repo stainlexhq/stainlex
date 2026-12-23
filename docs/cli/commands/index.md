@@ -58,6 +58,15 @@ order: 1
 | [`stainlex monitor bundle`](monitor-bundle.md) | Write a deployable bundle of the checks for a serverless runner, never over a file. |
 | [`stainlex monitor explain`](monitor-explain.md) | Explain each failed check of a run report and say what to run next. |
 | [`stainlex monitor schema`](monitor-schema.md) | Print the bundled check-file JSON schema. |
+
+### Postman
+
+| Command | What it does |
+|---|---|
+| [`stainlex postman`](postman.md) | Generate a Postman collection from your SDK and push it to Postman. |
+| [`stainlex postman setup`](postman-setup.md) | Install the pinned Postman converter into the stainlex cache, so postman generate works offline. |
+| [`stainlex postman generate`](postman-generate.md) | Write the Postman collection and its environment files from your SDK and spec, offline. |
+| [`stainlex postman push`](postman-push.md) | Upload the collection postman generate wrote into your Postman collection, keeping your team's edits. |
 <!-- generated:end -->
 
 

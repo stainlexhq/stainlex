@@ -1,7 +1,7 @@
 import type { ICommonJsModule } from '../interfaces/i-common-js-module.js';
 
 /**
- * Reads the function a CommonJS module exports as `exports.default`, from a default import of it.
+ * Reads the function or class a CommonJS module exports as `exports.default`, from a default import of it.
  *
  * @remarks
  * What a default import of such a module holds depends on who loads it: Node and esbuild give `module.exports` (an
@@ -10,10 +10,10 @@ import type { ICommonJsModule } from '../interfaces/i-common-js-module.js';
  * read the same function without a cast.
  *
  * @param imported - the default import.
- * @returns the function.
+ * @returns the function or class.
  */
-export function resolveCommonJsDefault<TExport extends (...parameters: never[]) => unknown>(
-  imported: TExport | ICommonJsModule<TExport>,
-): TExport {
+export function resolveCommonJsDefault<
+  TExport extends ((...parameters: never[]) => unknown) | (new (...parameters: never[]) => unknown),
+>(imported: TExport | ICommonJsModule<TExport>): TExport {
   return typeof imported === 'function' ? imported : imported.default;
 }

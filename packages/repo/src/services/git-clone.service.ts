@@ -214,7 +214,7 @@ export class GitCloneService {
   async listChangedPaths(repositoryPath: string, commit: string): Promise<readonly string[]> {
     return this.stageWorkingTree(repositoryPath, commit, async (environment) => {
       const gitArguments = ['diff', '--cached', '--name-only', '--no-renames', '-z', commit];
-      const outcome = await this.commands.runGit(repositoryPath, gitArguments, environment);
+      const outcome = await this.commands.runGitList(repositoryPath, gitArguments, environment);
       this.commands.assertSucceeded(repositoryPath, gitArguments, outcome);
       if (outcome.isOutputCut) {
         throw new GitCommandFailedException(

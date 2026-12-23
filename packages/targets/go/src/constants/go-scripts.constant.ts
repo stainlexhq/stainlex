@@ -4,9 +4,8 @@ import {
 } from '@stainlex/writer-kit';
 
 /**
- * `scripts/bootstrap` after the Homebrew step: tidy the module, which resolves `go.sum` on the user's
- * machine, so none is written (`O scripts/bootstrap:22-24@f279718`, `A scripts/bootstrap:36-38@80df704`;
- * M5 plan decision 10).
+ * `scripts/bootstrap` after the Homebrew step: tidy the module, which completes the `go.sum` the writer
+ * already wrote (`O scripts/bootstrap:22-24@f279718`, `A scripts/bootstrap:36-38@80df704`; M18 task 1304).
  */
 export const goBootstrapLines: readonly string[] = [
   'echo "==> Installing Go dependencies…"',

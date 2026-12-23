@@ -49,6 +49,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 
 - `--target` is required.
 - A target must have a driver: today `typescript`, `python` and `go`. The Python driver needs uv or Python, and the Go driver needs Go.
+- The Python and Go drivers run from a stainlex source checkout, which holds the offline caches they build from. The npm package does not carry them, so `stainlex conformance --target python` and `--target go` exit `2` with a message that says so. The TypeScript driver runs from the package.
 - `--scenario` is repeatable. A pattern matches `<row>/<id>` or `<id>`, and `*` matches any run of characters except `/`.
 - A filtered run skips the row-coverage audit.
 - `--runtime` takes the path of a JS runtime executable, not a command name. The default is stainlex's own Node.
@@ -97,13 +98,23 @@ $ stainlex conformance --target nope
 error: The nope target has no conformance driver. Targets with one: typescript, python, go.
 ```
 
+**Run Python conformance from the npm package**
+
+```sh
+$ stainlex conformance --target python
+```
+
+```text
+error: Python conformance runs from a stainlex source checkout, not from the installed package. See docs/cli/commands/conformance.md.
+```
+
 ## Exit codes
 
 | Code | Meaning |
 |---|---|
 | 0 | Every scenario passed. |
 | 1 | A scenario failed, or an unfiltered run left a contract row uncovered. |
-| 2 | Invalid usage, a target with no driver, an invalid scenario, or no scenario matched. |
+| 2 | Invalid usage, a target with no driver, a Python or Go run from the npm package, an invalid scenario, or no scenario matched. |
 | 3 | Internal error. |
 
 ## JSON output

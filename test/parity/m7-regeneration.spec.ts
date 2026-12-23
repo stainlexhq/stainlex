@@ -29,6 +29,7 @@ import type { ICustomCodeDiff } from './interfaces/i-custom-code-diff.js';
 import type { IExpectedRefusingCode } from './interfaces/i-expected-refusing-code.js';
 import type { ISpecPatchVariant } from './interfaces/i-spec-patch-variant.js';
 import { repositoryRoot, writeResultFile } from './parity-run-support.js';
+import { moduleCache } from '../../tools/lib/go-environment.mjs';
 
 /**
  * Task 641 (M7, F37/F46 success metric): on every adoption fixture whose target builds, the real
@@ -65,6 +66,12 @@ const reviewHead = 'generated--merge-conflict';
 /** Where the D15 conflict measurement is written (task 643): git-ignored, deterministic. */
 const d15ResultsDirectory = join(repositoryRoot, 'test/parity/results');
 
+/**
+ * The seeded Go module cache (`pnpm seed:go`), which every `go` command stainlex runs offline reads
+ * here, so what resolves never depends on the machine's own cache (P8).
+ */
+const seededGoModuleCache = join(repositoryRoot, moduleCache);
+
 /** Each fixture's D15 measurement, collected as the fixtures' setups finish. */
 const conflictMeasurements: IFixtureConflictMeasurement[] = [];
 
@@ -95,6 +102,7 @@ describe.each(adoptionRegenerationFixtures)('$fixtureId: adopt and 10 regenerati
     api = await startScriptedGithubApi();
     vi.stubEnv('GITHUB_API_URL', api.origin);
     vi.stubEnv('GITHUB_TOKEN', 'token');
+    vi.stubEnv('GOMODCACHE', seededGoModuleCache);
     stubSeededPyright();
     await stubCheckerVenv(join(scratchRoot, 'checker'), fixture.checkerPythonMinor);
     repository = await AdoptionRegenerationRepository.create(
@@ -459,6 +467,7 @@ describe.each(adoptionRegenerationFixtures)('$fixtureId: the pinned tree as G0',
       const api = await startScriptedGithubApi();
       vi.stubEnv('GITHUB_API_URL', api.origin);
       vi.stubEnv('GITHUB_TOKEN', 'token');
+      vi.stubEnv('GOMODCACHE', seededGoModuleCache);
       stubSeededPyright();
       await stubCheckerVenv(
         join(repositoryRoot, 'test/parity/.tmp/m7-regeneration', fixture.fixtureId, 'checker'),

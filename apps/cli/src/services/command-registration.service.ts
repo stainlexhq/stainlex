@@ -20,6 +20,7 @@ import { DiffCommandService } from './diff-command.service.js';
 import { BuildCommandRegistrationService } from './build-command-registration.service.js';
 import { MigrateCommandService } from './migrate-command.service.js';
 import { MonitorCommandService } from './monitor-command.service.js';
+import { PostmanCommandService } from './postman-command.service.js';
 import { PreviewCommandService } from './preview-command.service.js';
 import { ReleaseCommandService } from './release-command.service.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
@@ -107,6 +108,10 @@ export class CommandRegistrationService {
     );
     this.addWorkspaceCommands(program, commandRun);
     new MonitorCommandService(this.diagnosticsReporterService, this.exitCodeService).register(
+      program,
+      commandRun,
+    );
+    new PostmanCommandService(this.diagnosticsReporterService, this.exitCodeService).register(
       program,
       commandRun,
     );

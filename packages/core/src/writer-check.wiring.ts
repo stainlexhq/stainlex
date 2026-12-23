@@ -12,7 +12,8 @@ import type { IWriterCheckWiring } from './interfaces/i-writer-check-wiring.js';
  *
  * @param wiring - the registered writers and the check runner that finds installed packages.
  * @param target - the target.
- * @param model - the SDK model the new SDK was written from.
+ * @param model - the SDK model the checked tree was written from: the new SDK's, or, for `diff`'s
+ *   run over the base build's own tree, the base model.
  * @returns the builder, or `null` when the target has no writer.
  */
 export function createConfigBuilder(

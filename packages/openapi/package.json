@@ -21,7 +21,7 @@
     "@stainlex/diagnostics": "workspace:*",
     "@stainlex/source-positions": "workspace:*",
     "ajv": "^8.20.0",
-    "jsonpath-plus": "^10.3.0",
+    "jsonpath-plus": "^11.3.0",
     "swagger2openapi": "^7.0.8"
   },
   "devDependencies": {

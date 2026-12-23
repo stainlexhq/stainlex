@@ -34,6 +34,7 @@ import {
   requireExpectedFixtures,
   requireWrittenOutputPath,
 } from '../test/support/determinism-checks.mts';
+import { generatePostmanFixture } from './lib/postman-fixture-generation.mjs';
 import { buildTreeManifest } from '../test/support/tree-manifest.mts';
 
 const repositoryRoot = fileURLToPath(new URL('..', import.meta.url));
@@ -106,6 +107,9 @@ ${init.stdout}${init.stderr}`);
     }
   }
 
+  if (fixture.target === 'postman') {
+    return buildTreeManifest(generatePostmanFixture(cliPath, fixture, workingDirectory));
+  }
   const run = runCli(
     ['build', '--target', fixture.target, '--skip-tests', '--format', 'json'],
     workingDirectory,

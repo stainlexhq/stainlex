@@ -2,10 +2,13 @@ name: Source branch
 
 # `main` takes pull requests only from `release/*`, `hotfix/*` and release-please's own branch
 # (`release-please--*`, which opens the "chore(main): release x.y.z" PR). GitHub rulesets cannot restrict a pull
-# request's source branch, so this check does: it is a required status check on `main` (D141).
+# request's source branch, so this check does: it is a required status check on `main` (D141). release-please's PR
+# is opened with the built-in GITHUB_TOKEN, which starts no `pull_request` run, so `release-please.yml` dispatches
+# this workflow on that branch instead; the branch name then comes from the dispatch ref.
 on:
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 permissions: {}
 
@@ -19,7 +22,7 @@ jobs:
       - name: Check the source branch
         shell: bash
         env:
-          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REF: ${{ github.head_ref || github.ref_name }}
         run: |
           set -euo pipefail
           if [[ ! "${HEAD_REF}" =~ ^(release/|hotfix/|release-please--) ]]; then

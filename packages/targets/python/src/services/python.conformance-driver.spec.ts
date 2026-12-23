@@ -1,8 +1,14 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { type ISdkModel, ModelNamingService } from '@stainlex/sdk-model';
-import { ConformanceCallShape, ToolchainKind } from '@stainlex/writer-kit';
+import {
+  ConformanceCallShape,
+  ConformanceSeedMissingException,
+  ToolchainKind,
+} from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { buildFixtureModel } from '../../test/fixture-model.js';
@@ -302,5 +308,21 @@ describe('PythonConformanceDriver', () => {
       ['files.put_note', null],
       ['files.summary', null],
     ]);
+  });
+
+  it('refuses with exit 2 when the seeds are absent', () => {
+    const emptyDirectory = mkdtempSync(join(tmpdir(), 'stainlex-no-seeds-'));
+    try {
+      const { pythonConformanceDriver: installedDriver } = createPythonModule(
+        new ModelNamingService(),
+        undefined,
+        emptyDirectory,
+      );
+
+      expect(() => installedDriver.prepareCommands()).toThrow(ConformanceSeedMissingException);
+      expect(() => installedDriver.prepareCommands()).toThrow(/source checkout/);
+    } finally {
+      rmSync(emptyDirectory, { recursive: true, force: true });
+    }
   });
 });

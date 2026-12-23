@@ -184,8 +184,8 @@ The API monitor also ships as a container image that runs `stainlex monitor daem
 already inside:
 
 ```sh
-docker pull ghcr.io/stainlexhq/stainlex-monitor:0.1.2
-docker run -d --env-file .env -v "$PWD/monitors:/work/monitors:ro" -v monitor-state:/state   ghcr.io/stainlexhq/stainlex-monitor:0.1.2
+docker pull ghcr.io/stainlexhq/stainlex-monitor:latest
+docker run -d --env-file .env -v "$PWD/monitors:/work/monitors:ro" -v monitor-state:/state   ghcr.io/stainlexhq/stainlex-monitor:latest
 ```
 
 The `.env` file holds the Slack webhook URL and the tokens your checks name. Never commit it. The

@@ -1,7 +1,8 @@
 import type { IConfigModule } from '@stainlex/config';
 import type { IDiagnosticsModule } from '@stainlex/diagnostics';
+import type { IHttpRequester } from '@stainlex/monitor';
 import type { IOpenapiModule } from '@stainlex/openapi';
-import type { SdkModelBuilderService } from '@stainlex/sdk-model';
+import type { ModelNamingService, SdkModelBuilderService } from '@stainlex/sdk-model';
 import type { IClock, IWriterKitModule } from '@stainlex/writer-kit';
 
 import type { ChildProcessService } from '../services/child-process.service.js';
@@ -31,4 +32,8 @@ export interface IPipelineParts {
   generatorVersion: string;
   /** The only source of time; `adopt` ages release PRs by it. */
   clock: IClock;
+  /** The one naming service the SDK model and the Postman collection's auth share. */
+  modelNamingService: ModelNamingService;
+  /** The one `NodeHttpRequester`, shared by the monitor and `postman push`. */
+  httpRequester: IHttpRequester;
 }

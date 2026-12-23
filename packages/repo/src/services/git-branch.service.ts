@@ -193,7 +193,7 @@ export class GitBranchService {
       '--format=%x00%H%n%B',
       revision,
     ];
-    const outcome = await this.commands.runGit(repositoryPath, gitArguments, {});
+    const outcome = await this.commands.runGitList(repositoryPath, gitArguments, {});
     this.commands.assertSucceeded(repositoryPath, gitArguments, outcome);
     if (outcome.isOutputCut) {
       throw new GitCommandFailedException(

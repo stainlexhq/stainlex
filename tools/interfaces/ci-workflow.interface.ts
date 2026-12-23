@@ -65,6 +65,18 @@ export interface IWorkflowConcurrency {
 export interface IWorkflowTriggerFilter {
   branches?: string[];
   tags?: string[];
+  /** The activity types the trigger fires on, such as `closed`; absent for the default ones. */
+  types?: string[];
+}
+
+/** One job of `ci.yml` as written, as the branch-model specs read it. */
+export interface ICiWorkflowJob {
+  name: string;
+  /** The jobs this one waits for, as written: one name or a list. */
+  needs?: string | string[];
+  /** The job's `if` condition as written; absent when it always runs. */
+  if?: string;
+  steps?: IWorkflowStep[];
 }
 
 /** A workflow's `on` and `concurrency` and the names of its jobs, as the branch-model specs read them. */
@@ -77,5 +89,5 @@ export interface IWorkflowTriggers {
   };
   concurrency: { group: string; 'cancel-in-progress': boolean };
   permissions?: IWorkflowValues;
-  jobs: Record<string, { name: string; steps?: IWorkflowStep[] }>;
+  jobs: Record<string, ICiWorkflowJob>;
 }

@@ -128,21 +128,30 @@ export class DiffSurfaceService {
   /**
    * Runs the baseline compile check of one target against the head build: with the SDK
    * repository's baseline under `--sdk-repo`, else with the base build's own generated tests.
+   *
+   * @remarks
+   * The baseline's own run gets check-only configs built from the base model only when the baseline
+   * is the base build. An SDK repository's released tree may name another package than the base
+   * model (a package renamed after the release), and the base model's configs would then fail it as
+   * they fail the head and excuse the break, so it runs with none: Python's and Go's builders build
+   * no files anyway, and a TypeScript tree fails without them differently from the head.
    */
   private async checkBaseline(
     { request, base, head, collector }: IDiffSurfaceRequest,
     reader: ISurfaceReader,
   ): Promise<IDiffBaseline> {
     const { target } = reader;
+    const repositoryPath = this.resolveSdkRepository(request, target);
     const checkRequest: IBaselineCheckRequest = {
       target,
       reader,
       newOutputDirectory: join(head.outputRoot, target),
       buildConfigFiles: this.parts.createConfigBuilder(target, head.model),
+      baseConfigFiles:
+        repositoryPath === null ? this.parts.createConfigBuilder(target, base.model) : null,
       checkCommands: this.parts.checkCommandsByTarget.get(target) ?? [],
     };
     const { baselineCompileCheckService } = this.parts;
-    const repositoryPath = this.resolveSdkRepository(request, target);
     const outcome: IBaselineCompileOutcome =
       repositoryPath === null
         ? await baselineCompileCheckService.checkDirectory(

@@ -816,7 +816,9 @@ describe('the determinism fixture list', () => {
   it('lists a TypeScript, a Python, a Go and the init fixture in a fixed order', () => {
     const names = fixtures.map(({ name }) => name);
 
-    expect(names.filter((name) => !name.startsWith('conformance/'))).toEqual([
+    expect(
+      names.filter((name) => !name.startsWith('conformance/') && !name.startsWith('postman/')),
+    ).toEqual([
       'acme/m0',
       'acme/m1',
       'readme',
@@ -828,23 +830,32 @@ describe('the determinism fixture list', () => {
     expect(names.filter((name) => name.startsWith('conformance/'))).toEqual(
       names.filter((name) => name.startsWith('conformance/')).sort(),
     );
+    expect(names.filter((name) => name.startsWith('postman/'))).toEqual([
+      'postman/petstore-swagger2',
+      'postman/monitor-cards',
+      'postman/acme-m1',
+      'postman/conformance-auth',
+      'postman/conformance-auth-oauth',
+      'postman/conformance-pagination',
+    ]);
     expect(names).toEqual(listDeterminismFixtures(repositoryRoot).map(({ name }) => name));
   });
 
-  it('builds one target per fixture: the Python and Go fixtures their own, the rest TypeScript', () => {
+  it('builds one target per fixture: the Python and Go fixtures their own, the Postman ones generate collections, the rest TypeScript', () => {
     const targetsByName = new Map(fixtures.map(({ name, target }) => [name, target]));
+    const ownTarget = ['determinism/python', 'determinism/go'];
+    const typescriptFixtures = fixtures.filter(
+      ({ name }) => !ownTarget.includes(name) && !name.startsWith('postman/'),
+    );
 
     expect(targetsByName.get('determinism/python')).toBe('python');
     expect(targetsByName.get('determinism/go')).toBe('go');
-    expect(
-      fixtures
-        .filter(({ name }) => !['determinism/python', 'determinism/go'].includes(name))
-        .map(({ target }) => target),
-    ).toEqual(
-      fixtures
-        .filter(({ name }) => !['determinism/python', 'determinism/go'].includes(name))
-        .map(() => 'typescript'),
+    expect(typescriptFixtures.map(({ target }) => target)).toEqual(
+      typescriptFixtures.map(() => 'typescript'),
     );
+    expect(
+      fixtures.filter(({ name }) => name.startsWith('postman/')).map(({ target }) => target),
+    ).toEqual(['postman', 'postman', 'postman', 'postman', 'postman', 'postman']);
   });
 
   it('sources the init fixture from the petstore spec, which `stainlex init` turns into a config', () => {
@@ -852,6 +863,16 @@ describe('the determinism fixture list', () => {
 
     expect(init?.initSpecFileName).toBe('openapi3.yaml');
     expect(existsSync(join(init?.directory ?? '', 'openapi3.yaml'))).toBe(true);
+  });
+
+  it('passes the petstore spec to the Postman petstore fixture, which keeps its own config', () => {
+    const petstore = fixtures.find(({ name }) => name === 'postman/petstore-swagger2');
+
+    expect(petstore?.postmanSpecFileName).toBe('openapi3.yaml');
+    expect(existsSync(join(petstore?.directory ?? '', 'stainless.yml'))).toBe(true);
+    expect(fixtures.filter(({ postmanSpecFileName }) => postmanSpecFileName !== null)).toHaveLength(
+      1,
+    );
   });
 
   it('gives every other fixture a config of its own, so none runs `init`', () => {

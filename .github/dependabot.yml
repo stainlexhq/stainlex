@@ -7,6 +7,10 @@ updates:
     target-branch: develop
     schedule:
       interval: weekly
+    ignore:
+      # The pinned parity reference (test/parity/anthropic-0.85.0, cited across the generator): moving it is a
+      # deliberate re-baselining, never a dependency update.
+      - dependency-name: '@anthropic-ai/sdk'
   - package-ecosystem: github-actions
     directory: /
     target-branch: develop

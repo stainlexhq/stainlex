@@ -1,0 +1,118 @@
+# Multi-step workflow: auth subtest -> create -> read -> update -> patch -> delete -> verify gone.
+# Values chain between steps through extract + {{variables}}; a before-script computes dates.
+name: booking-lifecycle
+description: Full CRUD workflow on restful-booker with chained variables.
+environment: demo
+schedule: { every: 5m }
+notify: failures
+retries: 1
+slack: { webhook: '{{env.SLACK_WEBHOOK_URL}}' }
+timeoutMs: 20000
+variables:
+  firstName: Stainlex
+steps:
+  - name: log in (subtest)
+    use: booker-auth
+
+  - name: create booking
+    request:
+      method: POST
+      url: '{{bookerUrl}}/booking'
+      headers: { Accept: application/json }
+      json:
+        firstname: '{{firstName}}'
+        lastname: '{{runId}}'
+        totalprice: 245
+        depositpaid: true
+        bookingdates: { checkin: '{{checkin}}', checkout: '{{checkout}}' }
+        additionalneeds: Breakfast
+    scripts:
+      before: |
+        // Runscope-style pre-request script: dynamic data for the request body.
+        variables.set("runId", "run-" + Date.now());
+        variables.set("checkin", moment().add(7, "days").format("YYYY-MM-DD"));
+        variables.set("checkout", moment().add(10, "days").format("YYYY-MM-DD"));
+    assert:
+      - { source: status, is: equals, value: 200 }
+      - { source: header, name: content-type, is: contains, value: application/json }
+      - { source: json, path: $.bookingid, is: isNumber }
+      - { source: json, path: $.booking, is: hasKey, value: bookingdates }
+      - { source: json, path: $.booking.firstname, is: equals, value: '{{firstName}}' }
+      - { source: json, path: "$.booking['totalprice']", is: greaterThanOrEqual, value: 245 }
+      - { source: json, path: $.booking.depositpaid, is: equals, value: true }
+      - { source: responseTime, is: lessThan, value: 5000 }
+    extract:
+      - { from: json, path: $.bookingid, as: bookingId }
+
+  - name: read booking back
+    request:
+      method: GET
+      url: '{{bookerUrl}}/booking/{{bookingId}}'
+      headers: { Accept: application/json }
+    assert:
+      - { source: status, is: equals, value: 200 }
+      - { source: json, path: $.lastname, is: equals, value: '{{runId}}' }
+      - { source: json, path: $.bookingdates.checkin, is: equals, value: '{{checkin}}' }
+      - { source: json, path: $, is: hasValue, value: Breakfast }
+    scripts:
+      after: |
+        // Cross-field business rule a plain assertion can't express.
+        var b = JSON.parse(response.body);
+        assert.isBelow(Date.parse(b.bookingdates.checkin), Date.parse(b.bookingdates.checkout),
+          "checkin must be before checkout");
+        assert.deepEqual(Object.keys(b).sort(),
+          ["additionalneeds","bookingdates","depositpaid","firstname","lastname","totalprice"]);
+
+  - name: full update (cookie token auth)
+    request:
+      method: PUT
+      url: '{{bookerUrl}}/booking/{{bookingId}}'
+      headers: { Accept: application/json, Cookie: 'token={{token}}' }
+      json:
+        firstname: '{{firstName}}'
+        lastname: '{{runId}}'
+        totalprice: 300
+        depositpaid: false
+        bookingdates: { checkin: '{{checkin}}', checkout: '{{checkout}}' }
+        additionalneeds: Late checkout
+    assert:
+      - { source: status, is: equals, value: 200 }
+      - { source: json, path: $.totalprice, is: equals, value: 300 }
+      - { source: json, path: $.additionalneeds, is: notContains, value: Breakfast }
+
+  - name: partial update
+    request:
+      method: PATCH
+      url: '{{bookerUrl}}/booking/{{bookingId}}'
+      headers: { Accept: application/json, Cookie: 'token={{token}}' }
+      json: { totalprice: 150 }
+    assert:
+      - { source: status, is: equals, value: 200 }
+      - { source: json, path: $.totalprice, is: lessThanOrEqual, value: 150 }
+      - { source: json, path: $.depositpaid, is: equals, value: false }
+
+  - name: unauthenticated delete is rejected
+    request:
+      method: DELETE
+      url: '{{bookerUrl}}/booking/{{bookingId}}'
+    assert:
+      - { source: status, is: equals, value: 403 }
+
+  - name: delete booking
+    request:
+      method: DELETE
+      url: '{{bookerUrl}}/booking/{{bookingId}}'
+      headers: { Cookie: 'token={{token}}' }
+    assert:
+      - { source: status, is: equals, value: 201 }
+
+  - name: wait for consistency
+    pause: 2s
+
+  - name: booking is gone
+    request:
+      method: GET
+      url: '{{bookerUrl}}/booking/{{bookingId}}'
+    assert:
+      - { source: status, is: equals, value: 404 }
+      - { source: text, is: equals, value: Not Found }

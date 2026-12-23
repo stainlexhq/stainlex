@@ -104,4 +104,5 @@ Stainlex posts one message per run, with a card per check. Failed checks come fi
 - [`monitor generate`](../commands/monitor-generate.md) and [`monitor init`](../commands/monitor-init.md).
 - [`monitor explain`](../commands/monitor-explain.md): what failed, and the command to run next.
 - [`monitor init`](../commands/monitor-init.md) also writes AWS Lambda, Cloudflare Workers and Cloud Run files.
+- Deploy step by step: [GitHub Actions](../guides/github-actions.md), [GitLab CI](../guides/gitlab-ci.md), [AWS Lambda](../guides/aws-lambda.md), [Cloudflare Workers](../guides/cloudflare-workers.md) or [Google Cloud Run](../guides/gcp-cloud-run.md).
 - [Write steps and assertions](../../agents/monitor.md)

@@ -370,7 +370,7 @@ export class BuildSourceService {
    *   run. It decides only the wording of a finding, never what is written; targets are written in
    *   registry order.
    */
-  private listEnabledTargets(config: IStainlessConfig): readonly string[] {
+  listEnabledTargets(config: IStainlessConfig): readonly string[] {
     // `Object.entries` types an interface's values as `any`; every value is a skippable block.
     const targetBlocks = Object.entries(config.targets ?? {}) as Array<
       [string, ISkippableTargetConfig | undefined]

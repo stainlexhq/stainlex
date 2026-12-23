@@ -28,6 +28,34 @@ const commandsByPath = new Map(commands.map((command) => [command.path, command]
 const globalFlagNames = new Set(globalOptions.map((option) => option.long));
 const flagPattern = /(?<![\w-])--[a-z][\w-]*/gu;
 const commandMentionPattern = /(?:^|`)(?:\$ )?stainlex ((?:[a-z][\w-]* ?)+)/gmu;
+/** A stainlex invocation, bare or through npx (`npx --yes @stainlex/cli@0.1.3 monitor run`): the words are its command. */
+const invocationPattern = /(?:stainlex|@stainlex\/cli(?:@[\w.-]+)?)((?: [a-z][\w-]*)+)/u;
+
+/**
+ * The other programs a deploy guide runs (`gcloud scheduler jobs create http --uri=...`, `wrangler d1 execute
+ * --remote`). Their flags are theirs, so a code span or fenced line that starts with one is not checked, nor are the
+ * lines a trailing `\` continues it onto.
+ */
+const otherProgramNames = new Set([
+  'aws',
+  'cd',
+  'curl',
+  'docker',
+  'export',
+  'gcloud',
+  'gh',
+  'git',
+  'npm',
+  'npx',
+  'sam',
+  'wrangler',
+]);
+
+/**
+ * The fence languages that list a file's content (a generated workflow, template or deploy script). The generator
+ * owns that text, and its own tests check it, so its lines are not checked here.
+ */
+const fileListingLanguages = new Set(['bash', 'dockerfile', 'json', 'sql', 'toml', 'yaml']);
 
 /**
  * Every markdown page under `docs/cli`, as a path relative to it.
@@ -74,9 +102,25 @@ function listKnownFlags(page: string): Set<string> {
  * `schema`), or undefined when it names none.
  */
 function findNamedCommandPath(code: string): string | undefined {
-  const words = (/stainlex((?: [a-z][\w-]*)+)/u.exec(code)?.[1] ?? '').trim().split(' ');
+  const words = (invocationPattern.exec(code)?.[1] ?? '').trim().split(' ');
   const paths = words.map((_word, index) => words.slice(0, index + 1).join(' '));
   return paths.filter((path) => commandsByPath.has(path)).pop();
+}
+
+/**
+ * The part of a code span or line from its stainlex invocation on: the flags before it (`npx --yes`) belong to
+ * another program.
+ */
+function sliceFromInvocation(code: string): string {
+  return code.slice(Math.max(0, code.search(invocationPattern)));
+}
+
+/**
+ * Whether a code span or fenced line runs one of {@link otherProgramNames}, after an optional `$ ` prompt.
+ */
+function isOtherProgramLine(code: string): boolean {
+  const program = /^\s*(?:\$ )?([\w.-]+)/u.exec(code)?.[1];
+  return program !== undefined && otherProgramNames.has(program);
 }
 
 /**
@@ -99,7 +143,8 @@ function listFlagsOfCommand(path: string): Set<string> {
  * @remarks
  * A flag in a code span or code line that also names a `stainlex <path>` command is checked
  * against that command, its parents and the global flags, so it may appear on any page. Any other
- * flag is checked against the page's own command and the global flags.
+ * flag is checked against the page's own command and the global flags, except in another program's command line
+ * ({@link otherProgramNames}) and in a file listing ({@link fileListingLanguages}), which name no stainlex flag.
  *
  * @param page - the page, relative to `docs/cli`.
  * @param text - the page's hand-written text.
@@ -109,27 +154,38 @@ function findUnknownFlags(page: string, text: string): string[] {
   const checkAgainst = (code: string, known: Set<string>): void => {
     unknown.push(...(code.match(flagPattern) ?? []).filter((flag) => !known.has(flag)));
   };
-  let isInFence = false;
+  let fenceLanguage: string | undefined;
+  let isContinued = false;
+  const readFencedLine = (line: string, language: string): string => {
+    if (fileListingLanguages.has(language)) {
+      return '';
+    }
+    const fencedPath = findNamedCommandPath(line);
+    const isOtherProgram = isContinued || isOtherProgramLine(line);
+    isContinued = isOtherProgram && line.trimEnd().endsWith('\\');
+    if (fencedPath !== undefined) {
+      checkAgainst(sliceFromInvocation(line), listFlagsOfCommand(fencedPath));
+      return '';
+    }
+    return isOtherProgram ? '' : line;
+  };
   const bareLines = text.split('\n').map((line) => {
     if (line.startsWith('```')) {
-      isInFence = !isInFence;
+      fenceLanguage = fenceLanguage === undefined ? line.slice(3).trim() : undefined;
+      isContinued = false;
       return '';
     }
-    const fencedPath = isInFence ? findNamedCommandPath(line) : undefined;
-    if (fencedPath !== undefined) {
-      checkAgainst(line, listFlagsOfCommand(fencedPath));
-      return '';
+    if (fenceLanguage !== undefined) {
+      return readFencedLine(line, fenceLanguage);
     }
-    return isInFence
-      ? line
-      : line.replace(/`([^`]+)`/gu, (span, code: string) => {
-          const spanPath = findNamedCommandPath(code);
-          if (spanPath === undefined) {
-            return span;
-          }
-          checkAgainst(code, listFlagsOfCommand(spanPath));
-          return '';
-        });
+    return line.replace(/`([^`]+)`/gu, (span, code: string) => {
+      const spanPath = findNamedCommandPath(code);
+      if (spanPath !== undefined) {
+        checkAgainst(sliceFromInvocation(code), listFlagsOfCommand(spanPath));
+        return '';
+      }
+      return isOtherProgramLine(code) ? '' : span;
+    });
   });
   checkAgainst(bareLines.join('\n'), listKnownFlags(page));
   return unknown;
@@ -221,6 +277,31 @@ describe('the CLI reference', () => {
     expect(
       findUnknownFlags('commands/lint.md', '```sh\nstainlex schema --result --format json\n```'),
     ).toEqual([]);
+  });
+
+  it('checks a stainlex run through npx from its invocation on', () => {
+    expect(
+      findUnknownFlags('index.md', '```sh\nnpx --yes @stainlex/cli@0.1.3 monitor run --due\n```'),
+    ).toEqual([]);
+    expect(
+      findUnknownFlags('index.md', '```sh\nnpx --yes @stainlex/cli@0.1.3 monitor run --watch\n```'),
+    ).toEqual(['--watch']);
+  });
+
+  it("skips another program's command line, its continuations and a file listing", () => {
+    const guide = [
+      '```sh',
+      'gcloud scheduler jobs create http monitor \\',
+      '  --attempt-deadline=300s',
+      'error: --bogus',
+      '```',
+      'Run `wrangler d1 execute monitor --remote` once.',
+      '```bash',
+      'gcloud run services replace service.yaml --region=asia-south1',
+      '```',
+    ].join('\n');
+
+    expect(findUnknownFlags('index.md', guide)).toEqual(['--bogus']);
   });
 
   it('refuses a flag named with a command that lacks it', () => {

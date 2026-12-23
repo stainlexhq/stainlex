@@ -1,0 +1,7 @@
+environments:
+  demo:
+    baseUrl: https://restful-booker.herokuapp.com
+    variables:
+      bookerUrl: https://restful-booker.herokuapp.com
+      httpbinUrl: https://httpbin.org
+      jsonphUrl: https://jsonplaceholder.typicode.com

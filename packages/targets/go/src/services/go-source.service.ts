@@ -68,27 +68,31 @@ export class GoSourceService {
   /**
    * Writes a comment, its words wrapped so no line's text passes 80 characters after the `// `, as
    * the reference SDK's generated comments are (H:client.go:31-32@8dd4897; the width is inferred,
-   * UNCONFIRMED). A blank line in the text is a bare `//` line.
+   * UNCONFIRMED). A blank line in the text is a bare `//` line; one at its end (a YAML `|` description
+   * ends in a line break) is dropped, as gofmt would, so a comment never ends in `//`.
    *
    * @param text - the comment's text.
    * @param indent - what each line starts with.
    * @returns the comment's lines.
    */
   wrapComment(text: string, indent: string): string[] {
-    return text.split('\n').flatMap((paragraph) => {
-      const lines: string[] = [];
-      let line = '';
-      for (const word of paragraph.split(' ').filter((part) => part !== '')) {
-        if (line !== '' && line.length + 1 + word.length > commentTextWidth) {
-          lines.push(line);
-          line = word;
-        } else {
-          line = line === '' ? word : `${line} ${word}`;
+    return text
+      .trimEnd()
+      .split('\n')
+      .flatMap((paragraph) => {
+        const lines: string[] = [];
+        let line = '';
+        for (const word of paragraph.split(' ').filter((part) => part !== '')) {
+          if (line !== '' && line.length + 1 + word.length > commentTextWidth) {
+            lines.push(line);
+            line = word;
+          } else {
+            line = line === '' ? word : `${line} ${word}`;
+          }
         }
-      }
-      lines.push(line);
-      return lines.map((part) => (part === '' ? `${indent}//` : `${indent}// ${part}`));
-    });
+        lines.push(line);
+        return lines.map((part) => (part === '' ? `${indent}//` : `${indent}// ${part}`));
+      });
   }
 
   /**

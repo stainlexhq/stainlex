@@ -26,6 +26,7 @@
     "@stainlex/monitor": "workspace:*",
     "@stainlex/monitor-runners": "workspace:*",
     "@stainlex/openapi": "workspace:*",
+    "@stainlex/postman": "workspace:*",
     "@stainlex/release": "workspace:*",
     "@stainlex/repo": "workspace:*",
     "@stainlex/sdk-model": "workspace:*",

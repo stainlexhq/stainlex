@@ -538,6 +538,7 @@ describe.each(targets)('F41 on the $target pinned base and scripted head', (pair
         reader: pair.reader,
         newOutputDirectory: headDirectory,
         buildConfigFiles: null,
+        baseConfigFiles: null,
         checkCommands: pair.checkCommands,
         repositoryPath,
         releaseBranch: 'main',

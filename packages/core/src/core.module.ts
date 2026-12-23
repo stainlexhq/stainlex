@@ -9,9 +9,14 @@ import {
 } from '@stainlex/config';
 import { createConformanceModule, defaultConformanceDirectories } from '@stainlex/conformance';
 import { createDiagnosticsModule, type IDiagnosticsModule } from '@stainlex/diagnostics';
+import { GlobalMonotonicClock, NodeHttpRequester } from '@stainlex/monitor';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule } from '@stainlex/sdk-model';
-import { createSourcePositionsModule, YamlEditService } from '@stainlex/source-positions';
+import {
+  createSourcePositionsModule,
+  type YamlSourceService,
+  YamlEditService,
+} from '@stainlex/source-positions';
 import { createWriterKitModule } from '@stainlex/writer-kit';
 
 import { createInitMethod } from './init.wiring.js';
@@ -22,6 +27,7 @@ import { createDiffAndPreviewMethods } from './preview.wiring.js';
 import { createMigrateMethod } from './migrate.wiring.js';
 import { createReleaseStatusMethod } from './release.wiring.js';
 import { createMonitorMethods } from './monitor.wiring.js';
+import { createPostmanMethods } from './postman.wiring.js';
 import { checkCommandTimeoutMs } from './constants/check-command-timeout.constant.js';
 import { stainlexVersion } from './constants/stainlex-version.constant.js';
 import { childProcessKillGraceMs } from './constants/child-process-kill-grace.constant.js';
@@ -79,18 +85,19 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
   const sdkModelModule = createSdkModelModule(openapiModule, configModule);
   const { sdkModelBuilderService, modelNamingService } = sdkModelModule;
   const { writers, shippedWriters, drivers } = createTargetModules(modelNamingService);
-  const writerKitModule = createWriterKitModule(writers, options.random);
   const childProcessService = new ChildProcessService(new EnvService(), childProcessKillGraceMs);
   const pipelineParts: IPipelineParts = {
     configModule,
     openapiModule,
     diagnosticsModule,
     sdkModelBuilderService,
-    writerKitModule,
+    writerKitModule: createWriterKitModule(writers, options.random),
     childProcessService,
     workspaceRelativePathService: new WorkspaceRelativePathService(),
     generatorVersion: stainlexVersion,
     clock: options.clock,
+    modelNamingService,
+    httpRequester: new NodeHttpRequester(new GlobalMonotonicClock()),
   };
   const { buildService, checkCommandRunnerService } = createBuildPipeline(
     pipelineParts,
@@ -126,7 +133,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
     ...createDiffAndPreviewMethods(pipelineParts, buildService, checkCommandRunnerService, writers),
     ...createMigrateMethod(pipelineParts, buildService, [sdkModelModule, yamlSourceService, tools]),
     ...createReleaseStatusMethod(pipelineParts, buildService, yamlSourceService, options.clock),
-    ...createMonitorMethods(pipelineParts, buildService, yamlSourceService, options),
+    ...createExternalServiceMethods(pipelineParts, buildService, yamlSourceService, options),
     ...createProcessControls(childProcessService),
   };
 }
@@ -282,5 +289,26 @@ function createWorkspaceAndWatchMethods(
         signal,
       );
     },
+  };
+}
+
+/**
+ * Binds the commands that talk to other services over the one shared HTTP requester: `monitor` and `postman`.
+ *
+ * @param pipelineParts - the shared pipeline parts, holding the requester.
+ * @param buildService - builds the SDK model both read.
+ * @param yamlSourceService - parses the monitor's check and environments files with source positions.
+ * @param options - the front end's clock and the spec-only part overrides.
+ * @returns the `monitor` and `postman` pipeline fields.
+ */
+function createExternalServiceMethods(
+  pipelineParts: IPipelineParts,
+  buildService: BuildService,
+  yamlSourceService: YamlSourceService,
+  options: ICoreOptions,
+): Pick<IStainlexCore, 'monitor' | 'postman'> {
+  return {
+    ...createMonitorMethods(pipelineParts, buildService, yamlSourceService, options),
+    ...createPostmanMethods(pipelineParts, buildService, options),
   };
 }

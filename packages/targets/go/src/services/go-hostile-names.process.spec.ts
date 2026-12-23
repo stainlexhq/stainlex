@@ -28,6 +28,12 @@ const context = { generatorVersion: '0.0.0-test' };
  */
 const propertyNames = ['tick`name', 'quote"name', 'back\\slash', 'line\nbreak'];
 
+/**
+ * A description as a YAML `|` block writes it: it ends in a line break, so the comment written from it
+ * must not end in an empty `//` line (M18 task 1305).
+ */
+const blockDescription = 'The name, as a block scalar writes it.\n';
+
 /** A query parameter's name holding all four at once. */
 const queryName = 'q`u"e\\r\ny';
 
@@ -100,7 +106,10 @@ const toSpec = (isV2: boolean): string =>
         ...(isV2 ? { Feature: featureSchema } : {}),
         Thing: {
           type: 'object',
-          properties: Object.fromEntries(propertyNames.map((name) => [name, { type: 'string' }])),
+          description: blockDescription,
+          properties: Object.fromEntries(
+            propertyNames.map((name) => [name, { type: 'string', description: blockDescription }]),
+          ),
         },
       },
     },
@@ -234,6 +243,17 @@ describe.each([
     expect(source).toContain('`json:"quote\\"name');
     expect(source).toContain('`json:"back\\\\slash');
     expect(source).toContain('`json:"line\\nbreak');
+  });
+
+  it('ends a field comment on its text, never on an empty // line', () => {
+    const source = files.find((file) => file.path === 'thing.go')?.content ?? '';
+    const lines = source.split('\n').map((line) => line.trim());
+    const strayEndings = lines.filter(
+      (line, index) => line === '//' && !(lines[index + 1] ?? '').startsWith('//'),
+    );
+
+    expect(lines).toContain('// The name, as a block scalar writes it.');
+    expect(strayEndings).toEqual([]);
   });
 
   it(

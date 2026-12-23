@@ -17,8 +17,8 @@ Install the CLI with `npm i -g @stainlex/cli`. `stainlex monitor init` writes th
 generates, so a CI job needs no install step:
 
 ```sh
-npx --yes @stainlex/cli@0.1.2 monitor setup
-npx --yes @stainlex/cli@0.1.2 monitor run
+npx --yes @stainlex/cli monitor setup
+npx --yes @stainlex/cli monitor run
 ```
 
 Everything below says `stainlex`. **Scripts need Deno**, which `monitor run` never downloads. Fetch it once with
@@ -29,7 +29,7 @@ generated workflows use `.stainlex/cache`), and running it again does nothing:
 stainlex monitor setup
 ```
 
-Or run the container `ghcr.io/stainlexhq/stainlex-monitor:0.1.2`, which already holds Deno.
+Or run the container `ghcr.io/stainlexhq/stainlex-monitor:latest`, which already holds Deno.
 
 ## 2. Write a check
 

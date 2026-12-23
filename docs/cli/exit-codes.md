@@ -33,6 +33,8 @@ That run exits 1. Without `--fail-on note`, the same note exits 0.
 
 For `monitor run`, exit 1 means a check failed, a message was not delivered, or a `Monitor/*` Error was raised. `monitor init`, `monitor import runscope`, `monitor generate` and `monitor bundle` exit 1 on a `Monitor/*` Error. `monitor setup` exits 1 on any `Monitor/Deno*` diagnostic.
 
+For `postman`, exit 1 means `postman setup` could not install the converter (`Postman/ConverterSetupFailed`), `postman generate` stopped before the SDK model or the converter refused the spec (`Postman/ConversionFailed`), or `postman push` was refused or failed (an invalid collection file, no collection with that UID, or a Postman API error). `Postman/ConverterMissing`, `Postman/ApiKeyMissing`, `Postman/CollectionFileMissing`, `Postman/EnvironmentNamesCollide` and `stainlex.postmanCollectionFile` (several collection files under `--out`) exit 2.
+
 ## Code 2
 
 Every usage error exits 2, including the errors that commander, the argument parser, reports with its own code 1. A typed domain error whose exit code is not 1 also exits 2, for example a missing spec, an unknown git revision, a missing release file or a missing check directory.
@@ -58,6 +60,7 @@ The first SIGINT or SIGTERM stops the pipeline cleanly, and the run ends 130 or 
 | `init`, `lint`, `build`, `preview`, `diff`, `migrate`, `adopt`, `release status`, `conformance` | 0, 1, 2, 3 |
 | `schema` | 0 |
 | `spec` | 0, 1, 2, 3 |
+| `postman setup`, `postman generate`, `postman push` | 0, 1, 2, 3. They do not use `--fail-on`. |
 | `workspace init`, `workspace status` | 0, 2, 3. They do not use `--fail-on`. |
 | `build`, `lint --watch`, `preview --watch` | also 130 and 143 |
 
