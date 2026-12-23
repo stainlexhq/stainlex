@@ -55,11 +55,7 @@ export class ReleaseCommandService {
         const globals = command.optsWithGlobals<ICliOptions>();
         const outcome = await commandRun.stainlexCore.releaseStatus(toBuildRequest(globals));
         commandRun.exitCode = this.exitCodeService.resolveReleaseStatusExitCode(outcome);
-        this.releaseStatusReporterService.reportReleaseStatus(
-          outcome,
-          globals.format,
-          globals,
-        );
+        this.releaseStatusReporterService.reportReleaseStatus(outcome, globals.format, globals);
       });
   }
 }

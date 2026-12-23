@@ -259,12 +259,7 @@ export class CommandRegistrationService {
       this.toBuildRequest(options, commandRun.startDirectory),
       (outcome) => {
         const exitCode = this.exitCodeService.resolveOutcomeExitCode(outcome);
-        this.diagnosticsReporterService.reportOutcome(
-          outcome,
-          options.format,
-          exitCode,
-          options,
-        );
+        this.diagnosticsReporterService.reportOutcome(outcome, options.format, exitCode, options);
       },
       (error) => this.diagnosticsReporterService.reportError(error, options.debug),
       commandRun.interruptSignal,

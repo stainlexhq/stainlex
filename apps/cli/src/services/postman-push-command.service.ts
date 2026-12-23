@@ -84,7 +84,12 @@ export class PostmanPushCommandService {
           isPruning: options.prune,
           isDryRun: options.dryRun,
         });
-        this.postmanPushReporterService.reportPush(outcome, globals.format, options.dryRun, globals);
+        this.postmanPushReporterService.reportPush(
+          outcome,
+          globals.format,
+          options.dryRun,
+          globals,
+        );
       });
   }
 

@@ -3,11 +3,7 @@
     "repository": "Modern-Treasury/modern-treasury-go",
     "commit": "d2cad611971b29e557488b8423bf8a52535bdde0",
     "cacheDirectory": "modern-treasury-go-d2cad611-source",
-    "include": [
-      "^packages/pagination/pagination[.]go$",
-      "^go[.]mod$",
-      "^[.]stats[.]yml$"
-    ],
+    "include": ["^packages/pagination/pagination[.]go$", "^go[.]mod$", "^[.]stats[.]yml$"],
     "files": [
       {
         "path": ".stats.yml",

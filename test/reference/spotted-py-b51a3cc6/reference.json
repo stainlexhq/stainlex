@@ -3,10 +3,7 @@
     "repository": "cjavdev/spotted-py",
     "commit": "b51a3cc69cce9cd49733489a9ca4850421f3f9da",
     "cacheDirectory": "spotted-py-b51a3cc6-source",
-    "include": [
-      "^src/spotted/pagination[.]py$",
-      "^[.]stats[.]yml$"
-    ],
+    "include": ["^src/spotted/pagination[.]py$", "^[.]stats[.]yml$"],
     "files": [
       {
         "path": ".stats.yml",

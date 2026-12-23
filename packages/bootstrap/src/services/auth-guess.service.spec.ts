@@ -1,4 +1,8 @@
-import { DiagnosticCollector, diagnosticCatalogue, DiagnosticSeverity } from '@stainlex/diagnostics';
+import {
+  DiagnosticCollector,
+  diagnosticCatalogue,
+  DiagnosticSeverity,
+} from '@stainlex/diagnostics';
 import type { IOpenApiDocument, IOpenApiServer } from '@stainlex/openapi';
 import { describe, expect, it } from 'vitest';
 

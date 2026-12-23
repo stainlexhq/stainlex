@@ -44,7 +44,9 @@ describe('tools/measure-fidelity.mjs (M18 task 1371, design 3 §12)', () => {
 
   it('reports an empty class as zeroes and `n/a`', () => {
     expect(report.scaffolding.referenceFiles).toBe(0);
-    expect(formatFidelityTable(report)).toContain('| scaffolding | 0 / 0 (n/a) | 0 / 0 (n/a) | 0 | 0 |');
+    expect(formatFidelityTable(report)).toContain(
+      '| scaffolding | 0 / 0 (n/a) | 0 / 0 (n/a) | 0 | 0 |',
+    );
   });
 
   it('renders identity over the reference files and lines', () => {

@@ -3,11 +3,7 @@
     "repository": "kernel/kernel-go-sdk",
     "commit": "766e3fdcc263dfa5d50e65b715cec65e3503cf5c",
     "cacheDirectory": "kernel-go-sdk-766e3fdc-source",
-    "include": [
-      "^packages/pagination/pagination[.]go$",
-      "^go[.]mod$",
-      "^[.]stats[.]yml$"
-    ],
+    "include": ["^packages/pagination/pagination[.]go$", "^go[.]mod$", "^[.]stats[.]yml$"],
     "files": [
       {
         "path": ".stats.yml",

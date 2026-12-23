@@ -97,8 +97,7 @@ export class PreviewCommandService {
     }
     await commandRun.stainlexCore.watchPreview(
       request,
-      (outcome) =>
-        this.previewReporterService.reportPreview(outcome, globals.format, globals),
+      (outcome) => this.previewReporterService.reportPreview(outcome, globals.format, globals),
       (error) => this.diagnosticsReporterService.reportError(error, globals.debug),
       commandRun.interruptSignal,
     );

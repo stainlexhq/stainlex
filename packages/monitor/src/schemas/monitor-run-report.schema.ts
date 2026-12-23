@@ -141,18 +141,21 @@ const notificationResultSchema = closedObject({
 });
 
 /** `IDeliveryResult` (M17 appendix §A.2): `channel` is a name or a `{{env.NAME}}` reference, never a URL. */
-const deliveryResultSchema = closedObject({
-  channel: text,
-  kind: { enum: Object.values(AlertChannelKind) },
-  event: { enum: Object.values(AlertEventKind) },
-  checks: { type: 'array', items: text },
-  status: { enum: Object.values(DeliveryStatus) },
-  attempts: count,
-  httpStatus: orNull({ type: 'integer' }),
-  reason: orNull(text),
-  failureCause: { enum: Object.values(DeliveryFailureCause) },
-  claimedBy: orNull(text),
-}, ['failureCause']);
+const deliveryResultSchema = closedObject(
+  {
+    channel: text,
+    kind: { enum: Object.values(AlertChannelKind) },
+    event: { enum: Object.values(AlertEventKind) },
+    checks: { type: 'array', items: text },
+    status: { enum: Object.values(DeliveryStatus) },
+    attempts: count,
+    httpStatus: orNull({ type: 'integer' }),
+    reason: orNull(text),
+    failureCause: { enum: Object.values(DeliveryFailureCause) },
+    claimedBy: orNull(text),
+  },
+  ['failureCause'],
+);
 
 /** `IHeartbeatResult`: `url` is the `{{env.NAME}}` reference, never the URL. */
 const heartbeatResultSchema = closedObject({

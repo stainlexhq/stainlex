@@ -87,7 +87,9 @@ export class InitCommandService {
     this.assertConfigLoads(target.path, text);
     this.writeConfig(target.path, text);
     const workspaceFilePath =
-      target.existingPath === null ? this.writeWorkspaceFile(directory, specPath, target, writers) : null;
+      target.existingPath === null
+        ? this.writeWorkspaceFile(directory, specPath, target, writers)
+        : null;
     const lintOutcome = await this.parts.buildService.lint({
       ...request,
       startDirectory: directory,

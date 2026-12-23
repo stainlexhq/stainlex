@@ -3,11 +3,7 @@
     "repository": "Finch-API/finch-api-go",
     "commit": "088c68e8b0320ff957a7aaa516abf92248f30a8c",
     "cacheDirectory": "finch-api-go-088c68e8-source",
-    "include": [
-      "^packages/pagination/pagination[.]go$",
-      "^go[.]mod$",
-      "^[.]stats[.]yml$"
-    ],
+    "include": ["^packages/pagination/pagination[.]go$", "^go[.]mod$", "^[.]stats[.]yml$"],
     "files": [
       {
         "path": ".stats.yml",

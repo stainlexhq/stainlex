@@ -8,11 +8,13 @@ export const noteGroupPhrases: Readonly<Record<string, string>> = {
   'Endpoint/NotConfigured':
     '{count} endpoints are in the spec but not in the config (Endpoint/NotConfigured)',
   'Config/DiscoveryStep': '{count} steps of config discovery were taken (Config/DiscoveryStep)',
-  'Config/DefaultApplied': '{count} config sections were filled from defaults (Config/DefaultApplied)',
+  'Config/DefaultApplied':
+    '{count} config sections were filled from defaults (Config/DefaultApplied)',
   'Migration/AmbiguousPlacement':
     '{count} config keys are read at a second placement (Migration/AmbiguousPlacement)',
   'Method/FormUrlEncodedBody':
     '{count} endpoints take a form-urlencoded body (Method/FormUrlEncodedBody)',
-  'Unsupported/ConstantNotEmitted': '{count} constants are not emitted (Unsupported/ConstantNotEmitted)',
+  'Unsupported/ConstantNotEmitted':
+    '{count} constants are not emitted (Unsupported/ConstantNotEmitted)',
   'Config/UnusedIgnore': '{count} ignore rules match nothing (Config/UnusedIgnore)',
 };
