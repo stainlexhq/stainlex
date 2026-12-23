@@ -8,7 +8,7 @@ import type { IQueryStyleSent } from '../interfaces/i-query-style-sent.js';
  * parameter, and only the SDK-wide format sends every array as one pair per item.
  */
 const repeatArrayFix =
-  'To send every array as one pair per item, set query_settings.array_format: repeat (it applies to all array parameters, not one alone).';
+  'If you meant explode: true, set query_settings.array_format: repeat to send every array as one pair per item (it applies to all array parameters, not one alone).';
 
 /** What the SDK sends for an array, by `query_settings.array_format` (F19 contract 1). */
 export const arrayStyleSentByFormat: ReadonlyMap<ArrayFormat, IQueryStyleSent> = new Map([

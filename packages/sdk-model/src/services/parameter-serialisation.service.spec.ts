@@ -100,7 +100,9 @@ describe('query style and explode (F19, D41)', () => {
       .filter(({ code }) => code === 'Parameter/StyleNotHonoured')
       .map(({ fix }) => fix);
     expect(fixes).toHaveLength(1);
-    expect(fixes[0]).toContain('query_settings.array_format: repeat');
+    expect(fixes[0]).toContain(
+      'If you meant explode: true, set query_settings.array_format: repeat',
+    );
     expect(listStyleFindings(underRepeat)).toEqual([]);
   });
 
