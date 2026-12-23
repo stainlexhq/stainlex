@@ -53,13 +53,11 @@ export const checkEnvironmentLockPollMs = 500;
 export const checkEnvironmentStaleLockMs = 60 * 60 * 1000;
 
 /**
- * The file a waiter creates exclusively while it replaces a stale lock, so of two waiters only one takes the lock
- * over; it is left in place for no longer than one takeover.
+ * The prefix of a takeover file: created exclusively, holding its owner, by the one waiter that replaces a stale lock.
+ * Its full name ends in a hash of what it takes over (the stale lock, or a dead takeover owner before it), so a dead
+ * owner's file is never deleted while other waiters may still read it: the next waiter takes the next name instead.
  */
 export const checkEnvironmentTakeoverName = 'check.lock.takeover';
-
-/** How old a takeover file may be before it is taken as left by a waiter that died mid-takeover. */
-export const checkEnvironmentStaleTakeoverMs = 60 * 1000;
 
 /** The most characters kept of an install command's output, for the diagnostic's excerpt. */
 export const checkEnvironmentOutputLimitChars = 4000;
