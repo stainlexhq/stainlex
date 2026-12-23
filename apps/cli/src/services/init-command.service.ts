@@ -67,7 +67,7 @@ export class InitCommandService {
           outcome,
           globals.format,
           commandRun.exitCode,
-          { isDetailShown: globals.debug, isVerbose: globals.verbose },
+          globals,
         );
       });
   }

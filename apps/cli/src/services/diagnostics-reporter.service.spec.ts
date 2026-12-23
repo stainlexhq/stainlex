@@ -35,8 +35,8 @@ function printPretty(outcome: IBuildOutcome, isVerbose: boolean): string {
   );
   const writeOut = vi.spyOn(reporter, 'writeOut').mockImplementation(() => undefined);
   reporter.reportOutcome(outcome, OutputFormat.pretty, ExitCode.success, {
-    isDetailShown: false,
-    isVerbose,
+    debug: false,
+    verbose: isVerbose,
   });
   return writeOut.mock.calls.map(([text]) => text).join('');
 }
@@ -50,8 +50,9 @@ describe('DiagnosticsReporterService notes', () => {
   it('prints 85 NotConfigured notes as one line', () => {
     const output = printPretty(outcomeOf([warning, ...notConfiguredNotes]), false);
 
-    expect(output.match(/^note Endpoint\/NotConfigured/gm)).toHaveLength(1);
-    expect(output).toContain('note Endpoint/NotConfigured: 85 notes; --verbose lists them.');
+    expect(output).toContain(
+      '85 endpoints are in the spec but not in the config (Endpoint/NotConfigured); `--verbose` lists them.',
+    );
     expect(output).not.toContain('Endpoint/NotConfigured number');
     expect(output).toContain('warning Schema/MissingDescription');
     expect(output).toContain('86 diagnostic(s)');
@@ -61,7 +62,17 @@ describe('DiagnosticsReporterService notes', () => {
     const output = printPretty(outcomeOf(notConfiguredNotes), true);
 
     expect(output.match(/^note Endpoint\/NotConfigured/gm)).toHaveLength(85);
-    expect(output).not.toContain('--verbose lists them');
+    expect(output).not.toContain('`--verbose` lists them');
+  });
+
+  it('groups a note code with no plural phrase as a generic line', () => {
+    const notes = [0, 1, 2].map((index) =>
+      diagnosticOf('Repo/KeepFileKept', DiagnosticSeverity.note, index),
+    );
+
+    const output = printPretty(outcomeOf(notes), false);
+
+    expect(output).toContain('note Repo/KeepFileKept: 3 notes; `--verbose` lists them.');
   });
 
   it('prints a lone note, and repeated warnings, in full', () => {

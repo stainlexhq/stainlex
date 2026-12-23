@@ -91,7 +91,7 @@ export class PostmanCommandService {
           outcome,
           globals.format,
           options.dryRun,
-          globals.debug,
+          globals,
         );
       });
   }

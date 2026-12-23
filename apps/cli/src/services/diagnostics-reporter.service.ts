@@ -13,6 +13,7 @@ import {
 import {
   DiagnosticSeverity,
   DomainException,
+  noteGroupPhrases,
   type DiagnosticJsonService,
   type IConfigLocation,
   type IDiagnostic,
@@ -139,12 +140,12 @@ export class DiagnosticsReporterService {
    * @param outcome - the transformed document and the findings.
    * @param format - `--format`: YAML or JSON for the document, lines or F4's JSON array for the
    *   diagnostics.
-   * @param isDetailShown - `--debug`: print each diagnostic's `detail` under its message.
+   * @param display - `--debug` and `--verbose`: each diagnostic's `detail`, and every Note rather than one line per Note code.
    * @remarks
    * The YAML is written without anchors or aliases and without folding long lines, so it reads as
    * the document is, in source key order.
    */
-  reportSpecOutcome(outcome: ISpecOutcome, format: OutputFormat, isDetailShown: boolean): void {
+  reportSpecOutcome(outcome: ISpecOutcome, format: OutputFormat, display: IDiagnosticDisplay): void {
     if (format === OutputFormat.json) {
       if (outcome.document !== null) {
         this.writeJson(outcome.document);
@@ -156,10 +157,7 @@ export class DiagnosticsReporterService {
       this.writeOut(stringify(outcome.document, { aliasDuplicateObjects: false, lineWidth: 0 }));
     }
     if (outcome.diagnostics.length > 0) {
-      const lines = outcome.diagnostics.map((diagnostic) =>
-        this.renderDiagnostic(diagnostic, isDetailShown),
-      );
-      this.writeErr(`${lines.join('\n')}\n`);
+      this.writeErr(`${this.renderDiagnostics(outcome.diagnostics, display).join('\n')}\n`);
     }
   }
 
@@ -168,14 +166,14 @@ export class DiagnosticsReporterService {
    *
    * @param outcome - the changes, the findings and the acknowledged breaks.
    * @param format - `--format`.
-   * @param isDetailShown - `--debug`: print each diagnostic's `detail` under its message.
+   * @param display - `--debug` and `--verbose`: each diagnostic's `detail`, and every Note rather than one line per Note code.
    * @remarks
    * Under `json` it prints `DiffReportService`'s document, whose `isFailing` is the outcome's
    * verdict, the same verdict the exit code is decided from.
    * Under `pretty` it prints a line per change (`<verdict> <kind> <target>:<path>`), a line per
    * baseline check, each finding, a line per acknowledged break with its reason, and a summary.
    */
-  reportDiff(outcome: IDiffOutcome, format: OutputFormat, isDetailShown: boolean): void {
+  reportDiff(outcome: IDiffOutcome, format: OutputFormat, display: IDiagnosticDisplay): void {
     if (format === OutputFormat.json) {
       this.writeOut(this.diffReportService.renderJson(outcome));
       return;
@@ -188,7 +186,7 @@ export class DiagnosticsReporterService {
         ({ target, checkedFiles }) =>
           `Checked ${checkedFiles.length} baseline test file(s) of ${target}.`,
       ),
-      ...outcome.diagnostics.map((diagnostic) => this.renderDiagnostic(diagnostic, isDetailShown)),
+      ...this.renderDiagnostics(outcome.diagnostics, display),
       ...outcome.acknowledged.map(
         ({ diagnostic, reason }) =>
           `acknowledged ${diagnostic.code} ${diagnostic.location.surface?.target ?? ''}:${diagnostic.location.surface?.symbol ?? ''} (${reason ?? 'no reason given'})`,
@@ -203,11 +201,11 @@ export class DiagnosticsReporterService {
    *
    * @param outcome - the run's findings and whether it failed.
    * @param stepLines - what the steps found, one line each, already worded.
-   * @param isDetailShown - `--debug`: print each diagnostic's `detail` under its message.
+   * @param display - `--debug` and `--verbose`: each diagnostic's `detail`, and every Note rather than one line per Note code.
    */
-  reportAdopt(outcome: IAdoptOutcome, stepLines: readonly string[], isDetailShown: boolean): void {
+  reportAdopt(outcome: IAdoptOutcome, stepLines: readonly string[], display: IDiagnosticDisplay): void {
     const lines = [
-      ...outcome.diagnostics.map((diagnostic) => this.renderDiagnostic(diagnostic, isDetailShown)),
+      ...this.renderDiagnostics(outcome.diagnostics, display),
       ...stepLines,
       `${String(outcome.diagnostics.length)} diagnostic(s); the run ${outcome.isFailing ? 'failed' : 'succeeded'}.`,
     ];
@@ -231,13 +229,13 @@ export class DiagnosticsReporterService {
    * @param format - `--format`: lines on stdout and each finding on stderr under `pretty`,
    *   {@link IWorkspaceStatusReport} on stdout under `json`.
    * @param isWritten - whether `workspace init` just wrote its file, which `pretty` says first.
-   * @param isDetailShown - `--debug`: print each diagnostic's `detail` under its message.
+   * @param display - `--debug` and `--verbose`: each diagnostic's `detail`, and every Note rather than one line per Note code.
    */
   reportWorkspace(
     status: IWorkspaceStatus,
     format: OutputFormat,
     isWritten: boolean,
-    isDetailShown: boolean,
+    display: IDiagnosticDisplay,
   ): void {
     const { workspace } = status;
     if (format === OutputFormat.json) {
@@ -255,10 +253,7 @@ export class DiagnosticsReporterService {
     }
     this.writeOut(`${this.renderWorkspace(status, isWritten).join('\n')}\n`);
     if (status.diagnostics.length > 0) {
-      const findings = status.diagnostics.map((diagnostic) =>
-        this.renderDiagnostic(diagnostic, isDetailShown),
-      );
-      this.writeErr(`${findings.join('\n')}\n`);
+      this.writeErr(`${this.renderDiagnostics(status.diagnostics, display).join('\n')}\n`);
     }
   }
 
@@ -387,7 +382,7 @@ export class DiagnosticsReporterService {
    * @param diagnostics - the findings, in print order.
    * @param display - `--debug` and `--verbose`.
    */
-  private renderDiagnostics(
+  renderDiagnostics(
     diagnostics: readonly IDiagnostic[],
     display: IDiagnosticDisplay,
   ): string[] {
@@ -400,15 +395,26 @@ export class DiagnosticsReporterService {
     const printedCodes = new Set<string>();
     return diagnostics.flatMap((diagnostic) => {
       const count = noteCounts.get(diagnostic.code) ?? 0;
-      if (display.isVerbose || !isNote(diagnostic) || count < 2) {
-        return [this.renderDiagnostic(diagnostic, display.isDetailShown)];
+      if (display.verbose || !isNote(diagnostic) || count < 2) {
+        return [this.renderDiagnostic(diagnostic, display.debug)];
       }
       if (printedCodes.has(diagnostic.code)) {
         return [];
       }
       printedCodes.add(diagnostic.code);
-      return [`note ${diagnostic.code}: ${count} notes; --verbose lists them.`];
+      return [`${this.renderNoteGroup(diagnostic.code, count)}; \`--verbose\` lists them.`];
     });
+  }
+
+  /**
+   * What a run of repeated Notes of one code says: its plural phrase from `noteGroupPhrases`, or the
+   * generic `note <code>: <n> notes` for a code with none.
+   */
+  private renderNoteGroup(code: string, count: number): string {
+    const phrase = noteGroupPhrases[code];
+    return phrase === undefined
+      ? `note ${code}: ${String(count)} notes`
+      : phrase.replace('{count}', String(count));
   }
 
   /**

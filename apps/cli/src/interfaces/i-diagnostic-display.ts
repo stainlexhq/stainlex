@@ -1,9 +1,8 @@
+import type { ICliOptions } from './i-cli-options.js';
+
 /**
- * How the pretty output shows diagnostics: the flags that change what each one prints.
+ * The global flags that change how the pretty output shows diagnostics: `--debug` (each diagnostic's
+ * `detail`) and `--verbose` (every Note, instead of one line per Note code with a count). Every
+ * reporter that prints diagnostics takes it as a parameter, never as state (D57).
  */
-export interface IDiagnosticDisplay {
-  /** `--debug`: print each diagnostic's `detail` under its message. */
-  isDetailShown: boolean;
-  /** `--verbose`: list every Note, instead of one line per Note code with a count. */
-  isVerbose: boolean;
-}
+export type IDiagnosticDisplay = Pick<ICliOptions, 'debug' | 'verbose'>;
