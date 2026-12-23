@@ -82,7 +82,16 @@ describe('resolveRepositorySlug', () => {
     for (const named of ['acme/acme-go', 'acme/acme.py_v2', 'acme/acme-go#next']) {
       expect(resolveProductionRepo(named, undefined)).toBe(named);
     }
-    for (const refused of ['a\b/c', 'c:/x', '../x', 'acme/..', 'acme/.', 'acme/a b', 'acme/b/c']) {
+    for (const refused of [
+      'a\\b/c',
+      'c:/x',
+      '../x',
+      'acme/..',
+      'acme/..#branch',
+      'acme/.',
+      'acme/a b',
+      'acme/b/c',
+    ]) {
       expect(resolveRepositorySlug(refused)).toBeNull();
       expect(resolveProductionRepo(refused, 'acme')).toBeUndefined();
     }
