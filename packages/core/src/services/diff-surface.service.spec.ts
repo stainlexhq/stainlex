@@ -1,7 +1,7 @@
 import type { ITargetsConfig } from '@stainlex/config';
 import { createDiagnosticsModule, FailOnThreshold } from '@stainlex/diagnostics';
 import { GitRepositoryService } from '@stainlex/repo';
-import type { ISdkModel } from '@stainlex/sdk-model';
+import { type ISdkModel, ModelNamingService } from '@stainlex/sdk-model';
 import {
   BaselineCompileCheckService,
   BreakingClassifierService,
@@ -14,10 +14,13 @@ import {
   type ISurfaceReader,
   SurfaceDiffService,
 } from '@stainlex/surface';
+import { createPythonModule } from '@stainlex/target-python';
 import type { IToolchain } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { childProcessKillGraceMs } from '../constants/child-process-kill-grace.constant.js';
+import { CheckEnvironmentState } from '../enums/check-environment-state.enum.js';
+import type { ICheckEnvironmentLease } from '../interfaces/i-check-environment-lease.js';
 import type { IDiffBaseline } from '../interfaces/i-diff-baseline.js';
 import type { IDiffRequest } from '../interfaces/i-diff-request.js';
 import type { IDiffSide } from '../interfaces/i-diff-side.js';
@@ -63,9 +66,11 @@ class RecordingBaselineCheck extends BaselineCompileCheckService {
   readonly sources: IBaselineSource[] = [];
   readonly releaseBranches: IBaselineSource[] = [];
   readonly configSides: IBaselineSource[] = [];
+  readonly environments: Array<IBaselineCheckRequest['checkEnvironment']> = [];
 
   override check(request: IBaselineCompileRequest): Promise<IBaselineCompileOutcome> {
     this.recordConfigSides(request);
+    this.environments.push(request.checkEnvironment);
     this.sources.push({ target: request.target, source: `repository ${request.repositoryPath}` });
     this.releaseBranches.push({ target: request.target, source: request.releaseBranch });
     return Promise.resolve({
@@ -80,6 +85,7 @@ class RecordingBaselineCheck extends BaselineCompileCheckService {
     baselineDirectory: string,
   ): Promise<IBaselineCompileOutcome> {
     this.recordConfigSides(request);
+    this.environments.push(request.checkEnvironment);
     this.sources.push({
       target: request.target,
       source: `directory ${baselineDirectory.replaceAll('\\', '/')}`,
@@ -107,11 +113,37 @@ interface IBaselineRouting {
   releaseBranches: readonly IBaselineSource[];
   configSides: readonly IBaselineSource[];
   baselines: readonly IDiffBaseline[];
+  environments: ReadonlyArray<IBaselineCheckRequest['checkEnvironment']>;
 }
 
 const targets = ['go', 'python', 'typescript'];
 const toolchain: IToolchain = { resolve: () => 'unused' };
 const runner = new ChildProcessService(new EnvService(), childProcessKillGraceMs);
+const { pythonWriter } = createPythonModule(new ModelNamingService());
+
+/** The Python check environment a diff spec is given, and how many leases it has handed out and got back. */
+class FakeCheckEnvironments {
+  leases = 0;
+  releases = 0;
+
+  constructor(private readonly state: CheckEnvironmentState) {}
+
+  prepare(): Promise<ICheckEnvironmentLease> {
+    this.leases += 1;
+    return Promise.resolve({
+      state: this.state,
+      environment:
+        this.state === CheckEnvironmentState.ready
+          ? { pythonInterpreter: '/cache/venv/bin/python', pyright: '/cache/pyright/index.js' }
+          : null,
+      uncheckedReason: this.state === CheckEnvironmentState.ready ? null : 'uv was not found',
+      release: () => {
+        this.releases += 1;
+        return Promise.resolve();
+      },
+    });
+  }
+}
 
 describe('DiffSurfaceService: whose baseline each target is checked against (M6 task 587)', () => {
   let model: ISdkModel;
@@ -128,6 +160,7 @@ describe('DiffSurfaceService: whose baseline each target is checked against (M6 
   async function compare(
     repositories: Pick<IDiffRequest, 'sdkRepository' | 'sdkRepositoryByTarget'>,
     headTargets: ITargetsConfig = {},
+    environments = new FakeCheckEnvironments(CheckEnvironmentState.notNeeded),
   ): Promise<IBaselineRouting> {
     const baselineCheck = new RecordingBaselineCheck(
       new GitRepositoryService(runner, 'git'),
@@ -140,6 +173,8 @@ describe('DiffSurfaceService: whose baseline each target is checked against (M6 
       breakingClassifierService: new NoChangeClassifier(),
       baselineCompileCheckService: baselineCheck,
       checkCommandsByTarget: new Map(),
+      pythonCheckEnvironmentService: environments,
+      writers: [pythonWriter],
       createConfigBuilder:
         (_target, sideModel): IScratchConfigBuilder =>
         () => [{ path: sideModel === model ? 'head model' : 'base model', bytes: Buffer.alloc(0) }],
@@ -179,6 +214,7 @@ describe('DiffSurfaceService: whose baseline each target is checked against (M6 
       releaseBranches: baselineCheck.releaseBranches,
       configSides: baselineCheck.configSides,
       baselines: outcome.baselines,
+      environments: baselineCheck.environments,
     };
   }
 
@@ -266,5 +302,27 @@ describe('DiffSurfaceService: whose baseline each target is checked against (M6 
       { target: 'python', source: 'head model then base model' },
       { target: 'typescript', source: 'head model then none' },
     ]);
+  });
+
+  it("hands the baseline check the head build's Python check environment and releases it", async () => {
+    const environments = new FakeCheckEnvironments(CheckEnvironmentState.ready);
+
+    const routing = await compare({ sdkRepository: null }, {}, environments);
+
+    // Go and TypeScript have no writer in this spec; only Python's is registered.
+    expect(routing.environments.filter((environment) => environment !== undefined)).toEqual([
+      { pythonInterpreter: '/cache/venv/bin/python', pyright: '/cache/pyright/index.js' },
+    ]);
+    expect(environments.leases).toBe(1);
+    expect(environments.releases).toBe(1);
+  });
+
+  it('refuses the baseline check when its check environment could not be had, and releases it', async () => {
+    const environments = new FakeCheckEnvironments(CheckEnvironmentState.notChecked);
+
+    await expect(compare({ sdkRepository: null }, {}, environments)).rejects.toThrow(
+      'The baseline check could not run pyright: uv was not found.',
+    );
+    expect(environments.releases).toBe(1);
   });
 });

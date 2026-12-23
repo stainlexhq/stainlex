@@ -14,6 +14,7 @@ import {
 
 import { scratchSeedExclusions } from '../constants/scratch-seed.constant.js';
 import { BaselineCheckUnavailableException } from '../exceptions/baseline-check-unavailable.exception.js';
+import type { ICheckEnvironment } from '../interfaces/i-check-environment.js';
 import type { IBaselineCheckLimits } from '../interfaces/i-baseline-check-limits.js';
 import type { IBaselineCheckRequest } from '../interfaces/i-baseline-check-request.js';
 import type { IBaselineCommandScope } from '../interfaces/i-baseline-command-scope.js';
@@ -31,46 +32,19 @@ import {
   resolveToolInvocation,
 } from './baseline-check-invocation.js';
 import {
+  compareFailures,
+  hideScratchDirectories,
   readBaselineTestFiles,
+  toFailureKey,
   toForwardSlashes,
   toScratchRelativePath,
 } from './baseline-test-files.js';
-import { compareOrdinal } from './surface-type-text.js';
 
 /** What a scratch tree adds to its commands when the request names no scope. */
 const noCommandScope: IBaselineCommandScope = { extraArgs: [], environment: {} };
 
 /** How much of a failed command's output a no-test-to-blame failure keeps, from the end. */
 const outputTailChars = 2_000;
-
-/**
- * Orders two failures by file, then symbol (none first), then message.
- *
- * @param left - one failure.
- * @param right - the other.
- * @returns a negative number when `left` ranks first, a positive one when `right` does.
- */
-function compareFailures(left: IBaselineTestFailure, right: IBaselineTestFailure): number {
-  const keys: ReadonlyArray<readonly [string, string]> = [
-    [left.testFile ?? '', right.testFile ?? ''],
-    [left.symbol ?? '', right.symbol ?? ''],
-    [left.message, right.message],
-  ];
-  const decided = keys.map(([a, b]) => compareOrdinal(a, b)).find((order) => order !== 0);
-  return decided ?? 0;
-}
-
-/**
- * Keys a failure by its file, symbol and message, the identity under which a failure is kept once
- * and under which a head failure matches a base one. The symbol stands in for the rule: each reader
- * derives it from the rule and the message.
- *
- * @param failure - the failure.
- * @returns the key.
- */
-function toFailureKey({ testFile, symbol, message }: IBaselineTestFailure): string {
-  return JSON.stringify([testFile, symbol, message]);
-}
 
 /**
  * Writes files below a directory, creating the directories between.
@@ -83,25 +57,6 @@ async function writeScratchFiles(directory: string, files: readonly IScratchFile
     await mkdir(dirname(join(directory, file.path)), { recursive: true });
     await writeFile(join(directory, file.path), file.bytes);
   }
-}
-
-/**
- * Writes a tool's output without the scratch directories it ran in, so a message never names a
- * directory that is gone and the same failure reads alike on every machine.
- *
- * @param output - what a command printed.
- * @param directories - the directories the command ran in or read from.
- * @returns the output with each directory, in either separator and in any letter case (pyright
- *   prints `c:\…` for `C:\…`), written as `.`.
- */
-function hideScratchDirectories(output: string, directories: readonly string[]): string {
-  const toPattern = (path: string): RegExp =>
-    new RegExp(path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
-  return directories.reduce(
-    (text, directory) =>
-      text.replace(toPattern(directory), '.').replace(toPattern(toForwardSlashes(directory)), '.'),
-    output,
-  );
 }
 
 /**
@@ -265,7 +220,12 @@ export class BaselineCompileCheckService {
       const commandDirectory = configFiles.length === 0 ? scratchDirectory : configDirectory;
       const testFiles = request.files.map((file) => file.path);
       const scope = (await request.commandScope?.(scratchDirectory, testFiles)) ?? noCommandScope;
-      const outcomes = await this.runCommands(request.commands, commandDirectory, scope);
+      const outcomes = await this.runCommands(
+        request.commands,
+        commandDirectory,
+        scope,
+        request.checkEnvironment,
+      );
       return { scratchDirectory, commandDirectory, outcomes };
     } finally {
       await rm(scratchDirectory, { recursive: true, force: true });
@@ -289,7 +249,12 @@ export class BaselineCompileCheckService {
     if (!request.checkCommands.some(({ toolchain }) => toolchain === ToolchainKind.pyright)) {
       return;
     }
-    const foundVersion = await readPyrightVersion(this.toolchain, this.runner, this.limits);
+    const foundVersion = await readPyrightVersion(
+      this.toolchain,
+      this.runner,
+      this.limits,
+      request.checkEnvironment,
+    );
     const warning = buildPyrightMismatchDiagnostic(request.target, foundVersion);
     if (warning !== null) {
       collector.add(warning);
@@ -317,6 +282,7 @@ export class BaselineCompileCheckService {
       buildConfigFiles: request.buildConfigFiles,
       commands: request.checkCommands,
       commandScope: request.commandScope,
+      checkEnvironment: request.checkEnvironment,
     });
     return this.listFailures(request, run, new Set(files.map((file) => file.path)));
   }
@@ -372,6 +338,7 @@ export class BaselineCompileCheckService {
    * @param commands - the commands.
    * @param directory - where they run.
    * @param scope - the arguments and variables the scratch tree adds to each.
+   * @param environment - the Python check environment the commands run on, when the target has one.
    * @returns one outcome per command.
    * @throws ToolchainNotFoundException when a command's toolchain is not on the machine.
    * @throws BaselineCheckUnavailableException when a package bin is not installed.
@@ -380,10 +347,11 @@ export class BaselineCompileCheckService {
     commands: readonly IToolCommand[],
     directory: string,
     scope: IBaselineCommandScope,
+    environment?: ICheckEnvironment,
   ): Promise<IChildProcessOutcome[]> {
     const outcomes: IChildProcessOutcome[] = [];
     for (const command of commands) {
-      const invocation = resolveToolInvocation(this.toolchain, command);
+      const invocation = resolveToolInvocation(this.toolchain, command, environment);
       const variables = (command.env ?? []).map(({ name, value }) => [name, value] as const);
       outcomes.push(
         await this.runner.run({

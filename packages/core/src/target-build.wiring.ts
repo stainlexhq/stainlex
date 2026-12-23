@@ -100,19 +100,21 @@ export function createTargetBuildWiring(
     toolchainService,
     checkCommandTimeoutMs,
   );
+  const pythonCheckEnvironmentService = new PythonCheckEnvironmentService({
+    processRunner: childProcessService,
+    toolchainService,
+    cacheDirectory: envService.resolveCacheDirectory(),
+    timeoutMs: checkCommandTimeoutMs,
+    listener: targetParts.checkEnvironmentListener,
+  });
   return {
     checkCommandRunnerService,
+    pythonCheckEnvironmentService,
     targetBuildService: createTargetBuildService(writers, targetParts, writerKitModule, {
       checkCommandRunnerService,
       childProcessService,
       resolveToolchainModulesDirectory: () => toolchainService.resolveModulesDirectory(),
-      pythonCheckEnvironmentService: new PythonCheckEnvironmentService({
-        processRunner: childProcessService,
-        toolchainService,
-        cacheDirectory: envService.resolveCacheDirectory(),
-        timeoutMs: checkCommandTimeoutMs,
-        listener: targetParts.checkEnvironmentListener,
-      }),
+      pythonCheckEnvironmentService,
     }),
   };
 }
