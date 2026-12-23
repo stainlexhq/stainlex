@@ -256,13 +256,13 @@ describe('PythonWriter', () => {
     });
 
     it('refuses a scheme no observed page covers at its config key, and writes nothing for it', async () => {
-      const refused = withSchemes('cursor_page', 'offset_page');
+      const refused = withSchemes('cursor_page', 'link_page');
       const { shapes } = pythonWriter.inspect(refused);
 
       expect(shapes.map(({ configKeyPath, description }) => [configKeyPath, description])).toEqual([
         [
           'pagination[1]',
-          'pagination scheme offset_page: the offset kind, which no observed page covers',
+          'pagination scheme link_page: the cursor_url kind, which no observed page covers',
         ],
       ]);
       await expect(pythonWriter.write(refused, { generatorVersion })).rejects.toBeInstanceOf(

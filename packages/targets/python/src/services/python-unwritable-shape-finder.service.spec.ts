@@ -95,7 +95,6 @@ const refusalsByFixture: Readonly<Record<string, readonly string[]>> = {
   pagination: [
     // task 434: no pinned Python SDK shows the page, re-owned on F22 for gate 425's notWritten list
     'pagination scheme link_page: the cursor_url kind, which no observed page covers',
-    'pagination scheme offset_page: the offset kind, which no observed page covers',
     'pagination scheme numbered_page: a cursor without its page_number_param or current_page_number_field',
     'pagination scheme single_page: response field items is the whole body',
     'pagination scheme continuing_page: continue_on_empty_items, which no observed page overrides',

@@ -7,6 +7,7 @@ import httpx
 
 from _stainlex_pkg._resource import SyncAPIResource
 from _stainlex_pkg.pagination import (
+    SyncOffsetPage,
     SyncSinglePage,
     SyncSearchPage,
     SyncTokenPage,
@@ -63,10 +64,28 @@ SEARCH_PAGES: Dict[Optional[str], Dict[str, Any]] = {
 }
 
 
+# Pages chained by the `offset` query parameter (the `offset` scheme, task 1326): five payouts in
+# pages of two, the stated total ending the list; and a list whose total is never reached, which an
+# empty page ends.
+OFFSET_PAGES: Dict[Optional[str], Dict[str, Any]] = {
+    None: {"data": [{"id": "po_1"}, {"id": "po_2"}], "total": 5},
+    "2": {"data": [{"id": "po_3"}, {"id": "po_4"}], "total": 5},
+    "4": {"data": [{"id": "po_5"}], "total": 5},
+}
+SHORT_OFFSET_PAGES: Dict[Optional[str], Dict[str, Any]] = {
+    None: {"data": [{"id": "po_1"}, {"id": "po_2"}], "total": 10},
+    "2": {"data": [], "total": 10},
+}
+
+
 def _transport(requests: List[httpx.Request]) -> httpx.MockTransport:
     def reply(request: httpx.Request) -> httpx.Response:
         requests.append(request)
         params = request.url.params
+        if request.url.path == "/payouts":
+            return httpx.Response(200, json=OFFSET_PAGES[params.get("offset")])
+        if request.url.path == "/short-payouts":
+            return httpx.Response(200, json=SHORT_OFFSET_PAGES[params.get("offset")])
         if request.url.path == "/tokens":
             return httpx.Response(200, json=TOKEN_PAGES[params.get("before") or params.get("after")])
         if request.url.path == "/singles":
@@ -194,3 +213,19 @@ def test_a_cursor_sent_in_the_body_is_merged_into_the_next_posts_json() -> None:
     assert [item.id for item in page] == ["a", "b"]
     assert [json.loads(request.content) for request in requests] == [{"query": "q"}, {"query": "q", "cursor": "s2"}]
     assert all(request.method == "POST" for request in requests)
+
+
+def test_an_offset_list_walks_three_pages_and_stops_at_the_total() -> None:
+    requests: List[httpx.Request] = []
+    page = _sync_resource(requests)._get_api_list("/payouts", model=Card, page=SyncOffsetPage[Card])
+
+    assert [item.id for item in page] == ["po_1", "po_2", "po_3", "po_4", "po_5"]
+    assert [request.url.params.get("offset") for request in requests] == [None, "2", "4"]
+
+
+def test_an_offset_list_stops_on_an_empty_page_before_its_total() -> None:
+    requests: List[httpx.Request] = []
+    page = _sync_resource(requests)._get_api_list("/short-payouts", model=Card, page=SyncOffsetPage[Card])
+
+    assert [item.id for item in page] == ["po_1", "po_2"]
+    assert [request.url.params.get("offset") for request in requests] == [None, "2"]

@@ -281,7 +281,6 @@ one a field's `required` flag selects is UNCONFIRMED. Only A has a bannered `pag
   - A response field with no purpose (H's `total` and `size`, `openapi.stainless.yml:136-165`) is a plain `Optional[T] = None` field of the page, in config order (`H pagination.py:13-17`, `@9be4f05`; task 1321). It was refused before.
 - **Still refused, with no pinned Python page** (re-owned on F22 for gate 425's `notWritten` list):
   - `cursor_url`;
-  - `offset`;
   - a top-level-array response;
   - `continue_on_empty_items`;
   - a `page_number` scheme with no current page or total page count field.
@@ -289,3 +288,14 @@ one a field's `required` flag selects is UNCONFIRMED. Only A has a bannered `pag
   The Stainless-bannered `pagination.py` files of A, L and H show none of these. openai-python 2.54.0's (a lead only, ON-66)
   shows none either. F13 acceptance 5 holds for Python: `pagination-single`'s `list_cards` walks 25 items in 3
   requests, and that check is pytest, not the conformance runner.
+
+**Update 2026-12-23 (M18 task 1326, Python).** `offset` is written, from gcore-python (GP `a64efa11`,
+`src/gcore/pagination.py:91-144`, seen in task 1310, U-3): `Sync<Name>`/`Async<Name>` with the items and the
+`offset_total_count_field` as fields; `next_page_info` reads the request's `offset_count_param` (0 when it sent none, a
+`ValueError` when it is no integer), adds the items received, and requests that offset while it is below the total, as
+GP does with `results`/`count`. An empty page ends the list before that, through the base page's `has_next_page`, so
+the contract's stop rules (on the total, on an empty page) both hold. A total field that may be missing (no `required`
+in its pagination block, as in the Spotify and conformance fixtures) stops the list only when present and reached, like
+the `page_number` page's total (UNCONFIRMED: GP's `count` is required). Still refused for Python: an offset scheme
+without `offset_total_count_field` (`paginationCursor`), one with `offset_count_start_field` (GP reads the start from the
+request alone; `paginationField`), and one sent in the body (`paginationOffsetInBody`), none of which a pin shows.

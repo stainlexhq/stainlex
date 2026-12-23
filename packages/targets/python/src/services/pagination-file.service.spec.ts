@@ -1,6 +1,11 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { type IPaginationSchemeModel, type ISdkModel } from '@stainlex/sdk-model';
+import {
+  type IPaginationSchemeModel,
+  type ISdkModel,
+  ParameterLocation,
+} from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
@@ -13,6 +18,14 @@ import {
 
 const paginationFixtureDirectory = fileURLToPath(
   new URL('../../../../conformance/fixtures/pagination/', import.meta.url),
+);
+
+/** GP `pagination.py` at `a64efa11` (gcore-python), when the pinned source is cached (`pnpm reference:fetch`). */
+const pinnedOffsetPagination = fileURLToPath(
+  new URL(
+    '../../../../../test/reference/.cache/gcore-python-a64efa11-source/src/gcore/pagination.py',
+    import.meta.url,
+  ),
 );
 
 /** Finds one scheme of the conformance `pagination` fixture by its configured name. */
@@ -174,7 +187,6 @@ describe('PaginationFileService', () => {
 
   it.each([
     ['link_page', 'the cursor_url kind, which no observed page covers'],
-    ['offset_page', 'the offset kind, which no observed page covers'],
     ['numbered_page', 'a cursor without its page_number_param or current_page_number_field'],
     ['single_page', 'response field items is the whole body'],
     ['continuing_page', 'continue_on_empty_items, which no observed page overrides'],
@@ -189,6 +201,97 @@ describe('PaginationFileService', () => {
       expect(findRefusalReason(refused)).toBe(reason);
     },
   );
+
+  /**
+   * The fixture's `offset_page` as GP declares its page: items `results`, a required total `count`.
+   *
+   * @returns the scheme.
+   */
+  function toGcoreOffsetScheme(): IPaginationSchemeModel {
+    const offset = requireScheme(model, 'offset_page');
+    const [items, total] = offset.responseProperties;
+    if (items === undefined || total === undefined) {
+      throw new Error('offset_page has data and total');
+    }
+    return {
+      ...offset,
+      responseProperties: [
+        { ...items, wireName: 'results', path: ['results'] },
+        { ...total, wireName: 'count', path: ['count'], isRequired: true },
+      ],
+    };
+  }
+
+  it.skipIf(!existsSync(pinnedOffsetPagination))(
+    'gcore-python-a64efa11: writes an offset scheme with a required total as GP does: the request offset plus the items, while below the total (GP pagination.py:91-144@a64efa11)',
+    async () => {
+      const file = paginationFileService.buildPaginationFile(
+        withPythonPackage({ ...model, paginationSchemes: [toGcoreOffsetScheme()] }, 'acme'),
+      );
+      const written = (file === null ? '' : await formatPythonSource(file)).split('\n');
+      const pinned = readFileSync(pinnedOffsetPagination, 'utf8').split('\n');
+      const start = written.findIndex((line) => line.startsWith('class SyncOffsetPage'));
+
+      expect(written.slice(start, start + 54)).toEqual(pinned.slice(90, 144));
+    },
+  );
+
+  it('writes the fixture offset scheme, whose total may be missing, to stop only at a present total (F13), an empty page ending the list through has_next_page', async () => {
+    const source = await writeSchemes('offset_page');
+
+    expect(source).toContain(
+      'class SyncOffsetPage(BaseSyncPage[_T], BasePage[_T], Generic[_T]):\n    data: List[_T]\n    total: Optional[int] = None\n',
+    );
+    expect(source).toContain(
+      [
+        '        offset = self._options.params.get("offset") or 0',
+        '        if not isinstance(offset, int):',
+        `            raise ValueError(f'Expected "offset" param to be an integer but got {offset}')`,
+        '',
+        '        length = len(self._get_page_items())',
+        '        current_count = offset + length',
+        '',
+        '        total = self.total',
+        '',
+        '        if total is not None and current_count >= total:',
+        '            return None',
+        '',
+        '        return PageInfo(params={"offset": current_count})',
+      ].join('\n'),
+    );
+    expect(source).toMatchSnapshot();
+  });
+
+  it('refuses an offset scheme sent in the body, which no observed page reads', () => {
+    const inBody = {
+      ...requireScheme(model, 'offset_page'),
+      paramLocation: ParameterLocation.body,
+    };
+    const refused = (): unknown =>
+      paginationFileService.buildPaginationFile(
+        withPythonPackage({ ...model, paginationSchemes: [inBody] }, 'acme'),
+      );
+
+    expect(findRefusalReason(refused)).toBe('an offset sent in the body');
+  });
+
+  it('refuses an offset scheme without its total count field, which the GP page stops at', () => {
+    const offset = requireScheme(model, 'offset_page');
+    const withoutTotal = {
+      ...offset,
+      responseProperties: offset.responseProperties.filter(
+        ({ paginationPurpose }) => paginationPurpose !== 'offset_total_count_field',
+      ),
+    };
+    const refused = (): unknown =>
+      paginationFileService.buildPaginationFile(
+        withPythonPackage({ ...model, paginationSchemes: [withoutTotal] }, 'acme'),
+      );
+
+    expect(findRefusalReason(refused)).toBe(
+      'a cursor without its offset_count_param or offset_total_count_field',
+    );
+  });
 
   it('anthropic-sdk-python-0.90.0: writes a request field of no purpose, such as limit, into no page, as A does (parity round 1, M7; A pagination.py:13-47@40155da)', async () => {
     const cursorPage = requireScheme(model, 'cursor_page');

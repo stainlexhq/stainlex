@@ -26,7 +26,7 @@ targetExceptions:
   - target: python
     kind: notWritten
     owner: F22 (M5)
-    reason: 'pagination scheme offset_page: the offset kind, which no observed page covers (ON-65)'
+    reason: 'the offset kind is written since task 1326 (GP pagination.py:91-144@a64efa11); fixture pagination is refused for its link_page, numbered_page, single_page and continuing_page schemes (ON-65), and the scenario moves to its own fixture pagination-offset (m18/1332)'
   - target: go
     kind: notWritten
     buildVariant: v2
