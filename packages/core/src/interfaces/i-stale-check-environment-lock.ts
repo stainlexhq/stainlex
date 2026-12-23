@@ -11,5 +11,13 @@ export interface IStaleCheckEnvironmentLock {
   unreadableIdentity: string | null;
 }
 
-/** The start times read in one acquire call, by PID: a live process's start time never changes, so each is read once. */
-export type StartTimeCache = Map<number, Promise<string | null>>;
+/** One start time read of a hold's process. */
+export interface IStartTimeRead {
+  /** When it was read, in milliseconds since the epoch. */
+  readAtMs: number;
+  /** The read, in flight or done: the start in milliseconds since the epoch, or `null` when unreadable. */
+  startTime: Promise<number | null>;
+}
+
+/** The start times read in one acquire call, by hold token: a PID is not a process, a hold is. */
+export type StartTimeCache = Map<string, IStartTimeRead>;

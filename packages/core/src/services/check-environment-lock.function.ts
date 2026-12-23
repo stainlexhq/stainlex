@@ -9,6 +9,8 @@ import {
   checkEnvironmentLockName,
   checkEnvironmentLockPollMs,
   checkEnvironmentStaleLockMs,
+  checkEnvironmentStartTimeCacheMs,
+  checkEnvironmentStartTimeToleranceMs,
   checkEnvironmentTakeoverName,
 } from '../constants/python-check-environment.constant.js';
 import type { ICheckEnvironmentLockOwner } from '../interfaces/i-check-environment-lock-owner.js';
@@ -16,7 +18,7 @@ import type {
   IStaleCheckEnvironmentLock,
   StartTimeCache,
 } from '../interfaces/i-stale-check-environment-lock.js';
-import { readProcessStartTime } from './process-start-time.function.js';
+import { readOwnProcessStart, readProcessStartTime } from './process-start-time.function.js';
 
 /** What a takeover subject names for an owner that could not be read. */
 const unreadableOwner = 'unreadable';
@@ -53,32 +55,46 @@ export async function acquireCheckEnvironmentLock(
     pid: process.pid,
     host: hostname(),
     token: `${String(Date.now())}-${randomUUID()}`,
-    processStart: await readProcessStartTime(process.pid),
+    processStart: readOwnProcessStart(),
   };
-  const release = (): Promise<void> => releaseLock(lockPath, owner.token);
   const startTimes: StartTimeCache = new Map();
   let hasAnnouncedWait = false;
-  for (;;) {
-    if (await tryCreateExclusive(lockPath, owner)) {
-      await sweepLeftoverTakeoverFiles(directory, owner);
-      return release;
-    }
-    const holder = await readOwner(lockPath);
-    const unreadableIdentity = holder === null ? await readFileIdentity(lockPath) : null;
-    const isStaleLock = await isStale(lockPath, holder, checkEnvironmentStaleLockMs, startTimes);
-    if (
-      isStaleLock &&
-      (await takeOver(directory, { holder, unreadableIdentity }, owner, startTimes))
-    ) {
-      await sweepLeftoverTakeoverFiles(directory, owner);
-      return release;
-    }
+  while (!(await tryAcquire(directory, owner, startTimes))) {
     if (!hasAnnouncedWait) {
       hasAnnouncedWait = true;
       onWaiting();
     }
     await delay(checkEnvironmentLockPollMs);
   }
+  return (): Promise<void> => releaseLock(lockPath, owner.token);
+}
+
+/**
+ * Makes one attempt to take the lock: free, or stale and taken over; then clears the leftovers of earlier crashes.
+ *
+ * @param directory - the environment's folder.
+ * @param owner - this hold.
+ * @param startTimes - the start times read so far in this acquire call.
+ * @returns `true` when this hold now has the lock; `false` when another hold has it or is taking it over.
+ */
+async function tryAcquire(
+  directory: string,
+  owner: ICheckEnvironmentLockOwner,
+  startTimes: StartTimeCache,
+): Promise<boolean> {
+  const lockPath = join(directory, checkEnvironmentLockName);
+  let isAcquired = await tryCreateExclusive(lockPath, owner);
+  if (!isAcquired) {
+    const holder = await readOwner(lockPath);
+    const unreadableIdentity = holder === null ? await readFileIdentity(lockPath) : null;
+    isAcquired =
+      (await isStale(lockPath, holder, checkEnvironmentStaleLockMs, startTimes)) &&
+      (await takeOver(directory, { holder, unreadableIdentity }, owner, startTimes));
+  }
+  if (isAcquired) {
+    await sweepLeftoverTakeoverFiles(directory, owner);
+  }
+  return isAcquired;
 }
 
 /**
@@ -128,12 +144,12 @@ function isOwner(value: unknown): value is ICheckEnvironmentLockOwner {
     value !== null &&
     'pid' in value &&
     typeof value.pid === 'number' &&
-    'processStart' in value &&
-    (value.processStart === null || typeof value.processStart === 'string') &&
     'host' in value &&
     typeof value.host === 'string' &&
     'token' in value &&
-    typeof value.token === 'string'
+    typeof value.token === 'string' &&
+    'processStart' in value &&
+    (value.processStart === null || typeof value.processStart === 'number')
   );
 }
 
@@ -158,11 +174,28 @@ async function isStale(
   return isOlderThan(path, ageLimitMs);
 }
 
-/** Reads a live process's start time once per cache: later polls reuse it. */
-function readCachedStartTime(pid: number, startTimes: StartTimeCache): Promise<string | null> {
-  const cached = startTimes.get(pid) ?? readProcessStartTime(pid);
-  startTimes.set(pid, cached);
-  return cached;
+/**
+ * Reads a holder's live start time, reusing a read of the same hold for {@link checkEnvironmentStartTimeCacheMs}.
+ *
+ * @remarks
+ * Keyed by the hold's token, never by the PID alone: a new hold on a reused PID is a new key and is read afresh,
+ * and an older entry is read again, so a PID reused after a read is noticed within that time. A hold of this very
+ * process needs no read: its start is known.
+ */
+function readCachedStartTime(
+  holder: ICheckEnvironmentLockOwner,
+  startTimes: StartTimeCache,
+): Promise<number | null> {
+  if (holder.pid === process.pid) {
+    return Promise.resolve(readOwnProcessStart());
+  }
+  const cached = startTimes.get(holder.token);
+  if (cached !== undefined && Date.now() - cached.readAtMs < checkEnvironmentStartTimeCacheMs) {
+    return cached.startTime;
+  }
+  const startTime = readProcessStartTime(holder.pid);
+  startTimes.set(holder.token, { readAtMs: Date.now(), startTime });
+  return startTime;
 }
 
 /**
@@ -171,7 +204,8 @@ function readCachedStartTime(pid: number, startTimes: StartTimeCache): Promise<s
  * @param path - the file.
  * @param holder - its owner, whose PID is alive.
  * @param ageLimitMs - how old the file may be before it is stale when a start time is missing.
- * @returns `true` when the recorded start time differs from the live process's; when either cannot be read, whether
+ * @returns `true` when the recorded start time differs from the live process's by more than
+ *   {@link checkEnvironmentStartTimeToleranceMs}; when either cannot be read, whether
  *   the file is older than its age limit (a bounded hold).
  */
 async function isPidReused(
@@ -181,11 +215,11 @@ async function isPidReused(
   startTimes: StartTimeCache,
 ): Promise<boolean> {
   const liveStart =
-    holder.processStart === null ? null : await readCachedStartTime(holder.pid, startTimes);
+    holder.processStart === null ? null : await readCachedStartTime(holder, startTimes);
   if (holder.processStart === null || liveStart === null) {
     return isOlderThan(path, ageLimitMs);
   }
-  return liveStart !== holder.processStart;
+  return Math.abs(liveStart - holder.processStart) > checkEnvironmentStartTimeToleranceMs;
 }
 
 /**

@@ -12,27 +12,34 @@ import {
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import type * as FsPromisesModule from 'node:fs/promises';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 /** Lets a case act at the moment a waiter, already sure a lock is stale, goes to claim its takeover file. */
 const claimHook = vi.hoisted(() => ({ beforeTakeoverClaim: null as (() => void) | null }));
 
 /** Counts how often each PID's start time is read through the reader the lock uses. */
-const startTimeReads = vi.hoisted(() => ({ byPid: new Map<number, number>() }));
+const startTimeReads = vi.hoisted(() => ({
+  byPid: new Map<number, number>(),
+  /** Answers a read instead of the operating system, when a case sets it. */
+  answer: null as ((pid: number) => number | null) | null,
+}));
 
 vi.mock('./process-start-time.function.js', async (importOriginal) => {
-  const original = await importOriginal<typeof import('./process-start-time.function.js')>();
+  const original = await importOriginal<typeof StartTimeModule>();
   return {
     ...original,
-    readProcessStartTime: (pid: number): Promise<string | null> => {
+    readProcessStartTime: (pid: number): Promise<number | null> => {
       startTimeReads.byPid.set(pid, (startTimeReads.byPid.get(pid) ?? 0) + 1);
-      return original.readProcessStartTime(pid);
+      return startTimeReads.answer === null
+        ? original.readProcessStartTime(pid)
+        : Promise.resolve(startTimeReads.answer(pid));
     },
   };
 });
 
 vi.mock('node:fs/promises', async (importOriginal) => {
-  const original = await importOriginal<typeof import('node:fs/promises')>();
+  const original = await importOriginal<typeof FsPromisesModule>();
   return {
     ...original,
     open: (...args: Parameters<typeof original.open>): ReturnType<typeof original.open> => {
@@ -44,16 +51,19 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   };
 });
 
+import type * as StartTimeModule from './process-start-time.function.js';
 import {
   checkEnvironmentLockName,
   checkEnvironmentStaleLockMs,
+  checkEnvironmentStartTimeCacheMs,
+  checkEnvironmentStartTimeToleranceMs,
 } from '../constants/python-check-environment.constant.js';
 import type { ICheckEnvironmentLockOwner } from '../interfaces/i-check-environment-lock-owner.js';
 import {
   acquireCheckEnvironmentLock,
   resolveTakeoverPath,
 } from './check-environment-lock.function.js';
-import { readProcessStartTime } from './process-start-time.function.js';
+import { readOwnProcessStart, readProcessStartTime } from './process-start-time.function.js';
 
 /** Starts a Node process that exits at once, and resolves with its ID once it has: a PID that is not alive. */
 function findDeadPid(): Promise<number> {
@@ -284,7 +294,7 @@ describe('acquireCheckEnvironmentLock (M18 task 1350, fix round 1)', () => {
     writeFileSync(lockPath, '');
     ageFile(lockPath, 2 * checkEnvironmentStaleLockMs);
     // While the waiter stalls, the stale lock is taken over, released, and a new build creates its lock, still empty.
-    claimHook.beforeTakeoverClaim = () => {
+    claimHook.beforeTakeoverClaim = (): void => {
       claimHook.beforeTakeoverClaim = null;
       rmSync(lockPath);
       writeFileSync(lockPath, '');
@@ -335,10 +345,14 @@ describe('acquireCheckEnvironmentLock (M18 task 1350, fix round 1)', () => {
 
   it('records this process start time in the lock (task 1358, F3)', async () => {
     const directory = createDirectory();
+    startTimeReads.byPid.clear();
 
     const release = await acquireCheckEnvironmentLock(directory, () => undefined);
 
-    expect(readLockOwner(directory).processStart).toBe(await readProcessStartTime(process.pid));
+    expect(
+      Math.abs((readLockOwner(directory).processStart ?? 0) - readOwnProcessStart()),
+    ).toBeLessThan(1_000);
+    expect(startTimeReads.byPid.get(process.pid)).toBeUndefined();
     await release();
   });
 
@@ -348,7 +362,7 @@ describe('acquireCheckEnvironmentLock (M18 task 1350, fix round 1)', () => {
       pid: process.pid,
       host: hostname(),
       token: 'reused-pid',
-      processStart: 'a-process-that-is-not-this-one',
+      processStart: 0,
     };
     writeFileSync(join(directory, checkEnvironmentLockName), JSON.stringify(lockOwner));
     const onWaiting = vi.fn();
@@ -362,7 +376,7 @@ describe('acquireCheckEnvironmentLock (M18 task 1350, fix round 1)', () => {
 
   it('waits for a live owner whose start time matches, however old the lock is', async () => {
     const directory = createDirectory();
-    const processStart = await readProcessStartTime(process.pid);
+    const processStart = readOwnProcessStart();
     const lockPath = join(directory, checkEnvironmentLockName);
     const lockOwner: ICheckEnvironmentLockOwner = {
       pid: process.pid,
@@ -398,6 +412,113 @@ describe('acquireCheckEnvironmentLock (M18 task 1350, fix round 1)', () => {
     await release();
   });
 
+  /** Writes a lock held by a live process (a child), recording a start time. */
+  function writeChildLock(
+    directory: string,
+    pid: number,
+    token: string,
+    processStart: number,
+  ): void {
+    const lockOwner: ICheckEnvironmentLockOwner = {
+      pid,
+      host: hostname(),
+      token,
+      processStart,
+    };
+    writeFileSync(join(directory, checkEnvironmentLockName), JSON.stringify(lockOwner));
+  }
+
+  /** Runs a case with a live child process whose start time the lock code is told, then cleans up. */
+  async function withChildOwner(run: (childPid: number) => Promise<void>): Promise<void> {
+    const child = spawn(process.execPath, ['-e', 'setTimeout(() => undefined, 60000)']);
+    try {
+      await run(child.pid ?? 0);
+    } finally {
+      startTimeReads.answer = null;
+      child.kill();
+    }
+  }
+
+  it("never calls a new hold on a reused PID stale because the old hold's start time was cached (task 1358, D1)", async () => {
+    const directory = createDirectory();
+    const lockPath = join(directory, checkEnvironmentLockName);
+    await withChildOwner(async (pid) => {
+      let liveStart = 1_000_000;
+      startTimeReads.answer = (): number => liveStart;
+      writeChildLock(directory, pid, 'owner-x', 1_000_000);
+
+      const acquiring = acquireCheckEnvironmentLock(directory, () => undefined);
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      // X exits and Y, a new build, gets the same PID and takes the lock.
+      liveStart = 9_000_000;
+      writeChildLock(directory, pid, 'owner-y', 9_000_000);
+      await new Promise((resolve) => setTimeout(resolve, 1_200));
+
+      expect(await isSettled(acquiring)).toBe(false);
+      expect(readLockOwner(directory).token).toBe('owner-y');
+      rmSync(lockPath);
+      await (
+        await acquiring
+      )();
+    });
+  }, 30_000);
+
+  it('stops waiting for a PID reused after a matching read, once the cached read is old (task 1358, D1)', async () => {
+    const directory = createDirectory();
+    const realNow = Date.now.bind(Date);
+    let clockOffsetMs = 0;
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => realNow() + clockOffsetMs);
+    try {
+      await withChildOwner(async (pid) => {
+        let liveStart = 1_000_000;
+        startTimeReads.answer = (): number => liveStart;
+        writeChildLock(directory, pid, 'owner-a', 1_000_000);
+
+        const acquiring = acquireCheckEnvironmentLock(directory, () => undefined);
+        await new Promise((resolve) => setTimeout(resolve, 1_200));
+        // The owner is killed and its PID is reused by another process.
+        liveStart = 9_000_000;
+        expect(await isSettled(acquiring)).toBe(false);
+        clockOffsetMs = checkEnvironmentStartTimeCacheMs + 1_000;
+        const release = await acquiring;
+
+        expect(readLockOwner(directory).token).not.toBe('owner-a');
+        await release();
+      });
+    } finally {
+      clock.mockRestore();
+    }
+  }, 30_000);
+
+  it.each([
+    [checkEnvironmentStartTimeToleranceMs, true],
+    [checkEnvironmentStartTimeToleranceMs + 1, false],
+    [-checkEnvironmentStartTimeToleranceMs, true],
+    [-checkEnvironmentStartTimeToleranceMs - 1, false],
+  ])(
+    'compares start times within the tolerance: a difference of %i ms keeps waiting is %s',
+    async (difference, isSameProcess) => {
+      const directory = createDirectory();
+      const lockPath = join(directory, checkEnvironmentLockName);
+      await withChildOwner(async (pid) => {
+        startTimeReads.answer = (): number => 5_000_000 + difference;
+        writeChildLock(directory, pid, 'owner-t', 5_000_000);
+
+        const acquiring = acquireCheckEnvironmentLock(directory, () => undefined);
+        await new Promise((resolve) => setTimeout(resolve, 900));
+
+        expect(await isSettled(acquiring)).toBe(!isSameProcess);
+        if (isSameProcess) {
+          rmSync(lockPath);
+        }
+        await (
+          await acquiring
+        )();
+      });
+    },
+    30_000,
+  );
+
   it("reads a waited-on owner's start time once over ten polls (task 1358, F3)", async () => {
     const directory = createDirectory();
     const lockPath = join(directory, checkEnvironmentLockName);
@@ -408,7 +529,7 @@ describe('acquireCheckEnvironmentLock (M18 task 1350, fix round 1)', () => {
         pid: childPid,
         host: hostname(),
         token: 'child-hold',
-        processStart: await readProcessStartTime(childPid),
+        processStart: (await readProcessStartTime(childPid)) ?? 0,
       };
       writeFileSync(lockPath, JSON.stringify(lockOwner));
       startTimeReads.byPid.clear();

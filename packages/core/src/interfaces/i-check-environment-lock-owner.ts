@@ -9,8 +9,9 @@ export interface ICheckEnvironmentLockOwner {
   /** A token unique to this hold, so a release or a takeover never touches another holder's lock. */
   token: string;
   /**
-   * When the holding process started, as the platform reports it (`readProcessStartTime`), or `null` where that
-   * cannot be read: a live PID whose start time differs is another process that reused the PID.
+   * When the holding process started, in milliseconds since the epoch, taken from its own clock and uptime
+   * (`readOwnProcessStart`): a live PID whose start time differs by more than the tolerance is another process that
+   * reused the PID.
    */
-  processStart: string | null;
+  processStart: number | null;
 }
