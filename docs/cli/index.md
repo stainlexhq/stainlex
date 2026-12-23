@@ -105,6 +105,7 @@ The CLI needs Node 24.18 or later.
 - [FAQ](faq.md)
 - [Commands](commands/index.md)
 - [Quickstarts](quickstarts/index.md)
+- [Target support matrix](../targets/support-matrix.md)
 
 ## Later phases
 
