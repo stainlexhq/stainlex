@@ -631,6 +631,265 @@ func (r *CursorPageAutoPager[T]) Index() int {
 "
 `;
 
+exports[`the shared pagination fixture with a Go target (M5 task 452) > writes pagination-cursor-url@v1 whole, its page file as snapshotted 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package pagination
+
+import (
+	"net/http"
+	"net/url"
+
+	"example.invalid/pagination-go/internal/apijson"
+	"example.invalid/pagination-go/internal/requestconfig"
+	"example.invalid/pagination-go/option"
+)
+
+type LinkPage[T any] struct {
+	Data []T          \`json:"data"\`
+	Next string       \`json:"next"\`
+	JSON linkPageJSON \`json:"-"\`
+	cfg  *requestconfig.RequestConfig
+	res  *http.Response
+}
+
+// linkPageJSON contains the JSON metadata for the struct [LinkPage[T]]
+type linkPageJSON struct {
+	Data        apijson.Field
+	Next        apijson.Field
+	raw         string
+	ExtraFields map[string]apijson.Field
+}
+
+func (r *LinkPage[T]) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r linkPageJSON) RawJSON() string {
+	return r.raw
+}
+
+// GetNextPage returns the next page as defined by this pagination style. When
+// there is no next page, this function will return a 'nil' for the page value, but
+// will not return an error
+func (r *LinkPage[T]) GetNextPage() (res *LinkPage[T], err error) {
+	if len(r.Data) == 0 {
+		return nil, nil
+	}
+	rawURL := r.Next
+	if len(rawURL) == 0 {
+		return nil, nil
+	}
+
+	cfg := r.cfg.Clone(r.cfg.Context)
+
+	parsedURL, err := url.Parse(rawURL)
+	if err != nil {
+		return nil, err
+	}
+	for key, values := range parsedURL.Query() {
+		err = cfg.Apply(option.WithQuery(key, values[0]))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var raw *http.Response
+	cfg.ResponseInto = &raw
+	cfg.ResponseBodyInto = &res
+	err = cfg.Execute()
+	if err != nil {
+		return nil, err
+	}
+	res.SetPageConfig(cfg, raw)
+	return res, nil
+}
+
+func (r *LinkPage[T]) SetPageConfig(cfg *requestconfig.RequestConfig, res *http.Response) {
+	if r == nil {
+		r = &LinkPage[T]{}
+	}
+	r.cfg = cfg
+	r.res = res
+}
+
+type LinkPageAutoPager[T any] struct {
+	page *LinkPage[T]
+	cur  T
+	idx  int
+	run  int
+	err  error
+}
+
+func NewLinkPageAutoPager[T any](page *LinkPage[T], err error) *LinkPageAutoPager[T] {
+	return &LinkPageAutoPager[T]{
+		page: page,
+		err:  err,
+	}
+}
+
+func (r *LinkPageAutoPager[T]) Next() bool {
+	if r.page == nil || len(r.page.Data) == 0 {
+		return false
+	}
+	if r.idx >= len(r.page.Data) {
+		r.idx = 0
+		r.page, r.err = r.page.GetNextPage()
+		if r.err != nil || r.page == nil || len(r.page.Data) == 0 {
+			return false
+		}
+	}
+	r.cur = r.page.Data[r.idx]
+	r.run += 1
+	r.idx += 1
+	return true
+}
+
+func (r *LinkPageAutoPager[T]) Current() T {
+	return r.cur
+}
+
+func (r *LinkPageAutoPager[T]) Err() error {
+	return r.err
+}
+
+func (r *LinkPageAutoPager[T]) Index() int {
+	return r.run
+}
+"
+`;
+
+exports[`the shared pagination fixture with a Go target (M5 task 452) > writes pagination-cursor-url@v2 whole, its page file as snapshotted 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package pagination
+
+import (
+	"net/http"
+	"net/url"
+
+	"example.invalid/pagination-go/internal/apijson"
+	"example.invalid/pagination-go/internal/requestconfig"
+	"example.invalid/pagination-go/option"
+	"example.invalid/pagination-go/packages/param"
+	"example.invalid/pagination-go/packages/respjson"
+)
+
+// aliased to make [param.APIUnion] private when embedding
+type paramUnion = param.APIUnion
+
+// aliased to make [param.APIObject] private when embedding
+type paramObj = param.APIObject
+
+type LinkPage[T any] struct {
+	Data []T    \`json:"data"\`
+	Next string \`json:"next"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Data        respjson.Field
+		Next        respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+	cfg *requestconfig.RequestConfig
+	res *http.Response
+}
+
+// Returns the unmodified JSON received from the API
+func (r LinkPage[T]) RawJSON() string { return r.JSON.raw }
+func (r *LinkPage[T]) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// GetNextPage returns the next page as defined by this pagination style. When
+// there is no next page, this function will return a 'nil' for the page value, but
+// will not return an error
+func (r *LinkPage[T]) GetNextPage() (res *LinkPage[T], err error) {
+	if len(r.Data) == 0 {
+		return nil, nil
+	}
+	rawURL := r.Next
+	if len(rawURL) == 0 {
+		return nil, nil
+	}
+
+	cfg := r.cfg.Clone(r.cfg.Context)
+
+	parsedURL, err := url.Parse(rawURL)
+	if err != nil {
+		return nil, err
+	}
+	for key, values := range parsedURL.Query() {
+		err = cfg.Apply(option.WithQuery(key, values[0]))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var raw *http.Response
+	cfg.ResponseInto = &raw
+	cfg.ResponseBodyInto = &res
+	err = cfg.Execute()
+	if err != nil {
+		return nil, err
+	}
+	res.SetPageConfig(cfg, raw)
+	return res, nil
+}
+
+func (r *LinkPage[T]) SetPageConfig(cfg *requestconfig.RequestConfig, res *http.Response) {
+	if r == nil {
+		r = &LinkPage[T]{}
+	}
+	r.cfg = cfg
+	r.res = res
+}
+
+type LinkPageAutoPager[T any] struct {
+	page *LinkPage[T]
+	cur  T
+	idx  int
+	run  int
+	err  error
+	paramObj
+}
+
+func NewLinkPageAutoPager[T any](page *LinkPage[T], err error) *LinkPageAutoPager[T] {
+	return &LinkPageAutoPager[T]{
+		page: page,
+		err:  err,
+	}
+}
+
+func (r *LinkPageAutoPager[T]) Next() bool {
+	if r.page == nil || len(r.page.Data) == 0 {
+		return false
+	}
+	if r.idx >= len(r.page.Data) {
+		r.idx = 0
+		r.page, r.err = r.page.GetNextPage()
+		if r.err != nil || r.page == nil || len(r.page.Data) == 0 {
+			return false
+		}
+	}
+	r.cur = r.page.Data[r.idx]
+	r.run += 1
+	r.idx += 1
+	return true
+}
+
+func (r *LinkPageAutoPager[T]) Current() T {
+	return r.cur
+}
+
+func (r *LinkPageAutoPager[T]) Err() error {
+	return r.err
+}
+
+func (r *LinkPageAutoPager[T]) Index() int {
+	return r.run
+}
+"
+`;
+
 exports[`the shared pagination fixture with a Go target (M5 task 452) > writes the page file of the three written schemes as snapshotted > account.go 1`] = `
 "// File generated from our OpenAPI spec by stainlex 0.0.0-test.
 

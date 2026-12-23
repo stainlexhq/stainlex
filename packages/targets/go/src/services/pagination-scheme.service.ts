@@ -42,6 +42,7 @@ import type { ResponseTypeService } from './response-type.service.js';
 const writtenKinds: readonly PaginationKind[] = [
   PaginationKind.cursor,
   PaginationKind.cursorId,
+  PaginationKind.cursorUrl,
   PaginationKind.offset,
 ];
 
@@ -57,6 +58,8 @@ const writtenKinds: readonly PaginationKind[] = [
  *   (GG:packages/pagination/pagination.go:24-77@b5bb6af9, task 1390);
  * - a `cursor_id` scheme: OG's `CursorPage` (OG:packages/pagination/pagination.go:119-157@a157b3db,
  *   PG-8, task 1391), paging forward only; a previous parameter is a plain method parameter (PG-2);
+ * - a `cursor_url` scheme whose next URL is a top-level field: SG's `CursorURLPage`
+ *   (SG:packages/pagination/pagination.go:22-75@16d4fcb9, task 1392);
  * - an `offset` scheme with the items, a total and an integer offset parameter: GG's `OffsetPage`
  *   (GG:124-186, task 1336).
  *

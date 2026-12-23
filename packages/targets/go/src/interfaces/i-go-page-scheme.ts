@@ -57,6 +57,17 @@ export interface IGoCursorIdNavigation {
 }
 
 /**
+ * A `cursor_url` page's navigation: the field holding the next page's URL
+ * (SG:packages/pagination/pagination.go:22-75@16d4fcb9).
+ */
+export interface IGoCursorUrlNavigation {
+  /** The kind. */
+  kind: PaginationKind.cursorUrl;
+  /** The selector of the URL from the page `r`, for example `Next`. */
+  selector: string;
+}
+
+/**
  * An `offset` page's navigation (task 1336, GG:packages/pagination/pagination.go:124-186@b5bb6af9):
  * the query parameter the next offset is sent as, and the field holding the stated total.
  */
@@ -70,7 +81,8 @@ export interface IGoOffsetNavigation {
 }
 
 /** How a page asks for the next one, by its kind. */
-export type GoPageNavigation = IGoCursorNavigation | IGoCursorIdNavigation | IGoOffsetNavigation;
+export type GoPageNavigation =
+  IGoCursorNavigation | IGoCursorIdNavigation | IGoCursorUrlNavigation | IGoOffsetNavigation;
 
 /**
  * A pagination scheme resolved to its page, the same on both surfaces: each surface writes the

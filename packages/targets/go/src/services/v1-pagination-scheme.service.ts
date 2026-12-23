@@ -19,6 +19,7 @@ import { goTarget } from '../constants/go-target.constant.js';
 import { goMethodRefusalRows as rows } from '../constants/go-method-refusal-rows.constant.js';
 import { isV1CursorIdPage } from '../constants/go-cursor-id-page.constant.js';
 import { isV1CursorPage } from '../constants/go-cursor-page.constant.js';
+import { isV1CursorUrlPage } from '../constants/go-cursor-url-page.constant.js';
 import { isWrittenOffsetPage } from '../constants/go-offset-page.constant.js';
 import { findPagePurpose } from '../constants/go-page-field.constant.js';
 import { toPageNavigation } from '../constants/go-page-navigation.constant.js';
@@ -43,10 +44,19 @@ const purposePrimitives: ReadonlyMap<string, PrimitiveKind> = new Map([
   ['previous_cursor_param', PrimitiveKind.string],
   ['previous_cursor_field', PrimitiveKind.string],
   ['cursor_item_id', PrimitiveKind.string],
+  ['cursor_url_field', PrimitiveKind.string],
   ['has_next_page', PrimitiveKind.boolean],
   ['offset_count_param', PrimitiveKind.integer],
   ['offset_total_count_field', PrimitiveKind.integer],
 ]);
+
+/** Each kind module's check of the forms v1 writes, one per kind. */
+const v1PageForms: ReadonlyArray<(scheme: IPaginationSchemeModel) => boolean> = [
+  isV1CursorPage,
+  isV1CursorIdPage,
+  isV1CursorUrlPage,
+  isWrittenOffsetPage,
+];
 
 /** The Go type of each primitive a page field holds. */
 const goPrimitiveTypes: ReadonlyMap<PrimitiveKind, string> = new Map([
@@ -73,6 +83,9 @@ const goPrimitiveTypes: ReadonlyMap<PrimitiveKind, string> = new Map([
  * - **K's nested next-cursor page** (K:pagination.go:13-133@4b86a0d): the items and a struct field
  *   holding only the next cursor (`page_info.after`), with a top-level parameter.
  *
+ * - **A `cursor_url` page** (task 1392): the items and a top-level next URL, SG's v2 lines
+ *   (SG:packages/pagination/pagination.go:22-75@16d4fcb9) in L's v1 page shape; no v1 pin shows
+ *   the kind (PG-7, UNCONFIRMED, U-29).
  * - **An offset page** (task 1336): the items and a total at the top level, and an integer offset
  *   parameter (`isWrittenOffsetPage`), ported from GG's v2 `OffsetPage`
  *   (GG:packages/pagination/pagination.go:124-186@b5bb6af9) into L's v1 page shape. No pinned v1
@@ -105,8 +118,7 @@ export class V1PaginationSchemeService {
    * @returns the page, or `null` when the scheme is in no form v1 writes.
    */
   resolveScheme(scheme: IPaginationSchemeModel, context: IGoTypeContext): IGoPageScheme | null {
-    const isWrittenForm =
-      isV1CursorIdPage(scheme) || isWrittenOffsetPage(scheme) || isV1CursorPage(scheme);
+    const isWrittenForm = v1PageForms.some((isPageForm) => isPageForm(scheme));
     const items = findPagePurpose(scheme.responseProperties, 'items');
     if (!this.isPlainScheme(scheme) || !isWrittenForm || items === undefined) {
       return null;

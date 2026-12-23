@@ -70,6 +70,9 @@ export class PaginationFileService {
     const { modulePath } = context;
     const imports = this.goSourceService.renderImports([
       'net/http',
+      ...(pages.some(({ navigation }) => navigation.kind === PaginationKind.cursorUrl)
+        ? ['net/url']
+        : []),
       ...(pages.some(({ navigation }) => navigation.kind === PaginationKind.cursorId)
         ? ['reflect']
         : []),

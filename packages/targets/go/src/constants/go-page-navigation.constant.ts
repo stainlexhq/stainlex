@@ -4,6 +4,7 @@ import type { GoSurface } from '../enums/go-surface.enum.js';
 import type { GoPageNavigation, IGoPageScheme } from '../interfaces/i-go-page-scheme.js';
 import { toCursorIdNavigation, toCursorIdNextPageLines } from './go-cursor-id-page.constant.js';
 import { toCursorNavigation, toCursorNextPageLines } from './go-cursor-page.constant.js';
+import { toCursorUrlNavigation, toCursorUrlNextPageLines } from './go-cursor-url-page.constant.js';
 import { toOffsetNavigation, toOffsetNextPageLines } from './go-offset-page.constant.js';
 
 /**
@@ -27,6 +28,7 @@ export const toPageNavigation = (
     case PaginationKind.offset:
       return toOffsetNavigation(scheme, toName);
     case PaginationKind.cursorUrl:
+      return toCursorUrlNavigation(scheme, toName);
     case PaginationKind.pageNumber:
     case PaginationKind.fakePage:
       return null;
@@ -50,6 +52,8 @@ export const toNextPageLines = (page: IGoPageScheme, surface: GoSurface): string
       return toCursorNextPageLines(page, navigation, surface);
     case PaginationKind.cursorId:
       return toCursorIdNextPageLines(page, navigation, surface);
+    case PaginationKind.cursorUrl:
+      return toCursorUrlNextPageLines(page, navigation, surface);
     case PaginationKind.offset:
       return toOffsetNextPageLines(page, navigation);
   }

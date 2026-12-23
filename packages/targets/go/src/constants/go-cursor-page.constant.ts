@@ -22,12 +22,14 @@ import { toGoStringLiteral } from './go-string-literal.constant.js';
 
 /**
  * The string response purposes a cursor page holds besides its items and `has_next_page`: its
- * cursors, and a `cursor_id` page's item id (OG:pagination.go:144@a157b3db).
+ * cursors, a `cursor_id` page's item id (OG:pagination.go:144@a157b3db) and a `cursor_url` page's
+ * next URL (SG:pagination.go:23@16d4fcb9).
  */
 const cursorFieldPurposes: readonly string[] = [
   'next_cursor_field',
   'previous_cursor_field',
   'cursor_item_id',
+  'cursor_url_field',
 ];
 
 /** The cursor parameters, each sent or declared as a string. */

@@ -22,9 +22,7 @@ const context = { generatorVersion: '0.0.0-test' };
  * `payouts.list` (`offset_page`, task 1336) are written; each other scheme is refused by name.
  */
 const v2Refusals = [
-  'method transfers.list: pagination scheme link_page: a page of kind cursor_url is not written',
   'method transfers.list: pagination scheme link_page: field next is nested, per item, from a header or a top-level array',
-  'method transfers.list: pagination scheme link_page: field next of purpose cursor_url_field and type string',
   'method invoices.list: pagination scheme numbered_page: a page of kind page_number is not written',
   'method invoices.list: pagination scheme numbered_page: field total_pages of purpose total_page_count_field and type integer',
   'method events.list: pagination scheme single_page: a page of kind fake_page is not written',
@@ -43,6 +41,8 @@ const writtenPageCells: readonly string[] = [
   'pagination-cursor-id@v2',
   'pagination-cursor-page@v1',
   'pagination-cursor-page@v2',
+  'pagination-cursor-url@v1',
+  'pagination-cursor-url@v2',
 ];
 
 describe('the shared pagination fixture with a Go target (M5 task 452)', () => {

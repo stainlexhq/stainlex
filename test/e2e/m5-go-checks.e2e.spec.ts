@@ -91,6 +91,8 @@ const writtenFixtureNames: readonly string[] = [
   'pagination-cursor-id@v2',
   'pagination-cursor-page@v1',
   'pagination-cursor-page@v2',
+  'pagination-cursor-url@v1',
+  'pagination-cursor-url@v2',
   'pagination-nested@v1',
   'pagination-offset@v1',
   'pagination-offset@v2',
