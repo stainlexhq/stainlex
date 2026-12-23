@@ -12,6 +12,7 @@ import {
 } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
+import { TargetCheckOutcome } from '../enums/target-check-outcome.enum.js';
 import type { ITargetBuildInputs } from '../interfaces/i-target-build-inputs.js';
 import { createStubLanguageProfile } from '../../../writer-kit/src/services/language-profile.spec-support.js';
 import { createTargetBuildWiring } from '../target-build.wiring.js';
