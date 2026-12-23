@@ -285,6 +285,12 @@ describe('the v2 params (M5b task 449)', () => {
     const goTypeService = new GoTypeService(goNamingService);
     const goSourceService = new GoSourceService();
     const responseTypeService = new ResponseTypeService(goTypeService, goNamingService);
+    const responseStructService = new ResponseStructService(
+      responseTypeService,
+      goTypeService,
+      new UnionService(responseTypeService, goSourceService),
+      goSourceService,
+    );
     const paramStructService = new ParamStructService({
       paramTypeService: new ParamTypeService(
         responseTypeService,
@@ -293,12 +299,8 @@ describe('the v2 params (M5b task 449)', () => {
         new ParamHeaderService(responseTypeService, goTypeService),
       ),
       responseTypeService,
-      responseStructService: new ResponseStructService(
-        responseTypeService,
-        goTypeService,
-        new UnionService(responseTypeService, goSourceService),
-        goSourceService,
-      ),
+      responseStructService,
+      responseDeclaredNameService: responseStructService.responseDeclaredNameService,
       goNamingService,
       goTypeService,
       goSourceService,

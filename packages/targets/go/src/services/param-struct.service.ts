@@ -236,7 +236,7 @@ export class ParamStructService {
         const enumName = this.parts.paramTypeService.toParamsFieldType(field, struct, context);
         return enumName === null
           ? []
-          : this.parts.responseStructService.listEnumNames(
+          : this.parts.responseDeclaredNameService.listEnumNames(
               enumName,
               field.type,
               context,

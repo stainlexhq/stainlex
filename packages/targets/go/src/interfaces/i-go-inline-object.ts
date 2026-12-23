@@ -1,11 +1,12 @@
 import type { IObjectTypeReference } from '@stainlex/sdk-model';
 
 /**
- * An inline object a v2 JSON params field holds, plainly, as a list's items or as a map's values,
- * which v2 writes as a params struct of its own (`ParamInlineObjectService.findInlineObject`,
- * task 639).
+ * An inline object a v2 field holds, plainly, as a list's items or as a map's values, which v2
+ * writes as a struct of its own: a JSON params field's (`ParamInlineObjectService.findInlineObject`,
+ * task 639) or a response field's (`ResponseInlineObjectService.findInlineObject`, M18 task 1342; a response
+ * field holds no map of them).
  */
-export interface IGoParamsInlineObject {
+export interface IGoInlineObject {
   /**
    * The struct's Go type name, which its own inline types are named under: `InstanceNewParamsGPU`,
    * or for a list item or a map value the singular, `InstanceNewParamsCredential`.

@@ -71,24 +71,16 @@ const spotifyPageItemRefusals: Readonly<Record<GoSurface, string>> = {
 };
 
 /**
- * Each fixture's exact Go refusals on each surface (M18 task 1338, design 2 §8.10): a change to
- * what Go refuses on Petstore v3 or Spotify must change this list on purpose.
+ * Each fixture's exact Go refusals on each surface (M18 tasks 1338 and 1342, design 2 §8.10): a
+ * change to what Go refuses on Petstore v3 or Spotify must change this list on purpose. Spotify's
+ * refusals on both surfaces are pagination only.
  */
 const expectedRefusals: ReadonlyArray<readonly [IRefusalFixture, GoSurface, readonly string[]]> = [
   [petstore, GoSurface.v1, petstoreSharedRefusals],
   [petstore, GoSurface.v2, petstoreSharedRefusals],
   [spotify, GoSurface.v1, [spotifyPageItemRefusals[GoSurface.v1]]],
-  [
-    spotify,
-    GoSurface.v2,
-    [
-      // A list of inline objects in a v2 response (`ResponseTypeService.toListType`): a named
-      // follow-up on F23, `ManyAlbums.albums` and `SearchItems`' pages of `AlbumObject` and others.
-      'method albums.list: its response',
-      spotifyPageItemRefusals[GoSurface.v2],
-      'method search.query: its response',
-    ],
-  ],
+  // A list of inline objects in a v2 response is written since task 1342; only pagination is left.
+  [spotify, GoSurface.v2, [spotifyPageItemRefusals[GoSurface.v2]]],
 ];
 
 describe('the Go refusals of the vendored Petstore v3 and Spotify fixtures (M18 task 1338)', () => {

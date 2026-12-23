@@ -268,6 +268,14 @@ v1 writes it. Causes UNVERIFIED beyond `int32`. **Size M.**
   pagination: the Go pagination lane's (tasks 1381 onwards).
 - `go-fixture-refusals.spec.ts` pins each fixture's exact v1 and v2 refusal list, so a change to it is deliberate.
 
+**Note (2026-12-23, task 1342; maintainer ruling (a)).** The follow-up is done. A v2 response field holding a list
+of plain, non-nullable inline objects is `[]<Owner><Singular>`, and the item's own inline types are named under the
+singular (`AlbumListResponseAlbumArtist`), as v2's params lists are (A `messagebatch.go:534@80df704`, H
+`instance.go:1504-1548@8dd4897`), not under v1's plural. UNCONFIRMED: no admitted pin shows it in a v2 response
+(openai-go's are Castiron output). `ResponseInlineObjectService` holds the rule; the v2 name listing moved to
+`ResponseDeclaredNameService` to keep `ResponseStructService` under the line cap. Spotify's Go refusals on both
+surfaces are now the page item only (the pagination lane's).
+
 ### 8.11 G11 and G12 — deprecation, README examples, repository files
 
 SG `22-lint-spotify-nopage.txt`: "The go target: method albums.list: deprecation is not written yet (F23 (M5))" and
