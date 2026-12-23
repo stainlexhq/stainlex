@@ -9,8 +9,9 @@ import { toPythonRefusalRow } from './python-target.constant.js';
  *
  * @remarks
  * The evidence is what the code records, and task 1310's evidence table (`reference-sdks-v3.md`):
- * the non-string path parameter (U-1), the parameter name clash (U-5) and the body sent whole (H
- * `peers.py:112-238@9be4f056`) are `seen`.
+ * the parameter name clash (U-5) and the body sent whole (H `peers.py:112-238@9be4f056`) are `seen`.
+ * The non-string path parameter (U-1, gcore-python `app_id: int`) is written since task 1320; what
+ * its two rows still refuse, a path parameter that is no scalar, no survey recorded.
  */
 export const pythonMethodRefusalRows = {
   alias: toPythonRefusalRow('an alias', 'aliases are not supported', ShapeEvidence.unsurveyed),
@@ -35,14 +36,14 @@ export const pythonMethodRefusalRows = {
     ShapeEvidence.unsurveyed,
   ),
   positionalParameter: toPythonRefusalRow(
-    'positional, and no string path parameter',
-    'non-string positional path parameters are not supported',
-    ShapeEvidence.seen,
+    'positional, and no scalar path parameter',
+    'positional path parameters that are not a string, integer, number or boolean are not supported',
+    ShapeEvidence.unsurveyed,
   ),
   pathParameterType: toPythonRefusalRow(
-    'a path parameter that is neither positional nor a string',
-    'non-string path parameters are not supported',
-    ShapeEvidence.seen,
+    'a path parameter that is neither positional nor a scalar',
+    'path parameters that are not a string, integer, number or boolean are not supported',
+    ShapeEvidence.unsurveyed,
   ),
   parameterNameTaken: toPythonRefusalRow(
     'the Python name of another parameter',

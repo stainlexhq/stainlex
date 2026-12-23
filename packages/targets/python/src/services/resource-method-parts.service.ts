@@ -71,7 +71,7 @@ import type { PythonLayoutService } from './python-layout.service.js';
  * properties, a map `findResponseAliasName` does not alias or two composed models), as
  * the pinned SDKs write none; an HTTP verb the resource base does
  * not bind; a body `UploadBodyService` refuses; a cookie parameter, a header parameter other than a list written as A writes `betas` (`isJoinedHeaderList`, task 478; a header the client sends is left out by `listWrittenParameters`), two such header lists, a positional parameter that is
- * not a string path parameter, a path parameter that is neither positional nor a string; a name Python does not take
+ * not a scalar path parameter, a path parameter that is neither positional nor a scalar; a name Python does not take
  * once cased (a keyword; a body field is cased too since task 520-P-init), two parameters of one Python
  * name, or a wire name with a dot or a hyphen; a default sent by `x-stainless-useDefault`, which
  * no pinned Python SDK shows (task 425, re-owned on F22); a name a request option has (task 417); query and
@@ -115,7 +115,7 @@ export class ResourceMethodPartsService {
     };
     const parameters = this.pythonLayoutService.listWrittenParameters(method);
     this.assertWritableParameters(method, parameters, context, scope);
-    const { pathArgumentNames, pathTemplateNames, keywordArguments } = this.readArguments(
+    const { pathArgumentNames, pathTemplateArguments, keywordArguments } = this.readArguments(
       method,
       parameters,
       scope,
@@ -138,7 +138,7 @@ export class ResourceMethodPartsService {
       isAsync: context.isAsync,
       verb,
       pathArgumentNames,
-      pathTemplateNames,
+      pathTemplateArguments,
       path: toPathTemplate(method, parameters, scope.subject),
       keywordArguments,
       headerArguments: this.listHeaderArguments(parameters, scope),
@@ -171,12 +171,17 @@ export class ResourceMethodPartsService {
     method: IMethodModel,
     parameters: readonly IParameterModel[],
     scope: IPythonTypeScope,
-  ): Pick<IResourceMethodParts, 'pathArgumentNames' | 'pathTemplateNames' | 'keywordArguments'> {
-    const pathArguments = readPathArguments(method, parameters);
-    const keywordArguments = this.listKeywordArguments(parameters, scope);
-    const isSending = keywordArguments.some(
-      ({ name }) => !pathArguments.pathTemplateNames.includes(name),
+  ): Pick<
+    IResourceMethodParts,
+    'pathArgumentNames' | 'pathTemplateArguments' | 'keywordArguments'
+  > {
+    const pathArguments = readPathArguments(
+      method,
+      parameters,
+      (type) => this.pythonAnnotationService.toAnnotation(type, scope).text,
     );
+    const keywordArguments = this.listKeywordArguments(parameters, scope);
+    const isSending = keywordArguments.some(({ location }) => location !== ParameterLocation.path);
     if (isSending && scope.nestedClassModule === null) {
       this.refuse(scope, methodRows.keywordArgumentsWithoutParams);
     }
