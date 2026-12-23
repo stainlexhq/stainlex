@@ -39,6 +39,8 @@ For `postman`, exit 1 means `postman setup` could not install the converter (`Po
 
 `build --skip-unsupported` exits 0 when it leaves out methods or models a target cannot write yet and everything else is written and passes its checks. Each member left out is one `Unsupported/Skipped` warning, so `--fail-on warning` turns any skip into exit 1. A target blocked by a shape of the client or the package as a whole still exits 1.
 
+A target blocked by a shape it cannot write exits 1 whether or not the workspace file gives it an `output_path`: a target that is not written needs no path.
+
 ## Code 2
 
 Every usage error exits 2, including the errors that commander, the argument parser, reports with its own code 1. A typed domain error whose exit code is not 1 also exits 2, for example a missing spec, an unknown git revision, a missing release file or a missing check directory.

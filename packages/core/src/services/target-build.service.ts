@@ -21,6 +21,7 @@ import { MissingOutputPathException } from '../exceptions/missing-output-path.ex
 import { TargetCheckOutcome } from '../enums/target-check-outcome.enum.js';
 import type { IBuildSources } from '../interfaces/i-build-sources.js';
 import type { ISelectedTarget } from '../interfaces/i-selected-target.js';
+import type { IWriterArtefacts } from '../interfaces/i-writer-artefacts.js';
 import type { ITargetBuildInputs } from '../interfaces/i-target-build-inputs.js';
 import type { ITargetBuildParts } from '../interfaces/i-target-build-parts.js';
 import type { ITargetsOutcome } from '../interfaces/i-targets-outcome.js';
@@ -247,14 +248,14 @@ export class TargetBuildService {
     try {
       // Sequential on purpose: each target's checks spawn a toolchain, and the mock's free port is
       // only free until the next target asks for one.
-      for (const selectedTarget of this.selectTargets(inputs)) {
-        const isBlocked = inputs.blockedTargets.includes(selectedTarget.writer.target);
-        const targetInputs = this.withTargetModel(selectedTarget.writer.target, inputs);
-        const writtenTarget = isBlocked
-          ? null
-          : await this.buildTarget(selectedTarget, targetInputs, collector);
+      const selectedTargets = this.selectTargets(inputs);
+      for (const { writer } of this.listEnabledTargets(inputs)) {
+        const selected = selectedTargets.find((candidate) => candidate.writer === writer);
+        const writtenTarget = selected
+          ? await this.buildTarget(selected, this.withTargetModel(writer.target, inputs), collector)
+          : null;
         if (writtenTarget === null) {
-          failedTargets.push(selectedTarget.writer.target);
+          failedTargets.push(writer.target);
         } else {
           writtenTargets.push(writtenTarget);
         }
@@ -269,20 +270,29 @@ export class TargetBuildService {
   }
 
   /**
-   * Picks the targets to build, in registry order, and resolves each one's output path.
+   * Picks the targets to build, in registry order.
+   */
+  private listEnabledTargets(inputs: ITargetBuildInputs): readonly IWriterArtefacts[] {
+    return this.parts.writerArtefacts.filter(({ writer }) =>
+      inputs.enabledTargets.includes(writer.target),
+    );
+  }
+
+  /**
+   * Picks the targets that will be written, in registry order, and resolves each one's output path.
+   * A blocked target is never written, so it needs no output path: its refusal is the finding (exit
+   * `1`), not a usage error about a path it would not have used (M18 task 1314).
    */
   private selectTargets(inputs: ITargetBuildInputs): readonly ISelectedTarget[] {
-    return this.parts.writerArtefacts
-      .filter(({ writer }) => inputs.enabledTargets.includes(writer.target))
+    return this.listEnabledTargets(inputs)
+      .filter(({ writer }) => !inputs.blockedTargets.includes(writer.target))
       .map((writerArtefacts) => {
-        const { target } = writerArtefacts.writer;
-        const targetOutputPath = inputs.targetOutputPaths.find(
-          (candidate) => candidate.target === target,
-        );
-        if (targetOutputPath === undefined) {
-          throw new MissingOutputPathException(target);
+        const { writer } = writerArtefacts;
+        const targetPath = inputs.targetOutputPaths.find(({ target }) => target === writer.target);
+        if (targetPath === undefined) {
+          throw new MissingOutputPathException(writer.target);
         }
-        return { ...writerArtefacts, outputPath: targetOutputPath.outputPath };
+        return { ...writerArtefacts, outputPath: targetPath.outputPath };
       });
   }
 
