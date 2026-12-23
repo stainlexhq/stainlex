@@ -16,6 +16,7 @@ import {
   listRequestProperties,
   listResponseProperties,
 } from '../constants/go-written-scope.constant.js';
+import { goV1ResultScalarTypes, isKnownPrimitive } from '../constants/go-unknown-type.constant.js';
 import { goV1SharedUnionTypes } from '../constants/go-v1-shared-union-types.constant.js';
 import {
   hasDistinctVariants,
@@ -175,13 +176,16 @@ export class V1TypeService {
     );
   }
 
-  /** Whether a type, or a list's items, is a primitive or an enum, inline or declared. */
+  /**
+   * Whether a type, or a list's items, is a primitive or an enum, inline or declared; an unknown
+   * value is no query type (no v1 pin sends `interface{}` in a query).
+   */
   private isQueryType(type: TypeReference, context: IGoTypeContext): boolean {
     const element = type.kind === TypeReferenceKind.array ? type.items : type;
     if (element.kind === TypeReferenceKind.model) {
       return this.findModel(element.name, context)?.nonObjectType?.kind === TypeReferenceKind.enum;
     }
-    return element.kind === TypeReferenceKind.primitive || element.kind === TypeReferenceKind.enum;
+    return isKnownPrimitive(element) || element.kind === TypeReferenceKind.enum;
   }
 
   /**
@@ -254,7 +258,8 @@ export class V1TypeService {
    * O:reportproblemwithstop.go:40@f279718), a list of them (`res *[]Message`, K:messagebatch.go:41@4b86a0d) or a
    * string (`res *string`, K:audience.go:38@4b86a0d), or the method's own response struct
    * (`res *AgencyGetResponse`, `V1InlineObjectService.toMethodResponse`) or named map
-   * (`res *StoreInventoryResponse`, WG:store.go:45@21c4647e). No pin shows another primitive, an enum or a
+   * (`res *StoreInventoryResponse`, WG:store.go:45@21c4647e). A whole untyped response is
+   * `res *interface{}`, UNCONFIRMED (`goV1ResultScalarTypes`). No pin shows another primitive, an enum or a
    * union as a whole response, so those are refused.
    *
    * @param method - the method.
@@ -267,7 +272,7 @@ export class V1TypeService {
     if (methodResponse !== null) {
       return methodResponse.name;
     }
-    const resultType = this.goTypeService.toMethodResultType(method);
+    const resultType = this.goTypeService.toMethodResultType(method, GoSurface.v1);
     const { responseType } = method;
     if (resultType === null || resultType === undefined || responseType === null) {
       return resultType;
@@ -275,7 +280,7 @@ export class V1TypeService {
     const elementType =
       responseType.kind === TypeReferenceKind.array ? responseType.items : responseType;
     if (elementType.kind !== TypeReferenceKind.model) {
-      return resultType === 'string' ? resultType : undefined;
+      return goV1ResultScalarTypes.includes(resultType) ? resultType : undefined;
     }
     return this.toModelResultType(elementType, responseType, context);
   }

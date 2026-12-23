@@ -1,0 +1,189 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`unknown values on both Go surfaces (M18 task 1421, ruling R37) > writes unknown values as any on v2 (OG2, A; the whole response UNCONFIRMED) 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package notes
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"slices"
+
+	"example.invalid/notes-go/internal/apijson"
+	"example.invalid/notes-go/internal/requestconfig"
+	"example.invalid/notes-go/option"
+	"example.invalid/notes-go/packages/param"
+	"example.invalid/notes-go/packages/respjson"
+)
+
+// NoteService contains methods and other services that help with interacting with
+// the notes API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewNoteService] method instead.
+type NoteService struct {
+	Options []option.RequestOption
+}
+
+// NewNoteService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewNoteService(opts ...option.RequestOption) (r NoteService) {
+	r = NoteService{}
+	r.Options = opts
+	return
+}
+
+func (r *NoteService) New(ctx context.Context, body NoteNewParams, opts ...option.RequestOption) (res *Note, err error) {
+	opts = slices.Concat(r.Options, opts)
+	path := "notes"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, &res, opts...)
+	return res, err
+}
+
+func (r *NoteService) Raw(ctx context.Context, noteID string, opts ...option.RequestOption) (res *any, err error) {
+	opts = slices.Concat(r.Options, opts)
+	if noteID == "" {
+		err = errors.New("missing required note_id parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("notes/%s/raw", noteID)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, nil, &res, opts...)
+	return res, err
+}
+
+type Note struct {
+	ID       string         \`json:"id" api:"required"\`
+	Metadata map[string]any \`json:"metadata" api:"required"\`
+	Extra    any            \`json:"extra"\`
+	Values   []any          \`json:"values"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		ID          respjson.Field
+		Metadata    respjson.Field
+		Extra       respjson.Field
+		Values      respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+}
+
+// Returns the unmodified JSON received from the API
+func (r Note) RawJSON() string { return r.JSON.raw }
+func (r *Note) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type NoteNewParams struct {
+	Metadata map[string]any \`json:"metadata,omitzero" api:"required"\`
+	Extra    any            \`json:"extra,omitzero"\`
+	Values   []any          \`json:"values,omitzero"\`
+	paramObj
+}
+
+func (r NoteNewParams) MarshalJSON() (data []byte, err error) {
+	type shadow NoteNewParams
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *NoteNewParams) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+"
+`;
+
+exports[`unknown values on both Go surfaces (M18 task 1421, ruling R37) > writes unknown values as interface{} on v1 (K, L; the whole response UNCONFIRMED) 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package notes
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"slices"
+
+	"example.invalid/notes-go/internal/apijson"
+	"example.invalid/notes-go/internal/param"
+	"example.invalid/notes-go/internal/requestconfig"
+	"example.invalid/notes-go/option"
+)
+
+// NoteService contains methods and other services that help with interacting with
+// the notes API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewNoteService] method instead.
+type NoteService struct {
+	Options []option.RequestOption
+}
+
+// NewNoteService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewNoteService(opts ...option.RequestOption) (r *NoteService) {
+	r = &NoteService{}
+	r.Options = opts
+	return
+}
+
+func (r *NoteService) New(ctx context.Context, body NoteNewParams, opts ...option.RequestOption) (res *Note, err error) {
+	opts = slices.Concat(r.Options, opts)
+	path := "notes"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, &res, opts...)
+	return res, err
+}
+
+func (r *NoteService) Raw(ctx context.Context, noteID string, opts ...option.RequestOption) (res *interface{}, err error) {
+	opts = slices.Concat(r.Options, opts)
+	if noteID == "" {
+		err = errors.New("missing required note_id parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("notes/%s/raw", noteID)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, nil, &res, opts...)
+	return res, err
+}
+
+type Note struct {
+	ID       string                 \`json:"id" api:"required"\`
+	Metadata map[string]interface{} \`json:"metadata" api:"required"\`
+	Extra    interface{}            \`json:"extra"\`
+	Values   []interface{}          \`json:"values"\`
+	JSON     noteJSON               \`json:"-"\`
+}
+
+// noteJSON contains the JSON metadata for the struct [Note]
+type noteJSON struct {
+	ID          apijson.Field
+	Metadata    apijson.Field
+	Extra       apijson.Field
+	Values      apijson.Field
+	raw         string
+	ExtraFields map[string]apijson.Field
+}
+
+func (r *Note) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r noteJSON) RawJSON() string {
+	return r.raw
+}
+
+type NoteNewParams struct {
+	Metadata param.Field[map[string]interface{}] \`json:"metadata" api:"required"\`
+	Extra    param.Field[interface{}]            \`json:"extra"\`
+	Values   param.Field[[]interface{}]          \`json:"values"\`
+}
+
+func (r NoteNewParams) MarshalJSON() (data []byte, err error) {
+	return apijson.MarshalRoot(r)
+}
+"
+`;

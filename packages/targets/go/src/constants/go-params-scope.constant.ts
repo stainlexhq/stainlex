@@ -18,6 +18,7 @@ import {
   listHeaderFields,
   listV2BodyFields,
 } from './go-written-scope.constant.js';
+import { isGoUnknownType } from './go-unknown-type.constant.js';
 
 /** How the v2 params forms of a struct are written, for a params form's own fields. */
 const paramFormScope: IGoParamsScope = {
@@ -158,7 +159,8 @@ export const isFieldOfScope = (
 
 /**
  * Whether v2 writes a list field in a params struct's encoding: in a JSON body, or in the query
- * string when its items are no declared model, as v1's `[]string` query field
+ * string when its items are no declared model and no unknown value (no pin shows `any` in a
+ * query), as v1's `[]string` query field
  * (L:externalbankaccount.go:1623@008aeaf) in v2's form, UNCONFIRMED: no v2 pin shows a query list
  * (M18 task 1338, design 2 §8.10).
  *
@@ -168,4 +170,22 @@ export const isFieldOfScope = (
  */
 export const isWrittenListEncoding = (items: TypeReference, encoding: GoParamsEncoding): boolean =>
   encoding === GoParamsEncoding.json ||
-  (encoding === GoParamsEncoding.query && items.kind !== TypeReferenceKind.model);
+  (encoding === GoParamsEncoding.query &&
+    items.kind !== TypeReferenceKind.model &&
+    !isGoUnknownType(items));
+
+/**
+ * Whether v2 writes a map field in a params struct's encoding: in a JSON body, or in the query
+ * string when its values are no unknown value (no pin shows `any` in a query; H's query map is
+ * `map[string]string`, H:build.go:299@8dd4897).
+ *
+ * @param values - the map's value type (`GoTypeService.findMapValues`), or `null` for no map.
+ * @param encoding - the params struct's encoding.
+ * @returns whether the map is written, when `GoTypeService.toMapType` writes its values.
+ */
+export const isWrittenMapEncoding = (
+  values: TypeReference | null,
+  encoding: GoParamsEncoding,
+): boolean =>
+  encoding === GoParamsEncoding.json ||
+  (encoding === GoParamsEncoding.query && !isGoUnknownType(values));

@@ -16,6 +16,7 @@ import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { goFormats, isWrittenV2TaggedParam } from '../constants/go-formats.constant.js';
 import { goTarget, sharedPackageName } from '../constants/go-target.constant.js';
+import { toGoUnknownType } from '../constants/go-unknown-type.constant.js';
 import { isSharedModel } from '../constants/go-written-scope.constant.js';
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
@@ -61,17 +62,18 @@ export class GoTypeService {
    * Writes the type of a response field or a response.
    *
    * @param type - the SDK model's type.
+   * @param surface - the Go surface written, which spells an unknown value (`toGoUnknownType`).
    * @returns the Go type, or `null` when the skeleton cannot write it.
    */
-  toResponseType(type: TypeReference): string | null {
+  toResponseType(type: TypeReference, surface: GoSurface): string | null {
     if (type.kind === TypeReferenceKind.model) {
       return type.name;
     }
     if (type.kind === TypeReferenceKind.array) {
-      const itemType = type.items.isNullable ? null : this.toResponseType(type.items);
+      const itemType = type.items.isNullable ? null : this.toResponseType(type.items, surface);
       return itemType === null ? null : `[]${itemType}`;
     }
-    return this.toPrimitiveType(type);
+    return toGoUnknownType(type, surface) ?? this.toPrimitiveType(type);
   }
 
   /**
@@ -100,13 +102,14 @@ export class GoTypeService {
    * Writes the type of a response field the shape finder let through.
    *
    * @param type - the field's type.
+   * @param surface - the Go surface written.
    * @param subject - what holds it, for the exception.
    * @returns the Go type.
    * @throws UnwritableSdkModelException when the skeleton cannot write it, which means
    *   `GoUnwritableShapeFinder` missed the shape: never an empty type in the output.
    */
-  requireResponseType(type: TypeReference, subject: string): string {
-    const goType = this.toResponseType(type);
+  requireResponseType(type: TypeReference, surface: GoSurface, subject: string): string {
+    const goType = this.toResponseType(type, surface);
     if (goType === null) {
       throw new UnwritableSdkModelException(goTarget, subject, 'its type');
     }
@@ -131,21 +134,25 @@ export class GoTypeService {
   }
 
   /**
-   * Writes the type a method's `res` points at.
+   * Writes the type a method's `res` points at. A whole untyped response (`{}`) is `res *any` on
+   * v2 and `res *interface{}` on v1 (`toGoUnknownType`), UNCONFIRMED (ruling R37, 2026-12-24): no pin
+   * returns one, so it is written by analogy with the unknown field the pins show, and with
+   * Python's `cast_to=object` (honcho-python-core src/honcho_core/resources/keys.py:95@9be4f05).
    *
    * @param method - the method.
+   * @param surface - the Go surface written.
    * @returns the Go type, `null` for a method with no response body, or `undefined` when the
    *   skeleton cannot write its response: one not decoded from JSON, read from an envelope, or of a
    *   type it cannot write.
    */
-  toMethodResultType(method: IMethodModel): string | null | undefined {
+  toMethodResultType(method: IMethodModel, surface: GoSurface): string | null | undefined {
     if (method.responseKind === ResponseKind.none || method.responseType === null) {
       return method.responseKind === ResponseKind.none ? null : undefined;
     }
     if (method.responseKind !== ResponseKind.json || method.responseEnvelopeProperty !== null) {
       return undefined;
     }
-    return this.toResponseType(method.responseType) ?? undefined;
+    return this.toResponseType(method.responseType, surface) ?? undefined;
   }
 
   /**
@@ -422,8 +429,8 @@ export class GoTypeService {
   }
 
   /**
-   * Writes a field's primitive on a surface: without a format as `toPrimitiveType`, with one as
-   * `goFormats` lists it for the surface (task 636).
+   * Writes a field's primitive on a surface: an unknown value as `toGoUnknownType`, else without a
+   * format as `toPrimitiveType`, with one as `goFormats` lists it for the surface (task 636).
    *
    * @param type - the field's type.
    * @param surface - the Go surface written.
@@ -432,7 +439,7 @@ export class GoTypeService {
   toFormattedType(type: TypeReference, surface: GoSurface): string | null {
     const format = this.findFormat(type);
     if (format === undefined) {
-      return this.toPrimitiveType(type);
+      return toGoUnknownType(type, surface) ?? this.toPrimitiveType(type);
     }
     return format?.surfaces.includes(surface) === true ? format.goType : null;
   }
@@ -481,7 +488,9 @@ export class GoTypeService {
    * JSON body and the query string (H:build.go:138, device.go:195, build.go:299@8dd4897) and no
    * `type Tags`; v1 likewise (L:transaction.go:449, transactionmonitoringcase.go:717@008aeaf). Its
    * values are a primitive the surface writes untagged: `string` and `int64` values are pinned
-   * (`map[string]int64`, H:instance.go:695@8dd4897, L:authrulev2.go:4657@008aeaf). Nullable values
+   * (`map[string]int64`, H:instance.go:695@8dd4897, L:authrulev2.go:4657@008aeaf), and so are unknown
+   * values (`map[string]any`, OG2:adminorganizationgrouprole.go:186@e75e3aaf; `map[string]interface{}`,
+   * K:integrationcensus.go:46@4b86a0d; M18 task 1421, `toGoUnknownType`). Nullable values
    * (`nullable_map_items`), tagged formats, objects and declared models as values, properties beside
    * the map, and (v1-type) a list of maps have no pin, so they are refused.
    *

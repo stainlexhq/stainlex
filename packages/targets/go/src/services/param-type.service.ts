@@ -19,11 +19,13 @@ import {
   describePathFieldScope,
   isFieldOfScope,
   isWrittenListEncoding,
+  isWrittenMapEncoding,
   isWrittenPathFieldScope,
   toMethodScope,
   toParamFormScope,
 } from '../constants/go-params-scope.constant.js';
 import { toFileFieldType } from '../constants/go-params-struct.constant.js';
+import { toGoUnknownType, toV2ScalarFieldType } from '../constants/go-unknown-type.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
@@ -69,7 +71,10 @@ import type { ResponseTypeService } from './response-type.service.js';
  *   \`query:"tags,omitzero" json:"-"\``, H:build.go:299@8dd4897; H:instance.go:1746-1756, 1811,
  *   1830@8dd4897; A:model.go:298-305@80df704): no H or A query field is a list or a struct.
  * - **A map** is `GoTypeService.toMapType`'s, in a JSON body or the query string (H:device.go:195,
- *   build.go:299@8dd4897).
+ *   build.go:299@8dd4897); a map of unknown values, `map[string]any` (A:betamessage.go:4003@80df704),
+ *   only in a JSON body (`isWrittenMapEncoding`).
+ * - **An unknown value** is a bare `any` in a JSON body, required or not (M18 task 1421,
+ *   `toV2ScalarFieldType`), and a list of them `[]any` there (`toListType`), UNCONFIRMED.
  * - **A multipart body** takes primitives and a required file, `io.Reader` (H:build.go:247-273@8dd4897).
  *   An optional single file, an enum and a struct in one are unpinned, and a list of files
  *   (A:betaskill.go:298@80df704) is not written yet, so all are refused.
@@ -315,7 +320,7 @@ export class ParamTypeService {
     seen: readonly string[],
   ): string | null {
     if (type.kind === TypeReferenceKind.object) {
-      const isMapEncoding = [GoParamsEncoding.json, GoParamsEncoding.query].includes(encoding);
+      const isMapEncoding = isWrittenMapEncoding(this.goTypeService.findMapValues(type), encoding);
       return isMapEncoding ? this.goTypeService.toMapType(type, GoSurface.v2) : null;
     }
     return type.kind === TypeReferenceKind.array && isWrittenListEncoding(type.items, encoding)
@@ -323,7 +328,7 @@ export class ParamTypeService {
       : null;
   }
 
-  /** A primitive: bare, `param.Opt[T]`, or a multipart file. */
+  /** A primitive: bare, `param.Opt[T]` or a bare unknown value (`toV2ScalarFieldType`), or a multipart file. */
   private toPrimitiveFieldType(field: IGoParamsField, encoding: GoParamsEncoding): string | null {
     const { type, isRequired } = field;
     if (type.kind !== TypeReferenceKind.primitive) {
@@ -333,10 +338,7 @@ export class ParamTypeService {
       return toFileFieldType(field, encoding);
     }
     const primitiveType = this.goTypeService.toParamsPrimitiveType(type, isRequired, encoding);
-    if (primitiveType === null) {
-      return null;
-    }
-    return isRequired && !type.isNullable ? primitiveType : `param.Opt[${primitiveType}]`;
+    return primitiveType === null ? null : toV2ScalarFieldType(primitiveType, field, encoding);
   }
 
   /** A required string constant in a JSON body. */
@@ -394,8 +396,9 @@ export class ParamTypeService {
   }
 
   /**
-   * A JSON list of non-nullable primitives, inline string enums or declared object models' params
-   * forms.
+   * A JSON list of non-nullable primitives, unknown values (`[]any`, UNCONFIRMED: the pinned `any`
+   * field in the pinned list rule, ruling R37), inline string enums or declared object models'
+   * params forms.
    */
   private toListType(
     items: TypeReference,
@@ -411,7 +414,8 @@ export class ParamTypeService {
     if (items.kind === TypeReferenceKind.model) {
       return this.toModelListType(items.name, context, seen);
     }
-    const itemType = this.goTypeService.toPrimitiveType(items);
+    const itemType =
+      toGoUnknownType(items, GoSurface.v2) ?? this.goTypeService.toPrimitiveType(items);
     return itemType === null ? null : `[]${itemType}`;
   }
 
