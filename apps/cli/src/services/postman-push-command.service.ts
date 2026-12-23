@@ -70,7 +70,7 @@ export class PostmanPushCommandService {
       .option('--create', 'create the collection when it does not exist, in --workspace', false)
       .option('--workspace <id>', 'the workspace --create creates the collection in')
       .action(async (options: IPostmanPushCommandOptions, command: Command) => {
-        const { format } = command.optsWithGlobals<ICliOptions>();
+        const { format, debug } = command.optsWithGlobals<ICliOptions>();
         const collectionUid = this.resolveCollectionUid(command, options);
         const workspaceId = this.resolveWorkspaceId(command, options);
         const outcome = await commandRun.stainlexCore.postman.push({
@@ -84,7 +84,7 @@ export class PostmanPushCommandService {
           isPruning: options.prune,
           isDryRun: options.dryRun,
         });
-        this.postmanPushReporterService.reportPush(outcome, format, options.dryRun);
+        this.postmanPushReporterService.reportPush(outcome, format, options.dryRun, debug);
       });
   }
 

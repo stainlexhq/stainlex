@@ -3,6 +3,7 @@ import { type Command, Option } from 'commander';
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
 import type { IConformanceCommandOptions } from '../interfaces/i-conformance-command-options.js';
+import { ConformanceReporterService } from './conformance-reporter.service.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
 import type { ExitCodeService } from './exit-code.service.js';
 
@@ -11,14 +12,18 @@ import type { ExitCodeService } from './exit-code.service.js';
  * recording its exit code on the run.
  */
 export class ConformanceCommandService {
+  private readonly conformanceReporterService: ConformanceReporterService;
+
   /**
    * @param diagnosticsReporterService - the only writer to stdout and stderr.
    * @param exitCodeService - maps the report to an exit code.
    */
   constructor(
-    private readonly diagnosticsReporterService: DiagnosticsReporterService,
+    diagnosticsReporterService: DiagnosticsReporterService,
     private readonly exitCodeService: ExitCodeService,
-  ) {}
+  ) {
+    this.conformanceReporterService = new ConformanceReporterService(diagnosticsReporterService);
+  }
 
   /**
    * Adds `conformance --target <t> [--scenario <pattern>]... [--build-variant <name>]` (F42, MB-14,
@@ -65,7 +70,7 @@ export class ConformanceCommandService {
           buildVariant: options.buildVariant ?? null,
         });
         commandRun.exitCode = this.exitCodeService.resolveConformanceExitCode(report);
-        this.diagnosticsReporterService.reportConformance(report, format, commandRun.exitCode);
+        this.conformanceReporterService.reportConformance(report, format, commandRun.exitCode);
       });
   }
 }

@@ -87,7 +87,12 @@ export class PostmanCommandService {
           isDryRun: options.dryRun,
         });
         commandRun.exitCode = this.exitCodeService.resolvePostmanGenerateExitCode(outcome);
-        this.postmanReporterService.reportGenerate(outcome, globals.format, options.dryRun);
+        this.postmanReporterService.reportGenerate(
+          outcome,
+          globals.format,
+          options.dryRun,
+          globals.debug,
+        );
       });
   }
 

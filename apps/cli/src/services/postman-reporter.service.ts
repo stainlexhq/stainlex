@@ -29,8 +29,14 @@ export class PostmanReporterService {
    *   summary line with the request and folder counts and the endpoints not in the SDK, then a line per finding; a run
    *   that stopped before the SDK model prints only its findings. Under `json`, {@link IPostmanGenerateJsonReport}.
    * @param isDryRun - whether `--dry-run` is on.
+   * @param isDetailShown - `--debug`: print each diagnostic's `detail` under its message.
    */
-  reportGenerate(outcome: IPostmanGenerateOutcome, format: OutputFormat, isDryRun: boolean): void {
+  reportGenerate(
+    outcome: IPostmanGenerateOutcome,
+    format: OutputFormat,
+    isDryRun: boolean,
+    isDetailShown: boolean,
+  ): void {
     const reporter = this.diagnosticsReporterService;
     if (format === OutputFormat.json) {
       reporter.writeOut(`${JSON.stringify(this.toJsonReport(outcome), null, 2)}\n`);
@@ -45,7 +51,9 @@ export class PostmanReporterService {
     const lines = [
       ...outcome.files.map((path) => `${verb} ${path}`),
       ...summary,
-      ...outcome.diagnostics.map((diagnostic) => reporter.renderDiagnostic(diagnostic)),
+      ...outcome.diagnostics.map((diagnostic) =>
+        reporter.renderDiagnostic(diagnostic, isDetailShown),
+      ),
     ];
     if (lines.length > 0) {
       reporter.writeOut(`${lines.join('\n')}\n`);

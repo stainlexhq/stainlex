@@ -61,13 +61,13 @@ export class MonitorSetupCommandService {
         ).default(null),
       )
       .action(async (options: IMonitorSetupCommandOptions, command: Command) => {
-        const { format } = command.optsWithGlobals<ICliOptions>();
+        const { format, debug } = command.optsWithGlobals<ICliOptions>();
         const listener: IDenoSetupListener = {
           onFetch: (url) => this.monitorReporterService.reportSetupFetch(url, format),
         };
         const outcome = await this.setUp(options.platform, commandRun, listener);
         commandRun.exitCode = this.exitCodeService.resolveMonitorSetupExitCode(outcome);
-        this.monitorReporterService.reportSetup(outcome, format);
+        this.monitorReporterService.reportSetup(outcome, format, debug);
       });
   }
 
