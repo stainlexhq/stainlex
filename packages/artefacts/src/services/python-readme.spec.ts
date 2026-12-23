@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { SpecPointerService } from '@stainlex/openapi';
@@ -16,6 +17,14 @@ const clientCoreDirectory = fileURLToPath(
 );
 const readmeDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/readme/', import.meta.url),
+);
+
+/** The pinned H README, read from the reference cache when it is seeded. */
+const honchoReadme = fileURLToPath(
+  new URL(
+    '../../../../test/reference/.cache/honcho-python-core-9be4f056-source/README.md',
+    import.meta.url,
+  ),
 );
 
 /** Gives a model the Python package a README installs, as `targets.python.package_name` would. */
@@ -86,6 +95,29 @@ describe('the Python README and api.md', () => {
       'The honcho-ai library provides convenient access to the Acme REST API',
     );
   });
+
+  it.skipIf(!existsSync(honchoReadme))(
+    'writes the first eight lines of H README.md for its readme_title (H README.md:1-8@9be4f056)',
+    () => {
+      const titled = { ...clientCore, readme: { ...clientCore.readme, pythonTitle: 'honcho-ai' } };
+      const generated = readmeFileService
+        .build(titled)
+        .content.split('\n')
+        .slice(0, 8)
+        .map((line) =>
+          line
+            .replaceAll('Acme', 'Honcho')
+            .replace(/\/(v|project)\/acme/gu, '/$1/honcho-ai')
+            .replace(/\/acme\.svg/gu, '/honcho-ai.svg'),
+        );
+
+      const pinned = readFileSync(honchoReadme, 'utf8').split('\n').slice(0, 8);
+
+      const normaliseVersion = (line: string): string =>
+        line.replace(/Python \d+\.\d+\+/u, 'Python <min>+');
+      expect(generated.map(normaliseVersion)).toEqual(pinned.map(normaliseVersion));
+    },
+  );
 
   it("writes O's usage text with the SDK's names", () => {
     const { content } = readmeFileService.build(clientCore);
