@@ -11,6 +11,7 @@ import {
   type IWrittenTarget,
 } from '@stainlex/core';
 import {
+  DiagnosticSeverity,
   DomainException,
   type DiagnosticJsonService,
   type IConfigLocation,
@@ -23,6 +24,7 @@ import { stringify } from 'yaml';
 
 import { ExitCode } from '../enums/exit-code.enum.js';
 import { OutputFormat } from '../enums/output-format.enum.js';
+import type { IDiagnosticDisplay } from '../interfaces/i-diagnostic-display.js';
 import type { IJsonReport } from '../interfaces/i-json-report.js';
 import type { IWorkspaceStatusReport } from '../interfaces/i-workspace-status-report.js';
 
@@ -69,13 +71,14 @@ export class DiagnosticsReporterService {
    * @param format - `--format`.
    * @param exitCode - the exit code the run ends with; the JSON result's `isFailing` is whether it
    *   is `1`.
-   * @param isDetailShown - `--debug`: print each diagnostic's `detail` under its message.
+   * @param display - `--debug` and `--verbose`: whether to print each diagnostic's `detail`, and
+   *   every Note rather than one line per Note code.
    */
   reportOutcome(
     outcome: IBuildOutcome,
     format: OutputFormat,
     exitCode: ExitCode,
-    isDetailShown: boolean,
+    display: IDiagnosticDisplay,
   ): void {
     if (format === OutputFormat.json) {
       this.writeJson(this.toJsonReport(outcome, exitCode === ExitCode.failed));
@@ -87,7 +90,7 @@ export class DiagnosticsReporterService {
       return;
     }
     const lines = [
-      ...outcome.diagnostics.map((diagnostic) => this.renderDiagnostic(diagnostic, isDetailShown)),
+      ...this.renderDiagnostics(outcome.diagnostics, display),
       ...outcome.writtenTargets.map((writtenTarget) => this.renderWrittenTarget(writtenTarget)),
       ...outcome.failedTargets.map(
         (target) =>
@@ -109,13 +112,13 @@ export class DiagnosticsReporterService {
    * @param outcome - what `init` wrote and the findings.
    * @param format - `--format`.
    * @param exitCode - the exit code the run ends with.
-   * @param isDetailShown - `--debug`: print each diagnostic's `detail` under its message.
+   * @param display - `--debug` and `--verbose`, as for {@link reportOutcome}.
    */
   reportInit(
     outcome: IInitOutcome,
     format: OutputFormat,
     exitCode: ExitCode,
-    isDetailShown: boolean,
+    display: IDiagnosticDisplay,
   ): void {
     if (format === OutputFormat.pretty) {
       const written = [outcome.configPath, outcome.workspaceFilePath]
@@ -126,7 +129,7 @@ export class DiagnosticsReporterService {
         this.writeOut(`${lines.join('\n')}\n`);
       }
     }
-    this.reportOutcome(outcome, format, exitCode, isDetailShown);
+    this.reportOutcome(outcome, format, exitCode, display);
   }
 
   /**
@@ -375,6 +378,37 @@ export class DiagnosticsReporterService {
               exitCode: outcome.error.exitCode,
             },
     };
+  }
+
+  /**
+   * The diagnostics' lines. Unless `--verbose`, Notes of one code print as one line with their count,
+   * at the place of the first of them; a single Note, and every Warning and Error, print in full.
+   *
+   * @param diagnostics - the findings, in print order.
+   * @param display - `--debug` and `--verbose`.
+   */
+  private renderDiagnostics(
+    diagnostics: readonly IDiagnostic[],
+    display: IDiagnosticDisplay,
+  ): string[] {
+    const isNote = (diagnostic: IDiagnostic): boolean =>
+      diagnostic.severity === DiagnosticSeverity.note;
+    const noteCounts = new Map<string, number>();
+    for (const diagnostic of diagnostics.filter(isNote)) {
+      noteCounts.set(diagnostic.code, (noteCounts.get(diagnostic.code) ?? 0) + 1);
+    }
+    const printedCodes = new Set<string>();
+    return diagnostics.flatMap((diagnostic) => {
+      const count = noteCounts.get(diagnostic.code) ?? 0;
+      if (display.isVerbose || !isNote(diagnostic) || count < 2) {
+        return [this.renderDiagnostic(diagnostic, display.isDetailShown)];
+      }
+      if (printedCodes.has(diagnostic.code)) {
+        return [];
+      }
+      printedCodes.add(diagnostic.code);
+      return [`note ${diagnostic.code}: ${count} notes; --verbose lists them.`];
+    });
   }
 
   /**

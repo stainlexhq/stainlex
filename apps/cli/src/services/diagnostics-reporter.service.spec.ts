@@ -1,0 +1,74 @@
+import type { DiffReportService, IBuildOutcome } from '@stainlex/core';
+import {
+  DiagnosticSeverity,
+  type DiagnosticJsonService,
+  type IDiagnostic,
+} from '@stainlex/diagnostics';
+import { describe, expect, it, vi } from 'vitest';
+
+import { ExitCode } from '../enums/exit-code.enum.js';
+import { OutputFormat } from '../enums/output-format.enum.js';
+import { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
+
+/** A diagnostic of `code` and `severity`, at no place. */
+function diagnosticOf(code: string, severity: DiagnosticSeverity, index: number): IDiagnostic {
+  return {
+    code,
+    severity,
+    message: `${code} number ${String(index)}.`,
+    location: { spec: null, config: null, surface: null },
+    target: null,
+    fix: null,
+  };
+}
+
+/** A build outcome that holds `diagnostics`, and nothing else. */
+function outcomeOf(diagnostics: readonly IDiagnostic[]): IBuildOutcome {
+  return { diagnostics, isFailing: false, writtenTargets: [], failedTargets: [], error: null };
+}
+
+/** Prints `outcome` under `pretty` and returns what reached stdout. */
+function printPretty(outcome: IBuildOutcome, isVerbose: boolean): string {
+  const reporter = new DiagnosticsReporterService(
+    {} as DiagnosticJsonService,
+    {} as DiffReportService,
+  );
+  const writeOut = vi.spyOn(reporter, 'writeOut').mockImplementation(() => undefined);
+  reporter.reportOutcome(outcome, OutputFormat.pretty, ExitCode.success, {
+    isDetailShown: false,
+    isVerbose,
+  });
+  return writeOut.mock.calls.map(([text]) => text).join('');
+}
+
+const notConfiguredNotes = Array.from({ length: 85 }, (_, index) =>
+  diagnosticOf('Endpoint/NotConfigured', DiagnosticSeverity.note, index),
+);
+const warning = diagnosticOf('Schema/MissingDescription', DiagnosticSeverity.warning, 0);
+
+describe('DiagnosticsReporterService notes', () => {
+  it('prints 85 NotConfigured notes as one line', () => {
+    const output = printPretty(outcomeOf([warning, ...notConfiguredNotes]), false);
+
+    expect(output.match(/^note Endpoint\/NotConfigured/gm)).toHaveLength(1);
+    expect(output).toContain('note Endpoint/NotConfigured: 85 notes; --verbose lists them.');
+    expect(output).not.toContain('Endpoint/NotConfigured number');
+    expect(output).toContain('warning Schema/MissingDescription');
+    expect(output).toContain('86 diagnostic(s)');
+  });
+
+  it('lists them with --verbose', () => {
+    const output = printPretty(outcomeOf(notConfiguredNotes), true);
+
+    expect(output.match(/^note Endpoint\/NotConfigured/gm)).toHaveLength(85);
+    expect(output).not.toContain('--verbose lists them');
+  });
+
+  it('prints a lone note, and repeated warnings, in full', () => {
+    const lone = diagnosticOf('Config/DiscoveryStep', DiagnosticSeverity.note, 0);
+    const output = printPretty(outcomeOf([lone, warning, warning]), false);
+
+    expect(output).toContain('Config/DiscoveryStep number 0.');
+    expect(output.match(/^warning Schema\/MissingDescription/gm)).toHaveLength(2);
+  });
+});

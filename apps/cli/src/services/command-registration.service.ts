@@ -263,7 +263,7 @@ export class CommandRegistrationService {
           outcome,
           options.format,
           exitCode,
-          options.debug,
+          { isDetailShown: options.debug, isVerbose: options.verbose },
         );
       },
       (error) => this.diagnosticsReporterService.reportError(error, options.debug),
@@ -286,7 +286,7 @@ export class CommandRegistrationService {
       outcome,
       options.format,
       commandRun.exitCode,
-      options.debug,
+      { isDetailShown: options.debug, isVerbose: options.verbose },
     );
   }
 
