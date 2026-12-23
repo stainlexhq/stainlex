@@ -107,35 +107,88 @@ export const uvFormLines: readonly string[] = [
 /**
  * The build tables: Hatchling at the observed pin, the wheel holding the package, and the sdist holding
  * everything but the hidden files (`I pyproject.toml:93-118@12b6674`, the same in A and O). The
- * readme hook (`hatch-fancy-pypi-readme`) is the README task's (M5 task 423), not written here.
+ * readme hook's plugin (`hatch-fancy-pypi-readme`) joins the requirements only when the hook is written
+ * (`H pyproject.toml:92@9be4f05`, `renderReadmeHookLines`).
+ *
+ * @param hasReadmeHook - whether the SDK writes the readme hook.
+ * @returns the lines.
  */
-export const hatchBuildSystemLines: readonly string[] = [
-  '[build-system]',
-  'requires = ["hatchling==1.26.3"]',
-  'build-backend = "hatchling.build"',
-  '',
-  '[tool.hatch.build]',
-  'include = [',
-  '  "src/*"',
-  ']',
-  '',
-  '[tool.hatch.build.targets.wheel]',
-  `packages = ["src/${packageNameToken}"]`,
-  '',
-  '[tool.hatch.build.targets.sdist]',
-  'include = [',
-  '  "/*.toml",',
-  '  "/*.json",',
-  '  "/*.lock",',
-  '  "/*.md",',
-  '  "/mypy.ini",',
-  '  "/noxfile.py",',
-  '  "bin/*",',
-  '  "examples/*",',
-  '  "src/*",',
-  '  "tests/*",',
-  ']',
-];
+export function renderHatchBuildSystemLines(hasReadmeHook: boolean): readonly string[] {
+  const requirements = hasReadmeHook
+    ? '"hatchling==1.26.3", "hatch-fancy-pypi-readme"'
+    : '"hatchling==1.26.3"';
+  return [
+    '[build-system]',
+    `requires = [${requirements}]`,
+    'build-backend = "hatchling.build"',
+    '',
+    '[tool.hatch.build]',
+    'include = [',
+    '  "src/*"',
+    ']',
+    '',
+    '[tool.hatch.build.targets.wheel]',
+    `packages = ["src/${packageNameToken}"]`,
+    '',
+    '[tool.hatch.build.targets.sdist]',
+    'include = [',
+    '  "/*.toml",',
+    '  "/*.json",',
+    '  "/*.lock",',
+    '  "/*.md",',
+    '  "/mypy.ini",',
+    '  "/noxfile.py",',
+    '  "bin/*",',
+    '  "examples/*",',
+    '  "src/*",',
+    '  "tests/*",',
+    ']',
+  ];
+}
+
+/**
+ * The `[project.urls]` table: the Homepage and the Repository, both the SDK's GitHub repository
+ * (`H pyproject.toml:37-39@9be4f05`; the same in A, I, L, G and O).
+ *
+ * @param repository - `org/repo` without a `#branch`, or `null` when no repository resolves.
+ * @returns the lines; none without a repository.
+ */
+export function renderProjectUrlLines(repository: string | null): readonly string[] {
+  if (repository === null) {
+    return [];
+  }
+  return [
+    '[project.urls]',
+    `Homepage = "https://github.com/${repository}"`,
+    `Repository = "https://github.com/${repository}"`,
+  ];
+}
+
+/**
+ * The readme hook: the README is the package's dynamic readme, its relative links rewritten to the
+ * repository's absolute ones (`H pyproject.toml:118-127@9be4f05`; the same in A, I, L, G and O). Every
+ * pinned SDK has a repository; what Stainless writes without one is UNCONFIRMED, so none is written.
+ *
+ * @param repository - `org/repo` without a `#branch`, or `null` when no repository resolves.
+ * @returns the lines; none without a repository.
+ */
+export function renderReadmeHookLines(repository: string | null): readonly string[] {
+  if (repository === null) {
+    return [];
+  }
+  return [
+    '[tool.hatch.metadata.hooks.fancy-pypi-readme]',
+    'content-type = "text/markdown"',
+    '',
+    '[[tool.hatch.metadata.hooks.fancy-pypi-readme.fragments]]',
+    'path = "README.md"',
+    '',
+    '[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]',
+    '# replace relative links with absolute links',
+    "pattern = '\\[(.+?)\\]\\(((?!https?://)\\S+?)\\)'",
+    `replacement = '[\\1](https://github.com/${repository}/tree/main/\\g<2>)'`,
+  ];
+}
 
 /**
  * The classifiers before the supported Python versions (`I pyproject.toml:21-23@12b6674`, the same in

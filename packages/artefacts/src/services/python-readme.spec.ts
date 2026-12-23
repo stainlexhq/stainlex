@@ -230,4 +230,34 @@ describe('the Python README raw and streaming response examples (F22, F34)', () 
     expect(content).toContain('client.cards.with_streaming_response.retrieve("c_stream")');
     expect(content).not.toContain('client.cards.with_streaming_response.retrieve("c1")');
   });
+
+  it('links the response classes and the issues page as H does when production_repo resolves (H README.md:347,349,455@9be4f05, task 1377)', async () => {
+    const model = await buildModel(false);
+    const linked = {
+      ...model,
+      pythonTarget: {
+        target: 'python',
+        packageName: 'acme',
+        productionRepo: 'acme-org/acme-python#main',
+      },
+    } as const;
+    const { content } = readmeFileService.build(linked);
+
+    expect(content).toContain(
+      'These methods return an [`APIResponse`](https://github.com/acme-org/acme-python/tree/main/src/acme/_response.py) object.',
+    );
+    expect(content).toContain(
+      'The async client returns an [`AsyncAPIResponse`](https://github.com/acme-org/acme-python/tree/main/src/acme/_response.py) with',
+    );
+    expect(content).toContain(
+      'please open an [issue](https://www.github.com/acme-org/acme-python/issues) with questions, bugs, or suggestions.',
+    );
+  });
+
+  it('keeps the relative link and the plain invitation without a repository (UNCONFIRMED)', async () => {
+    const { content } = readmeFileService.build(await buildModel(false));
+
+    expect(content).toContain('[`APIResponse`](./src/acme/_response.py) object.');
+    expect(content).toContain('please open an issue with questions, bugs, or suggestions.');
+  });
 });
