@@ -158,6 +158,7 @@ describe('GoUnwritableShapeFinder (M5b task 460)', () => {
           configKeyPath: null,
           owner: 'phase 3, re-check on new evidence',
           description: 'model Gadget: x-stainless-go-rename-response-model',
+          subject: 'Gadget',
           userPhrase: 'x-stainless-go-rename-response-model is not supported',
         },
       ]);

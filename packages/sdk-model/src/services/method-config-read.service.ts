@@ -7,6 +7,7 @@ import {
 import { DiagnosticSeverity, type IDiagnosticLocation } from '@stainlex/diagnostics';
 
 import { documentationKeys, variantOnlyKeys } from '../constants/variant-only-keys.constant.js';
+import type { IKeyFinding } from '../interfaces/i-key-finding.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { IResourceScope } from '../interfaces/i-resource-scope.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
@@ -150,8 +151,9 @@ export class MethodConfigReadService {
       for (const key of keys) {
         this.reportIgnoredKey(
           [...methodTokens, key],
-          declaration[key] === undefined ? null : 'Config/KeyNotApplicable',
-          `only a ${variant} method applies it`,
+          declaration[key] === undefined
+            ? null
+            : { code: 'Config/KeyNotApplicable', problem: `only a ${variant} method applies it` },
           context,
         );
       }
@@ -160,8 +162,12 @@ export class MethodConfigReadService {
     for (const key of isDocumented ? [] : documentationKeys) {
       this.reportIgnoredKey(
         [...methodTokens, key],
-        declaration[key] === undefined ? null : 'Config/NotYetHonoured',
-        `it documents a websocket or webhook_unwrap method, and is not honoured on an ${methodType} method yet`,
+        declaration[key] === undefined
+          ? null
+          : {
+              code: 'Config/NotYetHonoured',
+              problem: `it documents a websocket or webhook_unwrap method, and is not honoured on an ${methodType} method yet`,
+            },
         context,
       );
     }
@@ -171,29 +177,29 @@ export class MethodConfigReadService {
    * Reports a key a method's variant cannot apply, which is ignored rather than dropped silently.
    *
    * @param keyTokens - the key's tokens.
-   * @param code - `Config/KeyNotApplicable` for a key that can never apply (D49),
-   *   `Config/NotYetHonoured` for one not honoured yet, or `null` when the method does not set it,
-   *   so nothing is reported.
-   * @param reason - why it does not apply, as a clause.
+   * @param finding - `Config/KeyNotApplicable` for a key that can never apply (D49) or
+   *   `Config/NotYetHonoured` for one not honoured yet, with why it does not apply as a clause and
+   *   any owner in its `detail`; `null` when the method does not set the key, so nothing is
+   *   reported.
    * @param context - the build context.
    */
   reportIgnoredKey(
     keyTokens: readonly string[],
-    code: string | null,
-    reason: string,
+    finding: IKeyFinding | null,
     context: ISdkModelBuildContext,
   ): void {
-    if (code === null) {
+    if (finding === null) {
       return;
     }
     const location = this.keyPathService.locateConfigKey(context.configDocument, keyTokens);
     context.collector.add({
-      code,
+      code: finding.code,
       severity: DiagnosticSeverity.error,
-      message: `${location.config?.keyPath ?? keyTokens.join('.')} is ignored: ${reason}.`,
+      message: `${location.config?.keyPath ?? keyTokens.join('.')} is ignored: ${finding.problem}.`,
       location,
       target: null,
       fix: `Remove ${keyTokens.at(-1) ?? 'the key'}.`,
+      ...(finding.detail === undefined ? {} : { detail: finding.detail }),
     });
   }
 }

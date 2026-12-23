@@ -181,6 +181,7 @@ export class ModelReferenceService {
       location: source.location,
       target: null,
       fix: refusal.fix,
+      ...(refusal.detail === undefined ? {} : { detail: refusal.detail }),
     });
   }
 
@@ -266,7 +267,8 @@ export class ModelReferenceService {
     if (source.modelConfig.type === 'alias') {
       return {
         code: 'Config/NotYetHonoured',
-        reason: 'an alias does not take yet (F7)',
+        reason: 'an alias does not take yet',
+        detail: 'Owner: F7.',
         fix: 'Move deduplicate to the model the alias points to.',
       };
     }
@@ -276,7 +278,8 @@ export class ModelReferenceService {
     if (isQuery) {
       return {
         code: 'Config/NotYetHonoured',
-        reason: 'is a query that is not honoured yet (F7)',
+        reason: 'is a query that is not honoured yet',
+        detail: 'Owner: F7.',
         fix: duplicateEntryFix,
       };
     }

@@ -217,8 +217,12 @@ export class ResourceMappingService {
     const { methodConfigReadService } = this.parts;
     methodConfigReadService.reportIgnoredKey(
       [...methodTokens, 'to'],
-      declaration.to === undefined ? null : 'Config/KeyNotApplicable',
-      'an http method is not an alias, so to does not apply',
+      declaration.to === undefined
+        ? null
+        : {
+            code: 'Config/KeyNotApplicable',
+            problem: 'an http method is not an alias, so to does not apply',
+          },
       context,
     );
     methodConfigReadService.reportForeignVariantKeys(

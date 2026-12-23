@@ -9,4 +9,6 @@ export interface IDuplicateEntryRefusal {
   reason: string;
   /** The fix the finding offers. */
   fix: string;
+  /** Maintainer text, the owner behind the refusal, which goes in the diagnostic's `detail`; absent for none. */
+  detail?: string;
 }

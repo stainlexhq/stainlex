@@ -210,13 +210,15 @@ export class GoModelShapeFinder {
           subject: `parameter ${wireName}`,
           extension: nominalExtension,
           specPointer,
+          modelName: null,
         })),
     ];
     return {
       shapes: uses
         .filter(({ extension }) => extension === renameResponseModelExtension)
-        .map(({ subject, extension, specPointer }) =>
+        .map(({ subject, extension, specPointer, modelName }) =>
           toRowShape(goClientRefusalRows.renameResponseModel, {
+            subject: modelName ?? undefined,
             description: `${subject}: ${extension}`,
             specPointer,
             configKeyPath: null,
@@ -235,13 +237,13 @@ export class GoModelShapeFinder {
   /** A model's own uses: the rename extension, its own nominal type, then each property's. */
   private listModelExtensionUses(definition: IModelDefinition): IGoUnhonouredExtensionUse[] {
     const subject = `model ${definition.name}`;
-    const { specPointer } = definition;
+    const { specPointer, name: modelName } = definition;
     return [
       ...(definition.keepsGoParamsName
-        ? [{ subject, extension: renameResponseModelExtension, specPointer }]
+        ? [{ subject, extension: renameResponseModelExtension, specPointer, modelName }]
         : []),
       ...(definition.nonObjectType !== null && this.hasNominalType(definition.nonObjectType)
-        ? [{ subject, extension: nominalExtension, specPointer }]
+        ? [{ subject, extension: nominalExtension, specPointer, modelName }]
         : []),
       ...definition.properties
         .filter(
@@ -252,6 +254,7 @@ export class GoModelShapeFinder {
           subject: `${subject}: property ${property.wireName}`,
           extension: nominalExtension,
           specPointer: property.specPointer,
+          modelName,
         })),
     ];
   }
