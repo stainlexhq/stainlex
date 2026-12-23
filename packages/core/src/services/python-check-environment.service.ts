@@ -20,6 +20,7 @@ import {
   checkEnvironmentKeyLength,
   checkEnvironmentMarkerName,
   checkEnvironmentOutputLimitChars,
+  checkEnvironmentRecipe,
   checkEnvironmentToolchains,
   checkVenvFolder,
   checkVenvPythonPath,
@@ -336,14 +337,11 @@ export class PythonCheckEnvironmentService {
    *   file there, with its name.
    */
   private async computeKey(sdkPath: string): Promise<string> {
-    const hash = createHash('sha256');
+    const hash = createHash('sha256').update(`${checkEnvironmentRecipe}\0`);
     for (const name of checkEnvironmentKeyFiles) {
       const path = join(sdkPath, name);
       if (existsSync(path)) {
-        hash
-          .update(`${name}\0`)
-          .update(await readFile(path))
-          .update('\0');
+        hash.update(`\0${name}\0`).update(await readFile(path));
       }
     }
     return hash.digest('hex').slice(0, checkEnvironmentKeyLength);

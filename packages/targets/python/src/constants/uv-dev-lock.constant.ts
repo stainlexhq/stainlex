@@ -26,8 +26,13 @@ export const uvDevLockHeaderLines: readonly string[] = [
 /**
  * The packages the uv form locks (F22, M18 task 1353, H-20 (a)): one universal resolution from Python 3.9 up, with
  * a marker on each version that holds for some Pythons only, as A's export writes them
- * (`A requirements-dev.lock@40155da`). The uv form has no `nox` (A's dev group lists none), and no extra: `uv export`
- * leaves optional dependencies out unless asked, and A's lock holds no `aiohttp`.
+ * (`A requirements-dev.lock@40155da`). The uv form has no `nox` (A's dev group lists none).
+ *
+ * The `aiohttp` extra's closure (aiohttp, httpx-aiohttp and their dependencies) is pinned too, in the same
+ * `name==version` and `# via` form A writes for every other pin (`A requirements-dev.lock:4-135@40155da`), so the
+ * check environment installs it from the lock (fix round 1, M-3). A's own lock leaves it out: its `uv export` runs
+ * without `--all-extras` (`A scripts/bootstrap:30@40155da`), although its pyproject declares the extra
+ * (`A pyproject.toml:42@40155da`). UNCONFIRMED: a uv-form Stainless SDK whose lock pins an extra.
  *
  * @remarks
  * Resolved once, at authoring time and never at build time (P3), by uv from the generated `pyproject.toml`'s
@@ -39,8 +44,13 @@ export const uvDevLockHeaderLines: readonly string[] = [
  * check environment's packages to the wheelhouse.
  */
 export const uvDevLockPackages: readonly IDevLockPackage[] = [
+  { name: 'aiohappyeyeballs', version: '2.6.1', marker: null, dependants: ['aiohttp'] },
+  { name: 'aiohttp', version: '3.13.5', marker: null, dependants: ['httpx-aiohttp', projectToken] },
+  { name: 'aiosignal', version: '1.4.0', marker: null, dependants: ['aiohttp'] },
   { name: 'annotated-types', version: '0.7.0', marker: null, dependants: ['pydantic'] },
   { name: 'anyio', version: '4.12.1', marker: null, dependants: ['httpx', projectToken] },
+  { name: 'async-timeout', version: '5.0.1', marker: belowPython311, dependants: ['aiohttp'] },
+  { name: 'attrs', version: '26.1.0', marker: null, dependants: ['aiohttp'] },
   {
     name: 'backports-asyncio-runner',
     version: '1.2.0',
@@ -58,22 +68,31 @@ export const uvDevLockPackages: readonly IDevLockPackage[] = [
     dependants: ['anyio', 'pytest'],
   },
   { name: 'execnet', version: '2.1.2', marker: null, dependants: ['pytest-xdist'] },
+  { name: 'frozenlist', version: '1.8.0', marker: null, dependants: ['aiohttp', 'aiosignal'] },
   { name: 'h11', version: '0.16.0', marker: null, dependants: ['httpcore'] },
   { name: 'httpcore', version: '1.0.9', marker: null, dependants: ['httpx'] },
-  { name: 'httpx', version: '0.28.1', marker: null, dependants: ['respx', projectToken] },
-  { name: 'idna', version: '3.11', marker: null, dependants: ['anyio', 'httpx'] },
+  {
+    name: 'httpx',
+    version: '0.28.1',
+    marker: null,
+    dependants: ['httpx-aiohttp', 'respx', projectToken],
+  },
+  { name: 'httpx-aiohttp', version: '0.2.0', marker: null, dependants: [projectToken] },
+  { name: 'idna', version: '3.11', marker: null, dependants: ['anyio', 'httpx', 'yarl'] },
   { name: 'importlib-metadata', version: '8.7.1', marker: null, dependants: [] },
   { name: 'iniconfig', version: '2.1.0', marker: belowPython310, dependants: ['pytest'] },
   { name: 'iniconfig', version: '2.3.0', marker: fromPython310, dependants: ['pytest'] },
   { name: 'markdown-it-py', version: '3.0.0', marker: belowPython310, dependants: ['rich'] },
   { name: 'markdown-it-py', version: '4.0.0', marker: fromPython310, dependants: ['rich'] },
   { name: 'mdurl', version: '0.1.2', marker: null, dependants: ['markdown-it-py'] },
+  { name: 'multidict', version: '6.7.1', marker: null, dependants: ['aiohttp', 'yarl'] },
   { name: 'mypy', version: '1.17.0', marker: null, dependants: [] },
   { name: 'mypy-extensions', version: '1.1.0', marker: null, dependants: ['mypy'] },
   { name: 'nodeenv', version: '1.10.0', marker: null, dependants: ['pyright'] },
   { name: 'packaging', version: '25.0', marker: null, dependants: ['pytest'] },
   { name: 'pathspec', version: '1.1.1', marker: null, dependants: ['mypy'] },
   { name: 'pluggy', version: '1.6.0', marker: null, dependants: ['pytest'] },
+  { name: 'propcache', version: '0.4.1', marker: null, dependants: ['aiohttp', 'yarl'] },
   { name: 'pydantic', version: '2.12.5', marker: null, dependants: [projectToken] },
   { name: 'pydantic-core', version: '2.41.5', marker: null, dependants: ['pydantic'] },
   { name: 'pygments', version: '2.19.2', marker: null, dependants: ['pytest', 'rich'] },
@@ -112,8 +131,10 @@ export const uvDevLockPackages: readonly IDevLockPackage[] = [
     version: '4.15.0',
     marker: null,
     dependants: [
+      'aiosignal',
       'anyio',
       'exceptiongroup',
+      'multidict',
       'mypy',
       'pydantic',
       'pydantic-core',
@@ -124,5 +145,6 @@ export const uvDevLockPackages: readonly IDevLockPackage[] = [
     ],
   },
   { name: 'typing-inspection', version: '0.4.2', marker: null, dependants: ['pydantic'] },
+  { name: 'yarl', version: '1.22.0', marker: null, dependants: ['aiohttp'] },
   { name: 'zipp', version: '3.23.0', marker: null, dependants: ['importlib-metadata'] },
 ];

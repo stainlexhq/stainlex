@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { stubSeededCheckEnvironment } from '../../../../test/support/seeded-check-environment.mjs';
 import { createStainlexCore } from '../core.module.js';
+import type { IStainlexCore } from '../interfaces/i-stainlex-core.js';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/acme/m0/', import.meta.url),
@@ -30,17 +31,19 @@ const workspaceWithGo =
  */
 describe('which targets build writes', () => {
   // Its builds write Python (and Go) SDKs, whose checks run offline on the seeded caches (task 1350, P8).
+  // Created after the stub, so the core's check environments go to the stubbed temp cache directory.
+  let core: IStainlexCore;
+
   beforeAll(() => {
     stubSeededCheckEnvironment();
+    core = createStainlexCore({
+      clock: { now: () => new Date(0) },
+      random: { nextFloat: () => 0.5 },
+    });
   });
 
   afterAll(() => {
     vi.unstubAllEnvs();
-  });
-
-  const core = createStainlexCore({
-    clock: { now: () => new Date(0) },
-    random: { nextFloat: () => 0.5 },
   });
   const directory = mkdtempSync(join(tmpdir(), 'stainlex-preview-target-'));
 

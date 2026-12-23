@@ -121,7 +121,7 @@ export class PyprojectFileService {
     const packages = isUvForm
       ? uvDevLockPackages
       : [...ryeDevLockPackages, ...webhookPackages].sort((left, right) =>
-          left.name.localeCompare(right.name),
+          left.name < right.name ? -1 : Number(left.name > right.name),
         );
     const lines = [
       ...(isUvForm ? uvDevLockHeaderLines : ryeDevLockHeaderLines),
@@ -144,7 +144,7 @@ export class PyprojectFileService {
     const marker = isUvForm && lockPackage.marker !== null ? ` ; ${lockPackage.marker}` : '';
     const dependants = lockPackage.dependants
       .map((dependant) => (dependant === projectToken ? projectName : dependant))
-      .sort((left, right) => left.localeCompare(right));
+      .sort((left, right) => (left < right ? -1 : Number(left > right)));
     const viaLines =
       isUvForm && dependants.length > 1
         ? ['    # via', ...dependants.map((dependant) => `    #   ${dependant}`)]

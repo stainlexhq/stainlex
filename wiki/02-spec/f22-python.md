@@ -152,7 +152,9 @@ SDKs v3, U-16):
 - **Rye form:** lumaai-python's (`requirements-dev.lock:1-12@6360134a`). The header is Rye's, then `-e file:.`, then
   one CPython 3.9 Linux resolution with every extra. Each package is followed by one `# via` line per dependant.
 - **uv form:** A's export (`requirements-dev.lock:1-3@40155da`). The header is uv's, then `-e .`, then one universal
-  resolution from 3.9 with no extra. Each version that holds for some Pythons only carries its marker, and several
+  resolution from 3.9. It pins the `aiohttp` extra's closure in A's line form (fix round 1); A's own lock leaves the
+  extra out, because its `uv export` runs without `--all-extras`. UNCONFIRMED against a uv-form SDK that pins an
+  extra. Each version that holds for some Pythons only carries its marker, and several
   dependants go in a `# via` block.
 
 Both tables were resolved once by uv from the generated `pyproject.toml`'s dependencies and dev dependencies. The

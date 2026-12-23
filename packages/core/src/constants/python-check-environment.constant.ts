@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 
+import { pythonCheckUnneededPackages } from '@stainlex/target-python';
 import { ToolchainKind } from '@stainlex/writer-kit';
 
 import type { ICheckEnvironmentListener } from '../interfaces/i-check-environment-listener.js';
@@ -96,6 +97,17 @@ export const checkEnvironmentKeyLength = 16;
 
 /** The extra the SDK's dependencies are installed with, which clears B5 (design 3 §9.4). */
 export const checkEnvironmentExtra = 'aiohttp';
+
+/**
+ * The install recipe a check environment was built with, hashed into its key beside the SDK's files (fix round 1,
+ * M-2): the recipe's version, raised whenever the install steps change, the packages left out of the lock and the
+ * extra installed. A changed recipe builds a new environment instead of reusing one installed the old way.
+ */
+export const checkEnvironmentRecipe = JSON.stringify({
+  version: 1,
+  unneededPackages: pythonCheckUnneededPackages,
+  extra: checkEnvironmentExtra,
+});
 
 /** The listener of a run with no front end to tell: it hears a wait and says nothing. */
 export const silentCheckEnvironmentListener: ICheckEnvironmentListener = {

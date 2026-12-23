@@ -71,7 +71,7 @@ describe('requirements-dev.lock (M18 task 1353, H-20 (a))', () => {
     expect(lock).toContain("pytest==8.4.2 ; python_full_version < '3.10'\n");
     expect(lock).toContain('pydantic==2.12.5\n    # via acme\n');
     expect(lock).not.toContain('nox==');
-    expect(lock).not.toContain('aiohttp==');
+    expect(lock).toContain('\naiohttp==3.13.5\n    # via\n    #   acme\n    #   httpx-aiohttp\n');
   });
 
   it('pins pydantic to the version the runtime is checked against, in both forms (design 3 §9.4, B4)', () => {
@@ -84,6 +84,15 @@ describe('requirements-dev.lock (M18 task 1353, H-20 (a))', () => {
 
   it('adds standardwebhooks to the Rye form only when the SDK writes a verified webhook method', () => {
     expect(buildDevLock(model)).not.toContain('standardwebhooks');
+  });
+
+  it('writes each form byte for byte as its golden (fix round 1, M-4)', async () => {
+    await expect(buildDevLock(model)).toMatchFileSnapshot(
+      '__snapshots__/requirements-dev.rye.lock',
+    );
+    await expect(buildDevLock(model, { useUv: true })).toMatchFileSnapshot(
+      '__snapshots__/requirements-dev.uv.lock',
+    );
   });
 
   it('is the same bytes on every run (P3)', () => {
