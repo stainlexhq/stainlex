@@ -104,6 +104,14 @@ describe('TargetFindingMapperService', () => {
           owner: 'phase 3, re-check on new evidence',
           description: 'method pets.retrieve: parameter petId: positional',
         },
+        {
+          kind: UnwritableShapeKind.notYetWritten,
+          specPointer: null,
+          configKeyPath: 'environments',
+          owner: 'F22 (M5)',
+          description: 'the client: server variables',
+          userPhrase: 'environments with server variables are not supported',
+        },
       ],
       warnings: [],
     });
@@ -115,6 +123,11 @@ describe('TargetFindingMapperService', () => {
         .filter(({ code }) => code === 'Unsupported/NotYetWritten')
         .map(({ message, detail }) => ({ message, detail })),
     ).toEqual([
+      {
+        message:
+          'The typescript SDK cannot be built yet: environments with server variables are not supported.',
+        detail: 'Owner: F22 (M5). Reason: the client: server variables.',
+      },
       {
         message:
           'The typescript SDK cannot include `pets.list` yet: this pagination scheme is not supported.',

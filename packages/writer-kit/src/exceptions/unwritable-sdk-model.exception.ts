@@ -1,5 +1,7 @@
 import { DomainException } from '@stainlex/diagnostics';
 
+import type { IUnwritableShapeRow } from '../interfaces/i-unwritable-shape-row.js';
+
 /**
  * Raised by a target writer when the SDK model holds a shape that target cannot write yet, such as a
  * header parameter or a security scheme other than bearer in the M0 TypeScript writer.
@@ -25,11 +27,15 @@ export class UnwritableSdkModelException extends DomainException {
    * @param target - the target whose writer cannot write the shape, for example `typescript`.
    * @param subject - what could not be written, for example `method accounts.retrieve`.
    * @param reason - what about it the writer does not support yet.
+   * @param row - the refusal registry row the reason comes from (task 1312), which a writer whose
+   *   scope check turns this into a shape (Python's) refuses the subject through; absent for an
+   *   internal guard no scope check catches.
    */
   constructor(
     readonly target: string,
     readonly subject: string,
     readonly reason: string,
+    readonly row?: IUnwritableShapeRow,
   ) {
     super(`The ${target} target cannot write ${subject} yet: ${reason}`);
   }

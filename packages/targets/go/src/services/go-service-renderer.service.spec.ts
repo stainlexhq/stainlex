@@ -296,6 +296,8 @@ describe('the v1 services and client (M5b task 455)', () => {
           configKeyPath: 'resources.widgets',
           owner: 'F23 (M5)',
           description: 'resource widgets: methods retrieve and get, both written as Get',
+          subject: 'widgets',
+          userPhrase: 'two methods of the resource would have the same Go name',
         },
       ]);
     },

@@ -9,10 +9,15 @@ import {
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import { type IUnwritableShape, UnwritableSdkModelException } from '@stainlex/writer-kit';
+import {
+  type IUnwritableShape,
+  type IUnwritableShapeRow,
+  toRowShape,
+  UnwritableSdkModelException,
+} from '@stainlex/writer-kit';
 
 import { goTarget } from '../constants/go-target.constant.js';
-import { goPhase3Owner, toGoNotYetWrittenShape } from '../constants/go-written-scope.constant.js';
+import { goMethodRefusalRows as rows } from '../constants/go-method-refusal-rows.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
@@ -144,25 +149,33 @@ export class V1PaginationSchemeService {
     if (pagination === null || context.namingContext.surface !== GoSurface.v1) {
       return [];
     }
-    const subject = `method ${resource.resourcePath.join('.')}.${method.name}: pagination scheme ${pagination.schemeName} on v1`;
+    const memberPath = `${resource.resourcePath.join('.')}.${method.name}`;
+    const subject = `method ${memberPath}: pagination scheme ${pagination.schemeName} on v1`;
+    const toShape = (row: IUnwritableShapeRow, description: string): IUnwritableShape =>
+      toRowShape(row, {
+        description,
+        specPointer: method.specPointer,
+        configKeyPath: null,
+        subject: memberPath,
+      });
     const scheme = context.model.paginationSchemes.find(
       ({ name }) => name === pagination.schemeName,
     );
     if (scheme === undefined) {
-      return [
-        toGoNotYetWrittenShape(`${subject}, which is not configured`, method.specPointer, null),
-      ];
+      return [toShape(rows.paginationScheme, `${subject}, which is not configured`)];
     }
     if (this.resolveScheme(scheme, context) === null) {
       const description = `${subject}, a ${scheme.kind} page in a form no pinned v1 Go SDK shows whole (v1 writes ${writtenV1Pages})`;
-      return [toGoNotYetWrittenShape(description, method.specPointer, null, goPhase3Owner)];
+      return [toShape(rows.v1PaginationScheme, description)];
     }
     return [
       ...(this.isWrittenItem(pagination.itemType, context)
         ? []
-        : [`${subject}, of an item that is not a declared object model`]),
-      ...(method.httpMethod === HttpMethod.get ? [] : [`${subject}, on a verb other than GET`]),
-    ].map((description) => toGoNotYetWrittenShape(description, method.specPointer, null));
+        : [toShape(rows.pageItem, `${subject}, of an item that is not a declared object model`)]),
+      ...(method.httpMethod === HttpMethod.get
+        ? []
+        : [toShape(rows.pageVerb, `${subject}, on a verb other than GET`)]),
+    ];
   }
 
   /** Whether a page's item is a non-nullable declared model v1 writes as a struct. */

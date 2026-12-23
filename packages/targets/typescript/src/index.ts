@@ -4,6 +4,7 @@ export {
   typescriptCompilerCommand,
   typescriptTarget,
 } from './constants/typescript-target.constant.js';
+export { typeScriptRefusalRows } from './constants/typescript-refusal-rows.constant.js';
 export { typeScriptCommentMarker } from './constants/typescript-comment-marker.constant.js';
 export { hasWrittenWebSocketMethod } from './constants/web-socket-method.constant.js';
 export {

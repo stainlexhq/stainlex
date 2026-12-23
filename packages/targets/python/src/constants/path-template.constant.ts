@@ -4,6 +4,7 @@ import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
 import type { IResourceMethodParts } from '../interfaces/i-resource-method-parts.js';
 import { pythonImports } from './python-imports.constant.js';
+import { pythonMethodRefusalRows } from './python-method-refusal-rows.constant.js';
 import { pythonTarget } from './python-target.constant.js';
 
 /** A path placeholder, `{name}`, its wire name captured. */
@@ -83,6 +84,7 @@ export function toPathTemplate(
         pythonTarget,
         subject,
         `a path placeholder ${wireName} no path parameter fills`,
+        pythonMethodRefusalRows.pathPlaceholder,
       );
     }
     return `{${parameter.name}}`;

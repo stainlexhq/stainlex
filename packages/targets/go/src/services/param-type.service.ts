@@ -7,7 +7,9 @@ import {
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
+import type { IShapeRefusal } from '@stainlex/writer-kit';
 
+import { goMethodRefusalRows } from '../constants/go-method-refusal-rows.constant.js';
 import { goTarget } from '../constants/go-target.constant.js';
 import { isStreamSwitch, listRequestProperties } from '../constants/go-written-scope.constant.js';
 import {
@@ -183,13 +185,14 @@ export class ParamTypeService {
    * @param method - a written method.
    * @param typeName - its params type's name.
    * @param context - the SDK model and its naming.
-   * @returns one description per parameter, in the SDK model's order.
+   * @returns one refusal per parameter, each through its registry row, in the SDK model's order,
+   *   then the header parameters no pin shows.
    */
   listUnwrittenMethodParams(
     method: IMethodModel,
     typeName: string,
     context: IGoTypeContext,
-  ): string[] {
+  ): IShapeRefusal[] {
     const scope = toMethodScope(method, typeName);
     return [
       ...method.parameters
@@ -198,7 +201,9 @@ export class ParamTypeService {
         .filter(({ isClientManaged }) => !isClientManaged)
         .filter((parameter) => !this.isWrittenMethodParameter(parameter, method, scope, context))
         .map((parameter) => this.describeUnwrittenParam(parameter, method, scope, context)),
-      ...this.paramHeaderService.listUnpinnedHeaders(method, scope.encoding, context),
+      ...this.paramHeaderService
+        .listUnpinnedHeaders(method, scope.encoding, context)
+        .map((reason) => ({ row: goMethodRefusalRows.headerParameter, reason })),
     ];
   }
 
@@ -212,21 +217,32 @@ export class ParamTypeService {
     method: IMethodModel,
     scope: IGoParamsScope,
     context: IGoTypeContext,
-  ): string {
+  ): IShapeRefusal {
     const listReason = this.paramHeaderService.describeEnumList(location, type, context);
+    const userDetail = wireName;
     if (listReason !== null) {
-      return `${location} parameter ${wireName}, ${listReason}`;
+      const reason = `${location} parameter ${wireName}, ${listReason}`;
+      return { row: goMethodRefusalRows.enumListParameter, reason, userDetail };
     }
     if (
       location === ParameterLocation.path &&
       !isPositional &&
       !isWrittenPathFieldScope(method, scope)
     ) {
-      return `path parameter ${wireName}, not positional, ${describePathFieldScope(method, scope)} (no pin shows one)`;
+      const reason = `path parameter ${wireName}, not positional, ${describePathFieldScope(method, scope)} (no pin shows one)`;
+      return { row: goMethodRefusalRows.pathField, reason, userDetail };
     }
     return location === ParameterLocation.query && scope.encoding !== GoParamsEncoding.query
-      ? `query parameter ${wireName} beside a body (no pin shows one)`
-      : `${location} parameter ${wireName}`;
+      ? {
+          row: goMethodRefusalRows.queryBesideBody,
+          reason: `query parameter ${wireName} beside a body (no pin shows one)`,
+          userDetail,
+        }
+      : {
+          row: goMethodRefusalRows.parameter,
+          reason: `${location} parameter ${wireName}`,
+          userDetail,
+        };
   }
 
   /**

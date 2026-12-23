@@ -8,19 +8,25 @@ import {
 } from '@stainlex/sdk-model';
 import {
   DiagnosticSeverity,
+  type IShapeRefusal,
   type ITargetInspection,
   type IUnwritableShape,
+  type IUnwritableShapeRow,
+  toRowShape,
 } from '@stainlex/writer-kit';
 
+import { goClientRefusalRows } from '../constants/go-client-refusal-rows.constant.js';
+import {
+  goMethodRefusalRows as rows,
+  toPropertyRefusal,
+} from '../constants/go-method-refusal-rows.constant.js';
 import { goTarget } from '../constants/go-target.constant.js';
 import {
   goPhase3Owner,
-  goShapeOwner,
   listRequestProperties,
   listResponseProperties,
   listWrittenMethods,
   listWrittenResources,
-  toGoNotYetWrittenShape,
 } from '../constants/go-written-scope.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
@@ -37,9 +43,6 @@ const nominalExtension = 'x-stainless-nominal';
 
 /** The extension that keeps a model's earlier Go name once it appears in responses (F8, F23). */
 const renameResponseModelExtension = 'x-stainless-go-rename-response-model';
-
-/** The v2 refusal of an object model's params form (task 448). */
-const paramFormProblem = 'its params form';
 
 /**
  * Finds what the Go writer cannot write of the SDK model's declared models and types, for
@@ -58,7 +61,7 @@ const paramFormProblem = 'its params form';
  *   which the config's unhonoured-key report raises.
  * - One refusal per cause (task 460 review, I-1): a refusal whose subject's type is nominal, or an
  *   enum or constant with a value no Go name is observed for (the digit-leading rule, Go plan
- *   correction 5), is owned by phase 3, as design §5 re-owns both (`resolveTypeOwner`). Only a
+ *   correction 5), is owned by phase 3, as design §5 re-owns both (`resolveTypeRow`). Only a
  *   refusal that names the subject alone is re-owned: exactly `property <wire name>`, a refusal of
  *   the model's own type, or exactly `<location> parameter <wire name>`. A refusal that names an
  *   M5 cause (the params form, a query parameter beside a body) stays F23's. A list of enums is
@@ -84,44 +87,52 @@ export class GoModelShapeFinder {
     resources: readonly IGoWrittenResource[],
     typeContext: IGoTypeContext,
   ): IUnwritableShape[] {
-    const subject = `model ${definition.name}`;
+    const origin = {
+      specPointer: definition.specPointer,
+      configKeyPath: null,
+      subject: definition.name,
+    };
     const placementProblems = this.parts.sharedFileService.listPlacementProblems(
       definition,
       resources,
       typeContext,
     );
-    const typeProblems =
+    const typeRefusals =
       typeContext.namingContext.surface === GoSurface.v1
         ? this.listUnwrittenV1ModelParts(definition, typeContext)
         : this.listUnwrittenV2ModelParts(definition, typeContext);
     return [
       ...placementProblems.map((problem) =>
-        toGoNotYetWrittenShape(`${subject}: ${problem}`, definition.specPointer, null),
+        toRowShape(rows.modelPlacement, {
+          ...origin,
+          description: `model ${definition.name}: ${problem}`,
+        }),
       ),
-      ...typeProblems.map((problem) =>
-        toGoNotYetWrittenShape(
-          `${subject}: ${problem}`,
-          definition.specPointer,
-          null,
-          this.resolveTypeOwner(this.listProblemTypes(definition, problem), typeContext),
+      ...typeRefusals.map(({ row, reason = row.reason, userDetail }) =>
+        toRowShape(
+          this.resolveTypeRow(row, this.listProblemTypes(definition, row, reason), typeContext),
+          { ...origin, description: `model ${definition.name}: ${reason}`, userDetail },
         ),
       ),
     ];
   }
 
   /**
-   * Names who writes what a refusal leaves out, by the types of its subject: phase 3 when one of
-   * them is, or holds inline, a nominal enum or constant, or a string enum or constant with a value
-   * no Go name is observed for (design §5); F23's M5 writer otherwise.
+   * Picks the registry row a refusal is built from, by the types of its subject: the phase 3 row
+   * (`reOwnedType`) when one of them is, or holds inline, a nominal enum or constant, or a string
+   * enum or constant with a value no Go name is observed for (design §5); its own row otherwise.
    *
+   * @param row - the refusal's own row.
    * @param types - the refused subject's types.
    * @param typeContext - the SDK model and its naming.
-   * @returns the owner.
+   * @returns the row.
    */
-  resolveTypeOwner(types: readonly TypeReference[], typeContext: IGoTypeContext): string {
-    return types.some((type) => this.hasReOwnedCause(type, typeContext))
-      ? goPhase3Owner
-      : goShapeOwner;
+  resolveTypeRow(
+    row: IUnwritableShapeRow,
+    types: readonly TypeReference[],
+    typeContext: IGoTypeContext,
+  ): IUnwritableShapeRow {
+    return types.some((type) => this.hasReOwnedCause(type, typeContext)) ? rows.reOwnedType : row;
   }
 
   /**
@@ -129,14 +140,18 @@ export class GoModelShapeFinder {
    * (a refusal of the model's own kind). Any other refusal, the params form included, names an M5
    * cause and no type.
    */
-  private listProblemTypes(definition: IModelDefinition, problem: string): TypeReference[] {
+  private listProblemTypes(
+    definition: IModelDefinition,
+    row: IUnwritableShapeRow,
+    problem: string,
+  ): TypeReference[] {
     const property = definition.properties.find(
       ({ wireName }) => problem === `property ${wireName}`,
     );
     if (property !== undefined) {
       return [property.type];
     }
-    return problem === paramFormProblem || definition.nonObjectType === null
+    return row === rows.paramForm || definition.nonObjectType === null
       ? []
       : [definition.nonObjectType];
   }
@@ -201,7 +216,11 @@ export class GoModelShapeFinder {
       shapes: uses
         .filter(({ extension }) => extension === renameResponseModelExtension)
         .map(({ subject, extension, specPointer }) =>
-          toGoNotYetWrittenShape(`${subject}: ${extension}`, specPointer, null, goPhase3Owner),
+          toRowShape(goClientRefusalRows.renameResponseModel, {
+            description: `${subject}: ${extension}`,
+            specPointer,
+            configKeyPath: null,
+          }),
         ),
       warnings: uses.map(({ subject, extension, specPointer }) => ({
         code: notYetHonouredCode,
@@ -268,16 +287,46 @@ export class GoModelShapeFinder {
   private listUnwrittenV2ModelParts(
     definition: IModelDefinition,
     typeContext: IGoTypeContext,
-  ): string[] {
+  ): IShapeRefusal[] {
     const { responseTypeService, paramTypeService } = this.parts;
     const isParamFormRefused =
       definition.wireUse !== ModelWireUse.response &&
       responseTypeService.toModelKind(definition, typeContext) === GoModelKind.object &&
       !paramTypeService.isWrittenParamForm(definition, typeContext);
     return [
-      ...responseTypeService.listUnwrittenModelParts(definition, typeContext),
-      ...(isParamFormRefused ? [paramFormProblem] : []),
+      ...this.listUnwrittenResponseParts(definition, typeContext),
+      ...(isParamFormRefused ? [{ row: rows.paramForm }] : []),
     ];
+  }
+
+  /**
+   * Lists what v2 cannot write of a declared model's response side (`ResponseTypeService`'s
+   * kinds; moved here from it in task 1312): anything but a plain object of written types, a string
+   * enum or a written response union.
+   *
+   * @param definition - a declared model.
+   * @param context - the SDK model and its naming.
+   * @returns each part, through its refusal registry row, its reason worded for the shape's
+   *   description; empty when it is written.
+   */
+  private listUnwrittenResponseParts(
+    definition: IModelDefinition,
+    context: IGoTypeContext,
+  ): IShapeRefusal[] {
+    const { responseTypeService } = this.parts;
+    const kind = responseTypeService.toModelKind(definition, context);
+    if (kind === null) {
+      return [{ row: rows.modelKind }];
+    }
+    if (kind !== GoModelKind.object || definition.wireUse === ModelWireUse.request) {
+      return [];
+    }
+    return listResponseProperties(definition.properties)
+      .filter(
+        (property) =>
+          responseTypeService.toResponseFieldType(property, definition.name, context) === null,
+      )
+      .map(({ wireName }) => toPropertyRefusal(wireName));
   }
 
   /**
@@ -288,13 +337,17 @@ export class GoModelShapeFinder {
   private listUnwrittenV1ModelParts(
     definition: IModelDefinition,
     typeContext: IGoTypeContext,
-  ): string[] {
+  ): IShapeRefusal[] {
     const kind = this.parts.v1TypeService.resolveModelKind(definition, typeContext);
     if (kind === null) {
       return [
         definition.nonObjectType?.kind === TypeReferenceKind.enum
-          ? 'an enum v1 does not write: not a string enum, renamed or nominal, or a value with no observed Go name (ON-50)'
-          : 'not a plain object, a string enum or a union of primitives and models',
+          ? {
+              row: rows.v1Enum,
+              reason:
+                'an enum v1 does not write: not a string enum, renamed or nominal, or a value with no observed Go name (ON-50)',
+            }
+          : { row: rows.v1ModelKind },
       ];
     }
     if (kind !== GoModelKind.object) {
@@ -302,10 +355,14 @@ export class GoModelShapeFinder {
     }
     const unwritten = this.parts.v1TypeService.listUnwrittenProperties(definition, typeContext);
     return [
-      ...unwritten.map((wireName) => `property ${wireName}`),
+      ...unwritten.map(toPropertyRefusal),
       ...this.listParamsOnlyEnumProperties(definition, typeContext)
         .filter((wireName) => !unwritten.includes(wireName))
-        .map((wireName) => `property ${wireName}: an inline enum only its params form declares`),
+        .map((wireName) => ({
+          row: rows.paramsOnlyEnum,
+          reason: `property ${wireName}: an inline enum only its params form declares`,
+          userDetail: wireName,
+        })),
     ];
   }
 

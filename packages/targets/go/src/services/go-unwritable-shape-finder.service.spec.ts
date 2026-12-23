@@ -158,6 +158,7 @@ describe('GoUnwritableShapeFinder (M5b task 460)', () => {
           configKeyPath: null,
           owner: 'phase 3, re-check on new evidence',
           description: 'model Gadget: x-stainless-go-rename-response-model',
+          userPhrase: 'x-stainless-go-rename-response-model is not supported',
         },
       ]);
       expect(warnings.filter(({ code }) => code === 'Config/NotYetHonoured')).toEqual([
@@ -275,6 +276,9 @@ describe('GoUnwritableShapeFinder (M5b task 460)', () => {
           configKeyPath: null,
           owner: 'phase 3, re-check on new evidence',
           description,
+          subject: 'Gadget',
+          userPhrase:
+            'nominal enums and enum values with no Go name are not supported (`interval`)',
         })),
       );
       expect(warnings.filter(({ code }) => code === 'Go/NameNotAllowed')).toEqual([
@@ -336,6 +340,7 @@ describe('GoUnwritableShapeFinder (M5b task 460)', () => {
         configKeyPath: 'targets.go.options.client_name',
         owner: 'F23 (M5)',
         description: 'client name acme, which is no exported Go identifier',
+        userPhrase: 'the client name must be an exported Go identifier',
       },
     ]);
   });

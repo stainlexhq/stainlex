@@ -508,6 +508,7 @@ describe('TypeScriptWriter', () => {
           configKeyPath: null,
           owner: 'F21 (phase 2)',
           description: `model Account: types nested 301 levels deep, deeper than the ${String(typeNestingLimit)} levels it formats`,
+          userPhrase: 'types nested this deeply are not supported',
         },
       ]);
     },
@@ -565,6 +566,7 @@ describe('TypeScriptWriter', () => {
         owner: 'F11 (phase 2)',
         description:
           'security scheme BearerAuth: its cookie name "bad name" is sent as a header name, and it is not an HTTP token',
+        userPhrase: 'this security scheme is not supported',
       },
     ]);
   });
@@ -585,6 +587,8 @@ describe('TypeScriptWriter', () => {
         configKeyPath: null,
         owner: 'F19 (phase 2)',
         description: 'method accounts.create: params sent in cookie',
+        subject: 'accounts.create',
+        userPhrase: 'params sent in a header or a cookie are not supported',
       },
     ]);
   });

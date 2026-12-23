@@ -6,12 +6,20 @@ import {
   ParameterLocation,
   SecuritySchemeKind,
 } from '@stainlex/sdk-model';
-import type { IUnwritableShape } from '@stainlex/writer-kit';
+import {
+  type IShapeRefusal,
+  type IUnwritableShape,
+  type IUnwritableShapeRow,
+  toRowShape,
+} from '@stainlex/writer-kit';
 
+import {
+  goClientRefusalRows as rows,
+  toConfigShape,
+} from '../constants/go-client-refusal-rows.constant.js';
 import {
   listWrittenMethods,
   listWrittenResources,
-  toGoNotYetWrittenShape,
 } from '../constants/go-written-scope.constant.js';
 import type { IGoOperationSecurity } from '../interfaces/i-go-operation-security.js';
 
@@ -42,9 +50,17 @@ export class GoSecuritySchemeShapeService {
     const { client } = model;
     const written = new Map<string, string>();
     const schemeShapes = client.securitySchemes.flatMap((scheme) => {
-      const reason = this.findRefusalReason(scheme, client, written);
-      if (reason !== null) {
-        return [this.toShape(scheme.specPointer, `security scheme ${scheme.name}: ${reason}`)];
+      const refusal = this.findRefusal(scheme, client, written);
+      if (refusal !== null) {
+        const { row, reason = row.reason } = refusal;
+        return [
+          toRowShape(row, {
+            description: `security scheme ${scheme.name}: ${reason}`,
+            specPointer: scheme.specPointer,
+            configKeyPath: null,
+            subject: scheme.name,
+          }),
+        ];
       }
       written.set(this.toPlacement(scheme), scheme.name);
       return [];
@@ -53,42 +69,46 @@ export class GoSecuritySchemeShapeService {
   }
 
   /**
-   * Why a scheme is not written, or `null` when it is. `written` holds the placement of every scheme
-   * written before it, by the scheme's name.
+   * Why a scheme is not written, through its registry row, or `null` when it is. `written` holds
+   * the placement of every scheme written before it, by the scheme's name.
    */
-  private findRefusalReason(
+  private findRefusal(
     scheme: ISecuritySchemeModel,
     client: IClientModel,
     written: ReadonlyMap<string, string>,
-  ): string | null {
-    const kindReason = this.findKindRefusal(scheme);
-    if (kindReason !== null) {
-      return kindReason;
+  ): IShapeRefusal | null {
+    const kindRow = this.findKindRefusalRow(scheme);
+    if (kindRow !== null) {
+      return { row: kindRow };
     }
     const suppliers = this.listDuplicateSuppliers(scheme, client);
     if (suppliers.length > 0) {
-      return `options ${suppliers.join(' and ')} both supply it, and the last applied would win`;
+      return {
+        row: rows.duplicateCredentialOption,
+        reason: `options ${suppliers.join(' and ')} both supply it, and the last applied would win`,
+      };
     }
     const sharedWith = written.get(this.toPlacement(scheme));
     return sharedWith === undefined
       ? null
-      : `it writes the ${this.toPlacement(scheme)} that scheme ${sharedWith} also writes`;
+      : {
+          row: rows.sharedCredentialPlacement,
+          reason: `it writes the ${this.toPlacement(scheme)} that scheme ${sharedWith} also writes`,
+        };
   }
 
-  /** The reason a kind of scheme, or an `x-stainless-auth` key on it, is not written; `null` when it is. */
-  private findKindRefusal(scheme: ISecuritySchemeModel): string | null {
+  /** The row a kind of scheme, or an `x-stainless-auth` key on it, is refused through; `null` when written. */
+  private findKindRefusalRow(scheme: ISecuritySchemeModel): IUnwritableShapeRow | null {
     if (scheme.kind === SecuritySchemeKind.digest) {
-      return 'a digest scheme';
+      return rows.digestScheme;
     }
     if (
       scheme.kind === SecuritySchemeKind.apiKey &&
       scheme.apiKeyLocation === ParameterLocation.cookie
     ) {
-      return 'an API key in a cookie';
+      return rows.cookieApiKey;
     }
-    return this.isAuthKeyMisplaced(scheme)
-      ? 'x-stainless-auth applies to http schemes only (scheme_keyword) and to basic only (disable_base64)'
-      : null;
+    return this.isAuthKeyMisplaced(scheme) ? rows.misplacedAuthKey : null;
   }
 
   /**
@@ -170,10 +190,10 @@ export class GoSecuritySchemeShapeService {
           `${subject} (one of: ${alternatives.map((names) => names.join(' + ')).join(' | ')})`,
       );
     return [
-      this.toShape(
-        null,
-        `client: ${String(operations.length)} operation(s) require credentials that no client option supplies, for example ${examples.join('; ')}`,
+      toConfigShape(
+        rows.missingCredentialOption,
         'client_settings.opts',
+        `client: ${String(operations.length)} operation(s) require credentials that no client option supplies, for example ${examples.join('; ')}`,
       ),
     ];
   }
@@ -196,14 +216,5 @@ export class GoSecuritySchemeShapeService {
         ),
       ),
     ];
-  }
-
-  /** One refusal. */
-  private toShape(
-    specPointer: string | null,
-    description: string,
-    configKeyPath: string | null = null,
-  ): IUnwritableShape {
-    return toGoNotYetWrittenShape(description, specPointer, configKeyPath);
   }
 }

@@ -1,8 +1,8 @@
-import type { IUnwritableShape } from '@stainlex/writer-kit';
+import { type IUnwritableShape, type IUnwritableShapeRow, toRowShape } from '@stainlex/writer-kit';
 
 import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
 import { goTarget } from './go-target.constant.js';
-import { goPhase3Owner, toGoNotYetWrittenShape } from './go-written-scope.constant.js';
+import { goClientRefusalRows } from './go-client-refusal-rows.constant.js';
 
 /**
  * Lists the webhook and WebSocket shapes of a resource the Go writer refuses (M5 task 459), each as
@@ -21,12 +21,22 @@ import { goPhase3Owner, toGoNotYetWrittenShape } from './go-written-scope.consta
 export const listWebhookRefusals = (resource: IGoWrittenResource): IUnwritableShape[] => {
   const { resourcePath, webSocketMethod, webhookUnwrapMethods } = resource;
   const name = resourcePath.join('.');
-  const toShape = (what: string, configKeyPath: string): IUnwritableShape =>
-    toGoNotYetWrittenShape(`resource ${name}: ${what}`, null, configKeyPath, goPhase3Owner);
+  const toShape = (
+    row: IUnwritableShapeRow,
+    what: string,
+    configKeyPath: string,
+  ): IUnwritableShape =>
+    toRowShape(row, {
+      description: `resource ${name}: ${what}`,
+      specPointer: null,
+      configKeyPath,
+      subject: name,
+    });
   return [
     ...(webhookUnwrapMethods.some(({ excludedTargets }) => !excludedTargets.includes(goTarget))
       ? [
           toShape(
+            goClientRefusalRows.webhookMethods,
             'webhook-unwrap methods, which no pinned v2 SDK shows and whose one v1 instance needs standard-webhooks seeded (ON-50)',
             `resources.${resourcePath.join('.subresources.')}`,
           ),
@@ -34,6 +44,12 @@ export const listWebhookRefusals = (resource: IGoWrittenResource): IUnwritableSh
       : []),
     ...(webSocketMethod === null || webSocketMethod.excludedTargets.includes(goTarget)
       ? []
-      : [toShape('a WebSocket method, which no pinned SDK shows', webSocketMethod.configKeyPath)]),
+      : [
+          toShape(
+            goClientRefusalRows.webSocketMethod,
+            'a WebSocket method, which no pinned SDK shows',
+            webSocketMethod.configKeyPath,
+          ),
+        ]),
   ];
 };

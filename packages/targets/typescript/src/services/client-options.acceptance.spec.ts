@@ -697,6 +697,7 @@ describe('environments, server variables and withOptions in TypeScript (F10 cont
         owner: 'F10 (phase 2)',
         description:
           'environment edge: //edge.acme.example is protocol-relative, and a request URL cannot be built from it without a base (UNCONFIRMED)',
+        userPhrase: 'environment URLs that start with // are not supported',
       },
     ]);
   });
