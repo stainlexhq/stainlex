@@ -503,10 +503,10 @@ describe('formats and maps on both Go surfaces (M7 task 636, GH1, GA1, GO2)', ()
         .inspect(await buildModel(refusedSpec, buildMapsConfig(isV2)))
         .shapes.map(({ description }) => description);
 
+    // Since M18 task 1423 a response map of inline objects (`policies`) is written, not refused (both surfaces).
     expect(await describeShapes(true)).toEqual([
       'model Pool: property maybe',
       'model Pool: property stamps',
-      'model Pool: property policies',
       'model Pool: property mixed',
       'model Pool: property listed',
     ]);
@@ -514,7 +514,6 @@ describe('formats and maps on both Go surfaces (M7 task 636, GH1, GA1, GO2)', ()
       'method pools.list: query parameter tags',
       'model Pool: property maybe',
       'model Pool: property stamps',
-      'model Pool: property policies',
       'model Pool: property mixed',
       'model Pool: property listed',
     ]);

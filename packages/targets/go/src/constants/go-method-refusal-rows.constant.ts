@@ -124,7 +124,9 @@ export const goMethodRefusalRows = {
   ),
   /**
    * Since M18 task 1421 a property of unknown values, plainly, as a map's values or as a list's
-   * items, is written (`any` on v2, `interface{}` on v1) and no longer refused here.
+   * items, is written (`any` on v2, `interface{}` on v1) and no longer refused here. Since M18
+   * task 1423 a nullable inline object (v2) and a map of inline objects, nullable or not (both
+   * surfaces, UNCONFIRMED, ruling R37), are written too.
    */
   property: toGoRefusalRow(
     'a property of a type the surface does not write',

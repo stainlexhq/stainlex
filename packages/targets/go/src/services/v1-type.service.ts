@@ -112,7 +112,7 @@ export class V1TypeService {
       context,
     );
     if (inline !== null) {
-      return inline.isList ? `[]${inline.name}` : inline.name;
+      return `${inline.typePrefix}${inline.name}`;
     }
     return this.toElementType(type, false, context);
   }

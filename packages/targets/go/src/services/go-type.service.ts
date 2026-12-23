@@ -174,7 +174,8 @@ export class GoTypeService {
   /**
    * Whether a type is a plain inline object v2 may write as its own struct: an object with
    * properties, nothing else merged in, no additional properties (a map is `toMapType`'s) and not
-   * nullable (no pin shows a nullable one).
+   * nullable (a nullable response object is `ResponseInlineObjectService`'s, M18 task 1423; no
+   * pin shows a nullable params one).
    *
    * @param type - a field's type.
    * @returns whether it is a plain inline object.

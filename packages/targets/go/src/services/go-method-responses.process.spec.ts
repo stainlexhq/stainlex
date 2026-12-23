@@ -269,9 +269,8 @@ describe('per-method response structs on the Go surfaces (M7 task 636 B3, GH1, G
     );
     const v1Model = await buildModel(healthSpec, healthConfig.replace(', enable_v2: true', ''));
 
-    expect(goWriter.inspect(v2Model).shapes.map(({ description }) => description)).toEqual([
-      'method health.check: its response',
-    ]);
+    // Since M18 task 1423 a nullable inline object in a response is written, not refused.
+    expect(goWriter.inspect(v2Model).shapes.map(({ description }) => description)).toEqual([]);
     // Since task 636 B3-v1, v1 writes a method's own response struct; `type`, a constant, is a
     // field v1 does not write.
     expect(goWriter.inspect(v1Model).shapes.map(({ description }) => description)).toEqual([

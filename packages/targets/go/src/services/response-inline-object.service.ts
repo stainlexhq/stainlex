@@ -27,7 +27,13 @@ import type { ResponseTypeService } from './response-type.service.js';
  *   `Inject []InstanceNewParamsCredentialInject`, H:instance.go:1487, 1504-1548@8dd4897), not v1's
  *   response rule, which names the item's own types under the plural (`V1InlineObjectService`). The
  *   maintainer's ruling on task 1342, option (a).
- * - A nullable inline object, and a list of nullable ones, are refused.
+ * - **A nullable inline object** is its struct tagged `api:"nullable"` (`Actor
+ *   AdminOrganizationAuditLogListResponseActor \`json:"actor" api:"nullable"\``,
+ *   OG2:adminorganizationauditlog.go:142@e75e3aaf; M18 task 1423).
+ * - **A map of inline objects** is `map[string]<Owner><Singular>`, nullable or not, named as a
+ *   list's items: v2's params map (`Credentials map[string]InstanceNewParamsCredential`,
+ *   H:instance.go:1444@8dd4897) in a response, UNCONFIRMED (M18 task 1423, ruling R37).
+ * - A list or map of nullable inline objects is refused.
  */
 export class ResponseInlineObjectService {
   /**
@@ -43,8 +49,8 @@ export class ResponseInlineObjectService {
   ) {}
 
   /**
-   * Finds the inline object a response field holds, plainly (an object that is not a map) or as a
-   * list's items (plain, non-nullable inline objects), and names its struct; whether v2 writes it
+   * Finds the inline object a response field holds, plainly (an object that is not a map), as a
+   * list's items or as a map's values (plain, non-nullable inline objects), and names its struct; whether v2 writes it
    * is `toHeldObjectType`'s.
    *
    * @param property - a response field's property.
@@ -62,14 +68,14 @@ export class ResponseInlineObjectService {
       const fieldName = this.responseTypeService.toFieldName(wireName, context);
       return { name: `${ownerName}${fieldName}`, type, typePrefix: '' };
     }
-    if (
-      type.kind !== TypeReferenceKind.array ||
-      !this.goTypeService.isPlainInlineObject(type.items)
-    ) {
+    const held =
+      type.kind === TypeReferenceKind.array ? type.items : this.goTypeService.findMapValues(type);
+    if (held === null || !this.goTypeService.isPlainInlineObject(held)) {
       return null;
     }
     const itemName = this.goNamingService.toListItemName(wireName, context.namingContext);
-    return { name: `${ownerName}${itemName}`, type: type.items, typePrefix: '[]' };
+    const typePrefix = type.kind === TypeReferenceKind.array ? '[]' : 'map[string]';
+    return { name: `${ownerName}${itemName}`, type: held, typePrefix };
   }
 
   /**
@@ -86,7 +92,7 @@ export class ResponseInlineObjectService {
   }
 
   /**
-   * Writes an inline object as its own struct when it is a plain, non-nullable object whose every
+   * Writes an inline object as its own struct when it is a plain object, nullable or not, whose every
    * response field v2 writes, the struct's own fields named for it. Nested inline objects and enums
    * follow the same rule one level down: UNCONFIRMED beyond H's one level, a composition of the
    * pinned owner-plus-field rule.
@@ -102,7 +108,7 @@ export class ResponseInlineObjectService {
     context: IGoTypeContext,
   ): string | null {
     const isWritten =
-      this.goTypeService.isPlainInlineObject(type) &&
+      this.goTypeService.isPlainInlineObject({ ...type, isNullable: false }) &&
       listResponseProperties(type.properties).every(
         (property) =>
           this.responseTypeService.toResponseFieldType(property, inlineName, context) !== null,
