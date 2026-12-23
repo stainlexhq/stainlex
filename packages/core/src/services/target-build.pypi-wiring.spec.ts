@@ -12,6 +12,7 @@ import {
 } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
+import { TargetCheckOutcome } from '../enums/target-check-outcome.enum.js';
 import type { ITargetBuildInputs } from '../interfaces/i-target-build-inputs.js';
 import { createStubLanguageProfile } from '../../../writer-kit/src/services/language-profile.spec-support.js';
 import { createTargetBuildWiring } from '../target-build.wiring.js';
@@ -54,7 +55,7 @@ describe('createTargetBuildWiring binds the PyPI publisher to the Python target 
       { generatorVersion: '0.0.0-test', specPointerService: new SpecPointerService() },
       new ChildProcessService(new EnvService(), 1_000),
     );
-    vi.spyOn(TargetCheckService.prototype, 'check').mockResolvedValue(true);
+    vi.spyOn(TargetCheckService.prototype, 'check').mockResolvedValue(TargetCheckOutcome.passed);
     const acmeInputs = await buildAcmeTargetInputs();
     const inputs: ITargetBuildInputs = {
       ...acmeInputs,

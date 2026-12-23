@@ -21,7 +21,6 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { createGoModule } from '@stainlex/target-go';
 import {
   type ITargetCheckCommand,
-  type ITargetWriter,
   type IToolEnvironmentVariable,
   TargetWriterRegistryService,
 } from '@stainlex/writer-kit';
@@ -29,6 +28,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { planGoSeed, requireGoModuleCache } from '../../../../tools/seed-go-modules.mjs';
 import { buildFixtureModel } from '../../../targets/go/test/fixture-model.js';
+import { TargetCheckOutcome } from '../enums/target-check-outcome.enum.js';
+import type { IGoFixtureCheck } from '../interfaces/i-go-fixture-check.js';
 import { CheckCommandRunnerService } from './check-command-runner.service.js';
 import { ChildProcessService } from './child-process.service.js';
 import { EnvService } from './env.service.js';
@@ -52,6 +53,38 @@ const clientCoreDirectory = join(
 const petstoreGoTarget =
   '  go: { package_name: petstore, options: { go_module_path_override: example.invalid/petstore } }\n';
 
+/**
+ * The Petstore operations left out of the staged config, each for a reason in the spec itself:
+ * `inventory` answers a map, which the Go writer does not write yet (task 1332 adds it); the others
+ * declare only error responses (400, 404), so Prism answers every call to them with the 400 and the
+ * generated test, which expects success, fails.
+ */
+const petstoreExcludedMethods: readonly RegExp[] = [
+  /^ {6}inventory:.*\n/mu,
+  /^ {6}delete: delete \/pet\/\{petId\}\n/mu,
+  /^ {6}delete_order: .*\n/mu,
+  /^ {6}update: put \/user\/\{username\}\n/mu,
+  /^ {6}delete: delete \/user\/\{username\}\n/mu,
+];
+
+/**
+ * The Petstore config's OAuth2 scheme (`petstore_auth`), which most of its operations require and
+ * which Prism enforces: bound as a client option, so the generated tests send a dummy token.
+ */
+const petstoreOAuthOption =
+  '    petstore_auth: { type: string, read_env: PETSTORE_AUTH_TOKEN, auth: { security_scheme: petstore_auth } }\n';
+
+/**
+ * Stages the Petstore config: the OAuth2 client option, without the excluded methods, with the Go target.
+ *
+ * @param config - the fixture's `stainless.yml`.
+ * @returns the staged config.
+ */
+function stagePetstoreConfig(config: string): string {
+  const withAuth = config.replace(/^(\s{4}api_key:.*\n)/mu, `$1${petstoreOAuthOption}`);
+  return `${petstoreExcludedMethods.reduce((text, method) => text.replace(method, ''), withAuth)}${petstoreGoTarget}`;
+}
+
 /** `go build`, `go vet` and `go test` of a generated SDK: well within ten minutes, offline. */
 const checkTimeoutMs = 600_000;
 
@@ -65,25 +98,22 @@ const processes = new ChildProcessService(new EnvService(), checkTimeoutMs);
  */
 describe('TargetCheckService on a written Go SDK (M18 task 1351)', () => {
   const { yamlSourceService } = createSourcePositionsModule();
+  const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
   const { goWriter } = createGoModule(
-    createSdkModelModule(
-      createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null)),
-      createConfigModule(yamlSourceService),
-    ).modelNamingService,
+    createSdkModelModule(openapiModule, createConfigModule(yamlSourceService)).modelNamingService,
   );
   // The runner starts `go` with its command's variables over stainlex's own environment, so the
-  // seeded offline cache reaches it through the commands, which keep their own GOFLAGS last.
+  // seeded offline cache reaches it through the commands of this spec's own writer, which keep their
+  // own GOFLAGS last.
   const offlineEnv = Object.entries(planGoSeed(repositoryRoot).offlineEnv).map(
     ([name, value]): IToolEnvironmentVariable => ({ name, value }),
   );
-  const offlineWriter: ITargetWriter = Object.create(goWriter, {
-    checkCommands: {
-      value: goWriter.checkCommands.map((command): ITargetCheckCommand => ({
-        ...command,
-        env: [...offlineEnv, ...(command.env ?? [])],
-      })),
-    },
-  }) as ITargetWriter;
+  const offlineWriter = Object.assign(goWriter, {
+    checkCommands: goWriter.checkCommands.map((command): ITargetCheckCommand => ({
+      ...command,
+      env: [...offlineEnv, ...(command.env ?? [])],
+    })),
+  });
   const runner = new CheckCommandRunnerService(
     new TargetWriterRegistryService([offlineWriter]),
     processes,
@@ -105,32 +135,48 @@ describe('TargetCheckService on a written Go SDK (M18 task 1351)', () => {
   /**
    * Stages a fixture with the Go target, writes its SDK and checks it.
    *
-   * @returns the verdict and the diagnostics the check raised.
+   * @returns the checks' outcome and the diagnostics they raised.
    */
   async function checkFixture(
     fixtureDirectory: string,
     specFile: string,
     name: string,
     isTestStepSkipped: boolean,
-  ): Promise<{ passed: boolean; collector: DiagnosticCollector }> {
+  ): Promise<IGoFixtureCheck> {
     const staged = join(scratchRoot, `${name}-source`);
     cpSync(fixtureDirectory, staged, { recursive: true });
     cpSync(join(fixtureDirectory, specFile), join(staged, 'openapi.yml'));
     const configPath = join(staged, 'stainless.yml');
     const config = readFileSync(configPath, 'utf8');
     if (!config.includes('  go:')) {
-      // `inventory` answers a map, which the Go writer does not write yet.
-      writeFileSync(
-        configPath,
-        `${config.replace(/^ {6}inventory:.*\n/mu, '')}${petstoreGoTarget}`,
-      );
+      writeFileSync(configPath, stagePetstoreConfig(config));
     }
     const model = await buildFixtureModel(staged, ['go']);
+    const artefactsModule = createArtefactsModule(
+      goWriter.languageProfile,
+      new SpecPointerService(),
+    );
+    const specCollector = new DiagnosticCollector(diagnosticCatalogue);
+    const spec = await openapiModule.specLoaderService.load(
+      {
+        specPaths: [join(staged, 'openapi.yml')],
+        allowRemoteRefs: false,
+        readPaths: [],
+        transforms: [],
+        configPositions: null,
+      },
+      specCollector,
+    );
+    if (spec === null) {
+      throw new Error(`the ${name} spec did not load`);
+    }
+    const mockSpecFile = artefactsModule.mockSpecFileService.build(spec);
     const sdkPath = join(scratchRoot, `${name}-sdk`);
     for (const file of await goWriter.write(model, { generatorVersion: '0.0.0-test' })) {
       mkdirSync(dirname(join(sdkPath, file.path)), { recursive: true });
       writeFileSync(join(sdkPath, file.path), file.content);
     }
+    writeFileSync(join(sdkPath, mockSpecFile.path), mockSpecFile.content);
     const collector = new DiagnosticCollector(diagnosticCatalogue);
     const check = new TargetCheckService({
       checkCommandRunnerService: runner,
@@ -142,44 +188,39 @@ describe('TargetCheckService on a written Go SDK (M18 task 1351)', () => {
       ),
       mockServer: createMockServerModule(processes).mockServer,
     });
-    const passed = await check.check(
+    const outcome = await check.check(
       {
         selectedTarget: {
           writer: goWriter,
-          artefactsModule: createArtefactsModule(
-            goWriter.languageProfile,
-            new SpecPointerService(),
-          ),
+          artefactsModule,
           registryPublishers: [],
           outputPath: sdkPath,
         },
         model,
         sdkPath,
-        mockSpecPath: join(staged, 'openapi.yml'),
+        mockSpecPath: join(sdkPath, mockSpecFile.path),
         readmeContent: null,
         isTestStepSkipped,
       },
       collector,
     );
-    return { passed, collector };
+    return { outcome, collector };
   }
 
   it(
-    // Petstore's `go test` is not run: its generated tests are refused 401 by Prism on the OAuth2
-    // security of its delete operations (UNCONFIRMED, reported on task 1351).
-    'passes go build and go vet for the Petstore SDK',
+    'passes go build, go vet and go test against Prism for the Petstore SDK',
     async () => {
-      const { passed, collector } = await checkFixture(
+      const { outcome, collector } = await checkFixture(
         petstoreDirectory,
         'openapi3.yaml',
         'petstore',
-        true,
+        false,
       );
 
       expect(
         collector.list().filter(({ severity }) => severity === DiagnosticSeverity.error),
       ).toEqual([]);
-      expect(passed).toBe(true);
+      expect(outcome).toBe(TargetCheckOutcome.passed);
     },
     checkTimeoutMs,
   );
@@ -187,7 +228,7 @@ describe('TargetCheckService on a written Go SDK (M18 task 1351)', () => {
   it(
     'passes go build, go vet and go test against Prism for the client-core SDK',
     async () => {
-      const { passed, collector } = await checkFixture(
+      const { outcome, collector } = await checkFixture(
         clientCoreDirectory,
         'openapi.yml',
         'client-core',
@@ -197,7 +238,7 @@ describe('TargetCheckService on a written Go SDK (M18 task 1351)', () => {
       expect(
         collector.list().filter(({ severity }) => severity === DiagnosticSeverity.error),
       ).toEqual([]);
-      expect(passed).toBe(true);
+      expect(outcome).toBe(TargetCheckOutcome.passed);
     },
     checkTimeoutMs,
   );

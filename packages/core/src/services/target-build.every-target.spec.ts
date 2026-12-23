@@ -17,6 +17,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it, type MockInstance, vi } from 'vitest';
 
 import { createStubLanguageProfile } from '../../../writer-kit/src/services/language-profile.spec-support.js';
+import { TargetCheckOutcome } from '../enums/target-check-outcome.enum.js';
 import type { ITargetBuildInputs } from '../interfaces/i-target-build-inputs.js';
 import type { ITargetsOutcome } from '../interfaces/i-targets-outcome.js';
 import { buildAcmeTargetInputs } from './acme-model.spec-support.js';
@@ -83,6 +84,7 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
   });
   let check: MockInstance<TargetCheckService['check']>;
   let outcome: ITargetsOutcome;
+  let buildInputs: ITargetBuildInputs;
 
   beforeAll(async () => {
     const acmeInputs = await buildAcmeTargetInputs();
@@ -111,7 +113,8 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
         outputPath: join(temporaryRoot, target),
       })),
     };
-    check = vi.spyOn(targetCheckService, 'check').mockResolvedValue(true);
+    buildInputs = inputs;
+    check = vi.spyOn(targetCheckService, 'check').mockResolvedValue(TargetCheckOutcome.passed);
     outcome = await targetBuildService.buildTargets(
       inputs,
       new DiagnosticCollector(diagnosticCatalogue),
@@ -185,8 +188,27 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
       new DiagnosticCollector(diagnosticCatalogue),
     );
 
-    expect(passed).toBe(true);
+    expect(passed).toBe(TargetCheckOutcome.passed);
     expect(buildCheckConfigFiles).toHaveBeenCalledTimes(1);
     expect(readmeCheck).not.toHaveBeenCalled();
+  });
+
+  it('writes a target whose toolchain is not found and says its checks did not run', async () => {
+    vi.spyOn(targetCheckService, 'check').mockResolvedValueOnce(TargetCheckOutcome.notChecked);
+    const unchecked = await targetBuildService.buildTargets(
+      buildInputs,
+      new DiagnosticCollector(diagnosticCatalogue),
+    );
+
+    expect(unchecked.error).toBeNull();
+    expect(unchecked.writtenTargets.map(({ target }) => target)).toEqual(['typescript', 'stub']);
+    expect(outcome.writtenTargets.map(({ hasCheckCommands }) => hasCheckCommands)).toEqual([
+      true,
+      false,
+    ]);
+    expect(unchecked.writtenTargets.map(({ hasCheckCommands }) => hasCheckCommands)).toEqual([
+      false,
+      false,
+    ]);
   });
 });

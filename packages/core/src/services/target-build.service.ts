@@ -18,6 +18,7 @@ import {
 
 import { artefactNames } from '../constants/artefact-names.constant.js';
 import { MissingOutputPathException } from '../exceptions/missing-output-path.exception.js';
+import { TargetCheckOutcome } from '../enums/target-check-outcome.enum.js';
 import type { IBuildSources } from '../interfaces/i-build-sources.js';
 import type { ISelectedTarget } from '../interfaces/i-selected-target.js';
 import type { ITargetBuildInputs } from '../interfaces/i-target-build-inputs.js';
@@ -245,7 +246,7 @@ export class TargetBuildService {
       ...artefactFiles,
       ...publishFiles,
     ]);
-    const checksPassed = await this.parts.targetCheckService
+    const checkOutcome = await this.parts.targetCheckService
       .check(
         {
           selectedTarget,
@@ -263,7 +264,7 @@ export class TargetBuildService {
         await outputFileWriterService.discard(prepared).catch(() => undefined);
         throw error;
       });
-    if (!checksPassed) {
+    if (checkOutcome === TargetCheckOutcome.failed) {
       await outputFileWriterService.discard(prepared);
       return null;
     }
@@ -276,10 +277,7 @@ export class TargetBuildService {
       outputPath,
       fileCount: prepared.files.length,
       hasCheckCommands:
-        writer.checkCommands.length > 0 &&
-        !collector
-          .list()
-          .some(({ code, target }) => code === 'Toolchain/NotFound' && target === writer.target),
+        writer.checkCommands.length > 0 && checkOutcome === TargetCheckOutcome.passed,
     };
   }
 
