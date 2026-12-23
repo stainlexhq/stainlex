@@ -1,4 +1,4 @@
-fixture: pagination
+fixture: pagination-offset
 description: 'F13 contract 2, offset: the next offset is the start plus the items received, and the stated total, not an empty page, ends the list.'
 client: {}
 routes:
@@ -22,18 +22,4 @@ expect:
       query: { limit: { equals: '2' }, offset: { equals: '4' } }
   outcomes: [{ result: [{ id: po_1 }, { id: po_2 }, { id: po_3 }, { id: po_4 }, { id: po_5 }] }]
 divergences: []
-targetExceptions:
-  - target: python
-    kind: notWritten
-    owner: F22 (M5)
-    reason: 'the offset kind is written since task 1326 (GP pagination.py:91-144@a64efa11); fixture pagination is refused for its link_page, numbered_page, single_page and continuing_page schemes (ON-65), and the scenario moves to its own fixture pagination-offset (m18/1332)'
-  - target: go
-    kind: notWritten
-    buildVariant: v2
-    owner: 'phase 3, re-check on new evidence'
-    reason: 'cursor_id page: PARTIALLY PINNED, v1 only (L packages/pagination/pagination.go:14-69); no v2 Stainless Go SDK shows it; offset, page_number, cursor_url (Link), the top-level-array fake page and continue_on_empty_items: NOT PINNED (task 463 evidence survey; openai-go is not Stainless-generated, D103)'
-  - target: go
-    kind: notWritten
-    buildVariant: v1
-    owner: 'phase 3, re-check on new evidence'
-    reason: 'notWritten on go v1: its own method payouts.list is refused (offset_page: NOT PINNED; the fixture also holds cursor_url, offset, page_number, a top-level-array fake_page, continue_on_empty_items and a body cursor (each NOT PINNED on v1; L SinglePage, pagination.go:123-180@008aeaf, is the object form)) (task 464 v1 survey of K, L and O; openai-go is not Stainless-generated, D103); re-check on new evidence'
+targetExceptions: []

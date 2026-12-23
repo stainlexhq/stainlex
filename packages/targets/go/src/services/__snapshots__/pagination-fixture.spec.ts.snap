@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`the shared pagination fixture with a Go target (M5 task 452) > writes the page file of the one written scheme as snapshotted > account.go 1`] = `
+exports[`the shared pagination fixture with a Go target (M5 task 452) > writes the page file of the two written schemes as snapshotted > account.go 1`] = `
 "// File generated from our OpenAPI spec by stainlex 0.0.0-test.
 
 package pagfixture
@@ -91,13 +91,14 @@ func (r AccountListParams) URLQuery() (v url.Values, err error) {
 "
 `;
 
-exports[`the shared pagination fixture with a Go target (M5 task 452) > writes the page file of the one written scheme as snapshotted > pagination.go 1`] = `
+exports[`the shared pagination fixture with a Go target (M5 task 452) > writes the page file of the two written schemes as snapshotted > pagination.go 1`] = `
 "// File generated from our OpenAPI spec by stainlex 0.0.0-test.
 
 package pagination
 
 import (
 	"net/http"
+	"strconv"
 
 	"example.invalid/pagination-go/internal/apijson"
 	"example.invalid/pagination-go/internal/requestconfig"
@@ -215,6 +216,115 @@ func (r *CursorPageAutoPager[T]) Err() error {
 }
 
 func (r *CursorPageAutoPager[T]) Index() int {
+	return r.run
+}
+
+type OffsetPage[T any] struct {
+	Data  []T   \`json:"data"\`
+	Total int64 \`json:"total"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Data        respjson.Field
+		Total       respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+	cfg *requestconfig.RequestConfig
+	res *http.Response
+}
+
+// Returns the unmodified JSON received from the API
+func (r OffsetPage[T]) RawJSON() string { return r.JSON.raw }
+func (r *OffsetPage[T]) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// GetNextPage returns the next page as defined by this pagination style. When
+// there is no next page, this function will return a 'nil' for the page value, but
+// will not return an error
+func (r *OffsetPage[T]) GetNextPage() (res *OffsetPage[T], err error) {
+	if len(r.Data) == 0 {
+		return nil, nil
+	}
+	cfg := r.cfg.Clone(r.cfg.Context)
+
+	q := cfg.Request.URL.Query()
+	offset, err := strconv.ParseInt(q.Get("offset"), 10, 64)
+	if err != nil {
+		offset = 0
+	}
+	length := int64(len(r.Data))
+	next := offset + length
+
+	if next < r.Total && next != 0 {
+		err = cfg.Apply(option.WithQuery("offset", strconv.FormatInt(next, 10)))
+		if err != nil {
+			return nil, err
+		}
+	} else {
+		return nil, nil
+	}
+	var raw *http.Response
+	cfg.ResponseInto = &raw
+	cfg.ResponseBodyInto = &res
+	err = cfg.Execute()
+	if err != nil {
+		return nil, err
+	}
+	res.SetPageConfig(cfg, raw)
+	return res, nil
+}
+
+func (r *OffsetPage[T]) SetPageConfig(cfg *requestconfig.RequestConfig, res *http.Response) {
+	if r == nil {
+		r = &OffsetPage[T]{}
+	}
+	r.cfg = cfg
+	r.res = res
+}
+
+type OffsetPageAutoPager[T any] struct {
+	page *OffsetPage[T]
+	cur  T
+	idx  int
+	run  int
+	err  error
+	paramObj
+}
+
+func NewOffsetPageAutoPager[T any](page *OffsetPage[T], err error) *OffsetPageAutoPager[T] {
+	return &OffsetPageAutoPager[T]{
+		page: page,
+		err:  err,
+	}
+}
+
+func (r *OffsetPageAutoPager[T]) Next() bool {
+	if r.page == nil || len(r.page.Data) == 0 {
+		return false
+	}
+	if r.idx >= len(r.page.Data) {
+		r.idx = 0
+		r.page, r.err = r.page.GetNextPage()
+		if r.err != nil || r.page == nil || len(r.page.Data) == 0 {
+			return false
+		}
+	}
+	r.cur = r.page.Data[r.idx]
+	r.run += 1
+	r.idx += 1
+	return true
+}
+
+func (r *OffsetPageAutoPager[T]) Current() T {
+	return r.cur
+}
+
+func (r *OffsetPageAutoPager[T]) Err() error {
+	return r.err
+}
+
+func (r *OffsetPageAutoPager[T]) Index() int {
 	return r.run
 }
 "

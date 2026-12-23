@@ -99,6 +99,8 @@ const refusalsByFixture: Readonly<Record<string, readonly string[]>> = {
     'pagination scheme single_page: response field items is the whole body',
     'pagination scheme continuing_page: continue_on_empty_items, which no observed page overrides',
   ],
+  // task 1336: the offset scheme of `pagination` alone, which Python writes since task 1326
+  'pagination-offset': [],
   // task 425: pagination with only its cursor schemes
   'pagination-cursor': [],
   'pagination-single': [],

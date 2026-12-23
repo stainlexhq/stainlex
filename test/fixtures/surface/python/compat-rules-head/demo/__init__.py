@@ -58,3 +58,4 @@ class Strict(TypedDict):
 
 Grow = Literal["fast", "slow", "turbo"]
 Shrink = Literal["fast"]
+Widen = Literal["fast", "turbo"]

@@ -1,3 +1,5 @@
+import { ModelWireUse } from '@stainlex/sdk-model';
+
 import { CompatibilityVerdict } from '../enums/compatibility-verdict.enum.js';
 import { SurfaceChangeKind } from '../enums/surface-change-kind.enum.js';
 import { SurfaceSymbolKind } from '../enums/surface-symbol-kind.enum.js';
@@ -7,12 +9,17 @@ import type { IPublicSurface } from '../interfaces/i-public-surface.js';
 import type { ISurfaceChange } from '../interfaces/i-surface-change.js';
 import type { ISurfaceSymbol } from '../interfaces/i-surface-symbol.js';
 import type { ICompatibilityRules } from '../ports/compatibility-rules.port.js';
+import { takeWorst } from './compatibility-verdicts.js';
+import { judgeAddedSymbol, judgeWideningFlag, judgeWidened } from './position-policy.js';
 
 /** What the Go reader writes at the start of an interface's type text when only its own package can implement it. */
 const sealedMarker = 'sealed ';
 
 /** The `param` wrapper types the pinned Go SDKs declare request fields with (v1 `Field`, v2 `Opt`). */
 const paramWrapperPrefixes = ['param.Field[', 'param.Opt['];
+
+/** What the Go reader writes for a typed constant: its type's name, then ` = ` and its value. */
+const typedConstantPattern = /^([A-Z]\w*) = /;
 
 /** Each surface's index, built once per surface however many changes are judged. */
 const indexBySurface = new WeakMap<IPublicSurface, IGoSurfaceIndex>();
@@ -70,23 +77,70 @@ function judgeAddedMethod(added: ISurfaceSymbol, head: IPublicSurface): Compatib
 }
 
 /**
- * Judges a symbol the head added. A required field breaks callers only on a params struct, where they
- * build the value; on any other struct it is additive (ON-34).
+ * Finds the enum type a constant is a value of (a language fact): a constant typed with a string type
+ * the surface declares, as the writer and Stainless write every enum value (`PetStatusSold PetStatus =
+ * "sold"`).
+ *
+ * @param constant - a constant of the surface.
+ * @param surface - the surface.
+ * @returns the enum type, or `undefined` for any other constant.
+ */
+function findEnumType(
+  constant: ISurfaceSymbol,
+  surface: IPublicSurface,
+): ISurfaceSymbol | undefined {
+  const typeName = typedConstantPattern.exec(constant.typeText)?.[1];
+  const enumType =
+    typeName === undefined ? undefined : indexSurface(surface).symbolsByPath.get(typeName);
+  return enumType?.kind === SurfaceSymbolKind.typeAlias ? enumType : undefined;
+}
+
+/**
+ * Resolves the position a Go symbol is judged at: the one its writer recorded; else, for an enum
+ * value, its enum type's; else, for a struct field, its struct's as the field types show it (ON-34: a
+ * params struct is a request, any other struct a response); else `both`.
+ *
+ * @param symbol - the symbol.
+ * @param surface - the surface it belongs to.
+ * @returns the position.
+ */
+function resolvePosition(symbol: ISurfaceSymbol, surface: IPublicSurface): ModelWireUse {
+  if (symbol.position !== null) {
+    return symbol.position;
+  }
+  if (symbol.kind === SurfaceSymbolKind.constant) {
+    return findEnumType(symbol, surface)?.position ?? ModelWireUse.both;
+  }
+  if (symbol.kind !== SurfaceSymbolKind.property || symbol.owner === null) {
+    return ModelWireUse.both;
+  }
+  return indexSurface(surface).paramsStructPaths.has(symbol.owner.path)
+    ? ModelWireUse.request
+    : ModelWireUse.response;
+}
+
+/**
+ * Judges a symbol the head added: a method by {@link judgeAddedMethod}; a value of an enum the spec
+ * declares widens it (ruling Q3: such an enum is closed, though Go's string type is open); a field by
+ * the policy at its position; anything else is `additive`.
  *
  * @param added - the added symbol.
  * @param head - the head surface.
  * @returns the verdict.
  */
 function judgeAdded(added: ISurfaceSymbol | null, head: IPublicSurface): CompatibilityVerdict {
-  if (added?.kind === SurfaceSymbolKind.method) {
+  if (added === null) {
+    return CompatibilityVerdict.additive;
+  }
+  if (added.kind === SurfaceSymbolKind.method) {
     return judgeAddedMethod(added, head);
   }
-  const isRequiredParamsField =
-    added?.kind === SurfaceSymbolKind.property &&
-    !added.isOptional &&
-    added.owner !== null &&
-    indexSurface(head).paramsStructPaths.has(added.owner.path);
-  return isRequiredParamsField ? CompatibilityVerdict.breaking : CompatibilityVerdict.additive;
+  if (added.kind === SurfaceSymbolKind.constant) {
+    return findEnumType(added, head) === undefined
+      ? CompatibilityVerdict.additive
+      : judgeWidened(resolvePosition(added, head));
+  }
+  return judgeAddedSymbol(added, resolvePosition(added, head));
 }
 
 /**
@@ -113,20 +167,30 @@ function judgeInterface(before: ISurfaceSymbol, after: ISurfaceSymbol): Compatib
  *
  * @param before - the base's symbol.
  * @param after - the head's.
- * @returns `breaking` for another kind or an optional flag that flipped; for an interface,
- *   {@link judgeInterface}; for anything else `breaking` when its type text differs, `neutral` when
- *   only a parameter name does.
+ * @param head - the head surface, where the symbol's position is resolved.
+ * @returns `breaking` for another kind; else the worst of the policy's verdict on its optional flag
+ *   and its type: for an interface, {@link judgeInterface}; for anything else `breaking` when its type
+ *   text differs, `neutral` when only a parameter name does.
  */
-function judgeChanged(before: ISurfaceSymbol, after: ISurfaceSymbol): CompatibilityVerdict {
-  if (before.kind !== after.kind || before.isOptional !== after.isOptional) {
+function judgeChanged(
+  before: ISurfaceSymbol,
+  after: ISurfaceSymbol,
+  head: IPublicSurface,
+): CompatibilityVerdict {
+  if (before.kind !== after.kind) {
     return CompatibilityVerdict.breaking;
   }
-  if (before.typeText === after.typeText) {
-    return CompatibilityVerdict.neutral;
+  let typeVerdict = CompatibilityVerdict.neutral;
+  if (before.typeText !== after.typeText) {
+    typeVerdict =
+      before.kind === SurfaceSymbolKind.interface
+        ? judgeInterface(before, after)
+        : CompatibilityVerdict.breaking;
   }
-  return before.kind === SurfaceSymbolKind.interface
-    ? judgeInterface(before, after)
-    : CompatibilityVerdict.breaking;
+  return takeWorst([
+    judgeWideningFlag(before.isOptional, after.isOptional, resolvePosition(after, head)),
+    typeVerdict,
+  ]);
 }
 
 /**
@@ -140,29 +204,27 @@ function judgeChanged(before: ISurfaceSymbol, after: ISurfaceSymbol): Compatibil
  * (golang.org/x/exp/apidiff, the tool Go's own release checks use) and the Go 1 compatibility promise
  * (go.dev/doc/go1compat). Neither document was fetched for this task (no network read), so the
  * wording here is the design's, not a quotation.
- * - `added` is `additive`: a function, type, constant, variable, a method of a struct, a required
- *   field of a response struct, an optional field, and a method of a sealed interface (only its own package implements it, so no one else's
+ * - `added` is `additive`: a function, type, constant, variable, a method of a struct, an optional
+ *   field, and a method of a sealed interface (only its own package implements it, so no one else's
  *   type lacks the method). A method of an open interface is `breaking`: every outside implementation
  *   stops satisfying it. Adding a field to a struct is the exemption the Go 1 promise itself lists as
  *   compatible, with its two stated caveats (unkeyed literals and `==` on the struct); the model does
  *   not record how a caller uses a struct, so neither caveat is detected (UNCONFIRMED, stainlex-own).
  * - `removed` and `renamed` are `breaking`, a field included.
- * - `changed` is `breaking` for another kind, an optional flag that flipped, or another type text:
- *   a field, parameter or return type, a parameter added or dropped (a variadic one too, since the
- *   function's type changes), a constant's value, an alias target. This covers a `param.Opt[T]` field
- *   changed to `T` (its type text differs) and the reverse. A renamed parameter is `neutral`: the type
- *   text carries no parameter names.
+ * - `changed` is `breaking` for another kind or another type text: a field, parameter or return
+ *   type, a parameter added or dropped (a variadic one too, since the function's type changes), a
+ *   constant's value, an alias target. This covers a `param.Opt[T]` field changed to `T` (its type
+ *   text differs) and the reverse. A renamed parameter is `neutral`: the type text carries no
+ *   parameter names.
  * - An `ownerMoved` is `neutral`, as for TypeScript.
  *
- * Stainlex-own and UNCONFIRMED against Stainless: the model records no input or output direction, so
- * these lean toward `breaking` (ON-29), narrowed for Go by ON-34, which supersedes the task brief's
- * "a new struct field is additive":
- * - a new required field is `breaking` only on a params struct, one whose fields in the head include a
- *   `param.Field[`, a `param.Opt[` or a field the reader marked optional (`omitzero`/`omitempty`); on any
- *   other struct it is `additive`, since a response struct gains fields harmlessly. The residual cost: a
- *   params struct with no wrapper or optional field at all is judged as a response struct. A new optional
- *   field is `additive` on every struct;
- * - an optional field made required, and the reverse, is `breaking`.
+ * Position-aware (design 3 §10.2, shared policy `position-policy.ts`): a new required field, an
+ * optional flag that flipped and a new value of an enum the spec declares (ruling Q3: closed, though
+ * Go's string type is open) are judged at the symbol's position. The writer records it; with no
+ * record, an enum value takes its enum type's, and a field its struct's as ON-34 reads it from the
+ * field types: a params struct (a `param.Field[`, a `param.Opt[` or a field the reader marked
+ * optional, `omitzero`/`omitempty`) is a request, any other struct a response. The residual cost: a
+ * params struct with no wrapper or optional field at all is judged as a response struct.
  *
  * Stainlex-own and UNCONFIRMED, where the direction is known: a sealed interface made open is
  * `additive` (nothing that compiled stops compiling), an open one made sealed `breaking`, and an
@@ -187,7 +249,7 @@ export class GoCompatibilityRules implements ICompatibilityRules {
       return CompatibilityVerdict.neutral;
     }
     if (change.kind === SurfaceChangeKind.changed && change.base !== null && change.head !== null) {
-      return judgeChanged(change.base, change.head);
+      return judgeChanged(change.base, change.head, surfaces.head);
     }
     return CompatibilityVerdict.breaking;
   }

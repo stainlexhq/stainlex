@@ -132,6 +132,7 @@ class FileSurfaceReader implements ISurfaceReader {
         isTypeOnly: false,
         isProtected: false,
         owner: null,
+        position: null,
       })),
     });
   }

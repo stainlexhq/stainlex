@@ -70,6 +70,7 @@ const writtenFixtureNames: readonly string[] = [
   'client-core-static',
   'client-quiet-static',
   'pagination-cursor',
+  'pagination-offset',
   'pagination-single',
   'serialisation-plain',
   'serialisation-plain-repeat-dots',

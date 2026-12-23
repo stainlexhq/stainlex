@@ -71,7 +71,7 @@ export class MonitorBundleCommandService {
           denoDirectory: this.envService.resolveDenoDirectory(),
         });
         commandRun.exitCode = this.exitCodeService.resolveMonitorWriteExitCode(outcome);
-        this.monitorReporterService.reportBundle(outcome, globals.format, globals.debug);
+        this.monitorReporterService.reportBundle(outcome, globals.format, globals);
       });
   }
 }

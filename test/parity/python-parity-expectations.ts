@@ -80,8 +80,9 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
       // page fields now (H pagination.py:13-37@9be4f05), so the scheme is written, not refused.
       // Task 1324: 9 → 6. The map and array bodies sent whole of sessions.peers.add, set and remove
       // are written (H resources/workspaces/sessions/peers.py:112-238@9be4f05); the five left are
-      // nullable model bodies, which H spreads into their fields, and DeriverStatus.
-      { code: 'Unsupported/NotYetWritten', count: 6 },
+      // nullable model bodies, which H spreads into their fields, and DeriverStatus. Merged with task
+      // 1325 (DeriverStatus written): 6 → 5, the five nullable model bodies.
+      { code: 'Unsupported/NotYetWritten', count: 5 },
     ],
     checkStatuses: [],
     differenceCounts: [],

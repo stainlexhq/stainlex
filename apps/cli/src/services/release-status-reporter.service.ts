@@ -2,6 +2,7 @@ import { cliResultSchemaVersion, type IReleaseStatusOutcome } from '@stainlex/co
 import type { DiagnosticJsonService } from '@stainlex/diagnostics';
 
 import { OutputFormat } from '../enums/output-format.enum.js';
+import type { IDiagnosticDisplay } from '../interfaces/i-diagnostic-display.js';
 import type { IReleaseStatusJsonReport } from '../interfaces/i-release-status-json-report.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
 
@@ -29,12 +30,12 @@ export class ReleaseStatusReporterService {
    *
    * @param outcome - the versions, the preview, the maturity position and its findings.
    * @param format - `--format`: lines under `pretty`, {@link IReleaseStatusJsonReport} under `json`.
-   * @param isDetailShown - `--debug`: print each diagnostic's `detail` under its message.
+   * @param display - `--debug` and `--verbose`: each diagnostic's `detail`, and every Note rather than one line per Note code.
    */
   reportReleaseStatus(
     outcome: IReleaseStatusOutcome,
     format: OutputFormat,
-    isDetailShown: boolean,
+    display: IDiagnosticDisplay,
   ): void {
     const reporter = this.diagnosticsReporterService;
     if (format === OutputFormat.json) {
@@ -61,9 +62,7 @@ export class ReleaseStatusReporterService {
     ];
     reporter.writeOut(`${lines.join('\n')}\n`);
     if (outcome.diagnostics.length > 0) {
-      const findings = outcome.diagnostics.map((diagnostic) =>
-        reporter.renderDiagnostic(diagnostic, isDetailShown),
-      );
+      const findings = reporter.renderDiagnostics(outcome.diagnostics, display);
       reporter.writeErr(`${findings.join('\n')}\n`);
     }
   }

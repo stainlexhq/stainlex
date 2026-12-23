@@ -18,7 +18,8 @@ const context = { generatorVersion: '0.0.0-test' };
 
 /**
  * Every shape the Go writer refuses of the shared `pagination` conformance fixture on v2, in model
- * order. Only `accounts.list` (`cursor_page`) is written; each other scheme is refused by name.
+ * order. Only `accounts.list` (`cursor_page`) and `payouts.list` (`offset_page`, task 1336) are
+ * written; each other scheme is refused by name.
  */
 const v2Refusals = [
   'method cards.list: pagination scheme cursor_id_page: a page of kind cursor_id is not written',
@@ -28,9 +29,6 @@ const v2Refusals = [
   'method transfers.list: pagination scheme link_page: no has_next_page field',
   'method transfers.list: pagination scheme link_page: field next is nested, per item, from a header or a top-level array',
   'method transfers.list: pagination scheme link_page: field next of purpose cursor_url_field and type string',
-  'method payouts.list: pagination scheme offset_page: a page of kind offset is not written',
-  'method payouts.list: pagination scheme offset_page: no has_next_page field',
-  'method payouts.list: pagination scheme offset_page: field total of purpose offset_total_count_field and type integer',
   'method invoices.list: pagination scheme numbered_page: a page of kind page_number is not written',
   'method invoices.list: pagination scheme numbered_page: no has_next_page field',
   'method invoices.list: pagination scheme numbered_page: field total_pages of purpose total_page_count_field and type integer',
@@ -73,7 +71,7 @@ describe('the shared pagination fixture with a Go target (M5 task 452)', () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  it('refuses every scheme but cursor_page by name on v2', async () => {
+  it('refuses every scheme but cursor_page and offset_page by name on v2', async () => {
     const model = await buildModel(', enable_v2: true');
 
     expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual(
@@ -81,7 +79,7 @@ describe('the shared pagination fixture with a Go target (M5 task 452)', () => {
     );
   });
 
-  it('writes the page file of the one written scheme as snapshotted', async () => {
+  it('writes the page file of the two written schemes as snapshotted', async () => {
     const model = await buildModel(', enable_v2: true');
     const files = await goWriter.write(model, context);
 
@@ -91,20 +89,23 @@ describe('the shared pagination fixture with a Go target (M5 task 452)', () => {
     expect(files.find(({ path }) => path === 'account.go')?.content).toMatchSnapshot('account.go');
   });
 
-  it('refuses every paged method on v1 as an evidence gap owned by phase 3 (task 464)', async () => {
+  it('refuses every paged method but the offset one on v1 as an evidence gap owned by phase 3 (task 464)', async () => {
     const model = await buildModel('');
     const paged = goWriter
       .inspect(model)
       .shapes.filter(({ description }) => description.includes('pagination'));
 
-    expect(paged).toHaveLength(8);
+    expect(paged).toHaveLength(7);
+    expect(paged.some(({ description }) => description.includes('payouts.list'))).toBe(false);
     expect(paged.every(({ owner }) => owner === 'phase 3, re-check on new evidence')).toBe(true);
     expect(paged.map(({ description }) => description)).toContain(
-      "method cards.list: pagination scheme cursor_id_page on v1, a cursor_id page in a form no pinned v1 Go SDK shows whole (v1 writes L's forward cursor_id page (L:pagination.go:14-121@008aeaf) and K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d))",
+      "method cards.list: pagination scheme cursor_id_page on v1, a cursor_id page in a form no pinned v1 Go SDK shows whole (v1 writes L's forward cursor_id page (L:pagination.go:14-121@008aeaf), K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d) and an offset page with a total)",
     );
-    expect(await goWriter.write(model, context)).not.toContainEqual(
-      expect.objectContaining({ path: 'packages/pagination/pagination.go' }),
-    );
+    expect(
+      (await goWriter.write(model, context)).find(
+        ({ path }) => path === 'packages/pagination/pagination.go',
+      )?.content,
+    ).toContain('type OffsetPage[T any] struct {');
   });
 
   it("writes L's forward cursor_id page on v1 and refuses nothing (task 464-P)", async () => {

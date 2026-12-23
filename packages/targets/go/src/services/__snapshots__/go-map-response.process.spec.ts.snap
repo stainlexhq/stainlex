@@ -1,0 +1,89 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Petstore's map response on both Go surfaces (M18 task 1332, G6, U-8) > writes store.inventory on v1 as the named map StoreInventoryResponse (WG) 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package petstore
+
+import (
+	"context"
+	"net/http"
+	"slices"
+
+	"example.invalid/petstore-go/internal/requestconfig"
+	"example.invalid/petstore-go/option"
+)
+
+// StoreService contains methods and other services that help with interacting with
+// the petstore API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewStoreService] method instead.
+type StoreService struct {
+	Options []option.RequestOption
+}
+
+// NewStoreService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewStoreService(opts ...option.RequestOption) (r *StoreService) {
+	r = &StoreService{}
+	r.Options = opts
+	return
+}
+
+func (r *StoreService) Inventory(ctx context.Context, opts ...option.RequestOption) (res *StoreInventoryResponse, err error) {
+	opts = slices.Concat(r.Options, opts)
+	path := "store/inventory"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, nil, &res, opts...)
+	return res, err
+}
+
+type StoreInventoryResponse map[string]int64
+"
+`;
+
+exports[`Petstore's map response on both Go surfaces (M18 task 1332, G6, U-8) > writes store.inventory on v2 as the same named map (UNCONFIRMED on v2) 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package petstore
+
+import (
+	"context"
+	"net/http"
+	"slices"
+
+	"example.invalid/petstore-go/internal/requestconfig"
+	"example.invalid/petstore-go/option"
+)
+
+// StoreService contains methods and other services that help with interacting with
+// the petstore API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewStoreService] method instead.
+type StoreService struct {
+	Options []option.RequestOption
+}
+
+// NewStoreService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewStoreService(opts ...option.RequestOption) (r StoreService) {
+	r = StoreService{}
+	r.Options = opts
+	return
+}
+
+func (r *StoreService) Inventory(ctx context.Context, opts ...option.RequestOption) (res *StoreInventoryResponse, err error) {
+	opts = slices.Concat(r.Options, opts)
+	path := "store/inventory"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, nil, &res, opts...)
+	return res, err
+}
+
+type StoreInventoryResponse map[string]int64
+"
+`;

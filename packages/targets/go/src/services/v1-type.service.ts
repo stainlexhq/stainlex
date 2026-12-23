@@ -253,7 +253,8 @@ export class V1TypeService {
    * L:card.go:64@008aeaf; a `$shared` one as `res *shared.ResponseWrapper`,
    * O:reportproblemwithstop.go:40@f279718), a list of them (`res *[]Message`, K:messagebatch.go:41@4b86a0d) or a
    * string (`res *string`, K:audience.go:38@4b86a0d), or the method's own response struct
-   * (`res *AgencyGetResponse`, `V1InlineObjectService.toMethodResponse`). No pin shows another primitive, an enum or a
+   * (`res *AgencyGetResponse`, `V1InlineObjectService.toMethodResponse`) or named map
+   * (`res *StoreInventoryResponse`, WG:store.go:45@21c4647e). No pin shows another primitive, an enum or a
    * union as a whole response, so those are refused.
    *
    * @param method - the method.

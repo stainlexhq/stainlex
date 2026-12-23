@@ -18,6 +18,17 @@ export interface IGoPageCursor {
   paramName: string;
 }
 
+/**
+ * An offset page's paging state (task 1336, GG:packages/pagination/pagination.go:124-186@b5bb6af9):
+ * the query parameter the next offset is sent as, and the field holding the stated total.
+ */
+export interface IGoPageOffset {
+  /** The wire name of the query parameter the next offset is sent as, for example `offset`. */
+  paramName: string;
+  /** The Go field of the page that holds the total, for example `Count`. */
+  totalFieldName: string;
+}
+
 /** A pagination scheme resolved to what its page type is written from. */
 export interface IGoPageScheme {
   /** The page type's name, for example `TokenPage`. */
@@ -26,12 +37,14 @@ export interface IGoPageScheme {
   fields: readonly IGoPageField[];
   /** The Go field of the items array. */
   itemsFieldName: string;
-  /** The Go field of `has_next_page`. */
-  hasNextFieldName: string;
-  /** The next-page cursor. */
-  next: IGoPageCursor;
+  /** The Go field of `has_next_page`, or `null` for an offset page, which has none. */
+  hasNextFieldName: string | null;
+  /** The next-page cursor, or `null` for an offset page. */
+  next: IGoPageCursor | null;
   /** The previous-page cursor, or `null` for a scheme that pages forward only. */
   previous: IGoPageCursor | null;
+  /** The offset an offset page sends and its total, or `null` for a cursor page. */
+  offset: IGoPageOffset | null;
 }
 
 /** A scheme's resolution: the page it is written as, or why it is not written. */

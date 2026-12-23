@@ -58,7 +58,7 @@ export class MonitorImportCommandService {
       )
       .option('--dry-run', 'list the files that would be written and write none', false)
       .action(async (files: string[], options: IMonitorImportCommandOptions, command: Command) => {
-        const { format, debug } = command.optsWithGlobals<ICliOptions>();
+        const globals = command.optsWithGlobals<ICliOptions>();
         if (files.length === 0 && options.bucket === undefined) {
           command.error(
             'error: Name the Runscope export files to read, or a bucket to pull with --bucket <key>.',
@@ -75,7 +75,7 @@ export class MonitorImportCommandService {
           environment: inputs.resolveEnvironment(),
         });
         commandRun.exitCode = this.exitCodeService.resolveMonitorWriteExitCode(outcome);
-        this.monitorReporterService.reportWrite(outcome, format, options.dryRun, debug);
+        this.monitorReporterService.reportWrite(outcome, globals.format, options.dryRun, globals);
       });
   }
 }
