@@ -19,11 +19,11 @@ const context = { generatorVersion: '0.0.0-test' };
 /**
  * Every shape the Go writer refuses of the shared `pagination` conformance fixture on v2, in model
  * order. `accounts.list` (`cursor_page`), `cards.list` (`cursor_id_page`, task 1391),
+ * `transfers.list` (`link_page`, task 1392's `Link` header, PG-1),
  * `invoices.list` (`numbered_page`, task 1393), `events.list` (`single_page`, tasks 1394, 1396) and
  * `payouts.list` (`offset_page`, task 1336) are written; each other scheme is refused by name.
  */
 const v2Refusals = [
-  'method transfers.list: pagination scheme link_page: field next read from a header or a top-level array Go does not write',
   'method charges.search: pagination scheme search_page: next-page parameters sent in the body',
   'method charges.search: pagination on a verb other than GET',
   'method refunds.list: pagination scheme continuing_page: continue_on_empty_items',
@@ -42,6 +42,8 @@ const writtenPageCells: readonly string[] = [
   'pagination-cursor-page@v2',
   'pagination-cursor-url@v1',
   'pagination-cursor-url@v2',
+  'pagination-cursor-url-header@v1',
+  'pagination-cursor-url-header@v2',
   'pagination-fake-page@v1',
   'pagination-fake-page-array@v1',
   'pagination-fake-page-array@v2',
@@ -118,16 +120,11 @@ describe('the shared pagination fixture with a Go target (M5 task 452)', () => {
       .inspect(model)
       .shapes.filter(({ description }) => description.includes('pagination'));
 
-    expect(paged).toHaveLength(3);
-    expect(paged.some(({ description }) => description.includes('payouts.list'))).toBe(false);
-    expect(paged.some(({ description }) => description.includes('accounts.list'))).toBe(false);
-    expect(paged.some(({ description }) => description.includes('cards.list'))).toBe(false);
-    expect(paged.some(({ description }) => description.includes('invoices.list'))).toBe(false);
-    expect(paged.some(({ description }) => description.includes('events.list'))).toBe(false);
+    expect(paged).toHaveLength(2);
+    for (const written of ['payouts', 'accounts', 'cards', 'invoices', 'events', 'transfers']) {
+      expect(paged.some(({ description }) => description.includes(`${written}.list`))).toBe(false);
+    }
     expect(paged.every(({ owner }) => owner === 'phase 3, re-check on new evidence')).toBe(true);
-    expect(paged.map(({ description }) => description)).toContain(
-      "method transfers.list: pagination scheme link_page on v1, a cursor_url page in a form no pinned v1 Go SDK shows whole (v1 writes L's forward cursor_id page (L:pagination.go:14-121@008aeaf), K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d) and an offset page with a total)",
-    );
     expect(
       (await goWriter.write(model, context)).find(
         ({ path }) => path === 'packages/pagination/pagination.go',

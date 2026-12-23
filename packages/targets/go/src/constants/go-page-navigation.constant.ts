@@ -83,6 +83,16 @@ const isRequestValueParsed = ({ navigation }: IGoPageScheme): boolean =>
   (navigation.kind === PaginationKind.pageNumber && navigation.currentPageValue === null);
 
 /**
+ * Whether a page reads its next URL from the `Link` header, whose lines call `strings` and replace
+ * the request's query without `option` (PG-1, UNCONFIRMED, U-28).
+ *
+ * @param page - a resolved page.
+ * @returns whether it is a `Link` header page.
+ */
+const isLinkHeaderPage = ({ navigation }: IGoPageScheme): boolean =>
+  navigation.kind === PaginationKind.cursorUrl && navigation.isLinkHeader;
+
+/**
  * Whether a page's next-page lines call the `option` package: every page but a `page_number` page,
  * which sets its query directly (GG:pagination.go:589-592@b5bb6af9), and a `fake_page` page, which
  * never asks for a next page (OG:pagination.go:48-54@a157b3db).
@@ -90,8 +100,10 @@ const isRequestValueParsed = ({ navigation }: IGoPageScheme): boolean =>
  * @param page - a resolved page.
  * @returns whether the page file imports `option` for it.
  */
-const isOptionApplied = ({ navigation }: IGoPageScheme): boolean =>
-  navigation.kind !== PaginationKind.pageNumber && navigation.kind !== PaginationKind.fakePage;
+const isOptionApplied = (page: IGoPageScheme): boolean =>
+  page.navigation.kind !== PaginationKind.pageNumber &&
+  page.navigation.kind !== PaginationKind.fakePage &&
+  !isLinkHeaderPage(page);
 
 /**
  * The imports a page file needs for its pages, in either surface: `net/http`, the standard packages
@@ -114,6 +126,7 @@ export const listPageImports = (pages: readonly IGoPageScheme[], modulePath: str
     pages.some(({ headerIntegers }) => headerIntegers.length > 0)
       ? ['strconv']
       : []),
+    ...(pages.some(isLinkHeaderPage) ? ['strings'] : []),
     `${modulePath}/internal/apijson`,
     `${modulePath}/internal/requestconfig`,
     ...(pages.some(isOptionApplied) ? [`${modulePath}/option`] : []),

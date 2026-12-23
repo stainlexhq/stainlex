@@ -21,12 +21,12 @@ import { repositoryRoot } from './e2e-support.js';
  * @remarks
  * - The run is `--isolated`, so it never shares `packages/conformance/.fixtures/`.
  * - **The floor is the evidence ceiling (D105), not the planned 101.** Every scenario has a result.
- *   There are 0 `fail`, and `pass + divergence` is the 73 scenarios whose shape a pinned Stainless Go
+ *   There are 0 `fail`, and `pass + divergence` is the 74 scenarios whose shape a pinned Stainless Go
  *   SDK shows on v2, or that the contract writes as private behaviour.
- * - **`notWritten` (50), each in its scenario file with its owner:**
+ * - **`notWritten` (49), each in its scenario file with its owner:**
  *   - the 11 webhook and 4 WebSocket scenarios (phase 3, task 459);
  *   - `f11-shared-header` (458-P concern 3);
- *   - the 31 pagination, serialisation and uploads scenarios re-owned to phase 3 on v2 (D105;
+ *   - the 30 pagination, serialisation and uploads scenarios re-owned to phase 3 on v2 (D105;
  *     `f19-query-and-body` joined on its fixture's refusal in task py-writer-gaps, 2026-12-06;
  *     `f13-offset` moved to its own `pagination-offset` fixture and passes since task 1336; task
  *     1381 gave each `f13-*` scenario a fixture of its own scheme and added five, and
@@ -67,7 +67,7 @@ const scenarioCount = 127;
  * `f13-acceptance-2` and `f13-acceptance-4-a` since task 1381 on `pagination-cursor-page`; the
  * four `cursor_id` scenarios since task 1391).
  */
-const passCount = 58;
+const passCount = 59;
 
 /** The webhook (task 459, ON-50) and WebSocket (task 459) scenarios, owned by phase 3. */
 const phase3ScenarioIds: readonly string[] = [
@@ -100,7 +100,6 @@ const reownedScenarioIds: readonly string[] = [
   'f10-server-variable',
   'f18-acceptance-5-b',
   // the single-scheme pagination fixtures (task 1381), each lifted by its task (1390 to 1398)
-  'f13-acceptance-3',
   'f13-acceptance-4-b',
   'f13-body-location',
   'f13-nested-cursor',
@@ -166,7 +165,7 @@ const notApplicableScenarioIds: readonly string[] = [
 const resultIdSuffix = '@v2/default';
 
 /** How many scenarios pass on v1 (D105, amended by tasks 464, 464-P, 1336, 1381, 1390 and 1391). */
-const v1PassCount = 47;
+const v1PassCount = 48;
 
 /** The v2 notWritten scenarios that v1 writes: K's nested next-cursor page (task 1381's `pagination-nested`). */
 const v1WrittenScenarioIds: readonly string[] = ['f13-nested-cursor'];
@@ -287,11 +286,11 @@ describe.skipIf(isV2Skipped)('M5b gate 463: Go v2 conformance green', () => {
 
 /**
  * M5b gate 464 (`f23-acceptance-1`, v1): the same run on `--build-variant v1`. The floor is the v1
- * evidence ceiling (D105, amended by tasks 464, 464-P, 1336, 1381, 1390 and 1391): 47 pass and 13
+ * evidence ceiling (D105, amended by tasks 464, 464-P, 1336, 1381, 1390 and 1391): 48 pass and 13
  * divergence, 0 fail.
  *
  * @remarks
- * - **`notWritten` (63):** v2's 50 less `f13-nested-cursor`, plus the 14
+ * - **`notWritten` (62):** v2's 49 less `f13-nested-cursor`, plus the 14
  *   streaming scenarios (no v1 pin streams). Since task 1390 v1 writes a next cursor with
  *   `has_next_page`, so `basic` and `pagination-cursor-page` build. On v1 the other pagination,
  *   serialisation and uploads scenarios carry their own `buildVariant: v1` reasons from the task 464

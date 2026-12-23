@@ -21,8 +21,21 @@ export const findPagePurpose = (
 ): IPaginationPropertyModel | undefined =>
   properties.find(({ paginationPurpose }) => paginationPurpose === purpose);
 
-/** The purposes no pin or analogy reads from a header: the items, `has_next_page` and a next URL. */
-const unreadHeaderPurposes: readonly string[] = ['items', 'has_next_page', 'cursor_url_field'];
+/** The purposes no pin or analogy reads from a header: the items and `has_next_page`. */
+const unreadHeaderPurposes: readonly string[] = ['items', 'has_next_page'];
+
+/**
+ * Whether a field is a next URL read from the RFC 8288 `Link` header, whose `rel="next"` target
+ * `GetNextPage` takes, by analogy with TypeScript (no Go pin reads `Link`, PG-1, UNCONFIRMED, U-28).
+ *
+ * @param property - a response field.
+ * @returns whether it is the `Link` header's next URL.
+ */
+export const isLinkHeaderUrl = ({
+  fromHeader,
+  paginationPurpose,
+}: IPaginationPropertyModel): boolean =>
+  paginationPurpose === 'cursor_url_field' && fromHeader?.toLowerCase() === 'link';
 
 /**
  * Whether a response field is an integer read from a header, parsed with `strconv.ParseInt`
@@ -39,7 +52,7 @@ export const isIntegerHeader = ({ fromHeader, type }: IPaginationPropertyModel):
 /**
  * Whether a field read from a header is one Go writes: a top-level string or integer of a purpose
  * a pin reads from a header (TG:pagination.go:38@d2cad611, v1; RG:44@766e3fdc, v2, corroboration
- * only, PG-9), not the items, `has_next_page` or a next URL.
+ * only, PG-9), not the items or `has_next_page`; a next URL only from `Link` (`isLinkHeaderUrl`).
  *
  * @param property - a field with `from_header`.
  * @returns whether Go writes it.
@@ -51,6 +64,7 @@ export const isWrittenHeaderField = (property: IPaginationPropertyModel): boolea
   return (
     path.length === 1 &&
     !unreadHeaderPurposes.includes(paginationPurpose ?? '') &&
+    (paginationPurpose !== 'cursor_url_field' || isLinkHeaderUrl(property)) &&
     (isString || isIntegerHeader(property))
   );
 };

@@ -2,7 +2,12 @@ import { type IPaginationSchemeModel, PaginationKind } from '@stainlex/sdk-model
 
 import type { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoCursorUrlNavigation, IGoPageScheme } from '../interfaces/i-go-page-scheme.js';
-import { findPagePurpose, toPagePlacement, toPageValue } from './go-page-field.constant.js';
+import {
+  findPagePurpose,
+  isLinkHeaderUrl,
+  toPagePlacement,
+  toPageValue,
+} from './go-page-field.constant.js';
 import { toEmptyPageStopLines, toHasNextStopLines } from './go-page-lines.constant.js';
 
 /**
@@ -41,15 +46,60 @@ export const toCursorUrlNavigation = (
   const urlField = findPagePurpose(scheme.responseProperties, 'cursor_url_field');
   return urlField === undefined
     ? null
-    : { kind: PaginationKind.cursorUrl, value: toPageValue(urlField, toName) };
+    : {
+        kind: PaginationKind.cursorUrl,
+        value: toPageValue(urlField, toName),
+        isLinkHeader: isLinkHeaderUrl(urlField),
+      };
 };
+
+/**
+ * The lines that read the `rel="next"` target of the `Link` header into `rawURL`: each link split
+ * at its first `;`, its parameters matched case-insensitively with the quotes optional, as
+ * TypeScript reads it (PG-1, UNCONFIRMED, U-28).
+ *
+ * @param value - the Go expression of the header's value.
+ * @returns the lines, tab-indented.
+ */
+const toLinkNextUrlLines = (value: string): string[] => [
+  '\trawURL := ""',
+  `\tfor _, link := range strings.Split(${value}, ",") {`,
+  '\t\ttarget, params, _ := strings.Cut(link, ";")',
+  '\t\tfor _, param := range strings.Split(params, ";") {',
+  '\t\t\tname, relation, _ := strings.Cut(strings.TrimSpace(param), "=")',
+  '\t\t\tif strings.EqualFold(name, "rel") && strings.EqualFold(strings.Trim(relation, `"`), "next") {',
+  '\t\t\t\trawURL = strings.Trim(strings.TrimSpace(target), "<>")',
+  '\t\t\t}',
+  '\t\t}',
+  '\t}',
+];
+
+/**
+ * The lines that put the next URL's query on the cloned request: a field's query pairs each
+ * applied onto the request's, the path kept (SG:pagination.go:56-65@16d4fcb9); the `Link` header's
+ * whole query replacing the request's, as TypeScript requests the URL (PG-1, UNCONFIRMED, U-28).
+ *
+ * @param isLinkHeader - whether the URL is the `Link` header's.
+ * @returns the lines, tab-indented.
+ */
+const toUrlQueryLines = (isLinkHeader: boolean): string[] =>
+  isLinkHeader
+    ? ['\tcfg.Request.URL.RawQuery = parsedURL.RawQuery']
+    : [
+        '\tfor key, values := range parsedURL.Query() {',
+        '\t\terr = cfg.Apply(option.WithQuery(key, values[0]))',
+        '\t\tif err != nil {',
+        '\t\t\treturn nil, err',
+        '\t\t}',
+        '\t}',
+      ];
 
 /**
  * A `cursor_url` page's `GetNextPage` lines before its request (SG:pagination.go:44-65@16d4fcb9):
  * stop on an empty page, on a present, false `has_next_page` when the scheme has one, and on an
- * empty URL; then parse the URL and apply each of its query pairs on a clone of the request, so
- * the request's path is kept and each key the URL names replaces the request's. Seen on v2; on v1
- * the same lines are UNCONFIRMED (PG-7, U-29).
+ * empty URL; then parse the URL and put its query on a clone of the request, the path kept
+ * (`toUrlQueryLines`). Seen on v2; on v1 the same lines are UNCONFIRMED (PG-7, U-29). A `Link`
+ * header's URL is its `rel="next"` target (`toLinkNextUrlLines`), UNCONFIRMED on both (PG-1, U-28).
  *
  * @param page - the page.
  * @param navigation - its URL field.
@@ -63,7 +113,9 @@ export const toCursorUrlNextPageLines = (
 ): string[] => [
   ...toEmptyPageStopLines(page.itemsFieldName),
   ...(page.hasNextFieldName === null ? [] : toHasNextStopLines(page.hasNextFieldName, surface)),
-  `\trawURL := ${navigation.value}`,
+  ...(navigation.isLinkHeader
+    ? toLinkNextUrlLines(navigation.value)
+    : [`\trawURL := ${navigation.value}`]),
   '\tif len(rawURL) == 0 {',
   '\t\treturn nil, nil',
   '\t}',
@@ -74,10 +126,5 @@ export const toCursorUrlNextPageLines = (
   '\tif err != nil {',
   '\t\treturn nil, err',
   '\t}',
-  '\tfor key, values := range parsedURL.Query() {',
-  '\t\terr = cfg.Apply(option.WithQuery(key, values[0]))',
-  '\t\tif err != nil {',
-  '\t\t\treturn nil, err',
-  '\t\t}',
-  '\t}',
+  ...toUrlQueryLines(navigation.isLinkHeader),
 ];
