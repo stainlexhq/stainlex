@@ -8,4 +8,9 @@ export interface IShapeSubject {
   specPointer: string | null;
   /** The config key that makes it, or `null` when it has a spec node. */
   configKeyPath: string | null;
+  /**
+   * The member it is, as the config names it, for example `cards.retrieve`; absent for the package
+   * and the client's settings, which are no one member.
+   */
+  name?: string;
 }

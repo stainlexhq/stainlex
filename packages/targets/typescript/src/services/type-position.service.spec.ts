@@ -87,6 +87,7 @@ function buildModel(
   return {
     name,
     nameBeforeClassRename: null,
+    configKeyPath: null,
     isReachedByMethod: true,
     isReachedByForcedModel: false,
     specPointer: '',

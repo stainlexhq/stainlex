@@ -66,6 +66,8 @@ export enum ReadmeSectionKind {
   versioning = 'versioning',
   /** The language and runtime versions the SDK supports. */
   requirements = 'requirements',
+  /** The link to the repository's contributing guide, for a target whose README has the section. */
+  contributing = 'contributing',
   /** The line that says what generated the SDK, when the config keeps it. */
   attribution = 'attribution',
 }

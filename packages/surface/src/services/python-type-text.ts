@@ -1,4 +1,7 @@
+import type { ModelWireUse } from '@stainlex/sdk-model';
+
 import { CompatibilityVerdict } from '../enums/compatibility-verdict.enum.js';
+import { judgeAlternatives } from './position-policy.js';
 import { splitTopLevel } from './python-signature-text.js';
 
 const literalPattern = /^Literal\[([\s\S]*)\]$/;
@@ -26,31 +29,21 @@ function listAlternatives(typeText: string): Set<string> {
 }
 
 /**
- * Judges a change of a Python type text. A removed alternative breaks a caller that used it and an
- * added `Literal` value is `additive` (the task's rule); any other added alternative is `breaking`
- * (ON-29: the model records no direction, so a widened type leans toward breaking).
+ * Judges a change of a Python type text at a position: its alternatives (a `Literal`'s values one by
+ * one, the language fact) are judged by the shared position policy, so an added value widens and a
+ * removed one narrows.
  *
  * @param before - the base's type text.
  * @param after - the head's.
- * @returns `neutral` for the same alternatives, `additive` when only `Literal` values were added,
- *   else `breaking`.
+ * @param position - where the type sits: a parameter's is `request`, a return type's `response`.
+ * @returns `neutral` for the same text, else the policy's verdict on the alternatives.
  */
-export function judgeTypeText(before: string, after: string): CompatibilityVerdict {
-  if (before === after) {
-    return CompatibilityVerdict.neutral;
-  }
-  const beforeAlternatives = listAlternatives(before);
-  const afterAlternatives = listAlternatives(after);
-  if ([...beforeAlternatives].some((alternative) => !afterAlternatives.has(alternative))) {
-    return CompatibilityVerdict.breaking;
-  }
-  const added = [...afterAlternatives].filter(
-    (alternative) => !beforeAlternatives.has(alternative),
-  );
-  if (added.length === 0) {
-    return CompatibilityVerdict.neutral;
-  }
-  return added.every((alternative) => alternative.startsWith(literalPrefix))
-    ? CompatibilityVerdict.additive
-    : CompatibilityVerdict.breaking;
+export function judgeTypeText(
+  before: string,
+  after: string,
+  position: ModelWireUse,
+): CompatibilityVerdict {
+  return before === after
+    ? CompatibilityVerdict.neutral
+    : judgeAlternatives(listAlternatives(before), listAlternatives(after), position);
 }

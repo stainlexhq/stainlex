@@ -121,9 +121,10 @@ describe('PythonCompatibilityRules on the compat-rules pair', () => {
     expect(verdictAt(classification, 'Strict#flag')).toBe(CompatibilityVerdict.breaking);
   });
 
-  it('judges a removed Literal member breaking and an added one additive', () => {
+  it('judges a removed Literal member breaking, and an added one by position: additive in a request, breaking where none is recorded', () => {
     expect(verdictAt(classification, 'Shrink')).toBe(CompatibilityVerdict.breaking);
     expect(verdictAt(classification, 'Grow')).toBe(CompatibilityVerdict.additive);
+    expect(verdictAt(classification, 'Widen')).toBe(CompatibilityVerdict.breaking);
   });
 
   it('judges a removed overload breaking, an added one additive, a reorder breaking', () => {

@@ -16,13 +16,15 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
  * Builds a fixture's SDK model through the real pipeline, so a target is tested against
  * the model the pipeline really produces.
  *
- * @param directory - the fixture's directory, holding `openapi.yml` and `stainless.yml`.
+ * @param directory - the fixture's directory, holding its spec and `stainless.yml`.
  * @param enabledTargets - the targets the extension scan treats as enabled and generated.
+ * @param specFileName - the spec's file name in the directory.
  * @returns the fixture's SDK model.
  */
 export async function buildFixtureModel(
   directory: string,
   enabledTargets: readonly string[],
+  specFileName = 'openapi.yml',
 ): Promise<ISdkModel> {
   const { yamlSourceService } = createSourcePositionsModule();
   const configModule = createConfigModule(yamlSourceService);
@@ -36,7 +38,7 @@ export async function buildFixtureModel(
   const config = configModule.configValidationService.validate(configDocument, collector);
   const spec = await openapiModule.specLoaderService.load(
     {
-      specPaths: [join(directory, 'openapi.yml')],
+      specPaths: [join(directory, specFileName)],
       allowRemoteRefs: false,
       readPaths: [],
       transforms: [],

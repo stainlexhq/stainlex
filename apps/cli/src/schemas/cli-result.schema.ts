@@ -1,4 +1,9 @@
-import { cliResultSchemaVersion, diagnosticSchema, nullValueSchema } from '@stainlex/core';
+import {
+  cliResultSchemaVersion,
+  diagnosticSchema,
+  nullValueSchema,
+  ShapeMemberKind,
+} from '@stainlex/core';
 import type { JSONSchemaType } from 'ajv';
 
 import type { IJsonReport } from '../interfaces/i-json-report.js';
@@ -28,6 +33,7 @@ export const cliResultSchema: JSONSchemaType<IJsonReport> = {
     'diagnostics',
     'writtenTargets',
     'failedTargets',
+    'skipped',
     'error',
   ],
   properties: {
@@ -52,6 +58,19 @@ export const cliResultSchema: JSONSchemaType<IJsonReport> = {
       },
     },
     failedTargets: { type: 'array', items: { type: 'string' } },
+    skipped: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['target', 'member', 'kind'],
+        properties: {
+          target: { type: 'string' },
+          member: { type: 'string' },
+          kind: { type: 'string', enum: [ShapeMemberKind.method, ShapeMemberKind.model] },
+        },
+      },
+    },
     error: {
       anyOf: [
         nullValueSchema,

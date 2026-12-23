@@ -126,12 +126,13 @@ describe('test values that respect the spec (F35, D41)', () => {
 
   it('refuses, as testValue owned by F35, each parameter and model property that no value satisfies', async () => {
     const { unwritableShapes, files } = await buildFixture('refused-test-values');
-    const refused = (specPointer: string, description: string): IUnwritableShape => ({
+    const refused = (specPointer: string, description: string, name: string): IUnwritableShape => ({
       kind: UnwritableShapeKind.testValue,
       specPointer,
       configKeyPath: null,
       owner: 'F35 (phase 2)',
       description: `${description}, so no test value satisfies the spec`,
+      userPhrase: `the spec allows no test value for a field (\`${name}\`)`,
     });
     const patternReason =
       'a string whose pattern ^(?=b)a$ holds a lookaround or a construct the generator writes no value for';
@@ -140,14 +141,17 @@ describe('test values that respect the spec (F35, D41)', () => {
       refused(
         '/paths/~1items/get/parameters/0',
         'parameter lookahead of method items.list: lookahead is a string whose pattern ^(?=.*\\d)[a-z0-9]+$ holds a lookaround or a construct the generator writes no value for',
+        'lookahead',
       ),
       refused(
         '/paths/~1items/get/parameters/1',
         'parameter crossed_lengths of method items.list: crossed_lengths is a schema of type string whose bounds leave no value a test can send',
+        'crossed_lengths',
       ),
       refused(
         '/paths/~1items/get/parameters/2',
         'parameter crossed_bounds of method items.list: crossed_bounds is a schema of type integer whose bounds leave no value a test can send',
+        'crossed_bounds',
       ),
       {
         kind: UnwritableShapeKind.unsatisfiableComposition,
@@ -156,6 +160,7 @@ describe('test values that respect the spec (F35, D41)', () => {
         owner: 'F35 (phase 2)',
         description:
           "parameter disjoint_lists of method items.list: its list parts' items conflict: its enums and constants share no value, so no test value satisfies every part",
+        userPhrase: 'an allOf asks for values no one test value satisfies',
       },
       {
         kind: UnwritableShapeKind.unsatisfiableComposition,
@@ -164,6 +169,7 @@ describe('test values that respect the spec (F35, D41)', () => {
         owner: 'F35 (phase 2)',
         description:
           'parameter list_with_fields of method items.list: a list is composed with own properties, so no test value satisfies every part',
+        userPhrase: 'an allOf asks for values no one test value satisfies',
       },
       {
         kind: UnwritableShapeKind.unsatisfiableComposition,
@@ -172,10 +178,12 @@ describe('test values that respect the spec (F35, D41)', () => {
         owner: 'F35 (phase 2)',
         description:
           'parameter crossed_unions of method items.list: its parts are not all objects, lists or scalars, so no test value satisfies every part',
+        userPhrase: 'an allOf asks for values no one test value satisfies',
       },
       refused(
         '/paths/~1items/post/requestBody/content/application~1json/schema/properties/code',
         `parameter code of method items.create: code is ${patternReason}`,
+        'code',
       ),
     ]);
     expect(files).toEqual([]);

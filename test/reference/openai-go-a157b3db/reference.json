@@ -1,0 +1,31 @@
+{
+  "tests": {
+    "repository": "openai/openai-go",
+    "commit": "a157b3db5dd5e5bbeb66081e0a2a8ce7b320aad5",
+    "cacheDirectory": "openai-go-a157b3db-source",
+    "include": [
+      "^packages/pagination/pagination[.]go$",
+      "^client[.]go$",
+      "^go[.]mod$",
+      "^[.]stats[.]yml$"
+    ],
+    "files": [
+      {
+        "path": ".stats.yml",
+        "sha256": "17656ad78e5651437547fb8acaac94c433fe206fd381827e423c0cc926161ee8"
+      },
+      {
+        "path": "client.go",
+        "sha256": "078c1781167500a63dbc5a0598d4c895121c4395ec1d2d3b8d5ad99ff106df82"
+      },
+      {
+        "path": "go.mod",
+        "sha256": "cb309b3939b02c3fad65138030b950cba5786b746a7c9d3bd7434913025257cd"
+      },
+      {
+        "path": "packages/pagination/pagination.go",
+        "sha256": "8bb5b41a6027c18d6e11296be59276dfd9bfe9fb6d7a0a87743f1aaa647d5c93"
+      }
+    ]
+  }
+}

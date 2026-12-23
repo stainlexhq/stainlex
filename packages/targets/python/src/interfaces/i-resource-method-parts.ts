@@ -2,6 +2,7 @@ import type { IPythonAnnotation } from './i-python-annotation.js';
 import type { IBodyResponseParts } from './i-body-response-parts.js';
 import type { IPythonArgument } from './i-python-argument.js';
 import type { IPythonHeaderArgument } from './i-python-header-argument.js';
+import type { IPythonPathArgument } from './i-python-path-argument.js';
 import type { IPythonImport } from './i-python-import.js';
 import type { IResourcePageParts } from './i-resource-page-parts.js';
 import type { IResourceStreamParts } from './i-resource-stream-parts.js';
@@ -27,9 +28,10 @@ export interface IResourceMethodParts {
   /**
    * Every path parameter the path template is filled with, in path order: the positional ones and
    * the keyword ones (`A resources/beta/skills/versions.py:135,166-169@40155da`). Each is guarded
-   * before the call, and a keyword one travels in the path alone, never in the query or the body.
+   * before the call (a `str` one only: an `int` of `0` is a value), and a keyword one travels in
+   * the path alone, never in the query or the body.
    */
-  pathTemplateNames: readonly string[];
+  pathTemplateArguments: readonly IPythonPathArgument[];
   /** The path as the call passes it: a string literal, or a `path_template(...)` call. */
   path: IPythonAnnotation;
   /**

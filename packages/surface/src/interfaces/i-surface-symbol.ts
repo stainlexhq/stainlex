@@ -1,3 +1,5 @@
+import type { ModelWireUse } from '@stainlex/sdk-model';
+
 import type { SurfaceSymbolKind } from '../enums/surface-symbol-kind.enum.js';
 import type { ISurfaceOwner } from './i-surface-owner.js';
 import type { ISurfaceParameter } from './i-surface-parameter.js';
@@ -57,4 +59,13 @@ export interface ISurfaceSymbol {
    * for a symbol that is not a member (an export, a resource method).
    */
   owner: ISurfaceOwner | null;
+  /**
+   * Which side of the wire the symbol's data sits on (F41, design 3 §10.2): what a caller sends
+   * (`request`), what the API returns (`response`), or both. The writer records it in
+   * `.stainlex/surface-positions.json`; the reader gives a symbol its own entry, else its owner's,
+   * else the entry of the nearest declaration whose namespace holds it. `null` when none applies (a
+   * runtime class, a method, an SDK with no sidecar): the shared policy then judges it as `both`, and
+   * a callable's parameters as `request` and its return type as `response` whatever it holds.
+   */
+  position: ModelWireUse | null;
 }

@@ -1,10 +1,13 @@
+import type { ModelWireUse } from '@stainlex/sdk-model';
+
 import { CompatibilityVerdict } from '../enums/compatibility-verdict.enum.js';
 import { SurfaceChangeKind } from '../enums/surface-change-kind.enum.js';
 import { SurfaceSymbolKind } from '../enums/surface-symbol-kind.enum.js';
 import type { ISurfaceChange } from '../interfaces/i-surface-change.js';
 import type { ISurfaceSymbol } from '../interfaces/i-surface-symbol.js';
 import type { ICompatibilityRules } from '../ports/compatibility-rules.port.js';
-import { judgeAddedSymbol } from './compatibility-verdicts.js';
+import { takeWorst } from './compatibility-verdicts.js';
+import { judgeAddedSymbol, judgeWideningFlag, resolveChangePosition } from './position-policy.js';
 import { judgeOverloads } from './python-signature-judge.js';
 import { listSignatureTexts } from './python-signature-text.js';
 import { judgeTypeText } from './python-type-text.js';
@@ -20,11 +23,20 @@ const callableKinds: readonly SurfaceSymbolKind[] = [
  *
  * @param before - the base's symbol.
  * @param after - the head's.
+ * @param position - where a non-callable sits; a callable's parameters are judged at `request` and
+ *   its return type at `response`.
  * @returns the verdict.
  */
-function judgeType(before: ISurfaceSymbol, after: ISurfaceSymbol): CompatibilityVerdict {
+function judgeType(
+  before: ISurfaceSymbol,
+  after: ISurfaceSymbol,
+  position: ModelWireUse,
+): CompatibilityVerdict {
   if (!callableKinds.includes(before.kind)) {
-    return judgeTypeText(before.typeText, after.typeText);
+    return takeWorst([
+      judgeTypeText(before.typeText, after.typeText, position),
+      judgeWideningFlag(before.isNullable, after.isNullable, position),
+    ]);
   }
   return before.typeText === after.typeText
     ? CompatibilityVerdict.neutral
@@ -39,13 +51,22 @@ function judgeType(before: ISurfaceSymbol, after: ISurfaceSymbol): Compatibility
  *
  * @param before - the base's symbol.
  * @param after - the head's.
- * @returns `breaking` for another kind or an optional flag that flipped, else the verdict of its type.
+ * @param position - where the symbol sits.
+ * @returns `breaking` for another kind, else the worst of the policy's verdict on its optional flag
+ *   and the verdict of its type.
  */
-function judgeChanged(before: ISurfaceSymbol, after: ISurfaceSymbol): CompatibilityVerdict {
-  if (before.kind !== after.kind || before.isOptional !== after.isOptional) {
+function judgeChanged(
+  before: ISurfaceSymbol,
+  after: ISurfaceSymbol,
+  position: ModelWireUse,
+): CompatibilityVerdict {
+  if (before.kind !== after.kind) {
     return CompatibilityVerdict.breaking;
   }
-  return judgeType(before, after);
+  return takeWorst([
+    judgeWideningFlag(before.isOptional, after.isOptional, position),
+    judgeType(before, after, position),
+  ]);
 }
 
 /**
@@ -54,14 +75,16 @@ function judgeChanged(before: ISurfaceSymbol, after: ISurfaceSymbol): Compatibil
  * parameter's is not.
  *
  * @remarks
- * Stainlex-own and UNCONFIRMED against Stainless: the task's rules, and the choices below. Where the
- * model records no direction, each leans toward `breaking` (controller ruling ON-29).
- * - `added` is `additive`, except a required property of an existing type (the diff folds a new
- *   type's members into its one change), which is `breaking`; `ownerMoved` is `neutral`; `removed` and
- *   `renamed` are `breaking`.
- * - `changed` is `breaking` for another kind or an `isOptional` flag that flipped either way (a
- *   `NotRequired` made `Required`, or the reverse), and otherwise by its type: a `Literal` value
- *   removed is `breaking` and one added `additive`; any other added union member is `breaking`.
+ * Language facts only (design 3 §10.2): a `Literal`'s values are alternatives one by one, a callable
+ * is judged from its signature text, and a keyword parameter's name is surface. What a widened,
+ * narrowed, newly required or newly nullable value costs is the shared position policy's
+ * (`position-policy.ts`), at the symbol's position; a symbol with no recorded position is `both`.
+ * - `added` is the policy's (a required property of an existing type breaks a request, not a
+ *   response; the diff folds a new type's members into its one change); `ownerMoved` is `neutral`;
+ *   `removed` and `renamed` are `breaking`.
+ * - `changed` is `breaking` for another kind; otherwise the policy judges its `isOptional` and
+ *   `isNullable` flags and its type's alternatives (a `Literal` value added widens, one removed
+ *   narrows).
  * - A callable is judged from its signature text. A renamed keyword, a parameter removed, a new
  *   required parameter, a parameter moved, made keyword-only (`*`) or positional-only (`/`), another
  *   return type, or `async` flipped is `breaking`. A new parameter with a default, `*args` or
@@ -82,14 +105,15 @@ export class PythonCompatibilityRules implements ICompatibilityRules {
    * @returns what the change means for existing callers.
    */
   judge(change: ISurfaceChange): CompatibilityVerdict {
+    const position = resolveChangePosition(change);
     if (change.kind === SurfaceChangeKind.added) {
-      return judgeAddedSymbol(change.head);
+      return judgeAddedSymbol(change.head, position);
     }
     if (change.kind === SurfaceChangeKind.ownerMoved) {
       return CompatibilityVerdict.neutral;
     }
     if (change.kind === SurfaceChangeKind.changed && change.base !== null && change.head !== null) {
-      return judgeChanged(change.base, change.head);
+      return judgeChanged(change.base, change.head, position);
     }
     return CompatibilityVerdict.breaking;
   }

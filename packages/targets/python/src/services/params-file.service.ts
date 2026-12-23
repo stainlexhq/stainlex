@@ -12,6 +12,7 @@ import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
+import { pythonMethodRefusalRows as methodRows } from '../constants/python-method-refusal-rows.constant.js';
 import type { IPythonField } from '../interfaces/i-python-field.js';
 import type { IPythonModuleBody } from '../interfaces/i-python-module-body.js';
 import type { IPythonResourceLocation } from '../interfaces/i-python-resource-location.js';
@@ -101,7 +102,8 @@ export class ParamsFileService {
       nestedClassModule: null,
     };
     const typeName = this.requireParamsTypeName(method, scope);
-    const fields = method.parameters
+    const fields = this.parts.pythonLayoutService
+      .listWrittenParameters(method)
       .filter((parameter) => this.isParamsField(parameter, scope))
       .map(({ name, wireName, type, isRequired, location, description }) => ({
         name,
@@ -217,6 +219,7 @@ export class ParamsFileService {
         pythonTarget,
         scope.subject,
         `a streaming discriminator ${discriminator} that is no boolean param under its own name`,
+        methodRows.streamingDiscriminator,
       );
     }
     return memberName;
@@ -230,21 +233,27 @@ export class ParamsFileService {
   private requireParamsTypeName(method: IMethodModel, scope: IPythonTypeScope): string {
     const baseName = method.streaming?.paramsBaseName ?? method.paramsTypeName;
     const refusals: readonly IRefusalCheck[] = [
-      { isRefused: method.paramsTypeName === null, reason: 'no params type' },
-      { isRefused: method.bodyParameterName !== null, reason: 'a body sent whole' },
+      { isRefused: method.paramsTypeName === null, row: methodRows.noParamsType },
+      { isRefused: method.bodyParameterName !== null, row: methodRows.bodySentWhole },
       {
         isRefused: method.paramsComposedModels.length > 0,
-        reason: 'a body composing declared models',
+        row: methodRows.bodyComposition,
       },
-      { isRefused: method.isBodySpread, reason: 'a body spread over its variants' },
+      { isRefused: method.isBodySpread, row: methodRows.bodySpread },
       {
         isRefused: baseName !== method.paramsTypeName,
-        reason: 'a params_type_name other than the params type',
+        row: methodRows.paramsTypeName,
       },
     ];
-    const refusal = refusals.find(({ isRefused }) => isRefused);
-    if (refusal !== undefined || method.paramsTypeName === null) {
-      throw new UnwritableSdkModelException(pythonTarget, scope.subject, refusal?.reason ?? '');
+    const { row } = refusals.find(({ isRefused }) => isRefused) ?? { row: null };
+    if (row !== null || method.paramsTypeName === null) {
+      const refusedRow = row ?? methodRows.noParamsType;
+      throw new UnwritableSdkModelException(
+        pythonTarget,
+        scope.subject,
+        refusedRow.reason,
+        refusedRow,
+      );
     }
     return method.paramsTypeName;
   }
@@ -265,6 +274,7 @@ export class ParamsFileService {
         pythonTarget,
         scope.subject,
         `param ${parameter.wireName}: soft-required, or a cookie`,
+        methodRows.softRequiredOrCookieParam,
       );
     }
     return isField;

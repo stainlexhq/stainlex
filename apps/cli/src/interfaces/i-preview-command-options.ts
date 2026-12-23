@@ -6,4 +6,6 @@ export interface IPreviewCommandOptions {
   base?: string;
   /** `--watch`: preview again after every settled change to the config and spec files. */
   watch: boolean;
+  /** `--skip-unsupported`: build both sides leaving out what a target cannot write yet (task 1313). */
+  skipUnsupported: boolean;
 }

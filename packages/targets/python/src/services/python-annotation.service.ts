@@ -10,8 +10,15 @@ import {
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import { UnwritableSdkModelException } from '@stainlex/writer-kit';
+import { type IUnwritableShapeRow, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import {
+  dateFormat,
+  dateTimeFormat,
+  toDateFormattedValue,
+  toDateTimeFormattedValue,
+  toFormattedAnnotation,
+} from '../constants/formatted-param.constant.js';
 import { findListParamHead } from '../constants/list-param-heads.constant.js';
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
@@ -19,24 +26,13 @@ import {
   pythonTypeByPrimitive,
   toLiteralAnnotation,
 } from '../constants/written-primitives.constant.js';
+import { pythonTypeRefusalRows as typeRows } from '../constants/python-type-refusal-rows.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
 import type { IPythonImport } from '../interfaces/i-python-import.js';
 import type { IPythonTypeScope } from '../interfaces/i-python-type-scope.js';
 import type { PythonLayoutService } from './python-layout.service.js';
 import type { PythonNamingService } from './python-naming.service.js';
-
-/** The OpenAPI string format written as a `datetime` (python-output-observed-v1.md, topic 5). */
-const dateTimeFormat = 'date-time';
-
-/** The string format written as a `date`, in a param and an argument only (task 477). */
-const dateFormat = 'date';
-
-/** The `PropertyInfo` format a date-time param is sent in (`A _utils/_transform.py:41-44@40155da`). */
-const dateTimeParamText = 'Annotated[Union[str, datetime], PropertyInfo(format="iso8601")]';
-
-/** The `PropertyInfo` format a date param is sent in (`O types/schedule_for_stop_retrieve_params.py:15@b90fe1f`). */
-const dateParamText = 'Annotated[Union[str, datetime.date], PropertyInfo(format="iso8601")]';
 
 /**
  * Writes the Python annotation of an SDK model type, for a response model, a params type or a
@@ -225,7 +221,7 @@ export class PythonAnnotationService {
   /** A file: `FileTypes` in a param and an argument; in a model, none (a file in a model is refused). */
   private toFileAnnotation(scope: IPythonTypeScope): IPythonAnnotation {
     return scope.side === PythonTypeSide.model
-      ? this.refuse(scope, 'a file in a model')
+      ? this.refuse(scope, typeRows.fileInModel)
       : { text: 'FileTypes', imports: [pythonImports.fileTypes] };
   }
 
@@ -234,12 +230,12 @@ export class PythonAnnotationService {
    * `datetime`; in an argument, the bare union (`O resources/arrival_and_departure.py:105@b90fe1f`).
    */
   private toDateTimeAnnotation(side: PythonTypeSide): IPythonAnnotation {
-    const { annotated, union, datetime, propertyInfo } = pythonImports;
+    const { union, datetime } = pythonImports;
     if (side === PythonTypeSide.model) {
       return { text: 'datetime', imports: [datetime] };
     }
     return side === PythonTypeSide.params
-      ? { text: dateTimeParamText, imports: [annotated, union, datetime, propertyInfo] }
+      ? toFormattedAnnotation(toDateTimeFormattedValue(), null)
       : { text: 'Union[str, datetime]', imports: [union, datetime] };
   }
 
@@ -249,12 +245,12 @@ export class PythonAnnotationService {
    * shows one.
    */
   private toDateAnnotation(scope: IPythonTypeScope): IPythonAnnotation {
-    const { annotated, union, propertyInfo, date, datetimeModule } = pythonImports;
+    const { union, date } = pythonImports;
     if (scope.side === PythonTypeSide.model) {
-      return this.refuse(scope, 'a string of the date format');
+      return this.refuse(scope, typeRows.dateFormat);
     }
     return scope.side === PythonTypeSide.params
-      ? { text: dateParamText, imports: [annotated, union, datetimeModule, propertyInfo] }
+      ? toFormattedAnnotation(toDateFormattedValue(), null)
       : { text: 'Union[str, date]', imports: [union, date] };
   }
 
@@ -265,7 +261,11 @@ export class PythonAnnotationService {
   private toModelAnnotation(type: IModelTypeReference, scope: IPythonTypeScope): IPythonAnnotation {
     const definition = scope.modelsByName.get(type.name);
     if (definition === undefined) {
-      return this.refuse(scope, `model ${type.name}, which is excluded from Python`);
+      return this.refuse(
+        scope,
+        typeRows.excludedModel,
+        `model ${type.name}, which is excluded from Python`,
+      );
     }
     const isWrittenOnce =
       definition.wireUse !== ModelWireUse.response &&
@@ -291,11 +291,11 @@ export class PythonAnnotationService {
       return this.wrap('SequenceNotStr', pythonImports.sequenceNotStr, [item]);
     }
     if (items.isNullable) {
-      return this.refuse(scope, 'a list param of nullable items');
+      return this.refuse(scope, typeRows.nullableListItems);
     }
     const head = findListParamHead(items, scope.modelsByName);
     if (head === null) {
-      return this.refuse(scope, `a list param of ${items.kind} items`);
+      return this.refuse(scope, typeRows.listItems, `a list param of ${items.kind} items`);
     }
     const headImport = head === 'Iterable' ? pythonImports.iterable : pythonImports.list;
     return this.wrap(head, headImport, [item]);
@@ -319,13 +319,13 @@ export class PythonAnnotationService {
       return this.wrap('Dict', pythonImports.dict, [{ text: 'str', imports: [] }, value]);
     }
     if (!hasProperties) {
-      return this.refuse(scope, 'an object with no properties and no map');
+      return this.refuse(scope, typeRows.emptyObject);
     }
     if (type.additionalProperties !== null && scope.side !== PythonTypeSide.params) {
-      return this.refuse(scope, 'an object with properties and a map, outside a params type');
+      return this.refuse(scope, typeRows.mapBesideProperties);
     }
     if (type.nestedName === null) {
-      return this.refuse(scope, 'an inline object with no nested name');
+      return this.refuse(scope, typeRows.unnamedInlineObject);
     }
     return this.toNestedClassAnnotation(
       this.pythonNamingService.toNestedTypeName(type.nestedName),
@@ -340,11 +340,11 @@ export class PythonAnnotationService {
    * @param type - the object.
    * @returns the reason, or `null` when neither applies.
    */
-  private findObjectRefusal(type: IObjectTypeReference): string | null {
+  private findObjectRefusal(type: IObjectTypeReference): IUnwritableShapeRow | null {
     if (type.composedModels.length > 0 || type.unmergedTypes.length > 0) {
-      return 'an inline composition';
+      return typeRows.inlineComposition;
     }
-    return this.holdsDate(type) ? 'a string of the date format' : null;
+    return this.holdsDate(type) ? typeRows.dateFormat : null;
   }
 
   /**
@@ -370,7 +370,7 @@ export class PythonAnnotationService {
     scope: IPythonTypeScope,
   ): IPythonAnnotation {
     return type.isAutoFilled
-      ? this.refuse(scope, 'an x-stainless-const value')
+      ? this.refuse(scope, typeRows.constValue)
       : toLiteralAnnotation([type.value]);
   }
 
@@ -391,7 +391,7 @@ export class PythonAnnotationService {
    */
   private toUnionAnnotation(type: IUnionTypeReference, scope: IPythonTypeScope): IPythonAnnotation {
     if (this.holdsDate(type)) {
-      return this.refuse(scope, 'a string of the date format');
+      return this.refuse(scope, typeRows.dateFormat);
     }
     const variants = type.variants
       .filter(({ excludedTargets }) => !excludedTargets.includes(pythonTarget))
@@ -444,8 +444,19 @@ export class PythonAnnotationService {
     };
   }
 
-  /** Refuses a shape the writer does not write yet. */
-  private refuse(scope: IPythonTypeScope, reason: string): never {
-    throw new UnwritableSdkModelException(pythonTarget, scope.subject, reason);
+  /**
+   * Refuses a shape the writer does not write yet, through its refusal registry row.
+   *
+   * @param scope - where the shape is written: its subject names the refused shape.
+   * @param row - the row.
+   * @param reason - the specific reason, when it names more than the row's.
+   * @throws UnwritableSdkModelException always.
+   */
+  private refuse(
+    scope: IPythonTypeScope,
+    row: IUnwritableShapeRow,
+    reason: string = row.reason,
+  ): never {
+    throw new UnwritableSdkModelException(pythonTarget, scope.subject, reason, row);
   }
 }

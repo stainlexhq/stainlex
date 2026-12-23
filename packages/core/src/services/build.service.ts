@@ -232,6 +232,7 @@ export class BuildService {
       loaded: null,
       areInputPathsComplete: false,
       model: null,
+      skippedMembers: [],
     };
   }
 
@@ -279,8 +280,15 @@ export class BuildService {
     }
     const sources = buildSourceService.selectTargets(loadedSources, request.selectedTargets);
     const model = this.parts.sdkModelBuilderService.build(sources.modelSource, collector);
-    const blockedTargets = targetBuildService.reportUnwritableShapes(model, sources, collector);
+    const { blockedTargets, targetModels, skippedMembers } =
+      targetBuildService.reportUnwritableShapes(
+        model,
+        sources,
+        collector,
+        request.isSkippingUnsupported === true,
+      );
     run.model = model;
+    run.skippedMembers = skippedMembers;
     if (lastStage === BuildStage.buildSdkModel) {
       return this.parts.buildOutcomeService.toOutcome(request, run, noTargetsOutcome, true);
     }
@@ -290,13 +298,26 @@ export class BuildService {
       spec: sources.modelSource.spec,
       enabledTargets: sources.enabledTargets,
       blockedTargets,
+      targetModels,
       targetOutputPaths: sources.workspace.targetOutputPaths,
       isTestStepSkipped: request.isTestStepSkipped,
       isOffline: request.isOffline ?? false,
     };
+    return this.writeTargets(request, run, targetInputs);
+  }
+
+  /**
+   * Stage 9: writes each target, or integrates it under `--integrate`, and turns what happened into
+   * the run's outcome.
+   */
+  private async writeTargets(
+    request: IBuildRequest,
+    run: IBuildRun,
+    targetInputs: ITargetBuildInputs,
+  ): Promise<IBuildOutcome> {
     const targetsOutcome = request.isIntegrating
-      ? await this.parts.integrationService.integrate(targetInputs, request, collector)
-      : await targetBuildService.buildTargets(targetInputs, collector);
+      ? await this.parts.integrationService.integrate(targetInputs, request, run.collector)
+      : await this.parts.targetBuildService.buildTargets(targetInputs, run.collector);
     return this.parts.buildOutcomeService.toOutcome(request, run, targetsOutcome, true);
   }
 }

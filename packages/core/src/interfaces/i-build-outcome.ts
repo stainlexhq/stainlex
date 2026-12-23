@@ -1,5 +1,6 @@
 import type { IDiagnostic } from '@stainlex/diagnostics';
 
+import type { ISkippedMember } from './i-skipped-member.js';
 import type { ITargetsOutcome } from './i-targets-outcome.js';
 
 /**
@@ -18,4 +19,10 @@ export interface IBuildOutcome extends ITargetsOutcome {
    * own exit code when there is one.
    */
   isFailing: boolean;
+  /**
+   * The methods and models `build --skip-unsupported` left out of a written target, target by
+   * target (design v1 §4.4, task 1313); absent from an outcome no SDK-model stage reported on,
+   * which a front end reads as none.
+   */
+  skippedMembers?: readonly ISkippedMember[];
 }

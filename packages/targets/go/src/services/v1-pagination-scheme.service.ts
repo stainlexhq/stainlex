@@ -9,10 +9,16 @@ import {
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import { type IUnwritableShape, UnwritableSdkModelException } from '@stainlex/writer-kit';
+import {
+  type IUnwritableShape,
+  type IUnwritableShapeRow,
+  toRowShape,
+  UnwritableSdkModelException,
+} from '@stainlex/writer-kit';
 
 import { goTarget } from '../constants/go-target.constant.js';
-import { goPhase3Owner, toGoNotYetWrittenShape } from '../constants/go-written-scope.constant.js';
+import { goMethodRefusalRows as rows } from '../constants/go-method-refusal-rows.constant.js';
+import { isWrittenOffsetPage, toV1OffsetPage } from '../constants/go-offset-page.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
@@ -27,7 +33,7 @@ import type { V1TypeService } from './v1-type.service.js';
 
 /** The pages v1 writes, each pinned whole, for a refusal that names them. */
 const writtenV1Pages =
-  "L's forward cursor_id page (L:pagination.go:14-121@008aeaf) and K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d)";
+  "L's forward cursor_id page (L:pagination.go:14-121@008aeaf), K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d) and an offset page with a total";
 
 /** The primitive each pagination purpose must have to be written. */
 const purposePrimitives: ReadonlyMap<string, PrimitiveKind> = new Map([
@@ -36,12 +42,15 @@ const purposePrimitives: ReadonlyMap<string, PrimitiveKind> = new Map([
   ['next_cursor_field', PrimitiveKind.string],
   ['cursor_item_id', PrimitiveKind.string],
   ['has_next_page', PrimitiveKind.boolean],
+  ['offset_count_param', PrimitiveKind.integer],
+  ['offset_total_count_field', PrimitiveKind.integer],
 ]);
 
 /** The Go type of each primitive a page field holds. */
 const goPrimitiveTypes: ReadonlyMap<PrimitiveKind, string> = new Map([
   [PrimitiveKind.string, 'string'],
   [PrimitiveKind.boolean, 'bool'],
+  [PrimitiveKind.integer, 'int64'],
 ]);
 
 /**
@@ -75,6 +84,11 @@ const placements = {
  *   next-cursor field, with no `has_next_page`, and a top-level parameter.
  * - **K's nested next-cursor page** (K:pagination.go:13-133@4b86a0d): the items and a struct field
  *   holding only the next cursor (`page_info.after`), with a top-level parameter.
+ *
+ * - **An offset page** (task 1336): the items and a total at the top level, and an integer offset
+ *   parameter (`isWrittenOffsetPage`), ported from GG's v2 `OffsetPage`
+ *   (GG:packages/pagination/pagination.go:124-186@b5bb6af9) into L's v1 page shape. No pinned v1
+ *   SDK shows an offset page, so the v1 form is UNCONFIRMED (task 1310, U-3).
  *
  * Every other scheme is an evidence gap owned by phase 3. That includes a next-cursor field with
  * `has_next_page`, which K shows only without `has_more` and L shows only with `cursor_id`, a
@@ -110,6 +124,9 @@ export class V1PaginationSchemeService {
     if (this.isCursorIdForm(scheme)) {
       return this.resolveCursorIdPage(scheme, context);
     }
+    if (isWrittenOffsetPage(scheme)) {
+      return this.resolveOffsetPage(scheme, context);
+    }
     return this.isCursorForm(scheme) ? this.resolveCursorPage(scheme, context) : null;
   }
 
@@ -144,25 +161,33 @@ export class V1PaginationSchemeService {
     if (pagination === null || context.namingContext.surface !== GoSurface.v1) {
       return [];
     }
-    const subject = `method ${resource.resourcePath.join('.')}.${method.name}: pagination scheme ${pagination.schemeName} on v1`;
+    const memberPath = `${resource.resourcePath.join('.')}.${method.name}`;
+    const subject = `method ${memberPath}: pagination scheme ${pagination.schemeName} on v1`;
+    const toShape = (row: IUnwritableShapeRow, description: string): IUnwritableShape =>
+      toRowShape(row, {
+        description,
+        specPointer: method.specPointer,
+        configKeyPath: null,
+        subject: memberPath,
+      });
     const scheme = context.model.paginationSchemes.find(
       ({ name }) => name === pagination.schemeName,
     );
     if (scheme === undefined) {
-      return [
-        toGoNotYetWrittenShape(`${subject}, which is not configured`, method.specPointer, null),
-      ];
+      return [toShape(rows.paginationScheme, `${subject}, which is not configured`)];
     }
     if (this.resolveScheme(scheme, context) === null) {
       const description = `${subject}, a ${scheme.kind} page in a form no pinned v1 Go SDK shows whole (v1 writes ${writtenV1Pages})`;
-      return [toGoNotYetWrittenShape(description, method.specPointer, null, goPhase3Owner)];
+      return [toShape(rows.v1PaginationScheme, description)];
     }
     return [
       ...(this.isWrittenItem(pagination.itemType, context)
         ? []
-        : [`${subject}, of an item that is not a declared object model`]),
-      ...(method.httpMethod === HttpMethod.get ? [] : [`${subject}, on a verb other than GET`]),
-    ].map((description) => toGoNotYetWrittenShape(description, method.specPointer, null));
+        : [toShape(rows.pageItem, `${subject}, of an item that is not a declared object model`)]),
+      ...(method.httpMethod === HttpMethod.get
+        ? []
+        : [toShape(rows.pageVerb, `${subject}, on a verb other than GET`)]),
+    ];
   }
 
   /** Whether a page's item is a non-nullable declared model v1 writes as a struct. */
@@ -238,7 +263,17 @@ export class V1PaginationSchemeService {
       itemCursorFieldName: this.toFieldName(this.requirePurpose(scheme, 'cursor_item_id'), context),
       nextCursorSelector: null,
       cursorStruct: null,
+      offset: null,
     };
+  }
+
+  /** An offset page, which `isWrittenOffsetPage` admitted: its total is read and its offset sent. */
+  private resolveOffsetPage(
+    scheme: IPaginationSchemeModel,
+    context: IGoTypeContext,
+  ): IGoV1PageScheme {
+    const total = this.requirePurpose(scheme, 'offset_total_count_field');
+    return toV1OffsetPage(this.toPageBase(scheme, null, context), this.toFieldName(total, context));
   }
 
   /**
@@ -273,6 +308,7 @@ export class V1PaginationSchemeService {
           ? holderFieldName
           : `${holderFieldName}.${this.toFieldName(next, context)}`,
       cursorStruct,
+      offset: null,
     };
   }
 

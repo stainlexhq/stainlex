@@ -89,7 +89,7 @@ error Endpoint/NotFound broken.yml:11:7 resources.accounts.methods.retrieve
 
 ## JSON output
 
-`--format json` prints one document with `schemaVersion`, `isFailing`, `diagnostics`, `writtenTargets`, `failedTargets` and `error`. Under `--watch --format jsonl` it prints one such document per line, per run. Print the schema with [`stainlex schema --result`](schema.md).
+`--format json` prints one document with `schemaVersion`, `isFailing`, `diagnostics`, `writtenTargets`, `failedTargets`, `skipped` (always empty for `lint`) and `error`. Under `--watch --format jsonl` it prints one such document per line, per run. Print the schema with [`stainlex schema --result`](schema.md).
 
 ## See also
 

@@ -32,6 +32,7 @@ import { PythonLanguageProfile } from './services/python.language-profile.js';
 import { PythonLayoutService } from './services/python-layout.service.js';
 import { PythonNamingOverrideService } from './services/python-naming-override.service.js';
 import { PythonNamingService } from './services/python-naming.service.js';
+import { PythonSurfacePositionService } from './services/python-surface-position.service.js';
 import { PythonScriptsService } from './services/python-scripts.service.js';
 import { PythonModelShapeFinder } from './services/python-model-shape-finder.service.js';
 import { PythonUnwritableShapeFinder } from './services/python-unwritable-shape-finder.service.js';
@@ -112,6 +113,10 @@ export function createPythonModule(
       webhookFileService: webhookServices.webhookFileService,
       clientSecurityService: clientServices.clientSecurityService,
       ...createRuntimeParts(typesFileParts, modelFileService, modelNamingService),
+      pythonSurfacePositionService: new PythonSurfacePositionService(
+        pythonLayoutService,
+        pythonNamingService,
+      ),
     },
     createLanguageProfile(modelNamingService, typesFileParts, pythonNamingOverrideService),
     ruffFormatter,

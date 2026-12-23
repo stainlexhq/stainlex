@@ -238,6 +238,7 @@ describe('param_model: a params model in every request position (F7, F21)', () =
         owner: 'F21 (phase 2)',
         description:
           'model CardParam: it is excluded from typescript (skip, only or an x-stainless skip) but a written type uses it',
+        userPhrase: 'a type uses a model that is excluded from this SDK',
       },
     ]);
   });
