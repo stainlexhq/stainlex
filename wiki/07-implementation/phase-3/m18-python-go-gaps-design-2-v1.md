@@ -249,6 +249,25 @@ parameter `store.orders.create shipDate`; Spotify `albums.list` and `search.quer
 query parameter; the page item of `artists.albums.list`. Each gets a refusal-row trace and the v1 form ported where
 v1 writes it. Causes UNVERIFIED beyond `int32`. **Size M.**
 
+**Note (2026-12-23, task 1338; U-11 traced).** Rebuilt on v2 from the vendored fixtures
+(`test/fixtures/openapi/petstore-v3`, `spotify`; maintainer ruling on task 1338):
+- `int32` (`Order.quantity`, `User.userStatus`, `ApiResponse.code`, and `store.inventory`'s `int32` map values):
+  `goFormats` listed `integer/int32` for v1 only. Written as `int64` on v2 as on v1, UNCONFIRMED (no v2 pin's spec
+  has one). It also unblocks `users.create_with_list` and the `Order` and `User` params forms.
+- `pets.find_by_tags tags` and Spotify `search.query type`: `ParamTypeService.toMapOrListType` wrote a list only in
+  a JSON body. A query list of primitives or inline string enums is now v1's `[]string` in v2's form
+  (`query:"tags,omitzero" json:"-"`), UNCONFIRMED.
+- `store.orders.create shipDate`: `GoTypeService.toParamsPrimitiveType` refused a tagged format but a required string.
+  A `date-time` in a JSON body is now v1's `time.Time` field (L `authrulev2backtest.go:204-206@008aeaf`) in v2's
+  `param.Opt[time.Time]` form, UNCONFIRMED.
+- Spotify `albums.list` and `search.query` responses: `ResponseTypeService.toListType` writes no list of inline
+  objects (`ManyAlbums.albums`, `SearchItems`' pages), which v1 writes as `[]<Owner><Singular>`
+  (`V1InlineObjectService`). Porting that naming and its item structs to v2 is more than this M: a named follow-up
+  on F23.
+- Spotify `artists.albums.list`'s page item (an `allOf` object no model declares, refused on both surfaces) is
+  pagination: the Go pagination lane's (tasks 1381 onwards).
+- `go-fixture-refusals.spec.ts` pins each fixture's exact v1 and v2 refusal list, so a change to it is deliberate.
+
 ### 8.11 G11 and G12 — deprecation, README examples, repository files
 
 SG `22-lint-spotify-nopage.txt`: "The go target: method albums.list: deprecation is not written yet (F23 (M5))" and

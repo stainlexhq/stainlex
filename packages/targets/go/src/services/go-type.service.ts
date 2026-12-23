@@ -14,7 +14,7 @@ import {
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
-import { goFormats } from '../constants/go-formats.constant.js';
+import { goFormats, isWrittenV2TaggedParam } from '../constants/go-formats.constant.js';
 import { goTarget, sharedPackageName } from '../constants/go-target.constant.js';
 import { isSharedModel } from '../constants/go-written-scope.constant.js';
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
@@ -537,8 +537,10 @@ export class GoTypeService {
   /**
    * Writes a v2 params field's primitive: an untagged format in any form (H:resource.go:199,
    * build.go:253@8dd4897), and a tagged one only as a required, non-nullable string in a JSON body
-   * (`Data string \`json:"data" api:"required" format:"byte"\``, A:message.go:109@80df704). No v2 pin
-   * shows a `time.Time` params field, or an optional or query field with a format tag.
+   * (`Data string \`json:"data" api:"required" format:"byte"\``, A:message.go:109@80df704). A
+   * `time.Time` in a JSON body, required or not, is v1's `date-time` field
+   * (L:authrulev2backtest.go:206@008aeaf) in v2's form, UNCONFIRMED: no v2 pin shows a `time.Time`
+   * params field (M18 task 1338). No v2 pin shows a query field with a format tag.
    *
    * @param type - the field's type.
    * @param isRequired - whether the field is required.
@@ -551,9 +553,8 @@ export class GoTypeService {
     encoding: GoParamsEncoding,
   ): string | null {
     const goType = this.toFormattedType(type, GoSurface.v2);
-    const isPinnedTag =
-      goType === 'string' && isRequired && !type.isNullable && encoding === GoParamsEncoding.json;
-    return this.toFormatTag(type) === '' || isPinnedTag ? goType : null;
+    const isTagWritten = isWrittenV2TaggedParam(goType, isRequired && !type.isNullable, encoding);
+    return this.toFormatTag(type) === '' || isTagWritten ? goType : null;
   }
 
   /**

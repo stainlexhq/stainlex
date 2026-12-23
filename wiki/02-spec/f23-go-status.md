@@ -13,26 +13,27 @@ stainless_keys: []
 Dated status notes kept out of [Go target](f23-go.md) to hold that page under the 400-line budget. Front matter and
 `stainless_keys` stay on the main page.
 
+## Update, 2026-12-23: the v2-only refusals on Petstore v3 and Spotify (M18 task 1338, U-11)
+
+- v2 now writes, each **UNCONFIRMED** (v1's form in v2's types): `integer/int32` as `int64`; a query list of
+  primitives or inline string enums as `[]string`; a `date-time` JSON body field as `time.Time`. Petstore v3 then
+  refuses only `$shared.pet`'s use of `Category` and `Tag` on both surfaces (task 1366). **Follow-up (F23):** a
+  list of inline objects in a v2 response (Spotify `albums.list`, `search.query`). `go-fixture-refusals.spec.ts`
+  pins both fixtures' exact refusals on each surface.
+
 ## Update, 2026-12-23: a raw body on v1, beside query parameters (M18 task 1335, U-9)
 
-- **v1** writes a binary or `text/*` request body as v2 does, in CG's v1 form: a positional `body io.Reader` before
-  the params argument, sent with `option.WithRequestBody("<media type>", body)` prepended after the options merge
-  (CG `r2/bucketobject.go:169, 178@08b721e2`). Its params argument is `params`, and the params struct declares
-  CG's `MarshalMultipart` (`zero_trust/dlpdatasetupload.go:311-324`), which the body option overrides, before its
-  `URLQuery`. A raw body beside query fields is **UNCONFIRMED** (no pin has both; H shows it on v2), as is a
-  `text/*` body. A raw response stays refused on v1. Conformance scenario `f15-binary-body-query` (fixture
-  `parameters`) sends bytes beside a query parameter.
+v1 writes a binary or `text/*` body in CG's v1 form: a positional `body io.Reader` before `params`, sent with
+`option.WithRequestBody` after the options merge, the params struct declaring CG's `MarshalMultipart` before its
+`URLQuery` (CG `r2/bucketobject.go:169, 178`, `zero_trust/dlpdatasetupload.go:311-324@08b721e2`). Beside query
+fields, and as `text/*`, it is **UNCONFIRMED**. A raw response stays refused on v1. Scenario `f15-binary-body-query`.
 
 ## Update, 2026-12-23: a JSON body that is a list, sent whole (M18 task 1334, U-7)
 
-- **v1** writes the list in the Stainless Petstore form: the params struct holds one bare list field named for the
-  body parameter (`body_param_name`), tagged `json:"<name>,required"` whether the body is required or not, and its
-  `MarshalJSON` returns `apijson.MarshalRoot(r.<Field>)` (`Items []UserParam`, WG `user.go:177-183@21c4647e`).
-- **v2** holds the list in the form it holds a model body whole: an untagged field marshalled by
-  `shimjson.Marshal(r.<Field>)` (H `instance.go:1781-1791`), **UNCONFIRMED** (no v2 pin sends a list whole).
-- Any other positional JSON body (a union, a scalar, a map) stays refused by the named whole body row. Conformance
-  scenario `f19-array-body` (fixture `parameters`) sends a list of objects; the v1 driver builds each element
-  property by property, since a v1 params form cannot be decoded from JSON.
+v1 holds the list in one bare field named for the body parameter, tagged `json:"<name>,required"` whatever the
+body's requiredness, with `MarshalJSON` returning `apijson.MarshalRoot(r.<Field>)` (`Items []UserParam`, WG
+`user.go:177-183@21c4647e`). v2 holds it as a model body held whole (`shimjson.Marshal(r.<Field>)`),
+**UNCONFIRMED**. Scenario `f19-array-body`; the v1 driver builds each element property by property.
 
 ## Update, 2026-12-23: header parameters on both surfaces (M18 task 1331, U-10)
 

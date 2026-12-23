@@ -108,7 +108,8 @@ export const listWholeBodyImports = (modulePath: string): string[] => [
 /**
  * The packages a params struct's own declaration uses: its encoding's (`listEncodingImports`), or a
  * whole body's (`listWholeBodyImports`), a raw body's multipart ones beside them, then `param` for a
- * `param.Opt` field, `io` for a file and `shared/constant` for a constant (moved out of
+ * `param.Opt` field, `io` for a file, `time` for a `time.Time` field (M18 task 1338) and
+ * `shared/constant` for a constant (moved out of
  * `ParamStructService.listImports` in task 639).
  *
  * @param struct - the struct.
@@ -129,6 +130,7 @@ export const listStructImports = (
     ? [`${modulePath}/packages/param`]
     : []),
   ...(goTypes.some((goType) => goType.startsWith('io.')) ? ['io'] : []),
+  ...(goTypes.some((goType) => goType.includes('time.Time')) ? ['time'] : []),
   ...(goTypes.some((goType) => goType.startsWith(constantPrefix))
     ? [`${modulePath}/shared/constant`]
     : []),

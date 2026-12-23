@@ -18,6 +18,7 @@ import { isStreamSwitch, listRequestProperties } from '../constants/go-written-s
 import {
   describePathFieldScope,
   isFieldOfScope,
+  isWrittenListEncoding,
   isWrittenPathFieldScope,
   toMethodScope,
   toParamFormScope,
@@ -306,7 +307,7 @@ export class ParamTypeService {
     );
   }
 
-  /** A map in a JSON body or the query string, or a JSON list (`toListType`). */
+  /** A map in a JSON body or the query string, or a list (`isWrittenListEncoding`, `toListType`). */
   private toMapOrListType(
     type: TypeReference,
     encoding: GoParamsEncoding,
@@ -317,7 +318,7 @@ export class ParamTypeService {
       const isMapEncoding = [GoParamsEncoding.json, GoParamsEncoding.query].includes(encoding);
       return isMapEncoding ? this.goTypeService.toMapType(type, GoSurface.v2) : null;
     }
-    return type.kind === TypeReferenceKind.array && encoding === GoParamsEncoding.json
+    return type.kind === TypeReferenceKind.array && isWrittenListEncoding(type.items, encoding)
       ? this.toListType(type.items, context, seen)
       : null;
   }
