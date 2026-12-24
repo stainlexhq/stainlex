@@ -1,0 +1,228 @@
+import {
+  type IMethodModel,
+  type IReadmeExampleModel,
+  isSpreadBody,
+  type ISdkModel,
+} from '@stainlex/sdk-model';
+
+import type { ICodeSnippetParts } from '../interfaces/i-code-snippet-parts.js';
+import type { ICodeSnippetSet } from '../interfaces/i-code-snippet-set.js';
+import type { ILocatedResourceMethod } from '../interfaces/i-located-resource-method.js';
+import type { IMethodCall } from '../interfaces/i-method-call.js';
+import type { MethodCallSuppliedValues } from '../interfaces/i-method-call-values.js';
+import type { ISnippetValueSource } from '../interfaces/i-snippet-value-source.js';
+import type { ISnippetValues } from '../interfaces/i-snippet-values.js';
+import type { TestValue } from '../interfaces/i-test-value.js';
+import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
+import type { ITestValueEntry } from '../interfaces/i-test-value-entry.js';
+
+/** What a snippet left without its call is said to have had done to it, in `Test/ValueOmitted`. */
+const omissionConsequence = 'the snippet is not written';
+
+/** Why a file value stops a snippet, worded to follow `is`. */
+const fileValueReason = 'a file, which a generated snippet has no form for';
+
+/**
+ * Renders one method's snippet per language: a whole program in the README's form (F36, D173,
+ * E-10), for SDKJSON's `snippets['<language>.default']`, the MCP tools, the CLI help and the docs.
+ *
+ * @remarks
+ * - **Values.** The method's README example (`readme.example_requests`, the first slot that names
+ *   it) gives the values, as the README writes them; else each required parameter's value is derived
+ *   by `TestValueDeriverService` from the type, required fields only, through the target's own type
+ *   reader, and written by `TestValueLiteralService`. A required value no derivation gives, or a
+ *   file, which no profile writes, leaves the snippet out with `Test/ValueOmitted`. A profile with
+ *   its own call (Go) asks for each value itself, so only the shapes it writes are derived.
+ * - **Order.** Arguments follow the method's parameters, which the SDK model holds in the shared
+ *   field order (`schema-property-order.constant.ts`).
+ * - **Streams.** A method that streams only when asked is called with its discriminator set, as
+ *   the README's streaming section calls it (UNCONFIRMED: which form Stainless's default snippet of
+ *   such a method takes).
+ * - **Precedence.** The method's `x-stainless-snippets` entry for the language replaces the
+ *   generated default verbatim; `document: false` and a method the target does not write get none.
+ */
+export class CodeSnippetService {
+  /**
+   * @param parts - the target's profile, renderers, deriver and type reader.
+   */
+  constructor(private readonly parts: ICodeSnippetParts) {}
+
+  /**
+   * Renders a method's snippets in the profile's language.
+   *
+   * @param model - the SDK model.
+   * @param located - the method and the resources that reach it.
+   * @returns the snippets, or `null` when the profile writes no snippet language, the method is
+   *   `document: false`, or the target does not write it.
+   */
+  renderMethodSnippets(model: ISdkModel, located: ILocatedResourceMethod): ICodeSnippetSet | null {
+    const language = this.parts.languageProfile.snippetLanguage;
+    if (language === null || !this.isSnippetWritten(located.method)) {
+      return null;
+    }
+    const handWritten = located.method.snippets.find(({ target }) => target === language);
+    if (handWritten !== undefined) {
+      return { language, defaultSnippet: handWritten.code, customSnippets: [], warnings: [] };
+    }
+    const example = this.parts.snippetValueService.findReadmeExample(model, located);
+    const isWrittenByShared = this.parts.languageProfile.renderReadmeSection === undefined;
+    const values = isWrittenByShared ? this.resolveValues(model, located, example) : null;
+    const blocking = values?.blocking ?? [];
+    const defaultSnippet =
+      blocking.length > 0 ? null : this.renderDefaultSnippet(model, located, example, values);
+    const warnings = blocking.map((cause) =>
+      this.parts.testValueFindingService.toOmissionWarning(cause, omissionConsequence),
+    );
+    return { language, defaultSnippet, customSnippets: [], warnings };
+  }
+
+  /**
+   * Whether a method gets a snippet: it is documented and the target writes it.
+   *
+   * @param method - the method.
+   */
+  private isSnippetWritten(method: IMethodModel): boolean {
+    return (
+      method.isDocumented &&
+      this.parts.languageProfile.listWrittenMethods([method]).includes(method)
+    );
+  }
+
+  /**
+   * Writes the generated snippet through the profile.
+   *
+   * @param values - the shared call's values, or `null` for a profile that writes its own call.
+   * @returns the snippet, or `null` when the target cannot write the call.
+   */
+  private renderDefaultSnippet(
+    model: ISdkModel,
+    located: ILocatedResourceMethod,
+    example: IReadmeExampleModel | undefined,
+    values: ISnippetValues | null,
+  ): string | null {
+    const { languageProfile, clientConstructionRenderService } = this.parts;
+    return languageProfile.renderSnippet({
+      model,
+      located,
+      valueSource: this.buildValueSource(model, located, example),
+      call: values === null ? null : this.buildCall(model, located, values),
+      clientConstruction: values === null ? null : clientConstructionRenderService.build(model, []),
+      isPaginated: located.method.pagination !== null,
+      isStreamed: languageProfile.findWrittenStreaming(located.method) !== null,
+    });
+  }
+
+  /**
+   * Builds the call in README form: the example's JSON values, or the derived values' source text,
+   * with a dual-mode stream's discriminator set.
+   */
+  private buildCall(
+    model: ISdkModel,
+    located: ILocatedResourceMethod,
+    values: ISnippetValues,
+  ): IMethodCall {
+    const { languageProfile, methodCallRenderService } = this.parts;
+    const discriminator = languageProfile.findWrittenStreaming(located.method)?.paramDiscriminator;
+    const streamValue: MethodCallSuppliedValues =
+      discriminator === undefined || discriminator === null
+        ? {}
+        : { [discriminator]: languageProfile.toScalarLiteral(true) };
+    const target = { resourcePath: located.resourcePath, methodName: located.method.name };
+    return methodCallRenderService.build(model, target, values.exampleValues, {
+      ...values.suppliedValues,
+      ...streamValue,
+    });
+  }
+
+  /**
+   * Gives a profile that writes its own call the values per parameter: the example's, else each
+   * required one derived when asked for.
+   */
+  private buildValueSource(
+    model: ISdkModel,
+    located: ILocatedResourceMethod,
+    example: IReadmeExampleModel | undefined,
+  ): ISnippetValueSource {
+    if (example !== undefined) {
+      return {
+        includesOptional: true,
+        isSet: ({ wireName }) => Object.hasOwn(example.params, wireName),
+        resolveValue: ({ wireName }): TestValue | null => {
+          const value = example.params[wireName];
+          return value === undefined ? null : this.parts.snippetValueService.toTestValue(value);
+        },
+      };
+    }
+    const context = this.buildValueContext(model, located);
+    return {
+      includesOptional: false,
+      isSet: () => true,
+      resolveValue: (parameter): TestValue | null => {
+        const entries = this.parts.snippetValueService.deriveEntries(parameter, context, false);
+        return Array.isArray(entries) ? (entries[0]?.value ?? null) : entries;
+      },
+    };
+  }
+
+  /**
+   * Resolves the values the shared call sends: its README example's JSON, else each required
+   * parameter's value, derived and written as source text.
+   */
+  private resolveValues(
+    model: ISdkModel,
+    located: ILocatedResourceMethod,
+    example: IReadmeExampleModel | undefined,
+  ): ISnippetValues {
+    if (example !== undefined) {
+      return { exampleValues: example.params, suppliedValues: {}, blocking: [] };
+    }
+    const values: ISnippetValues = { exampleValues: {}, suppliedValues: {}, blocking: [] };
+    const context = this.buildValueContext(model, located);
+    const { snippetValueService, languageProfile } = this.parts;
+    const parameters = snippetValueService.listRequiredParameters(
+      located.method,
+      languageProfile.target,
+    );
+    for (const parameter of parameters) {
+      const entries = snippetValueService.deriveEntries(
+        parameter,
+        context,
+        isSpreadBody(located.method, parameter),
+      );
+      if (Array.isArray(entries)) {
+        this.addSources(entries, context, values);
+      } else {
+        values.blocking.push(entries);
+      }
+    }
+    return values;
+  }
+
+  /** Writes each derived entry as source text, or records a file, which no profile writes. */
+  private addSources(
+    entries: readonly ITestValueEntry[],
+    context: ITestValueContext,
+    values: ISnippetValues,
+  ): void {
+    const { testValueLiteralService, testValueFindingService } = this.parts;
+    for (const { wireName, value } of entries) {
+      const source = testValueLiteralService.render(value);
+      if (source === null) {
+        values.blocking.push(
+          testValueFindingService.toOmittedValue(wireName, fileValueReason, context),
+        );
+      } else {
+        values.suppliedValues[wireName] = source;
+      }
+    }
+  }
+
+  /** The context every derived value of a method is found in, through the target's type reader. */
+  private buildValueContext(model: ISdkModel, located: ILocatedResourceMethod): ITestValueContext {
+    return this.parts.snippetValueService.buildValueContext(
+      model,
+      located,
+      this.parts.createTypeReader(model),
+    );
+  }
+}

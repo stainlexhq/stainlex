@@ -1,0 +1,135 @@
+import { fileURLToPath } from 'node:url';
+
+import type { IMethodModel, IResourceModel, ISdkModel } from '@stainlex/sdk-model';
+import { beforeAll, describe, expect, it } from 'vitest';
+
+import { buildFixtureModel } from '../../test/fixture-model.js';
+import { createCodeSnippetService } from '../code-snippet.module.js';
+import { testValueOmittedCode } from '../constants/test-value-omitted-code.constant.js';
+import type { ILocatedResourceMethod } from '../interfaces/i-located-resource-method.js';
+import { createStubLanguageProfile } from './language-profile.spec-support.js';
+import { PlainTestValueTypeReader } from './test-value-deriver.spec-support.js';
+
+const readmeDirectory = fileURLToPath(
+  new URL('../../../../test/fixtures/readme/', import.meta.url),
+);
+const snippetsDirectory = fileURLToPath(
+  new URL('../../../../test/fixtures/snippets/', import.meta.url),
+);
+const codeSnippetService = createCodeSnippetService(
+  createStubLanguageProfile('stub'),
+  (model) =>
+    new PlainTestValueTypeReader(
+      new Map(model.models.map((definition) => [definition.name, definition])),
+    ),
+);
+let readmeModel: ISdkModel;
+let snippetsModel: ISdkModel;
+
+beforeAll(async () => {
+  [readmeModel, snippetsModel] = await Promise.all([
+    buildFixtureModel(readmeDirectory, ['typescript']),
+    buildFixtureModel(snippetsDirectory, ['typescript']),
+  ]);
+});
+
+/** Finds a top-level resource's method, with its path. */
+function locate(
+  model: ISdkModel,
+  resourceName: string,
+  methodName: string,
+): ILocatedResourceMethod {
+  const resource = model.resources.find(({ name }) => name === resourceName);
+  const method = resource?.methods.find(({ name }) => name === methodName);
+  if (method === undefined) {
+    throw new Error(`no method ${resourceName}.${methodName}`);
+  }
+  return { resourcePath: [resourceName], method };
+}
+
+/** Gives a model one method replaced, so a spec can change what the fixture says of it. */
+function withMethod(
+  model: ISdkModel,
+  located: ILocatedResourceMethod,
+  method: IMethodModel,
+): ISdkModel {
+  const replace = (resource: IResourceModel): IResourceModel =>
+    resource.name === located.resourcePath[0]
+      ? {
+          ...resource,
+          methods: resource.methods.map((candidate) =>
+            candidate === located.method ? method : candidate,
+          ),
+        }
+      : resource;
+  return { ...model, resources: model.resources.map(replace) };
+}
+
+describe('CodeSnippetService', () => {
+  it('uses the README example values when the method has one', () => {
+    const snippets = codeSnippetService.renderMethodSnippets(
+      readmeModel,
+      locate(readmeModel, 'cards', 'replace'),
+    );
+
+    expect(snippets).toEqual({
+      language: 'stub',
+      defaultSnippet: 'client = Acme\nclient.cards.replace(c1, { label: Gold })',
+      customSnippets: [],
+      warnings: [],
+    });
+  });
+
+  it('derives required values when it has none', () => {
+    const snippets = codeSnippetService.renderMethodSnippets(
+      snippetsModel,
+      locate(snippetsModel, 'accounts', 'create'),
+    );
+
+    expect(snippets?.defaultSnippet).toBe('client = Acme\nclient.accounts.create(name)');
+    expect(snippets?.warnings).toEqual([]);
+  });
+
+  it('writes nothing for document: false', () => {
+    const located = locate(snippetsModel, 'accounts', 'create');
+    const method = { ...located.method, isDocumented: false };
+
+    expect(
+      codeSnippetService.renderMethodSnippets(withMethod(snippetsModel, located, method), {
+        ...located,
+        method,
+      }),
+    ).toBeNull();
+  });
+
+  it('keeps an x-stainless-snippets entry for the language verbatim', () => {
+    const located = locate(snippetsModel, 'accounts', 'create');
+    const method = {
+      ...located.method,
+      snippets: [{ target: 'stub', code: 'hand-written\n  as given' }],
+    };
+
+    expect(
+      codeSnippetService.renderMethodSnippets(snippetsModel, { ...located, method })
+        ?.defaultSnippet,
+    ).toBe('hand-written\n  as given');
+  });
+
+  it('raises Test/ValueOmitted with detail when a required value cannot be derived', () => {
+    const model = { ...readmeModel, readmeExamples: [] };
+    const snippets = codeSnippetService.renderMethodSnippets(
+      model,
+      locate(model, 'files', 'upload'),
+    );
+
+    expect(snippets?.defaultSnippet).toBeNull();
+    expect(snippets?.warnings).toEqual([
+      {
+        code: testValueOmittedCode,
+        specPointer: expect.any(String) as string,
+        description:
+          'method files.upload: the snippet is not written, because file is a file, which a generated snippet has no form for',
+      },
+    ]);
+  });
+});

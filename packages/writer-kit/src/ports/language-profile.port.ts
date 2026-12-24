@@ -13,6 +13,7 @@ import type { ReadmeSectionKind } from '../enums/readme-section-kind.enum.js';
 import type { IApiMdMethodOwner } from '../interfaces/i-api-md-method-owner.js';
 import type { IArtefactSupport } from '../interfaces/i-artefact-support.js';
 import type { IRenderedArgument } from '../interfaces/i-rendered-argument.js';
+import type { ISnippetParts } from '../interfaces/i-snippet-parts.js';
 import type { IWrittenResource } from '../interfaces/i-written-resource.js';
 
 /**
@@ -338,4 +339,19 @@ export interface ILanguageProfile {
    * @returns the entry's line.
    */
   renderApiMdMethodLine(method: IMethodModel, owner: IApiMdMethodOwner, model: ISdkModel): string;
+  /**
+   * The language a snippet is keyed by in SDKJSON (`snippets['<language>.default']`), such as
+   * `typescript`, `python` or `go`; `null` for a profile that writes no snippet (F36, D173).
+   */
+  readonly snippetLanguage: string | null;
+  /**
+   * Writes one method's snippet: a whole program in the README's form, its import, the client's
+   * construction, the call and a use of the result (F36, D173, E-10).
+   *
+   * @param parts - the method, its values, and the call and construction in README form when the
+   *   shared renderers write them.
+   * @returns the snippet, LF line ends, no trailing LF; or `null` when the target cannot write the
+   *   call with the values given.
+   */
+  renderSnippet(parts: ISnippetParts): string | null;
 }

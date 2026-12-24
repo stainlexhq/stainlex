@@ -49,6 +49,7 @@ export {
   noFiniteValueReason,
 } from './constants/test-value-omission-reason.constant.js';
 export { readmeUnitDirectory } from './constants/readme-unit-directory.constant.js';
+export { snippetNames, snippetPropertyPattern } from './constants/snippet-names.constant.js';
 export { listReachedHandlers } from './constants/streaming-handlers.constant.js';
 export { requirePackageName } from './constants/target-package.constant.js';
 export { typeNameCategory } from './constants/type-name-category.constant.js';
@@ -78,6 +79,8 @@ export { TargetConfigurationException } from './exceptions/target-configuration.
 export { UnresolvableToolchainException } from './exceptions/unresolvable-toolchain.exception.js';
 export { UnwritableSdkModelException } from './exceptions/unwritable-sdk-model.exception.js';
 export type { ICheckConfigContext } from './interfaces/i-check-config-context.js';
+export type { ICodeSnippetParts } from './interfaces/i-code-snippet-parts.js';
+export type { ICodeSnippetSet } from './interfaces/i-code-snippet-set.js';
 export type { IChildProcessOutcome } from './interfaces/i-child-process-outcome.js';
 export type { IChildProcessRequest } from './interfaces/i-child-process-request.js';
 export type { IComposedTypeSource } from './interfaces/i-composed-type-source.js';
@@ -92,6 +95,7 @@ export type { IConformanceNamePair } from './interfaces/i-conformance-name-pair.
 export type { IConformanceWebSocketEntry } from './interfaces/i-conformance-web-socket-entry.js';
 export type { IDiscriminatorSetting } from './interfaces/i-discriminator-setting.js';
 export type { IFileSystemEntry } from './interfaces/i-file-system-entry.js';
+export type { ILocatedResourceMethod } from './interfaces/i-located-resource-method.js';
 export type { IOutputFile } from './interfaces/i-output-file.js';
 export type { ISurfacePosition } from './interfaces/i-surface-position.js';
 export type { IPackageManagerCommands } from './interfaces/i-package-manager-commands.js';
@@ -103,9 +107,12 @@ export type {
   MethodCallSuppliedValues,
   MethodCallValues,
 } from './interfaces/i-method-call-values.js';
+export type { INamedSnippet } from './interfaces/i-named-snippet.js';
 export type { IRenderedArgument } from './interfaces/i-rendered-argument.js';
 export type { IRuntimeProvenanceEntry } from './interfaces/i-runtime-provenance-entry.js';
 export type { IScalarComposition } from './interfaces/i-scalar-composition.js';
+export type { ISnippetParts } from './interfaces/i-snippet-parts.js';
+export type { ISnippetValueSource } from './interfaces/i-snippet-value-source.js';
 export type { ITargetCheckCommand } from './interfaces/i-target-check-command.js';
 export type { ITargetInspection } from './interfaces/i-target-inspection.js';
 export type { ITargetWarning } from './interfaces/i-target-warning.js';
@@ -147,6 +154,7 @@ export type { ITestValueTypeReader } from './ports/test-value-type-reader.port.j
 export type { IToolchain } from './ports/toolchain.port.js';
 export { NodeFileSystem } from './services/node.file-system.js';
 export { ClientConstructionRenderService } from './services/client-construction-render.service.js';
+export { CodeSnippetService } from './services/code-snippet.service.js';
 export { MethodCallRenderService } from './services/method-call-render.service.js';
 export { FieldSelectionService } from './services/field-selection.service.js';
 export { ModelRenameService } from './services/model-rename.service.js';
@@ -159,6 +167,7 @@ export { TestValueCandidateService } from './services/test-value-candidate.servi
 export { TestValueDeriverService } from './services/test-value-deriver.service.js';
 export { TestValueEntryService } from './services/test-value-entry.service.js';
 export { TestValueFindingService } from './services/test-value-finding.service.js';
+export { TestValueLiteralService } from './services/test-value-literal.service.js';
 export { TestValueListService } from './services/test-value-list.service.js';
 export { TestValueMatchService } from './services/test-value-match.service.js';
 export { TestValueOmissionService } from './services/test-value-omission.service.js';
@@ -167,4 +176,5 @@ export { TestValueVariantService } from './services/test-value-variant.service.j
 export { OutputFileWriterService } from './services/output-file-writer.service.js';
 export { TargetWriterRegistryService } from './services/target-writer-registry.service.js';
 export { createTestValueModule } from './test-value.module.js';
+export { createCodeSnippetService } from './code-snippet.module.js';
 export { createWriterKitModule } from './writer-kit.module.js';

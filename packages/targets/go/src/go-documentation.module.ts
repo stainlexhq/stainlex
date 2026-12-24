@@ -1,6 +1,13 @@
+import {
+  type CodeSnippetService,
+  createCodeSnippetService,
+  type ILanguageProfile,
+} from '@stainlex/writer-kit';
+
 import { GoApiMdService } from './services/go-api-md.service.js';
 import type { GoReadmeExampleService } from './services/go-readme-example.service.js';
 import { GoReadmeService } from './services/go-readme.service.js';
+import { GoScalarTestValueTypeReader } from './services/go-scalar.test-value-type-reader.js';
 import { GoServiceRenderer } from './services/go-service-renderer.service.js';
 import { GoLanguageProfile } from './services/go.language-profile.js';
 import type { IGoSharedServices } from './interfaces/i-go-shared-services.js';
@@ -36,4 +43,16 @@ export function createGoLanguageProfile(
       surfaceSelectionService,
     }),
   );
+}
+
+/**
+ * Builds the Go snippet renderer (F36, D173) over the writer's profile: the README's Usage program
+ * around each method's call, its values read as the generated tests read them, scalars only
+ * (`GoScalarTestValueTypeReader`).
+ *
+ * @param languageProfile - the Go writer's profile.
+ * @returns the renderer.
+ */
+export function createGoCodeSnippetService(languageProfile: ILanguageProfile): CodeSnippetService {
+  return createCodeSnippetService(languageProfile, () => new GoScalarTestValueTypeReader());
 }

@@ -1,3 +1,5 @@
+import type { CodeSnippetService } from '@stainlex/writer-kit';
+
 import type { PrettierFormatter } from '../services/prettier.formatter.js';
 import type { TypeScriptConformanceDriver } from '../services/typescript.conformance-driver.js';
 import type { TypeScriptNamingService } from '../services/typescript-naming.service.js';
@@ -21,4 +23,6 @@ export interface ITypescriptModule {
    * one fixture SDK, with names mapped by the writer's own services.
    */
   typeScriptConformanceDriver: TypeScriptConformanceDriver;
+  /** Renders each method's TypeScript snippet (F36, D173), reading values as the generated tests do. */
+  codeSnippetService: CodeSnippetService;
 }

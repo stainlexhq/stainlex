@@ -75,6 +75,28 @@ export async function buildModel(
 }
 
 /**
+ * Builds a fixture directory's SDK model through the real pipeline, with the TypeScript target's
+ * extensions scanned and no reserved type names.
+ *
+ * @param directory - the fixture's directory, holding `openapi.yml` and `stainless.yml`.
+ * @param enabledTargets - the targets whose extensions are scanned.
+ * @returns the SDK model.
+ * @throws Error when the fixture does not load.
+ */
+export function buildFixtureModel(
+  directory: string,
+  enabledTargets: readonly string[],
+): Promise<ISdkModel> {
+  return loadModel(directory, {
+    extensionScanTargets: {
+      enabledTargets: [...enabledTargets],
+      generatedTargets: [...enabledTargets],
+    },
+    reservedTypeNames: [],
+  });
+}
+
+/**
  * Builds the SDK model of the acme M0 fixture (`test/fixtures/acme/m0`) through the real pipeline,
  * with no target's extensions scanned and no reserved type names, as the artefacts specs build it.
  *

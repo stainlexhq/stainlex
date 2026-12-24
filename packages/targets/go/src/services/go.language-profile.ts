@@ -14,6 +14,7 @@ import {
   type IArtefactSupport,
   type ILanguageProfile,
   type IRenderedArgument,
+  type ISnippetParts,
   type IWrittenResource,
   ReadmeSectionKind,
   UnwritableSdkModelException,
@@ -57,6 +58,9 @@ const streamedResponseKinds: ReadonlySet<ResponseKind> = new Set([
  */
 export class GoLanguageProfile implements ILanguageProfile {
   readonly target = goTarget;
+
+  /** {@inheritDoc ILanguageProfile.snippetLanguage} */
+  readonly snippetLanguage = goTarget;
 
   readonly clientMethodsFilePath = 'client.go';
 
@@ -393,6 +397,17 @@ export class GoLanguageProfile implements ILanguageProfile {
    */
   renderReadmeSection(kind: ReadmeSectionKind, model: ISdkModel): string | null {
     return this.goReadmeService.renderSection(kind, model);
+  }
+
+  /**
+   * {@inheritDoc ILanguageProfile.renderSnippet}
+   *
+   * @remarks
+   * Go: `GoReadmeService`'s, the README's Usage program around the call (E-10), because the call
+   * needs the module's names and the surface's forms, which the shared renderers do not write.
+   */
+  renderSnippet(parts: ISnippetParts): string | null {
+    return this.goReadmeService.renderSnippet(parts);
   }
 
   /** {@inheritDoc ILanguageProfile.renderContributingGuide} */

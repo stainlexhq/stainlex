@@ -1,5 +1,5 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
-import { ReadmeSectionKind } from '@stainlex/writer-kit';
+import { type ISnippetParts, ReadmeSectionKind } from '@stainlex/writer-kit';
 
 import { goDocumentationHost } from '../constants/go-api-md-link.constant.js';
 import {
@@ -75,6 +75,35 @@ export class GoReadmeService {
   }
 
   /**
+   * Writes a method's snippet (F36): the README's Usage program around its call
+   * (`GoReadmeExampleService.renderSnippet`).
+   *
+   * @param parts - the method and the values `CodeSnippetService` resolved.
+   * @returns the snippet, or `null` when the call cannot be written.
+   */
+  renderSnippet(parts: ISnippetParts): string | null {
+    const { model } = parts;
+    const identity = this.modulePathService.requireModuleIdentity(model.goTarget);
+    return this.goReadmeExampleService.renderSnippet(parts, this.buildContext(model, identity));
+  }
+
+  /**
+   * Builds the SDK context the README's calls are written in: no file header, as a README block has
+   * none.
+   *
+   * @param model - the SDK model.
+   * @param identity - the module's package, path and `go` directive.
+   */
+  private buildContext(model: ISdkModel, identity: IGoModuleIdentity): IGoSdkContext {
+    return {
+      model,
+      ...identity,
+      namingContext: this.surfaceSelectionService.resolveNamingContext(model),
+      header: '',
+    };
+  }
+
+  /**
    * Puts a section's code blocks after the sentences that introduce them, each sentence reading as
    * the pinned README writes it before a block.
    *
@@ -91,12 +120,7 @@ export class GoReadmeService {
     identity: IGoModuleIdentity,
   ): string {
     const anchors = goReadmeExampleSections.find((section) => section.kind === kind)?.anchors ?? [];
-    const context: IGoSdkContext = {
-      model,
-      ...identity,
-      namingContext: this.surfaceSelectionService.resolveNamingContext(model),
-      header: '',
-    };
+    const context = this.buildContext(model, identity);
     return anchors.reduce((section, { line, lineBeforeBlock, block }) => {
       const code = this.goReadmeExampleService.renderBlock(block, context);
       return code === null
