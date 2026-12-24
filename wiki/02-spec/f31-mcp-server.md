@@ -115,6 +115,8 @@ next to the SDK at the same version.
    returns the configured metadata.
 5. No generated file references `stainless.com`, `stlmcp.com` or `api.stainless.com`.
 
+**2026-12-25 (M8 task 726, D179): acceptance 5 is checked by one list.** `tools/check-no-hosted-stainless.mjs` bans `api.stainless.com`, `stlmcp.com`, `vscode.stainless.com`, `stldocs.app`, `@stainless/sdk-json` and `@stainless-api/docs`, beside its four earlier identifiers, in every `--sdk-output` scan. Bare `stainless.com` stays allowed, because a user's own homepage or schema URL may name it, so acceptance 5's `stainless.com` means the hosted hosts only.
+
 **2026-12-09 (phase 3 planning, [M9 design](../07-implementation/phase-3/m9-mcp-design-v1.md)): conflicts found.** Recorded for the user's rulings; the text above is unchanged until they rule.
 - **Deprecated keys.** This page says `enable_get_agentic_help_tool` and `host.stainless` "raise a Warning". The diagnostic catalogue allows only Note for `Config/Deprecated` (`stainless-diagnostics.constant.ts:26`) and for `Migration/HostedServiceKey` (`stainlex-diagnostics.constant.ts:24`), which the migrate key mapping already raises for `host.stainless`. M9 recommends Note for both (M9 design decision 6, pending).
 - **`mcp_server.publish.release`.** The MCP package ships as an `extra-files` entry of the SDK's single release-please package (the user's publish ruling, as isaacus does), so `publish.release.{branch, prerelease}` cannot differ from the SDK's values. A differing value raises the existing `Config/KeyNotApplicable` (Warning) naming the SDK's value; an equal one is honoured (M8 task 724, M9 decision 7).

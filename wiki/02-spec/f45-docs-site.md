@@ -91,6 +91,8 @@ static build the user deploys anywhere ([P8](../01-principles/principles.md)).
 4. SDKJSON regenerated from the same inputs is byte-identical ([P3](../01-principles/principles.md)).
 5. No file in the build depends on `@stainless/sdk-json` or contacts a Stainless endpoint.
 
+**2026-12-25 (M8 task 726, D179): acceptance 5 is checked by one list.** The same `--sdk-output` list as [F31](f31-mcp-server.md) bans `@stainless/sdk-json`, `@stainless-api/docs` (which covers `docs-ui` and `docs-search`), `stldocs.app` and `api.stainless.com` in docs output. A user's own `@stainless-api/` package scope stays allowed.
+
 ---
 
 **Depends on:** [F8](f08-openapi-extensions.md), [F20](f20-target-contract.md), [F21](f21-typescript.md),

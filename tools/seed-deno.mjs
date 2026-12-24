@@ -34,6 +34,7 @@ import { EnvService } from '@stainlex/core';
 import {
   denoCacheArguments,
   denoCacheLockFileName,
+  denoCacheLayout,
   denoCacheModuleFileName,
   denoChildEnvironment,
   denoPins,
@@ -54,9 +55,6 @@ import {
 
 /** The pnpm script that seeds this cache, named in the failure on a miss. */
 export const seedCommand = 'pnpm seed:deno';
-
-/** The binary's directory, relative to the repository root. */
-const binaryCache = '.cache/deno';
 
 /**
  * The machine this process runs on.
@@ -120,7 +118,7 @@ export function planDenoSeed(
   pins = denoPins,
 ) {
   const platform = requirePlatform(pins, host);
-  const binaryDirectory = join(repositoryRoot, binaryCache);
+  const binaryDirectory = join(repositoryRoot, denoCacheLayout.seedDirectory);
   return {
     version: pins.version,
     archiveUrl: `${pins.releaseUrl}/${platform.asset}`,
