@@ -18,7 +18,7 @@ import {
  * M18 task 1426 (F23, ruling R37): Honcho, the vendored real-world spec and config, builds in Go
  * with no `--skip-unsupported`. The fixture's config has no Go target, so one is staged here with
  * `enable_v2: true`: the v2 surface is the one Honcho's Go SDK is (`honcho-go`), and it needs none of
- * the v1-only shapes (tasks 1427 to 1429).
+ * the v1-only shapes, which M18 does not write (ruling R37).
  *
  * `build` runs the target's own checks, `go build`, `go vet` and `go test`, so exit 0 with no
  * `Unsupported/NotYetWritten` finding and no failed or skipped target means the written SDK passes them. The
