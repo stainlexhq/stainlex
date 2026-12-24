@@ -124,8 +124,11 @@ export const typescriptParityExpectations: readonly IParityExpectation[] = [
     fixtureId: 'hypeman-ts-22f83f9d',
     refusingCodes: [],
     // Check 3's one difference is H6, owned by phase 3 (D108); check 2's are the fix rounds'.
+    // Check 2: 73 → 61 (2026-12-24, M18 task 1325): the map `credentials` holds the named
+    // `InstanceCreateParams.Credentials` as the pin does, so its 12 rows (the property's type and the
+    // removed `Credentials`, `Inject`, `As` and `Source` with their fields) are gone.
     checkStatuses: [ParityCheckStatus.passed, ParityCheckStatus.failed, ParityCheckStatus.failed],
-    differenceCounts: [0, 73, 1],
+    differenceCounts: [0, 61, 1],
     owner: null,
     ownerReason: null,
     ownersByCheck: [

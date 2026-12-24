@@ -64,8 +64,10 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
     conflictVerdict: ConflictMeasurementVerdict.thin,
     // 126 → 82 after merging TypeScript round 4b (observed 2026-12-06, task py-adopt fix round 1); 82 → 81
     // (parity round 5, `Resources#gpu`); 81 → 75 (H5, 2026-12-06: `instances.logs` and `builds.events` stream, and
-    // `InstanceLogsResponse` is exported, as the pinned tree has them).
-    pinnedTreeRefusals: [{ code: 'Adoption/PublicSurfaceDrift', count: 75 }],
+    // `InstanceLogsResponse` is exported, as the pinned tree has them); 75 → 63 (2026-12-24, M18 task 1325:
+    // the map `credentials` holds the named `InstanceCreateParams.Credentials` and its nested types, as the
+    // pinned tree has them; the same 12 rows the M7 parity proof's check 2 drops).
+    pinnedTreeRefusals: [{ code: 'Adoption/PublicSurfaceDrift', count: 63 }],
     layoutNote:
       "constructed: G0 is stainlex's own build of the pinned spec and config at the manifest version 0.2.2; N0 is G0 plus the real src/lib and the synthetic TypeScript overlay, then the pinned release files, tagged v0.2.2. G0's build and every regeneration take --target typescript (D110; since 520-G, 2026-12-06)",
   },
