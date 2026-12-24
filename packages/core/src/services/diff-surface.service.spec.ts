@@ -221,6 +221,7 @@ describe('DiffSurfaceService: whose baseline each target is checked against (M6 
       outputRoot,
       model: sideModel,
       targets: sideTargets,
+      githubOrg: undefined,
       writtenTargets: targets,
       suppressionRules: [],
       pathScope: { rootDirectory: '/workspace', knownPaths: [] },

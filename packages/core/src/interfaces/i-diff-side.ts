@@ -14,6 +14,8 @@ export interface IDiffSide {
   model: ISdkModel;
   /** The side config's `targets` section, which names each target's release branch (F38). */
   targets: ITargetsConfig;
+  /** The side config's `organization.github_org`, which files a bare `production_repo` (F37). */
+  githubOrg: string | undefined;
   /** The targets the side wrote, sorted. */
   writtenTargets: readonly string[];
   /** The `diagnostics.ignored` rules of the side's config. */
