@@ -1,7 +1,7 @@
 ---
 title: M18 fidelity against Stainless output (v1)
 version: 1
-status: draft 2026-12-23, numbers pending task 1372
+status: draft 2026-12-24, Python measured after M18, Go not measurable (no pinned config)
 milestone: M18
 ---
 
@@ -51,16 +51,34 @@ input. The pinned fixtures are Honcho (Python), the Petstore v3 and Spotify spec
 
 ## Numbers
 
-To be measured at the close (task 1372) on CI-seeded pins. The pinned reference sources are fetched into the
-git-ignored `test/reference/.cache/`, which a lane worktree does not hold, and the numbers are only meaningful after
-every lane has merged, so none are published from this lane. The table below is filled from the script's output at
-the close, one block per target and fixture, with the date and the commit of the build.
+Measured 2026-12-24 after M18 (feature branch `feat/m18-python-go-gaps` at `a1113f00a`, every lane merged), with
+`tools/measure-fidelity.mjs` on the pinned fixtures, one build at a time. The numbers are as the script printed them.
+Before M18 the only figure is the baseline above (Honcho, 13,187 differing lines of 20,026); it was not taken with
+this script, so it is not set beside these numbers.
+
+**Python, Honcho.** Built offline with `stainlex build --target python --offline` from the vendored, hash-verified
+spec and config (`test/fixtures/openapi/honcho`, equal to the `honcho-d0fe5dad` pins), exit 0, 139 files, checks and
+tests passed. Reference: `honcho-python-core-9be4f056-source`.
 
 | Target | Fixture | File class | Identical files / reference files | Identical lines / reference lines |
 |---|---|---|---|---|
-| Python | Honcho | generatedApi | to be measured | to be measured |
-| Python | Honcho | runtime | to be measured | to be measured |
-| Python | Honcho | scaffolding | to be measured | to be measured |
-| Go | pinned Go fixture | generatedApi | to be measured | to be measured |
-| Go | pinned Go fixture | runtime | to be measured | to be measured |
-| Go | pinned Go fixture | scaffolding | to be measured | to be measured |
+| Python | Honcho | generatedApi | 0 / 69 (0.0%) | 5961 / 6596 (90.4%) |
+| Python | Honcho | runtime | 1 / 30 (3.3%) | 4478 / 7092 (63.1%) |
+| Python | Honcho | scaffolding | 1 / 39 (2.6%) | 5055 / 9805 (51.6%) |
+
+The generated side has 70, 30 and 39 files and 6,532, 6,721 and 10,527 lines in the three classes. Line identity is
+a lower bound (a moved line counts, a changed one does not), and no generated API file is byte-identical: the line
+number shows how close the content is, the file number how far from a byte copy.
+
+**Go, not measured.** No pinned Go reference has the Stainless config it was built from: the `test/reference/*-go-*`
+pins carry the SDK source and, for some, the spec, but `config` is empty in each, and Honcho's Go SDK
+(`honcho-go`) is not pinned at all. A Go build from a config stainlex wrote itself would measure the config, not the
+generator, so no Go number is published. Pinning a Go SDK together with its config (for example by adding Honcho's Go
+SDK to `test/reference/` with `pnpm reference:fetch`) is the step that makes the Go rows measurable; until then the
+Go rows are open.
+
+| Target | Fixture | File class | Identical files / reference files | Identical lines / reference lines |
+|---|---|---|---|---|
+| Go | none pinned with its config | generatedApi | not measured | not measured |
+| Go | none pinned with its config | runtime | not measured | not measured |
+| Go | none pinned with its config | scaffolding | not measured | not measured |
