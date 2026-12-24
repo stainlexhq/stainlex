@@ -35,7 +35,7 @@ export const isHeaderField = (field: IParameterModel | IPropertyModel): boolean 
  * @param isSorted - `false` under `settings.sort_schema_properties: false`.
  * @returns them in the order the struct declares them.
  */
-export const orderV1ParamsFields = <T extends IParameterModel | IPropertyModel>(
+export const orderParamsFieldsHeadersLast = <T extends IParameterModel | IPropertyModel>(
   fields: readonly T[],
   isSorted: boolean,
 ): T[] => [

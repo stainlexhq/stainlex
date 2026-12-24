@@ -13,7 +13,7 @@ import { listResponseProperties } from '../constants/go-written-scope.constant.j
 import { joinGoDoc } from '../constants/go-deprecation.constant.js';
 import { hasQueryBesideBody } from '../constants/go-params-scope.constant.js';
 import {
-  orderV1ParamsFields,
+  orderParamsFieldsHeadersLast,
   toV1MarshalJsonMethod,
   toV1MultipartMethodLines,
   toV1ParamsFieldParts,
@@ -138,7 +138,7 @@ export class V1StructService {
    * then its inline enums when it declares them, a list's items' too (`V1InlineEnumService.listInlineEnums`, 457-E). A struct of header
    * fields alone declares neither, as v2's declare none (A:betafile.go:229-233@80df704), since the
    * method sends `nil` in its place (M18 task 1331; UNCONFIRMED on v1, no pin has one). Its fields
-   * come in `orderV1ParamsFields` order.
+   * come in `orderParamsFieldsHeadersLast` order.
    *
    * @param struct - the struct's name, description, fields and enum owner.
    * @param context - the SDK model and its naming.
@@ -146,7 +146,8 @@ export class V1StructService {
    */
   renderParams(struct: IGoV1ParamsStruct, context: IGoTypeContext): string {
     const { typeName, enumOwnerName, encoding, wholeBody } = struct;
-    const ordered = orderV1ParamsFields(struct.fields, context.model.sortsSchemaProperties);
+    const { sortsSchemaProperties: isSorted } = context.model;
+    const ordered = orderParamsFieldsHeadersLast(struct.fields, isSorted);
     const encoder =
       encoding === GoParamsEncoding.query
         ? this.renderUrlQuery(typeName, context)
@@ -154,7 +155,6 @@ export class V1StructService {
             typeName,
             wholeBody === null ? null : this.v1TypeService.toFieldName(wholeBody.name, context),
           );
-    const fields = ordered.map((field) => this.toParamsField(field, struct, context));
     const inlineEnums = struct.declaresInlineEnums
       ? this.v1TypeService.v1InlineEnumService
           .listInlineEnums(ordered, enumOwnerName, context)
@@ -166,7 +166,7 @@ export class V1StructService {
       this.goSourceRenderer.renderStruct({
         name: typeName,
         description: struct.description,
-        fields,
+        fields: ordered.map((field) => this.toParamsField(field, struct, context)),
       }),
       ...(struct.isBesideRawBody ? [toV1MultipartMethodLines(typeName).join('\n')] : []),
       ...(encoding === GoParamsEncoding.headers ? [] : [encoder]),
