@@ -63,12 +63,7 @@ export class WorkspaceCommandService {
       .action((_options, command: Command) => {
         const globals = command.optsWithGlobals<ICliOptions>();
         const discovered = commandRun.stainlexCore.describeWorkspace(toBuildRequest(globals));
-        this.diagnosticsReporterService.reportWorkspace(
-          discovered,
-          globals.format,
-          false,
-          globals,
-        );
+        this.diagnosticsReporterService.reportWorkspace(discovered, globals.format, false, globals);
       });
   }
 

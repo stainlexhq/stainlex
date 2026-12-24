@@ -4,9 +4,11 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { DiagnosticSeverity, FailOnThreshold } from '@stainlex/diagnostics';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { useSeededCheckEnvironment } from '../../../../test/support/seeded-check-environment.mjs';
 import { createStainlexCore } from '../core.module.js';
+import type { IStainlexCore } from '../interfaces/i-stainlex-core.js';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/acme/m0/', import.meta.url),
@@ -28,10 +30,18 @@ const workspaceWithGo =
  * with no writer.
  */
 describe('which targets build writes', () => {
-  const core = createStainlexCore({
-    clock: { now: () => new Date(0) },
-    random: { nextFloat: () => 0.5 },
+  // Its builds write Python (and Go) SDKs, whose checks run offline on the seeded caches (task 1350, P8).
+  // Created after the stub, so the core's check environments go to the stubbed temp cache directory.
+  let core: IStainlexCore;
+  useSeededCheckEnvironment();
+
+  beforeAll(() => {
+    core = createStainlexCore({
+      clock: { now: () => new Date(0) },
+      random: { nextFloat: () => 0.5 },
+    });
   });
+
   const directory = mkdtempSync(join(tmpdir(), 'stainlex-preview-target-'));
 
   afterAll(() => {

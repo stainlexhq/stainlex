@@ -88,10 +88,7 @@ export class HeartbeatService {
    * @returns `true` for an Error diagnostic (an unwritable state among them), `Monitor/HistoryUnwritable` or a failed
    *   delivery; a failed check is a result, never a diagnostic, so it is not an impairment.
    */
-  isImpaired(
-    diagnostics: readonly IDiagnostic[],
-    deliveries: readonly IDeliveryResult[],
-  ): boolean {
+  isImpaired(diagnostics: readonly IDiagnostic[], deliveries: readonly IDeliveryResult[]): boolean {
     return (
       diagnostics.some(
         ({ severity, code }) =>

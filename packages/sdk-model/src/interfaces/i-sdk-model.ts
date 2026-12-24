@@ -37,6 +37,14 @@ export interface ISdkModel {
    * those the spec declares with `x-stainless-model`, in spec order.
    */
   models: readonly IModelDefinition[];
+  /**
+   * Whether the fields of the models, of their inline objects and of the methods' parameters are in
+   * Stainless's order (`orderSchemaFields`: required first, `id` and `token` leading, then by wire
+   * name) rather than spec order: `settings.sort_schema_properties`, sorted unless `false` (F7, M18
+   * tasks 1329 and 1368). The SDK model is already ordered so; a writer that groups fields again
+   * (Python's request fields) reads it to keep spec order within its groups.
+   */
+  sortsSchemaProperties: boolean;
   /** The casing every target writer applies to the names the SDK model leaves uncased (F7). */
   casing: ICasingModel;
   /** The values the root package exports, from `constants.package`, in config order (F7). */

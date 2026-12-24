@@ -1,0 +1,18 @@
+{
+  "tests": {
+    "repository": "Metronome-Industries/metronome-python",
+    "commit": "baf83a03a78f3b6bc66f26233c0ea7bb9b6fecfd",
+    "cacheDirectory": "metronome-python-baf83a03-source",
+    "include": ["^src/metronome/pagination[.]py$", "^[.]stats[.]yml$"],
+    "files": [
+      {
+        "path": ".stats.yml",
+        "sha256": "2e3b4b9bb8347bdd98a5b7a078a4b49d02f696c95b297980f7fb69af82f4173e"
+      },
+      {
+        "path": "src/metronome/pagination.py",
+        "sha256": "6fa1dd213970c7cca96ecc776be885ace1006bbdf1306c791fd81023296c698f"
+      }
+    ]
+  }
+}

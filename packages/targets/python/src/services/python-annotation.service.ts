@@ -83,8 +83,9 @@ import type { PythonNamingService } from './python-naming.service.js';
  */
 export class PythonAnnotationService {
   /**
-   * @param pythonLayoutService - names the module a declared model is imported from.
-   * @param pythonNamingService - names inline objects and params twins.
+   * @param pythonLayoutService - names the module a declared model is imported from, and its params
+   *   twin.
+   * @param pythonNamingService - names inline objects.
    */
   constructor(
     private readonly pythonLayoutService: PythonLayoutService,
@@ -271,7 +272,7 @@ export class PythonAnnotationService {
       definition.wireUse !== ModelWireUse.response &&
       !this.pythonLayoutService.hasParamTwin(definition);
     const isModelSide = scope.side === PythonTypeSide.model || isWrittenOnce;
-    const text = isModelSide ? type.name : this.pythonNamingService.toParamTypeName(type.name);
+    const text = isModelSide ? type.name : this.pythonLayoutService.toParamTwinTypeName(definition);
     const modulePath = isModelSide
       ? this.pythonLayoutService.toModelModulePath(definition, scope.casing)
       : this.pythonLayoutService.toParamTwinModulePath(definition, scope.casing);

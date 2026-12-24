@@ -1,0 +1,153 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`a nullable declared-model body, spread on both Go surfaces (M18 task 1324 fix round 1, UNCONFIRMED) > spreads the fields on v1, optional ones optional, and writes no SessionFilter model 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package sessionco
+
+import (
+	"context"
+	"net/http"
+	"slices"
+
+	"example.invalid/sessionco-go/internal/apijson"
+	"example.invalid/sessionco-go/internal/param"
+	"example.invalid/sessionco-go/internal/requestconfig"
+	"example.invalid/sessionco-go/option"
+)
+
+// SessionService contains methods and other services that help with interacting
+// with the sessionco API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewSessionService] method instead.
+type SessionService struct {
+	Options []option.RequestOption
+}
+
+// NewSessionService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewSessionService(opts ...option.RequestOption) (r *SessionService) {
+	r = &SessionService{}
+	r.Options = opts
+	return
+}
+
+func (r *SessionService) List(ctx context.Context, body SessionListParams, opts ...option.RequestOption) (res *Session, err error) {
+	opts = slices.Concat(r.Options, opts)
+	path := "sessions/list"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, &res, opts...)
+	return res, err
+}
+
+type Session struct {
+	ID   string      \`json:"id" api:"required"\`
+	JSON sessionJSON \`json:"-"\`
+}
+
+// sessionJSON contains the JSON metadata for the struct [Session]
+type sessionJSON struct {
+	ID          apijson.Field
+	raw         string
+	ExtraFields map[string]apijson.Field
+}
+
+func (r *Session) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r sessionJSON) RawJSON() string {
+	return r.raw
+}
+
+type SessionListParams struct {
+	// The workspace to list.
+	Workspace param.Field[string] \`json:"workspace" api:"required"\`
+	// The most sessions to return.
+	Limit param.Field[int64] \`json:"limit"\`
+}
+
+func (r SessionListParams) MarshalJSON() (data []byte, err error) {
+	return apijson.MarshalRoot(r)
+}
+"
+`;
+
+exports[`a nullable declared-model body, spread on both Go surfaces (M18 task 1324 fix round 1, UNCONFIRMED) > spreads the fields on v2, optional ones optional, and writes no SessionFilter model 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package sessionco
+
+import (
+	"context"
+	"net/http"
+	"slices"
+
+	"example.invalid/sessionco-go/internal/apijson"
+	"example.invalid/sessionco-go/internal/requestconfig"
+	"example.invalid/sessionco-go/option"
+	"example.invalid/sessionco-go/packages/param"
+	"example.invalid/sessionco-go/packages/respjson"
+)
+
+// SessionService contains methods and other services that help with interacting
+// with the sessionco API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewSessionService] method instead.
+type SessionService struct {
+	Options []option.RequestOption
+}
+
+// NewSessionService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewSessionService(opts ...option.RequestOption) (r SessionService) {
+	r = SessionService{}
+	r.Options = opts
+	return
+}
+
+func (r *SessionService) List(ctx context.Context, body SessionListParams, opts ...option.RequestOption) (res *Session, err error) {
+	opts = slices.Concat(r.Options, opts)
+	path := "sessions/list"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, &res, opts...)
+	return res, err
+}
+
+type Session struct {
+	ID string \`json:"id" api:"required"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		ID          respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+}
+
+// Returns the unmodified JSON received from the API
+func (r Session) RawJSON() string { return r.JSON.raw }
+func (r *Session) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type SessionListParams struct {
+	// The workspace to list.
+	Workspace string \`json:"workspace" api:"required"\`
+	// The most sessions to return.
+	Limit param.Opt[int64] \`json:"limit,omitzero"\`
+	paramObj
+}
+
+func (r SessionListParams) MarshalJSON() (data []byte, err error) {
+	type shadow SessionListParams
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *SessionListParams) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+"
+`;

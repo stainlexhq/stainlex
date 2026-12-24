@@ -294,7 +294,7 @@ export class NameCollisionService {
             ...this.listMethodScopeNames(resource, method, context),
             ...(response === null
               ? []
-              : this.parts.responseStructService.listResponseStructNames(
+              : this.parts.responseDeclaredNameService.listResponseStructNames(
                   response.name,
                   response.type.properties,
                   `method ${resource.resourcePath.join('.')}.${method.name} (its response)`,
@@ -328,7 +328,7 @@ export class NameCollisionService {
     const scope = `method ${resource.resourcePath.join('.')}.${method.name}`;
     const hasResult = responseTypeService.toMethodResultType(method, context) !== null;
     const hasParams = listParamsFields(method).length > 0;
-    const rawBody = findRawBody(method, context.namingContext.surface);
+    const rawBody = findRawBody(method);
     return [
       ...[
         ...goMethodScopeNames,
@@ -373,7 +373,7 @@ export class NameCollisionService {
     const kind = responseTypeService.toModelKind(definition, context);
     return kind === GoModelKind.object
       ? this.listObjectModelNames(definition, context)
-      : this.parts.responseStructService.listNonObjectModelNames(definition, kind, context);
+      : this.parts.responseDeclaredNameService.listNonObjectModelNames(definition, kind, context);
   }
 
   /** An object model's response struct and params form names, by the sides that use it. */
@@ -381,12 +381,12 @@ export class NameCollisionService {
     definition: IModelDefinition,
     context: IGoTypeContext,
   ): IGoDeclaredName[] {
-    const { responseStructService } = this.parts;
+    const { responseDeclaredNameService } = this.parts;
     const source = `model ${definition.name}`;
     return [
       ...(definition.wireUse === ModelWireUse.request
         ? []
-        : responseStructService.listStructNames(definition, context)),
+        : responseDeclaredNameService.listStructNames(definition, context)),
       ...(definition.wireUse === ModelWireUse.response
         ? []
         : this.parts.paramStructService.listParamsStructNames(

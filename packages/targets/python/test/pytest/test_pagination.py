@@ -7,6 +7,10 @@ import httpx
 
 from _stainlex_pkg._resource import SyncAPIResource
 from _stainlex_pkg.pagination import (
+    SyncURLPage,
+    SyncLinkPage,
+    SyncOffsetPage,
+    SyncOpenOffsetPage,
     SyncSinglePage,
     SyncSearchPage,
     SyncTokenPage,
@@ -63,10 +67,53 @@ SEARCH_PAGES: Dict[Optional[str], Dict[str, Any]] = {
 }
 
 
+# Pages chained by the `offset` query parameter (the `offset` scheme, task 1326): five payouts in
+# pages of two, the stated total ending the list; and a list whose total is never reached, which an
+# empty page ends.
+OFFSET_PAGES: Dict[Optional[str], Dict[str, Any]] = {
+    None: {"data": [{"id": "po_1"}, {"id": "po_2"}], "total": 5},
+    "2": {"data": [{"id": "po_3"}, {"id": "po_4"}], "total": 5},
+    "4": {"data": [{"id": "po_5"}], "total": 5},
+}
+SHORT_OFFSET_PAGES: Dict[Optional[str], Dict[str, Any]] = {
+    None: {"data": [{"id": "po_1"}, {"id": "po_2"}], "total": 10},
+    "2": {"data": [], "total": 10},
+}
+
+# Pages chained by a full next URL (the `cursor_url` scheme, task 1383): in a body field, three pages
+# the last of which names none; and in the `Link` header's `rel="next"` target, two pages.
+URL_PAGES: Dict[Optional[str], Dict[str, Any]] = {
+    None: {"data": [{"id": "u1"}], "next": f"{BASE_URL}/urls?cursor=c2"},
+    "c2": {"data": [{"id": "u2"}], "next": f"{BASE_URL}/urls?cursor=c3"},
+    "c3": {"data": [{"id": "u3"}], "next": None},
+}
+LINK_NEXT = f'<{BASE_URL}/links?page=0>; rel="prev", <{BASE_URL}/links?page=2>; rel="next"'
+
+# Pages chained by the `offset` query parameter with no total (task 1385): only the empty page ends
+# the list.
+OPEN_OFFSET_PAGES: Dict[Optional[str], Dict[str, Any]] = {
+    None: {"data": [{"id": "po_1"}, {"id": "po_2"}]},
+    "2": {"data": [{"id": "po_3"}]},
+    "3": {"data": []},
+}
+
+
 def _transport(requests: List[httpx.Request]) -> httpx.MockTransport:
     def reply(request: httpx.Request) -> httpx.Response:
         requests.append(request)
         params = request.url.params
+        if request.url.path == "/urls":
+            return httpx.Response(200, json=URL_PAGES[params.get("cursor")])
+        if request.url.path == "/links":
+            if params.get("page") == "2":
+                return httpx.Response(200, json={"data": [{"id": "l2"}]})
+            return httpx.Response(200, json={"data": [{"id": "l1"}]}, headers={"Link": LINK_NEXT})
+        if request.url.path == "/open-payouts":
+            return httpx.Response(200, json=OPEN_OFFSET_PAGES[params.get("offset")])
+        if request.url.path == "/payouts":
+            return httpx.Response(200, json=OFFSET_PAGES[params.get("offset")])
+        if request.url.path == "/short-payouts":
+            return httpx.Response(200, json=SHORT_OFFSET_PAGES[params.get("offset")])
         if request.url.path == "/tokens":
             return httpx.Response(200, json=TOKEN_PAGES[params.get("before") or params.get("after")])
         if request.url.path == "/singles":
@@ -194,3 +241,43 @@ def test_a_cursor_sent_in_the_body_is_merged_into_the_next_posts_json() -> None:
     assert [item.id for item in page] == ["a", "b"]
     assert [json.loads(request.content) for request in requests] == [{"query": "q"}, {"query": "q", "cursor": "s2"}]
     assert all(request.method == "POST" for request in requests)
+
+
+def test_an_offset_list_walks_three_pages_and_stops_at_the_total() -> None:
+    requests: List[httpx.Request] = []
+    page = _sync_resource(requests)._get_api_list("/payouts", model=Card, page=SyncOffsetPage[Card])
+
+    assert [item.id for item in page] == ["po_1", "po_2", "po_3", "po_4", "po_5"]
+    assert [request.url.params.get("offset") for request in requests] == [None, "2", "4"]
+
+
+def test_an_offset_list_stops_on_an_empty_page_before_its_total() -> None:
+    requests: List[httpx.Request] = []
+    page = _sync_resource(requests)._get_api_list("/short-payouts", model=Card, page=SyncOffsetPage[Card])
+
+    assert [item.id for item in page] == ["po_1", "po_2"]
+    assert [request.url.params.get("offset") for request in requests] == [None, "2"]
+
+
+def test_a_cursor_url_list_walks_three_pages_and_stops_on_a_missing_url() -> None:
+    requests: List[httpx.Request] = []
+    page = _sync_resource(requests)._get_api_list("/urls", model=Card, page=SyncURLPage[Card])
+
+    assert [item.id for item in page] == ["u1", "u2", "u3"]
+    assert [request.url.params.get("cursor") for request in requests] == [None, "c2", "c3"]
+
+
+def test_a_cursor_url_list_read_from_the_link_header_follows_rel_next() -> None:
+    requests: List[httpx.Request] = []
+    page = _sync_resource(requests)._get_api_list("/links", model=Card, page=SyncLinkPage[Card])
+
+    assert [item.id for item in page] == ["l1", "l2"]
+    assert [request.url.params.get("page") for request in requests] == [None, "2"]
+
+
+def test_an_offset_list_with_no_total_walks_until_an_empty_page() -> None:
+    requests: List[httpx.Request] = []
+    page = _sync_resource(requests)._get_api_list("/open-payouts", model=Card, page=SyncOpenOffsetPage[Card])
+
+    assert [item.id for item in page] == ["po_1", "po_2", "po_3"]
+    assert [request.url.params.get("offset") for request in requests] == [None, "2", "3"]

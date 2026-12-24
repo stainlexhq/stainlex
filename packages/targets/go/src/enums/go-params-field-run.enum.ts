@@ -1,6 +1,6 @@
 /**
  * The runs a v2 params struct's fields are ordered in (`ParamStructService`), each in
- * `orderGoFields` order.
+ * `orderSchemaFields` order.
  */
 export enum GoParamsFieldRun {
   /**

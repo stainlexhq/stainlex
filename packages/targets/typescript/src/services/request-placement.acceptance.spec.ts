@@ -446,14 +446,14 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
     await client.items.search({ query_text: 'shoes', limit: 2 });
 
     expect(items).toMatch(
-      /export interface ItemSearchParams \{\n {2}query_text\?: string;\n\n {2}limit\?: number;\n\}/,
+      /export interface ItemSearchParams \{\n {2}limit\?: number;\n\n {2}query_text\?: string;\n\}/,
     );
     expect(items).toContain('const { query_text: queryText, ...query } = params ?? {};');
     expect(items).toContain(
       "return this._client.get('/items/search', { query: { ...query, q: queryText }, ...options });",
     );
     expect(contentOf(files, 'tests/api-resources/items.test.ts')).toContain(
-      "client.items.search({ query_text: 'query_text', limit: 0 })",
+      "client.items.search({ limit: 0, query_text: 'query_text' })",
     );
     expect(stubServer.received).toEqual([
       { method: 'GET', url: '/items/search?limit=2&q=shoes', body: null },
@@ -679,9 +679,9 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
       ),
     ).toMatchObject({
       owner: 'F21 (phase 2)',
-      specPointer: '/paths/~1items~1clash/get/parameters/1',
+      specPointer: '/paths/~1items~1clash/get/parameters/0',
       description:
-        "method items.clash: parameters q and limit would both be the params field 'limit'",
+        "method items.clash: parameters limit and q would both be the params field 'limit'",
     });
     expect(typeScriptWriter.findUnwritableShapes(model).map(({ kind }) => kind)).not.toContain(
       UnwritableShapeKind.unsafeLocalName,

@@ -1,0 +1,22 @@
+{
+  "tests": {
+    "repository": "dodopayments/dodopayments-go",
+    "commit": "9734396e3803e7d6161c8a992f6aac21e70f84cc",
+    "cacheDirectory": "dodopayments-go-9734396e-source",
+    "include": ["^packages/pagination/pagination[.]go$", "^go[.]mod$", "^[.]stats[.]yml$"],
+    "files": [
+      {
+        "path": ".stats.yml",
+        "sha256": "1250d5ad03e32326722b96f25bc071c20741f6ca474a118c866d2d64c3da9167"
+      },
+      {
+        "path": "go.mod",
+        "sha256": "d17df1719a4c437daaa0be84040c0141871941bbb835cff4a315490d5af60294"
+      },
+      {
+        "path": "packages/pagination/pagination.go",
+        "sha256": "03f368f0c559a13133fbdfb7f643348eac0af2effcd7e82ea071173293c84e45"
+      }
+    ]
+  }
+}

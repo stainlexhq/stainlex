@@ -81,12 +81,12 @@ describe('DiagnosticIgnoreRuleService', () => {
     );
     const document = configModule.configLoaderService.load(path, collector);
 
-    configModule.unhonouredKeyReportService.report(
+    configModule.unhonouredKeyReportService.report({
       document,
-      ['typescript'],
-      ['typescript'],
+      enabledTargets: ['typescript'],
+      shippedTargets: ['typescript'],
       collector,
-    );
+    });
 
     expect(document.positions.keyPaths()).toContain('diagnostics.ignored.Model/Recommended');
     expect(collector.list()).toEqual([]);

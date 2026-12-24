@@ -335,6 +335,27 @@ describe('SecurityRequirementService', () => {
     expect(client.testCredentialOptionNames).toEqual([]);
   });
 
+  it('testCredentialOptionNames still names a credential when an alternative is {}: an empty alternative is never met (H tests/conftest.py:48,57, R51)', async () => {
+    const client = await buildClient(
+      [
+        'security: [{ ApiKeyAuth: [] }, {}]',
+        'client_settings:',
+        '  opts:',
+        '    api_key: { type: string, nullable: true, auth: { security_scheme: ApiKeyAuth } }',
+      ],
+      new DiagnosticCollector(diagnosticCatalogue),
+    );
+
+    expect(client.testCredentialOptionNames).toEqual(['api_key']);
+    expect(client.isAuthenticationOptional).toBe(true);
+  });
+
+  it('isAuthenticationOptional is false when only an operation has {}: only the root security counts (R55)', async () => {
+    const { model } = await buildOperationSecurity('[{}]', '[{ BearerAuth: [] }]');
+
+    expect(model.client.isAuthenticationOptional).toBe(false);
+  });
+
   it('testCredentialOptionNames skips an alternative whose scheme no option supplies', () => {
     const names = securityRequirementService.selectTestCredentialOptions(
       [

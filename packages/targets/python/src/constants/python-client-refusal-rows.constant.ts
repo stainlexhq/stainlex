@@ -139,41 +139,39 @@ export const pythonClientRefusalRows = {
     'pagination schemes with no items field are not supported',
     ShapeEvidence.notApplicable,
   ),
-  paginationPreviousCursorInBody: toPythonRefusalRow(
-    'a previous cursor sent in the body',
-    'a previous-page cursor sent in the request body is not supported',
+  paginationOffsetInBody: toPythonRefusalRow(
+    'an offset sent in the body',
+    'offset pagination with its offset in the request body is not supported',
     ShapeEvidence.unsurveyed,
   ),
-  // The offset kind is seen since task 1310 (GP pagination.py:91-116@a64efa11); task 1326 lifts it.
+  paginationPageInBody: toPythonRefusalRow(
+    'a page number read from the request and sent in the body',
+    'page_number pagination with no current page field and its page in the request body is not supported',
+    ShapeEvidence.unsurveyed,
+  ),
+  // The offset kind is written since task 1326 (GP pagination.py:91-116@a64efa11) and cursor_url
+  // since task 1383 (SP pagination.py:15-52@b51a3cc6), so every kind the config accepts has a page:
+  // this row only guards a kind added to the SDK model before its Python page.
   paginationKind: toPythonRefusalRow(
     'a kind no observed page covers',
     'this pagination type is not supported',
     ShapeEvidence.unseen,
   ),
-  paginationContinueOnEmpty: toPythonRefusalRow(
-    'continue_on_empty_items, which no observed page overrides',
-    'continue_on_empty_items is not supported',
-    ShapeEvidence.unseen,
-  ),
-  paginationDescription: toPythonRefusalRow(
-    'a description, which no observed page carries',
-    'a description on a pagination scheme is not supported',
-    ShapeEvidence.unseen,
-  ),
   paginationField: toPythonRefusalRow(
-    'a field read from a header, nested, the whole body, or of another purpose',
+    'a request field nested, a field read from a header as a type no page coerces or into a holder, or from `Link` other than a `cursor_url_field`, or of another purpose',
     'a pagination field of this kind is not supported',
     ShapeEvidence.unsurveyed,
+  ),
+  // A name `pagination.py` imports or declares for another class (task 1387, review I2).
+  paginationHolderName: toPythonRefusalRow(
+    'a holder model named as another name pagination.py binds',
+    'a pagination field holder named like another class or import of pagination.py is not supported',
+    ShapeEvidence.notApplicable,
   ),
   paginationCursor: toPythonRefusalRow(
     'a cursor without its param or field',
     'a cursor needs both its request parameter and its response field',
     ShapeEvidence.notApplicable,
-  ),
-  paginationTotalPageCount: toPythonRefusalRow(
-    'no total_page_count_field, which the observed page_number page stops at',
-    'page_number pagination needs total_page_count_field',
-    ShapeEvidence.unsurveyed,
   ),
 };
 

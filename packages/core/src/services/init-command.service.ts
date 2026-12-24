@@ -1,6 +1,5 @@
 import { readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
-import { diff } from 'node:util';
 
 import {
   ConfigFileNotFoundException,
@@ -26,6 +25,7 @@ import {
 } from '../constants/init-file-names.constant.js';
 import { initTargets } from '../constants/init-targets.constant.js';
 import { noTargetsOutcome } from '../constants/no-targets-outcome.constant.js';
+import { renderChangedLines } from '../constants/render-changed-lines.constant.js';
 import { InitConfigExistsException } from '../exceptions/init-config-exists.exception.js';
 import { InitConfigInvalidException } from '../exceptions/init-config-invalid.exception.js';
 import { TargetSelectionInvalidException } from '../exceptions/target-selection-invalid.exception.js';
@@ -33,10 +33,6 @@ import type { IInitConfigTarget } from '../interfaces/i-init-config-target.js';
 import type { IInitOutcome } from '../interfaces/i-init-outcome.js';
 import type { IInitParts } from '../interfaces/i-init-parts.js';
 import type { IInitRequest } from '../interfaces/i-init-request.js';
-
-/** The Node operation codes `util.diff` returns: a line only in the first list is `1`, only in the second `-1`. */
-const removedLine = 1;
-const addedLine = -1;
 
 /**
  * Runs `stainlex init` (F9): guesses a first config from a spec, writes it without replacing
@@ -87,7 +83,9 @@ export class InitCommandService {
     this.assertConfigLoads(target.path, text);
     this.writeConfig(target.path, text);
     const workspaceFilePath =
-      target.existingPath === null ? this.writeWorkspaceFile(directory, specPath, target, writers) : null;
+      target.existingPath === null
+        ? this.writeWorkspaceFile(directory, specPath, target, writers)
+        : null;
     const lintOutcome = await this.parts.buildService.lint({
       ...request,
       startDirectory: directory,
@@ -388,10 +386,7 @@ export class InitCommandService {
     newPath: string,
     newText: string,
   ): string {
-    const lines = (text: string): string[] => text.split(/\r?\n/);
-    const changes = diff(lines(readFileSync(existingPath, 'utf8')), lines(newText))
-      .filter(([operation]) => operation === removedLine || operation === addedLine)
-      .map(([operation, line]) => `${operation === removedLine ? '-' : '+'} ${line}`);
+    const changes = renderChangedLines(readFileSync(existingPath, 'utf8'), newText);
     return [
       `--- ${this.toRelativePath(directory, existingPath)}`,
       `+++ ${this.toRelativePath(directory, newPath)}`,

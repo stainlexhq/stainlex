@@ -4,6 +4,8 @@ import type { IMonitorModuleParts } from '@stainlex/monitor';
 import type { IPostmanModuleParts } from '@stainlex/postman';
 import type { IClock, IRandom } from '@stainlex/writer-kit';
 
+import type { ICheckEnvironmentListener } from './i-check-environment-listener.js';
+
 /**
  * The ports a front end binds when it creates the pipeline.
  *
@@ -41,4 +43,9 @@ export interface ICoreOptions {
    * converter cache or reaches the network.
    */
   postmanPartOverrides?: Partial<IPostmanModuleParts>;
+  /**
+   * Hears a build's Python check environment wait for another build's lock (M18 task 1350, fix round 1), so the CLI
+   * prints why the build pauses. Left out, the wait is silent.
+   */
+  checkEnvironmentListener?: ICheckEnvironmentListener;
 }

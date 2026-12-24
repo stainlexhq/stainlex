@@ -1,0 +1,22 @@
+{
+  "tests": {
+    "repository": "kernel/kernel-go-sdk",
+    "commit": "766e3fdcc263dfa5d50e65b715cec65e3503cf5c",
+    "cacheDirectory": "kernel-go-sdk-766e3fdc-source",
+    "include": ["^packages/pagination/pagination[.]go$", "^go[.]mod$", "^[.]stats[.]yml$"],
+    "files": [
+      {
+        "path": ".stats.yml",
+        "sha256": "880b6a0e7977e1872f4386e13bdc9d318cfe10b25a14a9f68c78667f8b996bef"
+      },
+      {
+        "path": "go.mod",
+        "sha256": "5335fb256699094d7bac83b890981cc6e87790b2ff7e9be3365ffe79ddf835df"
+      },
+      {
+        "path": "packages/pagination/pagination.go",
+        "sha256": "b622940806da9120025aafb991331347a1e080970e3929e484609fc0fd518739"
+      }
+    ]
+  }
+}

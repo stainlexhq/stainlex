@@ -1,6 +1,7 @@
 import type { IToolCommand } from '@stainlex/writer-kit';
 
 import type { ISurfaceReader } from '../ports/surface-reader.port.js';
+import type { ICheckEnvironment } from './i-check-environment.js';
 import type { IBaselineCommandScopeResolver } from './i-baseline-command-scope-resolver.js';
 import type { IScratchConfigBuilder } from './i-scratch-config-builder.js';
 
@@ -37,4 +38,10 @@ export interface IBaselineCheckRequest {
    * commands run as declared.
    */
   readonly commandScope?: IBaselineCommandScopeResolver;
+  /**
+   * The Python check environment the commands run on: its pinned pyright, given `--pythonpath` with its
+   * interpreter, and its interpreter for a `python` command, never a tool on `PATH`; also the one the
+   * test dependencies are imported in. Omitted for a target that needs none.
+   */
+  readonly checkEnvironment?: ICheckEnvironment;
 }

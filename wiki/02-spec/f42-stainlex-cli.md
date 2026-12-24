@@ -162,6 +162,12 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
   `Build/TestsSkipped` Note naming it ([F4](f04-diagnostics.md), stainlex-only). Default off; only
   `build` has the flag, and `lint` and the other commands are unaffected. Stainless has no such
   flag.
+- **`build --skip-unsupported`** (2026-12-23, M18 task 1313; design v1 §4, H-5 (d) to H-8 (a); D148). Off by
+  default. It leaves out of a target's SDK each method or model the target cannot write yet, as a config `skip`
+  would, with one `Unsupported/Skipped` Warning each. Members that name a skipped model, and the methods of an
+  unwritable pagination scheme, are left out too. A client-level shape still blocks. The summary adds "python:
+  written without 6 methods (see the Warnings)."; the run exits `0`, or `1` under `--fail-on warning`. `preview`
+  takes the same flag. Stainless has no such flag.
 - **Signals.** SIGINT exits `130` and SIGTERM `143`, the POSIX `128 + n` convention, after every child
   process stainlex started has been stopped (G39). Exit codes `0`–`3` describe a normal run.
 - **Acceptance 1** cannot pass in phase 1: it needs a default output path, and none is invented.
@@ -188,6 +194,8 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
 | `diagnostics` | [F4](f04-diagnostics.md)'s diagnostic objects: `code`, `severity`, `message`, `location`, `target`, `fix`. `location` is `{ spec, config }`, each `null` or `{ file, line, column }` plus `jsonPointer` (spec) or `keyPath` (config) |
 | `writtenTargets` | one `{ target, outputPath, fileCount, committedBranch }` per target written; `committedBranch` is the branch `build --integrate` committed it onto (`generated`, or `codegen/<B>` under `--config-branch`), else `null` (schema v5) |
 | `failedTargets` | the names of targets not written: each has a shape it cannot write yet (`Unsupported/NotYetWritten`, [F4](f04-diagnostics.md)) or a failed lint or test step |
+| `skipped` | one `{ target, member, kind }` per method or model `build --skip-unsupported` left out of a written target, `kind` being `method` or `model`; `[]` when none (schema v7, M18 task 1313) |
+| `applied` | one `{ code, description }` per patch `lint --fix` applied to the config before the run's lint, in the order applied, `description` being the patch's operations in words (``added `readme: {}` ``); `[]` for every other run (M18 task 1365) |
 | `error` | `{ code, message, exitCode }` for the deliberate failure that ended the run, or `null` |
 
 - **Paths are relative to the workspace root** (the workspace file's project directory, or the
@@ -242,8 +250,8 @@ longer answers "lands in phase N".
   passing scenario is listed in `uncoveredRows` and fails the run.
 - **Exit codes.** `0` everything passed; `1` a failed scenario or an uncovered row; `2` an unknown target
   (`conformanceDriverMissing`), an invalid scenario (`scenarioInvalid`), a pattern matching nothing
-  (`scenarioPatternUnmatched`) or a Python or Go run in an installed package, which does not ship the
-  seed files (`conformanceSeedMissing`); `3` internal. As for the other commands, a failure that exits `2` prints
+  (`scenarioPatternUnmatched`) or a Python or Go run under `--offline` outside a source checkout whose
+  environment or modules are not cached (`conformanceSeedMissing`, M18 task 1355); `3` internal. As for the other commands, a failure that exits `2` prints
   no JSON document, only a message on stderr.
 - **Output.** `pretty` prints one `PASS` or `FAIL <row>/<id>` line per scenario, each failure indented
   below it, one `UNCOVERED <row>` line per uncovered row, then `N passed, M failed; rows covered k/12`.
@@ -385,3 +393,7 @@ Acceptance 1 is **already amended** to keep D36: the note of 2026-11-10 (task 50
 **Note, 2026-12-18 (F49, [D158](../06-decisions/decision-log-phase-3-f49.md), [D161](../06-decisions/decision-log-phase-3-f49.md)): the `postman` group.** `stainlex postman` has three commands, `setup`, `generate` and `push`, built and specified on [F49](f49-postman-collection.md). `generate` stays offline. `postman push` is an exception to the Offline rule above (D158): an opt-in call, with the user's own key, that reaches only the Postman API at `--api-url`. `postman setup` reaches only the npm registry (`NPM_CONFIG_REGISTRY`), to install the pinned converter, as `monitor setup` does (D161). Usage errors exit `2` under `stainlex.postmanCollection`, `stainlex.postmanWorkspace` and `stainlex.postmanCollectionFile`.
 
 **Note, 2026-12-23 (M18 task 1311): result schema v7 and `--debug`.** A diagnostic may carry `detail` ([F4](f04-diagnostics.md); H-9, design v1 §5.2): the owner, the phase, the internal reason and the evidence refs its message no longer holds. `Unsupported/NotYetWritten` moves its owner and its shape's description there, and the key report's `Config/NotYetHonoured` its feature and phase. The closed v6 diagnostic schema refuses the new key, so under the rule of the v2 to v6 notes `cliResultSchemaVersion` is now `7` and every result prints `schemaVersion: 7`. `--debug` now also prints each diagnostic's `detail` under its message in `pretty`; `--format json` writes it whatever `--debug` says.
+
+**Note, 2026-12-23 (M18 task 1314, C8): a blocked target always exits `1`.** Cause, traced by reproducing SG `08` (exit `2`) and `09` (exit `1`): both runs had Python and Go blocked by `Unsupported/NotYetWritten`; they differed only in the workspace file. `08` mapped no `output_path` for Python, and `TargetBuildService.selectTargets` resolved a path for every enabled target, blocked or not, so it threw `missingOutputPath` (exit `2`) for a target that would never have been written. `09` mapped every target, so the same refusal exited `1`. A blocked target now needs no output path, so the refusal exits `1` in both. An enabled target that will be written and has no path still exits `2`, before anything is written.
+
+**Note, 2026-12-23 (M18 task 1365): `lint --fix` says what it changed.** Each patch the fix applied prints one line before the diagnostics, ``added `readme: {}` (Config/DefaultApplied)``, for every operation kind; `--format json` lists them under `applied` (result schema stays version 7). See [F4 dated notes](f04-diagnostics-notes.md).

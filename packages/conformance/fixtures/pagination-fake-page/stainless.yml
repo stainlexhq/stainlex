@@ -1,0 +1,16 @@
+organization: { name: acme }
+environments:
+  production: https://production.conformance.invalid
+# A fake_page scheme whose items are a body field (OG v2, FG v1, A's Python SinglePage), alone (task 1381).
+pagination:
+  - name: single_page
+    type: fake_page
+    response:
+      data: { type: array, x-stainless-pagination-property: { purpose: items } }
+resources:
+  events:
+    models: { event: Event }
+    methods:
+      list: { endpoint: get /events, paginated: single_page }
+targets:
+  typescript: { package_name: conformance-pagination-fake-page }

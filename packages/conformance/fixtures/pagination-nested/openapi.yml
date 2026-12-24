@@ -1,0 +1,27 @@
+openapi: 3.0.3
+info:
+  title: Conformance Pagination Nested API
+  version: 1.0.0
+paths:
+  /zones:
+    get:
+      operationId: listZones
+      parameters:
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: A page of zones; result_info.cursor names the next one.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [result]
+                properties:
+                  result: { type: array, items: { $ref: '#/components/schemas/Zone' } }
+                  result_info:
+                    type: object
+                    properties:
+                      cursor: { type: string, nullable: true }
+components:
+  schemas:
+    Zone: { type: object, required: [id], properties: { id: { type: string } } }

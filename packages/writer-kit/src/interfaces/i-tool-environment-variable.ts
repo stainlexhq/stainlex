@@ -12,4 +12,10 @@ export interface IToolEnvironmentVariable {
   name: string;
   /** Its value. */
   value: string;
+  /**
+   * Whether `value` is added after the value the command would otherwise inherit, with a space between, as a
+   * flag list such as `GOFLAGS` takes, instead of replacing it (M18 task 1355, fix round 2); absent to replace.
+   * Only a runner that knows the inherited value honours it; any other sets `value` alone.
+   */
+  isAppended?: boolean;
 }

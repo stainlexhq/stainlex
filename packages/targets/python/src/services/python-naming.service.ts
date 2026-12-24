@@ -241,6 +241,28 @@ export class PythonNamingService {
   }
 
   /**
+   * Names a pagination scheme's sync page class in `pagination.py`: `Sync` and the scheme's class name
+   * (`A pagination.py:13@40155da`, `SyncPage`).
+   *
+   * @param pageClassName - the scheme's PascalCase class name, such as `CursorPage`.
+   * @returns the class name, such as `SyncCursorPage`.
+   */
+  toSyncPageClassName(pageClassName: string): string {
+    return `Sync${pageClassName}`;
+  }
+
+  /**
+   * Names a pagination scheme's async page class in `pagination.py`: `Async` and the scheme's class
+   * name (`A pagination.py:50@40155da`, `AsyncPage`).
+   *
+   * @param pageClassName - the scheme's PascalCase class name, such as `CursorPage`.
+   * @returns the class name, such as `AsyncCursorPage`.
+   */
+  toAsyncPageClassName(pageClassName: string): string {
+    return `Async${pageClassName}`;
+  }
+
+  /**
    * Names the six classes of a resource's module: the sync class, its async twin, and each one's
    * `WithRawResponse` and `WithStreamingResponse` wrapper, the suffixes added to the class name
    * (`O resources/agency.py:23,77,131,140,149,158@b90fe1f`,

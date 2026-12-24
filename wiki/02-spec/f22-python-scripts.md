@@ -44,3 +44,4 @@ OneBusAway python-sdk `@b90fe1f`, A = anthropic-sdk-python `@40155da`, L = lithi
   (not built, owner F37, M6b): stage executables with `git update-index --chmod=+x` from the files' flags.
 - **`ruffen-docs.py`.** Written from behaviour. It honours `-l` (O's accepts it and always uses 100) and has no `-S`.
   Tests in `python-scripts.process.spec.ts` cover `-l`, the `pycon` prompts and the exit codes.
+- **Repository files (M18 task 1349, 2026-12-23).** `CONTRIBUTING.md`, `SECURITY.md` and `CODEOWNERS` are written, and the README ends with a Contributing section; see the dated note on [F34](f34-readme-and-repo-scaffolding.md). The guide names `scripts/bootstrap`, `format`, `lint`, `mock` and `test` and the uv or Rye commands.

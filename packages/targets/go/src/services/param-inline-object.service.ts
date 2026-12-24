@@ -9,7 +9,7 @@ import { listRequestProperties } from '../constants/go-written-scope.constant.js
 import { toGoStringLiteral } from '../constants/go-string-literal.constant.js';
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import type { IGoParamsField } from '../interfaces/i-go-params-field.js';
-import type { IGoParamsInlineObject } from '../interfaces/i-go-params-inline-object.js';
+import type { IGoInlineObject } from '../interfaces/i-go-inline-object.js';
 import type { IGoParamsScope } from '../interfaces/i-go-params-scope.js';
 import type { IGoParamsStruct } from '../interfaces/i-go-params-struct.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
@@ -71,7 +71,7 @@ export class ParamInlineObjectService {
     field: IGoParamsField,
     scope: IGoParamsScope,
     context: IGoTypeContext,
-  ): IGoParamsInlineObject | null {
+  ): IGoInlineObject | null {
     const isDeclared =
       scope.encoding === GoParamsEncoding.json &&
       scope.inlineEnumOwner !== null &&
@@ -141,7 +141,7 @@ export class ParamInlineObjectService {
   }
 
   /** The plain inline object a type holds itself, as a list's items or as a map's values. */
-  private findHeldObject(type: TypeReference): Omit<IGoParamsInlineObject, 'name'> | null {
+  private findHeldObject(type: TypeReference): Omit<IGoInlineObject, 'name'> | null {
     if (this.goTypeService.isPlainInlineObject(type)) {
       return { type, typePrefix: '' };
     }
@@ -156,7 +156,7 @@ export class ParamInlineObjectService {
   private toHeldObject(
     type: TypeReference,
     typePrefix: string,
-  ): Omit<IGoParamsInlineObject, 'name'> | null {
+  ): Omit<IGoInlineObject, 'name'> | null {
     return this.goTypeService.isPlainInlineObject(type) ? { type, typePrefix } : null;
   }
 }

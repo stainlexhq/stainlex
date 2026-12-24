@@ -13,8 +13,9 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createBootstrapModule } from '@stainlex/bootstrap';
+import { ModelNamingService } from '@stainlex/sdk-model';
 import { SpecPointerService } from '@stainlex/openapi';
-import { FailOnThreshold } from '@stainlex/diagnostics';
+import { DiagnosticSeverity, FailOnThreshold, type IDiagnostic } from '@stainlex/diagnostics';
 import { createMigrateModule } from '@stainlex/migrate';
 import { createMockServerModule } from '@stainlex/mock-server';
 import { GitBranchService, GitRepositoryService } from '@stainlex/repo';
@@ -588,6 +589,9 @@ describe('createStainlexCore().build --target (D110)', () => {
     };
   }
 
+  /** Tells whether a finding fails the build at the default threshold. */
+  const isError = ({ severity }: IDiagnostic): boolean => severity === DiagnosticSeverity.error;
+
   /** Two enabled targets, neither mapped: the build stops at the first one it would write. */
   const twoTargets = 'typescript: { package_name: acme }\n  python: { package_name: acme }';
 
@@ -603,6 +607,59 @@ describe('createStainlexCore().build --target (D110)', () => {
       expect(outcome.error).toMatchObject({ target });
     },
   );
+
+  it("judges a Go-owned spec extension by the --target selection, as the config's keys are (R41, R44)", async () => {
+    const goExtensionFindings = async (
+      selectedTargets: readonly string[] | undefined,
+    ): Promise<readonly IDiagnostic[]> => {
+      const request = prepareTargets(
+        'go: { package_name: acme }\n  python: { package_name: acme }',
+        false,
+      );
+      const specPath = join(request.startDirectory, 'openapi.yml');
+      writeFileSync(
+        specPath,
+        replaceOnce(
+          readFileSync(specPath, 'utf8'),
+          '              type: object\n              required:\n                - name\n',
+          '              type: object\n              x-stainless-go-rename-response-model: true\n              required:\n                - name\n',
+        ),
+      );
+      const outcome = await core.build({ ...request, selectedTargets });
+      return outcome.diagnostics.filter(({ message }) =>
+        message.startsWith('x-stainless-go-rename-response-model'),
+      );
+    };
+
+    const pythonOnly = await goExtensionFindings(['python']);
+    const everyTarget = await goExtensionFindings(undefined);
+
+    expect(pythonOnly.map(({ code, severity }) => [code, severity])).toEqual([
+      ['Config/NotYetHonoured', DiagnosticSeverity.note],
+    ]);
+    expect(everyTarget.map(({ code, severity }) => [code, severity])).toEqual([
+      ['Config/NotYetHonoured', DiagnosticSeverity.error],
+    ]);
+    expect(everyTarget[0]?.message).toContain('go');
+  });
+
+  it('a --target selection leaves only Notes for a key of a target it does not build (R41)', async () => {
+    const request = prepareTargets(
+      'go: { package_name: acme, options: { code_style: v2 } }\n  python: { package_name: acme }',
+      false,
+    );
+
+    const pythonOnly = await core.build({ ...request, selectedTargets: ['python'] });
+    const everyTarget = await core.build(request);
+
+    expect(pythonOnly.error).toBeInstanceOf(MissingOutputPathException);
+    expect(pythonOnly.diagnostics.filter(isError)).toEqual([]);
+    expect(
+      everyTarget.diagnostics
+        .filter(({ message }) => message.startsWith('targets.go.options.code_style'))
+        .map(({ severity }) => severity),
+    ).toEqual([DiagnosticSeverity.error]);
+  });
 
   it('keeps every enabled target without --target: the first unmapped one stops the build', async () => {
     const outcome = await core.build(prepareTargets(twoTargets, false));
@@ -688,6 +745,7 @@ describe('the package modules', () => {
       new SpecPointerService(),
       createConfigModule(createSourcePositionsModule().yamlSourceService).editionService,
       new YamlEditService(),
+      new ModelNamingService(),
     );
 
     expect(Object.keys(bootstrapModule).sort()).toEqual([
@@ -722,6 +780,9 @@ describe('the package modules', () => {
               .mockServer,
             limits: { timeoutMs: 1_000, outputLimitChars: 1_000 },
             inheritedPythonPath: null,
+            checkEnvironments: {
+              lease: () => Promise.reject(new Error('no check environment in this spec')),
+            },
           },
         ),
       ),

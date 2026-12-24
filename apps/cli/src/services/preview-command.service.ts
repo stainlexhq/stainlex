@@ -1,6 +1,7 @@
 import type { IBuildRequest, IPreviewRequest } from '@stainlex/core';
 import type { Command } from 'commander';
 
+import { createSkipUnsupportedOption } from '../constants/skip-unsupported-option.constant.js';
 import { ExitCode } from '../enums/exit-code.enum.js';
 import { OutputFormat } from '../enums/output-format.enum.js';
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
@@ -29,7 +30,7 @@ export class PreviewCommandService {
   }
 
   /**
-   * Adds `preview [--base <rev>] [--watch]`: builds the base and the working tree, offline, and
+   * Adds `preview [--base <rev>] [--watch] [--skip-unsupported]`: builds the base and the working tree, offline, and
    * prints the diagnostics the change introduced and fixed, the SDK diff and the breaking changes,
    * then exits `1` when the diff fails or an introduced finding is at or above `--fail-on`. With
    * `--watch` it previews again after every settled change to the config and spec files, until the
@@ -58,9 +59,14 @@ export class PreviewCommandService {
         'preview again after every change to the config and spec files (not $ref files or custom code)',
         false,
       )
+      .addOption(createSkipUnsupportedOption())
       .action(async (options: IPreviewCommandOptions, command: Command) => {
         const globals = command.optsWithGlobals<ICliOptions>();
-        const request: IPreviewRequest = { ...toBuildRequest(globals), base: options.base ?? null };
+        const request: IPreviewRequest = {
+          ...toBuildRequest(globals),
+          base: options.base ?? null,
+          isSkippingUnsupported: options.skipUnsupported,
+        };
         if (options.watch) {
           await this.runWatch(commandRun, command, request, globals);
           return;
@@ -91,8 +97,7 @@ export class PreviewCommandService {
     }
     await commandRun.stainlexCore.watchPreview(
       request,
-      (outcome) =>
-        this.previewReporterService.reportPreview(outcome, globals.format, globals),
+      (outcome) => this.previewReporterService.reportPreview(outcome, globals.format, globals),
       (error) => this.diagnosticsReporterService.reportError(error, globals.debug),
       commandRun.interruptSignal,
     );

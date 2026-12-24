@@ -26,13 +26,15 @@ import {
 } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { silentCheckEnvironmentListener } from '../constants/python-check-environment.constant.js';
 import { planGoSeed, requireGoModuleCache } from '../../../../tools/seed-go-modules.mjs';
 import { buildFixtureModel } from '../../../targets/go/test/fixture-model.js';
 import { TargetCheckOutcome } from '../enums/target-check-outcome.enum.js';
-import type { IGoFixtureCheck } from '../interfaces/i-go-fixture-check.js';
+import type { IFixtureCheck } from '../interfaces/i-fixture-check.js';
 import { CheckCommandRunnerService } from './check-command-runner.service.js';
 import { ChildProcessService } from './child-process.service.js';
 import { EnvService } from './env.service.js';
+import { PythonCheckEnvironmentService } from './python-check-environment.service.js';
 import { ReadmeBlockCheckService } from './readme-block-check.service.js';
 import { TargetCheckService } from './target-check.service.js';
 import { ToolchainService } from './toolchain.service.js';
@@ -142,7 +144,7 @@ describe('TargetCheckService on a written Go SDK (M18 task 1351)', () => {
     specFile: string,
     name: string,
     isTestStepSkipped: boolean,
-  ): Promise<IGoFixtureCheck> {
+  ): Promise<IFixtureCheck> {
     const staged = join(scratchRoot, `${name}-source`);
     cpSync(fixtureDirectory, staged, { recursive: true });
     cpSync(join(fixtureDirectory, specFile), join(staged, 'openapi.yml'));
@@ -187,8 +189,15 @@ describe('TargetCheckService on a written Go SDK (M18 task 1351)', () => {
         checkTimeoutMs,
       ),
       mockServer: createMockServerModule(processes).mockServer,
+      pythonCheckEnvironmentService: new PythonCheckEnvironmentService({
+        processRunner: processes,
+        toolchainService: new ToolchainService(new EnvService()),
+        cacheDirectory: scratchRoot,
+        timeoutMs: checkTimeoutMs,
+        listener: silentCheckEnvironmentListener,
+      }),
     });
-    const outcome = await check.check(
+    const { outcome } = await check.check(
       {
         selectedTarget: {
           writer: goWriter,
@@ -201,6 +210,7 @@ describe('TargetCheckService on a written Go SDK (M18 task 1351)', () => {
         mockSpecPath: join(sdkPath, mockSpecFile.path),
         readmeContent: null,
         isTestStepSkipped,
+        isOffline: false,
       },
       collector,
     );

@@ -18,7 +18,7 @@ import type { IRefusalCheck } from '../interfaces/i-refusal-check.js';
 import type { IScopeRule } from '../interfaces/i-scope-rule.js';
 import type { IShapeSubject } from '../interfaces/i-shape-subject.js';
 import { bodyBoundNames } from './body-bound-names.constant.js';
-import { isJoinedHeaderList } from './header-parameters.constant.js';
+import { isWrittenHeaderParameter } from './header-parameters.constant.js';
 import { isWritablePythonName, toPythonName } from './python-identifier.constant.js';
 import { clientMemberNames, resourceMemberNames } from './python-keywords.constant.js';
 import {
@@ -411,8 +411,9 @@ const nameSeparatorPattern = /[.-]/;
 /**
  * The writer's refusals of a method parameter, the first that holds naming why it is refused
  * (`ResourceMethodPartsService`, see its class remarks): a location that is neither a path, a
- * keyword (query or body) nor a header written as A writes `betas` (`isJoinedHeaderList`, task 478;
- * any other header is still `a header parameter`); a positional parameter that is no scalar path
+ * keyword (query or body) nor a header the method sends (`isWrittenHeaderParameter`: a list as A
+ * writes `betas`, task 478, or an optional plain string under its own name, task 1432; any other header is still
+ * `a header parameter`); a positional parameter that is no scalar path
  * parameter; a path parameter that is neither positional nor a scalar (a scalar one is a required
  * keyword argument, M7 parity round 1); a name Python does not take; the Python name
  * of an earlier parameter, which the signature would declare twice (UNCONFIRMED, task 476); a wire
@@ -434,7 +435,7 @@ export function listParameterRefusals(
   const { location, isPositional } = parameter;
   const isPath = location === ParameterLocation.path;
   const isKeyword = location === ParameterLocation.query || location === ParameterLocation.body;
-  const isHeader = isJoinedHeaderList(parameter, modelsByName);
+  const isHeader = isWrittenHeaderParameter(parameter, modelsByName);
   const nameRefusal = toParameterNameRefusal(parameter, paramsModulePath);
   return [
     {

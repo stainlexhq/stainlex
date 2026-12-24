@@ -4,6 +4,7 @@ import { renderHeaderMerge } from '../constants/header-parameters.constant.js';
 import { renderParamsTransforms } from '../constants/params-transform.constant.js';
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { renderMethodDocstring } from '../constants/python-method-docstring.constant.js';
+import { findWholeBodyArgument } from '../constants/whole-body.constant.js';
 import { orderStreamArguments } from '../constants/stream-arguments.constant.js';
 import {
   idempotencyKeyLines,
@@ -15,6 +16,7 @@ import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
 import type { IPythonArgument } from '../interfaces/i-python-argument.js';
 import type { IPythonCodeBlock } from '../interfaces/i-python-code-block.js';
 import type { IPythonImport } from '../interfaces/i-python-import.js';
+import type { IPythonWholeBody } from '../interfaces/i-python-whole-body.js';
 import type { IResourceMethodContext } from '../interfaces/i-resource-method-context.js';
 import type { IResourceMethodParts } from '../interfaces/i-resource-method-parts.js';
 import type { IResourcePageParts } from '../interfaces/i-resource-page-parts.js';
@@ -81,7 +83,11 @@ export class ResourceMethodService {
     const parts = this.resourceMethodPartsService.readMethodParts(method, context);
     const defaults = this.renderRequestDefaults(method, context.resourceHeaders, parts);
     return parts.stream === null
-      ? this.renderPlainMethod(parts, defaults)
+      ? this.renderPlainMethod(
+          parts,
+          defaults,
+          findWholeBodyArgument(method, parts.keywordArguments),
+        )
       : this.renderStreamingMethod(parts, parts.stream, defaults);
   }
 
@@ -135,13 +141,16 @@ export class ResourceMethodService {
 
   /**
    * A method no param switches to streaming: its signature, guards, request defaults and call, which
-   * passes `stream=True` for a JSON Lines method (`A resources/messages/batches.py:326@40155da`).
+   * passes `stream=True` for a JSON Lines method (`A resources/messages/batches.py:326@40155da`) and
+   * sends a body sent whole as itself (`wholeBody`, task 1324). A streaming method has none: its
+   * discriminator is a body field beside it.
    */
   private renderPlainMethod(
     parts: IResourceMethodParts,
     defaults: IPythonCodeBlock,
+    wholeBody: IPythonWholeBody | null,
   ): IPythonCodeBlock {
-    const transforms = renderParamsTransforms(parts, null, this.isAwaited(parts));
+    const transforms = renderParamsTransforms(parts, null, this.isAwaited(parts), wholeBody);
     const call = this.toCall(parts, transforms, parts.isJsonLinesStream ? ['stream=True'] : []);
     return {
       lines: [
@@ -199,7 +208,7 @@ export class ResourceMethodService {
     const streamText = `${streamClass}[${stream.event.text}]`;
     const unionText = `${parts.response.text} | ${streamText}`;
     const overloads = this.listStreamOverloads(parts.response.text, streamText, unionText);
-    const transforms = renderParamsTransforms(parts, stream, this.isAwaited(parts));
+    const transforms = renderParamsTransforms(parts, stream, this.isAwaited(parts), null);
     const call = this.toCall(parts, transforms, [
       `stream=${stream.discriminator} or False`,
       `stream_cls=${streamText}`,

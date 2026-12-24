@@ -115,6 +115,7 @@ export class PythonTestFileService {
         resourceHeaders: location.resource.defaultHeaders,
         typesDirectory: location.typesDirectory,
         streamingHandlers: model.streamingHandlers,
+        sortsRequestFields: model.sortsSchemaProperties,
       },
     };
   }

@@ -1,6 +1,11 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { type IPaginationSchemeModel, type ISdkModel } from '@stainlex/sdk-model';
+import {
+  type IPaginationSchemeModel,
+  type ISdkModel,
+  ParameterLocation,
+} from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
@@ -13,6 +18,14 @@ import {
 
 const paginationFixtureDirectory = fileURLToPath(
   new URL('../../../../conformance/fixtures/pagination/', import.meta.url),
+);
+
+/** SP `pagination.py` at `b51a3cc6` (spotted-py), when the pinned source is cached (`pnpm reference:fetch`). */
+const pinnedCursorUrlPagination = fileURLToPath(
+  new URL(
+    '../../../../../test/reference/.cache/spotted-py-b51a3cc6-source/src/spotted/pagination.py',
+    import.meta.url,
+  ),
 );
 
 /** Finds one scheme of the conformance `pagination` fixture by its configured name. */
@@ -172,18 +185,133 @@ describe('PaginationFileService', () => {
     expect(source).toMatchSnapshot();
   });
 
+  it('writes the fixture page_number scheme, the request page with a total, as GP reads the page and LP stops (composed, UNCONFIRMED, PG-7)', async () => {
+    const source = await writeSchemes('numbered_page');
+
+    expect(source).toContain(
+      [
+        '        last_page = cast("int | None", self._options.params.get("page")) or 1',
+        '',
+        '        total_pages = self.total_pages',
+        '        if total_pages is not None and last_page >= total_pages:',
+        '            return None',
+        '',
+        '        return PageInfo(params={"page": last_page + 1})',
+      ].join('\n'),
+    );
+    expect(source).toMatchSnapshot();
+  });
+
+  /**
+   * The fixture's `link_page` with its next URL in the body, as SP declares its page: the URL field
+   * `next` before the items `items`.
+   *
+   * @returns the scheme.
+   */
+  function toSpottedCursorUrlScheme(): IPaginationSchemeModel {
+    const link = requireScheme(model, 'link_page');
+    const [items, next] = link.responseProperties;
+    if (items === undefined || next === undefined) {
+      throw new Error('link_page has data and next');
+    }
+    return {
+      ...link,
+      name: 'cursor_url_page',
+      responseProperties: [
+        { ...next, fromHeader: null },
+        { ...items, wireName: 'items', path: ['items'] },
+      ],
+    };
+  }
+
+  it('writes a cursor_url page that follows the next URL', async () => {
+    const file = paginationFileService.buildPaginationFile(
+      withPythonPackage({ ...model, paginationSchemes: [toSpottedCursorUrlScheme()] }, 'acme'),
+    );
+    const source = file === null ? '' : await formatPythonSource(file);
+
+    expect(source).toContain('import httpx\n');
+    expect(source).toContain(
+      '        url = self.next\n        if url is None:\n            return None\n\n        return PageInfo(url=httpx.URL(url))\n',
+    );
+    expect(source).not.toContain('def build(');
+    expect(source).toMatchSnapshot();
+  });
+
+  it.skipIf(!existsSync(pinnedCursorUrlPagination))(
+    'spotted-py-b51a3cc6: writes a cursor_url page as SP does (SP pagination.py:15-52@b51a3cc6)',
+    async () => {
+      const file = paginationFileService.buildPaginationFile(
+        withPythonPackage({ ...model, paginationSchemes: [toSpottedCursorUrlScheme()] }, 'acme'),
+      );
+      const written = (file === null ? '' : await formatPythonSource(file)).split('\n');
+      const pinned = readFileSync(pinnedCursorUrlPagination, 'utf8').split('\n');
+      const start = written.findIndex((line) => line.startsWith('class SyncCursorURLPage'));
+
+      expect(written.slice(start, start + 38)).toEqual(pinned.slice(14, 52));
+    },
+  );
+
+  it('writes a cursor_url page read from the Link header: its build sets the URL field from the rel="next" target (UNCONFIRMED, PG-1)', async () => {
+    const source = await writeSchemes('link_page');
+
+    expect(source).toContain('_BaseModelT = TypeVar("_BaseModelT", bound=BaseModel)\n');
+    expect(source).toContain('    next: Optional[str] = None\n');
+    expect(source).toContain(
+      [
+        '    @classmethod',
+        '    def build(cls: Type[_BaseModelT], *, response: Response, data: object) -> _BaseModelT:  # noqa: ARG003',
+        '        return cls.construct(',
+        '            None,',
+        '            **{',
+        '                **(cast(Mapping[str, Any], data) if is_mapping(data) else {"data": data}),',
+        '                "next": response.links.get("next", {}).get("url"),',
+        '            },',
+        '        )',
+      ].join('\n'),
+    );
+    expect(source).toMatchSnapshot();
+  });
+
+  it('writes the fixture offset scheme, whose total may be missing, to stop only at a present total (F13), an empty page ending the list through has_next_page', async () => {
+    const source = await writeSchemes('offset_page');
+
+    expect(source).toContain(
+      'class SyncOffsetPage(BaseSyncPage[_T], BasePage[_T], Generic[_T]):\n    data: List[_T]\n    total: Optional[int] = None\n',
+    );
+    expect(source).toContain(
+      [
+        '        offset = self._options.params.get("offset") or 0',
+        '        if not isinstance(offset, int):',
+        `            raise ValueError(f'Expected "offset" param to be an integer but got {offset}')`,
+        '',
+        '        length = len(self._get_page_items())',
+        '        current_count = offset + length',
+        '',
+        '        total = self.total',
+        '',
+        '        if total is not None and current_count >= total:',
+        '            return None',
+        '',
+        '        return PageInfo(params={"offset": current_count})',
+      ].join('\n'),
+    );
+    expect(source).toMatchSnapshot();
+  });
+
   it.each([
-    ['link_page', 'the cursor_url kind, which no observed page covers'],
-    ['offset_page', 'the offset kind, which no observed page covers'],
-    ['numbered_page', 'a cursor without its page_number_param or current_page_number_field'],
-    ['single_page', 'response field items is the whole body'],
-    ['continuing_page', 'continue_on_empty_items, which no observed page overrides'],
+    ['offset_page', 'an offset sent in the body'],
+    ['numbered_page', 'a page number read from the request and sent in the body'],
   ])(
-    'refuses %s with Unsupported/NotYetWritten, since no observed page covers it',
+    'refuses %s sent in the body, whose offset or page no observed page reads there',
     (name, reason) => {
+      const inBody = {
+        ...requireScheme(model, name),
+        paramLocation: ParameterLocation.body,
+      };
       const refused = (): unknown =>
         paginationFileService.buildPaginationFile(
-          withPythonPackage({ ...model, paginationSchemes: [requireScheme(model, name)] }, 'acme'),
+          withPythonPackage({ ...model, paginationSchemes: [inBody] }, 'acme'),
         );
 
       expect(findRefusalReason(refused)).toBe(reason);
@@ -210,13 +338,23 @@ describe('PaginationFileService', () => {
     expect(source).toBe(await writeSchemes('cursor_page'));
   });
 
-  it('refuses a description, which no observed page carries', () => {
-    const described = { ...requireScheme(model, 'cursor_page'), description: 'Accounts.' };
-
-    expect(() =>
-      paginationFileService.buildPaginationFile(
-        withPythonPackage({ ...model, paginationSchemes: [described] }, 'acme'),
+  it('refuses a next cursor read from the Link header, whose next URL only a cursor_url page follows (review M1)', () => {
+    const cursor = requireScheme(model, 'cursor_page');
+    const linkCursor = {
+      ...cursor,
+      responseProperties: cursor.responseProperties.map((property) =>
+        property.paginationPurpose === 'next_cursor_field'
+          ? { ...property, fromHeader: 'Link' }
+          : property,
       ),
-    ).toThrow(UnwritableSdkModelException);
+    };
+    const refused = (): unknown =>
+      paginationFileService.buildPaginationFile(
+        withPythonPackage({ ...model, paginationSchemes: [linkCursor] }, 'acme'),
+      );
+
+    expect(findRefusalReason(refused)).toBe(
+      'response field next_cursor is read from the Link header, whose next URL only a cursor_url_field follows',
+    );
   });
 });

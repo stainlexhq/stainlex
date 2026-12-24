@@ -50,8 +50,7 @@ async function writeDeriverStatus(honcho: ISdkModel): Promise<string> {
   }
   const module = modelFileService.buildModelModule(
     { ...definition, wireUse: ModelWireUse.response },
-    modelsByName,
-    honcho.casing,
+    { modelsByName, casing: honcho.casing, sortsRequestFields: true },
     PythonTypeSide.model,
   );
   return formatTypeModule(module);
@@ -82,25 +81,29 @@ describe('an object inside a map (M18 task 1325, H-16 (a))', () => {
   });
 
   /**
-   * Compares only what task 1325 owns: the class names, `__all__`, the class order and the map's
-   * field. The member order inside each class is not compared: H sorts a model's properties
-   * (required first, alphabetical, `id` first; also H `types/workspaces/sessions/message.py`), as
-   * Stainless does unless `settings.sort_schema_properties: false`, while a model here keeps spec
-   * order within each group (`PythonClassService`, UNCONFIRMED rule; M18 task 1325 fix round 1).
+   * Compares the class names, `__all__`, the class order, the map's field (task 1325) and, since task
+   * 1329, the full member order of each class: H sorts a model's properties (required first,
+   * alphabetical, `id` first), as the writer does unless `settings.sort_schema_properties: false`
+   * (`applySchemaPropertyOrder`, in the SDK model).
    */
   it.skipIf(!existsSync(pinnedDeriverStatus))(
-    'honcho-python-core-9be4f056: types.DeriverStatus has the classes, __all__, class order and map field of H types/deriver_status.py (H types/deriver_status.py:7-40@9be4f056)',
+    'honcho-python-core-9be4f056: types.DeriverStatus has the classes, __all__, class order, map field and member order of H types/deriver_status.py (H types/deriver_status.py:7-40@9be4f056)',
     () => {
       const pinned = readFileSync(pinnedDeriverStatus, 'utf8');
       const readClassNames = (text: string): string[] =>
         [...text.matchAll(/^class (\w+)\(/gm)].map(([, name]) => name ?? '');
       const readAll = (text: string): string | undefined => /^__all__ = .*$/m.exec(text)?.[0];
       const mapField = '    sessions: Optional[Dict[str, Sessions]] = None';
+      const readMembers = (text: string): string[] =>
+        [...text.matchAll(/^(?:class (\w+)\(| {4}(\w+):)/gm)].map(
+          ([, className, field]) => className ?? field ?? '',
+        );
 
       expect(readClassNames(written)).toEqual(readClassNames(pinned));
       expect(readAll(written)).toBe(readAll(pinned));
       expect(pinned).toContain(mapField);
       expect(written).toContain(mapField);
+      expect(readMembers(written)).toEqual(readMembers(pinned));
     },
   );
 });

@@ -9,7 +9,10 @@ import { buildConformanceFixtureModel, buildFixtureModel } from '../../test/fixt
 
 import type { IPythonResourceLocation } from '../interfaces/i-python-resource-location.js';
 import type { ISurfaceFixture } from '../interfaces/i-surface-fixture.js';
-import { anthropicSurface } from '../test-support/python-surface-fixtures.spec-support.js';
+import {
+  anthropicSurface,
+  honchoSurface,
+} from '../test-support/python-surface-fixtures.spec-support.js';
 import { buildSurfaceModel, readPinnedFile } from '../test-support/python-surface.spec-support.js';
 import { PythonApiMdLineService } from './python-api-md-line.service.js';
 import {
@@ -48,17 +51,6 @@ const anthropicCompileSurface: ISurfaceFixture = {
   configPath: 'test/parity/anthropic-0.85.0/compile.stainless.yml',
   pythonTargetOverlay: null,
   configInsertions: [],
-};
-
-/** The honcho pin (`9be4f056`, Stainless-generated) from its fetched, hash-pinned config. */
-const honchoSurface: ISurfaceFixture = {
-  ...anthropicSurface,
-  name: 'honcho',
-  referenceDirectory: 'honcho-python-core-9be4f056',
-  configPath: 'test/reference/.cache/honcho-d0fe5dad-openapi.stainless.yml',
-  pythonTargetOverlay: null,
-  configInsertions: [],
-  packageName: 'honcho_core',
 };
 
 /**
@@ -184,12 +176,11 @@ describe('a keyword path parameter (M7 parity round 1)', () => {
       [71, 72, 73, 74, 75, 76, 102, 103, 104, 105],
     );
     const params = await formatTypeModule(
-      paramsFileService.buildParamsModule(
-        requireOnlyMethod(location),
-        location.typesDirectory,
-        modelFileService.mapModelsByName(honcho),
-        honcho.casing,
-      ),
+      paramsFileService.buildParamsModule(requireOnlyMethod(location), location.typesDirectory, {
+        modelsByName: modelFileService.mapModelsByName(honcho),
+        casing: honcho.casing,
+        sortsRequestFields: true,
+      }),
     );
 
     expect(written).toContain(pinned.slice(0, 6).join('\n'));
@@ -388,12 +379,11 @@ describe('query and body parameters together (F22, py-writer-gaps)', () => {
   it('orders the params TypedDict the same way (H types/workspaces/sessions/message_list_params.py:11-23@9be4f05)', async () => {
     const location = requireResource(shaped, ['messages'], 'search');
     const params = await formatTypeModule(
-      paramsFileService.buildParamsModule(
-        requireOnlyMethod(location),
-        location.typesDirectory,
-        modelFileService.mapModelsByName(shaped),
-        shaped.casing,
-      ),
+      paramsFileService.buildParamsModule(requireOnlyMethod(location), location.typesDirectory, {
+        modelsByName: modelFileService.mapModelsByName(shaped),
+        casing: shaped.casing,
+        sortsRequestFields: true,
+      }),
     );
 
     expect([...params.matchAll(/^ {4}(\w+): /gm)].map(([, name]) => name)).toEqual([

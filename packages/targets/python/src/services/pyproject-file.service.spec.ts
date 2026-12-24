@@ -156,4 +156,56 @@ describe('PyprojectFileService', () => {
     expect(pyproject.endsWith('\n')).toBe(true);
     expect(pyproject.endsWith('\n\n')).toBe(false);
   });
+
+  it("writes H's project URLs, readme hook and dynamic readme from the resolved production_repo (task 1377, F22, F37)", () => {
+    const repository = 'plastic-labs/honcho-python-core';
+    const pyproject = buildPyproject(model, { productionRepo: `${repository}#main` });
+
+    // H pyproject.toml:5,37-39,92,118-127@9be4f05, the repository's `#branch` left out.
+    expect(pyproject).toContain(
+      'version = "0.1.0-alpha.1"\ndynamic = ["readme"]\ndependencies = [',
+    );
+    expect(pyproject).toContain(
+      [
+        '[project.urls]',
+        `Homepage = "https://github.com/${repository}"`,
+        `Repository = "https://github.com/${repository}"`,
+        '',
+        '[project.optional-dependencies]',
+      ].join('\n'),
+    );
+    expect(pyproject).toContain('requires = ["hatchling==1.26.3", "hatch-fancy-pypi-readme"]\n');
+    expect(pyproject).toContain(
+      [
+        '  "tests/*",',
+        ']',
+        '',
+        '[tool.hatch.metadata.hooks.fancy-pypi-readme]',
+        'content-type = "text/markdown"',
+        '',
+        '[[tool.hatch.metadata.hooks.fancy-pypi-readme.fragments]]',
+        'path = "README.md"',
+        '',
+        '[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]',
+        '# replace relative links with absolute links',
+        "pattern = '\\[(.+?)\\]\\(((?!https?://)\\S+?)\\)'",
+        `replacement = '[\\1](https://github.com/${repository}/tree/main/\\g<2>)'`,
+        '',
+        '[tool.pytest.ini_options]',
+      ].join('\n'),
+    );
+  });
+
+  it('writes none of them when no repository resolves (UNCONFIRMED: every pin has one)', () => {
+    for (const pyproject of [
+      buildPyproject(model),
+      buildPyproject(model, { productionRepo: null }),
+      // A bare repo no organisation files names no repository (R44).
+      buildPyproject(model, { productionRepo: 'honcho-python-core' }),
+    ]) {
+      expect(pyproject).not.toContain('project.urls');
+      expect(pyproject).not.toContain('fancy-pypi-readme');
+      expect(pyproject).not.toContain('dynamic');
+    }
+  });
 });

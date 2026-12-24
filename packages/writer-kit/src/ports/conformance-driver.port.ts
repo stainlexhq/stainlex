@@ -2,6 +2,8 @@ import type { ISdkModel } from '@stainlex/sdk-model';
 
 import type { IConformanceBuildVariant } from '../interfaces/i-conformance-build-variant.js';
 import type { IConformanceOverlayDefault } from '../interfaces/i-conformance-overlay-default.js';
+import type { IConformancePrepareCommand } from '../interfaces/i-conformance-prepare-command.js';
+import type { IConformancePythonEnvironment } from '../interfaces/i-conformance-python-environment.js';
 import type { IOutputFile } from '../interfaces/i-output-file.js';
 import type { IToolCommand } from '../interfaces/i-tool-command.js';
 
@@ -60,11 +62,25 @@ export interface IConformanceDriver {
    *
    * @param resolveInstalledPath - finds a package, or a file inside one, in stainlex's own
    *   installation, for an argument that must name an installed path (such as a type root).
-   * @returns the commands; empty for a target that runs its sources directly. For `nodePackage` a
-   *   command is a package bin specifier, resolved like a check command and run with its `args`; for
-   *   any other toolchain the toolchain's executable is run with its `args` alone.
+   * @param isOffline - whether `conformance --offline` is on: outside a checkout, only what is already
+   *   in the cache may be used, and a cache probe (`IConformancePrepareCommand.cacheMissPattern`) says
+   *   whether it is (M18 task 1355).
+   * @returns the commands; empty for a target that runs its sources directly, or whose environment
+   *   the runner prepares (`resolveCachedEnvironment`). For `nodePackage` a command is a package bin
+   *   specifier, resolved like a check command and run with its `args`; for any other toolchain the
+   *   toolchain's executable is run with its `args` alone.
    */
-  prepareCommands(resolveInstalledPath: (specifier: string) => string): readonly IToolCommand[];
+  prepareCommands(
+    resolveInstalledPath: (specifier: string) => string,
+    isOffline: boolean,
+  ): readonly IConformancePrepareCommand[];
+  /**
+   * The Python environment the runner prepares for each fixture before the prepare commands, outside a
+   * stainlex source checkout (M18 task 1355, design 3 §9.5); absent for a driver that needs none.
+   *
+   * @returns the environment, or `null` in a checkout, where the driver builds from the seeded caches.
+   */
+  resolveCachedEnvironment?(): IConformancePythonEnvironment | null;
   /**
    * The driver's files.
    *

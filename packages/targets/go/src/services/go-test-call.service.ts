@@ -9,13 +9,14 @@ import {
 } from '@stainlex/sdk-model';
 import { TestValueKind, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
-import { orderGoFields } from '../constants/go-field-order.constant.js';
 import { noResponseResult } from '../constants/go-method-result.constant.js';
+import { orderParamsFieldsHeadersLast } from '../constants/go-params-methods.constant.js';
 import { findRawBody } from '../constants/go-raw-content.constant.js';
 import { goTarget, resolveGoClientName } from '../constants/go-target.constant.js';
 import {
   goTestScalarTypes,
   isOfGoTestType,
+  toGoPathLiteral,
   writeGoTestLiteral,
 } from '../constants/go-test-literal.constant.js';
 import {
@@ -23,6 +24,7 @@ import {
   listParamsFields,
   listPathArguments,
   listPathFields,
+  listTestedParamsFields,
   listV1ParamsFields,
 } from '../constants/go-written-scope.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
@@ -72,7 +74,7 @@ const toNotWrittenReason = (shape: string): string =>
  *   list, a union, a tagged format) is left out of the test with optional params, or, when required,
  *   skips the test; either is `Test/ValueOmitted`.
  * - **Fields** follow the struct's order: v2's path fields first, then each surface's rule
- *   (`orderGoFields`). A v2 constant field is left unset: the SDK sends it.
+ *   (`orderParamsFieldsHeadersLast`). A v2 constant field is left unset: the SDK sends it.
  * - **Layout.** A call with path arguments and a params struct puts each argument on its own line
  *   (H:instance_test.go:152-157@8dd4897, O:arrivalanddeparture_test.go:28-38@f279718); any other call
  *   is one line, the struct's fields aligned as gofmt aligns them.
@@ -101,7 +103,7 @@ export class GoTestCallService {
     const { namingContext, packageName } = context;
     const omissions: IGoTestOmissions = { leftOut: [], blocking: [], unfilledArguments: [] };
     const positionalArguments = this.buildPositionalArguments(method, context, source, omissions);
-    const rawBody = findRawBody(method, namingContext.surface);
+    const rawBody = findRawBody(method);
     const fieldArguments = this.listFields(method, context, source, omissions);
     const servicePath = resource.resourcePath
       .map((name) => this.parts.goNamingService.toExportedName(name, namingContext))
@@ -250,7 +252,7 @@ export class GoTestCallService {
       const omission = { wireName: wholeBodyModel, reason: toNotWrittenReason('an object') };
       (isRequired ? omissions.blocking : omissions.leftOut).push(omission);
     }
-    return this.listStructFields(method, surface, wholeBodyModel !== null).flatMap((parameter) => {
+    return this.listStructFields(method, context, wholeBodyModel !== null).flatMap((parameter) => {
       if ((!parameter.isRequired && !source.includesOptional) || !source.isSet(parameter)) {
         return [];
       }
@@ -268,31 +270,28 @@ export class GoTestCallService {
   }
 
   /**
-   * The params struct's fields in its order, without the v2 constants the SDK sends itself, and
-   * without the body's fields when v2 holds the body whole.
+   * The params struct's fields in its order (`orderParamsFieldsHeadersLast`: headers last, each run in
+   * `orderSchemaFields` order); v2 sets no constants and no body fields when it holds the body whole.
    */
   private listStructFields(
     method: IMethodModel,
-    surface: GoSurface,
+    context: IGoSdkContext,
     isBodyWhole: boolean,
   ): IParameterModel[] {
-    if (surface === GoSurface.v1) {
-      return orderGoFields(listV1ParamsFields(method));
+    const { sortsSchemaProperties: isSorted } = context.model;
+    if (context.namingContext.surface === GoSurface.v1) {
+      return orderParamsFieldsHeadersLast(listV1ParamsFields(method), isSorted);
     }
-    const pathFields = listPathFields(method);
-    const otherFields = listParamsFields(method).filter(
-      (parameter) =>
-        !pathFields.includes(parameter) &&
-        parameter.type.kind !== TypeReferenceKind.constant &&
-        !(isBodyWhole && parameter.location === ParameterLocation.body),
-    );
-    return [...pathFields, ...orderGoFields(otherFields)];
+    return [
+      ...listPathFields(method),
+      ...orderParamsFieldsHeadersLast(listTestedParamsFields(method, isBodyWhole), isSorted),
+    ];
   }
 
   /**
    * Writes one value: a scalar of the surface's form, or why it cannot be written.
    *
-   * @param isPositional - whether it is a positional `string` argument rather than a struct field.
+   * @param isPositional - whether it is a positional path argument rather than a struct field.
    */
   private renderScalar(
     parameter: IParameterModel,
@@ -308,14 +307,14 @@ export class GoTestCallService {
       return goType;
     }
     const scalar = isPositional
-      ? this.resolvePathText(parameter, source)
+      ? this.resolvePathLiteral(parameter, source, goType)
       : this.resolveScalar(parameter, source, goType);
     if (typeof scalar === 'object') {
       return scalar;
     }
     const isBare = parameter.isRequired && !parameter.type.isNullable;
     const expression = isPositional
-      ? JSON.stringify(scalar)
+      ? String(scalar)
       : writeGoTestLiteral(scalar, goType, context, isBare);
     return { expression, imports: [] };
   }
@@ -344,24 +343,23 @@ export class GoTestCallService {
   }
 
   /**
-   * The text of a path argument: a string as it is, a number or a boolean as the text the request's
-   * path carries, since every Go path argument is a `string` (`K:client_test.go:41@4b86a0d` passes
-   * the `default` example's `"dnedry"`). A README example may give a path param as a number, which no
-   * pin shows (UNCONFIRMED); its text is what the SDK would send. Anything else has no text.
+   * The literal of a path argument (`toGoPathLiteral`): a `string` argument's text quoted, a number or
+   * a boolean as the text the request's path carries (`K:client_test.go:41@4b86a0d` passes the
+   * `default` example's `"dnedry"`; a README example may give a path param as a number, which no pin
+   * shows, UNCONFIRMED); an `int64` or `float64` argument's number bare. Anything else has none.
    */
-  private resolvePathText(
+  private resolvePathLiteral(
     parameter: IParameterModel,
     source: IGoTestValueSource,
+    goType: string,
   ): string | IGoTestOmission {
     const value = source.resolveValue(parameter);
     if (value?.kind === TestValueKind.omitted) {
       return this.toOmission(parameter, value.reason);
     }
     const scalar = value?.kind === TestValueKind.scalar ? value.value : null;
-    if (scalar === null) {
-      return this.toOmission(parameter, 'a value the test has no path text for');
-    }
-    return String(scalar);
+    const literal = scalar === null ? null : toGoPathLiteral(scalar, goType);
+    return literal ?? this.toOmission(parameter, 'a value the test has no path text for');
   }
 
   /** Whether a v2 field is a file, which the test fills with its example reader. */
@@ -374,8 +372,9 @@ export class GoTestCallService {
   }
 
   /**
-   * The Go scalar type a value is written as: a positional argument's `string`, else the field's
-   * untagged primitive; or why the field's shape is not written.
+   * The Go scalar type a value is written as: a positional argument's
+   * (`GoTypeService.toPathArgumentType`), whose bare literal is an untyped constant, else the
+   * field's untagged primitive; or why the field's shape is not written.
    */
   private resolveGoType(
     parameter: IParameterModel,
@@ -389,10 +388,10 @@ export class GoTestCallService {
         toNotWrittenReason(this.describeShape(type, context.model)),
       );
     }
-    if (isPositional) {
-      return 'string';
-    }
-    const goType = this.parts.goTypeService.toFormattedType(type, context.namingContext.surface);
+    const { surface } = context.namingContext;
+    const goType = isPositional
+      ? this.parts.goTypeService.toPathArgumentType(type, surface)
+      : this.parts.goTypeService.toFormattedType(type, surface);
     if (goType === null || !goTestScalarTypes.has(goType)) {
       return this.toOmission(parameter, toNotWrittenReason(`a ${goType ?? type.primitive}`));
     }

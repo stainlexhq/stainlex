@@ -275,10 +275,10 @@ describe('DefaultValueService, through x-stainless-useDefault (F19)', () => {
 
       expect(thing?.properties.map(({ wireName, isWriteOnly }) => [wireName, isWriteOnly])).toEqual(
         [
-          ['own', true],
           ['beside', true],
-          ['viaRef', false],
+          ['own', true],
           ['plain', false],
+          ['viaRef', false],
         ],
       );
     });
@@ -320,8 +320,8 @@ describe('DefaultValueService, through x-stainless-useDefault (F19)', () => {
           .flatMap(({ properties }) => properties)
           .map(({ wireName, isReadOnly }) => [wireName, isReadOnly]),
       ).toEqual([
-        ['status', false],
         ['id', true],
+        ['status', false],
       ]);
     });
   });

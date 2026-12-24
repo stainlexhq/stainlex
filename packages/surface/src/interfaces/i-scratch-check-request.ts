@@ -1,5 +1,6 @@
 import type { IToolCommand } from '@stainlex/writer-kit';
 
+import type { ICheckEnvironment } from './i-check-environment.js';
 import type { IBaselineCommandScopeResolver } from './i-baseline-command-scope-resolver.js';
 import type { IScratchConfigBuilder } from './i-scratch-config-builder.js';
 import type { IScratchFile } from './i-scratch-file.js';
@@ -21,4 +22,6 @@ export interface IScratchCheckRequest {
   readonly commands: readonly IToolCommand[];
   /** Adds the scratch tree's own arguments and variables to each command; omitted, none are added. */
   readonly commandScope?: IBaselineCommandScopeResolver;
+  /** The Python check environment the commands run on instead of `PATH`; omitted, none is used. */
+  readonly checkEnvironment?: ICheckEnvironment;
 }

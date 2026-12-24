@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parse as parseYaml } from 'yaml';
 
 import type { IStainlessRepository } from '../../../../test/support/interfaces/i-stainless-repository.js';
+import { useSeededCheckEnvironment } from '../../../../test/support/seeded-check-environment.mjs';
 import { buildStainlessRepository } from '../../../../test/support/stainless-repo-builder.mjs';
 import { ExitCode } from '../enums/exit-code.enum.js';
 import type { IAdoptJsonReport } from '../interfaces/i-adopt-json-report.js';
@@ -192,6 +193,9 @@ async function runCli(
 }
 
 describe('stainlex adopt', () => {
+  // Its builds write Python (and Go) SDKs, whose checks run offline on the seeded caches (task 1350, P8).
+  useSeededCheckEnvironment();
+
   let stlc: IStainlessRepository;
   let castiron: IStainlessRepository;
   let isaacus: string;

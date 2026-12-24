@@ -1,5 +1,7 @@
 import type { SpecPointerService } from '@stainlex/openapi';
 
+import type { ICheckEnvironmentListener } from './i-check-environment-listener.js';
+
 /**
  * What the target-build wiring is given beyond the writers: the version every generated file names,
  * and the spec pointer service that the artefacts and the finding mapper locate spec nodes with.
@@ -9,4 +11,6 @@ export interface ITargetBuildWiringInputs {
   generatorVersion: string;
   /** Locates a spec node from its JSON pointer. */
   specPointerService: SpecPointerService;
+  /** Hears a Python check environment's wait for another build's lock (M18 task 1350). */
+  checkEnvironmentListener: ICheckEnvironmentListener;
 }

@@ -13,4 +13,5 @@ export type IBuildSourceRequest = Pick<
   | 'isVerbose'
   | 'allowRemoteRefs'
   | 'scratchOutputRoot'
+  | 'selectedTargets'
 >;

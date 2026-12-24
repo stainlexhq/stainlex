@@ -16,6 +16,7 @@
     "test": "vitest run --root ../.. --project unit --project unit-process packages/repo/"
   },
   "dependencies": {
+    "@stainlex/config": "workspace:*",
     "@stainlex/diagnostics": "workspace:*",
     "@stainlex/writer-kit": "workspace:*",
     "tree-sitter-go": "0.25.0",

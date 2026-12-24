@@ -28,6 +28,7 @@ import type { IPythonModuleBody } from '../interfaces/i-python-module-body.js';
 import type { IPythonResourceLocation } from '../interfaces/i-python-resource-location.js';
 import type { IPythonTypeModule } from '../interfaces/i-python-type-module.js';
 import type { IPythonTypeScope } from '../interfaces/i-python-type-scope.js';
+import type { IPythonTypesContext } from '../interfaces/i-python-types-context.js';
 import type { ITypesFileParts } from '../interfaces/i-types-file-parts.js';
 import type { IRefusalCheck } from '../interfaces/i-refusal-check.js';
 
@@ -95,12 +96,24 @@ export class ModelFileService {
       ...definitions
         .filter(({ wireUse }) => wireUse !== ModelWireUse.request)
         .map((definition) =>
-          this.buildModelModule(definition, modelsByName, model.casing, PythonTypeSide.model),
+          this.buildModelModule(
+            definition,
+            { modelsByName, casing: model.casing, sortsRequestFields: true },
+            PythonTypeSide.model,
+          ),
         ),
       ...definitions
         .filter((definition) => this.parts.pythonLayoutService.hasParamTwin(definition))
         .map((definition) =>
-          this.buildModelModule(definition, modelsByName, model.casing, PythonTypeSide.params),
+          this.buildModelModule(
+            definition,
+            {
+              modelsByName,
+              casing: model.casing,
+              sortsRequestFields: model.sortsSchemaProperties,
+            },
+            PythonTypeSide.params,
+          ),
         ),
     ];
   }
@@ -155,6 +168,7 @@ export class ModelFileService {
       casing,
       subject: `method ${method.name}`,
       nestedClassModule: null,
+      sortsRequestFields: true,
     });
     return body === null
       ? null
@@ -242,16 +256,16 @@ export class ModelFileService {
    * Builds one side of one model's module.
    *
    * @param definition - the model.
-   * @param modelsByName - the written models.
-   * @param casing - the SDK model's casing, which names the module and those it imports.
+   * @param context - the written models, the casing, which names the module and those it imports,
+   *   and whether the params twin sorts its fields by name (`sortsSchemaProperties`; the response
+   *   form does not read it).
    * @param side - the response form or the params twin.
    * @returns the module.
    * @throws UnwritableSdkModelException for a shape the writer does not write yet.
    */
   buildModelModule(
     definition: IModelDefinition,
-    modelsByName: ReadonlyMap<string, IModelDefinition>,
-    casing: ICasingModel,
+    { modelsByName, casing, sortsRequestFields }: IPythonTypesContext,
     side: PythonTypeSide,
   ): IPythonTypeModule {
     const scope: IPythonTypeScope = {
@@ -260,6 +274,7 @@ export class ModelFileService {
       casing,
       subject: `model ${definition.name}`,
       nestedClassModule: null,
+      sortsRequestFields,
     };
     this.assertWritable(definition, scope);
     if (this.isRecursive(definition, modelsByName)) {
@@ -276,7 +291,7 @@ export class ModelFileService {
       : this.parts.pythonLayoutService.toParamTwinModulePath(definition, casing);
     const name = isModelSide
       ? definition.name
-      : this.parts.pythonNamingService.toParamTypeName(definition.name);
+      : this.parts.pythonLayoutService.toParamTwinTypeName(definition);
     const body =
       definition.nonObjectType === null
         ? this.toClassBody(

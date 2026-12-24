@@ -2,6 +2,11 @@ import { type IJsonObject, isJsonArray, isJsonObject, type JsonValue } from '@st
 
 import type { IOperationReach } from '../interfaces/i-operation-reach.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
+import { findNullableEntryReference } from './null-schema.constant.js';
+
+/** The pointer of a request body's schema, inline in an operation or in `components/requestBodies`. */
+const requestBodySchemaPointer =
+  /(?:\/requestBody|^\/components\/requestBodies\/[^/]+)\/content\/[^/]+\/schema$/;
 
 /**
  * Finds the node a local JSON pointer names in the bundled spec.
@@ -28,8 +33,26 @@ function findNode(root: IJsonObject, pointer: string): JsonValue | undefined {
 }
 
 /**
+ * Finds the model reference of a request body the SDK model spreads: a nullable reference
+ * (`anyOf`/`oneOf` of one `$ref` and `null`), whose fields become the params and whose model the
+ * body does not reach (`BodyParameterService`; F19, M18 task 1324 fix round 1).
+ *
+ * @param node - the node.
+ * @param pointer - its JSON pointer.
+ * @returns the reference; `null` for any other node.
+ */
+function findSpreadBodyReference(node: IJsonObject, pointer: string): string | null {
+  const entries = node.anyOf ?? node.oneOf;
+  return requestBodySchemaPointer.test(pointer) && isJsonArray(entries)
+    ? findNullableEntryReference(entries.filter((entry) => isJsonObject(entry)))
+    : null;
+}
+
+/**
  * Walks a node at any depth: records the model each `$ref` names and each copied schema a
- * `deduplicate` entry lists, and queues each local `$ref` to follow.
+ * `deduplicate` entry lists, and queues each local `$ref` to follow. A spread request body
+ * (`findSpreadBodyReference`) is walked as its referenced schema's fields, so its model is not
+ * reached through it; a model a spread body's fields or any other use name still is.
  *
  * @param node - the node.
  * @param pointer - its JSON pointer.
@@ -53,7 +76,35 @@ function walkNode(
     });
     return;
   }
-  if (!isJsonObject(node)) {
+  if (isJsonObject(node)) {
+    walkObject(node, pointer, lookups, reached);
+  }
+}
+
+/**
+ * Walks an object node for `walkNode`: a spread request body as its referenced schema, recording
+ * the model it names apart (`IOperationReach.spreadNames`); any other object by its `$ref`, queued,
+ * and its members.
+ *
+ * @param node - the object.
+ * @param pointer - its JSON pointer.
+ * @param lookups - the schema context.
+ * @param reached - the walk's state; filled in place.
+ */
+function walkObject(
+  node: IJsonObject,
+  pointer: string,
+  lookups: ISchemaContext,
+  reached: IOperationReach,
+): void {
+  const spreadReference = findSpreadBodyReference(node, pointer);
+  if (spreadReference !== null) {
+    const spreadName = lookups.modelNamesByReference.get(spreadReference);
+    if (spreadName !== undefined) {
+      reached.spreadNames.add(spreadName);
+    }
+    const target = spreadReference.slice('#'.length);
+    walkNode(findNode(lookups.spec.bundledDocument, spreadReference), target, lookups, reached);
     return;
   }
   const reference = node.$ref;
@@ -83,7 +134,12 @@ export function listOperationModelNames(
   operationPointers: readonly string[],
 ): IOperationReach {
   const root = lookups.spec.bundledDocument;
-  const reached: IOperationReach = { names: new Set(), pending: [], references: new Set() };
+  const reached: IOperationReach = {
+    names: new Set(),
+    pending: [],
+    references: new Set(),
+    spreadNames: new Set(),
+  };
   operationPointers.forEach((pointer) => {
     const pathItemParameters = `${pointer.slice(0, pointer.lastIndexOf('/'))}/parameters`;
     walkNode(findNode(root, pointer), pointer, lookups, reached);

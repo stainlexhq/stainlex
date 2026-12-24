@@ -39,9 +39,3 @@ divergences:
       logs:
         present: ['Sending HTTP Request: GET https://api.conformance.invalid/accounts/acc_1']
         absent: [secret_k]
-targetExceptions:
-  - target: go
-    kind: notWritten
-    buildVariant: v1
-    owner: 'phase 3, re-check on new evidence'
-    reason: "notWritten on go v1 because fixture basic is refused for accounts.list (cursor_page, a next_cursor field with has_more (PARTIALLY PINNED: K pagination.go:255-354@4b86a0d has a next-cursor field without has_more, and L has has_more only with cursor_id); and v1 writes no page types or auto-pager) (task 464 v1 survey of K, L and O; openai-go is not Stainless-generated, D103); this scenario's own method accounts.retrieve uses no refused shape; re-check when the fixture builds"

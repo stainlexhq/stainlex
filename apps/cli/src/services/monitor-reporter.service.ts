@@ -76,7 +76,11 @@ export class MonitorReporterService {
    * @param format - `--format`.
    * @param display - `--debug` and `--verbose`: each diagnostic's `detail`, and every Note rather than one line per Note code.
    */
-  reportBundle(outcome: IMonitorBundleOutcome, format: OutputFormat, display: IDiagnosticDisplay): void {
+  reportBundle(
+    outcome: IMonitorBundleOutcome,
+    format: OutputFormat,
+    display: IDiagnosticDisplay,
+  ): void {
     this.reportWrite(outcome, format, false, display);
     if (format !== OutputFormat.json && outcome.summary !== null) {
       const scriptNote =

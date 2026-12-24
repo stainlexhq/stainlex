@@ -23,6 +23,7 @@ import {
 } from '@stainlex/writer-kit';
 
 import { createConformanceBuildServices } from '../../packages/core/src/build-pipeline.wiring.js';
+import { silentCheckEnvironmentListener } from '../../packages/core/src/constants/python-check-environment.constant.js';
 import type { BuildService } from '../../packages/core/src/services/build.service.js';
 import { WorkspaceRelativePathService } from '../../packages/core/src/services/workspace-relative-path.service.js';
 import { createTargetModules } from '../../packages/core/src/target-build.wiring.js';
@@ -122,6 +123,7 @@ export function createPreviewBuildService(target: string): BuildService {
       clock,
       modelNamingService,
       httpRequester: new NodeHttpRequester(new GlobalMonotonicClock()),
+      checkEnvironmentListener: silentCheckEnvironmentListener,
     },
     writers,
   );

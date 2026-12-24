@@ -4,22 +4,26 @@ import {
   type IParameterModel,
   ParameterLocation,
   PrimitiveKind,
-  type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import type { IShapeRefusal } from '@stainlex/writer-kit';
 
-import { goMethodRefusalRows } from '../constants/go-method-refusal-rows.constant.js';
+import {
+  goMethodRefusalRows,
+  toParameterRefusal,
+} from '../constants/go-method-refusal-rows.constant.js';
 import { goTarget } from '../constants/go-target.constant.js';
 import { isStreamSwitch, listRequestProperties } from '../constants/go-written-scope.constant.js';
 import {
-  describePathFieldScope,
   isFieldOfScope,
+  isUnwrittenV2Nullable,
   isWrittenPathFieldScope,
   toMethodScope,
+  toFieldEncoding,
   toParamFormScope,
 } from '../constants/go-params-scope.constant.js';
 import { toFileFieldType } from '../constants/go-params-struct.constant.js';
+import { toV2ScalarFieldType } from '../constants/go-unknown-type.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
@@ -28,6 +32,7 @@ import type { IGoParamsScope } from '../interfaces/i-go-params-scope.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import type { GoNamingService } from './go-naming.service.js';
 import type { GoTypeService } from './go-type.service.js';
+import { ParamContainerTypeService } from './param-container-type.service.js';
 import { ParamInlineObjectService } from './param-inline-object.service.js';
 import { ParamHeaderService } from './param-header.service.js';
 import type { ResponseTypeService } from './response-type.service.js';
@@ -65,7 +70,11 @@ import type { ResponseTypeService } from './response-type.service.js';
  *   \`query:"tags,omitzero" json:"-"\``, H:build.go:299@8dd4897; H:instance.go:1746-1756, 1811,
  *   1830@8dd4897; A:model.go:298-305@80df704): no H or A query field is a list or a struct.
  * - **A map** is `GoTypeService.toMapType`'s, in a JSON body or the query string (H:device.go:195,
- *   build.go:299@8dd4897).
+ *   build.go:299@8dd4897); a map of unknown values, `map[string]any` (A:betamessage.go:4003@80df704),
+ *   only in a JSON body (`isWrittenMapEncoding`). Lists and maps are `ParamContainerTypeService`'s
+ *   since M18 task 1422, which adds a map of a params form and nullable lists and maps.
+ * - **An unknown value** is a bare `any` in a JSON body, required or not (M18 task 1421,
+ *   `toV2ScalarFieldType`), and a list of them `[]any` there (`toListType`), UNCONFIRMED.
  * - **A multipart body** takes primitives and a required file, `io.Reader` (H:build.go:247-273@8dd4897).
  *   An optional single file, an enum and a struct in one are unpinned, and a list of files
  *   (A:betaskill.go:298@80df704) is not written yet, so all are refused.
@@ -75,7 +84,7 @@ import type { ResponseTypeService } from './response-type.service.js';
  * - **An inline object** in a JSON body, plainly, as a list's items or as a map's values, is its
  *   own params struct, and an enum inside one a validated `string` (`ParamInlineObjectService`,
  *   H:instance.go:1444, 1453, 1632@8dd4897; task 639).
- * - Everything else is refused: a nullable model, enum, list or inline object (only a doc comment
+ * - Everything else is refused: a nullable model, enum or inline object (only a doc comment
  *   names `param.NullStruct`), a list of nullable items, unions (`Of*` request unions), an inline
  *   object outside a method's JSON body, a required enum inside one, maps beyond
  *   `GoTypeService.toMapType`'s, and formats beyond `GoTypeService.toParamsPrimitiveType`'s; a list
@@ -84,6 +93,9 @@ import type { ResponseTypeService } from './response-type.service.js';
 export class ParamTypeService {
   /** Names and admits the inline objects of a JSON body, and their enum fields' validators. */
   readonly paramInlineObjectService: ParamInlineObjectService;
+
+  /** Types list and map fields (M18 task 1422). */
+  private readonly paramContainerTypeService: ParamContainerTypeService;
 
   /**
    * @param responseTypeService - finds and classifies declared models, and names fields.
@@ -97,7 +109,7 @@ export class ParamTypeService {
     private readonly responseTypeService: ResponseTypeService,
     private readonly goTypeService: GoTypeService,
     goNamingService: GoNamingService,
-    private readonly paramHeaderService: ParamHeaderService = new ParamHeaderService(
+    readonly paramHeaderService: ParamHeaderService = new ParamHeaderService(
       responseTypeService,
       goTypeService,
     ),
@@ -108,10 +120,16 @@ export class ParamTypeService {
       responseTypeService,
       goNamingService,
     );
+    this.paramContainerTypeService = new ParamContainerTypeService(
+      this,
+      goTypeService,
+      responseTypeService,
+    );
   }
 
   /**
-   * Writes a params field's Go type.
+   * Writes a params field's Go type. A query field beside a body is typed as in a query struct
+   * (`hasQueryBesideBody`, M18 task 1420).
    *
    * @param field - the field.
    * @param scope - the struct's encoding and inline-enum owner.
@@ -129,21 +147,22 @@ export class ParamTypeService {
     if (field.location === ParameterLocation.header) {
       return this.paramHeaderService.toHeaderFieldType(field, context);
     }
+    const fieldScope = { ...scope, encoding: toFieldEncoding(field.location, scope.encoding) };
     if (type.kind === TypeReferenceKind.primitive) {
-      return this.toPrimitiveFieldType(field, scope.encoding);
+      return this.toPrimitiveFieldType(field, fieldScope.encoding);
     }
-    if (type.isNullable) {
+    if (isUnwrittenV2Nullable(type, this.goTypeService.findMapValues(type), fieldScope.encoding)) {
       return null;
     }
     if (type.kind === TypeReferenceKind.constant) {
-      return this.toConstantFieldType(field, scope.encoding, context);
+      return this.toConstantFieldType(field, fieldScope.encoding, context);
     }
     if (type.kind === TypeReferenceKind.enum) {
       return scope.isInlineObject
         ? this.paramInlineObjectService.toValidatedEnumType(field)
-        : this.toInlineEnumType(field, scope, context);
+        : this.toInlineEnumType(field, fieldScope, context);
     }
-    return this.toContainerFieldType(field, scope, context, seen);
+    return this.toContainerFieldType(field, fieldScope, context, seen);
   }
 
   /**
@@ -209,15 +228,16 @@ export class ParamTypeService {
 
   /**
    * Describes a parameter v2 does not write: a list of a declared closed enum, or of an open enum
-   * in a JSON body, by its named shape and reason, a query beside a body or a path field v2 does
-   * not write by its own, any other by its location and wire name.
+   * in a JSON body, by its named shape and reason, a query beside a multipart body or a path field v2 does
+   * not write by its own, any other by its location and wire name (`toParameterRefusal`).
    */
   private describeUnwrittenParam(
-    { location, wireName, type, isPositional }: IParameterModel,
+    parameter: IParameterModel,
     method: IMethodModel,
     scope: IGoParamsScope,
     context: IGoTypeContext,
   ): IShapeRefusal {
+    const { location, wireName, type, isPositional } = parameter;
     const listReason = this.paramHeaderService.describeEnumList(location, type, context);
     const userDetail = wireName;
     if (listReason !== null) {
@@ -229,24 +249,25 @@ export class ParamTypeService {
       !isPositional &&
       !isWrittenPathFieldScope(method, scope)
     ) {
-      const reason = `path parameter ${wireName}, not positional, ${describePathFieldScope(method, scope)} (no pin shows one)`;
+      const position =
+        scope.encoding === GoParamsEncoding.headers
+          ? `alone on the ${method.httpMethod} verb`
+          : 'beside a raw body and query parameters';
+      const reason = `path parameter ${wireName}, not positional, ${position} (no pin shows one)`;
       return { row: goMethodRefusalRows.pathField, reason, userDetail };
     }
-    return location === ParameterLocation.query && scope.encoding !== GoParamsEncoding.query
+    return location === ParameterLocation.query && scope.encoding === GoParamsEncoding.multipart
       ? {
           row: goMethodRefusalRows.queryBesideBody,
-          reason: `query parameter ${wireName} beside a body (no pin shows one)`,
+          reason: `query parameter ${wireName} beside a multipart body (no pin shows one)`,
           userDetail,
         }
-      : {
-          row: goMethodRefusalRows.parameter,
-          reason: `${location} parameter ${wireName}`,
-          userDetail,
-        };
+      : toParameterRefusal(parameter);
   }
 
   /**
-   * Whether v2 writes a method parameter: a positional string path argument, a `string` path field
+   * Whether v2 writes a method parameter: a positional path argument
+   * (`GoTypeService.toPathArgumentType`), a `string` path field
    * in a scope that takes one (`isWrittenPathFieldScope`), or a params field of the struct's
    * encoding whose type it writes. A soft-required or default-sending (`x-stainless-useDefault`)
    * parameter is refused: no pin shows one. A client-managed header is no parameter of the method
@@ -263,7 +284,7 @@ export class ParamTypeService {
     }
     if (parameter.location === ParameterLocation.path) {
       return parameter.isPositional
-        ? this.goTypeService.toParamsFieldType(parameter.type, true) === 'string'
+        ? this.goTypeService.toPathArgumentType(parameter.type, GoSurface.v2) !== null
         : isWrittenPathFieldScope(method, scope) &&
             this.toParamsFieldType(parameter, scope, context) === 'string';
     }
@@ -300,28 +321,12 @@ export class ParamTypeService {
         : this.toModelFieldType(type.name, scope.encoding, context, seen);
     }
     return (
-      this.toMapOrListType(type, scope.encoding, context, seen) ??
+      this.paramContainerTypeService.toContainerType(type, scope.encoding, context, seen) ??
       this.toInlineObjectFieldType(field, scope, context)
     );
   }
 
-  /** A map in a JSON body or the query string, or a JSON list (`toListType`). */
-  private toMapOrListType(
-    type: TypeReference,
-    encoding: GoParamsEncoding,
-    context: IGoTypeContext,
-    seen: readonly string[],
-  ): string | null {
-    if (type.kind === TypeReferenceKind.object) {
-      const isMapEncoding = [GoParamsEncoding.json, GoParamsEncoding.query].includes(encoding);
-      return isMapEncoding ? this.goTypeService.toMapType(type, GoSurface.v2) : null;
-    }
-    return type.kind === TypeReferenceKind.array && encoding === GoParamsEncoding.json
-      ? this.toListType(type.items, context, seen)
-      : null;
-  }
-
-  /** A primitive: bare, `param.Opt[T]`, or a multipart file. */
+  /** A primitive: bare, `param.Opt[T]` or a bare unknown value (`toV2ScalarFieldType`), or a multipart file. */
   private toPrimitiveFieldType(field: IGoParamsField, encoding: GoParamsEncoding): string | null {
     const { type, isRequired } = field;
     if (type.kind !== TypeReferenceKind.primitive) {
@@ -331,10 +336,7 @@ export class ParamTypeService {
       return toFileFieldType(field, encoding);
     }
     const primitiveType = this.goTypeService.toParamsPrimitiveType(type, isRequired, encoding);
-    if (primitiveType === null) {
-      return null;
-    }
-    return isRequired && !type.isNullable ? primitiveType : `param.Opt[${primitiveType}]`;
+    return primitiveType === null ? null : toV2ScalarFieldType(primitiveType, field, encoding);
   }
 
   /** A required string constant in a JSON body. */
@@ -389,41 +391,5 @@ export class ParamTypeService {
       encoding === GoParamsEncoding.json &&
       this.isWrittenParamForm(definition, context, seen);
     return isWrittenForm ? qualify(this.goTypeService.toParamFormName(name)) : null;
-  }
-
-  /**
-   * A JSON list of non-nullable primitives, inline string enums or declared object models' params
-   * forms.
-   */
-  private toListType(
-    items: TypeReference,
-    context: IGoTypeContext,
-    seen: readonly string[],
-  ): string | null {
-    if (items.isNullable) {
-      return null;
-    }
-    if (items.kind === TypeReferenceKind.enum) {
-      return items.primitive === PrimitiveKind.string ? '[]string' : null;
-    }
-    if (items.kind === TypeReferenceKind.model) {
-      return this.toModelListType(items.name, context, seen);
-    }
-    const itemType = this.goTypeService.toPrimitiveType(items);
-    return itemType === null ? null : `[]${itemType}`;
-  }
-
-  /** A JSON list of a declared object model's params form; a list of a declared enum is refused. */
-  private toModelListType(
-    name: string,
-    context: IGoTypeContext,
-    seen: readonly string[],
-  ): string | null {
-    const definition = this.responseTypeService.findModel(name, context);
-    const isWrittenForm =
-      definition !== undefined && this.isWrittenParamForm(definition, context, seen);
-    return isWrittenForm
-      ? `[]${this.goTypeService.qualifyModelName(this.goTypeService.toParamFormName(name), name, context)}`
-      : null;
   }
 }

@@ -86,8 +86,11 @@ describe('ModelFileService and TypesIndexService (M5a task 409)', () => {
     const content = await formatTypeModule(
       modelFileService.buildModelModule(
         aliased,
-        new Map([['Item', aliased]]),
-        defaultCasing,
+        {
+          modelsByName: new Map([['Item', aliased]]),
+          casing: defaultCasing,
+          sortsRequestFields: true,
+        },
         PythonTypeSide.model,
       ),
     );
@@ -113,8 +116,11 @@ describe('ModelFileService and TypesIndexService (M5a task 409)', () => {
     const content = await formatTypeModule(
       modelFileService.buildModelModule(
         nullable,
-        new Map([['Item', nullable]]),
-        defaultCasing,
+        {
+          modelsByName: new Map([['Item', nullable]]),
+          casing: defaultCasing,
+          sortsRequestFields: true,
+        },
         PythonTypeSide.model,
       ),
     );
@@ -147,8 +153,7 @@ describe('ModelFileService and TypesIndexService (M5a task 409)', () => {
       expect(() =>
         modelFileService.buildModelModule(
           definition,
-          modelsByName,
-          defaultCasing,
+          { modelsByName, casing: defaultCasing, sortsRequestFields: true },
           PythonTypeSide.model,
         ),
       ).toThrow(/a recursive model/);
@@ -264,21 +269,24 @@ describe('ModelFileService and TypesIndexService (M5a task 409)', () => {
     expect(shape).toMatchSnapshot('types/shape.py');
   });
 
-  it('refuses the params twin of a $shared model, which no SDK shows (UNCONFIRMED)', () => {
+  it('writes the params twin of a $shared model to types/shared_params under the model name, as NP does (NP types/shared_params/condition.py:11@bed392ec; task 1327)', async () => {
     const shared = {
       ...requireDefinition(pagination, 'Card'),
       resourcePath: ['$shared'],
       wireUse: ModelWireUse.both,
     };
+    const module = modelFileService.buildModelModule(
+      shared,
+      {
+        modelsByName: new Map([['Card', shared]]),
+        casing: defaultCasing,
+        sortsRequestFields: true,
+      },
+      PythonTypeSide.params,
+    );
 
-    expect(() =>
-      modelFileService.buildModelModule(
-        shared,
-        new Map([['Card', shared]]),
-        defaultCasing,
-        PythonTypeSide.params,
-      ),
-    ).toThrow(/the params twin of a \$shared model/);
+    expect(module.modulePath).toEqual(['types', 'shared_params', 'card']);
+    expect(await formatTypeModule(module)).toContain('class Card(TypedDict, total=False):\n');
   });
 
   it('writes a method list response as its TypeAlias module, a map response too (H types/workspace_search_response.py:1-10, peer_working_representation_response.py:8@9be4f05; task 436)', async () => {

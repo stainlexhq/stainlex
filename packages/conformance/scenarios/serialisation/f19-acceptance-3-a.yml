@@ -18,7 +18,7 @@ targetExceptions:
     kind: notWritten
     buildVariant: v2
     owner: 'phase 3, re-check on new evidence'
-    reason: "notWritten because fixture serialisation-plain is refused for items.list (query list, query object and query date-time: PARTIALLY PINNED, v1 only, K, L, O) (task 463 evidence survey; openai-go is not Stainless-generated, D103); this scenario's own method items.count uses no refused shape; re-check when the fixture builds"
+    reason: "notWritten because fixture serialisation-plain is refused for items.list (the query object filter: PARTIALLY PINNED, v1 only, K; the query list and the query date-time are written since M18 tasks 1338 and 1422) (task 463 evidence survey; openai-go is not Stainless-generated, D103); this scenario's own method items.count uses no refused shape; re-check when the fixture builds"
   - target: go
     kind: notWritten
     buildVariant: v1

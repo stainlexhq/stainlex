@@ -1,0 +1,20 @@
+# A $shared model a request sends, shaped like knock-python's Condition
+# (NP types/shared_params/condition.py:11, types/shared/condition.py:11@bed392ec; task 1327): its params twin
+# is written to types/shared_params/ under the model's own name, imported by a top-level params module and
+# by a sub-resource's.
+organization: { name: acme }
+environments:
+  production: https://production.conformance.invalid
+resources:
+  $shared:
+    models: { condition: Condition }
+  rules:
+    models: { rule: Rule }
+    methods:
+      create: post /rules
+    subresources:
+      versions:
+        methods:
+          create: post /rules/{rule_id}/versions
+targets:
+  python: { package_name: acme }

@@ -48,11 +48,11 @@ describe('task 481: a closed enum both sides use has no params twin (A @40155da)
     const importLine =
       'from .web_search_tool_result_error_code import WebSearchToolResultErrorCode';
     const resources = pythonLayoutService.listWrittenResources(anthropic);
-    const modules = paramsFileService.buildParamsModules(
-      resources,
-      modelFileService.mapModelsByName(anthropic),
-      anthropic.casing,
-    );
+    const modules = paramsFileService.buildParamsModules(resources, {
+      modelsByName: modelFileService.mapModelsByName(anthropic),
+      casing: anthropic.casing,
+      sortsRequestFields: true,
+    });
     const create = modules.find(
       ({ modulePath }) => modulePath.join('/') === 'types/message_create_params',
     );

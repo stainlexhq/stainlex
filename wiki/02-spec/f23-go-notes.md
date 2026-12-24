@@ -176,3 +176,147 @@ An `offset` scheme with the items, a total (`offset_total_count_field`) and an i
   not build Go without `--skip-unsupported`: v1 refuses `artists.albums.list` (its item is not a declared model) and v2
   refuses `albums.list` and `search.query` (responses), `search.query`'s `type` query parameter and the same page item,
   all G10 shapes (task 1338).
+
+## Update, 2026-12-23: a nullable model body is spread (M18 task 1324 fix round 1)
+
+A JSON body of `anyOf` or `oneOf` of one `$ref` to a declared model and `null` is spread into the params struct on both
+surfaces, its optional fields optional, as Python and TypeScript spread it ([F19](f19-serialisation-and-presence.md)
+update of the same date). v2 no longer holds it whole as one required `<Model>` field (`findWholeBodyModelName`), and
+no longer refuses it; v1 spreads it as before. A model only such bodies name is not written. UNCONFIRMED: no Go pin shows
+the form (`go-nullable-body.process.spec.ts`, gofmt-, vet- and test-clean on v1 and v2).
+
+## Update, 2026-12-23: lists of inline objects in a v2 response (M18 task 1342)
+
+v2 writes `[]<Owner><Singular>`, the item's inline types under the singular (`AlbumListResponseAlbumArtist`), as v2's
+params lists (A `messagebatch.go:534@80df704`), **UNCONFIRMED** (ruling (a); openai-go is Castiron). Spotify: pagination only.
+
+## Update, 2026-12-23: body cursors through a body-preserving clone (M18 task 1398, PG-4, U-35)
+
+A forward-only `cursor` scheme sent in the body (`param_location: body`) is written on both surfaces, on a verb that
+carries a body: POST (SL's), PUT or PATCH. On any other verb the `pageVerb` row refuses it on both surfaces, since a
+GET or DELETE sends no body and would ask for the same page again (review r1 I-1, ruling R43): `GetNextPage` applies `option.WithJSONSet("<param>", next)` to the cloned
+request, as SL does (`packages/pagination/pagination.go:739-744@ae48daa2`, v1; on v2 UNCONFIRMED). The generated
+lines stay SL's.
+- **Runtime change (ruling R33, UNCONFIRMED, departs from H).** H's `Clone` does not copy `Body`, and `Execute`
+  attaches `Body` only when the request has none (H `internal/requestconfig/requestconfig.go:394, 575-599@8dd4897`), so
+  SL's line is never sent with the pinned runtime. Stainlex's `Clone` now copies `Body`, and `WithJSONSet` and
+  `WithJSONDel` drop the request's built body (`Body`, `GetBody`, `ContentLength`), so `Execute` attaches the edited
+  body. A retry rereads it through `GetBody`, so every attempt sends the whole edited body. A request with no body edit
+  is sent as before. Runtime tests (`option/requestoption_test.go`) cover pages 2 and 3, a retry and `WithJSONDel`.
+- **Goldens:** `pagination-body-cursor@v1/@v2`. `f13-body-location` passes on v1 and v2 (its `notWritten`
+  exceptions are removed); no Go `f13-*` scenario keeps a `notWritten` exception.
+
+## Update, 2026-12-24: pagination tail review r1 (ruling R43)
+
+- **Body cursor verbs.** Written only on POST, PUT and PATCH; any other verb is refused through the `pageVerb` row on
+  both surfaces ("a body cursor on a verb other than POST, PUT or PATCH"). The SDK model already drops a GET's body,
+  so a GET body cursor is never paged.
+- **A body read once (UNCONFIRMED).** H's `Clone` returns nil when the body cannot be read again, and no pinned
+  `GetNextPage` checks for nil (every pin applies an option to the clone or reads its request at once). The generated
+  lines stay SL's; the runtime's `Clone` instead returns a configuration whose `Apply` and `Execute` return
+  `requestconfig.ErrBodyNotReplayable`, so every page kind's auto-pager ends with that error rather than a panic.
+  A `go test` in the written `pagination-body-cursor` SDK covers it on v1 and v2.
+- **A next URL with no query (UNCONFIRMED).** A `cursor_url` next URL with no query pair (a cursor in its path) stops
+  paging instead of sending the same request again; SG has no such stop.
+- **`Link` parse.** TypeScript's `readNextLink` now parses as Go does (links split only outside `<...>`, the target
+  only inside them, the first `rel=next` wins, a bare value is the URL), so the two targets match (U-28). `rel`
+  is matched as a whole token of its space-separated list on both (RFC 8288 §3.3): `rel="prev next"` is next,
+  `rel=nextfoo` is not.
+
+## Update, 2026-12-24: page fields with no purpose (M18 task 1378)
+
+- A response field with no purpose that is a plain string, integer or boolean (not nullable, not read from a header,
+  not per item) is declared as a page field and never read, on both surfaces: v2 as OG's `Page` declares `Object`
+  (OG `packages/pagination/pagination.go:22-34@a157b3db`), v1 as CG's `CursorPaginationResultInfo` declares `Count`
+  and `PerPage` (CG `packages/pagination/pagination.go:312-327@08b721e2`), at the top level or in a holder. It is
+  set aside before each kind's check (`isUnreadPageField`, `toLeafScheme`), so every kind admits it.
+- A field with no purpose of another type (a `number`, a nullable one) is still refused: no pin shows one.
+- Honcho's `page` scheme (`total` and `size`) is written, so its 7 `list`s no longer raise `paginationScheme` (v2)
+  or `v1PaginationScheme` (v1); the 5 POST `list`s now raise `pageVerb` on v1 instead (task 1379).
+
+## Update, 2026-12-23: `cursor_url` from the `Link` header (M18 task 1392, PG-1)
+
+Both surfaces write a `cursor_url` page whose next URL is the `Link` header's `rel="next"` target
+(UNCONFIRMED, U-28: no Go pin reads `Link`), parsed as TypeScript's `readNextLink` parses it (ruling R34): the
+target only inside `<...>`, links split only outside the brackets, so a comma in a target is kept, the first
+link whose space-separated `rel` holds the token `next` wins (`rel="prev next"` is next, `rel=nextfoo` is not), and a value not in the `Link` form is the URL itself. Its query is merged over the request's, each pair applied
+with `option.WithQuery` as the field form does (SG `packages/pagination/pagination.go:56-65@16d4fcb9`),
+matching the pinned Python base client (anthropic-sdk-python `_base_client.py:200-216@40155da`), which merges a
+next URL's query over the call's. `f13-acceptance-3` is a recorded Go divergence on all four Go editions:
+the second request carries `limit=2&page=2` where the scenario expects `page=2`.
+
+## Update, 2026-12-23: the v2-only refusals on Petstore v3 and Spotify (M18 task 1338, U-11)
+
+- v2 now writes, each **UNCONFIRMED** (v1's form in v2's types): `integer/int32` as `int64`; a query list of
+  primitives or inline string enums as `[]string`; a `date-time` JSON body field as `time.Time`. Petstore v3 then
+  refuses only `$shared.pet`'s use of `Category` and `Tag` on both surfaces (task 1366). The follow-up, a list of
+  inline objects in a v2 response, is task 1342's. `go-fixture-refusals.spec.ts`
+  pins both fixtures' exact refusals on each surface.
+
+## Update, 2026-12-24: query parameters beside a JSON body (M18 task 1420)
+
+- **v2** writes a method's query parameters beside its JSON body in one params struct: the body fields `json:"x"`,
+  the query fields `query:"x,omitzero" json:"-"`, the shadow `MarshalJSON` and `UnmarshalJSON`, then `URLQuery`, as
+  openai-go's `ItemNewParams` (OG `conversations/item.go:828-852@a157b3db`, tag v2.7.1, sent by POST at `:52`). The
+  argument is `params` (`:45`). The field order is the struct's own run order, which agrees with the pin's one
+  required body field before its optional query field; an optional body field before a required query field is
+  **UNCONFIRMED** (U-38). (Re-cited 2026-12-24 by ruling R46: the first cite,
+  openai-go@e75e3aaf, is Castiron output, which D103 item 2 does not admit.)
+- **v1** writes the same struct in v1's form, `param.Field[T]` tagged `json:` or `query:`, `MarshalJSON` through
+  `apijson.MarshalRoot`, then `URLQuery`. **UNCONFIRMED** (U-39): no v1 pin has both on one struct; it is L's two forms
+  composed.
+- A query parameter beside a **multipart** body stays refused on v2 by the `queryBesideBody` row, now re-cited for
+  multipart only. Conformance scenario `f19-query-beside-body` (fixture `parameters`) sends both.
+
+## Update, 2026-12-24: v2 path fields beside query fields, multipart bodies and alone on a GET (M18 task 1424)
+
+- **v2** writes a path parameter that is not positional in three more scopes, each an **UNCONFIRMED** composition (U-40 beside query fields, U-41 beside a multipart body, U-42 alone on a GET) of
+  H's path field (`instancevolume.go:69-75@8dd4897`) with the struct's own rule: beside query fields, in the query
+  struct with its `URLQuery` (CG shows the form on v1, `r2/bucketobject.go:377-395@08b721e2`); beside a multipart
+  body, in the multipart struct; and alone on a GET, sent as `nil` by H's DELETE rule. The argument is `params`
+  beside query or multipart fields and `query` alone on a GET. Alone on a PUT or a PATCH it stays refused by the
+  `pathField` row. The dated note is in [Go output observed, part 13](../03-stainless-reference/go-output-observed-v1-13.md).
+
+## Update, 2026-12-24: list and map bodies sent whole with no `body_param_name` (M18 task 1425)
+
+- **Both surfaces** write a JSON body that is a list or a map, named by no `body_param_name`, as one params field
+  named after the default name `body`, `Body`, marshalled as the body itself. That holds whether the body is
+  positional or is the last params field beside a v2 path field (Honcho's `peers.add`, `peers.set` and
+  `peers.remove`). A list is sent by `apijson.MarshalRoot` on v1 (WG `user.go:177-182@21c4647e`) and by `shimjson`
+  on v2. A map of a declared model is `map[string]<Model>Param`: pinned on v2 as a params field
+  (`Configs map[string]BetaMCPToolConfigParam`, A `betamessage.go:4164@80df704`), and on v1 by the analogy of K's
+  named map of params forms (`recipientpreference.go:34@4b86a0d`, **UNCONFIRMED**, U-44).
+- **UNCONFIRMED** (ruling R37, U-43): no Go pin sends a map body whole or names an unnamed body `Body`. The `namedWholeBody`
+  row keeps every other body sent whole (NDJSON among them) and says so in its doc comment. `findArrayBody` is now
+  `findWholeBody`. The v1 conformance driver refuses a map of declared objects sent whole, which no fixture has.
+
+## Update, 2026-12-24: paged POST methods (M18 task 1379)
+
+- **Both surfaces** write a paged method on a POST whose body is JSON or empty, with its page parameters in the query.
+  The method is the paged form already written for GET: `NewRequestConfig(ctx, http.MethodPost, path, params, &res)`,
+  `Execute`, then `SetPageConfig`. Each next page is a clone of the first request, which keeps the body (ruling R33),
+  so the body is sent again with every page's parameters.
+- **v2** is pinned: metronome-go pages a POST with `limit` and `next_page` in the query beside a JSON body
+  (MG `v1contractproduct.go:86-101, 801-828@92cc7230`, now in that pin's `reference.json`).
+- A `page_number` page on a POST is **UNCONFIRMED** on v2 as well (U-37): MG's paged POST is a cursor page, and no
+  pin pairs `page_number` with a POST. An httptest walks Honcho's form on both surfaces.
+- **v1** is **UNCONFIRMED** (U-36): langsmith-go pages a v1 POST in the same method form, but by a body cursor
+  (SL `run.go:111-126@ae48daa2`, now pinned). No v1 pin pages a POST with its page in the query.
+- The `pageVerb` row now covers a query-paged method on a verb other than GET or POST, a POST whose body is not JSON
+  (no pin pages one), and a body cursor on a verb with no body. Honcho's 5 POST `list`s are written on both surfaces.
+- The first citation, openai-go `adminorganizationcertificate.go:123-139`, is only in e75e3aaf (Castiron output,
+  inadmissible under D103); a157b3db has no admin files and pages no POST.
+
+## Status 2026-12-24: pagination (M18 task 1399)
+
+Go writes every pagination kind and option F13 defines on both surfaces: `cursor` (v2's previous cursor is sent; v1
+pages forward only), `cursor_id`, `cursor_url` (a field or the `Link` header), `page_number`, `offset` (a total, none
+or a start field), `fake_page`, header and nested fields, body cursors, `continue_on_empty_items` and paged POSTs. The
+table of each kind's source page is on [F13 notes](f13-pagination-notes.md). No `f13-*` scenario keeps a Go
+`notWritten` exception. Two Go divergences are recorded: `f13-acceptance-3` (the `rel="next"` URL's query is laid over
+the call's, as SG's field form) and `f13-backward` (forward only, PG-2). The compositions with no pin are U-28 to U-37
+and U-38 to U-46, U-49 in the [register](../07-implementation/phase-3/m18-python-go-gaps-design-appendix-v1.md).
+
+**Update (2026-12-24, M18 task 1431, R50).** On v1 a `$shared` object model used in requests is written in `shared/shared.go` as its response struct then its `<Model>Param` form, aliased in `aliases.go`, and a root params field names it `shared.<Model>Param`, as lithic-go does (L `shared/shared.go:28,69,93@008aeaf`, `aliases.go:24-30`, `accountholder.go:756`). A `$shared` enum or union on v1 is still refused (L's enum alias form, `aliases.go:17-18`, is not written). Petstore v3 with the `$shared` block `lint --fix` closes builds Go v1.
+
+**Update (2026-12-24, M18 task 1434).** A paged method whose item is an object no model declares (Spotify `artists.albums.list`, an `allOf` the SDK model merges) writes the item as the method's own `<Prefix><Method>Response` struct, by the unpaged method rule, and pages it as `pagination.OffsetPage[ArtistAlbumListResponse]`, on both surfaces, as L (`externalbankaccount.go:76,926@008aeaf`) and A (`betaskill.go:76,215@80df704`) page a `$ref` item. UNCONFIRMED (U-50): no pin pages an `allOf` item. A nullable or map item stays refused. Spotify now builds Go v1 and v2 with no refusal.

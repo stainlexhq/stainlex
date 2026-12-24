@@ -4,6 +4,7 @@
     "commit": "528eb8e8d494640dceac0db648bb23a0407808fc",
     "cacheDirectory": "cloudflare-python-528eb8e8-source",
     "include": [
+      "^src/cloudflare/pagination[.]py$",
       "^src/cloudflare/types/radar/annotation_list_params[.]py$",
       "^src/cloudflare/types/resource_sharing/recipient_create_params[.]py$",
       "^src/cloudflare/resources/resource_sharing/recipients[.]py$",
@@ -13,6 +14,10 @@
       {
         "path": ".stats.yml",
         "sha256": "52756222a4c5d90a28e215b5e266c5fb12945283f86a11ec68b85b7a06c4b790"
+      },
+      {
+        "path": "src/cloudflare/pagination.py",
+        "sha256": "3f54e95a2eb8f4c5da4931e3690a6bb3ae661fc11e92d5678c604034748984e9"
       },
       {
         "path": "src/cloudflare/resources/resource_sharing/recipients.py",

@@ -65,6 +65,7 @@ export class ResourceFileService {
           resourceHeaders: resource.defaultHeaders,
           typesDirectory: location.typesDirectory,
           streamingHandlers: model.streamingHandlers,
+          sortsRequestFields: model.sortsSchemaProperties,
         }),
       );
     const subresources = this.listSubresourceAccessors(model, location);

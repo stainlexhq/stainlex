@@ -196,8 +196,11 @@ describe('date-format parameters, as O writes them (M5a task 477)', () => {
       const module = paramsFileService.buildParamsModule(
         requireMethod(oneBusAway, name),
         ['types'],
-        modelFileService.mapModelsByName(oneBusAway),
-        oneBusAway.casing,
+        {
+          modelsByName: modelFileService.mapModelsByName(oneBusAway),
+          casing: oneBusAway.casing,
+          sortsRequestFields: true,
+        },
       );
       const written = (await formatTypeModule(module)).split('\n').map((line) => line.trim());
 
@@ -243,8 +246,7 @@ describe('date-format parameters, as O writes them (M5a task 477)', () => {
     try {
       modelFileService.buildModelModule(
         dated,
-        modelsByName,
-        oneBusAway.casing,
+        { modelsByName, casing: oneBusAway.casing, sortsRequestFields: true },
         PythonTypeSide.params,
       );
     } catch (error) {
@@ -272,7 +274,11 @@ describe('date-format parameters, as O writes them (M5a task 477)', () => {
 
       expect(
         describeRefusal(() =>
-          paramsFileService.buildParamsModule(changed, ['types'], modelsByName, oneBusAway.casing),
+          paramsFileService.buildParamsModule(changed, ['types'], {
+            modelsByName,
+            casing: oneBusAway.casing,
+            sortsRequestFields: true,
+          }),
         ),
       ).toBe('a string of the date format');
       expect(
@@ -304,8 +310,11 @@ describe('date-format parameters, as O writes them (M5a task 477)', () => {
       paramsFileService.buildParamsModule(
         { ...method, parameters: [...method.parameters, time] },
         ['types'],
-        modelFileService.mapModelsByName(oneBusAway),
-        oneBusAway.casing,
+        {
+          modelsByName: modelFileService.mapModelsByName(oneBusAway),
+          casing: oneBusAway.casing,
+          sortsRequestFields: true,
+        },
       );
     } catch (error) {
       reason = error instanceof UnwritableSdkModelException ? error.reason : String(error);

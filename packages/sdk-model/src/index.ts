@@ -30,11 +30,16 @@ export {
 } from './constants/parameter-presence.constant.js';
 export { findDeclaredResponseType } from './constants/paginated-response.constant.js';
 export {
+  applySchemaPropertyOrder,
+  orderSchemaFields,
+} from './constants/schema-property-order.constant.js';
+export {
   isSpreadBody,
   listSpreadBodyFieldNames,
 } from './constants/whole-body-placement.constant.js';
 export { noValueConstraints } from './constants/no-value-constraints.constant.js';
 export { mergeStrictestConstraints } from './constants/value-constraint-merge.constant.js';
+export { listNamedModels, listPartTypes } from './constants/model-reach.constant.js';
 export { retryDefaults, timeoutDefaultMs } from './constants/retry-defaults.constant.js';
 export {
   type OptionTransportKey,

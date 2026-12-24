@@ -158,6 +158,7 @@ describe('renderMethodDocstring (task 432-M)', () => {
     const header: IPythonHeaderArgument = {
       ...toArgument('betas', 'Optional header to specify the beta version(s) you want to use.'),
       wireName: 'anthropic-beta',
+      isList: true,
     };
     const parts = { ...toParts('Get a specific model.'), headerArguments: [header] };
     expect(renderMethodDocstring(parts, [toArgument('limit', 'Number of items.')])).toEqual([

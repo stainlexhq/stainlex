@@ -3,6 +3,10 @@ import { ParityCheckStatus } from '@stainlex/migrate';
 import type { IParityExpectation } from './interfaces/i-parity-expectation.js';
 import { phase3Owner, phase3Reason } from './parity-run-support.js';
 
+/** Why a row that builds has check rows nobody owns yet: M18's gate (task 1373) triages them. */
+const m18GateReason =
+  "Builds since tasks 1374 and 1375 (2026-12-23); its check rows are recorded as measured and are not triaged yet: M18's gate (task 1373) owns them.";
+
 /**
  * Check 1 failed at its compile step (pyright reports errors in the baseline's tests), check 2
  * failed, and check 3 did not run: the compile failed, or, for a tier C row, the matrix runs none.
@@ -44,7 +48,11 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
   },
   {
     fixtureId: 'isaacus-python-12b6674c',
-    refusingCodes: [{ code: 'Config/NotYetHonoured', count: 4 }],
+    // 4 → 2 (task 1374, measured 2026-12-23): `targets.python.readme_title` is honoured (1a42f7cdb, F34)
+    // and so is `organization.github_org` (F37); left: `openapi.code_samples` (F36) and
+    // `readme.example_requests.nested_params.response_property` (F34). 2 → 1 (task 1375):
+    // `openapi.code_samples` is a Note, as it changes the published spec, not the SDK (F36, F2).
+    refusingCodes: [{ code: 'Config/NotYetHonoured', count: 1 }],
     checkStatuses: [],
     differenceCounts: [],
     owner: phase3Owner,
@@ -70,7 +78,9 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
   {
     fixtureId: 'honcho-python-core-9be4f056',
     refusingCodes: [
-      { code: 'Config/NotYetHonoured', count: 3 },
+      // 3 → 2 since `readme_title` is honoured for Python (1a42f7cdb, F34); 2 → 1 since
+      // `organization.github_org` is (task 1374, F37); 1 → 0 since `openapi.code_samples` is a Note
+      // (task 1375, F36, F2): the build writes the SDK (measured 2026-12-23).
       // Task 636: 29 → 10. Its 23 keyword path parameters are written now (beside sent ones as
       // H writes them, fix round 1); the methods they hid show 3 more bodies sent whole and 2 with
       // query and body parameters together. Task py-writer-gaps (2026-12-06): 10 → 10. Query and
@@ -78,12 +88,19 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
       // sessions.messages.list) refuse instead as a body sent whole (8 such rows in all).
       // Task 1321: 10 → 9. The `page` scheme's `total` and `size` have no purpose and are plain
       // page fields now (H pagination.py:13-37@9be4f05), so the scheme is written, not refused.
-      { code: 'Unsupported/NotYetWritten', count: 9 },
+      // Task 1324: 9 → 6. The map and array bodies sent whole of sessions.peers.add, set and remove
+      // are written (H resources/workspaces/sessions/peers.py:112-238@9be4f05); the five left are
+      // nullable model bodies, which H spreads into their fields, and DeriverStatus. Merged with task
+      // 1325 (DeriverStatus written): 6 → 5, the five nullable model bodies. Task 1324 follow-up:
+      // 5 → 0. The SDK model reads a nullable model body as the model, so its fields are spread as H
+      // spreads them (H resources/workspaces/workspaces.py:135-183@9be4f05).
     ],
-    checkStatuses: [],
-    differenceCounts: [],
+    // Task 1375 (2026-12-23): the first written run. Check 1 2 rows, check 2 91, check 3 40; task 1377
+    // (2026-12-24) re-measured them unchanged: the repository links are files the checks do not compare.
+    checkStatuses: [ParityCheckStatus.failed, ParityCheckStatus.failed, ParityCheckStatus.failed],
+    differenceCounts: [2, 91, 40],
     owner: phase3Owner,
-    ownerReason: phase3Reason,
+    ownerReason: m18GateReason,
     ownersByCheck: [],
   },
   {

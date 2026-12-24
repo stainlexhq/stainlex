@@ -173,10 +173,15 @@ export class MethodTypeDeclarationService {
           (parameter.location !== pageParams?.location ||
             !pageParams.wireNames.includes(parameter.wireName)),
       )
+      // A body sent whole keeps the bare `Body param` doc (CF-M2c 7): no pinned TypeScript SDK
+      // documents it with its schema's description, which Python writes (M18 task 1324).
       .map((field) =>
         field === discriminator
           ? { ...field, type: discriminatorType, isRequired: false, isSoftRequired: false }
-          : field,
+          : {
+              ...field,
+              description: field.wireName === method.bodyParameterName ? null : field.description,
+            },
       );
     const nested = this.typeDeclarationService.buildNestedNamespaces(
       paramsTypeName,

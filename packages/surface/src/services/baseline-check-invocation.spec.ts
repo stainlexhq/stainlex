@@ -86,4 +86,53 @@ describe('resolveToolInvocation', () => {
       { executable: process.execPath, args: [pyrightEntry, '--outputjson'] },
     ]);
   });
+
+  it('uses the environment pyright when PATH has another', () => {
+    const environmentPyright = join(modulesDirectory, '..', 'cache', 'pyright', 'index.js');
+    const resolvedKinds: ToolchainKind[] = [];
+    const toolchain: IToolchain = {
+      resolve: (kind) => {
+        resolvedKinds.push(kind);
+        return kind === ToolchainKind.pyright ? '/usr/bin/pyright' : process.execPath;
+      },
+    };
+
+    const invocations = pythonBaselineCheckCommands.map((command) =>
+      resolveToolInvocation(toolchain, command, {
+        pythonInterpreter: '/cache/venv/bin/python',
+        pyright: environmentPyright,
+      }),
+    );
+
+    expect(resolvedKinds).toEqual([ToolchainKind.nodePackage]);
+    expect(invocations).toEqual([
+      {
+        executable: process.execPath,
+        args: [environmentPyright, '--outputjson', '--pythonpath', '/cache/venv/bin/python'],
+      },
+    ]);
+  });
+
+  it("runs an executable pyright and a python command on the environment's tools", () => {
+    const toolchain: IToolchain = { resolve: () => '/usr/bin/other' };
+    const environment = { pythonInterpreter: '/cache/venv/bin/python', pyright: '/cache/pyright' };
+
+    expect(
+      resolveToolInvocation(
+        toolchain,
+        { command: 'pyright', toolchain: ToolchainKind.pyright, args: ['--version'] },
+        environment,
+      ),
+    ).toEqual({
+      executable: '/cache/pyright',
+      args: ['--version', '--pythonpath', '/cache/venv/bin/python'],
+    });
+    expect(
+      resolveToolInvocation(
+        toolchain,
+        { command: 'python', toolchain: ToolchainKind.python, args: ['-m', 'mypy'] },
+        environment,
+      ),
+    ).toEqual({ executable: '/cache/venv/bin/python', args: ['-m', 'mypy'] });
+  });
 });

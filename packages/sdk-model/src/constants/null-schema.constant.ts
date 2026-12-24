@@ -41,10 +41,21 @@ export const readNullableVariantDescription = (schema: IOpenApiSchema): string |
  * @param schema - the property's schema, as written.
  * @returns the reference; `null` for any other schema.
  */
-export const findNullableReference = (schema: IOpenApiSchema): string | null => {
-  const entries = schema.anyOf ?? schema.oneOf ?? [];
+export const findNullableReference = (schema: IOpenApiSchema): string | null =>
+  findNullableEntryReference(schema.anyOf ?? schema.oneOf ?? []);
+
+/**
+ * Finds the `$ref` of a nullable reference from its `anyOf` or `oneOf` entries, typed or as the
+ * spec walk reads them (`listOperationModelNames`): exactly one `$ref` and one null entry.
+ *
+ * @param entries - the union's entries.
+ * @returns the reference; `null` for any other union.
+ */
+export const findNullableEntryReference = (
+  entries: ReadonlyArray<OpenApiSchemaNode | IJsonObject>,
+): string | null => {
   const references = entries.flatMap((entry) =>
-    typeof entry !== 'boolean' && entry.$ref !== undefined ? [entry.$ref] : [],
+    typeof entry !== 'boolean' && typeof entry.$ref === 'string' ? [entry.$ref] : [],
   );
   const nullCount = entries.filter((entry) => isNullSchema(entry)).length;
   const [reference] = references;

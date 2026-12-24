@@ -547,10 +547,10 @@ describe('presence in TypeScript (F19, F8; M58)', () => {
       const files = await writeSdk();
 
       expect(contentOf(files, 'src/resources/files.ts')).toContain(
-        "export interface FileCreateParams {\n  type: 'base64';\n\n  data: string;\n}",
+        "export interface FileCreateParams {\n  data: string;\n\n  type: 'base64';\n}",
       );
       expect(contentOf(files, 'tests/api-resources/files.test.ts')).toContain(
-        "client.files.create({ type: 'base64', data: 'data' })",
+        "client.files.create({ data: 'data', type: 'base64' })",
       );
       expect(compileStrictly(files, temporaryDirectory, packageName)).toEqual({
         status: 0,

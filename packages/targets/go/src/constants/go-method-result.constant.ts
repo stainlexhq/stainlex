@@ -3,6 +3,7 @@ import {
   type IHeaderEntryModel,
   type IMethodModel,
   type IObjectTypeReference,
+  type IParameterModel,
   ResponseKind,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
@@ -14,7 +15,9 @@ import {
   requireHttpMethodConstant,
 } from './go-written-scope.constant.js';
 import { toGoStringLiteral } from './go-string-literal.constant.js';
+import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoMethodResult } from '../interfaces/i-go-method-result.js';
+import type { IGoPathValue } from '../interfaces/i-go-path-value.js';
 
 /**
  * How a paged method reads its page (A:messagebatch.go:83-98@80df704): `var raw` first, the raw
@@ -167,22 +170,88 @@ export const toSecurityLines = (method: IMethodModel, client: IClientModel): str
 };
 
 /**
- * The path, relative to the base URL: a string literal, or `fmt.Sprintf` with one `%s` per
- * path parameter in path order, with no escaping (go-output-observed-v1, "Query, multipart and path";
- * O:agency.go:44@f279718).
+ * The path, relative to the base URL: a string literal, or `fmt.Sprintf` with one verb per path
+ * parameter in path order, with no escaping (go-output-observed-v1, "Query, multipart and path";
+ * O:agency.go:44@f279718): `%s` for a string, `%v` for any other type (WG pet.go:52@21c4647e on
+ * v1; GG fastedge/app.go:111@b5bb6af9 on v2; CG zero_trust/dlpdatasetupload.go:79@08b721e2, both
+ * in one path).
  *
  * @param path - the method's path template.
- * @param valueExpressions - what fills each path parameter, in path order.
+ * @param values - what fills each path parameter, in path order.
  * @returns the Go expression.
  */
-export const toPathExpression = (path: string, valueExpressions: readonly string[]): string => {
+export const toPathExpression = (path: string, values: readonly IGoPathValue[]): string => {
   const relativePath = path.replace(/^\//, '');
-  if (valueExpressions.length === 0) {
+  if (values.length === 0) {
     return toGoStringLiteral(relativePath);
   }
-  const format = relativePath.replaceAll('%', '%%').replace(pathParameterPattern, '%s');
-  return `fmt.Sprintf(${toGoStringLiteral(format)}, ${valueExpressions.join(', ')})`;
+  const verbs = values.map(({ isString }) => (isString ? '%s' : '%v'));
+  let index = 0;
+  const format = relativePath
+    .replaceAll('%', '%%')
+    .replace(pathParameterPattern, () => verbs[index++] ?? '%s');
+  const expressions = values.map(({ expression }) => expression);
+  return `fmt.Sprintf(${toGoStringLiteral(format)}, ${expressions.join(', ')})`;
 };
+
+/**
+ * The lines that send one header field before the options merge (M18 task 1331): a v2 list adds
+ * each item (A:betafile.go:51-53@80df704); a scalar is sent when set, on v1 as L sends its
+ * `Idempotency-Key` (`if params.IdempotencyKey.Present`, `fmt.Sprintf("%v", params.IdempotencyKey)`,
+ * L:card.go:54-55@008aeaf), on v2 by the same form over `param.Opt` (`Valid()`, its `Value`),
+ * UNCONFIRMED: no v2 pin has a scalar header.
+ *
+ * @param field - the field, as `<params argument>.<Go field name>`.
+ * @param header - the header parameter.
+ * @param surface - the SDK's surface.
+ * @returns the lines.
+ */
+export const toHeaderLines = (
+  field: string,
+  header: IParameterModel,
+  surface: GoSurface,
+): string[] => {
+  const name = toGoStringLiteral(header.wireName);
+  if (header.type.kind === TypeReferenceKind.array) {
+    return [
+      `\tfor _, v := range ${field} {`,
+      `\t\topts = append(opts, option.WithHeaderAdd(${name}, fmt.Sprintf("%v", v)))`,
+      '\t}',
+    ];
+  }
+  const isV1 = surface === GoSurface.v1;
+  return [
+    `\tif ${field}${isV1 ? '.Present' : '.Valid()'} {`,
+    `\t\topts = append(opts, option.WithHeader(${name}, fmt.Sprintf("%v", ${field}${isV1 ? '' : '.Value'})))`,
+    '\t}',
+  ];
+};
+
+/**
+ * A method's path lines: each string path value refused when empty, naming its wire name
+ * (L:card.go:66-69@008aeaf), none for an integer or a number (WG pet.go:50-52@21c4647e), then the
+ * path (`toPathExpression`).
+ *
+ * @param path - the method's path template.
+ * @param values - what fills each path parameter, in path order.
+ * @param errorReturn - the method's return on an error, for example `return nil, err`.
+ * @returns the lines.
+ */
+export const toPathLines = (
+  path: string,
+  values: readonly IGoPathValue[],
+  errorReturn: string,
+): string[] => [
+  ...values
+    .filter(({ isString }) => isString)
+    .flatMap(({ expression, wireName }) => [
+      `\tif ${expression} == "" {`,
+      `\t\terr = errors.New("missing required ${wireName} parameter")`,
+      `\t\t${errorReturn}`,
+      '\t}',
+    ]),
+  `\tpath := ${toPathExpression(path, values)}`,
+];
 
 /**
  * The request and the return: `ExecuteNewRequest` for an unpaged method, `NewRequestConfig` then
@@ -270,4 +339,24 @@ export const findMethodResponseMap = (method: IMethodModel): IObjectTypeReferenc
     responseType.composedModels.length === 0 &&
     responseType.unmergedTypes.length === 0;
   return isMap ? responseType : null;
+};
+
+/**
+ * The page item a paged method's own response struct is written for, named as an unpaged method's
+ * (`<Prefix><Method>Response`): an object type no model declares, not a map and not nullable, as
+ * L's `pagination.CursorPage[ExternalBankAccountListResponse]` (L:externalbankaccount.go:76,
+ * 926@008aeaf) and A's `pagination.PageCursor[BetaSkillListResponse]` (A:betaskill.go:76,
+ * 215@80df704) are. Spotify's `allOf` item merges into such an object, matched by the same rule,
+ * UNCONFIRMED: no pin pages an `allOf` item (U-50; M18 task 1434).
+ *
+ * @param method - a written method.
+ * @returns the item, or `null` when the method is not paged or its item is something else.
+ */
+export const findPageItemObject = (method: IMethodModel): IObjectTypeReference | null => {
+  const itemType = method.pagination?.itemType;
+  const isItemObject =
+    itemType?.kind === TypeReferenceKind.object &&
+    !itemType.isNullable &&
+    itemType.additionalProperties === null;
+  return isItemObject ? itemType : null;
 };

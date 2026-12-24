@@ -43,7 +43,7 @@ const timePrefix = 'time.';
  *   (`CardProvisionResponse` after `SpendLimitDuration`, L:card.go:927-944@008aeaf; on v2 no file
  *   shows both, so the place is UNCONFIRMED). Then each method's params type. Params forms and
  *   params types are `ParamStructService`'s.
- * - Fields are in `orderGoFields` order. Only what `GoUnwritableShapeFinder` lets through reaches here.
+ * - Fields are in `orderSchemaFields` order. Only what `GoUnwritableShapeFinder` lets through reaches here.
  */
 export class GoResourceFileService {
   /**
@@ -199,7 +199,7 @@ export class GoResourceFileService {
 
   /**
    * Whether a struct's response fields, its inline unions' or its inline objects' (each struct named
-   * `<Owner><Field>`), use a package.
+   * `<Owner><Field>`, or a list's item `<Owner><Singular>`), use a package.
    */
   private hasFieldOfPackage(
     properties: readonly IPropertyModel[],
@@ -211,9 +211,16 @@ export class GoResourceFileService {
     return listResponseProperties(properties).some((property) => {
       const { type } = property;
       const goType = responseTypeService.toResponseFieldType(property, ownerName, context);
-      if (type.kind === TypeReferenceKind.object && type.additionalProperties === null) {
+      const inlineObject = responseTypeService.responseInlineObjectService.findInlineObject(
+        property,
+        ownerName,
+        context,
+      );
+      if (inlineObject !== null) {
+        const { name, type: objectType } = inlineObject;
         return (
-          goType !== null && this.hasFieldOfPackage(type.properties, goType, context, typePrefix)
+          goType !== null &&
+          this.hasFieldOfPackage(objectType.properties, name, context, typePrefix)
         );
       }
       return (

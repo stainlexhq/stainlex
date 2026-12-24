@@ -12,10 +12,11 @@ import {
 } from '@stainlex/sdk-model';
 
 import {
-  listBodyFields,
   listRequestProperties,
   listResponseProperties,
 } from '../constants/go-written-scope.constant.js';
+import { toFormMapType } from '../constants/go-params-struct.constant.js';
+import { goV1ResultScalarTypes, isKnownPrimitive } from '../constants/go-unknown-type.constant.js';
 import { goV1SharedUnionTypes } from '../constants/go-v1-shared-union-types.constant.js';
 import {
   hasDistinctVariants,
@@ -111,7 +112,7 @@ export class V1TypeService {
       context,
     );
     if (inline !== null) {
-      return inline.isList ? `[]${inline.name}` : inline.name;
+      return `${inline.typePrefix}${inline.name}`;
     }
     return this.toElementType(type, false, context);
   }
@@ -119,7 +120,8 @@ export class V1TypeService {
   /**
    * Writes the type of a method's params field: `param.Field[T]`, required or not. An inline enum,
    * or a list of them, is `V1InlineEnumService.toEnumType`'s; any other type falls to
-   * `toElementType`, which writes no enum, so a refused enum stays refused.
+   * `toElementType`, which writes no enum, so a refused enum stays refused, then to a map of a
+   * declared model's params form (`toFormMapType`, M18 task 1425, UNCONFIRMED on v1).
    *
    * @param type - the field's type.
    * @param ownerName - the params type, which names an inline enum.
@@ -138,14 +140,17 @@ export class V1TypeService {
     }
     const valueType =
       this.v1InlineEnumService.toEnumType(type, ownerName, propertyName, context) ??
-      this.toElementType(type, true, context);
+      this.toElementType(type, true, context) ??
+      toFormMapType(this.goTypeService.findMapValues(type), (name) =>
+        this.toModelType(name, true, context),
+      );
     return valueType === null ? null : `param.Field[${valueType}]`;
   }
 
   /**
-   * Whether v1 writes a query parameter as a field of its method's query params struct: the method
-   * has no JSON body fields, the SDK sends no default of its own and it is not soft-required (no v1
-   * pin shows either), and its type is one O or L sends in a query, a primitive (`time.Time` for a
+   * Whether v1 writes a query parameter as a field of its method's params struct, a query struct
+   * or, beside JSON body fields, the body's (M18 task 1420, UNCONFIRMED): the SDK sends no default
+   * of its own and it is not soft-required (no v1 pin shows either), and its type is one O or L sends in a query, a primitive (`time.Time` for a
    * `date-time`, O:arrivalanddeparture.go:779@f279718), an enum (L:accountactivity.go:1572@008aeaf;
    * `EventStream`, L:authrulev2.go:10516@008aeaf), or a list of primitives (`[]string`,
    * L:externalbankaccount.go:1623@008aeaf), through `toParamsFieldType`. A nested object is pinned in
@@ -153,21 +158,18 @@ export class V1TypeService {
    * on v1 by it alone (task 464); a model has no v1 pin in a query. A list of inline enums is
    * `[]EventListParamsEventType` (L:event.go:776@008aeaf), written since 457-E.
    *
-   * @param method - the written method.
-   * @param parameter - its query parameter.
+   * @param parameter - a written method's query parameter.
    * @param ownerName - its params type, which names an inline enum.
    * @param context - the SDK model and its naming.
    * @returns whether it is written.
    */
   isWrittenQueryField(
-    method: IMethodModel,
     parameter: IParameterModel,
     ownerName: string,
     context: IGoTypeContext,
   ): boolean {
     const { type } = parameter;
     return (
-      listBodyFields(method).length === 0 &&
       !parameter.isDefaultSent &&
       !parameter.isSoftRequired &&
       this.isQueryType(type, context) &&
@@ -175,13 +177,16 @@ export class V1TypeService {
     );
   }
 
-  /** Whether a type, or a list's items, is a primitive or an enum, inline or declared. */
+  /**
+   * Whether a type, or a list's items, is a primitive or an enum, inline or declared; an unknown
+   * value is no query type (no v1 pin sends `interface{}` in a query).
+   */
   private isQueryType(type: TypeReference, context: IGoTypeContext): boolean {
     const element = type.kind === TypeReferenceKind.array ? type.items : type;
     if (element.kind === TypeReferenceKind.model) {
       return this.findModel(element.name, context)?.nonObjectType?.kind === TypeReferenceKind.enum;
     }
-    return element.kind === TypeReferenceKind.primitive || element.kind === TypeReferenceKind.enum;
+    return isKnownPrimitive(element) || element.kind === TypeReferenceKind.enum;
   }
 
   /**
@@ -194,16 +199,6 @@ export class V1TypeService {
    */
   toInlineTypeName(ownerName: string, propertyName: string, context: IGoTypeContext): string {
     return `${ownerName}${this.goNamingService.toExportedName(propertyName, context.namingContext)}`;
-  }
-
-  /**
-   * Names a declared object model's params form, `<Model>Param` (L:accountholder.go:679@008aeaf).
-   *
-   * @param modelName - the model's type name.
-   * @returns for example `AddressUpdateParam`.
-   */
-  toParamFormName(modelName: string): string {
-    return this.goTypeService.toParamFormName(modelName);
   }
 
   /**
@@ -254,7 +249,8 @@ export class V1TypeService {
    * O:reportproblemwithstop.go:40@f279718), a list of them (`res *[]Message`, K:messagebatch.go:41@4b86a0d) or a
    * string (`res *string`, K:audience.go:38@4b86a0d), or the method's own response struct
    * (`res *AgencyGetResponse`, `V1InlineObjectService.toMethodResponse`) or named map
-   * (`res *StoreInventoryResponse`, WG:store.go:45@21c4647e). No pin shows another primitive, an enum or a
+   * (`res *StoreInventoryResponse`, WG:store.go:45@21c4647e). A whole untyped response is
+   * `res *interface{}`, UNCONFIRMED (`goV1ResultScalarTypes`). No pin shows another primitive, an enum or a
    * union as a whole response, so those are refused.
    *
    * @param method - the method.
@@ -267,7 +263,7 @@ export class V1TypeService {
     if (methodResponse !== null) {
       return methodResponse.name;
     }
-    const resultType = this.goTypeService.toMethodResultType(method);
+    const resultType = this.goTypeService.toMethodResultType(method, GoSurface.v1);
     const { responseType } = method;
     if (resultType === null || resultType === undefined || responseType === null) {
       return resultType;
@@ -275,7 +271,7 @@ export class V1TypeService {
     const elementType =
       responseType.kind === TypeReferenceKind.array ? responseType.items : responseType;
     if (elementType.kind !== TypeReferenceKind.model) {
-      return resultType === 'string' ? resultType : undefined;
+      return goV1ResultScalarTypes.includes(resultType) ? resultType : undefined;
     }
     return this.toModelResultType(elementType, responseType, context);
   }
@@ -532,6 +528,6 @@ export class V1TypeService {
     if (kind === GoModelKind.union) {
       return this.toUnionName(name, isParams);
     }
-    return isParams ? this.toParamFormName(name) : name;
+    return isParams ? this.goTypeService.toParamFormName(name) : name;
   }
 }

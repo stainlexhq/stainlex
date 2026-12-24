@@ -1,10 +1,13 @@
+import { resolveRepositorySlug } from '@stainlex/config';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import { initialSdkVersion, type IOutputFile } from '@stainlex/writer-kit';
 
 import {
   classifiersAfterVersions,
   classifiersBeforeVersions,
-  hatchBuildSystemLines,
+  renderHatchBuildSystemLines,
+  renderProjectUrlLines,
+  renderReadmeHookLines,
   renderRyeFormLines,
   uvFormLines,
 } from '../constants/pyproject-package-manager.constant.js';
@@ -13,19 +16,27 @@ import {
   packageNameToken,
   pyrightSectionLines,
   pytestSectionLines,
+  projectToken,
   pythonVersionToken,
   ruffSectionLines,
   ruffTargetToken,
 } from '../constants/pyproject-tool-sections.constant.js';
 import { defaultRequiresPython } from '../constants/python-target.constant.js';
+import {
+  ryeDevLockHeaderLines,
+  ryeDevLockPackages,
+  ryeStandardwebhooksDevLockPackage,
+} from '../constants/rye-dev-lock.constant.js';
+import { uvDevLockHeaderLines, uvDevLockPackages } from '../constants/uv-dev-lock.constant.js';
 import { hasWrittenVerifiedWebhookMethod } from '../constants/webhook-method.constant.js';
 import { ruffSettings } from '../constants/ruff-settings.constant.js';
+import type { IDevLockPackage } from '../interfaces/i-dev-lock-package.js';
 import type { PythonLayoutService } from './python-layout.service.js';
 import type { PythonVersionRangeService } from './python-version-range.service.js';
 
 /**
  * Writes `pyproject.toml` (F22, M5 task 419): the project table, the Rye or uv package-manager form, the
- * Hatchling build tables and the tool sections.
+ * Hatchling build tables and the tool sections; and `requirements-dev.lock` in the same form (M18 task 1353).
  *
  * @remarks
  * Every shape is the observed one (`wiki/03-stainless-reference/python-output-observed-v1.md`, topic 2):
@@ -38,8 +49,11 @@ import type { PythonVersionRangeService } from './python-version-range.service.j
  *   under 3.10, `P pyproject.toml:257@5e36cd3`).
  * - The form is uv when the SDK model says so (`options.use_uv`, else the edition: `python.2025-11-20`
  *   and later, resolved by the model), else Rye.
- * - No lock file is ever written (`requirements.lock`, `requirements-dev.lock`, `uv.lock`): the lock is
- *   the customer's to generate.
+ * - `requirements-dev.lock` is written in the form's own shape (H-20 (a), task 1353; reference SDKs v3, U-16): the
+ *   Rye form as lumaai-python writes it, the uv form as A exports it, from tables resolved once from pinned inputs,
+ *   never at build time (P3). It pins pydantic, so a check environment or a user's `rye sync` does not resolve a
+ *   pydantic past the one the runtime is checked against (design 3 §9.4, B4). `requirements.lock` and `uv.lock` are
+ *   not written.
  * - The `standardwebhooks` extra is written by `renderOptionalDependencies` when the SDK writes a
  *   verified webhook method (task 416); the `websockets` extra is not, since no WebSocket method is.
  * - The Rye form also lists `standardwebhooks` as a dev dependency then (`L pyproject.toml:63@a345491`,
@@ -68,19 +82,23 @@ export class PyprojectFileService {
     const requiresPython = target?.pythonVersionRange ?? defaultRequiresPython;
     const lowestMinor = this.pythonVersionRangeService.findLowestMinor(requiresPython);
     const ruffTarget = lowestMinor === 9 ? ruffSettings['target-version'] : `py3${lowestMinor}`;
+    const repository = resolveRepositorySlug(model.pythonTarget?.productionRepo);
     const tables = [
-      this.renderProjectTable(model, packageName, requiresPython),
+      this.renderProjectTable(model, packageName, requiresPython, repository !== null),
+      renderProjectUrlLines(repository),
       this.renderOptionalDependencies(model),
       target?.useUv === true
         ? uvFormLines
         : renderRyeFormLines(hasWrittenVerifiedWebhookMethod(model) ? ['standardwebhooks'] : []),
-      hatchBuildSystemLines,
+      renderHatchBuildSystemLines(repository !== null),
+      renderReadmeHookLines(repository),
       pytestSectionLines,
       pyrightSectionLines,
       mypySectionLines,
       ruffSectionLines,
     ];
     const content = tables
+      .filter((lines) => lines.length > 0)
       .map((lines) => lines.join('\n'))
       .join('\n\n')
       .replaceAll(packageNameToken, packageName)
@@ -90,19 +108,74 @@ export class PyprojectFileService {
   }
 
   /**
-   * The `[project]` table (`I pyproject.toml:1-37@12b6674`): name, version, the dependencies, the
-   * Python range and the classifiers.
+   * Builds `requirements-dev.lock` in the SDK's form: the Rye form's header and the 3.9 Linux resolution with every
+   * extra, plus `standardwebhooks` when the SDK writes a verified webhook method, or the uv form's header and its
+   * universal resolution, each package followed by its `# via` lines.
+   *
+   * @param model - the SDK model.
+   * @returns the file. It carries no generated-file header, as neither observed lock does.
+   */
+  buildDevLock(model: ISdkModel): IOutputFile {
+    const projectName = (
+      model.pythonTarget?.projectName ?? this.pythonLayoutService.requirePackageName(model)
+    )
+      .toLowerCase()
+      .replaceAll(/[-_.]+/gu, '-');
+    const isUvForm = model.pythonTarget?.useUv === true;
+    const webhookPackages = hasWrittenVerifiedWebhookMethod(model)
+      ? [ryeStandardwebhooksDevLockPackage]
+      : [];
+    const packages = isUvForm
+      ? uvDevLockPackages
+      : [...ryeDevLockPackages, ...webhookPackages].sort((left, right) =>
+          left.name < right.name ? -1 : Number(left.name > right.name),
+        );
+    const lines = [
+      ...(isUvForm ? uvDevLockHeaderLines : ryeDevLockHeaderLines),
+      ...packages.flatMap((lockPackage) =>
+        this.renderLockPackage(lockPackage, projectName, isUvForm),
+      ),
+    ];
+    return { path: 'requirements-dev.lock', content: `${lines.join('\n')}\n` };
+  }
+
+  /**
+   * One locked package: `name==version`, with its marker in the uv form, then its dependants, sorted, as Rye writes
+   * them (`    # via a` each) or as uv does (`    # via a` for one, else `    # via` and `    #   a` each).
+   */
+  private renderLockPackage(
+    lockPackage: IDevLockPackage,
+    projectName: string,
+    isUvForm: boolean,
+  ): string[] {
+    const marker = isUvForm && lockPackage.marker !== null ? ` ; ${lockPackage.marker}` : '';
+    const dependants = lockPackage.dependants
+      .map((dependant) => (dependant === projectToken ? projectName : dependant))
+      .sort((left, right) => (left < right ? -1 : Number(left > right)));
+    const viaLines =
+      isUvForm && dependants.length > 1
+        ? ['    # via', ...dependants.map((dependant) => `    #   ${dependant}`)]
+        : dependants.map((dependant) => `    # via ${dependant}`);
+    return [`${lockPackage.name}==${lockPackage.version}${marker}`, ...viaLines];
+  }
+
+  /**
+   * The `[project]` table (`I pyproject.toml:1-37@12b6674`): name, version, the dynamic readme when
+   * the readme hook is written (`H pyproject.toml:5@9be4f05`), the dependencies, the Python range and
+   * the classifiers.
    */
   private renderProjectTable(
     model: ISdkModel,
     packageName: string,
     requiresPython: string,
+    hasReadmeHook: boolean,
   ): string[] {
     const target = model.pythonTarget;
     return [
       '[project]',
       `name = ${JSON.stringify(target?.projectName ?? packageName)}`,
       `version = ${JSON.stringify(initialSdkVersion)}`,
+      ...(hasReadmeHook ? ['dynamic = ["readme"]'] : []),
       'dependencies = [',
       '    "httpx>=0.23.0, <1",',
       '    "pydantic>=1.9.0, <3",',

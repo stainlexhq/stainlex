@@ -1,7 +1,7 @@
 import type { IObjectTypeReference } from '@stainlex/sdk-model';
 
 /**
- * An inline object a v1 response property holds, plainly or as a list's items, which v1 writes as a
+ * An inline object a v1 response property holds, plainly, as a list's items or as a map's values, which v1 writes as a
  * struct of its own (`V1InlineObjectService.toInlineObject`, task 636 B3-v1).
  */
 export interface IGoV1InlineObject {
@@ -14,6 +14,6 @@ export interface IGoV1InlineObject {
   ownerName: string;
   /** The inline object. */
   type: IObjectTypeReference;
-  /** Whether the property is a list of the objects. */
-  isList: boolean;
+  /** What the property's Go type puts before the struct's name: `''`, `[]` or `map[string]` (M18 task 1423). */
+  typePrefix: string;
 }

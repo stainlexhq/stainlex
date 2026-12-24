@@ -701,7 +701,7 @@ describe('sub-resources on the Go surfaces (M7 task 636 B2, GH1, GA1)', () => {
     },
   );
 
-  it('GH1: refuses the sub-resource and path field shapes no pin shows', async () => {
+  it('GH1: refuses the sub-resource shape no pin shows, and writes a path field alone on a GET (v2, M18 task 1424)', async () => {
     const refusedConfig = instancesConfig
       .replace(
         '          detach: delete /instances/{id}/volumes/{volume_id}\n',
@@ -719,7 +719,6 @@ describe('sub-resources on the Go surfaces (M7 task 636 B2, GH1, GA1)', () => {
     );
 
     expect(goWriter.inspect(v2Model).shapes.map(({ description }) => description)).toEqual([
-      'method instances.volumes.retrieve: path parameter id, not positional, alone on the get verb (no pin shows one)',
       'resource instances.volumes.tags: a standalone API sub-resource',
     ]);
     expect(goWriter.inspect(v1Model).shapes.map(({ description }) => description)).toEqual([
@@ -730,7 +729,7 @@ describe('sub-resources on the Go surfaces (M7 task 636 B2, GH1, GA1)', () => {
     ]);
   });
 
-  it('GH1: refuses a path field beside query fields, beside a multipart body, or alone on PUT and PATCH (v2)', async () => {
+  it('GH1: refuses a path field alone on PUT and PATCH, and writes one beside query fields or a multipart body (v2, M18 task 1424)', async () => {
     const pathPair = (wireName: string): string =>
       `        - { name: id, in: path, required: true, schema: { type: string } }\n        - { name: ${wireName}, in: path, required: true, schema: { type: string } }\n`;
     const instanceResponse =
@@ -789,8 +788,6 @@ targets:
     expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
       'method instances.patch_volume: path parameter id, not positional, alone on the patch verb (no pin shows one)',
       'method instances.put_volume: path parameter id, not positional, alone on the put verb (no pin shows one)',
-      'method instances.retrieve_volume: path parameter id, not positional, beside query fields (no pin shows one)',
-      'method instances.upload_file: path parameter id, not positional, beside a multipart body (no pin shows one)',
     ]);
   });
 });

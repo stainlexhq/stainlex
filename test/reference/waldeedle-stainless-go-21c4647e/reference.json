@@ -3,13 +3,7 @@
     "repository": "Waldeedle/stainless-go",
     "commit": "21c4647e78dc7ffe0c320a2e441428919c7b7ac8",
     "cacheDirectory": "waldeedle-stainless-go-21c4647e-source",
-    "include": [
-      "^pet[.]go$",
-      "^store[.]go$",
-      "^user[.]go$",
-      "^go[.]mod$",
-      "^[.]stats[.]yml$"
-    ],
+    "include": ["^pet[.]go$", "^store[.]go$", "^user[.]go$", "^go[.]mod$", "^[.]stats[.]yml$"],
     "files": [
       {
         "path": ".stats.yml",

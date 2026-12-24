@@ -6,6 +6,7 @@ import type { PythonLayoutService } from '../services/python-layout.service.js';
 import type { PythonModelShapeFinder } from '../services/python-model-shape-finder.service.js';
 import type { WebhookScopeService } from '../services/webhook-scope.service.js';
 import type { ResourceMethodService } from '../services/resource-method.service.js';
+import type { TypesModuleService } from '../services/types-module.service.js';
 
 /**
  * The services `PythonUnwritableShapeFinder` is built from: the layout and naming, and the writers
@@ -32,4 +33,6 @@ export interface IPythonScopeParts {
   paginationSchemeService: PaginationSchemeService;
   /** Refuses the webhook and WebSocket shapes no observed SDK writes. */
   webhookScopeService: WebhookScopeService;
+  /** Checks a resource module's imports, its methods' together (`findImportRefusal`). */
+  typesModuleService: TypesModuleService;
 }

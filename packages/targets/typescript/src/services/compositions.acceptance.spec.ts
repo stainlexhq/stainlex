@@ -243,10 +243,10 @@ describe('allOf compositions and intersections, written (F7, F21)', () => {
     const test = readWritten(files, 'tests/api-resources/rules.test.ts');
 
     expect(test).toContain(
-      "zone: 'zone',\n      pair: 'pair',\n      kind_a: 'alpha',\n      kind_b: 'alpha',\n      inline_kind: 'alpha',\n",
+      "inline_kind: 'alpha',\n      kind_a: 'alpha',\n      kind_b: 'alpha',\n      pair: 'pair',\n      zone: 'zone',\n",
     );
     expect(test).toContain(
-      "client.rules.create({ zone: 'zone', pair: 'pair', kind_a: 'alpha', kind_b: 'alpha' })",
+      "client.rules.create({ kind_a: 'alpha', kind_b: 'alpha', pair: 'pair', zone: 'zone' })",
     );
     expect(compileStrictly(files, temporaryDirectory, 'nonobject')).toEqual({
       status: 0,

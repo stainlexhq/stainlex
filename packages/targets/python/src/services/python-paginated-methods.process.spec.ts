@@ -75,10 +75,56 @@ function selectWrittenPages(fixture: ISdkModel): ISdkModel {
   };
 }
 
+/** The camelCase wire names the `pagination-nested` scheme's items and holder are given. */
+const camelCaseWireNames: ReadonlyMap<string, string> = new Map([
+  ['result', 'pageItems'],
+  ['result_info', 'resultInfo'],
+]);
+
+/**
+ * The `pagination-nested` fixture with its items `pageItems` and its holder `resultInfo`, wire names
+ * Python casing changes, so the page reads both through an alias (task 1387, review I1).
+ *
+ * @param fixture - the fixture's model.
+ * @returns the model to write.
+ */
+function withCamelCaseFields(fixture: ISdkModel): ISdkModel {
+  return {
+    ...fixture,
+    paginationSchemes: fixture.paginationSchemes.map((scheme) => ({
+      ...scheme,
+      responseProperties: scheme.responseProperties.map((property) => {
+        const path = property.isItemField
+          ? property.path
+          : property.path.map((wireName) => camelCaseWireNames.get(wireName) ?? wireName);
+        return { ...property, path, wireName: path.at(-1) ?? property.wireName };
+      }),
+    })),
+  };
+}
+
+/**
+ * The model each SDK is written from.
+ *
+ * @param fixtureName - the fixture.
+ * @param fixture - its model.
+ * @returns the model to write.
+ */
+function selectVariantModel(fixtureName: string, fixture: ISdkModel): ISdkModel {
+  if (fixtureName === 'pagination') {
+    return selectWrittenPages(fixture);
+  }
+  if (fixtureName === 'pagination-nested') {
+    return withCamelCaseFields(fixture);
+  }
+  return fixture;
+}
+
 /** The SDKs written, each with the pytest file that runs against it. */
 const sdkVariants: readonly ISdkVariant[] = [
   { variantName: 'pagination', testFileName: 'test_paginated_methods.py' },
   { variantName: 'pagination-single', testFileName: 'test_paginated_single.py' },
+  { variantName: 'pagination-nested', testFileName: 'test_paginated_aliased.py' },
 ];
 
 describe('the generated paginated methods, tested offline with pytest (M5 task 434)', () => {
@@ -91,7 +137,7 @@ describe('the generated paginated methods, tested offline with pytest (M5 task 4
     root = mkdtempSync(join(tmpdir(), 'stainlex-python-paginated-'));
     for (const { variantName: fixtureName, testFileName: testFile } of sdkVariants) {
       const fixture = await buildConformanceFixtureModel(fixtureName);
-      const model = fixtureName === 'pagination' ? selectWrittenPages(fixture) : fixture;
+      const model = selectVariantModel(fixtureName, fixture);
       const files = await createTestPythonModule().pythonWriter.write(
         withPythonPackage(model, packageName),
         { generatorVersion: '0.0.0-test' },
@@ -154,6 +200,23 @@ describe('the generated paginated methods, tested offline with pytest (M5 task 4
         'test_list_cards_async_yields_the_same_items',
       ]) {
         expect(report).toContain(`test_paginated_single.py::${name} PASSED`);
+      }
+    },
+  );
+
+  it.each([2, 1] as const)(
+    'fills camelCase items and holder fields through their aliases and pages on, under Pydantic v%i',
+    async (pydanticMajor) => {
+      const report = await runPytest(
+        pythons.get(pydanticMajor) ?? '',
+        sdkDirectories.get('pagination-nested') ?? '',
+      );
+
+      for (const name of [
+        'test_camel_case_items_and_holder_fill_the_page_and_page_on',
+        'test_camel_case_items_and_holder_page_on_async',
+      ]) {
+        expect(report).toContain(`test_paginated_aliased.py::${name} PASSED`);
       }
     },
   );

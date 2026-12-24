@@ -1,8 +1,10 @@
 import type { ReleaseDoctorService } from '@stainlex/release';
 import type { OutputFileWriterService } from '@stainlex/writer-kit';
 
+import type { ShapeMemberService } from '../services/shape-member.service.js';
 import type { TargetCheckService } from '../services/target-check.service.js';
 import type { TargetFindingMapperService } from '../services/target-finding-mapper.service.js';
+import type { UnsupportedSkipService } from '../services/unsupported-skip.service.js';
 import type { IWriterArtefacts } from './i-writer-artefacts.js';
 
 /**
@@ -25,4 +27,8 @@ export interface ITargetBuildParts {
   targetFindingMapperService: TargetFindingMapperService;
   /** Writes the release doctor beside a target's publish workflows (F39). */
   releaseDoctorService: ReleaseDoctorService;
+  /** Finds the method, model or pagination scheme an unwritable shape belongs to (task 1313). */
+  shapeMemberService: ShapeMemberService;
+  /** Leaves out what a target cannot write yet under `build --skip-unsupported` (task 1313). */
+  unsupportedSkipService: UnsupportedSkipService;
 }

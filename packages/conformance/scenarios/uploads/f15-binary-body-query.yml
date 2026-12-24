@@ -1,0 +1,22 @@
+fixture: parameters
+description: 'F15, M18 task 1335: an octet-stream body beside a query parameter is sent as its bytes, with the spec media type, and the query parameter in the query string.'
+client: {}
+routes:
+  - method: POST
+    path: /pets/1/image
+    responses: [{ action: respond, status: 200, body: { id: 1, name: rex } }]
+calls:
+  - target: pets.upload_image
+    args: { pet_id: 1, caption: c1, body: { $file: { name: image.bin, size: 64, source: bytes } } }
+    mode: await
+expect:
+  requests:
+    - method: POST
+      path: /pets/1/image
+      rawQuery: 'caption=c1'
+      headers: { content-type: { equals: application/octet-stream } }
+      body: { bytes: { byteCycleSize: 64 } }
+  outcomes: [{ result: { id: 1, name: rex } }]
+  origins: [https://api.conformance.invalid]
+divergences: []
+targetExceptions: []

@@ -13,6 +13,7 @@ import {
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
+import { pythonCheckCommands } from '../constants/python-check-commands.constant.js';
 import { reservedTypeNames } from '../constants/python-keywords.constant.js';
 import { hasJsonLinesMethod } from '../constants/runtime-templates.constant.js';
 import { pythonCommentMarker, pythonTarget } from '../constants/python-target.constant.js';
@@ -42,8 +43,9 @@ const pythonSourceSuffix = '.py';
  * - It is `shipped` (ruling ON-22, task 520-P, 2026-12-05): `build`, `lint` and `watch` write an enabled
  *   `targets.python`, as well as `stainlex conformance --target python`. It was `preview` until the M5a
  *   gate (the Python lane proof) and F22 acceptance 5 (task 427) were met.
- * - It declares no check command yet: linting and testing the Python output (pyright, pytest) come
- *   with the writer's build-out and task 327.
+ * - Its check commands are `pyright` and `mypy .`, then `pytest` against the shipped mock server
+ *   (`pythonCheckCommands`, M18 task 1350): a build runs them in the Python check environment core
+ *   prepares when uv is found, and otherwise writes the SDK with one `Toolchain/NotFound` Warning.
  */
 export class PythonWriter implements ITargetWriter {
   readonly releaseState = TargetReleaseState.shipped;
@@ -53,7 +55,7 @@ export class PythonWriter implements ITargetWriter {
   /** The PascalCase keywords (`None`, `True`, `False`). */
   readonly reservedTypeNames = reservedTypeNames;
 
-  readonly checkCommands: readonly ITargetCheckCommand[] = [];
+  readonly checkCommands: readonly ITargetCheckCommand[] = pythonCheckCommands;
 
   /** No README check yet: the README block check is TypeScript-shaped (M5 task 423). */
   readonly readmeCheckCommand: IToolCommand | null = null;
@@ -70,7 +72,7 @@ export class PythonWriter implements ITargetWriter {
   ) {}
 
   /**
-   * No check-only configs: the skeleton declares no check command.
+   * No check-only configs: the check commands run in the SDK itself, under its own `pyproject.toml`.
    *
    * @returns none.
    */
@@ -80,7 +82,16 @@ export class PythonWriter implements ITargetWriter {
 
   /** {@inheritDoc ITargetWriter.inspect} */
   inspect(model: ISdkModel): ITargetInspection {
-    return this.inspectWritten(this.parts.pythonNamingOverrideService.applyNamingOverrides(model));
+    return this.inspectWritten(this.toWrittenModel(model));
+  }
+
+  /**
+   * The model the writer writes: the one a `python` `type_name` has renamed, its type names
+   * respelled as Python writes them. Its fields come in Stainless's order from the SDK model
+   * (`applySchemaPropertyOrder`, F7).
+   */
+  private toWrittenModel(model: ISdkModel): ISdkModel {
+    return this.parts.pythonNamingOverrideService.applyNamingOverrides(model);
   }
 
   /**
@@ -108,7 +119,7 @@ export class PythonWriter implements ITargetWriter {
    *   lists, which core never writes.
    */
   async write(sdkModel: ISdkModel, context: ITargetWriterContext): Promise<readonly IOutputFile[]> {
-    const model = this.parts.pythonNamingOverrideService.applyNamingOverrides(sdkModel);
+    const model = this.toWrittenModel(sdkModel);
     const [unwritableShape] = this.inspectWritten(model).shapes;
     if (unwritableShape !== undefined) {
       throw new UnwritableSdkModelException(
@@ -173,6 +184,7 @@ export class PythonWriter implements ITargetWriter {
   ): IOutputFile[] {
     return [
       this.parts.pyprojectFileService.buildPyproject(model),
+      this.parts.pyprojectFileService.buildDevLock(model),
       ...this.parts.repositoryToolingFileService.buildToolingFiles(model),
       ...this.parts.pythonScriptsService.buildScriptFiles(model),
       this.parts.pythonSurfacePositionService.buildFile(model, typeModules),
@@ -203,7 +215,11 @@ export class PythonWriter implements ITargetWriter {
     const modelsByName = modelFileService.mapModelsByName(model);
     return [
       ...modelFileService.buildModelModules(model),
-      ...paramsFileService.buildParamsModules(resources, modelsByName, model.casing),
+      ...paramsFileService.buildParamsModules(resources, {
+        modelsByName,
+        casing: model.casing,
+        sortsRequestFields: model.sortsSchemaProperties,
+      }),
       ...modelFileService.buildResponseModules(resources, modelsByName, model.casing),
       ...pythonLayoutService
         .listWebhookResources(model)

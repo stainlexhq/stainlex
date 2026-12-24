@@ -1,3 +1,4 @@
+import { type IParameterModel, ParameterLocation } from '@stainlex/sdk-model';
 import { type IShapeRefusal, type IUnwritableShapeRow, ShapeEvidence } from '@stainlex/writer-kit';
 
 import { toGoRefusalRow } from './go-client-refusal-rows.constant.js';
@@ -9,12 +10,17 @@ import { goPhase3Owner } from './go-written-scope.constant.js';
  * §6.2. A shape's description keeps the parameter, property or page it names beside the row.
  *
  * @remarks
- * Task 1310's evidence table (`reference-sdks-v3.md`) shows a non-string path parameter on both
- * surfaces (U-2) and a v2 offset page (U-3), which a parameter or pagination row covers among
- * others, so those rows stay `unsurveyed` until their lane splits them out. Task 1336 writes the
- * offset page with a total on both surfaces, so the pagination rows no longer cover it; an offset
- * page in another form (no total, a start field) stays under `paginationScheme` on v2 and
- * `v1PaginationScheme` on v1.
+ * Task 1310's evidence table (`reference-sdks-v3.md`) shows a v2 offset page (U-3). Task 1336 writes
+ * the offset page with a total on both surfaces, so the pagination rows no longer cover it; an
+ * offset page in another form (no total, a start field) stays under `paginationScheme` on v2 and
+ * `v1PaginationScheme` on v1. The integer path parameter (U-2) is written since task 1330; a
+ * positional path parameter of any other type is refused by its own row, `pathParameter`. Since
+ * M18 task 1420, `queryBesideBody` covers a query parameter beside a multipart body only: beside a
+ * JSON body it is written (OG:conversations/item.go:828-852@a157b3db). Since
+ * M18 task 1424, `pathField` covers a v2 path field alone on a PUT or a PATCH, or beside a raw body
+ * and query fields, only (`isWrittenPathFieldScope`). Since M18 task 1379, `pageVerb` no longer
+ * covers a query-paged POST whose body is JSON or empty (MG:v1contractproduct.go:86-101@92cc7230;
+ * v1 UNCONFIRMED, `isWrittenPageVerb`).
  */
 export const goMethodRefusalRows = {
   httpVerb: toGoRefusalRow(
@@ -39,15 +45,28 @@ export const goMethodRefusalRows = {
     ShapeEvidence.unsurveyed,
   ),
   pageVerb: toGoRefusalRow(
-    'pagination on a verb other than GET',
-    'pagination on a method other than GET is not supported',
+    'pagination on a verb other than GET or a POST with a JSON or no body, ' +
+      'or a body cursor on a verb with no body',
+    'pagination on this HTTP method is not supported',
     ShapeEvidence.unsurveyed,
   ),
+  /**
+   * Since M18 task 1421 an unknown value is written (`toGoUnknownType`), so a response
+   * of one is no longer refused: a whole untyped `{}` response is `res *any` / `res *interface{}`,
+   * UNCONFIRMED (ruling R37, 2026-12-24: no pin returns one; by analogy with the pinned unknown
+   * field).
+   */
   response: toGoRefusalRow(
     'its response',
     'its response type is not supported',
     ShapeEvidence.unsurveyed,
   ),
+  /**
+   * A body sent whole that is neither a written raw body nor a list or map sent whole
+   * (`findWholeBody`). Since M18 task 1425 a list or map body with no `body_param_name` is written
+   * as a `Body` field, UNCONFIRMED (ruling R37): no Go pin sends a map body whole or names an
+   * unnamed body `Body`.
+   */
   namedWholeBody: toGoRefusalRow(
     'a named whole body',
     'request bodies sent whole are not supported',
@@ -58,10 +77,23 @@ export const goMethodRefusalRows = {
     'multipart parts sent as JSON are not supported',
     ShapeEvidence.unsurveyed,
   ),
+  /**
+   * Since M18 task 1421 a JSON body field of unknown values (`any`, `map[string]any` and,
+   * UNCONFIRMED, `[]any` on v2; `param.Field[interface{}]` and its map and list on v1) is written;
+   * one in the query string or a multipart body stays refused here (no pin shows one). Since M18
+   * task 1422 a nullable list or map in v2 params, a map of a params form and a `time.Time` in the
+   * query string are written (UNCONFIRMED compositions, ruling R37), so they no longer reach this
+   * row or `paramForm`.
+   */
   parameter: toGoRefusalRow(
     'a parameter the surface does not write',
     'parameters of this type or location are not supported',
     ShapeEvidence.unsurveyed,
+  ),
+  pathParameter: toGoRefusalRow(
+    'a positional path parameter that is not a string, an integer or a number',
+    'path parameters of this type are not supported',
+    ShapeEvidence.unseen,
   ),
   enumListParameter: toGoRefusalRow(
     'a list of a declared closed enum, or of an open enum in a JSON body',
@@ -69,13 +101,13 @@ export const goMethodRefusalRows = {
     ShapeEvidence.unseen,
   ),
   pathField: toGoRefusalRow(
-    'a path parameter that is not positional, beside fields no pin shows it with',
-    'a non-positional path parameter beside these parameters is not supported',
+    'a path parameter that is not positional, alone on a PUT or a PATCH or beside a raw body and query parameters, which no pin shows',
+    'a non-positional path parameter in this position is not supported',
     ShapeEvidence.unseen,
   ),
   queryBesideBody: toGoRefusalRow(
-    'a query parameter beside a body, which no pin shows',
-    'query parameters beside a request body are not supported',
+    'a query parameter beside a multipart body, which no pin shows',
+    'query parameters beside a multipart request body are not supported',
     ShapeEvidence.unseen,
   ),
   headerParameter: toGoRefusalRow(
@@ -103,6 +135,12 @@ export const goMethodRefusalRows = {
     'enums of this kind are not supported with the v1 Go surface',
     ShapeEvidence.unseen,
   ),
+  /**
+   * Since M18 task 1421 a property of unknown values, plainly, as a map's values or as a list's
+   * items, is written (`any` on v2, `interface{}` on v1) and no longer refused here. Since M18
+   * task 1423 a nullable inline object (v2) and a map of inline objects, nullable or not (both
+   * surfaces, UNCONFIRMED, ruling R37), are written too.
+   */
   property: toGoRefusalRow(
     'a property of a type the surface does not write',
     'properties of this type are not supported',
@@ -170,5 +208,42 @@ export const reOwnedRowByRow: ReadonlyMap<IUnwritableShapeRow, IUnwritableShapeR
 export const toPropertyRefusal = (wireName: string): IShapeRefusal => ({
   row: goMethodRefusalRows.property,
   reason: `property ${wireName}`,
+  userDetail: wireName,
+});
+
+/**
+ * The row a parameter is refused by: a positional path parameter's `pathParameter` (its type is one
+ * no surface writes, task 1330), a header's `headerParameter` (a form no pin shows, task 1331), any
+ * other's `parameter`.
+ *
+ * @param location - the parameter's location.
+ * @param isPositional - whether it is a positional argument.
+ * @returns the row.
+ */
+const toParameterRow = (
+  location: ParameterLocation,
+  isPositional: boolean,
+): IUnwritableShapeRow => {
+  if (location === ParameterLocation.header) {
+    return goMethodRefusalRows.headerParameter;
+  }
+  return location === ParameterLocation.path && isPositional
+    ? goMethodRefusalRows.pathParameter
+    : goMethodRefusalRows.parameter;
+};
+
+/**
+ * A parameter's refusal by its location and wire name, through its row (`toParameterRow`).
+ *
+ * @param parameter - the refused parameter.
+ * @returns the refusal, described `<location> parameter <wire name>`.
+ */
+export const toParameterRefusal = ({
+  location,
+  wireName,
+  isPositional,
+}: IParameterModel): IShapeRefusal => ({
+  row: toParameterRow(location, isPositional),
+  reason: `${location} parameter ${wireName}`,
   userDetail: wireName,
 });

@@ -287,7 +287,11 @@ export class PythonModelShapeFinder {
     ];
     const refusals = sides.flatMap((side): IShapeRefusal[] => {
       try {
-        this.modelFileService.buildModelModule(definition, modelsByName, casing, side);
+        this.modelFileService.buildModelModule(
+          definition,
+          { modelsByName, casing, sortsRequestFields: true },
+          side,
+        );
         return [];
       } catch (error) {
         if (error instanceof UnwritableSdkModelException && error.row !== undefined) {

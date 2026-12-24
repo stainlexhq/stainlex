@@ -49,6 +49,9 @@ function createApiMdLineService(): PythonApiMdLineService {
 }
 const { modelFileService, paramsFileService, pythonLayoutService } = createTestTypesServices();
 
+/** A header name Python takes as it is, so only the changed property refuses a scalar header. */
+const plainHeaderName = { name: 'api_key', wireName: 'api_key' };
+
 /** A plain string, an item a header list joins as it is. */
 const stringType: TypeReference = {
   kind: TypeReferenceKind.primitive,
@@ -264,8 +267,11 @@ describe('a header the client sends, and a header parameter, as A writes them (M
     const module = paramsFileService.buildParamsModule(
       requireMethod(declared, 'models', 'list'),
       ['types'],
-      modelFileService.mapModelsByName(declared),
-      declared.casing,
+      {
+        modelsByName: modelFileService.mapModelsByName(declared),
+        casing: declared.casing,
+        sortsRequestFields: true,
+      },
     );
     const params = (await formatTypeModule(module)).split('\n').map((line) => line.trim());
     const models = (await listResourceLines(declared, 'models')).join('\n');
@@ -301,7 +307,11 @@ describe('a header the client sends, and a header parameter, as A writes them (M
       requireLocation(declared, 'beta.files'),
     ];
     const modules = paramsFileService
-      .buildParamsModules(resources, modelFileService.mapModelsByName(declared), declared.casing)
+      .buildParamsModules(resources, {
+        modelsByName: modelFileService.mapModelsByName(declared),
+        casing: declared.casing,
+        sortsRequestFields: true,
+      })
       .map(({ modulePath }) => modulePath.join('/'));
     const owner = { clientPath: 'client.models', filePath: 'src/anthropic/resources/models.py' };
     const retrieve = createApiMdLineService().renderMethodLine(
@@ -363,12 +373,11 @@ describe('a header the client sends, and a header parameter, as A writes them (M
 
   it('writes the inline betas item of the parity config as a list of the union (task 480; A types/model_list_params.py:33@40155da with anthropic_beta_param.py:10)', async () => {
     const content = await formatTypeModule(
-      paramsFileService.buildParamsModule(
-        requireMethod(anthropic, 'models', 'list'),
-        ['types'],
-        modelFileService.mapModelsByName(anthropic),
-        anthropic.casing,
-      ),
+      paramsFileService.buildParamsModule(requireMethod(anthropic, 'models', 'list'), ['types'], {
+        modelsByName: modelFileService.mapModelsByName(anthropic),
+        casing: anthropic.casing,
+        sortsRequestFields: true,
+      }),
     );
 
     const collapsed = content.replace(/\s+/g, '');
@@ -382,8 +391,25 @@ describe('a header the client sends, and a header parameter, as A writes them (M
 
   it.each([
     [
-      'a scalar header',
+      'a scalar header its name renames',
       (parameter: IParameterModel): IParameterModel => ({ ...parameter, type: stringType }),
+    ],
+    [
+      'a required scalar header',
+      (parameter: IParameterModel): IParameterModel => ({
+        ...parameter,
+        ...plainHeaderName,
+        type: stringType,
+        isRequired: true,
+      }),
+    ],
+    [
+      'a nullable scalar header',
+      (parameter: IParameterModel): IParameterModel => ({
+        ...parameter,
+        ...plainHeaderName,
+        type: { ...stringType, isNullable: true },
+      }),
     ],
     [
       'a required header list',

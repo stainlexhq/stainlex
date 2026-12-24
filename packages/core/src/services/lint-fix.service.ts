@@ -8,8 +8,10 @@ import { LintFixNotConvergingException } from '../exceptions/lint-fix-not-conver
 import { LintFixTargetNotConfigException } from '../exceptions/lint-fix-target-not-config.exception.js';
 import type { IBuildRequest } from '../interfaces/i-build-request.js';
 import type { IConfigFileWrite } from '../interfaces/i-config-file-write.js';
+import type { IDiagnosticPatch } from '../interfaces/i-diagnostic-patch.js';
 import type { ILintFixParts } from '../interfaces/i-lint-fix-parts.js';
 import type { ILintWithInputs } from '../interfaces/i-lint-with-inputs.js';
+import type { IPatchApplication } from '../interfaces/i-patch-application.js';
 import type { IPatchedConfigFile } from '../interfaces/i-patched-config-file.js';
 import { AtomicFileService } from './atomic-file.service.js';
 
@@ -30,7 +32,8 @@ import { AtomicFileService } from './atomic-file.service.js';
  * - One instance is one watch session, because it counts consecutive config-changing runs: after
  *   `lintFixMaxConsecutiveFixes` of them it refuses to write again (`LintFixNotConvergingException`).
  * - The run it returns is the last one: when something was fixed, the re-lint, so a fixed finding
- *   is not reported again and what remains is.
+ *   is not reported again and what remains is. Its outcome's `appliedPatches` lists each patch that
+ *   changed the config, in the order applied (task 1365).
  */
 export class LintFixService {
   private consecutiveFixRuns = 0;
@@ -65,7 +68,14 @@ export class LintFixService {
     }
     this.consecutiveFixRuns += 1;
     writes.forEach((write) => this.writeAtomically(write));
-    return this.parts.lint(request);
+    const reLint = await this.parts.lint(request);
+    return {
+      ...reLint,
+      outcome: {
+        ...reLint.outcome,
+        appliedPatches: writes.flatMap(({ appliedPatches }) => appliedPatches),
+      },
+    };
   }
 
   /**
@@ -75,7 +85,8 @@ export class LintFixService {
    */
   private groupPatchesByFile(run: ILintWithInputs): IPatchedConfigFile[] {
     const patchedByPath = new Map<string, IPatchedConfigFile>();
-    for (const { location, patch } of run.outcome.diagnostics) {
+    for (const diagnostic of run.outcome.diagnostics) {
+      const { location, patch } = diagnostic;
       const file = location.config?.file ?? null;
       if (file === null || patch === undefined) {
         continue;
@@ -85,7 +96,10 @@ export class LintFixService {
         throw new LintFixTargetNotConfigException(file);
       }
       const patched = patchedByPath.get(path) ?? { path, file, patches: [] };
-      patchedByPath.set(path, { ...patched, patches: [...patched.patches, patch] });
+      patchedByPath.set(path, {
+        ...patched,
+        patches: [...patched.patches, { code: diagnostic.code, patch }],
+      });
     }
     return [...patchedByPath.values()];
   }
@@ -101,16 +115,37 @@ export class LintFixService {
     for (const { path, file, patches } of patchedFiles) {
       const original = this.readConfig(path, file);
       const before = original.replaceAll('\r\n', '\n');
-      const after = patches.reduce(
-        (text, patch) => this.parts.configFixPatchService.applyFixPatch(text, patch),
-        before,
-      );
+      const { text: after, appliedPatches } = this.applyPatches(before, patches);
       if (after !== before) {
         const text = original.includes('\r\n') ? after.replaceAll('\n', '\r\n') : after;
-        writes.push({ path, file, text });
+        writes.push({ path, file, text, appliedPatches });
       }
     }
     return writes;
+  }
+
+  /**
+   * Applies the patches in order, recording each one that changed the text.
+   *
+   * @returns the patched text and the patches that changed it, with what each did.
+   */
+  private applyPatches(before: string, patches: readonly IDiagnosticPatch[]): IPatchApplication {
+    const { configFixPatchService } = this.parts;
+    return patches.reduce<IPatchApplication>(
+      ({ text, appliedPatches }, { code, patch }) => {
+        const patchedText = configFixPatchService.applyFixPatch(text, patch);
+        return patchedText === text
+          ? { text, appliedPatches }
+          : {
+              text: patchedText,
+              appliedPatches: [
+                ...appliedPatches,
+                { code, description: configFixPatchService.describeFixPatch(patch) },
+              ],
+            };
+      },
+      { text: before, appliedPatches: [] },
+    );
   }
 
   /** Reads the config, mapping an operating-system failure to a typed exception. */
