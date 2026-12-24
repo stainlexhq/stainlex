@@ -17,6 +17,7 @@ import { type IWrittenResource, UnwritableSdkModelException } from '@stainlex/wr
 import { renameClashingPathAndBodyNames } from '../constants/clashing-parameter-names.constant.js';
 import { isWrittenHeaderParameter } from '../constants/header-parameters.constant.js';
 import { toPythonName } from '../constants/python-identifier.constant.js';
+import { isKeywordArrayBody } from '../constants/whole-body.constant.js';
 import { pythonClientRefusalRows } from '../constants/python-client-refusal-rows.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import { sharedParamsDirectory } from '../constants/shared-params-directory.constant.js';
@@ -233,6 +234,8 @@ export class PythonLayoutService {
    * (task 520-P-init: no pinned SDK shows a renamed body field, so this composition is UNCONFIRMED).
    * A path parameter and a body field of one Python name are both renamed, `path_<name>` and
    * `body_<name>` (`renameClashingPathAndBodyNames`, task 1323). A header or cookie keeps its name.
+   * An array body sent whole that the SDK model keeps positional is a keyword argument
+   * (`isKeywordArrayBody`, task 1435, UNCONFIRMED, U-53).
    * This is the one place a parameter's Python name is
    * given: the method, its refusals, the generated tests and the conformance driver all read it.
    * A header the client sends on every request (`IParameterModel.isClientManaged`) is left out, as
@@ -252,7 +255,10 @@ export class PythonLayoutService {
           parameter.location === ParameterLocation.path ||
           parameter.location === ParameterLocation.query ||
           parameter.location === ParameterLocation.body;
-        return isCasedLocation ? { ...parameter, name: toPythonName(parameter.name) } : parameter;
+        const written = isKeywordArrayBody(method, parameter)
+          ? { ...parameter, isPositional: false }
+          : parameter;
+        return isCasedLocation ? { ...written, name: toPythonName(written.name) } : written;
       });
     return renameClashingPathAndBodyNames(cased);
   }
@@ -260,7 +266,7 @@ export class PythonLayoutService {
   /**
    * Finds the params type a method's Python writes a module for: its `paramsTypeName`, unless it has
    * params fields and every one is a header the method merges into `extra_headers` itself
-   * (`isWrittenHeaderParameter`; a plain string one is UNCONFIRMED, U-50). A writes no params module then (no `model_retrieve_params.py` or
+   * (`isWrittenHeaderParameter`; a plain string one is UNCONFIRMED, U-51). A writes no params module then (no `model_retrieve_params.py` or
    * `file_download_params.py` beside `A types/model_list_params.py@40155da`; `A api.md:244,541`
    * link none; task 478 review I1). A keyword path parameter counts with them: A writes no params
    * module for `retrieve(version, *, skill_id, betas)` (`A types/beta/skills/@40155da` has none;

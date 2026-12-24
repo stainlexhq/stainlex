@@ -87,7 +87,7 @@ function isJoinedHeaderList(
  * of no format, or a string enum, that is not nullable, its argument named as the header, which is a
  * Python identifier (Petstore's `api_key`). No pinned Python SDK sends a scalar header
  * (`python-output-observed-v1-5.md` §2), so it is written by analogy with A's list merge, the value
- * itself in place of the join (UNCONFIRMED, U-50). A required, nullable, renamed or non-string scalar
+ * itself in place of the join (UNCONFIRMED, U-51). A required, nullable, renamed or non-string scalar
  * (such as `x-trace-id`, which no pin shows renamed to an argument) stays refused as
  * `a header parameter`.
  *
@@ -107,7 +107,7 @@ function isScalarHeader({ location, isRequired, name, wireName, type }: IParamet
 
 /**
  * Says whether the writer sends a header parameter itself: a list joined as A writes `betas`
- * (`isJoinedHeaderList`) or a plain string (`isScalarHeader`, UNCONFIRMED, U-50).
+ * (`isJoinedHeaderList`) or a plain string (`isScalarHeader`, UNCONFIRMED, U-51).
  *
  * @param parameter - the parameter, named as written.
  * @param modelsByName - the written models.
@@ -140,7 +140,7 @@ export function toHeaderArgument(
 /**
  * Writes the merge of a header argument into `extra_headers`, the caller's own headers winning: a
  * list's items joined with commas when given (`A resources/models.py:76-79@40155da`), a plain
- * string as it is (UNCONFIRMED, U-50), `strip_not_given` dropping it when it is not given. It
+ * string as it is (UNCONFIRMED, U-51), `strip_not_given` dropping it when it is not given. It
  * follows the `Accept` line of a binary response (`A resources/beta/files.py:215-216@40155da`).
  *
  * @param argument - the header argument.

@@ -19,7 +19,7 @@ import { findShadowingParameter } from '../constants/request-options.constant.js
 import { orderRequestFields } from '../constants/request-field-order.constant.js';
 import { verbByHttpMethod } from '../constants/resource-verbs.constant.js';
 import { listParameterRefusals } from '../constants/unwritable-shape-rules.constant.js';
-import { hasPositionalJsonBody } from '../constants/whole-body.constant.js';
+import { hasPositionalJsonBody, sendsParamsFields } from '../constants/whole-body.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import { pythonMethodRefusalRows as methodRows } from '../constants/python-method-refusal-rows.constant.js';
 import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
@@ -184,7 +184,7 @@ export class ResourceMethodPartsService {
       (type) => this.pythonAnnotationService.toAnnotation(type, scope).text,
     );
     const keywordArguments = this.listKeywordArguments(parameters, scope);
-    const isSending = keywordArguments.some(({ location }) => location !== ParameterLocation.path);
+    const isSending = sendsParamsFields(method, keywordArguments);
     if (isSending && scope.nestedClassModule === null) {
       this.refuse(scope, methodRows.keywordArgumentsWithoutParams);
     }

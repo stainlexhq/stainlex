@@ -41,7 +41,9 @@ import {
  *   `f13-cursor-url-query-authoritative` and `f13-acceptance-3` in task 1383, `f13-page-number` and
  *   `f13-page-number-no-fields` in task 1384, `f13-offset-no-total` in task 1385, `f13-fake-page` and
  *   `f13-cursor-header` in task 1386, `f13-nested-cursor` in task 1387,
- *   `f13-acceptance-4-b` in task 1388), and every variant has a result for each.
+ *   `f13-acceptance-4-b` in task 1388; the parameters fixture's five, `f15-binary-body-query`,
+ *   `f19-array-body`, `f19-header-optional`, `f19-integer-path` and `f19-query-beside-body`, in
+ *   task 1435), and every variant has a result for each.
  * - `notApplicable` is the 4 browser-only scenarios, and `errors/f16-acceptance-4` for `sync` only:
  *   the sync client has no cancellation surface (dated ruling of 2026-11-14 on task 425).
  * - A full run takes about two minutes on Windows, so the suite has its own limit.
@@ -98,12 +100,7 @@ const reownedScenarioIds: readonly string[] = [
   'f19-acceptance-3-b',
   'f19-const-filled',
   'f19-header-parameter',
-  // parameters (M18 tasks 1330, 1331, 1334, 1335 and 1420's fixture): its positional JSON body refuses the fixture
-  'f15-binary-body-query',
-  'f19-array-body',
-  'f19-header-optional',
-  'f19-integer-path',
-  'f19-query-beside-body',
+  // parameters (M18 tasks 1330, 1331, 1334, 1335 and 1420's fixture): written since tasks 1432, 1433 and 1435
 ];
 
 /** The scenarios that do not apply to Python, by run variant. */

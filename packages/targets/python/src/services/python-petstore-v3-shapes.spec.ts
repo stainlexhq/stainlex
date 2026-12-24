@@ -20,9 +20,9 @@ describe('the Petstore v3 gate shapes (M18 tasks 1432 and 1433)', () => {
 
   /**
    * No pinned Python SDK sends a scalar header (`python-output-observed-v1-5.md` §2): the merge is
-   * A's list merge with the value itself (A resources/models.py:76-79@40155da; UNCONFIRMED, U-50).
+   * A's list merge with the value itself (A resources/models.py:76-79@40155da; UNCONFIRMED, U-51).
    */
-  it('pets.delete: sends the optional header api_key through strip_not_given, with no params module (UNCONFIRMED, U-50)', async () => {
+  it('pets.delete: sends the optional header api_key through strip_not_given, with no params module (UNCONFIRMED, U-51)', async () => {
     const location = requirePetstoreResource(petstore, 'pets', 'delete');
     const written = await writePetstoreResource(petstore, location);
     const [method] = location.resource.methods;
@@ -49,9 +49,9 @@ describe('the Petstore v3 gate shapes (M18 tasks 1432 and 1433)', () => {
 
   /**
    * No pinned Python SDK sends a raw `content=` body: the raw form already written is composed with
-   * O's query form (O resources/arrival_and_departure.py:78-97@b90fe1f; UNCONFIRMED, U-51).
+   * O's query form (O resources/arrival_and_departure.py:78-97@b90fe1f; UNCONFIRMED, U-52).
    */
-  it('pets.upload_image: sends the octet-stream body as content= and additional_metadata in the query (UNCONFIRMED, U-51)', async () => {
+  it('pets.upload_image: sends the octet-stream body as content= and additional_metadata in the query (UNCONFIRMED, U-52)', async () => {
     const location = requirePetstoreResource(petstore, 'pets', 'upload_image');
     const written = await writePetstoreResource(petstore, location);
     const params = await writePetstoreParams(petstore, location);
@@ -67,5 +67,28 @@ describe('the Petstore v3 gate shapes (M18 tasks 1432 and 1433)', () => {
     expect(params).toContain(
       '    additional_metadata: Annotated[str, PropertyInfo(alias="additionalMetadata")]\n',
     );
+  });
+
+  /**
+   * No pinned Python SDK has an array body sent whole with no path or header field beside it: it is
+   * H's keyword form (H resources/workspaces/sessions/peers.py:112-153@9be4f05) with no params
+   * module, transformed by its own annotation (UNCONFIRMED, U-53).
+   */
+  it('users.create_with_list: takes the array body as the keyword argument users, sent as body= by its own annotation, with no params module (UNCONFIRMED, U-53)', async () => {
+    const location = requirePetstoreResource(petstore, 'users', 'create_with_list');
+    const written = await writePetstoreResource(petstore, location);
+    const [method] = location.resource.methods;
+
+    expect(written).toMatchSnapshot();
+    expect(written).toContain('        users: Iterable[UserParam] | Omit = omit,');
+    expect(written).toContain('body=maybe_transform(users, Iterable[UserParam]),');
+    expect(
+      method === undefined
+        ? undefined
+        : pythonLayoutService.findParamsTypeName(
+            method,
+            modelFileService.mapModelsByName(petstore),
+          ),
+    ).toBeNull();
   });
 });

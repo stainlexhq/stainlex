@@ -74,7 +74,7 @@ export const isWrittenWholeBody = (parameter: IParameterModel): boolean => {
  * params object holds the query fields alone (Petstore `pets.upload_image`, an octet-stream body
  * beside `additionalMetadata`). No pinned Python SDK sends a raw `content=` body; the raw form
  * already written is composed with O's query form (`O resources/arrival_and_departure.py:78-97@b90fe1f`;
- * UNCONFIRMED, U-51).
+ * UNCONFIRMED, U-52).
  *
  * @param method - the method, whose request encoding is read.
  * @param parameter - the parameter holding its body sent whole.
@@ -89,7 +89,8 @@ export const isRawUploadBody = (method: IMethodModel, parameter: IParameterModel
 /**
  * Whether a method keeps a JSON body positional: a body sent whole no rule writes, as no pinned
  * Python SDK has one (`isWrittenWholeBody`), so the method is refused rather than written without
- * its body (task 1433). A raw positional body is the upload writer's (`isRawUploadBody`).
+ * its body (task 1433). A raw positional body is the upload writer's (`isRawUploadBody`), and an
+ * array one is a keyword argument by then (`isKeywordArrayBody`, task 1435).
  *
  * @param method - the method, whose request encoding is read.
  * @param parameters - its parameters as written.
@@ -125,4 +126,44 @@ export const findWholeBodyArgument = (
   }
   const isArray = parameter.type.kind === TypeReferenceKind.array;
   return { name: argument.name, transformAnnotation: isArray ? argument.annotation : null };
+};
+
+/**
+ * Whether a JSON array body sent whole that the SDK model keeps positional (no path or header field
+ * beside it, ruling T40-c) is written as a keyword argument (M18 task 1435, ruling R54): the form H
+ * writes for a body sent whole (`H resources/workspaces/sessions/peers.py:112-153@9be4f05`, task
+ * 1324) without a params module, transformed by its own annotation. No pinned Python SDK has such a
+ * method (UNCONFIRMED, U-53). A nullable array, a map and any other type stay positional and refused
+ * (`hasPositionalJsonBody`).
+ *
+ * @param method - the method, whose request encoding and body name are read.
+ * @param parameter - one of its parameters.
+ * @returns `true` for such a body.
+ */
+export const isKeywordArrayBody = (method: IMethodModel, parameter: IParameterModel): boolean =>
+  parameter.isPositional &&
+  parameter.location === ParameterLocation.body &&
+  parameter.wireName === method.bodyParameterName &&
+  method.requestEncoding === RequestEncoding.json &&
+  parameter.type.kind === TypeReferenceKind.array &&
+  !parameter.type.isNullable;
+
+/**
+ * Whether a method's keyword arguments send anything through a params type: any but a keyword path
+ * parameter and an array body sent whole, which is transformed by its own annotation (task 1435).
+ *
+ * @param method - the method.
+ * @param keywordArguments - its keyword arguments.
+ * @returns `true` when a params type must carry one.
+ */
+export const sendsParamsFields = (
+  method: IMethodModel,
+  keywordArguments: readonly IPythonArgument[],
+): boolean => {
+  const wholeBody = findWholeBodyArgument(method, keywordArguments);
+  const arrayBodyName =
+    wholeBody !== null && wholeBody.transformAnnotation !== null ? wholeBody.name : null;
+  return keywordArguments.some(
+    ({ location, name }) => location !== ParameterLocation.path && name !== arrayBodyName,
+  );
 };

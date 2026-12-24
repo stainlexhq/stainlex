@@ -12,17 +12,14 @@ import {
   repositoryRoot,
   writeFiles,
 } from '../../test/python-process.js';
-import {
-  buildPetstoreV3Model,
-  withoutPositionalJsonBodies,
-} from '../test-support/python-petstore.spec-support.js';
+import { buildPetstoreV3Model } from '../test-support/python-petstore.spec-support.js';
 import { createTestPythonModule } from './python-fixture.spec-support.js';
 
 /**
  * What the check runs against the real build, through a mock transport: `pets.delete` sends its
- * header parameter `api_key` when given and leaves it out when not (task 1432, UNCONFIRMED, U-50);
+ * header parameter `api_key` when given and leaves it out when not (task 1432, UNCONFIRMED, U-51);
  * `pets.upload_image` sends its bytes as the body with the spec's media type and
- * `additionalMetadata` in the query (task 1433, UNCONFIRMED, U-51), on the sync and async clients.
+ * `additionalMetadata` in the query (task 1433, UNCONFIRMED, U-52), on the sync and async clients.
  */
 const checkScript = [
   'import sys',
@@ -61,7 +58,7 @@ describe('the Petstore v3 SDK, written with Python and run offline (M18 tasks 14
 
   beforeAll(async () => {
     requirePythonWheelhouse(repositoryRoot);
-    const model = withoutPositionalJsonBodies(await buildPetstoreV3Model());
+    const model = await buildPetstoreV3Model();
     root = mkdtempSync(join(tmpdir(), 'stainlex-python-petstore-v3-'));
     const { pythonWriter } = createTestPythonModule();
     writeFiles(

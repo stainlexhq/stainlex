@@ -14,7 +14,7 @@ import { pythonImports } from './python-imports.constant.js';
  * awaited through `async_maybe_transform` in an awaited async twin
  * (`I resources/embeddings.py:194-196@12b6674`); for a streaming method, the type picked by the
  * discriminator (`A resources/completions.py:395-410@40155da`); `body` itself for a multipart upload,
- * a raw upload's query fields as a dict like any other (task 1433, UNCONFIRMED, U-51); a body
+ * a raw upload's query fields as a dict like any other (task 1433, UNCONFIRMED, U-52); a body
  * sent whole itself, by the params type or, for an array, by its own annotation
  * (`H resources/workspaces/sessions/peers.py:149,238@9be4f05`, task 1324). A keyword
  * path parameter travels in the path alone, as its location is `path`.
@@ -31,27 +31,45 @@ function renderParamsTransform(
   isAwaited: boolean,
   sent: ISentArguments,
 ): IPythonAnnotation {
-  const { paramsModuleImport, paramsTypeName } = parts;
-  if (sent.arguments.length === 0 || paramsModuleImport === null || paramsTypeName === null) {
+  const paramsType = toParamsTypeAnnotation(parts, stream);
+  const isOwnTransform = sent.wholeBody !== null && sent.wholeBody.transformAnnotation !== null;
+  if (sent.arguments.length === 0 || (paramsType.text === '' && !isOwnTransform)) {
     return { text: '', imports: [] };
   }
   const transformName = isAwaited ? 'await async_maybe_transform' : 'maybe_transform';
   const transformImport = isAwaited
     ? pythonImports.asyncMaybeTransform
     : pythonImports.maybeTransform;
-  const module = paramsModuleImport.name;
-  const paramsType =
-    stream === null
-      ? `${module}.${paramsTypeName}`
-      : `${module}.${stream.streamingParamsTypeName} if ${stream.discriminator} else ${module}.${stream.nonStreamingParamsTypeName}`;
-  const target = toTransformTarget(parts, sent, {
-    text: paramsType,
-    imports: [paramsModuleImport],
-  });
+  const target = toTransformTarget(parts, sent, paramsType);
   return {
     text: `${transformName}(${target.text})`,
     imports: [transformImport, ...target.imports],
   };
+}
+
+/**
+ * The params type a transform is given, or the one the discriminator picks: empty text when the
+ * method has no params module, as for an array body sent whole alone, which is transformed by its own
+ * annotation (task 1435).
+ *
+ * @param parts - the method.
+ * @param stream - the stream a param switches on, or `null`.
+ * @returns the type and its import; empty text and no import when there is none.
+ */
+function toParamsTypeAnnotation(
+  parts: IResourceMethodParts,
+  stream: IResourceStreamParts | null,
+): IPythonAnnotation {
+  const { paramsModuleImport, paramsTypeName } = parts;
+  if (paramsModuleImport === null || paramsTypeName === null) {
+    return { text: '', imports: [] };
+  }
+  const module = paramsModuleImport.name;
+  const text =
+    stream === null
+      ? `${module}.${paramsTypeName}`
+      : `${module}.${stream.streamingParamsTypeName} if ${stream.discriminator} else ${module}.${stream.nonStreamingParamsTypeName}`;
+  return { text, imports: [paramsModuleImport] };
 }
 
 /**

@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`the Petstore v3 gate shapes (M18 tasks 1432 and 1433) > pets.delete: sends the optional header api_key through strip_not_given, with no params module (UNCONFIRMED, U-50) 1`] = `
+exports[`the Petstore v3 gate shapes (M18 tasks 1432 and 1433) > pets.delete: sends the optional header api_key through strip_not_given, with no params module (UNCONFIRMED, U-51) 1`] = `
 "from __future__ import annotations
 
 import httpx
@@ -157,7 +157,7 @@ class AsyncPetsResourceWithStreamingResponse:
 "
 `;
 
-exports[`the Petstore v3 gate shapes (M18 tasks 1432 and 1433) > pets.upload_image: sends the octet-stream body as content= and additional_metadata in the query (UNCONFIRMED, U-51) 1`] = `
+exports[`the Petstore v3 gate shapes (M18 tasks 1432 and 1433) > pets.upload_image: sends the octet-stream body as content= and additional_metadata in the query (UNCONFIRMED, U-52) 1`] = `
 "from __future__ import annotations
 
 import httpx
@@ -323,7 +323,7 @@ class AsyncPetsResourceWithStreamingResponse:
 "
 `;
 
-exports[`the Petstore v3 gate shapes (M18 tasks 1432 and 1433) > pets.upload_image: sends the octet-stream body as content= and additional_metadata in the query (UNCONFIRMED, U-51) 2`] = `
+exports[`the Petstore v3 gate shapes (M18 tasks 1432 and 1433) > pets.upload_image: sends the octet-stream body as content= and additional_metadata in the query (UNCONFIRMED, U-52) 2`] = `
 "from __future__ import annotations
 
 from typing_extensions import Annotated, TypedDict
@@ -336,5 +336,156 @@ __all__ = ["PetUploadImageParams"]
 class PetUploadImageParams(TypedDict, total=False):
     additional_metadata: Annotated[str, PropertyInfo(alias="additionalMetadata")]
     """Additional Metadata"""
+"
+`;
+
+exports[`the Petstore v3 gate shapes (M18 tasks 1432 and 1433) > users.create_with_list: takes the array body as the keyword argument users, sent as body= by its own annotation, with no params module (UNCONFIRMED, U-53) 1`] = `
+"from __future__ import annotations
+
+from typing import Iterable
+
+import httpx
+
+from .._types import Body, Omit, Query, Headers, NotGiven, omit, not_given
+from .._utils import maybe_transform, async_maybe_transform
+from .._compat import cached_property
+from .._resource import SyncAPIResource, AsyncAPIResource
+from .._response import (
+    to_raw_response_wrapper,
+    to_streamed_response_wrapper,
+    async_to_raw_response_wrapper,
+    async_to_streamed_response_wrapper,
+)
+from ..types.user import User
+from .._base_client import make_request_options
+from ..types.user_param import UserParam
+
+__all__ = ["UsersResource", "AsyncUsersResource"]
+
+
+class UsersResource(SyncAPIResource):
+    @cached_property
+    def with_raw_response(self) -> UsersResourceWithRawResponse:
+        return UsersResourceWithRawResponse(self)
+
+    @cached_property
+    def with_streaming_response(self) -> UsersResourceWithStreamingResponse:
+        return UsersResourceWithStreamingResponse(self)
+
+    def create_with_list(
+        self,
+        *,
+        users: Iterable[UserParam] | Omit = omit,
+        # Extra request parameters, for anything the arguments above do not cover.
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> User:
+        """
+        Creates list of users with given input array.
+
+        Args:
+          extra_headers: Send extra headers
+
+          extra_query: Add additional query parameters to the request
+
+          extra_body: Add additional JSON properties to the request
+
+          timeout: Override the client-level default timeout for this request, in seconds
+        """
+        return self._post(
+            "/user/createWithList",
+            body=maybe_transform(users, Iterable[UserParam]),
+            options=make_request_options(
+                extra_headers=extra_headers,
+                extra_query=extra_query,
+                extra_body=extra_body,
+                timeout=timeout,
+                security=[{}],
+            ),
+            cast_to=User,
+        )
+
+
+class AsyncUsersResource(AsyncAPIResource):
+    @cached_property
+    def with_raw_response(self) -> AsyncUsersResourceWithRawResponse:
+        return AsyncUsersResourceWithRawResponse(self)
+
+    @cached_property
+    def with_streaming_response(self) -> AsyncUsersResourceWithStreamingResponse:
+        return AsyncUsersResourceWithStreamingResponse(self)
+
+    async def create_with_list(
+        self,
+        *,
+        users: Iterable[UserParam] | Omit = omit,
+        # Extra request parameters, for anything the arguments above do not cover.
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> User:
+        """
+        Creates list of users with given input array.
+
+        Args:
+          extra_headers: Send extra headers
+
+          extra_query: Add additional query parameters to the request
+
+          extra_body: Add additional JSON properties to the request
+
+          timeout: Override the client-level default timeout for this request, in seconds
+        """
+        return await self._post(
+            "/user/createWithList",
+            body=await async_maybe_transform(users, Iterable[UserParam]),
+            options=make_request_options(
+                extra_headers=extra_headers,
+                extra_query=extra_query,
+                extra_body=extra_body,
+                timeout=timeout,
+                security=[{}],
+            ),
+            cast_to=User,
+        )
+
+
+class UsersResourceWithRawResponse:
+    def __init__(self, users: UsersResource) -> None:
+        self._users = users
+
+        self.create_with_list = to_raw_response_wrapper(
+            users.create_with_list,
+        )
+
+
+class AsyncUsersResourceWithRawResponse:
+    def __init__(self, users: AsyncUsersResource) -> None:
+        self._users = users
+
+        self.create_with_list = async_to_raw_response_wrapper(
+            users.create_with_list,
+        )
+
+
+class UsersResourceWithStreamingResponse:
+    def __init__(self, users: UsersResource) -> None:
+        self._users = users
+
+        self.create_with_list = to_streamed_response_wrapper(
+            users.create_with_list,
+        )
+
+
+class AsyncUsersResourceWithStreamingResponse:
+    def __init__(self, users: AsyncUsersResource) -> None:
+        self._users = users
+
+        self.create_with_list = async_to_streamed_response_wrapper(
+            users.create_with_list,
+        )
 "
 `;

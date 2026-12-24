@@ -51,25 +51,6 @@ export async function buildPetstoreV3Model(): Promise<ISdkModel> {
 }
 
 /**
- * Leaves out the Petstore methods Python refuses since task 1433: each sends a positional JSON array
- * body (`users.create_with_array`, `users.create_with_list`), which no pinned Python SDK has, so a
- * spec that writes the whole SDK writes the rest.
- *
- * @param model - a Petstore SDK model.
- * @returns the model without those methods.
- */
-export function withoutPositionalJsonBodies(model: ISdkModel): ISdkModel {
-  const refused = ['create_with_array', 'create_with_list'];
-  return {
-    ...model,
-    resources: model.resources.map((resource) => ({
-      ...resource,
-      methods: resource.methods.filter(({ name }) => !refused.includes(name)),
-    })),
-  };
-}
-
-/**
  * Finds a written resource by its client path, its methods reduced to one.
  *
  * @param model - the SDK model.

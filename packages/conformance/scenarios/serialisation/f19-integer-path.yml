@@ -13,8 +13,4 @@ expect:
   outcomes: [{ result: { id: 0, name: rex } }]
   origins: [https://api.conformance.invalid]
 divergences: []
-targetExceptions:
-  - target: python
-    kind: notWritten
-    owner: 'phase 3, re-check on new evidence'
-    reason: 'notWritten because fixture parameters is refused for pets.create_batch (a positional JSON array body sent whole, which no pinned Python SDK has, M18 task 1433); its header parameter api_key (task 1432) and its octet-stream body beside a query parameter (task 1433) are written (UNCONFIRMED, U-50, U-51)'
+targetExceptions: []

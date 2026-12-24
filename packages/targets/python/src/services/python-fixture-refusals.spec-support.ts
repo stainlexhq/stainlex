@@ -64,12 +64,9 @@ export const refusalsByFixture: Readonly<Record<string, readonly string[]>> = {
   'pagination-offset-no-total': [],
   'pagination-page-number': [],
   'pagination-page-number-no-fields': [],
-  parameters: [
-    // M18 tasks 1330, 1331 and 1335's fixture: its header parameter (task 1432) and its raw body
-    // beside a query parameter (task 1433) are written. Task 1433: a positional JSON array body, which
-    // no pinned Python SDK has, is refused instead of being written without its body
-    'method pets.create_batch: a body sent whole, but for a map or an array in the params object',
-  ],
+  // M18 tasks 1330, 1331 and 1335's fixture: its header parameter (task 1432), raw body beside a
+  // query parameter (task 1433) and positional array body (task 1435) are written
+  parameters: [],
   serialisation: [
     // task 436: no pinned Python SDK shows either, re-owned on F22 for gate 425's notWritten list
     'method items.issue: an x-stainless-const value',
