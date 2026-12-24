@@ -354,3 +354,5 @@ npm package. This supersedes design 3 §9.5's "`tools/seeds/*.json` ship in the 
 **Note, 2026-12-24 (M18 net effect).** M18 (Python and Go gaps): each target keeps one refusal registry and every refusal comes from a row (task 1312), the support matrix is generated from those registries and speaks to users (1370, R57), the SDK model carries one field order (1368) and the resolved repository with its slug, so no target imports config (R56), and Python and Go conformance run from the npm package (1355). See the [M18 proof page](../07-implementation/phase-3/m18-python-go-gaps-proof-v1.md).
 
 **Note, 2026-12-25 (D168).** The phase renumber moves the Studio and language server to phase 4 and gives phase 3 to the CLI, MCP, docs and code-sample features. The 1 open entry in this page's front matter that named `phase 3` now name `phase 4`. No criterion changed.
+
+**Note, 2026-12-25 (D129, D168).** Acceptance 4, second half (a stainlex Go edition introduces the 60 s default; D114): its owner is `phase 4`, as the open-entry list says. D129's carry-over table moves it with the Studio, and D168 applies that table unchanged.

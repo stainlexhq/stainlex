@@ -203,3 +203,7 @@ GitHub's activity types, `push.branches`, `concurrency`, step outputs and `actio
 **Note (2026-12-08, M7 close, [D117 and D123](../06-decisions/decision-log-phase-2-close.md)).** By the user's decision of 2026-12-06 (triage B-4), success criterion 7, the lumaai release and the Python preview pack are accepted as the Python and Go evidence, and the per-acceptance Python and Go matrix is owned by phase 3. By the user's decision of 2026-12-08, a config-branch build keeps pushing nothing, and the merge on a fresh runner is owned by phase 3. The page stays `in-progress`.
 
 **Note, 2026-12-25 (D168).** The phase renumber moves the Studio and language server to phase 4 and gives phase 3 to the CLI, MCP, docs and code-sample features. The 2 open entries in this page's front matter that named `phase 3` now name `phase 4`. No criterion changed.
+
+**Note, 2026-12-25 (D129, D168).** The Python and Go per-acceptance matrix (D117) and the config-branch push gap (D123) are owned by `phase 4`.
+
+**Note, 2026-12-25 (D129, D168).** The open entry "Studio links in the preview comment" says the Studio is phase 3 in its reason text. The Studio (F43) is phase 4 under D168, and the entry's owner now says so; the reason text is history and is not rewritten.

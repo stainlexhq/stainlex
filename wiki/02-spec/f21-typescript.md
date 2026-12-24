@@ -201,3 +201,7 @@ does (observed H-M7 1).
 **Status note, 2026-12-08 (M7 close, [D115](../06-decisions/decision-log-phase-2-close.md)).** By the user's decision of 2026-12-06 (triage B-2), task 499's local run is the matrix run for acceptance 1's Node 20 and Deno part ([F21 status](f21-typescript-status.md)). Node 20's 118 of 120 is the floor: its two failing rows are the browser WebSocket scenarios, and Node 20 has no global `WebSocket`. Deno's one failing row, `f14-websocket-browser-reconnect`, is owned by phase 3. Bun is not covered by the ruling: its only record is CI run 4 (120 of 120, Bun 1.4.4). The NDJSON entry is removed, done by M5c task 497. The page stays `in-progress`, with every open entry owned by phase 3.
 
 **Note, 2026-12-25 (D168).** The phase renumber moves the Studio and language server to phase 4, so every open entry that named `phase 3` now names `phase 4`, except the Deno row `f14-websocket-browser-reconnect`, which stays `phase 3` (D115: F31's code tool needs a pinned, seeded Deno). No criterion changed.
+
+**Note, 2026-12-25 (D129, D168).** The Deno reconnect row `f14-websocket-browser-reconnect` (D115) stays owned by `phase 3`: F31's code tool needs a pinned, seeded Deno, and phase 3 now holds F31. It is the only phase 2 carry-over item that does not move to phase 4.
+
+**Note, 2026-12-25 (D129, D168).** Wire equality for acceptance 3 and 4 (D108) and Bun's owner (proposed at the phase 2 close, no ruling) are owned by `phase 4`. Bun has no recorded run on the Node 20 floor; the owner is still a proposal, not a ruling.

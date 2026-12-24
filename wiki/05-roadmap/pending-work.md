@@ -393,8 +393,7 @@ The M5 build rows, the phase 3 re-check list and the M4 ticks are on [pending wo
 
 ## Related
 
-- [Build order](build-order.md) — what each phase contains.
+- [Build order](build-order.md) — what each phase contains (dated note, 2026-12-25, D168: the rows here that name `phase 3` as an owner now read `phase 4`, except F21's Deno reconnect row, D115; each F-page's open list is the current record).
 - [Phase 1 plan](../07-implementation/phase-1-plan-v1.md) — milestones M0–M3.
 - [Open questions](../06-decisions/open-questions.md) — Q11–Q15.
 - [M2b close: pending work](pending-work-m2b-close.md) — the items carried out of M2b, dated 2026-11-07.
-- **Dated note, 2026-12-25 (D168).** The phase renumber (phase 3 is F30, F31, F36, F45, F47–F49; phase 4 is F43 and F44; phase 5 is F24–F28 and F32; phase 6 is F29 and F33) moves every row here that names `phase 3` as an owner to `phase 4`, except the Deno reconnect row of F21 (D115), which stays phase 3. The rows are not rewritten; each F-page's `open_in_later_phase` list and dated note is the current record.

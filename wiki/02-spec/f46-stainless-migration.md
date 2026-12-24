@@ -234,3 +234,9 @@ Until 628-W lands, the runbook's step 15 append keeps its UNCONFIRMED text.
 **Note, 2026-12-24 (M18 net effect).** M18 (Python and Go gaps): the parity runner type-checks Python with the pinned pyright (task 1357), the migration paths `init`, `lint --fix` and `--breaking` gained the M18 fixes (1362 to 1366, 1352, 1360), and the parity re-measure is deferred to the gate (1373). See the [M18 proof page](../07-implementation/phase-3/m18-python-go-gaps-proof-v1.md).
 
 **Note, 2026-12-25 (D168).** The phase renumber moves the Studio and language server to phase 4 and gives phase 3 to the CLI, MCP, docs and code-sample features. The 3 open entries in this page's front matter that named `phase 3` now name `phase 4`. No criterion changed.
+
+**Note, 2026-12-25 (D129, D168).** Success metric M4 (at least three zero-difference tier A reference SDKs per language; D121) is not met and stays owned by `phase 4`. The page stays `in-progress`.
+
+**Note, 2026-12-25 (D129, D168).** The 73 check 2 rows of hypeman-ts (D124) and acceptance 3 on the Go fixtures and tier B baselines (D108, D111, D112, D120) are owned by `phase 4`. Where the entries above say "check 3 row phase 3", read phase 4.
+
+**Note, 2026-12-25 (D129, D168).** The merge vet's G2 rule, under which a parent that fails only on environment errors stays "already failing" (D125), and CI's archived-spec fetch for parity with the two-OS byte check (D126) are owned by `phase 4`.
