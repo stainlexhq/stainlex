@@ -112,8 +112,9 @@ const listParams: Readonly<Record<GoSurface, string>> = {
 };
 
 /**
- * The SDK's own test: the auto-pager walks three pages of the POST, and every request re-sends the
- * JSON body with that page's number in the query.
+ * The SDK's own tests: the auto-pager walks three pages of the POST, and every request re-sends the
+ * JSON body with that page's number in the query; and it stops on an empty page that says more
+ * pages remain.
  *
  * @param surface - the surface written.
  * @returns the Go test.
@@ -167,6 +168,35 @@ func TestPagedPostResendsTheBody(t *testing.T) {
 		t.Fatalf("requests %q", seen)
 	}
 }
+
+func TestPagedPostStopsOnAnEmptyPage(t *testing.T) {
+	requests := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests++
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Query().Get("page") {
+		case "":
+			_, _ = w.Write([]byte(\`{"items":[{"id":"m1"}],"page":1,"pages":5,"total":5,"size":1}\`))
+		case "2":
+			_, _ = w.Write([]byte(\`{"items":[],"page":2,"pages":5,"total":5,"size":1}\`))
+		default:
+			w.WriteHeader(http.StatusTeapot)
+		}
+	}))
+	defer server.Close()
+	client := petstore.NewClient(option.WithBaseURL(server.URL+"/"), option.WithMaxRetries(0))
+	iter := client.Messages.ListAutoPaging(context.Background(), "s1", ${listParams[surface]})
+	ids := []string{}
+	for iter.Next() {
+		ids = append(ids, iter.Current().ID)
+	}
+	if err := iter.Err(); err != nil {
+		t.Fatalf("paging %v", err)
+	}
+	if fmt.Sprint(ids) != "[m1]" || requests != 2 {
+		t.Fatalf("items %q after %d requests", ids, requests)
+	}
+}
 `;
 }
 
@@ -194,7 +224,7 @@ describe.each([GoSurface.v1, GoSurface.v2])(
     });
 
     it(
-      'the SDK is gofmt-clean, vets, and re-sends the body with each of three pages',
+      'the SDK is gofmt-clean, vets, re-sends the body with each of three pages, and stops on an empty page',
       { timeout: goColdBuildTimeoutMs },
       async () => {
         await expect(
@@ -205,16 +235,60 @@ describe.each([GoSurface.v1, GoSurface.v2])(
   },
 );
 
+/** The JSON request body of `messages.list` in `listSpec`. */
+const jsonListBody = `          application/json:
+            schema:
+              type: object
+              required: [query]
+              properties:
+                query: { type: string }
+`;
+
+/** A paged POST whose body is not JSON: the media type and schema that replace the JSON body. */
+interface IRefusedBodyCase {
+  /** The encoding, for the test name. */
+  readonly encoding: string;
+  /** The `content` entry that replaces the JSON body. */
+  readonly content: string;
+}
+
+/** Every non-JSON body the SDK model reads (`RequestEncoding`): multipart, form, binary and text. */
+const refusedBodyCases: readonly IRefusedBodyCase[] = [
+  {
+    encoding: 'multipart',
+    content: jsonListBody.replace('application/json', 'multipart/form-data'),
+  },
+  {
+    encoding: 'form',
+    content: jsonListBody.replace('application/json', 'application/x-www-form-urlencoded'),
+  },
+  {
+    encoding: 'binary',
+    content: `          application/octet-stream:
+            schema: { type: string, format: binary }
+`,
+  },
+  {
+    encoding: 'text',
+    content: `          text/plain:
+            schema: { type: string }
+`,
+  },
+];
+
 describe('a paged POST whose body is not JSON (M18 task 1379)', () => {
-  it.each([GoSurface.v1, GoSurface.v2])(
-    'stays refused by pageVerb on %s: no pin pages one',
-    async (surface) => {
+  it.each(
+    refusedBodyCases.flatMap((bodyCase) =>
+      [GoSurface.v1, GoSurface.v2].map((surface) => ({ ...bodyCase, surface })),
+    ),
+  )(
+    'stays refused by pageVerb with a $encoding body on $surface: no pin pages one',
+    async ({ content, surface }) => {
       const goWriter = createShapeWriter();
-      const spec = listSpec.replace(
-        '          application/json:\n            schema:\n              type: object\n              required: [query]',
-        '          application/x-www-form-urlencoded:\n            schema:\n              type: object\n              required: [query]',
+      const model = await buildShapeModel(
+        listSpec.replace(jsonListBody, content),
+        toListConfig(surface),
       );
-      const model = await buildShapeModel(spec, toListConfig(surface));
 
       expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toContainEqual(
         expect.stringContaining('a verb other than GET, or a POST whose body is not JSON'),

@@ -89,7 +89,9 @@ const bodyCursorVerbs: readonly HttpMethod[] = [HttpMethod.post, HttpMethod.put,
  * v2). Every next page is a clone of the first request (`Clone` keeps the body, ruling R33), so the
  * body is sent again with each page's parameters. On v1, SL pages a POST with its cursor in the
  * body in the same method form (SL:run.go:111-126@ae48daa2); no pinned v1 SDK pages a POST with its
- * page in the query, so that composition is UNCONFIRMED on v1.
+ * page in the query, so that composition is UNCONFIRMED on v1 (U-36). MG's paged POST is a cursor
+ * page: no pin pairs a `page_number` page with a POST, so that composition is UNCONFIRMED on v2 as
+ * well (U-37).
  *
  * @param method - the paged method.
  * @param scheme - its scheme, when configured.

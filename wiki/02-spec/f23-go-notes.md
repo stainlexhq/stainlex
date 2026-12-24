@@ -297,6 +297,8 @@ the second request carries `limit=2&page=2` where the scenario expects `page=2`.
   so the body is sent again with every page's parameters.
 - **v2** is pinned: metronome-go pages a POST with `limit` and `next_page` in the query beside a JSON body
   (MG `v1contractproduct.go:86-101, 801-828@92cc7230`, now in that pin's `reference.json`).
+- A `page_number` page on a POST is **UNCONFIRMED** on v2 as well (U-37): MG's paged POST is a cursor page, and no
+  pin pairs `page_number` with a POST. An httptest walks Honcho's form on both surfaces.
 - **v1** is **UNCONFIRMED** (U-36): langsmith-go pages a v1 POST in the same method form, but by a body cursor
   (SL `run.go:111-126@ae48daa2`, now pinned). No v1 pin pages a POST with its page in the query.
 - The `pageVerb` row now covers a query-paged method on a verb other than GET or POST, a POST whose body is not JSON
