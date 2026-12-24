@@ -60,6 +60,7 @@ export {
   stainlessWorkspaceFileName,
   stainlexDirectoryName,
 } from './constants/workspace-file-names.constant.js';
+export { KeyOrigin } from './enums/key-origin.enum.js';
 export type { IKeyOwnershipEntry } from './interfaces/i-key-ownership-entry.js';
 export type { IKeyPositionIndex } from './interfaces/i-key-position-index.js';
 export type { IMatchesSchemaTargetConfig } from './interfaces/i-matches-schema-target-config.js';

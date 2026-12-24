@@ -670,6 +670,59 @@ describe('generate-key-ownership', () => {
       "  { feature: 'F13', phase: 1, keyPatterns: ['pagination', 'pagination[].name'] },\n",
     );
   });
+
+  it('emits stainlex keys with origin stainlex', async () => {
+    const root = await createRepositoryWith('wiki/02-spec/f13-pagination.md', featurePage);
+    const stainlexPage = [
+      '---',
+      'id: F50',
+      'phase: 3',
+      'stainless_keys: []',
+      'stainlex_keys: [mcp.tools, "mcp.tools[].name", x-stainlex-tool]',
+      '---',
+      '',
+    ].join('\n');
+    await writeFile(join(root, 'wiki', '02-spec', 'f50-mcp.md'), stainlexPage);
+
+    runChecker('generate-key-ownership.mjs', root);
+
+    const constant = await readFile(join(root, ...constantPath.split('/')), 'utf8');
+    expect(constant).toContain(
+      "  { feature: 'F50', phase: 3, keyPatterns: [], stainlexKeyPatterns: ['mcp.tools', 'mcp.tools[].name'] },\n",
+    );
+    expect(constant).toContain(
+      "  { feature: 'F13', phase: 1, keyPatterns: ['pagination', 'pagination[].name'] },\n",
+    );
+  });
+
+  it('fails when a stainlex key equals a stainless key', async () => {
+    const root = await createRepositoryWith('wiki/02-spec/f13-pagination.md', featurePage);
+    await writeFile(
+      join(root, 'wiki', '02-spec', 'f50-mcp.md'),
+      ['---', 'id: F50', 'phase: 3', 'stainlex_keys: [pagination]', '---', ''].join('\n'),
+    );
+
+    const run = runChecker('generate-key-ownership.mjs', root);
+
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain('pagination');
+  });
+
+  it('fails when two pages claim the same stainlex key', async () => {
+    const root = await createRepositoryWith(
+      'wiki/02-spec/f50-mcp.md',
+      ['---', 'id: F50', 'phase: 3', 'stainlex_keys: [mcp.tools]', '---', ''].join('\n'),
+    );
+    await writeFile(
+      join(root, 'wiki', '02-spec', 'f51-cli.md'),
+      ['---', 'id: F51', 'phase: 3', 'stainlex_keys: [mcp.tools]', '---', ''].join('\n'),
+    );
+
+    const run = runChecker('generate-key-ownership.mjs', root);
+
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain('mcp.tools');
+  });
 });
 
 describe('generate-diagnostic-catalogue', () => {
