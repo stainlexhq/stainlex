@@ -159,7 +159,10 @@ describe('PyprojectFileService', () => {
 
   it("writes H's project URLs, readme hook and dynamic readme from the resolved production_repo (task 1377, F22, F37)", () => {
     const repository = 'plastic-labs/honcho-python-core';
-    const pyproject = buildPyproject(model, { productionRepo: `${repository}#main` });
+    const pyproject = buildPyproject(model, {
+      productionRepo: `${repository}#main`,
+      repositorySlug: repository,
+    });
 
     // H pyproject.toml:5,37-39,92,118-127@9be4f05, the repository's `#branch` left out.
     expect(pyproject).toContain(
@@ -199,9 +202,7 @@ describe('PyprojectFileService', () => {
   it('writes none of them when no repository resolves (UNCONFIRMED: every pin has one)', () => {
     for (const pyproject of [
       buildPyproject(model),
-      buildPyproject(model, { productionRepo: null }),
-      // A bare repo no organisation files names no repository (R44).
-      buildPyproject(model, { productionRepo: 'honcho-python-core' }),
+      buildPyproject(model, { productionRepo: null, repositorySlug: null }),
     ]) {
       expect(pyproject).not.toContain('project.urls');
       expect(pyproject).not.toContain('fancy-pypi-readme');
