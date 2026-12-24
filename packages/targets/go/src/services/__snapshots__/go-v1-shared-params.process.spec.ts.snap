@@ -1,0 +1,66 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`a $shared object used in requests on v1 (M18 task 1431, R50) > writes its response struct then its <Model>Param form in shared/shared.go, aliased as L does > shared/shared.go 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package shared
+
+import (
+	"example.invalid/petstore-go/internal/apijson"
+	"example.invalid/petstore-go/internal/param"
+)
+
+type Category struct {
+	ID   int64        \`json:"id"\`
+	Name string       \`json:"name"\`
+	JSON categoryJSON \`json:"-"\`
+}
+
+// categoryJSON contains the JSON metadata for the struct [Category]
+type categoryJSON struct {
+	ID          apijson.Field
+	Name        apijson.Field
+	raw         string
+	ExtraFields map[string]apijson.Field
+}
+
+func (r *Category) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r categoryJSON) RawJSON() string {
+	return r.raw
+}
+
+type CategoryParam struct {
+	ID   param.Field[int64]  \`json:"id"\`
+	Name param.Field[string] \`json:"name"\`
+}
+
+func (r CategoryParam) MarshalJSON() (data []byte, err error) {
+	return apijson.MarshalRoot(r)
+}
+
+type Pet struct {
+	Name     string   \`json:"name" api:"required"\`
+	Category Category \`json:"category"\`
+	JSON     petJSON  \`json:"-"\`
+}
+
+// petJSON contains the JSON metadata for the struct [Pet]
+type petJSON struct {
+	Name        apijson.Field
+	Category    apijson.Field
+	raw         string
+	ExtraFields map[string]apijson.Field
+}
+
+func (r *Pet) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r petJSON) RawJSON() string {
+	return r.raw
+}
+"
+`;
