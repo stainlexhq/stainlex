@@ -10,6 +10,13 @@ import {
 import type { IPythonArgument } from '../interfaces/i-python-argument.js';
 import type { IPythonWholeBody } from '../interfaces/i-python-whole-body.js';
 
+/** The bodies sent raw, as `content=`, by the encoding that reads them. */
+export const rawEncodings: ReadonlySet<RequestEncoding> = new Set([
+  RequestEncoding.binary,
+  RequestEncoding.text,
+  RequestEncoding.ndjson,
+]);
+
 /**
  * Finds the parameter holding a method's body sent whole (`IMethodModel.bodyParameterName`).
  *
@@ -83,8 +90,7 @@ export const isWrittenWholeBody = (parameter: IParameterModel): boolean => {
 export const isRawUploadBody = (method: IMethodModel, parameter: IParameterModel): boolean =>
   parameter.isPositional &&
   method.requestEncoding !== null &&
-  method.requestEncoding !== RequestEncoding.json &&
-  method.requestEncoding !== RequestEncoding.multipart;
+  rawEncodings.has(method.requestEncoding);
 
 /**
  * Whether a method keeps a JSON body positional: a body sent whole no rule writes, as no pinned

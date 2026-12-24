@@ -66,19 +66,21 @@ export class SecurityRequirementService {
    * does not count: the pin shows the root case only (Honcho, R55).
    *
    * @param options - the client options, in source order.
+   * @param rootAlternatives - the root security's alternatives.
    * @param alternativeLists - the root list's alternatives first, then each written operation's
    *   effective alternatives, in source order.
    * @returns the stamped options, `testCredentialOptionNames` and `isAuthenticationOptional`.
    */
   resolveTestClientSecurity(
     options: readonly IClientOptionModel[],
+    rootAlternatives: ReadonlyArray<readonly ISecurityRequirementModel[]>,
     alternativeLists: ReadonlyArray<ReadonlyArray<readonly ISecurityRequirementModel[]>>,
   ): Pick<IClientModel, 'options' | 'testCredentialOptionNames' | 'isAuthenticationOptional'> {
     const testCredentialOptionNames = this.selectTestCredentialOptions(options, alternativeLists);
     return {
       options: this.stampTestClientOptions(options, testCredentialOptionNames),
       testCredentialOptionNames,
-      isAuthenticationOptional: (alternativeLists[0] ?? []).some(({ length }) => length === 0),
+      isAuthenticationOptional: rootAlternatives.some(({ length }) => length === 0),
     };
   }
 

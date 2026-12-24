@@ -1,5 +1,15 @@
-import type { ISdkModel } from '@stainlex/sdk-model';
+import {
+  type ISdkModel,
+  ParameterLocation,
+  PrimitiveKind,
+  type TypeReference,
+  TypeReferenceKind,
+} from '@stainlex/sdk-model';
+import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
+
+import { pythonMethodRefusalRows as methodRows } from '../constants/python-method-refusal-rows.constant.js';
+import type { IPythonResourceLocation } from '../interfaces/i-python-resource-location.js';
 
 import {
   buildPetstoreV3Model,
@@ -11,7 +21,52 @@ import { createTestTypesServices } from './python-fixture.spec-support.js';
 
 const { modelFileService, pythonLayoutService } = createTestTypesServices();
 
-describe('the Petstore v3 gate shapes (M18 tasks 1432 and 1433)', () => {
+const stringType: TypeReference = {
+  kind: TypeReferenceKind.primitive,
+  primitive: PrimitiveKind.string,
+  format: null,
+  constraints: null,
+  isNullable: false,
+  isRecursionCut: false,
+};
+
+const mapType: TypeReference = {
+  kind: TypeReferenceKind.object,
+  properties: [],
+  additionalProperties: stringType,
+  isClosed: false,
+  composedModels: [],
+  unmergedTypes: [],
+  objectConstraints: null,
+  isNullable: false,
+  description: null,
+  isEmptyObject: false,
+  nestedName: null,
+  hasArraySuffix: false,
+  namingOverrides: [],
+};
+
+/**
+ * Keeps a location's one method, its positional JSON body typed as given.
+ *
+ * @param location - the resource, reduced to one method whose body is positional.
+ * @param bodyType - the type the body parameter takes.
+ * @returns the location.
+ */
+function retypeBody(
+  location: IPythonResourceLocation,
+  bodyType: TypeReference,
+): IPythonResourceLocation {
+  const methods = location.resource.methods.map((method) => ({
+    ...method,
+    parameters: method.parameters.map((parameter) =>
+      parameter.location === ParameterLocation.body ? { ...parameter, type: bodyType } : parameter,
+    ),
+  }));
+  return { ...location, resource: { ...location.resource, methods } };
+}
+
+describe('the Petstore v3 gate shapes (M18 tasks 1432, 1433 and 1435)', () => {
   let petstore: ISdkModel;
 
   beforeAll(async () => {
@@ -91,4 +146,39 @@ describe('the Petstore v3 gate shapes (M18 tasks 1432 and 1433)', () => {
           ),
     ).toBeNull();
   });
+
+  /**
+   * `isKeywordArrayBody` writes only a non-nullable array: every other positional JSON body stays
+   * refused (`hasPositionalJsonBody`, task 1433), as no pinned Python SDK sends one whole.
+   */
+  it.each<[string, (arrayType: TypeReference) => TypeReference]>([
+    ['a nullable array', (arrayType): TypeReference => ({ ...arrayType, isNullable: true })],
+    ['a map', (): TypeReference => mapType],
+    ['a scalar', (): TypeReference => stringType],
+    [
+      'a declared model',
+      (arrayType): TypeReference =>
+        arrayType.kind === TypeReferenceKind.array ? arrayType.items : arrayType,
+    ],
+  ])(
+    'users.create_with_list: refuses %s as the positional JSON body',
+    async (_name, toBodyType) => {
+      const location = requirePetstoreResource(petstore, 'users', 'create_with_list');
+      const body = location.resource.methods[0]?.parameters.find(
+        ({ location: where }) => where === ParameterLocation.body,
+      );
+      if (body === undefined) {
+        throw new Error('create_with_list has no body parameter');
+      }
+      const retyped = retypeBody(location, toBodyType(body.type));
+
+      const written = writePetstoreResource(petstore, retyped);
+
+      await expect(written).rejects.toSatisfy(
+        (error: Error) =>
+          error instanceof UnwritableSdkModelException &&
+          error.reason === methodRows.bodySentWhole.reason,
+      );
+    },
+  );
 });

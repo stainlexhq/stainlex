@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`the Petstore v3 gate shapes (M18 tasks 1432 and 1433) > pets.delete: sends the optional header api_key through strip_not_given, with no params module (UNCONFIRMED, U-51) 1`] = `
+exports[`the Petstore v3 gate shapes (M18 tasks 1432, 1433 and 1435) > pets.delete: sends the optional header api_key through strip_not_given, with no params module (UNCONFIRMED, U-51) 1`] = `
 "from __future__ import annotations
 
 import httpx
@@ -157,7 +157,7 @@ class AsyncPetsResourceWithStreamingResponse:
 "
 `;
 
-exports[`the Petstore v3 gate shapes (M18 tasks 1432 and 1433) > pets.upload_image: sends the octet-stream body as content= and additional_metadata in the query (UNCONFIRMED, U-52) 1`] = `
+exports[`the Petstore v3 gate shapes (M18 tasks 1432, 1433 and 1435) > pets.upload_image: sends the octet-stream body as content= and additional_metadata in the query (UNCONFIRMED, U-52) 1`] = `
 "from __future__ import annotations
 
 import httpx
@@ -323,7 +323,7 @@ class AsyncPetsResourceWithStreamingResponse:
 "
 `;
 
-exports[`the Petstore v3 gate shapes (M18 tasks 1432 and 1433) > pets.upload_image: sends the octet-stream body as content= and additional_metadata in the query (UNCONFIRMED, U-52) 2`] = `
+exports[`the Petstore v3 gate shapes (M18 tasks 1432, 1433 and 1435) > pets.upload_image: sends the octet-stream body as content= and additional_metadata in the query (UNCONFIRMED, U-52) 2`] = `
 "from __future__ import annotations
 
 from typing_extensions import Annotated, TypedDict
@@ -339,7 +339,7 @@ class PetUploadImageParams(TypedDict, total=False):
 "
 `;
 
-exports[`the Petstore v3 gate shapes (M18 tasks 1432 and 1433) > users.create_with_list: takes the array body as the keyword argument users, sent as body= by its own annotation, with no params module (UNCONFIRMED, U-53) 1`] = `
+exports[`the Petstore v3 gate shapes (M18 tasks 1432, 1433 and 1435) > users.create_with_list: takes the array body as the keyword argument users, sent as body= by its own annotation, with no params module (UNCONFIRMED, U-53) 1`] = `
 "from __future__ import annotations
 
 from typing import Iterable

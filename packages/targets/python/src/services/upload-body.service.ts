@@ -12,6 +12,7 @@ import {
 import { type IUnwritableShapeRow, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { extractedFilesVariable } from '../constants/body-bound-names.constant.js';
+import { rawEncodings } from '../constants/whole-body.constant.js';
 import { toPythonName } from '../constants/python-identifier.constant.js';
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
@@ -25,13 +26,6 @@ import type { IUploadBodySource } from '../interfaces/i-upload-body-source.js';
 
 /** The path step that enters every entry of a list (`P resources/images.py:563@5e36cd3`). */
 const arraySegment = '<array>';
-
-/** The bodies sent raw, as `content=`, by the encoding that reads them. */
-const rawEncodings: ReadonlySet<RequestEncoding> = new Set([
-  RequestEncoding.binary,
-  RequestEncoding.text,
-  RequestEncoding.ndjson,
-]);
 
 /**
  * Reads and writes the request bodies that are not JSON, and the responses that are not a model:

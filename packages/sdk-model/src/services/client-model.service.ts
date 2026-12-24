@@ -138,8 +138,10 @@ export class ClientModelService {
       options.flatMap(({ securitySchemeName }) => securitySchemeName ?? []),
       context,
     );
+    const rootAlternatives =
+      this.parts.securitySchemeSourceService.resolveRootSecurity(context) ?? [];
     const alternativeLists = [
-      this.parts.securitySchemeSourceService.resolveRootSecurity(context) ?? [],
+      rootAlternatives,
       ...writtenMethods.map((method) => method.securityAlternatives),
     ];
     this.parts.securityRequirementService.reportUnnecessarilyRequired(
@@ -149,7 +151,11 @@ export class ClientModelService {
     );
     return {
       ...this.resolveClientNames(context),
-      ...this.parts.securityRequirementService.resolveTestClientSecurity(options, alternativeLists),
+      ...this.parts.securityRequirementService.resolveTestClientSecurity(
+        options,
+        rootAlternatives,
+        alternativeLists,
+      ),
       securitySchemes,
       isPerEndpointSecurity: editionSwitches.isPerEndpointSecurity,
       requiresWebSocketDependencies: config.settings?.require_websocket_dependencies === true,

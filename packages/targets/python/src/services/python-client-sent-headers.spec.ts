@@ -49,10 +49,10 @@ function createApiMdLineService(): PythonApiMdLineService {
 }
 const { modelFileService, paramsFileService, pythonLayoutService } = createTestTypesServices();
 
-/** A plain string, an item a header list joins as it is. */
 /** A header name Python takes as it is, so only the changed property refuses a scalar header. */
 const plainHeaderName = { name: 'api_key', wireName: 'api_key' };
 
+/** A plain string, an item a header list joins as it is. */
 const stringType: TypeReference = {
   kind: TypeReferenceKind.primitive,
   primitive: PrimitiveKind.string,
