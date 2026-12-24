@@ -9,8 +9,8 @@ const goV1UnknownType = 'interface{}';
 
 /**
  * The Go type of an unknown value (`PrimitiveKind.unknown`: a schema with no type, or a map's
- * `additionalProperties: true`) on each surface (M18 task 1421): `any` on v2 (`Metadata
- * map[string]any`, OG2:adminorganizationgrouprole.go:186@e75e3aaf; `Input any`,
+ * `additionalProperties: true`) on each surface (M18 task 1421): `any` on v2 (`Schema
+ * map[string]any`, OG:shared/shared.go:899@a157b3db; `Input any`,
  * A:betamessage.go:4108@80df704) and `interface{}` on v1 (`Result map[string]interface{}`,
  * K:integrationcensus.go:46@4b86a0d; `Amounts interface{}`, L:accountactivity.go:144@008aeaf).
  */

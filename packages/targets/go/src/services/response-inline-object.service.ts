@@ -27,9 +27,10 @@ import type { ResponseTypeService } from './response-type.service.js';
  *   `Inject []InstanceNewParamsCredentialInject`, H:instance.go:1487, 1504-1548@8dd4897), not v1's
  *   response rule, which names the item's own types under the plural (`V1InlineObjectService`). The
  *   maintainer's ruling on task 1342, option (a).
- * - **A nullable inline object** is its struct tagged `api:"nullable"` (`Actor
- *   AdminOrganizationAuditLogListResponseActor \`json:"actor" api:"nullable"\``,
- *   OG2:adminorganizationauditlog.go:142@e75e3aaf; M18 task 1423).
+ * - **A nullable inline object** is its struct `<Owner><Field>` (`Logprobs
+ *   ChatCompletionChunkChoiceLogprobs`, OG:chatcompletion.go:665, 794@a157b3db, whose older tag is
+ *   `json:"…,nullable"`) tagged `api:"nullable"`, as a nullable struct field is today (`GPU
+ *   GPUResourceStatus \`json:"gpu" api:"nullable"\``, H:resource.go:358@8dd4897; M18 task 1423).
  * - **A map of inline objects** is `map[string]<Owner><Singular>`, nullable or not, named as a
  *   list's items: v2's params map (`Credentials map[string]InstanceNewParamsCredential`,
  *   H:instance.go:1444@8dd4897) in a response, UNCONFIRMED (M18 task 1423, ruling R37).

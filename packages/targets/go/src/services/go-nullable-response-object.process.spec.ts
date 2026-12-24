@@ -157,7 +157,7 @@ describe('nullable inline objects and maps of them in responses (M18 task 1423, 
   }
 
   it.each([
-    ['v2 (OG2; the map UNCONFIRMED)', summariesV2Config],
+    ['v2 (OG, H; the map UNCONFIRMED)', summariesV2Config],
     ['v1 (K; the map of inline objects UNCONFIRMED)', summariesConfig],
   ])(
     'writes the nullable object and the nullable map of objects on %s',

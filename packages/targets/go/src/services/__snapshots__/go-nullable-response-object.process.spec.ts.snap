@@ -133,7 +133,7 @@ func (r sessionSummariesShortSummaryJSON) RawJSON() string {
 "
 `;
 
-exports[`nullable inline objects and maps of them in responses (M18 task 1423, ruling R37) > writes the nullable object and the nullable map of objects on v2 (OG2; the map UNCONFIRMED) 1`] = `
+exports[`nullable inline objects and maps of them in responses (M18 task 1423, ruling R37) > writes the nullable object and the nullable map of objects on v2 (OG, H; the map UNCONFIRMED) 1`] = `
 "// File generated from our OpenAPI spec by stainlex 0.0.0-test.
 
 package summaries

@@ -29,8 +29,8 @@ and 1400–1419 are F49's, so the rest start at 1420.
 
 Pin keys:
 
-- **OG2** = `test/reference/.cache/openai-go-e75e3aaf-source` (v2).
 - **OG** = `openai-go-a157b3db` (v2).
+- **MG** = `metronome-go-92cc7230-source` (v2).
 - **A** = `anthropic-sdk-go-1.31.0-source` (v2).
 - **H** = `hypeman-go-0.21.0-source` (v2).
 - **K** = `knock-go-1.5.0-source` (v1).
@@ -54,17 +54,17 @@ Pin keys:
 
 ### Task 1379: Go paged POST (S)
 - **Files.** `services/pagination-scheme.service.ts:190` and `v1-pagination-scheme.service.ts:189`: drop `pageVerb`
-  for a JSON or empty body. The method is written as OG2 `adminorganizationcertificate.go:123-139`. v1 is
-  UNCONFIRMED (SL's body cursor `:739-744` is the analogy). A query page beside a body is UNCONFIRMED and depends on
-  1420.
+  for a JSON or empty body. The method is written as MG `v1contractproduct.go:86-101, 801-828` (v2). v1 is
+  UNCONFIRMED (U-36, by analogy with SL `run.go:111-126`), and so is a v2 `page_number` page on a POST (U-37). A query
+  page beside a body is UNCONFIRMED and depends on 1420.
 - **Tests.** Goldens on both surfaces, and a process spec that walks two pages of a POST list with a body. Honcho's
   5 POST `list`s no longer raise `pageVerb`.
 - **Commit:** `feat(go): pagination on POST methods on both surfaces (F23, F13)`. **Depends on:** 1378, 1420.
 
 ### Task 1420: Go query fields beside a JSON body (S)
 - **Files.** `services/param-type.service.ts:240-245` (v2) and `v1-type.service.ts:170` (v1): one params struct
-  with `json:` and `query:` fields and both `MarshalJSON` and `URLQuery`. v2 follows OG2
-  `conversations/item.go:1149-1173`. v1 is UNCONFIRMED (L's two forms composed). Re-cite the `queryBesideBody` row
+  with `json:` and `query:` fields and both `MarshalJSON` and `URLQuery`. v2 follows OG
+  `conversations/item.go:828-852`. v1 is UNCONFIRMED (L's two forms composed). Re-cite the `queryBesideBody` row
   in the registry, or remove it.
 - **Tests.** Goldens on both surfaces, and the support matrix `--check`. Honcho's 11 query fields are written.
 - **Commit:** `feat(go): query parameters beside a request body on both surfaces (F23)`. **Depends on:** none.
@@ -74,7 +74,7 @@ Pin keys:
   `param-type.service.ts`: `PrimitiveKind.unknown` is written as `any` on v2 and `interface{}` on v1, for a map's
   values, a list's items, a response field and a params field. A whole untyped response (`{}`) is `res *any` /
   `*interface{}`, UNCONFIRMED (ruling R37).
-- **Pins.** OG2 `adminorganizationgrouprole.go:186`; A `betamessage.go:4003`; K `integrationcensus.go:46, 75`;
+- **Pins.** OG `shared/shared.go:899`; A `betamessage.go:4003`; K `integrationcensus.go:46, 75`;
   L `accountactivity.go:144`.
 - **Tests.** Goldens on both surfaces, and a process spec that decodes `{"a":{"b":[1,"x"]}}` into
   `map[string]any`. The Honcho response and property refusals for unknown values clear.
@@ -91,7 +91,8 @@ Pin keys:
 
 ### Task 1423: Go nullable inline objects and maps in responses (S)
 - **Files.** `services/go-type.service.ts:170-183` (`isPlainInlineObject`) and the response struct and map rules:
-  a nullable inline object is its struct tagged `api:"nullable"` on v2 (OG2 `adminorganizationauditlog.go:142`).
+  a nullable inline object is its struct (OG `chatcompletion.go:665, 794`) tagged `api:"nullable"` on v2 (H
+  `resource.go:358`).
   A nullable map of objects is tagged `,nullable` on v1 (K `recipientpreference.go:43`); the v2 form is
   UNCONFIRMED.
 - **Tests.** Goldens on both surfaces. `sessions.summaries`, `sessions.get_context` (together with 1421) and

@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`unknown values on both Go surfaces (M18 task 1421, ruling R37) > writes unknown values as any on v2 (OG2, A; the whole response UNCONFIRMED) 1`] = `
+exports[`unknown values on both Go surfaces (M18 task 1421, ruling R37) > writes unknown values as any on v2 (OG, A; the whole response UNCONFIRMED) 1`] = `
 "// File generated from our OpenAPI spec by stainlex 0.0.0-test.
 
 package notes

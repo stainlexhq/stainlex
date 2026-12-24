@@ -490,7 +490,7 @@ export class GoTypeService {
    * `type Tags`; v1 likewise (L:transaction.go:449, transactionmonitoringcase.go:717@008aeaf). Its
    * values are a primitive the surface writes untagged: `string` and `int64` values are pinned
    * (`map[string]int64`, H:instance.go:695@8dd4897, L:authrulev2.go:4657@008aeaf), and so are unknown
-   * values (`map[string]any`, OG2:adminorganizationgrouprole.go:186@e75e3aaf; `map[string]interface{}`,
+   * values (`map[string]any`, OG:shared/shared.go:899@a157b3db; `map[string]interface{}`,
    * K:integrationcensus.go:46@4b86a0d; M18 task 1421, `toGoUnknownType`). Nullable values
    * (`nullable_map_items`), tagged formats, objects and declared models as values, properties beside
    * the map, and (v1-type) a list of maps have no pin, so they are refused.

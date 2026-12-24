@@ -239,7 +239,7 @@ describe('unknown values on both Go surfaces (M18 task 1421, ruling R37)', () =>
     await expect(runGoOffline(directory, ['test', '-count=1', '.'])).resolves.toBeTypeOf('string');
   }
 
-  it('writes unknown values as any on v2 (OG2, A; the whole response UNCONFIRMED)', async () => {
+  it('writes unknown values as any on v2 (OG, A; the whole response UNCONFIRMED)', async () => {
     const model = await buildModel(notesSpec, notesV2Config);
 
     const files = await goWriter.write(model, context);

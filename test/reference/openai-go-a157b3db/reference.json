@@ -5,6 +5,8 @@
     "cacheDirectory": "openai-go-a157b3db-source",
     "include": [
       "^conversations/item[.]go$",
+      "^chatcompletion[.]go$",
+      "^shared/shared[.]go$",
       "^packages/pagination/pagination[.]go$",
       "^client[.]go$",
       "^go[.]mod$",
@@ -14,6 +16,10 @@
       {
         "path": ".stats.yml",
         "sha256": "17656ad78e5651437547fb8acaac94c433fe206fd381827e423c0cc926161ee8"
+      },
+      {
+        "path": "chatcompletion.go",
+        "sha256": "447910e15112a8a5d6b8388a6966b923304117427943641f6e9c42b705667ea0"
       },
       {
         "path": "client.go",
@@ -30,6 +36,10 @@
       {
         "path": "packages/pagination/pagination.go",
         "sha256": "8bb5b41a6027c18d6e11296be59276dfd9bfe9fb6d7a0a87743f1aaa647d5c93"
+      },
+      {
+        "path": "shared/shared.go",
+        "sha256": "0b67b61f595c5443c1853a22f6c11b91660752ae6351ecc8900a4673b3620fe5"
       }
     ]
   }
