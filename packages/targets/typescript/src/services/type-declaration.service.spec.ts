@@ -442,15 +442,7 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
     const map: IObjectTypeReference = { ...emptyObject, additionalProperties: credentials };
     const [namespace] = typeDeclarationService.buildNestedNamespaces(
       'ThingCreateParams',
-      [
-        {
-          wireName: 'credentials',
-          type: map,
-          isRequired: false,
-          description: null,
-          ...carriedNone,
-        },
-      ],
+      [{ type: map, specPointer: null }],
       noModelsScope,
     );
 
