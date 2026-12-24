@@ -725,6 +725,54 @@ describe('generate-key-ownership', () => {
   });
 });
 
+describe('check-stainlex-key-sets', () => {
+  const keySetPath = 'packages/config/src/constants/f50-stainlex-keys.constant.ts';
+  const featurePage = [
+    '---',
+    'id: F50',
+    'phase: 3',
+    'stainlex_keys: [mcp.tools, "mcp.tools[].name", x-stainlex-tool]',
+    '---',
+    '',
+  ].join('\n');
+  const keySet = [
+    "export const f50StainlexKeys = { feature: 'F50', keys: [",
+    "  { keyPattern: 'mcp.tools', schema: {}, isHonoured: true },",
+    "  { keyPattern: 'mcp.tools[].name', schema: {}, isHonoured: true },",
+    '] };',
+    '',
+  ].join('\n');
+
+  it('passes when a feature page and its key set list the same keys', async () => {
+    const root = await createRepositoryWith('wiki/02-spec/f50-mcp.md', featurePage);
+    await mkdir(join(root, 'packages', 'config', 'src', 'constants'), { recursive: true });
+    await writeFile(join(root, ...keySetPath.split('/')), keySet);
+
+    expect(runChecker('check-stainlex-key-sets.mjs', root).status).toBe(0);
+  });
+
+  it('fails on a key set that disagrees with stainlex_keys, in either direction', async () => {
+    const root = await createRepositoryWith('wiki/02-spec/f50-mcp.md', featurePage);
+    await mkdir(join(root, 'packages', 'config', 'src', 'constants'), { recursive: true });
+    await writeFile(
+      join(root, ...keySetPath.split('/')),
+      keySet.replace("'mcp.tools[].name'", "'mcp.other'"),
+    );
+
+    const run = runChecker('check-stainlex-key-sets.mjs', root);
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain('F50: `mcp.tools[].name` is in stainlex_keys but in no key set.');
+    expect(run.stdout).toContain('F50: `mcp.other` is in a key set but not in stainlex_keys.');
+  });
+
+  it('fails on stainlex_keys with no key set at all', async () => {
+    const root = await createRepositoryWith('wiki/02-spec/f50-mcp.md', featurePage);
+
+    expect(runChecker('check-stainlex-key-sets.mjs', root).status).toBe(1);
+  });
+});
+
 describe('generate-diagnostic-catalogue', () => {
   const stainlessTable = [
     '## Owning feature by category',

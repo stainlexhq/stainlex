@@ -10,65 +10,16 @@
 // Usage: node tools/generate-key-ownership.mjs [--check] [--root <dir>]   (default root: the repository)
 // Writes the constant, or with --check exits 1 when it is stale.
 
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import process from 'node:process';
+import { readFeatureOwnershipRows } from './lib/feature-key-front-matter.mjs';
 import { resolveProjectRoot } from './lib/source-walk.mjs';
 
 const projectRoot = resolveProjectRoot();
 const isCheck = process.argv.includes('--check');
 const specDirectory = join(projectRoot, 'wiki', '02-spec');
 const outputPath = 'packages/config/src/constants/key-ownership.constant.ts';
-const featurePagePattern = /^f\d+-.+\.md$/;
-
-/**
- * Front-matter entries that are not `stainless.yml` keys, so the config's ownership table leaves them
- * out: the two workspace file names, which F2 owns as files, and OpenAPI `x-*` extensions, which live
- * in the spec rather than the config.
- */
-const workspaceFileNames = new Set(['.stainless/workspace.json', 'stainless-workspace.json']);
-const openapiExtensionPrefix = 'x-';
-
-/** The same expressions `verify-wiki.py` uses, so both tools read the front-matter identically. */
-const idPattern = /^id: (F\d+)/m;
-const phasePattern = /^phase: (\d+)/m;
-const stainlessKeysPattern = /^stainless_keys:\s*\[(.*?)\]\s*$/ms;
-const stainlexKeysPattern = /^stainlex_keys:\s*\[(.*?)\]\s*$/ms;
-const listItemPattern = /"([^"]*)"|'([^']*)'|([^,\s][^,]*)/g;
-
-/**
- * Reads one front-matter key list into its config key patterns.
- *
- * @param {string} source the page's text
- * @param {RegExp} listPattern the front-matter line to read, `stainless_keys` or `stainlex_keys`
- * @returns {string[]} the key patterns; OpenAPI extensions and workspace file names are left out
- */
-function readKeyPatterns(source, listPattern) {
-  const body = listPattern.exec(source)?.[1] ?? '';
-
-  return [...body.matchAll(listItemPattern)]
-    .map((match) => (match[1] ?? match[2] ?? match[3]).trim())
-    .filter(
-      (key) =>
-        key !== '' && !workspaceFileNames.has(key) && !key.startsWith(openapiExtensionPrefix),
-    );
-}
-
-/**
- * Reads one feature page's ownership row.
- *
- * @param {string} source the page's text
- * @returns {{ feature: string, phase: number, keyPatterns: string[], stainlexKeyPatterns: string[] }} the row;
- *   either list may be empty. `stainlexKeyPatterns` are the keys only stainlex honours (origin `stainlex`).
- */
-function readOwnership(source) {
-  return {
-    feature: idPattern.exec(source)[1],
-    phase: Number(phasePattern.exec(source)[1]),
-    keyPatterns: readKeyPatterns(source, stainlessKeysPattern),
-    stainlexKeyPatterns: readKeyPatterns(source, stainlexKeysPattern),
-  };
-}
 
 /**
  * Finds the ownership conflicts across all pages: a stainlex key that equals a stainless key, and a
@@ -154,18 +105,9 @@ function renderConstant(rows) {
   ].join('\n');
 }
 
-const pageNames = (await readdir(specDirectory))
-  .filter((name) => featurePagePattern.test(name))
-  .sort();
-const rows = [];
-
-for (const pageName of pageNames) {
-  const row = readOwnership(await readFile(join(specDirectory, pageName), 'utf8'));
-
-  if (row.keyPatterns.length > 0 || row.stainlexKeyPatterns.length > 0) {
-    rows.push(row);
-  }
-}
+const rows = (await readFeatureOwnershipRows(specDirectory)).filter(
+  (row) => row.keyPatterns.length > 0 || row.stainlexKeyPatterns.length > 0,
+);
 
 const conflicts = findOriginConflicts(rows);
 
