@@ -170,7 +170,9 @@ describe.each([GoSurface.v1, GoSurface.v2])(
       expect(source).toContain(
         'Search(ctx context.Context, sessionID string, params MessageSearchParams, opts ...option.RequestOption) (res *Message, err error) {',
       );
-      expect(source).toContain('func (r MessageSearchParams) MarshalJSON() (data []byte, err error) {');
+      expect(source).toContain(
+        'func (r MessageSearchParams) MarshalJSON() (data []byte, err error) {',
+      );
       expect(source).toContain('func (r MessageSearchParams) URLQuery() (v url.Values');
       expect(source).toMatchSnapshot(`message.go ${surface}`);
     });
