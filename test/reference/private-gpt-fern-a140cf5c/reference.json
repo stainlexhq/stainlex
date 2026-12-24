@@ -1,0 +1,24 @@
+{
+  "tests": {
+    "repository": "zylon-ai/private-gpt",
+    "commit": "a140cf5cc7f1dd70fcf3378c9033d00d2e2205e5",
+    "cacheDirectory": "private-gpt-fern-a140cf5c-source",
+    "include": [
+      "^fern/[^/]+[.](yml|json)$"
+    ],
+    "files": [
+      {
+        "path": "fern/docs.yml",
+        "sha256": "ccfa23380ac44e76b7d8336b36a1eb8cb71526eb7de9eb31f37217d8edc209ac"
+      },
+      {
+        "path": "fern/fern.config.json",
+        "sha256": "f5493ad5d2c579b8de7b7d3a5c84a2c1a2177c7da24bf87912ab814ce2722baf"
+      },
+      {
+        "path": "fern/generators.yml",
+        "sha256": "197d440f36c0313007a10f30cce0f453ad34059085a03f410634f4bb6807115f"
+      }
+    ]
+  }
+}
