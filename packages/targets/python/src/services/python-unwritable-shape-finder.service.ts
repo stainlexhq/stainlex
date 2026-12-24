@@ -11,7 +11,10 @@ import {
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
-import { toSchemeSentOption } from '../constants/auth-scheme-shapes.constant.js';
+import {
+  hasPerEndpointSecurity,
+  toSchemeSentOption,
+} from '../constants/auth-scheme-shapes.constant.js';
 import {
   isWritablePythonName,
   listPackageNameErrors,
@@ -184,7 +187,7 @@ export class PythonUnwritableShapeFinder {
     const context: IMethodScopeContext = {
       modelsByName: this.parts.modelFileService.mapModelsByName(model),
       arrayFormat: model.multipartSettings.arrayFormat,
-      isPerEndpointSecurity: model.client.isPerEndpointSecurity,
+      isPerEndpointSecurity: hasPerEndpointSecurity(model.client),
       hasIdempotencyHeader: model.client.idempotencyHeader !== null,
       casing: model.casing,
       streamingHandlers: model.streamingHandlers,
