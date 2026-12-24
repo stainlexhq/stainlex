@@ -394,3 +394,5 @@ declared model is no clash (R39). A camelCase items or holder wire name is alias
 
 **Later dated notes.** The 2026-12-23 updates of M18 task 1388 (Python, the last refused options) and task 1398 (Go,
 body cursors) moved to [F13 dated notes](f13-pagination-notes.md) to keep this page under its budget.
+
+**Note, 2026-12-24 (M18 net effect).** M18 (Python and Go gaps): Python and Go write every pagination kind and option the pinned SDKs show, on both Go surfaces (tasks 1326, 1378 to 1379, 1383 to 1398; the status tables and U-38 to U-49 are closed in 1399), plus a Go page item from an undeclared `allOf` object (1434, U-50). The compositions no pin shows are marked UNCONFIRMED in the register. See the [M18 proof page](../07-implementation/phase-3/m18-python-go-gaps-proof-v1.md).

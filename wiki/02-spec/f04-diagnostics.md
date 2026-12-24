@@ -321,6 +321,8 @@ These codes do not exist in Stainless. They are the complete set used anywhere i
 
 **Dated notes.** The dated and status notes of this page (2026-11-07 to 2026-12-23, including the M3 patch, the M0 and M1a status) moved to [F4 dated notes](f04-diagnostics-notes.md) to keep this page under its budget.
 
+**Note, 2026-12-24 (M18 net effect).** M18 (Python and Go gaps): every diagnostic names what to do and keeps detail behind `--debug` (task 1311), repeated Notes are grouped in every report (1315), `build --skip-unsupported` skips and warns (1313) and a blocked target always exits 1 (1314), the Python and Go check environments report `Toolchain/*` codes (1350, 1354), breaking messages name the change (1361), and a `targets.<t>` key is judged by its owning target at any depth (1337, 1376). See the [M18 proof page](../07-implementation/phase-3/m18-python-go-gaps-proof-v1.md).
+
 ---
 
 **Depends on:** [F2](f02-config-file.md) · **Used by:** every stage

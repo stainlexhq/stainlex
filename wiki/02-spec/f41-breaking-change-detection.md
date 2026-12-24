@@ -273,6 +273,8 @@ supersedes the ON-29 note's three leans and narrows the ON-34 note, wherever a p
   10b2's new endpoint returns an object rather than the evaluation's array of strings, which Go does not write yet.
   Stainlex-own, UNCONFIRMED against Stainless, whose own check compiles the old public-API tests.
 
+**Note, 2026-12-24 (M18 net effect).** M18 (Python and Go gaps): `diff --breaking` type-checks Python with the pinned pyright and checks its prerequisites first (tasks 1352, 1354), `diff --offline` works without the network (1356), one position-aware policy judges every target (1360) and the messages name the change (1361). See the [M18 proof page](../07-implementation/phase-3/m18-python-go-gaps-proof-v1.md).
+
 ---
 
 **Depends on:** [F20](f20-target-contract.md), [F35](f35-tests-and-mock-server.md)
