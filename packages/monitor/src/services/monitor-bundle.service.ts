@@ -8,6 +8,7 @@ import type { IApiModelLoader } from '../interfaces/i-api-model-loader.js';
 import type { IMonitorBundleOutcome } from '../interfaces/i-monitor-bundle-outcome.js';
 import type { IMonitorBundlePlan } from '../interfaces/i-monitor-bundle-plan.js';
 import type { IMonitorBundleRequest } from '../interfaces/i-monitor-bundle-request.js';
+import { trimTrailingSeparators } from '../constants/path-separator.constant.js';
 import type { CheckFileLoaderService } from './check-file-loader.service.js';
 import { CheckFileWriterService } from './check-file-writer.service.js';
 import type { MonitorBundlePlanService } from './monitor-bundle-plan.service.js';
@@ -100,7 +101,7 @@ export class MonitorBundleService {
     plan: IMonitorBundlePlan,
     loadDiagnostics: readonly IDiagnostic[],
   ): IMonitorBundleOutcome {
-    const root = outputDirectory.replace(/[\\/]+$/, '');
+    const root = trimTrailingSeparators(outputDirectory);
     const written = new CheckFileWriterService(outputDirectory).writeAll(plan.files, false);
     if (!written.isFailing) {
       for (const copy of plan.copies) {

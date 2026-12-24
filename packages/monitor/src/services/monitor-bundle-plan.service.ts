@@ -23,6 +23,7 @@ import type { IMonitorBundleRequest } from '../interfaces/i-monitor-bundle-reque
 import type { IMonitorBundleSummary } from '../interfaces/i-monitor-bundle-summary.js';
 import type { IResolvedResponseSchema } from '../interfaces/i-resolved-response-schema.js';
 import type { IMonitorFileSource } from '../ports/monitor-file-source.port.js';
+import { trimTrailingSeparators } from '../constants/path-separator.constant.js';
 import { ApiModelSnapshotService } from './api-model-snapshot.service.js';
 import type { BundleSizeService } from './bundle-size.service.js';
 import { runscopeShimPath } from './deno.script-sandbox.js';
@@ -134,7 +135,7 @@ export class MonitorBundlePlanService {
    * @returns every check file, and `environments.yml` and `config.yml` when present, with its text, sorted by path.
    */
   private collectFiles(checkDirectory: string, load: ICheckFileLoad): IBundledFile[] {
-    const root = checkDirectory.replace(/[\\/]+$/, '');
+    const root = trimTrailingSeparators(checkDirectory);
     const paths = [
       ...load.checks.map((check) => check.path),
       ...[environmentsFileName, settingsFileName]
