@@ -183,6 +183,7 @@ function buildMethod(
     pythonSkipTestReason: null,
     docsResponseProperty: null,
     cli: { isEnabled: true },
+    mcp: { isExposed: true, tags: [], toolName: null, description: null },
   };
 }
 
@@ -206,6 +207,7 @@ function buildThingsModel(
     isDocumented: true,
     isStandaloneApi: false,
     webhookUnwrapMethods: [],
+    mcp: { isExposed: true, tags: [] },
     defaultHeaders: [],
   };
   return { model: { ...acme, resources: [resource], models }, resource };

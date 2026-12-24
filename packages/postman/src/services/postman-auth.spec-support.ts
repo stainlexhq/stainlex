@@ -218,6 +218,7 @@ export function buildMethodEntry(
     pythonSkipTestReason: null,
     docsResponseProperty: null,
     cli: { isEnabled: true },
+    mcp: { isExposed: true, tags: [], toolName: null, description: null },
     requestEncoding: null,
     jsonEncodedParts: [],
     responseKind: ResponseKind.none,

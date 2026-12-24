@@ -122,6 +122,8 @@ export type { ICliGoSdkDependencyModel } from './interfaces/i-cli-go-sdk-depende
 export type { ICliTargetModel } from './interfaces/i-cli-target-model.js';
 export type { IMethodCliModel } from './interfaces/i-method-cli-model.js';
 export type { IMcpCodePermissionsModel } from './interfaces/i-mcp-code-permissions-model.js';
+export type { IMcpExposureModel } from './interfaces/i-mcp-exposure-model.js';
+export type { IMcpResourceExposureModel } from './interfaces/i-mcp-resource-exposure-model.js';
 export type { IMcpDockerPublishingModel } from './interfaces/i-mcp-docker-publishing-model.js';
 export type { IMcpOAuthAuthorizationFlowModel } from './interfaces/i-mcp-oauth-authorization-flow-model.js';
 export type { IMcpOAuthResourceMetadataModel } from './interfaces/i-mcp-oauth-resource-metadata-model.js';

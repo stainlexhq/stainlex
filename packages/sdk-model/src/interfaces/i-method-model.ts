@@ -3,6 +3,7 @@ import type { RequestEncoding } from '../enums/request-encoding.enum.js';
 import type { ResponseKind } from '../enums/response-kind.enum.js';
 import type { ICodeSnippetModel } from './i-code-snippet-model.js';
 import type { IDeprecationModel } from './i-deprecation-model.js';
+import type { IMcpExposureModel } from './i-mcp-exposure-model.js';
 import type { IMediaTypeModel } from './i-media-type-model.js';
 import type { IMethodCliModel } from './i-method-cli-model.js';
 import type { IMethodExampleModel } from './i-method-example-model.js';
@@ -299,4 +300,9 @@ export interface IMethodModel {
   docsResponseProperty: string | false | null;
   /** How the method appears as a CLI command, from its `cli` block (F30, M8 task 707). */
   cli: IMethodCliModel;
+  /**
+   * Whether the method becomes an MCP tool, its tags and its per-tool overrides, from its own `mcp`
+   * over its resource's (F31, D171, M8 task 708; carried until M9 honours the keys).
+   */
+  mcp: IMcpExposureModel;
 }
