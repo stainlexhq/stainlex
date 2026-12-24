@@ -1,6 +1,15 @@
 import { StainlessSearchScope } from '../enums/stainless-search-scope.enum.js';
 import type { IStainlessFileCatalogueEntry } from '../interfaces/i-stainless-file-catalogue-entry.js';
 
+/** The Stainless config file's name (compatibility mode §1). */
+export const stainlessConfigFileName = 'stainless.yml';
+
+/**
+ * The suffix of a Stainless per-project config, `<name>.stainless.yml` (the honcho and lumaai pins'
+ * `openapi.stainless.yml`).
+ */
+export const stainlessPerProjectConfigSuffix = '.stainless.yml';
+
 /**
  * Every Stainless config-repo file stainlex recognises, and where each is looked for.
  *
@@ -13,9 +22,9 @@ import type { IStainlessFileCatalogueEntry } from '../interfaces/i-stainless-fil
  * `packages/migrate/src/constants/adoption-input-pinning.constant.ts` (grid-api, scale-agentex).
  */
 export const stainlessFileCatalogue: readonly IStainlessFileCatalogueEntry[] = [
-  { name: 'stainless.yml', searchScope: StainlessSearchScope.startDirectory },
-  { name: 'stainless/stainless.yml', searchScope: StainlessSearchScope.startDirectory },
-  { name: '*.stainless.yml', searchScope: StainlessSearchScope.startDirectory },
+  { name: stainlessConfigFileName, searchScope: StainlessSearchScope.startDirectory },
+  { name: `stainless/${stainlessConfigFileName}`, searchScope: StainlessSearchScope.startDirectory },
+  { name: `*${stainlessPerProjectConfigSuffix}`, searchScope: StainlessSearchScope.startDirectory },
   { name: '.stainless/workspace.json', searchScope: StainlessSearchScope.walkingUp },
   { name: 'stainless/workspace.json', searchScope: StainlessSearchScope.walkingUp },
   { name: 'stainless-workspace.json', searchScope: StainlessSearchScope.walkingUp },

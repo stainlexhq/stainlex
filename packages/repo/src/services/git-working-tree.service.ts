@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
 
+import type { IGitGrepMatch } from '../interfaces/i-git-grep-match.js';
 import type { IGitPathState } from '../interfaces/i-git-path-state.js';
 import type { GitCommandService } from './git-command.service.js';
 
@@ -17,6 +18,9 @@ const literalNoLocksEnvironment: Readonly<Record<string, string>> = {
   GIT_LITERAL_PATHSPECS: '1',
   GIT_OPTIONAL_LOCKS: '0',
 };
+
+/** `git grep` exits `1` when no line matched, which is an answer, not a failure. */
+const noMatchExitCode = 1;
 
 /** The two status letters of an untracked entry in `git status --porcelain`. */
 const untrackedStatus = '??';
@@ -133,6 +137,47 @@ export class GitWorkingTreeService {
       ['rm', '-f', '--quiet', '--', path],
       literalNoLocksEnvironment,
     );
+  }
+
+  /**
+   * Finds every line of a tracked file that holds any of the texts (`git grep -n`), so an import can
+   * list the files that still name what it renamed (M19 design appendix §5.2).
+   *
+   * @param rootDirectory - the working tree's root.
+   * @param texts - the texts, matched literally and case-sensitively; at least one.
+   * @returns the lines, ordered by file then line, as git lists them; empty when none matched.
+   * @throws GitCommandFailedException when git cannot run, or fails for another reason.
+   * @remarks Binary files are skipped (`-I`); untracked and ignored files are never searched.
+   */
+  async grepTrackedFiles(
+    rootDirectory: string,
+    texts: readonly string[],
+  ): Promise<readonly IGitGrepMatch[]> {
+    const gitArguments = [
+      'grep',
+      '-n',
+      '-I',
+      '-z',
+      '--full-name',
+      '--fixed-strings',
+      ...texts.flatMap((text) => ['-e', text]),
+    ];
+    const outcome = await this.commands.runGitList(
+      rootDirectory,
+      gitArguments,
+      literalNoLocksEnvironment,
+    );
+    if (outcome.spawnError === null && outcome.exitCode === noMatchExitCode) {
+      return [];
+    }
+    this.commands.assertSucceeded(rootDirectory, gitArguments, outcome);
+    return outcome.stdout
+      .split('\n')
+      .filter((record) => record !== '')
+      .map((record) => {
+        const [path = '', line = '0', ...text] = record.split('\0');
+        return { path, line: Number(line), text: text.join('\0') };
+      });
   }
 
   /**
