@@ -1,0 +1,14 @@
+organization:
+  name: acme
+openapi:
+  code_samples: mintlify
+  code_sample_languages:
+    python: true
+    curl: false
+targets:
+  typescript:
+    package_name: acme-sdk
+  python:
+    package_name: acme_sdk
+  go:
+    package_name: acme

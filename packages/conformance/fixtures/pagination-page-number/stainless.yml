@@ -1,0 +1,20 @@
+organization: { name: acme }
+environments:
+  production: https://production.conformance.invalid
+# The page_number scheme of `pagination` alone: the request page and a page count (task 1381).
+pagination:
+  - name: numbered_page
+    type: page_number
+    request:
+      page: { type: integer, x-stainless-pagination-property: { purpose: page_number_param } }
+    response:
+      data: { type: array, x-stainless-pagination-property: { purpose: items } }
+      total_pages:
+        { type: integer, x-stainless-pagination-property: { purpose: total_page_count_field } }
+resources:
+  invoices:
+    models: { invoice: Invoice }
+    methods:
+      list: { endpoint: get /invoices, paginated: numbered_page }
+targets:
+  typescript: { package_name: conformance-pagination-page-number }

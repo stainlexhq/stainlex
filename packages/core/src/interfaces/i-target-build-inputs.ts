@@ -2,6 +2,8 @@ import type { IStainlessConfig, ITargetOutputPath } from '@stainlex/config';
 import type { ISpecDocument } from '@stainlex/openapi';
 import type { ISdkModel } from '@stainlex/sdk-model';
 
+import type { ITargetModel } from './i-target-model.js';
+
 /**
  * Everything the write-targets stage reads.
  */
@@ -22,6 +24,12 @@ export interface ITargetBuildInputs {
    * `Unsupported/NotYetWritten`: none is written, and each lands in `failedTargets` (design §3C).
    */
   blockedTargets: readonly string[];
+  /**
+   * The model each target that is not blocked writes, in place of `model`: under
+   * `build --skip-unsupported`, a copy that leaves out the members it cannot write yet (task 1313).
+   * A target not listed writes `model`.
+   */
+  targetModels: readonly ITargetModel[];
   /** Where each target is written, from the workspace file. */
   targetOutputPaths: readonly ITargetOutputPath[];
   /**
@@ -29,4 +37,9 @@ export interface ITargetBuildInputs {
    * a `Build/TestsSkipped` Note is raised for each target built.
    */
   isTestStepSkipped: boolean;
+  /**
+   * Whether `build --offline` is on: each target's check environment is taken only from the cache,
+   * and nothing is installed (M18 task 1350).
+   */
+  isOffline: boolean;
 }

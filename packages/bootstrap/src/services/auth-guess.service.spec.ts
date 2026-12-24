@@ -1,8 +1,13 @@
+import {
+  DiagnosticCollector,
+  diagnosticCatalogue,
+  DiagnosticSeverity,
+} from '@stainlex/diagnostics';
 import type { IOpenApiDocument, IOpenApiServer } from '@stainlex/openapi';
 import { describe, expect, it } from 'vitest';
 
 import type { IAuthGuessInput } from '../interfaces/i-auth-guess-input.js';
-import { createTestBootstrapModule } from './bootstrap.spec-support.js';
+import { createTestBootstrapModule, noPositions } from './bootstrap.spec-support.js';
 
 const { authGuessService } = createTestBootstrapModule();
 
@@ -12,6 +17,8 @@ const usedOptionNames = ['timeout', 'environment', 'bearer_auth'];
 /** An input with no enabled target, over a client that uses `usedOptionNames`. */
 const noInput: IAuthGuessInput = {
   org: null,
+  collector: new DiagnosticCollector(diagnosticCatalogue),
+  positions: noPositions,
   targets: [],
   isClientOptionNameFree: (optionName) => !usedOptionNames.includes(optionName),
 };
@@ -48,6 +55,26 @@ describe('AuthGuessService', () => {
     );
 
     expect(guess.clientOptions.get('api_key')?.read_env).toBe('ACME_API_KEY');
+  });
+
+  it('keeps a relative server as written and Notes it, but not an absolute or protocol-relative one', () => {
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+    const servers = [
+      { url: '/api/v3', description: 'Relative' },
+      { url: 'https://{region}.example.com/v1', description: 'Templated' },
+      { url: '//cdn.example.com', description: 'Protocol relative' },
+    ];
+
+    const guess = authGuessService.guess(documentOf('Acme', {}, servers), {
+      ...noInput,
+      collector,
+    });
+
+    expect(guess.environments.get('relative')).toBe('/api/v3');
+    expect([...guess.relativeEnvironments]).toEqual(['relative']);
+    expect(collector.list()).toMatchObject([
+      { code: 'Init/RelativeServerUrl', severity: DiagnosticSeverity.note },
+    ]);
   });
 
   it('names undescribed servers environment_1 and environment_2, the first the default', () => {

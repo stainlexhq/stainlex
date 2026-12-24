@@ -7,6 +7,7 @@ import {
   denoRegistryRecordName,
   lambdaLayerPaths,
   MonitorBundleTarget,
+  RefusingMailTransport,
   type IHttpRequester,
   type IMonitorDataModule,
   type IMonitorHttpRequest,
@@ -85,7 +86,17 @@ function fakeAdapters(status = 200): ISpecLambdaAdapters {
       });
     },
   };
-  return { adapters: { s3Client, httpRequester, processRunner }, s3Client, sent, processRequests };
+  return {
+    adapters: {
+      s3Client,
+      httpRequester,
+      processRunner,
+      createMailTransport: () => new RefusingMailTransport(),
+    },
+    s3Client,
+    sent,
+    processRequests,
+  };
 }
 
 const baseVariables = { [runnerEnvironmentVariables.bucket]: bucket };
@@ -102,7 +113,13 @@ describe('createLambdaHandler (F48, M16 task 1021)', () => {
     const first = await handler();
     const second = await handler();
 
-    expect(first).toEqual({ checks: 1, failed: 0, messagesSent: 0, isLeaseHeld: false });
+    expect(first).toEqual({
+      checks: 1,
+      failed: 0,
+      messagesSent: 0,
+      deliveriesFailed: 0,
+      isLeaseHeld: false,
+    });
     expect(second.checks).toBe(0);
     expect(sent.map(({ url }) => url)).toEqual(['https://example.test/ok']);
     expect(s3Client.objects.has(`${bucket}/monitor-state.json`)).toBe(true);
@@ -190,6 +207,86 @@ describe('createLambdaHandler (F48, M16 task 1021)', () => {
     expect(build({ STAINLEX_MONITOR_BUCKET: 'secret-bucket/with-slash' })).not.toThrow(
       /secret-bucket/,
     );
+  });
+
+  it('writes no history when STAINLEX_MONITOR_HISTORY is not set', async () => {
+    const { adapters, s3Client } = fakeAdapters();
+    await createLambdaHandler(
+      fakeData([buildSpecCheckFile({ name: 'a' })]),
+      fakeEnvironment(baseVariables),
+      adapters,
+    )();
+
+    expect([...s3Client.objects.keys()].filter((key) => key.includes('history/'))).toEqual([]);
+  });
+
+  it('m17-history-acceptance-1 end to end: a run under STAINLEX_MONITOR_HISTORY writes its record and summary to S3', async () => {
+    const { adapters, s3Client } = fakeAdapters();
+    const summary = await createLambdaHandler(
+      fakeData([buildSpecCheckFile({ name: 'a' })]),
+      fakeEnvironment({ ...baseVariables, STAINLEX_MONITOR_HISTORY: `s3://${bucket}/team` }),
+      adapters,
+    )();
+
+    expect(summary.checks).toBe(1);
+    const historyKeys = [...s3Client.objects.keys()].filter((key) => key.includes('history/'));
+    expect(historyKeys).toHaveLength(2);
+    expect(
+      historyKeys.filter((key) => key.startsWith(`${bucket}/team/history/runs/default/`)),
+    ).toHaveLength(1);
+    expect(historyKeys).toContain(`${bucket}/team/history/summary/default.json`);
+  });
+
+  it('rewrites the dashboard under STAINLEX_MONITOR_DASHBOARD after the history, and writes none without it', async () => {
+    const { adapters, s3Client } = fakeAdapters();
+    await createLambdaHandler(
+      fakeData([buildSpecCheckFile({ name: 'a' })]),
+      fakeEnvironment({
+        ...baseVariables,
+        STAINLEX_MONITOR_HISTORY: `s3://${bucket}/team`,
+        STAINLEX_MONITOR_DASHBOARD: `s3://${bucket}/site`,
+      }),
+      adapters,
+    )();
+    const siteKeys = [...s3Client.objects.keys()].filter((key) =>
+      key.startsWith(`${bucket}/site/`),
+    );
+    expect(siteKeys).toEqual(expect.arrayContaining([`${bucket}/site/index.html`]));
+    const without = fakeAdapters();
+    await createLambdaHandler(
+      fakeData([buildSpecCheckFile({ name: 'a' })]),
+      fakeEnvironment({ ...baseVariables, STAINLEX_MONITOR_HISTORY: `s3://${bucket}/team` }),
+      without.adapters,
+    )();
+    expect([...without.s3Client.objects.keys()].filter((key) => key.includes('/site/'))).toEqual(
+      [],
+    );
+  });
+
+  it('fails the cold start without echoing it when STAINLEX_MONITOR_HISTORY is not an s3:// path (F48 M17, task 1213)', () => {
+    const { adapters } = fakeAdapters();
+    const build =
+      (history: string): (() => unknown) =>
+      () =>
+        createLambdaHandler(
+          fakeData([]),
+          fakeEnvironment({ ...baseVariables, STAINLEX_MONITOR_HISTORY: history }),
+          adapters,
+        );
+
+    for (const history of [
+      '/tmp/secret-history',
+      'gs://secret-history/x',
+      's3:///secret-history',
+    ]) {
+      expect(build(history)).toThrow(
+        'STAINLEX_MONITOR_HISTORY is not an s3://<bucket>/<prefix> path',
+      );
+      expect(build(history)).not.toThrow(/secret-history/);
+    }
+    expect(build('s3://hist/team')).not.toThrow();
+    expect(build('s3://hist')).not.toThrow();
+    expect(build('')).not.toThrow();
   });
 
   it('runs a script on the layer mounted at /opt', async () => {

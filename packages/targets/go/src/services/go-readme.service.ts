@@ -2,12 +2,18 @@ import type { ISdkModel } from '@stainlex/sdk-model';
 import { ReadmeSectionKind } from '@stainlex/writer-kit';
 
 import { goDocumentationHost } from '../constants/go-api-md-link.constant.js';
+import {
+  goReadmeExampleSections,
+  goUsageSentence,
+} from '../constants/go-readme-example.constant.js';
 import { goSharedReadmeText } from '../constants/go-shared-readme-text.constant.js';
 import { goV1ReadmeText } from '../constants/go-v1-readme-text.constant.js';
 import { goV2ReadmeText } from '../constants/go-v2-readme-text.constant.js';
 import { derivedModuleHost } from '../constants/go-target.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoModuleIdentity } from '../interfaces/i-go-module-identity.js';
+import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
+import type { GoReadmeExampleService } from './go-readme-example.service.js';
 import type { ModulePathService } from './module-path.service.js';
 import type { SurfaceSelectionService } from './surface-selection.service.js';
 
@@ -19,8 +25,8 @@ const surfaceReadmeText: Readonly<
   [GoSurface.v2]: goV2ReadmeText,
 };
 
-/** The sentence that points to the full API, as K, O and H write it under Usage. */
-const apiMdSentence = 'The full API of this library can be found in [api.md](api.md).';
+/** Wraps a block's lines in a `go` code fence. */
+const fenceGo = (code: readonly string[]): string => ['```go', ...code, '```'].join('\n');
 
 /**
  * Writes the Go README's sections (F34, F23), from the template the observed Go SDKs share: H
@@ -29,11 +35,11 @@ const apiMdSentence = 'The full API of this library can be found in [api.md](api
  * @remarks
  * The plan is `GoLanguageProfile.readmeSectionPlan`; a section the surface has no feature for, the
  * request and response unions of v1, is `null`. Every text is the pinned one with the SDK's names
- * substituted, but for what no pin lets the writer derive (UNCONFIRMED), which is left out:
- * - the code block of a section that calls one of the SDK's own methods, and the Usage program, whose
- *   method and params the template picks by a rule no pin states;
+ * substituted. The code blocks that call one of the SDK's own methods are written from the
+ * `readme.example_requests` slot each section reads (`GoReadmeExampleService`), as TypeScript's are;
+ * a block with no such example is left out, with the Note `Unsupported/ReadmeBlockOmitted`. What no
+ * pin lets the writer derive (UNCONFIRMED) is left out too:
  * - the `go get -u '<module>@v<version>'` pin, because the SDK model carries no version;
- * - the Contributing section, which links a `CONTRIBUTING.md` this target does not write yet;
  * - H's Development section, which K and O lack and which names Stainless's preview branches.
  * The version in `This library requires Go <version>+` is the `go` directive of `go.mod`: H and O
  * agree with it for the default, K's `1.18` does not, and a configured `go_language_version` is
@@ -43,10 +49,12 @@ export class GoReadmeService {
   /**
    * @param modulePathService - resolves the module path, package name and `go` directive.
    * @param surfaceSelectionService - selects the surface the README is written for.
+   * @param goReadmeExampleService - writes the code blocks that call an SDK method.
    */
   constructor(
     private readonly modulePathService: ModulePathService,
     private readonly surfaceSelectionService: SurfaceSelectionService,
+    private readonly goReadmeExampleService: GoReadmeExampleService,
   ) {}
 
   /**
@@ -59,12 +67,42 @@ export class GoReadmeService {
   renderSection(kind: ReadmeSectionKind, model: ISdkModel): string | null {
     const identity = this.modulePathService.requireModuleIdentity(model.goTarget);
     const surface = this.surfaceSelectionService.selectSurface(model.goTarget);
-    const text = this.renderDynamicSection(kind, model, identity);
-    if (text !== undefined) {
-      return text;
-    }
     const lines = surfaceReadmeText[surface][kind] ?? goSharedReadmeText[kind];
-    return lines === undefined ? null : this.fillPlaceholders(lines.join('\n'), identity);
+    const text =
+      this.renderDynamicSection(kind, model, identity) ??
+      (lines === undefined ? null : this.fillPlaceholders(lines.join('\n'), identity));
+    return text === null ? null : this.insertBlocks(kind, text, model, identity);
+  }
+
+  /**
+   * Puts a section's code blocks after the sentences that introduce them, each sentence reading as
+   * the pinned README writes it before a block.
+   *
+   * @param kind - the section's kind.
+   * @param text - the section's text without its blocks.
+   * @param model - the SDK model.
+   * @param identity - the module's package, path and `go` directive.
+   * @returns the text; unchanged when the section holds no block or none can be written.
+   */
+  private insertBlocks(
+    kind: ReadmeSectionKind,
+    text: string,
+    model: ISdkModel,
+    identity: IGoModuleIdentity,
+  ): string {
+    const anchors = goReadmeExampleSections.find((section) => section.kind === kind)?.anchors ?? [];
+    const context: IGoSdkContext = {
+      model,
+      ...identity,
+      namingContext: this.surfaceSelectionService.resolveNamingContext(model),
+      header: '',
+    };
+    return anchors.reduce((section, { line, lineBeforeBlock, block }) => {
+      const code = this.goReadmeExampleService.renderBlock(block, context);
+      return code === null
+        ? section
+        : section.replace(line, () => `${lineBeforeBlock}\n\n${fenceGo(code)}`);
+    }, text);
   }
 
   /**
@@ -84,8 +122,7 @@ export class GoReadmeService {
   ): string | undefined {
     const { packageName, modulePath, goVersion } = identity;
     const dynamicSections: Readonly<Partial<Record<ReadmeSectionKind, () => string>>> = {
-      [ReadmeSectionKind.introduction]: () =>
-        this.buildIntroduction(model.client.className, model.docsUrl, modulePath),
+      [ReadmeSectionKind.introduction]: () => this.buildIntroduction(model, modulePath),
       [ReadmeSectionKind.installation]: () =>
         [
           '## Installation',
@@ -97,7 +134,7 @@ export class GoReadmeService {
         ].join('\n\n'),
       [ReadmeSectionKind.requirements]: () =>
         `## Requirements\n\nThis library requires Go ${goVersion}+.`,
-      [ReadmeSectionKind.usage]: () => `## Usage\n\n${apiMdSentence}`,
+      [ReadmeSectionKind.usage]: () => `## Usage\n\n${goUsageSentence}`,
       [ReadmeSectionKind.versioning]: () => this.buildVersioning(identity),
     };
     return dynamicSections[kind]?.();
@@ -106,18 +143,22 @@ export class GoReadmeService {
   /**
    * Writes the title, the pkg.go.dev badge and the description (`K README.md:1-6@4b86a0d`).
    *
-   * @param className - the client's name.
-   * @param docsUrl - `organization.docs`, or `null`.
+   * @param model - the SDK model: the client's name, `organization.docs` and `readme_title`.
    * @param modulePath - the module path the badge links to.
-   * @returns the section. The REST API is a link to the docs when the config gives them.
+   * @returns the section. The REST API is a link to the docs when the config gives them. A
+   *   `targets.go.readme_title` replaces `<Client> Go` in the heading and the first sentence, as
+   *   Python's does (UNCONFIRMED for Go, F34).
    */
-  private buildIntroduction(className: string, docsUrl: string | null, modulePath: string): string {
+  private buildIntroduction(model: ISdkModel, modulePath: string): string {
+    const { className } = model.client;
+    const { docsUrl } = model;
     const restApi =
       docsUrl === null ? `${className} REST API` : `[${className} REST API](${docsUrl})`;
+    const libraryName = model.readme.goTitle ?? `${className} Go`;
     return [
-      `# ${className} Go API Library`,
+      `# ${libraryName} API Library`,
       `<a href="${goDocumentationHost}/${modulePath}"><img src="${goDocumentationHost}/badge/${modulePath}.svg" alt="Go Reference"></a>`,
-      `The ${className} Go library provides convenient access to the ${restApi}\nfrom applications written in Go.`,
+      `The ${libraryName} library provides convenient access to the ${restApi}\nfrom applications written in Go.`,
     ].join('\n\n');
   }
 

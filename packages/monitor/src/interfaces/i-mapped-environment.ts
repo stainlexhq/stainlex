@@ -1,3 +1,4 @@
+import type { IMonitorChannelConfig } from './i-monitor-channel-config.js';
 import type { IMonitorCheckFile } from './i-monitor-check-file.js';
 import type { IMonitorEnvironmentConfig } from './i-monitor-environment-config.js';
 
@@ -10,6 +11,8 @@ export interface IMappedEnvironment {
   name: string;
   /** The entry of `environments.yml`. Variables are as written: `ImportSecretService.moveSecrets` runs next. */
   environment: IMonitorEnvironmentConfig;
-  /** `retries`, `notify` and `slack` for each check run in this environment; a key is absent when not set. */
-  checkSettings: Pick<IMonitorCheckFile, 'retries' | 'notify' | 'slack'>;
+  /** `retries`, `notify`, `slack` and `alerts` for each check run in this environment; a key is absent when not set. */
+  checkSettings: Pick<IMonitorCheckFile, 'retries' | 'notify' | 'slack' | 'alerts'>;
+  /** The alert channels its notification settings become, by name; every name is in `checkSettings.alerts`. */
+  channels: Record<string, IMonitorChannelConfig>;
 }

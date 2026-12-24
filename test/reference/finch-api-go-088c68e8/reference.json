@@ -1,0 +1,22 @@
+{
+  "tests": {
+    "repository": "Finch-API/finch-api-go",
+    "commit": "088c68e8b0320ff957a7aaa516abf92248f30a8c",
+    "cacheDirectory": "finch-api-go-088c68e8-source",
+    "include": ["^packages/pagination/pagination[.]go$", "^go[.]mod$", "^[.]stats[.]yml$"],
+    "files": [
+      {
+        "path": ".stats.yml",
+        "sha256": "c999a6e44d099eaf0f4e0b39bd8d53b87b10edc8d9b9bc47c36a8eacbd8de68b"
+      },
+      {
+        "path": "go.mod",
+        "sha256": "d561f041329726f6ee05122a65e2ecdadd532014d67899a79411a73743e805b2"
+      },
+      {
+        "path": "packages/pagination/pagination.go",
+        "sha256": "f4e5f0af3df9cece9a0250101b7ca5e575fee5d5b68daf6f1932a7bd4ae873ec"
+      }
+    ]
+  }
+}

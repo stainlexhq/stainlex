@@ -286,14 +286,14 @@ describe('inline objects on the v2 Go surface (M7 task 636 part B, GH1, GA1)', (
     const model = await buildModel(refusedSpec, refusedConfig);
     const v1Model = await buildModel(machinesSpec, machinesConfig.replace(', enable_v2: true', ''));
 
+    // Since M18 task 1423 a nullable response object (`Machine.spare`) is written, not refused.
     expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
       'method machines.create: body parameter credentials',
-      'method machines.create: body parameter spare_gpu',
       'method machines.create: body parameter gpu',
+      'method machines.create: body parameter spare_gpu',
       'method machines.create_template: body parameter template',
       'method machines.search: query parameter filter',
       'method machines.upload: body parameter meta',
-      'model Machine: property spare',
       'model Template: its params form',
     ]);
     // Since task 636 B3-v1, v1 writes response inline objects; a body inline object stays refused.

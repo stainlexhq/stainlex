@@ -83,6 +83,7 @@ The CLI needs Node 24.18 or later.
 | [`stainlex monitor bundle`](commands/monitor-bundle.md) | Write a deployable bundle of the checks for a serverless runner, never over a file. |
 | [`stainlex monitor explain`](commands/monitor-explain.md) | Explain each failed check of a run report and say what to run next. |
 | [`stainlex monitor schema`](commands/monitor-schema.md) | Print the bundled check-file JSON schema. |
+| [`stainlex monitor dashboard`](commands/monitor-dashboard.md) | Write a static dashboard site from the run history. |
 
 ### Postman
 
@@ -104,6 +105,7 @@ The CLI needs Node 24.18 or later.
 - [FAQ](faq.md)
 - [Commands](commands/index.md)
 - [Quickstarts](quickstarts/index.md)
+- [Target support](../targets/index.md)
 
 ## Later phases
 

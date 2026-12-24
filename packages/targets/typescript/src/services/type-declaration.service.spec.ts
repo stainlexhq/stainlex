@@ -112,6 +112,7 @@ function buildModelOf(name: string, nonObjectType: TypeReference): IModelDefinit
   return {
     name,
     nameBeforeClassRename: null,
+    configKeyPath: null,
     isReachedByMethod: true,
     isReachedByForcedModel: false,
     specPointer: '',
@@ -423,6 +424,33 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
     ).toEqual([]);
     expect(extrasNamespace?.members.map(({ code }) => code)).toEqual([
       'export interface Address {\n/**\n * The street.\n */\nline1: string;\n\n[k: string]: string;\n}',
+    ]);
+  });
+  it('declares the named object an unnamed map holds (hypeman-ts InstanceCreateParams.Credentials, task 1325)', () => {
+    const credentials: IObjectTypeReference = {
+      ...emptyObject,
+      properties: [
+        { wireName: 'env', type: text, isRequired: true, description: null, ...carriedNone },
+      ],
+      nestedName: {
+        parentNames: ['ThingCreateParams'],
+        name: 'Credentials',
+        pathNames: ['Credentials'],
+        isComponentRoot: false,
+      },
+    };
+    const map: IObjectTypeReference = { ...emptyObject, additionalProperties: credentials };
+    const [namespace] = typeDeclarationService.buildNestedNamespaces(
+      'ThingCreateParams',
+      [{ type: map, specPointer: null }],
+      noModelsScope,
+    );
+
+    expect(typeDeclarationService.renderType(map, noModelsScope)).toBe(
+      'Record<string, ThingCreateParams.Credentials>',
+    );
+    expect(namespace?.members.map(({ code }) => code)).toEqual([
+      'export interface Credentials {\nenv: string;\n}',
     ]);
   });
   it('declares a nested object composing a model as a type alias of the intersection', () => {

@@ -1,0 +1,491 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the Petstore v3 gate shapes (M18 tasks 1432, 1433 and 1435) > pets.delete: sends the optional header api_key through strip_not_given, with no params module (UNCONFIRMED, U-51) 1`] = `
+"from __future__ import annotations
+
+import httpx
+
+from .._types import Body, Omit, Query, Headers, NoneType, NotGiven, omit, not_given
+from .._utils import path_template, strip_not_given
+from .._compat import cached_property
+from .._resource import SyncAPIResource, AsyncAPIResource
+from .._response import (
+    to_raw_response_wrapper,
+    to_streamed_response_wrapper,
+    async_to_raw_response_wrapper,
+    async_to_streamed_response_wrapper,
+)
+from .._base_client import make_request_options
+
+__all__ = ["PetsResource", "AsyncPetsResource"]
+
+
+class PetsResource(SyncAPIResource):
+    @cached_property
+    def with_raw_response(self) -> PetsResourceWithRawResponse:
+        return PetsResourceWithRawResponse(self)
+
+    @cached_property
+    def with_streaming_response(self) -> PetsResourceWithStreamingResponse:
+        return PetsResourceWithStreamingResponse(self)
+
+    def delete(
+        self,
+        pet_id: int,
+        *,
+        api_key: str | Omit = omit,
+        # Extra request parameters, for anything the arguments above do not cover.
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> None:
+        """
+        Delete a pet.
+
+        Args:
+          extra_headers: Send extra headers
+
+          extra_query: Add additional query parameters to the request
+
+          extra_body: Add additional JSON properties to the request
+
+          timeout: Override the client-level default timeout for this request, in seconds
+        """
+        extra_headers = {"Accept": "*/*", **(extra_headers or {})}
+        extra_headers = {
+            **strip_not_given({"api_key": api_key}),
+            **(extra_headers or {}),
+        }
+        return self._delete(
+            path_template("/pet/{pet_id}", pet_id=pet_id),
+            options=make_request_options(
+                extra_headers=extra_headers,
+                extra_query=extra_query,
+                extra_body=extra_body,
+                timeout=timeout,
+                security=[{"petstore_auth": ["write:pets", "read:pets"]}],
+            ),
+            cast_to=NoneType,
+        )
+
+
+class AsyncPetsResource(AsyncAPIResource):
+    @cached_property
+    def with_raw_response(self) -> AsyncPetsResourceWithRawResponse:
+        return AsyncPetsResourceWithRawResponse(self)
+
+    @cached_property
+    def with_streaming_response(self) -> AsyncPetsResourceWithStreamingResponse:
+        return AsyncPetsResourceWithStreamingResponse(self)
+
+    async def delete(
+        self,
+        pet_id: int,
+        *,
+        api_key: str | Omit = omit,
+        # Extra request parameters, for anything the arguments above do not cover.
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> None:
+        """
+        Delete a pet.
+
+        Args:
+          extra_headers: Send extra headers
+
+          extra_query: Add additional query parameters to the request
+
+          extra_body: Add additional JSON properties to the request
+
+          timeout: Override the client-level default timeout for this request, in seconds
+        """
+        extra_headers = {"Accept": "*/*", **(extra_headers or {})}
+        extra_headers = {
+            **strip_not_given({"api_key": api_key}),
+            **(extra_headers or {}),
+        }
+        return await self._delete(
+            path_template("/pet/{pet_id}", pet_id=pet_id),
+            options=make_request_options(
+                extra_headers=extra_headers,
+                extra_query=extra_query,
+                extra_body=extra_body,
+                timeout=timeout,
+                security=[{"petstore_auth": ["write:pets", "read:pets"]}],
+            ),
+            cast_to=NoneType,
+        )
+
+
+class PetsResourceWithRawResponse:
+    def __init__(self, pets: PetsResource) -> None:
+        self._pets = pets
+
+        self.delete = to_raw_response_wrapper(
+            pets.delete,
+        )
+
+
+class AsyncPetsResourceWithRawResponse:
+    def __init__(self, pets: AsyncPetsResource) -> None:
+        self._pets = pets
+
+        self.delete = async_to_raw_response_wrapper(
+            pets.delete,
+        )
+
+
+class PetsResourceWithStreamingResponse:
+    def __init__(self, pets: PetsResource) -> None:
+        self._pets = pets
+
+        self.delete = to_streamed_response_wrapper(
+            pets.delete,
+        )
+
+
+class AsyncPetsResourceWithStreamingResponse:
+    def __init__(self, pets: AsyncPetsResource) -> None:
+        self._pets = pets
+
+        self.delete = async_to_streamed_response_wrapper(
+            pets.delete,
+        )
+"
+`;
+
+exports[`the Petstore v3 gate shapes (M18 tasks 1432, 1433 and 1435) > pets.upload_image: sends the octet-stream body as content= and additional_metadata in the query (UNCONFIRMED, U-52) 1`] = `
+"from __future__ import annotations
+
+import httpx
+
+from ..types import pet_upload_image_params
+from .._files import read_file_content, async_read_file_content
+from .._types import Body, Omit, Query, Headers, NotGiven, FileContent, omit, not_given
+from .._utils import path_template, maybe_transform, async_maybe_transform
+from .._compat import cached_property
+from .._resource import SyncAPIResource, AsyncAPIResource
+from .._response import (
+    to_raw_response_wrapper,
+    to_streamed_response_wrapper,
+    async_to_raw_response_wrapper,
+    async_to_streamed_response_wrapper,
+)
+from .._base_client import make_request_options
+from ..types.api_response import APIResponse
+
+__all__ = ["PetsResource", "AsyncPetsResource"]
+
+
+class PetsResource(SyncAPIResource):
+    @cached_property
+    def with_raw_response(self) -> PetsResourceWithRawResponse:
+        return PetsResourceWithRawResponse(self)
+
+    @cached_property
+    def with_streaming_response(self) -> PetsResourceWithStreamingResponse:
+        return PetsResourceWithStreamingResponse(self)
+
+    def upload_image(
+        self,
+        pet_id: int,
+        image: FileContent,
+        *,
+        additional_metadata: str | Omit = omit,
+        # Extra request parameters, for anything the arguments above do not cover.
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> APIResponse:
+        """
+        Upload image of the pet.
+
+        Args:
+          additional_metadata: Additional Metadata
+
+          extra_headers: Send extra headers
+
+          extra_query: Add additional query parameters to the request
+
+          extra_body: Add additional JSON properties to the request
+
+          timeout: Override the client-level default timeout for this request, in seconds
+        """
+        extra_headers = {"Content-Type": "application/octet-stream", **(extra_headers or {})}
+        return self._post(
+            path_template("/pet/{pet_id}/uploadImage", pet_id=pet_id),
+            content=read_file_content(image),
+            options=make_request_options(
+                extra_headers=extra_headers,
+                extra_query=extra_query,
+                extra_body=extra_body,
+                timeout=timeout,
+                query=maybe_transform(
+                    {"additional_metadata": additional_metadata}, pet_upload_image_params.PetUploadImageParams
+                ),
+                security=[{"petstore_auth": ["write:pets", "read:pets"]}],
+            ),
+            cast_to=APIResponse,
+        )
+
+
+class AsyncPetsResource(AsyncAPIResource):
+    @cached_property
+    def with_raw_response(self) -> AsyncPetsResourceWithRawResponse:
+        return AsyncPetsResourceWithRawResponse(self)
+
+    @cached_property
+    def with_streaming_response(self) -> AsyncPetsResourceWithStreamingResponse:
+        return AsyncPetsResourceWithStreamingResponse(self)
+
+    async def upload_image(
+        self,
+        pet_id: int,
+        image: FileContent,
+        *,
+        additional_metadata: str | Omit = omit,
+        # Extra request parameters, for anything the arguments above do not cover.
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> APIResponse:
+        """
+        Upload image of the pet.
+
+        Args:
+          additional_metadata: Additional Metadata
+
+          extra_headers: Send extra headers
+
+          extra_query: Add additional query parameters to the request
+
+          extra_body: Add additional JSON properties to the request
+
+          timeout: Override the client-level default timeout for this request, in seconds
+        """
+        extra_headers = {"Content-Type": "application/octet-stream", **(extra_headers or {})}
+        return await self._post(
+            path_template("/pet/{pet_id}/uploadImage", pet_id=pet_id),
+            content=await async_read_file_content(image),
+            options=make_request_options(
+                extra_headers=extra_headers,
+                extra_query=extra_query,
+                extra_body=extra_body,
+                timeout=timeout,
+                query=await async_maybe_transform(
+                    {"additional_metadata": additional_metadata}, pet_upload_image_params.PetUploadImageParams
+                ),
+                security=[{"petstore_auth": ["write:pets", "read:pets"]}],
+            ),
+            cast_to=APIResponse,
+        )
+
+
+class PetsResourceWithRawResponse:
+    def __init__(self, pets: PetsResource) -> None:
+        self._pets = pets
+
+        self.upload_image = to_raw_response_wrapper(
+            pets.upload_image,
+        )
+
+
+class AsyncPetsResourceWithRawResponse:
+    def __init__(self, pets: AsyncPetsResource) -> None:
+        self._pets = pets
+
+        self.upload_image = async_to_raw_response_wrapper(
+            pets.upload_image,
+        )
+
+
+class PetsResourceWithStreamingResponse:
+    def __init__(self, pets: PetsResource) -> None:
+        self._pets = pets
+
+        self.upload_image = to_streamed_response_wrapper(
+            pets.upload_image,
+        )
+
+
+class AsyncPetsResourceWithStreamingResponse:
+    def __init__(self, pets: AsyncPetsResource) -> None:
+        self._pets = pets
+
+        self.upload_image = async_to_streamed_response_wrapper(
+            pets.upload_image,
+        )
+"
+`;
+
+exports[`the Petstore v3 gate shapes (M18 tasks 1432, 1433 and 1435) > pets.upload_image: sends the octet-stream body as content= and additional_metadata in the query (UNCONFIRMED, U-52) 2`] = `
+"from __future__ import annotations
+
+from typing_extensions import Annotated, TypedDict
+
+from .._utils import PropertyInfo
+
+__all__ = ["PetUploadImageParams"]
+
+
+class PetUploadImageParams(TypedDict, total=False):
+    additional_metadata: Annotated[str, PropertyInfo(alias="additionalMetadata")]
+    """Additional Metadata"""
+"
+`;
+
+exports[`the Petstore v3 gate shapes (M18 tasks 1432, 1433 and 1435) > users.create_with_list: takes the array body as the keyword argument users, sent as body= by its own annotation, with no params module (UNCONFIRMED, U-53) 1`] = `
+"from __future__ import annotations
+
+from typing import Iterable
+
+import httpx
+
+from .._types import Body, Omit, Query, Headers, NotGiven, omit, not_given
+from .._utils import maybe_transform, async_maybe_transform
+from .._compat import cached_property
+from .._resource import SyncAPIResource, AsyncAPIResource
+from .._response import (
+    to_raw_response_wrapper,
+    to_streamed_response_wrapper,
+    async_to_raw_response_wrapper,
+    async_to_streamed_response_wrapper,
+)
+from ..types.user import User
+from .._base_client import make_request_options
+from ..types.user_param import UserParam
+
+__all__ = ["UsersResource", "AsyncUsersResource"]
+
+
+class UsersResource(SyncAPIResource):
+    @cached_property
+    def with_raw_response(self) -> UsersResourceWithRawResponse:
+        return UsersResourceWithRawResponse(self)
+
+    @cached_property
+    def with_streaming_response(self) -> UsersResourceWithStreamingResponse:
+        return UsersResourceWithStreamingResponse(self)
+
+    def create_with_list(
+        self,
+        *,
+        users: Iterable[UserParam] | Omit = omit,
+        # Extra request parameters, for anything the arguments above do not cover.
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> User:
+        """
+        Creates list of users with given input array.
+
+        Args:
+          extra_headers: Send extra headers
+
+          extra_query: Add additional query parameters to the request
+
+          extra_body: Add additional JSON properties to the request
+
+          timeout: Override the client-level default timeout for this request, in seconds
+        """
+        return self._post(
+            "/user/createWithList",
+            body=maybe_transform(users, Iterable[UserParam]),
+            options=make_request_options(
+                extra_headers=extra_headers,
+                extra_query=extra_query,
+                extra_body=extra_body,
+                timeout=timeout,
+                security=[{}],
+            ),
+            cast_to=User,
+        )
+
+
+class AsyncUsersResource(AsyncAPIResource):
+    @cached_property
+    def with_raw_response(self) -> AsyncUsersResourceWithRawResponse:
+        return AsyncUsersResourceWithRawResponse(self)
+
+    @cached_property
+    def with_streaming_response(self) -> AsyncUsersResourceWithStreamingResponse:
+        return AsyncUsersResourceWithStreamingResponse(self)
+
+    async def create_with_list(
+        self,
+        *,
+        users: Iterable[UserParam] | Omit = omit,
+        # Extra request parameters, for anything the arguments above do not cover.
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> User:
+        """
+        Creates list of users with given input array.
+
+        Args:
+          extra_headers: Send extra headers
+
+          extra_query: Add additional query parameters to the request
+
+          extra_body: Add additional JSON properties to the request
+
+          timeout: Override the client-level default timeout for this request, in seconds
+        """
+        return await self._post(
+            "/user/createWithList",
+            body=await async_maybe_transform(users, Iterable[UserParam]),
+            options=make_request_options(
+                extra_headers=extra_headers,
+                extra_query=extra_query,
+                extra_body=extra_body,
+                timeout=timeout,
+                security=[{}],
+            ),
+            cast_to=User,
+        )
+
+
+class UsersResourceWithRawResponse:
+    def __init__(self, users: UsersResource) -> None:
+        self._users = users
+
+        self.create_with_list = to_raw_response_wrapper(
+            users.create_with_list,
+        )
+
+
+class AsyncUsersResourceWithRawResponse:
+    def __init__(self, users: AsyncUsersResource) -> None:
+        self._users = users
+
+        self.create_with_list = async_to_raw_response_wrapper(
+            users.create_with_list,
+        )
+
+
+class UsersResourceWithStreamingResponse:
+    def __init__(self, users: UsersResource) -> None:
+        self._users = users
+
+        self.create_with_list = to_streamed_response_wrapper(
+            users.create_with_list,
+        )
+
+
+class AsyncUsersResourceWithStreamingResponse:
+    def __init__(self, users: AsyncUsersResource) -> None:
+        self._users = users
+
+        self.create_with_list = async_to_streamed_response_wrapper(
+            users.create_with_list,
+        )
+"
+`;

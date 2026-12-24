@@ -173,6 +173,14 @@ the user can iterate item by item across every page, or step through by hand.
 - A `cursor_url` next URL is requested as given, absolute URLs included, so the client's
   authentication headers go to whatever host the field or `Link` header names. The reference SDK's
   absolute-URL handling does the same.
+- Go (M18, 2026-12-23) reads the `Link` header's `rel="next"` target as TypeScript does (the target only
+  inside `<...>`, links split only outside the brackets, the first link whose space-separated `rel`
+  holds the token `next` wins, so `rel="prev next"` is next and `rel=nextfoo` is not, a value not in
+  the `Link` form is the URL itself; ruling R34, UNCONFIRMED, U-28) and merges
+  its query over the request's, as its field form does (SG `packages/pagination/pagination.go:56-65`)
+  and as the pinned Python base client merges a next URL's query over the call's (anthropic-sdk-python
+  `_base_client.py:200-216@40155da`). So `f13-acceptance-3` is a recorded Go divergence: the second request
+  keeps the call's `limit=2` beside `page=2`.
 
 Still to build: Python and Go; the per-item `<Items>Page` type alias the reference declares beside
 each list method; `max_per_page` in docs.
@@ -278,9 +286,9 @@ one a field's `required` flag selects is UNCONFIRMED. Only A has a bannered `pag
   - The fixture's `numbered_page` has no current page field, so it stays refused.
   - The page's fields now follow config order around the items field, as H puts `total` before `items`. This is observed in
     H alone, since A's and L's configs are not pinned.
+  - A response field with no purpose (H's `total` and `size`, `openapi.stainless.yml:136-165`) is a plain `Optional[T] = None` field of the page, in config order (`H pagination.py:13-17`, `@9be4f05`; task 1321). It was refused before.
 - **Still refused, with no pinned Python page** (re-owned on F22 for gate 425's `notWritten` list):
   - `cursor_url`;
-  - `offset`;
   - a top-level-array response;
   - `continue_on_empty_items`;
   - a `page_number` scheme with no current page or total page count field.
@@ -288,3 +296,103 @@ one a field's `required` flag selects is UNCONFIRMED. Only A has a bannered `pag
   The Stainless-bannered `pagination.py` files of A, L and H show none of these. openai-python 2.54.0's (a lead only, ON-66)
   shows none either. F13 acceptance 5 holds for Python: `pagination-single`'s `list_cards` walks 25 items in 3
   requests, and that check is pytest, not the conformance runner.
+
+**Update 2026-12-23 (M18 task 1336, Go).** The Go writer writes an `offset` scheme on both surfaces, as
+`OffsetPage[T]` and `OffsetPageAutoPager[T]` named from the config scheme (`offset_page`), as for the other page kinds.
+- **Seen (v2).** gcore-go `OffsetPage` (GG `packages/pagination/pagination.go:124-230@b5bb6af9`, pinned in
+  [reference SDKs v3](../03-stainless-reference/reference-sdks-v3.md), U-3): `GetNextPage` returns no page on an empty page,
+  reads the request's `offset` (`0` when absent), adds the items received, and sends the sum while it is below the total
+  and not `0`, else stops. GG's `OffsetPageFastedgeApps` (`:233`) confirms that the type is named from the scheme. This is
+  the offset rule above, with its stop on the total; the stop on an empty page is the general rule.
+- **UNCONFIRMED.** A v1 offset page: no pinned v1 Go SDK has one, so v1 writes the same `GetNextPage` lines in L's v1
+  page shape. GG tags its total `api:"required"`; the Go v2 page keeps A's rule of no `required` tag, since GG's config is
+  not pinned.
+- **Refused** (no pin): an offset scheme with no `offset_total_count_field`, with `offset_count_start_field`,
+  `has_next_page` or any other response field, a request field of another purpose, or a total or offset that is not a
+  plain integer; `continue_on_empty_items`, a body offset and nested or header fields as before.
+- **Conformance** (maintainer ruling (a)). `f13-offset` moved from the `pagination` fixture, whose other schemes Go
+  refuses, to its own `pagination-offset` fixture (the `offset_page` scheme alone). It passes for Go on v1 and v2;
+  Python's `notWritten` exception was removed by task 1326 (update below). Process specs also walk the offset pages in Go on both
+  surfaces (three pages, a stop on the total and on an empty page).
+- **One fixture per kind and option** (2026-12-23, M18 task 1381). Every `f13-*` scenario now runs on a fixture that
+  holds only its own scheme, so a target that refuses another kind never refuses it: `pagination-cursor-id`,
+  `-cursor-page`, `-body-cursor`, `-cursor-url` (a body next URL), `-cursor-url-header` (`Link`), `-page-number`,
+  `-page-number-no-fields`, `-fake-page` (an object), `-fake-page-array`, `-continue-on-empty`, `-offset-no-total`,
+  `-cursor-header` (`X-After-Cursor`) and `-nested` (`result_info.cursor`). Five scenarios were added:
+  `f13-fake-page-object`, `f13-page-number-no-fields`, `f13-offset-no-total`, `f13-cursor-header` and
+  `f13-nested-cursor`. TypeScript passes all 19. Each `notWritten` exception names only its own scheme's refusal and
+  the M18 task that lifts it; the split alone lifts `f13-acceptance-2` and `-4-a` on Go v2, `f13-nested-cursor` on Go
+  v1 (K's nested form) and `f13-fake-page-object` in Python.
+
+**Update 2026-12-23 (M18 task 1326, Python).** `offset` is written, from gcore-python (GP `a64efa11`,
+`src/gcore/pagination.py:91-144`, seen in task 1310, U-3): `Sync<Name>`/`Async<Name>` with the items and the
+`offset_total_count_field` as fields; `next_page_info` reads the request's `offset_count_param` (0 when it sent none, a
+`ValueError` when it is no integer), adds the items received, and requests that offset while it is below the total, as
+GP does with `results`/`count`. An empty page ends the list before that, through the base page's `has_next_page`, so
+the contract's stop rules (on the total, on an empty page) both hold. A total field that may be missing (no `required`
+in its pagination block, as in the Spotify and conformance fixtures) stops the list only when present and reached, like
+the `page_number` page's total (UNCONFIRMED: GP's `count` is required). Still refused for Python: an offset scheme
+without `offset_total_count_field` (`paginationCursor`), one with `offset_count_start_field` (GP reads the start from the
+request alone; `paginationField`), and one sent in the body (`paginationOffsetInBody`), none of which a pin shows. On the `pagination-offset` fixture `f13-offset` is written and run for Python too, its `notWritten`
+exception removed.
+
+**Update 2026-12-23 (M18 task 1383, Python).** `cursor_url` is written, from spotted-py (SP `b51a3cc6`,
+`src/spotted/pagination.py:15-52`, [reference SDKs v4](../03-stainless-reference/reference-sdks-v4.md) §2.1): the URL
+field is `Optional[str] = None`; `next_page_info` returns `None` when it is `None`, else `PageInfo(url=httpx.URL(url))`.
+The generated page equals SP's lines for SP's fields. **Divergence from contract 2:** the Stainless Python base client
+lays the next URL's query over the call's (A `_base_client.py:200-216@40155da`, H `:191-207@9be4f05`), so a call key
+the URL leaves out is carried over; `f13-cursor-url-query-authoritative` and `f13-acceptance-3` record it as a Python
+divergence. **UNCONFIRMED (PG-1, U-21):** a URL field read from the `Link` header, which no Python pin shows, is set by the
+page's `build` classmethod (TP's form, `src/modern_treasury/pagination.py:43-52@2ea32535`) from the header's
+`rel="next"` target through httpx's `Response.links`, by analogy with the TypeScript writer. On `pagination-cursor-url`
+and `pagination-cursor-url-header` both scenarios are run for Python, their `notWritten` exceptions removed. The Python page writer is split per kind since task 1382 (no output change).
+
+**Update 2026-12-23 (M18 task 1384, Python).** `page_number` is written without its page fields
+([reference SDKs v4](../03-stainless-reference/reference-sdks-v4.md) §2.1). With a current page field, with or without a
+total, the page is llama-parse-py's (LP `a1c45653`, `src/llama_cloud/pagination.py:212-234`, which H's page already
+was): the current page, `1` when `None`, plus one, stopping when the total is present and reached (no stop line without
+a total field). With neither field, gcore-python's (GP `a64efa11`, `src/gcore/pagination.py:315-329`; CP the same):
+`last_page = cast("int | None", self._options.params.get("page")) or 1`, then `last_page + 1`, an empty page ending the
+list. With the request page and a total but no current page field, GP's request read and LP's total stop together
+(composed, **UNCONFIRMED**, PG-7, U-22). The generated pages equal GP's and LP's lines. A `page_number` scheme with no
+current page field sent in the body is refused (`paginationPageInBody`: no page reads the page from the request body).
+`f13-page-number` and `f13-page-number-no-fields` are run for Python, their `notWritten` exceptions removed.
+
+**Update 2026-12-23 (M18 task 1385, Python).** `offset` is written without a total and with a start field
+([reference SDKs v4](../03-stainless-reference/reference-sdks-v4.md) §2.1). With no `offset_total_count_field`, the
+page is gcore-python's `OffsetPageCDN` (GP `a64efa11`, `src/gcore/pagination.py:435-463`): the request's offset plus
+the items received is always requested, and an empty page ends the list. With `offset_count_start_field`, the page is
+llama-parse-py's (LP `a1c45653`, `src/llama_cloud/pagination.py:26-55`): `offset = self.<start>` (no next page when it
+is `None`), then the next offset while it is below the total, with no next page when the total is `None`; with a start
+field and no total, the next offset is always requested (composed, **UNCONFIRMED**, U-47). The generated pages equal GP's and
+LP's lines. A scheme sent in the body stays refused (`paginationOffsetInBody`), as does F13's I1
+(`continue_on_empty_items` with no stop field, `Config/NotYetHonoured` in the SDK model). `f13-offset-no-total` is
+run for Python, its `notWritten` exception removed.
+
+**Update 2026-12-23 (M18 task 1386, Python).** A response that is the item array itself (`is_top_level_array`) and a
+field read from a header (`from_header`) are written through the page's `build` classmethod
+([reference SDKs v4](../03-stainless-reference/reference-sdks-v4.md) §2.1): `cls.construct(None, **{**(cast(Mapping[str, Any],
+data) if is_mapping(data) else {"<items>": data}), "<field>": response.headers.get("<Header>")})`, with `_BaseModelT` declared
+before `_T` (GP `a64efa11`, `src/gcore/pagination.py:400-406`; TP `2ea32535`, `src/modern_treasury/pagination.py:14,
+19-52`). An integer header goes through `maybe_coerce_integer` (TP `:49`), a boolean through `maybe_coerce_boolean`
+(**UNCONFIRMED**, U-23: TP has none); both helpers are in the Python runtime's `_utils`. A header field of any other
+type stays refused (`paginationField`). The generated top-level-array page equals GP's lines. `f13-fake-page` and
+`f13-cursor-header` are run for Python, their `notWritten` exceptions removed.
+
+**Update 2026-12-23 (M18 task 1387, Python).** A response field nested in another (the items, a cursor, a total or any
+page field) is written as Cloudflare's and gcore's pages write it ([reference SDKs v4](../03-stainless-reference/reference-sdks-v4.md)
+§2.1): each holder is its own model named `<Page><Holder>` (`class CursorPaginationResultInfo(BaseModel)`; the holder
+of the items is `class V4PagePaginationResult(GenericModel, Generic[_T])`), every field of a holder
+`Optional[...] = None`, the page field `Optional[<Holder>] = None`, an inner holder declared before the one that holds
+it, and each holder listed in `__all__` before its page classes; the field is read through an `is not None` check at
+each level (CP `528eb8e8`, `src/cloudflare/pagination.py:9-36,41-69,135-163,189-218`; GP `a64efa11`,
+`src/gcore/pagination.py:497-531`, whose nested total ends the list when missing). The generated pages equal those
+lines. A nested request or header field stays refused (`paginationField`). A holder named as another name
+`pagination.py` binds (an import such as `PageInfo`, or any scheme's class) is refused (`paginationHolderName`); a
+declared model is no clash (R39). A camelCase items or holder wire name is aliased as a model field is
+(**UNCONFIRMED** for a page, U-48); `build` keys by wire name. `f13-nested-cursor` runs for Python.
+
+**Later dated notes.** The 2026-12-23 updates of M18 task 1388 (Python, the last refused options) and task 1398 (Go,
+body cursors) moved to [F13 dated notes](f13-pagination-notes.md) to keep this page under its budget.
+
+**Note, 2026-12-24 (M18 net effect).** M18 (Python and Go gaps): Python and Go write every pagination kind and option the pinned SDKs show, on both Go surfaces (tasks 1326, 1378 to 1379, 1383 to 1398; the status tables and U-38 to U-49 are closed in 1399), plus a Go page item from an undeclared `allOf` object (1434, U-50). The compositions no pin shows are marked UNCONFIRMED in the register. See the [M18 proof page](../07-implementation/phase-3/m18-python-go-gaps-proof-v1.md).

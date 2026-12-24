@@ -324,9 +324,10 @@ export class PropertyExtensionService {
         this.schemaDiagnosticService.report(context, {
           code: 'Config/NotYetHonoured',
           severity: DiagnosticSeverity.note,
-          message: `The Terraform extensions of the request-body property ${wireName} are not honoured yet (F29); no generated target writes them.`,
+          message: `The Terraform extensions of the request-body property ${wireName} are not honoured yet; no generated target writes them.`,
           jsonPointer: `${bodyPointer}/properties/${wireName}`,
           fix: null,
+          detail: 'Owner: F29.',
         });
       }
     }

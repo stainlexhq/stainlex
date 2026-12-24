@@ -20,7 +20,7 @@ import { ClientReplayService } from './services/client-replay.service.js';
 import { ClientSecurityService } from './services/client-security.service.js';
 import { ModelFileService } from './services/model-file.service.js';
 import { PaginationFileService } from './services/pagination-file.service.js';
-import { PaginationSchemeService } from './services/pagination-scheme.service.js';
+import { createPaginationSchemeService } from './python-pagination.module.js';
 import { PackageFileService } from './services/package-file.service.js';
 import { ParamsFileService } from './services/params-file.service.js';
 import { PyprojectFileService } from './services/pyproject-file.service.js';
@@ -32,6 +32,7 @@ import { PythonLanguageProfile } from './services/python.language-profile.js';
 import { PythonLayoutService } from './services/python-layout.service.js';
 import { PythonNamingOverrideService } from './services/python-naming-override.service.js';
 import { PythonNamingService } from './services/python-naming.service.js';
+import { PythonSurfacePositionService } from './services/python-surface-position.service.js';
 import { PythonScriptsService } from './services/python-scripts.service.js';
 import { PythonModelShapeFinder } from './services/python-model-shape-finder.service.js';
 import { PythonUnwritableShapeFinder } from './services/python-unwritable-shape-finder.service.js';
@@ -83,7 +84,7 @@ export function createPythonModule(
   const ruffFormatter = new RuffFormatter();
   const typesFileParts = createTypesFileParts(pythonLayoutService, pythonNamingService);
   const modelFileService = new ModelFileService(typesFileParts);
-  const paginationSchemeService = new PaginationSchemeService(pythonNamingService);
+  const paginationSchemeService = createPaginationSchemeService(pythonNamingService);
   const paramsFileService = new ParamsFileService(typesFileParts);
   const clientServices = createClientServices(pythonNamingService);
   const resourceMethodService = createResourceMethodService(typesFileParts);
@@ -101,6 +102,7 @@ export function createPythonModule(
         paginationSchemeService,
         clientAuthService: clientServices.clientAuthService,
         webhookScopeService: webhookServices.webhookScopeService,
+        typesModuleService: typesFileParts.typesModuleService,
       }),
       clientFileService: createClientFileService(typesFileParts, clientServices),
       ...createPyprojectFileParts(pythonLayoutService),
@@ -112,6 +114,10 @@ export function createPythonModule(
       webhookFileService: webhookServices.webhookFileService,
       clientSecurityService: clientServices.clientSecurityService,
       ...createRuntimeParts(typesFileParts, modelFileService, modelNamingService),
+      pythonSurfacePositionService: new PythonSurfacePositionService(
+        pythonLayoutService,
+        pythonNamingService,
+      ),
     },
     createLanguageProfile(modelNamingService, typesFileParts, pythonNamingOverrideService),
     ruffFormatter,

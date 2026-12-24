@@ -8,13 +8,14 @@ import {
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 
-import { orderGoFields } from '../constants/go-field-order.constant.js';
-import { findMethodResponseObject } from '../constants/go-method-result.constant.js';
 import {
-  listResponseProperties,
-  listWrittenResources,
-} from '../constants/go-written-scope.constant.js';
+  findMethodResponseMap,
+  findMethodResponseObject,
+  findPageItemObject,
+} from '../constants/go-method-result.constant.js';
+import { listResponseProperties } from '../constants/go-written-scope.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
+import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import type { IGoV1InlineObject } from '../interfaces/i-go-v1-inline-object.js';
 import type { IGoV1MethodResponse } from '../interfaces/i-go-v1-method-response.js';
@@ -38,8 +39,12 @@ import type { V1TypeService } from './v1-type.service.js';
  *   `ReferencesSituationsConsequencesConditionDetails` (O:shared/shared.go:116-273@f279718), its inline
  *   enums too (`DocumentRequiredDocumentUploadsStatus`, L:shared/shared.go:175, 244@008aeaf).
  * - Each is written only when every response field is one v1 writes; a union field in one is refused,
- *   as no pin shows one there and its registration would be missed. A nullable list item, a map,
- *   and an object composed by `allOf` stay refused.
+ *   as no pin shows one there and its registration would be missed. A nullable list item and an
+ *   object composed by `allOf` stay refused.
+ * - **A map of inline objects**, nullable or not, is `map[string]<Owner><Singular>`, named as a
+ *   list's items: K's nullable map of objects (`Categories map[string]PreferenceSetCategoriesUnion
+ *   \`json:"categories,nullable"\``, K:recipientpreference.go:43@4b86a0d) with an inline struct as
+ *   its values, UNCONFIRMED (M18 task 1423, ruling R37). Its values may not be nullable.
  */
 export class V1InlineObjectService {
   /**
@@ -54,7 +59,8 @@ export class V1InlineObjectService {
   ) {}
 
   /**
-   * Finds the inline object a response property holds, plainly or as a list's items, when v1 writes
+   * Finds the inline object a response property holds, plainly, as a list's items or as a map's
+   * values, when v1 writes
    * it.
    *
    * @param type - the property's type.
@@ -69,19 +75,24 @@ export class V1InlineObjectService {
     propertyName: string,
     context: IGoTypeContext,
   ): IGoV1InlineObject | null {
-    const isList = type.kind === TypeReferenceKind.array;
-    const objectType = isList ? type.items : type;
-    if (!this.isInlineObject(objectType) || (isList && objectType.isNullable)) {
+    const typePrefix = this.toHeldPrefix(type);
+    const objectType = typePrefix === '' ? type : this.findHeldItem(type);
+    const isItem = typePrefix !== '';
+    if (
+      objectType === null ||
+      !this.isInlineObject(objectType) ||
+      (isItem && objectType.isNullable)
+    ) {
       return null;
     }
     const childOwnerName = this.v1TypeService.toInlineTypeName(ownerName, propertyName, context);
     const itemName = this.goNamingService.toListItemName(propertyName, context.namingContext);
     return this.areFieldsWritten(objectType.properties, childOwnerName, context)
       ? {
-          name: isList ? `${ownerName}${itemName}` : childOwnerName,
+          name: isItem ? `${ownerName}${itemName}` : childOwnerName,
           ownerName: childOwnerName,
           type: objectType,
-          isList,
+          typePrefix,
         }
       : null;
   }
@@ -100,7 +111,7 @@ export class V1InlineObjectService {
     ownerName: string,
     context: IGoTypeContext,
   ): IGoV1InlineObject[] {
-    return orderGoFields(listResponseProperties(properties)).flatMap(({ type, wireName }) => {
+    return listResponseProperties(properties).flatMap(({ type, wireName }) => {
       const inlineObject = this.toInlineObject(type, ownerName, wireName, context);
       return inlineObject === null
         ? []
@@ -117,11 +128,13 @@ export class V1InlineObjectService {
 
   /**
    * Finds a v1 method's own response struct, `<Prefix><Method>Response`
-   * (`GoNamingService.toMethodResponseTypeName`), for the object `findMethodResponseObject` finds:
-   * its own properties as fields, and the one declared object model its `allOf` composes embedded
+   * (`GoNamingService.resolveMethodResponseTypeName`), for the object `findMethodResponseObject` finds,
+   * or a paged method's item `findPageItemObject` finds (L:externalbankaccount.go:926@008aeaf): its own properties as fields, and the one declared object model its `allOf` composes embedded
    * after the `JSON` field (`AgencyGetResponse` embeds `shared.ResponseWrapper`,
    * O:agency.go:49-53@f279718); with nothing composed, a plain struct (`CardProvisionResponse`,
-   * L:card.go:944@008aeaf).
+   * L:card.go:944@008aeaf). For the map `findMethodResponseMap` finds, the same name declares the
+   * map (`GoTypeService.toMapType`): `type StoreInventoryResponse map[string]int64`
+   * (WG:store.go:45, 52@21c4647e; task 1332, U-8).
    *
    * @remarks
    * Refused (`null`): more than one composed model, a composed model that is not a non-nullable
@@ -131,28 +144,42 @@ export class V1InlineObjectService {
    *
    * @param method - a written method.
    * @param context - the SDK model and its naming.
-   * @returns the struct, or `null` when the method answers with no such object or v1 does not write
-   *   it.
+   * @returns the struct or map, or `null` when the method answers with no such object or v1 does
+   *   not write it.
    */
   toMethodResponse(method: IMethodModel, context: IGoTypeContext): IGoV1MethodResponse | null {
-    const type = findMethodResponseObject(method);
-    const resource = listWrittenResources(context.model.resources).find(({ methods }) =>
-      methods.includes(method),
-    );
-    if (type === null || resource === undefined || !this.isMethodObject(type)) {
-      return null;
-    }
-    const name = this.goNamingService.toMethodResponseTypeName(
-      resource.resourcePath,
-      method.name,
+    const mapResponse = findMethodResponseMap(method);
+    const type = findMethodResponseObject(method) ?? findPageItemObject(method) ?? mapResponse;
+    const name = this.goNamingService.resolveMethodResponseTypeName(
+      method,
+      context.model,
       context.namingContext,
     );
+    if (type === null || name === null) {
+      return null;
+    }
+    if (mapResponse !== null) {
+      const mapType = this.goTypeService.toMapType(mapResponse, GoSurface.v1);
+      return mapType === null ? null : { name, type, mapType, embeddedTypeName: null };
+    }
+    return this.toStructResponse(type, name, context);
+  }
+
+  /** A method's own response struct named `name`, or `null` when v1 does not write the object. */
+  private toStructResponse(
+    type: IObjectTypeReference,
+    name: string,
+    context: IGoTypeContext,
+  ): IGoV1MethodResponse | null {
+    if (!this.isMethodObject(type)) {
+      return null;
+    }
     const [composed] = type.composedModels;
     const embeddedTypeName = composed === undefined ? null : this.toEmbeddedName(composed, context);
     const isWritten =
       (composed === undefined || embeddedTypeName !== null) &&
       this.areFieldsWritten(type.properties, name, context);
-    return isWritten ? { name, type, embeddedTypeName } : null;
+    return isWritten ? { name, type, mapType: null, embeddedTypeName } : null;
   }
 
   /** Whether v1 writes every response field of a struct: no union, and a type v1 writes. */
@@ -209,6 +236,24 @@ export class V1InlineObjectService {
     return isObject
       ? this.goTypeService.qualifyModelName(composed.name, composed.name, context)
       : null;
+  }
+
+  /**
+   * What a property's Go type puts before its inline object's name: `[]` for a list, `map[string]`
+   * for a map (M18 task 1423), else `''`.
+   */
+  private toHeldPrefix(type: TypeReference): string {
+    if (type.kind === TypeReferenceKind.array) {
+      return '[]';
+    }
+    return this.goTypeService.findMapValues(type) === null ? '' : 'map[string]';
+  }
+
+  /** A list's items or a map's values. */
+  private findHeldItem(type: TypeReference): TypeReference | null {
+    return type.kind === TypeReferenceKind.array
+      ? type.items
+      : this.goTypeService.findMapValues(type);
   }
 
   /** A plain inline object (`GoTypeService.isPlainInlineObject`), nullable or not. */

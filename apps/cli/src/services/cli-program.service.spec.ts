@@ -12,6 +12,7 @@ import {
   type ILaunchedProcess,
   type ISpecOutcome,
   type IStainlexCore,
+  type IWrittenTarget,
   MissingOutputPathException,
   MissingTargetWriterException,
 } from '@stainlex/core';
@@ -174,6 +175,9 @@ const passingSpecOutcome: ISpecOutcome = {
   isFailing: false,
 };
 
+/** The result's list keys an outcome that wrote, skipped and applied nothing prints empty. */
+const emptyReportLists = { writtenTargets: [], failedTargets: [], skipped: [], applied: [] };
+
 /**
  * Runs one command line against a fake pipeline.
  *
@@ -243,6 +247,47 @@ describe('CliProgramService build --target (D110)', () => {
       expect(requests[0]?.selectedTargets).toEqual(expectedSelectedTargets);
     },
   );
+});
+
+/** A target written with its checks passed. */
+const writtenTypescriptTarget: IWrittenTarget = {
+  target: 'typescript',
+  outputPath: 'out/typescript',
+  fileCount: 3,
+  hasCheckCommands: true,
+  uncheckedReason: null,
+};
+
+describe('CliProgramService build checks (M18 task 1350)', () => {
+  it('passes --offline to the pipeline, and online without it', async () => {
+    const offline = await runCli(['build', '--offline']);
+    const online = await runCli(['build']);
+
+    expect(offline.requests[0]?.isOffline).toBe(true);
+    expect(online.requests[0]?.isOffline).toBe(false);
+  });
+
+  it('says a target was written but not checked, and why, instead of "no lint or test"', async () => {
+    const { reporter } = await runCli(['build'], () =>
+      Promise.resolve({
+        ...passingOutcome,
+        writtenTargets: [
+          {
+            target: 'python',
+            outputPath: 'out/python',
+            fileCount: 3,
+            hasCheckCommands: true,
+            uncheckedReason: 'uv was not found',
+          },
+        ],
+      }),
+    );
+
+    expect(reporter.stdout).toContain(
+      'Wrote python to out/python (3 files); not checked (uv was not found).',
+    );
+    expect(reporter.stdout).not.toContain('no lint or test');
+  });
 });
 
 describe('CliProgramService', () => {
@@ -334,7 +379,7 @@ describe('CliProgramService', () => {
 
       expect(exitCode).toBe(expectedExitCode);
       expect(JSON.parse(reporter.stdout)).toMatchObject({
-        schemaVersion: 6,
+        schemaVersion: 7,
         isFailing: expectedIsFailing,
       });
     },
@@ -389,14 +434,7 @@ describe('CliProgramService', () => {
       'a written target',
       {
         ...passingOutcome,
-        writtenTargets: [
-          {
-            target: 'typescript',
-            outputPath: 'out/typescript',
-            fileCount: 3,
-            hasCheckCommands: true,
-          },
-        ],
+        writtenTargets: [writtenTypescriptTarget],
       },
     ],
   ])(
@@ -529,11 +567,10 @@ describe('CliProgramService', () => {
     expect(json.reporter.stderr).toBe('');
     const report: unknown = JSON.parse(json.reporter.stdout);
     expect(report).toEqual({
-      schemaVersion: 6,
+      schemaVersion: 7,
       isFailing: false,
       diagnostics: [expect.objectContaining({ code: 'Config/UndocumentedKey' })],
-      writtenTargets: [],
-      failedTargets: [],
+      ...emptyReportLists,
       error: {
         code: 'missingOutputPath',
         message: expect.stringContaining('targets.typescript.output_path') as unknown,
@@ -716,5 +753,60 @@ describe('the adopt command', () => {
 describe('the migrate command', () => {
   it('no longer lists migrate as a later-phase command', () => {
     expect(laterPhaseCommands.map(({ name }) => name)).not.toContain('migrate');
+  });
+});
+
+describe('a diagnostic with a detail (design v1 §5.2, task 1311)', () => {
+  const detailedOutcome: IBuildOutcome = {
+    diagnostics: [
+      {
+        code: 'Unsupported/NotYetWritten',
+        severity: DiagnosticSeverity.error,
+        message: 'The python SDK cannot include `pets.retrieve` yet: a shape.',
+        location: { spec: null, config: null, surface: null },
+        target: 'python',
+        fix: null,
+        detail: 'Owner: F22 (M5). Reason: method pets.retrieve: a shape.',
+      },
+    ],
+    writtenTargets: [],
+    failedTargets: ['python'],
+    error: null,
+    isFailing: true,
+  };
+  const runDetailed = (args: readonly string[]): Promise<ICliRunResult> =>
+    runCli(args, () => Promise.resolve(detailedOutcome));
+
+  it('prints the detail with --debug', async () => {
+    const plain = await runDetailed(['lint']);
+    const debug = await runDetailed(['lint', '--debug']);
+
+    expect(plain.reporter.stdout).not.toContain('F22');
+    expect(debug.reporter.stdout).toContain(
+      [
+        'error Unsupported/NotYetWritten [python]',
+        '  The python SDK cannot include `pets.retrieve` yet: a shape.',
+        '  detail: Owner: F22 (M5). Reason: method pets.retrieve: a shape.',
+      ].join('\n'),
+    );
+  });
+
+  it('prints the detail with --debug given before the command', async () => {
+    const { reporter } = await runDetailed(['--debug', 'lint']);
+
+    expect(reporter.stdout).toContain(
+      '  detail: Owner: F22 (M5). Reason: method pets.retrieve: a shape.',
+    );
+  });
+
+  it('writes detail in --format json', async () => {
+    const validate = new Ajv({ allErrors: true }).compile(cliResultSchema);
+    const { reporter } = await runDetailed(['lint', '--format', 'json']);
+    const report: unknown = JSON.parse(reporter.stdout);
+
+    expect(validate(report)).toBe(true);
+    expect(report).toMatchObject({
+      diagnostics: [{ detail: 'Owner: F22 (M5). Reason: method pets.retrieve: a shape.' }],
+    });
   });
 });

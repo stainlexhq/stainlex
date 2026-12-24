@@ -248,6 +248,7 @@ describe('ClientModelService', () => {
         },
       ],
       testCredentialOptionNames: ['api_key'],
+      isAuthenticationOptional: false,
       isPerEndpointSecurity: false,
       requiresWebSocketDependencies: false,
       license: { name: 'Apache-2.0', contents: null, extension: '' },

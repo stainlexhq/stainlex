@@ -88,12 +88,11 @@ function writeParamsLines(model: ISdkModel, name: string): string[] {
   if (method === undefined) {
     throw new Error(`resource ${name} has no method`);
   }
-  const module = paramsFileService.buildParamsModule(
-    method,
-    ['types'],
-    modelFileService.mapModelsByName(model),
-    model.casing,
-  );
+  const module = paramsFileService.buildParamsModule(method, ['types'], {
+    modelsByName: modelFileService.mapModelsByName(model),
+    casing: model.casing,
+    sortsRequestFields: true,
+  });
   return listTrimmedLines(module.content);
 }
 
@@ -237,7 +236,7 @@ describe('a hyphenated resource and camelCase parameters, written whole (M5a tas
     expect(tests).toContain("Expected a non-empty value for `card_id` but received ''");
   });
 
-  it('cases a camelCase path, query (task 476) or body parameter (task 520-P-init, UNCONFIRMED); still refuses a keyword, one Python name taken twice, and a cased name a request option has', () => {
+  it('cases a camelCase path, query (task 476) or body parameter (task 520-P-init, UNCONFIRMED); still refuses a keyword, one Python name taken twice by a path and a query parameter, and a cased name a request option has; a path and a body field of one name are renamed (task 1323)', () => {
     const [retrieve] = skeleton.resources[0]?.methods ?? [];
     const [cardId] = retrieve?.parameters ?? [];
     if (cardId === undefined) {
@@ -288,6 +287,18 @@ describe('a hyphenated resource and camelCase parameters, written whole (M5a tas
           parameters: [
             cardIdCamel,
             { ...query, name: 'cardName', wireName: 'cardName', location: ParameterLocation.body },
+          ],
+        }),
+      ),
+    ).toEqual([]);
+    expect(
+      describeShapes(
+        withMethod(skeleton, {
+          ...camelPath,
+          httpMethod: HttpMethod.post,
+          parameters: [
+            cardIdCamel,
+            { ...query, name: 'card_id', wireName: 'card_id', location: ParameterLocation.body },
           ],
         }),
       ),

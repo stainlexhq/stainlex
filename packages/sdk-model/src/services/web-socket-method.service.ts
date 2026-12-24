@@ -4,6 +4,7 @@ import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import { webSocketMethodType } from '../constants/method-type.constant.js';
 import { clientResourceName } from '../constants/reserved-resource-names.constant.js';
 import { SchemaDirection } from '../enums/schema-direction.enum.js';
+import type { IKeyFinding } from '../interfaces/i-key-finding.js';
 import type { IClientModel } from '../interfaces/i-client-model.js';
 import type { IMethodDeclaration } from '../interfaces/i-method-declaration.js';
 import type { IResourceModel } from '../interfaces/i-resource-model.js';
@@ -97,15 +98,20 @@ export class WebSocketMethodService {
       if (isClient) {
         this.reportRefusal(
           method,
-          'Config/NotYetHonoured',
-          'sits on $client, which has no WebSocket connection yet (F14)',
+          {
+            code: 'Config/NotYetHonoured',
+            problem: 'sits on $client, which has no WebSocket connection yet',
+            detail: 'Owner: F14.',
+          },
           context,
         );
       } else {
         this.reportRefusal(
           method,
-          'WebSocket/MultipleMethodsOnResource',
-          `is a second websocket method of the resource, after ${first?.name ?? ''}`,
+          {
+            code: 'WebSocket/MultipleMethodsOnResource',
+            problem: `is a second websocket method of the resource, after ${first?.name ?? ''}`,
+          },
           context,
         );
       }
@@ -228,8 +234,7 @@ export class WebSocketMethodService {
     if (path === undefined) {
       this.reportRefusal(
         method,
-        'Config/SchemaViolation',
-        'has no path, which it requires',
+        { code: 'Config/SchemaViolation', problem: 'has no path, which it requires' },
         context,
       );
       return null;
@@ -251,16 +256,24 @@ export class WebSocketMethodService {
     for (const key of httpOnlyKeys) {
       methodConfigReadService.reportIgnoredKey(
         [...methodTokens, key],
-        declaration[key] === undefined ? null : 'Config/KeyNotApplicable',
-        `${key} does not apply to a websocket method`,
+        declaration[key] === undefined
+          ? null
+          : {
+              code: 'Config/KeyNotApplicable',
+              problem: `${key} does not apply to a websocket method`,
+            },
         context,
       );
     }
     for (const key of unhonouredKeys) {
       methodConfigReadService.reportIgnoredKey(
         [...methodTokens, key],
-        declaration[key] === undefined ? null : 'Config/NotYetHonoured',
-        `${key} is not honoured on a websocket method yet`,
+        declaration[key] === undefined
+          ? null
+          : {
+              code: 'Config/NotYetHonoured',
+              problem: `${key} is not honoured on a websocket method yet`,
+            },
         context,
       );
     }
@@ -282,17 +295,17 @@ export class WebSocketMethodService {
    */
   private reportRefusal(
     method: IMethodDeclaration,
-    code: string,
-    problem: string,
+    finding: IKeyFinding,
     context: ISdkModelBuildContext,
   ): void {
     context.collector.add({
-      code,
+      code: finding.code,
       severity: DiagnosticSeverity.error,
-      message: `${method.location.config?.keyPath ?? method.name} ${problem}, so it is not generated.`,
+      message: `${method.location.config?.keyPath ?? method.name} ${finding.problem}, so it is not generated.`,
       location: method.location,
       target: null,
       fix: null,
+      ...(finding.detail === undefined ? {} : { detail: finding.detail }),
     });
   }
 }

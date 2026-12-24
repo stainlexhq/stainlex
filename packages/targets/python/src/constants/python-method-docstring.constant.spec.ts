@@ -35,7 +35,7 @@ function toParts(description: string | null): IResourceMethodParts {
     isAsync: false,
     verb: '_get',
     pathArgumentNames: [],
-    pathTemplateNames: [],
+    pathTemplateArguments: [],
     path: { text: '"/things"', imports: [] },
     keywordArguments: [],
     headerArguments: [],
@@ -158,6 +158,7 @@ describe('renderMethodDocstring (task 432-M)', () => {
     const header: IPythonHeaderArgument = {
       ...toArgument('betas', 'Optional header to specify the beta version(s) you want to use.'),
       wireName: 'anthropic-beta',
+      isList: true,
     };
     const parts = { ...toParts('Get a specific model.'), headerArguments: [header] };
     expect(renderMethodDocstring(parts, [toArgument('limit', 'Number of items.')])).toEqual([
@@ -249,12 +250,9 @@ describe('renderWrapperPropertyDocstring (task 432-M)', () => {
     ]);
   });
 
-  it('links the streaming anchor, without the branch (O resources/agency.py:36-40@b90fe1f)', () => {
+  it('links the streaming anchor (O resources/agency.py:36-40@b90fe1f)', () => {
     expect(
-      renderWrapperPropertyDocstring(
-        streamingResponsePropertyDocstring,
-        'OneBusAway/python-sdk#main',
-      ),
+      renderWrapperPropertyDocstring(streamingResponsePropertyDocstring, 'OneBusAway/python-sdk'),
     ).toEqual([
       '        """',
       "        An alternative to `.with_raw_response` that doesn't eagerly read the response body.",
@@ -265,7 +263,6 @@ describe('renderWrapperPropertyDocstring (task 432-M)', () => {
   });
 
   it('writes no docstring without a production repo (UNCONFIRMED)', () => {
-    expect(renderWrapperPropertyDocstring(rawResponsePropertyDocstring, undefined)).toEqual([]);
     expect(renderWrapperPropertyDocstring(rawResponsePropertyDocstring, null)).toEqual([]);
   });
 });

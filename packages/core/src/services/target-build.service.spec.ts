@@ -135,7 +135,7 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
       target: 'typescript',
       location: { spec: { jsonPointer: '/paths/~1accounts~1audit/get' } },
     });
-    expect(lintGaps[0]?.message).toContain('method accounts.audit');
+    expect(lintGaps[0]?.message).toContain('cannot include `accounts.audit` yet');
     expect(
       buildOutcome.diagnostics.filter(({ code }) => code === 'Unsupported/NotYetWritten'),
     ).toEqual(lintGaps);

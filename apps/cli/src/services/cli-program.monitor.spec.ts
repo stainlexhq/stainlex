@@ -1,9 +1,14 @@
 import type { IStainlexCore } from '@stainlex/core';
 import {
+  AlertChannelKind,
+  AlertEventKind,
+  DeliveryStatus,
+  HeartbeatStatus,
   type IMonitorBundleOutcome,
   type IMonitorBundleRequest,
   type IMonitorCore,
   type IMonitorDaemonRequest,
+  type IMonitorDashboardRequest,
   type IMonitorInitRequest,
   type IMonitorRunReport,
   type IMonitorWriteOutcome,
@@ -11,6 +16,7 @@ import {
   MonitorCheckUnknownException,
   monitorCheckFileSchema,
   monitorRunReportSchema,
+  monitorSettingsFileSchema,
 } from '@stainlex/monitor';
 import { describe, expect, it } from 'vitest';
 
@@ -84,6 +90,7 @@ async function runCli(
   const monitor: IMonitorCore = {
     checkFileSchema: monitorCheckFileSchema,
     runReportSchema: monitorRunReportSchema,
+    settingsFileSchema: monitorSettingsFileSchema,
     run: () => Promise.resolve(passingReport),
     runOnce: () => Promise.resolve(passingReport),
     daemon: (request) => {
@@ -95,7 +102,8 @@ async function runCli(
     generate: () => Promise.resolve(writtenOutcome),
     bundle: () => Promise.resolve({ ...writtenOutcome, summary: null }),
     setUpDeno: () => Promise.reject(new Error('unexpected')),
-    explain: () => ({ checks: [] }),
+    explain: () => ({ checks: [], failedDeliveries: [] }),
+    dashboard: () => Promise.resolve(writtenOutcome),
     ...overrides,
   };
   const stainlexCore: IStainlexCore = {
@@ -143,6 +151,15 @@ describe('stainlex monitor', () => {
     expect(daemonRequests[0]?.checkDirectory).toBe('monitors');
   });
 
+  it('passes --location to the daemon, else default, and refuses one outside the pattern', async () => {
+    const located = await runCli(['monitor', 'daemon', '--location', 'eu-west']);
+    expect(located.daemonRequests[0]?.location).toBe('eu-west');
+    expect((await runCli(['monitor', 'daemon'])).daemonRequests[0]?.location).toBe('default');
+    const refused = await runCli(['monitor', 'daemon', '--location', 'EU West']);
+    expect(refused.exitCode).toBe(ExitCode.usage);
+    expect(refused.daemonRequests).toHaveLength(0);
+  });
+
   it('prints one jsonl line per daemon run', async () => {
     const { exitCode, stdout } = await runCli(['--format', 'jsonl', 'monitor', 'daemon'], {
       daemon: (_request, onRun) => {
@@ -158,6 +175,57 @@ describe('stainlex monitor', () => {
       JSON.stringify(passingReport),
       '',
     ]);
+  });
+
+  it("prints a quiet pass's failed heartbeat to stderr", async () => {
+    const { exitCode, stdout, stderr } = await runCli(['--format', 'jsonl', 'monitor', 'daemon'], {
+      daemon: (_request, onRun) => {
+        onRun.onHeartbeatFailed({
+          status: HeartbeatStatus.failed,
+          url: '{{env.HB_URL}}',
+          reason: 'the heartbeat URL answered HTTP 404',
+        });
+        return Promise.resolve();
+      },
+    });
+
+    expect(exitCode).toBe(ExitCode.success);
+    expect(stderr).toBe(
+      'warning: heartbeat failed: url {{env.HB_URL}}, reason: the heartbeat URL answered HTTP 404\n',
+    );
+    expect(stdout).toBe('');
+  });
+
+  it('prints one stderr line per failed delivery of a daemon run (M17 task 1223)', async () => {
+    const undelivered: IMonitorRunReport = {
+      ...passingReport,
+      isFailing: true,
+      deliveries: [
+        {
+          channel: 'oncall',
+          kind: AlertChannelKind.email,
+          event: AlertEventKind.run,
+          checks: [],
+          status: DeliveryStatus.failed,
+          attempts: 1,
+          httpStatus: null,
+          reason: 'connect ECONNREFUSED 127.0.0.1:1',
+          claimedBy: null,
+        },
+      ],
+    };
+    const { exitCode, stdout, stderr } = await runCli(['--format', 'jsonl', 'monitor', 'daemon'], {
+      daemon: (_request, onRun) => {
+        onRun.onRun(undelivered);
+        return Promise.resolve();
+      },
+    });
+
+    expect(exitCode).toBe(ExitCode.success);
+    expect(stderr).toBe(
+      'error: delivery failed: channel oncall, kind email, status failed, reason: connect ECONNREFUSED 127.0.0.1:1\n',
+    );
+    expect(stdout).toBe(`${JSON.stringify(undelivered)}\n`);
   });
 
   it('prints a failed daemon pass to stderr and keeps stdout for runs', async () => {
@@ -191,6 +259,19 @@ describe('stainlex monitor', () => {
     const { stdout } = await runCli(['monitor', 'schema', '--report']);
 
     expect(JSON.parse(stdout)).toEqual(monitorRunReportSchema);
+  });
+
+  it('prints the settings schema', async () => {
+    const { exitCode, stdout } = await runCli(['monitor', 'schema', '--settings']);
+
+    expect(exitCode).toBe(ExitCode.success);
+    expect(JSON.parse(stdout)).toEqual(monitorSettingsFileSchema);
+  });
+
+  it('exits 2 for monitor schema with both --report and --settings', async () => {
+    const { exitCode } = await runCli(['monitor', 'schema', '--report', '--settings']);
+
+    expect(exitCode).toBe(ExitCode.usage);
   });
 
   it('exits 2 for a domain exception with exit code 2', async () => {
@@ -358,5 +439,36 @@ describe('stainlex monitor', () => {
     );
     expect(refused.exitCode).toBe(ExitCode.failed);
     expect(refused.stdout).not.toContain('Bundled');
+  });
+
+  it('passes every --history, --out and --no-excerpts to monitor dashboard', async () => {
+    const requests: IMonitorDashboardRequest[] = [];
+    const dashboard: IMonitorCore['dashboard'] = (request) => {
+      requests.push(request);
+      return Promise.resolve(writtenOutcome);
+    };
+    const args = ['monitor', 'dashboard', '--history', 'h/default', '--history', 'h/eu-west'];
+
+    const withExcerpts = await runCli([...args, '--out', 'site'], { dashboard });
+    await runCli([...args, '--out', 'site', '--no-excerpts'], { dashboard });
+
+    expect(withExcerpts.exitCode).toBe(ExitCode.success);
+    expect(requests).toEqual([
+      { histories: ['h/default', 'h/eu-west'], outputPrefix: 'site', includesExcerpts: true },
+      { histories: ['h/default', 'h/eu-west'], outputPrefix: 'site', includesExcerpts: false },
+    ]);
+  });
+
+  it('requires --history and --out for monitor dashboard, and exits 1 when a page is not written', async () => {
+    const noHistory = await runCli(['monitor', 'dashboard', '--out', 'site']);
+    const noOut = await runCli(['monitor', 'dashboard', '--history', 'h']);
+    const unwritten = await runCli(['monitor', 'dashboard', '--history', 'h', '--out', 'site'], {
+      dashboard: () => Promise.resolve({ ...writtenOutcome, isFailing: true }),
+    });
+
+    expect(noHistory.exitCode).toBe(ExitCode.usage);
+    expect(noHistory.stderr).toBe("error: required option '--history <store>' not specified\n");
+    expect(noOut.exitCode).toBe(ExitCode.usage);
+    expect(unwritten.exitCode).toBe(ExitCode.failed);
   });
 });

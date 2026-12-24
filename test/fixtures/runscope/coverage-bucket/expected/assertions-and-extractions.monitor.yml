@@ -4,6 +4,8 @@ description: Every assertion source, every comparison, every extraction source.
 environment: Production
 schedule:
   every: 1m
+alerts:
+  - production-webhook
 retries: 1
 steps:
   - note: json assertions
@@ -113,3 +115,9 @@ steps:
         log("pre");
       after: |-
         log("post");
+unconverted:
+  - from: runscope
+    field: steps.assertions.source
+    sourcePath: /steps/2/assertions/0/source
+    reason: An XML body source has no stainlex equivalent.
+    action: Assert on the body by hand, for example in a script.

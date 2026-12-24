@@ -1,0 +1,20 @@
+fixture: pagination-nested
+description: 'F13 contract 2, a nested field: the next cursor is result_info.cursor, and a null cursor ends the list.'
+client: {}
+routes:
+  - method: GET
+    path: /zones
+    responses:
+      - action: respond
+        status: 200
+        body: { result: [{ id: zn_1 }], result_info: { cursor: c2 } }
+      - action: respond
+        status: 200
+        body: { result: [{ id: zn_2 }], result_info: { cursor: null } }
+calls: [{ target: zones.list, mode: iterateAll }]
+expect:
+  requests:
+    - { method: GET, path: /zones, rawQuery: '' }
+    - { method: GET, path: /zones, rawQuery: cursor=c2 }
+  outcomes: [{ result: [{ id: zn_1 }, { id: zn_2 }] }]
+divergences: []

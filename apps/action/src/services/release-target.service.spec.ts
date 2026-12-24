@@ -65,6 +65,26 @@ describe('ReleaseTargetService', () => {
     });
   });
 
+  it('resolves a bare production_repo under organization.github_org, as the SDK model files it (F37, ruling R36)', () => {
+    const path = join(root, 'stainless.yml');
+    writeFileSync(
+      path,
+      'organization:\n  name: acme\n  github_org: acme\ntargets:\n  go:\n    production_repo: acme-go\n',
+    );
+
+    expect(service.resolveTarget(path, 'acme/acme-go', collector).name).toBe('go');
+  });
+
+  it('takes the release branch of a bare production_repo#branch from organization.github_org (F38, F37)', () => {
+    const path = join(root, 'stainless.yml');
+    writeFileSync(
+      path,
+      'organization:\n  name: acme\n  github_org: acme\ntargets:\n  go:\n    production_repo: acme-go#dev\n',
+    );
+
+    expect(service.resolveTarget(path, 'acme/acme-go', collector).releaseBranch).toBe('dev');
+  });
+
   it("carries the config's diagnostics.ignored rules, which acknowledge a detected break", () => {
     const path = writeConfig(
       '  go:\n    production_repo: acme/acme-go\n',

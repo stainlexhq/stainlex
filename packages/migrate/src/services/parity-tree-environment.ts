@@ -169,7 +169,8 @@ function toPythonPath(importRoot: string, inherited: string | null): string {
 /**
  * Gives a tree's own arguments and variables for the baseline compile check, so pyright reads that
  * tree's SDK from its import root (`src` for a src layout, else the tree itself, as the suite run
- * finds it) and the seeded venv's dependencies through its interpreter, not the `python` on `PATH`.
+ * finds it). The interpreter whose packages it resolves is the check environment's, which the compile
+ * check adds as `--pythonpath` (M18 task 1357).
  *
  * @remarks
  * pyright is given the baseline's test files, so it judges only them (M7 parity round 2, a stainlex
@@ -178,17 +179,15 @@ function toPythonPath(importRoot: string, inherited: string | null): string {
  * pyright checks those alone under the project's own config (seeded pyright 1.1.399); an error in a
  * baseline test is still reported.
  *
- * @param parts - the toolchain, which names the venv's interpreter, and the caller's own
- *   `PYTHONPATH`.
+ * @param parts - the caller's own `PYTHONPATH`.
  * @param directory - the tree the check runs in.
  * @param testFiles - the baseline's test files, relative to the tree.
- * @returns pyright's `--pythonpath <interpreter>` and each test file's absolute path, and the tree's
- *   `PYTHONPATH`.
+ * @returns each test file's absolute path, and the tree's `PYTHONPATH`.
  * @throws WireRecordingUnavailableException for no test file: given none, pyright would check the
  *   whole project, which the rule above forbids (M7 parity round 3).
  */
 async function resolveCheckScope(
-  parts: Pick<IsolationParts, 'toolchain' | 'inheritedPythonPath'>,
+  parts: Pick<IsolationParts, 'inheritedPythonPath'>,
   directory: string,
   testFiles: readonly string[],
 ): Promise<IBaselineCommandScope> {
@@ -200,11 +199,7 @@ async function resolveCheckScope(
   }
   const root = await findPythonImportRoot(directory);
   return {
-    extraArgs: [
-      '--pythonpath',
-      parts.toolchain.resolve(ToolchainKind.python),
-      ...testFiles.map((path) => join(directory, path)),
-    ],
+    extraArgs: testFiles.map((path) => join(directory, path)),
     environment: {
       [pythonPathVariable]: toPythonPath(root?.importRoot ?? directory, parts.inheritedPythonPath),
     },
@@ -215,12 +210,12 @@ async function resolveCheckScope(
  * Gives a suite's compile check what points each tree's check at its own SDK: pytest's Python target
  * needs it (see {@link resolveCheckScope}); `go vet` builds the module it is in and needs none.
  *
- * @param parts - the toolchain and the caller's own `PYTHONPATH`.
+ * @param parts - the caller's own `PYTHONPATH`.
  * @param suite - the target's suite.
  * @returns the resolver, or `undefined` for a target whose check needs none.
  */
 export function toCheckScopeResolver(
-  parts: Pick<IsolationParts, 'toolchain' | 'inheritedPythonPath'>,
+  parts: Pick<IsolationParts, 'inheritedPythonPath'>,
   suite: IParitySuite,
 ): IBaselineCommandScopeResolver | undefined {
   return suite.testRunner === ParityTestRunner.pytest

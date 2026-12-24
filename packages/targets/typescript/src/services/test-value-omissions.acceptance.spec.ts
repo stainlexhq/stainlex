@@ -796,7 +796,7 @@ describe('a scalar composed with an object part has no valid derivation (F35, ta
 
     expect(shapes).toEqual([]);
     // The union takes its next variant and the list may be empty, so neither value is lost: no warning.
-    expect(tests).toContain("await client.tails.create({ name: 'name', pick: 0, items: [] });");
+    expect(tests).toContain("await client.tails.create({ name: 'name', items: [], pick: 0 });");
     expect(tests).not.toContain('unit');
     expect(tests).toContain("test.skip('update: only required params'");
     const reason =

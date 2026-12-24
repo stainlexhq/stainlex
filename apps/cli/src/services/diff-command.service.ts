@@ -1,6 +1,10 @@
 import type { IBuildRequest } from '@stainlex/core';
 import type { Command } from 'commander';
 
+import {
+  offlineOptionDescription,
+  offlineOptionFlags,
+} from '../constants/offline-option.constant.js';
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
 import type { IDiffCommandOptions } from '../interfaces/i-diff-command-options.js';
@@ -22,7 +26,7 @@ export class DiffCommandService {
   ) {}
 
   /**
-   * Adds `diff <base> [head] [--breaking] [--sdk-repo <dir>]`: builds both revisions of the
+   * Adds `diff <base> [head] [--breaking] [--sdk-repo <dir>] [--offline]`: builds both revisions of the
    * repository holding the spec and config into scratch directories (`head` defaults to the working
    * tree), prints the surface and SDK-model changes and, with `--breaking`, the breaks and the
    * baseline compile check, then records its exit code.
@@ -50,6 +54,7 @@ export class DiffCommandService {
         '--sdk-repo <dir>',
         "the SDK repository whose baseline tests the compile check uses (default: the base build's own tests)",
       )
+      .option(offlineOptionFlags, offlineOptionDescription, false)
       .action(
         async (
           base: string,
@@ -77,9 +82,10 @@ export class DiffCommandService {
             head: head ?? null,
             isBreaking: options.breaking,
             sdkRepository: options.sdkRepo ?? null,
+            isOffline: options.offline,
           });
           commandRun.exitCode = this.exitCodeService.resolveDiffExitCode(outcome);
-          this.diagnosticsReporterService.reportDiff(outcome, globals.format);
+          this.diagnosticsReporterService.reportDiff(outcome, globals.format, globals);
         },
       );
   }

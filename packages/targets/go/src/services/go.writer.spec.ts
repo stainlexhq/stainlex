@@ -10,6 +10,7 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import {
   TargetConfigurationException,
   type IOutputFile,
+  surfacePositionsFilePath,
   UnwritableShapeKind,
 } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -179,7 +180,7 @@ describe('GoWriter on client-core (M4 task 326)', () => {
         'client: environment regional server variable',
       ].map((behaviour) => ({
         code: 'Unsupported/BehaviourNotWritten',
-        description: `${behaviour} is not written yet (F23 (M5))`,
+        description: `${behaviour} is not written yet`,
       })),
     );
   });
@@ -210,6 +211,15 @@ describe('GoWriter on client-core (M4 task 326)', () => {
 
   it('writes the same bytes twice (P3)', async () => {
     expect(await goWriter.write(model, context)).toEqual(files);
+  });
+
+  it('writes the surface-positions sidecar from the SDK model (task 1360)', () => {
+    const sidecar = files.find(({ path }) => path === surfacePositionsFilePath);
+
+    expect(JSON.parse(sidecar?.content ?? '{}')).toEqual({
+      Card: 'response',
+      CardNewParams: 'request',
+    });
   });
 
   it('writes the generated files it owns as snapshotted', () => {
@@ -356,6 +366,27 @@ describe('GoWriter on client-core (M4 task 326)', () => {
 
     expect(goWriter.inspect(derivedModel).shapes).toEqual([]);
     expect(goMod?.content.startsWith('module github.com/acme/widgetco-go\n\ngo 1.22\n')).toBe(true);
+  });
+
+  it('files a bare production_repo under organization.github_org in the module path (task 1374, F37)', async () => {
+    // knock-go `go.mod:1@4b86a0d` is `module github.com/knocklabs/knock-go` under `github_org: knocklabs`
+    // and `production_repo: knocklabs/knock-go`; the bare form is UNCONFIRMED (no pin shows it).
+    const githubOrgConfig = alignmentConfig
+      .replace(
+        'organization: { name: widgetco }',
+        'organization: { name: knock, github_org: knocklabs }',
+      )
+      .replace(
+        'go: { package_name: widgetco, options: { go_module_path_override: example.invalid/widgetco-go, enable_v2: true } }',
+        'go: { package_name: widgetco, production_repo: knock-go, options: { enable_v2: true } }',
+      );
+    const githubOrgModel = await buildInlineModel(root, alignmentSpec, githubOrgConfig);
+    const goMod = (await goWriter.write(githubOrgModel, context)).find(
+      ({ path }) => path === 'go.mod',
+    );
+
+    expect(goWriter.inspect(githubOrgModel).shapes).toEqual([]);
+    expect(goMod?.content.startsWith('module github.com/knocklabs/knock-go\n')).toBe(true);
   });
 
   it('refuses a package name that is no Go identifier, and an option whose name the runtime takes', async () => {

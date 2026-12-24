@@ -19,12 +19,12 @@ function reportReleaseFixture(fixtureName: string): Array<Array<string | undefin
     join(fixtureDirectory, fixtureName),
     collector,
   );
-  configModule.unhonouredKeyReportService.report(
+  configModule.unhonouredKeyReportService.report({
     document,
-    ['typescript', 'python'],
-    ['typescript', 'python'],
+    enabledTargets: ['typescript', 'python'],
+    shippedTargets: ['typescript', 'python'],
     collector,
-  );
+  });
   return collector
     .list()
     .map((diagnostic) => [diagnostic.code, diagnostic.location.config?.keyPath]);

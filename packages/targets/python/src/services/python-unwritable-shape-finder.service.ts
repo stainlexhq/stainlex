@@ -11,11 +11,16 @@ import {
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
-import { toSchemeSentOption } from '../constants/auth-scheme-shapes.constant.js';
+import {
+  hasPerEndpointSecurity,
+  toSchemeSentOption,
+} from '../constants/auth-scheme-shapes.constant.js';
 import {
   isWritablePythonName,
   listPackageNameErrors,
 } from '../constants/python-identifier.constant.js';
+import { pythonClientRefusalRows as clientRows } from '../constants/python-client-refusal-rows.constant.js';
+import { pythonMethodRefusalRows as methodRows } from '../constants/python-method-refusal-rows.constant.js';
 import { findShadowingParameterError } from '../constants/request-options.constant.js';
 import { listWebhookKeyOptionNames } from '../constants/webhook-method.constant.js';
 import {
@@ -32,6 +37,7 @@ import {
   toRefusedShapes,
   webhookKeyOptionScopeRules,
 } from '../constants/unwritable-shape-rules.constant.js';
+import type { IMethodInspection } from '../interfaces/i-method-inspection.js';
 import type { IMethodScopeContext } from '../interfaces/i-method-scope-context.js';
 import type { IPythonResourceLocation } from '../interfaces/i-python-resource-location.js';
 import type { IPythonScopeParts } from '../interfaces/i-python-scope-parts.js';
@@ -92,7 +98,7 @@ export class PythonUnwritableShapeFinder {
     return {
       shapes: [
         ...this.findClientShapes(model),
-        ...this.findPaginationShapes(model),
+        ...this.parts.paginationSchemeService.findSchemeShapes(model),
         ...this.findResourceShapes(model),
         ...this.parts.pythonModelShapeFinder.findShapes(model),
       ],
@@ -109,13 +115,17 @@ export class PythonUnwritableShapeFinder {
     const packageName = model.pythonTarget?.packageName;
     if (packageName === undefined) {
       const subject = this.toConfigSubject('the package', 'targets.python');
-      return [toNotYetWrittenShape(subject, 'targets.python.package_name is not set')];
+      return [toNotYetWrittenShape(subject, { row: clientRows.packageNameNotSet })];
     }
     if (isWritablePythonName(packageName)) {
       return [];
     }
-    const subject = this.toConfigSubject(`package ${packageName}`, 'targets.python.package_name');
-    return [toNotYetWrittenShape(subject, 'a name that is no snake_case Python identifier')];
+    const subject = this.toConfigSubject(
+      `package ${packageName}`,
+      'targets.python.package_name',
+      packageName,
+    );
+    return [toNotYetWrittenShape(subject, { row: clientRows.nameNotIdentifier })];
   }
 
   /** Refuses the client settings, options and security schemes the writer does not write. */
@@ -131,12 +141,13 @@ export class PythonUnwritableShapeFinder {
           this.toConfigSubject(
             `client option ${option.name}`,
             `client_settings.opts.${option.name}`,
+            option.name,
           ),
         ),
       ),
       ...this.parts.clientAuthService
         .findUnwritableSchemes(client)
-        .map(({ subject, reason }) => toNotYetWrittenShape(subject, reason)),
+        .map(({ subject, ...refusal }) => toNotYetWrittenShape(subject, refusal)),
     ];
   }
 
@@ -145,53 +156,30 @@ export class PythonUnwritableShapeFinder {
     const settingRules: readonly IClientSettingRefusalCheck[] = [
       {
         isRefused: client.environments.length === 0,
-        reason: 'no environment',
+        row: clientRows.noEnvironment,
         configKeyPath: 'environments',
       },
       {
         isRefused: client.environments.some(({ baseUrl }) => baseUrl.includes('{')),
-        reason: 'server variables',
+        row: clientRows.serverVariables,
         configKeyPath: 'environments',
       },
       {
         isRefused: this.parts.pythonLayoutService.listWrittenMethods(client.methods).length > 0,
-        reason: 'client methods',
+        row: clientRows.clientMethods,
         configKeyPath: 'resources.$client',
       },
       {
         isRefused: model.packageConstants.length > 0,
-        reason: 'package constants',
+        row: clientRows.packageConstants,
         configKeyPath: 'constants.package',
       },
     ];
     return settingRules
       .filter(({ isRefused }) => isRefused)
-      .map(({ reason, configKeyPath }) =>
-        toNotYetWrittenShape(this.toConfigSubject('the client', configKeyPath), reason),
+      .map(({ configKeyPath, ...refusal }) =>
+        toNotYetWrittenShape(this.toConfigSubject('the client', configKeyPath), refusal),
       );
-  }
-
-  /**
-   * Refuses each pagination scheme no observed page covers, at its config key. The reason is the
-   * one `PaginationSchemeService` throws, so what is refused is exactly what the writer would throw on.
-   */
-  private findPaginationShapes(model: ISdkModel): IUnwritableShape[] {
-    return model.paginationSchemes.flatMap((scheme, index) => {
-      try {
-        this.parts.paginationSchemeService.resolveScheme(scheme, model.casing);
-        return [];
-      } catch (error) {
-        if (error instanceof UnwritableSdkModelException) {
-          return [
-            toNotYetWrittenShape(
-              this.toConfigSubject(`pagination scheme ${scheme.name}`, `pagination[${index}]`),
-              error.reason,
-            ),
-          ];
-        }
-        throw error;
-      }
-    });
   }
 
   /** Refuses the resources and methods the writer does not write. */
@@ -199,10 +187,11 @@ export class PythonUnwritableShapeFinder {
     const context: IMethodScopeContext = {
       modelsByName: this.parts.modelFileService.mapModelsByName(model),
       arrayFormat: model.multipartSettings.arrayFormat,
-      isPerEndpointSecurity: model.client.isPerEndpointSecurity,
+      isPerEndpointSecurity: hasPerEndpointSecurity(model.client),
       hasIdempotencyHeader: model.client.idempotencyHeader !== null,
       casing: model.casing,
       streamingHandlers: model.streamingHandlers,
+      sortsRequestFields: model.sortsSchemaProperties,
     };
     return [
       ...this.parts.webhookScopeService.findShapes(model),
@@ -240,10 +229,12 @@ export class PythonUnwritableShapeFinder {
       const subject = this.toConfigSubject(
         `resource ${names.join('.')}`,
         `resources.${names.join('.subresources.')}`,
+        names.join('.'),
       );
       return toRefusedShapes(subject, [
         {
           isRefused: earlier !== undefined,
+          row: clientRows.resourcePythonNameTaken,
           reason: `the Python name ${pythonPath} of resource ${earlier?.names.join('.') ?? ''}`,
         },
         toNameClashRefusal(
@@ -254,7 +245,11 @@ export class PythonUnwritableShapeFinder {
     });
   }
 
-  /** Refuses the HTTP resources' shapes and their methods'. */
+  /**
+   * Refuses the HTTP resources' shapes and their methods', and a resource whose written methods
+   * import one name from two modules (`TypesModuleService.findImportRefusal`), which writing its
+   * module would throw on.
+   */
   private findHttpResourceShapes(
     model: ISdkModel,
     context: IMethodScopeContext,
@@ -264,14 +259,21 @@ export class PythonUnwritableShapeFinder {
       const subject = this.toConfigSubject(
         `resource ${names.join('.')}`,
         `resources.${names.join('.subresources.')}`,
+        names.join('.'),
+      );
+      const methods = this.parts.pythonLayoutService
+        .listWrittenMethods(resource.methods)
+        .map((method) => this.inspectMethod(location, method, context));
+      const importRefusal = this.parts.typesModuleService.findImportRefusal(
+        methods.flatMap(({ imports }) => imports),
+        location.modulePath.slice(0, -1),
       );
       return [
         ...this.applyRules(resourceScopeRules, resource, subject),
         ...(names.length > 1 ? this.applyRules(subresourceScopeRules, location, subject) : []),
         ...this.applyRules(resourceMemberScopeRules, location, subject),
-        ...this.parts.pythonLayoutService
-          .listWrittenMethods(resource.methods)
-          .flatMap((method) => this.findMethodShapes(location, method, context)),
+        ...methods.flatMap(({ shapes }) => shapes),
+        ...(importRefusal === null ? [] : [toNotYetWrittenShape(subject, importRefusal)]),
       ];
     });
   }
@@ -279,17 +281,20 @@ export class PythonUnwritableShapeFinder {
   /**
    * Refuses one method's shapes: its own rules, a response model the writer does not write, and, when
    * none of those refuses it, whatever writing the method and its params module throws on (task
-   * 410), so what is refused is exactly what the writer would throw on.
+   * 410), so what is refused is exactly what the writer would throw on; and lists what the written
+   * method imports.
    */
-  private findMethodShapes(
+  private inspectMethod(
     location: IPythonResourceLocation,
     method: IMethodModel,
     context: IMethodScopeContext,
-  ): IUnwritableShape[] {
+  ): IMethodInspection {
+    const name = [...location.names, method.name].join('.');
     const subject: IShapeSubject = {
-      description: `method ${[...location.names, method.name].join('.')}`,
+      description: `method ${name}`,
       specPointer: method.specPointer,
       configKeyPath: null,
+      name,
     };
     const { responseType } = method;
     const isResponseModelWritten =
@@ -298,14 +303,13 @@ export class PythonUnwritableShapeFinder {
       ...this.applyRules(methodScopeRules, method, subject),
       ...toRefusedShapes(subject, [
         toNameClashRefusal(method.name, resourceClassNameScope),
-        { isRefused: !isResponseModelWritten, reason: 'a response model excluded from Python' },
+        { isRefused: !isResponseModelWritten, row: methodRows.responseModelExcluded },
       ]),
     ];
     if (shapes.length > 0) {
-      return shapes;
+      return { shapes, imports: [] };
     }
-    const reason = this.findUnwritableMethodReason(method, context, location);
-    return reason === null ? [] : [toNotYetWrittenShape(subject, reason)];
+    return this.writeMethod(method, context, location, subject);
   }
 
   /**
@@ -314,34 +318,32 @@ export class PythonUnwritableShapeFinder {
    *
    * @param location - the method's resource: the headers it sends on every request, and the
    *   `types/` package of its methods' types.
-   * @returns the first reason, or `null` when both are written.
+   * @param subject - the method, which a refusal is located at.
+   * @returns the first refusal, with its registry row, or what the written method imports.
    */
-  private findUnwritableMethodReason(
+  private writeMethod(
     method: IMethodModel,
     context: IMethodScopeContext,
     { resource, typesDirectory }: IPythonResourceLocation,
-  ): string | null {
+    subject: IShapeSubject,
+  ): IMethodInspection {
     const { modelsByName, casing } = context;
     try {
-      this.parts.resourceMethodService.renderMethod(method, {
+      const { imports } = this.parts.resourceMethodService.renderMethod(method, {
         ...context,
         isAsync: false,
         resourceHeaders: resource.defaultHeaders,
         typesDirectory,
       });
       if (this.parts.pythonLayoutService.findParamsTypeName(method, modelsByName) !== null) {
-        this.parts.paramsFileService.buildParamsModule(
-          method,
-          typesDirectory,
-          modelsByName,
-          casing,
-        );
+        this.parts.paramsFileService.buildParamsModule(method, typesDirectory, context);
       }
       this.parts.modelFileService.buildResponseModule(method, typesDirectory, modelsByName, casing);
-      return null;
+      return { shapes: [], imports };
     } catch (error) {
-      if (error instanceof UnwritableSdkModelException) {
-        return error.reason;
+      if (error instanceof UnwritableSdkModelException && error.row !== undefined) {
+        const refusal = { row: error.row, reason: error.reason };
+        return { shapes: [toNotYetWrittenShape(subject, refusal)], imports: [] };
       }
       throw error;
     }
@@ -383,11 +385,15 @@ export class PythonUnwritableShapeFinder {
   ): IUnwritableShape[] {
     return rules
       .filter((rule) => rule.isRefused(subject))
-      .map(({ reason }) => toNotYetWrittenShape(shapeSubject, reason));
+      .map(({ row }) => toNotYetWrittenShape(shapeSubject, { row }));
   }
 
-  /** A subject only the config makes, located at one key. */
-  private toConfigSubject(description: string, configKeyPath: string): IShapeSubject {
-    return { description, specPointer: null, configKeyPath };
+  /** A subject only the config makes, located at one key; `name` is the member it is, if one. */
+  private toConfigSubject(
+    description: string,
+    configKeyPath: string,
+    name?: string,
+  ): IShapeSubject {
+    return { description, specPointer: null, configKeyPath, name };
   }
 }

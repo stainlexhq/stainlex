@@ -8,31 +8,24 @@ import {
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
-import { orderGoFields } from '../constants/go-field-order.constant.js';
-import { goRootPackageScope, goTarget } from '../constants/go-target.constant.js';
+import { joinGoDoc } from '../constants/go-deprecation.constant.js';
+import { goTarget } from '../constants/go-target.constant.js';
 import { listResponseProperties } from '../constants/go-written-scope.constant.js';
 import { toGoStringLiteral, toGoStructTag } from '../constants/go-string-literal.constant.js';
-import { GoModelKind } from '../enums/go-model-kind.enum.js';
-import type { IGoDeclaredName } from '../interfaces/i-go-declared-name.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoStructField } from '../interfaces/i-go-struct-field.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import type { GoSourceService } from './go-source.service.js';
 import type { GoTypeService } from './go-type.service.js';
+import { ResponseDeclaredNameService } from './response-declared-name.service.js';
 import type { ResponseTypeService } from './response-type.service.js';
 import type { UnionService } from './union.service.js';
-
-/** The fields a response struct's `JSON` metadata adds to one per field (H:ingress.go:95-104@8dd4897). */
-const metadataExtraNames: readonly string[] = ['ExtraFields', 'raw'];
-
-/** The methods every response struct declares besides its fields (H:ingress.go:95-110@8dd4897). */
-const structMethodNames: readonly string[] = ['JSON', 'RawJSON', 'UnmarshalJSON'];
 
 /**
  * Writes a v2 response struct and the string enums of the v2 surface (task 448).
  *
  * @remarks
- * - **The struct** (H:ingress.go:84-110@8dd4897): fields in `orderGoFields` order, each tagged
+ * - **The struct** (H:ingress.go:84-110@8dd4897): fields in the SDK model's order, each tagged
  *   `json:"x"` then `api:"required"`, else `api:"nullable"`, else nothing; then the trailing `JSON`
  *   struct of one `respjson.Field` per field, `ExtraFields` and `raw`; then `RawJSON` and
  *   `UnmarshalJSON`. A required field the spec also makes nullable is tagged `api:"required"`: A's
@@ -52,6 +45,9 @@ const structMethodNames: readonly string[] = ['JSON', 'RawJSON', 'UnmarshalJSON'
  *   declared one takes its place in model order (`BuildStatus`, H:build.go:233@8dd4897).
  */
 export class ResponseStructService {
+  /** Lists the names the structs, enums and unions it writes declare, for the name-clash check. */
+  readonly responseDeclaredNameService: ResponseDeclaredNameService;
+
   /**
    * @param responseTypeService - writes the field types and names the fields.
    * @param goTypeService - names enum constants and params forms.
@@ -63,7 +59,13 @@ export class ResponseStructService {
     private readonly goTypeService: GoTypeService,
     private readonly unionService: UnionService,
     private readonly goSourceService: GoSourceService,
-  ) {}
+  ) {
+    this.responseDeclaredNameService = new ResponseDeclaredNameService(
+      responseTypeService,
+      goTypeService,
+      unionService,
+    );
+  }
 
   /**
    * Writes a declared object model's response struct, its `RawJSON` and `UnmarshalJSON`, its
@@ -102,7 +104,7 @@ export class ResponseStructService {
     declared: readonly IPropertyModel[],
     context: IGoSdkContext,
   ): string[] {
-    const properties = orderGoFields(listResponseProperties(declared));
+    const properties = listResponseProperties(declared);
     const metadataRows = [
       ...properties.map(({ wireName }) => [this.toFieldName(wireName, context), 'respjson.Field']),
       ['ExtraFields', 'map[string]respjson.Field'],
@@ -181,153 +183,6 @@ export class ResponseStructService {
     ].join('\n');
   }
 
-  /**
-   * Lists the names a declared open enum model declares in the root package: its alias and its
-   * constants.
-   *
-   * @param definition - a declared open enum model v2 writes.
-   * @param context - the SDK model and its naming.
-   * @param source - what declares it, for the description.
-   * @returns the names.
-   */
-  listOpenEnumNames(
-    definition: IModelDefinition,
-    context: IGoTypeContext,
-    source: string,
-  ): IGoDeclaredName[] {
-    const enumType = this.goTypeService.toOpenEnum(definition, context);
-    return enumType === null ? [] : this.listEnumNames(definition.name, enumType, context, source);
-  }
-
-  /**
-   * Lists the names a declared object model's response struct declares, for the name-clash check:
-   * its type in the root package; its fields, `JSON`, `RawJSON`, `UnmarshalJSON` and (when requests
-   * use it too) `ToParam` on the type; the `JSON` metadata struct's fields, one per field plus
-   * `ExtraFields` and `raw`, in a scope of its own; and its inline enums and unions.
-   *
-   * @param definition - a declared object model v2 writes, used in responses.
-   * @param context - the SDK model and its naming.
-   * @returns the names.
-   */
-  listStructNames(definition: IModelDefinition, context: IGoTypeContext): IGoDeclaredName[] {
-    const { name } = definition;
-    const source = `model ${name}`;
-    return [
-      ...this.listResponseStructNames(name, definition.properties, source, context),
-      ...(definition.wireUse === ModelWireUse.both
-        ? [{ scope: `type ${name}`, name: 'ToParam', source }]
-        : []),
-    ];
-  }
-
-  /**
-   * The names one response struct declares, a model's, an inline object's or a method's own: its
-   * type, its fields and methods, its `JSON` metadata struct's fields and its inline types
-   * (`listStructNames`).
-   *
-   * @param name - the struct's type name.
-   * @param allProperties - its properties, request-only ones included.
-   * @param source - what declares it, for the description.
-   * @param context - the SDK model and its naming.
-   * @returns the names.
-   */
-  listResponseStructNames(
-    name: string,
-    allProperties: readonly IPropertyModel[],
-    source: string,
-    context: IGoTypeContext,
-  ): IGoDeclaredName[] {
-    const properties = listResponseProperties(allProperties);
-    const fieldNames = properties.map(({ wireName }) => this.toFieldName(wireName, context));
-    return [
-      { scope: goRootPackageScope, name, source },
-      ...[...fieldNames, ...structMethodNames].map((member) => ({
-        scope: `type ${name}`,
-        name: member,
-        source,
-      })),
-      ...[...fieldNames, ...metadataExtraNames].map((member) => ({
-        scope: `type ${name}.JSON`,
-        name: member,
-        source,
-      })),
-      ...properties.flatMap((property) => this.listInlineTypeNames(property, name, context)),
-    ];
-  }
-
-  /**
-   * The names a field's written inline enum, union or object declares; an inline object's struct
-   * declares a model's members (B1 review, finding 1).
-   */
-  private listInlineTypeNames(
-    property: IPropertyModel,
-    ownerName: string,
-    context: IGoTypeContext,
-  ): IGoDeclaredName[] {
-    const { type, wireName } = property;
-    const isWritten =
-      this.responseTypeService.toResponseFieldType(property, ownerName, context) !== null;
-    const inlineName = `${ownerName}${this.toFieldName(wireName, context)}`;
-    const source = `model ${ownerName} property ${wireName}`;
-    if (isWritten && type.kind === TypeReferenceKind.enum) {
-      return this.listEnumNames(inlineName, type, context, source);
-    }
-    if (isWritten && type.kind === TypeReferenceKind.object && type.additionalProperties === null) {
-      return this.listResponseStructNames(inlineName, type.properties, source, context);
-    }
-    return isWritten && type.kind === TypeReferenceKind.union
-      ? this.unionService.listUnionNames(`${inlineName}Union`, type, context, source)
-      : [];
-  }
-
-  /**
-   * Lists the names an enum declares in the root package: its type and its constants.
-   *
-   * @param typeName - the enum's type name.
-   * @param type - the enum.
-   * @param context - the SDK model and its naming.
-   * @param source - what declares it, for the description.
-   * @returns the names.
-   */
-  listEnumNames(
-    typeName: string,
-    type: IEnumTypeReference,
-    context: IGoTypeContext,
-    source: string,
-  ): IGoDeclaredName[] {
-    return [
-      typeName,
-      ...(this.goTypeService.toEnumConstantNames(type, typeName, context) ?? []),
-    ].map((name) => ({ scope: goRootPackageScope, name, source }));
-  }
-
-  /**
-   * The names a declared enum, open enum or union model declares; none for a model v2 does not write
-   * (moved from `NameCollisionService` in task 636 B3, unchanged).
-   *
-   * @param definition - a declared model that is not an object.
-   * @param kind - what v2 writes it as, or `null`.
-   * @param context - the SDK model and its naming.
-   * @returns the names.
-   */
-  listNonObjectModelNames(
-    definition: IModelDefinition,
-    kind: GoModelKind | null,
-    context: IGoTypeContext,
-  ): IGoDeclaredName[] {
-    const type = definition.nonObjectType;
-    const source = `model ${definition.name}`;
-    if (kind === GoModelKind.openEnum) {
-      return this.listOpenEnumNames(definition, context, source);
-    }
-    if (kind === GoModelKind.enum && type?.kind === TypeReferenceKind.enum) {
-      return this.listEnumNames(definition.name, type, context, source);
-    }
-    return kind === GoModelKind.union && type?.kind === TypeReferenceKind.union
-      ? this.unionService.listUnionNames(`${definition.name}Union`, type, context, source)
-      : [];
-  }
-
   /** `ToParam`: the raw JSON passed through `param.Override` (H:ingress.go:139-146@8dd4897). */
   private renderToParam(name: string): string {
     const paramName = this.goTypeService.toParamFormName(name);
@@ -343,21 +198,31 @@ export class ResponseStructService {
   }
 
   /**
-   * The inline enums and unions of a struct's fields, in field order, after its methods
+   * The inline enums, unions and objects of a struct's fields, in field order, after its methods
    * (`WebSearchToolResultBlockCallerUnion` then `…ContentUnion`, A:message.go:8811-8946@80df704).
+   * A list's item struct has no doc, as v2's params list items have none
+   * (`MessageBatchNewParamsRequest`, A:messagebatch.go:506@80df704); UNCONFIRMED for a response.
    */
   private listInlineTypes(
     properties: readonly IPropertyModel[],
     ownerName: string,
     context: IGoSdkContext,
   ): string[] {
-    return properties.flatMap(({ type, wireName, description }) => {
+    return properties.flatMap((property) => {
+      const { type, wireName, description } = property;
       const inlineName = `${ownerName}${this.toFieldName(wireName, context)}`;
+      const inlineObject = this.responseTypeService.responseInlineObjectService.findInlineObject(
+        property,
+        ownerName,
+        context,
+      );
       if (type.kind === TypeReferenceKind.enum) {
         return [this.renderEnum(inlineName, description, type, context)];
       }
-      if (type.kind === TypeReferenceKind.object && type.additionalProperties === null) {
-        return this.renderStruct(inlineName, description, type.properties, context);
+      if (inlineObject !== null) {
+        const { name, typePrefix } = inlineObject;
+        const doc = typePrefix === '' ? description : null;
+        return this.renderStruct(name, doc, inlineObject.type.properties, context);
       }
       return type.kind === TypeReferenceKind.union
         ? [this.unionService.renderUnion(`${inlineName}Union`, type, context)]
@@ -417,9 +282,8 @@ export class ResponseStructService {
       enumValues.length === 0
         ? null
         : `Any of ${enumValues.map((value) => toGoStringLiteral(value)).join(', ')}.`;
-    const description = [property.description, valueLine].filter((part) => part !== null);
     return {
-      description: description.length === 0 ? null : description.join('\n\n'),
+      description: joinGoDoc([property.description, valueLine], property.deprecation),
       cells: [this.toFieldName(wireName, context), goType, this.toTag(property)],
     };
   }

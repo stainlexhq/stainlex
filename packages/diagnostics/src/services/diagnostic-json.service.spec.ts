@@ -115,6 +115,22 @@ describe('DiagnosticJsonService', () => {
     });
   });
 
+  it('writes detail last, after a patch, and leaves out an absent one', () => {
+    const detailed: IDiagnostic = {
+      detail: 'Owner: F22 (M5).',
+      patch: { operations: [{ value: {}, keyPath: 'readme', kind: FixOperationKind.set }] },
+      ...scrambledDiagnostic,
+    };
+
+    const [written, bare] = JSON.parse(
+      service.toJson([detailed, scrambledDiagnostic]),
+    ) as IDiagnostic[];
+
+    expect(Object.keys(written ?? {}).slice(-2)).toEqual(['patch', 'detail']);
+    expect(written?.detail).toBe('Owner: F22 (M5).');
+    expect(Object.keys(bare ?? {})).not.toContain('detail');
+  });
+
   it('writes an empty list as []', () => {
     expect(service.toJson([])).toBe('[]\n');
   });

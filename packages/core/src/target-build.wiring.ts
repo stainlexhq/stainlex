@@ -28,10 +28,15 @@ import type { ITargetRegistryPublisher } from './interfaces/i-target-registry-pu
 import { CheckCommandRunnerService } from './services/check-command-runner.service.js';
 import type { ChildProcessService } from './services/child-process.service.js';
 import { EnvService } from './services/env.service.js';
+import { PythonCheckEnvironmentService } from './services/python-check-environment.service.js';
 import { ReadmeBlockCheckService } from './services/readme-block-check.service.js';
 import { TargetBuildService } from './services/target-build.service.js';
 import { TargetCheckService } from './services/target-check.service.js';
+import { ShapeMemberService } from './services/shape-member.service.js';
+import { SkippedMemberCascadeService } from './services/skipped-member-cascade.service.js';
+import { SkippedReadmeExampleService } from './services/skipped-readme-example.service.js';
 import { TargetFindingMapperService } from './services/target-finding-mapper.service.js';
+import { UnsupportedSkipService } from './services/unsupported-skip.service.js';
 import { ToolchainService } from './services/toolchain.service.js';
 
 /**
@@ -91,19 +96,29 @@ export function createTargetBuildWiring(
   targetParts: ITargetBuildWiringInputs,
   childProcessService: ChildProcessService,
 ): ITargetBuildWiring {
-  const toolchainService = new ToolchainService(new EnvService());
+  const envService = new EnvService();
+  const toolchainService = new ToolchainService(envService);
   const checkCommandRunnerService = new CheckCommandRunnerService(
     writerKitModule.targetWriterRegistryService,
     childProcessService,
     toolchainService,
     checkCommandTimeoutMs,
   );
+  const pythonCheckEnvironmentService = new PythonCheckEnvironmentService({
+    processRunner: childProcessService,
+    toolchainService,
+    cacheDirectory: envService.resolveCacheDirectory(),
+    timeoutMs: checkCommandTimeoutMs,
+    listener: targetParts.checkEnvironmentListener,
+  });
   return {
     checkCommandRunnerService,
+    pythonCheckEnvironmentService,
     targetBuildService: createTargetBuildService(writers, targetParts, writerKitModule, {
       checkCommandRunnerService,
       childProcessService,
       resolveToolchainModulesDirectory: () => toolchainService.resolveModulesDirectory(),
+      pythonCheckEnvironmentService,
     }),
   };
 }
@@ -127,10 +142,21 @@ function createTargetBuildService(
   writerKitModule: IWriterKitModule,
   checkWiring: ITargetCheckWiring,
 ): TargetBuildService {
-  const { checkCommandRunnerService, childProcessService, resolveToolchainModulesDirectory } =
-    checkWiring;
+  const {
+    checkCommandRunnerService,
+    childProcessService,
+    resolveToolchainModulesDirectory,
+    pythonCheckEnvironmentService,
+  } = checkWiring;
   const registryPublishers = createRegistryPublishers();
+  const shapeMemberService = new ShapeMemberService();
   return new TargetBuildService({
+    shapeMemberService,
+    unsupportedSkipService: new UnsupportedSkipService(
+      shapeMemberService,
+      new SkippedMemberCascadeService(shapeMemberService),
+      new SkippedReadmeExampleService(shapeMemberService),
+    ),
     generatorVersion: targetParts.generatorVersion,
     targetFindingMapperService: new TargetFindingMapperService(targetParts.specPointerService),
     releaseDoctorService: new ReleaseDoctorService(),
@@ -155,6 +181,7 @@ function createTargetBuildService(
       ),
       mockServer: createMockServerModule(childProcessService, resolveToolchainModulesDirectory)
         .mockServer,
+      pythonCheckEnvironmentService,
     }),
   });
 }

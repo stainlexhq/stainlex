@@ -1,0 +1,18 @@
+{
+  "tests": {
+    "repository": "run-llama/llama-parse-py",
+    "commit": "a1c4565313352ead2f4b90148ebe6ba7d291047f",
+    "cacheDirectory": "llama-parse-py-a1c45653-source",
+    "include": ["^src/llama_cloud/pagination[.]py$", "^[.]stats[.]yml$"],
+    "files": [
+      {
+        "path": ".stats.yml",
+        "sha256": "5b418ca21185a6f21ca9c6c640485494d6f4bc38c85ad3f0e94da9b059ccce1f"
+      },
+      {
+        "path": "src/llama_cloud/pagination.py",
+        "sha256": "5cf385642b484c02fb699bf7f7f4bfa24c2a7d36ecaee779468a772bde672311"
+      }
+    ]
+  }
+}

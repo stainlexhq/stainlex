@@ -5,20 +5,23 @@ import {
   ResponseKind,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import { UnwritableSdkModelException } from '@stainlex/writer-kit';
+import { type IUnwritableShapeRow, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { renderSecurityArgument } from '../constants/auth-scheme-shapes.constant.js';
 import {
   findResponseModuleTypeName,
   findScalarResponseText,
 } from '../constants/method-responses.constant.js';
+import { toHeaderArgument } from '../constants/header-parameters.constant.js';
 import { readPathArguments, toPathTemplate } from '../constants/path-template.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import { findShadowingParameter } from '../constants/request-options.constant.js';
 import { orderRequestFields } from '../constants/request-field-order.constant.js';
 import { verbByHttpMethod } from '../constants/resource-verbs.constant.js';
 import { listParameterRefusals } from '../constants/unwritable-shape-rules.constant.js';
+import { hasPositionalJsonBody, sendsParamsFields } from '../constants/whole-body.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
+import { pythonMethodRefusalRows as methodRows } from '../constants/python-method-refusal-rows.constant.js';
 import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
 import type { IPythonArgument } from '../interfaces/i-python-argument.js';
 import type { IPythonHeaderArgument } from '../interfaces/i-python-header-argument.js';
@@ -69,8 +72,8 @@ import type { PythonLayoutService } from './python-layout.service.js';
  * that is not a declared JSON model (another scalar, a union, a nullable one, an inline object of no
  * properties, a map `findResponseAliasName` does not alias or two composed models), as
  * the pinned SDKs write none; an HTTP verb the resource base does
- * not bind; a body `UploadBodyService` refuses; a cookie parameter, a header parameter other than a list written as A writes `betas` (`isJoinedHeaderList`, task 478; a header the client sends is left out by `listWrittenParameters`), two such header lists, a positional parameter that is
- * not a string path parameter, a path parameter that is neither positional nor a string; a name Python does not take
+ * not bind; a body `UploadBodyService` refuses; a cookie parameter, a header parameter other than a list written as A writes `betas` or an optional plain string (`isWrittenHeaderParameter`, tasks 478 and 1432; a header the client sends is left out by `listWrittenParameters`), two such header parameters, a positional parameter that is
+ * not a scalar path parameter, a path parameter that is neither positional nor a scalar; a name Python does not take
  * once cased (a keyword; a body field is cased too since task 520-P-init), two parameters of one Python
  * name, or a wire name with a dot or a hyphen; a default sent by `x-stainless-useDefault`, which
  * no pinned Python SDK shows (task 425, re-owned on F22); a name a request option has (task 417); query and
@@ -111,10 +114,11 @@ export class ResourceMethodPartsService {
       casing,
       subject: `method ${method.name}`,
       nestedClassModule: paramsModulePath?.join('.') ?? null,
+      sortsRequestFields: context.sortsRequestFields,
     };
     const parameters = this.pythonLayoutService.listWrittenParameters(method);
     this.assertWritableParameters(method, parameters, context, scope);
-    const { pathArgumentNames, pathTemplateNames, keywordArguments } = this.readArguments(
+    const { pathArgumentNames, pathTemplateArguments, keywordArguments } = this.readArguments(
       method,
       parameters,
       scope,
@@ -137,7 +141,7 @@ export class ResourceMethodPartsService {
       isAsync: context.isAsync,
       verb,
       pathArgumentNames,
-      pathTemplateNames,
+      pathTemplateArguments,
       path: toPathTemplate(method, parameters, scope.subject),
       keywordArguments,
       headerArguments: this.listHeaderArguments(parameters, scope),
@@ -170,14 +174,19 @@ export class ResourceMethodPartsService {
     method: IMethodModel,
     parameters: readonly IParameterModel[],
     scope: IPythonTypeScope,
-  ): Pick<IResourceMethodParts, 'pathArgumentNames' | 'pathTemplateNames' | 'keywordArguments'> {
-    const pathArguments = readPathArguments(method, parameters);
-    const keywordArguments = this.listKeywordArguments(parameters, scope);
-    const isSending = keywordArguments.some(
-      ({ name }) => !pathArguments.pathTemplateNames.includes(name),
+  ): Pick<
+    IResourceMethodParts,
+    'pathArgumentNames' | 'pathTemplateArguments' | 'keywordArguments'
+  > {
+    const pathArguments = readPathArguments(
+      method,
+      parameters,
+      (type) => this.pythonAnnotationService.toAnnotation(type, scope).text,
     );
+    const keywordArguments = this.listKeywordArguments(parameters, scope);
+    const isSending = sendsParamsFields(method, keywordArguments);
     if (isSending && scope.nestedClassModule === null) {
-      this.refuse(scope, 'keyword arguments with no params type');
+      this.refuse(scope, methodRows.keywordArgumentsWithoutParams);
     }
     return { ...pathArguments, keywordArguments };
   }
@@ -223,7 +232,8 @@ export class ResourceMethodPartsService {
 
   /**
    * Refuses each parameter `assertWritableParameter` refuses, in order, then one that shadows a
-   * request option (`assertNoShadowingParameter`).
+   * request option (`assertNoShadowingParameter`), then a positional JSON body
+   * (`hasPositionalJsonBody`, task 1433).
    */
   private assertWritableParameters(
     method: IMethodModel,
@@ -239,6 +249,9 @@ export class ResourceMethodPartsService {
       ),
     );
     this.assertNoShadowingParameter(method, parameters, context, scope);
+    if (hasPositionalJsonBody(method, parameters)) {
+      this.refuse(scope, methodRows.bodySentWhole);
+    }
   }
 
   /**
@@ -264,7 +277,8 @@ export class ResourceMethodPartsService {
     );
     const refusal = refusals.find(({ isRefused }) => isRefused);
     if (refusal !== undefined) {
-      this.refuse(scope, `parameter ${parameter.wireName}: ${refusal.reason}`);
+      const { row, reason = row.reason } = refusal;
+      this.refuse(scope, row, `parameter ${parameter.wireName}: ${reason}`);
     }
   }
 
@@ -284,6 +298,7 @@ export class ResourceMethodPartsService {
     if (parameter !== null) {
       this.refuse(
         scope,
+        methodRows.requestOptionName,
         `parameter ${parameter.wireName}: the name of the request option ${parameter.name}`,
       );
     }
@@ -305,7 +320,7 @@ export class ResourceMethodPartsService {
         location,
         description,
       }));
-    return orderRequestFields(keywordArguments);
+    return orderRequestFields(keywordArguments, scope.sortsRequestFields);
   }
 
   /**
@@ -320,16 +335,11 @@ export class ResourceMethodPartsService {
   ): IPythonHeaderArgument[] {
     const headers = parameters.filter(({ location }) => location === ParameterLocation.header);
     if (headers.length > 1) {
-      this.refuse(scope, 'two header parameters, which no pinned SDK shows');
+      this.refuse(scope, methodRows.headerParameterCount);
     }
-    return headers.map(({ name, wireName, type, location, description }) => ({
-      name,
-      wireName,
-      annotation: this.pythonAnnotationService.toAnnotation(type, scope),
-      isRequired: false,
-      location,
-      description,
-    }));
+    return headers.map((header) =>
+      toHeaderArgument(header, this.pythonAnnotationService.toAnnotation(header.type, scope)),
+    );
   }
 
   /**
@@ -353,7 +363,7 @@ export class ResourceMethodPartsService {
       keywordArguments.some(({ location }) => location === sent),
     );
     if (isSendingBoth && (method.streaming !== null || upload !== null)) {
-      this.refuse(scope, 'query and body parameters together');
+      this.refuse(scope, methodRows.queryAndBody);
     }
   }
 
@@ -367,6 +377,7 @@ export class ResourceMethodPartsService {
       verbByHttpMethod.get(method.httpMethod) ??
       this.refuse(
         scope,
+        methodRows.httpVerb,
         `the HTTP verb ${method.httpMethod}, which the resource base does not bind`,
       )
     );
@@ -415,7 +426,7 @@ export class ResourceMethodPartsService {
       !responseType.isNullable &&
       scope.modelsByName.has(responseType.name);
     if (!isJson || !isDeclaredModel || method.responseEnvelopeProperty !== null) {
-      return this.refuse(scope, 'a response that is not a declared model');
+      return this.refuse(scope, methodRows.responseNotModel);
     }
     return this.pythonAnnotationService.toAnnotation(responseType, {
       ...scope,
@@ -423,8 +434,19 @@ export class ResourceMethodPartsService {
     });
   }
 
-  /** Refuses a shape the writer does not write yet. */
-  private refuse(scope: IPythonTypeScope, reason: string): never {
-    throw new UnwritableSdkModelException(pythonTarget, scope.subject, reason);
+  /**
+   * Refuses a shape the writer does not write yet, through its refusal registry row.
+   *
+   * @param scope - where the shape is written: its subject names the refused shape.
+   * @param row - the row.
+   * @param reason - the specific reason, when it names more than the row's.
+   * @throws UnwritableSdkModelException always.
+   */
+  private refuse(
+    scope: IPythonTypeScope,
+    row: IUnwritableShapeRow,
+    reason: string = row.reason,
+  ): never {
+    throw new UnwritableSdkModelException(pythonTarget, scope.subject, reason, row);
   }
 }

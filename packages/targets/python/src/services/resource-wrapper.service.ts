@@ -46,13 +46,13 @@ export class ResourceWrapperService {
    *
    * @param classNames - the resource's six class names.
    * @param isAsync - whether the properties are the async twin's.
-   * @param productionRepo - `targets.python.production_repo`, which the docstrings link to.
+   * @param repository - the repository the docstrings link to: the SDK model's `repositorySlug`.
    * @returns the properties, indented as class members, and their imports.
    */
   renderWrapperProperties(
     classNames: IResourceClassNames,
     isAsync: boolean,
-    productionRepo: string | null | undefined,
+    repository: string | null,
   ): IPythonCodeBlock {
     const properties: readonly IWrapperProperty[] = [
       {
@@ -71,7 +71,7 @@ export class ResourceWrapperService {
         ...(index === 0 ? [] : ['']),
         '    @cached_property',
         `    def ${propertyName}(self) -> ${wrapperName}:`,
-        ...renderWrapperPropertyDocstring(docstring, productionRepo),
+        ...renderWrapperPropertyDocstring(docstring, repository),
         `        return ${wrapperName}(self)`,
       ]),
       imports: [pythonImports.cachedProperty],

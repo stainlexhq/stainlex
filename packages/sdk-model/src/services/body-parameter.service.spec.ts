@@ -114,7 +114,7 @@ describe('readOnly and writeOnly properties (F19, ruling F-d)', () => {
     const build = await buildInlineSdkModel(specYaml, config);
     const { responseType } = findMethod(build, 'create');
 
-    expect(listPropertyNames(responseType)).toEqual(['name', 'created_at', 'profile']);
+    expect(listPropertyNames(responseType)).toEqual(['created_at', 'name', 'profile']);
     const profile =
       responseType?.kind === TypeReferenceKind.object
         ? responseType.properties.find(({ wireName }) => wireName === 'profile')
@@ -184,5 +184,110 @@ describe('a request body composing declared models (F7)', () => {
     ]);
     expect(create.paramsTypeName).toBe('AccountCreateParams');
     expect(create.unmodelledShapes).toEqual([]);
+  });
+});
+
+/**
+ * A spec whose `POST /accounts/list` body is a nullable reference to `AccountFilter`, as Honcho's
+ * list bodies are (`anyOf: [$ref WorkspaceGet, null]`), `POST /accounts/tags` one to a map, and
+ * `POST /accounts/filter` a plain `$ref` to `AccountFilter`.
+ */
+const nullableBodySpecYaml = [
+  'openapi: 3.1.0',
+  'info: { title: Nullable Body API, version: 1.0.0 }',
+  'paths:',
+  '  /accounts/list:',
+  '    post:',
+  '      requestBody:',
+  '        content:',
+  '          application/json:',
+  '            schema:',
+  '              description: Filtering options.',
+  "              anyOf: [{ $ref: '#/components/schemas/AccountFilter' }, { type: 'null' }]",
+  "      responses: { '204': { description: ok } }",
+  '  /accounts/tags:',
+  '    post:',
+  '      requestBody:',
+  '        content:',
+  '          application/json:',
+  '            schema:',
+  "              anyOf: [{ $ref: '#/components/schemas/Tags' }, { type: 'null' }]",
+  "      responses: { '204': { description: ok } }",
+  '  /accounts/filter:',
+  '    post:',
+  '      requestBody:',
+  '        content:',
+  "          application/json: { schema: { $ref: '#/components/schemas/AccountFilter' } }",
+  "      responses: { '204': { description: ok } }",
+  'components:',
+  '  schemas:',
+  '    AccountFilter:',
+  '      type: object',
+  '      required: [owner]',
+  '      properties:',
+  '        owner: { type: string }',
+  "        filters: { anyOf: [{ type: object, additionalProperties: true }, { type: 'null' }] }",
+  '    Tags:',
+  '      type: object',
+  '      additionalProperties: { type: string }',
+].join('\n');
+
+const nullableBodyConfig = [
+  'organization: { name: acme }',
+  'environments: { production: https://api.acme.example }',
+  'targets:',
+  '  typescript: { package_name: acme }',
+  'resources:',
+  '  accounts:',
+  '    methods:',
+  '      list: post /accounts/list',
+  '      tag: post /accounts/tags',
+  '',
+].join('\n');
+
+/** The same API with `AccountFilter` declared as a model. */
+const declaredFilterConfig = nullableBodyConfig.replace(
+  '    methods:',
+  '    models: { account_filter: AccountFilter }\n    methods:',
+);
+
+describe('a nullable model request body (F19, M18 task 1324 follow-up)', () => {
+  it('spreads the model fields, as honcho-python-core spreads WorkspaceGet (H resources/workspaces/workspaces.py:135-183@9be4f05)', async () => {
+    const build = await buildInlineSdkModel(nullableBodySpecYaml, nullableBodyConfig);
+    const list = findMethod(build, 'list');
+
+    expect(list.bodyParameterName).toBeNull();
+    expect(list.parameters.map(({ wireName, isRequired }) => [wireName, isRequired])).toEqual([
+      ['owner', true],
+      ['filters', false],
+    ]);
+  });
+
+  it('still sends a nullable map whole, which is no model', async () => {
+    const build = await buildInlineSdkModel(nullableBodySpecYaml, nullableBodyConfig);
+    const tag = findMethod(build, 'tag');
+
+    expect(tag.bodyParameterName).toBe('body');
+    expect(tag.parameters.map(({ wireName }) => wireName)).toEqual(['body']);
+  });
+
+  it('names no body model and drops a declared model only such a body uses, as honcho-python-core writes no session_get module (stainless.yml:25@9be4f05)', async () => {
+    const build = await buildInlineSdkModel(nullableBodySpecYaml, declaredFilterConfig);
+
+    expect(findMethod(build, 'list').bodyModelName).toBeNull();
+    expect(build.model.models.map(({ name }) => name)).not.toContain('AccountFilter');
+  });
+
+  it('keeps a declared model reached when a plain $ref body also uses it', async () => {
+    const config = declaredFilterConfig.replace(
+      '      tag: post /accounts/tags',
+      '      tag: post /accounts/tags\n      filter: post /accounts/filter',
+    );
+    const build = await buildInlineSdkModel(nullableBodySpecYaml, config);
+    const filterModel = build.model.models.find(({ name }) => name === 'AccountFilter');
+
+    expect(findMethod(build, 'list').bodyModelName).toBeNull();
+    expect(findMethod(build, 'filter').bodyModelName).toBe('AccountFilter');
+    expect(filterModel?.isReachedByMethod).toBe(true);
   });
 });

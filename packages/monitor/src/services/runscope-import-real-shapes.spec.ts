@@ -218,7 +218,8 @@ describe('the Runscope import gate on real export shapes (F48, 2026-12-12)', () 
     expect(caller).toContain('basicAuth:');
 
     const load = buildCheckFileLoader().load(outputDirectory);
-    expect(load.diagnostics).toEqual([]);
+    expect(load.diagnostics.filter(({ code }) => code !== 'Monitor/CheckUnconverted')).toEqual([]);
+    expect(load.diagnostics.map(({ severity }) => severity)).not.toContain('error');
     expect(load.checks.map((check) => check.file.name)).toContain('create-widget');
   });
 

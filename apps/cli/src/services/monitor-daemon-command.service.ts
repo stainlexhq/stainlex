@@ -2,7 +2,11 @@ import type { Command } from 'commander';
 
 import {
   monitorDefaultCheckDirectory,
+  monitorDashboardHelp,
+  monitorNoExcerptsHelp,
   monitorDefaultStatePath,
+  monitorHistoryHelp,
+  monitorLocationHelp,
 } from '../constants/monitor-command-defaults.constant.js';
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
@@ -24,7 +28,7 @@ export class MonitorDaemonCommandService {
   constructor(private readonly monitorRunReporterService: MonitorRunReporterService) {}
 
   /**
-   * Adds `daemon` with `--dir`, `--state`, `--environment` and `--label`: runs every check when it is due, until the
+   * Adds `daemon` with `--dir`, `--state`, `--environment`, `--label`, `--location`, `--history` and `--dashboard`: runs every check when it is due, until the
    * first SIGINT or SIGTERM.
    *
    * @param monitor - the `monitor` command.
@@ -43,13 +47,22 @@ export class MonitorDaemonCommandService {
       )
       .option('--environment <name>', "the environment to run in (default: each check's own)")
       .option('--label <text>', 'the label the report and the Slack header carry')
+      .option('--location <id>', monitorLocationHelp)
+      .option('--history <dir|s3://bucket/prefix|gs://bucket/prefix>', monitorHistoryHelp)
+      .option('--dashboard <prefix>', monitorDashboardHelp)
+      .option('--no-excerpts', monitorNoExcerptsHelp)
       .action(async (options: IMonitorDaemonCommandOptions, command: Command) => {
         const globals = command.optsWithGlobals<ICliOptions>();
+        const history = inputs.resolveHistory(options.history);
         await commandRun.stainlexCore.monitor.daemon(
           {
             checkDirectory: options.dir,
             statePath: options.state,
             environmentName: options.environment ?? null,
+            location: inputs.resolveLocation(options.location),
+            history,
+            dashboard: inputs.resolveDashboard(options.dashboard, history),
+            includesDashboardExcerpts: options.excerpts,
             label: options.label ?? null,
             runnerIntervalMs: null,
             runnerLabel: null,
@@ -61,6 +74,8 @@ export class MonitorDaemonCommandService {
           {
             onRun: (report) => this.monitorRunReporterService.reportRunLine(report, globals.format),
             onPassFailed: (message) => this.monitorRunReporterService.reportPassFailure(message),
+            onHeartbeatFailed: (heartbeat) =>
+              this.monitorRunReporterService.reportHeartbeatFailure(heartbeat),
           },
           commandRun.interruptSignal,
         );

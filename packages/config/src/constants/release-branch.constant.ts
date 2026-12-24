@@ -1,5 +1,6 @@
 import type { ISkippableTargetConfig } from '../interfaces/i-skippable-target-config.js';
 import type { ITargetsConfig } from '../interfaces/i-targets-config.js';
+import { resolveProductionRepo } from './target-repository.constant.js';
 
 /** The release branch when neither `publish.release.branch` nor `production_repo` names one (F38). */
 export const defaultReleaseBranch = 'main';
@@ -11,24 +12,29 @@ export const defaultReleaseBranch = 'main';
  *
  * @remarks
  * F38's order: `targets.<target>.publish.release.branch`, then the `#branch` of
- * `targets.<target>.production_repo` (an empty one counts as none), then `main`. The order is F38's
+ * `targets.<target>.production_repo` once it names a repository (`resolveProductionRepo`, R44: a value
+ * that names none, or an empty `#branch`, counts as none), then `main`. The order is F38's
  * Must-do; that Stainless applies it in this order is UNCONFIRMED (no Stainless source cites it).
  * Every reader of a release branch calls this, so one config never names two release branches.
  *
  * @param targets - the config's `targets` section, if there is one.
  * @param target - the target name, for example `typescript`.
+ * @param githubOrg - `organization.github_org`, which files a bare `production_repo`.
  * @returns the release branch's name.
  */
 export const resolveReleaseBranch = (
   targets: ITargetsConfig | undefined,
   target: string,
+  githubOrg: string | undefined,
 ): string => {
   const block = readTargetBlock(targets ?? {}, target);
   const configuredBranch = block.publish?.release?.branch;
   if (configuredBranch !== undefined) {
     return configuredBranch;
   }
-  const [, repositoryBranch = ''] = (block.production_repo ?? '').split('#');
+  const [, repositoryBranch = ''] = (
+    resolveProductionRepo(block.production_repo, githubOrg) ?? ''
+  ).split('#');
   return repositoryBranch === '' ? defaultReleaseBranch : repositoryBranch;
 };
 

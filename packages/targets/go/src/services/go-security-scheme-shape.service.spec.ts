@@ -6,6 +6,7 @@ import { createConfigModule } from '@stainlex/config';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
+import type { IUnwritableShape } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { buildFixtureModel } from '../../test/fixture-model.js';
@@ -89,6 +90,15 @@ describe('GoSecuritySchemeShapeService (M5c task 458)', () => {
    * @returns the descriptions of the refused shapes.
    */
   async function listRefusals(schemes: string, options: string, security = ''): Promise<string[]> {
+    const shapes = await listShapes(schemes, options, security);
+    return shapes.map(({ description }) => description);
+  }
+
+  async function listShapes(
+    schemes: string,
+    options: string,
+    security: string,
+  ): Promise<readonly IUnwritableShape[]> {
     const directory = mkdtempSync(join(root, 'fixture-'));
     writeFileSync(
       join(directory, 'openapi.yml'),
@@ -96,7 +106,7 @@ describe('GoSecuritySchemeShapeService (M5c task 458)', () => {
     );
     writeFileSync(join(directory, 'stainless.yml'), buildConfig(options));
     const model = await buildFixtureModel(directory, ['go']);
-    return goWriter.inspect(model).shapes.map(({ description }) => description);
+    return goWriter.inspect(model).shapes;
   }
 
   it('writes a bearer token with a header and a query key, and refuses basic credentials beside the bearer token', async () => {
@@ -171,10 +181,27 @@ describe('GoSecuritySchemeShapeService (M5c task 458)', () => {
     const security = 'security:\n  - BearerAuth: []\n';
 
     expect(await listRefusals(schemes, options, security)).toEqual([
-      'client: 1 operation(s) require credentials that no client option supplies, for example notes.retrieve (one of: BearerAuth)',
+      'client: 1 operation(s) require credentials that no client option supplies, for example notes.retrieve (one of: BearerAuth). Schemes with no option: BearerAuth. Bind a client option to each scheme of one alternative with client_settings.opts.<name>.auth: { security_scheme: <scheme> }',
     ]);
     expect(
       await listRefusals(schemes, options, 'security:\n  - BearerAuth: []\n  - KeyOne: []\n'),
     ).toEqual([]);
+  });
+
+  it('names the unbound schemes and the option to bind in the message, not only in detail (task 1312 fix round I-1)', async () => {
+    const schemes = [
+      '    BearerAuth: { type: http, scheme: bearer }',
+      '    KeyOne: { type: apiKey, in: header, name: X-Key }',
+    ].join('\n');
+    const options = '    one: { type: string, nullable: true, auth: { security_scheme: KeyOne } }';
+    const shapes = await listShapes(schemes, options, 'security:\n  - BearerAuth: []\n');
+
+    expect(shapes.map(({ subject, userPhrase }) => ({ subject, userPhrase }))).toEqual([
+      {
+        subject: undefined,
+        userPhrase:
+          'some operations need security schemes no client option is bound to; bind one to each with client_settings.opts.<name>.auth: { security_scheme: <scheme> } (`BearerAuth`)',
+      },
+    ]);
   });
 });

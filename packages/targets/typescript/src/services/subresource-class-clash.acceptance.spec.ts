@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createConfigModule } from '@stainlex/config';
 import { DiagnosticCollector, diagnosticCatalogue, type IDiagnostic } from '@stainlex/diagnostics';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
-import { createSdkModelModule } from '@stainlex/sdk-model';
+import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import type { IOutputFile } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -61,6 +61,59 @@ const nestedOwnClassConfig = clashConfig
         models: { cards: BankAccount }
         methods:`,
   );
+/**
+ * The acme config with a `$shared` model `cards`, which `accounts.cards` returns from the file that
+ * declares its class `Cards`: the Petstore's shared `Order` beside `store.order`, as `init` writes it
+ * since task 1366 (gate 1373 failure B).
+ */
+const sharedClassConfig = clashConfig.replace(
+  `  accounts:
+    models: { cards: BankAccount }`,
+  `  $shared:
+    models: { cards: Card }
+  accounts:`,
+);
+/**
+ * The shared-class config with `type: alias` models of the clashing `$shared` model: one in
+ * `accounts`, another file, and one in `accounts.cards`, the file that declares the class (review
+ * I-1).
+ */
+const sharedAliasConfig = sharedClassConfig
+  .replace(
+    `  accounts:
+    methods:`,
+    `  accounts:
+    models: { card_alias: { type: alias, to: $shared.cards } }
+    methods:`,
+  )
+  .replace(
+    `      cards:
+        methods:`,
+    `      cards:
+        models: { card_copy: { type: alias, to: $shared.cards } }
+        methods:`,
+  );
+/**
+ * The shared-class config with \`accounts.retrieve_card\`, which, like \`accounts.cards.retrieve\`,
+ * returns the card composed with extra string properties (review I-2).
+ */
+const sharedNestedConfig = sharedClassConfig.replace(
+  `      retrieve: get /accounts/{account_id}
+`,
+  `      retrieve: get /accounts/{account_id}
+      retrieve_card: get /accounts/{account_id}/cards/{card_id}
+`,
+);
+/** The shared-class config with a nested resource whose class is `Shared` (review M-1). */
+const sharedClassNamedSharedConfig = sharedClassConfig.replace(
+  `      cards:
+        methods:`,
+  `      shared:
+        methods:
+          retrieve: get /cards/{card_id}/freeze
+      cards:
+        methods:`,
+);
 const context = { generatorVersion: '0.0.0-test' };
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
@@ -76,6 +129,12 @@ afterAll(() => {
   rmSync(temporaryDirectory, { recursive: true, force: true });
 });
 
+/** One loaded clash fixture: its SDK model and the findings so far. */
+interface IClashModel {
+  model: ISdkModel;
+  collector: DiagnosticCollector;
+}
+
 /** One build of the clash fixture: its written files and findings. */
 interface IClashBuild {
   files: readonly IOutputFile[];
@@ -83,12 +142,16 @@ interface IClashBuild {
 }
 
 /**
- * Builds a clash fixture through the real pipeline and writes its TypeScript SDK.
+ * Loads a clash fixture through the real pipeline into its SDK model.
  *
- * @param configText - the fixture's config; the sub-resource clash by default.
- * @returns the written files and the findings.
+ * @param configText - the fixture's config.
+ * @param specPath - the fixture's spec; the acme models spec by default.
+ * @returns the SDK model and the findings.
  */
-async function buildFixture(configText = clashConfig): Promise<IClashBuild> {
+async function loadFixture(
+  configText: string,
+  specPath = join(fixtureDirectory, 'openapi/models.yaml'),
+): Promise<IClashModel> {
   const configPath = join(temporaryDirectory, 'stainless.yml');
   writeFileSync(configPath, configText);
   const collector = new DiagnosticCollector(diagnosticCatalogue);
@@ -96,7 +159,7 @@ async function buildFixture(configText = clashConfig): Promise<IClashBuild> {
   const config = configModule.configValidationService.validate(configDocument, collector);
   const spec = await openapiModule.specLoaderService.load(
     {
-      specPaths: [join(fixtureDirectory, 'openapi/models.yaml')],
+      specPaths: [specPath],
       allowRemoteRefs: false,
       readPaths: [],
       transforms: [],
@@ -118,7 +181,59 @@ async function buildFixture(configText = clashConfig): Promise<IClashBuild> {
     },
     collector,
   );
+  return { model, collector };
+}
+
+/**
+ * Builds a clash fixture through the real pipeline and writes its TypeScript SDK.
+ *
+ * @param configText - the fixture's config; the sub-resource clash by default.
+ * @param specPath - the fixture's spec; the acme models spec by default.
+ * @returns the written files and the findings.
+ */
+async function buildFixture(configText = clashConfig, specPath?: string): Promise<IClashBuild> {
+  const { model, collector } = await loadFixture(configText, specPath);
   return { files: await typeScriptWriter.write(model, context), diagnostics: collector.list() };
+}
+
+/**
+ * Writes the acme models spec with an inline \`meta\` object on \`Card\`, and both card endpoints
+ * answering \`CardEnvelope\`: the card composed with extra string properties, whose index signature
+ * is widened over \`Card\`'s properties, \`meta\`'s nested name among them.
+ *
+ * @returns the spec's path.
+ */
+function writeNestedCardSpec(): string {
+  const specPath = join(temporaryDirectory, 'nested-card.yaml');
+  const cardResponse = (description: string): string => `          description: ${description}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+`;
+  const envelopeResponse = (description: string): string =>
+    cardResponse(description).replace("/Card'", "/CardEnvelope'");
+  const spec = readFileSync(join(fixtureDirectory, 'openapi/models.yaml'), 'utf8')
+    .replace(cardResponse('The card.'), envelopeResponse('The card.'))
+    .replace(cardResponse('One card of the account.'), envelopeResponse('One card of the account.'))
+    .replace(
+      `        status:
+          $ref: '#/components/schemas/CardStatus'
+`,
+      `        status:
+          $ref: '#/components/schemas/CardStatus'
+        meta:
+          type: object
+          properties: { tag: { type: string } }
+    CardEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Card'
+        - type: object
+          additionalProperties: { type: string }
+`,
+    );
+  writeFileSync(specPath, spec);
+  return specPath;
 }
 
 /**
@@ -181,5 +296,54 @@ describe('a declared model named like a sub-resource class (F7, M5c task 494)', 
       /^export interface Cards2 \{$/m,
     );
     expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
+  });
+
+  it('F21: a $shared model named like a resource class is named through the Shared namespace, as grid-js-sdk-417cbde7 names its shared models, so the SDK compiles', async () => {
+    const { files, diagnostics } = await buildFixture(sharedClassConfig);
+
+    expect(diagnostics.filter(({ code }) => code === 'Name/Collision')).toEqual([]);
+    const cardsFile = contentOf(files, 'src/resources/accounts/cards.ts');
+    expect(cardsFile).toMatch(/^export class Cards extends APIResource \{$/m);
+    expect(cardsFile).toContain("import * as Shared from '../shared';");
+    expect(cardsFile).toContain('APIPromise<Shared.Cards>');
+    expect(cardsFile).not.toMatch(/import type \{[^}]*\bCards\b/);
+    expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
+  });
+
+  it('F21 review I-1: a type: alias of the clashing $shared model is written Shared.<name>, in another file and in the class file, so the SDK compiles', async () => {
+    const { files } = await buildFixture(sharedAliasConfig);
+
+    const accountsFile = contentOf(files, 'src/resources/accounts/accounts.ts');
+    expect(accountsFile).toContain('export type CardAlias = Shared.Cards;');
+    expect(accountsFile).toContain("import * as Shared from '../shared';");
+    const cardsFile = contentOf(files, 'src/resources/accounts/cards.ts');
+    expect(cardsFile).toContain('export type CardCopy = Shared.Cards;');
+    expect(cardsFile).not.toMatch(/import type \{[^}]*\bCards\b/);
+    expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
+  });
+
+  it('F21 review I-2: the nested name of the clashing $shared model is written Shared.<name>.<nested> where an index signature widens over it, so the SDK compiles', async () => {
+    const { files } = await buildFixture(sharedNestedConfig, writeNestedCardSpec());
+
+    expect(contentOf(files, 'src/resources/shared.ts')).toContain('meta?: Shared.Cards.Meta;');
+    expect(contentOf(files, 'src/resources/accounts/accounts.ts')).toContain('Shared.Cards.Meta');
+    expect(contentOf(files, 'src/resources/accounts/cards.ts')).toContain('Shared.Cards.Meta');
+    expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
+  });
+
+  it('F21 review M-1: a resource class named Shared, beside a $shared model written through Shared, is refused as a client member collision', async () => {
+    const { model } = await loadFixture(sharedClassNamedSharedConfig);
+
+    expect(
+      typeScriptWriter
+        .inspect(model)
+        .shapes.filter(({ description }) => description.includes('Shared'))
+        .map(({ kind, description }) => [kind, description]),
+    ).toEqual([
+      [
+        'clientMemberCollision',
+        'resource accounts.shared: Shared is the namespace a $shared model named like a resource class is written through',
+      ],
+    ]);
   });
 });

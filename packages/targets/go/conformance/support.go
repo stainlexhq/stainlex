@@ -264,6 +264,26 @@ func setField[F any, T any](args map[string]json.RawMessage, name string, requir
 	return nil
 }
 
+// setElements sets the v1 params field that holds a list of objects sent whole (M18 task 1334):
+// a v1 params form cannot be decoded from JSON, so build makes each element from its own arguments.
+func setElements[E any](args map[string]json.RawMessage, name string, required bool, dst *[]E, build func(map[string]json.RawMessage) (E, error)) error {
+	var items []map[string]json.RawMessage
+	given, err := decodeArg(args, name, required, &items)
+	if err != nil || !given {
+		return err
+	}
+	elements := make([]E, 0, len(items))
+	for _, item := range items {
+		element, err := build(item)
+		if err != nil {
+			return fmt.Errorf("argument %s: %w", name, err)
+		}
+		elements = append(elements, element)
+	}
+	*dst = elements
+	return nil
+}
+
 // setRawField sets one v1 params field of a model type through the SDK's Raw, which sends the
 // argument's JSON as it is: a v1 params struct cannot be decoded from JSON.
 func setRawField[F any](args map[string]json.RawMessage, name string, required bool, dst *F, wrap func(any) F) error {

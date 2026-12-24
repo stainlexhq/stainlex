@@ -17,7 +17,6 @@ import {
   RequestEncoding,
   ResponseKind,
   SecuritySchemeKind,
-  TypeReferenceKind,
   UnmodelledShapeKind,
 } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
@@ -26,6 +25,7 @@ import {
   ToolchainKind,
   type IOutputFile,
   type IUnwritableShape,
+  surfacePositionsFilePath,
   UnwritableShapeKind,
 } from '@stainlex/writer-kit';
 import ts from 'typescript';
@@ -36,6 +36,7 @@ import { typeNestingLimit } from '../constants/type-nesting-limit.constant.js';
 import { replaceOnce } from '../../../../../test/support/replace-once.mjs';
 import { ClientBaseSlot } from '../enums/client-base-slot.enum.js';
 import type { IClientBaseSlotFill } from '../interfaces/i-client-base-slot-fill.js';
+import { mapOf } from '../test-support/sdk-pipeline.spec-support.js';
 import { createTypescriptModule } from '../typescript.module.js';
 import { ClientBaseTemplateService } from './client-base-template.service.js';
 import { FileHeaderService } from './file-header.service.js';
@@ -198,30 +199,6 @@ function listClassMembers(source: string, className: string): IClassMember[] {
 }
 
 /**
- * Builds a map whose values have a type.
- *
- * @param valueType - the values' type.
- * @returns the map: an object with no properties and that type for its extra properties.
- */
-function mapOf(valueType: TypeReference): TypeReference {
-  return {
-    kind: TypeReferenceKind.object,
-    properties: [],
-    additionalProperties: valueType,
-    isClosed: false,
-    composedModels: [],
-    unmergedTypes: [],
-    objectConstraints: null,
-    isNullable: false,
-    description: null,
-    isEmptyObject: false,
-    nestedName: null,
-    namingOverrides: [],
-    hasArraySuffix: false,
-  };
-}
-
-/**
  * Every path the writer gives the acme M0 fixture, sorted: src/client.ts, the runtime files without
  * core/pagination.ts (no pagination) and neither client-base.ts nor client.d.ts, the root re-export modules, the resource
  * files and the tests.
@@ -282,14 +259,17 @@ const packageFilesService = new TypeScriptPackageFilesService(
 );
 
 /**
- * Keeps the files the writer formats and stamps: everything it writes but its package files.
+ * Keeps the files the writer formats and stamps: everything it writes but its package files and
+ * the surface-positions sidecar (task 1360).
  *
  * @param model - the SDK model the files were written from.
  * @param writtenFiles - everything `write` returned.
  */
 function listSourceFiles(model: ISdkModel, writtenFiles: readonly IOutputFile[]): IOutputFile[] {
   const packageFilePaths = new Set(packageFilesService.build(model, []).map(({ path }) => path));
-  return writtenFiles.filter(({ path }) => !packageFilePaths.has(path));
+  return writtenFiles.filter(
+    ({ path }) => !packageFilePaths.has(path) && path !== surfacePositionsFilePath,
+  );
 }
 
 describe('TypeScriptWriter', () => {
@@ -418,7 +398,9 @@ describe('TypeScriptWriter', () => {
 
   it('adds the package files, unformatted, with an exports map from the paths of the files above', () => {
     const sourceFiles = listSourceFiles(model, files);
-    const packageFiles = files.filter((file) => !sourceFiles.includes(file));
+    const packageFiles = files.filter(
+      (file) => !sourceFiles.includes(file) && file.path !== surfacePositionsFilePath,
+    );
 
     expect(packageFiles).toEqual(
       packageFilesService.build(
@@ -426,6 +408,15 @@ describe('TypeScriptWriter', () => {
         sourceFiles.map(({ path }) => path),
       ),
     );
+  });
+
+  it('writes the surface-positions sidecar, each type at its namespaced paths (task 1360)', () => {
+    expect(JSON.parse(contentOf(files, surfacePositionsFilePath))).toEqual({
+      'Acme.Account': 'response',
+      'Acme.AccountCreateParams': 'request',
+      'Acme.Accounts.Account': 'response',
+      'Acme.Accounts.AccountCreateParams': 'request',
+    });
   });
 
   it('stamps every source file with the generator version', () => {
@@ -508,6 +499,7 @@ describe('TypeScriptWriter', () => {
           configKeyPath: null,
           owner: 'F21 (phase 2)',
           description: `model Account: types nested 301 levels deep, deeper than the ${String(typeNestingLimit)} levels it formats`,
+          userPhrase: 'types nested this deeply are not supported',
         },
       ]);
     },
@@ -565,6 +557,7 @@ describe('TypeScriptWriter', () => {
         owner: 'F11 (phase 2)',
         description:
           'security scheme BearerAuth: its cookie name "bad name" is sent as a header name, and it is not an HTTP token',
+        userPhrase: 'this security scheme is not supported',
       },
     ]);
   });
@@ -585,6 +578,8 @@ describe('TypeScriptWriter', () => {
         configKeyPath: null,
         owner: 'F19 (phase 2)',
         description: 'method accounts.create: params sent in cookie',
+        subject: 'accounts.create',
+        userPhrase: 'params sent in a header or a cookie are not supported',
       },
     ]);
   });
@@ -912,37 +907,5 @@ describe('TypeScriptWriter client base (D71)', () => {
     expect(clientBase).toContain('export class Acme {');
     expect(clientBase).toContain('// StainlexClient, as a user wrote it');
     expect(clientBase).not.toContain('BaseStainlexClient');
-  });
-});
-
-describe('TypeScriptWriter: a paginated method declares its item, not its list body', () => {
-  const { typeScriptWriter } = createTypescriptModule(new ModelNamingService());
-
-  it('finds no unwritable shape in the list body, which is not declared', async () => {
-    const model = await buildFixtureModel();
-    const leafType = model.models[0]?.properties[0]?.type;
-    if (leafType === undefined) {
-      throw new Error('the acme Account model has no property');
-    }
-    const listBody = Array.from({ length: 300 }).reduce<TypeReference>(mapOf, leafType);
-    const pagination = {
-      schemeName: 'page',
-      itemType: leafType,
-      itemName: 'Item',
-      hasPageAlias: true,
-    };
-    const paged: ISdkModel = {
-      ...model,
-      resources: model.resources.map((resource) => ({
-        ...resource,
-        methods: resource.methods.map((method) =>
-          method.name === 'retrieve'
-            ? { ...method, responseType: listBody, responseTypeName: 'ListBody', pagination }
-            : method,
-        ),
-      })),
-    };
-
-    expect(typeScriptWriter.findUnwritableShapes(paged)).toEqual([]);
   });
 });

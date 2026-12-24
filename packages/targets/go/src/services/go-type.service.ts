@@ -14,8 +14,9 @@ import {
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
-import { goFormats } from '../constants/go-formats.constant.js';
+import { goFormats, isWrittenV2TaggedParam } from '../constants/go-formats.constant.js';
 import { goTarget, sharedPackageName } from '../constants/go-target.constant.js';
+import { toGoUnknownType } from '../constants/go-unknown-type.constant.js';
 import { isSharedModel } from '../constants/go-written-scope.constant.js';
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
@@ -61,91 +62,40 @@ export class GoTypeService {
    * Writes the type of a response field or a response.
    *
    * @param type - the SDK model's type.
+   * @param surface - the Go surface written, which spells an unknown value (`toGoUnknownType`).
    * @returns the Go type, or `null` when the skeleton cannot write it.
    */
-  toResponseType(type: TypeReference): string | null {
+  toResponseType(type: TypeReference, surface: GoSurface): string | null {
     if (type.kind === TypeReferenceKind.model) {
       return type.name;
     }
     if (type.kind === TypeReferenceKind.array) {
-      const itemType = type.items.isNullable ? null : this.toResponseType(type.items);
+      const itemType = type.items.isNullable ? null : this.toResponseType(type.items, surface);
       return itemType === null ? null : `[]${itemType}`;
     }
-    return this.toPrimitiveType(type);
+    return toGoUnknownType(type, surface) ?? this.toPrimitiveType(type);
   }
 
   /**
-   * Writes the type of a params field: a required primitive is the bare type and an optional one
-   * `param.Opt[T]` (H:volume.go:151-161@8dd4897); a declared model is its params form,
-   * `<Model>Param`, bare whether required or not (H:ingress.go:216-217, instance.go:459-461@8dd4897).
-   *
-   * @param type - the field's type.
-   * @param isRequired - whether the field is required.
-   * @returns the Go type, or `null` when the skeleton cannot write it: anything but a non-nullable
-   *   primitive or model. Whether the model's params form is written is the shape finder's
-   *   question (`ParamTypeService.isWrittenParamForm`).
-   */
-  toParamsFieldType(type: TypeReference, isRequired: boolean): string | null {
-    if (type.kind === TypeReferenceKind.model && !type.isNullable) {
-      return this.toParamFormName(type.name);
-    }
-    const primitiveType = this.toPrimitiveType(type);
-    if (primitiveType === null || type.isNullable) {
-      return null;
-    }
-    return isRequired ? primitiveType : `param.Opt[${primitiveType}]`;
-  }
-
-  /**
-   * Writes the type of a response field the shape finder let through.
-   *
-   * @param type - the field's type.
-   * @param subject - what holds it, for the exception.
-   * @returns the Go type.
-   * @throws UnwritableSdkModelException when the skeleton cannot write it, which means
-   *   `GoUnwritableShapeFinder` missed the shape: never an empty type in the output.
-   */
-  requireResponseType(type: TypeReference, subject: string): string {
-    const goType = this.toResponseType(type);
-    if (goType === null) {
-      throw new UnwritableSdkModelException(goTarget, subject, 'its type');
-    }
-    return goType;
-  }
-
-  /**
-   * Writes the type of a params field the shape finder let through.
-   *
-   * @param type - the field's type.
-   * @param isRequired - whether the field is required.
-   * @param subject - what holds it, for the exception.
-   * @returns the Go type.
-   * @throws UnwritableSdkModelException when the skeleton cannot write it (a missed shape).
-   */
-  requireParamsFieldType(type: TypeReference, isRequired: boolean, subject: string): string {
-    const goType = this.toParamsFieldType(type, isRequired);
-    if (goType === null) {
-      throw new UnwritableSdkModelException(goTarget, subject, 'its type');
-    }
-    return goType;
-  }
-
-  /**
-   * Writes the type a method's `res` points at.
+   * Writes the type a method's `res` points at. A whole untyped response (`{}`) is `res *any` on
+   * v2 and `res *interface{}` on v1 (`toGoUnknownType`), UNCONFIRMED (ruling R37, 2026-12-24): no pin
+   * returns one, so it is written by analogy with the unknown field the pins show, and with
+   * Python's `cast_to=object` (honcho-python-core src/honcho_core/resources/keys.py:95@9be4f05).
    *
    * @param method - the method.
+   * @param surface - the Go surface written.
    * @returns the Go type, `null` for a method with no response body, or `undefined` when the
    *   skeleton cannot write its response: one not decoded from JSON, read from an envelope, or of a
    *   type it cannot write.
    */
-  toMethodResultType(method: IMethodModel): string | null | undefined {
+  toMethodResultType(method: IMethodModel, surface: GoSurface): string | null | undefined {
     if (method.responseKind === ResponseKind.none || method.responseType === null) {
       return method.responseKind === ResponseKind.none ? null : undefined;
     }
     if (method.responseKind !== ResponseKind.json || method.responseEnvelopeProperty !== null) {
       return undefined;
     }
-    return this.toResponseType(method.responseType) ?? undefined;
+    return this.toResponseType(method.responseType, surface) ?? undefined;
   }
 
   /**
@@ -167,7 +117,8 @@ export class GoTypeService {
   /**
    * Whether a type is a plain inline object v2 may write as its own struct: an object with
    * properties, nothing else merged in, no additional properties (a map is `toMapType`'s) and not
-   * nullable (no pin shows a nullable one).
+   * nullable (a nullable response object is `ResponseInlineObjectService`'s, M18 task 1423; no
+   * pin shows a nullable params one).
    *
    * @param type - a field's type.
    * @returns whether it is a plain inline object.
@@ -422,8 +373,8 @@ export class GoTypeService {
   }
 
   /**
-   * Writes a field's primitive on a surface: without a format as `toPrimitiveType`, with one as
-   * `goFormats` lists it for the surface (task 636).
+   * Writes a field's primitive on a surface: an unknown value as `toGoUnknownType`, else without a
+   * format as `toPrimitiveType`, with one as `goFormats` lists it for the surface (task 636).
    *
    * @param type - the field's type.
    * @param surface - the Go surface written.
@@ -432,9 +383,47 @@ export class GoTypeService {
   toFormattedType(type: TypeReference, surface: GoSurface): string | null {
     const format = this.findFormat(type);
     if (format === undefined) {
-      return this.toPrimitiveType(type);
+      return toGoUnknownType(type, surface) ?? this.toPrimitiveType(type);
     }
     return format?.surfaces.includes(surface) === true ? format.goType : null;
+  }
+
+  /**
+   * Writes the type of a positional path argument: a plain `string`, or an integer or a number as
+   * the surface writes its field (`toFormattedType`), `int64` or `float64`. An integer is pinned on
+   * both surfaces as `petID int64` (WG pet.go:50@21c4647e, v1; GG fastedge/app.go:109@b5bb6af9,
+   * v2; CG zero_trust/dlpdatasetupload.go:67@08b721e2, v1, beside string arguments); a number
+   * (`float64`) is written by the same rule, UNCONFIRMED: no pin has one.
+   *
+   * @param type - the path parameter's type.
+   * @param surface - the Go surface written.
+   * @returns the Go type, or `null` for anything else: a nullable type, a formatted string, a
+   *   boolean, an enum or a model.
+   */
+  toPathArgumentType(type: TypeReference, surface: GoSurface): string | null {
+    if (type.kind !== TypeReferenceKind.primitive || type.isNullable) {
+      return null;
+    }
+    const isFormattedString = type.primitive === PrimitiveKind.string && type.format !== null;
+    const goType = isFormattedString ? null : this.toFormattedType(type, surface);
+    return goType !== null && ['string', 'int64', 'float64'].includes(goType) ? goType : null;
+  }
+
+  /**
+   * Writes the type of a positional path argument the shape finder let through.
+   *
+   * @param type - the path parameter's type.
+   * @param surface - the Go surface written.
+   * @param subject - what holds it, for the exception.
+   * @returns the Go type, as `toPathArgumentType` writes it.
+   * @throws UnwritableSdkModelException when the surface cannot write it (a missed shape).
+   */
+  requirePathArgumentType(type: TypeReference, surface: GoSurface, subject: string): string {
+    const goType = this.toPathArgumentType(type, surface);
+    if (goType === null) {
+      throw new UnwritableSdkModelException(goTarget, subject, 'its type');
+    }
+    return goType;
   }
 
   /**
@@ -443,7 +432,9 @@ export class GoTypeService {
    * JSON body and the query string (H:build.go:138, device.go:195, build.go:299@8dd4897) and no
    * `type Tags`; v1 likewise (L:transaction.go:449, transactionmonitoringcase.go:717@008aeaf). Its
    * values are a primitive the surface writes untagged: `string` and `int64` values are pinned
-   * (`map[string]int64`, H:instance.go:695@8dd4897, L:authrulev2.go:4657@008aeaf). Nullable values
+   * (`map[string]int64`, H:instance.go:695@8dd4897, L:authrulev2.go:4657@008aeaf), and so are unknown
+   * values (`map[string]any`, OG:shared/shared.go:899@a157b3db; `map[string]interface{}`,
+   * K:integrationcensus.go:46@4b86a0d; M18 task 1421, `toGoUnknownType`). Nullable values
    * (`nullable_map_items`), tagged formats, objects and declared models as values, properties beside
    * the map, and (v1-type) a list of maps have no pin, so they are refused.
    *
@@ -499,8 +490,10 @@ export class GoTypeService {
   /**
    * Writes a v2 params field's primitive: an untagged format in any form (H:resource.go:199,
    * build.go:253@8dd4897), and a tagged one only as a required, non-nullable string in a JSON body
-   * (`Data string \`json:"data" api:"required" format:"byte"\``, A:message.go:109@80df704). No v2 pin
-   * shows a `time.Time` params field, or an optional or query field with a format tag.
+   * (`Data string \`json:"data" api:"required" format:"byte"\``, A:message.go:109@80df704). A
+   * `time.Time` in a JSON body, required or not, is v1's `date-time` field
+   * (L:authrulev2backtest.go:206@008aeaf) in v2's form, UNCONFIRMED: no v2 pin shows a `time.Time`
+   * params field (M18 task 1338). No v2 pin shows a query field with a format tag.
    *
    * @param type - the field's type.
    * @param isRequired - whether the field is required.
@@ -513,9 +506,8 @@ export class GoTypeService {
     encoding: GoParamsEncoding,
   ): string | null {
     const goType = this.toFormattedType(type, GoSurface.v2);
-    const isPinnedTag =
-      goType === 'string' && isRequired && !type.isNullable && encoding === GoParamsEncoding.json;
-    return this.toFormatTag(type) === '' || isPinnedTag ? goType : null;
+    const isTagWritten = isWrittenV2TaggedParam(goType, isRequired && !type.isNullable, encoding);
+    return this.toFormatTag(type) === '' || isTagWritten ? goType : null;
   }
 
   /**

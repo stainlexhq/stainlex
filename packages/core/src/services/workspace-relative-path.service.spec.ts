@@ -220,12 +220,19 @@ describe('WorkspaceRelativePathService', () => {
             outputPath: `${root}/out/typescript`,
             fileCount: 3,
             hasCheckCommands: true,
+            uncheckedReason: null,
           },
         ],
         scope,
       ),
     ).toEqual([
-      { target: 'typescript', outputPath: 'out/typescript', fileCount: 3, hasCheckCommands: true },
+      {
+        target: 'typescript',
+        outputPath: 'out/typescript',
+        fileCount: 3,
+        hasCheckCommands: true,
+        uncheckedReason: null,
+      },
     ]);
   });
 

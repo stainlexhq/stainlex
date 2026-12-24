@@ -1,0 +1,36 @@
+{
+  "tests": {
+    "repository": "cloudflare/cloudflare-go",
+    "commit": "08b721e253f34fed956bfad978b71f0eed919377",
+    "cacheDirectory": "cloudflare-go-08b721e2-source",
+    "include": [
+      "^packages/pagination/pagination[.]go$",
+      "^r2/bucketobject[.]go$",
+      "^zero_trust/dlpdatasetupload[.]go$",
+      "^go[.]mod$",
+      "^[.]stats[.]yml$"
+    ],
+    "files": [
+      {
+        "path": ".stats.yml",
+        "sha256": "39cd87030125364af0939213b405a89e23617dde8bb62f1ca547ad4662aa8ce6"
+      },
+      {
+        "path": "go.mod",
+        "sha256": "4722e701d1344a599ade05b86ab87e59a07bd0200d68a43e3489ef4a9c77f9da"
+      },
+      {
+        "path": "packages/pagination/pagination.go",
+        "sha256": "fc4c889cb1842ef1236b1f44f964ed60b015b712d170ffb4473038cb1629184e"
+      },
+      {
+        "path": "r2/bucketobject.go",
+        "sha256": "184f2ad047bb9b8dea4a0ccd8c6a94df225fd01ac302eea9c3d517723eb8efa9"
+      },
+      {
+        "path": "zero_trust/dlpdatasetupload.go",
+        "sha256": "bf5f74cd0ceab9d48395b9db2862a3fe875195678d0a865b915c8d7fa03da84b"
+      }
+    ]
+  }
+}

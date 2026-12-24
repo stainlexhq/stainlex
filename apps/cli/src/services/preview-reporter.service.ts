@@ -2,6 +2,7 @@ import { cliResultSchemaVersion, DiffReportService, type IPreviewOutcome } from 
 import { DiagnosticJsonService, type IDiagnostic } from '@stainlex/diagnostics';
 
 import { OutputFormat } from '../enums/output-format.enum.js';
+import type { IDiagnosticDisplay } from '../interfaces/i-diagnostic-display.js';
 import type { IPreviewJsonReport } from '../interfaces/i-preview-json-report.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
 
@@ -27,8 +28,9 @@ export class PreviewReporterService {
    * @param outcome - the diff, the delta and the verdict.
    * @param format - `--format`: lines under `pretty`, {@link IPreviewJsonReport} under `json`
    *   (indented) and `jsonl` (one line per run, for `--watch`).
+   * @param display - `--debug` and `--verbose`: each diagnostic's `detail`, and every Note rather than one line per Note code.
    */
-  reportPreview(outcome: IPreviewOutcome, format: OutputFormat): void {
+  reportPreview(outcome: IPreviewOutcome, format: OutputFormat, display: IDiagnosticDisplay): void {
     const reporter = this.diagnosticsReporterService;
     if (format !== OutputFormat.pretty) {
       const report = this.toJsonReport(outcome);
@@ -43,11 +45,11 @@ export class PreviewReporterService {
     reporter.writeOut(
       `${[
         `Previewing the working tree against ${outcome.diff.base}.`,
-        ...this.renderDelta('introduced', introduced),
-        ...this.renderDelta('fixed', fixed),
+        ...this.renderDelta('introduced', introduced, display),
+        ...this.renderDelta('fixed', fixed, display),
       ].join('\n')}\n`,
     );
-    reporter.reportDiff({ ...outcome.diff, isFailing: outcome.isFailing }, format);
+    reporter.reportDiff({ ...outcome.diff, isFailing: outcome.isFailing }, format, display);
   }
 
   /**
@@ -70,14 +72,19 @@ export class PreviewReporterService {
    *
    * @param label - `introduced` or `fixed`.
    * @param findings - the findings, already in F4's key order.
+   * @param display - `--debug` and `--verbose`: each diagnostic's `detail`, and every Note rather than one line per Note code.
    * @returns the heading with the count, then each finding as the diagnostics reporter renders it.
    */
-  private renderDelta(label: string, findings: readonly IDiagnostic[]): string[] {
+  private renderDelta(
+    label: string,
+    findings: readonly IDiagnostic[],
+    display: IDiagnosticDisplay,
+  ): string[] {
     return [
       `Diagnostics ${label} (${String(findings.length)}):`,
-      ...findings.map(
-        (finding) => `  ${this.diagnosticsReporterService.renderDiagnostic(finding)}`,
-      ),
+      ...this.diagnosticsReporterService
+        .renderDiagnostics(findings, display)
+        .map((line) => `  ${line}`),
     ];
   }
 }

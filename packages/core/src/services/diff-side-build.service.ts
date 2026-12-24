@@ -70,7 +70,7 @@ export class DiffSideBuildService {
       isResuming: false,
       scratchOutputRoot: outputRoot,
     };
-    const { outcome, model, suppressionRules, pathScope, targets } =
+    const { outcome, model, suppressionRules, pathScope, targets, githubOrg } =
       await this.buildService.buildWithModel(buildRequest);
     if (outcome.error !== null) {
       throw outcome.error;
@@ -92,6 +92,7 @@ export class DiffSideBuildService {
       outputRoot,
       model,
       targets,
+      githubOrg,
       writtenTargets: outcome.writtenTargets.map(({ target }) => target).sort(),
       suppressionRules,
       pathScope,

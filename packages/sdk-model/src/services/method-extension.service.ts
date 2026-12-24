@@ -186,9 +186,10 @@ export class MethodExtensionService {
         : {
             code: 'Config/NotYetHonoured',
             severity: DiagnosticSeverity.error,
-            message: `x-stainless-method.${key} is not honoured yet (${owner.feature}); it would change the generated method.`,
+            message: `x-stainless-method.${key} is not honoured yet; it would change the generated method.`,
             jsonPointer,
             fix: null,
+            detail: `Owner: ${owner.feature}.`,
           },
     );
   }

@@ -1,0 +1,49 @@
+openapi: 3.0.3
+info:
+  title: Conformance Whole Body API
+  version: 1.0.0
+paths:
+  /groups/{group_id}/items/{item_id}/tags:
+    put:
+      operationId: replaceItemTags
+      parameters:
+        - name: group_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: item_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              description: The tags the item keeps.
+              items:
+                type: string
+      responses:
+        '200':
+          description: The item.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+components:
+  schemas:
+    Item:
+      type: object
+      required:
+        - id
+        - tags
+      properties:
+        id:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string

@@ -1,6 +1,7 @@
 import type { IImportItem } from './i-import-item.js';
 import type { IMappedBucketEnvironment } from './i-mapped-bucket-environment.js';
 import type { IMappedBucketSchedule } from './i-mapped-bucket-schedule.js';
+import type { IMonitorChannelConfig } from './i-monitor-channel-config.js';
 import type { IRunscopeSubtestTarget } from './i-runscope-subtest-target.js';
 import type { IRunscopeTestExport } from './i-runscope-test-export.js';
 
@@ -20,6 +21,8 @@ export interface IMappedBucket {
   checkNames: ReadonlyMap<IRunscopeTestExport, string>;
   /** Each subtest's target test by its `test_uuid`: an imported test's check, or a stub (F48, 2026-12-12). */
   subtestTargets: ReadonlyMap<string, IRunscopeSubtestTarget>;
+  /** The alert channels of every environment, by name, for `config.yml` (M17 task 1244). */
+  channels: Record<string, IMonitorChannelConfig>;
   /** The findings of the environments, the schedules and the unknown keys. */
   items: IImportItem[];
 }

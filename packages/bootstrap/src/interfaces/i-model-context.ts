@@ -8,4 +8,6 @@ export interface IModelContext {
   knownSchemas: ReadonlySet<string>;
   /** The `components.responses` map, which a `$ref` response is looked up in. */
   componentResponses: Record<string, IOpenApiResponse>;
+  /** Each resource's class name, by family: the dotted path of its parent resource, `''` at the top. */
+  classNamesByFamily: ReadonlyMap<string, ReadonlySet<string>>;
 }

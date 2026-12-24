@@ -88,3 +88,14 @@ the recorded divergences:
 
 `Request timed out.` and `Connection error.` are not on this list: they are observed (part 2, update of 2026-11-10).
 M5 replaces each row once the observed text is recorded on an evidence page.
+
+## Status 2026-12-24: pagination (M18 task 1399)
+
+Python writes every pagination kind and option F13 defines: `cursor` (previous cursor, `has_next_page`, body cursor),
+`cursor_id`, `cursor_url` (a field or the `Link` header), `page_number` (with and without a current page or total),
+`offset` (with a total, none or a start field), `fake_page` (an object or an array), header and nested fields, and
+`continue_on_empty_items`. Only a body offset, a nested request or header field and I1 stay refused. The table of each
+kind's source page is on [F13 notes](f13-pagination-notes.md). No `f13-*` scenario keeps a Python `notWritten`
+exception. Two Python divergences are recorded: `f13-acceptance-3` and `f13-cursor-url-query-authoritative` (the base
+client lays the next URL's query over the call's). The compositions with no pin are U-21 to U-27, U-47 to U-49 in the
+[register](../07-implementation/phase-3/m18-python-go-gaps-design-appendix-v1.md).

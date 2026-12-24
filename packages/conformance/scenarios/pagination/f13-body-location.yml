@@ -1,4 +1,4 @@
-fixture: pagination-cursor
+fixture: pagination-body-cursor
 description: "F13 contract 2, param_location body: the next cursor is written into the JSON body beside the caller's fields, and never into the query."
 client: {}
 routes:
@@ -17,14 +17,3 @@ expect:
       body: { json: { status: paid, cursor: c2 } }
   outcomes: [{ result: [{ id: ch_1 }, { id: ch_2 }] }]
 divergences: []
-targetExceptions:
-  - target: go
-    kind: notWritten
-    buildVariant: v2
-    owner: 'phase 3, re-check on new evidence'
-    reason: 'cursor_id page: PARTIALLY PINNED, v1 only (L packages/pagination/pagination.go:14-69); no v2 Stainless Go SDK shows it, nor a body-located cursor (NOT PINNED) (task 463 evidence survey; openai-go is not Stainless-generated, D103)'
-  - target: go
-    kind: notWritten
-    buildVariant: v1
-    owner: 'phase 3, re-check on new evidence'
-    reason: 'notWritten on go v1: its own method charges.search is refused (search_page, a body-located cursor (NOT PINNED: every K and L pager applies its cursor with option.WithQuery); and v1 writes no page types or auto-pager) (task 464 v1 survey of K, L and O; openai-go is not Stainless-generated, D103); re-check on new evidence'

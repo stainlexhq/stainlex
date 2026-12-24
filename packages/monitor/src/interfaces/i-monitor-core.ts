@@ -5,6 +5,7 @@ import type { IDenoSetupOutcome } from './i-deno-setup-outcome.js';
 import type { IDenoSetupRequest } from './i-deno-setup-request.js';
 import type { IMonitorBundleOutcome } from './i-monitor-bundle-outcome.js';
 import type { IMonitorBundleRequest } from './i-monitor-bundle-request.js';
+import type { IMonitorDashboardRequest } from './i-monitor-dashboard-request.js';
 import type { IMonitorDaemonRequest } from './i-monitor-daemon-request.js';
 import type { IMonitorExplanation } from './i-monitor-explanation.js';
 import type { IMonitorGenerateRequest } from './i-monitor-generate-request.js';
@@ -26,6 +27,9 @@ export interface IMonitorCore {
 
   /** The JSON Schema of the run report (`monitor schema --report`). */
   readonly runReportSchema: SchemaObject;
+
+  /** The JSON Schema of `monitors/config.yml` (`monitor schema --settings`, M17 appendix §B). */
+  readonly settingsFileSchema: SchemaObject;
 
   /**
    * Runs the selected checks once, posts to Slack and writes the state (`monitor run`, design §5).
@@ -121,4 +125,14 @@ export interface IMonitorCore {
    * @returns one explanation per failed check.
    */
   explain(report: IMonitorRunReport): IMonitorExplanation;
+
+  /**
+   * Writes the static dashboard site from the run history (`monitor dashboard`, M17 design §4.7): `index.html` and one
+   * `checks/<check>.html` per check, every value inline.
+   *
+   * @param request - the histories, the output prefix and whether response excerpts are shown.
+   * @returns the pages planned and written, and `Monitor/HistoryUnreadable` or `Monitor/DashboardUnwritable`
+   *   Warnings; an empty history writes an index saying no run is recorded.
+   */
+  dashboard(request: IMonitorDashboardRequest): Promise<IMonitorWriteOutcome>;
 }

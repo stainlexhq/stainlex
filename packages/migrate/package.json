@@ -16,6 +16,7 @@
     "test": "vitest run --root ../.. --project unit --project unit-process packages/migrate/"
   },
   "dependencies": {
+    "@stainlex/artefacts": "workspace:*",
     "@stainlex/config": "workspace:*",
     "@stainlex/diagnostics": "workspace:*",
     "@stainlex/mock-server": "workspace:*",

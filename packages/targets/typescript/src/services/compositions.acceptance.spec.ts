@@ -233,6 +233,7 @@ describe('allOf compositions and intersections, written (F7, F21)', () => {
         owner: 'F21 (phase 2)',
         description:
           'model ConflictedAccount: property name is declared with different types by Base (string), its own properties (number)',
+        userPhrase: 'allOf parts that declare one property with different types are not supported',
       },
     ]);
   });
@@ -242,10 +243,10 @@ describe('allOf compositions and intersections, written (F7, F21)', () => {
     const test = readWritten(files, 'tests/api-resources/rules.test.ts');
 
     expect(test).toContain(
-      "zone: 'zone',\n      pair: 'pair',\n      kind_a: 'alpha',\n      kind_b: 'alpha',\n      inline_kind: 'alpha',\n",
+      "inline_kind: 'alpha',\n      kind_a: 'alpha',\n      kind_b: 'alpha',\n      pair: 'pair',\n      zone: 'zone',\n",
     );
     expect(test).toContain(
-      "client.rules.create({ zone: 'zone', pair: 'pair', kind_a: 'alpha', kind_b: 'alpha' })",
+      "client.rules.create({ kind_a: 'alpha', kind_b: 'alpha', pair: 'pair', zone: 'zone' })",
     );
     expect(compileStrictly(files, temporaryDirectory, 'nonobject')).toEqual({
       status: 0,
@@ -264,6 +265,7 @@ describe('allOf compositions and intersections, written (F7, F21)', () => {
       configKeyPath: null,
       owner: 'F35 (phase 2)',
       description: `${subject}: ${reason}, so no test value satisfies every part`,
+      userPhrase: 'an allOf asks for values no one test value satisfies',
     });
     const model = (name: string, reason: string): IUnwritableShape =>
       refused(`model ${name}`, `/components/schemas/${name}`, reason);

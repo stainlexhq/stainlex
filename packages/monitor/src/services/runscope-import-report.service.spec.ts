@@ -40,6 +40,8 @@ const context: IImportReportContext = {
       isImported: false,
     },
   ],
+  channelBlock: null,
+  markers: [{ path: 'checkout.monitor.yml', line: 12, sourcePath: '/steps/1/step_type' }],
 };
 
 describe('RunscopeImportReportService', () => {
@@ -67,6 +69,9 @@ describe('RunscopeImportReportService', () => {
     );
     expect(text).toContain('Imported 2026-12-11 by stainlex 1.2.3 from tests.json.');
     expect(text).toContain('## Engine note');
+    expect(text).toContain(
+      '## Markers written\n\n- `checkout.monitor.yml` line 12: `/steps/1/step_type`\n',
+    );
   });
 
   it('writes the same bytes on two runs', () => {

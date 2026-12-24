@@ -1,10 +1,14 @@
-import { basename, dirname, resolve } from 'node:path';
+import { existsSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
+
+import { settingsFileName } from '../constants/monitor-settings.constant.js';
 
 import type { IRunscopeImportOutcome } from '../interfaces/i-runscope-import-outcome.js';
 import type { IRunscopeImportRequest } from '../interfaces/i-runscope-import-request.js';
 import type { IRunscopeImportRun } from '../interfaces/i-runscope-import-run.js';
 import type { IRunscopeImportScope } from '../interfaces/i-runscope-import-scope.js';
 import type { IRunscopeImportSource } from '../interfaces/i-runscope-import-source.js';
+import { trimTrailingSeparators } from '../constants/path-separator.constant.js';
 import { CheckFileWriterService } from './check-file-writer.service.js';
 import type { RunscopeBucketPullService } from './runscope-bucket-pull.service.js';
 import { toSlug } from './check-name.function.js';
@@ -62,7 +66,7 @@ export class RunscopeImportService {
       run.plannedFiles,
       request.isDryRun,
     );
-    const directory = request.outputDirectory.replace(/[\\/]+$/, '');
+    const directory = trimTrailingSeparators(request.outputDirectory);
     const withDirectory = (paths: readonly string[]): string[] =>
       paths.map((path) => `${directory}/${path}`);
     return {
@@ -110,6 +114,7 @@ export class RunscopeImportService {
     return {
       bucketSlug: slug === '' ? fallbackBucketSlug : slug,
       source: sources.join(', '),
+      isSettingsFilePresent: existsSync(join(request.outputDirectory, settingsFileName)),
       version: this.version,
     };
   }

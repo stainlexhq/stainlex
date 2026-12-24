@@ -5,10 +5,12 @@ import {
   RequestEncoding,
   ResponseKind,
 } from '@stainlex/sdk-model';
+import type { IShapeRefusal } from '@stainlex/writer-kit';
 
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoMethodResult } from '../interfaces/i-go-method-result.js';
-import { listPathArguments } from './go-written-scope.constant.js';
+import { goMethodRefusalRows } from './go-method-refusal-rows.constant.js';
+import { findWholeBody, listPathArguments } from './go-written-scope.constant.js';
 import { toGoStringLiteral } from './go-string-literal.constant.js';
 
 /**
@@ -99,15 +101,17 @@ export const toRawResponseResult = (method: IMethodModel): IGoMethodResult => {
  *   shows one, so it is refused.
  * - A text body is an `io.Reader` too, UNCONFIRMED: no pin takes one, and `WithRequestBody` takes
  *   only a reader or bytes.
- * - v1 has no pin (L's `UploadEvidence`, L:dispute.go:187@008aeaf, is hand-written), so v1 refuses
- *   it.
+ * - v1 writes it alike since M18 task 1335 (U-9): a positional `io.Reader` before the params, sent
+ *   with `option.WithRequestBody` (CG:r2/bucketobject.go:169, 178,
+ *   zero_trust/dlpdatasetupload.go:67, 70@08b721e2; L's `UploadEvidence`, L:dispute.go:187@008aeaf,
+ *   is hand-written). Beside query fields it is H's v2 form ported to v1, UNCONFIRMED: no pin has
+ *   both on one method.
  *
  * @param method - a written method.
- * @param surface - the SDK's surface.
  * @returns the body parameter, or `null` when the method has no written raw body.
  */
-export const findRawBody = (method: IMethodModel, surface: GoSurface): IParameterModel | null => {
-  if (surface !== GoSurface.v2 || !isRawBodyEncoding(method)) {
+export const findRawBody = (method: IMethodModel): IParameterModel | null => {
+  if (!isRawBodyEncoding(method)) {
     return null;
   }
   const body = method.parameters.find(
@@ -124,27 +128,33 @@ export const findRawBody = (method: IMethodModel, surface: GoSurface): IParamete
 
 /**
  * What a method's content asks for that its surface does not write, for the shape finder: a
- * response that is neither typed nor raw, a named whole body that is not a written raw body
- * (NDJSON bodies among them, design §5), and JSON-encoded multipart parts, which no pin's params
- * struct declares (v2 multipart fields are primitives and files, `ParamTypeService`).
+ * response that is neither typed nor raw, a named whole body that is neither a written raw body
+ * nor a list or map sent whole (`findWholeBody`; NDJSON bodies among them, design §5), and JSON-encoded
+ * multipart parts, which no pin's params struct declares (v2 multipart fields are primitives and
+ * files, `ParamTypeService`).
  *
  * @param method - a written method.
  * @param surface - the SDK's surface.
  * @param hasResultType - whether the surface's result-type rule types the response.
- * @returns the problems, each a short phrase.
+ * @returns the refusals, each through its registry row.
  */
 export const listUnwrittenContentParts = (
   method: IMethodModel,
   surface: GoSurface,
   hasResultType: boolean,
-): string[] => {
+): IShapeRefusal[] => {
   const isResponseRefused =
     method.pagination === null && !hasResultType && !isRawResponse(method, surface);
-  const isBodyRefused = method.bodyParameterName !== null && findRawBody(method, surface) === null;
+  const isBodyRefused =
+    method.bodyParameterName !== null &&
+    findRawBody(method) === null &&
+    findWholeBody(method) === null;
   return [
-    ...(isResponseRefused ? ['its response'] : []),
-    ...(isBodyRefused ? ['a named whole body'] : []),
-    ...(method.jsonEncodedParts.length === 0 ? [] : ['JSON-encoded multipart parts']),
+    ...(isResponseRefused ? [{ row: goMethodRefusalRows.response }] : []),
+    ...(isBodyRefused ? [{ row: goMethodRefusalRows.namedWholeBody }] : []),
+    ...(method.jsonEncodedParts.length === 0
+      ? []
+      : [{ row: goMethodRefusalRows.jsonMultipartParts }]),
   ];
 };
 
@@ -152,11 +162,10 @@ export const listUnwrittenContentParts = (
  * A method without its written raw body, so the params rules see only the rest of its parameters.
  *
  * @param method - a written method.
- * @param surface - the SDK's surface.
  * @returns the method, less the parameter `findRawBody` finds, or the method itself.
  */
-export const withoutRawBody = (method: IMethodModel, surface: GoSurface): IMethodModel => {
-  const rawBody = findRawBody(method, surface);
+export const withoutRawBody = (method: IMethodModel): IMethodModel => {
+  const rawBody = findRawBody(method);
   return rawBody === null
     ? method
     : { ...method, parameters: method.parameters.filter((parameter) => parameter !== rawBody) };
@@ -164,14 +173,14 @@ export const withoutRawBody = (method: IMethodModel, surface: GoSurface): IMetho
 
 /**
  * The line that sends a method's written raw body with its media type, prepended to the merged
- * options (H:volume.go:77-78@8dd4897); none for a method without one.
+ * options (H:volume.go:77-78@8dd4897; CG:r2/bucketobject.go:178@08b721e2 on v1); none for a method
+ * without one.
  *
  * @param method - a written method.
- * @param surface - the SDK's surface.
  * @returns the line, or none.
  */
-export const toRawBodyOptionLines = (method: IMethodModel, surface: GoSurface): string[] =>
-  findRawBody(method, surface) === null
+export const toRawBodyOptionLines = (method: IMethodModel): string[] =>
+  findRawBody(method) === null
     ? []
     : [
         `\topts = append([]option.RequestOption{option.WithRequestBody(${toGoStringLiteral(method.requestMediaType ?? '')}, ${goRawBodyArgumentName})}, opts...)`,
@@ -181,10 +190,7 @@ export const toRawBodyOptionLines = (method: IMethodModel, surface: GoSurface): 
  * The package a resource's raw bodies need: `io`, for `io.Reader`, when any method has one.
  *
  * @param methods - the resource's written methods.
- * @param surface - the SDK's surface.
  * @returns `['io']`, or none.
  */
-export const listRawBodyImports = (
-  methods: readonly IMethodModel[],
-  surface: GoSurface,
-): string[] => (methods.some((method) => findRawBody(method, surface) !== null) ? ['io'] : []);
+export const listRawBodyImports = (methods: readonly IMethodModel[]): string[] =>
+  methods.some((method) => findRawBody(method) !== null) ? ['io'] : [];

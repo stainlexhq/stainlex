@@ -109,6 +109,8 @@ describe('ConformanceRunnerService, per-target exceptions (M5 task 401)', () => 
       builtFixturesDirectory: join(temporaryRoot, `run-${counter}`, '.fixtures'),
       cpuCount: 8,
       compileTimeoutMs: 1_000,
+      prepareCachedEnvironment: () => Promise.resolve(),
+      resolveProcessEnvironment: () => ({}),
       ...overrides,
     };
   }

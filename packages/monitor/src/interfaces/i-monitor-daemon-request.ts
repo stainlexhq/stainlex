@@ -14,8 +14,26 @@ export interface IMonitorDaemonRequest {
   statePath: string;
   /** The `--environment` to run in, or `null` for each check's own. */
   environmentName: string | null;
+  /** The `--location` or `STAINLEX_MONITOR_LOCATION` this run reports as, else `default` (design 2 §7.3). */
+  location: string;
   /** The `--label` the report and the Slack header carry, or `null` for the default. */
   label: string | null;
+  /**
+   * The `--history` or `STAINLEX_MONITOR_HISTORY` the run keeps its history under (M17 appendix §C.1): a directory,
+   * `s3://<bucket>/<prefix>` or `gs://<bucket>/<prefix>`, checked by the caller; `null` writes and reads no history.
+   */
+  history: string | null;
+  /**
+   * The `--dashboard` or `STAINLEX_MONITOR_DASHBOARD` prefix the dashboard site is rewritten under after each run
+   * (M17 design §4.7), in the report store's form of a path; `null` writes none. It reads `history`, so it does
+   * nothing without one.
+   */
+  dashboard: string | null;
+  /**
+   * Whether the rebuilt dashboard's failure details show response excerpts; `false` under `--no-excerpts` (M17 names
+   * page). Read only when `dashboard` is set.
+   */
+  includesDashboardExcerpts: boolean;
   /** The CI runner's interval (`--runner-interval`) in milliseconds, or `null` when there is none. */
   runnerIntervalMs: number | null;
   /** Whether to post to Slack; `false` under `--no-notify`. */

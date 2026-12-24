@@ -18,4 +18,9 @@ export interface ITargetCheckRequest {
   readmeContent: string | null;
   /** Whether the test step is skipped (`--skip-tests`); the lint step still runs. */
   isTestStepSkipped: boolean;
+  /**
+   * Whether `build --offline` is on: a check environment is taken only from the cache, and a cold one
+   * fails the target (M18 task 1350).
+   */
+  isOffline: boolean;
 }

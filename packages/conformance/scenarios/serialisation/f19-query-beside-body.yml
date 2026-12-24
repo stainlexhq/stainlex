@@ -1,0 +1,16 @@
+fixture: parameters
+description: 'F19, M18 task 1420: a query parameter beside a JSON body is sent in the query string, and the body fields alone in the body.'
+client: {}
+routes:
+  - method: POST
+    path: /pets/search
+    responses: [{ action: respond, status: 200, body: { id: 1, name: rex } }]
+calls:
+  - { target: pets.search, args: { name: rex, page: 2 }, mode: await }
+expect:
+  requests:
+    - { method: POST, path: /pets/search, rawQuery: 'page=2', body: { json: { name: rex } } }
+  outcomes: [{ result: { id: 1, name: rex } }]
+  origins: [https://api.conformance.invalid]
+divergences: []
+targetExceptions: []

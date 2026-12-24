@@ -1,4 +1,4 @@
-import { type IModelDefinition, ModelWireUse, TypeReferenceKind } from '@stainlex/sdk-model';
+import { type IModelDefinition, TypeReferenceKind } from '@stainlex/sdk-model';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
 import { sharedPackageName } from '../constants/go-target.constant.js';
@@ -31,12 +31,13 @@ const sharedOpenEnumReason =
   'a shared open enum (no pin in A@80df704 or H@8dd4897: both open enums are root models, and neither SDK has one in shared/ or aliases.go)';
 
 /**
- * Why a `$shared` model is refused on v1 unless it is an object used only in responses: O's two
- * shared models are such objects (O:shared/shared.go@f279718); L's shared enums, params forms and
- * aliases (L:shared/shared.go@008aeaf) are not written yet.
+ * Why a `$shared` model is refused on v1 unless it is an object: O's two shared models are objects
+ * used in responses (O:shared/shared.go@f279718), and L's objects used in requests are written as
+ * their params form (L:shared/shared.go:28,69,93@008aeaf); L's shared enums (L:shared/shared.go:13@008aeaf)
+ * are not written yet.
  */
 const sharedV1Reason =
-  'a shared model v1 does not write yet: only an object used in responses (O:shared/shared.go@f279718)';
+  'a shared model v1 does not write yet: only an object (O:shared/shared.go@f279718, L:shared/shared.go:69@008aeaf)';
 
 /** The private aliases of the param embeds, which the package declares before its models (H:shared/shared.go:13-17@8dd4897). */
 const embedAliasDeclarations: readonly string[] = [
@@ -68,9 +69,11 @@ const embedAliasDeclarations: readonly string[] = [
  *   `shared` cannot import the root package. So is a `$shared` open enum: no pin shows one, and its
  *   alias in `aliases.go` could not carry the constants' `Deprecated:` comments.
  * - On v1 each model is written by `V1ResourceFileService`, with no param embed aliases (O's file
- *   imports only `apijson`), and only an object model used in responses is written: O shows no
- *   other, and L's shared enums alias their constants in a form of their own ("This is an alias to
- *   an internal value.", L:aliases.go:17-18@008aeaf), not written yet.
+ *   imports only `apijson`), and only an object model is written: one used in responses as its
+ *   struct (O:shared/shared.go@f279718), one used in requests as its `<Model>Param` form after it,
+ *   aliased in `aliases.go` too (L:shared/shared.go:28,69@008aeaf, L:aliases.go:24-27@008aeaf).
+ *   L's shared enums alias their constants in a form of their own ("This is an alias to an internal
+ *   value.", L:aliases.go:17-18@008aeaf), not written yet.
  */
 export class SharedFileService {
   /**
@@ -104,7 +107,7 @@ export class SharedFileService {
    * the union's marker method on a type of package `shared`); a `$shared` model on v2 in
    * `shared/shared.go`, refused for each model it uses that is not shared (package `shared` cannot
    * import the root package) and when it is an open enum (no pin); on v1 the same, refused unless it
-   * is an object used only in responses (`sharedV1Reason`).
+   * is an object (`sharedV1Reason`).
    *
    * @param definition - a declared model.
    * @param resources - the written resources, sub-resources included.
@@ -118,14 +121,13 @@ export class SharedFileService {
   ): string[] {
     if (isSharedModel(definition)) {
       const isV2 = context.namingContext.surface === GoSurface.v2;
-      const isV1Object =
-        definition.nonObjectType === null && definition.wireUse === ModelWireUse.response;
+      const isV1Object = definition.nonObjectType === null;
       const isOpenEnum = isV2 && this.goTypeService.toOpenEnum(definition, context) !== null;
       return [
         ...(isOpenEnum ? [sharedOpenEnumReason] : []),
         ...(isV2 || isV1Object ? [] : [sharedV1Reason]),
         ...this.listUnsharedModelUses(definition, context).map(
-          (name) => `uses the model ${name}, which is not shared`,
+          (name) => `uses the model ${name}, which is not shared (Model/SharedUsesUnshared)`,
         ),
       ];
     }

@@ -14,7 +14,7 @@ import { SpecPointerService } from '@stainlex/openapi';
 import { YamlSourceService } from '@stainlex/source-positions';
 import type { IToolchain } from '@stainlex/writer-kit';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { maxRedirects } from '../constants/monitor-defaults.constant.js';
 import { slackMaxRetries } from '../constants/slack-delivery.constant.js';
@@ -71,6 +71,14 @@ steps:
 const environmentsFile = `environments:
   prod: { baseUrl: https://api.example.com }
   staging: {}
+`;
+
+/** A `config.yml` with an email channel and a PagerDuty channel, each secret only an `{{env.NAME}}` reference. */
+const channelsSettings = `channels:
+  mail:
+    email: { smtp: '{{env.SMTP_URL}}', from: monitor@example.com, to: [oncall@example.com] }
+  pager:
+    pagerduty: { routingKey: '{{env.PD_ROUTING_KEY}}' }
 `;
 
 /** A check holding a literal secret, which the loader only warns about. */
@@ -589,6 +597,50 @@ steps:
         /stainlex monitor setup --platform linux-x64.*STAINLEX_TOOLCHAIN_DENO/,
       );
       expect(existsSync(outputDirectory)).toBe(false);
+    }
+  });
+
+  it('refuses an email channel for cloudflare-workers and writes nothing', async () => {
+    const { outputDirectory, outcome } = await runBundle({
+      target: MonitorBundleTarget.cloudflareWorkers,
+      checks: { 'plain.monitor.yml': plainCheck, 'config.yml': channelsSettings },
+    });
+
+    expect(outcome.isFailing).toBe(true);
+    expect(codesOf(outcome)).toEqual(['Monitor/BundleChannelUnsupported']);
+    expect(outcome.diagnostics[0]?.message).toMatch(/channel "mail" is an email channel/);
+    expect(outcome.writtenPaths).toEqual([]);
+    expect(existsSync(outputDirectory)).toBe(false);
+  });
+
+  it('copies config.yml into a Lambda bundle with its pre-compiled validator', async () => {
+    const { outputDirectory, outcome } = await runBundle({
+      target: MonitorBundleTarget.awsLambda,
+      checks: { 'plain.monitor.yml': plainCheck, 'config.yml': channelsSettings },
+    });
+
+    expect(outcome.isFailing).toBe(false);
+    const data = await importDataModule(join(outputDirectory, 'function', 'monitor-data.mjs'));
+    expect(data.files.map(({ path }) => path)).toEqual([
+      'monitors/config.yml',
+      'monitors/plain.monitor.yml',
+    ]);
+    expect(data.files[0]?.text).toBe(channelsSettings);
+    expect(outcome.summary).toMatchObject({ files: 2, validators: 4 });
+  });
+
+  it('writes no secret value into any deploy file', async () => {
+    const sentinel = 'sentinel-secret-9f3a';
+    vi.stubEnv('SMTP_URL', `smtp://user:${sentinel}@mail.example.com`);
+    vi.stubEnv('PD_ROUTING_KEY', sentinel);
+    const { outputDirectory } = await runBundle({
+      target: MonitorBundleTarget.awsLambda,
+      checks: { 'plain.monitor.yml': plainCheck, 'config.yml': channelsSettings },
+    });
+    vi.unstubAllEnvs();
+
+    for (const path of listFiles(outputDirectory)) {
+      expect(readFileSync(join(outputDirectory, path), 'utf8')).not.toContain(sentinel);
     }
   });
 });

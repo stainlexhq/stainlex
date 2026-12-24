@@ -1,10 +1,12 @@
-import type {
-  IGoOptionsConfig,
-  INpmPublishConfig,
-  IPypiPublishConfig,
-  ISkippableTargetConfig,
-  IStainlessConfig,
-  ITargetsConfig,
+import {
+  type IGoOptionsConfig,
+  type INpmPublishConfig,
+  type IPypiPublishConfig,
+  type ISkippableTargetConfig,
+  type IStainlessConfig,
+  type ITargetsConfig,
+  resolveProductionRepo,
+  resolveRepositorySlug,
 } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 
@@ -282,11 +284,16 @@ export class TargetOptionModelService {
       return null;
     }
     const options = python.options ?? {};
+    const productionRepo = resolveProductionRepo(
+      python.production_repo,
+      config.organization.github_org,
+    );
     return {
       target: 'python',
       packageName: python.package_name,
       projectName: python.project_name,
-      productionRepo: python.production_repo,
+      productionRepo,
+      repositorySlug: resolveRepositorySlug(productionRepo),
       useUv: this.resolveUseUv(options.use_uv, isUvDefault),
       useEagerIterables: options.use_eager_iterables,
       pythonVersionRange: options.python_version_range,
@@ -320,11 +327,16 @@ export class TargetOptionModelService {
     if (go === undefined || this.isSkipped(go)) {
       return null;
     }
+    const productionRepo = resolveProductionRepo(
+      go.production_repo,
+      config.organization.github_org,
+    );
     return {
       target: 'go',
       packageName: go.package_name,
       modulePath: go.module_path,
-      productionRepo: go.production_repo,
+      productionRepo,
+      repositorySlug: resolveRepositorySlug(productionRepo),
       ...this.readGoOptions(go.options),
       nullableMapItems:
         go.options?.nullable_map_items ?? (isNullableMapItemsDefault ? true : undefined),

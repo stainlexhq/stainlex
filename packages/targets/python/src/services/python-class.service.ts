@@ -11,12 +11,14 @@ import {
   renderClassDocstring,
   renderFieldDocstring,
 } from '../constants/python-docstring.constant.js';
+import { findFormattedValue, toAliasedAnnotation } from '../constants/formatted-param.constant.js';
 import { isWritablePythonName } from '../constants/python-identifier.constant.js';
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import { orderRequestFields } from '../constants/request-field-order.constant.js';
 import { toNameClashRefusal } from '../constants/unwritable-shape-rules.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
+import { pythonTypeRefusalRows as typeRows } from '../constants/python-type-refusal-rows.constant.js';
 import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
 import type { IPythonClassHeader } from '../interfaces/i-python-class-header.js';
 import type { IPythonCodeBlock } from '../interfaces/i-python-code-block.js';
@@ -50,9 +52,12 @@ import type { PythonNamingService } from './python-naming.service.js';
  * - Required fields come first, then the others (`O types/agency_retrieve_response.py:15-33@b90fe1f`
  *   against its spec's alphabetical `Agency`; `A types/completion_create_params.py:26-101@40155da`).
  *   A params class orders each group alphabetically (`orderRequestFields`, M7 parity round 1:
- *   lumaai's hash-matched spec shows it, I's `settings.sort_schema_properties: false` aside). A
- *   model keeps spec order within each group: A and O look alphabetical, with `id` first in A, and
- *   I keeps spec order; which is Stainless's rule for a model is UNCONFIRMED.
+ *   lumaai's hash-matched spec shows it), or in spec order under `settings.sort_schema_properties:
+ *   false`, as I keeps it (`I types/reranking_create_params.py:13-65@12b6674`). A
+ *   model keeps the order its properties come in within each group, which the SDK model sorts
+ *   (`applySchemaPropertyOrder`, tasks 1329 and 1368: `id` first, then alphabetically, as H writes
+ *   `types/deriver_status.py:10-40`, `types/workspace.py:11-18@9be4f05`), or spec order when
+ *   `settings.sort_schema_properties` is `false`, as I keeps it.
  * - A class with no fields is `pass` (UNCONFIRMED: no observed class is empty).
  * - A model's write-only property is optional, as one type serves both sides (D79); a params class
  *   leaves out read-only properties (F19).
@@ -83,7 +88,7 @@ export class PythonClassService {
     const { name, base, description } = header;
     const ordered =
       scope.side === PythonTypeSide.params
-        ? orderRequestFields(fields)
+        ? orderRequestFields(fields, scope.sortsRequestFields)
         : [
             ...fields.filter(({ isRequired }) => isRequired),
             ...fields.filter(({ isRequired }) => !isRequired),
@@ -170,6 +175,7 @@ export class PythonClassService {
         pythonTarget,
         scope.subject,
         `two nested types named ${sharedName}`,
+        typeRows.nestedTypeNameTaken,
       );
     }
     const objects = declarations.filter(
@@ -187,9 +193,10 @@ export class PythonClassService {
     const clash = objects
       .filter((object) => this.isTypedOrMap(object))
       .map((object) => toNameClashRefusal(this.toTypedName(object), typedNameScope))
-      .find(({ isRefused }) => isRefused);
+      .find((check) => check !== undefined);
     if (clash !== undefined) {
-      throw new UnwritableSdkModelException(pythonTarget, scope.subject, clash.reason);
+      const { row, reason = row.reason } = clash;
+      throw new UnwritableSdkModelException(pythonTarget, scope.subject, reason, row);
     }
     return {
       blocks: declarations.flatMap((declaration) =>
@@ -257,18 +264,12 @@ export class PythonClassService {
    *   type the writer does not write yet.
    */
   renderField(field: IPythonField, scope: IPythonTypeScope): IPythonAnnotation {
-    const name = this.pythonNamingService.toMemberName(field.name);
-    if (!isWritablePythonName(name)) {
-      throw new UnwritableSdkModelException(
-        pythonTarget,
-        scope.subject,
-        `field ${field.wireName}: a name Python casing does not make an identifier`,
-      );
+    if (scope.side === PythonTypeSide.model) {
+      return this.renderModelField(field, scope);
     }
+    const name = this.requireWritableMemberName(field, scope);
     const alias = name === field.wireName ? null : field.wireName;
-    return scope.side === PythonTypeSide.model
-      ? this.renderModelField(name, alias, field, scope)
-      : this.renderParamsField(name, alias, field, scope);
+    return this.renderParamsField(name, alias, field, scope);
   }
 
   /**
@@ -276,33 +277,67 @@ export class PythonClassService {
    * nullable field defaulting to `None` even when required (`A types/message.py:24,78@40155da`,
    * `I types/ilgs/v1/segment.py:137@12b6674`); aliased through `FieldInfo`.
    */
-  private renderModelField(
-    name: string,
-    alias: string | null,
+  private renderModelField(field: IPythonField, scope: IPythonTypeScope): IPythonAnnotation {
+    const annotation = this.pythonAnnotationService.toAnnotation(field.type, scope);
+    const isOptional = !field.isRequired || field.type.isNullable;
+    const typed =
+      isOptional && !field.type.isNullable
+        ? {
+            text: `Optional[${annotation.text}]`,
+            imports: [pythonImports.optional, ...annotation.imports],
+          }
+        : annotation;
+    return this.renderModelMember(field, typed, isOptional, scope);
+  }
+
+  /**
+   * Writes a model field's line from its finished annotation, with the model-field rule for its
+   * name: `name: T`, or `name: T = None` when optional, and a wire name Python casing changes kept as
+   * `FieldInfo(alias="wireName")`, with `default=None` when optional
+   * (`O types/vehicles_for_agency_list_response.py:51@b90fe1f`). `pagination.py` writes its items and
+   * holder fields through it too, with their own annotations (`List[_T]`, `Optional[<Holder>]`).
+   *
+   * @param field - the field: its name and wire name.
+   * @param annotation - its annotation, `Optional[...]` already when it is optional.
+   * @param isOptional - whether it defaults to `None`.
+   * @param scope - the class's scope, which names the subject of a refusal.
+   * @returns the field's line and its imports.
+   * @throws UnwritableSdkModelException for a name Python casing does not make an identifier.
+   */
+  renderModelMember(
     field: IPythonField,
+    annotation: IPythonAnnotation,
+    isOptional: boolean,
     scope: IPythonTypeScope,
   ): IPythonAnnotation {
-    const annotation = this.pythonAnnotationService.toAnnotation(field.type, scope);
-    const aliasText = alias === null ? null : `alias=${JSON.stringify(alias)}`;
-    const aliasImports = alias === null ? [] : [pythonImports.fieldInfo];
-    if (field.isRequired && !field.type.isNullable) {
-      const value = aliasText === null ? '' : ` = FieldInfo(${aliasText})`;
-      return {
-        text: `${name}: ${annotation.text}${value}`,
-        imports: [...annotation.imports, ...aliasImports],
-      };
-    }
-    const optional = field.type.isNullable
-      ? annotation
-      : {
-          text: `Optional[${annotation.text}]`,
-          imports: [pythonImports.optional, ...annotation.imports],
-        };
-    const value = aliasText === null ? 'None' : `FieldInfo(${aliasText}, default=None)`;
+    const name = this.requireWritableMemberName(field, scope);
+    const aliasText = name === field.wireName ? null : `alias=${JSON.stringify(field.wireName)}`;
+    const aliasImports = aliasText === null ? [] : [pythonImports.fieldInfo];
+    const requiredValue = aliasText === null ? '' : ` = FieldInfo(${aliasText})`;
+    const optionalValue =
+      aliasText === null ? ' = None' : ` = FieldInfo(${aliasText}, default=None)`;
     return {
-      text: `${name}: ${optional.text} = ${value}`,
-      imports: [...optional.imports, ...aliasImports],
+      text: `${name}: ${annotation.text}${isOptional ? optionalValue : requiredValue}`,
+      imports: [...annotation.imports, ...aliasImports],
     };
+  }
+
+  /**
+   * A field's Python name.
+   *
+   * @throws UnwritableSdkModelException for a name Python casing does not make an identifier.
+   */
+  private requireWritableMemberName(field: IPythonField, scope: IPythonTypeScope): string {
+    const name = this.pythonNamingService.toMemberName(field.name);
+    if (!isWritablePythonName(name)) {
+      throw new UnwritableSdkModelException(
+        pythonTarget,
+        scope.subject,
+        `field ${field.wireName}: a name Python casing does not make an identifier`,
+        typeRows.fieldName,
+      );
+    }
+    return name;
   }
 
   /** A params field: `name: T`, or `name: Required[T]`, aliased through `PropertyInfo`. */
@@ -313,26 +348,39 @@ export class PythonClassService {
     scope: IPythonTypeScope,
   ): IPythonAnnotation {
     const annotation = this.pythonAnnotationService.toAnnotation(field.type, scope);
-    let typed = annotation;
-    if (alias !== null) {
-      if (annotation.text.startsWith('Annotated[')) {
-        throw new UnwritableSdkModelException(
-          pythonTarget,
-          scope.subject,
-          `param ${field.wireName}: an alias on a formatted value`,
-        );
-      }
-      typed = {
-        text: `Annotated[${annotation.text}, PropertyInfo(alias=${JSON.stringify(alias)})]`,
-        imports: [pythonImports.annotated, pythonImports.propertyInfo, ...annotation.imports],
-      };
-    }
+    const typed =
+      alias === null ? annotation : this.toAliasedParam(alias, field, annotation, scope);
     return field.isRequired
       ? {
           text: `${name}: Required[${typed.text}]`,
           imports: [pythonImports.required, ...typed.imports],
         }
       : { text: `${name}: ${typed.text}`, imports: typed.imports };
+  }
+
+  /**
+   * A renamed params field's annotation: `Annotated[T, PropertyInfo(alias="x")]`, or, for a value
+   * sent in a format, the one `PropertyInfo(alias="dateEnd", format="iso8601")`
+   * (`CP types/radar/annotation_list_params.py:59,77@528eb8e8`, task 1322).
+   *
+   * @throws UnwritableSdkModelException for a union with a discriminator, already `Annotated`.
+   */
+  private toAliasedParam(
+    alias: string,
+    field: IPythonField,
+    annotation: IPythonAnnotation,
+    scope: IPythonTypeScope,
+  ): IPythonAnnotation {
+    const formatted = findFormattedValue(field.type, scope.side);
+    if (formatted === null && annotation.text.startsWith('Annotated[')) {
+      throw new UnwritableSdkModelException(
+        pythonTarget,
+        scope.subject,
+        `param ${field.wireName}: an alias on a union with a discriminator`,
+        typeRows.aliasOnDiscriminatedUnion,
+      );
+    }
+    return toAliasedAnnotation(annotation, alias, formatted);
   }
 
   /** An inline object's statements: its class, or the three of an object with properties and a map. */
@@ -353,7 +401,8 @@ export class PythonClassService {
       throw new UnwritableSdkModelException(
         pythonTarget,
         scope.subject,
-        'an object with properties and a map of inline objects, whose alias would name a class declared after it',
+        typeRows.mapOfInlineObjects.reason,
+        typeRows.mapOfInlineObjects,
       );
     }
     const typedName = this.toTypedName(object);
@@ -410,7 +459,12 @@ export class PythonClassService {
           this.pythonNamingService.toNestedTypeName(declaration.nestedName)
         : this.pythonNamingService.toUnionAliasName(declaration);
     if (name === null) {
-      throw new UnwritableSdkModelException(pythonTarget, 'an inline object', 'no nested name');
+      throw new UnwritableSdkModelException(
+        pythonTarget,
+        'an inline object',
+        'no nested name',
+        typeRows.unnamedInlineObject,
+      );
     }
     return name;
   }

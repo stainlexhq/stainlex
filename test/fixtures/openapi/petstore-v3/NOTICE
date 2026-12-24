@@ -1,0 +1,11 @@
+openapi.json is the Swagger Petstore OpenAPI 3.0 document.
+
+Source:    https://github.com/swagger-api/swagger-petstore (release swagger-petstore-v3-1.0.27, 8f0dd286987880b4af7bce552aca3813166f3049),
+           as served by https://petstore3.swagger.io/api/v3/openapi.json
+Copyright: the swagger-api/swagger-petstore contributors (the spec names the Swagger API team, apiteam@swagger.io)
+Licence:   Apache License 2.0, as the repository's LICENSE and the spec's info.license declare; https://www.apache.org/licenses/LICENSE-2.0
+Retrieved: 2026-12-15
+
+The file is committed unchanged. Its SHA-256 is 00441c05add60f28da55eb4563d3fb6bbda364ba8eb7b381e2e2c98613005c82.
+stainless.yml is stainlex's own. Both are used only as test input; stainlex does not link to or distribute them as
+part of its programs.

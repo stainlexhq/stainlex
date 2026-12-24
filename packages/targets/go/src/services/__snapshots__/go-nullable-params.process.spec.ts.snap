@@ -1,0 +1,166 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`nullable maps and lists and a nullable query time in v2 params (M18 task 1422, ruling R37) > writes the nullable maps and lists plainly, a map of params forms and an optional query time (UNCONFIRMED) 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package sessions
+
+import (
+	"context"
+	"net/http"
+	"slices"
+
+	"example.invalid/sessions-go/internal/apijson"
+	"example.invalid/sessions-go/internal/requestconfig"
+	"example.invalid/sessions-go/option"
+	"example.invalid/sessions-go/packages/param"
+	"example.invalid/sessions-go/packages/respjson"
+)
+
+// SessionService contains methods and other services that help with interacting
+// with the sessions API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewSessionService] method instead.
+type SessionService struct {
+	Options []option.RequestOption
+}
+
+// NewSessionService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewSessionService(opts ...option.RequestOption) (r SessionService) {
+	r = SessionService{}
+	r.Options = opts
+	return
+}
+
+func (r *SessionService) New(ctx context.Context, body SessionNewParams, opts ...option.RequestOption) (res *Session, err error) {
+	opts = slices.Concat(r.Options, opts)
+	path := "sessions"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, &res, opts...)
+	return res, err
+}
+
+type Session struct {
+	ID string \`json:"id" api:"required"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		ID          respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+}
+
+// Returns the unmodified JSON received from the API
+func (r Session) RawJSON() string { return r.JSON.raw }
+func (r *Session) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type PeerConfigParam struct {
+	ObserveMe param.Opt[bool] \`json:"observe_me,omitzero"\`
+	paramObj
+}
+
+func (r PeerConfigParam) MarshalJSON() (data []byte, err error) {
+	type shadow PeerConfigParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *PeerConfigParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// The property Content is required.
+type MessageCreateParam struct {
+	Content  string         \`json:"content" api:"required"\`
+	Metadata map[string]any \`json:"metadata,omitzero"\`
+	paramObj
+}
+
+func (r MessageCreateParam) MarshalJSON() (data []byte, err error) {
+	type shadow MessageCreateParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *MessageCreateParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type SessionNewParams struct {
+	ID       string                     \`json:"id" api:"required"\`
+	Messages []MessageCreateParam       \`json:"messages,omitzero"\`
+	Metadata map[string]any             \`json:"metadata,omitzero"\`
+	Peers    map[string]PeerConfigParam \`json:"peers,omitzero"\`
+	Tags     []string                   \`json:"tags,omitzero"\`
+	paramObj
+}
+
+func (r SessionNewParams) MarshalJSON() (data []byte, err error) {
+	type shadow SessionNewParams
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *SessionNewParams) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+"
+`;
+
+exports[`nullable maps and lists and a nullable query time in v2 params (M18 task 1422, ruling R37) > writes the nullable maps and lists plainly, a map of params forms and an optional query time (UNCONFIRMED) 2`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package sessions
+
+import (
+	"context"
+	"net/http"
+	"net/url"
+	"slices"
+	"time"
+
+	"example.invalid/sessions-go/internal/apiquery"
+	"example.invalid/sessions-go/internal/requestconfig"
+	"example.invalid/sessions-go/option"
+	"example.invalid/sessions-go/packages/param"
+)
+
+// KeyService contains methods and other services that help with interacting with
+// the sessions API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewKeyService] method instead.
+type KeyService struct {
+	Options []option.RequestOption
+}
+
+// NewKeyService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewKeyService(opts ...option.RequestOption) (r KeyService) {
+	r = KeyService{}
+	r.Options = opts
+	return
+}
+
+func (r *KeyService) New(ctx context.Context, query KeyNewParams, opts ...option.RequestOption) (res *Session, err error) {
+	opts = slices.Concat(r.Options, opts)
+	path := "keys"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, query, &res, opts...)
+	return res, err
+}
+
+type KeyNewParams struct {
+	ExpiresAt param.Opt[time.Time] \`query:"expires_at,omitzero" format:"date-time" json:"-"\`
+	paramObj
+}
+
+// URLQuery serializes [KeyNewParams]'s query parameters as \`url.Values\`.
+func (r KeyNewParams) URLQuery() (v url.Values, err error) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatComma,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
+}
+"
+`;

@@ -7,7 +7,7 @@ import type { IMonitorStateRead } from '../interfaces/i-monitor-state-read.js';
 export const emptyMonitorState = (): IMonitorState => ({ schemaVersion: 1, checks: [] });
 
 function orderCheckKeys(check: IMonitorCheckState): IMonitorCheckState {
-  return {
+  const ordered: IMonitorCheckState = {
     name: check.name,
     lastRunAt: check.lastRunAt,
     lastStatus: check.lastStatus,
@@ -15,6 +15,13 @@ function orderCheckKeys(check: IMonitorCheckState): IMonitorCheckState {
     failingSince: check.failingSince,
     scheduleIntervalMs: check.scheduleIntervalMs,
   };
+  if (check.openIncidents !== undefined) {
+    ordered.openIncidents = check.openIncidents;
+  }
+  if (check.lastClaimSeq !== undefined) {
+    ordered.lastClaimSeq = check.lastClaimSeq;
+  }
+  return ordered;
 }
 
 /**

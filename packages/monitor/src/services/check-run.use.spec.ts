@@ -9,14 +9,17 @@ import type { IBundledFile } from '../interfaces/i-bundled-file.js';
 import type { IMonitorHttpExchange } from '../interfaces/i-monitor-http-exchange.js';
 import type { IMonitorHttpRequest } from '../interfaces/i-monitor-http-request.js';
 import type { IMonitorRunOnceRequest } from '../interfaces/i-monitor-run-once-request.js';
+import type { IMonitorRunnerParts } from '../interfaces/i-monitor-runner-parts.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import { runMonitorOnce } from '../run-monitor-once.function.js';
 import { FakeClock, FakeTimer } from '../test-support/fake-time.spec-support.js';
 import { RefusingScriptSandbox } from '../test-support/refusing-script-sandbox.spec-support.js';
 import { AjvCompilingValidatorSource } from './ajv-compiling.validator-source.js';
+import { FileRunHistoryStore } from './file.run-history-store.js';
 import { GlobalRandom } from './global.random.js';
 import { InMemoryMonitorFileSource } from './in-memory.monitor-file-source.js';
 import { NoRunLease } from './no.run-lease.js';
+import { createAlertChannel } from '../alert-channel.wiring.js';
 
 /** The `login` check: it reads `{{userId}}` from its caller and extracts `token`. */
 const loginCheck = [
@@ -78,6 +81,10 @@ async function runChecks(
   const request: IMonitorRunOnceRequest = {
     checkDirectory: 'monitors',
     statePath: 'state/monitor-state.json',
+    location: 'default',
+    history: null,
+    dashboard: null,
+    includesDashboardExcerpts: true,
     reportDirectory: null,
     environment: {},
     environmentName: null,
@@ -91,44 +98,43 @@ async function runChecks(
       allowRemoteRefs: false,
     },
   };
-  return runMonitorOnce(
-    request,
-    {
-      clock,
-      monotonicClock: clock,
-      httpRequester: {
-        send: (sent) => {
-          requests.push(sent);
-          return answer();
-        },
+  const parts: IMonitorRunnerParts = {
+    clock,
+    monotonicClock: clock,
+    httpRequester: {
+      send: (sent) => {
+        requests.push(sent);
+        return answer();
       },
-      slackNotifier: { post: () => Promise.reject(new Error('no Slack post here')) },
-      stateStore: {
-        read: () =>
-          Promise.resolve({
-            state: { schemaVersion: 1, checks: [] },
-            problem: null,
-            revision: null,
-          }),
-        write: () => Promise.resolve({ isWritten: true, problem: null, isConflict: false }),
-      },
-      reportStore: {
-        write: () => Promise.resolve(),
-        prune: () => Promise.resolve(),
-      },
-      scriptSandbox: new RefusingScriptSandbox(),
-      fileSource: new InMemoryMonitorFileSource(files),
-      timer: new FakeTimer(clock),
-      yamlSourceService: createSourcePositionsModule().yamlSourceService,
-      specPointerService: new SpecPointerService(),
-      generatorVersion: '1.2.3',
-      loadApiModel: { load: () => Promise.resolve(null) },
-      validatorSource: new AjvCompilingValidatorSource(),
-      runLease: new NoRunLease(),
-      random: new GlobalRandom(),
     },
-    new AbortController().signal,
-  );
+    slackNotifier: { post: () => Promise.reject(new Error('no Slack post here')) },
+    alertChannels: (name, config) => createAlertChannel(name, config, parts),
+    stateStore: {
+      read: () =>
+        Promise.resolve({
+          state: { schemaVersion: 1, checks: [] },
+          problem: null,
+          revision: null,
+        }),
+      write: () => Promise.resolve({ isWritten: true, problem: null, isConflict: false }),
+    },
+    createRunHistoryStore: (history) => new FileRunHistoryStore(history),
+    reportStore: {
+      write: () => Promise.resolve(),
+      prune: () => Promise.resolve(),
+    },
+    scriptSandbox: new RefusingScriptSandbox(),
+    fileSource: new InMemoryMonitorFileSource(files),
+    timer: new FakeTimer(clock),
+    yamlSourceService: createSourcePositionsModule().yamlSourceService,
+    specPointerService: new SpecPointerService(),
+    generatorVersion: '1.2.3',
+    loadApiModel: { load: () => Promise.resolve(null) },
+    validatorSource: new AjvCompilingValidatorSource(),
+    runLease: new NoRunLease(),
+    random: new GlobalRandom(),
+  };
+  return runMonitorOnce(request, parts, new AbortController().signal);
 }
 
 describe('a use step at run time (F48, 2026-12-12)', () => {

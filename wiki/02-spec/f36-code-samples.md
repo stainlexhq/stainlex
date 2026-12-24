@@ -82,6 +82,8 @@ endpoint page without writing them.
 
 ---
 
+**2026-12-23 (M18 task 1375): until F36 ships, its keys report a Note.** `openapi.code_samples` (either form, every sub-key) and `openapi.code_sample_languages` raise `Config/NotYetHonoured` as a **Note**, "it changes the published OpenAPI spec, not the SDK", for every target, so they no longer refuse a build (they were an Error whenever a target was generated). The evidence that they leave the SDK alone: Honcho sets `code_samples: mintlify` (H `openapi.stainless.yml:166-167@d0fe5da`) and honcho-python-core@9be4f05 holds no `codeSamples`, `code_samples` or `mintlify`; knock sets `code_samples: { stainless: true }` (`test/fixtures/config/real/knocklabs-docs/stainless.yml:439-441`) and knock-go@4b86a0d and knock-python@bed392e hold none; isaacus sets `code_samples: mintlify` and its Python and TypeScript pins mention Mintlify only in a changelog line about the spec. The rule is one list, `publishedSpecKeys`, judged by `UnhonouredKeyReportService` before the D22 tier ([F2](f02-config-file.md)). No status change: the snippets themselves are still phase 4.
+
 **Depends on:** [F8](f08-openapi-extensions.md), [F21](f21-typescript.md), [F22](f22-python.md),
 [F23](f23-go.md), [F24](f24-java.md), [F25](f25-kotlin.md), [F26](f26-ruby.md), [F27](f27-php.md),
 [F28](f28-csharp.md), [F34](f34-readme-and-repo-scaffolding.md)

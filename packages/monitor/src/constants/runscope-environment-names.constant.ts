@@ -66,12 +66,14 @@ export const runscopeSlackIntegrationType = 'slack';
 /** The variable an imported Slack route reads its webhook from, before `RUNSCOPE_` and upper snake case. */
 export const runscopeSlackWebhookName = 'slack webhook';
 
+/** The PagerDuty `integration_type` value; UNCONFIRMED (`integration.type:pagerduty`, G7). */
+export const runscopePagerDutyIntegrationType = 'pagerduty';
+
 /**
  * The integrations mapping page section 9 reports, by their UNCONFIRMED `integration_type` values
  * (`integration.type:*`), each with the row's wording.
  */
 export const runscopeReportedIntegrations: ReadonlyMap<string, string> = new Map([
-  ['pagerduty', 'PagerDuty is a later phase.'],
   ['victorops', 'VictorOps is a later phase.'],
   ['opsgenie', 'OpsGenie is a later phase.'],
   ['servicenow', 'ServiceNow is a later phase.'],

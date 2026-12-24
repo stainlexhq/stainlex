@@ -4,6 +4,8 @@ description: Four auth kinds, body kinds, query args and the flag fields.
 environment: Production
 schedule:
   every: 1m
+alerts:
+  - production-webhook
 retries: 1
 steps:
   - note: basic auth
@@ -126,3 +128,29 @@ steps:
         {
         assert.equal(response.status, 200);
         }
+unconverted:
+  - from: runscope
+    field: steps.auth
+    sourcePath: /steps/1/auth
+    reason: OAuth 1.0 is not supported. The auth type "oauth1" is UNCONFIRMED (auth.type:oauth1). Credentials are never copied.
+    action: Sign the requests another way, or keep the test in Runscope.
+  - from: runscope
+    field: steps.auth
+    sourcePath: /steps/2/auth
+    reason: OAuth 2.0 is reported in phase 1. The auth type "oauth2" is UNCONFIRMED (auth.type:oauth2). Credentials are never copied.
+    action: Fetch the token in an earlier request step, extract it, and send it as an Authorization header.
+  - from: runscope
+    field: steps.auth
+    sourcePath: /steps/3/auth
+    reason: Client certificates are not supported in phase 1. The auth type "client_certificate" is UNCONFIRMED (auth.type:client_certificate). Credentials are never copied.
+    action: Keep the test in Runscope until stainlex supports client certificates.
+  - from: runscope
+    field: steps.fragment
+    sourcePath: /steps/8/fragment
+    reason: The meaning of fragment is UNCONFIRMED (shape:step.fragment).
+    action: Check what the fragment does in Runscope and recreate it by hand.
+  - from: runscope
+    field: steps.skipped
+    sourcePath: /steps/8/skipped
+    reason: The meaning of skipped is UNCONFIRMED (shape:step.skipped); the step is converted and will run.
+    action: Delete the step if Runscope did not run it.

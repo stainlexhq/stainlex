@@ -251,7 +251,7 @@ describe('query params on v1, and the query settings on both surfaces (M5b task 
     },
   );
 
-  it('refuses on v1 a query object, a nullable query field, a sent default and a query beside a body', async () => {
+  it('refuses on v1 a query object, a nullable query field and a sent default, and writes a query beside a body (M18 task 1420)', async () => {
     const spec = itemsSpec
       .replace(
         '        - { name: limit, in: query, required: true, schema: { type: integer } }\n',
@@ -274,10 +274,9 @@ describe('query params on v1, and the query settings on both surfaces (M5b task 
     const model = await buildModel(spec, config);
 
     expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
-      'method items.list: query parameter filter',
       'method items.list: query parameter cursor',
+      'method items.list: query parameter filter',
       'method items.list: query parameter page',
-      'method items.touch: query parameter note',
     ]);
   });
 

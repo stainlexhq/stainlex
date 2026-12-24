@@ -1,3 +1,4 @@
+import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoFormat } from '../interfaces/i-go-format.js';
 
@@ -10,7 +11,8 @@ import type { IGoFormat } from '../interfaces/i-go-format.js';
  *   or `"float"`.
  *   - `int64` is `int64`: v2 H:resource.go:149,199@8dd4897 (spec hypeman-ebac6953-openapi.yml:1966-1968,
  *     2022-2024); v1 O:tripsforlocation.go:364@f279718 (spec onebusaway-c42d3d0a-openapi.yml:701-706).
- *   - `int32` is `int64` on v1: O:scheduleforstop.go:208@f279718 (spec :2466-2468). No v2 pin.
+ *   - `int32` is `int64` on v1: O:scheduleforstop.go:208@f279718 (spec :2466-2468); on v2 the
+ *     same, UNCONFIRMED: no v2 pin's spec has one (M18 task 1338, design 2 §8.10).
  *   - `double` is `float64`: v2 H:resource.go:324@8dd4897 (spec :1864-1866); v1
  *     O:arrivalsanddeparturesforlocation.go:438@f279718 (spec :480-486).
  *   - `float` is `float64` on v1: O:tripsforlocation.go:360@f279718 (spec :657-663). No v2 pin.
@@ -29,7 +31,7 @@ import type { IGoFormat } from '../interfaces/i-go-format.js';
  */
 export const goFormats: ReadonlyMap<string, IGoFormat> = new Map([
   ['integer/int64', { goType: 'int64', isTagged: false, surfaces: [GoSurface.v1, GoSurface.v2] }],
-  ['integer/int32', { goType: 'int64', isTagged: false, surfaces: [GoSurface.v1] }],
+  ['integer/int32', { goType: 'int64', isTagged: false, surfaces: [GoSurface.v1, GoSurface.v2] }],
   ['number/double', { goType: 'float64', isTagged: false, surfaces: [GoSurface.v1, GoSurface.v2] }],
   ['number/float', { goType: 'float64', isTagged: false, surfaces: [GoSurface.v1] }],
   [
@@ -41,3 +43,27 @@ export const goFormats: ReadonlyMap<string, IGoFormat> = new Map([
   ['string/byte', { goType: 'string', isTagged: true, surfaces: [GoSurface.v2] }],
   ['file/binary', { goType: 'io.Reader', isTagged: true, surfaces: [] }],
 ]);
+
+/**
+ * Whether v2 writes a params field whose format keeps its tag (`GoTypeService.toParamsPrimitiveType`;
+ * moved here in M18 task 1338): a required, non-nullable `string` in a JSON body
+ * (A's `Data` field, `format:"byte"`, A:message.go:109@80df704), and a
+ * `time.Time` in a JSON body, required or not, v1's `date-time` field
+ * (L:authrulev2backtest.go:204-206@008aeaf) in v2's form, UNCONFIRMED: no v2 pin shows one. Since
+ * M18 task 1422 a `time.Time` in the query string too, required or not, nullable or not (`param.Opt`
+ * when optional or nullable), tagged `format:"date-time"`: v1's query field
+ * (O:arrivalanddeparture.go:779@f279718) in v2's form, UNCONFIRMED (ruling R37).
+ *
+ * @param goType - the format's Go type.
+ * @param isRequiredValue - whether the field is required and not nullable.
+ * @param encoding - the params struct's encoding.
+ * @returns whether the field is written.
+ */
+export const isWrittenV2TaggedParam = (
+  goType: string | null,
+  isRequiredValue: boolean,
+  encoding: GoParamsEncoding,
+): boolean =>
+  (encoding === GoParamsEncoding.json &&
+    ((goType === 'string' && isRequiredValue) || goType === 'time.Time')) ||
+  (encoding === GoParamsEncoding.query && goType === 'time.Time');

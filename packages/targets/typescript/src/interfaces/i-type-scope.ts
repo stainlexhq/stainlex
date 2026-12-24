@@ -29,4 +29,11 @@ export interface ITypeScope {
    * built-in as `globalThis.<name>` (D46, ruling R11).
    */
   shadowedGlobalNames: ReadonlySet<string>;
+  /**
+   * The `$shared` models named like a written resource class, which the file declaring that class
+   * cannot import by name, so the writer names them `Shared.<name>` in every file (F21; U-54).
+   * Empty unless the writer recorded the resource class names for these models
+   * (`TypePositionService.recordResourceClassNames`).
+   */
+  sharedNamespaceModelNames: ReadonlySet<string>;
 }

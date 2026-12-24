@@ -63,9 +63,9 @@ stainlex monitor run --no-notify
 ### The shape of a check file
 
 - `name` (required): unique, lower case letters, digits and `-`.
-- `description`, `environment` (a key of `environments.yml`), `schedule`, `notify`, `slack`, `retries`, `timeoutMs`,
-  `variables`.
-- `steps` (required, 1 to 100). Each step has exactly one of `request`, `call`, `pause` or `use` ([monitor-steps](monitor-steps.md)).
+- `description`, `environment` (a key of `environments.yml`), `schedule`, `notify`, `slack`, `alerts` (channel names from
+  `monitors/config.yml`), `retries`, `timeoutMs`, `variables`.
+- `steps` (required, 1 to 100). Each step has exactly one of `request`, `call`, `pause`, `use` ([monitor-steps](monitor-steps.md)) or `if` (a condition block).
 - `schedule` has exactly one of `every` (`1m` to `1d`, in `m`, `h` or `d`) or `cron` (five fields, UTC; no `L`, `W`,
   `#` or seconds).
 - `notify` is `failures` (the default) or `every-run`.
@@ -198,7 +198,7 @@ slack:
 ```
 
 Slack posts one message per webhook route per run, with one card per check (failed ones first, at most 5). Pass `--no-notify` to skip it.
-A run that fails because a message was not delivered exits 1.
+A run that fails because a message was not delivered exits 1. More channels, history, conditions: [monitor-history-alerts-conditions](monitor-history-alerts-conditions.md).
 
 ## 4. Run, and read the report
 
@@ -208,7 +208,7 @@ stainlex --format json monitor run --dir monitors --no-notify
 
 Useful flags of `monitor run [names...]`: `--dir <dir>` (default `monitors`), `--state <file>` (default
 `.stainlex/monitor-state.json`), `--due` (only checks whose schedule is due), `--environment <name>`, `--label <text>`,
-`--runner-interval <duration>` (such as `5m`, used by CI), `--no-notify`, `--report-file <file>` and `--no-report-file`.
+`--runner-interval <duration>` (such as `5m`, used by CI), `--no-notify`, `--report-file <file>`, `--no-report-file`, `--location <id>`, `--history <store>`.
 Name checks to run just those: `stainlex monitor run health`. An unknown name exits 2. `--format` is a global flag and
 goes before `monitor`: `pretty` (default), `json`, or `junit` (`run` only). `jsonl` is for `monitor daemon` only.
 
@@ -333,7 +333,7 @@ One long-running process runs each check at its fire time, until the first SIGIN
 Missed runs are reported by the next run that happens. If the scheduler stops for good, nothing runs and **nothing is
 sent**: stainlex cannot alert on its own silence. GitHub, for one, disables scheduled workflows in a public repository
 after 60 days without repository activity. Watch for the schedule itself stopping (for example, by checking the
-workflow's last run date), and do not read silence as health. An external heartbeat is planned, not built.
+workflow's last run date), and do not read silence as health. Set a `heartbeat` in `monitors/config.yml` so a service you choose alerts when the pings stop ([the heartbeat](monitor-history-alerts-conditions.md#the-heartbeat)).
 
 ## 8. Import from Runscope, and generate starter checks
 
@@ -363,7 +363,7 @@ cannot write a step for are left out and named (`Monitor/GenerateMethodSkipped`)
 
 ## 9. The Monitor diagnostics
 
-Every `Monitor/*` code, with its fix. Errors fail the run (exit 1); warnings are reported and the run goes on.
+Every `Monitor/*` code, with its fix. Errors fail the run (exit 1); warnings are reported and the run goes on. The history, alert, heartbeat, quorum and condition codes are on [monitor-history-alerts-conditions](monitor-history-alerts-conditions.md#the-monitor-diagnostics-of-history-alerts-and-conditions).
 
 | Code | Severity | Fix |
 |---|---|---|

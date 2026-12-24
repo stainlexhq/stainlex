@@ -1,5 +1,6 @@
 import { createConfigModule } from '@stainlex/config';
-import { SpecPointerService } from '@stainlex/openapi';
+import { type IPointerPositionIndex, SpecPointerService } from '@stainlex/openapi';
+import { ModelNamingService } from '@stainlex/sdk-model';
 import { createSourcePositionsModule, YamlEditService } from '@stainlex/source-positions';
 
 import { createBootstrapModule } from '../bootstrap.module.js';
@@ -16,5 +17,12 @@ export function createTestBootstrapModule(): IBootstrapModule {
     new SpecPointerService(),
     createConfigModule(createSourcePositionsModule().yamlSourceService).editionService,
     new YamlEditService(),
+    new ModelNamingService(),
   );
 }
+
+/** A position index that knows no node, for a spec built in memory. */
+export const noPositions: IPointerPositionIndex = {
+  positionOf: () => null,
+  configOriginOf: () => null,
+};

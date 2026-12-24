@@ -249,10 +249,11 @@ export class NamingOverrideExtensionService {
       severity: written === undefined ? DiagnosticSeverity.note : DiagnosticSeverity.error,
       message:
         written === undefined
-          ? 'x-stainless-naming here is not honoured yet (F7): no type or union variant built from this schema takes a name, and no generated target reads these languages.'
-          : `x-stainless-naming here is not honoured yet (F7): no type or union variant built from this schema takes a name, so the ${written.target} override would be lost.`,
+          ? 'x-stainless-naming here is not honoured yet: no type or union variant built from this schema takes a name, and no generated target reads these languages.'
+          : `x-stainless-naming here is not honoured yet: no type or union variant built from this schema takes a name, so the ${written.target} override would be lost.`,
       jsonPointer: `${jsonPointer}/x-stainless-naming`,
       fix: null,
+      detail: 'Owner: F7.',
     });
   }
 

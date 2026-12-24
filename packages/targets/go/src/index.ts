@@ -1,4 +1,5 @@
 export { goTarget } from './constants/go-target.constant.js';
+export { goRefusalRegistry } from './constants/go-refusal-registry.constant.js';
 export type { IGoModule } from './interfaces/i-go-module.js';
 export {
   defaultGoToolchain,

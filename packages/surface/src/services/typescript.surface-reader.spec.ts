@@ -67,6 +67,7 @@ describe('TypeScriptSurfaceReader', () => {
       isTypeOnly: false,
       isProtected: false,
       owner: null,
+      position: null,
     });
   });
 
@@ -84,6 +85,7 @@ describe('TypeScriptSurfaceReader', () => {
       isTypeOnly: false,
       isProtected: false,
       owner: { declaration: 'client:Item', path: 'Item' },
+      position: null,
     });
     expect(surface.symbols.find((symbol) => symbol.path === 'ClientOptions#apiKey')).toMatchObject({
       typeText: 'string | null',
@@ -199,6 +201,7 @@ describe('TypeScriptSurfaceReader: the entry and the symbols beside the members'
         isTypeOnly: false,
         isProtected: false,
         owner: { declaration: 'index:Client', path: 'Client' },
+        position: null,
       },
       expect.objectContaining({ path: 'Client.constructor' }),
     ]);
@@ -214,6 +217,7 @@ describe('TypeScriptSurfaceReader: the entry and the symbols beside the members'
       isTypeOnly: false,
       isProtected: false,
       owner: { declaration: 'index:NotFoundErrorBody', path: 'NotFoundErrorBody' },
+      position: null,
     });
   });
 

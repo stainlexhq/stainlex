@@ -1,9 +1,12 @@
-import type { IGoTargetModel, ISdkModel } from '@stainlex/sdk-model';
+import { ArrayFormat, type IGoTargetModel, type ISdkModel } from '@stainlex/sdk-model';
 import { type IUnwritableShape, TargetConfigurationException } from '@stainlex/writer-kit';
 
 import { enableV2ContradictedByCodeStyle } from '../constants/go-surface-options.constant.js';
 import { goTarget } from '../constants/go-target.constant.js';
-import { toGoNotYetWrittenShape } from '../constants/go-written-scope.constant.js';
+import {
+  goClientRefusalRows,
+  toConfigShape,
+} from '../constants/go-client-refusal-rows.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoNamingContext } from '../interfaces/i-go-naming-context.js';
 import type { IGoUnwrittenSelection } from '../interfaces/i-go-unwritten-selection.js';
@@ -60,26 +63,44 @@ export class SurfaceSelectionService {
 
   /**
    * Lists what the surface options ask for that the writer does not write yet, so core reports each
-   * as `Unsupported/NotYetWritten` and does not build the target (P1).
+   * as `Unsupported/NotYetWritten` and does not build the target (P1), and the `indices` query array
+   * format on v2: H's v2 `apiquery` panics when it builds that format's encoder
+   * (H:internal/apiquery/encoder.go:305-306@8dd4897; `runtime/v2/internal/apiquery/encoder.go`
+   * keeps the panic), so no SDK that could reach it is written. Moved here from
+   * `GoUnwritableShapeFinder` in task 1312.
    *
-   * @param goTargetModel - the Go target.
+   * @param model - the SDK model: its Go target, absent or not, and its query settings.
+   * @param surface - the surface the model selects.
    * @returns a shape for each of: a string `enable_v2` (the reference's prose mentions
    *   `migration`, its type says boolean: UNCONFIRMED) and `code_style: v2_migration`, which names
-   *   no surface. Both surfaces are written (v1 since task 455), so neither is refused as a whole.
+   *   no surface, then the `indices` format on v2. Both surfaces are written (v1 since task 455), so
+   *   neither is refused as a whole.
    */
-  listUnwrittenSelectionShapes(goTargetModel: IGoTargetModel): IUnwritableShape[] {
+  listUnwrittenSurfaceShapes(model: ISdkModel, surface: GoSurface): IUnwritableShape[] {
+    const { goTarget: goTargetModel } = model;
     const unwritten: IGoUnwrittenSelection[] = [];
-    if (typeof goTargetModel.enableV2 === 'string') {
+    if (typeof goTargetModel?.enableV2 === 'string') {
       unwritten.push({
         description: `enable_v2 as the string '${goTargetModel.enableV2}'`,
         option: 'enable_v2',
       });
     }
-    if (goTargetModel.codeStyle === 'v2_migration') {
+    if (goTargetModel?.codeStyle === 'v2_migration') {
       unwritten.push({ description: 'code_style v2_migration', option: 'code_style' });
     }
-    return unwritten.map(({ description, option }) =>
-      toGoNotYetWrittenShape(description, null, `targets.go.options.${option}`),
-    );
+    const isIndicesOnV2 =
+      surface === GoSurface.v2 && model.querySettings.arrayFormat === ArrayFormat.indices;
+    return [
+      ...unwritten.map(({ description, option }) =>
+        toConfigShape(
+          goClientRefusalRows.surfaceSelection,
+          `targets.go.options.${option}`,
+          description,
+        ),
+      ),
+      ...(isIndicesOnV2
+        ? [toConfigShape(goClientRefusalRows.indicesArrayFormat, 'query_settings.array_format')]
+        : []),
+    ];
   }
 }

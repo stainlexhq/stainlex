@@ -41,6 +41,7 @@ import {
 } from '@stainlex/monitor-runners';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { ExitCode } from '../enums/exit-code.enum.js';
 import { CliProgramService } from './cli-program.service.js';
 import { CapturingReporter, FakeHostProcess } from './cli-program.spec-support.js';
 import { ExitCodeService } from './exit-code.service.js';
@@ -174,11 +175,12 @@ async function startServe(
   directory: string,
   hostProcess: FakeHostProcess,
   extra: readonly string[] = [],
-): Promise<{ origin: string; exitCode: Promise<number> }> {
+): Promise<{ origin: string; exitCode: Promise<number>; reporter: CapturingReporter }> {
   const port = await pickFreePort();
+  const reporter = new CapturingReporter();
   const exitCode = new CliProgramService(
     () => core,
-    new CapturingReporter(),
+    reporter,
     new ExitCodeService(),
     hostProcess,
   ).run(
@@ -203,7 +205,7 @@ async function startServe(
   await vi.waitFor(async () => {
     expect((await fetch(`${origin}/nothing`)).status).toBe(404);
   });
-  return { origin, exitCode };
+  return { origin, exitCode, reporter };
 }
 
 describe('stainlex monitor serve (F48, M16 task 1041)', () => {
@@ -222,6 +224,7 @@ describe('stainlex monitor serve (F48, M16 task 1041)', () => {
       checks: 1,
       failed: 0,
       messagesSent: 0,
+      deliveriesFailed: 0,
       isLeaseHeld: false,
     });
     expect(target.listRecordedRequests()).toHaveLength(1);
@@ -229,6 +232,30 @@ describe('stainlex monitor serve (F48, M16 task 1041)', () => {
     expect(gcs.namesUnder('bucket', 'reports/')).toHaveLength(1);
     hostProcess.emit('SIGTERM');
     await exitCode;
+  });
+
+  it('names the location after the runner on the run report, and refuses a bad one', async () => {
+    const target = await startTarget();
+    const { core, gcs } = await startCore();
+    const hostProcess = new FakeHostProcess();
+    const { origin, exitCode } = await startServe(
+      core,
+      writeChecks(`${target.origin}/ok`),
+      hostProcess,
+      ['--location', 'eu-west'],
+    );
+    await fetch(`${origin}/run`, { method: 'POST' });
+    const [reportName = ''] = gcs.namesUnder('bucket', 'reports/');
+    expect(gcs.textOf('bucket', reportName)).toContain('(eu-west)');
+    hostProcess.emit('SIGTERM');
+    await exitCode;
+    const refused = await new CliProgramService(
+      () => core,
+      new CapturingReporter(),
+      new ExitCodeService(),
+      new FakeHostProcess(),
+    ).run(['node', 'stainlex', 'monitor', 'serve', '--location', 'EU West'], process.cwd());
+    expect(refused).toBe(ExitCode.usage);
   });
 
   it('runs every check in the environment the deploy names', async () => {
@@ -269,6 +296,38 @@ describe('stainlex monitor serve (F48, M16 task 1041)', () => {
     expect(gcs.textOf('bucket', 'state.json')).toBeUndefined();
     expect(gcs.namesUnder('bucket', 'reports/')).toEqual([]);
     expect(gcs.requests.filter(({ method }) => method === 'POST' || method === 'PUT')).toEqual([]);
+  });
+
+  it('writes one stderr line per failed delivery, with no secret in it (M17 sentinel sweep)', async () => {
+    const target = await startTarget();
+    const { core, gcs } = await startCore();
+    vi.stubEnv('SMTP_URL', `smtp://monitor:${apiToken}@127.0.0.1:1`);
+    const channels = [
+      'channels:',
+      '  oncall:',
+      '    email: { smtp: "{{env.SMTP_URL}}", from: "monitor@example.test", to: ["team@example.test"] }',
+      '    default: true',
+      '',
+    ].join('\n');
+    const directory = writeChecks(`${target.origin}/ok`, { 'config.yml': channels });
+    const directoryCheck = join(directory, 'one.monitor.yml');
+    writeFileSync(
+      directoryCheck,
+      readFileSync(directoryCheck, 'utf8').replace('name: one\n', 'name: one\nnotify: every-run\n'),
+    );
+    const hostProcess = new FakeHostProcess();
+    const { origin, exitCode, reporter } = await startServe(core, directory, hostProcess);
+    const response = await fetch(`${origin}/run`, { method: 'POST' });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ deliveriesFailed: 1 });
+    hostProcess.emit('SIGTERM');
+    await exitCode;
+    expect(reporter.stderr).toMatch(
+      /^error: delivery failed: channel oncall, kind email, status failed, reason: .+\n$/,
+    );
+    expect(scanner.scanTexts([reporter.stderr, reporter.stdout, ...readStoredTexts(gcs)])).toEqual(
+      [],
+    );
   });
 });
 
@@ -423,6 +482,7 @@ describe('stainlex monitor serve, Cloud Run acceptance (F48, M16 task 1043)', ()
       checks: 1,
       failed: 1,
       messagesSent: 1,
+      deliveriesFailed: 0,
       isLeaseHeld: false,
     });
     expect(stateAfterFailure).toEqual([
@@ -440,6 +500,7 @@ describe('stainlex monitor serve, Cloud Run acceptance (F48, M16 task 1043)', ()
       checks: 1,
       failed: 0,
       messagesSent: 1,
+      deliveriesFailed: 0,
       isLeaseHeld: false,
     });
     expect(readStoredState(gcs).state.checks).toEqual([
@@ -578,6 +639,7 @@ describe('stainlex monitor serve, Cloud Run acceptance (F48, M16 task 1043)', ()
       checks: 2,
       failed: 0,
       messagesSent: 0,
+      deliveriesFailed: 0,
       isLeaseHeld: false,
     });
     expect(

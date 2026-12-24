@@ -6,10 +6,14 @@ import {
   environmentVariableMissingCode,
   parseEnvironmentVariableMissingName,
 } from '../constants/environment-variable-missing.constant.js';
+import { AlertChannelKind } from '../enums/alert-channel-kind.enum.js';
+import { AlertEventKind } from '../enums/alert-event-kind.enum.js';
+import { DeliveryStatus } from '../enums/delivery-status.enum.js';
 import { FailureClass } from '../enums/failure-class.enum.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { MonitorFailureKind } from '../enums/monitor-failure-kind.enum.js';
 import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
+import type { IDeliveryResult } from '../interfaces/i-delivery-result.js';
 import type { IMonitorAssertionResult } from '../interfaces/i-monitor-assertion-result.js';
 import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
@@ -178,6 +182,26 @@ describe('MonitorExplainService (F48, task 971)', () => {
   it('explains a passing report as nothing to do', () => {
     expect(explainer.explain(reportOf([checkOf(MonitorCheckStatus.passed, [])]))).toEqual({
       checks: [],
+      failedDeliveries: [],
     });
+  });
+
+  it('names the deliveries that failed, even when every check passed', () => {
+    const failed: IDeliveryResult = {
+      channel: 'oncall',
+      kind: AlertChannelKind.email,
+      event: AlertEventKind.run,
+      checks: ['pets'],
+      status: DeliveryStatus.failed,
+      attempts: 3,
+      httpStatus: null,
+      reason: 'the SMTP relay refused the message',
+      claimedBy: null,
+    };
+    const report = {
+      ...reportOf([checkOf(MonitorCheckStatus.passed, [])]),
+      deliveries: [failed, { ...failed, channel: 'team', status: DeliveryStatus.sent }],
+    };
+    expect(explainer.explain(report).failedDeliveries).toEqual([failed]);
   });
 });

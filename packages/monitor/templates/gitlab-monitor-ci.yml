@@ -18,6 +18,9 @@ stainlex-monitor:
     # Where `monitor setup` puts Deno and its library cache, and where the monitors look for them; the cache below
     # keeps this path, so only the first run downloads anything.
     STAINLEX_CACHE_DIR: .stainlex/cache
+    # OIDC to AWS for the history and the dashboard (UNCONFIRMED, like every fact about GitLab CI used here):
+    # AWS_ROLE_ARN: REPLACE-WITH-THE-ROLE-ARN
+    # AWS_WEB_IDENTITY_TOKEN_FILE: /tmp/aws-web-identity-token
   cache:
     key: stainlex-monitor-state
     paths:
@@ -27,6 +30,15 @@ stainlex-monitor:
     # time. `monitor setup` installs both once, before the monitors run; delete this line if no check has a script.
     - __INSTALL_COMMAND__ monitor setup
     - __INSTALL_COMMAND__ monitor run --due --runner-interval "$STAINLEX_MONITOR_RUNNER_INTERVAL" --state .stainlex/monitor-state.json
+    # Optional: keep the run history and the dashboard site in an S3 bucket of yours: add to the line above
+    # `--history s3://REPLACE-WITH-THE-BUCKET/history --dashboard s3://REPLACE-WITH-THE-BUCKET/dashboard` (every run
+    # rewrites the dashboard; use it for one location, or a less frequent schedule), uncomment the OIDC lines
+    # (`id_tokens` here, the two AWS_ variables above and this `echo`, before the run line) and replace the role ARN.
+    # The job gets AWS credentials from GitLab's OIDC token; no key is stored.
+    # - echo "$AWS_ID_TOKEN" > "$AWS_WEB_IDENTITY_TOKEN_FILE"
+  # id_tokens:
+  #   AWS_ID_TOKEN:
+  #     aud: sts.amazonaws.com
   artifacts:
     when: always
     paths:

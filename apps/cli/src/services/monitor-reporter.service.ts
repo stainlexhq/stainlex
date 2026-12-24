@@ -11,6 +11,7 @@ import type { SchemaObject } from 'ajv';
 
 import { OutputFormat } from '../enums/output-format.enum.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
+import type { IDiagnosticDisplay } from '../interfaces/i-diagnostic-display.js';
 
 /**
  * Prints what the `monitor` commands that do not run checks found (F48, design §3.4), through the one reporter that
@@ -29,7 +30,8 @@ export class MonitorReporterService {
   constructor(private readonly diagnosticsReporterService: DiagnosticsReporterService) {}
 
   /**
-   * Prints what a command that writes files did: `monitor init`, `monitor import runscope` and `monitor generate`.
+   * Prints what a command that writes files did: `monitor init`, `monitor import runscope`, `monitor generate` and
+   * `monitor dashboard`.
    *
    * @param outcome - the paths planned and written, and the diagnostics; for `import runscope`, also the report text.
    * @param isDryRun - whether the command ran under `--dry-run`: `pretty` then lists the planned paths as ones it
@@ -37,11 +39,13 @@ export class MonitorReporterService {
    *   the paths written, so a refused write lists none.
    * @param format - `--format`: a line per path and per diagnostic under `pretty`, the outcome as one JSON document
    *   with its diagnostics in F4's shape under `json`.
+   * @param display - `--debug` and `--verbose`: each diagnostic's `detail`, and every Note rather than one line per Note code.
    */
   reportWrite(
     outcome: IMonitorWriteOutcome | IRunscopeImportOutcome,
     format: OutputFormat,
     isDryRun: boolean,
+    display: IDiagnosticDisplay,
   ): void {
     if (format === OutputFormat.json) {
       this.writeJson({
@@ -54,9 +58,7 @@ export class MonitorReporterService {
     const verb = isDryRun ? 'Would write' : 'Wrote';
     const lines = [
       ...paths.map((path) => `${verb} ${path}`),
-      ...outcome.diagnostics.map((diagnostic) =>
-        this.diagnosticsReporterService.renderDiagnostic(diagnostic),
-      ),
+      ...this.diagnosticsReporterService.renderDiagnostics(outcome.diagnostics, display),
     ];
     this.writeLines(lines);
     if (isDryRun && 'reportText' in outcome) {
@@ -72,9 +74,14 @@ export class MonitorReporterService {
    *
    * @param outcome - the write outcome and the bundle's summary (`null` when refused).
    * @param format - `--format`.
+   * @param display - `--debug` and `--verbose`: each diagnostic's `detail`, and every Note rather than one line per Note code.
    */
-  reportBundle(outcome: IMonitorBundleOutcome, format: OutputFormat): void {
-    this.reportWrite(outcome, format, false);
+  reportBundle(
+    outcome: IMonitorBundleOutcome,
+    format: OutputFormat,
+    display: IDiagnosticDisplay,
+  ): void {
+    this.reportWrite(outcome, format, false, display);
     if (format !== OutputFormat.json && outcome.summary !== null) {
       const scriptNote =
         outcome.summary.scripts > 0
@@ -108,8 +115,9 @@ export class MonitorReporterService {
    * @param outcome - the setup's outcome.
    * @param format - `--format`: lines under `pretty`, the outcome as one JSON document with its diagnostics in F4's
    *   shape under `json`. The JSON's `fetchedUrls` drop each URL's query and fragment, as the announced lines do.
+   * @param display - `--debug` and `--verbose`: each diagnostic's `detail`, and every Note rather than one line per Note code.
    */
-  reportSetup(outcome: IDenoSetupOutcome, format: OutputFormat): void {
+  reportSetup(outcome: IDenoSetupOutcome, format: OutputFormat, display: IDiagnosticDisplay): void {
     if (format === OutputFormat.json) {
       this.writeJson({
         ...outcome,
@@ -118,8 +126,9 @@ export class MonitorReporterService {
       });
       return;
     }
-    const diagnosticLines = outcome.diagnostics.map((diagnostic) =>
-      this.diagnosticsReporterService.renderDiagnostic(diagnostic),
+    const diagnosticLines = this.diagnosticsReporterService.renderDiagnostics(
+      outcome.diagnostics,
+      display,
     );
     if (outcome.diagnostics.length > 0 || outcome.denoPath === null) {
       this.writeLines(diagnosticLines);
@@ -147,7 +156,7 @@ export class MonitorReporterService {
   /**
    * Prints why each failed check failed and what to run next.
    *
-   * @param explanation - one entry per failed check.
+   * @param explanation - one entry per failed check, and one per failed delivery.
    * @param format - `--format`: lines under `pretty`, the explanation as one JSON document under `json`.
    */
   reportExplanation(explanation: IMonitorExplanation, format: OutputFormat): void {
@@ -155,13 +164,17 @@ export class MonitorReporterService {
       this.writeJson(explanation);
       return;
     }
-    this.writeLines(
-      explanation.checks.flatMap((check) => [
+    this.writeLines([
+      ...explanation.checks.flatMap((check) => [
         `${check.check}: ${check.failureClass}, ${check.summary}`,
         ...check.evidence.map((line) => `  ${line}`),
         `  next: ${check.nextCommand}`,
       ]),
-    );
+      ...explanation.failedDeliveries.map(
+        (delivery) =>
+          `delivery ${delivery.channel} (${delivery.kind}, ${delivery.event}): ${delivery.status} after ${delivery.attempts} attempts, ${delivery.reason ?? 'not delivered'}`,
+      ),
+    ]);
   }
 
   /**

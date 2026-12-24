@@ -19,7 +19,12 @@ import {
 import { createMockServerModule } from '@stainlex/mock-server';
 import { GitBranchService, GitRepositoryService } from '@stainlex/repo';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { type IProcessRunner, type IToolchain, NodeFileSystem } from '@stainlex/writer-kit';
+import {
+  type IProcessRunner,
+  type IToolchain,
+  NodeFileSystem,
+  ToolchainKind,
+} from '@stainlex/writer-kit';
 import { isMap, isScalar, parseDocument } from 'yaml';
 
 import type { IBuildRefusal, IRefusingCode } from './interfaces/i-build-refusal.js';
@@ -123,6 +128,21 @@ export function createParityRunner(
       mockServer: createMockServerModule(childProcessService).mockServer,
       limits: { timeoutMs: checkCommandTimeoutMs, outputLimitChars: childOutputLimitChars },
       inheritedPythonPath: null,
+      // The seeded interpreter and the seeded pyright (`STAINLEX_TOOLCHAIN_PYRIGHT`): no PATH tool, and no
+      // uv install, since CI runs this offline.
+      checkEnvironments: {
+        lease: (target) =>
+          Promise.resolve({
+            environment:
+              target === 'python'
+                ? {
+                    pythonInterpreter: toolchain.resolve(ToolchainKind.python),
+                    pyright: toolchain.resolve(ToolchainKind.pyright),
+                  }
+                : null,
+            release: () => Promise.resolve(),
+          }),
+      },
     },
   ).parityRunnerService;
 }

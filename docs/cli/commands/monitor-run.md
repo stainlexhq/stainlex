@@ -42,13 +42,29 @@ stainlex monitor run [names...] [flags]
 
   the label the report and the Slack header carry
 
+- `--location <id>`
+
+  where this run reports it ran, 1 to 32 lower-case letters, digits or hyphens (default: STAINLEX_MONITOR_LOCATION, else default)
+
+- `--history <dir|s3://bucket/prefix|gs://bucket/prefix>`
+
+  where the run history is kept: a directory, s3://bucket[/prefix] or gs://bucket[/prefix] (default: STAINLEX_MONITOR_HISTORY, else none)
+
+- `--dashboard <prefix>`
+
+  rewrite the dashboard site under this directory or store prefix after each run; it reads the run history, so it needs one (default: STAINLEX_MONITOR_DASHBOARD, else none)
+
+- `--no-excerpts`
+
+  leave response excerpts out of the dashboard that --dashboard rebuilds
+
 - `--runner-interval <duration>`
 
   the CI runner's interval, a whole number and one of s, m, h or d, such as 15m
 
 - `--no-notify`
 
-  do not post to Slack
+  send nothing on any alert channel (Slack, email, PagerDuty or webhook)
 
 - `--report-file <file>`
 
@@ -70,12 +86,28 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - Requires `--runner-interval` to be a whole number and one of `s`, `m`, `h` or `d`, for example `15m`.
 - `--due` runs only the checks whose schedule is due. A check with no `schedule` is never due, so it runs none.
 - `--environment` overrides each check's own environment. A name that is not in `environments.yml` or the SDK model skips the check with a `Monitor/EnvironmentUnknown` error.
-- `--no-notify` posts nothing to Slack.
+- `--no-notify` sends nothing on any alert channel: Slack, email, PagerDuty or webhook.
+- `--location` names where the run reports it ran. It is 1 to 32 lower-case letters, digits or hyphens, starting with a letter or digit. A value outside that pattern, from the flag or from `STAINLEX_MONITOR_LOCATION`, is a usage error (exit 2) and nothing runs. The flag wins over the variable; with neither it is `default`.
+- `--history` keeps the run in a run history: a directory, `s3://<bucket>[/<prefix>]` or `gs://<bucket>[/<prefix>]`. `STAINLEX_MONITOR_HISTORY` takes the same value and the flag wins. Any other value is a usage error (exit 2). With neither, no history is written. History fails open: a write that fails raises a Warning (`Monitor/HistoryUnwritable`, `Monitor/HistoryConflict` or `Monitor/HistoryUnreadable`) and never fails the run. See [Keep API monitor run history](../guides/monitor-history-and-dashboard.md).
+- `--dashboard <prefix>` rewrites the dashboard site under a directory or store prefix after each run, from the history just written. `STAINLEX_MONITOR_DASHBOARD` takes the same value and the flag wins. It needs a history: with `--dashboard` and no `--history` (or `STAINLEX_MONITOR_HISTORY`) the command is a usage error (exit 2) and nothing runs. A page that cannot be written is the Warning `Monitor/DashboardUnwritable` and never fails the run. `--no-excerpts` leaves response excerpts out of that dashboard. See [Keep API monitor run history](../guides/monitor-history-and-dashboard.md#rewrite-the-dashboard-after-every-run).
+- When `monitors/config.yml` sets a `heartbeat`, the run sends one `GET` to its `url` after the state, history and report are written, or to its `failUrl` when the monitor itself is impaired (a failed delivery, a `Monitor/*` Error or an unwritable history). A failed ping is the Warning `Monitor/HeartbeatFailed` and never changes the exit code. See [Watch the monitor with a heartbeat](../guides/monitor-heartbeat.md).
+- When `config.yml` sets `quorum.minFailingLocations` above 1, the locations that share the history alert once, and a store fault makes a location alert alone with `Monitor/QuorumUnavailable`, a Warning. See [Run checks from several locations](../guides/monitor-locations.md).
 - `--no-report-file` writes no HTML report. `--report-file` names the file; the default is `.stainlex/monitor-report.html`.
 - Writes the state file named by `--state`; the default is `.stainlex/monitor-state.json`.
-- Posts to Slack only when a check has a `slack.webhook` that is exactly one `{{env.NAME}}` reference.
+- Posts to Slack when a check has a `slack.webhook` that is exactly one `{{env.NAME}}` reference. A check can also route to the channels of `monitors/config.yml` (Slack, email, PagerDuty and signed webhook) with `alerts:`, or by a channel's `default: true`. See [Send API monitor alerts](../guides/monitor-alert-channels.md).
 - The only command that accepts `--format junit`. `--format jsonl` is refused.
 - The first SIGINT or SIGTERM sends nothing and writes no file.
+
+## The HTML report
+
+The report is one self-contained file in the stainlex theme. Its styles and the Host Grotesk and Martian Mono fonts (SIL Open Font License 1.1) are inline, and it has no script, so it opens from a file, a bucket download or any static host and requests nothing. It follows the reader's light or dark setting.
+
+- The top of the page gives the verdict, the label, when the run started and finished, the runner, the environment, the check counts, the Slack message counts and the result.
+- A table lists every check with its status, its attempts, its steps passed and its duration, and links to the check's section.
+- Each check's section shows one card per step of its last attempt: the request's method and URL, the response's status, time and size, every assertion with its expected and actual value, the names of the variables it extracted (never their values), its scripts and its log lines. A failed step also shows the start of its response body. A passed check's steps are folded; a failed or skipped check's are open.
+- The Slack messages, the deliveries of every alert channel and the diagnostics close the page.
+
+Every value is redacted the same way as in the JSON report: a secret shows as its `{{env.NAME}}` reference.
 
 ## Examples
 
@@ -141,7 +173,7 @@ It exits 2.
 | Code | Meaning |
 |---|---|
 | 0 | Every check passed, or was skipped by its schedule. |
-| 1 | A check failed, a Slack message was not delivered, or a `Monitor/*` error was raised. |
+| 1 | A check failed, an alert message (Slack, email, PagerDuty or webhook) was not delivered, or a `Monitor/*` error was raised. Each failed delivery also writes one line to stderr naming the channel, kind, status and reason. |
 | 2 | Invalid usage: an unknown check name, a bad `--runner-interval`, or a missing check directory. |
 | 3 | An internal fault in stainlex. |
 | 130, 143 | Interrupted by SIGINT or SIGTERM. |
@@ -150,11 +182,17 @@ It exits 2.
 
 `--format json` prints the run report, with `schemaVersion: 1`. Its schema is the one [`monitor schema`](monitor-schema.md) prints for a report. [`monitor explain`](monitor-explain.md) reads this report.
 
+The report also carries these optional fields, all additive: `runId` (a sortable id of the run) and `location` at the top; `deliveries[]` with one entry per alert message (`channel`, `kind`, `event`, `checks`, `status` of `sent`, `failed`, `notSent` or `deduplicated`, `attempts`, `httpStatus`, a redacted `reason`); on a check, its `description`, `schedule` and `alerts`; on a condition block's step, `condition` (`left`, `right`, `is`, `isMet`); and on an importer marker step, `isUnconverted`. `notifications[]` keeps its meaning: the Slack results only.
+
 ## See also
 
 - [`monitor explain`](monitor-explain.md)
 - [`monitor daemon`](monitor-daemon.md)
 - [`monitor init`](monitor-init.md)
 - [`monitor schema`](monitor-schema.md)
+- [`monitor dashboard`](monitor-dashboard.md)
+- [Keep API monitor run history and write a dashboard](../guides/monitor-history-and-dashboard.md)
+- [Send API monitor alerts to Slack, email, PagerDuty and webhooks](../guides/monitor-alert-channels.md)
+- [Skip API monitor steps with conditions](../guides/monitor-conditions.md)
 - [API monitoring CLI quickstart](../quickstarts/monitor.md)
 - [stainlex monitor, a guide for AI agents](../../agents/monitor.md)

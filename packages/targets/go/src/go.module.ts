@@ -44,6 +44,8 @@ import { ParamTypeService } from './services/param-type.service.js';
 import { ResponseStructService } from './services/response-struct.service.js';
 import { ResponseTypeService } from './services/response-type.service.js';
 import { UnionService } from './services/union.service.js';
+import { GoSurfacePositionService } from './services/go-surface-position.service.js';
+import { GoV1DeclaredNameService } from './services/go-v1-declared-name.service.js';
 
 /**
  * Wires the target-go package (F23, the walking skeleton of M4 task 326, and the v1 types,
@@ -72,6 +74,7 @@ export function createGoModule(
   );
   const modulePathService = new ModulePathService();
   const surfaceSelectionService = new SurfaceSelectionService();
+  const testServices = createGoTestServices(shared);
   const goWriter = new GoWriter({
     goUnwritableShapeFinder: createUnwritableShapeFinder(shared, {
       sharedFileService,
@@ -86,8 +89,21 @@ export function createGoModule(
     sharedFileService,
     goStreamHandlerRenderer: new GoStreamHandlerRenderer(),
     modelWireUseService: new ModelWireUseService(),
-    goLanguageProfile: createGoLanguageProfile(shared, modulePathService, surfaceSelectionService),
-    ...createGoTestServices(shared),
+    goSurfacePositionService: new GoSurfacePositionService({
+      ...shared,
+      goV1DeclaredNameService: new GoV1DeclaredNameService(
+        shared.v1TypeService,
+        shared.goNamingService,
+        shared.goTypeService,
+      ),
+    }),
+    goLanguageProfile: createGoLanguageProfile(
+      shared,
+      modulePathService,
+      surfaceSelectionService,
+      testServices.goReadmeExampleService,
+    ),
+    ...testServices,
   });
   return {
     goWriter,
@@ -156,11 +172,6 @@ function createSharedServices(modelNamingService: ModelNamingService): IGoShared
   const responseTypeService = new ResponseTypeService(goTypeService, goNamingService);
   const unionService = new UnionService(responseTypeService, goSourceService);
   const v1TypeService = new V1TypeService(goNamingService, goTypeService);
-  const paginationSchemeService = new PaginationSchemeService(
-    goNamingService,
-    goTypeService,
-    responseTypeService,
-  );
   const responseStructService = new ResponseStructService(
     responseTypeService,
     goTypeService,
@@ -176,6 +187,7 @@ function createSharedServices(modelNamingService: ModelNamingService): IGoShared
     paramTypeService,
     responseTypeService,
     responseStructService,
+    responseDeclaredNameService: responseStructService.responseDeclaredNameService,
     goNamingService,
     goTypeService,
     goSourceService,
@@ -183,6 +195,7 @@ function createSharedServices(modelNamingService: ModelNamingService): IGoShared
   return {
     unionService,
     responseStructService,
+    responseDeclaredNameService: responseStructService.responseDeclaredNameService,
     paramStructService,
     ...createFileWriterServices({
       goNamingService,
@@ -199,8 +212,6 @@ function createSharedServices(modelNamingService: ModelNamingService): IGoShared
     v1PaginationSchemeService: new V1PaginationSchemeService(goNamingService, v1TypeService),
     responseTypeService,
     paramTypeService,
-    paginationSchemeService,
-    paginationFileService: new PaginationFileService(paginationSchemeService, goSourceService),
     goStreamingMethodService: new GoStreamingMethodService(
       goNamingService,
       goTypeService,
@@ -210,11 +221,12 @@ function createSharedServices(modelNamingService: ModelNamingService): IGoShared
 }
 
 /**
- * Builds the shared services that write whole files: the constants file, the client file and the
- * runtime files.
+ * Builds the shared services that write whole files: the constants file, the client file, the
+ * runtime files and the pagination package, with the pagination scheme it is written from (moved
+ * here in M18 task 1342 to keep `createSharedServices` under the function cap).
  *
  * @param services - the shared namer, type mappers and source services the writers use.
- * @returns the three file writers.
+ * @returns the four file writers and the pagination scheme.
  */
 function createFileWriterServices(
   services: Pick<
@@ -227,11 +239,22 @@ function createFileWriterServices(
   >,
 ): Pick<
   IGoSharedServices,
-  'constantFileService' | 'goClientFileService' | 'goRuntimeFilesService'
+  | 'constantFileService'
+  | 'goClientFileService'
+  | 'goRuntimeFilesService'
+  | 'paginationSchemeService'
+  | 'paginationFileService'
 > {
   const { goNamingService, goTypeService, goSourceService, goSourceRenderer, responseTypeService } =
     services;
+  const paginationSchemeService = new PaginationSchemeService(
+    goNamingService,
+    goTypeService,
+    responseTypeService,
+  );
   return {
+    paginationSchemeService,
+    paginationFileService: new PaginationFileService(paginationSchemeService, goSourceService),
     constantFileService: new ConstantFileService(
       goSourceService,
       goTypeService,
@@ -290,22 +313,14 @@ function createResourceFileServices(
     goSourceService,
     goSourceRenderer,
     v1TypeService,
+    goTypeService,
     responseTypeService,
     paramStructService,
     unionService,
     responseStructService,
-    paginationSchemeService,
-    goStreamingMethodService,
     v1PaginationSchemeService,
   } = shared;
-  const goServiceRenderer = new GoServiceRenderer({
-    goNamingService,
-    responseTypeService,
-    v1TypeService,
-    goSourceService,
-    paginationSchemeService,
-    goStreamingMethodService,
-  });
+  const goServiceRenderer = new GoServiceRenderer(shared);
   const v1UnionService = new V1UnionService(goSourceService);
   const v1StructService = new V1StructService(
     v1TypeService,
@@ -326,6 +341,7 @@ function createResourceFileServices(
     v1ResourceFileService: new V1ResourceFileService({
       goNamingService,
       v1TypeService,
+      goTypeService,
       goServiceRenderer,
       v1StructService,
       v1UnionService,

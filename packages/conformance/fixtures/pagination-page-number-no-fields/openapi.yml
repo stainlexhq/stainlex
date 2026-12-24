@@ -1,0 +1,23 @@
+openapi: 3.0.3
+info:
+  title: Conformance Pagination Page Number No Fields API
+  version: 1.0.0
+paths:
+  /invoices:
+    get:
+      operationId: listInvoices
+      parameters:
+        - { name: page, in: query, schema: { type: integer } }
+      responses:
+        '200':
+          description: A page of invoices.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Invoice' } }
+components:
+  schemas:
+    Invoice: { type: object, required: [id], properties: { id: { type: string } } }

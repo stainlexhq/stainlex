@@ -5,6 +5,7 @@ import { GitRepositoryService } from '@stainlex/repo';
 import { createDiffMethod, type IDiffWiring } from './diff.wiring.js';
 import { watchDebounceMs } from './constants/watch-debounce.constant.js';
 import { createNodeFileWatcher } from './file-watcher.wiring.js';
+import type { IBuildPipeline } from './interfaces/i-build-pipeline.js';
 import type { IBuildRequest } from './interfaces/i-build-request.js';
 import type { IPreviewOutcome } from './interfaces/i-preview-outcome.js';
 import type { IPreviewRequest } from './interfaces/i-preview-request.js';
@@ -19,22 +20,23 @@ import { PreviewService } from './services/preview.service.js';
  * Binds `diff`, and `preview` and `watchPreview` over it.
  *
  * @param pipelineParts - the child-process service, the config module and the diagnostics module.
- * @param buildService - the build the diff runs.
- * @param checkCommandRunnerService - finds the installed packages the baseline check needs.
+ * @param buildPipeline - the build the diff runs, the check runner that finds the installed packages the
+ *   baseline check needs, and the Python check environment its pyright runs on.
  * @param writers - the registered target writers.
  * @returns the three pipeline methods.
  */
 export function createDiffAndPreviewMethods(
   pipelineParts: IPipelineParts,
-  buildService: IDiffWiring['buildService'],
-  checkCommandRunnerService: IDiffWiring['checkCommandRunnerService'],
+  buildPipeline: IBuildPipeline,
   writers: IDiffWiring['writers'],
 ): Pick<IStainlexCore, 'diff' | 'preview' | 'watchPreview'> {
   const { childProcessService, configModule, diagnosticsModule } = pipelineParts;
+  const { buildService, checkCommandRunnerService, pythonCheckEnvironmentService } = buildPipeline;
   const diffMethod = createDiffMethod({
     buildService,
     childProcessService,
     checkCommandRunnerService,
+    pythonCheckEnvironmentService,
     writers,
   });
   return {

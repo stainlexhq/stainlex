@@ -169,6 +169,139 @@ class AsyncCursorIDPage(BaseAsyncPage[_T], BasePage[_T], Generic[_T]):
 "
 `;
 
+exports[`PaginationFileService > writes a cursor_url page read from the Link header: its build sets the URL field from the rel="next" target (UNCONFIRMED, PG-1) 1`] = `
+"from typing import Any, List, Type, Generic, Mapping, TypeVar, Optional, cast
+from typing_extensions import override
+
+import httpx
+from httpx import Response
+
+from ._utils import is_mapping
+from ._models import BaseModel
+from ._base_client import BasePage, PageInfo, BaseSyncPage, BaseAsyncPage
+
+__all__ = ["SyncLinkPage", "AsyncLinkPage"]
+
+_BaseModelT = TypeVar("_BaseModelT", bound=BaseModel)
+
+_T = TypeVar("_T")
+
+
+class SyncLinkPage(BaseSyncPage[_T], BasePage[_T], Generic[_T]):
+    data: List[_T]
+    next: Optional[str] = None
+
+    @override
+    def _get_page_items(self) -> List[_T]:
+        data = self.data
+        if not data:
+            return []
+        return data
+
+    @override
+    def next_page_info(self) -> Optional[PageInfo]:
+        url = self.next
+        if url is None:
+            return None
+
+        return PageInfo(url=httpx.URL(url))
+
+    @classmethod
+    def build(cls: Type[_BaseModelT], *, response: Response, data: object) -> _BaseModelT:  # noqa: ARG003
+        return cls.construct(
+            None,
+            **{
+                **(cast(Mapping[str, Any], data) if is_mapping(data) else {"data": data}),
+                "next": response.links.get("next", {}).get("url"),
+            },
+        )
+
+
+class AsyncLinkPage(BaseAsyncPage[_T], BasePage[_T], Generic[_T]):
+    data: List[_T]
+    next: Optional[str] = None
+
+    @override
+    def _get_page_items(self) -> List[_T]:
+        data = self.data
+        if not data:
+            return []
+        return data
+
+    @override
+    def next_page_info(self) -> Optional[PageInfo]:
+        url = self.next
+        if url is None:
+            return None
+
+        return PageInfo(url=httpx.URL(url))
+
+    @classmethod
+    def build(cls: Type[_BaseModelT], *, response: Response, data: object) -> _BaseModelT:  # noqa: ARG003
+        return cls.construct(
+            None,
+            **{
+                **(cast(Mapping[str, Any], data) if is_mapping(data) else {"data": data}),
+                "next": response.links.get("next", {}).get("url"),
+            },
+        )
+"
+`;
+
+exports[`PaginationFileService > writes a cursor_url page that follows the next URL 1`] = `
+"from typing import List, Generic, TypeVar, Optional
+from typing_extensions import override
+
+import httpx
+
+from ._base_client import BasePage, PageInfo, BaseSyncPage, BaseAsyncPage
+
+__all__ = ["SyncCursorURLPage", "AsyncCursorURLPage"]
+
+_T = TypeVar("_T")
+
+
+class SyncCursorURLPage(BaseSyncPage[_T], BasePage[_T], Generic[_T]):
+    next: Optional[str] = None
+    items: List[_T]
+
+    @override
+    def _get_page_items(self) -> List[_T]:
+        items = self.items
+        if not items:
+            return []
+        return items
+
+    @override
+    def next_page_info(self) -> Optional[PageInfo]:
+        url = self.next
+        if url is None:
+            return None
+
+        return PageInfo(url=httpx.URL(url))
+
+
+class AsyncCursorURLPage(BaseAsyncPage[_T], BasePage[_T], Generic[_T]):
+    next: Optional[str] = None
+    items: List[_T]
+
+    @override
+    def _get_page_items(self) -> List[_T]:
+        items = self.items
+        if not items:
+            return []
+        return items
+
+    @override
+    def next_page_info(self) -> Optional[PageInfo]:
+        url = self.next
+        if url is None:
+            return None
+
+        return PageInfo(url=httpx.URL(url))
+"
+`;
+
 exports[`PaginationFileService > writes a page_number scheme with a current page field as the page H shows: fields in config order, the next page the current plus one up to the page count 1`] = `
 "from typing import List, Generic, TypeVar, Optional
 from typing_extensions import override
@@ -228,5 +361,129 @@ class AsyncNumberedPage(BaseAsyncPage[_T], BasePage[_T], Generic[_T]):
             return None
 
         return PageInfo(params={"page": current_page + 1})
+"
+`;
+
+exports[`PaginationFileService > writes the fixture offset scheme, whose total may be missing, to stop only at a present total (F13), an empty page ending the list through has_next_page 1`] = `
+"from typing import List, Generic, TypeVar, Optional
+from typing_extensions import override
+
+from ._base_client import BasePage, PageInfo, BaseSyncPage, BaseAsyncPage
+
+__all__ = ["SyncOffsetPage", "AsyncOffsetPage"]
+
+_T = TypeVar("_T")
+
+
+class SyncOffsetPage(BaseSyncPage[_T], BasePage[_T], Generic[_T]):
+    data: List[_T]
+    total: Optional[int] = None
+
+    @override
+    def _get_page_items(self) -> List[_T]:
+        data = self.data
+        if not data:
+            return []
+        return data
+
+    @override
+    def next_page_info(self) -> Optional[PageInfo]:
+        offset = self._options.params.get("offset") or 0
+        if not isinstance(offset, int):
+            raise ValueError(f'Expected "offset" param to be an integer but got {offset}')
+
+        length = len(self._get_page_items())
+        current_count = offset + length
+
+        total = self.total
+
+        if total is not None and current_count >= total:
+            return None
+
+        return PageInfo(params={"offset": current_count})
+
+
+class AsyncOffsetPage(BaseAsyncPage[_T], BasePage[_T], Generic[_T]):
+    data: List[_T]
+    total: Optional[int] = None
+
+    @override
+    def _get_page_items(self) -> List[_T]:
+        data = self.data
+        if not data:
+            return []
+        return data
+
+    @override
+    def next_page_info(self) -> Optional[PageInfo]:
+        offset = self._options.params.get("offset") or 0
+        if not isinstance(offset, int):
+            raise ValueError(f'Expected "offset" param to be an integer but got {offset}')
+
+        length = len(self._get_page_items())
+        current_count = offset + length
+
+        total = self.total
+
+        if total is not None and current_count >= total:
+            return None
+
+        return PageInfo(params={"offset": current_count})
+"
+`;
+
+exports[`PaginationFileService > writes the fixture page_number scheme, the request page with a total, as GP reads the page and LP stops (composed, UNCONFIRMED, PG-7) 1`] = `
+"from typing import List, Generic, TypeVar, Optional, cast
+from typing_extensions import override
+
+from ._base_client import BasePage, PageInfo, BaseSyncPage, BaseAsyncPage
+
+__all__ = ["SyncNumberedPage", "AsyncNumberedPage"]
+
+_T = TypeVar("_T")
+
+
+class SyncNumberedPage(BaseSyncPage[_T], BasePage[_T], Generic[_T]):
+    data: List[_T]
+    total_pages: Optional[int] = None
+
+    @override
+    def _get_page_items(self) -> List[_T]:
+        data = self.data
+        if not data:
+            return []
+        return data
+
+    @override
+    def next_page_info(self) -> Optional[PageInfo]:
+        last_page = cast("int | None", self._options.params.get("page")) or 1
+
+        total_pages = self.total_pages
+        if total_pages is not None and last_page >= total_pages:
+            return None
+
+        return PageInfo(params={"page": last_page + 1})
+
+
+class AsyncNumberedPage(BaseAsyncPage[_T], BasePage[_T], Generic[_T]):
+    data: List[_T]
+    total_pages: Optional[int] = None
+
+    @override
+    def _get_page_items(self) -> List[_T]:
+        data = self.data
+        if not data:
+            return []
+        return data
+
+    @override
+    def next_page_info(self) -> Optional[PageInfo]:
+        last_page = cast("int | None", self._options.params.get("page")) or 1
+
+        total_pages = self.total_pages
+        if total_pages is not None and last_page >= total_pages:
+            return None
+
+        return PageInfo(params={"page": last_page + 1})
 "
 `;

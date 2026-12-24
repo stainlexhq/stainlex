@@ -1,4 +1,5 @@
 import type { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
+import type { IConditionEvidence } from './i-condition-evidence.js';
 import type { IMonitorAssertionResult } from './i-monitor-assertion-result.js';
 import type { IMonitorRequestSummary } from './i-monitor-request-summary.js';
 import type { IMonitorResponseSummary } from './i-monitor-response-summary.js';
@@ -33,4 +34,14 @@ export interface IMonitorStepResult {
    * the step has none (task 959).
    */
   scriptsPassed: number;
+  /**
+   * On a condition block's own step only (M17 appendix §A.5): how its `if` was decided; `null` when a template in it
+   * had no value. Absent on every other step.
+   */
+  condition?: IConditionEvidence | null;
+  /**
+   * On an importer marker the run skipped because it is one (M17 design 2 §8.6): `true`. Absent on every other step,
+   * a marker inside a condition block that did not hold included, since that block skipped it.
+   */
+  isUnconverted?: boolean;
 }

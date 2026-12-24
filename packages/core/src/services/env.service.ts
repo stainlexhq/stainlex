@@ -131,6 +131,17 @@ export class EnvService {
   }
 
   /**
+   * Reads the SMTP URL an email channel names (`smtp: "{{env.NAME}}"`, M17 design §5.5).
+   *
+   * @param variableName - the environment variable the channel names.
+   * @returns the variable's value, which carries credentials and is never logged or reported, or `null` when it is
+   *   unset or empty.
+   */
+  resolveSmtpUrl(variableName: string): string | null {
+    return this.readSetVariable(variableName);
+  }
+
+  /**
    * Reads the named environment every check of a serverless deploy runs against (`STAINLEX_MONITOR_ENVIRONMENT`).
    *
    * @returns the variable's value, or `null` when it is unset or empty, so each check uses its own.
@@ -138,6 +149,56 @@ export class EnvService {
   resolveMonitorEnvironmentName(): string | null {
     const name = process.env[runnerEnvironmentVariables.environment];
     return name === undefined || name === '' ? null : name;
+  }
+
+  /**
+   * Reads the location a monitor run reports (`STAINLEX_MONITOR_LOCATION`).
+   *
+   * @returns the variable's value, or `null` when it is unset or empty, so the run reports `default`.
+   */
+  resolveMonitorLocation(): string | null {
+    const location = process.env[runnerEnvironmentVariables.location];
+    return location === undefined || location === '' ? null : location;
+  }
+
+  /**
+   * Reads where a monitor run keeps its history when `--history` is not given (`STAINLEX_MONITOR_HISTORY`, M17
+   * appendix §C.1): how Cloud Run's `monitor serve` is given it.
+   *
+   * @returns the variable's value, or `null` when it is unset or empty, so no history is kept.
+   */
+  resolveMonitorHistory(): string | null {
+    return this.readSetVariable(runnerEnvironmentVariables.history);
+  }
+
+  /**
+   * Reads the variables of the S3 history store's endpoint and keys (`STAINLEX_MONITOR_S3_ENDPOINT` and the key pair,
+   * M17 design 2 §7.4): how the S3 client reaches an S3-compatible store.
+   *
+   * @returns each of the three that is set and not empty, by name; none when the default AWS endpoint is used.
+   */
+  resolveMonitorS3Variables(): Readonly<Record<string, string>> {
+    const names = [
+      runnerEnvironmentVariables.s3Endpoint,
+      runnerEnvironmentVariables.s3AccessKeyId,
+      runnerEnvironmentVariables.s3SecretAccessKey,
+    ];
+    return Object.fromEntries(
+      names.flatMap((name) => {
+        const value = this.readSetVariable(name);
+        return value === null ? [] : [[name, value]];
+      }),
+    );
+  }
+
+  /**
+   * Reads where a monitor run rewrites the dashboard site when `--dashboard` is not given
+   * (`STAINLEX_MONITOR_DASHBOARD`, M17 design §4.7): how Cloud Run's `monitor serve` is given it.
+   *
+   * @returns the variable's value, or `null` when it is unset or empty, so no dashboard is written.
+   */
+  resolveMonitorDashboard(): string | null {
+    return this.readSetVariable(runnerEnvironmentVariables.dashboard);
   }
 
   /**

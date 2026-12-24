@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import {
   type ISkippableTargetConfig,
   type ITargetsConfig,
+  resolveProductionRepo,
   resolveReleaseBranch,
 } from '@stainlex/config';
 import { type DiagnosticCollector, DomainException } from '@stainlex/diagnostics';
@@ -150,12 +151,15 @@ export class IntegrationService {
       const cloneRequest: IProductionCloneRequest = {
         target,
         outputPath,
-        productionRepo: targetBlock?.production_repo ?? null,
+        productionRepo: this.resolveCloneRepository(
+          targetBlock,
+          inputs.config.organization.github_org,
+        ),
       };
       await this.parts.productionCloneService.assertClone(cloneRequest);
       const integratedBranch = await integrationChainService.prepareIntegratedBranch(
         cloneRequest,
-        resolveReleaseBranch(inputs.config.targets, target),
+        resolveReleaseBranch(inputs.config.targets, target, inputs.config.organization.github_org),
       );
       clones.push({
         ...cloneRequest,
@@ -226,6 +230,22 @@ export class IntegrationService {
     target: string,
   ): ISkippableTargetConfig | undefined {
     return this.isListedTarget(targets, target) ? targets[target] : undefined;
+  }
+
+  /**
+   * Reads the repository the clone check compares `origin` with (F37).
+   *
+   * @param targetBlock - the target's block, if the config lists it.
+   * @param githubOrg - `organization.github_org`, which files a bare `production_repo`.
+   * @returns the resolved `production_repo` (`resolveProductionRepo`); a value that names no
+   *   repository as written, so the check's refusal quotes it (R44); `null` when unset.
+   */
+  private resolveCloneRepository(
+    targetBlock: ISkippableTargetConfig | undefined,
+    githubOrg: string | undefined,
+  ): string | null {
+    const productionRepo = targetBlock?.production_repo;
+    return resolveProductionRepo(productionRepo, githubOrg) ?? productionRepo ?? null;
   }
 
   /**
@@ -373,7 +393,11 @@ export class IntegrationService {
     if (clone.configBranch !== null) {
       return this.integrateConfigBranch(clone, clone.configBranch, committedGenerated, run);
     }
-    const treeCheck = this.parts.integratedTreeCheckService.bindModel(run.inputs.model);
+    const treeCheck = this.parts.integratedTreeCheckService.bindModel(
+      this.parts.targetBuildService.resolveTargetModel(clone.target, run.inputs),
+      run.inputs.isOffline,
+      run.collector,
+    );
     const isHeld = await run.integrationChainService.integrate(
       {
         repositoryPath: clone.outputPath,
@@ -426,7 +450,11 @@ export class IntegrationService {
         parentBranch: clone.integratedBranch,
       },
       committedCodegen,
-      this.parts.integratedTreeCheckService.bindModel(run.inputs.model),
+      this.parts.integratedTreeCheckService.bindModel(
+        this.parts.targetBuildService.resolveTargetModel(clone.target, run.inputs),
+        run.inputs.isOffline,
+        run.collector,
+      ),
       run.collector,
     );
   }

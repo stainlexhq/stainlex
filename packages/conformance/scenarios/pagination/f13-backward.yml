@@ -1,4 +1,4 @@
-fixture: pagination-cursor
+fixture: pagination-cursor-id
 description: 'F13 contract 2, backwards: a cursor_id list called with ending_before pages back from the first item received, and never sends starting_after.'
 client: {}
 routes:
@@ -25,15 +25,33 @@ expect:
       path: /cards
       query: { ending_before: { equals: card_5 }, starting_after: { absent: true } }
   outcomes: [{ result: [{ id: card_5 }, { id: card_6 }, { id: card_3 }, { id: card_4 }] }]
-divergences: []
-targetExceptions:
+divergences:
   - target: go
-    kind: notWritten
-    buildVariant: v2
-    owner: 'phase 3, re-check on new evidence'
-    reason: 'cursor_id page: PARTIALLY PINNED, v1 only (L packages/pagination/pagination.go:14-69); no v2 Stainless Go SDK shows it, nor a body-located cursor (NOT PINNED) (task 463 evidence survey; openai-go is not Stainless-generated, D103)'
-  - target: go
-    kind: notWritten
-    buildVariant: v1
-    owner: 'phase 3, re-check on new evidence'
-    reason: 'notWritten on go v1: its own method cards.list is refused (cursor_id_page with a backward ending_before cursor (forward cursor_id: PINNED, L pagination.go:14-120@008aeaf; backward: NOT PINNED)), and the fixture is also refused for charges.search, search_page, a body-located cursor (NOT PINNED: every K and L pager applies its cursor with option.WithQuery); and v1 writes no page types or auto-pager (task 464 v1 survey of K, L and O; openai-go is not Stainless-generated, D103); re-check on new evidence'
+    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
+    # Go pages forward only (PG-2): GetNextPage sends the last item's id as starting_after on a
+    # clone of the request, which still carries ending_before, and no Go pin reads a previous
+    # parameter (OG packages/pagination/pagination.go:119-157@a157b3db, v2; L
+    # packages/pagination/pagination.go:41-69@008aeaf, v1). ending_before is a plain method parameter.
+    routes:
+      - method: GET
+        path: /cards
+        responses:
+          - {
+              action: respond,
+              status: 200,
+              body: { data: [{ id: card_5 }, { id: card_6 }], has_more: true },
+            }
+          - {
+              action: respond,
+              status: 200,
+              body: { data: [{ id: card_3 }, { id: card_4 }], has_more: false },
+            }
+    expect:
+      requests:
+        - method: GET
+          path: /cards
+          query: { ending_before: { equals: card_7 }, starting_after: { absent: true } }
+        - method: GET
+          path: /cards
+          query: { ending_before: { equals: card_7 }, starting_after: { equals: card_6 } }
+      outcomes: [{ result: [{ id: card_5 }, { id: card_6 }, { id: card_3 }, { id: card_4 }] }]

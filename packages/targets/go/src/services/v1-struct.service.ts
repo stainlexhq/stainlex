@@ -10,8 +10,15 @@ import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { listWrittenVariants } from '../constants/go-v1-union-scope.constant.js';
 import { goTarget } from '../constants/go-target.constant.js';
 import { listResponseProperties } from '../constants/go-written-scope.constant.js';
-import { orderGoFields } from '../constants/go-field-order.constant.js';
-import { arrayQueryFormats, nestedQueryFormats } from '../constants/go-params-methods.constant.js';
+import { joinGoDoc } from '../constants/go-deprecation.constant.js';
+import { hasQueryBesideBody } from '../constants/go-params-scope.constant.js';
+import {
+  orderParamsFieldsHeadersLast,
+  toV1MarshalJsonMethod,
+  toV1MultipartMethodLines,
+  toV1ParamsFieldParts,
+  toV1UrlQueryMethodLines,
+} from '../constants/go-params-methods.constant.js';
 import { toGoStringLiteral, toGoStructTag } from '../constants/go-string-literal.constant.js';
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import { GoValueKeyword } from '../enums/go-value-keyword.enum.js';
@@ -36,7 +43,7 @@ const lowerCasePattern = /[a-z]/;
  * params struct of `param.Field[T]`, and string enums with `IsKnown()`.
  *
  * @remarks
- * - **A response struct** (O:agency.go:94-131@f279718): fields in `orderGoFields` order; tags
+ * - **A response struct** (O:agency.go:94-131@f279718): fields in the SDK model's order; tags
  *   `json:"x"` plus `api:"required"`, `api:"nullable"` or `api:"required,nullable"`, then a
  *   `format` tag (L:account.go:129-131@008aeaf); then
  *   `JSON xxxJSON` tagged `json:"-"`. The metadata struct holds one `apijson.Field` per field,
@@ -100,7 +107,7 @@ export class V1StructService {
    */
   renderResponseStruct(struct: IGoV1ResponseStruct, context: IGoTypeContext): string {
     const { name, ownerName } = struct;
-    const properties = orderGoFields(listResponseProperties(struct.properties));
+    const properties = listResponseProperties(struct.properties);
     const metadataName = this.toMetadataName(name);
     const fields = properties.map((property) => this.toResponseField(property, ownerName, context));
     return [
@@ -126,19 +133,28 @@ export class V1StructService {
   }
 
   /**
-   * Writes a params struct, its `MarshalJSON` or `URLQuery`, then its inline enums when it declares
-   * them, a list's items' too (`V1InlineEnumService.listInlineEnums`, 457-E).
+   * Writes a params struct, its `MarshalJSON` or `URLQuery`, both for query fields beside a JSON
+   * body (M18 task 1420, UNCONFIRMED, U-39: v2's order, OG:conversations/item.go:838-852@a157b3db),
+   * then its inline enums when it declares them, a list's items' too (`V1InlineEnumService.listInlineEnums`, 457-E). A struct of header
+   * fields alone declares neither, as v2's declare none (A:betafile.go:229-233@80df704), since the
+   * method sends `nil` in its place (M18 task 1331; UNCONFIRMED on v1, no pin has one). Its fields
+   * come in `orderParamsFieldsHeadersLast` order.
    *
    * @param struct - the struct's name, description, fields and enum owner.
    * @param context - the SDK model and its naming.
    * @returns the declarations, without a trailing newline.
    */
   renderParams(struct: IGoV1ParamsStruct, context: IGoTypeContext): string {
-    const { typeName, enumOwnerName, encoding } = struct;
-    const ordered = orderGoFields(struct.fields);
-    const fields = ordered.map((field) =>
-      this.toParamsField(field, enumOwnerName, encoding, context),
-    );
+    const { typeName, enumOwnerName, encoding, wholeBody } = struct;
+    const { sortsSchemaProperties: isSorted } = context.model;
+    const ordered = orderParamsFieldsHeadersLast(struct.fields, isSorted);
+    const encoder =
+      encoding === GoParamsEncoding.query
+        ? this.renderUrlQuery(typeName, context)
+        : toV1MarshalJsonMethod(
+            typeName,
+            wholeBody === null ? null : this.v1TypeService.toFieldName(wholeBody.name, context),
+          );
     const inlineEnums = struct.declaresInlineEnums
       ? this.v1TypeService.v1InlineEnumService
           .listInlineEnums(ordered, enumOwnerName, context)
@@ -150,11 +166,11 @@ export class V1StructService {
       this.goSourceRenderer.renderStruct({
         name: typeName,
         description: struct.description,
-        fields,
+        fields: ordered.map((field) => this.toParamsField(field, struct, context)),
       }),
-      encoding === GoParamsEncoding.query
-        ? this.renderUrlQuery(typeName, context)
-        : `func (r ${typeName}) MarshalJSON() (data []byte, err error) {\n\treturn apijson.MarshalRoot(r)\n}`,
+      ...(struct.isBesideRawBody ? [toV1MultipartMethodLines(typeName).join('\n')] : []),
+      ...(encoding === GoParamsEncoding.headers ? [] : [encoder]),
+      ...(hasQueryBesideBody(struct) ? [this.renderUrlQuery(typeName, context)] : []),
       ...inlineEnums,
     ].join('\n\n');
   }
@@ -165,18 +181,12 @@ export class V1StructService {
    * (design §3.0.3), the configured formats otherwise.
    */
   private renderUrlQuery(typeName: string, context: IGoTypeContext): string {
-    const { arrayFormat, nestedFormat } = context.model.querySettings;
     return [
       ...this.goSourceService.wrapComment(
         `URLQuery serializes [${typeName}]'s query parameters as \`url.Values\`.`,
         '',
       ),
-      `func (r ${typeName}) URLQuery() (v url.Values) {`,
-      '\treturn apiquery.MarshalWithSettings(r, apiquery.QuerySettings{',
-      `\t\tArrayFormat:  apiquery.${arrayQueryFormats[arrayFormat]},`,
-      `\t\tNestedFormat: apiquery.${nestedQueryFormats[nestedFormat]},`,
-      '\t})',
-      '}',
+      ...toV1UrlQueryMethodLines(typeName, context.model.querySettings),
     ].join('\n');
   }
 
@@ -233,7 +243,7 @@ export class V1StructService {
    * @returns the response unions.
    */
   listInlineUnions(definition: IModelDefinition, context: IGoTypeContext): IGoV1Union[] {
-    return orderGoFields(listResponseProperties(definition.properties)).flatMap((property) => {
+    return listResponseProperties(definition.properties).flatMap((property) => {
       const union = this.toInlineUnion(property, definition.name, context);
       return union === null ? [] : [union];
     });
@@ -328,7 +338,7 @@ export class V1StructService {
     ownerName: string,
     context: IGoTypeContext,
   ): IGoStructFieldDeclaration {
-    const { wireName, type, isRequired, description } = property;
+    const { wireName, type, isRequired, description, deprecation } = property;
     const flags = [...(isRequired ? ['required'] : []), ...(type.isNullable ? ['nullable'] : [])];
     const apiTag = flags.length === 0 ? '' : ` api:"${flags.join(',')}"`;
     const goType = this.v1TypeService.toResponseType(type, ownerName, wireName, context);
@@ -338,28 +348,33 @@ export class V1StructService {
       toGoStructTag(
         `json:${toGoStringLiteral(wireName)}${apiTag}${this.v1TypeService.toFormatTag(type)}`,
       ),
-      description,
+      joinGoDoc([description], deprecation),
     );
   }
 
-  /** A params field (L:card.go:1197,1203,1303@008aeaf), `query:`-tagged in a query struct (O:arrivalanddeparture.go:757@f279718). */
+  /**
+   * A params field (L:card.go:1197,1203,1303@008aeaf), `query:`-tagged in a query struct
+   * (O:arrivalanddeparture.go:757@f279718), `header:`-tagged as a header (L:card.go:1324@008aeaf).
+   */
   private toParamsField(
     field: IParameterModel | IPropertyModel,
-    enumOwnerName: string,
-    encoding: GoParamsEncoding,
+    struct: IGoV1ParamsStruct,
     context: IGoTypeContext,
   ): IGoStructFieldDeclaration {
-    const { type, wireName, isRequired, description } = field;
+    const { enumOwnerName } = struct;
+    const { type, wireName, description, deprecation } = field;
     const name = this.toSnakeName(field);
-    const goType = this.v1TypeService.toParamsFieldType(type, enumOwnerName, name, context);
-    const apiTag = isRequired ? ' api:"required"' : '';
+    const goType = this.requireType(
+      this.v1TypeService.toParamsFieldType(type, enumOwnerName, name, context),
+      `params field ${enumOwnerName}.${wireName}`,
+    );
+    const formatTag = this.v1TypeService.toFormatTag(type);
+    const [fieldType, tag] = toV1ParamsFieldParts(field, goType, struct, formatTag);
     return this.toField(
       this.v1TypeService.toFieldName(name, context),
-      this.requireType(goType, `params field ${enumOwnerName}.${wireName}`),
-      toGoStructTag(
-        `${encoding}:${toGoStringLiteral(wireName)}${apiTag}${this.v1TypeService.toFormatTag(type)}`,
-      ),
-      description,
+      fieldType,
+      toGoStructTag(tag),
+      joinGoDoc([description], deprecation),
     );
   }
 

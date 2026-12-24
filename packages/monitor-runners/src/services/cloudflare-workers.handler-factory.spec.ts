@@ -139,6 +139,61 @@ describe('createWorkersModule (F48, M16 task 1031)', () => {
     expect(errorLog).not.toHaveBeenCalled();
   });
 
+  it('m17-condition-acceptance-1: runs a block in the Workers bundle', async () => {
+    const errorLog = vi.spyOn(console, 'error');
+    const rig = createRig();
+    const check = [
+      'name: blocks',
+      'schedule: { every: 1h }',
+      'steps:',
+      '  - if: { left: "a", is: equals, right: a }',
+      '    steps: [{ request: { method: GET, url: "https://example.test/yes" } }]',
+      '  - if: { left: "a", is: equals, right: b }',
+      '    steps: [{ request: { method: GET, url: "https://example.test/no" } }]',
+      '',
+    ].join('\n');
+
+    await invoke(createWorkersModule(bundleData([check]), createRequester(rig)), rig.env);
+
+    expect(rig.sent.map(({ url }) => url)).toEqual(['https://example.test/yes']);
+    expect(rig.database.document).toContain('"blocks"');
+    expect(errorLog).not.toHaveBeenCalled();
+  });
+
+  it('runs the signed webhook channel in the Workers bundle', async () => {
+    const errorLog = vi.spyOn(console, 'error');
+    const hook = 'https://hooks.example.test/in';
+    const rig = createRig({
+      WEBHOOK_URL: hook,
+      WEBHOOK_SECRET: 'whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw',
+    });
+    const check = buildSpecCheckFile({ name: 'a', status: 201 }).replace(
+      'steps:',
+      'alerts: [ops]\nsteps:',
+    );
+    const channels = [
+      'channels:',
+      '  ops: { webhook: { url: "{{env.WEBHOOK_URL}}", secret: "{{env.WEBHOOK_SECRET}}" } }',
+      '',
+    ].join('\n');
+    const bundled = bundleData([check], [{ path: 'monitors/config.yml', text: channels }]);
+    // Task 1224 pre-compiles the `config.yml` validator into a bundle; until then the spec supplies it.
+    const data: IMonitorDataModule = {
+      ...bundled,
+      createPrecompiledValidators: (helpers) => ({
+        ...bundled.createPrecompiledValidators(helpers),
+        settingsFile: new AjvCompilingValidatorSource().settingsFile(),
+      }),
+    };
+
+    await invoke(createWorkersModule(data, createRequester(rig)), rig.env);
+
+    const post = rig.sent.find(({ url }) => url === hook);
+    expect(post?.headers['webhook-signature']).toMatch(/^v1,[A-Za-z0-9+/]+=*$/);
+    expect(post?.headers['webhook-id']).toMatch(/^[0-9a-f]{64}$/);
+    expect(errorLog).not.toHaveBeenCalled();
+  });
+
   it('runs every check in the environment the deploy names', async () => {
     const rig = createRig({ STAINLEX_MONITOR_ENVIRONMENT: 'staging' });
     const environments = 'environments:\n  staging:\n    baseUrl: https://staging.example.test\n';
@@ -283,6 +338,56 @@ describe('createWorkersModule (F48, M16 task 1031)', () => {
       ['Monitor run failed: Error'],
     ]);
     expect(rig.sent).toEqual([]);
+  });
+
+  it('refuses a history set twice, or set to anything but the D1 binding, without echoing it (F48 M17, task 1213)', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const twice = createRig({ STAINLEX_MONITOR_HISTORY: 'd1://STAINLEX_MONITOR_DB' });
+    const other = createRig({ STAINLEX_MONITOR_HISTORY: 's3://secret-history/x' });
+    const check = bundleData([buildSpecCheckFile({ name: 'a' })]);
+
+    await expect(
+      invoke(createWorkersModule(check, createRequester(twice)), {
+        ...twice.env,
+        STAINLEX_MONITOR_HISTORY_BUCKET: new InMemoryR2Bucket(),
+      }),
+    ).rejects.toThrow(
+      'STAINLEX_MONITOR_HISTORY_BUCKET and STAINLEX_MONITOR_HISTORY are both set: keep the history in one',
+    );
+    const refused = invoke(createWorkersModule(check, createRequester(other)), other.env);
+    await expect(refused).rejects.toThrow(
+      'STAINLEX_MONITOR_HISTORY is not d1://STAINLEX_MONITOR_DB: on Workers bind STAINLEX_MONITOR_HISTORY_BUCKET for R2 instead',
+    );
+    await expect(refused).rejects.not.toThrow(/secret-history/);
+    expect([...twice.sent, ...other.sent]).toEqual([]);
+  });
+
+  it('m17-history-acceptance-1 end to end: a run with the history bucket bound writes its record and summary to it', async () => {
+    const rig = createRig();
+    const historyBucket = new InMemoryR2Bucket();
+    const module = createWorkersModule(
+      bundleData([buildSpecCheckFile({ name: 'a' })]),
+      createRequester(rig),
+    );
+
+    await invoke(module, { ...rig.env, STAINLEX_MONITOR_HISTORY_BUCKET: historyBucket });
+
+    const keys = [...historyBucket.objects.keys()].sort();
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toMatch(/^history\/runs\/default\/\d{4}-\d{2}-\d{2}\/.+\.json$/u);
+    expect(keys[1]).toBe('history/summary/default.json');
+  });
+
+  it('writes no history when neither STAINLEX_MONITOR_HISTORY nor its bucket is set', async () => {
+    const rig = createRig();
+    const module = createWorkersModule(
+      bundleData([buildSpecCheckFile({ name: 'a' })]),
+      createRequester(rig),
+    );
+
+    await invoke(module, rig.env);
+
+    expect([...rig.bucket.objects.keys()].filter((key) => key.startsWith('history/'))).toEqual([]);
   });
 
   it('refuses a reports bucket name that holds a slash, without echoing it', async () => {

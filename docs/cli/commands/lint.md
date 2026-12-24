@@ -36,6 +36,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - `--watch` lints again after every change to a file the last run read, until you interrupt it.
 - `--watch` takes `--format jsonl` or `pretty`. It refuses `--format json`, because that is one document for several runs.
 - `--fix` applies machine-applicable patches to the config file, never to a spec, then lints again.
+- `--fix` prints one line for each patch it applied, such as ``added `readme: {}` (Config/DefaultApplied)``, before the diagnostics. With `--format json` they are listed under `applied`.
 - `--watch` and `--fix` combine.
 
 ## Examples
@@ -89,7 +90,7 @@ error Endpoint/NotFound broken.yml:11:7 resources.accounts.methods.retrieve
 
 ## JSON output
 
-`--format json` prints one document with `schemaVersion`, `isFailing`, `diagnostics`, `writtenTargets`, `failedTargets` and `error`. Under `--watch --format jsonl` it prints one such document per line, per run. Print the schema with [`stainlex schema --result`](schema.md).
+`--format json` prints one document with `schemaVersion`, `isFailing`, `diagnostics`, `writtenTargets`, `failedTargets`, `skipped` (always empty for `lint`) and `error`. Under `--watch --format jsonl` it prints one such document per line, per run. Print the schema with [`stainlex schema --result`](schema.md).
 
 ## See also
 

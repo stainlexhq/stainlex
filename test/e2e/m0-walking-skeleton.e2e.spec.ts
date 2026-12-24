@@ -134,7 +134,7 @@ describe('M0 walking skeleton: stainlex build on the acme fixture', () => {
       // reports it as a Note (F6), which is below every threshold but `note`.
       const report: unknown = JSON.parse(firstBuild.stdout);
       expect(report).toEqual({
-        schemaVersion: 6,
+        schemaVersion: 7,
         isFailing: false,
         diagnostics: [
           expect.objectContaining({ code: 'Endpoint/NotConfigured', severity: 'note' }),
@@ -148,6 +148,10 @@ describe('M0 walking skeleton: stainlex build on the acme fixture', () => {
           },
         ],
         failedTargets: [],
+        // Members `--skip-unsupported` left out (M18 task 1313) and patches `lint --fix` applied (F4):
+        // both always present in the v7 result (`cli-result.schema.ts`), empty on this build.
+        skipped: [],
+        applied: [],
         error: null,
       });
       expect(listWriterLeftovers(outputPath)).toEqual([]);
@@ -301,7 +305,8 @@ describe('M0 walking skeleton: stainlex build on the acme fixture', () => {
           expect.objectContaining({
             code: 'Config/NotYetHonoured',
             severity: 'error',
-            message: expect.stringContaining('F14') as unknown,
+            // Since M18 task 1311 the owner is in the finding's detail, not its message.
+            detail: expect.stringContaining('F14') as unknown,
           }),
         ]) as unknown,
         failedTargets: [],

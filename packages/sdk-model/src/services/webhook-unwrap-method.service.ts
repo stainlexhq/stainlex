@@ -2,6 +2,7 @@ import type { IMethodConfig } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnosticLocation } from '@stainlex/diagnostics';
 import type { IOpenApiDiscriminator, IOpenApiOperation, IOpenApiPathItem } from '@stainlex/openapi';
 
+import { webhookUnwrapKeyFindings as keyFindings } from '../constants/webhook-unwrap-key-findings.constant.js';
 import { webhookUnwrapMethodType } from '../constants/method-type.constant.js';
 import { HttpMethod } from '../enums/http-method.enum.js';
 import { SchemaDirection } from '../enums/schema-direction.enum.js';
@@ -367,8 +368,7 @@ export class WebhookUnwrapMethodService {
     if (propertyName === undefined) {
       this.parts.methodConfigReadService.reportIgnoredKey(
         [...methodTokens, 'discriminator', 'mapping'],
-        mapping === undefined ? null : 'Config/KeyNotApplicable',
-        'a discriminator without propertyName discriminates nothing',
+        mapping === undefined ? null : keyFindings.unmappedDiscriminator,
         context,
       );
       return undefined;
@@ -390,8 +390,7 @@ export class WebhookUnwrapMethodService {
     for (const key of notApplicableKeys) {
       methodConfigReadService.reportIgnoredKey(
         [...methodTokens, key],
-        declaration[key] === undefined ? null : 'Config/KeyNotApplicable',
-        'a webhook_unwrap method binds no endpoint, so it does not apply',
+        declaration[key] === undefined ? null : keyFindings.endpointKey,
         context,
       );
     }
@@ -403,8 +402,7 @@ export class WebhookUnwrapMethodService {
     );
     methodConfigReadService.reportIgnoredKey(
       [...methodTokens, 'document'],
-      declaration.document === undefined ? null : 'Config/NotYetHonoured',
-      'a webhook_unwrap method has no documented snippet yet (F17)',
+      declaration.document === undefined ? null : keyFindings.document,
       context,
     );
   }

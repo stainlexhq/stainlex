@@ -361,6 +361,9 @@ importers:
 
   packages/migrate:
     dependencies:
+      '@stainlex/artefacts':
+        specifier: workspace:*
+        version: link:../artefacts
       '@stainlex/config':
         specifier: workspace:*
         version: link:../config
@@ -466,6 +469,9 @@ importers:
       fast-deep-equal:
         specifier: 3.1.3
         version: 3.1.3
+      nodemailer:
+        specifier: 10.6.6
+        version: 10.6.6
     devDependencies:
       acorn:
         specifier: 8.19.0
@@ -552,6 +558,9 @@ importers:
 
   packages/repo:
     dependencies:
+      '@stainlex/config':
+        specifier: workspace:*
+        version: link:../config
       '@stainlex/diagnostics':
         specifier: workspace:*
         version: link:../diagnostics
@@ -601,6 +610,9 @@ importers:
       '@stainlex/repo':
         specifier: workspace:*
         version: link:../repo
+      '@stainlex/sdk-model':
+        specifier: workspace:*
+        version: link:../sdk-model
       '@stainlex/writer-kit':
         specifier: workspace:*
         version: link:../writer-kit
@@ -3007,6 +3019,10 @@ packages:
   node-releases@2.0.59:
     resolution: {integrity: sha512-5qr2okC4ItAI0hG5SaV0HoYMpnM/Y6+Oqr7AmPYy/2uEoGvS+GbSKLeRxSS1uAdu59yz0ouzcuXievSgg///WA==}
     engines: {node: '>=18'}
+
+  nodemailer@10.6.6:
+    resolution: {integrity: sha512-ExGtgSByaI7csV6iLLlyFGMRo8c9xvVR+p8zvnguI4/ndjIHpAiSlA3mK7G6GGzl6IkCUvdt2ibUnf4SBDOHoA==}
+    engines: {node: '>=20.0.0'}
 
   normalize-path@3.0.0:
     resolution: {integrity: sha512-6eZs5Ls3WtCisHWp9S2GUy8dqkpGi4BVSz3GaqiE6ezub0512ESztXUwUB6C6IKbQkY2Pnb/mD4WYojCRwcwLA==}
@@ -6599,6 +6615,8 @@ snapshots:
       es6-promise: 3.3.1
 
   node-releases@2.0.59: {}
+
+  nodemailer@10.6.6: {}
 
   normalize-path@3.0.0: {}
 

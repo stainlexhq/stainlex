@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -59,6 +59,77 @@ async function planEditedBucket(
 function plannedText(run: IRunscopeImportRun, path: string): string {
   return run.plannedFiles.find((file) => file.path === path)?.text ?? '';
 }
+
+const alertsEnvironment: IRunscopeEnvironment = {
+  id: 'env-alerts',
+  name: 'Alerts',
+  initial_variables: { baseUrl: 'https://alerts.monitor.invalid' },
+  emails: { notify_on: 'failures', recipients: [{ email: 'ops@example.com' }] },
+  webhooks: ['https://hooks.monitor.invalid/SENTINEL_WEBHOOK_URL_7'],
+  integrations: [{ integration_type: 'pagerduty', id: 'SENTINEL_ROUTING_KEY_0123456789abcdef' }],
+};
+
+/** Adds the `Alerts` environment and a schedule that runs every check in it. */
+function addAlertsEnvironment(directory: string): void {
+  writeFileSync(
+    join(directory, 'environments', 'zz-alerts.json'),
+    JSON.stringify(alertsEnvironment),
+  );
+  writeFileSync(
+    join(directory, 'schedules.json'),
+    JSON.stringify([{ environment_id: 'env-alerts', interval: '1h' }]),
+  );
+}
+
+describe('RunscopeImportPlannerService alert channels (M17 task 1244)', () => {
+  it('writes config.yml when absent, lists the channels in alerts and writes no secret', async () => {
+    const run = await planEditedBucket(() => undefined, addAlertsEnvironment);
+
+    const [header, ...channels] = plannedText(run, 'config.yml').split('\n');
+    expect(header).toMatch(/^# Imported from Runscope bucket /u);
+    expect(channels.join('\n')).toBe(
+      [
+        'channels:',
+        '  alerts-webhook:',
+        '    webhook:',
+        '      url: "{{env.RUNSCOPE_ALERTS_WEBHOOK_URL}}"',
+        '      secret: "{{env.RUNSCOPE_ALERTS_WEBHOOK_SECRET}}"',
+        '  alerts-pagerduty:',
+        '    pagerduty:',
+        '      routingKey: "{{env.RUNSCOPE_ALERTS_PAGERDUTY_ROUTING_KEY}}"',
+        '',
+      ].join('\n'),
+    );
+    expect(plannedText(run, 'basic-auth-admin.monitor.yml')).toMatch(
+      /alerts:\n {2}- alerts-webhook\n {2}- alerts-pagerduty/u,
+    );
+    expect(plannedText(run, 'runscope-import-report.md')).not.toContain('Add to config.yml');
+    const leaked = run.plannedFiles.filter((file) =>
+      /SENTINEL_WEBHOOK_URL_7|SENTINEL_ROUTING_KEY/u.test(file.text),
+    );
+    expect(leaked).toEqual([]);
+  });
+
+  it('prints the channel block when config.yml exists and does not plan the file', async () => {
+    const output = mkdtempSync(join(tmpdir(), 'stainlex-planner-out-'));
+    directories.push(output);
+    writeFileSync(join(output, 'config.yml'), 'history:\n  keepDays: 30\n');
+    const directory = mkdtempSync(join(tmpdir(), 'stainlex-planner-'));
+    directories.push(directory);
+    cpSync(authChainBucket, directory, { recursive: true });
+    rmSync(join(directory, 'expected'), { recursive: true });
+    mkdirSync(join(directory, 'environments'), { recursive: true });
+    addAlertsEnvironment(directory);
+
+    const run = await runImportPipeline(directory, fixedClock, output);
+
+    expect(run.plannedFiles.map((file) => file.path)).not.toContain('config.yml');
+    const report = plannedText(run, 'runscope-import-report.md');
+    expect(report).toContain('## Add to config.yml');
+    expect(report).toContain('  alerts-webhook:');
+    expect(report).not.toMatch(/SENTINEL_WEBHOOK_URL_7|SENTINEL_ROUTING_KEY/u);
+  });
+});
 
 describe('RunscopeImportPlannerService (final review B-I1 to B-I3)', () => {
   it('moves a value a later check flags out of an earlier check too', async () => {
@@ -255,5 +326,62 @@ describe('RunscopeImportPlannerService (final review B-I1 to B-I3)', () => {
     expect(report).toContain('The Runscope test "health" becomes the check health-2.');
     expect(report).toContain('The Runscope test "Привет" becomes the check test-3.');
     expect(run.fidelity.map(({ test }) => test).sort()).toEqual(['health', 'health-2', 'test-3']);
+  });
+});
+
+describe('RunscopeImportPlannerService, markers (M17 task 1243)', () => {
+  /** A value only a Ghost Inspector step's own JSON holds; no marker may copy it. */
+  const ghostValue = 'ghost-suite-7f3a9c';
+
+  /** Puts a Ghost Inspector step, with a key the importer does not read, after the first step of the first test. */
+  const addGhostStep = (tests: IRunscopeTestExport[]): void => {
+    tests[0]?.steps.splice(
+      1,
+      0,
+      Object.assign(
+        { step_type: 'ghost-inspector', note: 'checkout UI' },
+        { suite_id: ghostValue },
+      ),
+    );
+  };
+
+  it('writes a step marker where a Ghost Inspector step was', async () => {
+    const run = await planEditedBucket(addGhostStep);
+    const check = run.plannedFiles.find(({ path }) => path === 'token-then-resource.monitor.yml');
+
+    expect(check?.check?.steps[1]).toEqual({
+      note: 'checkout UI',
+      unconverted: {
+        from: 'runscope',
+        stepType: 'ghost-inspector',
+        sourcePath: '/steps/1/step_type',
+        reason: 'A ghost-inspector step has no equivalent in phase 1.',
+        action: 'Rebuild the step by hand, or run it in Runscope until it has an equivalent.',
+      },
+    });
+    expect(check?.check?.steps[2]?.request).toBeDefined();
+    const line = check?.text.split('\n').indexOf('    unconverted:') ?? -1;
+    expect(plannedText(run, 'runscope-import-report.md')).toContain(
+      `- \`token-then-resource.monitor.yml\` line ${line + 1}: \`/steps/1/step_type\``,
+    );
+  });
+
+  it('copies no source JSON into a marker', async () => {
+    const run = await planEditedBucket(addGhostStep);
+    const checks = run.plannedFiles.filter(({ check }) => check !== null);
+    const markers = checks.flatMap(({ check }) => [
+      ...(check?.steps ?? []).flatMap((step) =>
+        step.unconverted === undefined ? [] : [step.unconverted],
+      ),
+      ...(check?.unconverted ?? []),
+    ]);
+
+    expect(markers.map(({ sourcePath }) => sourcePath)).toContain('/0/steps/1/suite_id');
+    for (const marker of markers) {
+      const text = Object.values(marker).join('\n');
+      expect(text).not.toContain(ghostValue);
+      expect(text).not.toMatch(/[{[]\s*"/);
+    }
+    expect(checks.filter(({ text }) => text.includes(ghostValue))).toEqual([]);
   });
 });

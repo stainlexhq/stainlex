@@ -1,0 +1,14 @@
+fixture: pagination-fake-page
+description: 'F13 contract 2, fake_page in an object: the items are a body field, and a fake page forms no next request, so the list takes 1 request.'
+client: {}
+routes:
+  - method: GET
+    path: /events
+    responses:
+      - { action: respond, status: 200, body: { data: [{ id: ev_1 }, { id: ev_2 }] } }
+calls: [{ target: events.list, mode: pages }]
+expect:
+  requests:
+    - { method: GET, path: /events, rawQuery: '' }
+  outcomes: [{ result: [[{ id: ev_1 }, { id: ev_2 }]] }]
+divergences: []

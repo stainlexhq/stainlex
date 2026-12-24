@@ -27,12 +27,11 @@ function requireMethod(model: ISdkModel, resourceName: string, methodName: strin
 /** Builds and formats one method's params module. */
 async function writeParamsModule(model: ISdkModel, method: IMethodModel): Promise<string> {
   return formatTypeModule(
-    paramsFileService.buildParamsModule(
-      method,
-      ['types'],
-      modelFileService.mapModelsByName(model),
-      model.casing,
-    ),
+    paramsFileService.buildParamsModule(method, ['types'], {
+      modelsByName: modelFileService.mapModelsByName(model),
+      casing: model.casing,
+      sortsRequestFields: true,
+    }),
   );
 }
 
@@ -138,11 +137,11 @@ describe('ParamsFileService (M5a task 409)', () => {
     const resources = pythonLayoutService.listWrittenResources(
       withPythonPackage(pagination, 'conformance_pagination'),
     );
-    const modules = paramsFileService.buildParamsModules(
-      resources,
-      modelFileService.mapModelsByName(pagination),
-      pagination.casing,
-    );
+    const modules = paramsFileService.buildParamsModules(resources, {
+      modelsByName: modelFileService.mapModelsByName(pagination),
+      casing: pagination.casing,
+      sortsRequestFields: true,
+    });
 
     expect(modules.map(({ modulePath }) => modulePath.join('/'))).toEqual([
       'types/card_list_params',
@@ -160,8 +159,11 @@ describe('ParamsFileService (M5a task 409)', () => {
       paramsFileService.buildParamsModule(
         requireMethod(serialisation, 'items', 'issue'),
         ['types'],
-        modelFileService.mapModelsByName(serialisation),
-        serialisation.casing,
+        {
+          modelsByName: modelFileService.mapModelsByName(serialisation),
+          casing: serialisation.casing,
+          sortsRequestFields: true,
+        },
       ),
     ).toThrow(UnwritableSdkModelException);
   });
@@ -191,12 +193,11 @@ describe('ParamsFileService (M5a task 409)', () => {
       parameters: [toList('statuses', 'Status'), toList('circles', 'Circle')],
     };
     const content = await formatTypeModule(
-      paramsFileService.buildParamsModule(
-        method,
-        ['types'],
-        modelFileService.mapModelsByName({ ...serialisation, models }),
-        serialisation.casing,
-      ),
+      paramsFileService.buildParamsModule(method, ['types'], {
+        modelsByName: modelFileService.mapModelsByName({ ...serialisation, models }),
+        casing: serialisation.casing,
+        sortsRequestFields: true,
+      }),
     );
 
     expect(content).toContain('    statuses: List[Status]\n');

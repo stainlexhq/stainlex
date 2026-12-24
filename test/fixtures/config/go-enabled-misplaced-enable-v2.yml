@@ -1,0 +1,8 @@
+organization:
+  name: acme
+targets:
+  typescript:
+    package_name: acme-sdk
+  go:
+    package_name: acme
+    enable_v2: true

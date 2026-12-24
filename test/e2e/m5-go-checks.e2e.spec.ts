@@ -71,6 +71,11 @@ const fixtureNames: readonly string[] = readdirSync(fixturesDirectory).sort();
 
 /**
  * The fixtures the Go writer writes an SDK for on both surfaces, by `<fixture>@<variant>`.
+ * Added at M18's first full CI run (2026-12-24): `pagination` and `pagination-cursor` (fixtures no
+ * scenario uses), written since M18's pagination tasks (1381, 1389 to 1398) lifted the last pagination
+ * refusals; `parameters`, whose scenarios pass since tasks 1330, 1331, 1334, 1335 and 1420; and
+ * `serialisation-whole-body` on v2 since task 1425 (a list body with no `body_param_name`, ruling R37),
+ * which v1 still refuses.
  */
 const writtenFixtureNames: readonly string[] = [
   'auth-legacy@v1',
@@ -79,6 +84,7 @@ const writtenFixtureNames: readonly string[] = [
   'auth-oauth@v2',
   'auth@v1',
   'auth@v2',
+  'basic@v1',
   'basic@v2',
   'browser-dangerous-allow@v1',
   'browser-dangerous-allow@v2',
@@ -86,7 +92,43 @@ const writtenFixtureNames: readonly string[] = [
   'browser@v2',
   'client-core-static@v1',
   'client-core-static@v2',
+  'pagination-body-cursor@v1',
+  'pagination-body-cursor@v2',
+  'pagination-continue-on-empty@v1',
+  'pagination-continue-on-empty@v2',
+  'pagination-cursor-header@v1',
+  'pagination-cursor-header@v2',
+  'pagination-cursor-id@v1',
+  'pagination-cursor-id@v2',
+  'pagination-cursor-page@v1',
+  'pagination-cursor-page@v2',
+  'pagination-cursor-url-header@v1',
+  'pagination-cursor-url-header@v2',
+  'pagination-cursor-url@v1',
+  'pagination-cursor-url@v2',
+  'pagination-cursor@v1',
+  'pagination-cursor@v2',
+  'pagination-fake-page-array@v1',
+  'pagination-fake-page-array@v2',
+  'pagination-fake-page@v1',
+  'pagination-fake-page@v2',
+  'pagination-nested@v1',
+  'pagination-nested@v2',
+  'pagination-offset-no-total@v1',
+  'pagination-offset-no-total@v2',
+  'pagination-offset@v1',
+  'pagination-offset@v2',
+  'pagination-page-number-no-fields@v1',
+  'pagination-page-number-no-fields@v2',
+  'pagination-page-number@v1',
+  'pagination-page-number@v2',
   'pagination-single@v1',
+  'pagination-single@v2',
+  'pagination@v1',
+  'pagination@v2',
+  'parameters@v1',
+  'parameters@v2',
+  'serialisation-whole-body@v2',
   'streaming-default@v2',
   'streaming-handlers@v2',
   'streaming-jsonl@v2',

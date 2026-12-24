@@ -1,3 +1,4 @@
+import type { ID1AllResult } from './i-d1-all-result.js';
 import type { ID1RunResult } from './i-d1-run-result.js';
 
 /**
@@ -19,6 +20,13 @@ export interface ID1Statement {
    * @returns the column's value, or `null` when the statement matched no row.
    */
   first<T>(column: string): Promise<T | null>;
+
+  /**
+   * Reads every row the statement matches.
+   *
+   * @returns the rows, in the statement's order.
+   */
+  all<T>(): Promise<ID1AllResult<T>>;
 
   /**
    * Runs the statement.

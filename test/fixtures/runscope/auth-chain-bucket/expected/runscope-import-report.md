@@ -141,6 +141,11 @@ Imported 2026-12-11 by stainlex __STAINLEX_VERSION__ from auth-chain-bucket/test
 - `/steps/2/request/headers/X-Signature` (`header-secrets` step 2): A secret-shaped value moved to {{env.RUNSCOPE_X_SIGNATURE}}. Set the environment variable RUNSCOPE_X_SIGNATURE where the check runs.
 - `/steps/3/request/text` (`token-then-resource` step 3): A secret-shaped value moved to {{env.RUNSCOPE_CLIENT_SECRET_3}}. Set the environment variable RUNSCOPE_CLIENT_SECRET_3 where the check runs.
 
+## Markers written
+
+- `token-then-resource.monitor.yml` line 65: `/environments/0/stop_on_failure`
+- `token-then-resource.monitor.yml` line 70: `/environments/1/stop_on_failure`
+
 ## Subtest targets to import
 
 None.

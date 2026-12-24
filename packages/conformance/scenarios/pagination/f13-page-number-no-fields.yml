@@ -1,0 +1,18 @@
+fixture: pagination-page-number-no-fields
+description: 'F13 contract 2, page_number with no page field: the next page is the requested page plus one, and only an empty page ends the list.'
+client: {}
+routes:
+  - method: GET
+    path: /invoices
+    responses:
+      - { action: respond, status: 200, body: { data: [{ id: inv_1 }] } }
+      - { action: respond, status: 200, body: { data: [{ id: inv_2 }] } }
+      - { action: respond, status: 200, body: { data: [] } }
+calls: [{ target: invoices.list, args: { page: 1 }, mode: iterateAll }]
+expect:
+  requests:
+    - { method: GET, path: /invoices, rawQuery: page=1 }
+    - { method: GET, path: /invoices, rawQuery: page=2 }
+    - { method: GET, path: /invoices, rawQuery: page=3 }
+  outcomes: [{ result: [{ id: inv_1 }, { id: inv_2 }] }]
+divergences: []

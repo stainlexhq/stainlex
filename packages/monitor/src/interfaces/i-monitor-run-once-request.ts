@@ -20,8 +20,25 @@ export interface IMonitorRunOnceRequest {
   environmentName: string | null;
   /** The Slack card's and the report's `Runner` value, such as `AWS Lambda`. */
   runnerLabel: string;
+  /** The `STAINLEX_MONITOR_LOCATION` or `--location` this run reports as, else `default` (design 2 §7.3). */
+  location: string;
   /** The `--label` the report and the Slack header carry, or `null` for the default. */
   label: string | null;
+  /**
+   * Where the run keeps its history (M17 appendix §C.1), a value the runner parts' `createRunHistoryStore` takes:
+   * `--history` or `STAINLEX_MONITOR_HISTORY`, or on Workers the name of the R2 binding; `null` keeps none.
+   */
+  history: string | null;
+  /**
+   * The `STAINLEX_MONITOR_DASHBOARD` prefix the dashboard site is rewritten under after each run (M17 design §4.7), in
+   * the report store's form of a path; `null` writes none. It reads `history`, so it does nothing without one.
+   */
+  dashboard: string | null;
+  /**
+   * Whether the rebuilt dashboard's failure details show response excerpts; `false` under `--no-excerpts` (M17 names
+   * page). Read only when `dashboard` is set.
+   */
+  includesDashboardExcerpts: boolean;
   /** A fixed placeholder on the bundled runners, whose model comes from `BundledApiModelLoader`. */
   buildSource: IMonitorBuildSource;
 }

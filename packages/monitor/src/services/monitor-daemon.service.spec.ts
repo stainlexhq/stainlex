@@ -5,9 +5,12 @@ import { describe, expect, it } from 'vitest';
 
 import { SpecPointerService } from '@stainlex/openapi';
 
+import { HeartbeatStatus } from '../enums/heartbeat-status.enum.js';
+import type { IHeartbeatResult } from '../interfaces/i-heartbeat-result.js';
 import type { IMonitorDaemonRequest } from '../interfaces/i-monitor-daemon-request.js';
 import type { IMonitorRunListener } from '../interfaces/i-monitor-run-listener.js';
 import type { IMonitorHttpExchange } from '../interfaces/i-monitor-http-exchange.js';
+import type { IMonitorHttpRequest } from '../interfaces/i-monitor-http-request.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import type { IMonitorState } from '../interfaces/i-monitor-state.js';
 import type { IMonitorStateRead } from '../interfaces/i-monitor-state-read.js';
@@ -23,12 +26,14 @@ import { RefusingScriptSandbox } from '../test-support/refusing-script-sandbox.s
 import { AjvCompilingValidatorSource } from './ajv-compiling.validator-source.js';
 import { buildCheckFileLoader, writeMonitorDirectory } from './check-file-loader.spec-support.js';
 import { CheckRunService } from './check-run.service.js';
+import { FileRunHistoryStore } from './file.run-history-store.js';
 import { FileRunReportStore } from './file.run-report-store.js';
+import { GlobalRandom } from './global.random.js';
 import { JsonFileMonitorStateStore } from './json-file.monitor-state-store.js';
 import { MonitorDaemonService } from './monitor-daemon.service.js';
 import { MonitorRunService } from './monitor-run.service.js';
 import { NotificationService } from './notification.service.js';
-import { SecretRedactionService } from './secret-redaction.service.js';
+import { createAlertChannel } from '../alert-channel.wiring.js';
 import { StepExecutorService } from './step-executor.service.js';
 
 const minuteMs = 60_000;
@@ -41,6 +46,9 @@ class ScriptedRequester implements IHttpRequester {
   /** When each request started, in milliseconds after the start instant. */
   readonly startedAtMs: number[] = [];
 
+  /** The URL of each request, in order. */
+  readonly urls: string[] = [];
+
   inFlight = 0;
 
   maxInFlight = 0;
@@ -51,8 +59,9 @@ class ScriptedRequester implements IHttpRequester {
     private readonly onSend: (sendNumber: number) => void = () => undefined,
   ) {}
 
-  send(): Promise<IMonitorHttpExchange> {
+  send(request: IMonitorHttpRequest): Promise<IMonitorHttpExchange> {
     this.startedAtMs.push(this.clock.nowMs());
+    this.urls.push(request.url);
     this.inFlight += 1;
     this.maxInFlight = Math.max(this.maxInFlight, this.inFlight);
     this.onSend(this.startedAtMs.length);
@@ -147,6 +156,7 @@ interface IDaemonHarness {
   stateStore: IMonitorStateStore;
   reports: IMonitorRunReport[];
   passFailures: string[];
+  heartbeatFailures: IHeartbeatResult[];
   statePath: string;
   reportDirectory: string;
   environment: Record<string, string>;
@@ -165,12 +175,19 @@ const everyMinuteCheck = [
   '',
 ].join('\n');
 
-/** Builds the harness over a directory holding the one check given (the every-minute check by default). */
+/**
+ * Builds the harness over a directory holding the one check given (the every-minute check by default) and, when
+ * given, `config.yml`.
+ */
 function buildHarness(
   checkText = everyMinuteCheck,
   environment: Record<string, string> = { SLACK_HOOK: slackHook },
+  settingsText: string | null = null,
 ): IDaemonHarness {
-  const directory = writeMonitorDirectory({ 'heartbeat.monitor.yml': checkText });
+  const directory = writeMonitorDirectory({
+    'heartbeat.monitor.yml': checkText,
+    ...(settingsText === null ? {} : { 'config.yml': settingsText }),
+  });
   const controller = new AbortController();
   const reports: IMonitorRunReport[] = [];
   return {
@@ -181,6 +198,7 @@ function buildHarness(
     stateStore: new JsonFileMonitorStateStore(new AjvCompilingValidatorSource()),
     reports,
     passFailures: [],
+    heartbeatFailures: [],
     statePath: join(directory, 'state', 'state.json'),
     reportDirectory: join(directory, 'state', 'reports'),
     environment,
@@ -212,11 +230,23 @@ async function runDaemon(
       harness.clock,
       '1.2.3',
     ),
-    new NotificationService(harness.notifier, timer, new SecretRedactionService()),
+    new NotificationService(
+      (name, config) =>
+        createAlertChannel(name, config, {
+          slackNotifier: harness.notifier,
+          httpRequester: requester,
+          clock: harness.clock,
+        }),
+      timer,
+    ),
     {
       clock: harness.clock,
+      httpRequester: requester,
+      timer,
+      random: new GlobalRandom(),
       stateStore,
       reportStore,
+      createRunHistoryStore: (history): FileRunHistoryStore => new FileRunHistoryStore(history),
       validatorSource: new AjvCompilingValidatorSource(),
       loadApiModel: { load: (): Promise<null> => Promise.resolve(null) },
     },
@@ -226,10 +256,15 @@ async function runDaemon(
     timer,
     stateStore,
     reportStore,
+    httpRequester: requester,
   });
   const request: IMonitorDaemonRequest = {
     checkDirectory: harness.directory,
     statePath: harness.statePath,
+    location: 'default',
+    history: null,
+    dashboard: null,
+    includesDashboardExcerpts: true,
     environmentName: null,
     label: null,
     runnerIntervalMs: null,
@@ -254,6 +289,9 @@ async function runDaemon(
     },
     onPassFailed: (message: string): void => {
       harness.passFailures.push(message);
+    },
+    onHeartbeatFailed: (heartbeat: IHeartbeatResult): void => {
+      harness.heartbeatFailures.push(heartbeat);
     },
   };
   await daemon.run(request, listener, harness.controller.signal);
@@ -298,6 +336,30 @@ describe('MonitorDaemonService (F48, task 944)', () => {
     ).toBe(true);
     expect(await readLastRunAt(harness)).toBe('2026-01-01T23:59:00.000Z');
   }, 180_000);
+
+  it('pings on a daemon pass with nothing due', async () => {
+    const hourlyCheck = everyMinuteCheck.replace('every: 1m', 'every: 1h');
+    const heartbeatUrl = 'https://hc.example.test/ping/daemon';
+    const harness = buildHarness(
+      hourlyCheck,
+      { SLACK_HOOK: slackHook, HB_URL: heartbeatUrl },
+      'heartbeat: { url: "{{env.HB_URL}}" }\n',
+    );
+    const timer = new DeadlineTimer(
+      new FakeTimer(harness.clock),
+      harness.clock,
+      5 * minuteMs,
+      harness.controller,
+    );
+    const requester = new ScriptedRequester(harness.clock);
+    await runDaemon(harness, requester, timer, null);
+
+    expect(harness.reports).toHaveLength(1);
+    expect(harness.reports[0]?.heartbeat?.status).toBe(HeartbeatStatus.pinged);
+    const pings = requester.urls.filter((url) => url === heartbeatUrl);
+    expect(pings.length).toBeGreaterThan(harness.reports.length);
+    expect(harness.heartbeatFailures).toEqual([]);
+  });
 
   it('never starts a check that is still running', async () => {
     const harness = buildHarness();
@@ -390,7 +452,7 @@ describe('MonitorDaemonService (F48, task 944)', () => {
     expect(harness.notifier.deliveries[1]?.body.text).toContain(`⚠️ *heartbeat* ${overlap}`);
     expect(
       readFileSync(join(harness.reportDirectory, reportNameAt(3 * minuteMs)), 'utf8'),
-    ).toContain(`<p>This check ${overlap}.</p>`);
+    ).toContain(`This check ${overlap}.</p>`);
   });
 
   it('names the saved report path in the Slack card when there is no CI run URL', async () => {

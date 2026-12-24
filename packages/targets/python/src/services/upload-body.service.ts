@@ -9,12 +9,14 @@ import {
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import { UnwritableSdkModelException } from '@stainlex/writer-kit';
+import { type IUnwritableShapeRow, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { extractedFilesVariable } from '../constants/body-bound-names.constant.js';
+import { rawEncodings } from '../constants/whole-body.constant.js';
 import { toPythonName } from '../constants/python-identifier.constant.js';
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
+import { pythonMethodRefusalRows as methodRows } from '../constants/python-method-refusal-rows.constant.js';
 import type { IBodyResponseParts } from '../interfaces/i-body-response-parts.js';
 import type { IPythonImport } from '../interfaces/i-python-import.js';
 import type { IPythonTypeScope } from '../interfaces/i-python-type-scope.js';
@@ -24,13 +26,6 @@ import type { IUploadBodySource } from '../interfaces/i-upload-body-source.js';
 
 /** The path step that enters every entry of a list (`P resources/images.py:563@5e36cd3`). */
 const arraySegment = '<array>';
-
-/** The bodies sent raw, as `content=`, by the encoding that reads them. */
-const rawEncodings: ReadonlySet<RequestEncoding> = new Set([
-  RequestEncoding.binary,
-  RequestEncoding.text,
-  RequestEncoding.ndjson,
-]);
 
 /**
  * Reads and writes the request bodies that are not JSON, and the responses that are not a model:
@@ -103,9 +98,9 @@ export class UploadBodyService {
       return null;
     }
     if (method.streaming !== null) {
-      this.refuse(scope, 'an upload beside a stream');
+      this.refuse(scope, methodRows.uploadBesideStream);
     }
-    const mediaType = method.requestMediaType ?? this.refuse(scope, 'a body with no media type');
+    const mediaType = method.requestMediaType ?? this.refuse(scope, methodRows.bodyMediaType);
     return encoding === RequestEncoding.multipart
       ? this.readMultipartBody(source, mediaType)
       : this.readRawBody(source, encoding, mediaType);
@@ -118,16 +113,24 @@ export class UploadBodyService {
     mediaType: string,
   ): IUploadBodyParts {
     if (!rawEncodings.has(encoding)) {
-      return this.refuse(scope, `a ${encoding} request body, which no pinned Python SDK shows`);
+      return this.refuse(
+        scope,
+        methodRows.bodyEncoding,
+        `a ${encoding} request body, which no pinned Python SDK shows`,
+      );
     }
     if (encoding === RequestEncoding.ndjson && !method.isRequestBodyRequired) {
-      this.refuse(scope, 'an optional ndjson request body');
+      this.refuse(scope, methodRows.optionalNdjsonBody);
     }
     const bodyParameter = parameters.find(
       ({ isPositional, location }) => isPositional && location === ParameterLocation.body,
     );
     if (bodyParameter === undefined) {
-      return this.refuse(scope, `a ${encoding} request body with no positional body parameter`);
+      return this.refuse(
+        scope,
+        methodRows.rawBodyParameter,
+        `a ${encoding} request body with no positional body parameter`,
+      );
     }
     const annotation =
       encoding === RequestEncoding.text
@@ -171,7 +174,7 @@ export class UploadBodyService {
       return null;
     }
     const acceptMediaType =
-      method.responseMediaType ?? this.refuse(scope, 'a response with no media type');
+      method.responseMediaType ?? this.refuse(scope, methodRows.responseMediaType);
     if (!isBinary) {
       const text = { text: 'str', imports: [] };
       return { response: text, castTo: text, acceptMediaType, isBinary };
@@ -320,7 +323,11 @@ export class UploadBodyService {
     const filePaths = this.listFilePaths(parameter.type, [name], scope);
     const isCasedByPython = name !== wireName && name === toPythonName(wireName);
     if (filePaths.length > 0 && isCasedByPython) {
-      this.refuse(scope, `a multipart file field ${parameter.wireName} renamed in Python`);
+      this.refuse(
+        scope,
+        methodRows.renamedFileField,
+        `a multipart file field ${parameter.wireName} renamed in Python`,
+      );
     }
     return filePaths;
   }
@@ -331,11 +338,12 @@ export class UploadBodyService {
     mediaType: string,
   ): IUploadBodyParts {
     if (keywordArguments.some(({ name }) => name === 'body')) {
-      this.refuse(scope, 'a multipart field named body');
+      this.refuse(scope, methodRows.multipartBodyField);
     }
     if (method.jsonEncodedParts.length > 0) {
       this.refuse(
         scope,
+        methodRows.multipartJsonPart,
         `a multipart part sent as JSON (encoding.${method.jsonEncodedParts[0] ?? ''}.contentType), which the writer does not write yet`,
       );
     }
@@ -344,7 +352,7 @@ export class UploadBodyService {
       return parameter === undefined ? [] : this.listFieldFilePaths(parameter, scope);
     });
     if (filePaths.length === 0) {
-      this.refuse(scope, 'a multipart body with no file');
+      this.refuse(scope, methodRows.multipartWithoutFile);
     }
     return {
       encoding: RequestEncoding.multipart,
@@ -378,7 +386,7 @@ export class UploadBodyService {
       );
     }
     if (type.kind === TypeReferenceKind.object && this.holdsFile(type)) {
-      return this.refuse(scope, 'a file inside an object, which no pinned SDK shows');
+      return this.refuse(scope, methodRows.nestedFile);
     }
     return [];
   }
@@ -403,8 +411,19 @@ export class UploadBodyService {
     return false;
   }
 
-  /** Refuses a shape the writer does not write yet. */
-  private refuse(scope: IPythonTypeScope, reason: string): never {
-    throw new UnwritableSdkModelException(pythonTarget, scope.subject, reason);
+  /**
+   * Refuses a shape the writer does not write yet, through its refusal registry row.
+   *
+   * @param scope - where the shape is written: its subject names the refused shape.
+   * @param row - the row.
+   * @param reason - the specific reason, when it names more than the row's.
+   * @throws UnwritableSdkModelException always.
+   */
+  private refuse(
+    scope: IPythonTypeScope,
+    row: IUnwritableShapeRow,
+    reason: string = row.reason,
+  ): never {
+    throw new UnwritableSdkModelException(pythonTarget, scope.subject, reason, row);
   }
 }

@@ -1,7 +1,5 @@
 import {
-  type ICasingModel,
   type IMethodModel,
-  type IModelDefinition,
   type IParameterModel,
   ParameterLocation,
   PrimitiveKind,
@@ -12,11 +10,18 @@ import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
+import { pythonMethodRefusalRows as methodRows } from '../constants/python-method-refusal-rows.constant.js';
+import {
+  findWholeBodyParameter,
+  isRawUploadBody,
+  isWrittenWholeBody,
+} from '../constants/whole-body.constant.js';
 import type { IPythonField } from '../interfaces/i-python-field.js';
 import type { IPythonModuleBody } from '../interfaces/i-python-module-body.js';
 import type { IPythonResourceLocation } from '../interfaces/i-python-resource-location.js';
 import type { IPythonTypeModule } from '../interfaces/i-python-type-module.js';
 import type { IPythonTypeScope } from '../interfaces/i-python-type-scope.js';
+import type { IPythonTypesContext } from '../interfaces/i-python-types-context.js';
 import type { ITypesFileParts } from '../interfaces/i-types-file-parts.js';
 import type { IRefusalCheck } from '../interfaces/i-refusal-check.js';
 
@@ -39,7 +44,12 @@ import type { IRefusalCheck } from '../interfaces/i-refusal-check.js';
  *   `<Name>Streaming(<Name>Base)` adds it as `Required[Literal[True]]`; and
  *   `<Name> = Union[<Name>NonStreaming, <Name>Streaming]` closes the module, left out of `__all__`.
  *
- * Refused (UNCONFIRMED, so `Unsupported/NotYetWritten`): a body sent whole, a body composing
+ * A body sent whole is the one field `body: Required[...]`, typed from its schema and documented by
+ * its description (`H types/workspaces/sessions/peer_add_params.py:13-17`,
+ * `peer_remove_params.py:13-17@9be4f05`; task 1324).
+ *
+ * Refused (UNCONFIRMED, so `Unsupported/NotYetWritten`): a body sent whole other than a map or an
+ * array in the params object (`isWrittenWholeBody`), a body composing
  * declared models, a body spread over its variants, a soft-required or cookie param, a
  * `params_type_name` that differs from the params type, and a discriminator that is not a boolean
  * or that Python casing renames.
@@ -56,24 +66,23 @@ export class ParamsFileService {
    * its target's params type, so only the target's is built.
    *
    * @param resources - the written resources.
-   * @param modelsByName - the written models.
-   * @param casing - the SDK model's casing, which names the modules.
+   * @param context - the written models, the casing, which names the modules, and whether each
+   *   class sorts its fields by name (`sortsSchemaProperties`).
    * @returns the modules, unformatted and without headers.
    */
   buildParamsModules(
     resources: readonly IPythonResourceLocation[],
-    modelsByName: ReadonlyMap<string, IModelDefinition>,
-    casing: ICasingModel,
+    context: IPythonTypesContext,
   ): IPythonTypeModule[] {
     return resources.flatMap(({ resource, typesDirectory }) =>
       this.parts.pythonLayoutService
         .listWrittenMethods(resource.methods)
         .filter(
           (method) =>
-            this.parts.pythonLayoutService.findParamsTypeName(method, modelsByName) !== null &&
-            method.aliasOf === null,
+            this.parts.pythonLayoutService.findParamsTypeName(method, context.modelsByName) !==
+              null && method.aliasOf === null,
         )
-        .map((method) => this.buildParamsModule(method, typesDirectory, modelsByName, casing)),
+        .map((method) => this.buildParamsModule(method, typesDirectory, context)),
     );
   }
 
@@ -82,16 +91,15 @@ export class ParamsFileService {
    *
    * @param method - a method with a params type.
    * @param typesDirectory - the `types/` package of the method's resource.
-   * @param modelsByName - the written models.
-   * @param casing - the SDK model's casing, which names the module and those it imports.
+   * @param context - the written models, the casing, which names the module and those it imports,
+   *   and whether each class sorts its fields by name (`sortsSchemaProperties`).
    * @returns the module.
    * @throws UnwritableSdkModelException for a shape the writer does not write yet.
    */
   buildParamsModule(
     method: IMethodModel,
     typesDirectory: readonly string[],
-    modelsByName: ReadonlyMap<string, IModelDefinition>,
-    casing: ICasingModel,
+    { modelsByName, casing, sortsRequestFields }: IPythonTypesContext,
   ): IPythonTypeModule {
     const scope: IPythonTypeScope = {
       side: PythonTypeSide.params,
@@ -99,9 +107,11 @@ export class ParamsFileService {
       casing,
       subject: `method ${method.name}`,
       nestedClassModule: null,
+      sortsRequestFields,
     };
     const typeName = this.requireParamsTypeName(method, scope);
-    const fields = method.parameters
+    const fields = this.parts.pythonLayoutService
+      .listWrittenParameters(method)
       .filter((parameter) => this.isParamsField(parameter, scope))
       .map(({ name, wireName, type, isRequired, location, description }) => ({
         name,
@@ -217,6 +227,7 @@ export class ParamsFileService {
         pythonTarget,
         scope.subject,
         `a streaming discriminator ${discriminator} that is no boolean param under its own name`,
+        methodRows.streamingDiscriminator,
       );
     }
     return memberName;
@@ -230,23 +241,40 @@ export class ParamsFileService {
   private requireParamsTypeName(method: IMethodModel, scope: IPythonTypeScope): string {
     const baseName = method.streaming?.paramsBaseName ?? method.paramsTypeName;
     const refusals: readonly IRefusalCheck[] = [
-      { isRefused: method.paramsTypeName === null, reason: 'no params type' },
-      { isRefused: method.bodyParameterName !== null, reason: 'a body sent whole' },
+      { isRefused: method.paramsTypeName === null, row: methodRows.noParamsType },
+      { isRefused: this.isUnwrittenWholeBody(method), row: methodRows.bodySentWhole },
       {
         isRefused: method.paramsComposedModels.length > 0,
-        reason: 'a body composing declared models',
+        row: methodRows.bodyComposition,
       },
-      { isRefused: method.isBodySpread, reason: 'a body spread over its variants' },
+      { isRefused: method.isBodySpread, row: methodRows.bodySpread },
       {
         isRefused: baseName !== method.paramsTypeName,
-        reason: 'a params_type_name other than the params type',
+        row: methodRows.paramsTypeName,
       },
     ];
-    const refusal = refusals.find(({ isRefused }) => isRefused);
-    if (refusal !== undefined || method.paramsTypeName === null) {
-      throw new UnwritableSdkModelException(pythonTarget, scope.subject, refusal?.reason ?? '');
+    const { row } = refusals.find(({ isRefused }) => isRefused) ?? { row: null };
+    if (row !== null || method.paramsTypeName === null) {
+      const refusedRow = row ?? methodRows.noParamsType;
+      throw new UnwritableSdkModelException(
+        pythonTarget,
+        scope.subject,
+        refusedRow.reason,
+        refusedRow,
+      );
     }
     return method.paramsTypeName;
+  }
+
+  /**
+   * Whether the method sends a body whole in a shape the writer does not write: neither a keyword
+   * body (`isWrittenWholeBody`) nor a raw upload the upload writer sends (`isRawUploadBody`).
+   */
+  private isUnwrittenWholeBody(method: IMethodModel): boolean {
+    const wholeBody = findWholeBodyParameter(method, method.parameters);
+    return (
+      wholeBody !== null && !isWrittenWholeBody(wholeBody) && !isRawUploadBody(method, wholeBody)
+    );
   }
 
   /**
@@ -265,6 +293,7 @@ export class ParamsFileService {
         pythonTarget,
         scope.subject,
         `param ${parameter.wireName}: soft-required, or a cookie`,
+        methodRows.softRequiredOrCookieParam,
       );
     }
     return isField;

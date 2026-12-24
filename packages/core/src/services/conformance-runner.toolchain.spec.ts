@@ -11,8 +11,11 @@ import {
 } from '@stainlex/conformance';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import {
+  ConformanceSeedMissingException,
+  type IChildProcessOutcome,
   type IChildProcessRequest,
   type IConformanceDriver,
+  type IConformancePythonEnvironment,
   type IToolchain,
   type IToolCommand,
   singleConformanceBuildVariants,
@@ -23,10 +26,14 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { externalToolchains } from '../constants/external-toolchains.constant.js';
+import { CheckEnvironmentUnavailableException } from '../exceptions/check-environment-unavailable.exception.js';
+import { ConformanceFixtureBuildException } from '../exceptions/conformance-fixture-build.exception.js';
 import { ConformanceRuntimeInvalidException } from '../exceptions/conformance-runtime-invalid.exception.js';
 import { ToolchainNotFoundException } from '../exceptions/toolchain-not-found.exception.js';
 import { UncompiledBinaryDriverException } from '../exceptions/uncompiled-binary-driver.exception.js';
 import type { IBuildRequest } from '../interfaces/i-build-request.js';
+import type { IConformanceEnvironmentRequest } from '../interfaces/i-conformance-environment-request.js';
+import type { IConformanceRequest } from '../interfaces/i-conformance-request.js';
 import type { IConformanceRunnerParts } from '../interfaces/i-conformance-runner-parts.js';
 import { buildAcmeSdkModel } from './acme-model.spec-support.js';
 import { ConformanceRunnerService } from './conformance-runner.service.js';
@@ -125,6 +132,49 @@ const builtBinaryDriver: IConformanceDriver = {
     toolchain: ToolchainKind.builtBinary,
     args: [],
   }),
+};
+
+/** A toolchain with stainlex's own Node, a stub Go and a stub uv, as an installed package's user has. */
+const packageToolchain: IToolchain = {
+  resolve: (kind) =>
+    kind === ToolchainKind.uv ? join('/toolchains', 'uv') : goToolchain.resolve(kind),
+};
+
+/** What a stub driver run from the installed package asks the runner to prepare (M18 task 1355). */
+const cachedEnvironment: IConformancePythonEnvironment = {
+  pythonVersion: '3.14',
+  requirements: ['pydantic>=2'],
+  venvDirectoryName: '.venv',
+};
+
+/** A stub built-binary driver run from the installed package: the runner prepares its venv. */
+const packageDriver: IConformanceDriver = {
+  ...builtBinaryDriver,
+  prepareCommands: () => [],
+  resolveCachedEnvironment: () => cachedEnvironment,
+};
+
+/** A run of the stub `go` driver's one scenario in the shared directories. */
+const goRequest: IConformanceRequest = {
+  target: 'go',
+  scenarioPatterns: ['smoke'],
+  runtime: null,
+  isIsolated: false,
+  buildVariant: null,
+};
+
+/** How a cache probe on a cold module cache ends. */
+const failedProbeOutcome: IChildProcessOutcome = {
+  exitCode: 1,
+  signal: null,
+  timedOut: false,
+  spawnError: null,
+  stdout: '',
+  stderr: 'module lookup disabled by GOPROXY=off',
+  output: 'module lookup disabled by GOPROXY=off',
+  outputHead: '',
+  outputChars: 0,
+  isOutputCut: false,
 };
 
 /** The one scenario the stub driver runs. */
@@ -236,6 +286,8 @@ describe('ConformanceRunnerService, a driver on another toolchain', () => {
       builtFixturesDirectory: join(temporaryRoot, `run-${counter}`, '.fixtures'),
       cpuCount: 2,
       compileTimeoutMs: 1_000,
+      prepareCachedEnvironment: () => Promise.resolve(),
+      resolveProcessEnvironment: () => ({}),
     };
     writeFixtureSources(parts.fixturesDirectory, [scenario]);
     return { parts, recorded };
@@ -366,5 +418,120 @@ describe('ConformanceRunnerService, a driver on another toolchain', () => {
 
     await expect(running).rejects.toThrow(UncompiledBinaryDriverException);
     expect(recorded.builds).toEqual([]);
+  });
+
+  it('prepares the environment a driver asks for outside a checkout, in the fixture, before it runs', async () => {
+    const { parts, recorded } = createParts(packageToolchain);
+    const environmentRequests: IConformanceEnvironmentRequest[] = [];
+
+    const report = await new ConformanceRunnerService({
+      ...parts,
+      drivers: [packageDriver],
+      prepareCachedEnvironment: (request): Promise<void> => {
+        environmentRequests.push(request);
+        return Promise.resolve();
+      },
+    }).run({ ...goRequest, isOffline: true });
+
+    const fixtureRoot = join(parts.builtFixturesDirectory, 'go-default', 'basic');
+    expect(report.isFailing).toBe(false);
+    expect(environmentRequests).toEqual([
+      {
+        environment: cachedEnvironment,
+        sdkPath: join(fixtureRoot, 'sdk-go'),
+        fixtureRoot,
+        isOffline: true,
+      },
+    ]);
+    expect(recorded.compiles).toEqual([]);
+  });
+
+  it('refuses with exit 2 when the environment is not cached under --offline', async () => {
+    const { parts } = createParts(packageToolchain);
+
+    const running = new ConformanceRunnerService({
+      ...parts,
+      drivers: [packageDriver],
+      prepareCachedEnvironment: (): Promise<void> =>
+        Promise.reject(new CheckEnvironmentUnavailableException('not in the cache', true)),
+    }).run({ ...goRequest, isOffline: true });
+
+    await expect(running).rejects.toThrow(ConformanceSeedMissingException);
+    await expect(running).rejects.toThrow('go conformance needs its environment in the cache');
+  });
+
+  it('fails the fixture build when installing the environment fails', async () => {
+    const { parts } = createParts(packageToolchain);
+
+    const running = new ConformanceRunnerService({
+      ...parts,
+      drivers: [packageDriver],
+      prepareCachedEnvironment: (): Promise<void> =>
+        Promise.reject(new CheckEnvironmentUnavailableException('uv pip install failed', false)),
+    }).run(goRequest);
+
+    await expect(running).rejects.toThrow(ConformanceFixtureBuildException);
+    await expect(running).rejects.toThrow('uv pip install failed');
+  });
+
+  it("adds a prepare command's appended GOFLAGS to the user's own", async () => {
+    const { parts, recorded } = createParts(goToolchain);
+    const appendingDriver: IConformanceDriver = {
+      ...builtBinaryDriver,
+      prepareCommands: () => [
+        { ...goCompileCommand, env: [{ name: 'GOFLAGS', value: '-mod=mod', isAppended: true }] },
+      ],
+    };
+
+    await new ConformanceRunnerService({
+      ...parts,
+      drivers: [appendingDriver],
+      resolveProcessEnvironment: (): NodeJS.ProcessEnv => ({ GOFLAGS: '-tags=netgo' }),
+    }).run(goRequest);
+
+    expect(recorded.compiles.map(({ environment }) => environment.GOFLAGS)).toEqual([
+      '-tags=netgo -mod=mod',
+    ]);
+  });
+
+  it.each([
+    {
+      ending: 'a missing module is the refusal, exit 2',
+      output: 'go: github.com/tidwall/gjson@v1.18.0: module lookup disabled by GOPROXY=off',
+      refusal: ConformanceSeedMissingException,
+    },
+    {
+      ending: 'any other failure is a fixture build failure',
+      output:
+        'conformance/main.go:3:1: syntax error: non-declaration statement outside function body',
+      refusal: ConformanceFixtureBuildException,
+    },
+  ])('a failed cache probe, before the compile: $ending', async ({ output, refusal }) => {
+    const { parts, recorded } = createParts(goToolchain);
+    const probingDriver: IConformanceDriver = {
+      ...builtBinaryDriver,
+      prepareCommands: () => [
+        {
+          ...goCompileCommand,
+          args: ['-C', 'conformance', 'list', '-deps', '.'],
+          cacheMissPattern: /module lookup disabled by GOPROXY=off/u,
+        },
+        goCompileCommand,
+      ],
+    };
+
+    const running = new ConformanceRunnerService({
+      ...parts,
+      drivers: [probingDriver],
+      runChildProcess: (request): Promise<IChildProcessOutcome> => {
+        recorded.compiles.push(request);
+        return Promise.resolve({ ...failedProbeOutcome, stderr: output, output });
+      },
+    }).run({ ...goRequest, isOffline: true });
+
+    await expect(running).rejects.toThrow(refusal);
+    expect(recorded.compiles.map(({ args }) => args)).toEqual([
+      ['-C', 'conformance', 'list', '-deps', '.'],
+    ]);
   });
 });

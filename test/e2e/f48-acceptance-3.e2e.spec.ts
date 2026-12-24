@@ -131,6 +131,10 @@ describe('f48-acceptance-3', () => {
       const request: IMonitorDaemonRequest = {
         checkDirectory: directory,
         statePath,
+        location: 'default',
+        history: null,
+        dashboard: null,
+        includesDashboardExcerpts: true,
         environmentName: null,
         label: null,
         runnerIntervalMs: null,
@@ -168,6 +172,9 @@ describe('f48-acceptance-3', () => {
           },
           onPassFailed: (message): void => {
             passFailures.push(message);
+          },
+          onHeartbeatFailed: (heartbeat): void => {
+            passFailures.push(`heartbeat failed: ${heartbeat.reason ?? 'not pinged'}`);
           },
         },
         controller.signal,

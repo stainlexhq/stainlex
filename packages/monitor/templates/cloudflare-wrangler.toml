@@ -50,7 +50,16 @@ database_id = "REPLACE-WITH-THE-ID-FROM-D1-CREATE" # replace with the id `wrangl
 binding = "STAINLEX_MONITOR_REPORT_BUCKET"
 bucket_name = "stainlex-monitor-reports"
 
+# Optional: keep the run history (a record per run, a summary per location) in an R2 bucket, as `--history` does on
+# the CLI, or in D1 (STAINLEX_MONITOR_HISTORY in [vars] below). Create it with `wrangler r2 bucket create stainlex-monitor-history`, then uncomment the binding; unbound,
+# no history is kept.
+# [[r2_buckets]]
+# binding = "STAINLEX_MONITOR_HISTORY_BUCKET"
+# bucket_name = "stainlex-monitor-history"
+
 [vars]
 # The reports bucket's name, which the Slack card shows in a failed run's report path. Keep it equal to `bucket_name` above; removed, the card names the binding instead.
 STAINLEX_MONITOR_REPORT_BUCKET_NAME = "stainlex-monitor-reports"
+# STAINLEX_MONITOR_HISTORY = "d1://STAINLEX_MONITOR_DB" # Uncomment to keep the run history in the D1 database above (the history tables of monitor-d1-schema.sql) instead of the R2 bucket; set one of the two, not both.
+# STAINLEX_MONITOR_DASHBOARD = "r2://stainlex-monitor-reports/dashboard" # Uncomment, with a history above, to rewrite the dashboard site under this R2 prefix after each run, as `--dashboard` does on the CLI.
 # STAINLEX_MONITOR_ENVIRONMENT = "production" # Uncomment to run every check against this one named environment, as `--env` does on the CLI; left unset, each check uses its own.

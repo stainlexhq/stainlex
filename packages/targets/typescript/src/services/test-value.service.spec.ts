@@ -521,6 +521,7 @@ describe('TestValueService with the schema’s formats, bounds, lengths and item
         owner: 'F35 (phase 2)',
         description:
           'parameter code of method items.list: code is a string whose pattern ^(?=b)a$ holds a lookaround or a construct the generator writes no value for, so no test value satisfies the spec',
+        userPhrase: 'the spec allows no test value for a field (`code`)',
       },
     ]);
   });

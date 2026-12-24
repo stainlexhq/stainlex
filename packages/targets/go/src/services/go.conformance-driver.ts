@@ -4,9 +4,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import type { ISdkModel } from '@stainlex/sdk-model';
 import {
-  ConformanceSeedMissingException,
   type IConformanceDriver,
   type IConformanceOverlayDefault,
+  type IConformancePrepareCommand,
   type IOutputFile,
   type IToolCommand,
   type IToolEnvironmentVariable,
@@ -21,6 +21,9 @@ import {
   goDriverModulePath,
   goEnvironmentFilePath,
   goFixtureModulePathPrefix,
+  goCacheMissPattern,
+  goOfflineProxy,
+  goPackageEnvironment,
   goSdkDirectoryName,
 } from '../constants/go-conformance-driver.constant.js';
 import { goTarget, runtimeModulePath } from '../constants/go-target.constant.js';
@@ -75,7 +78,8 @@ export class GoConformanceDriver implements IConformanceDriver {
    * @param goToolchain - the `GOTOOLCHAIN` the driver compiles on; {@link defaultGoToolchain},
    *   `local`, by default.
    * @param repositoryDirectory - the folder holding `tools/seeds/` and `.cache/`; the repository
-   *   root this file sits in by default, which an installed package does not have.
+   *   root this file sits in by default. Without `.cache/` there, as in the installed package, the
+   *   compile uses the user's own Go environment (`goPackageEnvironment`).
    */
   constructor(
     private readonly parts: IGoConformanceDriverParts,
@@ -100,21 +104,61 @@ export class GoConformanceDriver implements IConformanceDriver {
    * {@inheritDoc IConformanceDriver.prepareCommands}
    *
    * @remarks
-   * One command, `go -C conformance build -o ../build/driver[.exe] .`, run in the fixture root
-   * against the seeded module proxy.
+   * One command, `go -C conformance build -o ../build/driver[.exe] .`, run in the fixture root: in a
+   * source checkout (the repository root holds `.cache/`) against the seeded module proxy; outside one,
+   * from the installed package, on the user's own Go environment with `goPackageEnvironment`, online on
+   * first use (M18 task 1355, design 3 §9.5). Under `--offline` outside a checkout, Go may use only its
+   * module cache (`GOPROXY=off`), and a cache probe, `go -C conformance list -deps .`, runs first: it
+   * loads the module graph the compile loads, where `go mod download all` passed on a cache the SDK's
+   * own checks had warmed yet the compile still needed a module (`gjson`'s `pretty@v1.2.0`, M18 task 1355).
    *
-   * @throws ConformanceSeedMissingException when the seed file is absent, as in the installed
-   *   package, before anything is built (exit `2`).
+   * @param _resolveInstalledPath - unused: Go is not a Node package.
+   * @param isOffline - whether `conformance --offline` is on; a checkout is offline either way. Off
+   *   by default.
    */
-  prepareCommands(): readonly IToolCommand[] {
-    return [
-      {
-        command: 'go',
-        toolchain: ToolchainKind.go,
-        args: ['-C', 'conformance', 'build', '-o', `../build/${goDriverBinaryName}`, '.'],
-        env: [...this.resolveGoEnvironment(), { name: 'GOTOOLCHAIN', value: this.goToolchain }],
-      },
+  prepareCommands(
+    _resolveInstalledPath?: (specifier: string) => string,
+    isOffline = false,
+  ): readonly IConformancePrepareCommand[] {
+    const isSourceCheckout = this.isSourceCheckout();
+    const env = [
+      ...(isSourceCheckout ? this.resolveGoEnvironment() : goPackageEnvironment),
+      ...(!isSourceCheckout && isOffline ? [goOfflineProxy] : []),
+      { name: 'GOTOOLCHAIN', value: this.goToolchain },
     ];
+    const build: IConformancePrepareCommand = {
+      command: 'go',
+      toolchain: ToolchainKind.go,
+      args: ['-C', 'conformance', 'build', '-o', `../build/${goDriverBinaryName}`, '.'],
+      env,
+    };
+    if (isSourceCheckout || !isOffline) {
+      return [build];
+    }
+    const probe: IConformancePrepareCommand = {
+      command: 'go',
+      toolchain: ToolchainKind.go,
+      args: ['-C', 'conformance', 'list', '-deps', '.'],
+      env,
+      cacheMissPattern: goCacheMissPattern,
+    };
+    return [probe, build];
+  }
+
+  /**
+   * Whether the driver runs in a stainlex source checkout with the module cache it builds from: the
+   * seed file and its `GOMODCACHE`. The installed package carries neither (ruling on task 1355, Q4); a
+   * checkout missing one builds the way the package does (fix round 1).
+   */
+  private isSourceCheckout(): boolean {
+    const environmentFile = join(this.repositoryDirectory, goEnvironmentFilePath);
+    if (!existsSync(environmentFile)) {
+      return false;
+    }
+    const { repositoryPaths } = JSON.parse(
+      readFileSync(environmentFile, 'utf8'),
+    ) as IGoEnvironmentFile;
+    return existsSync(join(this.repositoryDirectory, repositoryPaths.GOMODCACHE));
   }
 
   /**
@@ -123,13 +167,9 @@ export class GoConformanceDriver implements IConformanceDriver {
    *
    * @returns `GOMODCACHE`, resolved against the repository root, `GOPROXY`, the `file://` URL of the
    *   proxy inside it (relative to `GOMODCACHE`), then the fixed values, in the file's order.
-   * @throws ConformanceSeedMissingException when the seed file is absent.
    */
   private resolveGoEnvironment(): IToolEnvironmentVariable[] {
     const environmentFile = join(this.repositoryDirectory, goEnvironmentFilePath);
-    if (!existsSync(environmentFile)) {
-      throw new ConformanceSeedMissingException('Go');
-    }
     const { repositoryPaths, moduleCacheFileUrls, values } = JSON.parse(
       readFileSync(environmentFile, 'utf8'),
     ) as IGoEnvironmentFile;

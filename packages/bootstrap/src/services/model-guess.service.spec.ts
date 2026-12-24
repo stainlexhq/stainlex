@@ -143,6 +143,36 @@ describe('ModelGuessService', () => {
     expect(guess.resources.flatMap((resource) => describeModels(resource))).toEqual([]);
   });
 
+  it('moves a nested resource model named like its resource class to $shared', () => {
+    const guess = guessModelsOf(
+      documentOf(
+        [
+          ['/store/order/{id}', { get: jsonResponse(ref('Order')) }],
+          ['/store/inventory', { get: jsonResponse(ref('Inventory')) }],
+          ['/pet/{id}', { get: jsonResponse(ref('Pet')) }],
+        ],
+        { Order: { type: 'object' }, Inventory: { type: 'object' }, Pet: { type: 'object' } },
+      ),
+    );
+
+    expect(guess.shared.map(({ name }) => name)).toEqual(['order']);
+  });
+
+  it('leaves undeclared a shared model named like a top-level resource class', () => {
+    const guess = guessModelsOf(
+      documentOf(
+        [
+          ['/pet/{id}', { get: jsonResponse(ref('Pet')) }],
+          ['/store/{id}', { get: jsonResponse(ref('Pet')) }],
+        ],
+        { Pet: { type: 'object' } },
+      ),
+    );
+
+    expect(guess.shared).toEqual([]);
+    expect(guess.resources.flatMap((resource) => describeModels(resource))).toEqual([]);
+  });
+
   it('does not count a self reference or a dangling reference', () => {
     const guess = guessModelsOf(
       documentOf([['/nodes', { get: jsonResponse({ properties: { x: ref('Missing') } }) }]], {
@@ -222,7 +252,7 @@ describe('ModelGuessService', () => {
     ]);
   });
 
-  it('moves a component a parent and its nested resource both use to $shared', () => {
+  it('puts a component a parent and its nested resource both use under the parent', () => {
     const guess = guessModelsOf(
       documentOf(
         [
@@ -233,8 +263,10 @@ describe('ModelGuessService', () => {
       ),
     );
 
-    expect(guess.shared.map(({ name }) => name)).toEqual(['account']);
-    expect(guess.resources.flatMap((resource) => describeModels(resource))).toEqual([]);
+    expect(guess.shared).toEqual([]);
+    expect(guess.resources.flatMap((resource) => describeModels(resource))).toEqual([
+      'accounts:account',
+    ]);
   });
 
   it('reads the first three-digit 2xx response and ignores 2XX and default', () => {
@@ -314,14 +346,14 @@ describe('ModelGuessService', () => {
   it('gives the same models for shuffled paths and components', () => {
     const entries: Array<[string, IOpenApiPathItem]> = [
       ['/b/{id}', { get: jsonResponse(ref('B')) }],
-      ['/a/{id}', { get: jsonResponse(ref('A')) }],
-      ['/c/{id}', { get: jsonResponse(ref('A')) }],
+      ['/a/{id}', { get: jsonResponse(ref('Item')) }],
+      ['/c/{id}', { get: jsonResponse(ref('Item')) }],
     ];
-    const first = guessModelsOf(documentOf(entries, { A: {}, B: {} }));
-    const second = guessModelsOf(documentOf([...entries].reverse(), { B: {}, A: {} }));
+    const first = guessModelsOf(documentOf(entries, { Item: {}, B: {} }));
+    const second = guessModelsOf(documentOf([...entries].reverse(), { B: {}, Item: {} }));
 
     expect(second).toEqual(first);
-    expect(first.shared.map(({ name }) => name)).toEqual(['a']);
+    expect(first.shared.map(({ name }) => name)).toEqual(['item']);
     expect(first.resources.flatMap((resource) => describeModels(resource))).toEqual(['b:b']);
   });
 });

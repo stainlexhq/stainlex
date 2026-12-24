@@ -9,6 +9,9 @@ import type { ISpecDocument, SpecPointerService } from '@stainlex/openapi';
 import { bodilessHttpMethods } from '../constants/openapi.constant.js';
 import { HttpMethod } from '../enums/http-method.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
+import type { IMethodModel } from '../interfaces/i-method-model.js';
+import type { IResourceModel } from '../interfaces/i-resource-model.js';
+import type { IResourceTree } from '../interfaces/i-resource-tree.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 import type { IEndpointShapeContext } from '../interfaces/i-endpoint-shape-context.js';
 import type { EndpointShapeService } from './endpoint-shape.service.js';
@@ -267,5 +270,33 @@ export class EndpointAccountingService {
       config: spec.positions.configOriginOf(jsonPointer),
       surface: null,
     };
+  }
+
+  /**
+   * Collects the `"<verb> <path>"` of every endpoint a method is bound to: the client's and every
+   * resource's, at any depth. An alias adds its target's endpoint again, which the set keeps once.
+   *
+   * @param tree - the resource tree and the client's methods.
+   * @returns the endpoint keys.
+   */
+  collectBoundEndpointKeys(tree: IResourceTree): Set<string> {
+    return this.collectMethodEndpointKeys(tree.resources, tree.clientMethods);
+  }
+
+  /** Collects the endpoint keys of some methods and of the resources beside them, at any depth. */
+  private collectMethodEndpointKeys(
+    resources: readonly IResourceModel[],
+    methods: readonly IMethodModel[],
+  ): Set<string> {
+    const keys = new Set<string>();
+    for (const method of methods) {
+      keys.add(this.toEndpointKey(method.httpMethod, method.path));
+    }
+    for (const resource of resources) {
+      for (const key of this.collectMethodEndpointKeys(resource.subresources, resource.methods)) {
+        keys.add(key);
+      }
+    }
+    return keys;
   }
 }

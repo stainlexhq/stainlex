@@ -22,9 +22,12 @@ open_in_later_phase:
   - criterion: Acceptance 3, the wire-equality part on hypeman (check 3)
     owner: phase 3
     reason: re-check on new evidence (D108, 2026-12-06)
-  - criterion: An operation's `deprecated: true` writes no method deprecation (`Unsupported/BehaviourNotWritten`, a Warning)
+  - criterion: A top-level array response (refused); when written, return `m18-breaking-parity`'s SC 10b2 to the evaluation's array-of-strings response
     owner: phase 3
-    reason: D116 (the user, 2026-12-06); no pinned Go SDK shows a deprecated operation's marker
+    reason: follow-up of M18 task 1360 (the F23 notes, 2026-12-23)
+  - criterion: A response model that uses an unshared model (refused); when written, run `m18-breaking-parity`'s SC 10i3 with the go target
+    owner: phase 3
+    reason: follow-up of M18 task 1360 (the F23 notes, 2026-12-23)
 ---
 
 # F23 — Go target
@@ -366,6 +369,8 @@ Later dated notes: [Go target v2 runtime notes](f23-go-v2-runtime.md).
 
 M5 design decision 10 ("no lock files", so no `go.sum`, because resolving needs the network) is superseded for Go. The writer now emits a constant `go.sum` (`goModuleSums`), the ten lines the pinned SDKs commit for the same four requirements (`H:go.sum@8dd4897`, the `tidwall` lines), so `go build` works with no network and no `go mod tidy` (`GOFLAGS=-mod=readonly`). `scripts/bootstrap` still runs `go mod tidy -e`. A requirement bump without its sums fails the constant's spec.
 
+**Notes of 2026-12-23** (M18 tasks 1332, 1336, 1339 and 1340: a map response, offset pagination, deprecation comments and the repository files): [F23 notes](f23-go-notes.md).
+
 ---
 
 **Depends on:** [F3](f03-editions.md), [F10](f10-client-and-environments.md),
@@ -377,3 +382,15 @@ M5 design decision 10 ("no lock files", so no `go.sum`, because resolving needs 
 **Applies:** [P1, P2, P4, P7, P9](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
 
 **Status note (2026-12-08, M7 close, [D116](../06-decisions/decision-log-phase-2-close.md)): `built`.** By the user's decision of 2026-12-06 (triage B-3), the writer gaps no pinned Go SDK shows are owned by phase 3, and task 520-G has shipped the Go writer, so F23 is `built`. Two owners from the regenerations: an operation's `deprecated: true` writes no method deprecation (`Unsupported/BehaviourNotWritten`), and the scalar header parameter stays refused. Both are entries under `open_in_later_phase`. Owners for the 520-G items are in [F23 notes](f23-go-notes.md).
+
+**Update (2026-12-23, M18 task 1368).** Struct fields follow the SDK model's order ([F7](f07-models-and-naming.md) update of that date), through the shared `orderSchemaFields` that replaced `orderGoFields` (same rule, `id` and `token` leading); under `settings.sort_schema_properties: false` structs keep spec order, with no required-first split (UNCONFIRMED: no Go pin sets the key). Params structs keep their runs (`param.Opt` first, constants and headers last). Struct field order is not part of the call surface (fields are set by name), so it is not a breaking change.
+
+**Update (2026-12-24, M18 task 1421, ruling R37).** An unknown value (a schema with no type, `additionalProperties: true`) is written as `any` on v2 and `interface{}` on v1: as a response field (`Input any`, A `betamessage.go:4108@80df704`; `Amounts interface{}`, L `accountactivity.go:144@008aeaf`), as a map's values (`Schema map[string]any`, OG `shared/shared.go:899@a157b3db`; `Result map[string]interface{}`, K `integrationcensus.go:46@4b86a0d`), as a list's items, and as a JSON body field (`Input any` with `omitzero`, A `betamessage.go:4135`, `7538`; `param.Field[interface{}]`, K `recipientchanneldata.go:183`, `integrationcensus.go:75`). UNCONFIRMED: a whole untyped `{}` response, `res *any` / `res *interface{}` (no pin returns one; written by analogy with the pinned unknown field, as R37 rules, and Python's `cast_to=object`); a list of unknown values (`[]any`, `[]interface{}`), composed from the pinned field and list rules. Refused (no pin): an unknown value in the query string or a multipart body, and a nullable one in v2 params.
+
+**Update (2026-12-24, M18 task 1422, ruling R37).** In a v2 JSON body a nullable list or map is the plain slice or map, `omitzero`, set to null with `param.NullSlice` / `param.NullMap` (H `packages/param/null.go:5-19@0.21.0`); null is sent in a JSON body only, so in the query string a nullable list or map stays refused (ruling R49); a map of a declared model's params form is task 1425's `map[string]<Model>Param` (`toFormMapType`) in a JSON body; and a `date-time` in the query string is `time.Time` (`param.Opt[time.Time]` when optional or nullable), tagged `query:"…" format:"date-time" json:"-"`, v1's query field (O `arrivalanddeparture.go:779@f279718`) in v2's form. UNCONFIRMED: no v2 pin pairs a nullable spec list or map with its params field, a nullable map of a params form, or a `time.Time` query field. Lists and maps move to `ParamContainerTypeService`.
+
+**Update (2026-12-24, M18 task 1423, ruling R37).** In a v2 response a nullable inline object (a nullable `$ref` to a schema no model declares, as Honcho's `SessionSummaries.short_summary`) is its struct `<Owner><Field>` (`Logprobs ChatCompletionChunkChoiceLogprobs`, OG `chatcompletion.go:665, 794@a157b3db`, tagged there in its era's `json:"…,nullable"`) tagged `api:"nullable"`, as a nullable struct field is today (`GPU GPUResourceStatus`, H `resource.go:358@8dd4897`), UNCONFIRMED: no pin tags a nullable inline object `api:"nullable"` (ruling R48); v1 already wrote it. A map of inline objects, nullable or not, is `map[string]<Owner><Singular>` on both surfaces, named as a list's items: v2's params map (H `instance.go:1444@8dd4897`) and K's nullable v1 map of objects (`Categories map[string]PreferenceSetCategoriesUnion`, K `recipientpreference.go:43@4b86a0d`) in a response, UNCONFIRMED. The v1 nullable tag is `api:"nullable"` (`LastKnownLocation ArrivalAndDepartureGetResponseDataEntryTripStatusLastKnownLocation`, O `arrivalanddeparture.go:281@f279718`); K's `json:"…,nullable"` is the older form. A list or map of nullable inline objects stays refused, and so does a whole nullable response object (no pin and no Honcho method answers with one; ruling R49).
+
+**Update (2026-12-24, M18 tasks 1431 and 1434).** Go v1 shared models used in requests and page items from an undeclared object: see [F23 notes](f23-go-notes.md).
+
+**Note, 2026-12-24 (M18 net effect).** M18 (Python and Go gaps): the Go lanes write non-string path and header parameters, map and array bodies, offset and the other pagination kinds, v2-only refusals, deprecation comments, repository files and the client credentials refusal (tasks 1330 to 1341), then the Honcho forms: query beside a body, unknown values, nullable maps, lists and inline objects, path field scopes and unnamed whole bodies (1420 to 1426, 1378, 1379), and v1 shared request models (1431). See the [M18 proof page](../07-implementation/phase-3/m18-python-go-gaps-proof-v1.md).

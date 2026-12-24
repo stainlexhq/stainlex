@@ -10,6 +10,7 @@ import type { ImportItemBuilderService } from './import-item-builder.service.js'
 import type { RunscopeAuthMapperService } from './runscope-auth-mapper.service.js';
 import type { RunscopeNotificationMapperService } from './runscope-notification-mapper.service.js';
 import type { RunscopePayloadMapperService } from './runscope-payload-mapper.service.js';
+import { reportLocations } from './runscope-location-report.function.js';
 import { withoutKeys } from './without-keys.function.js';
 /** The Runscope variable that holds the environment's base URL; it becomes the environment's `baseUrl`. */
 /** The retries a check gets for `retry_on_failure: true`. */
@@ -68,6 +69,9 @@ export class RunscopeEnvironmentMapperService {
     const variables = this.mapVariables(child, parent.value);
     const headers = this.mapHeaders(child, parent.value);
     const checkSettings = this.mapCheckSettings(child, parent.value, environments);
+    const channels = this.notificationMapper.mapChannels((field) =>
+      this.ownerOf(field, child, parent.value),
+    );
     const config = {
       ...variables.value,
       ...(headers.value !== null && { headers: headers.value }),
@@ -77,10 +81,19 @@ export class RunscopeEnvironmentMapperService {
       ...variables.items,
       ...headers.items,
       ...checkSettings.items,
+      ...channels.items,
       ...this.reportRunOptions(child, parent.value),
     ];
     return {
-      value: { name, environment: config, checkSettings: checkSettings.value ?? {} },
+      value: {
+        name,
+        environment: config,
+        checkSettings: {
+          ...checkSettings.value,
+          ...(channels.value !== null && { alerts: Object.keys(channels.value) }),
+        },
+        channels: channels.value ?? {},
+      },
       items,
     };
   }
@@ -204,7 +217,6 @@ export class RunscopeEnvironmentMapperService {
     const retryOwner = this.ownerOf('retry_on_failure', child, parent);
     const emailsOwner = this.ownerOf('emails', child, parent);
     const integrationsOwner = this.ownerOf('integrations', child, parent);
-    const webhooksOwner = this.ownerOf('webhooks', child, parent);
     const retries = this.mapRetries(retryOwner);
     const notify = this.notificationMapper.mapEmails(
       emailsOwner.environment.emails,
@@ -221,15 +233,7 @@ export class RunscopeEnvironmentMapperService {
         ...(notify.value !== null && { notify: notify.value }),
         ...(slack.value !== null && { slack: slack.value }),
       },
-      items: [
-        ...retries.items,
-        ...notify.items,
-        ...slack.items,
-        ...this.notificationMapper.mapWebhooks(
-          webhooksOwner.environment.webhooks,
-          webhooksOwner.site,
-        ),
-      ],
+      items: [...retries.items, ...notify.items, ...slack.items],
     };
   }
 
@@ -258,7 +262,7 @@ export class RunscopeEnvironmentMapperService {
       ...this.reportStopOnFailure(at('stop_on_failure')),
       ...this.reportTransportOptions(at('verify_ssl'), at('preserve_cookies')),
       ...this.reportClientCertificate(at('client_certificate')),
-      ...this.reportLocations(at('regions'), at('remote_agents')),
+      ...reportLocations(this.itemBuilder, at('regions'), at('remote_agents')),
     ];
   }
 
@@ -316,37 +320,5 @@ export class RunscopeEnvironmentMapperService {
         'Keep the test in Runscope until stainlex supports client certificates.',
       ),
     ];
-  }
-
-  private reportLocations(
-    regionsOwner: IRunscopeEnvironmentSource,
-    agentsOwner: IRunscopeEnvironmentSource,
-  ): IImportItem[] {
-    const items: IImportItem[] = [];
-    const regions = regionsOwner.environment.regions ?? [];
-    if (regions.length > 0) {
-      const reason = `The regions ${regions.join(', ')} are not converted: a check runs from one location, where it is run. Multi-region is a later phase.`;
-      const action = 'Run the check where you want it to run from, in CI or the daemon.';
-      items.push(
-        this.itemBuilder.manual(
-          this.itemBuilder.child(regionsOwner.site, 'regions'),
-          reason,
-          action,
-        ),
-      );
-    }
-    const agents = agentsOwner.environment.remote_agents ?? [];
-    if (agents.length > 0) {
-      const reason = `${agents.length} remote agent(s) are not converted (shape:environment.remote_agents is UNCONFIRMED).`;
-      const action = 'Run the stainlex daemon in the same network as the agent.';
-      items.push(
-        this.itemBuilder.manual(
-          this.itemBuilder.child(agentsOwner.site, 'remote_agents'),
-          reason,
-          action,
-        ),
-      );
-    }
-    return items;
   }
 }

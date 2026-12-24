@@ -1,5 +1,6 @@
-import { UnwritableSdkModelException } from '@stainlex/writer-kit';
+import { type IShapeRefusal, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import { pythonTypeRefusalRows } from '../constants/python-type-refusal-rows.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import type { IPythonImport } from '../interfaces/i-python-import.js';
 import type { IPythonModuleSource } from '../interfaces/i-python-module-source.js';
@@ -76,12 +77,40 @@ export class TypesModuleService {
           pythonTarget,
           `a module of ${directory.join('.')}`,
           `the ${shadowingName} module beside the name ${shadowingName} imported from ${module}, which no pinned SDK shows`,
+          pythonTypeRefusalRows.shadowedModule,
         );
       }
     }
+    this.assertNoNameFromTwoModules(groups, directory);
     return groups.map(({ module, names }) =>
       module === '' ? `import ${names.join(', ')}` : `from ${module} import ${names.join(', ')}`,
     );
+  }
+
+  /**
+   * Checks the imports of a module before it is written, as `renderImports` would: a whole module
+   * beside a name of its spelling, or one name from two modules. The scope finder runs it over a
+   * resource module's methods together, which it writes one by one, so the clash of a `$shared` model
+   * returned by one method and its params twin taken by another is found at inspect (task 1327
+   * follow-up, controller ruling).
+   *
+   * @param imports - the names the module's statements use, possibly repeated.
+   * @param directory - the module's directory, as segments from the package root.
+   * @returns why the imports cannot be written, or `null` when they can.
+   */
+  findImportRefusal(
+    imports: readonly IPythonImport[],
+    directory: readonly string[],
+  ): IShapeRefusal | null {
+    try {
+      this.renderImports(imports, directory);
+      return null;
+    } catch (error) {
+      if (error instanceof UnwritableSdkModelException && error.row !== undefined) {
+        return { row: error.row, reason: error.reason };
+      }
+      throw error;
+    }
   }
 
   /**
@@ -102,6 +131,31 @@ export class TypesModuleService {
     }
     const dots = '.'.repeat(1 + directory.length - shared);
     return `${dots}${modulePath.slice(shared).join('.')}`;
+  }
+
+  /**
+   * Refuses one name imported from two modules, which the second import would shadow: a `$shared`
+   * model beside its params twin, both named as the model (task 1327). No pinned SDK shows a module
+   * that uses both, so how Stainless tells them apart is UNCONFIRMED.
+   *
+   * @param groups - each module and its names.
+   * @param directory - the importing module's directory, which names the refusal.
+   * @throws UnwritableSdkModelException for such a name.
+   */
+  private assertNoNameFromTwoModules(
+    groups: readonly IModuleImportNames[],
+    directory: readonly string[],
+  ): void {
+    const names = groups.flatMap((group) => group.names);
+    const clashingName = names.find((name, index) => names.indexOf(name) !== index);
+    if (clashingName !== undefined) {
+      throw new UnwritableSdkModelException(
+        pythonTarget,
+        `a module of ${directory.join('.')}`,
+        `the name ${clashingName} imported from two modules, which no pinned SDK shows`,
+        pythonTypeRefusalRows.importedNameClash,
+      );
+    }
   }
 
   /**

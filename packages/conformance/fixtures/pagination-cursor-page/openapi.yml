@@ -1,0 +1,25 @@
+openapi: 3.0.3
+info:
+  title: Conformance Pagination Cursor Page API
+  version: 1.0.0
+paths:
+  /accounts:
+    get:
+      operationId: listAccounts
+      parameters:
+        - { name: after, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: A page of accounts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Account' } }
+                  next_cursor: { type: string, nullable: true }
+                  has_more: { type: boolean }
+components:
+  schemas:
+    Account: { type: object, required: [id], properties: { id: { type: string } } }

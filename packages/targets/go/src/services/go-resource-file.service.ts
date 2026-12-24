@@ -43,7 +43,7 @@ const timePrefix = 'time.';
  *   (`CardProvisionResponse` after `SpendLimitDuration`, L:card.go:927-944@008aeaf; on v2 no file
  *   shows both, so the place is UNCONFIRMED). Then each method's params type. Params forms and
  *   params types are `ParamStructService`'s.
- * - Fields are in `orderGoFields` order. Only what `GoUnwritableShapeFinder` lets through reaches here.
+ * - Fields are in `orderSchemaFields` order. Only what `GoUnwritableShapeFinder` lets through reaches here.
  */
 export class GoResourceFileService {
   /**
@@ -70,10 +70,12 @@ export class GoResourceFileService {
     const sections = [
       this.parts.goServiceRenderer.renderService(resource, context),
       ...this.renderModels(models, context),
-      ...methodResponses.map(({ name, type }) =>
-        this.parts.responseStructService
-          .renderStruct(name, null, type.properties, context)
-          .join('\n\n'),
+      ...methodResponses.map(({ name, type, mapType }) =>
+        mapType === null
+          ? this.parts.responseStructService
+              .renderStruct(name, null, type.properties, context)
+              .join('\n\n')
+          : `type ${name} ${mapType}`,
       ),
       ...methodParams.map((struct) => paramStructService.renderParamsStruct(struct, context)),
     ];
@@ -145,22 +147,24 @@ export class GoResourceFileService {
   /**
    * The packages methods' own response structs use: `apijson` and `respjson`, `encoding/json` for an
    * inline union, and `shared/constant` and `time` by their fields, as a model's struct
-   * (`listModelImports`, `hasFieldPackageUse`).
+   * (`listModelImports`, `hasFieldPackageUse`). A named map type uses none (`toMapType` writes only
+   * untagged primitive values).
    */
   private listMethodResponseImports(
     responses: readonly IGoMethodResponse[],
     context: IGoSdkContext,
   ): string[] {
+    const structs = responses.filter(({ mapType }) => mapType === null);
     const usesPackage = (typePrefix: string): boolean =>
-      responses.some(({ name, type }) =>
+      structs.some(({ name, type }) =>
         this.hasFieldOfPackage(type.properties, name, context, typePrefix),
       );
-    const hasInlineUnion = responses.some(({ type }) =>
+    const hasInlineUnion = structs.some(({ type }) =>
       listResponseProperties(type.properties).some(
         (property) => property.type.kind === TypeReferenceKind.union,
       ),
     );
-    return responses.length === 0
+    return structs.length === 0
       ? []
       : [
           ...(hasInlineUnion ? ['encoding/json'] : []),
@@ -195,7 +199,7 @@ export class GoResourceFileService {
 
   /**
    * Whether a struct's response fields, its inline unions' or its inline objects' (each struct named
-   * `<Owner><Field>`), use a package.
+   * `<Owner><Field>`, or a list's item `<Owner><Singular>`), use a package.
    */
   private hasFieldOfPackage(
     properties: readonly IPropertyModel[],
@@ -207,9 +211,16 @@ export class GoResourceFileService {
     return listResponseProperties(properties).some((property) => {
       const { type } = property;
       const goType = responseTypeService.toResponseFieldType(property, ownerName, context);
-      if (type.kind === TypeReferenceKind.object && type.additionalProperties === null) {
+      const inlineObject = responseTypeService.responseInlineObjectService.findInlineObject(
+        property,
+        ownerName,
+        context,
+      );
+      if (inlineObject !== null) {
+        const { name, type: objectType } = inlineObject;
         return (
-          goType !== null && this.hasFieldOfPackage(type.properties, goType, context, typePrefix)
+          goType !== null &&
+          this.hasFieldOfPackage(objectType.properties, name, context, typePrefix)
         );
       }
       return (

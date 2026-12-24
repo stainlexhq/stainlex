@@ -1,5 +1,7 @@
 import {
+  type IMethodModel,
   type IParameterModel,
+  orderSchemaFields,
   ParameterLocation,
   type TypeReference,
   TypeReferenceKind,
@@ -9,8 +11,9 @@ import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import { GoParamsFieldRun, goParamsFieldRunOrder } from '../enums/go-params-field-run.enum.js';
 import type { IGoParamsField } from '../interfaces/i-go-params-field.js';
 import type { IGoParamsStruct } from '../interfaces/i-go-params-struct.js';
-import { orderGoFields } from './go-field-order.constant.js';
-import { isBarePrimitive } from './go-params-scope.constant.js';
+import { hasQueryBesideBody, isBarePrimitive } from './go-params-scope.constant.js';
+import { findRawBody } from './go-raw-content.constant.js';
+import { findWholeBody, listV1ParamsFields } from './go-written-scope.constant.js';
 import { toGoStringLiteral, toGoStructTag } from './go-string-literal.constant.js';
 
 /** The prefix of an optional or nullable primitive's Go type. */
@@ -18,6 +21,33 @@ export const optPrefix = 'param.Opt[';
 
 /** The prefix of a constant's Go type. */
 export const constantPrefix = 'constant.';
+
+/**
+ * The packages a v1 file's params structs use beyond `apijson` (moved out of
+ * `V1ResourceFileService` in M18 task 1335): `param` for a params form or any params field, a
+ * header one included (M18 task 1331), but not for a list or map sent whole, a bare list or map
+ * (`findWholeBody`, M18 tasks 1334 and 1425); `bytes`, `mime/multipart` and `apiform` for a params struct beside a raw body,
+ * whose `MarshalMultipart` uses them (M18 task 1335).
+ *
+ * @param paramsMethods - the file's methods with a params struct.
+ * @param hasParamForm - whether the file declares a model's params form.
+ * @param modulePath - the SDK's module path.
+ * @returns the import paths.
+ */
+export const listV1ParamsImports = (
+  paramsMethods: readonly IMethodModel[],
+  hasParamForm: boolean,
+  modulePath: string,
+): string[] => {
+  const hasParamField = paramsMethods.some((method) =>
+    listV1ParamsFields(method).some((field) => field !== findWholeBody(method)),
+  );
+  const isBesideRawBody = paramsMethods.some((method) => findRawBody(method) !== null);
+  return [
+    ...(hasParamForm || hasParamField ? [`${modulePath}/internal/param`] : []),
+    ...(isBesideRawBody ? ['bytes', 'mime/multipart', `${modulePath}/internal/apiform`] : []),
+  ];
+};
 
 /**
  * The run a params field is ordered in, by its requiredness and Go type (`ParamStructService`'s
@@ -77,8 +107,10 @@ export const listWholeBodyImports = (modulePath: string): string[] => [
 
 /**
  * The packages a params struct's own declaration uses: its encoding's (`listEncodingImports`), or a
- * whole body's (`listWholeBodyImports`), a raw body's multipart ones beside them, then `param` for a
- * `param.Opt` field, `io` for a file and `shared/constant` for a constant (moved out of
+ * whole body's (`listWholeBodyImports`), a raw body's multipart ones beside them, the query
+ * string's beside a body (`hasQueryBesideBody`, M18 task 1420), then `param` for a
+ * `param.Opt` field, `io` for a file, `time` for a `time.Time` field (M18 task 1338) and
+ * `shared/constant` for a constant (moved out of
  * `ParamStructService.listImports` in task 639).
  *
  * @param struct - the struct.
@@ -95,10 +127,12 @@ export const listStructImports = (
     ? listEncodingImports(struct.encoding, modulePath)
     : listWholeBodyImports(modulePath)),
   ...(struct.isBesideRawBody ? listEncodingImports(GoParamsEncoding.multipart, modulePath) : []),
+  ...(hasQueryBesideBody(struct) ? listEncodingImports(GoParamsEncoding.query, modulePath) : []),
   ...(goTypes.some((goType) => goType.startsWith(optPrefix))
     ? [`${modulePath}/packages/param`]
     : []),
   ...(goTypes.some((goType) => goType.startsWith('io.')) ? ['io'] : []),
+  ...(goTypes.some((goType) => goType.includes('time.Time')) ? ['time'] : []),
   ...(goTypes.some((goType) => goType.startsWith(constantPrefix))
     ? [`${modulePath}/shared/constant`]
     : []),
@@ -117,14 +151,17 @@ export const toParamsStructFields = (
   parameters: readonly IParameterModel[],
   wholeBodyModelName: string | null,
 ): IGoParamsField[] => {
-  const fields = parameters.map(({ wireName, name, type, isRequired, description, location }) => ({
-    wireName,
-    name,
-    type,
-    isRequired,
-    description,
-    location,
-  }));
+  const fields = parameters.map(
+    ({ wireName, name, type, isRequired, description, deprecation, location }) => ({
+      wireName,
+      name,
+      type,
+      isRequired,
+      description,
+      deprecation,
+      location,
+    }),
+  );
   const bodyIndex = fields.findIndex(({ location }) => location === ParameterLocation.body);
   if (wholeBodyModelName === null || bodyIndex < 0) {
     return fields;
@@ -140,6 +177,7 @@ export const toParamsStructFields = (
     },
     isRequired: true,
     description: null,
+    deprecation: null,
     location: ParameterLocation.body,
   };
   const otherFields = fields.filter(({ location }) => location !== ParameterLocation.body);
@@ -211,9 +249,32 @@ export function toDocumentedEnumType(type: TypeReference): TypeReference {
 }
 
 /**
+ * A params map of a declared model, `map[string]<Model>Param`, on either surface (M18 task 1425):
+ * pinned on v2 as a params field (`Configs map[string]BetaMCPToolConfigParam`,
+ * A:betamessage.go:4164@80df704), and on v1 by the analogy of K's named map of params forms
+ * (`InlinePreferenceSetRequestParam map[string]PreferenceSetRequestParam`,
+ * K:recipientpreference.go:34@4b86a0d), UNCONFIRMED, U-44. Nullable values are refused.
+ *
+ * @param values - the map's value type (`GoTypeService.findMapValues`), or `null` for no map.
+ * @param toFormName - the surface's Go name of a model's params form, or `null` when it is not
+ *   written.
+ * @returns the map's Go type, or `null` when the values are no written params form.
+ */
+export const toFormMapType = (
+  values: TypeReference | null,
+  toFormName: (modelName: string) => string | null,
+): string | null => {
+  const isModelMap = values?.kind === TypeReferenceKind.model && !values.isNullable;
+  const formName = isModelMap ? toFormName(values.name) : null;
+  return formName === null ? null : `map[string]${formName}`;
+};
+
+/**
  * A params field's tags, by its location, encoding and Go type (`ParamStructService`'s tag rule;
  * moved here in task 639). Since task 639 an inline object's validated enum, a `string`, takes
- * `omitzero` too (`Mode string \`json:"mode,omitzero"\``, H:instance.go:1632@8dd4897).
+ * `omitzero` too (`Mode string \`json:"mode,omitzero"\``, H:instance.go:1632@8dd4897). Since M18
+ * task 1422 a query field keeps its format tag after `query:` (`Time param.Field[time.Time]
+ * \`query:"time" format:"date-time"\``, O:arrivalanddeparture.go:779@f279718, v1), UNCONFIRMED on v2.
  *
  * @param field - the field.
  * @param goType - its Go type.
@@ -243,13 +304,15 @@ export function toParamsFieldTag(
   const omitzero = isBare ? '' : ',omitzero';
   const api = field.isRequired ? ' api:"required"' : '';
   if (encoding === GoParamsEncoding.query) {
-    return toGoStructTag(`query:${toGoStringLiteral(`${wireName}${omitzero}`)}${api} json:"-"`);
+    const tags = `query:${toGoStringLiteral(`${wireName}${omitzero}`)}${api}${formatTag} json:"-"`;
+    return toGoStructTag(tags);
   }
   return toGoStructTag(`json:${toGoStringLiteral(`${wireName}${omitzero}`)}${api}${formatTag}`);
 }
 
 /**
- * Orders a params struct's fields in six runs, each in `orderGoFields` order: the required
+ * Orders a params struct's fields in six runs, each in `orderSchemaFields` order (the SDK's
+ * field order, `settings.sort_schema_properties`): the required
  * `param.Opt` fields, the other required fields, the optional `param.Opt` fields, the other
  * optional fields, the constants, then the header fields (`ParamStructService`; moved here in task 639, unchanged).
  *
@@ -270,9 +333,10 @@ export function toParamsFieldTag(
  */
 export function orderParamsFields(
   fields: readonly IGoParamsField[],
+  isSorted: boolean,
   toGoType: (field: IGoParamsField) => string,
 ): IGoParamsField[] {
   const runs = new Map(fields.map((field) => [field, toFieldRun(field, toGoType(field))]));
-  const ordered = orderGoFields(fields);
+  const ordered = orderSchemaFields(fields, isSorted);
   return goParamsFieldRunOrder.flatMap((run) => ordered.filter((field) => runs.get(field) === run));
 }

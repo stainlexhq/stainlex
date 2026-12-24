@@ -42,6 +42,25 @@ export const isOfGoTestType = (
 };
 
 /**
+ * Writes a positional path argument's literal (M18 task 1330): a `string` argument's text quoted,
+ * whatever scalar gives it; an `int64` or `float64` argument's number bare, an untyped constant
+ * (WG `pet.go:50@21c4647e`, `petID int64`).
+ *
+ * @param value - the scalar the test value gives.
+ * @param goType - the argument's Go type, `GoTypeService.toPathArgumentType`'s.
+ * @returns the literal, or `null` when the value is not of a numeric argument's type.
+ */
+export const toGoPathLiteral = (
+  value: string | number | boolean,
+  goType: string,
+): string | null => {
+  if (goType === 'string') {
+    return JSON.stringify(String(value));
+  }
+  return isOfGoTestType(value, goType) ? String(value) : null;
+};
+
+/**
  * Writes a params field's scalar as the surface takes it (M5b task 466): on v2 a required,
  * non-nullable one bare and any other through its `param.Opt` helper (H:instance_test.go:31-35@8dd4897,
  * `Float(0.7)` A:message_test.go:123@80df704); on v1 every one through `F`, an integer as `int64(n)` and a

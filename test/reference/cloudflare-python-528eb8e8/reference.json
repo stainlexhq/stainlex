@@ -1,0 +1,36 @@
+{
+  "tests": {
+    "repository": "cloudflare/cloudflare-python",
+    "commit": "528eb8e8d494640dceac0db648bb23a0407808fc",
+    "cacheDirectory": "cloudflare-python-528eb8e8-source",
+    "include": [
+      "^src/cloudflare/pagination[.]py$",
+      "^src/cloudflare/types/radar/annotation_list_params[.]py$",
+      "^src/cloudflare/types/resource_sharing/recipient_create_params[.]py$",
+      "^src/cloudflare/resources/resource_sharing/recipients[.]py$",
+      "^[.]stats[.]yml$"
+    ],
+    "files": [
+      {
+        "path": ".stats.yml",
+        "sha256": "52756222a4c5d90a28e215b5e266c5fb12945283f86a11ec68b85b7a06c4b790"
+      },
+      {
+        "path": "src/cloudflare/pagination.py",
+        "sha256": "3f54e95a2eb8f4c5da4931e3690a6bb3ae661fc11e92d5678c604034748984e9"
+      },
+      {
+        "path": "src/cloudflare/resources/resource_sharing/recipients.py",
+        "sha256": "e77b301ddedc9f3e393cfbbbc26dcdc6dc8c0a922ce34a95ef294456cf60ecd6"
+      },
+      {
+        "path": "src/cloudflare/types/radar/annotation_list_params.py",
+        "sha256": "6bb7ad394f82fa19535b1f7a7ed36ed48492f04797b484f457e2dc440ed81414"
+      },
+      {
+        "path": "src/cloudflare/types/resource_sharing/recipient_create_params.py",
+        "sha256": "759976c0e997fecc3e25e1ca2ff23cad0321cbb212693d9b38ef568dd729d1f8"
+      }
+    ]
+  }
+}

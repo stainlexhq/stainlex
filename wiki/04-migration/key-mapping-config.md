@@ -65,7 +65,7 @@ a different source say so in their notes. Archive copies are at
 | `organization.security_contact` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 | Defaults to `contact`. Written into `SECURITY.md`. |
 | `organization.security_policy_url` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 | |
 | `organization.security_policy_terms` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 | |
-| `organization.github_org` | honoured | [F37](../02-spec/f37-custom-code-preservation.md) | 2 | Default owner for production repos. |
+| `organization.github_org` | honoured | [F37](../02-spec/f37-custom-code-preservation.md) | 2 | Default owner for production repos: `resolveProductionRepo` files a bare `production_repo` under it for every reader (the SDK model's Python docstring links and Go module path, `build --integrate`, adoption, release); a `production_repo` naming its org wins; alone it derives no repo (M18 task 1374; bare and alone UNCONFIRMED). |
 | `organization.upload_spec` | honoured (local) | [F35](../02-spec/f35-tests-and-mock-server.md) | 1 | In Stainless it published the spec to Stainless storage, so that CI mock tests could fetch it. In stainlex, the (transformed) spec is copied into the SDK repo for the local mock server whatever the value (TS-12, 2026-11-07); nothing is uploaded. Raises `Migration/HostedServiceKey`. |
 
 ---
@@ -204,6 +204,7 @@ Source: https://www.stainless.com/docs/sdks/configure/streaming/ (retrieved 2026
 | `settings.require_websocket_dependencies` | honoured | [F14](../02-spec/f14-streaming-and-websockets.md) | 1 | |
 | `settings.suggest_all_potential_models` | honoured | [F7](../02-spec/f07-models-and-naming.md) | 1 | Widens `Model/Recommended` suggestions. |
 | `settings.python.license_classifier` | honoured | [F22](../02-spec/f22-python.md) | 2 | |
+| `settings.sort_schema_properties` | honoured | [F7](../02-spec/f07-models-and-naming.md) | 3 | Not in the Stainless docs; seen in a real config (`test/fixtures/config/real/isaacus-dev-openapi/stainless.yml:108`, UNCONFIRMED as a documented key). The SDK model orders the fields of every model, inline object and params object for every target (required first, then optional; `id` and `token` lead, then by wire name) unless it is `false`, which keeps spec order (TypeScript: hypeman-ts `22f83f9d`, grid-js-sdk `417cbde7`; Go: hypeman-go `0.21.0`, onebusaway-go `1.16.0`, lithic-go `0.116.0`; Python: honcho-python-core `9be4f056`; `false`: isaacus-python `12b6674c`, isaacus-typescript `3c85fd30`). M18 tasks 1329 and 1368. |
 | `settings.normalizer` | honoured | [F7](../02-spec/f07-models-and-naming.md) | 1 | `v1` opts out of the V2 normalizer from edition `2026-05-06`. Named on the editions page, not in the config reference. **UNCONFIRMED:** the exact form of the value. |
 
 ---

@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ISeedCommand } from './interfaces/seed-plan.interface.ts';
 import type { IZipFixtureEntry, IZipFixturePatch } from './interfaces/zip-fixture.interface.ts';
 import { computeCacheKey, markSeeded, parsePins, requireSeeded } from './lib/seed-cache.mjs';
+import { resolveSeededCheckEnvironment } from './lib/seeded-check-environment.mjs';
 import {
   computeGoToolchainCacheKey,
   describeGoPlatform,
@@ -291,6 +292,17 @@ describe('an offline miss', () => {
       expect(resolveUvExecutable()).toBe(join(cacheDirectory, 'no-such-uv'));
       expect(() => requirePythonWheelhouse(repositoryRoot)).toThrow(
         'Toolchain/NotFound: uv was not found. Set STAINLEX_TOOLCHAIN_UV',
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('resolves the seeded check environment without uv, so an e2e suite loads on a job with no uv (task 1350)', () => {
+    vi.stubEnv('STAINLEX_TOOLCHAIN_UV', join(cacheDirectory, 'no-such-uv'));
+    try {
+      expect(resolveSeededCheckEnvironment(repositoryRoot).UV_FIND_LINKS).toBe(
+        join(repositoryRoot, '.cache/wheelhouse'),
       );
     } finally {
       vi.unstubAllEnvs();

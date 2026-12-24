@@ -1,6 +1,7 @@
 import {
   runscopeConfirmNameAction,
   runscopeNotifyModes,
+  runscopePagerDutyIntegrationType,
   runscopeRecoveredTrigger,
   runscopeReportedIntegrations,
   runscopeSlackIntegrationType,
@@ -13,17 +14,24 @@ import type { IImportSite } from '../interfaces/i-import-site.js';
 import type { IMappedValue } from '../interfaces/i-mapped-value.js';
 import type { IMonitorSlackRouteConfig } from '../interfaces/i-monitor-slack-route-config.js';
 import type { IRunscopeEmails } from '../interfaces/i-runscope-emails.js';
+import type { IRunscopeEnvironment } from '../interfaces/i-runscope-environment.js';
+import type { IRunscopeEnvironmentSource } from '../interfaces/i-runscope-environment-source.js';
+import type { IMonitorChannelConfig } from '../interfaces/i-monitor-channel-config.js';
 import type { IRunscopeIntegration } from '../interfaces/i-runscope-integration.js';
 import type { ImportItemBuilderService } from './import-item-builder.service.js';
 import type { ImportSecretService } from './import-secret.service.js';
+import { toSlug } from './check-name.function.js';
+
+/** The word a channel and its variables are named from when an environment's name has no usable letters. */
+const fallbackOwnerName = 'environment';
 
 /** The action of every integration that is not converted. */
 const reportedIntegrationAction =
   'Set the alert up outside stainlex, or rely on the Slack route until stainlex supports it.';
 
 /**
- * Maps an environment's `emails`, `webhooks` and `integrations` to a check's `notify` and `slack` (mapping page
- * section 9).
+ * Maps an environment's `emails` and `integrations` to a check's `notify` and `slack` (mapping page section 9);
+ * its recipients, webhooks and PagerDuty integrations become channels in `RunscopeAlertChannelMapperService`.
  *
  * @remarks
  * A Slack webhook URL is a secret and is never copied: the route reads `{{env.RUNSCOPE_SLACK_WEBHOOK}}`. Every key
@@ -41,7 +49,8 @@ export class RunscopeNotificationMapperService {
 
   /**
    * Maps `integrations`. The first Slack integration becomes the check's Slack route; a second in one environment
-   * is `manual`, as is every other integration.
+   * is `manual`, as is every other integration except PagerDuty, which `RunscopeAlertChannelMapperService` turns into
+   * a channel.
    *
    * @param integrations - the environment's integrations; absent gives nothing.
    * @param site - the environment's site.
@@ -64,6 +73,9 @@ export class RunscopeNotificationMapperService {
     (integrations ?? []).forEach((integration, index) => {
       const at = this.itemBuilder.child(site, 'integrations', index);
       const type = integration.integration_type ?? 'unknown';
+      if (type === runscopePagerDutyIntegrationType) {
+        return;
+      }
       if (type !== runscopeSlackIntegrationType) {
         items.push(this.reportIntegration(type, at));
       } else if (slack === null) {
@@ -121,8 +133,8 @@ export class RunscopeNotificationMapperService {
 
   /**
    * Maps `emails`. "All runs" becomes `notify: every-run` and "all failures" `notify: failures`; "back to passing"
-   * is the recovered line stainlex always posts; a consecutive-failure threshold is `manual`. Email itself is a later
-   * phase, so the object is also reported.
+   * is the recovered line stainlex always posts; a consecutive-failure threshold is `manual`. The recipients become
+   * an email channel (`RunscopeAlertChannelMapperService`); an object that names none is reported `manual`.
    *
    * @param emails - the environment's email settings; absent gives nothing.
    * @param site - the environment's site.
@@ -136,36 +148,22 @@ export class RunscopeNotificationMapperService {
       return { value: null, items: [] };
     }
     const at = this.itemBuilder.child(site, 'emails');
-    const channel = this.itemBuilder.manual(
-      at,
-      'Email notifications (notify_on, notify_threshold, notify_all) are not sent: email is a later phase.',
-      'Use the Slack route, or keep the email alert in Runscope.',
-    );
+    const channel = (emails.recipients ?? []).some(
+      ({ email }) => email !== undefined && email !== '',
+    )
+      ? []
+      : [
+          this.itemBuilder.manual(
+            at,
+            'No email recipient is in the export (emails.recipients is UNCONFIRMED, G7), so no email channel is written.',
+            'Add an email channel to config.yml by hand, or keep the email alert in Runscope.',
+          ),
+        ];
     if (emails.notify_on === undefined) {
-      return { value: null, items: [channel] };
+      return { value: null, items: channel };
     }
     const trigger = this.mapTrigger(emails.notify_on, this.itemBuilder.child(at, 'notify_on'));
-    return { value: trigger.value, items: [...trigger.items, channel] };
-  }
-
-  /**
-   * Reports `webhooks`: webhooks are a later phase. A URL is never copied.
-   *
-   * @param webhooks - the environment's webhook URLs; absent or empty gives nothing.
-   * @param site - the environment's site.
-   * @returns one `manual` item, or none.
-   */
-  mapWebhooks(webhooks: readonly string[] | undefined, site: IImportSite): IImportItem[] {
-    if ((webhooks ?? []).length === 0) {
-      return [];
-    }
-    return [
-      this.itemBuilder.manual(
-        this.itemBuilder.child(site, 'webhooks'),
-        `${String(webhooks?.length)} webhook(s) are not converted: webhooks are a later phase (shape:environment.webhooks is UNCONFIRMED).`,
-        'Send the run result to the webhook another way, or keep it in Runscope.',
-      ),
-    ];
+    return { value: trigger.value, items: [...trigger.items, ...channel] };
   }
 
   private mapTrigger(trigger: string, at: IImportSite): IMappedValue<MonitorNotifyMode> {
@@ -236,5 +234,127 @@ export class RunscopeNotificationMapperService {
     }
     taken.add(candidate);
     return candidate;
+  }
+
+  /**
+   * Maps the webhooks and PagerDuty integrations of one environment to channels, and reports its email recipients.
+   *
+   * @param ownerOf - the environment that supplies a field: the test environment when it sets it, else the shared one.
+   * @returns the channels by name, or `null` when there is none, with one `withChanges` item per channel (a
+   *   `manual` item for the recipients). A check running in the environment lists the names in `alerts:`.
+   */
+  mapChannels(
+    ownerOf: (field: keyof IRunscopeEnvironment) => IRunscopeEnvironmentSource,
+  ): IMappedValue<Record<string, IMonitorChannelConfig>> {
+    const [emailChannels, emailItems] = this.mapEmailChannel(ownerOf('emails'));
+    const [webhookChannels, webhookItems] = this.mapWebhookChannels(ownerOf('webhooks'));
+    const [pagerDutyChannels, pagerDutyItems] = this.mapPagerDutyChannels(ownerOf('integrations'));
+    const channels = { ...emailChannels, ...webhookChannels, ...pagerDutyChannels };
+    return {
+      value: Object.keys(channels).length === 0 ? null : channels,
+      items: [...emailItems, ...webhookItems, ...pagerDutyItems],
+    };
+  }
+
+  /** The environment's recipients, reported `manual`: no channel is written, as Runscope holds no sender address. */
+  private mapEmailChannel(
+    source: IRunscopeEnvironmentSource,
+  ): [Record<string, IMonitorChannelConfig>, IImportItem[]] {
+    const { emails } = source.environment;
+    const to = [
+      ...new Set(
+        (emails?.recipients ?? []).flatMap(({ email }) =>
+          email === undefined || email === '' ? [] : [email],
+        ),
+      ),
+    ];
+    if (to.length === 0) {
+      return [{}, []];
+    }
+    const reason = `${String(to.length)} email recipient(s) (${to.join(', ')}; emails.recipients is UNCONFIRMED, G7) are not converted: an email channel needs a sender address, which Runscope does not hold, and the channel's from cannot read an environment variable.`;
+    const action =
+      'Add an email channel to config.yml with your SMTP URL as {{env.NAME}}, your sender address as from, and these recipients; list it in alerts: of the checks.';
+    return [
+      {},
+      [
+        this.itemBuilder.manual(
+          this.itemBuilder.child(source.site, 'emails', 'recipients'),
+          reason,
+          action,
+        ),
+      ],
+    ];
+  }
+
+  /** One signed webhook channel per URL; the URL is never read into a file. */
+  private mapWebhookChannels(
+    source: IRunscopeEnvironmentSource,
+  ): [Record<string, IMonitorChannelConfig>, IImportItem[]] {
+    const channels: Record<string, IMonitorChannelConfig> = {};
+    const items: IImportItem[] = [];
+    (source.environment.webhooks ?? []).forEach((_url, index) => {
+      const name = this.toChannelName(source.environment, 'webhook', index);
+      const url = this.toVariableName(source.environment, 'webhook url', index);
+      const secret = this.toVariableName(source.environment, 'webhook secret', index);
+      channels[name] = { webhook: { url: `{{env.${url}}}`, secret: `{{env.${secret}}}` } };
+      const reason = `The webhook URL (shape:environment.webhooks is UNCONFIRMED) becomes the webhook channel "${name}", written only when a written check runs in this environment (else it is reported as not written): the URL is never copied, and the payload differs from Runscope's (a Standard Webhooks signed JSON event, sent when a check changes to failing and when it recovers).`;
+      const action = `If the channel is written, set ${url} to the webhook URL and ${secret} to a signing secret you choose; the receiver verifies the signature with it. ${runscopeConfirmNameAction}`;
+      items.push(
+        this.itemBuilder.withChanges(
+          this.itemBuilder.child(source.site, 'webhooks', index),
+          reason,
+          action,
+        ),
+      );
+    });
+    return [channels, items];
+  }
+
+  /** One PagerDuty channel per PagerDuty integration; the routing key is never read into a file. */
+  private mapPagerDutyChannels(
+    source: IRunscopeEnvironmentSource,
+  ): [Record<string, IMonitorChannelConfig>, IImportItem[]] {
+    const channels: Record<string, IMonitorChannelConfig> = {};
+    const items: IImportItem[] = [];
+    let ordinal = 0;
+    (source.environment.integrations ?? []).forEach((integration, index) => {
+      if (integration.integration_type !== runscopePagerDutyIntegrationType) {
+        return;
+      }
+      const name = this.toChannelName(source.environment, 'pagerduty', ordinal);
+      const key = this.toVariableName(source.environment, 'pagerduty routing key', ordinal);
+      ordinal += 1;
+      channels[name] = { pagerduty: { routingKey: `{{env.${key}}}` } };
+      const reason = `The PagerDuty integration (integration.type:pagerduty and its fields are UNCONFIRMED, G7) becomes the PagerDuty channel "${name}", written only when a written check runs in this environment (else it is reported as not written), reading its routing key from {{env.${key}}}; no key is copied. An incident opens when a check changes to failing and resolves when it recovers.`;
+      const action = `If the channel is written, set ${key} to the Events API v2 integration's routing key. ${runscopeConfirmNameAction}`;
+      items.push(
+        this.itemBuilder.withChanges(
+          this.itemBuilder.child(source.site, 'integrations', index),
+          reason,
+          action,
+        ),
+      );
+    });
+    return [channels, items];
+  }
+
+  /** `<environment>-<kind>`, with `-2`, `-3` for the second and later of a kind. */
+  private toChannelName(environment: IRunscopeEnvironment, kind: string, ordinal = 0): string {
+    const slug = toSlug(this.toOwnerName(environment));
+    const base = `${slug === '' ? fallbackOwnerName : slug}-${kind}`;
+    return ordinal === 0 ? base : `${base}-${String(ordinal + 1)}`;
+  }
+
+  /** The name the environment is filed under (its `name`, else its `id`), which names its channels. */
+  private toOwnerName(environment: IRunscopeEnvironment): string {
+    return environment.name ?? environment.id ?? '';
+  }
+
+  /** `RUNSCOPE_<ENVIRONMENT>_<WHAT>`, with `_2`, `_3` for the second and later. */
+  private toVariableName(environment: IRunscopeEnvironment, what: string, ordinal: number): string {
+    const base = this.importSecretService.toEnvironmentName(
+      `${this.toOwnerName(environment)} ${what}`,
+    );
+    return ordinal === 0 ? base : `${base}_${String(ordinal + 1)}`;
   }
 }

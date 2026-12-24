@@ -1,0 +1,21 @@
+fixture: parameters
+description: 'F19, M18 task 1331: an optional header parameter is sent when it is given and left out when it is not.'
+client: {}
+routes:
+  - method: DELETE
+    path: /pets/1
+    responses: [{ action: respond, status: 200, body: { id: 1, name: rex } }]
+  - method: DELETE
+    path: /pets/2
+    responses: [{ action: respond, status: 200, body: { id: 2, name: fido } }]
+calls:
+  - { target: pets.delete, args: { pet_id: 1, api_key: k1 }, mode: await }
+  - { target: pets.delete, args: { pet_id: 2 }, mode: await }
+expect:
+  requests:
+    - { method: DELETE, path: /pets/1, rawQuery: '', headers: { api_key: { equals: k1 } } }
+    - { method: DELETE, path: /pets/2, rawQuery: '', headers: { api_key: { absent: true } } }
+  outcomes: [{ result: { id: 1, name: rex } }, { result: { id: 2, name: fido } }]
+  origins: [https://api.conformance.invalid]
+divergences: []
+targetExceptions: []

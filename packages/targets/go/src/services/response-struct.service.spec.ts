@@ -319,11 +319,9 @@ describe('the v2 response structs, unions and enums (M5b task 448)', () => {
       responseStructService.renderModel(item, goWriter.buildSdkContext(model, '0.0.0-test')),
     ).toMatchSnapshot('serialisation Item');
     expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
-      'method items.list: query parameter ids',
       'method items.list: query parameter filter',
-      'method items.list: query parameter since',
+      // The date-time query field `since` is written since M18 task 1422 (UNCONFIRMED on v2).
       'method items.count_default: query parameter limit',
-      'method items.trace: header parameter x-trace-id',
     ]);
   });
 
@@ -340,9 +338,9 @@ describe('the v2 response structs, unions and enums (M5b task 448)', () => {
     const model = await buildInlineModel(root, refusedSpec, shapesConfig);
 
     expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
-      'model Card: property last_event',
-      'model Card: property events',
       'model Card: property either',
+      'model Card: property events',
+      'model Card: property last_event',
       'model Card: property version',
       'model Event: not a plain object, a string enum, an open enum or a discriminated union of object models used only in responses',
       "the name CardOpened in package constant, declared by constant 'card_opened' and constant 'card.opened'",
@@ -353,7 +351,7 @@ describe('the v2 response structs, unions and enums (M5b task 448)', () => {
   it('refuses a params form that holds a type v2 params do not write, and the body field that uses it', async () => {
     const refusedSpec = shapesSpec.replace(
       '        monthly: { type: integer }',
-      '        monthly: { type: integer }\n        note: { type: string, format: date-time, writeOnly: true }',
+      '        monthly: { type: integer }\n        note: { type: string, format: byte, writeOnly: true }',
     );
     const model = await buildInlineModel(root, refusedSpec, shapesConfig);
 

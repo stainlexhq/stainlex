@@ -1,3 +1,5 @@
+import { pythonHonouredKeys } from './python-honoured-keys.constant.js';
+
 /**
  * The config keys M0 honours: every one of them changes the generated SDK exactly as Stainless's
  * does.
@@ -21,7 +23,9 @@
  * `deduplicate` and `force_params_generation` read since M1b task 36; `$shared`; `standalone_api`
  * and `use_namespace_in_type_names`, read into inferred type names; the three `custom_casings`
  * forms; `constants.package`; and `settings.suggest_all_potential_models`, which widens the
- * `Model/Recommended` candidates (M1b task 36, erratum 36-R2).
+ * `Model/Recommended` candidates (M1b task 36, erratum 36-R2). `settings.sort_schema_properties` is
+ * F7's too (M18 tasks 1329 and 1368): the SDK model orders every model's and params object's fields
+ * as Stainless does, for every target, unless it is `false`, which keeps spec order.
  *
  * The resource-tree keys are F6's (M1a task 18): `$client`, `subresources` (nested to any depth;
  * every `resources.*` pattern also matches a sub-resource), a resource's `description`, `custom`,
@@ -45,8 +49,8 @@
  * (M5a task 411): the Python writer writes them into `_constants.py`'s `httpx.Limits`.
  * `targets.python.options.use_uv` (the uv or Rye tooling and pyproject form), `settings.python.license_classifier`
  * (the licence's classifier) and `targets.python.options.standardwebhooks_extra_name` (the Standard Webhooks
- * extra, written with the webhooks resource) are F22's too (M5a task 430). Every other Python key still
- * reports: `use_eager_iterables`, `websockets_extra_name` (WebSockets are refused) and
+ * extra, written with the webhooks resource) are F22's too (M5a task 430). Every
+ * other Python key still reports: `use_eager_iterables`, `websockets_extra_name` (WebSockets are refused) and
  * the other per-language README overrides. `readme.example_requests.python.raw_streaming_response` is
  * honoured: the Python README's streaming response example calls it, else the `raw_response` slot's
  * call (`type`, `endpoint`, `params`, `assign_to` and `response_property`).
@@ -76,6 +80,12 @@
  * `targets.*.production_repo` and `targets.*.keep_files` are F37's (M6 task 557): `build --integrate`
  * checks the output path is a clone of the production repository and commits onto `generated` with
  * the kept paths carried forward. Plain `build` has nothing to keep and does not read them.
+ * `organization.github_org` is F37's too (M18 task 1374): `resolveProductionRepo` files a bare
+ * `production_repo` under it, so the Python docstring links and the Go module path name
+ * `<github_org>/<repo>`; a `production_repo` that names its organisation wins, and `github_org`
+ * alone derives no repository (both UNCONFIRMED past the pins, where they always agree). It has no
+ * effect on TypeScript output, which writes no repository link; it is honoured in the one list because
+ * the key is not per-target, as `targets.*.production_repo` is not.
  *
  * `settings.license` (both forms, with `name`, `contents` and `extension`) and `settings.file_header`
  * are F34's (M2c task 130): the licence file and the comment at the top of every generated source file.
@@ -249,6 +259,7 @@ export const honouredKeys: readonly string[] = [
   'organization.security_contact',
   'organization.security_policy_url',
   'organization.security_policy_terms',
+  'organization.github_org',
   'codeflow.code_owners',
   'codeflow.detect_breaking_changes',
   'codeflow.publish_packages',
@@ -317,6 +328,7 @@ export const honouredKeys: readonly string[] = [
   'constants',
   'constants.package',
   'settings.suggest_all_potential_models',
+  'settings.sort_schema_properties',
   'resources.*.methods',
   'resources.*.methods.*',
   'resources.*.methods.*.type',
@@ -455,19 +467,13 @@ export const honouredKeys: readonly string[] = [
   'readme.example_requests.python.raw_streaming_response.assign_to',
   'readme.example_requests.python.raw_streaming_response.response_property',
   'targets.typescript.readme_title',
+  'targets.python.readme_title',
+  'targets.go.readme_title',
   'targets.typescript.screencast',
   'readme.include_stainless_attribution',
   'client_settings.default_client_example_name',
   'targets.typescript.package_name',
-  'targets.python.package_name',
-  'targets.python.project_name',
-  'targets.python.options.python_version_range',
-  'targets.python.options.use_uv',
-  'targets.python.options.standardwebhooks_extra_name',
-  'settings.python.license_classifier',
-  'client_settings.python.default_http_limits.max_connections',
-  'client_settings.python.default_http_limits.max_keepalive_connections',
-  'client_settings.python.default_http_limits.keepalive_expiry',
+  ...pythonHonouredKeys,
   'targets.node',
   'targets.node.package_name',
   'edition',

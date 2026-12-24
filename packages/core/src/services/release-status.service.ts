@@ -152,7 +152,9 @@ export class ReleaseStatusService {
     const { repositoryPath, baseRevision } = range;
     const repository = await this.readOriginRepository(repositoryPath);
     const names =
-      repository === null ? [] : findTargetsNamingRepository(lintRun.targets, repository);
+      repository === null
+        ? []
+        : findTargetsNamingRepository(lintRun.targets, repository, lintRun.githubOrg);
     const [targetName] = names;
     if (targetName === undefined || names.length > 1) {
       this.raiseNoTargetFinding(collector, repository, names);

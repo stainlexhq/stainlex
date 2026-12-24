@@ -1,0 +1,222 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`a raw body beside a query parameter on v1 (M18 task 1335, design 2 §8.4, U-9) > takes the body as a positional io.Reader before params, as snapshotted > pet.go v1 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package petstore
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"io"
+	"mime/multipart"
+	"net/http"
+	"net/url"
+	"slices"
+
+	"example.invalid/petstore-go/internal/apiform"
+	"example.invalid/petstore-go/internal/apijson"
+	"example.invalid/petstore-go/internal/apiquery"
+	"example.invalid/petstore-go/internal/param"
+	"example.invalid/petstore-go/internal/requestconfig"
+	"example.invalid/petstore-go/option"
+)
+
+// PetService contains methods and other services that help with interacting with
+// the petstore API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewPetService] method instead.
+type PetService struct {
+	Options []option.RequestOption
+}
+
+// NewPetService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewPetService(opts ...option.RequestOption) (r *PetService) {
+	r = &PetService{}
+	r.Options = opts
+	return
+}
+
+func (r *PetService) PutNote(ctx context.Context, petID int64, body io.Reader, opts ...option.RequestOption) (err error) {
+	opts = slices.Concat(r.Options, opts)
+	opts = append([]option.RequestOption{option.WithRequestBody("text/plain", body)}, opts...)
+	opts = append([]option.RequestOption{option.WithHeader("Accept", "*/*")}, opts...)
+	path := fmt.Sprintf("pet/%v/note", petID)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPut, path, nil, nil, opts...)
+	return err
+}
+
+func (r *PetService) UploadImage(ctx context.Context, petID int64, body io.Reader, params PetUploadImageParams, opts ...option.RequestOption) (res *APIResponse, err error) {
+	opts = slices.Concat(r.Options, opts)
+	opts = append([]option.RequestOption{option.WithRequestBody("application/octet-stream", body)}, opts...)
+	path := fmt.Sprintf("pet/%v/uploadImage", petID)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, params, &res, opts...)
+	return res, err
+}
+
+type APIResponse struct {
+	Code    int64           \`json:"code"\`
+	Message string          \`json:"message"\`
+	JSON    apiResponseJSON \`json:"-"\`
+}
+
+// apiResponseJSON contains the JSON metadata for the struct [APIResponse]
+type apiResponseJSON struct {
+	Code        apijson.Field
+	Message     apijson.Field
+	raw         string
+	ExtraFields map[string]apijson.Field
+}
+
+func (r *APIResponse) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r apiResponseJSON) RawJSON() string {
+	return r.raw
+}
+
+type PetUploadImageParams struct {
+	AdditionalMetadata param.Field[string] \`query:"additionalMetadata"\`
+}
+
+func (r PetUploadImageParams) MarshalMultipart() (data []byte, contentType string, err error) {
+	buf := bytes.NewBuffer(nil)
+	writer := multipart.NewWriter(buf)
+	err = apiform.MarshalRoot(r, writer)
+	if err != nil {
+		writer.Close()
+		return nil, "", err
+	}
+	err = writer.Close()
+	if err != nil {
+		return nil, "", err
+	}
+	return buf.Bytes(), writer.FormDataContentType(), nil
+}
+
+// URLQuery serializes [PetUploadImageParams]'s query parameters as \`url.Values\`.
+func (r PetUploadImageParams) URLQuery() (v url.Values) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatComma,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
+}
+"
+`;
+
+exports[`a raw body beside a query parameter on v2 (M18 task 1335, design 2 §8.4, U-9) > takes the body as a positional io.Reader before params, as snapshotted > pet.go v2 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package petstore
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"io"
+	"mime/multipart"
+	"net/http"
+	"net/url"
+	"slices"
+
+	"example.invalid/petstore-go/internal/apiform"
+	"example.invalid/petstore-go/internal/apijson"
+	"example.invalid/petstore-go/internal/apiquery"
+	"example.invalid/petstore-go/internal/requestconfig"
+	"example.invalid/petstore-go/option"
+	"example.invalid/petstore-go/packages/param"
+	"example.invalid/petstore-go/packages/respjson"
+)
+
+// PetService contains methods and other services that help with interacting with
+// the petstore API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewPetService] method instead.
+type PetService struct {
+	Options []option.RequestOption
+}
+
+// NewPetService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewPetService(opts ...option.RequestOption) (r PetService) {
+	r = PetService{}
+	r.Options = opts
+	return
+}
+
+func (r *PetService) PutNote(ctx context.Context, petID int64, body io.Reader, opts ...option.RequestOption) (err error) {
+	opts = slices.Concat(r.Options, opts)
+	opts = append([]option.RequestOption{option.WithRequestBody("text/plain", body)}, opts...)
+	opts = append([]option.RequestOption{option.WithHeader("Accept", "*/*")}, opts...)
+	path := fmt.Sprintf("pet/%v/note", petID)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPut, path, nil, nil, opts...)
+	return err
+}
+
+func (r *PetService) UploadImage(ctx context.Context, petID int64, body io.Reader, params PetUploadImageParams, opts ...option.RequestOption) (res *APIResponse, err error) {
+	opts = slices.Concat(r.Options, opts)
+	opts = append([]option.RequestOption{option.WithRequestBody("application/octet-stream", body)}, opts...)
+	path := fmt.Sprintf("pet/%v/uploadImage", petID)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, params, &res, opts...)
+	return res, err
+}
+
+type APIResponse struct {
+	Code    int64  \`json:"code"\`
+	Message string \`json:"message"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Code        respjson.Field
+		Message     respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+}
+
+// Returns the unmodified JSON received from the API
+func (r APIResponse) RawJSON() string { return r.JSON.raw }
+func (r *APIResponse) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type PetUploadImageParams struct {
+	AdditionalMetadata param.Opt[string] \`query:"additionalMetadata,omitzero" json:"-"\`
+	paramObj
+}
+
+func (r PetUploadImageParams) MarshalMultipart() (data []byte, contentType string, err error) {
+	buf := bytes.NewBuffer(nil)
+	writer := multipart.NewWriter(buf)
+	err = apiform.MarshalRoot(r, writer)
+	if err == nil {
+		err = apiform.WriteExtras(writer, r.ExtraFields())
+	}
+	if err != nil {
+		writer.Close()
+		return nil, "", err
+	}
+	err = writer.Close()
+	if err != nil {
+		return nil, "", err
+	}
+	return buf.Bytes(), writer.FormDataContentType(), nil
+}
+
+// URLQuery serializes [PetUploadImageParams]'s query parameters as \`url.Values\`.
+func (r PetUploadImageParams) URLQuery() (v url.Values, err error) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatComma,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
+}
+"
+`;

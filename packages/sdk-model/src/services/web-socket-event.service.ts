@@ -4,6 +4,7 @@ import type { IOpenApiSchema, OpenApiSchemaNode } from '@stainlex/openapi';
 import { isNullSchema } from '../constants/null-schema.constant.js';
 import { SchemaDirection } from '../enums/schema-direction.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
+import type { IKeyFinding } from '../interfaces/i-key-finding.js';
 import type { IResolvedSchemaUri } from '../interfaces/i-resolved-schema-uri.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
@@ -63,8 +64,10 @@ export class WebSocketEventService {
     if (!isKept.includes(true)) {
       this.reportMethodFinding(
         source,
-        'WebSocket/EventSchemaIsNotADiscriminatedUnion',
-        `names a union none of whose events has a one-value ${discriminator}`,
+        {
+          code: 'WebSocket/EventSchemaIsNotADiscriminatedUnion',
+          problem: `names a union none of whose events has a one-value ${discriminator}`,
+        },
         context,
       );
       return null;
@@ -93,8 +96,7 @@ export class WebSocketEventService {
     if ((schema.oneOf ?? schema.anyOf) === undefined) {
       this.reportMethodFinding(
         source,
-        'WebSocket/EventSchemaIsNotAUnion',
-        'is not a union',
+        { code: 'WebSocket/EventSchemaIsNotAUnion', problem: 'is not a union' },
         context,
       );
       return null;
@@ -102,8 +104,10 @@ export class WebSocketEventService {
     if (discriminator === undefined) {
       this.reportMethodFinding(
         source,
-        'WebSocket/EventSchemaIsNotADiscriminatedUnion',
-        'is a union with no discriminator',
+        {
+          code: 'WebSocket/EventSchemaIsNotADiscriminatedUnion',
+          problem: 'is a union with no discriminator',
+        },
         context,
       );
       return null;
@@ -182,8 +186,7 @@ export class WebSocketEventService {
     if (value === undefined) {
       this.reportMethodFinding(
         source,
-        'Config/SchemaViolation',
-        `has no ${source.key}, which it requires`,
+        { code: 'Config/SchemaViolation', problem: `has no ${source.key}, which it requires` },
         context,
       );
       return null;
@@ -192,8 +195,11 @@ export class WebSocketEventService {
     if (resolution.isQuery) {
       this.reportMethodFinding(
         source,
-        'Config/NotYetHonoured',
-        `is the JMESPath query ${value}, which is not honoured yet (F14)`,
+        {
+          code: 'Config/NotYetHonoured',
+          problem: `is the JMESPath query ${value}, which is not honoured yet`,
+          detail: 'Owner: F14.',
+        },
         context,
       );
       return null;
@@ -202,7 +208,11 @@ export class WebSocketEventService {
     const resolved = reference === null ? null : this.findReferencedSchema(reference, context);
     if (resolved === null) {
       const problem = resolution.problem ?? 'which is no schema of the spec';
-      this.reportMethodFinding(source, 'Reference/NotFound', `names ${value}, ${problem}`, context);
+      this.reportMethodFinding(
+        source,
+        { code: 'Reference/NotFound', problem: `names ${value}, ${problem}` },
+        context,
+      );
     }
     return resolved;
   }
@@ -318,20 +328,20 @@ export class WebSocketEventService {
    */
   private reportMethodFinding(
     source: IWebSocketSchemaSource,
-    code: string,
-    problem: string,
+    finding: IKeyFinding,
     context: ISdkModelBuildContext,
   ): void {
     const tokens =
       source.value === undefined ? source.methodTokens : [...source.methodTokens, source.key];
     const location = this.parts.keyPathService.locateConfigKey(context.configDocument, tokens);
     context.collector.add({
-      code,
+      code: finding.code,
       severity: DiagnosticSeverity.error,
-      message: `${location.config?.keyPath ?? tokens.join('.')} ${problem}, so the websocket method is not generated.`,
+      message: `${location.config?.keyPath ?? tokens.join('.')} ${finding.problem}, so the websocket method is not generated.`,
       location,
       target: null,
       fix: null,
+      ...(finding.detail === undefined ? {} : { detail: finding.detail }),
     });
   }
 }

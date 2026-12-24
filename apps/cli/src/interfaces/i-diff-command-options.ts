@@ -7,4 +7,6 @@ export interface IDiffCommandOptions {
   breaking: boolean;
   /** `--sdk-repo <dir>`: the SDK repository whose baseline tests the compile check uses; absent for the base build's own tests. */
   sdkRepo?: string;
+  /** `--offline`: use only check environments already in the cache and install nothing; `false` when not given. */
+  offline: boolean;
 }

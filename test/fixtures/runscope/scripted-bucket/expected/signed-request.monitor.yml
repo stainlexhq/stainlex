@@ -38,3 +38,9 @@ steps:
     scripts:
       after: |-
         assert.equal(JSON.parse(response.body).id, variables.get("requestId"));
+unconverted:
+  - from: runscope
+    field: environments.stop_on_failure
+    sourcePath: /environments/0/stop_on_failure
+    reason: stop_on_failure is false; its Runscope behaviour is UNCONFIRMED. stainlex always ends an attempt at the first failed step.
+    action: Check the step order still makes sense when the first failed step ends the run.

@@ -1,0 +1,288 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`a paged POST with its page in the query beside a JSON body on v1 (M18 task 1379) > writes the POST and its auto-pager, and a POST with no body, as snapshotted > message.go v1 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package petstore
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"slices"
+
+	"example.invalid/petstore-go/internal/apijson"
+	"example.invalid/petstore-go/internal/apiquery"
+	"example.invalid/petstore-go/internal/param"
+	"example.invalid/petstore-go/internal/requestconfig"
+	"example.invalid/petstore-go/option"
+	"example.invalid/petstore-go/packages/pagination"
+)
+
+// MessageService contains methods and other services that help with interacting
+// with the petstore API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewMessageService] method instead.
+type MessageService struct {
+	Options []option.RequestOption
+}
+
+// NewMessageService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewMessageService(opts ...option.RequestOption) (r *MessageService) {
+	r = &MessageService{}
+	r.Options = opts
+	return
+}
+
+func (r *MessageService) List(ctx context.Context, sessionID string, params MessageListParams, opts ...option.RequestOption) (res *pagination.Page[Message], err error) {
+	var raw *http.Response
+	opts = slices.Concat(r.Options, opts)
+	opts = append([]option.RequestOption{option.WithResponseInto(&raw)}, opts...)
+	if sessionID == "" {
+		err = errors.New("missing required session_id parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("sessions/%s/messages/list", sessionID)
+	cfg, err := requestconfig.NewRequestConfig(ctx, http.MethodPost, path, params, &res, opts...)
+	if err != nil {
+		return nil, err
+	}
+	err = cfg.Execute()
+	if err != nil {
+		return nil, err
+	}
+	res.SetPageConfig(cfg, raw)
+	return res, nil
+}
+
+func (r *MessageService) ListAutoPaging(ctx context.Context, sessionID string, params MessageListParams, opts ...option.RequestOption) *pagination.PageAutoPager[Message] {
+	return pagination.NewPageAutoPager(r.List(ctx, sessionID, params, opts...))
+}
+
+func (r *MessageService) ListPeers(ctx context.Context, sessionID string, query MessageListPeersParams, opts ...option.RequestOption) (res *pagination.Page[Message], err error) {
+	var raw *http.Response
+	opts = slices.Concat(r.Options, opts)
+	opts = append([]option.RequestOption{option.WithResponseInto(&raw)}, opts...)
+	if sessionID == "" {
+		err = errors.New("missing required session_id parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("sessions/%s/peers/list", sessionID)
+	cfg, err := requestconfig.NewRequestConfig(ctx, http.MethodPost, path, query, &res, opts...)
+	if err != nil {
+		return nil, err
+	}
+	err = cfg.Execute()
+	if err != nil {
+		return nil, err
+	}
+	res.SetPageConfig(cfg, raw)
+	return res, nil
+}
+
+func (r *MessageService) ListPeersAutoPaging(ctx context.Context, sessionID string, query MessageListPeersParams, opts ...option.RequestOption) *pagination.PageAutoPager[Message] {
+	return pagination.NewPageAutoPager(r.ListPeers(ctx, sessionID, query, opts...))
+}
+
+type Message struct {
+	ID   string      \`json:"id" api:"required"\`
+	JSON messageJSON \`json:"-"\`
+}
+
+// messageJSON contains the JSON metadata for the struct [Message]
+type messageJSON struct {
+	ID          apijson.Field
+	raw         string
+	ExtraFields map[string]apijson.Field
+}
+
+func (r *Message) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r messageJSON) RawJSON() string {
+	return r.raw
+}
+
+type MessageListParams struct {
+	Query param.Field[string] \`json:"query" api:"required"\`
+	Page  param.Field[int64]  \`query:"page"\`
+	Size  param.Field[int64]  \`query:"size"\`
+}
+
+func (r MessageListParams) MarshalJSON() (data []byte, err error) {
+	return apijson.MarshalRoot(r)
+}
+
+// URLQuery serializes [MessageListParams]'s query parameters as \`url.Values\`.
+func (r MessageListParams) URLQuery() (v url.Values) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatComma,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
+}
+
+type MessageListPeersParams struct {
+	Page param.Field[int64] \`query:"page"\`
+}
+
+// URLQuery serializes [MessageListPeersParams]'s query parameters as \`url.Values\`.
+func (r MessageListPeersParams) URLQuery() (v url.Values) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatComma,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
+}
+"
+`;
+
+exports[`a paged POST with its page in the query beside a JSON body on v2 (M18 task 1379) > writes the POST and its auto-pager, and a POST with no body, as snapshotted > message.go v2 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package petstore
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"slices"
+
+	"example.invalid/petstore-go/internal/apijson"
+	"example.invalid/petstore-go/internal/apiquery"
+	"example.invalid/petstore-go/internal/requestconfig"
+	"example.invalid/petstore-go/option"
+	"example.invalid/petstore-go/packages/pagination"
+	"example.invalid/petstore-go/packages/param"
+	"example.invalid/petstore-go/packages/respjson"
+)
+
+// MessageService contains methods and other services that help with interacting
+// with the petstore API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewMessageService] method instead.
+type MessageService struct {
+	Options []option.RequestOption
+}
+
+// NewMessageService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewMessageService(opts ...option.RequestOption) (r MessageService) {
+	r = MessageService{}
+	r.Options = opts
+	return
+}
+
+func (r *MessageService) List(ctx context.Context, sessionID string, params MessageListParams, opts ...option.RequestOption) (res *pagination.Page[Message], err error) {
+	var raw *http.Response
+	opts = slices.Concat(r.Options, opts)
+	opts = append([]option.RequestOption{option.WithResponseInto(&raw)}, opts...)
+	if sessionID == "" {
+		err = errors.New("missing required session_id parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("sessions/%s/messages/list", sessionID)
+	cfg, err := requestconfig.NewRequestConfig(ctx, http.MethodPost, path, params, &res, opts...)
+	if err != nil {
+		return nil, err
+	}
+	err = cfg.Execute()
+	if err != nil {
+		return nil, err
+	}
+	res.SetPageConfig(cfg, raw)
+	return res, nil
+}
+
+func (r *MessageService) ListAutoPaging(ctx context.Context, sessionID string, params MessageListParams, opts ...option.RequestOption) *pagination.PageAutoPager[Message] {
+	return pagination.NewPageAutoPager(r.List(ctx, sessionID, params, opts...))
+}
+
+func (r *MessageService) ListPeers(ctx context.Context, sessionID string, query MessageListPeersParams, opts ...option.RequestOption) (res *pagination.Page[Message], err error) {
+	var raw *http.Response
+	opts = slices.Concat(r.Options, opts)
+	opts = append([]option.RequestOption{option.WithResponseInto(&raw)}, opts...)
+	if sessionID == "" {
+		err = errors.New("missing required session_id parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("sessions/%s/peers/list", sessionID)
+	cfg, err := requestconfig.NewRequestConfig(ctx, http.MethodPost, path, query, &res, opts...)
+	if err != nil {
+		return nil, err
+	}
+	err = cfg.Execute()
+	if err != nil {
+		return nil, err
+	}
+	res.SetPageConfig(cfg, raw)
+	return res, nil
+}
+
+func (r *MessageService) ListPeersAutoPaging(ctx context.Context, sessionID string, query MessageListPeersParams, opts ...option.RequestOption) *pagination.PageAutoPager[Message] {
+	return pagination.NewPageAutoPager(r.ListPeers(ctx, sessionID, query, opts...))
+}
+
+type Message struct {
+	ID string \`json:"id" api:"required"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		ID          respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+}
+
+// Returns the unmodified JSON received from the API
+func (r Message) RawJSON() string { return r.JSON.raw }
+func (r *Message) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type MessageListParams struct {
+	Query string           \`json:"query" api:"required"\`
+	Page  param.Opt[int64] \`query:"page,omitzero" json:"-"\`
+	Size  param.Opt[int64] \`query:"size,omitzero" json:"-"\`
+	paramObj
+}
+
+func (r MessageListParams) MarshalJSON() (data []byte, err error) {
+	type shadow MessageListParams
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *MessageListParams) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// URLQuery serializes [MessageListParams]'s query parameters as \`url.Values\`.
+func (r MessageListParams) URLQuery() (v url.Values, err error) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatComma,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
+}
+
+type MessageListPeersParams struct {
+	Page param.Opt[int64] \`query:"page,omitzero" json:"-"\`
+	paramObj
+}
+
+// URLQuery serializes [MessageListPeersParams]'s query parameters as \`url.Values\`.
+func (r MessageListPeersParams) URLQuery() (v url.Values, err error) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatComma,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
+}
+"
+`;
