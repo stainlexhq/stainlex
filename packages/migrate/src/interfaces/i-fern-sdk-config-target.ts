@@ -1,0 +1,16 @@
+import type { IFernSdkConfigOutput } from './i-fern-sdk-config-output.js';
+
+/**
+ * One `targets[]` entry of `sdk-config.yml`
+ * (https://buildwithfern.com/learn/sdks/reference/sdk-config, retrieved 2026-12-24).
+ */
+export interface IFernSdkConfigTarget {
+  /** `language`: `typescript`, `python`, `java`, `kotlin`, `go`, `csharp`, `php`, `ruby`, `rust`, `swift`, `cli`, `mcp` or `terraform`. */
+  language: string;
+  /** `package.packageName`, the registry package name. */
+  packageName: string | null;
+  /** The target's `output`, which replaces the top-level one entirely, or `null` to inherit it. */
+  output: IFernSdkConfigOutput | null;
+  /** The 1-based line of the entry, so a finding points at it. */
+  line: number;
+}

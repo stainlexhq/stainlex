@@ -59,7 +59,9 @@ export { toPosixPath } from './constants/posix-path.constant.js';
 export {
   stainlessWorkspaceFileName,
   stainlexDirectoryName,
+  stainlexWorkspaceFileName,
 } from './constants/workspace-file-names.constant.js';
+export type { IWorkspaceFile } from './interfaces/i-workspace-file.js';
 export type { IKeyOwnershipEntry } from './interfaces/i-key-ownership-entry.js';
 export type { IKeyPositionIndex } from './interfaces/i-key-position-index.js';
 export type { IMatchesSchemaTargetConfig } from './interfaces/i-matches-schema-target-config.js';

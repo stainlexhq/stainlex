@@ -1,0 +1,41 @@
+# Shape of the sdk-config.yml example at
+# https://buildwithfern.com/learn/sdks/reference/sdk-config (retrieved 2026-12-24).
+schemaVersion: sdk-config/v1
+sdkName: Plant Store
+sdkVersion: 1.0.0
+
+source:
+  specs:
+    - id: plant-store
+      type: openapi
+      path: ./openapi/openapi.yml
+
+output:
+  delivery: files
+  path: ../sdks
+
+replay:
+  enabled: true
+
+docs:
+  snippets:
+    enabled: true
+
+targets:
+  - language: typescript
+    package:
+      packageName: "@plant-store/sdk"
+    output:
+      delivery: github
+      github:
+        repository: your-organization/plant-store-typescript
+        mode: pull-request
+
+  - language: python
+    package:
+      packageName: plant-store
+    output:
+      delivery: files
+      path: ../sdks/python
+
+  - language: swift
