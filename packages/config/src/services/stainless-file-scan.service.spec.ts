@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { workspaceFileNames } from '../constants/workspace-file-names.constant.js';
 import { stainlessFileCatalogue } from '../constants/stainless-file-catalogue.constant.js';
 import { toPosixPath } from '../constants/posix-path.constant.js';
 import { StainlessFileScanService } from './stainless-file-scan.service.js';
@@ -63,8 +64,31 @@ describe('StainlessFileScanService', () => {
     ]);
   });
 
+  it('catalogues every Stainless workspace file name the workspace-file reader still searches', () => {
+    const stainlessWorkspaceNames = workspaceFileNames
+      .map(toPosixPath)
+      .filter((name) => !name.startsWith('.stainlex/'));
+    const catalogueNames = stainlessFileCatalogue.map((entry) => entry.name);
+
+    expect(stainlessWorkspaceNames.length).toBeGreaterThan(0);
+    for (const name of stainlessWorkspaceNames) {
+      expect(catalogueNames).toContain(name);
+    }
+  });
+
+  it('finds nothing, without throwing, when the start directory is missing', () => {
+    const root = createTree(['keep.txt']);
+
+    expect(scanService.findStainlessFiles(join(root, 'missing'))).toEqual([]);
+  });
+
   it('walks up for workspace files and not for configs', () => {
-    const root = createTree(['stainless.yml', '.stainless/workspace.json', 'app/keep.txt']);
+    const root = createTree([
+      '.git/HEAD',
+      'stainless.yml',
+      '.stainless/workspace.json',
+      'app/keep.txt',
+    ]);
     const start = join(root, 'app');
 
     const found = scanService.findStainlessFiles(start);

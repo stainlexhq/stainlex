@@ -25,7 +25,7 @@ export class StainlessFileScanService {
   /**
    * Lists every catalogued Stainless file visible from a directory.
    *
-   * @param startDirectory - an absolute directory.
+   * @param startDirectory - an absolute directory; a missing one has no files, and finds none.
    * @returns the files found, sorted by path; one entry per file and matching catalogue entry.
    */
   findStainlessFiles(startDirectory: string): IFoundStainlessFile[] {
@@ -52,13 +52,22 @@ export class StainlessFileScanService {
     return directories;
   }
 
+  /** The names in a directory, or none when it is missing or unreadable. */
+  private listDirectoryNames(directory: string): string[] {
+    try {
+      return readdirSync(directory);
+    } catch {
+      return [];
+    }
+  }
+
   /** The files in one directory that one catalogue entry names. */
   private matchEntry(
     directory: string,
     entry: IStainlessFileCatalogueEntry,
   ): IFoundStainlessFile[] {
     const names = entry.name.startsWith(patternMarker)
-      ? readdirSync(directory).filter((name) =>
+      ? this.listDirectoryNames(directory).filter((name) =>
           name.endsWith(entry.name.slice(patternMarker.length)),
         )
       : [entry.name];
