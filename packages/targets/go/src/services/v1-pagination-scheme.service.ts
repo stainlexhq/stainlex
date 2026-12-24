@@ -259,7 +259,7 @@ export class V1PaginationSchemeService {
       ...(this.isWrittenItem(pagination.itemType, context)
         ? []
         : [toShape(rows.pageItem, `${subject}, of an item that is not a declared object model`)]),
-      ...(isWrittenPageVerb(method.httpMethod, scheme)
+      ...(isWrittenPageVerb(method, scheme)
         ? []
         : [toShape(rows.pageVerb, `${subject}, on ${describeRefusedPageVerb(scheme)}`)]),
     ];

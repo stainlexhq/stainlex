@@ -81,6 +81,7 @@ Each is placed with the feature that owns it, for that feature's next milestone 
 | U-33 | Go integer header field parsed with `strconv.ParseInt` | no pin reads an integer header (v4 §2.2, §2.3) | 1396 |
 | U-34 | the config key behind the `continue_on_empty_items` form, Go | form seen (MG v2, TG v1), no paired config (PG-3) | 1398 |
 | U-35 | Go v2 body cursor sent with `option.WithJSONSet` | MG sends the query; SL (v1) and the Python twins the body (v4 §2.2, PG-4) | 1398 |
+| U-36 | Go v1 paged POST with its page parameters in the query (beside a JSON body or with none) | MG pages one on v2 (`v1contractproduct.go:86-101, 801-828@92cc7230`); SL pages a v1 POST by a body cursor only (`run.go:111-126@ae48daa2`) | 1379 |
 
 ## C. The claim check
 

@@ -288,3 +288,18 @@ the second request carries `limit=2&page=2` where the scenario expects `page=2`.
 - **UNCONFIRMED** (ruling R37): no Go pin sends a map body whole or names an unnamed body `Body`. The `namedWholeBody`
   row keeps every other body sent whole (NDJSON among them) and says so in its doc comment. `findArrayBody` is now
   `findWholeBody`. The v1 conformance driver refuses a map of declared objects sent whole, which no fixture has.
+
+## Update, 2026-12-24: paged POST methods (M18 task 1379)
+
+- **Both surfaces** write a paged method on a POST whose body is JSON or empty, with its page parameters in the query.
+  The method is the paged form already written for GET: `NewRequestConfig(ctx, http.MethodPost, path, params, &res)`,
+  `Execute`, then `SetPageConfig`. Each next page is a clone of the first request, which keeps the body (ruling R33),
+  so the body is sent again with every page's parameters.
+- **v2** is pinned: metronome-go pages a POST with `limit` and `next_page` in the query beside a JSON body
+  (MG `v1contractproduct.go:86-101, 801-828@92cc7230`, now in that pin's `reference.json`).
+- **v1** is **UNCONFIRMED** (U-36): langsmith-go pages a v1 POST in the same method form, but by a body cursor
+  (SL `run.go:111-126@ae48daa2`, now pinned). No v1 pin pages a POST with its page in the query.
+- The `pageVerb` row now covers a query-paged method on a verb other than GET or POST, a POST whose body is not JSON
+  (no pin pages one), and a body cursor on a verb with no body. Honcho's 5 POST `list`s are written on both surfaces.
+- The first citation, openai-go `adminorganizationcertificate.go:123-139`, is only in e75e3aaf (Castiron output,
+  inadmissible under D103); a157b3db has no admin files and pages no POST.
