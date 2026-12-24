@@ -74,10 +74,14 @@ describe('generate-support-matrix', () => {
     expect(page).not.toContain('\r');
   });
 
-  it('shows an unseen row as UNCONFIRMED and refuses a status it has no label for', () => {
+  it('shows an unseen row in user words, leaves out the owner column and refuses a status it has no label for', () => {
     expect(renderSupportMatrix(inputWith('unseen'))).toMatch(
-      /`method.alpha` \| alpha thing \| UNCONFIRMED \|/u,
+      /`method.alpha` \| alpha thing \| No Stainless SDK shows this shape \|/u,
     );
+    const page = renderSupportMatrix(inputWith('unseen'));
+    expect(page).toContain('| Row | Not supported | Evidence |');
+    expect(page).toContain('Everything not listed on this page is written.');
+    expect(page).not.toContain('F22 (M5)');
     expect(() => renderSupportMatrix(inputWith('guessed'))).toThrow('Unknown evidence status');
   });
 
@@ -101,7 +105,7 @@ describe('generate-support-matrix', () => {
     expect(runGenerator(root, '--check').status).toBe(0);
 
     const generated = await readFile(page, 'utf8');
-    await writeFile(page, generated.replace('UNCONFIRMED', 'Seen in a pinned SDK'));
+    await writeFile(page, generated.replace('Evidence |', 'Proof |'));
     expect(runGenerator(root, '--check').status).toBe(1);
     expect(await readFile(page, 'utf8')).not.toBe(generated);
 
