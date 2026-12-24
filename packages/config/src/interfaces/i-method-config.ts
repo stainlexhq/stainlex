@@ -1,5 +1,7 @@
+import type { IMethodCliConfig } from './i-method-cli-config.js';
 import type { IMethodDiscriminatorConfig } from './i-method-discriminator-config.js';
 import type { IMethodDocsConfig } from './i-method-docs-config.js';
+import type { IMethodMcpConfig } from './i-method-mcp-config.js';
 import type { IMethodRequestOptionsConfig } from './i-method-request-options-config.js';
 import type { IMethodStreamingConfig } from './i-method-streaming-config.js';
 import type { IWebhookKeyOptionConfig } from './i-webhook-key-option-config.js';
@@ -12,7 +14,8 @@ import type { IWebhookKeyOptionConfig } from './i-webhook-key-option-config.js';
  * `paginated` (F13), `default_request_options` (F12, M2a task 28), a `websocket` method's path,
  * event and query schemas, `description` and `summary` (F14), the `streaming` block (F14, MB-2,
  * task 71), a webhook-unwrap method's keys (F17), which are typed so the keys each variant
- * cannot apply are reported, and `skip_test_reason` (F35, M2c task 121).
+ * cannot apply are reported, `skip_test_reason` (F35, M2c task 121), and the `mcp` (F31) and `cli`
+ * (F30) blocks (M8 task 705).
  * Every other key of the object form is still reported as not yet honoured by the unhonoured-key
  * report.
  */
@@ -77,4 +80,11 @@ export interface IMethodConfig {
   readonly skip_test_reason?: string | Readonly<Record<string, string>>;
   /** The method's snippet documentation: the response property snippets refer to (F34). */
   readonly docs?: IMethodDocsConfig;
+  /**
+   * Whether an MCP tool is generated for the method (F31): `false` turns it off; the object form adds
+   * filter tags and overrides the tool's name and description.
+   */
+  readonly mcp?: boolean | IMethodMcpConfig;
+  /** How the method appears as a CLI command (F30). */
+  readonly cli?: IMethodCliConfig;
 }

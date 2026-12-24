@@ -63,6 +63,14 @@ export {
 export type { IKeyOwnershipEntry } from './interfaces/i-key-ownership-entry.js';
 export type { IKeyPositionIndex } from './interfaces/i-key-position-index.js';
 export type { IMatchesSchemaTargetConfig } from './interfaces/i-matches-schema-target-config.js';
+export type { CliOutputFormatName } from './constants/target-schema-fragments.constant.js';
+export type { ICliGoSdkOptionsConfig } from './interfaces/i-cli-go-sdk-options-config.js';
+export type { ICliHomebrewPublishConfig } from './interfaces/i-cli-homebrew-publish-config.js';
+export type { ICliPublishConfig } from './interfaces/i-cli-publish-config.js';
+export type { ICliTargetConfig } from './interfaces/i-cli-target-config.js';
+export type { IMethodCliConfig } from './interfaces/i-method-cli-config.js';
+export type { IMethodMcpConfig } from './interfaces/i-method-mcp-config.js';
+export type { IResourceMcpConfig } from './interfaces/i-resource-mcp-config.js';
 export type { IMcpCodeExecPermissionsConfig } from './interfaces/i-mcp-code-exec-permissions-config.js';
 export type { IMcpDockerPublishConfig } from './interfaces/i-mcp-docker-publish-config.js';
 export type { IMcpOAuthAuthorizationFlowConfig } from './interfaces/i-mcp-oauth-authorization-flow-config.js';

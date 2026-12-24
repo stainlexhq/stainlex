@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import type { ICliGoSdkOptionsConfig } from '../interfaces/i-cli-go-sdk-options-config.js';
+import type { ICliHomebrewPublishConfig } from '../interfaces/i-cli-homebrew-publish-config.js';
+import type { ICliPublishConfig } from '../interfaces/i-cli-publish-config.js';
+import type { ICliTargetConfig } from '../interfaces/i-cli-target-config.js';
 import type { IMcpCodeExecPermissionsConfig } from '../interfaces/i-mcp-code-exec-permissions-config.js';
 import type { IMcpDockerPublishConfig } from '../interfaces/i-mcp-docker-publish-config.js';
 import type { IMcpOAuthAuthorizationFlowConfig } from '../interfaces/i-mcp-oauth-authorization-flow-config.js';
@@ -7,6 +11,10 @@ import type { IMcpOAuthResourceMetadataConfig } from '../interfaces/i-mcp-oauth-
 import type { IMcpServerConfig } from '../interfaces/i-mcp-server-config.js';
 import type { IMcpServerHostConfig } from '../interfaces/i-mcp-server-host-config.js';
 import type { IMcpServerPublishConfig } from '../interfaces/i-mcp-server-publish-config.js';
+import type { IMethodCliConfig } from '../interfaces/i-method-cli-config.js';
+import type { IMethodMcpConfig } from '../interfaces/i-method-mcp-config.js';
+import type { IResourceMcpConfig } from '../interfaces/i-resource-mcp-config.js';
+import { resourceSchema } from './resources-config.schema.js';
 import { targetsSchema } from './targets-config.schema.js';
 
 interface ISchemaNode {
@@ -20,6 +28,7 @@ type MemberList<T> = Record<keyof Required<T>, true>;
 
 // The schema is `SchemaObject`, whose members are `any`; the walk needs them typed.
 const targets = targetsSchema as ISchemaNode;
+const resource = resourceSchema as ISchemaNode;
 
 /**
  * Walks a dotted path of property names down the schema.
@@ -99,6 +108,65 @@ const hostMembers: MemberList<IMcpServerHostConfig> = { stainless: true };
 
 const mcpServerPath = ['typescript', 'options', 'mcp_server'];
 
+/**
+ * The README keys every target's schema shares, typed on the targets whose README reads them
+ * (`ITypeScriptTargetConfig`), not on the CLI target, which writes no README yet.
+ */
+const sharedReadmeKeys = new Set(['readme_title', 'screencast']);
+
+const cliTargetMembers: MemberList<ICliTargetConfig> = {
+  skip: true,
+  production_repo: true,
+  keep_files: true,
+  publish: true,
+  edition: true,
+  binary_name: true,
+  default_format: true,
+  default_json_get_format: true,
+  default_error_format: true,
+  options: true,
+};
+const cliOptionsMembers: MemberList<ICliGoSdkOptionsConfig> = {
+  go_module_path_override: true,
+  go_sdk_package: true,
+  go_sdk_version: true,
+  go_language_version: true,
+};
+const cliPublishMembers: MemberList<ICliPublishConfig> = {
+  github: true,
+  release: true,
+  release_environment: true,
+  macos: true,
+  homebrew: true,
+};
+const homebrewMembers: MemberList<ICliHomebrewPublishConfig> = {
+  tap_repo: true,
+  homepage: true,
+  description: true,
+};
+const resourceMcpMembers: MemberList<IResourceMcpConfig> = { tags: true };
+const methodMcpMembers: MemberList<IMethodMcpConfig> = {
+  tags: true,
+  tool_name: true,
+  description: true,
+};
+const methodCliMembers: MemberList<IMethodCliConfig> = { enabled: true, filter: true, format: true };
+
+/**
+ * Finds the object form of a method entry: the shorthand-or-object node's object branch.
+ *
+ * @returns the method object's schema node.
+ */
+function methodObject(): ISchemaNode {
+  const methods = walk(resource, ['methods']).additionalProperties;
+  const objectForm =
+    typeof methods === 'object' ? methods.anyOf?.find((node) => node.properties) : undefined;
+  if (objectForm === undefined) {
+    throw new Error('the schema has no method object form');
+  }
+  return objectForm;
+}
+
 describe('typed config coverage', () => {
   it.each([
     { path: [], members: mcpServerMembers },
@@ -112,6 +180,29 @@ describe('typed config coverage', () => {
     const node = walk(targets, [...mcpServerPath, ...path]);
 
     expect(memberNames(members)).toEqual(propertyNames(node));
+  });
+
+  it.each([
+    { path: [], members: cliTargetMembers },
+    { path: ['options'], members: cliOptionsMembers },
+    { path: ['publish'], members: cliPublishMembers },
+    { path: ['publish', 'homebrew'], members: homebrewMembers },
+  ])('types every targets.cli property at $path', ({ path, members }) => {
+    const node = walk(targets, ['cli', ...path]);
+    const names = propertyNames(node).filter((name) => !sharedReadmeKeys.has(name));
+
+    expect(memberNames(members)).toEqual(names);
+  });
+
+  it('types every resources.*.mcp property', () => {
+    expect(memberNames(resourceMcpMembers)).toEqual(propertyNames(walk(resource, ['mcp'])));
+  });
+
+  it.each([
+    { key: 'mcp', members: methodMcpMembers },
+    { key: 'cli', members: methodCliMembers },
+  ])('types every resources.*.methods.*.$key property', ({ key, members }) => {
+    expect(memberNames(members)).toEqual(propertyNames(walk(methodObject(), [key])));
   });
 
   it('types mcp_server under targets.node with the same interface', () => {
