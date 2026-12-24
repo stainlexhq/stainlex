@@ -189,3 +189,6 @@ export type { IImportUnsafeFile } from './interfaces/i-import-unsafe-file.js';
 export type { IWorkingTreeGuardRequest } from './interfaces/i-working-tree-guard-request.js';
 export { ImportFileMoverService } from './services/import-file-mover.service.js';
 export { WorkingTreeGuardService } from './services/working-tree-guard.service.js';
+export type { IImportPlanApplyRequest } from './interfaces/i-import-plan-apply-request.js';
+export type { IImportPlanApplyResult } from './interfaces/i-import-plan-apply-result.js';
+export { ImportPlanApplyService } from './services/import-plan-apply.service.js';

@@ -11,6 +11,7 @@ import {
   ReleaseJsonService,
   ReleaseManifestService,
 } from '@stainlex/release';
+import type { GitRepositoryService } from '@stainlex/repo';
 import { extensionCatalogue, honouredExtensions } from '@stainlex/sdk-model';
 import { YamlEditService, YamlSourceService } from '@stainlex/source-positions';
 import {
@@ -42,12 +43,15 @@ import { AdoptionWorkflowScanService } from './services/adoption-workflow-scan.s
 import { AdoptionWorkspaceService } from './services/adoption-workspace.service.js';
 import { ExportCheckService } from './services/export-check.service.js';
 import { ImportDetectionService } from './services/import-detection.service.js';
+import { ImportFileMoverService } from './services/import-file-mover.service.js';
+import { ImportPlanApplyService } from './services/import-plan-apply.service.js';
 import { MigrationClassificationService } from './services/migration-classification.service.js';
 import { MigrationReportService } from './services/migration-report.service.js';
 import { MigrationRewriteService } from './services/migration-rewrite.service.js';
 import { ParityRunnerService } from './services/parity-runner.service.js';
 import { WireComparisonService } from './services/wire-comparison.service.js';
 import { WireRecordingService } from './services/wire-recording.service.js';
+import { WorkingTreeGuardService } from './services/working-tree-guard.service.js';
 
 /**
  * Wires the migrate package: constructs its services and hands them to the composition root.
@@ -95,7 +99,7 @@ export function createMigrateModule(
     }),
     adoptionWorkflowScanService: new AdoptionWorkflowScanService({ gitRepositoryService }),
     adoptionWorkspaceService,
-    ...createImportServices(),
+    ...createImportServices(gitRepositoryService),
     ...createAdoptionSteps(
       {
         gitRepositoryService,
@@ -202,16 +206,22 @@ function createParityRunnerService(
 }
 
 /**
- * Wires the importer framework (M19 design §4): the registered importers and the detection over
- * them.
+ * Wires the importer framework (M19 design §4): the registered importers, the detection over them,
+ * and the guarded apply step.
  *
+ * @param gitRepositoryService - the git service the working-tree guard and the file mover run
+ *   through.
  * @returns the services.
  * @remarks A new import source is one line in the `configImporters` list.
  */
-function createImportServices(): IImportServices {
+function createImportServices(gitRepositoryService: GitRepositoryService): IImportServices {
   const configImporters: readonly IConfigImporter[] = [];
   return {
     configImporters,
     importDetectionService: new ImportDetectionService(configImporters),
+    importPlanApplyService: new ImportPlanApplyService(
+      new WorkingTreeGuardService(gitRepositoryService),
+      new ImportFileMoverService(gitRepositoryService),
+    ),
   };
 }
