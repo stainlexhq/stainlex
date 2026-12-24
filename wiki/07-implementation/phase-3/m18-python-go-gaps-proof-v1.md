@@ -13,10 +13,8 @@ its issue, the spec file that proves it, the commits that landed it and the date
 `feat/m18-python-go-gaps` (built from `9afaab2c2`, the M17 tip, on 2026-12-23). Dates are commit dates; a task with
 several commits (the build, then its review fixes) lists them in order and shows the last date of the span.
 
-Four items are **pending**: task 1370 (the support matrix, which merges at the close, ruling R19), task 1372 (this
-page and the F-page notes), task 1373 (the gate, which is the full CI on the PR to develop, ruling R3) and the Python
-lane `m18/1430` (tasks 1430, 1432, 1433 and 1435, in review, merging soon). Their commits are on lane branches, not on
-the feature branch; the spec is named where it exists.
+One item is **pending**: task 1373 (the gate, which is the full CI on the PR to develop, ruling R3). Every other
+task is merged on the feature branch.
 
 A spec named here ran green in its lane before the merge. Nothing on this page replaces the gate (task 1373). The
 names as built are on [names to confirm](m18-python-go-gaps-names-to-confirm-v1.md) §6.
@@ -33,7 +31,7 @@ Shipped before the M18 build and released (ruling R1); the build did not redo th
 | 1303 | TypeScript imports a page item from another resource | `pagination-page-params.acceptance.spec.ts` | `8201c0f98` | 2026-12-16 |
 | 1304 | Go writes `go.sum` so `go build` works out of the box | `go-package-files.service.spec.ts` | `068d35ba0` | 2026-12-16 |
 | 1305 | no stray empty `//` line ends a Go doc comment | `go-hostile-names.process.spec.ts` | `315accd82`, `f217aa6d8` | 2026-12-16 |
-| 1306 | release 0.1.4 | the release workflow (no spec) | `fa52af6e6`, `2db53f60e` | 2026-12-16 |
+| 1306 | release: the hotfix shipped in 0.2.0 (ruling R1) | the release workflow (no spec) | release 0.2.0 on `main`: `0769b4907`, `2283ad444`, merged by `97499bbf0` (tag `v0.2.0`) | 2026-12-18 |
 | 1307 | `main` is merged back into `develop` after every release | `back-merge-workflow.spec.ts` | `c76fbcb13`, `1793ffe16` | 2026-12-16 |
 
 ## 2. Seams (1310-1315)
@@ -110,9 +108,9 @@ Shipped before the M18 build and released (ruling R1); the build did not redo th
 
 | Task | Issue | Spec | Commits | Date |
 |---|---|---|---|---|
-| 1370 | the support matrix | `generate-support-matrix.spec.ts` | pending (lane `m18/1370`: `ba4751446`, `64b93c222`) | pending |
+| 1370 | the support matrix | `generate-support-matrix.spec.ts` | `ba4751446`, `64b93c222`, `0d222e1dc`, `2bf182ae7` | 2026-12-24 |
 | 1371 | the fidelity report | `measure-fidelity.spec.ts` | `08f7a8d88` | 2026-12-23 |
-| 1372 | names, F-pages and proof | `tools/verify-wiki.py` | pending (this page and names to confirm; the F-page notes follow the last merges) | pending |
+| 1372 | names, F-pages and proof | `tools/verify-wiki.py` | `12c8cfe59` (proof page and names), then the final records pass on lane `m18/1372-records` (F-page notes, fidelity numbers, one source for the repository slug) | 2026-12-24 |
 | 1373 | the gate | the three acceptance specs and the full CI | pending (the full CI on the PR to develop) | pending |
 
 ## 8. Tasks added during the build
@@ -162,16 +160,18 @@ Shipped before the M18 build and released (ruling R1); the build did not redo th
 | 1424 | Go v2 path fields beside query fields, alone on a GET, beside multipart | `go-path-field-scopes.process.spec.ts` | `ab1b04f07` | 2026-12-24 |
 | 1425 | Go bodies sent whole with no `body_param_name` | `go-unnamed-whole-body.process.spec.ts` | `cd6e4008c` | 2026-12-24 |
 | 1426 | Honcho Go acceptance | `m18-honcho-go-acceptance.e2e.spec.ts` | `075f4ac98`, `b29036fc6` | 2026-12-24 |
-| 1430 | Python optional security matches the pin | `python-optional-security.spec.ts` | pending (lane `m18/1430`: `749787825`, `d64ea6c69`) | pending |
+| 1430 | Python optional security matches the pin | `python-optional-security.spec.ts` | `749787825`, `d64ea6c69`, `28729dbbd` | 2026-12-24 |
 | 1431 | Go v1 shared models used in requests | `go-v1-shared-params.process.spec.ts` | `cd4598403`, `09c2a207a` | 2026-12-24 |
-| 1432 | Python plain header parameters | `python-client-sent-headers.spec.ts` | pending (lane `m18/1430`: `1405b31c2`) | pending |
-| 1433 | Python raw binary body beside query parameters | `python-petstore-v3.process.spec.ts` | pending (lane `m18/1430`: `9eb143dea`) | pending |
+| 1432 | Python plain header parameters | `python-client-sent-headers.spec.ts` | `1405b31c2`, `28729dbbd` | 2026-12-24 |
+| 1433 | Python raw binary body beside query parameters | `python-petstore-v3.process.spec.ts` | `9eb143dea`, `28729dbbd` | 2026-12-24 |
 | 1434 | Go page item from an undeclared `allOf` object | `go-page-item-object.process.spec.ts` | `58c3f6105`, `09c2a207a` | 2026-12-24 |
-| 1435 | Python positional array body sent whole | `python-petstore-v3-shapes.spec.ts` | pending (lane `m18/1430`: `b7d2c82c9`) | pending |
+| 1435 | Python positional array body sent whole | `python-petstore-v3-shapes.spec.ts` | `b7d2c82c9`, `28729dbbd` | 2026-12-24 |
 
 Also built and merged without a plan heading: task 1329 (Python model field order as Stainless sorts it, `9c2f0475d`,
 `eaff49a6a`), task 1342 (a Go v2 response that is a list of inline objects, `341b169c4`, `e10d4c469`) and task 1380
-(the pagination evidence spike, `42b502979`, `ae2e06059`; evidence only).
+(the pagination evidence spike, `42b502979`, `ae2e06059`; evidence only). The layering fix (ruling R56, F37) is
+`f50992777`, merged as `aa92583a1`: the SDK model carries the resolved repository and its slug, and no target imports
+`@stainlex/config`.
 
 ## 11. The UNCONFIRMED register, U-28 to U-53
 
@@ -186,9 +186,9 @@ U-1 to U-27 were there at the design. Each row names the form, the pin it was co
 3. U-45 to U-49: the Go v2 generic page holder, `has_next_page` on `cursor_url` and `page_number` pages, Python
    `offset` with a start field and no total, aliased Python page fields, `continue_on_empty_items` with
    `has_next_page`. Tasks 1385, 1387 to 1389, 1392, 1393.
-4. U-50: a Go page item from an `allOf` object no model declares (task 1434). U-51 (Python header parameters),
-   U-52 (a Python raw body) and U-53 (the Python positional array body) are written by the lane `m18/1430` and land in
-   the register when it merges.
+4. U-50: a Go page item from an `allOf` object no model declares (task 1434). U-51 (Python scalar header
+   parameters, task 1432), U-52 (a Python raw binary body beside query parameters, task 1433) and U-53 (the Python
+   positional array body sent whole, task 1435) are in the register since the Python lane merged.
 
 The three Python tasks 1430, 1432 and 1433 follow the evidence rule; where a pin does not show a form, the generator
 writes it by analogy and marks it UNCONFIRMED (D151).
@@ -225,3 +225,23 @@ change default output or exit codes without a log line; never push or merge `mai
 | 21 | Nullable lists and maps only in JSON bodies; the query form stays refused (R49). |
 | 22 | Tasks 1430 to 1434 for the gate blockers; Petstore `$shared` stays closed by `lint --fix` (R50 to R52). |
 | 23 | Task 1435, a positional array body as a keyword argument, UNCONFIRMED; optional security only from the pinned root case (R54, R55). |
+| 24 | The SDK model carries the resolved repository and slug; no target imports config (R56); the support matrix shows no internal owner ids (R57). |
+
+Rulings R46 to R57 in short, as the ledger records them:
+
+1. **Admissible pins (R46, R47, R48).** Evidence must be Stainless-bannered (D103): openai-go `e75e3aaf` is Castiron
+   output, so the Go lanes re-pin openai-go `a157b3db` v2.7.1 and, for the paged POST, metronome-go `92cc7230`. The Go
+   nullable inline object tag form has no pin and is UNCONFIRMED.
+2. **Nullable lists and maps (R49).** Only in JSON bodies; the query form stays refused.
+3. **Gate blockers (R50 to R52, R54).** The pre-check found five blockers (tasks 1430 to 1434) and the Python
+   build found a sixth (1435). The gate seeds the Python check environment online first (R52); the positional array
+   body is written as a keyword argument by analogy and marked UNCONFIRMED (R54).
+4. **Petstore `$shared` via `lint --fix` (R50).** Petstore keeps `$shared` closed by running `lint --fix` on a copy
+   before the build; the generator is not changed to close it on its own.
+5. **Optional security (R51, R55).** It matches the Honcho pin: only a root-level empty alternative makes the key
+   optional; a per-operation `{}` keeps `_validate_headers`.
+6. **Layering (R56).** The SDK model carries the resolved repository and slug; targets read it and import only the
+   SDK model and the writer kit, never `@stainlex/config`. R53 renamed `orderV1ParamsFields` to
+   `orderParamsFieldsHeadersLast`.
+7. **Matrix wording (R57).** The generated support matrix speaks to users: no internal owner ids (D149); the
+   generator maps each to user-facing text.
