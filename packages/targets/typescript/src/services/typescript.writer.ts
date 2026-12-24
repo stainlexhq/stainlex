@@ -129,6 +129,22 @@ export class TypeScriptWriter implements ITargetWriter {
   }
 
   /**
+   * Lists the written resources and records their class names for the type scopes, so a `$shared`
+   * model of such a name is written `Shared.<name>` rather than imported beside the class (F21).
+   *
+   * @param model - the written SDK model.
+   * @returns the written resources, as `ResourceLayoutService.listWrittenResources` lists them.
+   */
+  private listWrittenResources(model: ISdkModel): IResourceLocation[] {
+    const locations = this.parts.resourceLayoutService.listWrittenResources(model);
+    this.parts.typePositionService.recordResourceClassNames(
+      model.models,
+      new Set(locations.map(({ className }) => className)),
+    );
+    return locations;
+  }
+
+  /**
    * Writes the SDK's source files.
    *
    * @param sdkModel - the SDK model, with no shape `findUnwritableShapes` lists; the writer writes
@@ -161,7 +177,7 @@ export class TypeScriptWriter implements ITargetWriter {
       runtimeFilesService,
       sourceFileRendererService,
     } = this.parts;
-    const locations = this.parts.resourceLayoutService.listWrittenResources(model);
+    const locations = this.listWrittenResources(model);
     const topLevelFile = resourceFileService.buildTopLevelFile(model);
     const pagesFile = this.parts.paginationFileService.buildPagesFile(model);
     const [clientBaseTemplate, runtimeFiles] = await Promise.all([

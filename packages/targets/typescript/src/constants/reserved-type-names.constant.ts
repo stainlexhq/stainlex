@@ -7,6 +7,13 @@ export const mapTypeName = 'Record';
 /** The error classes' namespace, imported as `Errors` into a resource file or the client file (F10). */
 export const errorsNamespaceName = 'Errors';
 
+/**
+ * The `$shared` models file's namespace, `import * as Shared from './shared'`, as
+ * grid-js-sdk-417cbde7 `src/resources/beneficial-owners.ts:4` imports it and writes
+ * `Shared.BeneficialOwner` (`:44`); its `shared.ts:3` imports itself the same way (F21).
+ */
+export const sharedNamespaceName = 'Shared';
+
 /** The JSON Lines response decoder, imported into a file with such a method (F14, MB-1). */
 export const jsonLinesDecoderTypeName = 'JSONLDecoder';
 

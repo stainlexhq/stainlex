@@ -271,7 +271,10 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
       case TypeReferenceKind.primitive:
         return this.renderPrimitive(reference.primitive);
       case TypeReferenceKind.model:
-        return typePositionService.resolveModelName(reference.name, scope);
+        return typePositionService.qualifyModelName(
+          typePositionService.resolveModelName(reference.name, scope),
+          scope,
+        );
       case TypeReferenceKind.array:
         return `${typePositionService.qualifyGlobalName(arrayTypeName, scope)}<${this.renderType(reference.items, scope)}>`;
       case TypeReferenceKind.object:

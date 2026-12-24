@@ -1,5 +1,6 @@
 import type { IMethodModel, ISdkModel } from '@stainlex/sdk-model';
 
+import { TypePosition } from '../enums/type-position.enum.js';
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
 import type { IResourceFileParts } from '../interfaces/i-resource-file-parts.js';
 import type { IResourceLocation } from '../interfaces/i-resource-location.js';
@@ -320,14 +321,20 @@ export class ResourceFileService {
   }
 
   /**
-   * Imports, by name, every used model another file declares. A use of a model TypeScript does not
-   * write is listed by the unwritable-shape finder first.
+   * Imports, by name, every used model another file declares. A `$shared` model the writer names
+   * `Shared.<name>` (`TypePositionService.qualifyModelName`) is reached through the shared file's
+   * namespace instead (`MethodImportService.importSharedNamespace`). A use of a model TypeScript
+   * does not write is listed by the unwritable-shape finder first.
    */
   private buildModelImports(
     fromPath: string,
     usedModelNames: readonly string[],
     model: ISdkModel,
   ): ITypeScriptImport[] {
+    const { sharedNamespaceModelNames } = this.parts.typePositionService.buildScope(
+      TypePosition.response,
+      model.models,
+    );
     const importedByFile = new Map<string, Set<string>>();
     for (const modelName of usedModelNames) {
       const definition = this.parts.typePositionService.findModel(modelName, model.models);
@@ -335,14 +342,19 @@ export class ResourceFileService {
         definition === undefined
           ? fromPath
           : this.parts.resourceLayoutService.resolveModelFilePath(definition.resourcePath, model);
-      if (modelPath !== fromPath) {
+      if (modelPath !== fromPath && !sharedNamespaceModelNames.has(modelName)) {
         importedByFile.set(modelPath, (importedByFile.get(modelPath) ?? new Set()).add(modelName));
       }
     }
-    return [...importedByFile].map(([modelPath, names]) => ({
-      ...this.parts.methodImportService.importFrom(fromPath, modelPath, [...names]),
-      isTypeOnly: true,
-    }));
+    return [
+      ...(usedModelNames.some((name) => sharedNamespaceModelNames.has(name))
+        ? [this.parts.methodImportService.importSharedNamespace(fromPath, model)]
+        : []),
+      ...[...importedByFile].map(([modelPath, names]) => ({
+        ...this.parts.methodImportService.importFrom(fromPath, modelPath, [...names]),
+        isTypeOnly: true,
+      })),
+    ];
   }
 
   /**

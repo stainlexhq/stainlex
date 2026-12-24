@@ -202,12 +202,15 @@ function createDeclarationServices(
  *
  * @param sourceFileRendererService - renders the index file's declarations.
  * @param resourceServices - the layout, method, type declaration and resource file services.
- * @returns the resource file, resource index file, resource layout and WebSocket file services, and
- *   the surface-positions sidecar writer.
+ * @param typePositionService - builds the scope each type is written in; the writer records the
+ *   written resource class names in it.
+ * @returns the resource file, resource index file, resource layout and WebSocket file services, the
+ *   surface-positions sidecar writer and the type position service.
  */
 export function createResourceFileParts(
   sourceFileRendererService: SourceFileRendererService,
   resourceServices: IResourceServices,
+  typePositionService: TypePositionService,
 ): Pick<
   ITypeScriptWriterParts,
   | 'resourceFileService'
@@ -215,6 +218,7 @@ export function createResourceFileParts(
   | 'resourceLayoutService'
   | 'webSocketFileService'
   | 'surfacePositionService'
+  | 'typePositionService'
 > {
   const { resourceLayoutService, resourceFileService, webSocketFileService } = resourceServices;
   return {
@@ -228,5 +232,6 @@ export function createResourceFileParts(
     }),
     resourceLayoutService,
     surfacePositionService: resourceServices.surfacePositionService,
+    typePositionService,
   };
 }

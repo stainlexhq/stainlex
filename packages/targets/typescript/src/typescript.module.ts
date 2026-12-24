@@ -155,7 +155,7 @@ function createWriterParts(
       typeScriptNamingService,
       sourceFileRendererService,
     ),
-    ...createResourceFileParts(sourceFileRendererService, resourceServices),
+    ...createResourceFileParts(sourceFileRendererService, resourceServices, typePositionService),
     sourceFileRendererService,
     fileHeaderService: new FileHeaderService(),
     unwritableShapeFinderService: createUnwritableShapeFinderService(

@@ -61,6 +61,18 @@ const nestedOwnClassConfig = clashConfig
         models: { cards: BankAccount }
         methods:`,
   );
+/**
+ * The acme config with a `$shared` model `cards`, which `accounts.cards` returns from the file that
+ * declares its class `Cards`: the Petstore's shared `Order` beside `store.order`, as `init` writes it
+ * since task 1366 (gate 1373 failure B).
+ */
+const sharedClassConfig = clashConfig.replace(
+  `  accounts:
+    models: { cards: BankAccount }`,
+  `  $shared:
+    models: { cards: Card }
+  accounts:`,
+);
 const context = { generatorVersion: '0.0.0-test' };
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
@@ -180,6 +192,18 @@ describe('a declared model named like a sub-resource class (F7, M5c task 494)', 
     expect(contentOf(files, 'src/resources/accounts/cards.ts')).toMatch(
       /^export interface Cards2 \{$/m,
     );
+    expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
+  });
+
+  it('F21: a $shared model named like a resource class is named through the Shared namespace, as grid-js-sdk-417cbde7 names its shared models, so the SDK compiles', async () => {
+    const { files, diagnostics } = await buildFixture(sharedClassConfig);
+
+    expect(diagnostics.filter(({ code }) => code === 'Name/Collision')).toEqual([]);
+    const cardsFile = contentOf(files, 'src/resources/accounts/cards.ts');
+    expect(cardsFile).toMatch(/^export class Cards extends APIResource \{$/m);
+    expect(cardsFile).toContain("import * as Shared from '../shared';");
+    expect(cardsFile).toContain('APIPromise<Shared.Cards>');
+    expect(cardsFile).not.toMatch(/import type \{[^}]*\bCards\b/);
     expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
   });
 });
