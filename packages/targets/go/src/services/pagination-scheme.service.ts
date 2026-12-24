@@ -35,6 +35,8 @@ import {
   toPageStruct,
 } from '../constants/go-page-holder.constant.js';
 import { listPageNumberPageProblems } from '../constants/go-page-number-page.constant.js';
+import { findPageItemObject } from '../constants/go-method-result.constant.js';
+import { listWrittenResources } from '../constants/go-written-scope.constant.js';
 import { toPageNavigation } from '../constants/go-page-navigation.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
@@ -185,11 +187,6 @@ export class PaginationSchemeService {
     const scheme = context.model.paginationSchemes.find(
       ({ name }) => name === pagination.schemeName,
     );
-    const { itemType } = pagination;
-    const isWrittenItem =
-      itemType.kind === TypeReferenceKind.model &&
-      !itemType.isNullable &&
-      this.isObjectModel(itemType.name, context);
     return [
       ...(scheme === undefined
         ? [
@@ -202,7 +199,7 @@ export class PaginationSchemeService {
             row: goMethodRefusalRows.paginationScheme,
             reason: `pagination scheme ${scheme.name}: ${problem}`,
           }))),
-      ...(isWrittenItem ? [] : [{ row: goMethodRefusalRows.pageItem }]),
+      ...(this.isWrittenItem(method, context) ? [] : [{ row: goMethodRefusalRows.pageItem }]),
       ...(isWrittenPageVerb(method, scheme)
         ? []
         : [
@@ -215,7 +212,27 @@ export class PaginationSchemeService {
   }
 
   /**
-   * Names the types a paged method returns.
+   * Whether a page's item is a non-nullable declared object model, or an object no model declares
+   * that v2 writes as the method's own response struct (`findPageItemObject`,
+   * `ResponseTypeService.toMethodResponse`; A:betaskill.go:76, 215@80df704).
+   */
+  private isWrittenItem(method: IMethodModel, context: IGoTypeContext): boolean {
+    const itemType = method.pagination?.itemType;
+    if (findPageItemObject(method) !== null) {
+      return this.responseTypeService.toMethodResponse(method, context) !== null;
+    }
+    return (
+      itemType?.kind === TypeReferenceKind.model &&
+      !itemType.isNullable &&
+      this.isObjectModel(itemType.name, context)
+    );
+  }
+
+  /**
+   * Names the types a paged method returns: of a declared model's items, or of the method's own
+   * response struct for an item no model declares (`findPageItemObject`), as
+   * `pagination.CursorPage[ExternalBankAccountListResponse]` (L:externalbankaccount.go:76@008aeaf)
+   * and `pagination.PageCursor[BetaSkillListResponse]` (A:betaskill.go:76@80df704).
    *
    * @param method - a paginated method `listUnwrittenMethodParts` let through.
    * @param context - the SDK model and its naming.
@@ -228,13 +245,31 @@ export class PaginationSchemeService {
     );
     const itemType = method.pagination?.itemType;
     const itemName = itemType?.kind === TypeReferenceKind.model ? itemType.name : '';
-    const item = this.goTypeService.qualifyModelName(itemName, itemName, context);
+    const item =
+      findPageItemObject(method) === null
+        ? this.goTypeService.qualifyModelName(itemName, itemName, context)
+        : this.toItemResponseName(method, context);
     const qualified = `${goPaginationPackageName}.${typeName}`;
     return {
       pageType: `${qualified}[${item}]`,
       autoPagerType: `${qualified}AutoPager[${item}]`,
       autoPagerConstructor: `${goPaginationPackageName}.New${typeName}AutoPager`,
     };
+  }
+
+  /**
+   * The name of a paged method's own response struct, `<Prefix><Method>Response`
+   * (`GoNamingService.toMethodResponseTypeName`), which each surface's `toMethodResponse` declares.
+   */
+  private toItemResponseName(method: IMethodModel, context: IGoTypeContext): string {
+    const resource = listWrittenResources(context.model.resources).find(({ methods }) =>
+      methods.includes(method),
+    );
+    return this.goNamingService.toMethodResponseTypeName(
+      resource?.resourcePath ?? [],
+      method.name,
+      context.namingContext,
+    );
   }
 
   /**

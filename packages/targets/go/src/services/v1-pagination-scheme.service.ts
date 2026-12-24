@@ -3,7 +3,6 @@ import {
   type IPaginationPropertyModel,
   type IPaginationSchemeModel,
   PrimitiveKind,
-  type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import {
@@ -14,6 +13,7 @@ import {
 } from '@stainlex/writer-kit';
 
 import { goTarget } from '../constants/go-target.constant.js';
+import { findPageItemObject } from '../constants/go-method-result.constant.js';
 import { goMethodRefusalRows as rows } from '../constants/go-method-refusal-rows.constant.js';
 import { isV1CursorIdPage } from '../constants/go-cursor-id-page.constant.js';
 import {
@@ -256,7 +256,7 @@ export class V1PaginationSchemeService {
       return [toShape(rows.v1PaginationScheme, description)];
     }
     return [
-      ...(this.isWrittenItem(pagination.itemType, context)
+      ...(this.isWrittenItem(method, context)
         ? []
         : [toShape(rows.pageItem, `${subject}, of an item that is not a declared object model`)]),
       ...(isWrittenPageVerb(method, scheme)
@@ -265,8 +265,19 @@ export class V1PaginationSchemeService {
     ];
   }
 
-  /** Whether a page's item is a non-nullable declared model v1 writes as a struct. */
-  private isWrittenItem(itemType: TypeReference, context: IGoTypeContext): boolean {
+  /**
+   * Whether a page's item is a non-nullable declared model v1 writes as a struct, or an object no
+   * model declares that v1 writes as the method's own response struct (`findPageItemObject`,
+   * `V1InlineObjectService.toMethodResponse`; L:externalbankaccount.go:76, 926@008aeaf).
+   */
+  private isWrittenItem(method: IMethodModel, context: IGoTypeContext): boolean {
+    const itemType = method.pagination?.itemType;
+    if (itemType === undefined) {
+      return false;
+    }
+    if (findPageItemObject(method) !== null) {
+      return this.v1TypeService.v1InlineObjectService.toMethodResponse(method, context) !== null;
+    }
     const definition =
       itemType.kind === TypeReferenceKind.model && !itemType.isNullable
         ? this.v1TypeService.findModel(itemType.name, context)

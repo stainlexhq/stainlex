@@ -1,0 +1,206 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`a page item from an allOf object no model declares on v1 (M18 task 1434, U-50) > pages the method own <Prefix><Method>Response struct, as snapshotted > artistalbum.go v1 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package petstore
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"slices"
+
+	"example.invalid/petstore-go/internal/apijson"
+	"example.invalid/petstore-go/internal/apiquery"
+	"example.invalid/petstore-go/internal/param"
+	"example.invalid/petstore-go/internal/requestconfig"
+	"example.invalid/petstore-go/option"
+	"example.invalid/petstore-go/packages/pagination"
+)
+
+// ArtistAlbumService contains methods and other services that help with
+// interacting with the petstore API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewArtistAlbumService] method instead.
+type ArtistAlbumService struct {
+	Options []option.RequestOption
+}
+
+// NewArtistAlbumService generates a new service that applies the given options to
+// each request. These options are applied after the parent client's options (if
+// there is one), and before any request-specific options.
+func NewArtistAlbumService(opts ...option.RequestOption) (r *ArtistAlbumService) {
+	r = &ArtistAlbumService{}
+	r.Options = opts
+	return
+}
+
+func (r *ArtistAlbumService) List(ctx context.Context, id string, query ArtistAlbumListParams, opts ...option.RequestOption) (res *pagination.OffsetPage[ArtistAlbumListResponse], err error) {
+	var raw *http.Response
+	opts = slices.Concat(r.Options, opts)
+	opts = append([]option.RequestOption{option.WithResponseInto(&raw)}, opts...)
+	if id == "" {
+		err = errors.New("missing required id parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("artists/%s/albums", id)
+	cfg, err := requestconfig.NewRequestConfig(ctx, http.MethodGet, path, query, &res, opts...)
+	if err != nil {
+		return nil, err
+	}
+	err = cfg.Execute()
+	if err != nil {
+		return nil, err
+	}
+	res.SetPageConfig(cfg, raw)
+	return res, nil
+}
+
+func (r *ArtistAlbumService) ListAutoPaging(ctx context.Context, id string, query ArtistAlbumListParams, opts ...option.RequestOption) *pagination.OffsetPageAutoPager[ArtistAlbumListResponse] {
+	return pagination.NewOffsetPageAutoPager(r.List(ctx, id, query, opts...))
+}
+
+type ArtistAlbumListResponse struct {
+	ID         string                      \`json:"id" api:"required"\`
+	Name       string                      \`json:"name" api:"required"\`
+	AlbumGroup string                      \`json:"album_group" api:"required"\`
+	JSON       artistAlbumListResponseJSON \`json:"-"\`
+}
+
+// artistAlbumListResponseJSON contains the JSON metadata for the struct
+// [ArtistAlbumListResponse]
+type artistAlbumListResponseJSON struct {
+	ID          apijson.Field
+	Name        apijson.Field
+	AlbumGroup  apijson.Field
+	raw         string
+	ExtraFields map[string]apijson.Field
+}
+
+func (r *ArtistAlbumListResponse) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r artistAlbumListResponseJSON) RawJSON() string {
+	return r.raw
+}
+
+type ArtistAlbumListParams struct {
+	Offset param.Field[int64] \`query:"offset"\`
+}
+
+// URLQuery serializes [ArtistAlbumListParams]'s query parameters as \`url.Values\`.
+func (r ArtistAlbumListParams) URLQuery() (v url.Values) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatComma,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
+}
+"
+`;
+
+exports[`a page item from an allOf object no model declares on v2 (M18 task 1434, U-50) > pages the method own <Prefix><Method>Response struct, as snapshotted > artistalbum.go v2 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package petstore
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"slices"
+
+	"example.invalid/petstore-go/internal/apijson"
+	"example.invalid/petstore-go/internal/apiquery"
+	"example.invalid/petstore-go/internal/requestconfig"
+	"example.invalid/petstore-go/option"
+	"example.invalid/petstore-go/packages/pagination"
+	"example.invalid/petstore-go/packages/param"
+	"example.invalid/petstore-go/packages/respjson"
+)
+
+// ArtistAlbumService contains methods and other services that help with
+// interacting with the petstore API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewArtistAlbumService] method instead.
+type ArtistAlbumService struct {
+	Options []option.RequestOption
+}
+
+// NewArtistAlbumService generates a new service that applies the given options to
+// each request. These options are applied after the parent client's options (if
+// there is one), and before any request-specific options.
+func NewArtistAlbumService(opts ...option.RequestOption) (r ArtistAlbumService) {
+	r = ArtistAlbumService{}
+	r.Options = opts
+	return
+}
+
+func (r *ArtistAlbumService) List(ctx context.Context, id string, query ArtistAlbumListParams, opts ...option.RequestOption) (res *pagination.OffsetPage[ArtistAlbumListResponse], err error) {
+	var raw *http.Response
+	opts = slices.Concat(r.Options, opts)
+	opts = append([]option.RequestOption{option.WithResponseInto(&raw)}, opts...)
+	if id == "" {
+		err = errors.New("missing required id parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("artists/%s/albums", id)
+	cfg, err := requestconfig.NewRequestConfig(ctx, http.MethodGet, path, query, &res, opts...)
+	if err != nil {
+		return nil, err
+	}
+	err = cfg.Execute()
+	if err != nil {
+		return nil, err
+	}
+	res.SetPageConfig(cfg, raw)
+	return res, nil
+}
+
+func (r *ArtistAlbumService) ListAutoPaging(ctx context.Context, id string, query ArtistAlbumListParams, opts ...option.RequestOption) *pagination.OffsetPageAutoPager[ArtistAlbumListResponse] {
+	return pagination.NewOffsetPageAutoPager(r.List(ctx, id, query, opts...))
+}
+
+type ArtistAlbumListResponse struct {
+	ID         string \`json:"id" api:"required"\`
+	Name       string \`json:"name" api:"required"\`
+	AlbumGroup string \`json:"album_group" api:"required"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		ID          respjson.Field
+		Name        respjson.Field
+		AlbumGroup  respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+}
+
+// Returns the unmodified JSON received from the API
+func (r ArtistAlbumListResponse) RawJSON() string { return r.JSON.raw }
+func (r *ArtistAlbumListResponse) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type ArtistAlbumListParams struct {
+	Offset param.Opt[int64] \`query:"offset,omitzero" json:"-"\`
+	paramObj
+}
+
+// URLQuery serializes [ArtistAlbumListParams]'s query parameters as \`url.Values\`.
+func (r ArtistAlbumListParams) URLQuery() (v url.Values, err error) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatComma,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
+}
+"
+`;

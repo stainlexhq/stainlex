@@ -11,6 +11,7 @@ import {
 import {
   findMethodResponseMap,
   findMethodResponseObject,
+  findPageItemObject,
 } from '../constants/go-method-result.constant.js';
 import {
   listResponseProperties,
@@ -120,8 +121,8 @@ export class V1InlineObjectService {
 
   /**
    * Finds a v1 method's own response struct, `<Prefix><Method>Response`
-   * (`GoNamingService.toMethodResponseTypeName`), for the object `findMethodResponseObject` finds:
-   * its own properties as fields, and the one declared object model its `allOf` composes embedded
+   * (`GoNamingService.toMethodResponseTypeName`), for the object `findMethodResponseObject` finds,
+   * or a paged method's item `findPageItemObject` finds (L:externalbankaccount.go:926@008aeaf): its own properties as fields, and the one declared object model its `allOf` composes embedded
    * after the `JSON` field (`AgencyGetResponse` embeds `shared.ResponseWrapper`,
    * O:agency.go:49-53@f279718); with nothing composed, a plain struct (`CardProvisionResponse`,
    * L:card.go:944@008aeaf). For the map `findMethodResponseMap` finds, the same name declares the
@@ -141,7 +142,7 @@ export class V1InlineObjectService {
    */
   toMethodResponse(method: IMethodModel, context: IGoTypeContext): IGoV1MethodResponse | null {
     const mapResponse = findMethodResponseMap(method);
-    const type = findMethodResponseObject(method) ?? mapResponse;
+    const type = findMethodResponseObject(method) ?? findPageItemObject(method) ?? mapResponse;
     const resource = listWrittenResources(context.model.resources).find(({ methods }) =>
       methods.includes(method),
     );

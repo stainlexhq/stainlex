@@ -12,6 +12,7 @@ import {
 import {
   findMethodResponseMap,
   findMethodResponseObject,
+  findPageItemObject,
 } from '../constants/go-method-result.constant.js';
 import {
   listResponseProperties,
@@ -194,6 +195,7 @@ export class ResponseTypeService {
   /**
    * Writes a v2 method's own response struct, `<Prefix><Method>Response`
    * (`GoNamingService.toMethodResponseTypeName`), for the object `findMethodResponseObject` finds,
+   * or a paged method's item `findPageItemObject` finds (A:betaskill.go:215@80df704),
    * by the inline-object rule (`ResponseInlineObjectService.toInlineObjectType`): `HealthCheckResponse` for a `$ref` to a schema
    * no model declares, its inline enum `HealthCheckResponseStatus` (H:health.go:36-64@8dd4897), and
    * A's `BetaSkillNewResponse` (A:betaskill.go:117-157@80df704). For the map
@@ -214,7 +216,7 @@ export class ResponseTypeService {
    */
   toMethodResponse(method: IMethodModel, context: IGoTypeContext): IGoMethodResponse | null {
     const mapResponse = findMethodResponseMap(method);
-    const type = findMethodResponseObject(method) ?? mapResponse;
+    const type = findMethodResponseObject(method) ?? findPageItemObject(method) ?? mapResponse;
     const resource = listWrittenResources(context.model.resources).find(({ methods }) =>
       methods.includes(method),
     );
