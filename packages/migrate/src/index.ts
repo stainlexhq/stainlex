@@ -176,3 +176,16 @@ export type { IConfigImporter } from './ports/config-importer.port.js';
 export { ImportSourceNotFoundException } from './exceptions/import-source-not-found.exception.js';
 export type { IImportDetectionRequest } from './interfaces/i-import-detection-request.js';
 export { ImportDetectionService } from './services/import-detection.service.js';
+export {
+  importBackupDirectory,
+  importForceFlag,
+} from './constants/import-working-tree.constant.js';
+export { ImportUnsafeFileReason } from './enums/import-unsafe-file-reason.enum.js';
+export { ImportWorkingTreeUnsafeException } from './exceptions/import-working-tree-unsafe.exception.js';
+export type { IImportApplyRecord } from './interfaces/i-import-apply-record.js';
+export type { IImportApplyScope } from './interfaces/i-import-apply-scope.js';
+export type { IImportUndo } from './interfaces/i-import-undo.js';
+export type { IImportUnsafeFile } from './interfaces/i-import-unsafe-file.js';
+export type { IWorkingTreeGuardRequest } from './interfaces/i-working-tree-guard-request.js';
+export { ImportFileMoverService } from './services/import-file-mover.service.js';
+export { WorkingTreeGuardService } from './services/working-tree-guard.service.js';
