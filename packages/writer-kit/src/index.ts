@@ -97,6 +97,12 @@ export type { ISurfacePosition } from './interfaces/i-surface-position.js';
 export type { IPackageManagerCommands } from './interfaces/i-package-manager-commands.js';
 export type { IPreparedOutput } from './interfaces/i-prepared-output.js';
 export type { IApiMdMethodOwner } from './interfaces/i-api-md-method-owner.js';
+export type { IMethodCall } from './interfaces/i-method-call.js';
+export type { IMethodCallTarget } from './interfaces/i-method-call-target.js';
+export type {
+  MethodCallSuppliedValues,
+  MethodCallValues,
+} from './interfaces/i-method-call-values.js';
 export type { IRenderedArgument } from './interfaces/i-rendered-argument.js';
 export type { IRuntimeProvenanceEntry } from './interfaces/i-runtime-provenance-entry.js';
 export type { IScalarComposition } from './interfaces/i-scalar-composition.js';
@@ -140,6 +146,8 @@ export type { ITargetWriter } from './ports/target-writer.port.js';
 export type { ITestValueTypeReader } from './ports/test-value-type-reader.port.js';
 export type { IToolchain } from './ports/toolchain.port.js';
 export { NodeFileSystem } from './services/node.file-system.js';
+export { ClientConstructionRenderService } from './services/client-construction-render.service.js';
+export { MethodCallRenderService } from './services/method-call-render.service.js';
 export { FieldSelectionService } from './services/field-selection.service.js';
 export { ModelRenameService } from './services/model-rename.service.js';
 export { ObjectVariantService } from './services/object-variant.service.js';
