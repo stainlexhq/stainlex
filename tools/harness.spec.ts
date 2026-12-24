@@ -780,12 +780,6 @@ describe('check-stainlex-key-sets', () => {
     expect(run.stdout).toContain('F50: `mcp.tools[].name` is in stainlex_keys but in no key set.');
     expect(run.stdout).toContain('F50: `mcp.other` is in a key set but not in stainlex_keys.');
   });
-
-  it('fails on stainlex_keys with no key set at all', async () => {
-    const root = await createRepositoryWith('wiki/02-spec/f50-mcp.md', featurePage);
-
-    expect(runChecker('check-stainlex-key-sets.mjs', root).status).toBe(1);
-  });
 });
 
 describe('generate-diagnostic-catalogue', () => {

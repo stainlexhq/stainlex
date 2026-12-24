@@ -4,8 +4,8 @@
 //
 // The package is staged in a git-ignored directory (D-2): the bundle (`buildCliBundle`, task 1104),
 // the publish `package.json` and `npm-shrinkwrap.json` (`buildReleaseManifest`, task 1105), the
-// config schema (`schema/stainlex.json`, the bytes `stainlex schema` prints), the licences and the npm README. `npm pack` then writes `stainlex-cli-<version>.tgz` beside them, the
-// name `release.yml` expects. `pnpm pack:cli` then runs every tarball check (`checkTarball`) and
+// config schema (`schema/stainlex.json`, the bytes `stainlex schema` prints), the licences and the npm
+// README. `npm pack` then writes `stainlex-cli-<version>.tgz` beside them, the name `release.yml` expects. `pnpm pack:cli` then runs every tarball check (`checkTarball`) and
 // fails on any problem.
 //
 // Needs `pnpm build` first, as the bundle does. The manifests are written with `\n` line endings and
@@ -20,12 +20,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
-import {
-  KeyPathService,
-  StainlexConfigSchemaService,
-  stainlessConfigSchema,
-  stainlexKeySets,
-} from '@stainlex/config';
+import { createStainlexCore } from '@stainlex/core';
 
 import { findNpmCli } from '../../../tools/lib/npm-cli.mjs';
 import { releaseDependencyNames } from '../src/constants/release-package.constant.ts';
@@ -61,11 +56,10 @@ function writeJson(path, document) {
  * @param {string} outDirectory the staging directory
  */
 function writeConfigSchema(outDirectory) {
-  const schema = new StainlexConfigSchemaService(
-    stainlessConfigSchema,
-    stainlexKeySets,
-    new KeyPathService(),
-  ).compose();
+  const { configSchema: schema } = createStainlexCore({
+    clock: { now: () => new Date() },
+    random: { nextFloat: () => Math.random() },
+  });
   mkdirSync(join(outDirectory, 'schema'), { recursive: true });
   writeJson(join(outDirectory, 'schema', 'stainlex.json'), schema);
 }
