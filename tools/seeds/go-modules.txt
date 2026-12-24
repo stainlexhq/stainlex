@@ -1,6 +1,9 @@
-# Exact `module@version` pins the offline Go module cache holds (`pnpm seed:go`).
-# Versions are those the pinned reference SDK, kernel/hypeman-go v0.21.0 (8dd4897), requires in its
-# `go.mod`, minus go-containerregistry and its tree, which are that SDK's own, not a generated SDK's.
+# Exact `module@version` pins the offline Go module cache holds (`pnpm seed:go`), in two blocks.
+# The first block is the Go SDK's: the versions the pinned reference SDK, kernel/hypeman-go v0.21.0 (8dd4897),
+# requires in its `go.mod`, minus go-containerregistry and its tree, which are that SDK's own, not a generated
+# SDK's. The second block, below, is the generated Go CLI's (M8 task 703).
+# Both `tidwall/match` versions are pinned on purpose: the SDK block's v1.1.1 and the CLI block's v1.2.0 coexist
+# in the module cache, and Go selects the higher one.
 # Changing a line changes the cache key, so CI re-seeds.
 
 github.com/tidwall/gjson@v1.18.0
