@@ -1,12 +1,12 @@
 ---
 title: Design principles
-count: 10
+count: 12
 ---
 
 # Design principles
 
 Stainlex is an open-source SDK generator with the full functionality of Stainless and native
-`stainless.yml` migration. These ten rules apply to **every** feature in
+`stainless.yml` migration. These twelve rules apply to **every** feature in
 [the specification](../02-spec/index.md). They are not features themselves.
 
 Each rule has its evidence attached: something Stainless did, or something its wind-down exposed. If a
@@ -21,6 +21,9 @@ will honour it. It is never silently dropped. *Evidence: the config, not the spe
 pagination, auth and packaging decisions. Every competing generator except Scalar (closed) and stainful
 (Python only) makes customers re-express it by hand
 ([raw 04](../99-method/raw/04-wind-down-and-prior-art.md)).*
+*Dated 2026-12-24 ([D166](../06-decisions/decision-log-phase-3-v2.md)): the contract now holds at setup. Setup reads
+`stainless.yml` once and writes `stainlex.yml`, a superset with the same keys and meaning, so no documented key is
+lost; from then on stainlex reads `stainlex.yml`.*
 
 **P2 — The public surface belongs to someone else's users.**
 Type names, method names, parameter shapes, error classes and runtime behaviour are a promise the SDK owner
@@ -85,3 +88,17 @@ tiers: OAuth client credentials, webhook verification, mock-server tests, breaki
 generator pinning, removing attribution, unlimited endpoints and unlimited preview builds. *Evidence:
 Stainless's tiering, which capped the free plan at 25 endpoints and limited custom code
 ([raw 03 §8](../99-method/raw/03-platform-and-workflow.md)).*
+
+**P11 — Least brain work to use.**
+Using stainlex should take as little thought as possible. The common job is one command with zero or near-zero
+config; defaults work; migrating brings over what a team already has; every error says what to do next; no user has to
+learn a new concept before getting value. Every new key, flag or step in a design must justify itself against this
+rule or be cut. *Evidence: teams choose between Stainless, Fern and Speakeasy largely on setup effort, and each extra
+config dialect or hosted step is a reason not to switch ([D164](../06-decisions/decision-log-phase-3-v2.md)).*
+
+**P12 — Know the competition, and make leaving it easy.**
+Before a feature is designed, every serious competitor's version is researched from its public docs, recorded with
+URL and retrieval date, and compared; the design says what stainlex does simpler or better, and how a team moves
+over from each competitor with the fewest hand edits. *Evidence: stainlex exists because a vendor wound down; the
+same switching cost that stranded Stainless customers is the cost stainlex must remove for everyone else
+([D165](../06-decisions/decision-log-phase-3-v2.md)).*
