@@ -17,7 +17,6 @@ import {
   RequestEncoding,
   ResponseKind,
   SecuritySchemeKind,
-  TypeReferenceKind,
   UnmodelledShapeKind,
 } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
@@ -37,6 +36,7 @@ import { typeNestingLimit } from '../constants/type-nesting-limit.constant.js';
 import { replaceOnce } from '../../../../../test/support/replace-once.mjs';
 import { ClientBaseSlot } from '../enums/client-base-slot.enum.js';
 import type { IClientBaseSlotFill } from '../interfaces/i-client-base-slot-fill.js';
+import { mapOf } from '../test-support/sdk-pipeline.spec-support.js';
 import { createTypescriptModule } from '../typescript.module.js';
 import { ClientBaseTemplateService } from './client-base-template.service.js';
 import { FileHeaderService } from './file-header.service.js';
@@ -196,30 +196,6 @@ function listClassMembers(source: string, className: string): IClassMember[] {
     }
     return [{ name: member.name.text, access, isAsync: (flags & ts.ModifierFlags.Async) !== 0 }];
   });
-}
-
-/**
- * Builds a map whose values have a type.
- *
- * @param valueType - the values' type.
- * @returns the map: an object with no properties and that type for its extra properties.
- */
-function mapOf(valueType: TypeReference): TypeReference {
-  return {
-    kind: TypeReferenceKind.object,
-    properties: [],
-    additionalProperties: valueType,
-    isClosed: false,
-    composedModels: [],
-    unmergedTypes: [],
-    objectConstraints: null,
-    isNullable: false,
-    description: null,
-    isEmptyObject: false,
-    nestedName: null,
-    namingOverrides: [],
-    hasArraySuffix: false,
-  };
 }
 
 /**
@@ -931,37 +907,5 @@ describe('TypeScriptWriter client base (D71)', () => {
     expect(clientBase).toContain('export class Acme {');
     expect(clientBase).toContain('// StainlexClient, as a user wrote it');
     expect(clientBase).not.toContain('BaseStainlexClient');
-  });
-});
-
-describe('TypeScriptWriter: a paginated method declares its item, not its list body', () => {
-  const { typeScriptWriter } = createTypescriptModule(new ModelNamingService());
-
-  it('finds no unwritable shape in the list body, which is not declared', async () => {
-    const model = await buildFixtureModel();
-    const leafType = model.models[0]?.properties[0]?.type;
-    if (leafType === undefined) {
-      throw new Error('the acme Account model has no property');
-    }
-    const listBody = Array.from({ length: 300 }).reduce<TypeReference>(mapOf, leafType);
-    const pagination = {
-      schemeName: 'page',
-      itemType: leafType,
-      itemName: 'Item',
-      hasPageAlias: true,
-    };
-    const paged: ISdkModel = {
-      ...model,
-      resources: model.resources.map((resource) => ({
-        ...resource,
-        methods: resource.methods.map((method) =>
-          method.name === 'retrieve'
-            ? { ...method, responseType: listBody, responseTypeName: 'ListBody', pagination }
-            : method,
-        ),
-      })),
-    };
-
-    expect(typeScriptWriter.findUnwritableShapes(paged)).toEqual([]);
   });
 });

@@ -464,6 +464,27 @@ export const listParamsFields = (method: IMethodModel): IParameterModel[] => [
 ];
 
 /**
+ * The fields of a v2 method's params struct that a generated test sets besides its path fields:
+ * the SDK sends constants itself, and a body held whole is recorded rather than set.
+ *
+ * @param method - a written method.
+ * @param isBodyWhole - whether the body is held whole as one model (`findWholeBodyModelName`).
+ * @returns the fields, in `listParamsFields` order.
+ */
+export const listTestedParamsFields = (
+  method: IMethodModel,
+  isBodyWhole: boolean,
+): IParameterModel[] => {
+  const pathFields = listPathFields(method);
+  return listParamsFields(method).filter(
+    (parameter) =>
+      !pathFields.includes(parameter) &&
+      parameter.type.kind !== TypeReferenceKind.constant &&
+      !(isBodyWhole && parameter.location === ParameterLocation.body),
+  );
+};
+
+/**
  * The name of a v2 method's params argument.
  *
  * @remarks
