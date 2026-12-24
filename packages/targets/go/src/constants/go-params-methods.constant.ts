@@ -28,16 +28,17 @@ export const isHeaderField = (field: IParameterModel | IPropertyModel): boolean 
  * Orders a v1 params struct's fields: its body or query fields, then its header fields, as L
  * declares `IdempotencyKey` after every body field (L:card.go:1303-1324@008aeaf); each run in the
  * SDK model's order (`orderSchemaFields`, M18 task 1368), so headers stay last under
- * `settings.sort_schema_properties: false` too.
+ * `settings.sort_schema_properties: false` too. The generated test calls set fields in this order
+ * too (`GoTestCallService`).
  *
  * @param fields - a method's params fields or a model's properties.
  * @param isSorted - `false` under `settings.sort_schema_properties: false`.
  * @returns them in the order the struct declares them.
  */
-export const orderV1ParamsFields = (
-  fields: ReadonlyArray<IParameterModel | IPropertyModel>,
+export const orderV1ParamsFields = <T extends IParameterModel | IPropertyModel>(
+  fields: readonly T[],
   isSorted: boolean,
-): Array<IParameterModel | IPropertyModel> => [
+): T[] => [
   ...orderSchemaFields(
     fields.filter((field) => !isHeaderField(field)),
     isSorted,

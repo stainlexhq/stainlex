@@ -264,6 +264,45 @@ describe('GoTestFileService (M5b task 466): the generated tests', () => {
     );
   });
 
+  it.each([
+    [
+      'v1',
+      '',
+      [
+        '\t\tName:           acme.F("name"),',
+        '\t\tActive:         acme.F(true),',
+        '\t\tRate:           acme.F(0.000000),',
+        '\t\tTier:           acme.F(int64(0)),',
+        '\t\tIdempotencyKey: acme.F("Idempotency-Key"),',
+      ],
+    ],
+    [
+      'v2',
+      ', enable_v2: true',
+      [
+        '\t\tName:           "name",',
+        '\t\tActive:         acme.Bool(true),',
+        '\t\tRate:           acme.Float(0),',
+        '\t\tTier:           acme.Int(0),',
+        '\t\tIdempotencyKey: acme.String("Idempotency-Key"),',
+      ],
+    ],
+  ])(
+    'writes a header field after the body fields in the %s test call, as the params struct declares them',
+    async (_surface, options, fieldLines) => {
+      const headerSpec = cardsSpec.replace(
+        '      operationId: createCard\n',
+        '      operationId: createCard\n      parameters:\n        - { name: Idempotency-Key, in: header, schema: { type: string } }\n',
+      );
+      const model = await buildModel(cardsConfig(options, readmeExamples), headerSpec);
+      const files = await goWriter.write(model, { generatorVersion: '0.0.0-test' });
+      const cardTests = files.find(({ path }) => path === 'card_test.go');
+
+      expect(headerSpec).not.toBe(cardsSpec);
+      expect(findTest(cardTests, 'TestCardNewWithOptionalParams')).toContain(fieldLines.join('\n'));
+    },
+  );
+
   it('leaves out an optional value it cannot write, and skips a test whose required value it cannot write, warning of each', async () => {
     const model = await buildModel(cardsConfig('', readmeExamples));
     const files = new Map(

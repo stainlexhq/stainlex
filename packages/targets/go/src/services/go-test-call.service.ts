@@ -2,7 +2,6 @@ import {
   type IMethodModel,
   type IParameterModel,
   type ISdkModel,
-  orderSchemaFields,
   ParameterLocation,
   PrimitiveKind,
   type TypeReference,
@@ -10,6 +9,7 @@ import {
 } from '@stainlex/sdk-model';
 import { TestValueKind, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import { orderV1ParamsFields } from '../constants/go-params-methods.constant.js';
 import { noResponseResult } from '../constants/go-method-result.constant.js';
 import { findRawBody } from '../constants/go-raw-content.constant.js';
 import { goTarget, resolveGoClientName } from '../constants/go-target.constant.js';
@@ -24,6 +24,7 @@ import {
   listParamsFields,
   listPathArguments,
   listPathFields,
+  listTestedParamsFields,
   listV1ParamsFields,
 } from '../constants/go-written-scope.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
@@ -269,8 +270,8 @@ export class GoTestCallService {
   }
 
   /**
-   * The params struct's fields in its order (`orderSchemaFields`), without the v2 constants the SDK
-   * sends itself, and without the body's fields when v2 holds the body whole.
+   * The params struct's fields in its order (`orderV1ParamsFields`: headers last, each run in
+   * `orderSchemaFields` order); v2 sets no constants and no body fields when it holds the body whole.
    */
   private listStructFields(
     method: IMethodModel,
@@ -278,16 +279,15 @@ export class GoTestCallService {
     isBodyWhole: boolean,
   ): IParameterModel[] {
     if (context.namingContext.surface === GoSurface.v1) {
-      return orderSchemaFields(listV1ParamsFields(method), context.model.sortsSchemaProperties);
+      return orderV1ParamsFields(listV1ParamsFields(method), context.model.sortsSchemaProperties);
     }
-    const pathFields = listPathFields(method);
-    const otherFields = listParamsFields(method).filter(
-      (parameter) =>
-        !pathFields.includes(parameter) &&
-        parameter.type.kind !== TypeReferenceKind.constant &&
-        !(isBodyWhole && parameter.location === ParameterLocation.body),
-    );
-    return [...pathFields, ...orderSchemaFields(otherFields, context.model.sortsSchemaProperties)];
+    return [
+      ...listPathFields(method),
+      ...orderV1ParamsFields(
+        listTestedParamsFields(method, isBodyWhole),
+        context.model.sortsSchemaProperties,
+      ),
+    ];
   }
 
   /**
