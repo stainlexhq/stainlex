@@ -1,0 +1,21 @@
+organization: { name: acme }
+environments:
+  production: https://production.conformance.invalid
+# The offset scheme of `pagination` alone, so a target that writes offset pages but refuses that
+# fixture's other schemes still runs f13-offset (task 1336).
+pagination:
+  - name: offset_page
+    type: offset
+    request:
+      offset: { type: integer, x-stainless-pagination-property: { purpose: offset_count_param } }
+    response:
+      data: { type: array, x-stainless-pagination-property: { purpose: items } }
+      total:
+        { type: integer, x-stainless-pagination-property: { purpose: offset_total_count_field } }
+resources:
+  payouts:
+    models: { payout: Payout }
+    methods:
+      list: { endpoint: get /payouts, paginated: offset_page }
+targets:
+  typescript: { package_name: conformance-pagination-offset }

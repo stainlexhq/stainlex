@@ -183,9 +183,10 @@ export class PaginationService {
       scope.context.collector.add({
         code: 'Config/NotYetHonoured',
         severity: DiagnosticSeverity.error,
-        message: `The ${scheme.name} scheme would page this method, but its response is unwrapped from ${method.responseEnvelopeProperty ?? ''}: pagination of an unwrapped response (F13) is not honoured yet, so the method is not paginated.`,
+        message: `The ${scheme.name} scheme would page this method, but its response is unwrapped from ${method.responseEnvelopeProperty ?? ''}: pagination of an unwrapped response is not honoured yet, so the method is not paginated.`,
         location: declaration.methodLocation,
         target: null,
+        detail: 'Owner: F13.',
         fix: 'Remove the unwrap (unwrap_response: false) so the method returns the page.',
       });
     }

@@ -11,6 +11,7 @@ import {
   TargetReleaseState,
 } from '@stainlex/writer-kit';
 
+import { goCheckCommands } from '../constants/go-check-commands.constant.js';
 import {
   streamUnconfiguredEventStream,
   streamUnconfiguredEventStreams,
@@ -47,9 +48,9 @@ import type { IGoWriterParts } from '../interfaces/i-go-writer-parts.js';
  *   (`Unsupported/BehaviourNotWritten`), lists `Go/NameNotAllowed` for an enum value no pin names
  *   and `Config/NotYetHonoured` for an unhonoured spec extension, each beside its refused shape, so
  *   nothing is dropped silently (P1).
- * - It has no check commands yet: a build needs no Go toolchain, so a TypeScript build or
- *   conformance run of a config that also enables `go` never needs Go installed. The gofmt and
- *   compile checks are the specs' and the conformance driver's.
+ * - Its check commands are `go build`, `go vet` and `go test` (task 1351): a build of a config that
+ *   enables `go` runs them when the Go toolchain is found, and otherwise writes the SDK with one
+ *   `Toolchain/NotFound` Warning. A TypeScript-only build never needs Go installed.
  * - It reserves no type names: no observed Go output qualifies a global inside a nested type
  *   (UNCONFIRMED), so it leaves the other targets' nested names unchanged.
  */
@@ -65,7 +66,7 @@ export class GoWriter implements ITargetWriter {
 
   readonly reservedTypeNames: readonly string[] = [];
 
-  readonly checkCommands: readonly ITargetCheckCommand[] = [];
+  readonly checkCommands: readonly ITargetCheckCommand[] = goCheckCommands;
 
   /** The skeleton writes no README, so there are no README code blocks to check. */
   readonly readmeCheckCommand: IToolCommand | null = null;
@@ -85,7 +86,8 @@ export class GoWriter implements ITargetWriter {
    *
    * @remarks
    * With no shape refused, the generated tests' findings follow the finder's: what the endpoint and
-   * usage tests leave out (`Test/ValueOmitted`) and each test file not written (`Test/NotWritten`).
+   * usage tests leave out (`Test/ValueOmitted`), each test file not written (`Test/NotWritten`) and
+   * the README sections left without a code example (`Unsupported/ReadmeBlockOmitted`).
    * A refused model writes no SDK, so it has no tests to report on. A test value no value satisfies is
    * a shape (`listUnwritableShapes`), as for the other targets.
    */
@@ -106,6 +108,7 @@ export class GoWriter implements ITargetWriter {
         ...inspection.warnings,
         ...this.parts.goTestFileService.listFindings(sdk),
         ...this.parts.goExampleTestService.listFindings(sdk),
+        ...this.parts.goReadmeExampleService.listFindings(sdk),
       ],
     };
   }
@@ -131,6 +134,7 @@ export class GoWriter implements ITargetWriter {
         : this.listV2TypeFiles(sdk);
     const streamSlots = this.parts.goStreamHandlerRenderer.buildSlots(model.streamingHandlers);
     return Promise.resolve([
+      this.parts.goSurfacePositionService.buildFile(sdk),
       ...this.parts.goPackageFilesService.listFiles(sdk),
       goClientFileService.buildVersionFile(sdk),
       goClientFileService.buildAliasesFile(sdk, sharedAliases),
@@ -218,7 +222,7 @@ export class GoWriter implements ITargetWriter {
    * {@inheritDoc ITargetWriter.buildCheckConfigFiles}
    *
    * @remarks
-   * Go: none, because the skeleton has no check commands.
+   * Go: none, because the check commands run in the SDK itself.
    */
   buildCheckConfigFiles(): readonly IOutputFile[] {
     return [];

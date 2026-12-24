@@ -6,12 +6,14 @@ import {
   sharedResourceName,
 } from '@stainlex/sdk-model';
 import {
+  type IShapeRefusal,
   type ITargetWarning,
   type IUnwritableShape,
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
 import { findResponseModuleTypeName } from '../constants/method-responses.constant.js';
+import { pythonTypeRefusalRows } from '../constants/python-type-refusal-rows.constant.js';
 import { toNotYetWrittenShape } from '../constants/unwritable-shape-rules.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import type { IModuleClashContext } from '../interfaces/i-module-clash-context.js';
@@ -70,18 +72,20 @@ export class PythonModelShapeFinder {
         description: `model ${definition.name}`,
         specPointer: definition.specPointer,
         configKeyPath: null,
+        name: definition.name,
       };
-      const reasons = this.findUnwritableReasons(definition, modelsByName, model.casing);
+      const refusals = this.findUnwritableRefusals(definition, modelsByName, model.casing);
       const nameNote = this.typesFileParts.pythonNamingService.findNameNote(definition.name, null);
       return [
-        ...reasons.map((reason) => toNotYetWrittenShape(subject, reason)),
+        ...refusals.map((refusal) => toNotYetWrittenShape(subject, refusal)),
         ...(nameNote === null
           ? []
-          : [
-              toNotYetWrittenShape(subject, 'a Python keyword, whose renaming rule is UNCONFIRMED'),
-            ]),
+          : [toNotYetWrittenShape(subject, { row: pythonTypeRefusalRows.keywordModelName })]),
         ...this.findModuleClashes(definition, index, context).map((clash) =>
-          toNotYetWrittenShape(subject, `${clash} (${duplicateDeclarationCode})`),
+          toNotYetWrittenShape(subject, {
+            row: pythonTypeRefusalRows.moduleNameTaken,
+            reason: `${clash} (${duplicateDeclarationCode})`,
+          }),
         ),
       ];
     });
@@ -120,10 +124,7 @@ export class PythonModelShapeFinder {
         modulePaths.some((modulePath) => packages.has(modulePath.join('.'))),
       )
       .map(({ subject }) =>
-        toNotYetWrittenShape(
-          subject,
-          'a module named like the types package beside it, which no pinned Python SDK shows',
-        ),
+        toNotYetWrittenShape(subject, { row: pythonTypeRefusalRows.typesPackageModule }),
       );
   }
 
@@ -139,6 +140,7 @@ export class PythonModelShapeFinder {
         description: `model ${definition.name}`,
         specPointer: definition.specPointer,
         configKeyPath: null,
+        name: definition.name,
       },
       modulePaths: [
         ...(definition.wireUse === ModelWireUse.request
@@ -172,6 +174,7 @@ export class PythonModelShapeFinder {
                 description: `method ${[...names, method.name].join('.')}`,
                 specPointer: method.specPointer,
                 configKeyPath: null,
+                name: [...names, method.name].join('.'),
               },
               modulePaths: [
                 ...(paramsTypeName === null
@@ -267,33 +270,39 @@ export class PythonModelShapeFinder {
   /**
    * Writes each side of a model the wire uses and collects why it cannot be written.
    *
-   * @returns the distinct reasons, the response side's first; none when it is written. A side stops
+   * @returns the distinct refusals (by reason), the response side's first; none when it is written. A side stops
    *   at its first refusal, so a model with several unwritable shapes reports one per side and run
    *   (the deleted rule list reported each).
    */
-  private findUnwritableReasons(
+  private findUnwritableRefusals(
     definition: IModelDefinition,
     modelsByName: ReadonlyMap<string, IModelDefinition>,
     casing: ICasingModel,
-  ): string[] {
+  ): IShapeRefusal[] {
     const sides = [
       ...(definition.wireUse === ModelWireUse.request ? [] : [PythonTypeSide.model]),
       ...(this.typesFileParts.pythonLayoutService.hasParamTwin(definition)
         ? [PythonTypeSide.params]
         : []),
     ];
-    const reasons = sides.flatMap((side) => {
+    const refusals = sides.flatMap((side): IShapeRefusal[] => {
       try {
-        this.modelFileService.buildModelModule(definition, modelsByName, casing, side);
+        this.modelFileService.buildModelModule(
+          definition,
+          { modelsByName, casing, sortsRequestFields: true },
+          side,
+        );
         return [];
       } catch (error) {
-        if (error instanceof UnwritableSdkModelException) {
-          return [error.reason];
+        if (error instanceof UnwritableSdkModelException && error.row !== undefined) {
+          return [{ row: error.row, reason: error.reason }];
         }
         throw error;
       }
     });
-    return [...new Set(reasons)];
+    return refusals.filter(
+      ({ reason }, index) => refusals.findIndex((refusal) => refusal.reason === reason) === index,
+    );
   }
 
   /**

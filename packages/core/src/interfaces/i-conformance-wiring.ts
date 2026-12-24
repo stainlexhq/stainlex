@@ -5,6 +5,7 @@ import type { IConformanceDriver, IToolchain } from '@stainlex/writer-kit';
 import type { BuildService } from '../services/build.service.js';
 import type { CheckCommandRunnerService } from '../services/check-command-runner.service.js';
 import type { ChildProcessService } from '../services/child-process.service.js';
+import type { PythonCheckEnvironmentService } from '../services/python-check-environment.service.js';
 
 /**
  * What the composition root hands the conformance wiring: the services it shares with the rest of
@@ -21,6 +22,8 @@ export interface IConformanceWiring {
   checkCommandRunnerService: CheckCommandRunnerService;
   /** Runs each driver and each driver compile, so `stop` and `kill` reach them. */
   childProcessService: ChildProcessService;
+  /** Prepares the Python drivers' environments outside a source checkout (M18 task 1355). */
+  pythonCheckEnvironmentService: PythonCheckEnvironmentService;
   /** The run's YAML parser, which the scenario loader shares. */
   yamlSourceService: YamlSourceService;
   /** Resolves the executable each driver's compile and run commands run on. */

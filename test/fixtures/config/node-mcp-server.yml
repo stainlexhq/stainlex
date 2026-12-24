@@ -1,0 +1,12 @@
+organization:
+  name: acme
+environments:
+  production: https://api.acme.example
+targets:
+  node:
+    package_name: acme
+    options:
+      mcp_server:
+        package_name: acme-mcp
+  python:
+    package_name: acme

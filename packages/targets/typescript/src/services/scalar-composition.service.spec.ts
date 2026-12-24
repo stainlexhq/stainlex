@@ -94,6 +94,7 @@ const part = (
     isSharedType: false,
     definitions: new Map(),
     shadowedGlobalNames: new Set(),
+    sharedNamespaceModelNames: new Set(),
   },
 });
 

@@ -158,6 +158,8 @@ describe('GoUnwritableShapeFinder (M5b task 460)', () => {
           configKeyPath: null,
           owner: 'phase 3, re-check on new evidence',
           description: 'model Gadget: x-stainless-go-rename-response-model',
+          subject: 'Gadget',
+          userPhrase: 'x-stainless-go-rename-response-model is not supported',
         },
       ]);
       expect(warnings.filter(({ code }) => code === 'Config/NotYetHonoured')).toEqual([
@@ -165,8 +167,8 @@ describe('GoUnwritableShapeFinder (M5b task 460)', () => {
           code: 'Config/NotYetHonoured',
           severity: DiagnosticSeverity.error,
           specPointer: '/components/schemas/Gadget',
-          description:
-            'model Gadget: x-stainless-go-rename-response-model is not honoured yet (F23, phase 3, re-check on new evidence)',
+          description: 'model Gadget: x-stainless-go-rename-response-model is not honoured yet',
+          detail: 'Owner: F23, phase 3, re-check on new evidence.',
         },
       ]);
     },
@@ -187,7 +189,7 @@ describe('GoUnwritableShapeFinder (M5b task 460)', () => {
       'v2',
       ', enable_v2: true',
       [
-        'method gadgets.create: query parameter tier beside a body (no pin shows one)',
+        'method gadgets.create: query parameter tier',
         'method gadgets.create: body parameter size',
         'model Gadget: property size',
         'model GadgetKind: not a plain object, a string enum, an open enum or a discriminated union of object models used only in responses',
@@ -232,17 +234,12 @@ describe('GoUnwritableShapeFinder (M5b task 460)', () => {
         ],
       ]);
       expect(shapes.map(({ description, owner }) => [description, owner])).toEqual(
-        descriptions.map((description) => [
-          description,
-          description.endsWith('beside a body (no pin shows one)')
-            ? 'F23 (M5)'
-            : 'phase 3, re-check on new evidence',
-        ]),
+        descriptions.map((description) => [description, 'phase 3, re-check on new evidence']),
       );
     },
   );
 
-  it('raises one Unsupported/ReadmeBlockOmitted Note naming the README sections left without a code example', async () => {
+  it('raises one Unsupported/ReadmeBlockOmitted Note naming the README sections left without a code example, Pagination only for an SDK with a paginated method', async () => {
     const { warnings } = goWriter.inspect(await buildGadgetsModel(gadgetsSpec, ''));
 
     expect(warnings.filter(({ code }) => code === 'Unsupported/ReadmeBlockOmitted')).toEqual([
@@ -250,8 +247,9 @@ describe('GoUnwritableShapeFinder (M5b task 460)', () => {
         code: 'Unsupported/ReadmeBlockOmitted',
         severity: DiagnosticSeverity.note,
         specPointer: null,
+        configKeyPath: 'readme.example_requests',
         description:
-          'README sections Usage, RequestOptions, Pagination, Errors, Timeouts, Retries, Accessing raw response data: the code example is left out, because no pinned README states which method it calls',
+          'README sections Usage, RequestOptions, Errors, Timeouts, Retries, Accessing raw response data: the code example is left out, because the readme.example_requests slot it reads is not set, names a method the README cannot call, or gives a value the writer cannot write',
       },
     ]);
   });
@@ -275,6 +273,8 @@ describe('GoUnwritableShapeFinder (M5b task 460)', () => {
           configKeyPath: null,
           owner: 'phase 3, re-check on new evidence',
           description,
+          subject: 'Gadget',
+          userPhrase: 'properties of this type are not supported (`interval`)',
         })),
       );
       expect(warnings.filter(({ code }) => code === 'Go/NameNotAllowed')).toEqual([
@@ -336,6 +336,7 @@ describe('GoUnwritableShapeFinder (M5b task 460)', () => {
         configKeyPath: 'targets.go.options.client_name',
         owner: 'F23 (M5)',
         description: 'client name acme, which is no exported Go identifier',
+        userPhrase: 'the client name must be an exported Go identifier',
       },
     ]);
   });

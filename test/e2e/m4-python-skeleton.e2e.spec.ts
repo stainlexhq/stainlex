@@ -150,17 +150,23 @@ describe('M4 Python walking skeleton: client/f10-acceptance-1 through the Python
     expect(paths.filter((path) => !path.startsWith('src/'))).toEqual([
       '.github/workflows/ci.yml',
       '.python-version',
+      // The surface positions sidecar `breaking` reads (M18 task 1360, F41).
+      '.stainlex/surface-positions.json',
       '.stats.yml',
       'Brewfile',
+      // The repository files (M18 task 1349, F34).
+      'CONTRIBUTING.md',
       'LICENSE',
       'README.md',
       'api.md',
       'noxfile.py',
       'pyproject.toml',
+      'requirements-dev.lock',
       'scripts/bootstrap',
       'scripts/format',
       'scripts/lint',
       'scripts/mock',
+      'scripts/mock-spec.json',
       'scripts/test',
       'scripts/utils/ruffen-docs.py',
       'tests/__init__.py',

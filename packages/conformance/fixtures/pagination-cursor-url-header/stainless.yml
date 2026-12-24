@@ -1,0 +1,21 @@
+organization: { name: acme }
+environments:
+  production: https://production.conformance.invalid
+# The cursor_url scheme of `pagination` alone: its next URL read from the Link header (task 1381).
+pagination:
+  - name: link_page
+    type: cursor_url
+    response:
+      data: { type: array, x-stainless-pagination-property: { purpose: items } }
+      next:
+        {
+          type: string,
+          x-stainless-pagination-property: { purpose: cursor_url_field, from_header: Link },
+        }
+resources:
+  transfers:
+    models: { transfer: Transfer }
+    methods:
+      list: { endpoint: get /transfers, paginated: link_page }
+targets:
+  typescript: { package_name: conformance-pagination-cursor-url-header }

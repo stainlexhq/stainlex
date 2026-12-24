@@ -64,8 +64,10 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
     conflictVerdict: ConflictMeasurementVerdict.thin,
     // 126 → 82 after merging TypeScript round 4b (observed 2026-12-06, task py-adopt fix round 1); 82 → 81
     // (parity round 5, `Resources#gpu`); 81 → 75 (H5, 2026-12-06: `instances.logs` and `builds.events` stream, and
-    // `InstanceLogsResponse` is exported, as the pinned tree has them).
-    pinnedTreeRefusals: [{ code: 'Adoption/PublicSurfaceDrift', count: 75 }],
+    // `InstanceLogsResponse` is exported, as the pinned tree has them); 75 → 63 (2026-12-24, M18 task 1325:
+    // the map `credentials` holds the named `InstanceCreateParams.Credentials` and its nested types, as the
+    // pinned tree has them; the same 12 rows the M7 parity proof's check 2 drops).
+    pinnedTreeRefusals: [{ code: 'Adoption/PublicSurfaceDrift', count: 63 }],
     layoutNote:
       "constructed: G0 is stainlex's own build of the pinned spec and config at the manifest version 0.2.2; N0 is G0 plus the real src/lib and the synthetic TypeScript overlay, then the pinned release files, tagged v0.2.2. G0's build and every regeneration take --target typescript (D110; since 520-G, 2026-12-06)",
   },
@@ -167,9 +169,11 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
     // writes no method doc from an operation's description (the SDK model carries none, as
     // GoServiceRenderer's notes say), as the TypeScript writer writes none.
     isOperationDescriptionWritten: false,
-    // Observed 2026-12-08 (task go-regens round 2): patch 10 changes no .go file. The Go writer writes
-    // no method deprecation; it raises Unsupported/BehaviourNotWritten (a Warning, F23's M5 work).
-    isOperationDeprecationWritten: false,
+    // Observed 2026-12-08 (task go-regens round 2): patch 10 changed no .go file then. Since M18 task 1339
+    // (183da501b) the Go writer writes a method's deprecation comment, so patch 10 changes health.go, the
+    // anchor operation's file, which carries the overlay's operationFileLine edit, and merges cleanly
+    // (observed 2026-12-24).
+    isOperationDeprecationWritten: true,
     // Observed 2026-12-06 (task go-regens): from the shared patch 07 the Go writer refused the anchor
     // operation health.check, "header parameter X-Adoption-Trace" (F23), as lumaai's Python writer
     // did, and regenerations 7 to 10 built nothing. Since round 2 (2026-12-08) hypeman-go takes the

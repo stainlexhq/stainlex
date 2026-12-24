@@ -143,6 +143,7 @@ describe('stainlex conformance', () => {
         runtime: null,
         isIsolated: false,
         buildVariant: null,
+        isOffline: false,
       },
     ]);
     expect(stdout).toBe(
@@ -178,6 +179,7 @@ describe('stainlex conformance', () => {
         runtime: null,
         isIsolated: false,
         buildVariant: null,
+        isOffline: false,
       },
     ]);
     expect(stdout).toBe('PASS retries/backoff\n1 passed, 0 failed; rows covered 1/12\n');
@@ -264,6 +266,7 @@ describe('stainlex conformance', () => {
         runtime: '/tools/bun.exe',
         isIsolated: false,
         buildVariant: null,
+        isOffline: false,
       },
     ]);
     expect(pretty.stdout.split('\n')[0]).toBe('runtime bun 1.2.19');
@@ -286,6 +289,23 @@ describe('stainlex conformance', () => {
         runtime: null,
         isIsolated: true,
         buildVariant: null,
+        isOffline: false,
+      },
+    ]);
+  });
+
+  it('--offline reaches the pipeline (M18 task 1355)', async () => {
+    const { exitCode, requests } = await runCli(['conformance', '--target', 'python', '--offline']);
+
+    expect(exitCode).toBe(ExitCode.success);
+    expect(requests).toEqual([
+      {
+        target: 'python',
+        scenarioPatterns: null,
+        runtime: null,
+        isIsolated: false,
+        buildVariant: null,
+        isOffline: true,
       },
     ]);
   });
@@ -307,6 +327,7 @@ describe('stainlex conformance', () => {
         runtime: null,
         isIsolated: false,
         buildVariant: 'v2',
+        isOffline: false,
       },
     ]);
   });
@@ -408,7 +429,7 @@ describe('stainlex conformance', () => {
       'isFailing',
     ]);
     expect(document).toMatchObject({
-      schemaVersion: 6,
+      schemaVersion: 7,
       target: 'typescript',
       runtime: null,
       results: report.results,

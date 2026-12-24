@@ -7,21 +7,24 @@ import {
   StreamingMatch,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import { listReachedHandlers, UnwritableSdkModelException } from '@stainlex/writer-kit';
+import {
+  type IShapeRefusal,
+  listReachedHandlers,
+  UnwritableSdkModelException,
+} from '@stainlex/writer-kit';
 
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
+import { pythonMethodRefusalRows as methodRows } from '../constants/python-method-refusal-rows.constant.js';
 import type { IMethodBodySource } from '../interfaces/i-method-body-source.js';
 import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
+import type { IPythonTypeScope } from '../interfaces/i-python-type-scope.js';
 import type { IResourceStreamParts } from '../interfaces/i-resource-stream-parts.js';
 import type { IResourceStreamSource } from '../interfaces/i-resource-stream-source.js';
 import type { IRefusalCheck } from '../interfaces/i-refusal-check.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import type { PythonAnnotationService } from './python-annotation.service.js';
 import type { PythonNamingService } from './python-naming.service.js';
-
-/** Why a server-sent event stream no param switches on is refused, re-owned on F22 (task 437). */
-const switchlessRefusal = 'a stream no param switches on, which no pinned Python SDK shows';
 
 /**
  * Reads the stream of a resource method. Two shapes are written, each from A alone, so each rests on
@@ -86,11 +89,8 @@ export class ResourceStreamPartsService {
       paramsTypeName === null ||
       eventType.kind !== TypeReferenceKind.model
     ) {
-      throw new UnwritableSdkModelException(
-        pythonTarget,
-        source.scope.subject,
-        refusal ?? switchlessRefusal,
-      );
+      // A server-sent event stream no param switches on is re-owned on F22 (task 437).
+      this.refuse(source.scope, refusal ?? { row: methodRows.switchlessStream });
     }
     const names = this.pythonNamingService.toStreamingSplitNames(paramsTypeName);
     return {
@@ -121,11 +121,7 @@ export class ResourceStreamPartsService {
     }
     const refusal = this.findJsonLinesRefusal(streaming, source);
     if (refusal !== null || streaming.eventType.kind !== TypeReferenceKind.model) {
-      throw new UnwritableSdkModelException(
-        pythonTarget,
-        source.scope.subject,
-        refusal ?? 'stream events that are not a declared model',
-      );
+      this.refuse(source.scope, refusal ?? { row: methodRows.streamEvents });
     }
     const event = this.pythonAnnotationService.toAnnotation(streaming.eventType, {
       ...source.scope,
@@ -145,32 +141,31 @@ export class ResourceStreamPartsService {
   /**
    * Says why a JSON Lines stream cannot be written (see the class remarks).
    *
-   * @returns the first reason, or `null` when it can.
+   * @returns the first refused check, with its registry row, or `null` when it can.
    */
   private findJsonLinesRefusal(
     streaming: IMethodStreamingModel,
     source: IMethodBodySource,
-  ): string | null {
+  ): IRefusalCheck | null {
     const { eventType } = streaming;
     const isDeclaredEvent =
       eventType.kind === TypeReferenceKind.model && source.scope.modelsByName.has(eventType.name);
     const refusals: readonly IRefusalCheck[] = [
       {
         isRefused: streaming.excludedTargets.includes(pythonTarget),
-        reason: 'streaming skipped for Python',
+        row: methodRows.streamingSkipped,
       },
-      { isRefused: !isDeclaredEvent, reason: 'stream events that are not a declared model' },
+      { isRefused: !isDeclaredEvent, row: methodRows.streamEvents },
       {
         isRefused: streaming.paramDiscriminator !== null,
-        reason: 'a JSON Lines stream a param switches on, which no pinned Python SDK shows',
+        row: methodRows.jsonLinesSwitch,
       },
       {
         isRefused: !streaming.isConfigured && this.hasLineRules(source.context.streamingHandlers),
-        reason:
-          'a JSON Lines response with no streaming block beside on_event rules that change how its lines are read',
+        row: methodRows.jsonLinesRules,
       },
     ];
-    return refusals.find(({ isRefused }) => isRefused)?.reason ?? null;
+    return refusals.find(({ isRefused }) => isRefused) ?? null;
   }
 
   /**
@@ -192,12 +187,12 @@ export class ResourceStreamPartsService {
   /**
    * Says why a stream a param switches on cannot be written (see the class remarks).
    *
-   * @returns the first reason, or `null` when it can.
+   * @returns the first refused check, with its registry row, or `null` when it can.
    */
   private findStreamRefusal(
     streaming: IMethodStreamingModel,
     source: IResourceStreamSource,
-  ): string | null {
+  ): IRefusalCheck | null {
     const { eventType, paramDiscriminator } = streaming;
     const { keywordArguments, scope } = source;
     const discriminatorArgument = keywordArguments.find(({ name }) => name === paramDiscriminator);
@@ -206,23 +201,34 @@ export class ResourceStreamPartsService {
     const refusals: readonly IRefusalCheck[] = [
       {
         isRefused: streaming.excludedTargets.includes(pythonTarget),
-        reason: 'streaming skipped for Python',
+        row: methodRows.streamingSkipped,
       },
-      { isRefused: paramDiscriminator === null, reason: switchlessRefusal },
-      { isRefused: !isDeclaredEvent, reason: 'stream events that are not a declared model' },
+      { isRefused: paramDiscriminator === null, row: methodRows.switchlessStream },
+      { isRefused: !isDeclaredEvent, row: methodRows.streamEvents },
       {
         isRefused: source.pathArgumentNames.length > 0,
-        reason: 'a streaming method with path parameters',
+        row: methodRows.streamPathParameters,
       },
       {
         isRefused: !keywordArguments.some(({ isRequired }) => isRequired),
-        reason: 'a streaming method with no required argument',
+        row: methodRows.streamRequiredArgument,
       },
       {
         isRefused: discriminatorArgument?.isRequired !== false,
-        reason: 'a discriminator that is no optional argument',
+        row: methodRows.streamSwitchRequired,
       },
     ];
-    return refusals.find(({ isRefused }) => isRefused)?.reason ?? null;
+    return refusals.find(({ isRefused }) => isRefused) ?? null;
+  }
+
+  /**
+   * Refuses a stream the writer does not write yet, through its refusal registry row.
+   *
+   * @param scope - where the stream is written: its subject names the refused method.
+   * @param refusal - the row, and the specific reason when it names more than the row's.
+   * @throws UnwritableSdkModelException always.
+   */
+  private refuse(scope: IPythonTypeScope, { row, reason = row.reason }: IShapeRefusal): never {
+    throw new UnwritableSdkModelException(pythonTarget, scope.subject, reason, row);
   }
 }

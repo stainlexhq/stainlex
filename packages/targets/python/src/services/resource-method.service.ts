@@ -4,6 +4,7 @@ import { renderHeaderMerge } from '../constants/header-parameters.constant.js';
 import { renderParamsTransforms } from '../constants/params-transform.constant.js';
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { renderMethodDocstring } from '../constants/python-method-docstring.constant.js';
+import { findWholeBodyArgument } from '../constants/whole-body.constant.js';
 import { orderStreamArguments } from '../constants/stream-arguments.constant.js';
 import {
   idempotencyKeyLines,
@@ -15,6 +16,7 @@ import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
 import type { IPythonArgument } from '../interfaces/i-python-argument.js';
 import type { IPythonCodeBlock } from '../interfaces/i-python-code-block.js';
 import type { IPythonImport } from '../interfaces/i-python-import.js';
+import type { IPythonWholeBody } from '../interfaces/i-python-whole-body.js';
 import type { IResourceMethodContext } from '../interfaces/i-resource-method-context.js';
 import type { IResourceMethodParts } from '../interfaces/i-resource-method-parts.js';
 import type { IResourcePageParts } from '../interfaces/i-resource-page-parts.js';
@@ -32,7 +34,7 @@ import type { UploadBodyService } from './upload-body.service.js';
  * - `def name(self, <path args>, *, <keyword args>, <tail>) -> Model:`, an optional keyword argument
  *   written `T | Omit = omit` (`O resources/arrival_and_departure.py:48-63@b90fe1f`); the async
  *   twin is `async def` and awaits the call (`O resources/agency.py:97,122@b90fe1f`);
- * - each path argument guarded by `if not x: raise ValueError(...)` before any request, the message
+ * - each string path argument guarded by `if not x: raise ValueError(...)` before any request, the message
  *   kept verbatim, as callers and the generated tests match it (ON-27;
  *   `O resources/agency.py:66-67@b90fe1f`, `A resources/models.py:76@40155da`,
  *   `O tests/api_resources/test_agency.py:52-56@b90fe1f`);
@@ -81,7 +83,11 @@ export class ResourceMethodService {
     const parts = this.resourceMethodPartsService.readMethodParts(method, context);
     const defaults = this.renderRequestDefaults(method, context.resourceHeaders, parts);
     return parts.stream === null
-      ? this.renderPlainMethod(parts, defaults)
+      ? this.renderPlainMethod(
+          parts,
+          defaults,
+          findWholeBodyArgument(method, parts.keywordArguments),
+        )
       : this.renderStreamingMethod(parts, parts.stream, defaults);
   }
 
@@ -135,13 +141,16 @@ export class ResourceMethodService {
 
   /**
    * A method no param switches to streaming: its signature, guards, request defaults and call, which
-   * passes `stream=True` for a JSON Lines method (`A resources/messages/batches.py:326@40155da`).
+   * passes `stream=True` for a JSON Lines method (`A resources/messages/batches.py:326@40155da`) and
+   * sends a body sent whole as itself (`wholeBody`, task 1324). A streaming method has none: its
+   * discriminator is a body field beside it.
    */
   private renderPlainMethod(
     parts: IResourceMethodParts,
     defaults: IPythonCodeBlock,
+    wholeBody: IPythonWholeBody | null,
   ): IPythonCodeBlock {
-    const transforms = renderParamsTransforms(parts, null, this.isAwaited(parts));
+    const transforms = renderParamsTransforms(parts, null, this.isAwaited(parts), wholeBody);
     const call = this.toCall(parts, transforms, parts.isJsonLinesStream ? ['stream=True'] : []);
     return {
       lines: [
@@ -199,7 +208,7 @@ export class ResourceMethodService {
     const streamText = `${streamClass}[${stream.event.text}]`;
     const unionText = `${parts.response.text} | ${streamText}`;
     const overloads = this.listStreamOverloads(parts.response.text, streamText, unionText);
-    const transforms = renderParamsTransforms(parts, stream, this.isAwaited(parts));
+    const transforms = renderParamsTransforms(parts, stream, this.isAwaited(parts), null);
     const call = this.toCall(parts, transforms, [
       `stream=${stream.discriminator} or False`,
       `stream_cls=${streamText}`,
@@ -283,7 +292,9 @@ export class ResourceMethodService {
       ...decorators,
       `    ${this.isAwaited(parts) ? 'async ' : ''}def ${parts.name}(`,
       '        self,',
-      ...parts.pathArgumentNames.map((name) => `        ${name}: str,`),
+      ...parts.pathTemplateArguments
+        .filter(({ name }) => parts.pathArgumentNames.includes(name))
+        .map(({ name, annotation }) => `        ${name}: ${annotation},`),
       ...this.renderBodyArgument(parts.upload?.positionalArgument ?? null),
       '        *,',
       ...keywordLines,
@@ -326,12 +337,18 @@ export class ResourceMethodService {
     );
   }
 
-  /** The guard of each path parameter, in path order, raising before any request is sent. */
+  /**
+   * The guard of each string path parameter, in path order, raising before any request is sent: an
+   * `int` is no empty value at `0` (task 1320; gcore-python writes none for `app_id: int`,
+   * `P src/gcore/resources/fastedge/apps/apps.py:375-401@a64efa11`).
+   */
   private renderGuards(parts: IResourceMethodParts): string[] {
-    return parts.pathTemplateNames.flatMap((name) => [
-      `        if not ${name}:`,
-      `            raise ValueError(f"Expected a non-empty value for \`${name}\` but received {${name}!r}")`,
-    ]);
+    return parts.pathTemplateArguments
+      .filter(({ annotation }) => annotation === 'str')
+      .flatMap(({ name }) => [
+        `        if not ${name}:`,
+        `            raise ValueError(f"Expected a non-empty value for \`${name}\` but received {${name}!r}")`,
+      ]);
   }
 
   /** The call: `self._<verb>(...)`, awaited in the async twin, on one line for the formatter to wrap. */

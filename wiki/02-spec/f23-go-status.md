@@ -13,6 +13,79 @@ stainless_keys: []
 Dated status notes kept out of [Go target](f23-go.md) to hold that page under the 400-line budget. Front matter and
 `stainless_keys` stay on the main page.
 
+## Update, 2026-12-23: `cursor_url` from the `Link` header (M18 task 1392, PG-1)
+
+Moved to [F23 notes](f23-go-notes.md#update-2026-12-23-cursor_url-from-the-link-header-m18-task-1392-pg-1) to keep this page under its budget.
+
+## Update, 2026-12-23: lists of inline objects in a v2 response (M18 task 1342)
+
+Moved to [F23 notes](f23-go-notes.md#update-2026-12-23-lists-of-inline-objects-in-a-v2-response-m18-task-1342) to keep this page under its budget.
+
+## Update, 2026-12-23: the v2-only refusals on Petstore v3 and Spotify (M18 task 1338, U-11)
+
+Moved to [F23 notes](f23-go-notes.md#update-2026-12-23-the-v2-only-refusals-on-petstore-v3-and-spotify-m18-task-1338-u-11) to keep this page under its budget.
+
+## Update, 2026-12-23: a raw body on v1, beside query parameters (M18 task 1335, U-9)
+
+v1 writes a binary or `text/*` body in CG's v1 form: a positional `body io.Reader` before `params`, sent with
+`option.WithRequestBody` after the options merge, the params struct declaring CG's `MarshalMultipart` before its
+`URLQuery` (CG `r2/bucketobject.go:169, 178`, `zero_trust/dlpdatasetupload.go:311-324@08b721e2`). Beside query
+fields, and as `text/*`, it is **UNCONFIRMED**. A raw response stays refused on v1. Scenario `f15-binary-body-query`.
+
+## Update, 2026-12-23: a JSON body that is a list, sent whole (M18 task 1334, U-7)
+
+v1 holds the list in one bare field named for the body parameter, tagged `json:"<name>,required"` whatever the
+body's requiredness, with `MarshalJSON` returning `apijson.MarshalRoot(r.<Field>)` (`Items []UserParam`, WG
+`user.go:177-183@21c4647e`). v2 holds it as a model body held whole (`shimjson.Marshal(r.<Field>)`),
+**UNCONFIRMED**. Scenario `f19-array-body`; the v1 driver builds each element property by property.
+
+## Update, 2026-12-23: header parameters on both surfaces (M18 task 1331, U-10)
+
+- **v1** writes a scalar header parameter in L's form: a `param.Field[T]` field declared after the body or query
+  fields, tagged `header:"<wire name>"`, and sent before the options merge with `if params.X.Present { opts =
+  append(opts, option.WithHeader("<wire name>", fmt.Sprintf("%v", params.X))) }` (L `card.go:54-55, 1324@008aeaf`).
+  Beside body fields the argument is `params`, as in L. A header alone takes v2's names (`body`, `query` on a GET),
+  its argument is not sent (`nil`), and its struct declares no `MarshalJSON`, as v2's header-only structs declare
+  none (AG `betafile.go:229-233`): **UNCONFIRMED** on v1, as is a non-string scalar header (L's are strings).
+- **v2** refused the Petstore's optional `api_key` because `ParamHeaderService.toHeaderFieldType` wrote only an
+  optional list of an open enum (AG `betafile.go:51`), not because of `isFieldOfScope` (U-10 traced). An optional
+  unformatted scalar header is now `param.Opt[T]` tagged `header:"<wire name>,omitzero" json:"-"`, sent when
+  `Valid()`: L's v1 form over v2's optional type, **UNCONFIRMED** (no v2 pin has a scalar header). A required,
+  nullable or second header, or one beside a body constant, stays refused, now by the `method.headerParameter` row
+  on both surfaces. Conformance scenario `f19-header-optional` (fixture `parameters`) checks a set and an unset
+  header.
+- **Since the review of task 1331 (2026-12-23)** v1 refuses what v2 refuses and no pin shows: a required header
+  (its `.Present` send would not enforce it) and a second header on one method, through the same
+  `method.headerParameter` row. A v1 header beside query fields (a `params` struct with `URLQuery`) stays written,
+  **UNCONFIRMED** (L's one header sits beside a body).
+
+## Update, 2026-12-23: integer path parameters (M18 task 1330, U-2)
+
+Both surfaces write a positional path parameter of an integer type as an `int64` argument (`petID int64`) and put it
+in the path with `%v` (`fmt.Sprintf("pet/%v", petID)`); a string keeps `%s` and its empty-value check, and an integer
+has no such check. Seen on v1 (WG `pet.go:50, 52@21c4647e`; CG `zero_trust/dlpdatasetupload.go:67, 79@08b721e2`,
+a string and an integer in one path) and v2 (GG `fastedge/app.go:109, 111@b5bb6af9`). A number is written the same way
+as `float64`, **UNCONFIRMED** (no pin has one). Any other positional path type (a boolean, a formatted string, an
+enum) is still refused, now by its own registry row `method.pathParameter`. The generated tests and the conformance
+driver pass the argument as its Go type; conformance scenario `f19-integer-path` (fixture `parameters`) checks
+`0` → `/pets/0`.
+
+## Update, 2026-12-23: the credentials refusal traced (M18 task 1341, U-12)
+
+SG `06` printed `7 operation(s) require credentials that no client option supplies` for Petstore. The refusal is
+correct, not a writer bug. The tuned Petstore config binds only `api_key`
+(`client_settings.opts.api_key.auth.security_scheme`), while the seven guarded operations (`pets.create`,
+`pets.update`, `pets.delete`, and four more) declare only `petstore_auth` (OAuth2, implicit flow), which no option
+names. `GoSecuritySchemeShapeService.listUnsatisfiedOperationShapes` therefore finds no alternative whose schemes
+are all supplied. The TypeScript writer refuses the same config. Spotify is unaffected: `access_token` binds
+`oauth_2_0`, the only scheme.
+
+The gap was the message: TypeScript names the unbound schemes and the config key to set, Go did not. Go now says
+`Schemes with no option: petstore_auth. Bind a client option to each scheme of one alternative with
+client_settings.opts.<name>.auth: { security_scheme: <scheme> }`. The refusal itself and its verdict are unchanged.
+Binding `petstore_auth` as a second option (for example a bearer-role `access_token`) is the user's config fix; which
+role an OAuth2 implicit flow should bind to is not pinned, so no default is written.
+
 ## Update, 2026-11-22: the unwritable-shape finder, the Go codes and option honouring (M5 task 460)
 
 `GoUnwritableShapeFinder` replaces the walking skeleton's scope check of M4 task 326. It is the one source of Go

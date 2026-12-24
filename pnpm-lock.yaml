@@ -361,6 +361,9 @@ importers:
 
   packages/migrate:
     dependencies:
+      '@stainlex/artefacts':
+        specifier: workspace:*
+        version: link:../artefacts
       '@stainlex/config':
         specifier: workspace:*
         version: link:../config
@@ -555,6 +558,9 @@ importers:
 
   packages/repo:
     dependencies:
+      '@stainlex/config':
+        specifier: workspace:*
+        version: link:../config
       '@stainlex/diagnostics':
         specifier: workspace:*
         version: link:../diagnostics
@@ -604,6 +610,9 @@ importers:
       '@stainlex/repo':
         specifier: workspace:*
         version: link:../repo
+      '@stainlex/sdk-model':
+        specifier: workspace:*
+        version: link:../sdk-model
       '@stainlex/writer-kit':
         specifier: workspace:*
         version: link:../writer-kit

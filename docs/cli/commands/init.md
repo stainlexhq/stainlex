@@ -22,6 +22,10 @@ stainlex init [flags]
 
   the name organization.name and the read_env prefix take (default: the spec's title)
 
+- `--target <target>`
+
+  a target to enable, with its output_path; repeatable (default: typescript)
+
 **Global flags**
 
 Every command also takes the [global flags](../global-flags.md): `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.
@@ -30,6 +34,8 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 ## Rules
 
 - Takes no `--config`, because it writes a config and does not read one. Name the spec with `--spec`.
+- `--target <name>` is repeatable and names the targets the config enables: `typescript`, `python` or `go`. Without it, only `typescript` is enabled. Python and Go are opt-in because a config guessed from a real spec can still hit shapes their writers do not write yet; run `stainlex lint` and read what it reports. A name stainlex has no writer for exits 2 before anything is written.
+- Each enabled target gets an `output_path` of `sdks/<target>` in `.stainless/workspace.json`, under `targets.<target>.output_path`. It is where `build` writes that target; edit it there. Where a config already exists, no workspace file is written, so set the paths yourself.
 - Needs a spec: `--spec`, `openapi_spec` in `.stainless/workspace.json`, or an `openapi.yml` or `openapi.json` in the working directory.
 - `--format pretty` lists the files written, then the lint output. Any other format prints the same document as `lint`.
 
@@ -45,11 +51,25 @@ $ stainlex init --org acme
 Wrote stainlex.yml
 Wrote .stainless/workspace.json
 warning Config/NormalizerV2Unverified stainlex.yml:5:1 edition
-  The V2 normalizer, which edition 2026-05-06 switches on, implements every documented difference from V1, but undocumented differences may remain (F7).
+  The V2 normalizer, which edition 2026-05-06 switches on, implements every documented difference from V1, but undocumented differences may remain.
   fix: Review the generated diff before releasing, or set settings.normalizer: v1 to opt out.
 …
 4 diagnostic(s); the run succeeded.
 ```
+
+**Enable Python and Go as well**
+
+```sh
+$ stainlex init --target typescript --target python --target go
+```
+
+```text
+Wrote stainlex.yml
+Wrote .stainless/workspace.json
+…
+```
+
+`.stainless/workspace.json` then holds `sdks/typescript`, `sdks/python` and `sdks/go` as the three `output_path` values.
 
 **Run it again in the same directory**
 

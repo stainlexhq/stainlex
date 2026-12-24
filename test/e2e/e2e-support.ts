@@ -20,6 +20,7 @@ import {
   compileStrictly,
   type ICompileOutcome,
 } from '../../packages/targets/typescript/src/test-support/typescript-compile.spec-support.js';
+import { resolveSeededCheckEnvironment } from '../../tools/lib/seeded-check-environment.mjs';
 import { listFiles } from '../support/tree-manifest.mts';
 
 // The tree helpers live in `test/support` so `tools/hash-build-output.mjs` hashes exactly as the suites do.
@@ -54,9 +55,13 @@ const childProcessService = new ChildProcessService(envService, childProcessKill
  * The cache directory every CLI and bin child gets as `STAINLEX_CACHE_DIR`, inside the suites' scratch
  * (release 0.1, D-6), so no e2e run writes to the user's own cache. It sits inside the repository, so
  * the conformance builds under it resolve the fixtures' dependencies offline (D78).
+ *
+ * With it, the seeded offline check environment (task 1350): every `build` of a Python or Go SDK runs its
+ * real checks on the seeded uv wheelhouse, pyright and Go module cache, never the network (P8).
  */
 const cacheEnvironment: Readonly<Record<string, string>> = {
   STAINLEX_CACHE_DIR: join(scratchRoot, 'cache'),
+  ...resolveSeededCheckEnvironment(repositoryRoot),
 };
 
 /** How long one child process may run before its tree is killed and the test fails. */

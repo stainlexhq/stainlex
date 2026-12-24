@@ -6,6 +6,12 @@ import { ruffSettings } from './ruff-settings.constant.js';
  */
 export const packageNameToken = '{package}';
 
+/**
+ * The token a `requirements-dev.lock` table names the SDK's own project with in a package's dependants, replaced by
+ * the project's normalised name where the lock is rendered (`# via <project>`).
+ */
+export const projectToken = '{project}';
+
 /** The token the pyright and ruff sections use for the lowest supported Python version. */
 export const pythonVersionToken = '{pythonVersion}';
 

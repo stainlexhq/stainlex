@@ -33,6 +33,6 @@ export interface IAdoptionStepsContext {
   model: ISdkModel | null;
   /** The candidate config's reasoned `Adoption/InputsUnpinned` rules. */
   suppressionRules: readonly ISuppressionRule[];
-  /** Each target's `production_repo`, by target name. */
+  /** Each target's resolved `production_repo` (`resolveProductionRepo`), by target name. */
   productionRepositories: Readonly<Record<string, string>>;
 }

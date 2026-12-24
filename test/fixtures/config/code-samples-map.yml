@@ -1,0 +1,12 @@
+organization:
+  name: acme
+openapi:
+  code_samples:
+    stainless: true
+targets:
+  typescript:
+    package_name: acme-sdk
+  python:
+    package_name: acme_sdk
+  go:
+    package_name: acme

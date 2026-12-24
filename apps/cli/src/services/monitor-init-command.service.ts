@@ -55,7 +55,7 @@ export class MonitorInitCommandService {
         "the workflow file for a CI target, or the directory the files go under for a serverless one (default: the target's own paths)",
       )
       .action((options: IMonitorInitCommandOptions, command: Command) => {
-        const { format } = command.optsWithGlobals<ICliOptions>();
+        const globals = command.optsWithGlobals<ICliOptions>();
         const target = options.target ?? options.ci;
         if (target === undefined) {
           command.error("error: required option '--target <target>' not specified", {
@@ -69,7 +69,7 @@ export class MonitorInitCommandService {
           outputPath: options.output ?? null,
         });
         commandRun.exitCode = this.exitCodeService.resolveMonitorWriteExitCode(outcome);
-        this.monitorReporterService.reportWrite(outcome, format, false);
+        this.monitorReporterService.reportWrite(outcome, globals.format, false, globals);
       });
   }
 }

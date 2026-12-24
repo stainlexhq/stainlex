@@ -22,30 +22,30 @@ class TestCards:
     @parametrize
     def test_method_create(self, client: Acme) -> None:
         card = client.cards.create(
+            metadata={"region": "eu"},
             name="namexxxxxxxx",
             tags=["tags", "tags"],
-            metadata={"region": "eu"},
         )
         assert_matches_type(Card, card, path=["response"])
 
     @parametrize
     def test_method_create_with_all_params(self, client: Acme) -> None:
         card = client.cards.create(
+            metadata={"region": "eu", "note": "note"},
             name="namexxxxxxxx",
             tags=["tags", "tags"],
-            metadata={"region": "eu", "note": "note"},
-            limit=1,
-            kind="physical",
             issued_at="2024-01-01T00:00:00Z",
+            kind="physical",
+            limit=1,
         )
         assert_matches_type(Card, card, path=["response"])
 
     @parametrize
     def test_raw_response_create(self, client: Acme) -> None:
         response = client.cards.with_raw_response.create(
+            metadata={"region": "eu"},
             name="namexxxxxxxx",
             tags=["tags", "tags"],
-            metadata={"region": "eu"},
         )
 
         assert response.is_closed is True
@@ -56,9 +56,9 @@ class TestCards:
     @parametrize
     def test_streaming_response_create(self, client: Acme) -> None:
         with client.cards.with_streaming_response.create(
+            metadata={"region": "eu"},
             name="namexxxxxxxx",
             tags=["tags", "tags"],
-            metadata={"region": "eu"},
         ) as response:
             assert not response.is_closed
             assert response.http_request.headers.get("X-Stainless-Lang") == "python"
@@ -192,30 +192,30 @@ class TestAsyncCards:
     @parametrize
     async def test_method_create(self, async_client: AsyncAcme) -> None:
         card = await async_client.cards.create(
+            metadata={"region": "eu"},
             name="namexxxxxxxx",
             tags=["tags", "tags"],
-            metadata={"region": "eu"},
         )
         assert_matches_type(Card, card, path=["response"])
 
     @parametrize
     async def test_method_create_with_all_params(self, async_client: AsyncAcme) -> None:
         card = await async_client.cards.create(
+            metadata={"region": "eu", "note": "note"},
             name="namexxxxxxxx",
             tags=["tags", "tags"],
-            metadata={"region": "eu", "note": "note"},
-            limit=1,
-            kind="physical",
             issued_at="2024-01-01T00:00:00Z",
+            kind="physical",
+            limit=1,
         )
         assert_matches_type(Card, card, path=["response"])
 
     @parametrize
     async def test_raw_response_create(self, async_client: AsyncAcme) -> None:
         response = await async_client.cards.with_raw_response.create(
+            metadata={"region": "eu"},
             name="namexxxxxxxx",
             tags=["tags", "tags"],
-            metadata={"region": "eu"},
         )
 
         assert response.is_closed is True
@@ -226,9 +226,9 @@ class TestAsyncCards:
     @parametrize
     async def test_streaming_response_create(self, async_client: AsyncAcme) -> None:
         async with async_client.cards.with_streaming_response.create(
+            metadata={"region": "eu"},
             name="namexxxxxxxx",
             tags=["tags", "tags"],
-            metadata={"region": "eu"},
         ) as response:
             assert not response.is_closed
             assert response.http_request.headers.get("X-Stainless-Lang") == "python"

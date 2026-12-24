@@ -110,8 +110,10 @@ export const typescriptParityExpectations: readonly IParityExpectation[] = [
   {
     fixtureId: 'isaacus-typescript-3c85fd30',
     // 4 to 5 since task 520-P ships Python: its build of the same config now reports
-    // `targets.python.readme_title` (F34) beside the four target-free and TypeScript keys.
-    refusingCodes: [{ code: 'Config/NotYetHonoured', count: 5 }],
+    // `targets.python.readme_title` (F34) beside the four target-free and TypeScript keys. 5 → 3 (task
+    // 1374, measured 2026-12-23): that key is honoured (1a42f7cdb) and so is `organization.github_org`.
+    // 3 → 2 (task 1375): `openapi.code_samples` is a Note, as it changes the published spec, not the SDK.
+    refusingCodes: [{ code: 'Config/NotYetHonoured', count: 2 }],
     checkStatuses: [],
     differenceCounts: [],
     owner: phase3Owner,
@@ -122,8 +124,11 @@ export const typescriptParityExpectations: readonly IParityExpectation[] = [
     fixtureId: 'hypeman-ts-22f83f9d',
     refusingCodes: [],
     // Check 3's one difference is H6, owned by phase 3 (D108); check 2's are the fix rounds'.
+    // Check 2: 73 → 61 (2026-12-24, M18 task 1325): the map `credentials` holds the named
+    // `InstanceCreateParams.Credentials` as the pin does, so its 12 rows (the property's type and the
+    // removed `Credentials`, `Inject`, `As` and `Source` with their fields) are gone.
     checkStatuses: [ParityCheckStatus.passed, ParityCheckStatus.failed, ParityCheckStatus.failed],
-    differenceCounts: [0, 73, 1],
+    differenceCounts: [0, 61, 1],
     owner: null,
     ownerReason: null,
     ownersByCheck: [
@@ -133,8 +138,9 @@ export const typescriptParityExpectations: readonly IParityExpectation[] = [
   {
     fixtureId: 'grid-js-sdk-f876a478',
     // Task 636 (Python part): its README pagination slot, with no paginated method, is a Warning now.
+    // Task 1375: `Config/NotYetHonoured` 2 → 1, as `openapi.code_samples` is a Note (F36, F2).
     refusingCodes: [
-      { code: 'Config/NotYetHonoured', count: 2 },
+      { code: 'Config/NotYetHonoured', count: 1 },
       { code: 'Pagination/MissingProperty', count: 1 },
       { code: 'Unsupported/NotYetWritten', count: 45 },
     ],

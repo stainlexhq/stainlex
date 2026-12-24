@@ -9,7 +9,10 @@ import { buildConformanceFixtureModel, buildFixtureModel } from '../../test/fixt
 
 import type { IPythonResourceLocation } from '../interfaces/i-python-resource-location.js';
 import type { ISurfaceFixture } from '../interfaces/i-surface-fixture.js';
-import { anthropicSurface } from '../test-support/python-surface-fixtures.spec-support.js';
+import {
+  anthropicSurface,
+  honchoSurface,
+} from '../test-support/python-surface-fixtures.spec-support.js';
 import { buildSurfaceModel, readPinnedFile } from '../test-support/python-surface.spec-support.js';
 import { PythonApiMdLineService } from './python-api-md-line.service.js';
 import {
@@ -23,7 +26,8 @@ import { PythonLayoutService } from './python-layout.service.js';
 import { PythonNamingService } from './python-naming.service.js';
 
 const resourceFileService = createTestResourceFileService();
-const { modelFileService, paramsFileService, pythonLayoutService } = createTestTypesServices();
+const { modelFileService, paginationFileService, paramsFileService, pythonLayoutService } =
+  createTestTypesServices();
 const pythonNamingService = new PythonNamingService(new ModelNamingService());
 /** An operation shaped like honcho's message lists: optional query parameters beside a body field. */
 const queryAndBodyFixtureDirectory = fileURLToPath(
@@ -47,17 +51,6 @@ const anthropicCompileSurface: ISurfaceFixture = {
   configPath: 'test/parity/anthropic-0.85.0/compile.stainless.yml',
   pythonTargetOverlay: null,
   configInsertions: [],
-};
-
-/** The honcho pin (`9be4f056`, Stainless-generated) from its fetched, hash-pinned config. */
-const honchoSurface: ISurfaceFixture = {
-  ...anthropicSurface,
-  name: 'honcho',
-  referenceDirectory: 'honcho-python-core-9be4f056',
-  configPath: 'test/reference/.cache/honcho-d0fe5dad-openapi.stainless.yml',
-  pythonTargetOverlay: null,
-  configInsertions: [],
-  packageName: 'honcho_core',
 };
 
 /**
@@ -183,12 +176,11 @@ describe('a keyword path parameter (M7 parity round 1)', () => {
       [71, 72, 73, 74, 75, 76, 102, 103, 104, 105],
     );
     const params = await formatTypeModule(
-      paramsFileService.buildParamsModule(
-        requireOnlyMethod(location),
-        location.typesDirectory,
-        modelFileService.mapModelsByName(honcho),
-        honcho.casing,
-      ),
+      paramsFileService.buildParamsModule(requireOnlyMethod(location), location.typesDirectory, {
+        modelsByName: modelFileService.mapModelsByName(honcho),
+        casing: honcho.casing,
+        sortsRequestFields: true,
+      }),
     );
 
     expect(written).toContain(pinned.slice(0, 6).join('\n'));
@@ -210,6 +202,28 @@ describe('a keyword path parameter (M7 parity round 1)', () => {
         honcho,
       ),
     ).toContain('>update</a>(peer_id, \\*, workspace_id, \\*\\*<a href=');
+  });
+});
+
+describe('a page with fields of no pagination purpose (task 1321)', () => {
+  let honcho: ISdkModel;
+
+  beforeAll(async () => {
+    honcho = await buildSurfaceModel(honchoSurface, false);
+  });
+
+  it('honcho-python-core-9be4f056: writes the page class with total and size as plain optional fields, in config order, as H does (H pagination.py:13-37@9be4f05)', async () => {
+    const file = paginationFileService.buildPaginationFile(honcho);
+    if (file === null) {
+      throw new Error('honcho has a pagination scheme');
+    }
+    const written = (await formatPythonSource(file)).split('\n');
+    const pinned = readPinnedFile(honchoSurface, 'pagination.py').split('\n');
+
+    const writtenClass = written.findIndex((line) => line.startsWith('class SyncPage'));
+
+    expect(written.slice(writtenClass, writtenClass + 25)).toEqual(pinned.slice(12, 37));
+    expect(written.join('\n')).toContain('    total: Optional[int] = None\n    items: List[_T]');
   });
 });
 
@@ -365,12 +379,11 @@ describe('query and body parameters together (F22, py-writer-gaps)', () => {
   it('orders the params TypedDict the same way (H types/workspaces/sessions/message_list_params.py:11-23@9be4f05)', async () => {
     const location = requireResource(shaped, ['messages'], 'search');
     const params = await formatTypeModule(
-      paramsFileService.buildParamsModule(
-        requireOnlyMethod(location),
-        location.typesDirectory,
-        modelFileService.mapModelsByName(shaped),
-        shaped.casing,
-      ),
+      paramsFileService.buildParamsModule(requireOnlyMethod(location), location.typesDirectory, {
+        modelsByName: modelFileService.mapModelsByName(shaped),
+        casing: shaped.casing,
+        sortsRequestFields: true,
+      }),
     );
 
     expect([...params.matchAll(/^ {4}(\w+): /gm)].map(([, name]) => name)).toEqual([

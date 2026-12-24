@@ -1,0 +1,18 @@
+{
+  "tests": {
+    "repository": "cjavdev/spotted-py",
+    "commit": "b51a3cc69cce9cd49733489a9ca4850421f3f9da",
+    "cacheDirectory": "spotted-py-b51a3cc6-source",
+    "include": ["^src/spotted/pagination[.]py$", "^[.]stats[.]yml$"],
+    "files": [
+      {
+        "path": ".stats.yml",
+        "sha256": "edb33a4c051c3dafe9a0045de2aa1e0d7b0b8e00d1a314b81f55cfe79d9422a9"
+      },
+      {
+        "path": "src/spotted/pagination.py",
+        "sha256": "61b51f30e3b595257d6a5f89a2b268b739d48e629908389932209ea7200d580a"
+      }
+    ]
+  }
+}

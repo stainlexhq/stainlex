@@ -27,6 +27,9 @@ export function describePrereleaseInterpreter(
 
 export { resolvePythonEnvironment } from './lib/python-environment.mjs';
 
+/** Names the seeded wheelhouse without asking uv anything. */
+export function resolveWheelhouseDirectory(repositoryRoot: string): string;
+
 /** Plans the seed without running it. */
 export function planPythonSeed(
   repositoryRoot: string,

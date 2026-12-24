@@ -106,7 +106,7 @@ export function createArtefactsModule(
     licenseFileService: new LicenseFileService(),
     migrationFileService: new MigrationFileService(languageProfile),
     mockSpecFileService: new MockSpecFileService(specPointerService),
-    organisationFilesService: new OrganisationFilesService(),
+    organisationFilesService: new OrganisationFilesService(languageProfile),
     readmeExampleCallService,
     readmeFileService: new ReadmeFileService(
       readmeExampleCallService,

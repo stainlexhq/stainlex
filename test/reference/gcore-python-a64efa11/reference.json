@@ -1,0 +1,36 @@
+{
+  "tests": {
+    "repository": "G-Core/gcore-python",
+    "commit": "a64efa114343e7d392bd3febb5b32aafab3b716e",
+    "cacheDirectory": "gcore-python-a64efa11-source",
+    "include": [
+      "^src/gcore/pagination[.]py$",
+      "^src/gcore/resources/fastedge/apps/apps[.]py$",
+      "^[.]stats[.]yml$",
+      "^CONTRIBUTING[.]md$",
+      "^requirements-dev[.]lock$"
+    ],
+    "files": [
+      {
+        "path": ".stats.yml",
+        "sha256": "1dc1caaeff873b1241fad549a019a600bc261855ced2d0ddff91d9dad07398b5"
+      },
+      {
+        "path": "CONTRIBUTING.md",
+        "sha256": "20078bce70078e801c8d1217964303acffcac1b7fd02d1ebc2843a7029bbb70f"
+      },
+      {
+        "path": "requirements-dev.lock",
+        "sha256": "04cb1dfb3a9a7bd37a88d6efa98e7e9ebc9552177aa863a18c68ca255310cc91"
+      },
+      {
+        "path": "src/gcore/pagination.py",
+        "sha256": "513a554a46fd8c87e0b4b3b6bfbf1f7ac231614b580f1e2c69cf35cd45c65491"
+      },
+      {
+        "path": "src/gcore/resources/fastedge/apps/apps.py",
+        "sha256": "b14bec57bc4749582d37a60c0a51f619e7d481890095ff924a2cfb91628359f6"
+      }
+    ]
+  }
+}

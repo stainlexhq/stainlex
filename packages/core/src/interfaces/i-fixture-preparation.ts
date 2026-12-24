@@ -23,4 +23,6 @@ export interface IFixturePreparation {
    * variant, so a build its writer refuses is an outcome, not a fault (M5 task 401).
    */
   isRefusalExpected: boolean;
+  /** Whether `--offline` is on (`IConformanceRequest.isOffline`). */
+  isOffline: boolean;
 }

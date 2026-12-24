@@ -435,12 +435,12 @@ describe('ConfigValidationService', () => {
       collector,
     );
     configModule.configValidationService.validate(document, collector);
-    configModule.unhonouredKeyReportService.report(
+    configModule.unhonouredKeyReportService.report({
       document,
-      ['typescript'],
-      ['typescript'],
+      enabledTargets: ['typescript'],
+      shippedTargets: ['typescript'],
       collector,
-    );
+    });
 
     expect(
       collector

@@ -4,12 +4,14 @@ import {
   isHeaderSentByMethod,
   type ISdkModel,
   RequestEncoding,
+  sharedResourceName,
 } from '@stainlex/sdk-model';
 
 import { resolveAcceptMediaType } from '../constants/accept-media-type.constant.js';
 import { resolveContentTypeMediaType } from '../constants/content-type-media-type.constant.js';
 import { hasModeAliases } from '../constants/params-argument.constant.js';
 import { findPathTransportOption } from '../constants/path-transport.constant.js';
+import { sharedNamespaceName } from '../constants/reserved-type-names.constant.js';
 import { toModuleAlias } from '../constants/resource-file-paths.constant.js';
 import { isStreamReturned } from '../constants/streaming-method.constant.js';
 import type { IResourceLocation } from '../interfaces/i-resource-location.js';
@@ -140,6 +142,26 @@ export class MethodImportService {
     return this.sourceFileRendererService.buildNamespaceImport(
       this.resourceLayoutService.toModuleSpecifier(fromPath, toPath),
       toModuleAlias(className),
+    );
+  }
+
+  /**
+   * Imports the `$shared` models file as the namespace `Shared`, which a file names a `$shared`
+   * model through when the model is named like a written resource class (F21; U-54), as
+   * grid-js-sdk-417cbde7 `src/resources/beneficial-owners.ts:4` imports it.
+   *
+   * @param fromPath - the importing file; the shared file imports itself, as grid-js-sdk-417cbde7
+   *   `src/resources/shared.ts:3` does.
+   * @param model - the SDK model, for where the shared file is.
+   * @returns the import statement.
+   */
+  importSharedNamespace(fromPath: string, model: ISdkModel): ITypeScriptImport {
+    return this.sourceFileRendererService.buildNamespaceImport(
+      this.resourceLayoutService.toModuleSpecifier(
+        fromPath,
+        this.resourceLayoutService.resolveModelFilePath([sharedResourceName], model),
+      ),
+      sharedNamespaceName,
     );
   }
 

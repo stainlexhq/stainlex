@@ -1,5 +1,6 @@
 import type { EditionService } from '@stainlex/config';
 import type { SpecPointerService } from '@stainlex/openapi';
+import type { ModelNamingService } from '@stainlex/sdk-model';
 import type { YamlEditService } from '@stainlex/source-positions';
 
 import type { IBootstrapModule } from './interfaces/i-bootstrap-module.js';
@@ -20,6 +21,8 @@ import { SpecWalkService } from './services/spec-walk.service.js';
  * @param editionService - the config package's edition service, which names the newest edition of
  *   each scope for the auth guess.
  * @param yamlEditService - the repo's YAML writer, which prints the emitted config.
+ * @param modelNamingService - the sdk-model package's naming service, so `init` names a guessed
+ *   model as the SDK model names it (one instance across the pipeline).
  * @returns the package's services.
  * @remarks
  * There is no dependency-injection framework. The composition root in `packages/core` calls this
@@ -30,6 +33,7 @@ export function createBootstrapModule(
   specPointerService: SpecPointerService,
   editionService: EditionService,
   yamlEditService: YamlEditService,
+  modelNamingService: ModelNamingService,
 ): IBootstrapModule {
   const specWalkService = new SpecWalkService(specPointerService);
   const schemaReferenceService = new SchemaReferenceService(specPointerService);
@@ -44,6 +48,7 @@ export function createBootstrapModule(
       specWalkService,
       schemaReferenceService,
       responseSchemaService,
+      modelNamingService,
     ),
     paginationGuessService: new PaginationGuessService(
       schemaReferenceService,

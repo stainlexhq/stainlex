@@ -10,8 +10,8 @@ import {
 } from '@stainlex/sdk-model';
 import {
   ConformanceCallShape,
-  ConformanceSeedMissingException,
   type IConformanceDriver,
+  type IConformancePythonEnvironment,
   type IOutputFile,
   type IToolCommand,
   type IToolEnvironmentVariable,
@@ -29,6 +29,7 @@ import {
 import { pythonTarget } from '../constants/python-target.constant.js';
 import {
   defaultPythonRuntimeLeg,
+  lockedPydanticMajor,
   pydanticMajorRequirements,
 } from '../constants/python-runtime-leg.constant.js';
 import {
@@ -58,12 +59,16 @@ const driverScriptNames: readonly string[] = [
 
 /**
  * The repository root, from `src/services/` or `dist/services/`: where `.cache/uv-python`,
- * `.cache/wheelhouse` and `tools/seeds/python-environment.json` are.
+ * `.cache/wheelhouse` and `tools/seeds/python-environment.json` are. In the installed package it is
+ * the bundle's `dist/tree/`, which holds neither.
  */
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
 
 /** The seeded-interpreter uv variables, relative to the repository root (`IPythonEnvironmentFile`). */
 const pythonEnvironmentFilePath = join('tools', 'seeds', 'python-environment.json');
+
+/** The seeded wheelhouse, relative to the repository root (M5 task 426). */
+const seededWheelhousePath = join('.cache', 'wheelhouse');
 
 /**
  * The folder under the fixture root that the Python SDK is written to
@@ -113,11 +118,16 @@ const fileContentEncodings: ReadonlySet<RequestEncoding> = new Set([
  * client.
  *
  * @remarks
- * - The prepare commands create `<root>/.venv` on the runtime leg's seeded Python (3.14 by default),
+ * - In a source checkout (the repository root holds `.cache/`), the prepare commands create
+ *   `<root>/.venv` on the runtime leg's seeded Python (3.14 by default),
  *   with the uv variables of `<repo>/tools/seeds/python-environment.json`
  *   (`UV_PYTHON_INSTALL_DIR=<repo>/.cache/uv-python`, `UV_PYTHON_PREFERENCE=only-managed`, as task
  *   404's installs), and install `./sdk` with the leg's Pydantic major into it offline from the
  *   seeded wheelhouse, `<repo>/.cache/wheelhouse` (M5 task 426). They run in the fixture root.
+ * - Outside a checkout, from the installed package, there are no prepare commands: the driver asks
+ *   the runner for the leg's environment (`resolveCachedEnvironment`), which it installs into the user
+ *   cache, online on first use, and gives each fixture a `<root>/.venv` over it with the SDK linked in
+ *   (M18 task 1355, design 3 §9.5).
  * - The run command is the venv's Python, a program the prepare commands made (`builtBinary`, ruling
  *   ON-11), with the script and the run variant, `sync` or `async`, before the runner's
  *   `<input.json> <report.json>`.
@@ -144,7 +154,8 @@ export class PythonConformanceDriver implements IConformanceDriver {
    * @param runtimeLeg - the Python and the Pydantic major the venv gets;
    *   {@link defaultPythonRuntimeLeg} by default.
    * @param repositoryDirectory - the folder holding `tools/seeds/` and `.cache/`; the repository
-   *   root this file sits in by default, which an installed package does not have.
+   *   root this file sits in by default. Without `.cache/` there, as in the installed package, the
+   *   runner prepares the environment instead (`resolveCachedEnvironment`).
    */
   constructor(
     private readonly pythonLayoutService: PythonLayoutService,
@@ -164,12 +175,14 @@ export class PythonConformanceDriver implements IConformanceDriver {
    * `uv pip install --offline --no-index -f <wheelhouse>` of `./sdk` and the leg's Pydantic
    * requirement (`pydantic<2` or `pydantic>=2`) into that venv.
    *
-   * @throws ConformanceSeedMissingException when the seed file is absent, as in the installed
-   *   package, before anything is built (exit `2`).
+   * Outside a checkout, none: the runner prepares the venv (`resolveCachedEnvironment`).
    */
   prepareCommands(): readonly IToolCommand[] {
+    if (!this.isSourceCheckout()) {
+      return [];
+    }
     const env = this.resolvePythonEnvironment();
-    const wheelhouse = join(this.repositoryDirectory, '.cache', 'wheelhouse');
+    const wheelhouse = join(this.repositoryDirectory, seededWheelhousePath);
     const sdkArgument = `./${pythonSdkDirectoryName}`;
     return [
       {
@@ -207,17 +220,53 @@ export class PythonConformanceDriver implements IConformanceDriver {
   }
 
   /**
+   * {@inheritDoc IConformanceDriver.resolveCachedEnvironment}
+   *
+   * @remarks
+   * The runtime leg's Python, in `<root>/.venv`, the folder the run command starts the venv's Python
+   * from. The SDK's `requirements-dev.lock` pins every package; a leg on the other Pydantic major than
+   * the lock's adds its requirement, which replaces the lock's pin (fix round 1).
+   */
+  resolveCachedEnvironment(): IConformancePythonEnvironment | null {
+    if (this.isSourceCheckout()) {
+      return null;
+    }
+    const { pythonVersion, pydanticMajor } = this.runtimeLeg;
+    return {
+      pythonVersion,
+      requirements:
+        pydanticMajor === lockedPydanticMajor ? [] : [pydanticMajorRequirements[pydanticMajor]],
+      venvDirectoryName,
+    };
+  }
+
+  /**
+   * Whether the driver runs in a stainlex source checkout with the caches it builds from: the seed
+   * file, each folder it names (the seeded interpreters) and the wheelhouse. The installed package
+   * carries none of them (ruling on task 1355, Q4); a checkout missing one builds the way the package
+   * does (fix round 1).
+   */
+  private isSourceCheckout(): boolean {
+    const environmentFile = join(this.repositoryDirectory, pythonEnvironmentFilePath);
+    if (!existsSync(environmentFile)) {
+      return false;
+    }
+    const { repositoryPaths } = JSON.parse(
+      readFileSync(environmentFile, 'utf8'),
+    ) as IPythonEnvironmentFile;
+    return [...Object.values(repositoryPaths), seededWheelhousePath].every((path) =>
+      existsSync(join(this.repositoryDirectory, path)),
+    );
+  }
+
+  /**
    * Reads the uv variables that pin the venv to the seeded interpreters, from the file the seed tools
    * read too (`tools/seeds/python-environment.json`), so the two cannot drift.
    *
    * @returns `UV_PYTHON_INSTALL_DIR`, resolved against the repository root, and `UV_PYTHON_PREFERENCE`.
-   * @throws ConformanceSeedMissingException when the seed file is absent.
    */
   private resolvePythonEnvironment(): IToolEnvironmentVariable[] {
     const environmentFile = join(this.repositoryDirectory, pythonEnvironmentFilePath);
-    if (!existsSync(environmentFile)) {
-      throw new ConformanceSeedMissingException('Python');
-    }
     const { repositoryPaths, values } = JSON.parse(
       readFileSync(environmentFile, 'utf8'),
     ) as IPythonEnvironmentFile;

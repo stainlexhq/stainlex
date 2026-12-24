@@ -25,4 +25,12 @@ export interface IDiagnostic {
    * edit that file.
    */
   patch?: IFixPatch;
+  /**
+   * What a maintainer needs and a user does not, kept out of `message` (design v1 §5.2, H-9): the
+   * owner, the phase, the internal reason and the evidence refs, for example
+   * `Owner: F22 (M5). Reason: method pets.retrieve: parameter petId: positional.`. Absent when there
+   * is none, and then left out of the JSON too; printed under the message only with `--debug`, and
+   * always written by `--format json`.
+   */
+  detail?: string;
 }

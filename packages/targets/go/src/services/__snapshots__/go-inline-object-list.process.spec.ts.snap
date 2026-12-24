@@ -1,0 +1,248 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`a list of inline objects in a response on both Go surfaces (M18 task 1342) > keeps v1 items as <Owner><Singular>, their own inline types under the plural (O) 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package spotify
+
+import (
+	"context"
+	"net/http"
+	"slices"
+
+	"example.invalid/spotify-go/internal/apijson"
+	"example.invalid/spotify-go/internal/requestconfig"
+	"example.invalid/spotify-go/option"
+)
+
+// AlbumService contains methods and other services that help with interacting with
+// the spotify API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewAlbumService] method instead.
+type AlbumService struct {
+	Options []option.RequestOption
+}
+
+// NewAlbumService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewAlbumService(opts ...option.RequestOption) (r *AlbumService) {
+	r = &AlbumService{}
+	r.Options = opts
+	return
+}
+
+func (r *AlbumService) List(ctx context.Context, opts ...option.RequestOption) (res *AlbumListResponse, err error) {
+	opts = slices.Concat(r.Options, opts)
+	path := "albums"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, nil, &res, opts...)
+	return res, err
+}
+
+type AlbumListResponse struct {
+	Albums []AlbumListResponseAlbum \`json:"albums" api:"required"\`
+	JSON   albumListResponseJSON    \`json:"-"\`
+}
+
+// albumListResponseJSON contains the JSON metadata for the struct
+// [AlbumListResponse]
+type albumListResponseJSON struct {
+	Albums      apijson.Field
+	raw         string
+	ExtraFields map[string]apijson.Field
+}
+
+func (r *AlbumListResponse) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r albumListResponseJSON) RawJSON() string {
+	return r.raw
+}
+
+type AlbumListResponseAlbum struct {
+	ID        string                           \`json:"id" api:"required"\`
+	Name      string                           \`json:"name" api:"required"\`
+	Artists   []AlbumListResponseAlbumsArtist  \`json:"artists"\`
+	Followers AlbumListResponseAlbumsFollowers \`json:"followers"\`
+	JSON      albumListResponseAlbumJSON       \`json:"-"\`
+}
+
+// albumListResponseAlbumJSON contains the JSON metadata for the struct
+// [AlbumListResponseAlbum]
+type albumListResponseAlbumJSON struct {
+	ID          apijson.Field
+	Name        apijson.Field
+	Artists     apijson.Field
+	Followers   apijson.Field
+	raw         string
+	ExtraFields map[string]apijson.Field
+}
+
+func (r *AlbumListResponseAlbum) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r albumListResponseAlbumJSON) RawJSON() string {
+	return r.raw
+}
+
+type AlbumListResponseAlbumsArtist struct {
+	Name string                            \`json:"name"\`
+	JSON albumListResponseAlbumsArtistJSON \`json:"-"\`
+}
+
+// albumListResponseAlbumsArtistJSON contains the JSON metadata for the struct
+// [AlbumListResponseAlbumsArtist]
+type albumListResponseAlbumsArtistJSON struct {
+	Name        apijson.Field
+	raw         string
+	ExtraFields map[string]apijson.Field
+}
+
+func (r *AlbumListResponseAlbumsArtist) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r albumListResponseAlbumsArtistJSON) RawJSON() string {
+	return r.raw
+}
+
+type AlbumListResponseAlbumsFollowers struct {
+	Total int64                                \`json:"total"\`
+	JSON  albumListResponseAlbumsFollowersJSON \`json:"-"\`
+}
+
+// albumListResponseAlbumsFollowersJSON contains the JSON metadata for the struct
+// [AlbumListResponseAlbumsFollowers]
+type albumListResponseAlbumsFollowersJSON struct {
+	Total       apijson.Field
+	raw         string
+	ExtraFields map[string]apijson.Field
+}
+
+func (r *AlbumListResponseAlbumsFollowers) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r albumListResponseAlbumsFollowersJSON) RawJSON() string {
+	return r.raw
+}
+"
+`;
+
+exports[`a list of inline objects in a response on both Go surfaces (M18 task 1342) > writes v2 items as <Owner><Singular>, their own inline types under the singular (UNCONFIRMED) 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package spotify
+
+import (
+	"context"
+	"net/http"
+	"slices"
+
+	"example.invalid/spotify-go/internal/apijson"
+	"example.invalid/spotify-go/internal/requestconfig"
+	"example.invalid/spotify-go/option"
+	"example.invalid/spotify-go/packages/respjson"
+)
+
+// AlbumService contains methods and other services that help with interacting with
+// the spotify API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewAlbumService] method instead.
+type AlbumService struct {
+	Options []option.RequestOption
+}
+
+// NewAlbumService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewAlbumService(opts ...option.RequestOption) (r AlbumService) {
+	r = AlbumService{}
+	r.Options = opts
+	return
+}
+
+func (r *AlbumService) List(ctx context.Context, opts ...option.RequestOption) (res *AlbumListResponse, err error) {
+	opts = slices.Concat(r.Options, opts)
+	path := "albums"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, nil, &res, opts...)
+	return res, err
+}
+
+type AlbumListResponse struct {
+	Albums []AlbumListResponseAlbum \`json:"albums" api:"required"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Albums      respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+}
+
+// Returns the unmodified JSON received from the API
+func (r AlbumListResponse) RawJSON() string { return r.JSON.raw }
+func (r *AlbumListResponse) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type AlbumListResponseAlbum struct {
+	ID        string                          \`json:"id" api:"required"\`
+	Name      string                          \`json:"name" api:"required"\`
+	Artists   []AlbumListResponseAlbumArtist  \`json:"artists"\`
+	Followers AlbumListResponseAlbumFollowers \`json:"followers"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		ID          respjson.Field
+		Name        respjson.Field
+		Artists     respjson.Field
+		Followers   respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+}
+
+// Returns the unmodified JSON received from the API
+func (r AlbumListResponseAlbum) RawJSON() string { return r.JSON.raw }
+func (r *AlbumListResponseAlbum) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type AlbumListResponseAlbumArtist struct {
+	Name string \`json:"name"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Name        respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+}
+
+// Returns the unmodified JSON received from the API
+func (r AlbumListResponseAlbumArtist) RawJSON() string { return r.JSON.raw }
+func (r *AlbumListResponseAlbumArtist) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type AlbumListResponseAlbumFollowers struct {
+	Total int64 \`json:"total"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Total       respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+}
+
+// Returns the unmodified JSON received from the API
+func (r AlbumListResponseAlbumFollowers) RawJSON() string { return r.JSON.raw }
+func (r *AlbumListResponseAlbumFollowers) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+"
+`;

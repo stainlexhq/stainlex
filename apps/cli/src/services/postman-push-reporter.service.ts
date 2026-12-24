@@ -3,6 +3,7 @@ import { DiagnosticJsonService } from '@stainlex/diagnostics';
 import type { IPostmanPushOutcome } from '@stainlex/postman';
 
 import { OutputFormat } from '../enums/output-format.enum.js';
+import type { IDiagnosticDisplay } from '../interfaces/i-diagnostic-display.js';
 import type { IPostmanPushJsonReport } from '../interfaces/i-postman-push-json-report.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
 import { formatCount } from './format-count.function.js';
@@ -31,8 +32,14 @@ export class PostmanPushReporterService {
    *   added, changed or removed, a summary line, then a `Postman/RequestKept` Warning per request kept; a create
    *   prints the new UID and how to keep it.
    * @param isDryRun - whether `--dry-run` is on.
+   * @param display - `--debug` and `--verbose`: each diagnostic's `detail`, and every Note rather than one line per Note code.
    */
-  reportPush(outcome: IPostmanPushOutcome, format: OutputFormat, isDryRun: boolean): void {
+  reportPush(
+    outcome: IPostmanPushOutcome,
+    format: OutputFormat,
+    isDryRun: boolean,
+    display: IDiagnosticDisplay,
+  ): void {
     if (format === OutputFormat.json) {
       this.diagnosticsReporterService.writeOut(
         `${JSON.stringify(this.toJsonReport(outcome), null, 2)}\n`,
@@ -44,7 +51,7 @@ export class PostmanPushReporterService {
     }
     const lines =
       outcome.workspaceId === null
-        ? this.toUpdateLines(outcome, isDryRun)
+        ? this.toUpdateLines(outcome, isDryRun, display)
         : this.toCreateLines(outcome, outcome.workspaceId);
     this.diagnosticsReporterService.writeOut(`${lines.join('\n')}\n`);
   }
@@ -54,13 +61,19 @@ export class PostmanPushReporterService {
    *
    * @param outcome - what push did.
    * @param isDryRun - whether `--dry-run` is on.
+   * @param display - `--debug` and `--verbose`: each diagnostic's `detail`, and every Note rather than one line per Note code.
    * @returns a line per request added, changed or removed, `Collection settings or folders changed.` when the push
    *   changes them, the summary, then the findings; when nothing changed, the up-to-date line then the findings (a kept
    *   request warns even when nothing else changed).
    */
-  private toUpdateLines(outcome: IPostmanPushOutcome, isDryRun: boolean): string[] {
-    const findings = outcome.diagnostics.map((diagnostic) =>
-      this.diagnosticsReporterService.renderDiagnostic(diagnostic),
+  private toUpdateLines(
+    outcome: IPostmanPushOutcome,
+    isDryRun: boolean,
+    display: IDiagnosticDisplay,
+  ): string[] {
+    const findings = this.diagnosticsReporterService.renderDiagnostics(
+      outcome.diagnostics,
+      display,
     );
     if (!outcome.isChanged) {
       return [`${outcome.collectionUid ?? ''} is already up to date.`, ...findings];

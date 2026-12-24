@@ -32,4 +32,9 @@ export interface ITargetWarning {
   configKeyPath?: string | null;
   /** What happened, naming its subject, for example `method pets.create: tag … is left out`. */
   description: string;
+  /**
+   * Maintainer text: the owner, the phase or the evidence behind the finding, which core puts in
+   * the diagnostic's `detail`, never its message (design v1 §5.3, task 1312); absent for none.
+   */
+  detail?: string;
 }

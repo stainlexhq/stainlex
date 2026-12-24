@@ -111,7 +111,7 @@ export class ReleaseTargetService {
     const { release_assets: assets = [] } = github;
     return {
       name,
-      releaseBranch: resolveReleaseBranch(config.targets, name),
+      releaseBranch: resolveReleaseBranch(config.targets, name, config.organization.github_org),
       prerelease: release.prerelease ?? false,
       assets: assets.map((entry) => this.toAssetSource(entry)),
       reviewers: config.codeflow?.reviewers ?? [],
@@ -170,7 +170,11 @@ export class ReleaseTargetService {
     config: IStainlessConfig,
     repository: string,
   ): [string, ISkippableTargetConfig] {
-    const names = findTargetsNamingRepository(config.targets, repository);
+    const names = findTargetsNamingRepository(
+      config.targets,
+      repository,
+      config.organization.github_org,
+    );
     const [name] = names;
     const target = name === undefined ? undefined : { ...config.targets }[name];
     if (name === undefined || target === undefined || names.length > 1) {

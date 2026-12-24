@@ -1,4 +1,5 @@
 import {
+  type IMethodModel,
   type IModelDefinition,
   type IParameterModel,
   type IPropertyModel,
@@ -13,15 +14,19 @@ import {
   sharedReferencePattern,
 } from '../constants/go-target.constant.js';
 import {
+  findWholeBody,
   isDeclaredInResource,
-  listBodyFields,
   listRequestProperties,
   listResponseProperties,
   listV1ParamsFields,
   listWrittenMethods,
   listWrittenResources,
+  toV1ParamsEncoding,
 } from '../constants/go-written-scope.constant.js';
 import { listWrittenVariants } from '../constants/go-v1-union-scope.constant.js';
+import { findRawBody } from '../constants/go-raw-content.constant.js';
+import { listV1ParamsImports } from '../constants/go-params-struct.constant.js';
+import { isQueryField } from '../constants/go-params-scope.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
@@ -88,7 +93,7 @@ export class V1ResourceFileService {
    * @returns the import paths, unsorted.
    */
   listModelFileImports(models: readonly IModelDefinition[], context: IGoSdkContext): string[] {
-    return this.listImports(models, [], [], context);
+    return this.listImports(models, [], context);
   }
 
   /** One resource's file: its service section, then its types. */
@@ -101,7 +106,7 @@ export class V1ResourceFileService {
     const paramsMethods = listWrittenMethods(resource.methods).filter(
       (method) => listV1ParamsFields(method).length > 0,
     );
-    const queryMethods = paramsMethods.filter((method) => listBodyFields(method).length === 0);
+
     const methodResponses = this.listMethodResponses(resource, context);
     const sections = [
       this.parts.goServiceRenderer.renderService(resource, context),
@@ -120,9 +125,9 @@ export class V1ResourceFileService {
             enumOwnerName: typeName,
             declaresInlineEnums: true,
             fields: listV1ParamsFields(method),
-            encoding: queryMethods.includes(method)
-              ? GoParamsEncoding.query
-              : GoParamsEncoding.json,
+            encoding: toV1ParamsEncoding(method),
+            wholeBody: findWholeBody(method),
+            isBesideRawBody: findRawBody(method) !== null,
           },
           context,
         );
@@ -131,12 +136,7 @@ export class V1ResourceFileService {
     const imports = this.parts.goSourceService.renderImports([
       ...new Set([
         ...this.parts.goServiceRenderer.listImports(resource, context),
-        ...this.listImports(
-          models,
-          paramsMethods.flatMap(listBodyFields),
-          queryMethods.flatMap(listV1ParamsFields),
-          context,
-        ),
+        ...this.listImports(models, paramsMethods, context),
         ...this.listMethodResponseImports(methodResponses, context),
         ...(sharedReferencePattern.test(sections.join('\n\n'))
           ? [`${context.modulePath}/${sharedPackageName}`]
@@ -167,10 +167,14 @@ export class V1ResourceFileService {
   /**
    * A method's own response struct (`V1InlineObjectService.toMethodResponse`), after the models and
    * before the params, in method order (L:card.go:375-943 models, 944-1180 method structs, 1181 params@008aeaf; O:arrivalanddeparture.go:65,
-   * 399, 756@f279718).
+   * 399, 756@f279718); a map response is its named map type there, with no doc comment
+   * (WG:store.go:52-54@21c4647e).
    */
   private renderMethodResponse(response: IGoV1MethodResponse, context: IGoSdkContext): string {
-    const { name, type, embeddedTypeName } = response;
+    const { name, type, mapType, embeddedTypeName } = response;
+    if (mapType !== null) {
+      return `type ${name} ${mapType}`;
+    }
     return this.parts.v1StructService.renderResponseStruct(
       {
         name,
@@ -184,55 +188,60 @@ export class V1ResourceFileService {
     );
   }
 
-  /** The packages methods' own response structs use: `apijson`, and `time` for a `time.Time` field at any depth. */
+  /**
+   * The packages methods' own response structs use: `apijson`, and `time` for a `time.Time` field at
+   * any depth. A named map type uses none (`toMapType` writes only untagged primitive values).
+   */
   private listMethodResponseImports(
     responses: readonly IGoV1MethodResponse[],
     context: IGoSdkContext,
   ): string[] {
     const { v1InlineObjectService } = this.parts.v1TypeService;
-    const fields = responses.flatMap(({ name, type }) => [
+    const structs = responses.filter(({ mapType }) => mapType === null);
+    const fields = structs.flatMap(({ name, type }) => [
       ...listResponseProperties(type.properties),
       ...v1InlineObjectService
         .listInlineObjects(type.properties, name, context)
         .flatMap((inlineObject) => listResponseProperties(inlineObject.type.properties)),
     ]);
-    return responses.length === 0
+    return structs.length === 0
       ? []
       : [`${context.modulePath}/internal/apijson`, ...this.listFieldImports(fields, false, '')];
   }
 
   /**
    * The packages a file's types use, each only when a declaration needs it, so no import is unused:
-   * `apijson` for a struct, a JSON params struct or a registration; `param` for a params struct;
-   * `net/url` and `apiquery` for a query params struct (O:arrivalanddeparture.go:10,15@f279718);
+   * `apijson` for a struct, a JSON params struct or a registration; `param` and the packages of a
+   * params struct beside a raw body (`listV1ParamsImports`); `net/url` and `apiquery` for a params
+   * struct with a query field (O:arrivalanddeparture.go:10,15@f279718), beside a body too (M18 task 1420);
    * `reflect`, `gjson` and `shared` for a registration; `time` for a `time.Time` field.
    */
   private listImports(
     models: readonly IModelDefinition[],
-    bodyFields: readonly IParameterModel[],
-    queryFields: readonly IParameterModel[],
+    paramsMethods: readonly IMethodModel[],
     context: IGoSdkContext,
   ): string[] {
+    const paramsFields = paramsMethods.flatMap(listV1ParamsFields);
+    const isEncodedAs = (encoding: GoParamsEncoding): boolean =>
+      paramsMethods.some((method) => toV1ParamsEncoding(method) === encoding);
     const hasRegistration = models
       .flatMap((definition) => this.listModelUnions(definition, context))
       .some(({ isParam }) => !isParam);
     const objectModels = models.filter(({ nonObjectType }) => nonObjectType === null);
     const hasStruct = objectModels.some(({ wireUse }) => wireUse !== ModelWireUse.request);
-    const hasParams =
-      bodyFields.length > 0 ||
-      objectModels.some(({ wireUse }) => wireUse !== ModelWireUse.response);
+    const hasParamForm = objectModels.some(({ wireUse }) => wireUse !== ModelWireUse.response);
+    const hasParams = isEncodedAs(GoParamsEncoding.json) || hasParamForm;
     const fields = [
       ...objectModels.flatMap((definition) => this.listFields(definition, context)),
-      ...bodyFields,
-      ...queryFields,
+      ...paramsFields,
     ];
-    const hasQuery = queryFields.length > 0;
+    const hasQuery = paramsFields.some(isQueryField);
     const { modulePath } = context;
     return [
       ...this.listFieldImports(fields, hasQuery, modulePath),
       ...(hasRegistration ? ['reflect', 'github.com/tidwall/gjson', `${modulePath}/shared`] : []),
       ...(hasRegistration || hasStruct || hasParams ? [`${modulePath}/internal/apijson`] : []),
-      ...(hasParams || hasQuery ? [`${modulePath}/internal/param`] : []),
+      ...listV1ParamsImports(paramsMethods, hasParamForm, modulePath),
     ];
   }
 
@@ -297,12 +306,14 @@ export class V1ResourceFileService {
       )
       .map((union) => union.name);
     const paramsForm = {
-      typeName: this.parts.v1TypeService.toParamFormName(name),
+      typeName: this.parts.goTypeService.toParamFormName(name),
       description: definition.description,
       enumOwnerName: name,
       declaresInlineEnums: !hasResponseForm,
       fields: listRequestProperties(definition.properties),
       encoding: GoParamsEncoding.json,
+      wholeBody: null,
+      isBesideRawBody: false,
     };
     return [
       ...(hasResponseForm

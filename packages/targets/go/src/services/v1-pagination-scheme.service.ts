@@ -1,84 +1,136 @@
 import {
-  HttpMethod,
   type IMethodModel,
   type IPaginationPropertyModel,
   type IPaginationSchemeModel,
-  PaginationKind,
-  ParameterLocation,
   PrimitiveKind,
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import { type IUnwritableShape, UnwritableSdkModelException } from '@stainlex/writer-kit';
+import {
+  type IUnwritableShape,
+  type IUnwritableShapeRow,
+  toRowShape,
+  UnwritableSdkModelException,
+} from '@stainlex/writer-kit';
 
 import { goTarget } from '../constants/go-target.constant.js';
-import { goPhase3Owner, toGoNotYetWrittenShape } from '../constants/go-written-scope.constant.js';
+import { findPageItemObject } from '../constants/go-method-result.constant.js';
+import { goMethodRefusalRows as rows } from '../constants/go-method-refusal-rows.constant.js';
+import { isV1CursorIdPage } from '../constants/go-cursor-id-page.constant.js';
+import {
+  describeRefusedPageVerb,
+  isV1CursorPage,
+  isWrittenPageVerb,
+} from '../constants/go-cursor-page.constant.js';
+import { isV1CursorUrlPage } from '../constants/go-cursor-url-page.constant.js';
+import { isV1FakePage } from '../constants/go-fake-page.constant.js';
+import { isWrittenOffsetPage } from '../constants/go-offset-page.constant.js';
+import {
+  findPagePurpose,
+  isUnreadPageField,
+  listHeaderAndArrayProblems,
+  listLocationAndContinueProblems,
+  toHeaderIntegers,
+} from '../constants/go-page-field.constant.js';
+import {
+  isPageHolder,
+  listNestedFieldProblems,
+  toLeafScheme,
+  toPageStruct,
+} from '../constants/go-page-holder.constant.js';
+import { isV1PageNumberPage } from '../constants/go-page-number-page.constant.js';
+import { toPageNavigation } from '../constants/go-page-navigation.constant.js';
+import { listPageDeclaredNames } from '../constants/go-pagination.constant.js';
+import { describeNameCollisions } from '../constants/go-name-collision.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
-import type {
-  IGoV1PageField,
-  IGoV1PageScheme,
-  IGoV1PageStruct,
-} from '../interfaces/i-go-v1-page-scheme.js';
+import type { IGoPageField, IGoPageScheme, IGoPageStruct } from '../interfaces/i-go-page-scheme.js';
 import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
 import type { GoNamingService } from './go-naming.service.js';
 import type { V1TypeService } from './v1-type.service.js';
 
 /** The pages v1 writes, each pinned whole, for a refusal that names them. */
 const writtenV1Pages =
-  "L's forward cursor_id page (L:pagination.go:14-121@008aeaf) and K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d)";
+  "L's forward cursor_id page (L:pagination.go:14-121@008aeaf), K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d) and an offset page with a total";
 
 /** The primitive each pagination purpose must have to be written. */
 const purposePrimitives: ReadonlyMap<string, PrimitiveKind> = new Map([
   ['next_cursor_id_param', PrimitiveKind.string],
+  ['previous_cursor_id_param', PrimitiveKind.string],
   ['next_cursor_param', PrimitiveKind.string],
   ['next_cursor_field', PrimitiveKind.string],
+  ['previous_cursor_param', PrimitiveKind.string],
+  ['previous_cursor_field', PrimitiveKind.string],
   ['cursor_item_id', PrimitiveKind.string],
+  ['cursor_url_field', PrimitiveKind.string],
   ['has_next_page', PrimitiveKind.boolean],
+  ['offset_count_param', PrimitiveKind.integer],
+  ['offset_total_count_field', PrimitiveKind.integer],
+  ['offset_count_start_field', PrimitiveKind.integer],
+  ['page_number_param', PrimitiveKind.integer],
+  ['current_page_number_field', PrimitiveKind.integer],
+  ['total_page_count_field', PrimitiveKind.integer],
 ]);
+
+/** Each kind module's check of the forms v1 writes, one per kind. */
+const v1PageForms: ReadonlyArray<(scheme: IPaginationSchemeModel) => boolean> = [
+  isV1CursorPage,
+  isV1CursorIdPage,
+  isV1CursorUrlPage,
+  isV1PageNumberPage,
+  isV1FakePage,
+  isWrittenOffsetPage,
+];
 
 /** The Go type of each primitive a page field holds. */
 const goPrimitiveTypes: ReadonlyMap<PrimitiveKind, string> = new Map([
   [PrimitiveKind.string, 'string'],
   [PrimitiveKind.boolean, 'bool'],
+  [PrimitiveKind.integer, 'int64'],
 ]);
-
-/**
- * The placements of each pinned form, matched against a scheme's fields as `<purpose>:<path>`,
- * sorted and joined by commas, a field with no purpose as `holder` (`toPlacement`).
- */
-const placements = {
-  /** L's request: only the forward id parameter, top level (L:pagination.go:56@008aeaf). */
-  cursorIdRequest: /^next_cursor_id_param:[^.,]+$/,
-  /** L's response: the top-level items and `has_next_page`, and each item's own id (L:14-17, 54). */
-  cursorIdResponse: /^cursor_item_id:[^.,]+,has_next_page:[^.,]+,items:[^.,]+$/,
-  /** K's request: only the next-cursor parameter, top level (K:pagination.go:67@4b86a0d). */
-  cursorRequest: /^next_cursor_param:[^.,]+$/,
-  /** K's response: the items and the next cursor, both top level (K:pagination.go:255-258). */
-  cursorResponse: /^items:[^.,]+,next_cursor_field:[^.,]+$/,
-  /** K's response with the next cursor in a top-level struct field that holds nothing else (K:13-16, 34-37). */
-  nestedCursorResponse: /^holder:([^.,]+),items:[^.,]+,next_cursor_field:\1\.[^.,]+$/,
-} as const;
 
 /**
  * Decides which pagination schemes and paged methods the v1 surface writes (task 464-P), and
  * resolves each written scheme to its page.
  *
  * @remarks
- * Every form is sent in the query, with no `continue_on_empty_items`, no header and no top-level
- * array, and holds no field beyond the form's (`placements`). v1 writes the forms a pinned v1 SDK
+ * Every form is sent in the query but a forward-only cursor, which may be sent in the body and page
+ * past empty pages (`listLocationAndContinueProblems`, task 1398); a form has no header and no top-level
+ * array but those `listHeaderAndArrayProblems` admits, and holds no field beyond the form's (each kind's module checks its placements). v1 writes the forms a pinned v1 SDK
  * shows whole:
  * - **L's `cursor_id` page** (L:pagination.go:14-121@008aeaf): the items, `has_next_page`, and
  *   each item's own top-level id sent forward as the one request parameter.
  * - **K's next-cursor page** (K:pagination.go:255-354@4b86a0d): the items and a top-level
- *   next-cursor field, with no `has_next_page`, and a top-level parameter.
- * - **K's nested next-cursor page** (K:pagination.go:13-133@4b86a0d): the items and a struct field
- *   holding only the next cursor (`page_info.after`), with a top-level parameter.
+ *   next-cursor field, and a top-level parameter. With `has_next_page` it is checked as L checks
+ *   it, after its empty-page stop (L:pagination.go:42-46@008aeaf, composed with K's lines,
+ *   task 1390, PG-7, UNCONFIRMED, U-30); a previous cursor field and parameter are declared and never
+ *   sent, after SL's empty-page stop (SL:pagination.go:1123-1162, 1154-1156@ae48daa2, PG-2).
+ * - **Nested fields** (task 1397): each form's fields may sit one level down in a holder, a struct
+ *   `<Page><Holder>` as K's `page_info` (K:pagination.go:13-133@4b86a0d) and CG's `result_info`
+ *   (CG:packages/pagination/pagination.go:312-369@08b721e2), generic when it holds the items (CG's
+ *   `result`, CG:17-110); each form's check reads them at their leaf (`toLeafScheme`).
  *
- * Every other scheme is an evidence gap owned by phase 3. That includes a next-cursor field with
- * `has_next_page`, which K shows only without `has_more` and L shows only with `cursor_id`, a
- * request or response field no form names, and a nested item id.
+ * - **A `cursor_url` page** (task 1392): the items and a top-level next URL, SG's v2 lines
+ *   (SG:packages/pagination/pagination.go:22-75@16d4fcb9) in L's v1 page shape; no v1 pin shows
+ *   the kind (PG-7, UNCONFIRMED, U-29).
+ * - **A `page_number` page** (task 1393): DG's request page plus one
+ *   (DG:packages/pagination/pagination.go:16-54@9734396e); with a current page or a total field,
+ *   XG's v2 lines in L's v1 shape (PG-7, UNCONFIRMED, U-31).
+ * - **A `fake_page` page** (task 1394): FG's `SinglePage`
+ *   (FG:packages/pagination/pagination.go:15-50@088c68e8), with L's `has_next_page` check when the
+ *   scheme has one (L:123-160@008aeaf).
+ * - **An offset page** (tasks 1336, 1395): the items and an integer offset parameter, with a
+ *   total or none, and the page's own offset field or the request's (`isWrittenOffsetPage`). With
+ *   no total: SL's (SL:packages/pagination/pagination.go:14-60@ae48daa2); with a start field and a
+ *   total: FG's (FG:211-255@088c68e8); with the request's offset and a total: composed from SL's
+ *   request offset (SL:44-52) and FG's total stop (FG:248) (U-3).
+ *
+ * A response field of no purpose that is a plain primitive is declared and never read, at the top
+ * level or in a holder, as CG's `Count` and `PerPage`
+ * (CG:packages/pagination/pagination.go:312-327@08b721e2, `isUnreadPageField`, task 1378). Every
+ * other scheme is an evidence gap owned by phase 3. That includes a request field or another
+ * response field no form names, and a nested item id.
  *
  * **A nested request parameter is refused too.** K sends its `query_options.cursor` as the dotted
  * key (K:pagination.go:289@4b86a0d), but there the method's own param is the object
@@ -103,14 +155,55 @@ export class V1PaginationSchemeService {
    * @param context - the SDK model and its naming, on v1.
    * @returns the page, or `null` when the scheme is in no form v1 writes.
    */
-  resolveScheme(scheme: IPaginationSchemeModel, context: IGoTypeContext): IGoV1PageScheme | null {
-    if (!this.isPlainScheme(scheme)) {
+  resolveScheme(scheme: IPaginationSchemeModel, context: IGoTypeContext): IGoPageScheme | null {
+    const leafScheme = toLeafScheme(scheme);
+    const isWrittenForm = v1PageForms.some((isPageForm) => isPageForm(leafScheme));
+    const items = findPagePurpose(scheme.responseProperties, 'items');
+    if (!this.isPlainScheme(scheme) || !isWrittenForm || items === undefined) {
       return null;
     }
-    if (this.isCursorIdForm(scheme)) {
-      return this.resolveCursorIdPage(scheme, context);
+    const toName = (wireName: string): string => this.v1TypeService.toFieldName(wireName, context);
+    const navigation = toPageNavigation(scheme, toName);
+    if (navigation === null) {
+      return null;
     }
-    return this.isCursorForm(scheme) ? this.resolveCursorPage(scheme, context) : null;
+    const typeName = this.goNamingService.toExportedName(scheme.name, context.namingContext);
+    const structs = scheme.responseProperties
+      .filter((property) => isPageHolder(property, scheme))
+      .map((holder) =>
+        toPageStruct(scheme, holder, `${typeName}${toName(holder.wireName)}`, (property) =>
+          this.toField(property, [], typeName, toName),
+        ),
+      );
+    const hasNext = findPagePurpose(scheme.responseProperties, 'has_next_page');
+    return {
+      typeName,
+      fields: scheme.responseProperties
+        .filter(
+          ({ path, isItemField, fromHeader }) =>
+            path.length === 1 && !isItemField && fromHeader === null,
+        )
+        .map((property) => this.toField(property, structs, typeName, toName)),
+      itemsFieldName: items.path.map(toName).join('.'),
+      hasNextFieldName: hasNext === undefined ? null : toName(hasNext.wireName),
+      structs,
+      continuesOnEmptyItems: scheme.continuesOnEmptyItems,
+      headerIntegers: toHeaderIntegers(scheme, toName),
+      navigation,
+    };
+  }
+
+  /**
+   * Describes each name the v1 pages declare twice in package `pagination` or in one page or
+   * struct, as v2's check does (`listPageDeclaredNames`: each page, its auto-pager and constructor,
+   * each holder struct, and their members; review of task 1397, I-2). No other v1 declaration is in
+   * that package, so the check stands apart from `NameCollisionService.listV1Collisions`.
+   *
+   * @param context - the SDK model and its naming, on v1.
+   * @returns one description per clashing name, in first-declaration order.
+   */
+  listCollisions(context: IGoTypeContext): string[] {
+    return describeNameCollisions(listPageDeclaredNames(this.listPages(context)));
   }
 
   /**
@@ -119,7 +212,7 @@ export class V1PaginationSchemeService {
    * @param context - the SDK model and its naming, on v1.
    * @returns the pages.
    */
-  listPages(context: IGoTypeContext): IGoV1PageScheme[] {
+  listPages(context: IGoTypeContext): IGoPageScheme[] {
     return context.model.paginationSchemes.flatMap((scheme) => {
       const page = this.resolveScheme(scheme, context);
       return page === null ? [] : [page];
@@ -144,207 +237,116 @@ export class V1PaginationSchemeService {
     if (pagination === null || context.namingContext.surface !== GoSurface.v1) {
       return [];
     }
-    const subject = `method ${resource.resourcePath.join('.')}.${method.name}: pagination scheme ${pagination.schemeName} on v1`;
+    const memberPath = `${resource.resourcePath.join('.')}.${method.name}`;
+    const subject = `method ${memberPath}: pagination scheme ${pagination.schemeName} on v1`;
+    const toShape = (row: IUnwritableShapeRow, description: string): IUnwritableShape =>
+      toRowShape(row, {
+        description,
+        specPointer: method.specPointer,
+        configKeyPath: null,
+        subject: memberPath,
+      });
     const scheme = context.model.paginationSchemes.find(
       ({ name }) => name === pagination.schemeName,
     );
     if (scheme === undefined) {
-      return [
-        toGoNotYetWrittenShape(`${subject}, which is not configured`, method.specPointer, null),
-      ];
+      return [toShape(rows.paginationScheme, `${subject}, which is not configured`)];
     }
     if (this.resolveScheme(scheme, context) === null) {
       const description = `${subject}, a ${scheme.kind} page in a form no pinned v1 Go SDK shows whole (v1 writes ${writtenV1Pages})`;
-      return [toGoNotYetWrittenShape(description, method.specPointer, null, goPhase3Owner)];
+      return [toShape(rows.v1PaginationScheme, description)];
     }
+    const itemProblem = this.findItemProblem(method, pagination.itemType, context);
     return [
-      ...(this.isWrittenItem(pagination.itemType, context)
+      ...(itemProblem === null ? [] : [toShape(rows.pageItem, `${subject}, ${itemProblem}`)]),
+      ...(isWrittenPageVerb(method, scheme)
         ? []
-        : [`${subject}, of an item that is not a declared object model`]),
-      ...(method.httpMethod === HttpMethod.get ? [] : [`${subject}, on a verb other than GET`]),
-    ].map((description) => toGoNotYetWrittenShape(description, method.specPointer, null));
+        : [toShape(rows.pageVerb, `${subject}, on ${describeRefusedPageVerb(scheme)}`)]),
+    ];
   }
 
-  /** Whether a page's item is a non-nullable declared model v1 writes as a struct. */
-  private isWrittenItem(itemType: TypeReference, context: IGoTypeContext): boolean {
+  /**
+   * Says why v1 does not write a page's item: it writes a non-nullable declared model it writes as
+   * a struct, and an object no model declares that it writes as the method's own response struct
+   * (`findPageItemObject`, `V1InlineObjectService.toMethodResponse`;
+   * L:externalbankaccount.go:76, 926@008aeaf).
+   *
+   * @param method - a paginated method.
+   * @param itemType - its page's item.
+   * @param context - the SDK model and its naming.
+   * @returns the reason, or `null` when the item is written.
+   */
+  private findItemProblem(
+    method: IMethodModel,
+    itemType: TypeReference,
+    context: IGoTypeContext,
+  ): string | null {
+    if (findPageItemObject(method) !== null) {
+      return this.v1TypeService.v1InlineObjectService.toMethodResponse(method, context) === null
+        ? 'of an object item whose own response struct v1 does not write (an unwritten field or composition)'
+        : null;
+    }
     const definition =
       itemType.kind === TypeReferenceKind.model && !itemType.isNullable
         ? this.v1TypeService.findModel(itemType.name, context)
         : undefined;
-    return (
+    const isWritten =
       definition !== undefined &&
-      this.v1TypeService.resolveModelKind(definition, context) === GoModelKind.object
-    );
+      this.v1TypeService.resolveModelKind(definition, context) === GoModelKind.object;
+    return isWritten ? null : 'of an item that is not a declared object model';
   }
 
   /**
-   * Whether a scheme sends its cursor in the query, without `continue_on_empty_items`, with no
-   * header or top-level-array field, each field of the type its purpose needs.
+   * Whether a scheme's location and `continue_on_empty_items` are written
+   * (`listLocationAndContinueProblems`), its nested, header and top-level-array fields too, and each field is
+   * of the type its purpose needs.
    */
   private isPlainScheme(scheme: IPaginationSchemeModel): boolean {
     return (
-      scheme.paramLocation === ParameterLocation.query &&
-      !scheme.continuesOnEmptyItems &&
-      [...scheme.requestProperties, ...scheme.responseProperties].every(
-        (property) =>
-          property.fromHeader === null &&
-          !property.isTopLevelArray &&
-          this.hasWrittenType(property),
+      listLocationAndContinueProblems(scheme).length === 0 &&
+      listNestedFieldProblems(scheme).length === 0 &&
+      listHeaderAndArrayProblems(scheme).length === 0 &&
+      [...scheme.requestProperties, ...scheme.responseProperties].every((property) =>
+        this.hasWrittenType(property),
       )
     );
   }
 
-  /** Whether a scheme is L's page (`placements.cursorIdRequest`, `cursorIdResponse`). */
-  private isCursorIdForm(scheme: IPaginationSchemeModel): boolean {
-    return (
-      scheme.kind === PaginationKind.cursorId &&
-      placements.cursorIdRequest.test(this.toPlacement(scheme.requestProperties)) &&
-      placements.cursorIdResponse.test(this.toPlacement(scheme.responseProperties))
-    );
-  }
-
   /**
-   * Whether a scheme is one of K's pages, with a top-level parameter: a top-level next cursor
-   * (K:255-354) or a nested one (K:13-133).
-   */
-  private isCursorForm(scheme: IPaginationSchemeModel): boolean {
-    const request = this.toPlacement(scheme.requestProperties);
-    const response = this.toPlacement(scheme.responseProperties);
-    const isWrittenPage =
-      placements.cursorResponse.test(response) || placements.nestedCursorResponse.test(response);
-    return (
-      scheme.kind === PaginationKind.cursor &&
-      placements.cursorRequest.test(request) &&
-      isWrittenPage
-    );
-  }
-
-  /** A scheme's fields as `<purpose>:<path>`, sorted and joined, a field with no purpose as `holder`. */
-  private toPlacement(properties: readonly IPaginationPropertyModel[]): string {
-    return properties
-      .map(({ path, paginationPurpose }) => `${paginationPurpose ?? 'holder'}:${path.join('.')}`)
-      .sort()
-      .join(',');
-  }
-
-  /** L's page, which `isCursorIdForm` admitted. */
-  private resolveCursorIdPage(
-    scheme: IPaginationSchemeModel,
-    context: IGoTypeContext,
-  ): IGoV1PageScheme {
-    return {
-      ...this.toPageBase(scheme, null, context),
-      hasNextFieldName: this.toFieldName(this.requirePurpose(scheme, 'has_next_page'), context),
-      itemCursorFieldName: this.toFieldName(this.requirePurpose(scheme, 'cursor_item_id'), context),
-      nextCursorSelector: null,
-      cursorStruct: null,
-    };
-  }
-
-  /**
-   * One of K's pages, which `isCursorForm` admitted: the next cursor on the page
-   * (K:pagination.go:255-262@4b86a0d), or in a struct field the page holds, typed
-   * `<Page><Field>` (K:pagination.go:13-16, 34-37@4b86a0d).
-   */
-  private resolveCursorPage(
-    scheme: IPaginationSchemeModel,
-    context: IGoTypeContext,
-  ): IGoV1PageScheme {
-    const next = this.requirePurpose(scheme, 'next_cursor_field');
-    const [holderWireName, cursorWireName] = next.path;
-    const typeName = this.goNamingService.toExportedName(scheme.name, context.namingContext);
-    const holderFieldName = this.v1TypeService.toFieldName(
-      holderWireName ?? next.wireName,
-      context,
-    );
-    const cursorStruct =
-      cursorWireName === undefined
-        ? null
-        : {
-            typeName: `${typeName}${holderFieldName}`,
-            fields: [this.toField(next, null, context)],
-          };
-    return {
-      ...this.toPageBase(scheme, cursorStruct, context),
-      hasNextFieldName: null,
-      itemCursorFieldName: null,
-      nextCursorSelector:
-        cursorStruct === null
-          ? holderFieldName
-          : `${holderFieldName}.${this.toFieldName(next, context)}`,
-      cursorStruct,
-    };
-  }
-
-  /**
-   * The page's name, its top-level fields, its items field and its next-cursor parameter: the one
-   * request field with a purpose, found by it, not by its place.
-   */
-  private toPageBase(
-    scheme: IPaginationSchemeModel,
-    cursorStruct: IGoV1PageStruct | null,
-    context: IGoTypeContext,
-  ): Pick<IGoV1PageScheme, 'typeName' | 'fields' | 'itemsFieldName' | 'nextParamName'> {
-    const pageFields = scheme.responseProperties.filter(
-      ({ path, isItemField }) => path.length === 1 && !isItemField,
-    );
-    const param = scheme.requestProperties.find(
-      ({ paginationPurpose }) => paginationPurpose !== null,
-    );
-    if (param === undefined) {
-      throw new UnwritableSdkModelException(
-        goTarget,
-        `pagination scheme ${scheme.name}`,
-        'its cursor parameter',
-      );
-    }
-    return {
-      typeName: this.goNamingService.toExportedName(scheme.name, context.namingContext),
-      fields: pageFields.map((property) => this.toField(property, cursorStruct, context)),
-      itemsFieldName: this.toFieldName(this.requirePurpose(scheme, 'items'), context),
-      nextParamName: param.wireName,
-    };
-  }
-
-  /**
-   * The response field of one purpose, which the form check found.
+   * The primitive a page or struct field is typed by: a field never read by its own
+   * (`isUnreadPageField`, CG:pagination.go:312-327@08b721e2), the rest by purpose.
    *
-   * @throws UnwritableSdkModelException when it is missing (a form the check missed).
+   * @param property - a response field.
+   * @returns the primitive, or `undefined` for the items, a holder or a field of no such type.
    */
-  private requirePurpose(
-    scheme: IPaginationSchemeModel,
-    purpose: string,
-  ): IPaginationPropertyModel {
-    const property = scheme.responseProperties.find(
-      ({ paginationPurpose }) => paginationPurpose === purpose,
-    );
-    if (property === undefined) {
-      throw new UnwritableSdkModelException(
-        goTarget,
-        `pagination scheme ${scheme.name}`,
-        `its ${purpose} field`,
-      );
-    }
-    return property;
+  private toFieldPrimitive(property: IPaginationPropertyModel): PrimitiveKind | undefined {
+    const { type } = property;
+    return type.kind === TypeReferenceKind.primitive && isUnreadPageField(property)
+      ? type.primitive
+      : purposePrimitives.get(property.paginationPurpose ?? '');
   }
 
   /**
-   * A page field: the items are `[]T`, the struct holder is typed by its struct, the rest by
-   * purpose.
+   * A page or struct field: the items are `[]T`, a holder is typed by its struct, the rest by
+   * their primitive (`toFieldPrimitive`).
    *
    * @throws UnwritableSdkModelException for a field of no type the form check admits.
    */
   private toField(
     property: IPaginationPropertyModel,
-    cursorStruct: IGoV1PageStruct | null,
-    context: IGoTypeContext,
-  ): IGoV1PageField {
-    const primitive = purposePrimitives.get(property.paginationPurpose ?? '');
+    structs: readonly IGoPageStruct[],
+    typeName: string,
+    toName: (wireName: string) => string,
+  ): IGoPageField {
+    const primitive = this.toFieldPrimitive(property);
+    const struct = structs.find(
+      (candidate) => candidate.typeName === `${typeName}${toName(property.wireName)}`,
+    );
     let goType = primitive === undefined ? undefined : goPrimitiveTypes.get(primitive);
     if (property.paginationPurpose === 'items') {
       goType = '[]T';
-    } else if (property.paginationPurpose === null && cursorStruct !== null) {
-      goType = cursorStruct.typeName;
+    } else if (struct !== undefined) {
+      goType = `${struct.typeName}${struct.isGeneric ? '[T]' : ''}`;
     }
     if (goType === undefined) {
       throw new UnwritableSdkModelException(
@@ -355,16 +357,12 @@ export class V1PaginationSchemeService {
     }
     return {
       wireName: property.wireName,
-      fieldName: this.toFieldName(property, context),
+      fieldName: toName(property.wireName),
       goType,
       isNullable: property.type.isNullable,
       isRequired: property.isRequired,
+      isInline: property.isTopLevelArray,
     };
-  }
-
-  /** A pagination property's Go field name, as v1 names a struct field. */
-  private toFieldName(property: IPaginationPropertyModel, context: IGoTypeContext): string {
-    return this.v1TypeService.toFieldName(property.wireName, context);
   }
 
   /**

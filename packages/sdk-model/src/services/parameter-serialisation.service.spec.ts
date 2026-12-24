@@ -89,6 +89,23 @@ describe('query style and explode (F19, D41)', () => {
     ]);
   });
 
+  it('explode true on an array under comma offers query_settings.array_format: repeat, and under repeat raises nothing', async () => {
+    const exploded =
+      '{ name: tags, in: query, explode: true, schema: { type: array, items: { type: string } } }';
+
+    const underComma = await buildItems([exploded]);
+    const underRepeat = await buildItems([exploded], ['query_settings: { array_format: repeat }']);
+
+    const fixes = underComma.diagnostics
+      .filter(({ code }) => code === 'Parameter/StyleNotHonoured')
+      .map(({ fix }) => fix);
+    expect(fixes).toHaveLength(1);
+    expect(fixes[0]).toContain(
+      'If you meant explode: true, set query_settings.array_format: repeat',
+    );
+    expect(listStyleFindings(underRepeat)).toEqual([]);
+  });
+
   it('pipeDelimited raises Parameter/StyleNotHonoured at style', async () => {
     const build = await buildItems([
       '{ name: ids, in: query, style: pipeDelimited, schema: { type: array, items: { type: string } } }',

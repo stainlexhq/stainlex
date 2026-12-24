@@ -46,7 +46,7 @@ export class MonitorGenerateCommandService {
           isDryRun: options.dryRun,
         });
         commandRun.exitCode = this.exitCodeService.resolveMonitorWriteExitCode(outcome);
-        this.monitorReporterService.reportWrite(outcome, globals.format, options.dryRun);
+        this.monitorReporterService.reportWrite(outcome, globals.format, options.dryRun, globals);
       });
   }
 }

@@ -1,0 +1,84 @@
+organization:
+  name: petstore
+edition: 2026-05-06
+environments:
+  production: https://petstore3.swagger.io/api/v3
+client_settings:
+  opts:
+    api_key:
+      type: string
+      nullable: true
+      read_env: PETSTORE_API_KEY
+      auth:
+        security_scheme: api_key
+        role: value
+    petstore_auth_value:
+      type: string
+      nullable: true
+      read_env: PETSTORE_OAUTH_TOKEN
+      auth:
+        security_scheme: petstore_auth
+        role: value
+readme: {}
+targets:
+  typescript:
+    package_name: petstore
+    edition: typescript.2025-10-10
+  python:
+    package_name: petstore
+  go:
+    package_name: petstore
+    module_path: example.com/petstore-go
+  java:
+    reverse_domain: com.example.petstore
+  kotlin:
+    reverse_domain: com.example.petstore
+  csharp:
+    package_name: Petstore
+  cli:
+    binary_name: petstore
+  openapi: {}
+resources:
+  $shared:
+    models:
+      pet: "#/components/schemas/Pet"
+  pets:
+    models:
+      category: "#/components/schemas/Category"
+      api_response: "#/components/schemas/ApiResponse"
+      tag: "#/components/schemas/Tag"
+    methods:
+      create: post /pet
+      update: put /pet
+      retrieve: get /pet/{petId}
+      delete: delete /pet/{petId}
+      update_with_form: post /pet/{petId}
+      find_by_status: get /pet/findByStatus
+      find_by_tags: get /pet/findByTags
+      upload_image:
+        endpoint: post /pet/{petId}/uploadImage
+        body_param_name: image
+  store:
+    methods:
+      inventory: get /store/inventory
+    subresources:
+      orders:
+        models:
+          order: "#/components/schemas/Order"
+        methods:
+          create: post /store/order
+          retrieve: get /store/order/{orderId}
+          delete: delete /store/order/{orderId}
+  users:
+    models:
+      user: "#/components/schemas/User"
+    methods:
+      create: post /user
+      create_with_list:
+        endpoint: post /user/createWithList
+        body_param_name: users
+      retrieve: get /user/{username}
+      update: put /user/{username}
+      delete: delete /user/{username}
+      login: get /user/login
+      logout: get /user/logout

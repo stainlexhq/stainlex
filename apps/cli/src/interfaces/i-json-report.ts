@@ -1,6 +1,8 @@
+import type { IAppliedPatch } from '@stainlex/core';
 import type { IDiagnostic } from '@stainlex/diagnostics';
 
 import type { IJsonReportError } from './i-json-report-error.js';
+import type { IJsonSkippedMember } from './i-json-skipped-member.js';
 import type { IJsonWrittenTarget } from './i-json-written-target.js';
 
 /**
@@ -29,6 +31,16 @@ export interface IJsonReport {
    * a failed lint or test step.
    */
   failedTargets: readonly string[];
+  /**
+   * The methods and models `build --skip-unsupported` left out of a written target, target by
+   * target, in the order their `Unsupported/Skipped` Warnings come; empty when none (task 1313).
+   */
+  skipped: readonly IJsonSkippedMember[];
+  /**
+   * The patches `lint --fix` applied to the config before this run's lint, in the order applied;
+   * empty for every other run (task 1365).
+   */
+  applied: readonly IAppliedPatch[];
   /** The deliberate failure that ended the run, or `null`. */
   error: IJsonReportError | null;
 }

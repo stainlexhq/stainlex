@@ -1,6 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 
+import type { IBaselineTestFailure } from '../interfaces/i-baseline-test-failure.js';
 import type { IBaselineTestLayout } from '../interfaces/i-baseline-test-layout.js';
 import type { IScratchFile } from '../interfaces/i-scratch-file.js';
 import { compareOrdinal } from './surface-type-text.js';
@@ -66,4 +67,52 @@ export function toScratchRelativePath(printedPath: string, scratchDirectory: str
   const prefix = `${toComparable(scratchDirectory).replace(/\/$/, '')}/`;
   const path = toComparable(printedPath);
   return path.startsWith(prefix) ? path.slice(prefix.length) : toForwardSlashes(printedPath);
+}
+
+/**
+ * Writes a tool's output without the scratch directories it ran in, so a message never names a
+ * directory that is gone and the same failure reads alike on every machine.
+ *
+ * @param output - what a command printed.
+ * @param directories - the directories the command ran in or read from.
+ * @returns the output with each directory, in either separator and in any letter case (pyright
+ *   prints `c:\…` for `C:\…`), written as `.`.
+ */
+export function hideScratchDirectories(output: string, directories: readonly string[]): string {
+  const toPattern = (path: string): RegExp =>
+    new RegExp(path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+  return directories.reduce(
+    (text, directory) =>
+      text.replace(toPattern(directory), '.').replace(toPattern(toForwardSlashes(directory)), '.'),
+    output,
+  );
+}
+
+/**
+ * Orders two failures by file, then symbol (none first), then message.
+ *
+ * @param left - one failure.
+ * @param right - the other.
+ * @returns a negative number when `left` ranks first, a positive one when `right` does.
+ */
+export function compareFailures(left: IBaselineTestFailure, right: IBaselineTestFailure): number {
+  const keys: ReadonlyArray<readonly [string, string]> = [
+    [left.testFile ?? '', right.testFile ?? ''],
+    [left.symbol ?? '', right.symbol ?? ''],
+    [left.message, right.message],
+  ];
+  const decided = keys.map(([a, b]) => compareOrdinal(a, b)).find((order) => order !== 0);
+  return decided ?? 0;
+}
+
+/**
+ * Keys a failure by its file, symbol and message, the identity under which a failure is kept once
+ * and under which a head failure matches a base one. The symbol stands in for the rule: each reader
+ * derives it from the rule and the message.
+ *
+ * @param failure - the failure.
+ * @returns the key.
+ */
+export function toFailureKey({ testFile, symbol, message }: IBaselineTestFailure): string {
+  return JSON.stringify([testFile, symbol, message]);
 }

@@ -225,4 +225,17 @@ describe('F9 acceptance', () => {
     await expect(rerun).rejects.toBeInstanceOf(InitConfigExistsException);
     await expect(rerun).rejects.toMatchObject({ exitCode: 2 });
   });
+
+  it('f09-acceptance-5', async () => {
+    const directory = createFixtureDirectory('a5', 'openapi3.yaml', 'openapi.yml');
+
+    const outcome = await runInit(directory);
+
+    const collisions = outcome.diagnostics.filter(({ code }) => code === 'Name/Collision');
+    expect(collisions.map(({ message }) => message)).toEqual([]);
+    expect(outcome.diagnostics.map(({ code }) => code)).not.toContain('Model/SharedUsesUnshared');
+    const text = readFileSync(join(directory, 'stainlex.yml'), 'utf8');
+    expect(text).not.toMatch(/(Pet|User|Order)2/);
+    expect(text).toContain('      pet: "#/components/schemas/Pet"\n');
+  });
 });

@@ -23,54 +23,65 @@ import {
 } from '@stainlex/writer-kit';
 
 import { createConformanceBuildServices } from '../../packages/core/src/build-pipeline.wiring.js';
+import { silentCheckEnvironmentListener } from '../../packages/core/src/constants/python-check-environment.constant.js';
 import type { BuildService } from '../../packages/core/src/services/build.service.js';
 import { WorkspaceRelativePathService } from '../../packages/core/src/services/workspace-relative-path.service.js';
 import { createTargetModules } from '../../packages/core/src/target-build.wiring.js';
+import { offlineGoEnvironment } from './go-parity-run.js';
 
-/** The Go tool executables, by base name without `.exe`: a build must never start one unguarded. */
+/** The Go tool executables, by base name without `.exe`: a build must never start one online. */
 const goExecutableNames: readonly string[] = ['go', 'gofmt'];
 
 /**
- * Throws when a command is a Go tool.
+ * Whether a command is a Go tool.
  *
  * @param command - the executable a build is starting.
- * @throws Error naming the command: a preview build that starts `go` would do so outside
- *   `OfflineGoProcessRunner`, with the user's own module proxy, so the proof could reach the network.
+ * @returns `true` for `go` or `gofmt`, by any path, with or without `.exe`.
  */
-function assertNotGoCommand(command: string): void {
-  if (goExecutableNames.includes(basename(command).replace(/[.]exe$/i, ''))) {
-    throw new Error(
-      `the preview build started ${command} outside OfflineGoProcessRunner; route the build's Go commands through the offline Go environment (task 635)`,
-    );
-  }
+function isGoCommand(command: string): boolean {
+  return goExecutableNames.includes(basename(command).replace(/[.]exe$/i, ''));
 }
 
 /**
- * The build's process service, refusing any Go tool: the Go writer has no check commands today
- * (`GoWriter.checkCommands` is empty), so no build starts `go`. The day F23 gives it some, this
- * fails the proof loudly instead of letting `go vet` fetch modules over the network.
+ * The build's process service, running each Go tool on the offline Go environment of the parity
+ * runner (`offlineGoEnvironment`, beneath the command's own variables, as `OfflineGoProcessRunner`
+ * runs the proof's own Go commands): the Go writer's checks (`go build`, `go vet`, `go test`, M18
+ * task 1351) then read the seeded module cache, so the proof never reaches a module proxy on the
+ * network. Any other command runs unchanged.
  */
-export class GoRefusingChildProcessService extends ChildProcessService {
+export class OfflineGoChildProcessService extends ChildProcessService {
   /**
-   * Runs one child process, refusing a Go tool.
+   * Runs one child process, a Go tool on the offline Go environment.
    *
    * @param request - the child.
    * @returns how it ended.
    */
   override run(request: IChildProcessRequest): Promise<IChildProcessOutcome> {
-    assertNotGoCommand(request.command);
-    return super.run(request);
+    return super.run(this.toOfflineRequest(request));
   }
 
   /**
-   * Launches one long-running child, refusing a Go tool.
+   * Launches one long-running child, a Go tool on the offline Go environment.
    *
    * @param request - the child.
    * @returns the launched child.
    */
   override launch(request: ILaunchRequest): ILaunchedProcess {
-    assertNotGoCommand(request.command);
-    return super.launch(request);
+    return super.launch(this.toOfflineRequest(request));
+  }
+
+  /**
+   * Puts the offline Go environment beneath a Go tool's own variables.
+   *
+   * @param request - the child.
+   * @returns the child, its environment the offline one beneath its own when it is a Go tool.
+   */
+  private toOfflineRequest<TRequest extends IChildProcessRequest | ILaunchRequest>(
+    request: TRequest,
+  ): TRequest {
+    return isGoCommand(request.command)
+      ? { ...request, environment: { ...offlineGoEnvironment, ...request.environment } }
+      : request;
   }
 }
 
@@ -86,8 +97,8 @@ export class GoRefusingChildProcessService extends ChildProcessService {
  *   route. It runs the same source stages as `build`, so the unhonoured-key report and every refusal
  *   are the product's own; only the shipped set differs (the one target, not TypeScript).
  * - The generator version is the one core reports, so nothing here re-reads its manifest.
- * - Its process service refuses any Go tool, so a build can never start `go` outside the offline
- *   Go environment of the parity runner (`OfflineGoProcessRunner`).
+ * - Its process service runs every Go tool on the offline Go environment of the parity runner
+ *   (`OfflineGoChildProcessService`), so the Go checks never reach the network.
  * - **Removed when the writers ship** (task 520 for Python). Once a writer ships, its proof builds
  *   through the CLI, as the TypeScript proof does; when neither is preview, this file is deleted.
  *
@@ -113,7 +124,7 @@ export function createPreviewBuildService(target: string): BuildService {
       diagnosticsModule: createDiagnosticsModule(),
       sdkModelBuilderService,
       writerKitModule: createWriterKitModule(writers, random),
-      childProcessService: new GoRefusingChildProcessService(
+      childProcessService: new OfflineGoChildProcessService(
         new EnvService(),
         childProcessKillGraceMs,
       ),
@@ -122,6 +133,7 @@ export function createPreviewBuildService(target: string): BuildService {
       clock,
       modelNamingService,
       httpRequester: new NodeHttpRequester(new GlobalMonotonicClock()),
+      checkEnvironmentListener: silentCheckEnvironmentListener,
     },
     writers,
   );

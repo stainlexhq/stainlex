@@ -31,7 +31,6 @@ import { PageNavigationService } from './services/page-navigation.service.js';
 import { PaginationFileService } from './services/pagination-file.service.js';
 import { PathParameterShapeService } from './services/path-parameter-shape.service.js';
 import { PrettierFormatter } from './services/prettier.formatter.js';
-import { ResourceIndexFileService } from './services/resource-index-file.service.js';
 import { RuntimeFilesService } from './services/runtime-files.service.js';
 import { MultipartFormatFillService } from './services/multipart-format-fill.service.js';
 import { StreamingHandlerFillService } from './services/streaming-handler-fill.service.js';
@@ -46,7 +45,7 @@ import { TypeScriptApiMdLineService } from './services/typescript-api-md-line.se
 import { TypeScriptLanguageProfile } from './services/typescript.language-profile.js';
 import { TypeScriptWriter } from './services/typescript.writer.js';
 import { UnwritableShapeFinderService } from './services/unwritable-shape-finder.service.js';
-import { createResourceServices } from './typescript-resource.module.js';
+import { createResourceFileParts, createResourceServices } from './typescript-resource.module.js';
 import { createTypeServices } from './typescript-type.module.js';
 
 /**
@@ -156,7 +155,7 @@ function createWriterParts(
       typeScriptNamingService,
       sourceFileRendererService,
     ),
-    ...createResourceFileParts(sourceFileRendererService, resourceServices),
+    ...createResourceFileParts(sourceFileRendererService, resourceServices, typePositionService),
     sourceFileRendererService,
     fileHeaderService: new FileHeaderService(),
     unwritableShapeFinderService: createUnwritableShapeFinderService(
@@ -180,37 +179,6 @@ function createWriterParts(
       new ModelRenameService(),
     ),
     memberExclusionService: new MemberExclusionService(new ParamsFieldNamingService()),
-  };
-}
-
-/**
- * Wires the writers of the resource files and of the resource index beside the layout they share.
- *
- * @param sourceFileRendererService - renders the index file's declarations.
- * @param resourceServices - the layout, method, type declaration and resource file services.
- * @returns the resource file, resource index file, resource layout and WebSocket file services.
- */
-function createResourceFileParts(
-  sourceFileRendererService: SourceFileRendererService,
-  resourceServices: IResourceServices,
-): Pick<
-  ITypeScriptWriterParts,
-  | 'resourceFileService'
-  | 'resourceIndexFileService'
-  | 'resourceLayoutService'
-  | 'webSocketFileService'
-> {
-  const { resourceLayoutService, resourceFileService, webSocketFileService } = resourceServices;
-  return {
-    resourceFileService,
-    webSocketFileService,
-    resourceIndexFileService: new ResourceIndexFileService({
-      resourceLayoutService,
-      resourceTypeDeclarationService: resourceServices.resourceTypeDeclarationService,
-      sourceFileRendererService,
-      resourceNamespaceService: resourceServices.resourceNamespaceService,
-    }),
-    resourceLayoutService,
   };
 }
 

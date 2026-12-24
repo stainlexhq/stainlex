@@ -1,9 +1,15 @@
-import { type IMethodModel, type IParameterModel, ParameterLocation } from '@stainlex/sdk-model';
+import {
+  type IMethodModel,
+  type IParameterModel,
+  ParameterLocation,
+  type TypeReference,
+} from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
 import type { IResourceMethodParts } from '../interfaces/i-resource-method-parts.js';
 import { pythonImports } from './python-imports.constant.js';
+import { pythonMethodRefusalRows } from './python-method-refusal-rows.constant.js';
 import { pythonTarget } from './python-target.constant.js';
 
 /** A path placeholder, `{name}`, its wire name captured. */
@@ -39,18 +45,23 @@ export function listPathTemplateParameters(
  *
  * @param method - the method, whose path orders them.
  * @param parameters - its written parameters, each named as written.
- * @returns the two lists of names.
+ * @param annotate - writes the Python annotation of a path parameter's type.
+ * @returns the positional names, and every path argument with its annotation.
  */
 export function readPathArguments(
   method: IMethodModel,
   parameters: readonly IParameterModel[],
-): Pick<IResourceMethodParts, 'pathArgumentNames' | 'pathTemplateNames'> {
+  annotate: (type: TypeReference) => string,
+): Pick<IResourceMethodParts, 'pathArgumentNames' | 'pathTemplateArguments'> {
   const pathParameters = listPathTemplateParameters(method, parameters);
   return {
     pathArgumentNames: pathParameters
       .filter(({ isPositional }) => isPositional)
       .map(({ name }) => name),
-    pathTemplateNames: pathParameters.map(({ name }) => name),
+    pathTemplateArguments: pathParameters.map(({ name, type }) => ({
+      name,
+      annotation: annotate(type),
+    })),
   };
 }
 
@@ -83,6 +94,7 @@ export function toPathTemplate(
         pythonTarget,
         subject,
         `a path placeholder ${wireName} no path parameter fills`,
+        pythonMethodRefusalRows.pathPlaceholder,
       );
     }
     return `{${parameter.name}}`;

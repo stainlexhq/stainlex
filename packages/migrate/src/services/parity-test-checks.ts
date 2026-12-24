@@ -145,6 +145,35 @@ async function listCompileFailures(
 }
 
 /**
+ * Check 1's compile step in the new SDK's Python check environment (M18 task 1357): takes the cached
+ * environment and its pinned pyright, which the commands run on instead of any tool on `PATH`, and
+ * releases it once the step ends.
+ *
+ * @param parts - the runner's parts.
+ * @param request - the target and both trees.
+ * @param reader - the target's reader.
+ * @param plan - the target's compile commands, as {@link compileTestsIn} takes them.
+ * @returns what {@link compileTestsIn} returns.
+ * @throws BaselineCheckUnavailableException when the target's check environment could not be had.
+ */
+async function compileTests(
+  parts: IParityRunnerParts,
+  request: IParityCheckRequest,
+  reader: ISurfaceReader,
+  plan: IParityCompilePlan,
+): Promise<IParityCompileFindings> {
+  const lease = await parts.checkEnvironments.lease(request.target, request.headDirectory);
+  try {
+    return await compileTestsIn(parts, request, reader, {
+      ...plan,
+      checkEnvironment: lease.environment ?? undefined,
+    });
+  } finally {
+    await lease.release();
+  }
+}
+
+/**
  * Check 1's compile step: the baseline's tests type-checked against the new SDK (M6). A test file
  * whose same error the baseline SDK has too (OneBusAway's `internal/apijson/json_test.go` fails
  * `go vet` on the baseline itself) is no regression: it is listed as `failingOnBaseline`, as a
@@ -161,7 +190,7 @@ async function listCompileFailures(
  * @returns one difference per failing test, or per failed command naming none, outside the ones the
  *   baseline SDK fails identically, which are listed apart.
  */
-async function compileTests(
+async function compileTestsIn(
   parts: IParityRunnerParts,
   request: IParityCheckRequest,
   reader: ISurfaceReader,

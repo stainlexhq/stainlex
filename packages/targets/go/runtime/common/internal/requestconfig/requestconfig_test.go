@@ -2,6 +2,7 @@ package requestconfig
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -159,5 +160,34 @@ func TestExecuteSendsABodyThatCannotBeReadAgainOnce(t *testing.T) {
 	}
 	if attempts != 1 {
 		t.Fatalf("attempts = %d, want 1", attempts)
+	}
+}
+
+func TestCloneOfABodyThatCannotBeReadAgainReturnsErrBodyNotReplayable(t *testing.T) {
+	attempts := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		attempts++
+	}))
+	defer server.Close()
+
+	body := struct{ io.Reader }{strings.NewReader("{}")}
+	cfg, err := NewRequestConfig(context.Background(), http.MethodPost, "once", body, nil, WithDefaultBaseURL(server.URL+"/"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.attachBody()
+	clone := cfg.Clone(context.Background())
+	if clone == nil || clone.Request == nil {
+		t.Fatal("Clone with a one-shot body = nil, want a configuration that reports the error")
+	}
+	_ = clone.Request.URL.Query()
+	if err := clone.Apply(); !errors.Is(err, ErrBodyNotReplayable) {
+		t.Fatalf("Apply = %v, want ErrBodyNotReplayable", err)
+	}
+	if err := clone.Execute(); !errors.Is(err, ErrBodyNotReplayable) {
+		t.Fatalf("Execute = %v, want ErrBodyNotReplayable", err)
+	}
+	if attempts != 0 {
+		t.Fatalf("attempts = %d, want none", attempts)
 	}
 }

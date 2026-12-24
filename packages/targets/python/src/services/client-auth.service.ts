@@ -4,6 +4,7 @@ import {
   type IClientOptionModel,
   SecuritySchemeKind,
 } from '@stainlex/sdk-model';
+import type { IShapeRefusal } from '@stainlex/writer-kit';
 
 import {
   authorizationHeaderName,
@@ -12,6 +13,7 @@ import {
   listRequiredRoles,
   resolveSchemeHeaderName,
 } from '../constants/auth-scheme-shapes.constant.js';
+import { pythonClientRefusalRows } from '../constants/python-client-refusal-rows.constant.js';
 import { schemeScopeRules } from '../constants/unwritable-shape-rules.constant.js';
 import type { IAuthSchemeRefusal } from '../interfaces/i-auth-scheme-refusal.js';
 import type { IClientAuthScheme } from '../interfaces/i-client-auth-scheme.js';
@@ -29,8 +31,9 @@ const helperSuffix = '_auth';
  * - Otherwise each header scheme is a helper property that gives `{}` while a credential it is made
  *   of is unset, and `auth_headers` merges them (`A _client.py:157-172@40155da`).
  * - An API key in the query is the `default_query` override (`O _client.py:378-386@b90fe1f`).
- * - When every credential is optional, `_validate_headers` raises a `TypeError` unless one of the
- *   headers is set or explicitly omitted (`A _client.py:185-198@40155da`).
+ * - When every credential is optional and no security alternative is `{}`, `_validate_headers`
+ *   raises a `TypeError` unless one of the headers is set or explicitly omitted
+ *   (`A _client.py:185-198@40155da`).
  * - Basic and OAuth2 have no Python source: they follow the F11 contract in the helper shape
  *   (UNCONFIRMED). An OAuth2 client-credentials token is not here: it needs a request
  *   (`ClientSecurityService`).
@@ -78,21 +81,28 @@ export class ClientAuthService {
         description: `security scheme ${scheme.name}`,
         specPointer: scheme.specPointer,
         configKeyPath: null,
+        name: scheme.name,
       };
-      const reasons = [
-        ...schemeScopeRules.filter((rule) => rule.isRefused(scheme)).map(({ reason }) => reason),
+      const refusals: IShapeRefusal[] = [
+        ...schemeScopeRules.filter((rule) => rule.isRefused(scheme)).map(({ row }) => ({ row })),
         ...listRequiredRoles(scheme)
           .filter((role) => !optionsByRole.has(role))
-          .map((role) => `no client option for its ${role}`),
+          .map((role) => ({
+            row: pythonClientRefusalRows.schemeWithoutOption,
+            reason: `no client option for its ${role}`,
+          })),
       ];
       const header = resolveSchemeHeaderName(scheme)?.toLowerCase() ?? null;
       if (header !== null && writtenHeaders.has(header)) {
-        reasons.push(`it writes the ${header} header another scheme writes`);
+        refusals.push({
+          row: pythonClientRefusalRows.schemeHeaderTaken,
+          reason: `it writes the ${header} header another scheme writes`,
+        });
       }
       if (header !== null) {
         writtenHeaders.add(header);
       }
-      return reasons.map((reason) => ({ subject, reason }));
+      return refusals.map((refusal) => ({ subject, ...refusal }));
     });
   }
 
@@ -148,7 +158,9 @@ export class ClientAuthService {
 
   /**
    * Whether the client writes `_validate_headers`: it has a header to check, no per-endpoint
-   * selection (which has its own error) and no required credential (which fails at construction).
+   * selection (which has its own error), no required credential (which fails at construction) and
+   * no `{}` security alternative, which lets a request go without one (the Honcho pin writes none,
+   * `H src/honcho_core/_client.py@9be4f05`, R51).
    *
    * @param client - the client model.
    * @returns `true` when it is written.
@@ -156,6 +168,7 @@ export class ClientAuthService {
   hasHeaderValidation(client: IClientModel): boolean {
     return (
       !client.isPerEndpointSecurity &&
+      !client.isAuthenticationOptional &&
       this.listValidatedSchemes(client).length > 0 &&
       client.options.every(
         ({ isRequired, securitySchemeName }) => securitySchemeName === null || !isRequired,

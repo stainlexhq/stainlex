@@ -14,16 +14,17 @@ import {
   pythonBaselineTests,
   SurfaceDiffService,
 } from '@stainlex/surface';
-import type {
-  IChildProcessOutcome,
-  IChildProcessRequest,
-  IProcessRunner,
-  IToolchain,
+import {
+  type IChildProcessOutcome,
+  type IChildProcessRequest,
+  type IProcessRunner,
+  type IToolchain,
   ToolchainKind,
 } from '@stainlex/writer-kit';
 
 import { goWireCommands } from '../constants/wire-recording.constant.js';
 import { ParityTestRunner } from '../enums/parity-test-runner.enum.js';
+import type { IParityCheckEnvironmentLessor } from '../ports/parity-check-environment.port.js';
 import type { IParityModuleParts } from '../interfaces/i-parity-module-parts.js';
 import type { IParityRunnerParts } from '../interfaces/i-parity-runner-parts.js';
 import type { IParitySuite } from '../interfaces/i-parity-suite.js';
@@ -66,6 +67,31 @@ export const offlineGoSuite: IParitySuite = {
 };
 
 /**
+ * Gives the compile check a Python environment made of the toolchain's own interpreter and pyright, so
+ * a spec runs the tools it seeds (or scripts) and installs nothing.
+ *
+ * @param toolchain - finds the interpreter and pyright.
+ * @returns the lessor.
+ */
+export function createToolchainCheckEnvironments(
+  toolchain: IToolchain,
+): IParityCheckEnvironmentLessor {
+  return {
+    lease: (target) =>
+      Promise.resolve({
+        environment:
+          target === 'python'
+            ? {
+                pythonInterpreter: toolchain.resolve(ToolchainKind.python),
+                pyright: toolchain.resolve(ToolchainKind.pyright),
+              }
+            : null,
+        release: () => Promise.resolve(),
+      }),
+  };
+}
+
+/**
  * The parity module parts on the developer's toolchains and the scripted mock server.
  *
  * @returns the parts.
@@ -74,6 +100,7 @@ export function createParityModuleParts(): IParityModuleParts {
   return {
     processRunner: new InheritingProcessRunner(),
     toolchain: new InstalledWireToolchain(null),
+    checkEnvironments: createToolchainCheckEnvironments(new InstalledWireToolchain(null)),
     mockServer: new ScriptedMockServer(),
     limits: parityLimits,
     inheritedPythonPath: null,
@@ -115,6 +142,7 @@ export function createParityRunnerParts(parts: IParitySpecParts): IParityRunnerP
       parityLimits,
     ),
     wireComparisonService: new WireComparisonService(),
+    checkEnvironments: createToolchainCheckEnvironments(toolchain),
     suites: parts.suites,
     processRunner,
     toolchain,

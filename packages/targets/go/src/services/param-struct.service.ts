@@ -2,15 +2,17 @@ import {
   type IMethodModel,
   type IModelDefinition,
   type IPropertyModel,
+  orderSchemaFields,
   ParameterLocation,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
-import { orderGoFields } from '../constants/go-field-order.constant.js';
+import { joinGoDoc } from '../constants/go-deprecation.constant.js';
 import { findRawBody } from '../constants/go-raw-content.constant.js';
 import { goRootPackageScope, goTarget } from '../constants/go-target.constant.js';
 import {
+  findWholeBody,
   findWholeBodyModelName,
   listParamsFields,
   listRequestProperties,
@@ -19,9 +21,14 @@ import {
   encodingMethodNames,
   promotedMethodNames,
   toParamsMethodLines,
-  toWholeBodyMarshalMethodLines,
+  toStructMethodLines,
 } from '../constants/go-params-methods.constant.js';
-import { toMethodScope, toParamFormScope } from '../constants/go-params-scope.constant.js';
+import {
+  hasQueryBesideBody,
+  toFieldEncoding,
+  toMethodScope,
+  toParamFormScope,
+} from '../constants/go-params-scope.constant.js';
 import {
   constantPrefix,
   listStructImports,
@@ -34,7 +41,6 @@ import {
 } from '../constants/go-params-struct.constant.js';
 import { toGoStringLiteral } from '../constants/go-string-literal.constant.js';
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
-import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoDeclaredName } from '../interfaces/i-go-declared-name.js';
 import type { IGoParamStructParts } from '../interfaces/i-go-param-struct-parts.js';
 import type { IGoParamsField } from '../interfaces/i-go-params-field.js';
@@ -72,7 +78,9 @@ export class ParamStructService {
   constructor(private readonly parts: IGoParamStructParts) {}
 
   /**
-   * Builds a method's params struct.
+   * Builds a method's params struct. A body held whole, as a model (`findWholeBodyModelName`) or a
+   * list (`findWholeBody`, M18 task 1334, UNCONFIRMED on v2, U-43), is its one body field, named for the
+   * model or the body parameter and marshalled as the body.
    *
    * @param resource - the method's resource.
    * @param method - a written method.
@@ -93,17 +101,17 @@ export class ParamStructService {
       method.name,
       context.namingContext,
     );
-    const wholeBodyModelName = findWholeBodyModelName(method);
+    const wholeBodyName = findWholeBodyModelName(method) ?? findWholeBody(method)?.name ?? null;
     return {
       ...toMethodScope(method, typeName),
       typeName,
       docLines: [],
-      isBesideRawBody: findRawBody(method, GoSurface.v2) !== null,
+      isBesideRawBody: findRawBody(method) !== null,
       wholeBodyFieldName:
-        wholeBodyModelName === null
+        wholeBodyName === null
           ? null
-          : this.parts.responseTypeService.toFieldName(wholeBodyModelName, context),
-      fields: toParamsStructFields(fields, wholeBodyModelName),
+          : this.parts.responseTypeService.toFieldName(wholeBodyName, context),
+      fields: toParamsStructFields(fields, findWholeBodyModelName(method)),
     };
   }
 
@@ -139,16 +147,17 @@ export class ParamStructService {
     context: IGoTypeContext,
   ): IGoParamsStruct {
     const fields = listRequestProperties(properties).map(
-      ({ wireName, type, isRequired, description }) => ({
+      ({ wireName, type, isRequired, description, deprecation }) => ({
         wireName,
         name: wireName,
         type,
         isRequired,
         description,
+        deprecation,
         location: ParameterLocation.body,
       }),
     );
-    const requiredNames = orderGoFields(fields)
+    const requiredNames = orderSchemaFields(fields, context.model.sortsSchemaProperties)
       .filter(({ isRequired }) => isRequired)
       .map(({ name }) => this.parts.responseTypeService.toFieldName(name, context));
     const doc = [description, toRequiredFieldsLine(requiredNames)].filter((part) => part !== null);
@@ -168,7 +177,7 @@ export class ParamStructService {
    * @returns the declarations.
    */
   renderParamsStruct(struct: IGoParamsStruct, context: IGoTypeContext): string {
-    const fields = orderParamsFields(struct.fields, (field) =>
+    const fields = orderParamsFields(struct.fields, context.model.sortsSchemaProperties, (field) =>
       this.requireFieldType(field, struct, context),
     );
     const methods = this.renderMethods(struct, context);
@@ -219,6 +228,7 @@ export class ParamStructService {
       ...struct.fields.map(({ name }) => this.parts.responseTypeService.toFieldName(name, context)),
       ...encodingMethodNames[struct.encoding],
       ...(struct.isBesideRawBody ? encodingMethodNames[GoParamsEncoding.multipart] : []),
+      ...(hasQueryBesideBody(struct) ? encodingMethodNames[GoParamsEncoding.query] : []),
       ...promotedMethodNames,
     ];
     return [
@@ -232,7 +242,7 @@ export class ParamStructService {
         const enumName = this.parts.paramTypeService.toParamsFieldType(field, struct, context);
         return enumName === null
           ? []
-          : this.parts.responseStructService.listEnumNames(
+          : this.parts.responseDeclaredNameService.listEnumNames(
               enumName,
               field.type,
               context,
@@ -340,16 +350,15 @@ export class ParamStructService {
       enumValues.length === 0
         ? null
         : `Any of ${enumValues.map((value) => toGoStringLiteral(value)).join(', ')}.`;
-    const lines = [field.description, valueLine ?? enumLine].filter((line) => line !== null);
     return {
-      description: lines.length === 0 ? null : lines.join('\n\n'),
+      description: joinGoDoc([field.description, valueLine ?? enumLine], field.deprecation),
       cells: [
         fieldName,
         goType,
         toParamsFieldTag(
           field,
           goType,
-          struct.encoding,
+          toFieldEncoding(field.location, struct.encoding),
           this.parts.goTypeService.toFormatTag(field.type),
         ),
       ],
@@ -357,30 +366,20 @@ export class ParamStructService {
   }
 
   /**
-   * A params struct's methods, by its encoding: `URLQuery` documented, as gofmt wraps it, after
-   * `MarshalMultipart` when the method also takes a raw body (H:volume.go:197-222@8dd4897).
+   * A params struct's methods (`toStructMethodLines`), with its `URLQuery` documented as gofmt wraps
+   * it (H:volume.go:171-183@8dd4897).
    */
   private renderMethods(struct: IGoParamsStruct, context: IGoTypeContext): string[] {
-    const { typeName, encoding, wholeBodyFieldName } = struct;
-    if (wholeBodyFieldName !== null) {
-      return toWholeBodyMarshalMethodLines(typeName, wholeBodyFieldName);
-    }
+    const { typeName } = struct;
     const { querySettings } = context.model;
-    const comment =
-      encoding === GoParamsEncoding.query
-        ? this.parts.goSourceService.wrapComment(
-            `URLQuery serializes [${typeName}]'s query parameters as \`url.Values\`.`,
-            '',
-          )
-        : [];
-    const multipartLines = struct.isBesideRawBody
-      ? [...toParamsMethodLines(typeName, GoParamsEncoding.multipart, querySettings), '']
-      : [];
-    return [
-      ...multipartLines,
-      ...comment,
-      ...toParamsMethodLines(typeName, encoding, querySettings),
+    const urlQueryLines = [
+      ...this.parts.goSourceService.wrapComment(
+        `URLQuery serializes [${typeName}]'s query parameters as \`url.Values\`.`,
+        '',
+      ),
+      ...toParamsMethodLines(typeName, GoParamsEncoding.query, querySettings),
     ];
+    return toStructMethodLines(struct, querySettings, urlQueryLines);
   }
 
   /**

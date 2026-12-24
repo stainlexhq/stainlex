@@ -168,7 +168,7 @@ describe('client-managed headers on the v2 Go surface (M7 task 639, B4, GA1)', (
     const model = await buildFixtureModel(root, ['go']);
 
     expect(goWriter.inspect(model).warnings.map(({ description }) => description)).toContain(
-      'client: default header file-version is not written yet (F23 (M5))',
+      'client: default header file-version is not written yet',
     );
   });
 });

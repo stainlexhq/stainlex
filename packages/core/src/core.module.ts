@@ -44,6 +44,7 @@ import type { IWriterCheckWiring } from './interfaces/i-writer-check-wiring.js';
 import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
 import type { BuildService } from './services/build.service.js';
 import { ChildProcessDriverRunner } from './services/child-process.driver-runner.js';
+import { silentCheckEnvironmentListener } from './constants/python-check-environment.constant.js';
 import { ChildProcessService } from './services/child-process.service.js';
 import { ConformanceRunnerService } from './services/conformance-runner.service.js';
 import { EnvService } from './services/env.service.js';
@@ -98,21 +99,17 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
     clock: options.clock,
     modelNamingService,
     httpRequester: new NodeHttpRequester(new GlobalMonotonicClock()),
+    checkEnvironmentListener: options.checkEnvironmentListener ?? silentCheckEnvironmentListener,
   };
-  const { buildService, checkCommandRunnerService } = createBuildPipeline(
-    pipelineParts,
-    shippedWriters,
-  );
+  const buildPipeline = createBuildPipeline(pipelineParts, shippedWriters);
+  const { buildService, checkCommandRunnerService } = buildPipeline;
   const tools: IWriterCheckWiring = { writers, checkCommandRunnerService };
   return {
     version: stainlexVersion,
     configSchema: stainlessConfigSchema,
-    ...createInitMethod(options, shippedWriters, {
-      configModule,
-      openapiModule,
-      diagnosticsModule,
+    ...createInitMethod(options, shippedWriters, modelNamingService, {
+      ...pipelineParts,
       buildService,
-      workspaceRelativePathService: pipelineParts.workspaceRelativePathService,
     }),
     ...createBuildMethods(buildService),
     ...createWorkspaceAndWatchMethods(
@@ -122,16 +119,20 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
       pipelineParts.workspaceRelativePathService,
     ),
     ...createConformanceMethod({
+      ...buildPipeline,
       buildServicesByTarget: createConformanceBuildServices(pipelineParts, writers),
-      checkCommandRunnerService,
       childProcessService,
       yamlSourceService,
       toolchain: new ToolchainService(new EnvService()),
       drivers,
       directories: options.conformanceDirectories ?? defaultConformanceDirectories,
     }),
-    ...createDiffAndPreviewMethods(pipelineParts, buildService, checkCommandRunnerService, writers),
-    ...createMigrateMethod(pipelineParts, buildService, [sdkModelModule, yamlSourceService, tools]),
+    ...createDiffAndPreviewMethods(pipelineParts, buildPipeline, writers),
+    ...createMigrateMethod(pipelineParts, buildPipeline, [
+      sdkModelModule,
+      yamlSourceService,
+      tools,
+    ]),
     ...createReleaseStatusMethod(pipelineParts, buildService, yamlSourceService, options.clock),
     ...createExternalServiceMethods(pipelineParts, buildService, yamlSourceService, options),
     ...createProcessControls(childProcessService),
@@ -185,6 +186,9 @@ function createConformanceMethod(
     builtFixturesDirectory: directories.builtFixturesDirectory,
     cpuCount: availableParallelism(),
     compileTimeoutMs: checkCommandTimeoutMs,
+    prepareCachedEnvironment: (request) =>
+      wiring.pythonCheckEnvironmentService.prepareConformance(request),
+    resolveProcessEnvironment: () => new EnvService().resolveProcessEnvironment(),
   };
   return {
     runConformance: (request): Promise<IConformanceReport> => {

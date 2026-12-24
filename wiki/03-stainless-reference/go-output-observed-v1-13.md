@@ -67,10 +67,20 @@ config's `positional_params` lists more (`MethodParameterService.listDefaultPosi
   with the verb's own body or header rule, and no pin contradicts either:
   - a path field beside JSON body fields on a PUT, PATCH or DELETE;
   - a path field beside header fields on a POST.
+- **UNCONFIRMED** (*dated 2026-12-24*, M18 task 1424, for Honcho's `peers.card`, `messages.retrieve` and
+  `messages.upload`): three more compositions of the pinned path-field rule, none in a v2 pin, none contradicted:
+  - beside query fields: H's path field in H's query struct, which sends its `URLQuery`; the argument is `params`.
+    CG shows the form on v1 (``AccountID param.Field[string] `path:"account_id"` `` beside `query:` fields,
+    CG r2/bucketobject.go:377-395@08b721e2);
+  - beside a multipart body: H's path field in H's multipart struct (H build.go:245-295@8dd4897), which `apiform`
+    skips through its `json:"-"`; the argument is `params`;
+  - alone on a GET: H's DELETE rule (`nil` sent in the struct's place), the argument named `query` as a GET's header
+    fields alone are (A betafile.go:90@80df704).
 
 ## What stays refused (F23 (M5))
 - A `standalone_api` sub-resource: its types drop the ancestors' names, and no Go pin shows one.
-- On v2, a path field beside query fields or a multipart body, or alone on a GET, PUT or PATCH: no pin shows one.
+- On v2, a path field alone on a PUT or a PATCH: no pin shows one. (Beside query fields or a multipart body, and
+  alone on a GET, it is written since M18 task 1424, above.)
 - On v1, any path parameter that is not positional. L keeps both of a method's path parameters positional
   (`Get(ctx, cardToken string, financialTransactionToken string, …)`, L cardfinancialtransaction.go:41@008aeaf),
   which conflicts with H's v2 output; whether L's config lists both is not visible in the cache, so v1 does not

@@ -8,6 +8,7 @@ import type { IModelTypeReference } from '../interfaces/i-model-type-reference.j
 import type { IObjectTypeReference } from '../interfaces/i-object-type-reference.js';
 import type { IModelDefinitionParts } from '../interfaces/i-model-definition-parts.js';
 import type { INestedNamingScope } from '../interfaces/i-nested-naming-scope.js';
+import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
 
 /** The object fields of a declared model whose schema is not an object, or an alias: none. */
@@ -47,6 +48,27 @@ export class ModelDefinitionService {
   constructor(private readonly parts: IModelDefinitionParts) {}
 
   /**
+   * Builds the definition of each declared model, then reports each `$shared` model that uses a
+   * model outside `$shared` (`Model/SharedUsesUnshared`).
+   *
+   * @param declaredModels - the models `ModelDeclarationService` resolved.
+   * @param context - the build context, whose collector receives the finding.
+   * @returns the definitions, as `buildModelDefinitions` returns them.
+   */
+  defineDeclaredModels(
+    declaredModels: readonly IDeclaredModel[],
+    context: ISdkModelBuildContext,
+  ): IModelDefinition[] {
+    const definitions = this.buildModelDefinitions(declaredModels, context);
+    this.parts.sharedModelClosureService.reportUnsharedUses(
+      declaredModels,
+      definitions,
+      context.collector,
+    );
+    return definitions;
+  }
+
+  /**
    * Builds the definition of each declared model.
    *
    * @param declaredModels - the models `ModelDeclarationService` resolved.
@@ -76,6 +98,7 @@ export class ModelDefinitionService {
           name: declaredModel.name,
           nameBeforeClassRename: declaredModel.nameBeforeClassRename,
           specPointer: declaredModel.reference?.slice('#'.length) ?? null,
+          configKeyPath: declaredModel.configKeyPath,
           resourcePath: declaredModel.resourcePath,
           isStandaloneApi: declaredModel.isStandaloneApi,
           description: declaredModel.schema?.description ?? null,

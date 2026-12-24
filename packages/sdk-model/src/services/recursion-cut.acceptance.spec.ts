@@ -82,7 +82,6 @@ describe('a recursive schema that is not a model (ruling D1-a)', () => {
             type: {
               kind: TypeReferenceKind.object,
               properties: [
-                { wireName: 'kind' },
                 {
                   wireName: 'filters',
                   type: {
@@ -94,6 +93,7 @@ describe('a recursive schema that is not a model (ruling D1-a)', () => {
                     },
                   },
                 },
+                { wireName: 'kind' },
               ],
             },
           },

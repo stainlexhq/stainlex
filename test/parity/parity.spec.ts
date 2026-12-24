@@ -277,12 +277,12 @@ describe('the derived config of @anthropic-ai/sdk 0.85.0 (task 629)', () => {
     const configPath = join(referenceDirectory, 'compile.stainless.yml');
     const document = configModule.configLoaderService.load(configPath, collector);
     const config = configModule.configValidationService.validate(document, collector);
-    configModule.unhonouredKeyReportService.report(
+    configModule.unhonouredKeyReportService.report({
       document,
-      derivedTargets,
-      derivedTargets,
+      enabledTargets: derivedTargets,
+      shippedTargets: derivedTargets,
       collector,
-    );
+    });
     const undocumentedKeys = collector
       .list()
       .filter(({ code }) => code === 'Config/UndocumentedKey')

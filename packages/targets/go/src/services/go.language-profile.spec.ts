@@ -41,16 +41,52 @@ describe('GoLanguageProfile (M4 task 326)', () => {
     expect(languageProfile.isClientOptionNameFree('api_key', [])).toBe(true);
   });
 
-  it('is given the licence, the README, api.md and .stats.yml, the rest owned by F23 (M5)', () => {
+  it('is given the organisation files, the licence, the README, api.md, .stats.yml and the mock spec, the rest owned by F23 (M5)', () => {
     expect(languageProfile.artefactSupport).toEqual({
       writtenArtefacts: [
+        ArtefactKind.organisationFiles,
         ArtefactKind.license,
         ArtefactKind.readme,
         ArtefactKind.apiMd,
         ArtefactKind.stats,
+        ArtefactKind.mockSpec,
       ],
       owner: 'F23 (M5)',
     });
+  });
+
+  it('writes a CONTRIBUTING.md naming the client and the scripts the writer writes', async () => {
+    const model = await buildFixtureModel(clientCoreDirectory, ['go']);
+    const guide = languageProfile.renderContributingGuide?.(model);
+
+    expect(guide).toBe(
+      [
+        `# Contributing to the ${model.client.className} Go library`,
+        '',
+        '## Setting up',
+        '',
+        'Install Go, clone the repository, then run the bootstrap script from its root:',
+        '',
+        '```sh',
+        './scripts/bootstrap',
+        '```',
+        '',
+        '## Scripts',
+        '',
+        'Run these from the repository root:',
+        '',
+        '- `./scripts/bootstrap` tidies the module and installs its dependencies.',
+        '- `./scripts/format` formats the code with `gofmt -s -w .`.',
+        '- `./scripts/lint` builds every package and checks that every test compiles.',
+        '- `./scripts/mock` starts the mock server on its own.',
+        '- `./scripts/test` runs `go test ./...` against a mock server, starting one if `TEST_API_BASE_URL` is not set.',
+        '',
+        '## Adding your own code',
+        '',
+        'Most of this repository is generated from the API description, and a regeneration overwrites it. Put hand-written code in the `lib/` directory rather than editing generated files.',
+        '',
+      ].join('\n'),
+    );
   });
 
   it("plans H's, K's and O's README sections and refuses the members that render a call", async () => {

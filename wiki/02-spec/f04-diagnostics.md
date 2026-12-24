@@ -24,6 +24,7 @@ Stainlex is an open-source SDK generator that rebuilds Stainless and reads an un
     line, column and key path.
   - `target`: the language, when the finding applies to one target only.
   - `fix`: a suggested edit, and where possible a machine-applicable patch.
+  - `detail` (optional; note, 2026-12-23, M18 task 1311, H-9, design v1 §5.2): what a maintainer needs and a user does not, kept out of `message`: the owner, the phase, the internal reason and the evidence refs. `Unsupported/NotYetWritten` puts its owner and its shape's description there, the key report's `Config/NotYetHonoured` its feature and phase. `pretty` prints it as a `detail:` line under the message only with `--debug`; `--format json` always writes it, as the diagnostic's last key, and leaves the key out when there is none (result schema v7, [F42](f42-stainlex-cli.md)). Stainlex's own field, UNCONFIRMED against Stainless.
 - **Four severities**, in decreasing order:
   - **Fatal**: stops the run, and nothing is written.
   - **Error**: Stainless's guidance is to resolve it before a 0.0.1 release.
@@ -103,7 +104,7 @@ These codes do not exist in Stainless. They are the complete set used anywhere i
 
 | Code | Severity | Raised when | Specified on |
 |---|---|---|---|
-| `Config/NotYetHonoured` | Warning if it enables a target not yet shipped (target skipped); Error if it changes a generated target's output; Note otherwise | A documented key's owning feature has not shipped | [F2](f02-config-file.md), [key mapping](../04-migration/key-mapping.md) |
+| `Config/NotYetHonoured` | Warning if it enables a target not yet shipped (target skipped); Note if it changes the published OpenAPI spec, not the SDK (F36's keys, task 1375); Error if it changes a generated target's output; Note otherwise | A documented key's owning feature has not shipped | [F2](f02-config-file.md), [key mapping](../04-migration/key-mapping.md) |
 | `Config/KeyNotApplicable` | Error; **Warning** for a client option's `send_as_body_param` that some methods cannot apply, and for a README `pagination` slot on an SDK with no paginated method (dated notes below) | A config key is written where it can never apply, so it is ignored: `to` on an `http` method, `endpoint` on an alias method, or a resource key `$client` or `$shared` cannot hold ([D49](../06-decisions/decision-log-phase-1.md), ruling M45) | [F6](f06-resources-and-methods.md) |
 | `Config/DiscoveryStep` | Note | `--verbose` is on and a discovery step found the config file; it names the step and the workspace-relative path | [F2](f02-config-file.md) |
 | `Config/UndocumentedKey` | Warning; **Error** for an unknown target name ([D18](../06-decisions/decision-log.md)) | A config key or `x-stainless-*` extension appears in no documented Stainless source | [F2](f02-config-file.md), [compatibility mode](../04-migration/compatibility-mode.md) |
@@ -121,6 +122,7 @@ These codes do not exist in Stainless. They are the complete set used anywhere i
 | `Adoption/PublicSurfaceDrift` | Error | Generator drift touches the public surface | [repo adoption](../04-migration/repo-adoption.md) |
 | `Adoption/CustomCodeChanged` | Fatal | The custom-code invariant does not hold | [repo adoption](../04-migration/repo-adoption.md) |
 | `Adoption/StaleReleasePr` | Warning | The open release PR is more than 60 days old | [repo adoption](../04-migration/repo-adoption.md) |
+| `Model/SharedUsesUnshared` | Error | A `$shared` model uses a model of a resource, which package `shared` cannot import (Stainless's shared models use only shared models); the patch moves the used models, and what they use, into `$shared` | [F7](f07-models-and-naming.md), [M18 design 2 §8.7](../07-implementation/phase-3/m18-python-go-gaps-design-2-v1.md) |
 | `Parity/PublicSurfaceChanged` | Error | One public-surface item differs from the baseline | [output parity](../04-migration/output-parity.md) |
 | `Parity/BaselineMissing` | Error | The parity baseline cannot be found | [output parity](../04-migration/output-parity.md) |
 | `OAS/Swagger2Upgraded` | Note | A Swagger 2.0 document is upgraded to OpenAPI 3.0 in-process | [F1](f01-openapi-ingestion.md) |
@@ -139,6 +141,7 @@ These codes do not exist in Stainless. They are the complete set used anywhere i
 | `Config/SchemaViolation` | Error | A config value fails the bundled JSON schema | [F2](f02-config-file.md) |
 | `Config/DuplicateKey` | Error | A mapping key appears twice in the config | [F2](f02-config-file.md) |
 | `Config/DefaultApplied` | Note | A missing `environments`, `resources` or `readme` is filled with its documented default ([D21](../06-decisions/decision-log-phase-1.md)) | [F2](f02-config-file.md) |
+| `Init/RelativeServerUrl` | Note | `init` read a spec from a file whose `servers` entry is a relative URL such as `/api/v3`, which it keeps as written under `environments` with a comment asking for an absolute URL; lint reports `Environment/InvalidURL` until it is made absolute | [F9](f09-config-bootstrap.md) |
 | `Config/IgnoreWithoutReason` | Warning | A list-form `diagnostics.ignored` entry has no `reason` | [F4](f04-diagnostics.md) |
 | `Config/UnusedIgnore` | Note | A `diagnostics.ignored` entry matches nothing | [F4](f04-diagnostics.md) |
 | `Config/FatalNotSuppressible` | Error | A `diagnostics.ignored` entry names a Fatal code | [F4](f04-diagnostics.md) |
@@ -157,9 +160,11 @@ These codes do not exist in Stainless. They are the complete set used anywhere i
 | `TypeScript/NpmPackageManager` | Note | `package_manager: npm` is used | [F21](f21-typescript.md) |
 | `ReadmeExample/TypeCheckFailed` | Error | A generated README example fails to type-check | [F34](f34-readme-and-repo-scaffolding.md) |
 | `ReadmeExample/EndpointNotConfigured` | Error | A README example's `endpoint` is not `"<verb> <path>"` of a configured method, or calls one a generated target leaves out (naming that target), so the README has no example call (rulings M70, M71) | [F34](f34-readme-and-repo-scaffolding.md) |
-| `Unsupported/NotYetWritten` | Error | A generated target's writer cannot write a shape of the SDK model yet; it names the `target` and the feature and milestone that write it, and that target is not built (ruling M70) | [F20](f20-target-contract.md) |
+| `ReadmeExample/MethodSkipped` | Warning | `build --skip-unsupported` left out a method a README example calls, so that target's README calls the `default` example's method instead, else the first method it writes that takes no argument, else writes no call (task 1367, ruling RD-1, UNCONFIRMED: no pinned Stainless output shows it); one per skipped method, naming the method, the replacement and the slots. A config `skip` of such a method stays `ReadmeExample/EndpointNotConfigured` (Error) | [F34](f34-readme-and-repo-scaffolding.md) |
+| `Unsupported/NotYetWritten` | Error | A generated target's writer cannot write a shape of the SDK model yet; it names the `target` and the member or the target as a whole, the feature and milestone that write it go to `detail`, and that target is not built (ruling M70). A shape of one method or model names the two ways forward, `skip: [<target>]` on the member or `build --skip-unsupported`, and, when the config declares the member, carries the patch `lint --fix` applies: the member's short form turned into its object form (`expand`), then the target added to its `skip` list (`append`); a pagination scheme's names only the flag (M18 task 1313, design v1 §4.2, §5.2) | [F20](f20-target-contract.md) |
+| `Unsupported/Skipped` | Warning | `build --skip-unsupported` (or `preview --skip-unsupported`) left a method or model a target cannot write yet out of that target's SDK, as a config `skip` would: one per member, naming the member, the `target` and why, with the refusal's owner in `detail`. A method that uses a skipped model or an unwritable pagination scheme, and a model that uses a skipped model, is skipped too. The target is still built; the run exits 0 unless a check fails, and `--fail-on warning` makes it 1 (M18 task 1313, design v1 §4.4, §4.5; H-5 (d), H-7 (a), H-8 (a)) | [F20](f20-target-contract.md) |
 | `Unsupported/ConstantNotEmitted` | Note | A target does not emit a `constants.package` value; its writer names the value in `ITargetInspection.unemittedConstants` and core raises one Note per value, at its config key (ruling M70; M5c task 498). No shipped target lacks them: TypeScript emits every one | [F7](f07-models-and-naming.md) |
-| `Unsupported/ReadmeBlockOmitted` | Note | A README writer leaves out the code examples of sections that call an SDK method, because no pinned README states which method the example calls and writing one would invent it (P1: never invent outranks completeness); it names the sections, once per build. Stainlex-only: the Go target raises it (task 467, UNCONFIRMED) | [F34](f34-readme-and-repo-scaffolding.md) |
+| `Unsupported/ReadmeBlockOmitted` | Note | A README writer leaves out the code example of a section that calls an SDK method, because the `readme.example_requests` slot it reads is not set, names a method the README cannot call or gives a path argument or required value the writer cannot write, and writing one would invent it (P1: never invent outranks completeness); it names the sections, once per build, at `readme.example_requests`, and none when every block is written. Stainlex-only: the Go target raises it (task 467, reworded by M18 task 1339, UNCONFIRMED) | [F34](f34-readme-and-repo-scaffolding.md) |
 | `Unsupported/BehaviourNotWritten` | Warning | A writer does not write a behaviour yet, such as an artefact its language profile does not provide or a client behaviour a preview writer leaves out; in practice only preview writers raise it, though core raises it for any writer whose profile omits an artefact; it names the `target`, the behaviour and the feature and milestone that write it, and the target is still built (ruling ON-25; M4 task 325). A writer moves to shipped only with none on its acceptance fixtures | [F20](f20-target-contract.md) |
 | `Method/RequestBodyWithoutContent` | Error | An operation's `requestBody` has no `content`, or an empty one, so the method has no body (ruling M70) | [F6](f06-resources-and-methods.md) |
 | `Response/OnlyDefaultResponse` | Error | An operation declares only a `default` response, so it has no success response to type (UNCONFIRMED, D38; ruling M70) | [F6](f06-resources-and-methods.md) |
@@ -167,13 +172,15 @@ These codes do not exist in Stainless. They are the complete set used anywhere i
 | `Build/TestsSkipped` | Note | `stainlex build --skip-tests` skipped a target's test step, so its SDK's tests were not run; one per target built, naming the target. The lint step (the type-check) still ran. Stainlex-only: Stainless has no such flag (2026-11-05) | [F42](f42-stainlex-cli.md) |
 | `Test/ValueOmitted` | Warning | A generated endpoint test has a value with no valid derivation, so the nearest optional property or parameter holding it is left out of the test with optional params, or, when every holder is required, the test is generated as skipped with the reason; one per left-out entry or skipped test, naming it. Stainlex-only: the rule is UNCONFIRMED against Stainless (ruling T11, 2026-11-05) | [F35](f35-tests-and-mock-server.md) |
 | `Test/NotWritten` | Note | A target writer leaves out a generated test or test file because no pin lets it derive what it calls, or a value it needs has none: Go's `client_test.go` and `usage_test.go` call the `readme.example_requests.default` and `headline` examples, so an unset slot, one naming a method the tests cannot call, or a path param with no text leaves the file out; the two streaming client tests of a streaming SDK; and an endpoint test whose path argument has no value. One per test or file, located at its config key or its method's spec node. Stainless requires both slots. Stainlex-only: the Go target raises it (task 466, name to confirm) | [F35](f35-tests-and-mock-server.md) |
-| `Toolchain/NotFound` | Error | A check or conformance step needs an external toolchain (Python, uv or Go) that is neither named by its `STAINLEX_TOOLCHAIN_*` variable nor on `PATH`; the message names the tool and an install hint (uv from astral.sh, Go from go.dev, Python through `uv python install`). Stainlex-only (M4 task 313, 2026-11-10) | [F20](f20-target-contract.md) |
+| `Toolchain/NotFound` | Error, Warning | A check or conformance step needs an external toolchain (Python, uv or Go) that is neither named by its `STAINLEX_TOOLCHAIN_*` variable nor on `PATH`; the message names the tool and an install hint (uv from astral.sh, Go from go.dev, Python through `uv python install`). Stainlex-only (M4 task 313, 2026-11-10) `build` raises it as a Warning, once per target, when the target's check toolchain (Go; uv, or npm to install the pinned pyright, for Python) is not found: the SDK is still written and its checks are not run (M18 H-17). | [F20](f20-target-contract.md) |
+| `Toolchain/EnvironmentUnavailable` | Error, Warning | `build` could not have a target's check environment: the Python uv venv (the SDK's dependencies with its `aiohttp` extra, mypy and the test stack, cached in the user cache directory by the hash of `pyproject.toml` and the lock) or the pinned pyright. An Error under `build --offline` when the environment or pyright is not in the cache, and the target is not written; a Warning when installing or linking it failed, and the SDK is written but not checked. `build --integrate`'s post-merge vet raises the same Warning when the online install of the pinned pyright fails, and vets with mypy instead; offline with pyright not cached it fails the run. The message says what is missing or which install command failed, with its output. Stainlex-only (M18 H-18 (a), task 1350, 2026-12-23) | [F35](f35-tests-and-mock-server.md) |
+| `Toolchain/TestDependencyMissing` | Error | `diff --breaking` imports `pytest`, `respx` and `pytest_asyncio` in the Python check environment before any baseline check, and a package that does not import is one Error naming it; the baseline check is then not run, so its tests do not fail 57 times as `Breaking/BaselineTestFailed`. Stainlex-only (M18 task 1354, 2026-12-23) | [F41](f41-breaking-change-detection.md) |
 | `Toolchain/VersionMismatch` | Warning | An installed toolchain differs from the version stainlex pins for a step whose output depends on it, so the step does not run on it; the message names the installed and the pinned version. The Go AST merge pins `goGoldenToolchainVersion` for gofmt and `go vet`, and on a mismatch the conflicted Go files fall back to the conflict review. The baseline compile check (F41) still runs on a pyright other than the pinned `pyrightGoldenToolchainVersion` (1.1.399), raising this once per target and reporting only the test errors the baseline does not have. Stainlex-only ([phase 2 plan](../07-implementation/phase-2-plan-v1.md) decision 11; M6 task 563, 2026-11-15; M18 decision H-2 (d), task 1301, 2026-12-16) | [F37](f37-custom-code-preservation.md) |
 | `Go/ModulePathConflict` | Error | `targets.go.module_path` and `targets.go.options.go_module_path_override` are both set to different values; the message names both keys. Stainlex-only: Stainless documents the override but no such check (UNCONFIRMED); the rule is F23 acceptance 5 (M5b task 443) | [F23](f23-go.md) |
 | `Conformance/ExceptionNowPasses` | Error | A conformance scenario with a `targetExceptions` entry for the target being run passes for that target, so the stale exception fails the run; it is reported in the scenario's failures, not in a build. Stainlex-only (M5 design §3.4, task 401, 2026-11-13) | [F20](f20-target-contract.md) |
 | `Go/ConflictingSurfaceOptions` | Error | `targets.go.options.enable_v2` and `targets.go.options.code_style` name different Go surfaces: `enable_v2: true` with `code_style: v1`, or `enable_v2: false` with `code_style: v2`; the message names both keys and values. Stainlex-only: the config reference states what `enable_v2` does but no effect of `code_style` (UNCONFIRMED), so the rule is a literal reading of the two names (M5b task 444) | [F23](f23-go.md) |
 | `Breaking/SurfaceChanged` | Error | A surface change is classified breaking; names the old and new symbol, the target and, if known, the config key. Stainlex-only (M6 task 530, 2026-11-10) | [F41](f41-breaking-change-detection.md) |
-| `Breaking/BaselineTestFailed` | Error | A baseline public-API test fails the type check against the new output; names the test and symbol. Stainlex-only (M6 task 530, 2026-11-10) | [F41](f41-breaking-change-detection.md) |
+| `Breaking/BaselineTestFailed` | Error | A baseline public-API test file fails the type check against the new output; one Error per file, naming the file and each failing symbol (M18 task 1354). Stainlex-only (M6 task 530, 2026-11-10) | [F41](f41-breaking-change-detection.md) |
 | `Breaking/BaselineMissing` | Note | Detection is on but there is no baseline tag or release branch, so it is skipped (a new SDK). Stainlex-only (M6 task 530, 2026-11-10) | [F41](f41-breaking-change-detection.md) |
 | `Breaking/SurfaceUnreadable` | Error | A reader cannot parse a file, so that target's result is incomplete. Stainlex-only (M6 task 530, 2026-11-10) | [F41](f41-breaking-change-detection.md) |
 | `Breaking/DetectionNotRun` | Warning | The action's release mode could not detect breaking changes for the repository's target because it has no surface reader, or the repository has no tag for the manifest's version (fix round 4), so the release PR lists no breaks and its version is not bumped for any; never reported as an empty list. Names the target. Stainlex-only (M6b task 591 fix round 2, from the 578 review Q1, 2026-11-21) | [F41](f41-breaking-change-detection.md) |
@@ -312,87 +319,12 @@ These codes do not exist in Stainless. They are the complete set used anywhere i
 4. `--format json` output for the same inputs is byte-identical across two runs.
 5. An attempt to ignore `OpenAPISpecFatalError` is itself an Error.
 
-**Note, 2026-11-07 (M2a × M2b integration fix-ups, ruling N6).** `Config/KeyNotApplicable` may also be raised as a **Warning**, at a client option's `send_as_body_param`, when some written method sends its body whole as binary or text: that body is not an object, so the option is never sent there (P1). The key still applies to every other method, so the run is not failed, which an Error would do. The code is D49's; the Warning severity is stainlex's own choice and awaits the user's confirmation ([F10](f10-client-and-environments.md) note of the same date).
+**Dated notes.** The dated and status notes of this page (2026-11-07 to 2026-12-23, including the M3 patch, the M0 and M1a status) moved to [F4 dated notes](f04-diagnostics-notes.md) to keep this page under its budget.
 
-**Note, 2026-11-11 (M6 task 550, the M6b diagnostics).** The `Repo/*` (F37), `Release/*` (F38), `Publish/*` (F39) and `Action/*` (F40) rows above are the codes M6b raises; each is Stainlex-only, with the wording and severities fixed in the [M6 design](../07-implementation/phase-2/m6-design-v1.md). `Migration/HostedServiceKey` now also covers the F40 action inputs.
-
-**Note, 2026-11-10 (M3 task 231, D86: the machine-applicable patch).** The gap named in the M1a status
-below is built, minimally. Stainlex-only (Beyond Stainless): Stainless documents no patch format (it
-names only the language server's quick fixes, [raw 03 §1](../99-method/raw/03-platform-and-workflow.md)),
-so the shape is stainlex's own and is never claimed as parity. Names are provisional, pending the
-user's confirmation.
-- **Shape.** Beside `fix` (unchanged, the human text), a diagnostic carries `patch`: `null`, or
-  `{ operations }`, each operation `{ kind, keyPath, value }`. `kind` is `set` (write `value`, adding
-  the key when absent) or `remove` (delete the key); `keyPath` uses the config location's key-path
-  syntax; `value` is the empty mapping `{}` for a `set` and `null` for a `remove`, the only values any
-  fix writes so far. A patch edits the file of the diagnostic's config location, so only a diagnostic
-  with one carries a patch. Every operation is idempotent. In `--format json` the key is always printed
-  and is additive within result schema v1 ([F42](f42-stainlex-cli.md) note of the same date).
-- **Filled only where the edit is mechanical.** Two codes so far: `Config/DefaultApplied` (`set` the
-  section to `{}`) and `Config/FatalNotSuppressible` (`remove` the `diagnostics.ignored` entry). Every
-  other code prints `"patch": null`. Renames and moves (`Config/Deprecated`, `Migration/DeprecatedTarget`,
-  a single-candidate `Did you mean X?`) and spec-file edits need an operation beyond `set` and `remove`,
-  and are left for later.
-- **Applying.** A plain run applies no patch. `stainlex lint --fix` ([F42](f42-stainlex-cli.md), M5c task 502)
-  applies every patch to the config and lints again; the language server
-  ([F44](f44-language-server.md), phase 3) and the tests apply one through the config package, which
-  edits through the `yaml` document model so comments and key order survive. The printer still
-  normalises some formatting away from the edit (a multi-line flow mapping is joined onto one line,
-  a flow sequence gains inner spaces, some blank lines between sections go): 11 of the repository's 94
-  config files are affected this way; the rest round-trip byte for byte.
-- **Acceptance 6** (proposed). For each code that carries a patch, applying it to the config and
-  linting again removes exactly that finding and leaves every other diagnostic and every other line of
-  the config unchanged: `f4-acceptance-6` in `packages/core/src/fix-patch.acceptance.spec.ts`. With it,
-  every F4 criterion passes and the row is ready to flip to `built` at the M3 close.
-
-**Note, 2026-11-10 (M3 task 231 fix round, ruling OM-5).** In `--format json`, `patch` is printed only
-when the diagnostic has one, and the result schema moves to version `2` instead of staying additive
-within v1 ([F42](f42-stainlex-cli.md) note of the same date). Removing a key repeated in its mapping
-removes every copy. Acceptance 6 also covers removing the only `diagnostics.ignored` entry (it leaves
-`ignored: {}`, which raises nothing), and compares every other diagnostic's message and fix too.
-
-**M1a status** (2026-11-02, `in-progress`). Every acceptance criterion passes as a test named
-`f4-acceptance-N`: config plan task 5 built the ignore rules (the three `location` forms, stale-ignore
-Notes, refusing to ignore a Fatal), and task 1 the catalogue generated from this page. F4 stays
-`in-progress` for one gap in a Must-do it owns (ruling M74): today a `fix` is only a suggested
-edit; the machine-applicable patch is unbuilt (Must do, Beyond Stainless). `ReadmeExample/TypeCheckFailed` is
-[F34](f34-readme-and-repo-scaffolding.md)'s, below.
-
-**M0 status** (2026-10-29, `in-progress`). Rulings G*n* are in
-`.superpowers/sdd/m0-generation-plan-v1/progress.md`, R*n* in
-`.superpowers/sdd/m0-foundations-plan-v1/progress.md`.
-- **Built:** `IDiagnostic`, the collector and its ordering, the JSON form, `--fail-on`, and a catalogue
-  of the codes M0 raises. Ignore rules landed in M1a (above). `fail_on` is CLI-only and never a config key ([D39](../06-decisions/decision-log-phase-1.md)).
-- **Added to the M0 catalogue:** `OAS/DuplicateKey` (R24) and Stainless's `OAS/NotValid` (R25), both
-  Error (`OAS/NotValid` is a Warning for a missing `info.version` alone,
-  [D28](../06-decisions/decision-log-phase-1.md)), owned by [F1](f01-openapi-ingestion.md). `Security/SchemeNotFound` (Error,
-  [F11](f11-authentication.md)) is raised from M0 for a `client_settings.opts.*.auth.security_scheme`
-  naming no scheme in the spec (G44).
-- **Deviation (closed in M2c task 133b, 2026-11-08).** M0 did not type-check the README example, so
-  it never raised `ReadmeExample/TypeCheckFailed`; the build now type-checks each README block and
-  raises it per failing block ([F34](f34-readme-and-repo-scaffolding.md)). Since M1a (G47-I3) the SDK model resolves the example, so `lint`
-  and `build` both report one that does not fit: `ReadmeExample/EndpointNotConfigured` (Error),
-  `ReadmeExample/UnknownProperty` and `ReadmeExample/MissingParam` (Notes). The M0 exception
-  `invalidReadmeExample` is gone.
+**Note, 2026-12-24 (M18 net effect).** M18 (Python and Go gaps): every diagnostic names what to do and keeps detail behind `--debug` (task 1311), repeated Notes are grouped in every report (1315), `build --skip-unsupported` skips and warns (1313) and a blocked target always exits 1 (1314), the Python and Go check environments report `Toolchain/*` codes (1350, 1354), breaking messages name the change (1361), and a `targets.<t>` key is judged by its owning target at any depth (1337, 1376). See the [M18 proof page](../07-implementation/phase-3/m18-python-go-gaps-proof-v1.md).
 
 ---
 
 **Depends on:** [F2](f02-config-file.md) · **Used by:** every stage
 **Applies:** [P1, P3, P6](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
 
-**2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 6 pass (`f4-acceptance-1` to `-6`; `-6` is `fix-patch.acceptance.spec.ts`, task 231 and its fix round, ruling OM-4 and OM-5). The minimal machine-applicable patch is the whole of what D86 asked of F4. Renames, moves, any-JSON values, spec-file edits and a `--fix` flag are not phase 1 (OM-4: phase 2, F42 and F44).
-
-**Note, 2026-11-11 (M6 task 543, acknowledging a break; stainlex-own, UNCONFIRMED against Stainless).** A diagnostic's location gains a third part, `surface`, `{ target, symbol }` or `null` like its siblings. `Breaking/SurfaceChanged` and its siblings fill it. The JSON result schema moves to version 3, because the closed v2 diagnostic schema refuses the new key. A break is acknowledged with no new config key: a `diagnostics.ignored.Breaking/SurfaceChanged` entry whose `location` reads `<target>:<symbol>`, for example `typescript:Client.messages.create`, with a `reason` that the rule keeps (`ISuppressionRule.reason`) so the acknowledged break can be reported with it ([F41](f41-breaking-change-detection.md) acceptance 5). The form is told from a spec pointer (it starts with `/`) and a config key path (a quoted token puts a dot or quote before any colon). The symbol must be the owner path the surface reader reports and the surface diff names, compared exactly, with no ancestor matching. An entry keyed on an alias path of the same symbol therefore matches nothing and is reported as `Config/UnusedIgnore`, as is an entry left unmatched once the baseline moves.
-
-**Note, 2026-12-05 (M7 task 636, parity round 1).** A README `pagination` example slot set on an SDK with no paginated
-method is a `Config/KeyNotApplicable` **Warning**, not an Error, and the README shows no pagination section: OneBusAway's
-committed config sets the slot (`OneBusAway-sdk-config/stainless.yml:247-250`) while every method is
-`paginated: false`, and its README at `b90fe1f` has no pagination section, so Stainless builds that config. A `streaming`
-slot on an SDK with no streaming method stays an Error (no pin shows it; UNCONFIRMED).
-
-**Note, 2026-12-06 (M5b task 471, the Go codes).** The two stainlex-only Go codes the M5b plan named are catalogued above
-and raised: `Go/ModulePathConflict` (task 443, `module-path.service.ts`) and `Go/ConflictingSurfaceOptions` (task 444,
-`surface-selection.service.ts`). The Go target also raises `Go/NameNotAllowed` (a Stainless Note), `Test/ValueOmitted`,
-`Test/NotWritten` (task 466) and `Unsupported/ReadmeBlockOmitted` (task 467); the names `Test/NotWritten` and
-`Unsupported/ReadmeBlockOmitted` are still to be confirmed. The other eight Stainless `Go/*` codes are not raised
-([F23 status](f23-go-status.md), the 2026-12-06 corrections).

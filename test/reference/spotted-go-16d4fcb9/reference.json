@@ -1,0 +1,22 @@
+{
+  "tests": {
+    "repository": "cjavdev/spotted-go",
+    "commit": "16d4fcb9f330d6c87ccd8503554dba8c8429be3a",
+    "cacheDirectory": "spotted-go-16d4fcb9-source",
+    "include": ["^packages/pagination/pagination[.]go$", "^go[.]mod$", "^[.]stats[.]yml$"],
+    "files": [
+      {
+        "path": ".stats.yml",
+        "sha256": "edb33a4c051c3dafe9a0045de2aa1e0d7b0b8e00d1a314b81f55cfe79d9422a9"
+      },
+      {
+        "path": "go.mod",
+        "sha256": "a876e5abe362a81c4583e15abb152016982cef57fe279844b42ef94c36ea680e"
+      },
+      {
+        "path": "packages/pagination/pagination.go",
+        "sha256": "211868b702aaffc9d57b186725b2a8b383807a4a5a0d898cebd486bc4a9bf7d5"
+      }
+    ]
+  }
+}

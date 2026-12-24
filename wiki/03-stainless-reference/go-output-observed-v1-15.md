@@ -38,6 +38,9 @@ v1 `shared` package, v1 inline objects, and a method response that composes a de
 - **Refused on v1** (*dated 2026-12-05*): any other `$shared` model (an enum, a union, a model with a params form):
   L shows them, but their alias forms and the params forms' qualification are not written yet; and, as on v2, a
   shared model that uses a model of a resource.
+- **Update (2026-12-24, M18 task 1431).** An object model used in requests is now written too: its response struct
+  (when responses use it), then its `<Model>Param` form, aliased like the rest, as L writes `Address` and
+  `AddressParam` (L shared/shared.go:28, 69@008aeaf; L aliases.go:24-27@008aeaf). Enums and unions stay refused.
 
 ## 2. v1 inline objects
 

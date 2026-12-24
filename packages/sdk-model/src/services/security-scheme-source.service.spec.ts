@@ -483,12 +483,12 @@ describe('SecuritySchemeSourceService', () => {
     );
     const document = configModule.configLoaderService.load(configPath, collector);
     configModule.configValidationService.validate(document, collector);
-    configModule.unhonouredKeyReportService.report(
+    configModule.unhonouredKeyReportService.report({
       document,
-      ['typescript'],
-      ['typescript'],
+      enabledTargets: ['typescript'],
+      shippedTargets: ['typescript'],
       collector,
-    );
+    });
 
     rmSync(directory, { recursive: true, force: true });
 
@@ -525,8 +525,8 @@ describe('a header an auth scheme sends is client-managed (OD-59 follow-up)', ()
     });
 
     expect(listClientManaged(model)).toEqual([
-      [ParameterLocation.header, 'x-api-key', true],
       [ParameterLocation.query, 'x-api-key', false],
+      [ParameterLocation.header, 'x-api-key', true],
     ]);
     expect(listFindings(diagnostics, 'Security/SchemeNotFound')).toEqual([]);
   });
@@ -567,8 +567,8 @@ describe('a header an auth scheme sends is client-managed (OD-59 follow-up)', ()
     });
 
     expect(listClientManaged(model)).toEqual([
-      [ParameterLocation.header, 'x-api-key', false],
       [ParameterLocation.header, 'Authorization', false],
+      [ParameterLocation.header, 'x-api-key', false],
     ]);
   });
 

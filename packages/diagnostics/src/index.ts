@@ -1,4 +1,5 @@
 export { diagnosticCatalogue, severityRank } from './constants/diagnostic-catalogue.constant.js';
+export { noteGroupPhrases } from './constants/note-group-phrases.constant.js';
 export { createDiagnosticsModule } from './diagnostics.module.js';
 export { DiagnosticSeverity } from './enums/diagnostic-severity.enum.js';
 export { FailOnThreshold } from './enums/fail-on-threshold.enum.js';

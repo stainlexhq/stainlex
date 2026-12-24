@@ -1,0 +1,7 @@
+{
+  "openapi_spec": "../openapi.yml",
+  "stainless_config": "../stainless.yml",
+  "targets": {
+    "typescript": { "output_path": "../../../.fixtures/pagination-offset-no-total/sdk" }
+  }
+}

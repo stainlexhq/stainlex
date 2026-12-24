@@ -1,5 +1,6 @@
 import {
   CredentialRole,
+  type IClientModel,
   type IClientOptionModel,
   type ISecurityRequirementModel,
   type ISecuritySchemeModel,
@@ -20,6 +21,21 @@ export const authorizationHeaderName = 'Authorization';
  */
 export const isClientCredentialsScheme = (scheme: ISecuritySchemeModel): boolean =>
   scheme.kind === SecuritySchemeKind.oauth2 && scheme.tokenUrl !== null;
+
+/**
+ * Whether the client selects security per endpoint (F11 contract 5): per-endpoint security is on and
+ * the client has a scheme to select. The one rule both sides read: the runtime keeps its `security`
+ * request option (`RuntimeTemplateService`) and each method passes `security=`
+ * (`renderSecurityArgument`) only when it holds, so a call never names an option the runtime lacks.
+ *
+ * @param client - the client model.
+ * @returns `true` when the `security` option is written and passed.
+ */
+export const hasPerEndpointSecurity = ({
+  isPerEndpointSecurity,
+  securitySchemes,
+}: Pick<IClientModel, 'isPerEndpointSecurity' | 'securitySchemes'>): boolean =>
+  isPerEndpointSecurity && securitySchemes.length > 0;
 
 /**
  * Whether a scheme sends its credential as a query parameter (F11 contract 2).
@@ -124,7 +140,7 @@ export function renderSecurityAlternatives(
  * the client selects credentials per endpoint (F11 contract 5), else none.
  *
  * @param alternatives - the method's effective alternatives.
- * @param isPerEndpointSecurity - whether the client selects credentials per endpoint.
+ * @param isPerEndpointSecurity - whether the client selects credentials per endpoint (`hasPerEndpointSecurity`).
  * @returns the argument's value, or `null` to send every scheme.
  */
 export function renderSecurityArgument(

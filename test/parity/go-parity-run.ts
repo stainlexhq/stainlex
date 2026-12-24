@@ -25,7 +25,7 @@ import { resolveGoEnvironment } from '../../tools/lib/go-environment.mjs';
  * `go env -w` file (`GOENV=off`, as the Go merge check has it), and no private-module patterns that
  * would send a module past the proxy (`GOPRIVATE`, `GONOPROXY` and `GONOSUMDB` empty).
  */
-const offlineGoEnvironment: Readonly<Record<string, string>> = {
+export const offlineGoEnvironment: Readonly<Record<string, string>> = {
   ...resolveGoEnvironment(repositoryRoot),
   GOTOOLCHAIN: 'local',
   GOENV: 'off',

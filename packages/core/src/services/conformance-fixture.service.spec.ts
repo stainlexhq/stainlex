@@ -67,6 +67,8 @@ describe('ConformanceFixtureService.linkInstalledPackages', () => {
       builtFixturesDirectory: join(temporaryRoot, 'cache', '.fixtures'),
       cpuCount: 1,
       compileTimeoutMs: 1_000,
+      prepareCachedEnvironment: () => Promise.resolve(),
+      resolveProcessEnvironment: () => ({}),
     };
     service = new ConformanceFixtureService(parts);
   });

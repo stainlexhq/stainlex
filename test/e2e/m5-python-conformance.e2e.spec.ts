@@ -35,8 +35,15 @@ import {
  *   then rises by exactly the listed rows". The scenarios are a fixed set, so by the controller's
  *   ruling on gate 425 (fix round 1) the floor is every written scenario covered: per variant,
  *   `pass + divergence` is exactly the {@link scenarioCount} scenarios less the `notWritten` and
- *   `notApplicable` ones (82 on `sync`, 83 on `async`; `f19-query-and-body` joined in task
- *   py-writer-gaps, 2026-12-06), and every variant has a result for each.
+ *   `notApplicable` ones (94 on `sync`, 95 on `async`; task 1381's five pagination scenarios added
+ *   one written; `f19-query-and-body` joined in task py-writer-gaps, 2026-12-06,
+ *   `f19-whole-body-array` in task 1324, `f13-offset` in task 1326,
+ *   `f13-cursor-url-query-authoritative` and `f13-acceptance-3` in task 1383, `f13-page-number` and
+ *   `f13-page-number-no-fields` in task 1384, `f13-offset-no-total` in task 1385, `f13-fake-page` and
+ *   `f13-cursor-header` in task 1386, `f13-nested-cursor` in task 1387,
+ *   `f13-acceptance-4-b` in task 1388; the parameters fixture's five, `f15-binary-body-query`,
+ *   `f19-array-body`, `f19-header-optional`, `f19-integer-path` and `f19-query-beside-body`, in
+ *   task 1435), and every variant has a result for each.
  * - `notApplicable` is the 4 browser-only scenarios, and `errors/f16-acceptance-4` for `sync` only:
  *   the sync client has no cancellation surface (dated ruling of 2026-11-14 on task 425).
  * - A full run takes about two minutes on Windows, so the suite has its own limit.
@@ -46,7 +53,7 @@ import {
 const conformanceTimeoutMs = 900_000;
 
 /** The shipped scenarios, each with one result per run variant. */
-const scenarioCount = 122;
+const scenarioCount = 133;
 
 /** The webhook (owned by phase 3, ON-49) and WebSocket (task 416) scenarios, `notWritten`. */
 const phase3ScenarioIds: readonly string[] = [
@@ -78,13 +85,7 @@ const reownedScenarioIds: readonly string[] = [
   'f10-server-variable',
   // auth-shared-header: a second scheme on the authorization header (task 438)
   'f11-shared-header',
-  // pagination: the cursor_url, offset, page_number, fake_page and continuing schemes (task 434)
-  'f13-acceptance-3',
-  'f13-acceptance-4-b',
-  'f13-cursor-url-query-authoritative',
-  'f13-fake-page',
-  'f13-offset',
-  'f13-page-number',
+  // pagination: every scheme is written since task 1388 (tasks 1326 and 1383 to 1388)
   // streaming-default and streaming-handlers: a stream no param switches on (task 437)
   'f14-acceptance-2',
   'f14-acceptance-3',

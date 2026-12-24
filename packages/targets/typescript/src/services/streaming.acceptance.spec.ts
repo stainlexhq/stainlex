@@ -521,6 +521,8 @@ describe('streaming methods TypeScript refuses (F14, P1)', () => {
       owner: 'F14 (phase 2)',
       description:
         'method messages.chat: dual-mode stream whose non-streaming response is not JSON (sse)',
+      subject: 'messages.chat',
+      userPhrase: 'this form of streaming method is not supported',
     });
   });
 

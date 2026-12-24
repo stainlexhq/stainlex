@@ -570,7 +570,7 @@ describe('EditionService.reportUnhonouredSwitches', () => {
         DiagnosticSeverity.warning,
         'edition',
         null,
-        'The V2 normalizer, which edition 2026-05-06 switches on, implements every documented difference from V1, but undocumented differences may remain (F7).',
+        'The V2 normalizer, which edition 2026-05-06 switches on, implements every documented difference from V1, but undocumented differences may remain.',
       ],
     ]);
   });
@@ -593,7 +593,7 @@ describe('EditionService.reportUnhonouredSwitches', () => {
         code: 'Config/NormalizerV2Unverified',
         severity: DiagnosticSeverity.warning,
         message:
-          'The V2 normalizer, which edition 2026-05-06 switches on, implements every documented difference from V1, but undocumented differences may remain (F7).',
+          'The V2 normalizer, which edition 2026-05-06 switches on, implements every documented difference from V1, but undocumented differences may remain.',
         location: {
           spec: null,
           config: { file: configPath, line: 2, column: 1, keyPath: 'edition' },
@@ -601,6 +601,7 @@ describe('EditionService.reportUnhonouredSwitches', () => {
         },
         target: null,
         fix: 'Review the generated diff before releasing, or set settings.normalizer: v1 to opt out.',
+        detail: 'Owner: F7.',
       },
     ]);
   });

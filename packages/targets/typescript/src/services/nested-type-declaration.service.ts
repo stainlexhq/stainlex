@@ -193,7 +193,11 @@ export class NestedTypeDeclarationService {
     return holders.flatMap(({ type }) => this.findNestedObject(type));
   }
 
-  /** The named object a type is, or holds as an array's item or as a union's variants. */
+  /**
+   * The named object a type is, or holds as an array's item, as a union's variants or as an unnamed
+   * map's values (`credentials` gives `InstanceCreateParams.Credentials`, hypeman-ts 22f83f9d
+   * `src/resources/instances/instances.ts:822,915`; the SDK model names it since M18 task 1325).
+   */
   private findNestedObject(type: TypeReference): IObjectTypeReference[] {
     if (type.kind === TypeReferenceKind.array) {
       return this.findNestedObject(type.items);
@@ -201,6 +205,14 @@ export class NestedTypeDeclarationService {
     if (type.kind === TypeReferenceKind.union) {
       return type.variants.flatMap((variant) => this.findNestedObject(variant.type));
     }
-    return type.kind === TypeReferenceKind.object && type.nestedName !== null ? [type] : [];
+    if (type.kind !== TypeReferenceKind.object) {
+      return [];
+    }
+    if (type.nestedName !== null) {
+      return [type];
+    }
+    return type.additionalProperties === null
+      ? []
+      : this.findNestedObject(type.additionalProperties);
   }
 }

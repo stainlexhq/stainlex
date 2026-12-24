@@ -7,6 +7,7 @@ import type { IClock, IWriterKitModule } from '@stainlex/writer-kit';
 
 import type { ChildProcessService } from '../services/child-process.service.js';
 import type { WorkspaceRelativePathService } from '../services/workspace-relative-path.service.js';
+import type { ICheckEnvironmentListener } from './i-check-environment-listener.js';
 
 /**
  * What every build pipeline shares, whichever writers it builds (ruling ON-22): the source modules,
@@ -36,4 +37,6 @@ export interface IPipelineParts {
   modelNamingService: ModelNamingService;
   /** The one `NodeHttpRequester`, shared by the monitor and `postman push`. */
   httpRequester: IHttpRequester;
+  /** Hears a Python check environment's wait for another build's lock: the front end's, else a silent one. */
+  checkEnvironmentListener: ICheckEnvironmentListener;
 }

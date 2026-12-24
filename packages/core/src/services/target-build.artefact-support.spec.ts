@@ -19,17 +19,23 @@ import {
 } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { silentCheckEnvironmentListener } from '../constants/python-check-environment.constant.js';
 import { createStubLanguageProfile } from '../../../writer-kit/src/services/language-profile.spec-support.js';
 import type { ITargetsOutcome } from '../interfaces/i-targets-outcome.js';
 import { buildAcmeTargetInputs } from './acme-model.spec-support.js';
 import { CheckCommandRunnerService } from './check-command-runner.service.js';
 import { ChildProcessService } from './child-process.service.js';
 import { EnvService } from './env.service.js';
+import { PythonCheckEnvironmentService } from './python-check-environment.service.js';
 import { ReadmeBlockCheckService } from './readme-block-check.service.js';
+import { ShapeMemberService } from './shape-member.service.js';
+import { SkippedMemberCascadeService } from './skipped-member-cascade.service.js';
+import { SkippedReadmeExampleService } from './skipped-readme-example.service.js';
 import { TargetBuildService } from './target-build.service.js';
 import { TargetCheckService } from './target-check.service.js';
 import { TargetFindingMapperService } from './target-finding-mapper.service.js';
 import { ToolchainService } from './toolchain.service.js';
+import { UnsupportedSkipService } from './unsupported-skip.service.js';
 
 /**
  * A writer whose language profile provides only the language-neutral artefacts, as the Python
@@ -88,10 +94,23 @@ describe('TargetBuildService writes only the artefacts a profile provides', () =
         1_000,
       ),
       mockServer: createMockServerModule(childProcessService).mockServer,
+      pythonCheckEnvironmentService: new PythonCheckEnvironmentService({
+        processRunner: childProcessService,
+        toolchainService: new ToolchainService(new EnvService()),
+        cacheDirectory: temporaryRoot,
+        timeoutMs: 1_000,
+        listener: silentCheckEnvironmentListener,
+      }),
     }),
     generatorVersion: '0.0.0-test',
     targetFindingMapperService: new TargetFindingMapperService(new SpecPointerService()),
     releaseDoctorService: new ReleaseDoctorService(),
+    shapeMemberService: new ShapeMemberService(),
+    unsupportedSkipService: new UnsupportedSkipService(
+      new ShapeMemberService(),
+      new SkippedMemberCascadeService(new ShapeMemberService()),
+      new SkippedReadmeExampleService(new ShapeMemberService()),
+    ),
   });
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   let outcome: ITargetsOutcome;
@@ -107,6 +126,7 @@ describe('TargetBuildService writes only the artefacts a profile provides', () =
         },
         enabledTargets: ['neutral'],
         blockedTargets: [],
+        targetModels: [],
         targetOutputPaths: [{ target: 'neutral', outputPath: join(temporaryRoot, 'neutral') }],
         isTestStepSkipped: false,
       },

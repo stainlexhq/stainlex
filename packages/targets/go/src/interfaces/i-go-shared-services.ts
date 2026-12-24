@@ -1,6 +1,7 @@
 import type { ConstantFileService } from '../services/constant-file.service.js';
 import type { GoClientFileService } from '../services/go-client-file.service.js';
 import type { GoRuntimeFilesService } from '../services/go-runtime-files.service.js';
+import type { ResponseDeclaredNameService } from '../services/response-declared-name.service.js';
 import type { ResponseStructService } from '../services/response-struct.service.js';
 import type { UnionService } from '../services/union.service.js';
 import type { GoNamingService } from '../services/go-naming.service.js';
@@ -50,6 +51,8 @@ export interface IGoSharedServices {
   paginationFileService: PaginationFileService;
   /** Writes the v2 response structs and enums. */
   responseStructService: ResponseStructService;
+  /** Lists the names the v2 response structs, enums and unions declare. */
+  responseDeclaredNameService: ResponseDeclaredNameService;
   /** Writes `go.mod`, the version, the aliases and the client slots. */
   goClientFileService: GoClientFileService;
   /** Ships the runtime. */

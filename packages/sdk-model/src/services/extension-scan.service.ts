@@ -358,6 +358,7 @@ export class ExtensionScanService {
           definition.owner,
           context.enabledTargets,
           context.generatedTargets,
+          context.verdictTargets ?? context.generatedTargets,
         )
       : {
           severity: DiagnosticSeverity.note,
@@ -366,8 +367,9 @@ export class ExtensionScanService {
     return {
       code: 'Config/NotYetHonoured',
       severity: outcome.severity,
-      message: `${definition.name} is not honoured yet (${this.resolveRemainingOwner(definition)}); ${outcome.reason}.`,
+      message: `${definition.name} is not honoured yet; ${outcome.reason}.`,
       fix: null,
+      detail: `Owner: ${this.resolveRemainingOwner(definition)}.`,
     };
   }
 }

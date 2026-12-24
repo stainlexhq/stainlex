@@ -5,7 +5,7 @@ import type { GoNamingService } from '../services/go-naming.service.js';
 import type { GoRuntimeFilesService } from '../services/go-runtime-files.service.js';
 import type { PaginationSchemeService } from '../services/pagination-scheme.service.js';
 import type { ParamStructService } from '../services/param-struct.service.js';
-import type { ResponseStructService } from '../services/response-struct.service.js';
+import type { ResponseDeclaredNameService } from '../services/response-declared-name.service.js';
 import type { ResponseTypeService } from '../services/response-type.service.js';
 import type { UnionService } from '../services/union.service.js';
 import type { V1TypeService } from '../services/v1-type.service.js';
@@ -19,8 +19,8 @@ export interface IGoNameCollisionParts {
   goNamingService: GoNamingService;
   /** Says what each declared model is written as. */
   responseTypeService: ResponseTypeService;
-  /** Lists a response struct's and an enum's names. */
-  responseStructService: ResponseStructService;
+  /** Lists a response struct's, an enum's and a non-object model's names. */
+  responseDeclaredNameService: ResponseDeclaredNameService;
   /** Lists a union's names. */
   unionService: UnionService;
   /** Builds the params structs and lists their names. */

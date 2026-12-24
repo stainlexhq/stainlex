@@ -333,15 +333,11 @@ describe('raw request bodies and raw responses on v2, and the indices query form
       false,
       [
         'method files.download: its response',
-        'method files.put_note: a named whole body',
-        'method files.put_note: body parameter body',
-        'method files.put_raw: a named whole body',
-        'method files.put_raw: body parameter body',
         'method files.summary: its response',
         'method files.upload: body parameter file',
+        'method files.upload: body parameter meta',
         'method files.upload: body parameter purpose',
         'method files.upload: body parameter tags',
-        'method files.upload: body parameter meta',
         'method forms.submit: body parameter purpose',
         'method forms.submit: body parameter tags',
       ],
@@ -351,8 +347,8 @@ describe('raw request bodies and raw responses on v2, and the indices query form
       true,
       [
         'method files.upload: body parameter file',
-        'method files.upload: body parameter tags',
         'method files.upload: body parameter meta',
+        'method files.upload: body parameter tags',
         'method forms.submit: body parameter purpose',
         'method forms.submit: body parameter tags',
       ],
@@ -397,17 +393,13 @@ describe('raw request bodies and raw responses on v2, and the indices query form
     },
   );
 
-  it('refuses every raw-content shape on v1, which no v1 pin shows', async () => {
+  it('refuses the raw responses on v1, which no v1 pin shows, and writes its raw bodies (M18 task 1335)', async () => {
     const { model } = await buildUploadsModel('sdk-v1', (config) =>
       selectRawContent(config, false),
     );
 
     expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
       'method files.download: its response',
-      'method files.put_note: a named whole body',
-      'method files.put_note: body parameter body',
-      'method files.put_raw: a named whole body',
-      'method files.put_raw: body parameter body',
       'method files.summary: its response',
     ]);
   });

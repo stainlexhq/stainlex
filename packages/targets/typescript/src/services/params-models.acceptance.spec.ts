@@ -143,7 +143,7 @@ describe('param_model: a params model in every request position (F7, F21)', () =
     // UNCONFIRMED (D38, Q31): whether Stainless maps a params model's own fields; pinned so a change
     // of ruling shows as a diff.
     expect(cards).toContain(
-      'export interface CardParam {\n  /**\n   * The card token.\n   */\n  token: string;\n\n  label?: string;\n\n  holder?: Person;\n}',
+      'export interface CardParam {\n  /**\n   * The card token.\n   */\n  token: string;\n\n  holder?: Person;\n\n  label?: string;\n}',
     );
   });
 
@@ -173,7 +173,7 @@ describe('param_model: a params model in every request position (F7, F21)', () =
 
     expect(test).toContain("client.cards.create({ card: { token: 'token' } })");
     expect(test).toContain("client.cards.rename('card_id', { token: 'token' })");
-    expect(test).toContain("card: { token: 'token', label: 'label', holder: { name: 'name' } },");
+    expect(test).toContain("card: { token: 'token', holder: { name: 'name' }, label: 'label' },");
     expect(test).toContain("client.cards.addTag('card_id')");
   });
 
@@ -238,6 +238,7 @@ describe('param_model: a params model in every request position (F7, F21)', () =
         owner: 'F21 (phase 2)',
         description:
           'model CardParam: it is excluded from typescript (skip, only or an x-stainless skip) but a written type uses it',
+        userPhrase: 'a type uses a model that is excluded from this SDK',
       },
     ]);
   });

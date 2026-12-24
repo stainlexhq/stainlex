@@ -21,4 +21,9 @@ export interface IMethodScopeContext {
   casing: ICasingModel;
   /** The SDK-wide `streaming.on_event` handlers, which a JSON Lines method's lines are read through. */
   streamingHandlers: readonly IStreamingHandlerModel[];
+  /**
+   * Whether a method's keyword arguments and params class sort their fields by name
+   * (`IPythonTypeScope.sortsRequestFields`, `sortsSchemaProperties`).
+   */
+  sortsRequestFields: boolean;
 }

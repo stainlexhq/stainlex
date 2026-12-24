@@ -5,6 +5,7 @@ import type { IPythonNameScope } from '../interfaces/i-python-name-scope.js';
 import type { IRefusalCheck } from '../interfaces/i-refusal-check.js';
 import { pythonImports } from './python-imports.constant.js';
 import { pythonTarget } from './python-target.constant.js';
+import { pythonTypeRefusalRows as typeRows } from './python-type-refusal-rows.constant.js';
 import { toNameClashRefusal } from './unwritable-shape-rules.constant.js';
 
 /** A Python class name: letters and digits, opening with a letter (PascalCase is cased from it). */
@@ -49,6 +50,7 @@ export function toNamingOverrideRefusals(definition: IModelDefinition): IRefusal
     return [
       {
         isRefused: true,
+        row: typeRows.namingOverrideCategory,
         reason: `a python naming override of category ${unhonoured.category}, which no pinned SDK shows`,
       },
     ];
@@ -56,11 +58,13 @@ export function toNamingOverrideRefusals(definition: IModelDefinition): IRefusal
   if (pythonOverrides.length === 0) {
     return [];
   }
+  const clash = toNameClashRefusal(definition.name, typeNameScope);
   return [
     {
       isRefused: !classNamePattern.test(definition.name),
+      row: typeRows.typeNameNotClass,
       reason: `the type name ${definition.name}, which is no Python class identifier`,
     },
-    toNameClashRefusal(definition.name, typeNameScope),
+    ...(clash === undefined ? [] : [clash]),
   ];
 }

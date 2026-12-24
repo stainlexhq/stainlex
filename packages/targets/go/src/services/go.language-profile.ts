@@ -19,6 +19,7 @@ import {
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
+import { renderGoContributingGuide } from '../constants/go-contributing.constant.js';
 import { isStreamOnly } from '../constants/go-streaming.constant.js';
 import { goTarget } from '../constants/go-target.constant.js';
 import { isGoOptionNameTaken } from '../constants/go-taken-option-names.constant.js';
@@ -61,15 +62,18 @@ export class GoLanguageProfile implements ILanguageProfile {
 
   /**
    * The licence and `.stats.yml`, whose text does not depend on the language, and the README and
-   * `api.md`, which this profile writes (task 467); every other artefact raises its
+   * `api.md`, which this profile writes (task 467), and `scripts/mock-spec.json`, which `go test`
+   * runs against in `build` (task 1351); every other artefact raises its
    * `Unsupported/BehaviourNotWritten` Warning, owned by F23's M5 lane (ruling ON-25).
    */
   readonly artefactSupport: IArtefactSupport = {
     writtenArtefacts: [
+      ArtefactKind.organisationFiles,
       ArtefactKind.license,
       ArtefactKind.readme,
       ArtefactKind.apiMd,
       ArtefactKind.stats,
+      ArtefactKind.mockSpec,
     ],
     owner: goShapeOwner,
   };
@@ -100,7 +104,7 @@ export class GoLanguageProfile implements ILanguageProfile {
    * The sections of the Go README, in the order of the template H, K and O share
    * (`K README.md:1-399@4b86a0d`, `H README.md:1-517@8dd4897`): the unions are v2's alone
    * (`H README.md:128,219@8dd4897`), so `renderReadmeSection` leaves them out on v1. The Contributing
-   * section is not planned: it links a `CONTRIBUTING.md` this target does not write yet.
+   * section ends the README, linking the `CONTRIBUTING.md` the target writes (task 1340).
    */
   readonly readmeSectionPlan: readonly ReadmeSectionKind[] = [
     ReadmeSectionKind.introduction,
@@ -122,6 +126,7 @@ export class GoLanguageProfile implements ILanguageProfile {
     ReadmeSectionKind.undocumentedRequests,
     ReadmeSectionKind.middleware,
     ReadmeSectionKind.versioning,
+    ReadmeSectionKind.contributing,
   ];
 
   /**
@@ -388,6 +393,11 @@ export class GoLanguageProfile implements ILanguageProfile {
    */
   renderReadmeSection(kind: ReadmeSectionKind, model: ISdkModel): string | null {
     return this.goReadmeService.renderSection(kind, model);
+  }
+
+  /** {@inheritDoc ILanguageProfile.renderContributingGuide} */
+  renderContributingGuide(model: ISdkModel): string {
+    return renderGoContributingGuide(model.client.className);
   }
 
   /**

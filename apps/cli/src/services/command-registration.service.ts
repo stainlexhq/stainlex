@@ -1,6 +1,5 @@
-import type { ITargetOutputPath } from '@stainlex/config';
 import type { IBuildOutcome, IBuildRequest } from '@stainlex/core';
-import { type Command, InvalidArgumentError, Option } from 'commander';
+import type { Command } from 'commander';
 
 import { laterPhaseCommands } from '../constants/later-phase-commands.constant.js';
 import { ExitCode } from '../enums/exit-code.enum.js';
@@ -8,15 +7,14 @@ import { OutputFormat } from '../enums/output-format.enum.js';
 import { CommandNotYetAvailableException } from '../exceptions/command-not-yet-available.exception.js';
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
-import type { IInitCommandOptions } from '../interfaces/i-init-command-options.js';
 import type { ILintCommandOptions } from '../interfaces/i-lint-command-options.js';
 import type { IPreviewCommandOptions } from '../interfaces/i-preview-command-options.js';
 import type { ISchemaCommandOptions } from '../interfaces/i-schema-command-options.js';
-import type { IWorkspaceInitCommandOptions } from '../interfaces/i-workspace-init-command-options.js';
 import { resultSchema } from '../schemas/result.schema.js';
 import { AdoptCommandService } from './adopt-command.service.js';
 import { ConformanceCommandService } from './conformance-command.service.js';
 import { DiffCommandService } from './diff-command.service.js';
+import { InitCommandService } from './init-command.service.js';
 import { BuildCommandRegistrationService } from './build-command-registration.service.js';
 import { MigrateCommandService } from './migrate-command.service.js';
 import { MonitorCommandService } from './monitor-command.service.js';
@@ -25,6 +23,7 @@ import { PreviewCommandService } from './preview-command.service.js';
 import { ReleaseCommandService } from './release-command.service.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
 import type { ExitCodeService } from './exit-code.service.js';
+import { WorkspaceCommandService } from './workspace-command.service.js';
 
 /**
  * Adds F42's commands to the `stainlex` program, each calling the pipeline and recording its exit
@@ -63,7 +62,6 @@ export class CommandRegistrationService {
    * @param commandRun - the run the commands call the pipeline for and record their exit code on.
    */
   register(program: Command, commandRun: ICommandRun): void {
-    const { stainlexCore } = commandRun;
     program.hook('preAction', (_program, actionCommand) => {
       this.refuseJsonl(actionCommand);
       this.refuseJunit(actionCommand);
@@ -83,6 +81,42 @@ export class CommandRegistrationService {
       .action((options: ILintCommandOptions, command: Command) =>
         this.runLint(commandRun, command, options),
       );
+    this.addSchemaAndSpecCommands(program, commandRun);
+    new InitCommandService(this.diagnosticsReporterService, this.exitCodeService).register(
+      program,
+      commandRun,
+      (globals) => this.toBuildRequest(globals, commandRun.startDirectory),
+    );
+    this.addServiceCommands(program, commandRun);
+    new ConformanceCommandService(this.diagnosticsReporterService, this.exitCodeService).register(
+      program,
+      commandRun,
+    );
+    new WorkspaceCommandService(this.diagnosticsReporterService).register(
+      program,
+      commandRun,
+      (globals) => this.toBuildRequest(globals, commandRun.startDirectory),
+    );
+    new MonitorCommandService(this.diagnosticsReporterService, this.exitCodeService).register(
+      program,
+      commandRun,
+    );
+    new PostmanCommandService(this.diagnosticsReporterService, this.exitCodeService).register(
+      program,
+      commandRun,
+    );
+    this.addLaterPhaseCommands(program);
+  }
+
+  /**
+   * Adds `schema [--result]` (the bundled config schema, or the `--format json` result schema) and
+   * `spec --transformed` (the spec after the config's `openapi.transforms`).
+   *
+   * @param program - the program with its global flags.
+   * @param commandRun - the run the commands call the core for.
+   */
+  private addSchemaAndSpecCommands(program: Command, commandRun: ICommandRun): void {
+    const { stainlexCore } = commandRun;
     program
       .command('schema')
       .description('Print the bundled config JSON schema.')
@@ -100,22 +134,6 @@ export class CommandRegistrationService {
         "print the spec after the config's openapi.transforms have run",
       )
       .action((_options, command: Command) => this.runSpecTransform(commandRun, command));
-    this.addInitCommand(program, commandRun);
-    this.addServiceCommands(program, commandRun);
-    new ConformanceCommandService(this.diagnosticsReporterService, this.exitCodeService).register(
-      program,
-      commandRun,
-    );
-    this.addWorkspaceCommands(program, commandRun);
-    new MonitorCommandService(this.diagnosticsReporterService, this.exitCodeService).register(
-      program,
-      commandRun,
-    );
-    new PostmanCommandService(this.diagnosticsReporterService, this.exitCodeService).register(
-      program,
-      commandRun,
-    );
-    this.addLaterPhaseCommands(program);
   }
 
   /**
@@ -195,100 +213,6 @@ export class CommandRegistrationService {
   }
 
   /**
-   * Adds `init [--org <name>]` (F9): writes `stainlex.yml` and the workspace file, or
-   * `stainlex.init.yml` beside an existing config, then prints the diagnostic pass over it.
-   */
-  private addInitCommand(program: Command, commandRun: ICommandRun): void {
-    program
-      .command('init')
-      .description('Write a first config guessed from the spec, never over a file, and lint it.')
-      .option(
-        '--org <name>',
-        "the name organization.name and the read_env prefix take (default: the spec's title)",
-      )
-      .action(async (options: IInitCommandOptions, command: Command) => {
-        const globals = command.optsWithGlobals<ICliOptions>();
-        if (globals.config !== undefined) {
-          command.error(
-            'error: init writes a config and does not read one, so it takes no --config; name the spec with --spec.',
-            { exitCode: ExitCode.usage, code: 'stainlex.initConfigFlag' },
-          );
-        }
-        const outcome = await commandRun.stainlexCore.init({
-          ...this.toBuildRequest(globals, commandRun.startDirectory),
-          org: options.org ?? null,
-        });
-        commandRun.exitCode = this.exitCodeService.resolveOutcomeExitCode(outcome);
-        this.diagnosticsReporterService.reportInit(outcome, globals.format, commandRun.exitCode);
-      });
-  }
-
-  /**
-   * Adds `workspace init` and `workspace status`. `--spec` and `--config` are the global flags.
-   */
-  private addWorkspaceCommands(program: Command, commandRun: ICommandRun): void {
-    const workspace = program
-      .command('workspace')
-      .description('Create or show the workspace file.');
-    workspace
-      .command('init')
-      .description('Write .stainless/workspace.json in the current directory; never overwrites.')
-      .addOption(
-        new Option('--output-path <target=dir>', "a target's output directory; repeatable")
-          .argParser((value: string, previous: ITargetOutputPath[]) =>
-            this.parseOutputPath(value, previous),
-          )
-          .default([]),
-      )
-      .action((options: IWorkspaceInitCommandOptions, command: Command) => {
-        const globals = command.optsWithGlobals<ICliOptions>();
-        const written = commandRun.stainlexCore.initWorkspace({
-          directory: commandRun.startDirectory,
-          specPaths: globals.spec,
-          configPath: globals.config ?? null,
-          targetOutputPaths: options.outputPath,
-        });
-        this.diagnosticsReporterService.reportWorkspace(
-          { workspace: written, rootDirectory: commandRun.startDirectory, diagnostics: [] },
-          globals.format,
-          true,
-        );
-      });
-    workspace
-      .command('status')
-      .description('Print the workspace a run here would use.')
-      .action((_options, command: Command) => {
-        const globals = command.optsWithGlobals<ICliOptions>();
-        const discovered = commandRun.stainlexCore.describeWorkspace(
-          this.toBuildRequest(globals, commandRun.startDirectory),
-        );
-        this.diagnosticsReporterService.reportWorkspace(discovered, globals.format, false);
-      });
-  }
-
-  /**
-   * Parses one `--output-path <target>=<dir>`.
-   *
-   * @param value - the flag's value.
-   * @param previous - the entries parsed so far.
-   * @returns them with this one appended.
-   * @throws InvalidArgumentError, a usage error (exit `2`), when the value has no target or no
-   *   directory, or names a target already given.
-   */
-  private parseOutputPath(value: string, previous: ITargetOutputPath[]): ITargetOutputPath[] {
-    const separatorIndex = value.indexOf('=');
-    const target = value.slice(0, separatorIndex);
-    const outputPath = value.slice(separatorIndex + 1);
-    if (separatorIndex <= 0 || outputPath === '') {
-      throw new InvalidArgumentError('Expected <target>=<dir>, for example typescript=sdks/ts.');
-    }
-    if (previous.some((entry) => entry.target === target)) {
-      throw new InvalidArgumentError(`The target ${target} is given more than once.`);
-    }
-    return [...previous, { target, outputPath }];
-  }
-
-  /**
    * Runs `lint`, `lint --fix`, `lint --watch` or `lint --watch --fix`. `--fix` applies F4's config
    * patches (never to a spec file) and reports the re-lint; with `--watch` every run does, and
    * `--format jsonl` prints each run's re-lint as usual.
@@ -335,7 +259,7 @@ export class CommandRegistrationService {
       this.toBuildRequest(options, commandRun.startDirectory),
       (outcome) => {
         const exitCode = this.exitCodeService.resolveOutcomeExitCode(outcome);
-        this.diagnosticsReporterService.reportOutcome(outcome, options.format, exitCode);
+        this.diagnosticsReporterService.reportOutcome(outcome, options.format, exitCode, options);
       },
       (error) => this.diagnosticsReporterService.reportError(error, options.debug),
       commandRun.interruptSignal,
@@ -353,7 +277,12 @@ export class CommandRegistrationService {
     const options = command.optsWithGlobals<ICliOptions>();
     const outcome = await runCommand(this.toBuildRequest(options, commandRun.startDirectory));
     commandRun.exitCode = this.exitCodeService.resolveOutcomeExitCode(outcome);
-    this.diagnosticsReporterService.reportOutcome(outcome, options.format, commandRun.exitCode);
+    this.diagnosticsReporterService.reportOutcome(
+      outcome,
+      options.format,
+      commandRun.exitCode,
+      options,
+    );
   }
 
   /**
@@ -365,7 +294,7 @@ export class CommandRegistrationService {
     const outcome = await commandRun.stainlexCore.transformSpec(
       this.toBuildRequest(options, commandRun.startDirectory),
     );
-    this.diagnosticsReporterService.reportSpecOutcome(outcome, options.format);
+    this.diagnosticsReporterService.reportSpecOutcome(outcome, options.format, options);
     commandRun.exitCode = outcome.isFailing ? ExitCode.failed : ExitCode.success;
   }
 

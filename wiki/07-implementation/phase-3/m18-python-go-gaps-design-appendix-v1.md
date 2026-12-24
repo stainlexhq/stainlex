@@ -57,8 +57,8 @@ Each is placed with the feature that owns it, for that feature's next milestone 
 | U-9 | Go v1 raw body with query | v2 evidence only (Y) | 1310, then 1335 |
 | U-10 | why v2 refuses the optional `api_key` header | not traced | 1331 |
 | U-11 | causes of G10's v2 rows beyond `int32` | not traced | 1338 |
-| U-12 | the G13 credentials refusal | not traced | 1341 |
-| U-13 | the 2-versus-1 exit code for one blocked build (C8) | not traced | 1314 |
+| U-12 | the G13 credentials refusal | traced 1341: correct config-gap refusal (`petstore_auth` unbound); message now names the scheme (F23 status) | 1341 |
+| U-13 | the 2-versus-1 exit code for one blocked build (C8) | traced 1314: a blocked target with no `output_path` threw `missingOutputPath` (2); blocked targets need no path now (F42 note) | 1314 |
 | U-14 | `Pet2`/`User2` from `init` | not reproduced | 1366 |
 | U-15 | `_files.py` exclusion on Windows under mypy | not traced | 1353 |
 | U-16 | `requirements-dev.lock` form Stainless writes | A and lumaai hold one; form not yet read | 1310, then 1353 |
@@ -66,6 +66,40 @@ Each is placed with the feature that owns it, for that feature's next milestone 
 | U-18 | Go `--breaking` behaviour | wired, never run on a Go project | 1360 |
 | U-19 | TypeScript naming of an object in a map | P5 changes the shared IR | 1325 goldens |
 | U-20 | whether Python and Go miss a cross-resource page-item import as TypeScript did (U4) | Python/Go output was never type-checked | 1350, 1351 on the Honcho fixture |
+| U-21 | Python `cursor_url` read from a `Link` header (`rel="next"`) | no Python pin ([v4](../../03-stainless-reference/reference-sdks-v4.md) §2.1); TypeScript analogy (PG-1) | 1383 |
+| U-22 | Python `page_number` with the request page and a total, no current page field | composed, GP `:327` + LP `:231` (v4 §2.1, PG-7) | 1384 |
+| U-23 | Python header field coerced to a boolean | TP reads a string and an integer only (v4 §2.1) | 1386 |
+| U-24 | the config key behind the `continue_on_empty_items` form, Python | form seen (MP, TP), no paired config (PG-3) | 1388 |
+| U-25 | Python previous cursor sent in the body (`PageInfo(json=…)`) | no pin (v4 §2.1, PG-4) | 1388 |
+| U-26 | Python `max_per_page` response field, a plain field | effect UNCONFIRMED in F13; TP `:21` purpose unknown (PG-6) | 1388 |
+| U-27 | Python scheme `description` accepted and not written | no pinned page class has a docstring (PG-5) | 1388 |
+| U-28 | Go `cursor_url` read from a `Link` header, both surfaces, parsed as TypeScript's `readNextLink` parses it (rulings R34, R43): the target only inside `<...>`, links split only outside the brackets, the first link whose `rel` holds `next` as a whole token of its space-separated list wins (RFC 8288 §3.3, case-insensitive, quotes optional: `rel="next"`, `rel=next` and `rel="prev next"` are next, `rel=nextfoo` is not), a value not in the `Link` form is the URL itself | no Go pin (v4 §2.2, §2.3; PG-1) | 1392 |
+| U-29 | Go v1 `cursor_url` page | SG's v2 lines in the v1 shape (v4 §2.3, PG-7) | 1392 |
+| U-30 | Go v1 `cursor` with `has_next_page` | composed, L `:46` + K `:255-289` (v4 §2.3, PG-7) | 1390 |
+| U-31 | Go v1 `page_number` with a current page or a total field | XG's v2 lines in the v1 shape (v4 §2.3, PG-7) | 1393 |
+| U-32 | Go v2 `offset` with `offset_count_start_field` | FG's v1 lines in the v2 shape (v4 §2.2, PG-7) | 1395 |
+| U-33 | Go integer header field parsed with `strconv.ParseInt` | no pin reads an integer header (v4 §2.2, §2.3) | 1396 |
+| U-34 | the config key behind the `continue_on_empty_items` form, Go | form seen (MG v2, TG v1), no paired config (PG-3) | 1398 |
+| U-35 | Go v2 body cursor sent with `option.WithJSONSet` | MG sends the query; SL (v1) and the Python twins the body (v4 §2.2, PG-4) | 1398 |
+| U-36 | Go v1 paged POST with its page parameters in the query (beside a JSON body or with none) | MG pages one on v2 (`v1contractproduct.go:86-101, 801-828@92cc7230`); SL pages a v1 POST by a body cursor only (`run.go:111-126@ae48daa2`) | 1379 |
+| U-37 | Go v2 `page_number` page on a POST (the body re-sent with each page number) | MG's paged POST is a cursor page (`v1contractproduct.go:86-101@92cc7230`); no pinned `page_number` page (XG `pagination.go:43-77@f400f98a`) is shown paging a POST | 1379 |
+| U-38 | Go v2 query fields beside a JSON body, an optional body field before a required query field | pinned for one required body field before an optional query field (OG `conversations/item.go:828-852@a157b3db`); the order for the other case is the struct's run order | 1420 |
+| U-39 | Go v1 query fields beside a JSON body in one struct (`MarshalJSON`, then `URLQuery`, the argument `params`) | v2's form in v1's types; no v1 pin has both (L's query tag with L's JSON struct) | 1420 |
+| U-40 | Go v2 path field beside query fields, in the query struct with its `URLQuery`, the argument `params` | H's path field composed with the query struct; CG shows the form on v1 only (`r2/bucketobject.go:377-395@08b721e2`) | 1424 |
+| U-41 | Go v2 path field beside a multipart body, in the multipart struct, the argument `params` | H's path field composed with H's multipart struct (`build.go:245-295@8dd4897`); no pin has both | 1424 |
+| U-42 | Go v2 path field alone on a GET, sent as `nil` with the argument `query` | H's DELETE rule composed with the header-alone GET name (A `betafile.go:90@80df704`) | 1424 |
+| U-43 | Go list or map body with no `body_param_name`, held as one `Body` field and marshalled as the body (both surfaces; Honcho's non-positional form beside a path field) | no Go pin sends a map whole or names an unnamed body `Body` (R37); WG's list (`user.go:177-182@21c4647e`) is named by config | 1425 |
+| U-44 | Go v1 params map of a declared model, `map[string]<Model>Param` | K's named map of params forms (`recipientpreference.go:34@4b86a0d`); v2's form is pinned (A `betamessage.go:4164@80df704`) | 1425 |
+| U-45 | Go v2 generic page holder (a holder of the items is `<Page><Holder>[T any]`) | CG's v1 form ported (`pagination.go:17-36@08b721e2`); no v2 pin has a generic holder | 1389 |
+| U-46 | Go `cursor_url` and `page_number` page stopping on a present, false `has_next_page` | A `:52@80df704` and L `:46@008aeaf` composed; no pin shows the stop on either kind | 1392, 1393 |
+| U-47 | Python `offset` with `offset_count_start_field` and no total count field: the next offset is always requested | LP's start read (`pagination.py:26-55@a1c45653`) composed with GP's no-total rule (`:435-463@a64efa11`); LP's page has a total | 1385 |
+| U-48 | Python page items and holder fields aliased as a model field is (`FieldInfo(alias=...)`, `build` keyed by wire name) | no pinned page aliases a field; by analogy with a model field (O `types/vehicles_for_agency_list_response.py:51@b90fe1f`) | 1387, 1388 |
+| U-49 | `continue_on_empty_items` together with a `has_next_page` stop (Python: the field's False stop, then `next_page_info() is not None`; Go: the stop opens the body, then pages past empty pages) | no pin has both (MP, TP, MG, TG have no `has_next_page`); TypeScript's order (R39) | 1388, 1398 |
+| U-50 | Go page item from an `allOf` object no model declares (Spotify `artists.albums.list`), written as the method's own `<Prefix><Method>Response` and paged as `pagination.<Page>[<Prefix><Method>Response]` (both surfaces) | a `$ref` item no model declares is pinned (L `externalbankaccount.go:76,926@008aeaf`; A `betaskill.go:76,215@80df704`); the SDK model merges the `allOf` into the same object, so the composition is matched by the same rule | 1434 |
+| U-51 | Python scalar header parameter: an optional string header is a keyword argument `name: str \| Omit = omit` merged into `extra_headers` as `**strip_not_given({"<header>": name})` ahead of the caller's headers, named as the header when that is a Python identifier; a required, nullable, renamed or non-string one stays refused | no pinned Python SDK sends a scalar header (A, I, O, H, L, lithic; `python-output-observed-v1-5.md` §2); A's list merge composed with the value itself (A `resources/models.py:76-79@40155da`) | 1432 |
+| U-52 | Python raw binary body beside query parameters: the positional `FileContent` body sent as `content=read_file_content(body)` with the query fields as `query=maybe_transform({...}, <Params>)` in `make_request_options` | no pinned Python SDK sends a raw `content=` body at all (A, I, O, H, L, lithic); the raw form already written (`UploadBodyService`) composed with O's query form (O `resources/arrival_and_departure.py:78-97@b90fe1f`) | 1433 |
+| U-53 | Python array body sent whole with no path or header field beside it (kept positional by the SDK model, T40-c): a keyword argument named by `body_param_name` (`users: Iterable[UserParam] \| Omit = omit` when the body is optional) sent as `body=maybe_transform(users, Iterable[UserParam])`, with no params module | no pinned Python SDK has one; H's keyword whole-body form (H `resources/workspaces/sessions/peers.py:112-153@9be4f05`, task 1324) without its path field | 1435 |
+| U-54 | TypeScript `$shared` model named like a written resource class (Petstore `Order` beside `store.order`, which `init` writes since task 1366): every file names it `Shared.<name>` through `import * as Shared from '<path>/shared'` (the shared file imports itself), not by a named import, which conflicts with the class (TS2440), and so do its `type: alias` models and its nested names (`Shared.Order.Meta`); a shared model named like no class keeps its named import; while one is written so, a resource class or model named `Shared` is refused (`clientMemberCollision`), as `Errors` is | no pin has a shared model named like a resource class (chunkify-typescript-79c40f39, finch-api-node-12469f56, grid-js-sdk-417cbde7, hypeman-ts-22f83f9d: `src/resources/shared.ts` against their resource classes); Stainless names every shared model through `Shared` (grid-js-sdk-417cbde7 `src/resources/beneficial-owners.ts:4,44`, `src/resources/shared.ts:3`; hypeman-ts-22f83f9d `src/resources/instances/instances.ts:4`) | gate 1373 B |
 
 ## C. The claim check
 

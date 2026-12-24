@@ -1,0 +1,22 @@
+{
+  "tests": {
+    "repository": "team-telnyx/telnyx-go",
+    "commit": "f400f98ae6e4b0c18e72bec7491ed6315c388166",
+    "cacheDirectory": "telnyx-go-f400f98a-source",
+    "include": ["^packages/pagination/pagination[.]go$", "^go[.]mod$", "^[.]stats[.]yml$"],
+    "files": [
+      {
+        "path": ".stats.yml",
+        "sha256": "91ab7f2f5c03795063c87d0c2385bc07775d8c90696042e17ea93693f9605cc3"
+      },
+      {
+        "path": "go.mod",
+        "sha256": "224bb6e2ce50370a8431c1f07f157cadeca486b7bd7d817868175be8bb48b9fb"
+      },
+      {
+        "path": "packages/pagination/pagination.go",
+        "sha256": "2b9fde83a733787f6e35ee6866b7a18d0de481a151f925c191bf5da190026150"
+      }
+    ]
+  }
+}

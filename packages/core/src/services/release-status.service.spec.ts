@@ -124,6 +124,7 @@ describe('ReleaseStatusService: detected breaks (577-B)', () => {
       suppressionRules: [ignoredBreak],
       pathScope: { rootDirectory: repositoryPath, knownPaths: [] },
       targets: scenario.targets,
+      githubOrg: undefined,
     };
     const releaseBreakFinder: IReleaseBreakFinder = {
       findBreaks: (scope) => {

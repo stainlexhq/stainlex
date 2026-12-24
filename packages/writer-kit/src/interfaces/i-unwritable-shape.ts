@@ -22,8 +22,26 @@ export interface IUnwritableShape {
    * when no one key makes it (a file path collision, a missing package name).
    */
   configKeyPath: string | null;
-  /** The feature and milestone that write it, for example `F21 (M1b)`. */
+  /**
+   * The feature and milestone that write it, for example `F21 (M1b)`: maintainer text, which core
+   * keeps out of the finding's message and puts in its `detail` (design v1 §5.2).
+   */
   owner: string;
-  /** What it is, naming its subject, for example `method accounts.card: params sent in path`. */
+  /**
+   * What it is, naming its subject, for example `method accounts.card: params sent in path`: the
+   * internal reason, evidence refs included, which core puts in the finding's `detail`.
+   */
   description: string;
+  /**
+   * The member it belongs to, as the user names it in the config, for example `pets.retrieve`;
+   * absent until the target's refusal registry row gives it (task 1312), and read with
+   * `userPhrase` only.
+   */
+  subject?: string;
+  /**
+   * Why it cannot be written, in the user's words, with no owner, phase or evidence ref, for example
+   * `integer path parameters are not supported`; absent until the target's refusal registry row
+   * gives it (task 1312). With `subject`, core words the finding's message from it.
+   */
+  userPhrase?: string;
 }

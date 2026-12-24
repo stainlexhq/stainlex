@@ -1,6 +1,7 @@
 import type { IModelDefinition, ISdkModel } from '@stainlex/sdk-model';
 import type { IOutputFile, ITargetWarning } from '@stainlex/writer-kit';
 
+import { hasPerEndpointSecurity } from '../constants/auth-scheme-shapes.constant.js';
 import type { IMethodTestContext } from '../interfaces/i-method-test-context.js';
 import type { IPythonCodeBlock } from '../interfaces/i-python-code-block.js';
 import type { IPythonImport } from '../interfaces/i-python-import.js';
@@ -109,12 +110,13 @@ export class PythonTestFileService {
       methodContext: {
         modelsByName,
         arrayFormat: model.multipartSettings.arrayFormat,
-        isPerEndpointSecurity: model.client.isPerEndpointSecurity,
+        isPerEndpointSecurity: hasPerEndpointSecurity(model.client),
         hasIdempotencyHeader: model.client.idempotencyHeader !== null,
         casing: model.casing,
         resourceHeaders: location.resource.defaultHeaders,
         typesDirectory: location.typesDirectory,
         streamingHandlers: model.streamingHandlers,
+        sortsRequestFields: model.sortsSchemaProperties,
       },
     };
   }

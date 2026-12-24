@@ -65,3 +65,23 @@ None is a Stainless diagnostic: each is a stainlex code, added to [F4](../../02-
 | `tools/generate-support-matrix.mjs` | its generator | `tools/generate-target-support.mjs` | Keep, matching `generate-diagnostic-catalogue.mjs` |
 | `tools/measure-fidelity.mjs` | the B8 measurement | `tools/compare-with-stainless.mjs` | Keep |
 | `m18-fidelity-v1.md` | the wiki page with the numbers | `m18-parity-numbers-v1.md` | Keep |
+
+## 6. Internal names chosen in the M18 build, not yet confirmed
+
+Internal code names follow the M16 ruling (the maintainer confirms them afterwards; ruling R28). Each was chosen by
+the implementer or the controller during the build and has **not** been confirmed. Naming is suggest-and-confirm:
+a rename is one commit and touches no user-facing name. The alternatives are the ones offered at the time.
+
+| Name | File | Alternatives offered |
+|---|---|---|
+| `orderParamsFieldsHeadersLast` (was `orderV1ParamsFields`, now generic; R53) | `packages/targets/go/src/constants/go-params-methods.constant.ts` | `orderBodyFieldsThenHeaders`; `orderFieldsWithHeadersLast` |
+| `toSyncPageClassName`, `toAsyncPageClassName` (decision 12, R40) | `packages/targets/python/src/services/python-naming.service.ts` | none offered |
+| `resolveRepositorySlug` | `packages/config/src/constants/target-repository.constant.ts` | none offered |
+| `verdictTargets` (the targets whose keys are judged; R44) | `packages/sdk-model/src/interfaces/i-extension-scan-targets.ts`, `packages/config/src/services/unhonoured-key-report.service.ts` | `builtTargets` |
+| `IUnhonouredKeyReportRequest` (R44) | `packages/config/src/interfaces/i-unhonoured-key-report-request.ts` | none offered |
+| `listLocationAndContinueProblems` | `packages/targets/go/src/constants/go-page-field.constant.ts` | none offered |
+| `findWholeBody`, `wholeBody` (accepted at the 1420 lane review) | `packages/targets/go/src/constants/go-params-methods.constant.ts`, `packages/targets/go/src/interfaces/i-go-v1-params-struct.ts` | none offered |
+| `ParamContainerTypeService` (kept over the lane's `param-collection-type`) | `packages/targets/go/src/services/param-container-type.service.ts` | the deleted `param-collection-type` form |
+| `resolveMethodResponseTypeName` | `packages/targets/go/src/services/go-naming.service.ts` | none offered |
+| `IPythonPageKindWriter` and `<Kind>PageWriter` (`CursorPageWriter`, `OffsetPageWriter` and so on; decision 3, R30) | `packages/targets/python/src/interfaces/i-python-page-kind-writer.ts`, `packages/targets/python/src/services/*-page-writer.service.ts` | none offered |
+| `isAuthenticationOptional` (task 1430, lane `m18/1430`, pending merge) | `packages/sdk-model/src/interfaces/i-client-model.ts` | none offered |

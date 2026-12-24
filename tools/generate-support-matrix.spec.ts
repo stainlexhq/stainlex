@@ -1,0 +1,138 @@
+import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import type { ISupportMatrixInput } from './interfaces/support-matrix.interface.ts';
+import { renderSupportMatrix } from './lib/support-matrix-render.mjs';
+
+const repositoryRoot = fileURLToPath(new URL('..', import.meta.url));
+const generator = join(repositoryRoot, 'tools', 'generate-support-matrix.mjs');
+const temporaryRoots: string[] = [];
+
+/**
+ * Runs the generator as the gate does, in its own process, against a throwaway repository.
+ *
+ * @param root the directory whose `docs/targets` is read or written, passed as `--root`
+ * @param extraArguments further flags, such as `--check`
+ */
+function runGenerator(root: string, ...extraArguments: string[]): SpawnSyncReturns<string> {
+  return spawnSync(process.execPath, [generator, '--root', root, ...extraArguments], {
+    encoding: 'utf8',
+  });
+}
+
+/**
+ * A small input: two targets, rows deliberately out of id order.
+ *
+ * @param evidence the evidence status of the row `method.alpha`
+ */
+function inputWith(evidence: string): ISupportMatrixInput {
+  return {
+    artefactKinds: ['readme', 'migrationGuide'],
+    migrationKeys: [{ key: 'targets.python.options.migration', target: 'python' }],
+    targetsWithoutWriter: ['ruby'],
+    targets: [
+      {
+        name: 'python',
+        releaseState: 'shipped',
+        writtenArtefacts: ['readme'],
+        registry: [
+          {
+            id: 'method.zulu',
+            row: {
+              kind: 'notYetWritten',
+              userPhrase: 'zulu | thing',
+              owner: 'F22 (M5)',
+              evidence: 'seen',
+            },
+          },
+          {
+            id: 'method.alpha',
+            row: { kind: 'notYetWritten', userPhrase: 'alpha thing', owner: 'F22 (M5)', evidence },
+          },
+        ],
+      },
+      { name: 'go', releaseState: 'shipped', writtenArtefacts: ['readme'], registry: [] },
+    ],
+  };
+}
+
+afterEach(async () => {
+  await Promise.all(temporaryRoots.splice(0).map((root) => rm(root, { recursive: true })));
+});
+
+describe('generate-support-matrix', () => {
+  it('orders targets and rows by name and id, whatever order the registry lists them in', () => {
+    const page = renderSupportMatrix(inputWith('seen'));
+
+    expect(page.indexOf('`go`')).toBeLessThan(page.indexOf('`python`'));
+    expect(page.indexOf('`method.alpha`')).toBeLessThan(page.indexOf('`method.zulu`'));
+    expect(page).toContain(String.raw`zulu \| thing`);
+    expect(page).not.toContain('\r');
+  });
+
+  it('shows an unseen row in user words, leaves out the owner column and refuses a status it has no label for', () => {
+    expect(renderSupportMatrix(inputWith('unseen'))).toMatch(
+      /`method.alpha` \| alpha thing \| No Stainless SDK shows this shape \|/u,
+    );
+    const page = renderSupportMatrix(inputWith('unseen'));
+    expect(page).toContain('| Row | Not supported | Evidence |');
+    expect(page).toContain('Everything not listed on this page is written.');
+    expect(page).not.toContain('F22 (M5)');
+    expect(() => renderSupportMatrix(inputWith('guessed'))).toThrow('Unknown evidence status');
+  });
+
+  it('changes the page when a registry row changes', () => {
+    expect(renderSupportMatrix(inputWith('seen'))).not.toBe(
+      renderSupportMatrix(inputWith('unseen')),
+    );
+  });
+
+  it('fails --check on a missing or stale page, changes nothing, and passes once regenerated', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'stainlex-support-matrix-spec-'));
+    temporaryRoots.push(root);
+    const page = join(root, 'docs', 'targets', 'support-matrix.md');
+
+    const missingRun = runGenerator(root, '--check');
+    expect(missingRun.status).toBe(1);
+    expect(missingRun.stdout).toContain('docs/targets/support-matrix.md: stale or missing');
+    await expect(readFile(page, 'utf8')).rejects.toThrow();
+
+    expect(runGenerator(root).status).toBe(0);
+    expect(runGenerator(root, '--check').status).toBe(0);
+
+    const generated = await readFile(page, 'utf8');
+    await writeFile(page, generated.replace('Evidence |', 'Proof |'));
+    expect(runGenerator(root, '--check').status).toBe(1);
+    expect(await readFile(page, 'utf8')).not.toBe(generated);
+
+    expect(runGenerator(root).status).toBe(0);
+    expect(await readFile(page, 'utf8')).toBe(generated);
+  }, 60_000);
+
+  it('reads every target package and every exported refusal registry', async () => {
+    const page = await readFile(
+      join(repositoryRoot, 'docs', 'targets', 'support-matrix.md'),
+      'utf8',
+    );
+    const directories = await readdir(join(repositoryRoot, 'packages', 'targets'));
+
+    for (const directory of directories) {
+      const index = await readFile(
+        join(repositoryRoot, 'packages', 'targets', directory, 'src', 'index.ts'),
+        'utf8',
+      );
+      const registries = [...index.matchAll(/(\w+RefusalRegistry)/gu)].map((match) => match[1]);
+
+      expect(new Set(registries).size, `${directory} exports one refusal registry`).toBe(1);
+      expect(page).toContain(`## ${directory}: shapes not written yet`);
+    }
+  });
+
+  it('keeps the committed page equal to the registries', () => {
+    expect(runGenerator(repositoryRoot, '--check').status).toBe(0);
+  }, 60_000);
+});

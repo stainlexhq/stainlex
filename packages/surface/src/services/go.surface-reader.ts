@@ -16,6 +16,7 @@ import type { IPublicSurface } from '../interfaces/i-public-surface.js';
 import type { ISurfaceReader } from '../ports/surface-reader.port.js';
 import { parseGoCheckFailures } from './parse-go-check-failures.js';
 import { parseFailure } from './surface-script-failure.js';
+import { applySurfacePositions } from './surface-positions.js';
 
 /** The directory of the Go program, which ships beside `src/` and `dist/`, so both reach it the same way. */
 const programDirectory = join(import.meta.dirname, '..', '..', 'readers', 'go');
@@ -97,7 +98,8 @@ export class GoSurfaceReader implements ISurfaceReader {
    */
   async read(sdkDirectory: string): Promise<IPublicSurface> {
     // The `any` from `JSON.parse` is the program's own output: it is the surface model, written by it.
-    return JSON.parse(await this.readCanonicalJson(sdkDirectory)) as IPublicSurface;
+    const surface = JSON.parse(await this.readCanonicalJson(sdkDirectory)) as IPublicSurface;
+    return applySurfacePositions(surface, sdkDirectory);
   }
 
   /**

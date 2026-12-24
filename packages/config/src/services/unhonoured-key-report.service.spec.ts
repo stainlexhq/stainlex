@@ -11,6 +11,8 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { describe, expect, it } from 'vitest';
 
 import { createConfigModule } from '../config.module.js';
+import { publishedSpecKeys } from '../constants/published-spec-keys.constant.js';
+import type { INotYetHonouredOutcome } from '../interfaces/i-not-yet-honoured-outcome.js';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/config/', import.meta.url),
@@ -34,12 +36,12 @@ function reportFixture(
     join(fixtureDirectory, fixtureName),
     collector,
   );
-  configModule.unhonouredKeyReportService.report(
+  configModule.unhonouredKeyReportService.report({
     document,
     enabledTargets,
     shippedTargets,
     collector,
-  );
+  });
   return collector.list();
 }
 
@@ -102,7 +104,7 @@ describe('UnhonouredKeyReportService', () => {
     ]);
   });
 
-  it('targets.kotlin raises Config/NotYetHonoured warning naming F25 and phase 4', () => {
+  it('targets.kotlin raises Config/NotYetHonoured warning naming F25 and phase 4 in its detail only', () => {
     const [diagnostic, ...others] = reportFixture('kotlin-target.yml', ['typescript', 'kotlin']);
 
     expect(others).toEqual([]);
@@ -112,8 +114,9 @@ describe('UnhonouredKeyReportService', () => {
       location: { config: { line: 6, column: 3, keyPath: 'targets.kotlin' } },
       target: 'kotlin',
     });
-    expect(diagnostic?.message).toContain('F25');
-    expect(diagnostic?.message).toContain('phase 4');
+    expect(diagnostic?.message).toMatch(/^targets\.kotlin is not honoured yet; /);
+    expect(diagnostic?.message).not.toMatch(/F25|phase/);
+    expect(diagnostic?.detail).toBe('Owner: F25, phase 4.');
   });
 
   it('an enabled target without a writer raises its Warning, and a typo inside it raises Config/UndocumentedKey with a suggestion (F20)', () => {
@@ -142,6 +145,19 @@ describe('UnhonouredKeyReportService', () => {
     ]);
     expect(diagnostics.find(({ code }) => code === 'Config/UndocumentedKey')?.fix).toBe(
       'Did you mean targets.go.options.client_name?',
+    );
+  });
+
+  it('warns on targets.go.enable_v2 with a fix', () => {
+    const diagnostics = reportFixture('go-enabled-misplaced-enable-v2.yml', ['typescript', 'go']);
+
+    expect(summarise(diagnostics)).toContainEqual([
+      'Config/UndocumentedKey',
+      DiagnosticSeverity.warning,
+      'targets.go.enable_v2',
+    ]);
+    expect(diagnostics.find(({ code }) => code === 'Config/UndocumentedKey')?.fix).toBe(
+      'Did you mean targets.go.options.enable_v2?',
     );
   });
 
@@ -264,6 +280,106 @@ describe('UnhonouredKeyReportService', () => {
     ]);
   });
 
+  it('reports openapi.code_samples as a Note, not an Error', () => {
+    const generatedTargets = ['typescript', 'python', 'go'];
+    const report = (fixtureName: string): readonly IDiagnostic[] => {
+      const collector = new DiagnosticCollector(diagnosticCatalogue);
+      const document = configModule.configLoaderService.load(
+        join(fixtureDirectory, fixtureName),
+        collector,
+      );
+      configModule.unhonouredKeyReportService.report({
+        document,
+        enabledTargets: generatedTargets,
+        shippedTargets: generatedTargets,
+        collector,
+      });
+      return collector.list();
+    };
+    const noteReason = 'it changes the published OpenAPI spec, not the SDK';
+
+    expect(report('code-samples.yml')).toEqual([
+      expect.objectContaining({
+        code: 'Config/NotYetHonoured',
+        severity: DiagnosticSeverity.note,
+        message: `openapi.code_samples is not honoured yet; ${noteReason}.`,
+      }),
+      expect.objectContaining({
+        code: 'Config/NotYetHonoured',
+        severity: DiagnosticSeverity.note,
+        message: `openapi.code_sample_languages is not honoured yet; ${noteReason}.`,
+      }),
+    ]);
+    expect(summarise(report('code-samples-map.yml'))).toEqual([
+      ['Config/NotYetHonoured', DiagnosticSeverity.note, 'openapi.code_samples'],
+    ]);
+  });
+
+  it('judges targets.node.options.mcp_server by the node target, not by Python', () => {
+    const report = (
+      generatedTargets: readonly string[],
+      selectedTargets?: readonly string[],
+    ): readonly IDiagnostic[] => {
+      const collector = new DiagnosticCollector(diagnosticCatalogue);
+      const document = configModule.configLoaderService.load(
+        join(fixtureDirectory, 'node-mcp-server.yml'),
+        collector,
+      );
+      configModule.unhonouredKeyReportService.report({
+        document,
+        enabledTargets: generatedTargets,
+        shippedTargets: ['typescript', 'python'],
+        selectedTargets,
+        collector,
+      });
+      return collector.list();
+    };
+
+    expect(summarise(report(['python']))).toEqual([
+      ['Config/NotYetHonoured', DiagnosticSeverity.note, 'targets.node.options.mcp_server'],
+    ]);
+    expect(report(['node', 'python'])).toEqual([
+      expect.objectContaining({
+        code: 'Config/NotYetHonoured',
+        severity: DiagnosticSeverity.error,
+        message:
+          'targets.node.options.mcp_server is not honoured yet; it would change the typescript output, which must match Stainless.',
+        target: 'node',
+      }),
+    ]);
+    // `build --target python` builds Python alone: node is not generated in that run (R41).
+    expect(summarise(report(['node', 'python'], ['python']))).toEqual([
+      ['Config/NotYetHonoured', DiagnosticSeverity.note, 'targets.node.options.mcp_server'],
+    ]);
+  });
+
+  it("judges the vendored Honcho config's node mcp_server by the --target selection (R41, F2)", () => {
+    const report = (selectedTargets?: readonly string[]): readonly IDiagnostic[] => {
+      const collector = new DiagnosticCollector(diagnosticCatalogue);
+      const document = configModule.configLoaderService.load(
+        fileURLToPath(
+          new URL('../../../../test/fixtures/openapi/honcho/stainless.yml', import.meta.url),
+        ),
+        collector,
+      );
+      configModule.unhonouredKeyReportService.report({
+        document,
+        enabledTargets: ['node', 'python'],
+        shippedTargets: ['typescript', 'python'],
+        selectedTargets,
+        collector,
+      });
+      return collector
+        .list()
+        .filter(({ message }) => message.startsWith('targets.node.options.mcp_server is'));
+    };
+
+    expect(report(['python']).map(({ severity }) => severity)).toEqual([DiagnosticSeverity.note]);
+    expect(report().map(({ severity, target }) => [severity, target])).toEqual([
+      [DiagnosticSeverity.error, 'node'],
+    ]);
+  });
+
   it('honours the streaming handlers and a method streaming block (F14), but not method_name (MB-7)', () => {
     const diagnostics = reportFixture('streaming.yml');
 
@@ -274,13 +390,13 @@ describe('UnhonouredKeyReportService', () => {
         'resources.messages.methods.create.streaming.method_name',
       ],
     ]);
-    expect(diagnostics[0]?.message).toContain('F14');
+    expect(diagnostics[0]?.detail).toContain('F14');
   });
 
   it('raises nothing for the transform keys F5 honours, and still reports what it does not read', () => {
     expect(summarise(reportFixture('openapi-transforms.yml'))).toEqual([
-      ['Config/NotYetHonoured', DiagnosticSeverity.error, 'openapi.code_samples'],
       ['Config/UndocumentedKey', DiagnosticSeverity.warning, 'openapi.transforms[3].args.ref'],
+      ['Config/NotYetHonoured', DiagnosticSeverity.note, 'openapi.code_samples'],
     ]);
   });
 
@@ -311,9 +427,17 @@ describe('UnhonouredKeyReportService', () => {
       expect(unhonouredKeyReportService.isHonouredKey('targets.node.package_name')).toBe(true);
     });
 
-    it('is false for a key that is documented but not built', () => {
-      expect(unhonouredKeyReportService.isHonouredKey('organization.github_org')).toBe(false);
+    it('is true for organization.github_org, which files a bare production_repo (task 1374, F37)', () => {
+      expect(unhonouredKeyReportService.isHonouredKey('organization.github_org')).toBe(true);
     });
+
+    it('is false for a key that is documented but not built', () => {
+      expect(unhonouredKeyReportService.isHonouredKey('targets.go.options.code_style')).toBe(false);
+    });
+  });
+
+  it("reads the published-spec keys from F36's key-ownership row, which must exist (F36)", () => {
+    expect(publishedSpecKeys).toEqual(expect.arrayContaining(['openapi.code_samples']));
   });
 
   describe('resolveExtensionTier', () => {
@@ -321,16 +445,37 @@ describe('UnhonouredKeyReportService', () => {
 
     it('is a Note when the owner target is not enabled, a Warning when it has no writer, an Error when it is generated', () => {
       const tier = (enabled: readonly string[], generated: readonly string[]): string =>
-        unhonouredKeyReportService.resolveExtensionTier('F29', enabled, generated).severity;
+        unhonouredKeyReportService.resolveExtensionTier('F29', enabled, generated, generated)
+          .severity;
 
       expect(tier(['typescript'], ['typescript'])).toBe('note');
       expect(tier(['typescript', 'terraform'], ['typescript'])).toBe('warning');
       expect(tier(['terraform'], ['terraform'])).toBe('error');
     });
 
+    it('is a Note when this run does not build the owner target (--target, R41, R44)', () => {
+      const tier = (verdict: readonly string[]): INotYetHonouredOutcome =>
+        unhonouredKeyReportService.resolveExtensionTier(
+          'F23',
+          ['go', 'python'],
+          ['go', 'python'],
+          verdict,
+        );
+
+      expect(tier(['python'])).toEqual({
+        severity: 'note',
+        reason: 'no target being generated depends on it',
+      });
+      expect(tier(['go', 'python'])).toEqual({
+        severity: 'error',
+        reason: 'it would change the go and python output, which must match Stainless',
+      });
+    });
+
     it('is judged by the generated targets alone for a feature that owns no target', () => {
       const tier = (generated: readonly string[]): string =>
-        unhonouredKeyReportService.resolveExtensionTier('F7', ['typescript'], generated).severity;
+        unhonouredKeyReportService.resolveExtensionTier('F7', ['typescript'], generated, generated)
+          .severity;
 
       expect(tier(['typescript'])).toBe('error');
       expect(tier([])).toBe('note');

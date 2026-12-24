@@ -9,4 +9,9 @@ export interface IGoUnhonouredExtensionUse {
   extension: string;
   /** The JSON pointer of the spec node that carries it, or `null` for a model with none. */
   specPointer: string | null;
+  /**
+   * The declared model it belongs to, as the config names it, for example `Widget`, which a
+   * refusal names as its subject (task 1312); `null` for a method parameter's.
+   */
+  modelName: string | null;
 }

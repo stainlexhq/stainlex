@@ -1,0 +1,16 @@
+fixture: parameters
+description: 'F19, M18 task 1330: an integer path parameter is sent in the path as its decimal text, zero included.'
+client: {}
+routes:
+  - method: GET
+    path: /pets/0
+    responses: [{ action: respond, status: 200, body: { id: 0, name: rex } }]
+calls:
+  - { target: pets.retrieve, args: { pet_id: 0 }, mode: await }
+expect:
+  requests:
+    - { method: GET, path: /pets/0, rawQuery: '' }
+  outcomes: [{ result: { id: 0, name: rex } }]
+  origins: [https://api.conformance.invalid]
+divergences: []
+targetExceptions: []

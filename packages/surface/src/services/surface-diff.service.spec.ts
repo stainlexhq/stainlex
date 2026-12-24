@@ -41,6 +41,7 @@ function method(
     isTypeOnly: false,
     isProtected: false,
     owner: null,
+    position: null,
   };
 }
 
@@ -63,6 +64,7 @@ function property(path: string, typeText = 'string'): ISurfaceSymbol {
     isTypeOnly: false,
     isProtected: false,
     owner: null,
+    position: null,
   };
 }
 

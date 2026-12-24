@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { paritySuites } from '../constants/parity-runner.constant.js';
 import { ParityCheckKind } from '../enums/parity-check-kind.enum.js';
 import { WireRecordingUnavailableException } from '../exceptions/wire-recording-unavailable.exception.js';
+import type { IParityCheckEnvironmentLease } from '../interfaces/i-parity-check-environment-lease.js';
 import type { IParityCheckRequest } from '../interfaces/i-parity-check-request.js';
 import { ParityRunnerService } from './parity-runner.service.js';
 import { toCheckScopeResolver } from './parity-tree-environment.js';
@@ -102,15 +103,51 @@ describe("ParityRunnerService, Python check 1's compile step (M7 parity round 2)
     ]);
   });
 
+  it("type-checks with the check environment's pyright, never one on PATH, and releases the environment (M18 task 1357)", async () => {
+    const processRunner = new ScriptedPythonProcessRunner(null, null, []);
+    const leases: string[] = [];
+    let releases = 0;
+    const parts = createParityRunnerParts({
+      processRunner,
+      toolchain: new BareNameToolchain(),
+      readers: [new EmptyPythonSurfaceReader()],
+      suites: paritySuites.filter(({ target }) => target === 'python'),
+    });
+    const service = new ParityRunnerService({
+      ...parts,
+      checkEnvironments: {
+        lease: (target, sdkPath): Promise<IParityCheckEnvironmentLease> => {
+          leases.push(`${target} ${sdkPath}`);
+          return Promise.resolve({
+            environment: { pythonInterpreter: '/cache/venv/bin/python', pyright: '/cache/pyright' },
+            release: (): Promise<void> => {
+              releases += 1;
+              return Promise.resolve();
+            },
+          });
+        },
+      },
+    });
+
+    // Check 1's compile step passes, so the run reaches the baseline suite, which the scripted pytest stops.
+    await expect(service.check(request)).rejects.toThrow(WireRecordingUnavailableException);
+
+    const pyrightRuns = processRunner.requests.filter(({ args }) => args.includes('--outputjson'));
+    expect(pyrightRuns.length).toBeGreaterThan(0);
+    for (const { command, args } of pyrightRuns) {
+      expect(command).toBe('/cache/pyright');
+      expect(args.slice(0, 3)).toEqual(['--outputjson', '--pythonpath', '/cache/venv/bin/python']);
+    }
+    expect(leases).toEqual([`python ${request.headDirectory}`]);
+    expect(releases).toBe(1);
+  });
+
   it("raises, and never checks the whole project, when check 1's compile step is given no baseline test (M7 parity round 3, task 637 review low 2)", async () => {
     const [pythonSuite] = paritySuites.filter(({ target }) => target === 'python');
     const resolveScope =
       pythonSuite === undefined
         ? undefined
-        : toCheckScopeResolver(
-            { toolchain: new BareNameToolchain(), inheritedPythonPath: null },
-            pythonSuite,
-          );
+        : toCheckScopeResolver({ inheritedPythonPath: null }, pythonSuite);
     const testFile = 'tests/test_client.py';
 
     await expect(resolveScope?.(request.baselineDirectory, [])).rejects.toThrow(

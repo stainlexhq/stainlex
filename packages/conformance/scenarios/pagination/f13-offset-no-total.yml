@@ -1,0 +1,24 @@
+fixture: pagination-offset-no-total
+description: 'F13 contract 2, offset with no total: the next offset is the start plus the items received, and only an empty page ends the list.'
+client: {}
+routes:
+  - method: GET
+    path: /payouts
+    responses:
+      - { action: respond, status: 200, body: { data: [{ id: po_1 }, { id: po_2 }] } }
+      - { action: respond, status: 200, body: { data: [{ id: po_3 }] } }
+      - { action: respond, status: 200, body: { data: [] } }
+calls: [{ target: payouts.list, args: { limit: 2 }, mode: iterateAll }]
+expect:
+  requests:
+    - method: GET
+      path: /payouts
+      query: { limit: { equals: '2' }, offset: { absent: true } }
+    - method: GET
+      path: /payouts
+      query: { limit: { equals: '2' }, offset: { equals: '2' } }
+    - method: GET
+      path: /payouts
+      query: { limit: { equals: '2' }, offset: { equals: '3' } }
+  outcomes: [{ result: [{ id: po_1 }, { id: po_2 }, { id: po_3 }] }]
+divergences: []

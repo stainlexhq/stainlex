@@ -26,6 +26,7 @@ import { NamingOverrideExtensionService } from './naming-override-extension.serv
 import { NestedTypeNamingService } from './nested-type-naming.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import { SchemaExtensionService } from './schema-extension.service.js';
+import { SharedModelClosureService } from './shared-model-closure.service.js';
 import { TargetAttributeService } from './target-attribute.service.js';
 import { createTypeReferenceService, defaultCasing } from './type-reference.spec-support.js';
 
@@ -79,6 +80,7 @@ const modelDefinitionService = new ModelDefinitionService({
   nestedTypeNamingService: new NestedTypeNamingService(new ModelNamingService()),
   namingOverrideExtensionService,
   modelNamingService,
+  sharedModelClosureService: new SharedModelClosureService(new KeyPathService()),
 });
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-model-definition-'));
 
@@ -168,6 +170,7 @@ async function resolveModels(
 const accountAliasDefinition: IModelDefinition = {
   name: 'AccountAlias',
   nameBeforeClassRename: null,
+  configKeyPath: 'resources.accounts.models.account_alias',
   specPointer: '/components/schemas/AccountAlias',
   resourcePath: ['accounts'],
   isStandaloneApi: false,
@@ -314,7 +317,7 @@ describe('ModelDefinitionService', () => {
       [
         'Config/NotYetHonoured',
         'error',
-        'The model accounts.account names its schema with the JMESPath query components.schemas.Account, which is not honoured yet (F7), so it is left out.',
+        'The model accounts.account names its schema with the JMESPath query components.schemas.Account, which is not honoured yet, so it is left out.',
       ],
     ]);
   });

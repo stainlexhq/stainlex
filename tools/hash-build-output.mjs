@@ -35,6 +35,7 @@ import {
   requireWrittenOutputPath,
 } from '../test/support/determinism-checks.mts';
 import { generatePostmanFixture } from './lib/postman-fixture-generation.mjs';
+import { resolveSeededCheckEnvironment } from './lib/seeded-check-environment.mjs';
 import { buildTreeManifest } from '../test/support/tree-manifest.mts';
 
 const repositoryRoot = fileURLToPath(new URL('..', import.meta.url));
@@ -72,6 +73,10 @@ function readFlag(flag, fallback) {
 function runCli(cliArguments, workingDirectory) {
   return spawnSync(process.execPath, [cliPath, ...cliArguments], {
     cwd: workingDirectory,
+    // Python and Go builds check their SDKs offline on the seeded caches (the determinism job seeds them), so no
+    // check reaches the network; a job with no uv writes Python "not checked". The written bytes are the same
+    // either way (task 1350).
+    env: { ...process.env, ...resolveSeededCheckEnvironment(repositoryRoot) },
     encoding: 'utf8',
     maxBuffer: cliOutputLimitBytes,
     timeout: cliTimeoutMs,

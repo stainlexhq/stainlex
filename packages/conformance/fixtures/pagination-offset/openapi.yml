@@ -1,0 +1,25 @@
+openapi: 3.0.3
+info:
+  title: Conformance Pagination Offset API
+  version: 1.0.0
+paths:
+  /payouts:
+    get:
+      operationId: listPayouts
+      parameters:
+        - { name: offset, in: query, schema: { type: integer } }
+        - { name: limit, in: query, schema: { type: integer } }
+      responses:
+        '200':
+          description: A page of payouts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Payout' } }
+                  total: { type: integer }
+components:
+  schemas:
+    Payout: { type: object, required: [id], properties: { id: { type: string } } }

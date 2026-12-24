@@ -223,6 +223,14 @@ export interface ILanguageProfile {
    */
   renderReadmeSection?(kind: ReadmeSectionKind, model: ISdkModel): string | null;
   /**
+   * Writes the whole `CONTRIBUTING.md`, for a target whose guide is not the TypeScript one the
+   * artefacts package writes by default (F34, F23).
+   *
+   * @param model - the SDK model.
+   * @returns the file's text.
+   */
+  renderContributingGuide?(model: ISdkModel): string;
+  /**
    * Names the base class a resource has when the target writes tree-shakable clients, so the README
    * can import it. Left out by a target that has none (F21, M5c task 507).
    *

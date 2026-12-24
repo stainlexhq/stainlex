@@ -49,10 +49,10 @@ describe('the example a parameter and a property carry (M2c task 123)', () => {
       ?.parameters.map(({ wireName, example }) => [wireName, example]);
 
     expect(examples).toEqual([
-      ['own', 'from-parameter'],
-      ['schemaOnly', 'from-schema'],
       ['first', 'one'],
       ['none', null],
+      ['own', 'from-parameter'],
+      ['schemaOnly', 'from-schema'],
     ]);
   });
 
@@ -64,9 +64,9 @@ describe('the example a parameter and a property carry (M2c task 123)', () => {
 
     expect(examples).toEqual([
       ['bucket', 'my-data-bucket'],
+      ['own', 'own-wins'],
       ['plain', null],
       ['ref', 'ref-bucket'],
-      ['own', 'own-wins'],
     ]);
   });
 });

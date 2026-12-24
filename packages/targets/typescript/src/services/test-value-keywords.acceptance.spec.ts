@@ -140,7 +140,7 @@ describe('readOnly properties in request values (T3)', () => {
 
     expect(
       testValueService.renderValue(thing.type, 'thing', buildRequestContext(model, true)),
-    ).toBe("{ version: 'version', name: 'name' }");
+    ).toBe("{ name: 'name', version: 'version' }");
   });
 });
 
@@ -304,8 +304,8 @@ describe('object keywords in test values (T2, T4, T5, T6, T7)', () => {
     const requiredOnly = await renderBodyValue(mail, false);
     const allParams = await renderBodyValue(mail, true);
 
-    expect(requiredOnly.text).toBe("{ from: 'from', to: 'to', text: 'text' }");
-    expect(allParams.text).toBe("{ from: 'from', to: 'to', cc: 'cc', text: 'text' }");
+    expect(requiredOnly.text).toBe("{ from: 'from', text: 'text', to: 'to' }");
+    expect(allParams.text).toBe("{ from: 'from', cc: 'cc', text: 'text', to: 'to' }");
   });
 
   it('skips a oneOf alternative that would complete another, for the next (m9)', async () => {
@@ -332,7 +332,7 @@ describe('object keywords in test values (T2, T4, T5, T6, T7)', () => {
       true,
     );
 
-    expect(text).toBe("{ name: 'name', origin: 'origin' }");
+    expect(text).toBe("{ integration: 'integration', name: 'name' }");
   });
 
   it('writes an own property over a variant entry of the same key, constrained by both, and applies the variant’s not (T6, T7)', async () => {

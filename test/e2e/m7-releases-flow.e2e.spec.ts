@@ -7,6 +7,7 @@ import { promisify } from 'node:util';
 import { EnvService } from '@stainlex/core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { resolveSeededCheckEnvironment } from '../../tools/lib/seeded-check-environment.mjs';
 import { planPyrightSeed } from '../../tools/seed-pyright.mjs';
 import { adoptionRegenerationFixtures } from '../parity/adoption-regeneration-fixtures.js';
 import type { IAdoptionRegenerationFixture } from '../parity/interfaces/i-adoption-regeneration-fixture.js';
@@ -140,6 +141,7 @@ describe.skipIf(missingCacheReason !== null)(
 
       beforeAll(async () => {
         await stubCheckerVenv(join(scratchRoot, 'pypi-checker'), pypiFixture.checkerPythonMinor);
+        stubSeededPythonChecks(join(scratchRoot, 'pypi-cache'));
         release = await releaseAdoptedFixture(join(scratchRoot, 'pypi'), pypiFixture, api);
         publication = await publishToPypiFake(release.releasedTree, join(scratchRoot, 'pypi'));
         publications.push(publication);
@@ -265,6 +267,23 @@ async function runEgressControl(sentinel: IEgressSentinel): Promise<IEgressAttem
   });
   socket.destroy();
   return [...sentinel.attempts];
+}
+
+/**
+ * Stubs the Python part of the seeded check environment (M18 task 1350) and a scratch cache directory, so the
+ * in-process `build` mode installs the Python check environment offline from the seeds, inside the suite's
+ * scratch, instead of from PyPI, which the egress sentinel refuses. The Go variables are left out: the Go leg
+ * resolves its module from the fake proxy.
+ *
+ * @param cacheDirectory - the `STAINLEX_CACHE_DIR` the check environment is installed under.
+ */
+function stubSeededPythonChecks(cacheDirectory: string): void {
+  for (const [name, value] of Object.entries(resolveSeededCheckEnvironment(repositoryRoot))) {
+    if (!name.startsWith('GO')) {
+      vi.stubEnv(name, value);
+    }
+  }
+  vi.stubEnv('STAINLEX_CACHE_DIR', cacheDirectory);
 }
 
 /**

@@ -18,4 +18,6 @@ export interface IOrganizationConfig {
   readonly security_policy_url?: string;
   /** Extra policy terms, written into `SECURITY.md` as their own section (F34). */
   readonly security_policy_terms?: string;
+  /** The GitHub organisation a bare `targets.<target>.production_repo` is filed under (F37). */
+  readonly github_org?: string;
 }
