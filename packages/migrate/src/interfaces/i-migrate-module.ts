@@ -1,6 +1,5 @@
 import type { IReviewRequestHost } from '@stainlex/repo';
 
-import type { IConfigImporter } from '../ports/config-importer.port.js';
 import type { AdoptionDatePairingService } from '../services/adoption-date-pairing.service.js';
 import type { AdoptionDriftService } from '../services/adoption-drift.service.js';
 import type { AdoptionInputPinningService } from '../services/adoption-input-pinning.service.js';
@@ -17,11 +16,12 @@ import type { MigrationReportService } from '../services/migration-report.servic
 import type { MigrationRewriteService } from '../services/migration-rewrite.service.js';
 import type { ParityRunnerService } from '../services/parity-runner.service.js';
 import type { IAdoptionForgeSteps } from './i-adoption-forge-steps.js';
+import type { IImportServices } from './i-import-services.js';
 
 /**
  * The services the migrate package wires up, handed to the composition root.
  */
-export interface IMigrateModule {
+export interface IMigrateModule extends IImportServices {
   /** Finds rung 4's one config-repo commit, which `adopt` measures as the candidate without the flags. */
   adoptionDatePairingService: AdoptionDatePairingService;
   /** Pins the spec and config of a Stainless repo being adopted (`adopt` precondition 3, the ladder). */
@@ -50,11 +50,6 @@ export interface IMigrateModule {
   createAdoptionForgeSteps: (host: IReviewRequestHost) => IAdoptionForgeSteps;
   /** Makes `adopt`'s scratch clone, writes T1 into it and deletes it (`adopt` steps 3 and the rollback). */
   adoptionWorkspaceService: AdoptionWorkspaceService;
-  /**
-   * The registered config importers, one per import source (M19 design §4.1). Empty until the
-   * adapters land (tasks 1515–1521); a new source is one line in `migrate.module.ts`.
-   */
-  configImporters: readonly IConfigImporter[];
   /** Checks a Stainless export for the items a file or a git ref can show (`--check-export`). */
   exportCheckService: ExportCheckService;
   /** Gives every config key and spec extension one status and its owning feature. */

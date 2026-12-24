@@ -173,3 +173,6 @@ export type { IImportFileChange } from './interfaces/i-import-file-change.js';
 export type { IImportPlan } from './interfaces/i-import-plan.js';
 export type { IImportSourceMatch } from './interfaces/i-import-source-match.js';
 export type { IConfigImporter } from './ports/config-importer.port.js';
+export { ImportSourceNotFoundException } from './exceptions/import-source-not-found.exception.js';
+export type { IImportDetectionRequest } from './interfaces/i-import-detection-request.js';
+export { ImportDetectionService } from './services/import-detection.service.js';
