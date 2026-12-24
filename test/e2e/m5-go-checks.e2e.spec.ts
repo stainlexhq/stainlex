@@ -71,6 +71,11 @@ const fixtureNames: readonly string[] = readdirSync(fixturesDirectory).sort();
 
 /**
  * The fixtures the Go writer writes an SDK for on both surfaces, by `<fixture>@<variant>`.
+ * Added at M18's first full CI run (2026-12-24): `pagination` and `pagination-cursor` (fixtures no
+ * scenario uses), written since M18's pagination tasks (1381, 1389 to 1398) lifted the last pagination
+ * refusals; `parameters`, whose scenarios pass since tasks 1330, 1331, 1334, 1335 and 1420; and
+ * `serialisation-whole-body` on v2 since task 1425 (a list body with no `body_param_name`, ruling R37),
+ * which v1 still refuses.
  */
 const writtenFixtureNames: readonly string[] = [
   'auth-legacy@v1',
@@ -101,6 +106,8 @@ const writtenFixtureNames: readonly string[] = [
   'pagination-cursor-url-header@v2',
   'pagination-cursor-url@v1',
   'pagination-cursor-url@v2',
+  'pagination-cursor@v1',
+  'pagination-cursor@v2',
   'pagination-fake-page-array@v1',
   'pagination-fake-page-array@v2',
   'pagination-fake-page@v1',
@@ -117,6 +124,11 @@ const writtenFixtureNames: readonly string[] = [
   'pagination-page-number@v2',
   'pagination-single@v1',
   'pagination-single@v2',
+  'pagination@v1',
+  'pagination@v2',
+  'parameters@v1',
+  'parameters@v2',
+  'serialisation-whole-body@v2',
   'streaming-default@v2',
   'streaming-handlers@v2',
   'streaming-jsonl@v2',
