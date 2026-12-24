@@ -182,6 +182,7 @@ export class SdkModelBuilderService {
   ): Pick<
     ISdkModel,
     | 'targetPackages'
+    | 'typescriptTarget'
     | 'pythonTarget'
     | 'goTarget'
     | 'organizationName'

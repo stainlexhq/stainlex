@@ -13,6 +13,7 @@ import type { IResourceModel } from './i-resource-model.js';
 import type { IStreamingHandlerModel } from './i-streaming-handler-model.js';
 import type { ITargetPackageModel } from './i-target-package-model.js';
 import type { ITestSettingsModel } from './i-test-settings-model.js';
+import type { ITypeScriptTargetModel } from './i-typescript-target-model.js';
 
 /**
  * The language-neutral description of one SDK: the only input a target writer reads.
@@ -60,6 +61,11 @@ export interface ISdkModel {
    * package files declare and the generated tests import (F34, G47-I3).
    */
   targetPackages: readonly ITargetPackageModel[];
+  /**
+   * The TypeScript target's options beyond its package, from `targets.typescript` (or the deprecated
+   * `targets.node`): its MCP server (F31). `null` when the target is absent or skipped.
+   */
+  typescriptTarget: ITypeScriptTargetModel | null;
   /**
    * The Python target's package and options, from `targets.python` and `client_settings.python`
    * (F22), or `null` when `targets.python` is absent or skipped. Nothing is defaulted.

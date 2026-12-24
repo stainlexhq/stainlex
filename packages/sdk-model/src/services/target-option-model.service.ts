@@ -22,6 +22,9 @@ import type { IRegistryPublishingModel } from '../interfaces/i-registry-publishi
 import type { ISdkModel } from '../interfaces/i-sdk-model.js';
 import type { ITargetEditionDefaults } from '../interfaces/i-target-edition-defaults.js';
 import type { ITargetPackageModel } from '../interfaces/i-target-package-model.js';
+import type { ITypeScriptTargetModel } from '../interfaces/i-typescript-target-model.js';
+
+import type { McpServerModelService } from './mcp-server-model.service.js';
 
 /** The targets whose `package_name` the SDK model lists in `targetPackages`. */
 const packagedTargets = ['typescript', 'python', 'go'] as const satisfies ReadonlyArray<
@@ -41,22 +44,29 @@ const nodeNpmPublishKey = 'targets.node.publish.npm';
 const pypiPublishKey = 'targets.python.publish.pypi';
 
 /**
- * Reads the Python and Go targets' package and options from the config (F22, F23, task 320).
+ * Reads the TypeScript, Python and Go targets' package and options from the config (F22, F23, task
+ * 320; F31, M8 task 706).
  *
  * @remarks
- * Every field is filled only from the config: a key the config leaves out is `undefined` on the
- * model, and no default is applied here. A default is the target writer's to apply, once the
- * task that settles it (307 for Python, 311 for Go) has cited its evidence. A target is modelled
- * whenever it is present and not skipped, so its options are kept even without a `package_name`.
+ * Every Python and Go field is filled only from the config: a key the config leaves out is
+ * `undefined` on the model, and no default is applied here. A default is the target writer's to
+ * apply, once the task that settles it (307 for Python, 311 for Go) has cited its evidence. The MCP
+ * server's cited defaults are applied by `McpServerModelService`. A target is modelled whenever it
+ * is present and not skipped, so its options are kept even without a `package_name`.
  */
 export class TargetOptionModelService {
+  /**
+   * @param mcpServerModelService - builds the TypeScript target's MCP server model (F31).
+   */
+  constructor(private readonly mcpServerModelService: McpServerModelService) {}
+
   /**
    * Builds every target's package and the Python and Go target models.
    *
    * @param context - the validated config, its document and the collector.
    * @param editionDefaults - what the editions switch on for the Python and Go targets (F3).
-   * @returns `targetPackages` and the two models, each `null` when its target is absent or
-   *   skipped.
+   * @returns `targetPackages` and the TypeScript, Python and Go models, each `null` when its target
+   *   is absent or skipped.
    * @remarks
    * Raises `TypeScript/PublishingWithoutOIDC` (Warning, Stainless's own code) at
    * `targets.typescript.publish.npm` when npm publishing uses a token (F39, task 579). For PyPI
@@ -67,7 +77,7 @@ export class TargetOptionModelService {
   buildTargets(
     context: Pick<IModelDeclarationContext, 'config' | 'configDocument' | 'collector'>,
     editionDefaults: ITargetEditionDefaults,
-  ): Pick<ISdkModel, 'targetPackages' | 'pythonTarget' | 'goTarget'> {
+  ): Pick<ISdkModel, 'targetPackages' | 'typescriptTarget' | 'pythonTarget' | 'goTarget'> {
     const { config } = context;
     const targetPackages = this.listTargetPackages(config);
     const pythonTarget = this.buildPythonTarget(config, editionDefaults.isPythonUvDefault);
@@ -75,6 +85,7 @@ export class TargetOptionModelService {
     this.reportPypiPublishing(targetPackages, pythonTarget, context);
     return {
       targetPackages,
+      typescriptTarget: this.buildTypeScriptTarget(config),
       pythonTarget,
       goTarget: this.buildGoTarget(config, editionDefaults.isNullableMapItemsDefault),
     };
@@ -265,6 +276,29 @@ export class TargetOptionModelService {
         fix: 'Use edition python.2025-11-20 or later, or set targets.python.options.use_uv to true.',
       });
     }
+  }
+
+  /**
+   * Builds the TypeScript target model.
+   *
+   * @param config - the validated config, in which validation has already renamed a deprecated
+   *   `targets.node` to `targets.typescript` (F21), so `targets.node.options.mcp_server` is read here.
+   * @returns the model from `targets.typescript`, or `null` when it is absent or skipped.
+   */
+  private buildTypeScriptTarget(config: IStainlessConfig): ITypeScriptTargetModel | null {
+    const typescript = config.targets?.typescript;
+    if (typescript === undefined || this.isSkipped(typescript)) {
+      return null;
+    }
+    return {
+      target: 'typescript',
+      packageName: typescript.package_name,
+      // The schema requires package_name of an enabled target, so the fallback is never read.
+      mcpServer: this.mcpServerModelService.buildMcpServer(
+        typescript.options?.mcp_server,
+        typescript.package_name ?? '',
+      ),
+    };
   }
 
   /**

@@ -38,6 +38,7 @@ import { ResourceMappingService } from './services/resource-mapping.service.js';
 import { ResourceTreeReportService } from './services/resource-tree-report.service.js';
 import { ResourceTreeService } from './services/resource-tree.service.js';
 import { SecurityRequirementService } from './services/security-requirement.service.js';
+import { McpServerModelService } from './services/mcp-server-model.service.js';
 import { TargetOptionModelService } from './services/target-option-model.service.js';
 import { TestSettingsService } from './services/test-settings.service.js';
 import { SecurityRoleCheckService } from './services/security-role-check.service.js';
@@ -116,7 +117,7 @@ export function createSdkModelModule(
     webhookUnwrapMethodService: mapping.webhookUnwrapMethodService,
     streamingHandlerService: shared.streamingHandlerService,
     testSettingsService: new TestSettingsService(keyPathService),
-    targetOptionModelService: new TargetOptionModelService(),
+    targetOptionModelService: new TargetOptionModelService(new McpServerModelService()),
   });
   return { sdkModelBuilderService, modelNamingService, extensionScanService };
 }

@@ -302,3 +302,157 @@ describe('organization.github_org in the Python and Go repository (task 1374, F3
     },
   );
 });
+
+/**
+ * Builds the SDK model of a config whose `targets` block is exactly the given lines.
+ *
+ * @param targetLines - the `targets` entries, each indented two spaces.
+ * @returns the model and every finding.
+ */
+function buildTargets(targetLines: readonly string[]): Promise<IInlineBuild> {
+  const configYaml = [
+    'organization: { name: acme }',
+    'environments: { production: https://api.acme.example }',
+    'targets:',
+    ...targetLines,
+    'resources:',
+    '  cards:',
+    '    methods:',
+    '      list: get /cards',
+    '',
+  ].join('\n');
+  return buildInlineSdkModel(specYaml, configYaml);
+}
+
+/** The MCP server model of `mcp_server: true` for the `acme` package (mcp.md defaults). */
+const defaultMcpServer = {
+  packageName: 'acme-mcp',
+  isCodeToolEnabled: true,
+  isDocsToolEnabled: true,
+  isCloudflareWorkerGenerated: false,
+  instructions: null,
+  oauthResourceMetadata: null,
+  oauthAuthorizationFlow: null,
+  codePermissions: {
+    isHttpGetAllowed: null,
+    allowedMethodPatterns: null,
+    blockedMethodPatterns: [],
+  },
+  docker: null,
+};
+
+describe('the TypeScript target and its MCP server options (M8 task 706)', () => {
+  it('gives every default for mcp_server: true', async () => {
+    const { model } = await buildTargets([
+      '  typescript: { package_name: acme, options: { mcp_server: true } }',
+    ]);
+
+    expect(model.typescriptTarget).toEqual({
+      target: 'typescript',
+      packageName: 'acme',
+      mcpServer: defaultMcpServer,
+    });
+  });
+
+  it('maps every key of the object form', async () => {
+    const { model } = await buildTargets([
+      '  typescript:',
+      '    package_name: acme',
+      '    options:',
+      '      mcp_server:',
+      '        package_name: acme-tools',
+      '        enable_code_tool: false',
+      '        enable_docs_tool: false',
+      '        generate_cloudflare_worker: true',
+      '        instructions: Use the cards tools.',
+      '        oauth_resource_metadata:',
+      '          authorization_servers: [https://auth.acme.example]',
+      '          scopes_supported: [cards.read]',
+      '        oauth_authorization_flow:',
+      '          token_url: https://auth.acme.example/token',
+      '          authorization_url: https://auth.acme.example/authorize',
+      '          scopes: [cards.read, cards.write]',
+      '        code_exec_permissions:',
+      '          allow_http_gets: true',
+      "          allowed_methods: ['^cards']",
+      "          blocked_methods: ['delete$']",
+      '        publish:',
+      '          docker: { image_name: acme/acme-mcp, registry: ghcr.io, release_environment: docker }',
+    ]);
+
+    expect(model.typescriptTarget?.mcpServer).toEqual({
+      packageName: 'acme-tools',
+      isCodeToolEnabled: false,
+      isDocsToolEnabled: false,
+      isCloudflareWorkerGenerated: true,
+      instructions: 'Use the cards tools.',
+      oauthResourceMetadata: {
+        authorizationServers: ['https://auth.acme.example'],
+        scopesSupported: ['cards.read'],
+      },
+      oauthAuthorizationFlow: {
+        tokenUrl: 'https://auth.acme.example/token',
+        authorizationUrl: 'https://auth.acme.example/authorize',
+        scopes: ['cards.read', 'cards.write'],
+      },
+      codePermissions: {
+        isHttpGetAllowed: true,
+        allowedMethodPatterns: ['^cards'],
+        blockedMethodPatterns: ['delete$'],
+      },
+      docker: { imageName: 'acme/acme-mcp', registry: 'ghcr.io', releaseEnvironment: 'docker' },
+    });
+  });
+
+  it('gives null when allowed_methods is unset, and docker.io for an image named by a string', async () => {
+    const { model } = await buildTargets([
+      '  typescript:',
+      '    package_name: acme',
+      '    options:',
+      '      mcp_server:',
+      "        code_exec_permissions: { blocked_methods: ['delete$'] }",
+      '        publish: { docker: acme/acme-mcp }',
+    ]);
+
+    expect(model.typescriptTarget?.mcpServer?.codePermissions).toEqual({
+      isHttpGetAllowed: null,
+      allowedMethodPatterns: null,
+      blockedMethodPatterns: ['delete$'],
+    });
+    expect(model.typescriptTarget?.mcpServer?.docker).toEqual({
+      imageName: 'acme/acme-mcp',
+      registry: 'docker.io',
+      releaseEnvironment: null,
+    });
+  });
+
+  it.each([
+    '  typescript: { package_name: acme }',
+    '  typescript: { package_name: acme, options: { mcp_server: false } }',
+  ])('gives mcpServer: null when mcp_server is absent or false (%s)', async (typescriptLine) => {
+    const { model } = await buildTargets([typescriptLine]);
+
+    expect(model.typescriptTarget).toEqual({
+      target: 'typescript',
+      packageName: 'acme',
+      mcpServer: null,
+    });
+  });
+
+  it('models no skipped TypeScript target', async () => {
+    const { model } = await buildTargets([
+      '  typescript: { skip: true }',
+      '  python: { package_name: acme }',
+    ]);
+
+    expect(model.typescriptTarget).toBeNull();
+  });
+
+  it('reads mcp_server under targets.node', async () => {
+    const { model } = await buildTargets([
+      '  node: { package_name: acme, options: { mcp_server: true } }',
+    ]);
+
+    expect(model.typescriptTarget?.mcpServer).toEqual(defaultMcpServer);
+  });
+});
