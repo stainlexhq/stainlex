@@ -11,6 +11,7 @@ import { type ISdkModel, ModelNamingService } from '@stainlex/sdk-model';
 import {
   type IChildProcessOutcome,
   type IChildProcessRequest,
+  isSdkTargetWriter,
   type IToolchain,
   TargetWriterRegistryService,
   ToolchainKind,
@@ -128,7 +129,12 @@ function createService(
     toolchain,
     5_000,
   );
-  return new IntegratedTreeCheckService(writers, runner, toolchain, pyright);
+  return new IntegratedTreeCheckService(
+    writers.filter(isSdkTargetWriter),
+    runner,
+    toolchain,
+    pyright,
+  );
 }
 
 describe('IntegratedTreeCheckService (task 570-V)', () => {

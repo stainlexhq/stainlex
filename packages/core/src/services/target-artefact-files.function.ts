@@ -1,6 +1,11 @@
 import type { IArtefactsModule } from '@stainlex/artefacts';
 import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
-import { ArtefactKind, type IOutputFile, type ITargetWriter } from '@stainlex/writer-kit';
+import {
+  ArtefactKind,
+  type IOutputFile,
+  isSdkTargetWriter,
+  type ISdkTargetWriter,
+} from '@stainlex/writer-kit';
 
 import { artefactNames } from '../constants/artefact-names.constant.js';
 import type { ISelectedTarget } from '../interfaces/i-selected-target.js';
@@ -13,7 +18,7 @@ import type { ITargetBuildInputs } from '../interfaces/i-target-build-inputs.js'
  * @param writer - the target's writer.
  * @param collector - receives the Warnings, in `ArtefactKind` order.
  */
-function reportUnwrittenArtefacts(writer: ITargetWriter, collector: DiagnosticCollector): void {
+function reportUnwrittenArtefacts(writer: ISdkTargetWriter, collector: DiagnosticCollector): void {
   const { target, languageProfile } = writer;
   const { writtenArtefacts, owner } = languageProfile.artefactSupport;
   for (const kind of Object.values(ArtefactKind)) {
@@ -35,12 +40,14 @@ function reportUnwrittenArtefacts(writer: ITargetWriter, collector: DiagnosticCo
  * `api.md`, `.stats.yml`, `LICENSE`, the organisation files (`CONTRIBUTING.md`, `SECURITY.md`,
  * `CODEOWNERS`), `MIGRATION.md` when `node_migration` is set, the breaking-change workflow and
  * script when `codeflow.detect_breaking_changes` is on, and the mock's spec. Each one the
- * profile does not provide is not built and is reported (`reportUnwrittenArtefacts`).
+ * profile does not provide is not built and is reported (`reportUnwrittenArtefacts`). A writer
+ * with no language profile (`isSdkTargetWriter`) gets none, and nothing is reported: it is not an SDK.
  *
  * @param selectedTarget - the writer and the artefacts built from its language profile, so
  *   every target gets them alike, each in its own language.
  * @param inputs - the SDK model and the config.
- * @param mockSpecFile - `scripts/mock-spec.json`, already built for the check's mock server.
+ * @param mockSpecFile - `scripts/mock-spec.json`, already built for the check's mock server; `null`
+ *   for a writer with no language profile.
  * @param collector - receives a Warning per artefact not built, and the breaking-change
  *   workflow's `Config/NotYetHonoured` Warning.
  * @remarks
@@ -52,10 +59,13 @@ function reportUnwrittenArtefacts(writer: ITargetWriter, collector: DiagnosticCo
 export function buildArtefactFiles(
   selectedTarget: ISelectedTarget,
   inputs: ITargetBuildInputs,
-  mockSpecFile: IOutputFile,
+  mockSpecFile: IOutputFile | null,
   collector: DiagnosticCollector,
 ): readonly IOutputFile[] {
   const { writer, artefactsModule } = selectedTarget;
+  if (artefactsModule === null || mockSpecFile === null || !isSdkTargetWriter(writer)) {
+    return [];
+  }
   const { model, config } = inputs;
   const builders: Readonly<Record<ArtefactKind, () => readonly IOutputFile[]>> = {
     [ArtefactKind.organisationFiles]: () =>

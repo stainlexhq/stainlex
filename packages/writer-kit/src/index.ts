@@ -50,6 +50,7 @@ export {
 } from './constants/test-value-omission-reason.constant.js';
 export { readmeUnitDirectory } from './constants/readme-unit-directory.constant.js';
 export { listReachedHandlers } from './constants/streaming-handlers.constant.js';
+export { isSdkTargetWriter } from './constants/sdk-target-writer-guard.constant.js';
 export { requirePackageName } from './constants/target-package.constant.js';
 export { typeNameCategory } from './constants/type-name-category.constant.js';
 export {
@@ -136,6 +137,7 @@ export type { IFormatter } from './ports/formatter.port.js';
 export type { ILanguageProfile } from './ports/language-profile.port.js';
 export type { IProcessRunner } from './ports/process-runner.port.js';
 export type { IRandom } from './ports/random.port.js';
+export type { ISdkTargetWriter } from './ports/sdk-target-writer.port.js';
 export type { ITargetWriter } from './ports/target-writer.port.js';
 export type { ITestValueTypeReader } from './ports/test-value-type-reader.port.js';
 export type { IToolchain } from './ports/toolchain.port.js';

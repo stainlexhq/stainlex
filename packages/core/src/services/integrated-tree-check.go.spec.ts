@@ -4,7 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { type ISdkModel, ModelNamingService } from '@stainlex/sdk-model';
-import { type IToolchain, TargetWriterRegistryService } from '@stainlex/writer-kit';
+import {
+  isSdkTargetWriter,
+  type IToolchain,
+  TargetWriterRegistryService,
+} from '@stainlex/writer-kit';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { createTargetModules } from '../target-build.wiring.js';
@@ -37,7 +41,7 @@ function vetTree(): ReturnType<IntegratedTreeCheckService['check']> {
     toolchain,
     checkTimeoutMs,
   );
-  return new IntegratedTreeCheckService(writers, runner, toolchain, {
+  return new IntegratedTreeCheckService(writers.filter(isSdkTargetWriter), runner, toolchain, {
     ensurePyright: () => Promise.reject(new Error('Go needs no pyright')),
   }).check(model, {
     target: 'go',
