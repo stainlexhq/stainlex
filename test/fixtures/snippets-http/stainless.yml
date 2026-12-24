@@ -1,0 +1,26 @@
+# The curl snippet fixture (M8 task 716): one method per security scheme (bearer, basic, an API-key header, an API-key
+# query parameter), a path parameter and a multipart upload, each credential read from its environment variable.
+# Not a conformance or determinism fixture.
+organization: { name: acme }
+environments:
+  production: https://api.acme.example/v1/
+client_settings:
+  opts:
+    bearer_token: { type: string, nullable: true, read_env: ACME_BEARER_TOKEN, auth: { security_scheme: BearerAuth } }
+    username: { type: string, nullable: true, read_env: ACME_USERNAME, auth: { security_scheme: BasicAuth, role: username } }
+    password: { type: string, nullable: true, read_env: ACME_PASSWORD, auth: { security_scheme: BasicAuth, role: password } }
+    api_key: { type: string, nullable: true, read_env: ACME_API_KEY, auth: { security_scheme: HeaderKey } }
+    query_key: { type: string, nullable: true, read_env: ACME_QUERY_KEY, auth: { security_scheme: QueryKey } }
+resources:
+  accounts:
+    models: { account: Account }
+    methods:
+      retrieve: get /accounts/{account_id}
+      create: post /accounts
+      update: put /accounts/{account_id}
+      search: get /accounts/search
+  files:
+    methods:
+      upload: post /files
+targets:
+  typescript: { package_name: acme }
