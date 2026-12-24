@@ -34,7 +34,10 @@ import type { IConfigImporter } from '../ports/config-importer.port.js';
  * - Discovery from the start directory finds the planned config: through the moved workspace file,
  *   `stainlex.yml` in the start directory, or a new pointer (design §4.2 step 5).
  * - The plan is data and writes nothing; the same files always plan the same bytes (P3). No record
- *   file is planned: git keeps the old bytes (D189).
+ *   file is planned or read: git keeps the old bytes (D189).
+ * - With `stainlex.yml` already present beside a Stainless file, the import derives again and
+ *   compares bytes (design §4.5): equal, it finishes the half-done import; different, it raises
+ *   `Migration/LeftoverStainlessFile` and plans nothing.
  */
 export class StainlessConfigImporter implements IConfigImporter {
   readonly source = ImportSource.stainless;
@@ -84,6 +87,11 @@ export class StainlessConfigImporter implements IConfigImporter {
     const draft = this.draftImport(startDirectory, collector);
     if (draft === null) {
       return this.toUnchangedPlan(join(match.rootDirectory, stainlexConfigFileName));
+    }
+    const divergedPaths = this.findDivergedPaths(draft);
+    if (divergedPaths.length > 0) {
+      this.reportLeftover(startDirectory, draft, divergedPaths, collector);
+      return this.toUnchangedPlan(draft.configPath);
     }
     const checklist = await this.parts.stainlessImportChecklistService.buildChecklist({
       startDirectory,
@@ -205,6 +213,55 @@ export class StainlessConfigImporter implements IConfigImporter {
       location: { spec: null, config: null, surface: null },
       target: null,
       fix: 'Restore the config, or point stainless_config at it, then run the import again.',
+    });
+  }
+
+  /**
+   * Lists the files the import would write that already exist with other bytes (design §4.5).
+   *
+   * @param draft - the draft.
+   * @returns the files, absolute; empty when every planned file is absent or already holds what the
+   *   import derives, which is a fresh import or a half-finished one to finish.
+   */
+  private findDivergedPaths(draft: IStainlessImportDraft): readonly string[] {
+    const plannedWrites = [
+      ...draft.moves.map((move) => ({ path: move.destinationPath, text: move.text })),
+      ...(draft.workspacePlan === null ? [] : [draft.workspacePlan]),
+    ];
+    return plannedWrites
+      .filter(({ path, text }) => existsSync(path) && !this.holdsText(path, text))
+      .map(({ path }) => path);
+  }
+
+  /**
+   * Reports `Migration/LeftoverStainlessFile`: the Stainless files are still here beside stainlex
+   * files that differ from what they import to, so the import writes nothing (design §4.5).
+   *
+   * @param startDirectory - where files are shown from.
+   * @param draft - the draft.
+   * @param divergedPaths - the stainlex files that differ.
+   * @param collector - the import's findings.
+   */
+  private reportLeftover(
+    startDirectory: string,
+    draft: IStainlessImportDraft,
+    divergedPaths: readonly string[],
+    collector: DiagnosticCollector,
+  ): void {
+    const show = (paths: readonly string[]): string =>
+      paths.map((path) => toPosixPath(relative(startDirectory, path))).join(', ');
+    const stainlessFiles = show(this.listRetiredPaths(draft));
+    const stainlexFiles = show(divergedPaths);
+    collector.add({
+      code: 'Migration/LeftoverStainlessFile',
+      severity: DiagnosticSeverity.error,
+      message: `${stainlessFiles} is still here, but ${stainlexFiles} already holds something other than what it imports to. The stainlex file is the config and the Stainless file is ignored, so the import writes nothing.`,
+      location: { spec: null, config: null, surface: null },
+      target: null,
+      fix: `Move any change you still need into ${stainlexFiles} and git rm ${stainlessFiles}; or delete ${stainlexFiles} and run stainlex init again.`,
+      detail: divergedPaths
+        .map((path) => `${toPosixPath(relative(startDirectory, path))} differs from the import`)
+        .join('\n'),
     });
   }
 
