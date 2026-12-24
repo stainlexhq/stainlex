@@ -4,7 +4,7 @@
 //
 // The package is staged in a git-ignored directory (D-2): the bundle (`buildCliBundle`, task 1104),
 // the publish `package.json` and `npm-shrinkwrap.json` (`buildReleaseManifest`, task 1105), the
-// licences and the npm README. `npm pack` then writes `stainlex-cli-<version>.tgz` beside them, the
+// config schema (`schema/stainlex.json`, the bytes `stainlex schema` prints), the licences and the npm README. `npm pack` then writes `stainlex-cli-<version>.tgz` beside them, the
 // name `release.yml` expects. `pnpm pack:cli` then runs every tarball check (`checkTarball`) and
 // fails on any problem.
 //
@@ -19,6 +19,13 @@ import { copyFileSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync }
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+
+import {
+  KeyPathService,
+  StainlexConfigSchemaService,
+  stainlessConfigSchema,
+  stainlexKeySets,
+} from '@stainlex/config';
 
 import { findNpmCli } from '../../../tools/lib/npm-cli.mjs';
 import { releaseDependencyNames } from '../src/constants/release-package.constant.ts';
@@ -47,6 +54,23 @@ function writeJson(path, document) {
 }
 
 /**
+ * Writes the `stainlex.yml` schema to `<outDirectory>/schema/stainlex.json`, as `stainlex schema` prints
+ * it: the composed schema, two-space indent, one trailing `\n`. The website serves the same bytes at the
+ * schema URL (D182).
+ *
+ * @param {string} outDirectory the staging directory
+ */
+function writeConfigSchema(outDirectory) {
+  const schema = new StainlexConfigSchemaService(
+    stainlessConfigSchema,
+    stainlexKeySets,
+    new KeyPathService(),
+  ).compose();
+  mkdirSync(join(outDirectory, 'schema'), { recursive: true });
+  writeJson(join(outDirectory, 'schema', 'stainlex.json'), schema);
+}
+
+/**
  * Removes what an earlier pack left in the staging directory: its `dist/` and its tarballs. Neither
  * holds a link, and `rmSync` removes a link rather than following it.
  *
@@ -54,6 +78,7 @@ function writeJson(path, document) {
  */
 function clearStaging(outDirectory) {
   rmSync(join(outDirectory, 'dist'), { recursive: true, force: true });
+  rmSync(join(outDirectory, 'schema'), { recursive: true, force: true });
   for (const name of readdirSync(outDirectory).filter((entry) => entry.endsWith('.tgz'))) {
     rmSync(join(outDirectory, name));
   }
@@ -100,6 +125,7 @@ export async function packCli(outDirectory) {
   const { packageJson, shrinkwrap } = buildReleaseManifest(repositoryRoot);
   writeJson(join(outDirectory, 'package.json'), packageJson);
   writeJson(join(outDirectory, 'npm-shrinkwrap.json'), shrinkwrap);
+  writeConfigSchema(outDirectory);
   for (const { name, source } of stagedFiles) {
     copyFileSync(source, join(outDirectory, name));
   }
