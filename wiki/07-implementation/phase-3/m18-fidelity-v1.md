@@ -37,6 +37,10 @@ node tools/measure-fidelity.mjs --target <python|go> --generated <dir> --referen
 | runtime | the rest of `src/<package>/` (`_client.py`, `_utils/`, `_base_client.py` and the like) | `internal/`, `option/`, `packages/`, `shared/`, `field.go`, `aliases.go` |
 | scaffolding | `pyproject.toml`, scripts, CI, tests, docs | `go.mod`, `go.sum`, scripts, CI, `_test.go` files, docs |
 
+On Go, the generated API class is everything the runtime and scaffolding rows leave: a `.go` file outside those
+directories and names counts as generated API even when it is not an API resource, so `client.go`, `examples/` and
+`lib/` are in the generated API number (`tools/measure-fidelity.mjs`, `goRuntimePattern`).
+
 Runtime files are written fresh by rule ([design 1](m18-python-go-gaps-design-v1.md) §1.2), so they are measured
 here and never targeted: a low runtime number is by design, and the generated API number is the one that tracks
 shape work.

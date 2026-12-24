@@ -94,6 +94,7 @@ export function createGoModule(
       goV1DeclaredNameService: new GoV1DeclaredNameService(
         shared.v1TypeService,
         shared.goNamingService,
+        shared.goTypeService,
       ),
     }),
     goLanguageProfile: createGoLanguageProfile(
@@ -312,6 +313,7 @@ function createResourceFileServices(
     goSourceService,
     goSourceRenderer,
     v1TypeService,
+    goTypeService,
     responseTypeService,
     paramStructService,
     unionService,
@@ -339,6 +341,7 @@ function createResourceFileServices(
     v1ResourceFileService: new V1ResourceFileService({
       goNamingService,
       v1TypeService,
+      goTypeService,
       goServiceRenderer,
       v1StructService,
       v1UnionService,

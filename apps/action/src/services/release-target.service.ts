@@ -111,7 +111,7 @@ export class ReleaseTargetService {
     const { release_assets: assets = [] } = github;
     return {
       name,
-      releaseBranch: resolveReleaseBranch(config.targets, name),
+      releaseBranch: resolveReleaseBranch(config.targets, name, config.organization.github_org),
       prerelease: release.prerelease ?? false,
       assets: assets.map((entry) => this.toAssetSource(entry)),
       reviewers: config.codeflow?.reviewers ?? [],

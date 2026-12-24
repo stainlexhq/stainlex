@@ -4,7 +4,6 @@ import {
   type IParameterModel,
   ParameterLocation,
   PrimitiveKind,
-  type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import type { IShapeRefusal } from '@stainlex/writer-kit';
@@ -17,13 +16,14 @@ import { goTarget } from '../constants/go-target.constant.js';
 import { isStreamSwitch, listRequestProperties } from '../constants/go-written-scope.constant.js';
 import {
   isFieldOfScope,
-  isWrittenListEncoding,
+  isUnwrittenV2Nullable,
   isWrittenPathFieldScope,
   toMethodScope,
   toFieldEncoding,
   toParamFormScope,
 } from '../constants/go-params-scope.constant.js';
 import { toFileFieldType } from '../constants/go-params-struct.constant.js';
+import { toV2ScalarFieldType } from '../constants/go-unknown-type.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
@@ -32,7 +32,7 @@ import type { IGoParamsScope } from '../interfaces/i-go-params-scope.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import type { GoNamingService } from './go-naming.service.js';
 import type { GoTypeService } from './go-type.service.js';
-import { ParamCollectionTypeService } from './param-collection-type.service.js';
+import { ParamContainerTypeService } from './param-container-type.service.js';
 import { ParamInlineObjectService } from './param-inline-object.service.js';
 import { ParamHeaderService } from './param-header.service.js';
 import type { ResponseTypeService } from './response-type.service.js';
@@ -70,7 +70,11 @@ import type { ResponseTypeService } from './response-type.service.js';
  *   \`query:"tags,omitzero" json:"-"\``, H:build.go:299@8dd4897; H:instance.go:1746-1756, 1811,
  *   1830@8dd4897; A:model.go:298-305@80df704): no H or A query field is a list or a struct.
  * - **A map** is `GoTypeService.toMapType`'s, in a JSON body or the query string (H:device.go:195,
- *   build.go:299@8dd4897).
+ *   build.go:299@8dd4897); a map of unknown values, `map[string]any` (A:betamessage.go:4003@80df704),
+ *   only in a JSON body (`isWrittenMapEncoding`). Lists and maps are `ParamContainerTypeService`'s
+ *   since M18 task 1422, which adds a map of a params form and nullable lists and maps.
+ * - **An unknown value** is a bare `any` in a JSON body, required or not (M18 task 1421,
+ *   `toV2ScalarFieldType`), and a list of them `[]any` there (`toListType`), UNCONFIRMED.
  * - **A multipart body** takes primitives and a required file, `io.Reader` (H:build.go:247-273@8dd4897).
  *   An optional single file, an enum and a struct in one are unpinned, and a list of files
  *   (A:betaskill.go:298@80df704) is not written yet, so all are refused.
@@ -80,7 +84,7 @@ import type { ResponseTypeService } from './response-type.service.js';
  * - **An inline object** in a JSON body, plainly, as a list's items or as a map's values, is its
  *   own params struct, and an enum inside one a validated `string` (`ParamInlineObjectService`,
  *   H:instance.go:1444, 1453, 1632@8dd4897; task 639).
- * - Everything else is refused: a nullable model, enum, list or inline object (only a doc comment
+ * - Everything else is refused: a nullable model, enum or inline object (only a doc comment
  *   names `param.NullStruct`), a list of nullable items, unions (`Of*` request unions), an inline
  *   object outside a method's JSON body, a required enum inside one, maps beyond
  *   `GoTypeService.toMapType`'s, and formats beyond `GoTypeService.toParamsPrimitiveType`'s; a list
@@ -90,8 +94,8 @@ export class ParamTypeService {
   /** Names and admits the inline objects of a JSON body, and their enum fields' validators. */
   readonly paramInlineObjectService: ParamInlineObjectService;
 
-  /** Writes JSON lists, and maps of declared object models' params forms. */
-  private readonly paramCollectionTypeService: ParamCollectionTypeService;
+  /** Types list and map fields (M18 task 1422). */
+  private readonly paramContainerTypeService: ParamContainerTypeService;
 
   /**
    * @param responseTypeService - finds and classifies declared models, and names fields.
@@ -116,7 +120,7 @@ export class ParamTypeService {
       responseTypeService,
       goNamingService,
     );
-    this.paramCollectionTypeService = new ParamCollectionTypeService(
+    this.paramContainerTypeService = new ParamContainerTypeService(
       this,
       goTypeService,
       responseTypeService,
@@ -147,7 +151,7 @@ export class ParamTypeService {
     if (type.kind === TypeReferenceKind.primitive) {
       return this.toPrimitiveFieldType(field, fieldScope.encoding);
     }
-    if (type.isNullable) {
+    if (isUnwrittenV2Nullable(type, this.goTypeService.findMapValues(type), fieldScope.encoding)) {
       return null;
     }
     if (type.kind === TypeReferenceKind.constant) {
@@ -317,38 +321,12 @@ export class ParamTypeService {
         : this.toModelFieldType(type.name, scope.encoding, context, seen);
     }
     return (
-      this.toMapOrListType(type, scope.encoding, context, seen) ??
+      this.paramContainerTypeService.toContainerType(type, scope.encoding, context, seen) ??
       this.toInlineObjectFieldType(field, scope, context)
     );
   }
 
-  /**
-   * A map in a JSON body or the query string, a JSON map of a declared object model's params form
-   * (M18 task 1425), or a list (`isWrittenListEncoding`; `ParamCollectionTypeService`).
-   */
-  private toMapOrListType(
-    type: TypeReference,
-    encoding: GoParamsEncoding,
-    context: IGoTypeContext,
-    seen: readonly string[],
-  ): string | null {
-    if (type.kind === TypeReferenceKind.object) {
-      const isMapEncoding = [GoParamsEncoding.json, GoParamsEncoding.query].includes(encoding);
-      if (!isMapEncoding) {
-        return null;
-      }
-      const mapType = this.goTypeService.toMapType(type, GoSurface.v2);
-      if (mapType !== null || encoding !== GoParamsEncoding.json) {
-        return mapType;
-      }
-      return this.paramCollectionTypeService.toModelMapType(type, context, seen);
-    }
-    return type.kind === TypeReferenceKind.array && isWrittenListEncoding(type.items, encoding)
-      ? this.paramCollectionTypeService.toListType(type.items, context, seen)
-      : null;
-  }
-
-  /** A primitive: bare, `param.Opt[T]`, or a multipart file. */
+  /** A primitive: bare, `param.Opt[T]` or a bare unknown value (`toV2ScalarFieldType`), or a multipart file. */
   private toPrimitiveFieldType(field: IGoParamsField, encoding: GoParamsEncoding): string | null {
     const { type, isRequired } = field;
     if (type.kind !== TypeReferenceKind.primitive) {
@@ -358,10 +336,7 @@ export class ParamTypeService {
       return toFileFieldType(field, encoding);
     }
     const primitiveType = this.goTypeService.toParamsPrimitiveType(type, isRequired, encoding);
-    if (primitiveType === null) {
-      return null;
-    }
-    return isRequired && !type.isNullable ? primitiveType : `param.Opt[${primitiveType}]`;
+    return primitiveType === null ? null : toV2ScalarFieldType(primitiveType, field, encoding);
   }
 
   /** A required string constant in a JSON body. */

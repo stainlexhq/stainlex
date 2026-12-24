@@ -3,8 +3,8 @@ import type { IObjectTypeReference } from '@stainlex/sdk-model';
 /**
  * An inline object a v2 field holds, plainly, as a list's items or as a map's values, which v2
  * writes as a struct of its own: a JSON params field's (`ParamInlineObjectService.findInlineObject`,
- * task 639) or a response field's (`ResponseInlineObjectService.findInlineObject`, M18 task 1342; a response
- * field holds no map of them).
+ * task 639) or a response field's (`ResponseInlineObjectService.findInlineObject`, M18 task 1342; a map of
+ * them since M18 task 1423).
  */
 export interface IGoInlineObject {
   /**

@@ -179,7 +179,7 @@ export class DiffSurfaceService {
               {
                 ...checkRequest,
                 repositoryPath,
-                releaseBranch: resolveReleaseBranch(head.targets, target),
+                releaseBranch: resolveReleaseBranch(head.targets, target, head.githubOrg),
               },
               collector,
             );

@@ -2,7 +2,6 @@ import {
   type IMethodModel,
   type IParameterModel,
   type ISdkModel,
-  orderSchemaFields,
   ParameterLocation,
   PrimitiveKind,
   type TypeReference,
@@ -11,6 +10,7 @@ import {
 import { TestValueKind, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { noResponseResult } from '../constants/go-method-result.constant.js';
+import { orderParamsFieldsHeadersLast } from '../constants/go-params-methods.constant.js';
 import { findRawBody } from '../constants/go-raw-content.constant.js';
 import { goTarget, resolveGoClientName } from '../constants/go-target.constant.js';
 import {
@@ -24,6 +24,7 @@ import {
   listParamsFields,
   listPathArguments,
   listPathFields,
+  listTestedParamsFields,
   listV1ParamsFields,
 } from '../constants/go-written-scope.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
@@ -73,7 +74,7 @@ const toNotWrittenReason = (shape: string): string =>
  *   list, a union, a tagged format) is left out of the test with optional params, or, when required,
  *   skips the test; either is `Test/ValueOmitted`.
  * - **Fields** follow the struct's order: v2's path fields first, then each surface's rule
- *   (`orderSchemaFields`). A v2 constant field is left unset: the SDK sends it.
+ *   (`orderParamsFieldsHeadersLast`). A v2 constant field is left unset: the SDK sends it.
  * - **Layout.** A call with path arguments and a params struct puts each argument on its own line
  *   (H:instance_test.go:152-157@8dd4897, O:arrivalanddeparture_test.go:28-38@f279718); any other call
  *   is one line, the struct's fields aligned as gofmt aligns them.
@@ -269,25 +270,22 @@ export class GoTestCallService {
   }
 
   /**
-   * The params struct's fields in its order (`orderSchemaFields`), without the v2 constants the SDK
-   * sends itself, and without the body's fields when v2 holds the body whole.
+   * The params struct's fields in its order (`orderParamsFieldsHeadersLast`: headers last, each run in
+   * `orderSchemaFields` order); v2 sets no constants and no body fields when it holds the body whole.
    */
   private listStructFields(
     method: IMethodModel,
     context: IGoSdkContext,
     isBodyWhole: boolean,
   ): IParameterModel[] {
+    const { sortsSchemaProperties: isSorted } = context.model;
     if (context.namingContext.surface === GoSurface.v1) {
-      return orderSchemaFields(listV1ParamsFields(method), context.model.sortsSchemaProperties);
+      return orderParamsFieldsHeadersLast(listV1ParamsFields(method), isSorted);
     }
-    const pathFields = listPathFields(method);
-    const otherFields = listParamsFields(method).filter(
-      (parameter) =>
-        !pathFields.includes(parameter) &&
-        parameter.type.kind !== TypeReferenceKind.constant &&
-        !(isBodyWhole && parameter.location === ParameterLocation.body),
-    );
-    return [...pathFields, ...orderSchemaFields(otherFields, context.model.sortsSchemaProperties)];
+    return [
+      ...listPathFields(method),
+      ...orderParamsFieldsHeadersLast(listTestedParamsFields(method, isBodyWhole), isSorted),
+    ];
   }
 
   /**

@@ -159,7 +159,7 @@ export class IntegrationService {
       await this.parts.productionCloneService.assertClone(cloneRequest);
       const integratedBranch = await integrationChainService.prepareIntegratedBranch(
         cloneRequest,
-        resolveReleaseBranch(inputs.config.targets, target),
+        resolveReleaseBranch(inputs.config.targets, target, inputs.config.organization.github_org),
       );
       clones.push({
         ...cloneRequest,

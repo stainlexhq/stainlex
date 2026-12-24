@@ -41,8 +41,12 @@ import type { V1TypeService } from './v1-type.service.js';
  *   `ReferencesSituationsConsequencesConditionDetails` (O:shared/shared.go:116-273@f279718), its inline
  *   enums too (`DocumentRequiredDocumentUploadsStatus`, L:shared/shared.go:175, 244@008aeaf).
  * - Each is written only when every response field is one v1 writes; a union field in one is refused,
- *   as no pin shows one there and its registration would be missed. A nullable list item, a map,
- *   and an object composed by `allOf` stay refused.
+ *   as no pin shows one there and its registration would be missed. A nullable list item and an
+ *   object composed by `allOf` stay refused.
+ * - **A map of inline objects**, nullable or not, is `map[string]<Owner><Singular>`, named as a
+ *   list's items: K's nullable map of objects (`Categories map[string]PreferenceSetCategoriesUnion
+ *   \`json:"categories,nullable"\``, K:recipientpreference.go:43@4b86a0d) with an inline struct as
+ *   its values, UNCONFIRMED (M18 task 1423, ruling R37). Its values may not be nullable.
  */
 export class V1InlineObjectService {
   /**
@@ -57,7 +61,8 @@ export class V1InlineObjectService {
   ) {}
 
   /**
-   * Finds the inline object a response property holds, plainly or as a list's items, when v1 writes
+   * Finds the inline object a response property holds, plainly, as a list's items or as a map's
+   * values, when v1 writes
    * it.
    *
    * @param type - the property's type.
@@ -72,19 +77,24 @@ export class V1InlineObjectService {
     propertyName: string,
     context: IGoTypeContext,
   ): IGoV1InlineObject | null {
-    const isList = type.kind === TypeReferenceKind.array;
-    const objectType = isList ? type.items : type;
-    if (!this.isInlineObject(objectType) || (isList && objectType.isNullable)) {
+    const typePrefix = this.toHeldPrefix(type);
+    const objectType = typePrefix === '' ? type : this.findHeldItem(type);
+    const isItem = typePrefix !== '';
+    if (
+      objectType === null ||
+      !this.isInlineObject(objectType) ||
+      (isItem && objectType.isNullable)
+    ) {
       return null;
     }
     const childOwnerName = this.v1TypeService.toInlineTypeName(ownerName, propertyName, context);
     const itemName = this.goNamingService.toListItemName(propertyName, context.namingContext);
     return this.areFieldsWritten(objectType.properties, childOwnerName, context)
       ? {
-          name: isList ? `${ownerName}${itemName}` : childOwnerName,
+          name: isItem ? `${ownerName}${itemName}` : childOwnerName,
           ownerName: childOwnerName,
           type: objectType,
-          isList,
+          typePrefix,
         }
       : null;
   }
@@ -231,6 +241,24 @@ export class V1InlineObjectService {
     return isObject
       ? this.goTypeService.qualifyModelName(composed.name, composed.name, context)
       : null;
+  }
+
+  /**
+   * What a property's Go type puts before its inline object's name: `[]` for a list, `map[string]`
+   * for a map (M18 task 1423), else `''`.
+   */
+  private toHeldPrefix(type: TypeReference): string {
+    if (type.kind === TypeReferenceKind.array) {
+      return '[]';
+    }
+    return this.goTypeService.findMapValues(type) === null ? '' : 'map[string]';
+  }
+
+  /** A list's items or a map's values. */
+  private findHeldItem(type: TypeReference): TypeReference | null {
+    return type.kind === TypeReferenceKind.array
+      ? type.items
+      : this.goTypeService.findMapValues(type);
   }
 
   /** A plain inline object (`GoTypeService.isPlainInlineObject`), nullable or not. */

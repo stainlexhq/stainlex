@@ -320,7 +320,7 @@ describe('the v2 response structs, unions and enums (M5b task 448)', () => {
     ).toMatchSnapshot('serialisation Item');
     expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
       'method items.list: query parameter filter',
-      'method items.list: query parameter since',
+      // The date-time query field `since` is written since M18 task 1422 (UNCONFIRMED on v2).
       'method items.count_default: query parameter limit',
     ]);
   });

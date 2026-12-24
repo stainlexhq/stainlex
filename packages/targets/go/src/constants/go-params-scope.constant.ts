@@ -22,6 +22,7 @@ import {
   listHeaderFields,
   listV2BodyFields,
 } from './go-written-scope.constant.js';
+import { isGoUnknownType } from './go-unknown-type.constant.js';
 
 /**
  * Whether a params field, on either surface, is a query parameter, tagged `query:` whatever its
@@ -171,7 +172,8 @@ export const isFieldOfScope = (
 
 /**
  * Whether v2 writes a list field in a params struct's encoding: in a JSON body, or in the query
- * string when its items are no declared model, as v1's `[]string` query field
+ * string when its items are no declared model and no unknown value (no pin shows `any` in a
+ * query), as v1's `[]string` query field
  * (L:externalbankaccount.go:1623@008aeaf) in v2's form, UNCONFIRMED: no v2 pin shows a query list
  * (M18 task 1338, design 2 §8.10).
  *
@@ -181,7 +183,50 @@ export const isFieldOfScope = (
  */
 export const isWrittenListEncoding = (items: TypeReference, encoding: GoParamsEncoding): boolean =>
   encoding === GoParamsEncoding.json ||
-  (encoding === GoParamsEncoding.query && items.kind !== TypeReferenceKind.model);
+  (encoding === GoParamsEncoding.query &&
+    items.kind !== TypeReferenceKind.model &&
+    !isGoUnknownType(items));
+
+/**
+ * Whether v2 writes a map field in a params struct's encoding: in a JSON body, or in the query
+ * string when its values are no unknown value (no pin shows `any` in a query; H's query map is
+ * `map[string]string`, H:build.go:299@8dd4897).
+ *
+ * @param values - the map's value type (`GoTypeService.findMapValues`), or `null` for no map.
+ * @param encoding - the params struct's encoding.
+ * @returns whether the map is written, when `GoTypeService.toMapType` writes its values.
+ */
+export const isWrittenMapEncoding = (
+  values: TypeReference | null,
+  encoding: GoParamsEncoding,
+): boolean =>
+  encoding === GoParamsEncoding.json ||
+  (encoding === GoParamsEncoding.query && !isGoUnknownType(values));
+
+/**
+ * Whether v2 refuses a params field for being nullable: anything nullable but a list or a map in a
+ * JSON body, which is the plain slice or map set to null with `param.NullSlice` / `param.NullMap`
+ * (H:packages/param/null.go:5-19@0.21.0), UNCONFIRMED: no pin pairs a nullable spec list or map
+ * with its params field (M18 task 1422, ruling R37). Null is sent in a JSON body only: `URLQuery`
+ * writes no null, so a nullable list or map in the query string stays refused (the `parameter`
+ * row; ruling R49). A nullable primitive is `param.Opt[T]`, typed before this check
+ * (`ParamTypeService.toParamsFieldType`).
+ *
+ * @param type - the field's type.
+ * @param mapValues - its map values (`GoTypeService.findMapValues`), or `null` when it is no map.
+ * @param encoding - the field's encoding (`toFieldEncoding`).
+ * @returns whether the field is refused for being nullable.
+ */
+export const isUnwrittenV2Nullable = (
+  type: TypeReference,
+  mapValues: TypeReference | null,
+  encoding: GoParamsEncoding,
+): boolean => {
+  const isJsonContainer =
+    encoding === GoParamsEncoding.json &&
+    (type.kind === TypeReferenceKind.array || mapValues !== null);
+  return type.isNullable && !isJsonContainer;
+};
 
 /**
  * Whether a params struct, on either surface, holds query fields beside its JSON body (M18 task
