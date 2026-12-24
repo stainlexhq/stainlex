@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
-import { DiagnosticSeverity } from '@stainlex/diagnostics';
+import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
 
 import {
   stainlexFolderGitignore,
@@ -9,12 +9,14 @@ import {
 } from '../constants/stainlex-folder.constant.js';
 import { importBackupDirectory } from '../constants/import-working-tree.constant.js';
 import { ImportFileChangeKind } from '../enums/import-file-change-kind.enum.js';
+import { ImportApplyInterruptedException } from '../exceptions/import-apply-interrupted.exception.js';
 import type { IImportApplyScope } from '../interfaces/i-import-apply-scope.js';
 import type { IImportCreatedPaths } from '../interfaces/i-import-created-paths.js';
 import type { IImportFileChange } from '../interfaces/i-import-file-change.js';
 import type { IImportPlan } from '../interfaces/i-import-plan.js';
 import type { IImportPlanApplyRequest } from '../interfaces/i-import-plan-apply-request.js';
 import type { IImportPlanApplyResult } from '../interfaces/i-import-plan-apply-result.js';
+import type { IImportUndo } from '../interfaces/i-import-undo.js';
 import type { IPlannedFileWrite } from '../interfaces/i-planned-file-write.js';
 import type { ImportFileMoverService } from './import-file-mover.service.js';
 import type { WorkingTreeGuardService } from './working-tree-guard.service.js';
@@ -28,7 +30,12 @@ import type { WorkingTreeGuardService } from './working-tree-guard.service.js';
  *   atomically, while the sources are still in place; a run stopped after the writes, or one whose
  *   import had an Error, leaves the sources beside an up-to-date `stainlex.yml`, which a re-run
  *   derives again, finds equal, and finishes.
- * - The sources are moved and removed only when the import has no Error.
+ * - The sources are moved and removed only when the import has no Error or Fatal.
+ * - A write, move or removal that fails part way raises `ImportApplyInterruptedException`, carrying
+ *   the undo of what was changed, so the CLI still prints it. A process killed outright prints
+ *   nothing: killed between a `git mv` and the rewrite of its destination, it leaves the destination
+ *   holding the source's bytes with the rename staged. No byte is lost (`HEAD` holds them), and
+ *   `git restore --staged --worktree` of the two paths puts them back.
  * - A write whose file already holds the planned bytes is skipped, so a re-run changes nothing it
  *   need not, and the guard does not count the file as touched.
  * - No record file is written (D189 as revised): the undo is printed, and git holds the old bytes.
@@ -50,31 +57,79 @@ export class ImportPlanApplyService {
    * @returns whether the sources were retired, and the undo.
    * @throws ImportWorkingTreeUnsafeException when the tree is not safe and `--force` was not passed;
    *   nothing has been changed then.
+   * @throws ImportApplyInterruptedException when a write, move or removal fails after files were
+   *   changed; it carries the undo of what was changed.
    */
   async apply(request: IImportPlanApplyRequest): Promise<IImportPlanApplyResult> {
     const scope = await this.workingTreeGuardService.check(request);
     const created: IImportCreatedPaths = { files: [], directories: [] };
+    const isRetiring = !this.hasErrorOrFatal(request.collector);
+    try {
+      await this.changeFiles(request.plan, scope, created, isRetiring);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new ImportApplyInterruptedException(reason, this.buildUndo(scope, created));
+    }
+    return { isSourceRetired: isRetiring, undo: this.buildUndo(scope, created) };
+  }
+
+  /**
+   * Backs up under `--force`, writes, and retires the sources when the import may.
+   *
+   * @param plan - the plan.
+   * @param scope - the guarded scope.
+   * @param created - what the apply has created, extended here as it goes, so an interrupted run's
+   *   undo covers it.
+   * @param isRetiring - whether the sources are moved and removed (no Error or Fatal).
+   */
+  private async changeFiles(
+    plan: IImportPlan,
+    scope: IImportApplyScope,
+    created: IImportCreatedPaths,
+    isRetiring: boolean,
+  ): Promise<void> {
     if (scope.isForced && scope.touchedPaths.length > 0) {
       this.writeGitignore(join(scope.rootDirectory, dirname(importBackupDirectory)), created);
       created.directories.push(...(await this.importFileMoverService.backUp(scope)));
     }
-    for (const write of this.listWrites(request.plan)) {
+    for (const write of this.listWrites(plan)) {
       this.writeFile(write.path, write.text ?? '', created);
     }
-    const hasError = request.collector
-      .list()
-      .some((finding) => finding.severity === DiagnosticSeverity.error);
-    if (!hasError) {
-      await this.retireSources(scope, request.plan.fileChanges, created);
+    if (isRetiring) {
+      await this.retireSources(scope, plan.fileChanges, created);
     }
-    return {
-      isSourceRetired: !hasError,
-      undo: this.importFileMoverService.buildUndo({
-        scope,
-        createdFiles: created.files,
-        createdDirectories: created.directories,
-      }),
-    };
+  }
+
+  /**
+   * Tells whether the import's findings hold an Error or a Fatal, either of which keeps the sources,
+   * as core's commands count failures.
+   *
+   * @param collector - the import's findings.
+   * @returns whether any finding is an Error or a Fatal.
+   */
+  private hasErrorOrFatal(collector: DiagnosticCollector): boolean {
+    return collector
+      .list()
+      .some(
+        (finding) =>
+          finding.severity === DiagnosticSeverity.error ||
+          finding.severity === DiagnosticSeverity.fatal,
+      );
+  }
+
+  /**
+   * Builds the undo of what the apply has changed so far.
+   *
+   * @param scope - the guarded scope.
+   * @param created - what the apply has created.
+   * @returns the undo.
+   */
+  private buildUndo(scope: IImportApplyScope, created: IImportCreatedPaths): IImportUndo {
+    return this.importFileMoverService.buildUndo({
+      scope,
+      createdFiles: created.files,
+      createdDirectories: created.directories,
+    });
   }
 
   /**

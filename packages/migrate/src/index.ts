@@ -193,4 +193,5 @@ export { ImportFileMoverService } from './services/import-file-mover.service.js'
 export { WorkingTreeGuardService } from './services/working-tree-guard.service.js';
 export type { IImportPlanApplyRequest } from './interfaces/i-import-plan-apply-request.js';
 export type { IImportPlanApplyResult } from './interfaces/i-import-plan-apply-result.js';
+export { ImportApplyInterruptedException } from './exceptions/import-apply-interrupted.exception.js';
 export { ImportPlanApplyService } from './services/import-plan-apply.service.js';
