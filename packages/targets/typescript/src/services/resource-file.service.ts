@@ -1,6 +1,5 @@
 import type { IMethodModel, ISdkModel } from '@stainlex/sdk-model';
 
-import { TypePosition } from '../enums/type-position.enum.js';
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
 import type { IResourceFileParts } from '../interfaces/i-resource-file-parts.js';
 import type { IResourceLocation } from '../interfaces/i-resource-location.js';
@@ -331,8 +330,7 @@ export class ResourceFileService {
     usedModelNames: readonly string[],
     model: ISdkModel,
   ): ITypeScriptImport[] {
-    const { sharedNamespaceModelNames } = this.parts.typePositionService.buildScope(
-      TypePosition.response,
+    const sharedNamespaceModelNames = this.parts.typePositionService.listSharedNamespaceModelNames(
       model.models,
     );
     const importedByFile = new Map<string, Set<string>>();

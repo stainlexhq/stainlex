@@ -4,13 +4,13 @@ import {
   type IObjectTypeReference,
   type IPropertyModel,
   ModelWireUse,
-  sharedResourceName,
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import type { IComposedTypeSource } from '@stainlex/writer-kit';
 
 import { toParamFormType } from '../constants/param-form-type.constant.js';
+import { listSharedNamespaceModelNames } from '../constants/shared-namespace.constant.js';
 import {
   reservedTypeNames,
   sharedNamespaceName,
@@ -37,7 +37,8 @@ import type { TypeScriptNamingService } from './typescript-naming.service.js';
  * models array, so each is built once per SDK model however many methods and files ask for it. Each
  * is a pure function of the models and the resource class names the writer records for them
  * (`recordResourceClassNames`, which drops a scope built before), so the memo never changes an
- * output.
+ * output. A scope `inspect()` builds before `write()` records them names every model unqualified,
+ * which only the written text, not a finding, depends on.
  *
  * A property whose type is a `$ref` carries the referenced model's description (the SDK model's
  * rule), so a swapped reference is documented with the original model's description. UNCONFIRMED
@@ -175,16 +176,17 @@ export class TypePositionService {
     return { ...scope, position };
   }
 
-  /** Lists the `$shared` models whose name is a recorded resource class name. */
-  private listSharedNamespaceModelNames(models: readonly IModelDefinition[]): ReadonlySet<string> {
-    const classNames = this.resourceClassNames.get(models) ?? new Set<string>();
-    return new Set(
-      models
-        .filter(
-          ({ name, resourcePath }) =>
-            resourcePath[0] === sharedResourceName && classNames.has(name),
-        )
-        .map(({ name }) => name),
+  /**
+   * Lists the `$shared` models named like a resource class the writer recorded for these models,
+   * which every file names `Shared.<name>` and reaches through the shared file's namespace.
+   *
+   * @param models - the SDK model's models.
+   * @returns the model names; none before the writer records the class names.
+   */
+  listSharedNamespaceModelNames(models: readonly IModelDefinition[]): ReadonlySet<string> {
+    return listSharedNamespaceModelNames(
+      models,
+      this.resourceClassNames.get(models) ?? new Set<string>(),
     );
   }
 
@@ -500,11 +502,26 @@ export class TypePositionService {
     return [
       ...this.resolveComposedModels(reference.composedModels, scope).map(({ name }) => name),
       ...this.listInheritedPropertyModelNames(reference, scope),
+      ...this.listQualifiedNestedRootNames(reference, scope),
       ...reference.unmergedTypes.flatMap((type) => this.listModelNames(type, scope)),
       ...reference.properties.flatMap((property) => this.listModelNames(property.type, scope)),
       ...(reference.additionalProperties === null
         ? []
         : this.listModelNames(reference.additionalProperties, scope)),
     ];
+  }
+
+  /**
+   * Lists the root of an object's nested name when the root is a model written `Shared.<name>`
+   * (`Order` for `Order.Meta`), so the file writing it imports the shared file's namespace.
+   */
+  private listQualifiedNestedRootNames(
+    reference: IObjectTypeReference,
+    scope: ITypeScope,
+  ): string[] {
+    const [rootName] = reference.nestedName?.parentNames ?? [];
+    return rootName !== undefined && scope.sharedNamespaceModelNames.has(rootName)
+      ? [rootName]
+      : [];
   }
 }

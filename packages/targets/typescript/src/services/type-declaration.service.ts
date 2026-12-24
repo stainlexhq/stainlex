@@ -92,7 +92,11 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
     );
     const { aliasOf, nonObjectType } = model;
     if (aliasOf !== null) {
-      return this.buildTypeAlias(model.name, docComment, aliasOf);
+      return this.buildTypeAlias(
+        model.name,
+        docComment,
+        this.parts.typePositionService.qualifyModelName(aliasOf, scope),
+      );
     }
     if (nonObjectType !== null) {
       if (!this.isTypeAliasType(nonObjectType)) {
@@ -294,9 +298,15 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
    */
   private renderObjectReference(reference: IObjectTypeReference, scope: ITypeScope): string {
     const { nestedName } = reference;
-    return nestedName === null
-      ? this.renderObject(reference, scope)
-      : [...nestedName.parentNames, nestedName.name].join('.');
+    if (nestedName === null) {
+      return this.renderObject(reference, scope);
+    }
+    const [rootName, ...innerNames] = nestedName.parentNames;
+    const qualifiedRoot =
+      rootName === undefined
+        ? []
+        : [this.parts.typePositionService.qualifyModelName(rootName, scope)];
+    return [...qualifiedRoot, ...innerNames, nestedName.name].join('.');
   }
 
   /**
