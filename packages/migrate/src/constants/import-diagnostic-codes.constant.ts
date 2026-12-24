@@ -8,6 +8,8 @@
 export const importDiagnosticCodes = {
   /** Note: keys filled from the spec bootstrap, listed once. */
   guessed: 'Import/Guessed',
+  /** Warning: mapped with loss. */
+  partialMapping: 'Import/PartialMapping',
   /** Error: an overlay action has no transform equivalent. */
   untranslatableOverlay: 'Import/UntranslatableOverlay',
 } as const;
