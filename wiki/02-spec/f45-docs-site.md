@@ -3,7 +3,7 @@ id: F45
 title: Docs site and API reference
 status: specified
 area: platform
-phase: 5
+phase: 3
 depends_on: [F8, F20, F21, F22, F23, F24, F25, F26, F27, F28, F29, F30, F34, F36]
 stainless_keys: [x-stainless-examples, x-stainless-examples.title, x-stainless-examples.request, x-stainless-examples.response]
 ---

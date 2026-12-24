@@ -3,7 +3,7 @@ id: F30
 title: CLI target
 status: specified
 area: target
-phase: 5
+phase: 3
 depends_on: [F6, F20, F23, F34, F38, F39]
 stainless_keys: [targets.cli, targets.cli.binary_name, targets.cli.default_format, targets.cli.default_json_get_format, targets.cli.default_error_format, targets.cli.options.go_module_path_override, targets.cli.options.go_sdk_package, targets.cli.options.go_sdk_version, targets.cli.options.go_language_version, "resources.*.methods.*.cli", "resources.*.methods.*.cli.enabled", "resources.*.methods.*.cli.filter", "resources.*.methods.*.cli.format"]
 ---

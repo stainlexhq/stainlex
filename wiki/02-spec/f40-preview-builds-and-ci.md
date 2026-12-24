@@ -8,10 +8,10 @@ depends_on: [F4, F37, F38, F41, F42]
 stainless_keys: []
 open_in_later_phase:
   - criterion: A config branch built by the action's `build` mode reaches a later `merge` run
-    owner: phase 3
+    owner: phase 4
     reason: a config-branch build pushes nothing (569-W refusal kept), so merge on a fresh runner needs the branches pushed by hand; D123, the user's decision of 2026-12-08
   - criterion: Acceptance 1 to 5 on Python and Go
-    owner: phase 3
+    owner: phase 4
     reason: D117 (the user, 2026-12-06) accepts success criterion 7, the lumaai release and the Python preview pack as the Python and Go evidence; the per-acceptance e2e runs TypeScript
   - criterion: Studio links in the preview comment
     owner: F43
@@ -201,3 +201,5 @@ GitHub's activity types, `push.branches`, `concurrency`, step outputs and `actio
 **Note (2026-12-06, M7 close, `p2-c-init-fallback`): the `guess_config` fallback to `init` is wired in `build` mode.** The first entry of `open_in_later_phase` is removed: it waited for `init` to leave its later-phase stubs, and [F9](f09-config-bootstrap.md) is `built`. With `guess_config` set, `build` mode now runs `stainlex init` in the checkout when no config exists (neither `config_path` nor discovery finds one), then builds the drafted `stainlex.yml`. It raises `Action/GuessConfigWithoutAssist` naming the drafted file and saying `init` drafts the TypeScript target only (`initTargets`), and the file exists in that run's checkout only, so the Note asks for it to be committed. Where a config exists, `init` does not run, because it never replaces a config (F9 acceptance 4) and would write `stainlex.init.yml` beside it; the Note says the existing config is used. A run whose `init` wrote nothing (an invalid spec) returns `init`'s diagnostics and builds nothing. The other modes keep the existing-config Note. This matches the [F04](f04-diagnostics.md) row. Stainlex's choices, UNCONFIRMED against Stainless: running the fallback in `build` mode only, and treating `config_path` as an existing config. Upstream's `guess_config` is described as updating an existing config and as excluded with `config_path`; see [platform workflow](../03-stainless-reference/platform-workflow.md). The test is in `apps/action/src/services/build-mode.service.spec.ts` (`BuildModeService guess_config`).
 
 **Note (2026-12-08, M7 close, [D117 and D123](../06-decisions/decision-log-phase-2-close.md)).** By the user's decision of 2026-12-06 (triage B-4), success criterion 7, the lumaai release and the Python preview pack are accepted as the Python and Go evidence, and the per-acceptance Python and Go matrix is owned by phase 3. By the user's decision of 2026-12-08, a config-branch build keeps pushing nothing, and the merge on a fresh runner is owned by phase 3. The page stays `in-progress`.
+
+**Note, 2026-12-25 (D168).** The phase renumber moves the Studio and language server to phase 4 and gives phase 3 to the CLI, MCP, docs and code-sample features. The 2 open entries in this page's front matter that named `phase 3` now name `phase 4`. No criterion changed.

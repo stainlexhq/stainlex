@@ -3,7 +3,7 @@ id: F32
 title: OpenAPI target (decorated spec)
 status: specified
 area: target
-phase: 4
+phase: 5
 depends_on: [F1, F5, F36, F37, F40]
 stainless_keys: [targets.openapi, "targets.openapi.options.files.*", "targets.openapi.options.files.*.with"]
 ---

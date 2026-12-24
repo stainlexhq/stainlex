@@ -47,25 +47,25 @@ resource shape.
 | `resources.*.use_namespace_in_type_names` | honoured | [F7](../02-spec/f07-models-and-naming.md) | 1 | |
 | `resources.*.deprecated` | honoured | [F6](../02-spec/f06-resources-and-methods.md) | 1 | A string, or a per-language map. |
 | `resources.*.document` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 | Inclusion in `api.md` and the docs. **UNCONFIRMED:** whether it affects anything other than docs. |
-| `resources.*.mcp` | honoured | [F31](../02-spec/f31-mcp-server.md) | 5 | A boolean or an object. |
-| `resources.*.mcp.tags` | honoured | [F31](../02-spec/f31-mcp-server.md) | 5 | |
+| `resources.*.mcp` | honoured | [F31](../02-spec/f31-mcp-server.md) | 3 | A boolean or an object. |
+| `resources.*.mcp.tags` | honoured | [F31](../02-spec/f31-mcp-server.md) | 3 | |
 | `resources.*.default_request_options.headers` | honoured | [F10](../02-spec/f10-client-and-environments.md) | 1 | |
 | `resources.*.skip` | honoured | [F6](../02-spec/f06-resources-and-methods.md) | 1 | A boolean or a list of languages. `node` in the list is read as `typescript`. |
 | `resources.*.only` | honoured | [F6](../02-spec/f06-resources-and-methods.md) | 1 | A list of languages. |
-| `resources.*.terraform` | honoured | [F29](../02-spec/f29-terraform.md) | 5 | A boolean or an object. |
-| `resources.*.terraform.name` | honoured | [F29](../02-spec/f29-terraform.md) | 5 | |
-| `resources.*.terraform.timeouts` | honoured | [F29](../02-spec/f29-terraform.md) | 5 | |
-| `resources.*.terraform.timeouts.name` | honoured | [F29](../02-spec/f29-terraform.md) | 5 | Attribute name; the schema capture defaults it to `timeouts`. It is public surface in Terraform configs. |
-| `resources.*.terraform.timeouts.default` | honoured | [F29](../02-spec/f29-terraform.md) | 5 | Covers the whole Terraform operation, not each request. |
-| `resources.*.terraform.resource` | honoured | [F29](../02-spec/f29-terraform.md) | 5 | |
-| `resources.*.terraform.data_source` | honoured | [F29](../02-spec/f29-terraform.md) | 5 | |
-| `resources.*.terraform.data_source.filtering.find_one_by_property_name` | honoured | [F29](../02-spec/f29-terraform.md) | 5 | Attribute name, so public surface. |
-| `resources.*.terraform.data_source.response_items.collection_property_name` | honoured | [F29](../02-spec/f29-terraform.md) | 5 | Attribute name, so public surface. |
-| `resources.*.terraform.data_source.response_items.default_max_rows` | honoured | [F29](../02-spec/f29-terraform.md) | 5 |  |
-| `resources.*.terraform.data_source.response_items.max_rows_property_name` | honoured | [F29](../02-spec/f29-terraform.md) | 5 | Attribute name, so public surface. |
-| `resources.*.terraform.unsupported_delete_behavior` | honoured | [F29](../02-spec/f29-terraform.md) | 5 | |
-| `resources.*.terraform.skip_tests_reason` | honoured | [F29](../02-spec/f29-terraform.md) | 5 | |
-| `resources.*.terraform.version` | honoured | [F29](../02-spec/f29-terraform.md) | 5 | |
+| `resources.*.terraform` | honoured | [F29](../02-spec/f29-terraform.md) | 6 | A boolean or an object. |
+| `resources.*.terraform.name` | honoured | [F29](../02-spec/f29-terraform.md) | 6 | |
+| `resources.*.terraform.timeouts` | honoured | [F29](../02-spec/f29-terraform.md) | 6 | |
+| `resources.*.terraform.timeouts.name` | honoured | [F29](../02-spec/f29-terraform.md) | 6 | Attribute name; the schema capture defaults it to `timeouts`. It is public surface in Terraform configs. |
+| `resources.*.terraform.timeouts.default` | honoured | [F29](../02-spec/f29-terraform.md) | 6 | Covers the whole Terraform operation, not each request. |
+| `resources.*.terraform.resource` | honoured | [F29](../02-spec/f29-terraform.md) | 6 | |
+| `resources.*.terraform.data_source` | honoured | [F29](../02-spec/f29-terraform.md) | 6 | |
+| `resources.*.terraform.data_source.filtering.find_one_by_property_name` | honoured | [F29](../02-spec/f29-terraform.md) | 6 | Attribute name, so public surface. |
+| `resources.*.terraform.data_source.response_items.collection_property_name` | honoured | [F29](../02-spec/f29-terraform.md) | 6 | Attribute name, so public surface. |
+| `resources.*.terraform.data_source.response_items.default_max_rows` | honoured | [F29](../02-spec/f29-terraform.md) | 6 |  |
+| `resources.*.terraform.data_source.response_items.max_rows_property_name` | honoured | [F29](../02-spec/f29-terraform.md) | 6 | Attribute name, so public surface. |
+| `resources.*.terraform.unsupported_delete_behavior` | honoured | [F29](../02-spec/f29-terraform.md) | 6 | |
+| `resources.*.terraform.skip_tests_reason` | honoured | [F29](../02-spec/f29-terraform.md) | 6 | |
+| `resources.*.terraform.version` | honoured | [F29](../02-spec/f29-terraform.md) | 6 | |
 
 ---
 
@@ -93,20 +93,20 @@ resource shape.
 | `resources.*.methods.*.streaming.method_name` | honoured | [F14](../02-spec/f14-streaming-and-websockets.md) | 1 | The name of the separate streaming method in Python and Go, so public surface. |
 | `resources.*.methods.*.streaming.synthesize_event_and_data_properties` | honoured | [F14](../02-spec/f14-streaming-and-websockets.md) | 1 | |
 | `resources.*.methods.*.streaming.skip` | honoured | [F14](../02-spec/f14-streaming-and-websockets.md) | 1 | |
-| `resources.*.methods.*.terraform` | honoured | [F29](../02-spec/f29-terraform.md) | 5 | |
-| `resources.*.methods.*.terraform.method` | honoured | [F29](../02-spec/f29-terraform.md) | 5 | create, read, list, upsert, update, delete or skip. |
-| `resources.*.methods.*.terraform.id_path_param` | honoured | [F29](../02-spec/f29-terraform.md) | 5 | |
-| `resources.*.methods.*.terraform.id_property` | honoured | [F29](../02-spec/f29-terraform.md) | 5 | |
-| `resources.*.methods.*.terraform.update_behavior` | honoured | [F29](../02-spec/f29-terraform.md) | 5 | put or json_merge_patch. |
-| `resources.*.methods.*.terraform.default_timeout` | honoured | [F29](../02-spec/f29-terraform.md) | 5 | |
-| `resources.*.methods.*.mcp` | honoured | [F31](../02-spec/f31-mcp-server.md) | 5 | A boolean or an object. |
-| `resources.*.methods.*.mcp.tags` | honoured | [F31](../02-spec/f31-mcp-server.md) | 5 | |
-| `resources.*.methods.*.mcp.tool_name` | honoured | [F31](../02-spec/f31-mcp-server.md) | 5 | |
-| `resources.*.methods.*.mcp.description` | honoured | [F31](../02-spec/f31-mcp-server.md) | 5 | |
-| `resources.*.methods.*.cli` | honoured | [F30](../02-spec/f30-cli-target.md) | 5 | |
-| `resources.*.methods.*.cli.enabled` | honoured | [F30](../02-spec/f30-cli-target.md) | 5 | |
-| `resources.*.methods.*.cli.filter` | honoured | [F30](../02-spec/f30-cli-target.md) | 5 | A GJSON expression. |
-| `resources.*.methods.*.cli.format` | honoured | [F30](../02-spec/f30-cli-target.md) | 5 | |
+| `resources.*.methods.*.terraform` | honoured | [F29](../02-spec/f29-terraform.md) | 6 | |
+| `resources.*.methods.*.terraform.method` | honoured | [F29](../02-spec/f29-terraform.md) | 6 | create, read, list, upsert, update, delete or skip. |
+| `resources.*.methods.*.terraform.id_path_param` | honoured | [F29](../02-spec/f29-terraform.md) | 6 | |
+| `resources.*.methods.*.terraform.id_property` | honoured | [F29](../02-spec/f29-terraform.md) | 6 | |
+| `resources.*.methods.*.terraform.update_behavior` | honoured | [F29](../02-spec/f29-terraform.md) | 6 | put or json_merge_patch. |
+| `resources.*.methods.*.terraform.default_timeout` | honoured | [F29](../02-spec/f29-terraform.md) | 6 | |
+| `resources.*.methods.*.mcp` | honoured | [F31](../02-spec/f31-mcp-server.md) | 3 | A boolean or an object. |
+| `resources.*.methods.*.mcp.tags` | honoured | [F31](../02-spec/f31-mcp-server.md) | 3 | |
+| `resources.*.methods.*.mcp.tool_name` | honoured | [F31](../02-spec/f31-mcp-server.md) | 3 | |
+| `resources.*.methods.*.mcp.description` | honoured | [F31](../02-spec/f31-mcp-server.md) | 3 | |
+| `resources.*.methods.*.cli` | honoured | [F30](../02-spec/f30-cli-target.md) | 3 | |
+| `resources.*.methods.*.cli.enabled` | honoured | [F30](../02-spec/f30-cli-target.md) | 3 | |
+| `resources.*.methods.*.cli.filter` | honoured | [F30](../02-spec/f30-cli-target.md) | 3 | A GJSON expression. |
+| `resources.*.methods.*.cli.format` | honoured | [F30](../02-spec/f30-cli-target.md) | 3 | |
 | `resources.*.methods.*.skip` | honoured | [F6](../02-spec/f06-resources-and-methods.md) | 1 | A boolean or a list of languages. |
 | `resources.*.methods.*.only` | honoured | [F6](../02-spec/f06-resources-and-methods.md) | 1 | |
 | `resources.*.methods.*.deprecated` | honoured | [F6](../02-spec/f06-resources-and-methods.md) | 1 | A string or a per-language map. |

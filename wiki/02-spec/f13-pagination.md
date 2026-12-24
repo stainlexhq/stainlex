@@ -8,7 +8,7 @@ depends_on: [F6, F7, F10]
 stainless_keys: [pagination, "pagination[].name", "pagination[].type", "pagination[].description", "pagination[].request", "pagination[].response", "pagination[].param_location", "pagination[].continue_on_empty_items", "resources.*.methods.*.paginated", x-stainless-pagination-property, x-stainless-pagination-property.purpose, x-stainless-pagination-property.from_header, x-stainless-pagination-property.is_top_level_array, x-stainless-pagination-property.required]
 open_in_later_phase:
   - criterion: `continue_on_empty_items` with no stop field: the refusal is correct and stays
-    owner: phase 3
+    owner: phase 4
     reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
 ---
 
@@ -396,3 +396,5 @@ declared model is no clash (R39). A camelCase items or holder wire name is alias
 body cursors) moved to [F13 dated notes](f13-pagination-notes.md) to keep this page under its budget.
 
 **Note, 2026-12-24 (M18 net effect).** M18 (Python and Go gaps): Python and Go write every pagination kind and option the pinned SDKs show, on both Go surfaces (tasks 1326, 1378 to 1379, 1383 to 1398; the status tables and U-38 to U-49 are closed in 1399), plus a Go page item from an undeclared `allOf` object (1434, U-50). The compositions no pin shows are marked UNCONFIRMED in the register. See the [M18 proof page](../07-implementation/phase-3/m18-python-go-gaps-proof-v1.md).
+
+**Note, 2026-12-25 (D168).** The phase renumber moves the Studio and language server to phase 4 and gives phase 3 to the CLI, MCP, docs and code-sample features. The 1 open entry in this page's front matter that named `phase 3` now name `phase 4`. No criterion changed.
