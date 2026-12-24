@@ -47,3 +47,11 @@ check environment once online before the offline run (task 1373 runbook, no code
   `artists.albums.list`); name and write it as other inline items are (1342's rule). Evidence per F23.
 - **Tests.** Spotify Go v1 and v2 build and pass go build/vet/test; `go-fixture-refusals.spec.ts:69-71` updated.
 - **Commit:** `feat(go): page items from an allOf object (F23, F13)`.
+
+### Task 1435: Python positional array body sent whole (S)
+- **Files.** The Python `bodySentWhole` refusal for a JSON array body with no path or header field beside it (Petstore v3
+  `users.create_with_list`, swagger2 `users.create_with_array`/`create_with_list`, conformance `parameters`
+  `pets.create_batch`); written as a keyword argument by analogy with H's whole-body form (task 1324), UNCONFIRMED with a U row.
+- **Tests.** Petstore v3 Python builds offline with pyright, mypy and pytest passing and no `--skip-unsupported`; the
+  `parameters` fixture's Python scenarios (`f19-header-optional`, `f15-binary-body-query`) pass in conformance.
+- **Commit:** `feat(python): a positional array body sent whole (F22, F19)`. Ruling R54.
