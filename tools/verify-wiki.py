@@ -186,6 +186,18 @@ for f in spec:
         k = (a or b or c).strip()
         if k:
             claims.setdefault(k, []).append(fid)
+# `stainlex_keys` is optional: keys only stainlex honours, each owned by one page and none equal to a
+# `stainless_keys` pattern (design D181).
+stainlex_claims = {}
+for f in spec:
+    t = read(f)
+    fid = re.search(r"^id: F(\d+)", t, re.M).group(1)
+    m = re.search(r"^stainlex_keys:\s*\[(.*?)\]\s*$", t, re.M | re.S)
+    body = m.group(1) if m else ""
+    for a, b, c in re.findall(r"\"([^\"]*)\"|'([^']*)'|([^,\s][^,]*)", body):
+        k = (a or b or c).strip()
+        if k:
+            stainlex_claims.setdefault(k, []).append(fid)
 STAINLEX_ADDITIONS = {".stainless/workspace.json", "stainless-workspace.json"}
 problems = []
 for k in sorted(set(ref) - set(mapping)):
@@ -201,6 +213,11 @@ for k, rows in sorted(mapping.items()):
         problems.append("F-PAGE CLAIM        %s  mapping=F%s stainless_keys=F%s" % (k, owner, claims.get(k, [])))
 for k in sorted(set(claims) - set(mapping) - STAINLEX_ADDITIONS):
     problems.append("CLAIM WITHOUT ROW   %s  F%s" % (k, claims[k]))
+for k, owners in sorted(stainlex_claims.items()):
+    if len(owners) > 1:
+        problems.append("STAINLEX KEY OWNERS %s  F%s" % (k, owners))
+    if k in claims:
+        problems.append("STAINLEX = STAINLESS %s  stainlex=F%s stainless=F%s" % (k, owners, claims[k]))
 print("  reference keys+extensions: %d   mapping rows: %d   claimed keys: %d"
       % (len(ref), len(mapping), len(claims)))
 for line in problems:

@@ -28,8 +28,15 @@ import { stainlexVersion } from '../../../packages/core/src/constants/stainlex-v
 /** The repository's URL, in the case npm's provenance check compares it in. */
 const repositoryUrl = 'https://github.com/stainlexhq/stainlex';
 
-/** What the package ships: the bundle, the licences, the README and the shrinkwrap (npm does not always include the shrinkwrap by name). */
-const releaseFiles = ['dist/', 'LICENSE', 'LICENSE-EXCEPTION', 'README.md', 'npm-shrinkwrap.json'];
+/** What the package ships: the bundle, the config schema, the licences, the README and the shrinkwrap (npm does not always include the shrinkwrap by name). */
+const releaseFiles = [
+  'dist/',
+  'schema/',
+  'LICENSE',
+  'LICENSE-EXCEPTION',
+  'README.md',
+  'npm-shrinkwrap.json',
+];
 
 /**
  * Copies a value with every object's keys in sorted order, so its serialisation is byte-stable.

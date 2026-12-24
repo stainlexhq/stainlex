@@ -1,5 +1,6 @@
 import { targetsSection } from '../constants/config-sections.constant.js';
 import { nodeTargetSynonyms } from '../constants/node-target-synonyms.constant.js';
+import { KeyOrigin } from '../enums/key-origin.enum.js';
 import type { IFeatureKeyOwnership } from '../interfaces/i-feature-key-ownership.js';
 import type { IKeyOwnershipEntry } from '../interfaces/i-key-ownership-entry.js';
 import type { KeyPathService } from './key-path.service.js';
@@ -25,9 +26,20 @@ export class KeyOwnershipRegistryService {
     keyOwnership: readonly IFeatureKeyOwnership[],
     private readonly keyPathService: KeyPathService,
   ) {
-    this.entries = keyOwnership.flatMap(({ feature, phase, keyPatterns }) =>
-      keyPatterns.map((keyPattern) => ({ keyPattern, feature, phase })),
-    );
+    this.entries = keyOwnership.flatMap(({ feature, phase, keyPatterns, stainlexKeyPatterns }) => [
+      ...keyPatterns.map((keyPattern) => ({
+        keyPattern,
+        feature,
+        phase,
+        origin: KeyOrigin.stainless,
+      })),
+      ...(stainlexKeyPatterns ?? []).map((keyPattern) => ({
+        keyPattern,
+        feature,
+        phase,
+        origin: KeyOrigin.stainlex,
+      })),
+    ]);
   }
 
   /**
@@ -45,6 +57,16 @@ export class KeyOwnershipRegistryService {
   ownerOf(keyPath: string): IKeyOwnershipEntry | null {
     const tokens = this.parseAsDocumented(keyPath);
     return this.resolveMostSpecificOwner(tokens) ?? this.resolveTargetOwner(tokens);
+  }
+
+  /**
+   * Tells whether Stainless defines a key or only stainlex does.
+   *
+   * @param keyPath - the key, as `IKeyPositionIndex` writes it.
+   * @returns the owning entry's origin, or `null` for an undocumented key.
+   */
+  findOrigin(keyPath: string): KeyOrigin | null {
+    return this.ownerOf(keyPath)?.origin ?? null;
   }
 
   /**
@@ -188,6 +210,7 @@ export class KeyOwnershipRegistryService {
           keyPattern: `${targetsSection}.${targetName}`,
           feature: owningEntry.feature,
           phase: owningEntry.phase,
+          origin: owningEntry.origin,
         };
   }
 
