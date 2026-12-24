@@ -10,6 +10,8 @@ import {
   type ISdkModel,
   type ISdkModelSource,
   ModelNamingService,
+  type TypeReference,
+  TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import type { IOutputFile } from '@stainlex/writer-kit';
@@ -141,4 +143,28 @@ export function writeFiles(directory: string, files: readonly IOutputFile[]): vo
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, file.content);
   }
+}
+
+/**
+ * Builds a map whose values have a type.
+ *
+ * @param valueType - the values' type.
+ * @returns the map: an object with no properties and that type for its extra properties.
+ */
+export function mapOf(valueType: TypeReference): TypeReference {
+  return {
+    kind: TypeReferenceKind.object,
+    properties: [],
+    additionalProperties: valueType,
+    isClosed: false,
+    composedModels: [],
+    unmergedTypes: [],
+    objectConstraints: null,
+    isNullable: false,
+    description: null,
+    isEmptyObject: false,
+    nestedName: null,
+    namingOverrides: [],
+    hasArraySuffix: false,
+  };
 }
