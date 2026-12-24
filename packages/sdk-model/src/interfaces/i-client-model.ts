@@ -33,9 +33,9 @@ export interface IClientModel {
    */
   testCredentialOptionNames: readonly string[];
   /**
-   * Whether the root list or a written operation's effective security holds an empty alternative
-   * (`{}`), so a request may go without a credential. The Honcho pin, `[{HTTPBearer: []}, {}]`,
-   * writes no `_validate_headers` (`H src/honcho_core/_client.py@9be4f05`, R51).
+   * Whether the root security holds an empty alternative (`{}`), so any request may go without a
+   * credential. The Honcho pin, `[{HTTPBearer: []}, {}]`, writes no `_validate_headers`
+   * (`H src/honcho_core/_client.py@9be4f05`, R51). An operation's own `{}` does not count (R55).
    */
   isAuthenticationOptional: boolean;
   /**

@@ -347,6 +347,13 @@ describe('SecurityRequirementService', () => {
     );
 
     expect(client.testCredentialOptionNames).toEqual(['api_key']);
+    expect(client.isAuthenticationOptional).toBe(true);
+  });
+
+  it('isAuthenticationOptional is false when only an operation has {}: only the root security counts (R55)', async () => {
+    const { model } = await buildOperationSecurity('[{}]', '[{ BearerAuth: [] }]');
+
+    expect(model.client.isAuthenticationOptional).toBe(false);
   });
 
   it('testCredentialOptionNames skips an alternative whose scheme no option supplies', () => {

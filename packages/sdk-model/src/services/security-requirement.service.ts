@@ -61,8 +61,9 @@ export class SecurityRequirementService {
 
   /**
    * Resolves what the generated test client and the client's header check read from the security:
-   * the options stamped with `isSetInTestClient`, the test credentials and whether a `{}`
-   * alternative lets a request go without a credential.
+   * the options stamped with `isSetInTestClient`, the test credentials and whether the root
+   * security's `{}` alternative lets every request go without a credential. An operation's own `{}`
+   * does not count: the pin shows the root case only (Honcho, R55).
    *
    * @param options - the client options, in source order.
    * @param alternativeLists - the root list's alternatives first, then each written operation's
@@ -77,7 +78,7 @@ export class SecurityRequirementService {
     return {
       options: this.stampTestClientOptions(options, testCredentialOptionNames),
       testCredentialOptionNames,
-      isAuthenticationOptional: alternativeLists.flat().some(({ length }) => length === 0),
+      isAuthenticationOptional: (alternativeLists[0] ?? []).some(({ length }) => length === 0),
     };
   }
 
