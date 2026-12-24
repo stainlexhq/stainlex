@@ -26,6 +26,6 @@
     "@stainlex/source-positions": "workspace:*",
     "@stainlex/surface": "workspace:*",
     "@stainlex/writer-kit": "workspace:*",
-    "typescript": "^5.7.3"
+    "typescript": "^6.0.3"
   }
 }

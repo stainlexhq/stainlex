@@ -20,6 +20,6 @@
     "@stainlex/repo": "workspace:*",
     "@stainlex/sdk-model": "workspace:*",
     "@stainlex/writer-kit": "workspace:*",
-    "typescript": "^5.7.3"
+    "typescript": "^6.0.3"
   }
 }
