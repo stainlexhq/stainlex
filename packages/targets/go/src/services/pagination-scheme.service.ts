@@ -3,9 +3,10 @@ import {
   type IPaginationPropertyModel,
   type IPaginationSchemeModel,
   PaginationKind,
+  type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import type { IShapeRefusal } from '@stainlex/writer-kit';
+import { type IShapeRefusal, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import {
   goAutoPagingSuffix,
@@ -35,8 +36,8 @@ import {
   toPageStruct,
 } from '../constants/go-page-holder.constant.js';
 import { listPageNumberPageProblems } from '../constants/go-page-number-page.constant.js';
+import { goTarget } from '../constants/go-target.constant.js';
 import { findPageItemObject } from '../constants/go-method-result.constant.js';
-import { listWrittenResources } from '../constants/go-written-scope.constant.js';
 import { toPageNavigation } from '../constants/go-page-navigation.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
@@ -52,6 +53,10 @@ import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import type { GoNamingService } from './go-naming.service.js';
 import type { GoTypeService } from './go-type.service.js';
 import type { ResponseTypeService } from './response-type.service.js';
+
+/** Why an object page item no model declares is refused: v2 does not write its own response struct. */
+const unwrittenItemStructReason =
+  'pagination of an object item whose own response struct v2 does not write (an unwritten field or composition)';
 
 /** The page kinds v2 writes, each through its kind's module (`toPageNavigation`). */
 const writtenKinds: readonly PaginationKind[] = [
@@ -199,7 +204,7 @@ export class PaginationSchemeService {
             row: goMethodRefusalRows.paginationScheme,
             reason: `pagination scheme ${scheme.name}: ${problem}`,
           }))),
-      ...(this.isWrittenItem(method, context) ? [] : [{ row: goMethodRefusalRows.pageItem }]),
+      ...this.listItemRefusals(method, pagination.itemType, context),
       ...(isWrittenPageVerb(method, scheme)
         ? []
         : [
@@ -212,20 +217,25 @@ export class PaginationSchemeService {
   }
 
   /**
-   * Whether a page's item is a non-nullable declared object model, or an object no model declares
-   * that v2 writes as the method's own response struct (`findPageItemObject`,
-   * `ResponseTypeService.toMethodResponse`; A:betaskill.go:76, 215@80df704).
+   * Refuses a page's item unless it is a non-nullable declared object model, or an object no model
+   * declares that v2 writes as the method's own response struct (`findPageItemObject`,
+   * `ResponseTypeService.toMethodResponse`; A:betaskill.go:76, 215@80df704), each with its reason.
    */
-  private isWrittenItem(method: IMethodModel, context: IGoTypeContext): boolean {
-    const itemType = method.pagination?.itemType;
+  private listItemRefusals(
+    method: IMethodModel,
+    itemType: TypeReference,
+    context: IGoTypeContext,
+  ): IShapeRefusal[] {
     if (findPageItemObject(method) !== null) {
-      return this.responseTypeService.toMethodResponse(method, context) !== null;
+      return this.responseTypeService.toMethodResponse(method, context) === null
+        ? [{ row: goMethodRefusalRows.pageItem, reason: unwrittenItemStructReason }]
+        : [];
     }
-    return (
-      itemType?.kind === TypeReferenceKind.model &&
+    const isWritten =
+      itemType.kind === TypeReferenceKind.model &&
       !itemType.isNullable &&
-      this.isObjectModel(itemType.name, context)
-    );
+      this.isObjectModel(itemType.name, context);
+    return isWritten ? [] : [{ row: goMethodRefusalRows.pageItem }];
   }
 
   /**
@@ -237,6 +247,8 @@ export class PaginationSchemeService {
    * @param method - a paginated method `listUnwrittenMethodParts` let through.
    * @param context - the SDK model and its naming.
    * @returns the page, the auto-pager and its constructor, qualified by the package.
+   * @throws UnwritableSdkModelException when the method's own response struct has no name (a
+   *   missed shape).
    */
   toPagedTypes(method: IMethodModel, context: IGoTypeContext): IGoPagedTypes {
     const typeName = this.goNamingService.toExportedName(
@@ -244,32 +256,23 @@ export class PaginationSchemeService {
       context.namingContext,
     );
     const itemType = method.pagination?.itemType;
-    const itemName = itemType?.kind === TypeReferenceKind.model ? itemType.name : '';
     const item =
-      findPageItemObject(method) === null
-        ? this.goTypeService.qualifyModelName(itemName, itemName, context)
-        : this.toItemResponseName(method, context);
+      itemType?.kind === TypeReferenceKind.model
+        ? this.goTypeService.qualifyModelName(itemType.name, itemType.name, context)
+        : this.goNamingService.resolveMethodResponseTypeName(
+            method,
+            context.model,
+            context.namingContext,
+          );
+    if (item === null) {
+      throw new UnwritableSdkModelException(goTarget, `method ${method.name}`, 'its page item');
+    }
     const qualified = `${goPaginationPackageName}.${typeName}`;
     return {
       pageType: `${qualified}[${item}]`,
       autoPagerType: `${qualified}AutoPager[${item}]`,
       autoPagerConstructor: `${goPaginationPackageName}.New${typeName}AutoPager`,
     };
-  }
-
-  /**
-   * The name of a paged method's own response struct, `<Prefix><Method>Response`
-   * (`GoNamingService.toMethodResponseTypeName`), which each surface's `toMethodResponse` declares.
-   */
-  private toItemResponseName(method: IMethodModel, context: IGoTypeContext): string {
-    const resource = listWrittenResources(context.model.resources).find(({ methods }) =>
-      methods.includes(method),
-    );
-    return this.goNamingService.toMethodResponseTypeName(
-      resource?.resourcePath ?? [],
-      method.name,
-      context.namingContext,
-    );
   }
 
   /**

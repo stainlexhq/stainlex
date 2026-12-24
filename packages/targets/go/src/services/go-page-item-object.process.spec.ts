@@ -137,3 +137,80 @@ describe.each([GoSurface.v1, GoSurface.v2])(
     );
   },
 );
+
+/** The discography item `ArtistDiscographyAlbumObject` refers to, replaced by another schema. */
+const discographyItem = "items: { $ref: '#/components/schemas/ArtistDiscographyAlbumObject' }";
+
+/**
+ * Lists the refusals of the discography spec with its item replaced, on one surface.
+ *
+ * @param item - the `items:` line that replaces the discography item.
+ * @param surface - the surface written.
+ * @param config - the config; the discography config by default.
+ * @returns the refusals' descriptions.
+ */
+async function listItemRefusals(
+  item: string,
+  surface: GoSurface,
+  config: string = toDiscographyConfig(surface),
+): Promise<string[]> {
+  const model = await buildShapeModel(discographySpec.replace(discographyItem, item), config);
+  return createShapeWriter()
+    .inspect(model)
+    .shapes.map(({ description }) => description);
+}
+
+/** Each surface's refusal of an item it does not write. */
+const itemRefusals: Readonly<Record<GoSurface, string>> = {
+  [GoSurface.v1]:
+    'method artists.albums.list: pagination scheme offset_page on v1, of an item that is not a declared object model',
+  [GoSurface.v2]:
+    'method artists.albums.list: pagination of an item that is not a declared object model',
+};
+
+describe.each([GoSurface.v1, GoSurface.v2])(
+  'a page item that is not written on %s (M18 task 1434 review)',
+  (surface) => {
+    it('refuses a nullable object item, as a nullable declared model item is', async () => {
+      await expect(
+        listItemRefusals(
+          'items: { type: object, nullable: true, properties: { id: { type: string } } }',
+          surface,
+        ),
+      ).resolves.toEqual([itemRefusals[surface]]);
+    });
+
+    it('refuses a map item, which is not a struct', async () => {
+      await expect(
+        listItemRefusals(
+          'items: { type: object, additionalProperties: { type: string } }',
+          surface,
+        ),
+      ).resolves.toEqual([itemRefusals[surface]]);
+    });
+
+    it('refuses the item struct when a declared model already holds its name', async () => {
+      // A retrieve method answers with the declared model, so the model is written beside the item.
+      const config = toDiscographyConfig(surface).replace(
+        '        methods:\n',
+        '        models: { artist_album_list_response: ArtistAlbumListResponse }\n        methods:\n          retrieve: get /albums/{album_id}\n',
+      );
+      const albumPath = [
+        '  /albums/{album_id}:\n    get:\n      operationId: getAlbum\n',
+        '      parameters:\n        - { name: album_id, in: path, required: true, schema: { type: string } }\n',
+        "      responses:\n        '200':\n          description: The album.\n",
+        "          content:\n            application/json:\n              schema: { $ref: '#/components/schemas/ArtistAlbumListResponse' }\n",
+      ].join('');
+      const spec = `${discographySpec.replace('components:\n', `${albumPath}components:\n`)}    ArtistAlbumListResponse:\n      type: object\n      properties:\n        id: { type: string }\n`;
+      const refusals = createShapeWriter()
+        .inspect(await buildShapeModel(spec, config))
+        .shapes.map(({ description }) => description);
+
+      expect(
+        refusals.some((description) =>
+          description.startsWith('the name ArtistAlbumListResponse in '),
+        ),
+      ).toBe(true);
+    });
+  },
+);

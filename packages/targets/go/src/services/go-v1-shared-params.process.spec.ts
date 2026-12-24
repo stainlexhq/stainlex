@@ -15,7 +15,8 @@ import {
 /**
  * Petstore v3's `Pet` with its `Category` (test/fixtures/openapi/petstore-v3/openapi.json), small:
  * `Category` is sent in the create body and read back in the response, as L's shared `Address` is
- * (L:shared/shared.go:28,69@008aeaf).
+ * (L:shared/shared.go:28,69@008aeaf); `Carrier` is only sent, so it has the params form alone, as L's
+ * `CarrierParam` (L:shared/shared.go:93@008aeaf).
  */
 const petSpec = `openapi: 3.0.3
 info: { title: Petstore, version: 1.0.0 }
@@ -33,6 +34,7 @@ paths:
               properties:
                 name: { type: string }
                 category: { $ref: '#/components/schemas/Category' }
+                carrier: { $ref: '#/components/schemas/Carrier' }
       responses:
         '200':
           description: The pet.
@@ -41,6 +43,10 @@ paths:
               schema: { $ref: '#/components/schemas/Pet' }
 components:
   schemas:
+    Carrier:
+      type: object
+      properties:
+        qr_code_url: { type: string }
     Category:
       type: object
       properties:
@@ -58,7 +64,7 @@ components:
 const petConfig = [
   'organization: { name: petstore }\n',
   'environments: { production: https://petstore.invalid/api/v3 }\n',
-  'resources:\n  $shared:\n    models: { category: Category, pet: Pet }\n',
+  'resources:\n  $shared:\n    models: { carrier: Carrier, category: Category, pet: Pet }\n',
   '  pets:\n    methods: { create: post /pet }\n',
   toShapeGoTarget(GoSurface.v1),
 ].join('');
@@ -123,6 +129,12 @@ describe('a $shared object used in requests on v1 (M18 task 1431, R50)', () => {
     );
     expect(source('pet.go')).toMatch(
       /\tCategory param\.Field\[shared\.CategoryParam\] +`json:"category"`\n/,
+    );
+    // A model only sent has its params form alone (L:shared/shared.go:93@008aeaf).
+    expect(source('shared/shared.go')).toContain('type CarrierParam struct {\n');
+    expect(source('shared/shared.go')).not.toContain('type Carrier struct');
+    expect(source('aliases.go')).toContain(
+      '// This is an alias to an internal type.\ntype CarrierParam = shared.CarrierParam\n',
     );
     expect(source('shared/shared.go')).toMatchSnapshot('shared/shared.go');
   });

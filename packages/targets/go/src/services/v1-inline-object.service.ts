@@ -13,10 +13,7 @@ import {
   findMethodResponseObject,
   findPageItemObject,
 } from '../constants/go-method-result.constant.js';
-import {
-  listResponseProperties,
-  listWrittenResources,
-} from '../constants/go-written-scope.constant.js';
+import { listResponseProperties } from '../constants/go-written-scope.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
@@ -121,7 +118,7 @@ export class V1InlineObjectService {
 
   /**
    * Finds a v1 method's own response struct, `<Prefix><Method>Response`
-   * (`GoNamingService.toMethodResponseTypeName`), for the object `findMethodResponseObject` finds,
+   * (`GoNamingService.resolveMethodResponseTypeName`), for the object `findMethodResponseObject` finds,
    * or a paged method's item `findPageItemObject` finds (L:externalbankaccount.go:926@008aeaf): its own properties as fields, and the one declared object model its `allOf` composes embedded
    * after the `JSON` field (`AgencyGetResponse` embeds `shared.ResponseWrapper`,
    * O:agency.go:49-53@f279718); with nothing composed, a plain struct (`CardProvisionResponse`,
@@ -143,17 +140,14 @@ export class V1InlineObjectService {
   toMethodResponse(method: IMethodModel, context: IGoTypeContext): IGoV1MethodResponse | null {
     const mapResponse = findMethodResponseMap(method);
     const type = findMethodResponseObject(method) ?? findPageItemObject(method) ?? mapResponse;
-    const resource = listWrittenResources(context.model.resources).find(({ methods }) =>
-      methods.includes(method),
-    );
-    if (type === null || resource === undefined) {
-      return null;
-    }
-    const name = this.goNamingService.toMethodResponseTypeName(
-      resource.resourcePath,
-      method.name,
+    const name = this.goNamingService.resolveMethodResponseTypeName(
+      method,
+      context.model,
       context.namingContext,
     );
+    if (type === null || name === null) {
+      return null;
+    }
     if (mapResponse !== null) {
       const mapType = this.goTypeService.toMapType(mapResponse, GoSurface.v1);
       return mapType === null ? null : { name, type, mapType, embeddedTypeName: null };
