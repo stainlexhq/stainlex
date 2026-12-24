@@ -272,7 +272,9 @@ export const toFormMapType = (
 /**
  * A params field's tags, by its location, encoding and Go type (`ParamStructService`'s tag rule;
  * moved here in task 639). Since task 639 an inline object's validated enum, a `string`, takes
- * `omitzero` too (`Mode string \`json:"mode,omitzero"\``, H:instance.go:1632@8dd4897).
+ * `omitzero` too (`Mode string \`json:"mode,omitzero"\``, H:instance.go:1632@8dd4897). Since M18
+ * task 1422 a query field keeps its format tag after `query:` (`Time param.Field[time.Time]
+ * \`query:"time" format:"date-time"\``, O:arrivalanddeparture.go:779@f279718, v1), UNCONFIRMED on v2.
  *
  * @param field - the field.
  * @param goType - its Go type.
@@ -302,7 +304,8 @@ export function toParamsFieldTag(
   const omitzero = isBare ? '' : ',omitzero';
   const api = field.isRequired ? ' api:"required"' : '';
   if (encoding === GoParamsEncoding.query) {
-    return toGoStructTag(`query:${toGoStringLiteral(`${wireName}${omitzero}`)}${api} json:"-"`);
+    const tags = `query:${toGoStringLiteral(`${wireName}${omitzero}`)}${api}${formatTag} json:"-"`;
+    return toGoStructTag(tags);
   }
   return toGoStructTag(`json:${toGoStringLiteral(`${wireName}${omitzero}`)}${api}${formatTag}`);
 }

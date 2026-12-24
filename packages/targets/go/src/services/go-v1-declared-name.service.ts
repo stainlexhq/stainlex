@@ -18,6 +18,7 @@ import type { IGoDeclaredForm } from '../interfaces/i-go-declared-form.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
 import type { GoNamingService } from './go-naming.service.js';
+import type { GoTypeService } from './go-type.service.js';
 import type { V1TypeService } from './v1-type.service.js';
 
 /**
@@ -34,10 +35,12 @@ export class GoV1DeclaredNameService {
   /**
    * @param v1TypeService - names v1's inline types, params forms, unions and enum constants.
    * @param goNamingService - names a method's params type.
+   * @param goTypeService - names a declared model's params form.
    */
   constructor(
     private readonly v1TypeService: V1TypeService,
     private readonly goNamingService: GoNamingService,
+    private readonly goTypeService: GoTypeService,
   ) {}
 
   /**
@@ -78,7 +81,7 @@ export class GoV1DeclaredNameService {
         ? { names: this.listResponseStructNames(name, name, properties, context), position }
         : {
             names: [
-              this.v1TypeService.toParamFormName(name),
+              this.goTypeService.toParamFormName(name),
               ...(hasResponseForm
                 ? []
                 : this.listInlineEnumNames(listRequestProperties(properties), name, context)),

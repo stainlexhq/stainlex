@@ -50,6 +50,12 @@ export const goMethodRefusalRows = {
     'pagination on this HTTP method is not supported',
     ShapeEvidence.unsurveyed,
   ),
+  /**
+   * Since M18 task 1421 an unknown value is written (`toGoUnknownType`), so a response
+   * of one is no longer refused: a whole untyped `{}` response is `res *any` / `res *interface{}`,
+   * UNCONFIRMED (ruling R37, 2026-12-24: no pin returns one; by analogy with the pinned unknown
+   * field).
+   */
   response: toGoRefusalRow(
     'its response',
     'its response type is not supported',
@@ -71,6 +77,14 @@ export const goMethodRefusalRows = {
     'multipart parts sent as JSON are not supported',
     ShapeEvidence.unsurveyed,
   ),
+  /**
+   * Since M18 task 1421 a JSON body field of unknown values (`any`, `map[string]any` and,
+   * UNCONFIRMED, `[]any` on v2; `param.Field[interface{}]` and its map and list on v1) is written;
+   * one in the query string or a multipart body stays refused here (no pin shows one). Since M18
+   * task 1422 a nullable list or map in v2 params, a map of a params form and a `time.Time` in the
+   * query string are written (UNCONFIRMED compositions, ruling R37), so they no longer reach this
+   * row or `paramForm`.
+   */
   parameter: toGoRefusalRow(
     'a parameter the surface does not write',
     'parameters of this type or location are not supported',
@@ -121,6 +135,12 @@ export const goMethodRefusalRows = {
     'enums of this kind are not supported with the v1 Go surface',
     ShapeEvidence.unseen,
   ),
+  /**
+   * Since M18 task 1421 a property of unknown values, plainly, as a map's values or as a list's
+   * items, is written (`any` on v2, `interface{}` on v1) and no longer refused here. Since M18
+   * task 1423 a nullable inline object (v2) and a map of inline objects, nullable or not (both
+   * surfaces, UNCONFIRMED, ruling R37), are written too.
+   */
   property: toGoRefusalRow(
     'a property of a type the surface does not write',
     'properties of this type are not supported',

@@ -1,0 +1,248 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`nullable inline objects and maps of them in responses (M18 task 1423, ruling R37) > writes the nullable object and the nullable map of objects on v1 (K; the map of inline objects UNCONFIRMED) 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package summaries
+
+import (
+	"context"
+	"net/http"
+	"slices"
+
+	"example.invalid/summaries-go/internal/apijson"
+	"example.invalid/summaries-go/internal/requestconfig"
+	"example.invalid/summaries-go/option"
+)
+
+// SummaryService contains methods and other services that help with interacting
+// with the summaries API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewSummaryService] method instead.
+type SummaryService struct {
+	Options []option.RequestOption
+}
+
+// NewSummaryService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewSummaryService(opts ...option.RequestOption) (r *SummaryService) {
+	r = &SummaryService{}
+	r.Options = opts
+	return
+}
+
+func (r *SummaryService) Get(ctx context.Context, opts ...option.RequestOption) (res *SessionSummaries, err error) {
+	opts = slices.Concat(r.Options, opts)
+	path := "summaries"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, nil, &res, opts...)
+	return res, err
+}
+
+type SessionSummaries struct {
+	ID           string                             \`json:"id" api:"required"\`
+	LongSummary  SessionSummariesLongSummary        \`json:"long_summary" api:"nullable"\`
+	Sessions     map[string]SessionSummariesSession \`json:"sessions" api:"nullable"\`
+	ShortSummary SessionSummariesShortSummary       \`json:"short_summary" api:"nullable"\`
+	JSON         sessionSummariesJSON               \`json:"-"\`
+}
+
+// sessionSummariesJSON contains the JSON metadata for the struct
+// [SessionSummaries]
+type sessionSummariesJSON struct {
+	ID           apijson.Field
+	LongSummary  apijson.Field
+	Sessions     apijson.Field
+	ShortSummary apijson.Field
+	raw          string
+	ExtraFields  map[string]apijson.Field
+}
+
+func (r *SessionSummaries) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r sessionSummariesJSON) RawJSON() string {
+	return r.raw
+}
+
+type SessionSummariesLongSummary struct {
+	Content string                          \`json:"content" api:"required"\`
+	JSON    sessionSummariesLongSummaryJSON \`json:"-"\`
+}
+
+// sessionSummariesLongSummaryJSON contains the JSON metadata for the struct
+// [SessionSummariesLongSummary]
+type sessionSummariesLongSummaryJSON struct {
+	Content     apijson.Field
+	raw         string
+	ExtraFields map[string]apijson.Field
+}
+
+func (r *SessionSummariesLongSummary) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r sessionSummariesLongSummaryJSON) RawJSON() string {
+	return r.raw
+}
+
+type SessionSummariesSession struct {
+	Pending int64                       \`json:"pending" api:"required"\`
+	JSON    sessionSummariesSessionJSON \`json:"-"\`
+}
+
+// sessionSummariesSessionJSON contains the JSON metadata for the struct
+// [SessionSummariesSession]
+type sessionSummariesSessionJSON struct {
+	Pending     apijson.Field
+	raw         string
+	ExtraFields map[string]apijson.Field
+}
+
+func (r *SessionSummariesSession) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r sessionSummariesSessionJSON) RawJSON() string {
+	return r.raw
+}
+
+type SessionSummariesShortSummary struct {
+	Content string                           \`json:"content" api:"required"\`
+	JSON    sessionSummariesShortSummaryJSON \`json:"-"\`
+}
+
+// sessionSummariesShortSummaryJSON contains the JSON metadata for the struct
+// [SessionSummariesShortSummary]
+type sessionSummariesShortSummaryJSON struct {
+	Content     apijson.Field
+	raw         string
+	ExtraFields map[string]apijson.Field
+}
+
+func (r *SessionSummariesShortSummary) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r sessionSummariesShortSummaryJSON) RawJSON() string {
+	return r.raw
+}
+"
+`;
+
+exports[`nullable inline objects and maps of them in responses (M18 task 1423, ruling R37) > writes the nullable object and the nullable map of objects on v2 (OG, H; the map UNCONFIRMED) 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package summaries
+
+import (
+	"context"
+	"net/http"
+	"slices"
+
+	"example.invalid/summaries-go/internal/apijson"
+	"example.invalid/summaries-go/internal/requestconfig"
+	"example.invalid/summaries-go/option"
+	"example.invalid/summaries-go/packages/respjson"
+)
+
+// SummaryService contains methods and other services that help with interacting
+// with the summaries API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewSummaryService] method instead.
+type SummaryService struct {
+	Options []option.RequestOption
+}
+
+// NewSummaryService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewSummaryService(opts ...option.RequestOption) (r SummaryService) {
+	r = SummaryService{}
+	r.Options = opts
+	return
+}
+
+func (r *SummaryService) Get(ctx context.Context, opts ...option.RequestOption) (res *SessionSummaries, err error) {
+	opts = slices.Concat(r.Options, opts)
+	path := "summaries"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, nil, &res, opts...)
+	return res, err
+}
+
+type SessionSummaries struct {
+	ID           string                             \`json:"id" api:"required"\`
+	LongSummary  SessionSummariesLongSummary        \`json:"long_summary" api:"nullable"\`
+	Sessions     map[string]SessionSummariesSession \`json:"sessions" api:"nullable"\`
+	ShortSummary SessionSummariesShortSummary       \`json:"short_summary" api:"nullable"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		ID           respjson.Field
+		LongSummary  respjson.Field
+		Sessions     respjson.Field
+		ShortSummary respjson.Field
+		ExtraFields  map[string]respjson.Field
+		raw          string
+	} \`json:"-"\`
+}
+
+// Returns the unmodified JSON received from the API
+func (r SessionSummaries) RawJSON() string { return r.JSON.raw }
+func (r *SessionSummaries) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type SessionSummariesLongSummary struct {
+	Content string \`json:"content" api:"required"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Content     respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+}
+
+// Returns the unmodified JSON received from the API
+func (r SessionSummariesLongSummary) RawJSON() string { return r.JSON.raw }
+func (r *SessionSummariesLongSummary) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type SessionSummariesSession struct {
+	Pending int64 \`json:"pending" api:"required"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Pending     respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+}
+
+// Returns the unmodified JSON received from the API
+func (r SessionSummariesSession) RawJSON() string { return r.JSON.raw }
+func (r *SessionSummariesSession) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type SessionSummariesShortSummary struct {
+	Content string \`json:"content" api:"required"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Content     respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+}
+
+// Returns the unmodified JSON received from the API
+func (r SessionSummariesShortSummary) RawJSON() string { return r.JSON.raw }
+func (r *SessionSummariesShortSummary) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+"
+`;

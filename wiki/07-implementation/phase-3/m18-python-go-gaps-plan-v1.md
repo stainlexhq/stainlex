@@ -157,6 +157,7 @@ makes generated output fail its own compiler or formatter.
 | 1360–1366 | tooling | 4 S, 2 M, 1 L | Breaking-change policy and messages, `init --target`, relative URL, `explode`, `lint --fix` report, `init` names ([tasks 3](m18-python-go-gaps-plan-tasks-3-v1.md)) | H-22, H-23 |
 | 1370–1373 | close | 3 M, gate | Support matrix, fidelity report, names and proof, the gate ([tasks 3](m18-python-go-gaps-plan-tasks-3-v1.md)) | H-11, H-24 |
 | 1380–1399; 1349, 1356, 1357, 1367 | seam, python, go, close; python, checks, checks, tooling | 6 S, 16 M, 1 L | Pagination completeness: every F13 kind and option in Python and Go v1/v2, from the [reference SDKs v4](../../03-stainless-reference/reference-sdks-v4.md) pins; Python repository files (1349), `diff --offline` (1356), parity's pinned pyright (1357), README examples of skipped methods (1367) ([tasks 4](m18-python-go-gaps-plan-tasks-4-v1.md)) | PG-1–PG-9 ruled 2026-12-23; RD-1 (1367) |
+| 1378, 1379, 1420–1426 | go, close | 6 S, 3 M | Honcho in Go on the v2 surface: page fields with no purpose, paged POST, query beside a body, unknown values, nullable params, nullable response objects and maps, v2 path fields, bodies sent whole, Honcho acceptance ([tasks 5](m18-python-go-gaps-plan-tasks-5-v1.md)) | R37 ruled 2026-12-24 |
 
 **Order (H-25, recommended, pending the maintainer's decision; design §2.4).**
 - **Hotfix first**, one lane: 1300–1305 and 1307 in parallel worktrees if slots allow, then 1306.
