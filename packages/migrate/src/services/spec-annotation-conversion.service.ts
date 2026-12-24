@@ -5,6 +5,7 @@ import type { IPointerPositionIndex } from '@stainlex/openapi';
 import {
   clientResourceName,
   operationSlots,
+  unspecifiedEndpointsKey,
 } from '../constants/annotation-config-targets.constant.js';
 import { AnnotationConfigKeyUndocumentedException } from '../exceptions/annotation-config-key-undocumented.exception.js';
 import type { IAnnotatedNode } from '../interfaces/i-annotated-node.js';
@@ -20,6 +21,8 @@ const resourcesKey = 'resources';
 const subresourcesKey = 'subresources';
 const methodsKey = 'methods';
 const endpointKey = 'endpoint';
+/** The method setting that leaves the method out of the SDK (F6). */
+const skipSettingKey = 'skip';
 /** The pattern a joined method key must match before its settings are checked one by one. */
 const methodKeyPattern = 'resources.*.methods.*';
 
@@ -35,6 +38,8 @@ const methodKeyPattern = 'resources.*.methods.*';
  *   `resources.<group>…methods.<name>`, bound to the operation's endpoint, with the method settings
  *   in it. An operation with a method name and no group goes on `$client` (F6). One with a group or
  *   settings but no name is not placed: `Import/PartialMapping`, and the bootstrap guess places it.
+ *   A `skip` on such an operation is kept as its endpoint in `unspecified_endpoints` (F6), the one
+ *   key that leaves an unnamed endpoint out of the SDK.
  * - Every fragment must land on a documented key (`annotationConfigTargets`): the target list is
  *   checked against the key-ownership table when the engine is built, and each fragment against the
  *   list when a rule returns it. Either failure is a stainlex bug and throws
@@ -122,16 +127,38 @@ export class SpecAnnotationConversionService {
     if (method.methodName !== null) {
       return [this.toMethodFragment(endpoint, method.methodName, method), ...configFragments];
     }
-    if (method.resourceNames !== null || method.settings.size > 0) {
-      const settingNames = [...method.settings.keys()].join(', ');
-      this.parts.annotationFragmentMergeService.reportPartialMapping(
-        node.pointer,
-        positions,
-        `The annotations on ${endpoint} name no method, so the method is not placed from them and its settings (${settingNames === '' ? 'none' : settingNames}) are not carried; the spec bootstrap places it.`,
-        collector,
-      );
+    const isSkipped = method.settings.get(skipSettingKey) === true;
+    this.reportUnplacedMethod(node, method, positions, collector);
+    return isSkipped
+      ? [{ keyPath: [unspecifiedEndpointsKey], value: [endpoint] }, ...configFragments]
+      : configFragments;
+  }
+
+  /**
+   * Reports what an operation with no method name loses: its group and every setting, except a
+   * `skip`, which lands in `unspecified_endpoints` (F6) and makes the group moot.
+   */
+  private reportUnplacedMethod(
+    node: IAnnotatedNode,
+    method: IOperationMethod,
+    positions: IPointerPositionIndex,
+    collector: DiagnosticCollector,
+  ): void {
+    const isSkipped = method.settings.get(skipSettingKey) === true;
+    const lostSettings = [...method.settings.keys()].filter(
+      (key) => !(isSkipped && key === skipSettingKey),
+    );
+    const isGroupLost = !isSkipped && method.resourceNames !== null;
+    if (lostSettings.length === 0 && !isGroupLost) {
+      return;
     }
-    return configFragments;
+    const settingNames = lostSettings.length === 0 ? 'none' : lostSettings.join(', ');
+    this.parts.annotationFragmentMergeService.reportPartialMapping(
+      node.pointer,
+      positions,
+      `The annotations on ${node.endpoint ?? node.pointer} name no method, so the method is not placed from them and its settings (${settingNames}) are not carried; the spec bootstrap places it.`,
+      collector,
+    );
   }
 
   /** Records a slot fragment on the method; `false` for a fragment that is config. */

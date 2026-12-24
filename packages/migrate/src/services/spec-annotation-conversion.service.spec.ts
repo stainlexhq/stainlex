@@ -170,6 +170,57 @@ describe('SpecAnnotationConversionService', () => {
     expect(collector.list()[0]?.message).toContain('get /a');
   });
 
+  it('joins skipped operations with no method name into one unspecified_endpoints list', () => {
+    const ignore = rule('x-fake-ignore', AnnotationPlacement.operation, (value) => [
+      { keyPath: ['$method', 'skip'], value },
+    ]);
+    const { fragments, collector } = convert(
+      {
+        paths: {
+          '/a': { get: operation({ 'x-fake-ignore': true, 'x-fake-group': 'pets' }) },
+          '/b': {
+            get: operation({ 'x-fake-ignore': true }),
+            post: operation({ 'x-fake-ignore': true, 'x-fake-name': 'create' }),
+          },
+        },
+      },
+      [...fakeRules, ignore],
+    );
+
+    expect(collector.list()).toEqual([]);
+    expect(fragments).toEqual([
+      { keyPath: ['unspecified_endpoints'], value: ['get /a', 'get /b'] },
+      {
+        keyPath: ['resources', '$client', 'methods', 'create'],
+        value: { endpoint: 'post /b', skip: true },
+      },
+    ]);
+  });
+
+  it('does not point a method at a scheme whose name a dropped duplicate took (reported instead)', () => {
+    const scheme = (name: string, next: string): IAnnotationRule =>
+      rule(`x-fake-scheme-${name}-${next}`, AnnotationPlacement.operation, () => [
+        { keyPath: ['pagination'], value: { name, type: 'cursor', response: { next } } },
+      ]);
+    const rules = [scheme('x', 'a'), scheme('y', 'a'), scheme('y', 'b')];
+    const { fragments, collector } = convert(
+      {
+        paths: {
+          '/a': { get: operation({ 'x-fake-scheme-x-a': true }) },
+          '/b': { get: operation({ 'x-fake-scheme-y-a': true }) },
+          '/c': { get: operation({ 'x-fake-scheme-y-b': true }) },
+        },
+      },
+      rules,
+    );
+
+    expect(fragments).toEqual([
+      { keyPath: ['pagination'], value: [{ name: 'x', type: 'cursor', response: { next: 'a' } }] },
+    ]);
+    expect(collector.list().map(({ code }) => code)).toEqual(['Import/PartialMapping']);
+    expect(collector.list()[0]?.message).toContain('now pages with the first scheme');
+  });
+
   it('a rule writing an undocumented key fails', () => {
     const inventing = rule('x-fake-invented', AnnotationPlacement.document, () => [
       { keyPath: ['client_settings', 'invented_knob'], value: true },
