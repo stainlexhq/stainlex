@@ -24,6 +24,7 @@ import type { ITargetEditionDefaults } from '../interfaces/i-target-edition-defa
 import type { ITargetPackageModel } from '../interfaces/i-target-package-model.js';
 import type { ITypeScriptTargetModel } from '../interfaces/i-typescript-target-model.js';
 
+import type { CliTargetModelService } from './cli-target-model.service.js';
 import type { McpServerModelService } from './mcp-server-model.service.js';
 
 /** The targets whose `package_name` the SDK model lists in `targetPackages`. */
@@ -57,16 +58,20 @@ const pypiPublishKey = 'targets.python.publish.pypi';
 export class TargetOptionModelService {
   /**
    * @param mcpServerModelService - builds the TypeScript target's MCP server model (F31).
+   * @param cliTargetModelService - builds the CLI target model, which reads the Go model (F30).
    */
-  constructor(private readonly mcpServerModelService: McpServerModelService) {}
+  constructor(
+    private readonly mcpServerModelService: McpServerModelService,
+    private readonly cliTargetModelService: CliTargetModelService,
+  ) {}
 
   /**
    * Builds every target's package and the Python and Go target models.
    *
    * @param context - the validated config, its document and the collector.
    * @param editionDefaults - what the editions switch on for the Python and Go targets (F3).
-   * @returns `targetPackages` and the TypeScript, Python and Go models, each `null` when its target
-   *   is absent or skipped.
+   * @returns `targetPackages` and the TypeScript, Python, Go and CLI models, each `null` when its
+   *   target is absent or skipped.
    * @remarks
    * Raises `TypeScript/PublishingWithoutOIDC` (Warning, Stainless's own code) at
    * `targets.typescript.publish.npm` when npm publishing uses a token (F39, task 579). For PyPI
@@ -77,17 +82,26 @@ export class TargetOptionModelService {
   buildTargets(
     context: Pick<IModelDeclarationContext, 'config' | 'configDocument' | 'collector'>,
     editionDefaults: ITargetEditionDefaults,
-  ): Pick<ISdkModel, 'targetPackages' | 'typescriptTarget' | 'pythonTarget' | 'goTarget'> {
+  ): Pick<
+    ISdkModel,
+    'targetPackages' | 'typescriptTarget' | 'pythonTarget' | 'goTarget' | 'cliTarget'
+  > {
     const { config } = context;
     const targetPackages = this.listTargetPackages(config);
     const pythonTarget = this.buildPythonTarget(config, editionDefaults.isPythonUvDefault);
     this.reportTokenPublishing(targetPackages, context);
     this.reportPypiPublishing(targetPackages, pythonTarget, context);
+    const goTarget = this.buildGoTarget(config, editionDefaults.isNullableMapItemsDefault);
     return {
       targetPackages,
       typescriptTarget: this.buildTypeScriptTarget(config),
       pythonTarget,
-      goTarget: this.buildGoTarget(config, editionDefaults.isNullableMapItemsDefault),
+      goTarget,
+      cliTarget: this.cliTargetModelService.buildCliTarget(
+        config,
+        goTarget,
+        editionDefaults.cliEdition,
+      ),
     };
   }
 

@@ -28,6 +28,7 @@ components:
           type: array
           items: { type: string }
           x-stainless-collection-type: set
+          x-stainless-cli-data-alias: [labels, widget_tags]
         parts:
           type: array
           items:

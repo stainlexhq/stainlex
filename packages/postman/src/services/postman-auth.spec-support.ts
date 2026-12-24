@@ -164,6 +164,7 @@ export function buildAuthModel(
     typescriptTarget: null,
     pythonTarget: null,
     goTarget: null,
+    cliTarget: null,
   };
 }
 
@@ -216,6 +217,7 @@ export function buildMethodEntry(
     skipTestReason: null,
     pythonSkipTestReason: null,
     docsResponseProperty: null,
+    cli: { isEnabled: true },
     requestEncoding: null,
     jsonEncodedParts: [],
     responseKind: ResponseKind.none,

@@ -1,4 +1,5 @@
 import type { ICasingModel } from './i-casing-model.js';
+import type { ICliTargetModel } from './i-cli-target-model.js';
 import type { IClientModel } from './i-client-model.js';
 import type { IGoTargetModel } from './i-go-target-model.js';
 import type { IModelDefinition } from './i-model-definition.js';
@@ -76,6 +77,11 @@ export interface ISdkModel {
    * `targets.go` is absent or skipped. Nothing is defaulted.
    */
   goTarget: IGoTargetModel | null;
+  /**
+   * The CLI target, from `targets.cli` with its repository and binary name resolved (F30), or `null`
+   * when `targets.cli` is absent or skipped.
+   */
+  cliTarget: ICliTargetModel | null;
   /** The organisation's name as written in `organization.name`, such as the MIT licence's holder (F34). */
   organizationName: string;
   /** The API documentation link, from `organization.docs`, or `null` (F34). */

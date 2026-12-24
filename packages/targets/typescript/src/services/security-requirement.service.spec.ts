@@ -86,6 +86,7 @@ function buildMethod(
     skipTestReason: null,
     pythonSkipTestReason: null,
     docsResponseProperty: null,
+    cli: { isEnabled: true },
     requestEncoding: null,
     jsonEncodedParts: [],
     responseKind: ResponseKind.none,

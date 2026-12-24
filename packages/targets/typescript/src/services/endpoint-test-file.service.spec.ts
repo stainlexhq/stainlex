@@ -182,6 +182,7 @@ function buildMethod(
     skipTestReason: null,
     pythonSkipTestReason: null,
     docsResponseProperty: null,
+    cli: { isEnabled: true },
   };
 }
 
@@ -385,6 +386,7 @@ describe('EndpointTestFileService', () => {
           excludedTargets: [],
           deprecation: null,
           terraform: null,
+          cliDataAliases: [],
           isReadOnly: false,
           isWriteOnly: false,
           example: null,
@@ -399,6 +401,7 @@ describe('EndpointTestFileService', () => {
           excludedTargets: [],
           deprecation: null,
           terraform: null,
+          cliDataAliases: [],
           isReadOnly: false,
           isWriteOnly: false,
           example: null,
@@ -487,6 +490,7 @@ describe('EndpointTestFileService', () => {
           excludedTargets: [],
           deprecation: null,
           terraform: null,
+          cliDataAliases: [],
           isReadOnly: false,
           isWriteOnly: false,
           example: null,
@@ -501,6 +505,7 @@ describe('EndpointTestFileService', () => {
           excludedTargets: [],
           deprecation: null,
           terraform: null,
+          cliDataAliases: [],
           isReadOnly: false,
           isWriteOnly: false,
           example: null,

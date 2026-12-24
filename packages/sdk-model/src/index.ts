@@ -47,6 +47,7 @@ export {
 } from './constants/option-transport-keys.constant.js';
 export { ArrayFormat } from './enums/array-format.enum.js';
 export { BrowserState } from './enums/browser-state.enum.js';
+export { CliOutputFormat } from './enums/cli-output-format.enum.js';
 export { RegistryAuthMethod } from './enums/registry-auth-method.enum.js';
 export { HttpMethod } from './enums/http-method.enum.js';
 export { ModelWireUse } from './enums/model-wire-use.enum.js';
@@ -117,6 +118,9 @@ export type { IGoOptionsModel } from './interfaces/i-go-options-model.js';
 export type { IGoTargetModel } from './interfaces/i-go-target-model.js';
 export type { IPythonHttpLimitsModel } from './interfaces/i-python-http-limits-model.js';
 export type { IPythonTargetModel } from './interfaces/i-python-target-model.js';
+export type { ICliGoSdkDependencyModel } from './interfaces/i-cli-go-sdk-dependency-model.js';
+export type { ICliTargetModel } from './interfaces/i-cli-target-model.js';
+export type { IMethodCliModel } from './interfaces/i-method-cli-model.js';
 export type { IMcpCodePermissionsModel } from './interfaces/i-mcp-code-permissions-model.js';
 export type { IMcpDockerPublishingModel } from './interfaces/i-mcp-docker-publishing-model.js';
 export type { IMcpOAuthAuthorizationFlowModel } from './interfaces/i-mcp-oauth-authorization-flow-model.js';

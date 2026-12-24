@@ -4,6 +4,7 @@ import type { ResponseKind } from '../enums/response-kind.enum.js';
 import type { ICodeSnippetModel } from './i-code-snippet-model.js';
 import type { IDeprecationModel } from './i-deprecation-model.js';
 import type { IMediaTypeModel } from './i-media-type-model.js';
+import type { IMethodCliModel } from './i-method-cli-model.js';
 import type { IMethodExampleModel } from './i-method-example-model.js';
 import type { IMethodPaginationModel } from './i-method-pagination-model.js';
 import type { IMethodStreamingModel } from './i-method-streaming-model.js';
@@ -296,4 +297,6 @@ export interface IMethodModel {
    * UNCONFIRMED.
    */
   docsResponseProperty: string | false | null;
+  /** How the method appears as a CLI command, from its `cli` block (F30, M8 task 707). */
+  cli: IMethodCliModel;
 }

@@ -163,6 +163,7 @@ function buildModel(
     typescriptTarget: null,
     pythonTarget: null,
     goTarget: null,
+    cliTarget: null,
   };
 }
 
