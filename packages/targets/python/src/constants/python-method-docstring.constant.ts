@@ -1,5 +1,3 @@
-import { resolveRepositorySlug } from '@stainlex/config';
-
 import { PythonDocstringBlockKind } from '../enums/python-docstring-block-kind.enum.js';
 import type { IDocstringSentenceCut } from '../interfaces/i-docstring-sentence-cut.js';
 import type { IPythonArgument } from '../interfaces/i-python-argument.js';
@@ -223,14 +221,14 @@ export const streamingResponsePropertyDocstring: IWrapperPropertyDocstring = {
  * the property has no docstring: what Stainless links to then is UNCONFIRMED.
  *
  * @param docstring - the property's fixed text.
- * @param productionRepo - `targets.python.production_repo`, if set.
+ * @param repository - the repository `production_repo` names, without its `#branch`, as the SDK
+ *   model resolves it (`repositorySlug`, R56), or `null` when it names none.
  * @returns the docstring's lines, or none without a repository.
  */
 export function renderWrapperPropertyDocstring(
   docstring: IWrapperPropertyDocstring,
-  productionRepo: string | null | undefined,
+  repository: string | null,
 ): readonly string[] {
-  const repository = resolveRepositorySlug(productionRepo);
   if (repository === null) {
     return [];
   }

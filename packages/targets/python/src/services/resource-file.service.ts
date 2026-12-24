@@ -206,7 +206,7 @@ export class ResourceFileService {
       resourceWrapperService.renderWrapperProperties(
         classNames,
         isAsync,
-        model.pythonTarget?.productionRepo,
+        model.pythonTarget?.repositorySlug ?? null,
       ),
     ];
   }

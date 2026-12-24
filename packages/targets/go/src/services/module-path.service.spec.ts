@@ -58,19 +58,18 @@ describe('ModulePathService (M5b task 443)', () => {
     ).toBe('example.invalid/b');
   });
 
-  it('derives github.com/<org>/<repo> from the production repository, without its branch', () => {
+  it("derives github.com/<org>/<repo> from the SDK model's resolved repository (R56)", () => {
     expect(
-      modulePathService.resolveModulePath(goTargetOf({ productionRepo: 'acme/acme-go' })),
-    ).toBe('github.com/acme/acme-go');
-    expect(
-      modulePathService.resolveModulePath(goTargetOf({ productionRepo: 'acme/acme-go#release' })),
+      modulePathService.resolveModulePath(
+        goTargetOf({ productionRepo: 'acme/acme-go#release', repositorySlug: 'acme/acme-go' }),
+      ),
     ).toBe('github.com/acme/acme-go');
   });
 
   it('adds no /vN suffix, whatever the SDK surface (the rule stays UNCONFIRMED)', () => {
     expect(
       modulePathService.resolveModulePath(
-        goTargetOf({ productionRepo: 'acme/acme-go', enableV2: true }),
+        goTargetOf({ repositorySlug: 'acme/acme-go', enableV2: true }),
       ),
     ).toBe('github.com/acme/acme-go');
   });
@@ -78,21 +77,19 @@ describe('ModulePathService (M5b task 443)', () => {
   it('prefers a set key to the production repository', () => {
     expect(
       modulePathService.resolveModulePath(
-        goTargetOf({ productionRepo: 'acme/acme-go', goModulePathOverride: 'example.invalid/b' }),
+        goTargetOf({ repositorySlug: 'acme/acme-go', goModulePathOverride: 'example.invalid/b' }),
       ),
     ).toBe('example.invalid/b');
   });
 
   it('resolves no module path when none is set and no repository gives one', () => {
     expect(modulePathService.resolveModulePath(goTargetOf({}))).toBeNull();
-    expect(modulePathService.resolveModulePath(goTargetOf({ productionRepo: null }))).toBeNull();
+    // The SDK model resolves no repository from a value that names none (R45, R56).
     expect(
-      modulePathService.resolveModulePath(goTargetOf({ productionRepo: 'not-a-repo' })),
+      modulePathService.resolveModulePath(
+        goTargetOf({ productionRepo: 'not-a-repo', repositorySlug: null }),
+      ),
     ).toBeNull();
-    // Only GitHub's owner/name characters name a repository (R45).
-    for (const productionRepo of ['a\b/c', 'c:/x', '../x', 'acme/..']) {
-      expect(modulePathService.resolveModulePath(goTargetOf({ productionRepo }))).toBeNull();
-    }
     expect(modulePathService.resolveModulePath(null)).toBeNull();
   });
 

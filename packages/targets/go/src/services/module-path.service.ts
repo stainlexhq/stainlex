@@ -1,4 +1,3 @@
-import { resolveRepositorySlug } from '@stainlex/config';
 import type { IGoTargetModel } from '@stainlex/sdk-model';
 import {
   type IUnwritableShape,
@@ -108,11 +107,11 @@ export class ModulePathService {
   }
 
   /**
-   * `github.com/<org>/<repo>` from `production_repo`, or `null` when it names no repository
-   * (`resolveRepositorySlug`, the rule every reader shares, R44).
+   * `github.com/<org>/<repo>` from `production_repo`, or `null` when it names no repository. The
+   * SDK model resolves the repository (`repositorySlug`, the rule every reader shares, R44, R56).
    */
   private deriveFromProductionRepo(goTargetModel: IGoTargetModel | null): string | null {
-    const repository = resolveRepositorySlug(goTargetModel?.productionRepo);
+    const repository = goTargetModel?.repositorySlug ?? null;
     return repository === null ? null : `${derivedModuleHost}/${repository}`;
   }
 }
