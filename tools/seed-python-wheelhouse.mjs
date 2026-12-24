@@ -211,6 +211,17 @@ function planDownload(requirementFile, interpreter, repositoryRoot) {
 }
 
 /**
+ * Names the seeded wheelhouse without asking uv anything, so a caller that only points an install at it
+ * (the seeded check environment) runs on a machine without uv.
+ *
+ * @param {string} repositoryRoot - the stainlex checkout.
+ * @returns {string} the wheelhouse directory.
+ */
+export function resolveWheelhouseDirectory(repositoryRoot) {
+  return join(repositoryRoot, wheelhouseCache);
+}
+
+/**
  * Plans the seed without running it.
  *
  * @param {string} repositoryRoot - the stainlex checkout.
@@ -223,7 +234,7 @@ function planDownload(requirementFile, interpreter, repositoryRoot) {
  *   offline install adds.
  */
 export function planPythonSeed(repositoryRoot, scratchDirectory, host = currentHost(), uvVersion) {
-  const wheelhouseDirectory = join(repositoryRoot, wheelhouseCache);
+  const wheelhouseDirectory = resolveWheelhouseDirectory(repositoryRoot);
   const { pins } = loadPins(join(repositoryRoot, pinFile));
   const requirementFiles = pins.map((pin, index) => ({
     path: join(scratchDirectory, `pin-${String(index)}.txt`),

@@ -8,7 +8,7 @@
 // checked" with its Warning.
 
 import { resolvePyrightEntry } from '../seed-pyright.mjs';
-import { planPythonSeed } from '../seed-python-wheelhouse.mjs';
+import { resolveWheelhouseDirectory } from '../seed-python-wheelhouse.mjs';
 import { resolveGoEnvironment } from './go-environment.mjs';
 import { resolvePythonEnvironment } from './python-environment.mjs';
 
@@ -31,7 +31,7 @@ export function resolveSeededCheckEnvironment(repositoryRoot) {
     ...resolvePythonEnvironment(repositoryRoot),
     UV_OFFLINE: '1',
     UV_NO_INDEX: '1',
-    UV_FIND_LINKS: planPythonSeed(repositoryRoot, repositoryRoot).wheelhouseDirectory,
+    UV_FIND_LINKS: resolveWheelhouseDirectory(repositoryRoot),
     UV_PYTHON_DOWNLOADS: 'never',
     STAINLEX_TOOLCHAIN_PYRIGHT: resolvePyrightEntry(repositoryRoot),
     ...goEnvironment,
