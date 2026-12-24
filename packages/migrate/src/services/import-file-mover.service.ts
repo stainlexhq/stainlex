@@ -128,8 +128,10 @@ export class ImportFileMoverService {
    *
    * @param record - what the import changed.
    * @returns the commands.
-   * @remarks `core.autocrlf=false`, as the guard compared bytes, so the restore writes the
-   *   committed bytes whatever the user's own setting.
+   * @remarks The restore runs with the user's own git settings, so it applies the same line-ending
+   *   conversion (`core.autocrlf`, `.gitattributes`) that produced their checkout: a CRLF checkout
+   *   of an LF blob comes back as CRLF. The guard's status read trusts the index's stat cache, so it
+   *   is not a byte comparison, and pinning the conversion here would write the blob's bytes instead.
    */
   private buildGitUndo(record: IImportApplyRecord): readonly string[] {
     const created = this.quoteAll(record.scope, record.createdFiles);
@@ -138,9 +140,7 @@ export class ImportFileMoverService {
       ...this.unstageCreated(created),
       ...(touched === ''
         ? []
-        : [
-            `git -c core.autocrlf=false --literal-pathspecs restore --source=HEAD --staged --worktree -- ${touched}`,
-          ]),
+        : [`git --literal-pathspecs restore --source=HEAD --staged --worktree -- ${touched}`]),
       ...(created === '' ? [] : [`git --literal-pathspecs clean -f -x -q -- ${created}`]),
       ...this.removeCreatedDirectories(record),
     ];

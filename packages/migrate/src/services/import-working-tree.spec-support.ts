@@ -33,6 +33,23 @@ export function git(repositoryPath: string, ...gitArguments: string[]): string {
 }
 
 /**
+ * Runs one git command with the repository's own config, as the user's git would: no
+ * `core.autocrlf` pin on the command line, so a repository's local setting applies.
+ *
+ * @param repositoryPath - the repository.
+ * @param gitArguments - the subcommand and its arguments.
+ * @returns stdout, trimmed.
+ */
+export function gitAsUser(repositoryPath: string, ...gitArguments: string[]): string {
+  const child = spawnSync(gitExecutable, ['-C', repositoryPath, ...gitArguments], {
+    encoding: 'utf8',
+    env: scriptIdentity,
+  });
+  expect(child.status, `git ${gitArguments.join(' ')}: ${child.stderr}`).toBe(0);
+  return child.stdout.trim();
+}
+
+/**
  * Writes files under a directory, making their folders.
  *
  * @param directory - the directory.
@@ -58,6 +75,8 @@ export function createScriptedRepository(
 ): string {
   mkdirSync(directory, { recursive: true });
   git(directory, 'init', '--quiet', '--initial-branch=main');
+  // A local setting, so a machine-wide `core.autocrlf=true` cannot reach the printed undo's git.
+  git(directory, 'config', 'core.autocrlf', 'false');
   writeFiles(directory, files);
   git(directory, 'add', '--all');
   git(directory, 'commit', '--quiet', '-m', 'Stainless config');

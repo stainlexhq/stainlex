@@ -15,6 +15,7 @@ import { ImportFileMoverService } from './import-file-mover.service.js';
 import {
   createScriptedRepository,
   git,
+  gitAsUser,
   runUndo,
   snapshotTree,
   writeFiles,
@@ -45,6 +46,8 @@ const configBody = [
 const stainlessConfig = `# yaml-language-server: $schema=stainless\n${configBody}`;
 const stainlexConfig = `# yaml-language-server: $schema=stainlex\n${configBody}`;
 const workspaceFile = '{\n  "stainless_config": "../stainless.yml"\n}\n';
+/** The retired file's name holds a space and a quote, so the printed undo's quoting is exercised. */
+const retiredFileName = "it's a stainless-workspace.json";
 let directoryCount = 0;
 
 /** A fresh, empty directory under the scratch directory. */
@@ -58,7 +61,7 @@ function createStainlessRepository(): string {
   return createScriptedRepository(freshDirectory(), [
     ['stainless.yml', stainlessConfig],
     ['.stainless/workspace.json', workspaceFile],
-    ['stainless-workspace.json', '{}\n'],
+    [retiredFileName, '{}\n'],
     ['src/keep.ts', 'export {};\n'],
   ]);
 }
@@ -85,7 +88,7 @@ function stainlessPlan(root: string): IImportPlan {
       },
       {
         kind: ImportFileChangeKind.remove,
-        path: join(root, 'stainless-workspace.json'),
+        path: join(root, retiredFileName),
         destination: null,
         text: null,
       },
@@ -113,7 +116,7 @@ async function applyStainlessPlan(scope: IImportApplyScope): Promise<readonly st
       join(root, '.stainlex/workspace.json'),
     )),
   );
-  await mover.remove(scope, join(root, 'stainless-workspace.json'));
+  await mover.remove(scope, join(root, retiredFileName));
   return mover.buildUndo({
     scope,
     createdFiles: [join(root, 'stainlex.yml'), join(root, '.stainlex/workspace.json')],
@@ -179,7 +182,7 @@ describe('WorkingTreeGuardService', () => {
     writeFiles(root, [
       ['stainless.yml', stainlessConfig],
       ['.stainless/workspace.json', workspaceFile],
-      ['stainless-workspace.json', '{}\n'],
+      [retiredFileName, '{}\n'],
     ]);
 
     await expect(
@@ -204,7 +207,7 @@ describe('WorkingTreeGuardService', () => {
     expect(scope.touchedPaths).toEqual([
       join(root, 'stainless.yml'),
       join(root, '.stainless/workspace.json'),
-      join(root, 'stainless-workspace.json'),
+      join(root, retiredFileName),
     ]);
     expect(scope.trackedPaths).toEqual(scope.touchedPaths);
   });
@@ -214,7 +217,7 @@ describe('WorkingTreeGuardService', () => {
     writeFiles(root, [
       ['stainless.yml', stainlessConfig],
       ['.stainless/workspace.json', workspaceFile],
-      ['stainless-workspace.json', '{}\n'],
+      [retiredFileName, '{}\n'],
     ]);
 
     const scope = await guard.check({
@@ -228,12 +231,10 @@ describe('WorkingTreeGuardService', () => {
     expect(readFileSync(join(root, '.stainlex/backup/stainless.yml'), 'utf8')).toBe(
       stainlessConfig,
     );
-    expect(readFileSync(join(root, '.stainlex/backup/stainless-workspace.json'), 'utf8')).toBe(
-      '{}\n',
-    );
+    expect(readFileSync(join(root, '.stainlex/backup', retiredFileName), 'utf8')).toBe('{}\n');
     expect(readFileSync(join(root, '.stainlex/workspace.json'), 'utf8')).toBe(workspaceFile);
     expect(existsSync(join(root, 'stainless.yml'))).toBe(false);
-    expect(existsSync(join(root, 'stainless-workspace.json'))).toBe(false);
+    expect(existsSync(join(root, retiredFileName))).toBe(false);
   });
 
   it('moves with git mv so history follows', async () => {
@@ -270,12 +271,35 @@ describe('WorkingTreeGuardService', () => {
     expect(git(root, 'status', '--porcelain')).toBe(statusBefore);
   });
 
+  it('the printed undo command restores a CRLF checkout byte for byte under core.autocrlf=true', async () => {
+    const root = createStainlessRepository();
+    git(root, 'config', 'core.autocrlf', 'true');
+    rmSync(join(root, 'stainless.yml'));
+    rmSync(join(root, '.stainless/workspace.json'));
+    rmSync(join(root, retiredFileName));
+    gitAsUser(root, 'checkout', '--', '.');
+    // Past git's racy window, so the refreshed index trusts the files' stat as the user's would.
+    await new Promise((resolveWait) => setTimeout(resolveWait, 1500));
+    gitAsUser(root, 'update-index', '--refresh');
+    const treeBefore = snapshotTree(root);
+    expect(readFileSync(join(root, 'stainless.yml'), 'utf8')).toContain('\r\n');
+    const scope = await guard.check({
+      startDirectory: root,
+      plan: stainlessPlan(root),
+      isForced: false,
+    });
+
+    runUndo({ directory: root, commands: await applyStainlessPlan(scope) });
+
+    expect(snapshotTree(root)).toEqual(treeBefore);
+  });
+
   it('the printed undo command restores a plain directory byte for byte under --force', async () => {
     const root = freshDirectory();
     writeFiles(root, [
       ['stainless.yml', stainlessConfig],
       ['.stainless/workspace.json', workspaceFile],
-      ['stainless-workspace.json', '{}\n'],
+      [retiredFileName, '{}\n'],
     ]);
     const treeBefore = snapshotTree(root);
     const scope = await guard.check({
