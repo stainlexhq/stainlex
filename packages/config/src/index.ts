@@ -137,3 +137,8 @@ export { KeyPathService } from './services/key-path.service.js';
 export { UnhonouredKeyReportService } from './services/unhonoured-key-report.service.js';
 export { WorkspaceDiscoveryService } from './services/workspace-discovery.service.js';
 export { WorkspaceFileWriterService } from './services/workspace-file-writer.service.js';
+export { stainlessFileCatalogue } from './constants/stainless-file-catalogue.constant.js';
+export { StainlessSearchScope } from './enums/stainless-search-scope.enum.js';
+export type { IFoundStainlessFile } from './interfaces/i-found-stainless-file.js';
+export type { IStainlessFileCatalogueEntry } from './interfaces/i-stainless-file-catalogue-entry.js';
+export { StainlessFileScanService } from './services/stainless-file-scan.service.js';
