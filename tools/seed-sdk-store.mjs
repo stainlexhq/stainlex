@@ -14,14 +14,18 @@
 // the same two variables.
 //
 // It then installs the generated MCP server's dependencies (`mcpServerDependencies`, M8 task 702) the same
-// way, from a `package.json` rendered from that constant. The readme fixture is not built with
+// way, from a `package.json` rendered from that constant with every range made exact (a generated server
+// declares `^1.32.3`; the seed holds 1.32.3) and installed `--frozen-lockfile` against the committed
+// `tools/seeds/mcp-server-pnpm-lock.yaml`, so the store never holds whatever is newest on the seeding day.
+// Regenerate that lockfile when the constant changes: `pnpm install --lockfile-only --ignore-workspace`
+// in a scratch directory holding the rendered manifest (the frozen install fails until it matches). The readme fixture is not built with
 // `mcp_server: true` yet: until M9 honours the key (M8 task 727 writes the module), a build with it fails
 // with `Config/NotYetHonoured`. M9 task 753 reads the same constant, so the two stay one list.
 //
 // Usage: node tools/seed-sdk-store.mjs      (after `pnpm build`)
 
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
@@ -38,6 +42,7 @@ export const seedCacheKeyInputs = [
   'pnpm-lock.yaml',
   'packages/targets/typescript/src/constants/sdk-dev-dependencies.constant.ts',
   'packages/targets/typescript/src/constants/mcp-server-dependencies.constant.ts',
+  'tools/seeds/mcp-server-pnpm-lock.yaml',
 ];
 
 /**
@@ -54,9 +59,11 @@ export const seedCacheKeyInputs = [
  *   installCommand: { command: string, args: string[], cwd: string },
  *   mcpServerPath: string,
  *   mcpServerPackageJson: string,
+ *   mcpServerLockfile: string,
  *   mcpServerInstallCommand: { command: string, args: string[], cwd: string },
  * }} the plan: the fixture to copy, the output it builds, the SDK copy to install in, the two commands,
- *   and the MCP server's directory, its `package.json` and its install command.
+ *   and the MCP server's directory, its exact-version `package.json`, its committed lockfile and its install
+ *   command.
  */
 export function planSeed(repositoryRoot, scratchRoot) {
   const fixtureCopyPath = join(scratchRoot, 'fixture');
@@ -78,14 +85,20 @@ export function planSeed(repositoryRoot, scratchRoot) {
         name: 'acme-mcp-server',
         version: '0.0.0',
         private: true,
-        dependencies: mcpServerDependencies.server,
+        dependencies: Object.fromEntries(
+          Object.entries(mcpServerDependencies.server).map(([name, range]) => [
+            name,
+            range.replace(/^\^/u, ''),
+          ]),
+        ),
       },
       null,
       2,
     )}\n`,
+    mcpServerLockfile: join(repositoryRoot, 'tools/seeds/mcp-server-pnpm-lock.yaml'),
     mcpServerInstallCommand: {
-      command: 'bash',
-      args: ['-c', 'pnpm install --ignore-workspace'],
+      command: 'pnpm',
+      args: ['install', '--ignore-workspace', '--frozen-lockfile'],
       cwd: mcpServerPath,
     },
   };
@@ -98,7 +111,12 @@ export function planSeed(repositoryRoot, scratchRoot) {
  * @throws {Error} when it does not exit 0.
  */
 function runStep({ command, args, cwd }) {
-  const outcome = spawnSync(command, args, { cwd, stdio: 'inherit' });
+  // `shell` on Windows only: there pnpm is `pnpm.cmd`, which spawn cannot start without one.
+  const outcome = spawnSync(command, args, {
+    cwd,
+    stdio: 'inherit',
+    shell: process.platform === 'win32',
+  });
   if (outcome.status !== 0) {
     throw new Error(`seed step failed (${String(outcome.status)}): ${command} ${args.join(' ')}`);
   }
@@ -120,6 +138,7 @@ export function seedSdkStore(repositoryRoot) {
     runStep(plan.installCommand);
     mkdirSync(plan.mcpServerPath, { recursive: true });
     writeFileSync(join(plan.mcpServerPath, 'package.json'), plan.mcpServerPackageJson);
+    copyFileSync(plan.mcpServerLockfile, join(plan.mcpServerPath, 'pnpm-lock.yaml'));
     runStep(plan.mcpServerInstallCommand);
   } finally {
     rmSync(scratchRoot, { recursive: true, force: true });

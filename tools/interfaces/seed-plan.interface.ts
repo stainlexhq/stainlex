@@ -34,14 +34,30 @@ export interface ISeedPlan {
   readonly mcpServerPath: string;
   /** The `package.json` written there, from `mcpServerDependencies`. */
   readonly mcpServerPackageJson: string;
+  /** The committed lockfile the MCP server's install is frozen against. */
+  readonly mcpServerLockfile: string;
   /** Installs the MCP server's dependencies, online. */
   readonly mcpServerInstallCommand: ISeedCommand;
 }
 
-/** The `package.json` fields the MCP server seed writes: the dependencies, package name to version. */
-export interface IPackageManifest {
-  /** The packages the manifest installs, name to version range. */
-  readonly dependencies: Readonly<Record<string, string>>;
+/** One dependency of a pnpm lockfile importer: the range it was resolved from and what it resolved to. */
+export interface IPnpmLockedDependency {
+  /** The range in the manifest, such as `1.32.3`. */
+  readonly specifier: string;
+  /** The resolved version, with any peer suffix. */
+  readonly version: string;
+}
+
+/** One importer of a pnpm lockfile: a manifest and its locked dependencies. */
+export interface IPnpmLockImporter {
+  /** The locked dependencies by package name. */
+  readonly dependencies: Readonly<Record<string, IPnpmLockedDependency>>;
+}
+
+/** The part of a pnpm lockfile the MCP server seed spec reads. */
+export interface IPnpmLockfile {
+  /** The importers by path; the seed's own manifest is `.`. */
+  readonly importers: Readonly<Record<string, IPnpmLockImporter>>;
 }
 
 /** Environment variables a seed command adds to the calling process's: name to value. */
