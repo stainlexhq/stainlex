@@ -16,6 +16,7 @@ import type { ResourceLayoutService } from '../services/resource-layout.service.
 import type { RuntimeFilesService } from '../services/runtime-files.service.js';
 import type { SourceFileRendererService } from '../services/source-file-renderer.service.js';
 import type { StreamingHandlerFillService } from '../services/streaming-handler-fill.service.js';
+import type { TypePositionService } from '../services/type-position.service.js';
 import type { TypeScriptPackageFilesService } from '../services/typescript-package-files.service.js';
 import type { UnwritableShapeFinderService } from '../services/unwritable-shape-finder.service.js';
 import type { WebSocketFileService } from '../services/web-socket-file.service.js';
@@ -70,6 +71,8 @@ export interface ITypeScriptWriterParts {
   namingOverrideService: NamingOverrideService;
   /** Omits the properties, body fields and union variants excluded from TypeScript. */
   memberExclusionService: MemberExclusionService;
+  /** Records the written resource class names a `$shared` model must not be imported beside. */
+  typePositionService: TypePositionService;
   /** Writes the surface-positions sidecar (F41, design 3 §10.2). */
   surfacePositionService: TypeScriptSurfacePositionService;
 }

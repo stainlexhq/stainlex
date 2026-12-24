@@ -66,7 +66,9 @@ export class ComposedTypeService {
       return null;
     }
     return this.canExtend(written, scope, new Set())
-      ? written.composedModels.map(({ name }) => name).join(', ')
+      ? written.composedModels
+          .map(({ name }) => this.typePositionService.qualifyModelName(name, scope))
+          .join(', ')
       : null;
   }
 
@@ -181,7 +183,7 @@ export class ComposedTypeService {
     const hasOtherParts = composedModels.length > 0 || unmergedTypes.length > 0;
     const hasOwnMembers = properties.length > 0 || additionalProperties !== null;
     return [
-      ...composedModels.map(({ name }) => name),
+      ...composedModels.map(({ name }) => this.typePositionService.qualifyModelName(name, scope)),
       ...(hasOwnMembers || !hasOtherParts ? [body] : []),
       ...unmergedTypes.map((type) => `(${renderer.renderType(type, scope)})`),
     ].join(' & ');

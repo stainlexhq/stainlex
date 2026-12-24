@@ -10,10 +10,13 @@ import {
 import {
   errorsNamespaceName,
   jsonLinesDecoderTypeName,
+  sharedNamespaceName,
   streamTypeName,
   versionConstantName,
 } from '../constants/reserved-type-names.constant.js';
+import { listSharedNamespaceModelNames } from '../constants/shared-namespace.constant.js';
 import { toBaseClassName } from '../constants/tree-shaking.constant.js';
+import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 import type { ResourceLayoutService } from './resource-layout.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
@@ -45,6 +48,10 @@ const toNamespaceCollisionText = (name: string): string =>
 
 /** The end of the description of a name that is another resource's base class under tree shaking. */
 const baseClassCollisionText = 'is the base class `enable_treeshaking` writes for another resource';
+
+/** The end of the description of a name the `$shared` models' namespace import takes (U-54). */
+const sharedNamespaceCollisionText =
+  'is the namespace a $shared model named like a resource class is written through';
 
 /** The end of the description of an option named like one the constructor already takes. */
 const constructorCollisionText = 'is already taken by the client constructor';
@@ -87,7 +94,45 @@ export class ClientMemberShapeService {
       ...this.listMethodShapes(model, baseMemberNames),
       ...this.listNamespaceShapes(model),
       ...this.listBaseClassShapes(model),
+      ...this.listSharedNamespaceShapes(model),
     ];
+  }
+
+  /**
+   * Lists each resource class and each model named `Shared` when a `$shared` model is written
+   * through the `Shared` namespace (F21; U-54), which a file declaring the name and importing the
+   * namespace would declare twice. Refused wherever it is declared, as a runtime export is, which is
+   * conservative (UNCONFIRMED: no pin shows the clash).
+   */
+  private listSharedNamespaceShapes(model: ISdkModel): IUnwritableShape[] {
+    const locations = this.resourceLayoutService.listWrittenResources(model);
+    const classNames = new Set(locations.map(({ className }) => className));
+    if (listSharedNamespaceModelNames(model.models, classNames).size === 0) {
+      return [];
+    }
+    const resourceShapes = locations
+      .filter(({ className }) => className === sharedNamespaceName)
+      .map(({ names, className }) =>
+        toUnwritableShape(
+          UnwritableShapeKind.clientMemberCollision,
+          null,
+          `resource ${names.join('.')}: ${className} ${sharedNamespaceCollisionText}`,
+          `resources.${names.join('.')}`,
+        ),
+      );
+    const modelShapes = model.models
+      .filter(
+        ({ name, excludedTargets }) =>
+          name === sharedNamespaceName && !excludedTargets.includes(typescriptTarget),
+      )
+      .map(({ name, specPointer }) =>
+        toUnwritableShape(
+          UnwritableShapeKind.clientMemberCollision,
+          specPointer,
+          `model ${name}: ${name} ${sharedNamespaceCollisionText}`,
+        ),
+      );
+    return [...resourceShapes, ...modelShapes];
   }
 
   /**

@@ -9,7 +9,12 @@ import {
 } from '@stainlex/sdk-model';
 import type { IComposedTypeSource } from '@stainlex/writer-kit';
 
-import { reservedTypeNames } from '../constants/reserved-type-names.constant.js';
+import { toParamFormType } from '../constants/param-form-type.constant.js';
+import { listSharedNamespaceModelNames } from '../constants/shared-namespace.constant.js';
+import {
+  reservedTypeNames,
+  sharedNamespaceName,
+} from '../constants/reserved-type-names.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
 import type { ITypeScope } from '../interfaces/i-type-scope.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
@@ -30,7 +35,10 @@ import type { TypeScriptNamingService } from './typescript-naming.service.js';
  *
  * The one thing it keeps is a memo of the scopes and Param forms it built, keyed by the SDK model's
  * models array, so each is built once per SDK model however many methods and files ask for it. Each
- * is a pure function of the models, so the memo never changes an output.
+ * is a pure function of the models and the resource class names the writer records for them
+ * (`recordResourceClassNames`, which drops a scope built before), so the memo never changes an
+ * output. A scope `inspect()` builds before `write()` records them names every model unqualified,
+ * which only the written text, not a finding, depends on.
  *
  * A property whose type is a `$ref` carries the referenced model's description (the SDK model's
  * rule), so a swapped reference is documented with the original model's description. UNCONFIRMED
@@ -53,6 +61,11 @@ export class TypePositionService {
   private readonly builtParamVariants = new WeakMap<
     readonly IModelDefinition[],
     Map<IModelDefinition, IModelDefinition | null>
+  >();
+
+  private readonly resourceClassNames = new WeakMap<
+    readonly IModelDefinition[],
+    ReadonlySet<string>
   >();
 
   /**
@@ -87,6 +100,7 @@ export class TypePositionService {
       shadowedGlobalNames: new Set(
         reservedTypeNames.filter((name) => models.some((model) => model.name === name)),
       ),
+      sharedNamespaceModelNames: this.listSharedNamespaceModelNames(models),
     };
     scopes.set(position, built);
     return built;
@@ -122,6 +136,36 @@ export class TypePositionService {
   }
 
   /**
+   * Records the class names of the written resources for an SDK model's models, so every scope built
+   * for them names a `$shared` model of such a name `Shared.<name>` (`sharedNamespaceModelNames`).
+   * The writer records them before it writes a file; a scope already built for the models is dropped.
+   *
+   * @param models - the written SDK model's models.
+   * @param classNames - the class name of every written resource.
+   */
+  recordResourceClassNames(
+    models: readonly IModelDefinition[],
+    classNames: ReadonlySet<string>,
+  ): void {
+    this.resourceClassNames.set(models, classNames);
+    this.builtScopes.delete(models);
+  }
+
+  /**
+   * Names a declared model as a file writes it: `Shared.<name>` for a `$shared` model named like a
+   * written resource class, else its name. A Stainless SDK names every shared model through
+   * `Shared` (grid-js-sdk-417cbde7 `src/resources/beneficial-owners.ts:44`); the writer does so only
+   * where the bare name could clash with that class (F21; U-54: no pin shows the clash).
+   *
+   * @param name - the model's name as resolved for its position (`resolveModelName`).
+   * @param scope - where the name is written.
+   * @returns the name to write.
+   */
+  qualifyModelName(name: string, scope: ITypeScope): string {
+    return scope.sharedNamespaceModelNames.has(name) ? `${sharedNamespaceName}.${name}` : name;
+  }
+
+  /**
    * Moves a scope to another position, keeping its models.
    *
    * @param scope - the scope.
@@ -130,6 +174,20 @@ export class TypePositionService {
    */
   changePosition(scope: ITypeScope, position: TypePosition): ITypeScope {
     return { ...scope, position };
+  }
+
+  /**
+   * Lists the `$shared` models named like a resource class the writer recorded for these models,
+   * which every file names `Shared.<name>` and reaches through the shared file's namespace.
+   *
+   * @param models - the SDK model's models.
+   * @returns the model names; none before the writer records the class names.
+   */
+  listSharedNamespaceModelNames(models: readonly IModelDefinition[]): ReadonlySet<string> {
+    return listSharedNamespaceModelNames(
+      models,
+      this.resourceClassNames.get(models) ?? new Set<string>(),
+    );
   }
 
   /**
@@ -234,7 +292,7 @@ export class TypePositionService {
     const { name, aliasOf, additionalProperties, nonObjectType } = definition;
     const paramName = this.typeScriptNamingService.toParamVariantName(name);
     const toParamForm = (type: TypeReference): TypeReference =>
-      this.toParamFormType(type, name, paramName);
+      toParamFormType(type, name, paramName);
     return {
       ...definition,
       name: paramName,
@@ -247,58 +305,6 @@ export class TypePositionService {
       unmergedTypes: definition.unmergedTypes.map(toParamForm),
       nonObjectType: nonObjectType === null ? null : toParamForm(nonObjectType),
       wireUse: ModelWireUse.request,
-    };
-  }
-
-  /**
-   * Writes a type as a Param form holds it, at every depth: each nested object moves from the
-   * model's namespace to the Param form's (`EveryoneRule.Meta.Inner` becomes
-   * `EveryoneRuleParam.Meta.Inner`) and leaves out its `readOnly` fields, as the Param form does.
-   */
-  private toParamFormType(type: TypeReference, fromRoot: string, toRoot: string): TypeReference {
-    switch (type.kind) {
-      case TypeReferenceKind.array:
-        return { ...type, items: this.toParamFormType(type.items, fromRoot, toRoot) };
-      case TypeReferenceKind.union:
-        return {
-          ...type,
-          variants: type.variants.map((variant) => ({
-            ...variant,
-            type: this.toParamFormType(variant.type, fromRoot, toRoot),
-          })),
-        };
-      case TypeReferenceKind.object:
-        return this.toParamFormObject(type, fromRoot, toRoot);
-      case TypeReferenceKind.primitive:
-      case TypeReferenceKind.model:
-      case TypeReferenceKind.enum:
-      case TypeReferenceKind.constant:
-        return type;
-    }
-  }
-
-  /** Writes an inline object, and the nested types its parts hold, as a Param form holds them. */
-  private toParamFormObject(
-    type: IObjectTypeReference,
-    fromRoot: string,
-    toRoot: string,
-  ): IObjectTypeReference {
-    const toParamForm = (part: TypeReference): TypeReference =>
-      this.toParamFormType(part, fromRoot, toRoot);
-    const { nestedName, additionalProperties } = type;
-    const [rootName, ...innerNames] = nestedName?.parentNames ?? [];
-    return {
-      ...type,
-      properties: type.properties
-        .filter(({ isReadOnly }) => !isReadOnly)
-        .map((property) => ({ ...property, type: toParamForm(property.type) })),
-      additionalProperties:
-        additionalProperties === null ? null : toParamForm(additionalProperties),
-      unmergedTypes: type.unmergedTypes.map(toParamForm),
-      nestedName:
-        nestedName === null || rootName !== fromRoot
-          ? nestedName
-          : { ...nestedName, parentNames: [toRoot, ...innerNames] },
     };
   }
 
@@ -496,11 +502,26 @@ export class TypePositionService {
     return [
       ...this.resolveComposedModels(reference.composedModels, scope).map(({ name }) => name),
       ...this.listInheritedPropertyModelNames(reference, scope),
+      ...this.listQualifiedNestedRootNames(reference, scope),
       ...reference.unmergedTypes.flatMap((type) => this.listModelNames(type, scope)),
       ...reference.properties.flatMap((property) => this.listModelNames(property.type, scope)),
       ...(reference.additionalProperties === null
         ? []
         : this.listModelNames(reference.additionalProperties, scope)),
     ];
+  }
+
+  /**
+   * Lists the root of an object's nested name when the root is a model written `Shared.<name>`
+   * (`Order` for `Order.Meta`), so the file writing it imports the shared file's namespace.
+   */
+  private listQualifiedNestedRootNames(
+    reference: IObjectTypeReference,
+    scope: ITypeScope,
+  ): string[] {
+    const [rootName] = reference.nestedName?.parentNames ?? [];
+    return rootName !== undefined && scope.sharedNamespaceModelNames.has(rootName)
+      ? [rootName]
+      : [];
   }
 }
