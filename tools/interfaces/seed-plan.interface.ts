@@ -30,6 +30,18 @@ export interface ISeedPlan {
   readonly buildCommand: ISeedCommand;
   /** Installs the SDK's dependencies with its own bootstrap, online. */
   readonly installCommand: ISeedCommand;
+  /** The directory outside the repository where the MCP server's dependencies are installed. */
+  readonly mcpServerPath: string;
+  /** The `package.json` written there, from `mcpServerDependencies`. */
+  readonly mcpServerPackageJson: string;
+  /** Installs the MCP server's dependencies, online. */
+  readonly mcpServerInstallCommand: ISeedCommand;
+}
+
+/** The `package.json` fields the MCP server seed writes: the dependencies, package name to version. */
+export interface IPackageManifest {
+  /** The packages the manifest installs, name to version range. */
+  readonly dependencies: Readonly<Record<string, string>>;
 }
 
 /** Environment variables a seed command adds to the calling process's: name to value. */

@@ -245,7 +245,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/sdk-seed
-          key: sdk-seed-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'packages/targets/typescript/src/constants/sdk-dev-dependencies.constant.ts') }}
+          key: sdk-seed-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'packages/targets/typescript/src/constants/sdk-dev-dependencies.constant.ts', 'packages/targets/typescript/src/constants/mcp-server-dependencies.constant.ts') }}
       - name: Seed the pnpm store
         if: matrix.shard.name == 'rest' && steps.sdk-seed-cache.outputs.cache-hit != 'true'
         shell: bash

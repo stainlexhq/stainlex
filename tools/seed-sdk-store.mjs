@@ -13,14 +13,21 @@
 // at one directory it caches (`pnpm_config_store_dir`, `pnpm_config_cache_dir`) and the test run reads
 // the same two variables.
 //
+// It then installs the generated MCP server's dependencies (`mcpServerDependencies`, M8 task 702) the same
+// way, from a `package.json` rendered from that constant. The readme fixture is not built with
+// `mcp_server: true` yet: until M9 honours the key (M8 task 727 writes the module), a build with it fails
+// with `Config/NotYetHonoured`. M9 task 753 reads the same constant, so the two stay one list.
+//
 // Usage: node tools/seed-sdk-store.mjs      (after `pnpm build`)
 
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+
+import { mcpServerDependencies } from '@stainlex/target-typescript';
 
 /**
  * The files whose content decides what the seed holds: the lockfile (stainlex's own toolchain
@@ -30,6 +37,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 export const seedCacheKeyInputs = [
   'pnpm-lock.yaml',
   'packages/targets/typescript/src/constants/sdk-dev-dependencies.constant.ts',
+  'packages/targets/typescript/src/constants/mcp-server-dependencies.constant.ts',
 ];
 
 /**
@@ -44,12 +52,16 @@ export const seedCacheKeyInputs = [
  *   sdkPath: string,
  *   buildCommand: { command: string, args: string[], cwd: string },
  *   installCommand: { command: string, args: string[], cwd: string },
- * }} the plan: the fixture to copy, the output it builds, the SDK copy to install in, and the two
- *   commands.
+ *   mcpServerPath: string,
+ *   mcpServerPackageJson: string,
+ *   mcpServerInstallCommand: { command: string, args: string[], cwd: string },
+ * }} the plan: the fixture to copy, the output it builds, the SDK copy to install in, the two commands,
+ *   and the MCP server's directory, its `package.json` and its install command.
  */
 export function planSeed(repositoryRoot, scratchRoot) {
   const fixtureCopyPath = join(scratchRoot, 'fixture');
   const sdkPath = join(scratchRoot, 'acme-typescript');
+  const mcpServerPath = join(scratchRoot, 'acme-mcp-server');
   return {
     fixtureDirectory: join(repositoryRoot, 'test/fixtures/readme'),
     generatedOutputPath: join(fixtureCopyPath, 'out/typescript'),
@@ -60,6 +72,22 @@ export function planSeed(repositoryRoot, scratchRoot) {
       cwd: fixtureCopyPath,
     },
     installCommand: { command: 'bash', args: ['scripts/bootstrap'], cwd: sdkPath },
+    mcpServerPath,
+    mcpServerPackageJson: `${JSON.stringify(
+      {
+        name: 'acme-mcp-server',
+        version: '0.0.0',
+        private: true,
+        dependencies: mcpServerDependencies.server,
+      },
+      null,
+      2,
+    )}\n`,
+    mcpServerInstallCommand: {
+      command: 'bash',
+      args: ['-c', 'pnpm install --ignore-workspace'],
+      cwd: mcpServerPath,
+    },
   };
 }
 
@@ -77,7 +105,8 @@ function runStep({ command, args, cwd }) {
 }
 
 /**
- * Builds the readme fixture and installs its SDK online into pnpm's store and metadata cache.
+ * Builds the readme fixture and installs its SDK, then the MCP server's dependencies, online into pnpm's
+ * store and metadata cache.
  *
  * @param {string} repositoryRoot - the stainlex checkout.
  */
@@ -89,6 +118,9 @@ export function seedSdkStore(repositoryRoot) {
     runStep(plan.buildCommand);
     cpSync(plan.generatedOutputPath, plan.sdkPath, { recursive: true });
     runStep(plan.installCommand);
+    mkdirSync(plan.mcpServerPath, { recursive: true });
+    writeFileSync(join(plan.mcpServerPath, 'package.json'), plan.mcpServerPackageJson);
+    runStep(plan.mcpServerInstallCommand);
   } finally {
     rmSync(scratchRoot, { recursive: true, force: true });
   }

@@ -3,6 +3,9 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
+import { mcpServerDependencies } from '@stainlex/target-typescript';
+
+import type { IPackageManifest } from './interfaces/seed-plan.interface.ts';
 import { planSeed, seedCacheKeyInputs } from './seed-sdk-store.mjs';
 
 const repositoryRoot = fileURLToPath(new URL('..', import.meta.url));
@@ -29,6 +32,30 @@ describe('planSeed', () => {
       cwd: plan.sdkPath,
     });
     expect(plan.sdkPath).toBe(join(scratchRoot, 'acme-typescript'));
+  });
+
+  it('installs the MCP server dependencies from a package.json rendered from the constant', () => {
+    const manifest = JSON.parse(plan.mcpServerPackageJson) as IPackageManifest;
+    expect(manifest.dependencies).toEqual(mcpServerDependencies.server);
+    expect(plan.mcpServerPackageJson.endsWith('}\n')).toBe(true);
+    expect(plan.mcpServerInstallCommand.cwd).toBe(plan.mcpServerPath);
+    expect(plan.mcpServerPath).toBe(join(scratchRoot, 'acme-mcp-server'));
+  });
+});
+
+describe('mcpServerDependencies', () => {
+  it('changes the seed cache key when mcpServerDependencies changes', () => {
+    const constantPath = 'packages/targets/typescript/src/constants/mcp-server-dependencies.constant.ts';
+    expect(seedCacheKeyInputs).toContain(constantPath);
+    const workflow = readFileSync(join(repositoryRoot, '.github/workflows/ci.yml'), 'utf8');
+    expect(workflow).toContain(`'${constantPath}'`);
+  });
+
+  it('pins the v1 MCP SDK as a caret range and drops the Deno worker library', () => {
+    expect(mcpServerDependencies.server['@modelcontextprotocol/sdk']).toBe('^1.32.3');
+    expect(mcpServerDependencies.server['fuse.js']).toBe('7.1.0');
+    expect(mcpServerDependencies.server.minisearch).toBe('7.2.0');
+    expect(Object.keys(mcpServerDependencies.server)).not.toContain('@valtown/deno-http-worker');
   });
 });
 
