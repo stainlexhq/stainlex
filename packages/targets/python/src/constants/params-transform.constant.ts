@@ -1,4 +1,4 @@
-import { ParameterLocation } from '@stainlex/sdk-model';
+import { ParameterLocation, RequestEncoding } from '@stainlex/sdk-model';
 
 import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
 import type { IPythonArgument } from '../interfaces/i-python-argument.js';
@@ -13,7 +13,8 @@ import { pythonImports } from './python-imports.constant.js';
  * `maybe_transform({...}, x_params.XParams)` (`O resources/arrival_and_departure.py:78-97@b90fe1f`),
  * awaited through `async_maybe_transform` in an awaited async twin
  * (`I resources/embeddings.py:194-196@12b6674`); for a streaming method, the type picked by the
- * discriminator (`A resources/completions.py:395-410@40155da`); `body` itself for an upload; a body
+ * discriminator (`A resources/completions.py:395-410@40155da`); `body` itself for a multipart upload,
+ * a raw upload's query fields as a dict like any other (task 1433, UNCONFIRMED, U-52); a body
  * sent whole itself, by the params type or, for an array, by its own annotation
  * (`H resources/workspaces/sessions/peers.py:149,238@9be4f05`, task 1324). A keyword
  * path parameter travels in the path alone, as its location is `path`.
@@ -30,23 +31,16 @@ function renderParamsTransform(
   isAwaited: boolean,
   sent: ISentArguments,
 ): IPythonAnnotation {
-  const { paramsModuleImport, paramsTypeName } = parts;
-  if (sent.arguments.length === 0 || paramsModuleImport === null || paramsTypeName === null) {
+  const paramsType = toParamsTypeAnnotation(parts, stream);
+  const isOwnTransform = sent.wholeBody !== null && sent.wholeBody.transformAnnotation !== null;
+  if (sent.arguments.length === 0 || (paramsType.text === '' && !isOwnTransform)) {
     return { text: '', imports: [] };
   }
   const transformName = isAwaited ? 'await async_maybe_transform' : 'maybe_transform';
   const transformImport = isAwaited
     ? pythonImports.asyncMaybeTransform
     : pythonImports.maybeTransform;
-  const module = paramsModuleImport.name;
-  const paramsType =
-    stream === null
-      ? `${module}.${paramsTypeName}`
-      : `${module}.${stream.streamingParamsTypeName} if ${stream.discriminator} else ${module}.${stream.nonStreamingParamsTypeName}`;
-  const target = toTransformTarget(parts, sent, {
-    text: paramsType,
-    imports: [paramsModuleImport],
-  });
+  const target = toTransformTarget(parts, sent, paramsType);
   return {
     text: `${transformName}(${target.text})`,
     imports: [transformImport, ...target.imports],
@@ -54,9 +48,34 @@ function renderParamsTransform(
 }
 
 /**
+ * The params type a transform is given, or the one the discriminator picks: empty text when the
+ * method has no params module, as for an array body sent whole alone, which is transformed by its own
+ * annotation (task 1435).
+ *
+ * @param parts - the method.
+ * @param stream - the stream a param switches on, or `null`.
+ * @returns the type and its import; empty text and no import when there is none.
+ */
+function toParamsTypeAnnotation(
+  parts: IResourceMethodParts,
+  stream: IResourceStreamParts | null,
+): IPythonAnnotation {
+  const { paramsModuleImport, paramsTypeName } = parts;
+  if (paramsModuleImport === null || paramsTypeName === null) {
+    return { text: '', imports: [] };
+  }
+  const module = paramsModuleImport.name;
+  const text =
+    stream === null
+      ? `${module}.${paramsTypeName}`
+      : `${module}.${stream.streamingParamsTypeName} if ${stream.discriminator} else ${module}.${stream.nonStreamingParamsTypeName}`;
+  return { text, imports: [paramsModuleImport] };
+}
+
+/**
  * What a transform is given: the value and the type it is transformed by. A body sent whole is
  * itself, by its own annotation for an array, else by the params type; the other arguments are a
- * dict of them, or `body` for an upload, by the params type.
+ * dict of them, or `body` for a multipart upload, by the params type.
  *
  * @param parts - the method.
  * @param sent - the arguments sent in one location.
@@ -74,7 +93,7 @@ function toTransformTarget(
     return { text: `${wholeBody.name}, ${arrayAnnotation.text}`, imports: arrayAnnotation.imports };
   }
   const entries = sent.arguments.map(({ name }) => `${JSON.stringify(name)}: ${name}`).join(', ');
-  const transformed = parts.upload === null ? (wholeBody?.name ?? `{${entries}}`) : 'body';
+  const transformed = sent.isMultipart ? 'body' : (wholeBody?.name ?? `{${entries}}`);
   return { text: `${transformed}, ${paramsType.text}`, imports: paramsType.imports };
 }
 
@@ -108,10 +127,12 @@ export function renderParamsTransforms(
     renderParamsTransform(parts, stream, isAwaited, {
       arguments: sentIn(ParameterLocation.body),
       wholeBody,
+      isMultipart: parts.upload?.encoding === RequestEncoding.multipart,
     }),
     renderParamsTransform(parts, stream, isAwaited, {
       arguments: sentIn(ParameterLocation.query),
       wholeBody: null,
+      isMultipart: false,
     }),
   ];
 }

@@ -1,6 +1,7 @@
 import type { KeyPathService } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 
+import type { IClientModel } from '../interfaces/i-client-model.js';
 import type { IClientOptionModel } from '../interfaces/i-client-option-model.js';
 import type { IModelDeclarationContext } from '../interfaces/i-model-declaration-context.js';
 import type { ISecurityRequirementModel } from '../interfaces/i-security-requirement-model.js';
@@ -59,14 +60,40 @@ export class SecurityRequirementService {
   }
 
   /**
+   * Resolves what the generated test client and the client's header check read from the security:
+   * the options stamped with `isSetInTestClient`, the test credentials and whether the root
+   * security's `{}` alternative lets every request go without a credential. An operation's own `{}`
+   * does not count: the pin shows the root case only (Honcho, R55).
+   *
+   * @param options - the client options, in source order.
+   * @param rootAlternatives - the root security's alternatives.
+   * @param alternativeLists - the root list's alternatives first, then each written operation's
+   *   effective alternatives, in source order.
+   * @returns the stamped options, `testCredentialOptionNames` and `isAuthenticationOptional`.
+   */
+  resolveTestClientSecurity(
+    options: readonly IClientOptionModel[],
+    rootAlternatives: ReadonlyArray<readonly ISecurityRequirementModel[]>,
+    alternativeLists: ReadonlyArray<ReadonlyArray<readonly ISecurityRequirementModel[]>>,
+  ): Pick<IClientModel, 'options' | 'testCredentialOptionNames' | 'isAuthenticationOptional'> {
+    const testCredentialOptionNames = this.selectTestCredentialOptions(options, alternativeLists);
+    return {
+      options: this.stampTestClientOptions(options, testCredentialOptionNames),
+      testCredentialOptionNames,
+      isAuthenticationOptional: rootAlternatives.some(({ length }) => length === 0),
+    };
+  }
+
+  /**
    * Names the options the generated test client sets so that every written operation's security is
    * satisfied: for each list of alternatives in turn, when none of its alternatives is already met by
    * the schemes chosen so far, the schemes of its first alternative some option supplies are added.
    *
    * @param options - the client options, in source order.
    * @param alternativeLists - the root list's alternatives first, then each written operation's
-   *   effective alternatives, in source order. A list holding an empty alternative (`{}`) needs no
-   *   credential.
+   *   effective alternatives, in source order. An empty alternative (`{}`) is never counted as met:
+   *   the test client still sets a credential its list's other alternatives name, as the Honcho pin
+   *   does for `[{HTTPBearer: []}, {}]` (`H tests/conftest.py:48,57@9be4f05`, ruling R51).
    * @returns the option names, in the options' source order; empty when no alternative qualifies.
    * @remarks
    * The SDK sends every credential it is configured with on every request, so one client that holds
@@ -85,8 +112,10 @@ export class SecurityRequirementService {
     );
     const chosenSchemes = new Set<string>();
     for (const alternatives of alternativeLists) {
-      const isMet = alternatives.some((alternative) =>
-        alternative.every(({ schemeName }) => chosenSchemes.has(schemeName)),
+      const isMet = alternatives.some(
+        (alternative) =>
+          alternative.length > 0 &&
+          alternative.every(({ schemeName }) => chosenSchemes.has(schemeName)),
       );
       const suppliable = alternatives.find(
         (alternative) =>

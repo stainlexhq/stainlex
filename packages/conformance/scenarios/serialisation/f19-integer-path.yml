@@ -13,8 +13,4 @@ expect:
   outcomes: [{ result: { id: 0, name: rex } }]
   origins: [https://api.conformance.invalid]
 divergences: []
-targetExceptions:
-  - target: python
-    kind: notWritten
-    owner: 'phase 3, re-check on new evidence'
-    reason: 'notWritten because fixture parameters is refused for pets.delete (the header parameter api_key, which no pinned Python SDK shows, ON-65)'
+targetExceptions: []

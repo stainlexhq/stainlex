@@ -112,6 +112,7 @@ function buildModel(
     options,
     securitySchemes,
     testCredentialOptionNames: [],
+    isAuthenticationOptional: false,
     defaultHeaders: [],
     environments: [],
     retryPolicy: { maxRetries: 2, initialDelayMs: 500, maxDelayMs: 8000 },

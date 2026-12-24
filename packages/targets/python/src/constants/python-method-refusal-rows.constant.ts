@@ -167,8 +167,8 @@ export const pythonMethodRefusalRows = {
     ShapeEvidence.unsurveyed,
   ),
   bodySentWhole: toPythonRefusalRow(
-    'a body sent whole, but for a map or an array in the params object',
-    'request bodies sent whole other than a map or an array beside a path parameter are not supported',
+    'a body sent whole, but for a non-nullable map in the params object or a non-nullable array',
+    'request bodies sent whole other than a non-nullable map or array are not supported',
     ShapeEvidence.seen,
   ),
   bodyComposition: toPythonRefusalRow(
