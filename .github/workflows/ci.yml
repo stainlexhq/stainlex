@@ -394,6 +394,12 @@ jobs:
       - run: pnpm build
       # The `postman/*` fixtures generate offline against the seeded converter (F49, task 1409).
       - uses: ./.github/actions/setup-postman-converter
+      # The `determinism/python` and `determinism/go` builds run their SDKs' checks (M18 tasks 1350 and 1351)
+      # on the seeded caches, as the local Windows manifest does. The runner's own Go has no seeded module
+      # cache, so without these the Go check fails on its first module instead of reading the seed.
+      - uses: ./.github/actions/setup-toolchains
+        with:
+          python-wheelhouse: 'true'
       - name: Write the determinism manifest
         shell: bash
         run: node tools/hash-build-output.mjs --out determinism --os ${{ runner.os }}
