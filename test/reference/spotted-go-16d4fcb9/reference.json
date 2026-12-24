@@ -3,11 +3,7 @@
     "repository": "cjavdev/spotted-go",
     "commit": "16d4fcb9f330d6c87ccd8503554dba8c8429be3a",
     "cacheDirectory": "spotted-go-16d4fcb9-source",
-    "include": [
-      "^packages/pagination/pagination[.]go$",
-      "^go[.]mod$",
-      "^[.]stats[.]yml$"
-    ],
+    "include": ["^packages/pagination/pagination[.]go$", "^go[.]mod$", "^[.]stats[.]yml$"],
     "files": [
       {
         "path": ".stats.yml",

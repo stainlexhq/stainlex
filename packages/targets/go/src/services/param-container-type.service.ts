@@ -4,6 +4,7 @@ import {
   isWrittenListEncoding,
   isWrittenMapEncoding,
 } from '../constants/go-params-scope.constant.js';
+import { toFormMapType } from '../constants/go-params-struct.constant.js';
 import { toGoUnknownType } from '../constants/go-unknown-type.constant.js';
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
@@ -15,12 +16,9 @@ import type { ResponseTypeService } from './response-type.service.js';
 /** What a list's Go type starts with. */
 const listPrefix = '[]';
 
-/** What a map's Go type starts with. */
-const mapPrefix = 'map[string]';
-
 /**
- * The v2 params type rule for lists and maps (moved out of `ParamTypeService` in M18 task 1422, to
- * keep it under the line cap), one rule for the writer and the shape finder.
+ * The v2 params type rule for lists and maps (moved out of `ParamTypeService` in M18 tasks 1422 and
+ * 1425, to keep it under the line cap), one rule for the writer and the shape finder.
  *
  * @remarks
  * - **A list** of non-nullable primitives, unknown values, inline string enums or declared object
@@ -28,8 +26,7 @@ const mapPrefix = 'map[string]';
  *   query string for items that are no model and no unknown value (`isWrittenListEncoding`).
  * - **A map** is `GoTypeService.toMapType`'s, in a JSON body or the query string
  *   (`isWrittenMapEncoding`); a map of a declared object model's params form,
- *   `map[string]<Model>Param`, in a JSON body (`Configs map[string]BetaMCPToolConfigParam
- *   \`json:"configs,omitzero"\``, A:betamessage.go:4164@80df704; M18 task 1422).
+ *   `map[string]<Model>Param`, in a JSON body (`toFormMapType`, M18 task 1425).
  * - **A nullable list or map** is the plain slice or map, `omitzero`, which the caller sets to
  *   null with `param.NullSlice` / `param.NullMap` (H:packages/param/null.go:5-19@0.21.0). No pin
  *   pairs a nullable spec list or map with its params field, so the form is UNCONFIRMED (ruling
@@ -81,11 +78,11 @@ export class ParamContainerTypeService {
     if (!isWrittenMapEncoding(values, encoding)) {
       return null;
     }
-    const isModelMap =
-      values?.kind === TypeReferenceKind.model && encoding === GoParamsEncoding.json;
-    return isModelMap && !values.isNullable
-      ? this.toModelFormType(mapPrefix, values.name, context, seen)
-      : this.goTypeService.toMapType(type, GoSurface.v2);
+    const mapType = this.goTypeService.toMapType(type, GoSurface.v2);
+    if (mapType !== null || encoding !== GoParamsEncoding.json) {
+      return mapType;
+    }
+    return toFormMapType(values, (name) => this.toFormName(name, context, seen));
   }
 
   /**
@@ -105,24 +102,16 @@ export class ParamContainerTypeService {
       return items.primitive === PrimitiveKind.string ? `${listPrefix}string` : null;
     }
     if (items.kind === TypeReferenceKind.model) {
-      return this.toModelFormType(listPrefix, items.name, context, seen);
+      const formName = this.toFormName(items.name, context, seen);
+      return formName === null ? null : `${listPrefix}${formName}`;
     }
     const itemType =
       toGoUnknownType(items, GoSurface.v2) ?? this.goTypeService.toPrimitiveType(items);
     return itemType === null ? null : `${listPrefix}${itemType}`;
   }
 
-  /**
-   * A list or map of a declared object model's params form; of a declared enum it is refused.
-   *
-   * @param prefix - `[]` or `map[string]`.
-   * @param name - the model's type name.
-   * @param context - the SDK model and its naming.
-   * @param seen - the params forms already on the path.
-   * @returns the Go type, or `null` when the model's params form is not written.
-   */
-  private toModelFormType(
-    prefix: string,
+  /** A declared object model's written params form, qualified; `null` for a declared enum or an unwritten form. */
+  private toFormName(
     name: string,
     context: IGoTypeContext,
     seen: readonly string[],
@@ -131,9 +120,8 @@ export class ParamContainerTypeService {
     const isWrittenForm =
       definition !== undefined &&
       this.paramTypeService.isWrittenParamForm(definition, context, seen);
-    const formName = this.goTypeService.toParamFormName(name);
     return isWrittenForm
-      ? `${prefix}${this.goTypeService.qualifyModelName(formName, name, context)}`
+      ? this.goTypeService.qualifyModelName(this.goTypeService.toParamFormName(name), name, context)
       : null;
   }
 }

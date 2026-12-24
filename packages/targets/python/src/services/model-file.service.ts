@@ -21,7 +21,6 @@ import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import { pythonTypeRefusalRows as typeRows } from '../constants/python-type-refusal-rows.constant.js';
 import { pythonMethodRefusalRows as methodRows } from '../constants/python-method-refusal-rows.constant.js';
-import { sortsSchemaProperties } from '../constants/schema-property-order.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
 import type { IPythonClassHeader } from '../interfaces/i-python-class-header.js';
@@ -111,7 +110,7 @@ export class ModelFileService {
             {
               modelsByName,
               casing: model.casing,
-              sortsRequestFields: sortsSchemaProperties(model),
+              sortsRequestFields: model.sortsSchemaProperties,
             },
             PythonTypeSide.params,
           ),

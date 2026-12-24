@@ -3,10 +3,7 @@
     "repository": "zeroentropy-ai/zeroentropy-python",
     "commit": "af5259da1e25304a9307146f2a03ba0d8eac442d",
     "cacheDirectory": "zeroentropy-python-af5259da-source",
-    "include": [
-      "^src/zeroentropy/pagination[.]py$",
-      "^[.]stats[.]yml$"
-    ],
+    "include": ["^src/zeroentropy/pagination[.]py$", "^[.]stats[.]yml$"],
     "files": [
       {
         "path": ".stats.yml",

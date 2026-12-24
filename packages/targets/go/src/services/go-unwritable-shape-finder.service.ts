@@ -127,7 +127,10 @@ export class GoUnwritableShapeFinder {
         ),
       ...(surface === GoSurface.v2
         ? this.parts.nameCollisionService.listCollisions(typeContext)
-        : this.parts.nameCollisionService.listV1Collisions(typeContext)
+        : [
+            ...this.parts.nameCollisionService.listV1Collisions(typeContext),
+            ...this.parts.v1PaginationSchemeService.listCollisions(typeContext),
+          ]
       ).map((description) =>
         toRowShape(clientRows.nameCollision, {
           description,
@@ -343,7 +346,7 @@ export class GoUnwritableShapeFinder {
 
   /**
    * Whether v1 writes a parameter: a positional path argument, a query, header or JSON body field,
-   * the list a body sends whole among them (`findArrayBody`, M18 task 1334).
+   * the list or map a body sends whole among them (`findWholeBody`, M18 tasks 1334 and 1425).
    */
   private isWrittenV1Parameter(
     method: IMethodModel,
@@ -359,7 +362,7 @@ export class GoUnwritableShapeFinder {
     }
     if (parameter.location === ParameterLocation.query) {
       const { v1TypeService } = this.parts;
-      return v1TypeService.isWrittenQueryField(method, parameter, paramsTypeName, typeContext);
+      return v1TypeService.isWrittenQueryField(parameter, paramsTypeName, typeContext);
     }
     if (parameter.location === ParameterLocation.header) {
       return this.parts.paramTypeService.paramHeaderService.isWrittenV1Header(method, parameter);

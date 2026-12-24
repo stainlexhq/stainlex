@@ -37,7 +37,8 @@ function deliveryOf(
 describe('buildDeliveryDiagnostics (F48, M17 design §5.8)', () => {
   it('raises AlertSecretMissing for a failed delivery whose channel found the secret unset, naming the variable only', () => {
     const [diagnostic, ...rest] = buildDeliveryDiagnostics(
-      [deliveryOf(
+      [
+        deliveryOf(
           DeliveryStatus.failed,
           0,
           'webhook names HOOK_TEAM, which is not set',
@@ -61,7 +62,13 @@ describe('buildDeliveryDiagnostics (F48, M17 design §5.8)', () => {
 
   it('raises AlertDeliveryFailed, not AlertSecretMissing, for a failed delivery that was never attempted for another cause', () => {
     const [diagnostic] = buildDeliveryDiagnostics(
-      [deliveryOf(DeliveryStatus.failed, 0, 'webhook secret AUDIT_SECRET is not whsec_ followed by base64')],
+      [
+        deliveryOf(
+          DeliveryStatus.failed,
+          0,
+          'webhook secret AUDIT_SECRET is not whsec_ followed by base64',
+        ),
+      ],
       diagnostics,
       settingsPath,
     );

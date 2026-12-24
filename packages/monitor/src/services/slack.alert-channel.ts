@@ -82,7 +82,10 @@ export class SlackAlertChannel implements IAlertChannel {
     if (webhookUrl === '') {
       return name === ''
         ? this.toNotAttempted('webhook is not an {{env.NAME}} reference')
-        : this.toNotAttempted(`webhook names ${name}, which is not set`, DeliveryFailureCause.secretMissing);
+        : this.toNotAttempted(
+            `webhook names ${name}, which is not set`,
+            DeliveryFailureCause.secretMissing,
+          );
     }
     const outcome = await this.slackNotifier.post({ webhookUrl, body: message.body }, signal);
     const secrets = [{ name, value: webhookUrl }, ...scope.links.redactionSet.secrets];

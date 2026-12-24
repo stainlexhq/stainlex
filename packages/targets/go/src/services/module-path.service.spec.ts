@@ -89,6 +89,10 @@ describe('ModulePathService (M5b task 443)', () => {
     expect(
       modulePathService.resolveModulePath(goTargetOf({ productionRepo: 'not-a-repo' })),
     ).toBeNull();
+    // Only GitHub's owner/name characters name a repository (R45).
+    for (const productionRepo of ['a\b/c', 'c:/x', '../x', 'acme/..']) {
+      expect(modulePathService.resolveModulePath(goTargetOf({ productionRepo }))).toBeNull();
+    }
     expect(modulePathService.resolveModulePath(null)).toBeNull();
   });
 

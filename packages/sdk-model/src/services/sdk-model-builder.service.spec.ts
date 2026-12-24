@@ -95,12 +95,12 @@ describe('the acme M0 fixture', () => {
       collector,
     );
 
-    configModule.unhonouredKeyReportService.report(
+    configModule.unhonouredKeyReportService.report({
       document,
-      ['typescript'],
-      ['typescript'],
+      enabledTargets: ['typescript'],
+      shippedTargets: ['typescript'],
       collector,
-    );
+    });
 
     expect(collector.list()).toEqual([]);
   });

@@ -13,18 +13,17 @@ stainless_keys: []
 Dated status notes kept out of [Go target](f23-go.md) to hold that page under the 400-line budget. Front matter and
 `stainless_keys` stay on the main page.
 
+## Update, 2026-12-23: `cursor_url` from the `Link` header (M18 task 1392, PG-1)
+
+Moved to [F23 notes](f23-go-notes.md#update-2026-12-23-cursor_url-from-the-link-header-m18-task-1392-pg-1) to keep this page under its budget.
+
 ## Update, 2026-12-23: lists of inline objects in a v2 response (M18 task 1342)
 
-v2 writes `[]<Owner><Singular>`, the item's inline types under the singular (`AlbumListResponseAlbumArtist`), as v2's
-params lists (A `messagebatch.go:534@80df704`), **UNCONFIRMED** (ruling (a); openai-go is Castiron). Spotify: pagination only.
+Moved to [F23 notes](f23-go-notes.md#update-2026-12-23-lists-of-inline-objects-in-a-v2-response-m18-task-1342) to keep this page under its budget.
 
 ## Update, 2026-12-23: the v2-only refusals on Petstore v3 and Spotify (M18 task 1338, U-11)
 
-- v2 now writes, each **UNCONFIRMED** (v1's form in v2's types): `integer/int32` as `int64`; a query list of
-  primitives or inline string enums as `[]string`; a `date-time` JSON body field as `time.Time`. Petstore v3 then
-  refuses only `$shared.pet`'s use of `Category` and `Tag` on both surfaces (task 1366). The follow-up, a list of
-  inline objects in a v2 response, is task 1342's. `go-fixture-refusals.spec.ts`
-  pins both fixtures' exact refusals on each surface.
+Moved to [F23 notes](f23-go-notes.md#update-2026-12-23-the-v2-only-refusals-on-petstore-v3-and-spotify-m18-task-1338-u-11) to keep this page under its budget.
 
 ## Update, 2026-12-23: a raw body on v1, beside query parameters (M18 task 1335, U-9)
 

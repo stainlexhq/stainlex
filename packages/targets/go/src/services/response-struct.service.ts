@@ -9,7 +9,6 @@ import {
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { joinGoDoc } from '../constants/go-deprecation.constant.js';
-import { orderGoFields } from '../constants/go-field-order.constant.js';
 import { goTarget } from '../constants/go-target.constant.js';
 import { listResponseProperties } from '../constants/go-written-scope.constant.js';
 import { toGoStringLiteral, toGoStructTag } from '../constants/go-string-literal.constant.js';
@@ -26,7 +25,7 @@ import type { UnionService } from './union.service.js';
  * Writes a v2 response struct and the string enums of the v2 surface (task 448).
  *
  * @remarks
- * - **The struct** (H:ingress.go:84-110@8dd4897): fields in `orderGoFields` order, each tagged
+ * - **The struct** (H:ingress.go:84-110@8dd4897): fields in the SDK model's order, each tagged
  *   `json:"x"` then `api:"required"`, else `api:"nullable"`, else nothing; then the trailing `JSON`
  *   struct of one `respjson.Field` per field, `ExtraFields` and `raw`; then `RawJSON` and
  *   `UnmarshalJSON`. A required field the spec also makes nullable is tagged `api:"required"`: A's
@@ -105,7 +104,7 @@ export class ResponseStructService {
     declared: readonly IPropertyModel[],
     context: IGoSdkContext,
   ): string[] {
-    const properties = orderGoFields(listResponseProperties(declared));
+    const properties = listResponseProperties(declared);
     const metadataRows = [
       ...properties.map(({ wireName }) => [this.toFieldName(wireName, context), 'respjson.Field']),
       ['ExtraFields', 'map[string]respjson.Field'],

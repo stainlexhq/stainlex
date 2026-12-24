@@ -1,15 +1,18 @@
-import {
-  type DiagnosticCollector,
-  DiagnosticSeverity,
-  type IDiagnostic,
-} from '@stainlex/diagnostics';
+import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 
 import { targetsSection } from '../constants/config-sections.constant.js';
 import { nodeTargetSynonyms } from '../constants/node-target-synonyms.constant.js';
+import {
+  filterGeneratedTargets,
+  resolveNoWriterTier,
+  resolveOutputEffectTier,
+  resolveOwnedExtensionTier,
+} from '../constants/not-yet-honoured-tiers.constant.js';
 import { targetDependencies } from '../constants/target-dependencies.constant.js';
 import type { IConfigDocument } from '../interfaces/i-config-document.js';
 import type { IKeyOwnershipEntry } from '../interfaces/i-key-ownership-entry.js';
 import type { INotYetHonouredOutcome } from '../interfaces/i-not-yet-honoured-outcome.js';
+import type { IUnhonouredKeyReportRequest } from '../interfaces/i-unhonoured-key-report-request.js';
 import type { IUnhonouredKeyReportScope } from '../interfaces/i-unhonoured-key-report-scope.js';
 import type { IUnhonouredKeyRules } from '../interfaces/i-unhonoured-key-rules.js';
 import type { KeyOwnershipRegistryService } from './key-ownership-registry.service.js';
@@ -36,7 +39,8 @@ const unknownTargetSubject = 'a known Stainless target';
  * 3. A documented key that is not honoured raises `Config/NotYetHonoured`, unless it is set to the
  *    documented default its report waits for (`documentedDefaultKeys`). F2's tiers set the
  *    severity, in order: a key of a target with no writer is a Warning (the target is skipped); a
- *    key whose effect Stainless never documented is a Warning (D22); a key that would change a
+ *    key that changes the published OpenAPI spec, not the SDK, is a Note (`publishedSpecKeys`, F36);
+ *    a key whose effect Stainless never documented is a Warning (D22); a key that would change a
  *    generated target's output is an Error (P2); anything else is a Note. The walk continues into
  *    its documented keys, but a descendant is reported only when no reported ancestor already
  *    covers it with the same feature and severity. So one `pagination` block is one Error, while a
@@ -68,24 +72,17 @@ export class UnhonouredKeyReportService {
   /**
    * Reports every unhonoured and undocumented key of one config.
    *
-   * @param document - the loaded config.
-   * @param enabledTargets - the targets the config enables; `node` is read as `typescript`.
-   * @param shippedTargets - the targets with a registered writer.
-   * @param collector - receives the findings.
+   * @param request - the loaded config, the targets it enables (`node` is read as `typescript`),
+   *   the targets with a registered writer, the `build --target` selection, if any (R41), and the
+   *   collector that receives the findings.
    */
-  report(
-    document: IConfigDocument,
-    enabledTargets: readonly string[],
-    shippedTargets: readonly string[],
-    collector: DiagnosticCollector,
-  ): void {
-    const targets = enabledTargets.map((target) => this.resolveTargetName(target));
+  report(request: IUnhonouredKeyReportRequest): void {
+    const { document, shippedTargets, selectedTargets } = request;
+    const targets = request.enabledTargets.map((target) => this.resolveTargetName(target));
     const scope: IUnhonouredKeyReportScope = {
-      document,
+      ...request,
       enabledTargets: targets,
-      shippedTargets,
-      generatedTargets: this.listGeneratedTargets(targets, shippedTargets),
-      collector,
+      generatedTargets: this.listGeneratedTargets(targets, shippedTargets, selectedTargets),
       reportedBlocks: [],
     };
     // Key paths come parent first, so a skipped block is the run of paths just after its root.
@@ -99,18 +96,21 @@ export class UnhonouredKeyReportService {
   }
 
   /**
-   * Decides which targets are generated: enabled and shipped (R16). Only their output an
-   * unhonoured key, or an edition switch, can change.
+   * Decides which targets are generated: enabled and shipped (R16) and, under `build --target`,
+   * selected (R41). Only their output an unhonoured key, an extension or an edition switch can
+   * change, so they are the targets a verdict counts.
    *
    * @param enabledTargets - the targets the config enables.
    * @param shippedTargets - the targets with a registered writer.
-   * @returns the enabled targets that are shipped, in the enabled order.
+   * @param selectedTargets - the targets `build --target` selected; every target when absent.
+   * @returns the enabled targets that are shipped and, under `--target`, selected, in the enabled order.
    */
   listGeneratedTargets(
     enabledTargets: readonly string[],
     shippedTargets: readonly string[],
+    selectedTargets: readonly string[] | undefined,
   ): readonly string[] {
-    return enabledTargets.filter((target) => shippedTargets.includes(target));
+    return filterGeneratedTargets(enabledTargets, shippedTargets, selectedTargets);
   }
 
   /**
@@ -302,84 +302,80 @@ export class UnhonouredKeyReportService {
     );
   }
 
-  /** Applies F2's tiers, in the order the brief fixes. */
+  /**
+   * Applies F2's tiers, in the order the brief fixes. A key under `targets.<t>` belongs to <t> at
+   * any depth, so only <t>'s output can make it an Error; any other key belongs to its feature's
+   * targets, or to every generated target when the feature owns none.
+   */
   private resolveTier(
     tokens: readonly string[],
     owner: IKeyOwnershipEntry,
     scope: IUnhonouredKeyReportScope,
   ): INotYetHonouredOutcome {
+    const targetOwner = tokens[0] === targetsSection ? this.resolveTargetName(tokens[1] ?? '') : '';
     const ownerTargets =
-      tokens.length === 2 && tokens[0] === targetsSection
-        ? tokens.slice(1)
-        : this.keyOwnershipRegistryService.listTargetsOwnedBy(owner.feature);
+      targetOwner === ''
+        ? this.keyOwnershipRegistryService.listTargetsOwnedBy(owner.feature)
+        : [targetOwner];
     if (
       ownerTargets.length > 0 &&
       !ownerTargets.some((target) => scope.shippedTargets.includes(target))
     ) {
-      return this.resolveNoWriterTier(ownerTargets);
+      return resolveNoWriterTier(ownerTargets);
     }
-    if (
-      this.rules.undocumentedEffectKeys.some((keyPattern) =>
-        this.keyPathService.matches(keyPattern, tokens),
-      )
-    ) {
+    const ruleTier = this.resolveRuleTier(tokens);
+    if (ruleTier !== null) {
+      return ruleTier;
+    }
+    return resolveOutputEffectTier(
+      scope.generatedTargets.filter((target) => targetOwner === '' || target === targetOwner),
+    );
+  }
+
+  /** Applies the keys-by-pattern tiers: a published-spec key is a Note, a D22 key a Warning. */
+  private resolveRuleTier(tokens: readonly string[]): INotYetHonouredOutcome | null {
+    if (this.matchesAny(this.rules.publishedSpecKeys, tokens)) {
+      return {
+        severity: DiagnosticSeverity.note,
+        reason: 'it changes the published OpenAPI spec, not the SDK',
+      };
+    }
+    if (this.matchesAny(this.rules.undocumentedEffectKeys, tokens)) {
       return {
         severity: DiagnosticSeverity.warning,
         reason: 'Stainless never documented its effect, so the build continues',
       };
     }
-    return this.resolveOutputEffectTier(scope.generatedTargets);
+    return null;
   }
 
   /**
    * Applies F2's tiers to a spec extension that is not honoured yet. Unlike a config key, an
    * extension names no target: a feature that owns one (F23's Go, F29's Terraform) has its extension
-   * judged by whether that target is enabled at all.
+   * judged by whether that target is enabled at all, and, as a config key is, by whether this run
+   * generates it (`build --target`, R41).
    *
    * @param feature - the feature that owns the extension, for example `F29`.
    * @param enabledTargets - the targets the config enables.
    * @param generatedTargets - the enabled targets that are shipped.
+   * @param verdictTargets - the generated targets this run builds (`listGeneratedTargets` with the
+   *   `--target` selection): the only output an Error may name.
    * @returns a Note when the owner's target is not enabled, a Warning when it is enabled but has no
-   *   writer, otherwise the tier the extension's output effect sets: an Error when a target is
-   *   generated, else a Note.
+   *   writer, a Note when this run does not build it, otherwise the tier the extension's output
+   *   effect sets: an Error when a target is built, else a Note.
    */
   resolveExtensionTier(
     feature: string,
     enabledTargets: readonly string[],
     generatedTargets: readonly string[],
+    verdictTargets: readonly string[],
   ): INotYetHonouredOutcome {
-    const ownerTargets = this.keyOwnershipRegistryService.listTargetsOwnedBy(feature);
-    if (ownerTargets.length === 0) {
-      return this.resolveOutputEffectTier(generatedTargets);
-    }
-    const enabledOwnerTargets = ownerTargets.filter((target) => enabledTargets.includes(target));
-    if (enabledOwnerTargets.length === 0) {
-      return {
-        severity: DiagnosticSeverity.note,
-        reason: `the ${ownerTargets.join(' and ')} target is not enabled`,
-      };
-    }
-    if (!enabledOwnerTargets.some((target) => generatedTargets.includes(target))) {
-      return this.resolveNoWriterTier(enabledOwnerTargets);
-    }
-    return this.resolveOutputEffectTier(generatedTargets);
-  }
-
-  private resolveNoWriterTier(ownerTargets: readonly string[]): INotYetHonouredOutcome {
-    return {
-      severity: DiagnosticSeverity.warning,
-      reason: `the ${ownerTargets.join(' and ')} target has no writer yet, so it is skipped`,
-    };
-  }
-
-  private resolveOutputEffectTier(generatedTargets: readonly string[]): INotYetHonouredOutcome {
-    if (generatedTargets.length > 0) {
-      return {
-        severity: DiagnosticSeverity.error,
-        reason: `it would change the ${generatedTargets.join(' and ')} output, which must match Stainless`,
-      };
-    }
-    return { severity: DiagnosticSeverity.note, reason: 'no target being generated depends on it' };
+    return resolveOwnedExtensionTier(
+      this.keyOwnershipRegistryService.listTargetsOwnedBy(feature),
+      enabledTargets,
+      generatedTargets,
+      verdictTargets,
+    );
   }
 
   private reportUndocumented(
@@ -416,6 +412,11 @@ export class UnhonouredKeyReportService {
       location: { spec: null, config: document.positions.positionOf(keyPath), surface: null },
       target: section === targetsSection && targetName !== undefined ? targetName : null,
     };
+  }
+
+  /** Tells whether a key matches one of a rules list's patterns. */
+  private matchesAny(keyPatterns: readonly string[], tokens: readonly string[]): boolean {
+    return keyPatterns.some((keyPattern) => this.keyPathService.matches(keyPattern, tokens));
   }
 
   private isWithin(tokens: readonly string[], ancestorTokens: readonly string[]): boolean {

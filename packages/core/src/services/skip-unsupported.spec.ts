@@ -39,19 +39,12 @@ const petstoreTargets = [
 ].join('\n');
 
 /**
- * Every Petstore method the Go writer refuses today, with `petstore_auth` bound, in the order its
- * inspection lists them (the findings themselves are sorted by location). The Python writer refuses
- * none since M18 (tasks 1320 to 1329 write the integer path parameters and the rest), so Go carries
- * every skip; `store.inventory` (a map response) is written since the M18 Go lane too.
+ * Every Petstore method the Go writer refuses today, with `petstore_auth` bound. The Python writer
+ * refuses none since M18 (tasks 1320 to 1329 write the integer path parameters and the rest), and
+ * the M18 Go lane writes the map response, integer path parameters and array bodies, so Go's skip
+ * of `pets.delete` is the one left.
  */
-const goRefusedMethods = [
-  'pets.retrieve',
-  'pets.delete',
-  'store.delete_order',
-  'store.retrieve_order',
-  'users.create_with_array',
-  'users.create_with_list',
-];
+const goRefusedMethods = ['pets.delete'];
 
 /** A refusal of the acme `Account` model, as a target writer raises one. */
 const accountShape: IUnwritableShape = {
@@ -217,11 +210,11 @@ describe('build --skip-unsupported', () => {
     expect(skippedFindings[0]).toMatchObject({
       target: 'go',
       message:
-        'Skipped `pets.retrieve` in the go SDK: parameters of this type or location are not supported (`petId`) yet. To keep this out of the SDK on purpose, add `skip: [go]` to the method (`stainlex lint --fix` does it).',
-      detail: 'Owner: F23 (M5). Reason: method pets.retrieve: path parameter petId.',
+        'Skipped `pets.delete` in the go SDK: header parameters of this kind are not supported (`api_key`) yet. To keep this out of the SDK on purpose, add `skip: [go]` to the method (`stainlex lint --fix` does it).',
+      detail: 'Owner: F23 (M5). Reason: method pets.delete: header parameter api_key.',
       location: {
-        spec: { jsonPointer: '/paths/~1pet~1{petId}/get' },
-        config: { keyPath: 'resources.pets.methods.retrieve' },
+        spec: { jsonPointer: '/paths/~1pet~1{petId}/delete' },
+        config: { keyPath: 'resources.pets.methods.delete' },
       },
     });
   });
@@ -377,10 +370,8 @@ describe('build --skip-unsupported', () => {
 
     // The same run's `Config/DefaultApplied` patch is a `set`, which prints the document back, so
     // its flow sequences gain inner spaces; the skip patches alone keep the file's own spacing.
-    expect(config).toContain('      retrieve: { endpoint: "get /pet/{petId}", skip: [ go ] }');
-    expect(config).toContain(
-      '      create_with_array: { endpoint: post /user/createWithArray, skip: [ go ] }',
-    );
+    expect(config).toContain('      delete: { endpoint: "delete /pet/{petId}", skip: [ go ] }');
+    expect(config).toContain('      retrieve: get /pet/{petId}');
     expect(config).toContain('      update: put /user/{username}');
     expect(config).not.toContain('python ]');
     expect(outcome.diagnostics.filter(({ code }) => code === 'Unsupported/NotYetWritten')).toEqual(
@@ -396,8 +387,8 @@ describe('build --skip-unsupported', () => {
         '',
         'readme:',
         '  example_requests:',
-        '    default: { type: request, endpoint: "get /pet/{petId}", params: { petId: 1 } }',
-        '    errors: { type: request, endpoint: "get /pet/{petId}", params: { petId: 2 } }',
+        '    default: { type: request, endpoint: "delete /pet/{petId}", params: { petId: 1 } }',
+        '    errors: { type: request, endpoint: "delete /pet/{petId}", params: { petId: 2 } }',
         '',
       ].join('\n'),
     );
@@ -410,8 +401,8 @@ describe('build --skip-unsupported', () => {
         ?.model.readmeExamples.map(({ name, resourcePath, methodName }) =>
           [name, ...resourcePath, methodName].join(':'),
         );
-    // Python writes pets.retrieve on this base, so its examples are not moved; Go refuses it.
-    expect(toCalls('python')).toEqual(['default:pets:retrieve', 'errors:pets:retrieve']);
+    // Python writes pets.delete on this base, so its examples are not moved; Go refuses it.
+    expect(toCalls('python')).toEqual(['default:pets:delete', 'errors:pets:delete']);
     expect(toCalls('go')).toEqual(['default:store:place_order', 'errors:store:place_order']);
     expect(
       diagnostics
@@ -422,7 +413,7 @@ describe('build --skip-unsupported', () => {
         target: 'go',
         severity: DiagnosticSeverity.warning,
         message:
-          'The README examples `default`, `errors` call `pets.retrieve`, which --skip-unsupported left out of the go SDK, so they call `store.place_order` instead.',
+          'The README examples `default`, `errors` call `pets.delete`, which --skip-unsupported left out of the go SDK, so they call `store.place_order` instead.',
       },
     ]);
     expect(diagnostics.filter(({ code }) => code === 'ReadmeExample/TypeCheckFailed')).toEqual([]);

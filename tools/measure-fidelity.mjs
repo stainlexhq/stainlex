@@ -226,10 +226,18 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.a
   const target = readFlag('--target');
   const generatedRoot = readFlag('--generated');
   const referenceRoot = readFlag('--reference');
-  if ((target !== 'python' && target !== 'go') || generatedRoot === undefined || referenceRoot === undefined) {
-    console.error('Usage: node tools/measure-fidelity.mjs --target <python|go> --generated <dir> --reference <dir> [--json]');
+  if (
+    (target !== 'python' && target !== 'go') ||
+    generatedRoot === undefined ||
+    referenceRoot === undefined
+  ) {
+    console.error(
+      'Usage: node tools/measure-fidelity.mjs --target <python|go> --generated <dir> --reference <dir> [--json]',
+    );
     process.exit(2);
   }
   const report = measureFidelity(target, readSdkFiles(generatedRoot), readSdkFiles(referenceRoot));
-  console.log(process.argv.includes('--json') ? JSON.stringify(report, null, 2) : formatFidelityTable(report));
+  console.log(
+    process.argv.includes('--json') ? JSON.stringify(report, null, 2) : formatFidelityTable(report),
+  );
 }

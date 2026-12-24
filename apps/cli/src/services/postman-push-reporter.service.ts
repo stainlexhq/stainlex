@@ -71,7 +71,10 @@ export class PostmanPushReporterService {
     isDryRun: boolean,
     display: IDiagnosticDisplay,
   ): string[] {
-    const findings = this.diagnosticsReporterService.renderDiagnostics(outcome.diagnostics, display);
+    const findings = this.diagnosticsReporterService.renderDiagnostics(
+      outcome.diagnostics,
+      display,
+    );
     if (!outcome.isChanged) {
       return [`${outcome.collectionUid ?? ''} is already up to date.`, ...findings];
     }

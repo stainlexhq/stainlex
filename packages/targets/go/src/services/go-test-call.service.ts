@@ -2,6 +2,7 @@ import {
   type IMethodModel,
   type IParameterModel,
   type ISdkModel,
+  orderSchemaFields,
   ParameterLocation,
   PrimitiveKind,
   type TypeReference,
@@ -9,7 +10,6 @@ import {
 } from '@stainlex/sdk-model';
 import { TestValueKind, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
-import { orderGoFields } from '../constants/go-field-order.constant.js';
 import { noResponseResult } from '../constants/go-method-result.constant.js';
 import { findRawBody } from '../constants/go-raw-content.constant.js';
 import { goTarget, resolveGoClientName } from '../constants/go-target.constant.js';
@@ -73,7 +73,7 @@ const toNotWrittenReason = (shape: string): string =>
  *   list, a union, a tagged format) is left out of the test with optional params, or, when required,
  *   skips the test; either is `Test/ValueOmitted`.
  * - **Fields** follow the struct's order: v2's path fields first, then each surface's rule
- *   (`orderGoFields`). A v2 constant field is left unset: the SDK sends it.
+ *   (`orderSchemaFields`). A v2 constant field is left unset: the SDK sends it.
  * - **Layout.** A call with path arguments and a params struct puts each argument on its own line
  *   (H:instance_test.go:152-157@8dd4897, O:arrivalanddeparture_test.go:28-38@f279718); any other call
  *   is one line, the struct's fields aligned as gofmt aligns them.
@@ -251,7 +251,7 @@ export class GoTestCallService {
       const omission = { wireName: wholeBodyModel, reason: toNotWrittenReason('an object') };
       (isRequired ? omissions.blocking : omissions.leftOut).push(omission);
     }
-    return this.listStructFields(method, surface, wholeBodyModel !== null).flatMap((parameter) => {
+    return this.listStructFields(method, context, wholeBodyModel !== null).flatMap((parameter) => {
       if ((!parameter.isRequired && !source.includesOptional) || !source.isSet(parameter)) {
         return [];
       }
@@ -269,16 +269,16 @@ export class GoTestCallService {
   }
 
   /**
-   * The params struct's fields in its order, without the v2 constants the SDK sends itself, and
-   * without the body's fields when v2 holds the body whole.
+   * The params struct's fields in its order (`orderSchemaFields`), without the v2 constants the SDK
+   * sends itself, and without the body's fields when v2 holds the body whole.
    */
   private listStructFields(
     method: IMethodModel,
-    surface: GoSurface,
+    context: IGoSdkContext,
     isBodyWhole: boolean,
   ): IParameterModel[] {
-    if (surface === GoSurface.v1) {
-      return orderGoFields(listV1ParamsFields(method));
+    if (context.namingContext.surface === GoSurface.v1) {
+      return orderSchemaFields(listV1ParamsFields(method), context.model.sortsSchemaProperties);
     }
     const pathFields = listPathFields(method);
     const otherFields = listParamsFields(method).filter(
@@ -287,7 +287,7 @@ export class GoTestCallService {
         parameter.type.kind !== TypeReferenceKind.constant &&
         !(isBodyWhole && parameter.location === ParameterLocation.body),
     );
-    return [...pathFields, ...orderGoFields(otherFields)];
+    return [...pathFields, ...orderSchemaFields(otherFields, context.model.sortsSchemaProperties)];
   }
 
   /**

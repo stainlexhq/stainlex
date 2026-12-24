@@ -2,33 +2,36 @@ import {
   type IPaginationPropertyModel,
   type IPaginationSchemeModel,
   PaginationKind,
-  PrimitiveKind,
-  TypeReferenceKind,
 } from '@stainlex/sdk-model';
 
-import type { IGoPageOffset } from '../interfaces/i-go-page-scheme.js';
-import type { IGoV1PageScheme } from '../interfaces/i-go-v1-page-scheme.js';
+import type { IGoOffsetNavigation, IGoPageScheme } from '../interfaces/i-go-page-scheme.js';
+import {
+  findPagePurpose,
+  goPageIntegerPurposes,
+  isPlainInteger,
+  toPageValue,
+} from './go-page-field.constant.js';
+import { toEmptyPageStopLines } from './go-page-lines.constant.js';
 import { toGoStringLiteral } from './go-string-literal.constant.js';
 
-/** The response purposes an offset page reads: its items and the stated total. */
-const offsetResponsePurposes: readonly string[] = ['items', 'offset_total_count_field'];
-
-/** Whether a pagination property is a top-level `integer` with no `format`. */
-const isPlainInteger = ({ type, path }: IPaginationPropertyModel): boolean =>
-  path.length === 1 &&
-  type.kind === TypeReferenceKind.primitive &&
-  type.primitive === PrimitiveKind.integer &&
-  type.format === null;
+/** The response purposes an offset page reads: its items, the stated total and its own offset. */
+const offsetResponsePurposes: readonly string[] = [
+  'items',
+  'offset_total_count_field',
+  'offset_count_start_field',
+];
 
 /**
- * Lists what an `offset` scheme has beyond the one page a Stainless Go SDK shows, gcore-go's
- * `OffsetPage` (GG:packages/pagination/pagination.go:124-186@b5bb6af9, v2): the items, a total
- * the next offset is checked against, and an integer offset parameter, all top level. Stainless's
- * config for GG is not pinned, so which purposes its `Results` and `Count` carry is read from F13's
- * offset rules, not seen (UNCONFIRMED). Refused, as no pin shows them: an offset page with no total
- * (F13 then pages until an empty page), `offset_count_start_field`, `has_next_page` or any other
- * response field, a request field of another purpose, and a total or offset that is not a plain
- * integer. Location, header, nested and `continue_on_empty_items` checks are the caller's.
+ * Lists what an `offset` scheme has beyond the pinned offset pages: GG's `OffsetPage` with a
+ * total (GG:packages/pagination/pagination.go:124-186@b5bb6af9, v2), GG's `OffsetPageCDN` and SL's
+ * with none (GG:854-900; SL:packages/pagination/pagination.go:14-60@ae48daa2, v1), and FG's, whose
+ * page states its own offset (FG:packages/pagination/pagination.go:211-255@088c68e8, v1; on v2
+ * UNCONFIRMED, PG-7, U-32). Which config purposes produced the pinned fields is read from F13's
+ * offset rules, not seen (UNCONFIRMED). Refused, as no pin shows them: `has_next_page` or any other
+ * response field, a request field of another purpose, and a total, start or offset that is not a
+ * plain top-level integer. A field no page reads (`isUnreadPageField`, task 1378) is set aside
+ * before this check (`toLeafScheme`). Location, header, nested and `continue_on_empty_items` checks
+ * are the caller's.
  *
  * @param scheme - an `offset` scheme.
  * @returns the problems; empty when the page is written.
@@ -36,29 +39,22 @@ const isPlainInteger = ({ type, path }: IPaginationPropertyModel): boolean =>
 export const listOffsetPageProblems = (scheme: IPaginationSchemeModel): string[] => {
   const purposeOf = ({ paginationPurpose }: IPaginationPropertyModel): string =>
     paginationPurpose ?? 'none';
-  const total = scheme.responseProperties.find(
-    ({ paginationPurpose }) => paginationPurpose === 'offset_total_count_field',
-  );
-  const param = scheme.requestProperties.find(
-    ({ paginationPurpose }) => paginationPurpose === 'offset_count_param',
-  );
+  const integerPurposes = [...(goPageIntegerPurposes.get(PaginationKind.offset) ?? [])];
+  const integerProblems = integerPurposes.flatMap(([purpose, label]) => {
+    const property =
+      findPagePurpose(scheme.responseProperties, purpose) ??
+      findPagePurpose(scheme.requestProperties, purpose);
+    return property === undefined || isPlainInteger(property)
+      ? []
+      : [`${label} ${property.wireName} that is not an integer`];
+  });
   const responseProblems = scheme.responseProperties
     .filter((property) => !offsetResponsePurposes.includes(purposeOf(property)))
     .map((property) => `field ${property.wireName} of purpose ${purposeOf(property)}`);
   const requestProblems = scheme.requestProperties
     .filter(({ paginationPurpose }) => ![null, 'offset_count_param'].includes(paginationPurpose))
     .map((property) => `request field ${property.wireName} of purpose ${purposeOf(property)}`);
-  return [
-    ...(total === undefined ? ['an offset page with no offset_total_count_field'] : []),
-    ...(total === undefined || isPlainInteger(total)
-      ? []
-      : [`total field ${total.wireName} that is not an integer`]),
-    ...(param === undefined || isPlainInteger(param)
-      ? []
-      : [`offset parameter ${param.wireName} that is not an integer`]),
-    ...responseProblems,
-    ...requestProblems,
-  ];
+  return [...integerProblems, ...responseProblems, ...requestProblems];
 };
 
 /**
@@ -77,50 +73,73 @@ export const isWrittenOffsetPage = (scheme: IPaginationSchemeModel): boolean =>
   listOffsetPageProblems(scheme).length === 0;
 
 /**
- * A v1 offset page from its base (task 1336): no `has_next_page`, item cursor or cursor struct, and
- * its offset sent as the page's next-page parameter.
+ * An offset page's navigation: its offset parameter, and the fields of its total and its own
+ * offset when the scheme has them.
  *
- * @param base - the page's name, fields, items field and offset parameter.
- * @param totalFieldName - the Go field of the total.
- * @returns the page.
+ * @param scheme - an `offset` scheme.
+ * @param toName - names one wire segment as an exported Go field.
+ * @returns the navigation, or `null` when the offset parameter is missing.
  */
-export const toV1OffsetPage = (
-  base: Pick<IGoV1PageScheme, 'typeName' | 'fields' | 'itemsFieldName' | 'nextParamName'>,
-  totalFieldName: string,
-): IGoV1PageScheme => ({
-  ...base,
-  hasNextFieldName: null,
-  itemCursorFieldName: null,
-  nextCursorSelector: null,
-  cursorStruct: null,
-  offset: { paramName: base.nextParamName, totalFieldName },
-});
+export const toOffsetNavigation = (
+  scheme: IPaginationSchemeModel,
+  toName: (wireName: string) => string,
+): IGoOffsetNavigation | null => {
+  const param = findPagePurpose(scheme.requestProperties, 'offset_count_param');
+  const total = findPagePurpose(scheme.responseProperties, 'offset_total_count_field');
+  const start = findPagePurpose(scheme.responseProperties, 'offset_count_start_field');
+  return param === undefined
+    ? null
+    : {
+        kind: PaginationKind.offset,
+        paramName: param.wireName,
+        totalValue: total === undefined ? null : toPageValue(total, toName),
+        startValue: start === undefined ? null : toPageValue(start, toName),
+      };
+};
 
 /**
- * The lines of an offset page's `GetNextPage` after its empty-page check, which read the request's
- * offset (`0` when absent or not a number), add the items received, and send the sum as the offset
- * parameter while it is below the total and not `0`, else stop (GG:pagination.go:148-167@b5bb6af9;
- * F13 offset rules). Seen on v2; on v1, where no pin shows an offset page, the same lines are
- * UNCONFIRMED (task 1336, U-3).
+ * The lines of an offset page's `GetNextPage` before its request: stop on an empty page
+ * (GG:pagination.go:142-144@b5bb6af9); read the page's offset, from its start field
+ * (FG:packages/pagination/pagination.go:244@088c68e8) or else from the request (`0` when absent or
+ * not a number, GG:150-155); add the items received; and send the sum as the offset parameter
+ * while it is below the total and not `0` (GG:158-167), or, with no total, while the page held
+ * items and the sum is not `0` (GG:888-897; SL:pagination.go:48-57@ae48daa2), else stop. Seen on
+ * v2 but the start field (PG-7, UNCONFIRMED, U-32); on v1 seen but the request's offset with a
+ * total, composed from SL's request offset and FG's total stop (U-3).
  *
- * @param itemsFieldName - the Go field of the items.
- * @param offset - the offset parameter and the total field.
+ * @param page - the page.
+ * @param offset - the offset parameter and the total and start fields.
  * @returns the lines, tab-indented, ending before the request.
  */
-export const toOffsetNextPageLines = (itemsFieldName: string, offset: IGoPageOffset): string[] => {
+export const toOffsetNextPageLines = (
+  page: IGoPageScheme,
+  offset: IGoOffsetNavigation,
+): string[] => {
   const param = toGoStringLiteral(offset.paramName);
+  const itemsFieldName = page.itemsFieldName;
+  const offsetLines =
+    offset.startValue === null
+      ? [
+          '\tq := cfg.Request.URL.Query()',
+          `\toffset, err := strconv.ParseInt(q.Get(${param}), 10, 64)`,
+          '\tif err != nil {',
+          '\t\toffset = 0',
+          '\t}',
+        ]
+      : [`\toffset := ${offset.startValue}`];
+  const condition =
+    offset.totalValue === null
+      ? 'length > 0 && next != 0'
+      : `next < ${offset.totalValue} && next != 0`;
   return [
+    ...toEmptyPageStopLines(itemsFieldName),
     '\tcfg := r.cfg.Clone(r.cfg.Context)',
     '',
-    '\tq := cfg.Request.URL.Query()',
-    `\toffset, err := strconv.ParseInt(q.Get(${param}), 10, 64)`,
-    '\tif err != nil {',
-    '\t\toffset = 0',
-    '\t}',
+    ...offsetLines,
     `\tlength := int64(len(r.${itemsFieldName}))`,
     '\tnext := offset + length',
     '',
-    `\tif next < r.${offset.totalFieldName} && next != 0 {`,
+    `\tif ${condition} {`,
     `\t\terr = cfg.Apply(option.WithQuery(${param}, strconv.FormatInt(next, 10)))`,
     '\t\tif err != nil {',
     '\t\t\treturn nil, err',

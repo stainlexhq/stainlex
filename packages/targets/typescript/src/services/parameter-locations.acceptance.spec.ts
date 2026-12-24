@@ -453,7 +453,7 @@ describe('parameters from several locations in TypeScript (F6, F19, F21)', () =>
     const files = await typeScriptWriter.write(await buildModel(), context);
     const cards = contentOf(files, 'src/resources/cards.ts');
 
-    expect(cards).toContain("const { 'x-trace-id': xTraceID, 'x-tenant': xTenant } = params;");
+    expect(cards).toContain("const { 'x-tenant': xTenant, 'x-trace-id': xTraceID } = params;");
     expect(cards).toContain(
       "...(xTenant?.toString() != null ? { 'x-tenant': xTenant?.toString() } : undefined)",
     );
@@ -493,7 +493,7 @@ describe('parameters from several locations in TypeScript (F6, F19, F21)', () =>
     const cards = contentOf(files, 'src/resources/cards.ts');
 
     expect(cards.replace(/\s+/g, ' ')).toContain(
-      "headers: buildHeaders([ { ...(xTraceID?.toString() != null ? { 'x-trace-id': xTraceID?.toString() } : undefined), 'x-mode': 'fast', Accept: '*/*', }, options?.headers, ])",
+      "headers: buildHeaders([ { 'x-mode': 'fast', ...(xTraceID?.toString() != null ? { 'x-trace-id': xTraceID?.toString() } : undefined), Accept: '*/*', }, options?.headers, ])",
     );
   });
 
@@ -526,11 +526,11 @@ describe('parameters from several locations in TypeScript (F6, F19, F21)', () =>
       ],
       [
         'F19 (phase 2)',
-        'method client.blob: header parameter x-meta is an object, which toString() would send as [object Object]',
+        'method client.blob: header parameter x-list is an object, which toString() would send as [object Object]',
       ],
       [
         'F19 (phase 2)',
-        'method client.blob: header parameter x-list is an object, which toString() would send as [object Object]',
+        'method client.blob: header parameter x-meta is an object, which toString() would send as [object Object]',
       ],
       [
         'F19 (phase 2)',

@@ -3,10 +3,7 @@
     "repository": "Metronome-Industries/metronome-python",
     "commit": "baf83a03a78f3b6bc66f26233c0ea7bb9b6fecfd",
     "cacheDirectory": "metronome-python-baf83a03-source",
-    "include": [
-      "^src/metronome/pagination[.]py$",
-      "^[.]stats[.]yml$"
-    ],
+    "include": ["^src/metronome/pagination[.]py$", "^[.]stats[.]yml$"],
     "files": [
       {
         "path": ".stats.yml",

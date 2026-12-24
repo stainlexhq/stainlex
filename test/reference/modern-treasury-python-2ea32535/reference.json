@@ -3,10 +3,7 @@
     "repository": "Modern-Treasury/modern-treasury-python",
     "commit": "2ea32535536ea5c89a7d76c5da399e98cb8d0012",
     "cacheDirectory": "modern-treasury-python-2ea32535-source",
-    "include": [
-      "^src/modern_treasury/pagination[.]py$",
-      "^[.]stats[.]yml$"
-    ],
+    "include": ["^src/modern_treasury/pagination[.]py$", "^[.]stats[.]yml$"],
     "files": [
       {
         "path": ".stats.yml",

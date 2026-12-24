@@ -16,6 +16,6 @@ export interface IAdoptionInputs {
   suppressionRules: readonly ISuppressionRule[];
   /** Where the candidate was read from, which T1 is built at; `null` when there is no candidate source. */
   sources: IBuildSourceRequest | null;
-  /** Each target's `production_repo` in the candidate config, by target name, for the targets that set one. */
+  /** Each target's resolved `production_repo` (`resolveProductionRepo`) in the candidate config, by target name, for the targets that name a repository. */
   productionRepositories: Readonly<Record<string, string>>;
 }

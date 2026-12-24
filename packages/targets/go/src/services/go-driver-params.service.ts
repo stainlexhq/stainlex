@@ -14,7 +14,7 @@ import {
 } from '../constants/go-conformance-driver.constant.js';
 import { argumentFaultLines } from '../constants/go-streaming.constant.js';
 import { goTarget } from '../constants/go-target.constant.js';
-import { findArrayBody, listRequestProperties } from '../constants/go-written-scope.constant.js';
+import { findWholeBody, listRequestProperties } from '../constants/go-written-scope.constant.js';
 import { toGoStringLiteral } from '../constants/go-string-literal.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoDriverFileParts } from '../interfaces/i-go-driver-file-parts.js';
@@ -32,7 +32,7 @@ import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js'
  * - On v1 a field is set through the SDK's `F`, or `Null` for a JSON null; a field holding a model
  *   is set through `Raw`, since a v1 params struct cannot be decoded from JSON. Neither needs the
  *   field's type named, so no `param` package is imported.
- * - A v1 list sent whole (`findArrayBody`) is a bare list: decoded when its items decode, and else
+ * - A v1 list sent whole (`findWholeBody`) is a bare list: decoded when its items decode, and else
  *   built element by element, each element's properties set as fields are (M18 task 1334).
  */
 export class GoDriverParamsService {
@@ -76,8 +76,12 @@ export class GoDriverParamsService {
 
   /**
    * The statement that sets one field from its argument, as the surface takes it: decoded on v2;
-   * on v1 by `toV1FieldSetter`, but a list sent whole (`findArrayBody`), a bare list, is decoded
-   * when its items decode and else built element by element (`toArrayBodySetter`).
+   * on v1 by `toV1FieldSetter`, but a list or map sent whole (`findWholeBody`), bare, is decoded
+   * when its items or values decode, and a list is else built element by element
+   * (`toArrayBodySetter`).
+   *
+   * @throws UnwritableSdkModelException for a map of declared objects sent whole on v1, which no
+   *   conformance fixture has: its values cannot be decoded from JSON (M18 task 1425).
    */
   private toFieldSetter(
     parameter: IParameterModel,
@@ -89,12 +93,16 @@ export class GoDriverParamsService {
     if (context.namingContext.surface === GoSurface.v2) {
       return `_, err := decodeArg(${head})`;
     }
-    if (parameter !== findArrayBody(method) || type.kind !== TypeReferenceKind.array) {
+    if (parameter !== findWholeBody(method)) {
       return toV1FieldSetter(head, isV1DecodableType(type, context.model));
     }
-    return isV1DecodableType(type, context.model)
-      ? `_, err := decodeArg(${head})`
-      : this.toArrayBodySetter(type.items, head, context);
+    if (isV1DecodableType(type, context.model)) {
+      return `_, err := decodeArg(${head})`;
+    }
+    if (type.kind !== TypeReferenceKind.array) {
+      throw new UnwritableSdkModelException(goTarget, `a map body's values`, 'its driver setter');
+    }
+    return this.toArrayBodySetter(type.items, head, context);
   }
 
   /**

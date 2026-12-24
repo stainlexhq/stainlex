@@ -181,7 +181,9 @@ describe('InitCommandService', () => {
     const outcome = await createCore().init(requestFor(directory));
 
     const config = readFileSync(join(directory, 'stainlex.yml'), 'utf8');
-    expect(config).toMatch(/# init: server-url-relative .*make it absolute.*\n\s+environment_1: \/api\/v3/u);
+    expect(config).toMatch(
+      /# init: server-url-relative .*make it absolute.*\n\s+environment_1: \/api\/v3/u,
+    );
     const note = outcome.diagnostics.find(({ code }) => code === 'Init/RelativeServerUrl');
     expect(note).toMatchObject({ severity: DiagnosticSeverity.note });
     expect(note?.location.spec).not.toBeNull();

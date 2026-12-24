@@ -8,7 +8,6 @@ import {
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 
-import { orderGoFields } from '../constants/go-field-order.constant.js';
 import {
   findMethodResponseMap,
   findMethodResponseObject,
@@ -114,7 +113,7 @@ export class V1InlineObjectService {
     ownerName: string,
     context: IGoTypeContext,
   ): IGoV1InlineObject[] {
-    return orderGoFields(listResponseProperties(properties)).flatMap(({ type, wireName }) => {
+    return listResponseProperties(properties).flatMap(({ type, wireName }) => {
       const inlineObject = this.toInlineObject(type, ownerName, wireName, context);
       return inlineObject === null
         ? []

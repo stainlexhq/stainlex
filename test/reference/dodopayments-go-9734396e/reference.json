@@ -3,11 +3,7 @@
     "repository": "dodopayments/dodopayments-go",
     "commit": "9734396e3803e7d6161c8a992f6aac21e70f84cc",
     "cacheDirectory": "dodopayments-go-9734396e-source",
-    "include": [
-      "^packages/pagination/pagination[.]go$",
-      "^go[.]mod$",
-      "^[.]stats[.]yml$"
-    ],
+    "include": ["^packages/pagination/pagination[.]go$", "^go[.]mod$", "^[.]stats[.]yml$"],
     "files": [
       {
         "path": ".stats.yml",

@@ -104,6 +104,11 @@ Evidence letters (pinned clones, read-only, `test/reference/.cache/<pin>-source`
 2.54.0 (Castiron, a lead only, ON-66); **L** lithic-go 0.116.0, **K** knock-go 1.5.0, **Y** hypeman-go 0.21.0,
 **AG** anthropic-sdk-go 1.31.0, **OG** openai-go@e75e3aaf; **B** believe-typescript@e335bef3.
 
+**Correction, 2026-12-24 (ruling R46).** openai-go@e75e3aaf is Castiron output ("generated … by Castiron",
+`conversations/item.go:1`), which D103 item 2 does not admit as evidence. M18's openai-go cites use **OG**
+openai-go@a157b3db (tag v2.7.1, Stainless-bannered) instead, whose `conversations/item.go` is pinned read-only under D97.
+The line above is kept as written.
+
 | Shape | Pinned Stainless evidence | Status |
 |---|---|---|
 | P2 whole body | H `resources/workspaces/sessions/peers.py:112-153, 201-238`, `types/workspaces/sessions/peer_add_params.py:13-17` | seen |

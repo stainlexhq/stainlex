@@ -3,11 +3,7 @@
     "repository": "Metronome-Industries/metronome-go",
     "commit": "92cc7230c90de7d7d02ac5cceb47d57fe7cad59a",
     "cacheDirectory": "metronome-go-92cc7230-source",
-    "include": [
-      "^packages/pagination/pagination[.]go$",
-      "^go[.]mod$",
-      "^[.]stats[.]yml$"
-    ],
+    "include": ["^packages/pagination/pagination[.]go$", "^go[.]mod$", "^[.]stats[.]yml$"],
     "files": [
       {
         "path": ".stats.yml",

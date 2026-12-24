@@ -20,19 +20,29 @@ expect:
     - { method: GET, path: /transfers, rawQuery: page=2 }
   outcomes: [{ result: [{ id: tr_1 }, { id: tr_2 }, { id: tr_3 }, { id: tr_4 }] }]
   origins: [https://production.conformance.invalid]
-divergences: []
-targetExceptions:
+divergences:
+  - target: go
+    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
+    # Go merges the rel="next" URL's query over the request's, as its cursor_url field form does
+    # (SG packages/pagination/pagination.go:56-65@16d4fcb9) and as the pinned Python base client
+    # merges a next URL's query over the call's (anthropic-sdk-python _base_client.py:200-216@40155da), so
+    # the second request keeps the call's limit=2. No Go pin reads Link (PG-1, UNCONFIRMED, U-28).
+    expect:
+      requests:
+        - method: GET
+          path: /transfers
+          query: { limit: { equals: '2' }, page: { absent: true } }
+        - method: GET
+          path: /transfers
+          query: { limit: { equals: '2' }, page: { equals: '2' } }
+      outcomes: [{ result: [{ id: tr_1 }, { id: tr_2 }, { id: tr_3 }, { id: tr_4 }] }]
   - target: python
-    kind: notWritten
-    owner: 'F22 (M18 task 1383)'
-    reason: 'pagination scheme link_page: the cursor_url kind, from the Link header (UNCONFIRMED, PG-1)'
-  - target: go
-    kind: notWritten
-    buildVariant: v2
-    owner: 'F23 (M18 task 1392)'
-    reason: 'link_page: a page of kind cursor_url from the Link header (UNCONFIRMED, PG-1)'
-  - target: go
-    kind: notWritten
-    buildVariant: v1
-    owner: 'F23 (M18 task 1392)'
-    reason: 'link_page on v1: a page of kind cursor_url from the Link header (UNCONFIRMED, PG-1, PG-7)'
+    editions: [python.2025-10-08, python.2025-11-20]
+    # Python lays the next URL's query over the call's, so the call's limit=2 is carried to the
+    # rel="next" URL (A _base_client.py:200-216@40155da, H _base_client.py:191-207@9be4f05).
+    expect:
+      requests:
+        - { method: GET, path: /transfers, rawQuery: limit=2 }
+        - { method: GET, path: /transfers, rawQuery: limit=2&page=2 }
+      outcomes: [{ result: [{ id: tr_1 }, { id: tr_2 }, { id: tr_3 }, { id: tr_4 }] }]
+      origins: [https://production.conformance.invalid]

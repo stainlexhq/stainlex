@@ -1,5 +1,6 @@
 import { basename } from 'node:path';
 
+import { resolveRepositorySlug } from '@stainlex/config';
 import {
   type DiagnosticCollector,
   DiagnosticSeverity,
@@ -300,8 +301,8 @@ export class AdoptionService {
    * @returns whether its `repo` part is the name, ignoring case.
    */
   private namesRepository(productionRepo: string | undefined, repositoryName: string): boolean {
-    const [slug = ''] = (productionRepo ?? '').split('#');
-    return slug.split('/').at(-1)?.toLowerCase() === repositoryName.toLowerCase();
+    const slug = resolveRepositorySlug(productionRepo);
+    return slug?.split('/').at(-1)?.toLowerCase() === repositoryName.toLowerCase();
   }
 
   /**

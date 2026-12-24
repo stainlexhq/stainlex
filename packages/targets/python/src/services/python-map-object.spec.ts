@@ -5,7 +5,6 @@ import { join } from 'node:path';
 import { ModelWireUse, type ISdkModel } from '@stainlex/sdk-model';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { applySchemaPropertyOrder } from '../constants/schema-property-order.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import { repositoryRoot } from '../test-support/python-surface.spec-support.js';
 import { buildFixtureModel } from '../../test/fixture-model.js';
@@ -44,7 +43,7 @@ const pinnedTail = [
  * @returns the formatted module.
  */
 async function writeDeriverStatus(honcho: ISdkModel): Promise<string> {
-  const modelsByName = modelFileService.mapModelsByName(applySchemaPropertyOrder(honcho));
+  const modelsByName = modelFileService.mapModelsByName(honcho);
   const definition = modelsByName.get('DeriverStatus');
   if (definition === undefined) {
     throw new Error('Honcho declares DeriverStatus');
@@ -85,7 +84,7 @@ describe('an object inside a map (M18 task 1325, H-16 (a))', () => {
    * Compares the class names, `__all__`, the class order, the map's field (task 1325) and, since task
    * 1329, the full member order of each class: H sorts a model's properties (required first,
    * alphabetical, `id` first), as the writer does unless `settings.sort_schema_properties: false`
-   * (`applySchemaPropertyOrder`).
+   * (`applySchemaPropertyOrder`, in the SDK model).
    */
   it.skipIf(!existsSync(pinnedDeriverStatus))(
     'honcho-python-core-9be4f056: types.DeriverStatus has the classes, __all__, class order, map field and member order of H types/deriver_status.py (H types/deriver_status.py:7-40@9be4f056)',

@@ -3,11 +3,7 @@
     "repository": "team-telnyx/telnyx-go",
     "commit": "f400f98ae6e4b0c18e72bec7491ed6315c388166",
     "cacheDirectory": "telnyx-go-f400f98a-source",
-    "include": [
-      "^packages/pagination/pagination[.]go$",
-      "^go[.]mod$",
-      "^[.]stats[.]yml$"
-    ],
+    "include": ["^packages/pagination/pagination[.]go$", "^go[.]mod$", "^[.]stats[.]yml$"],
     "files": [
       {
         "path": ".stats.yml",

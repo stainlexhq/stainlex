@@ -228,7 +228,9 @@ export class PythonApiMdLineService {
     const itemClassName = findPageItemClassName(method);
     if (method.pagination !== null) {
       const { itemType, schemeName } = method.pagination;
-      const pageClass = `Sync${this.pythonNamingService.toTypeName(schemeName, model.casing)}`;
+      const pageClass = this.pythonNamingService.toSyncPageClassName(
+        this.pythonNamingService.toTypeName(schemeName, model.casing),
+      );
       return itemClassName === null
         ? this.renderModelLink(itemType, model, (name) => `${pageClass}[${name}]`)
         : this.renderClassLink(

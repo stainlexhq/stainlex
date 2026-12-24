@@ -207,7 +207,7 @@ describe('v2 pagination (M5 task 452)', () => {
     },
   );
 
-  it('refuses a scheme that pages past an empty page, naming the scheme and the method', async () => {
+  it("writes a scheme that pages past an empty page in MG's form (MG:pagination.go:91-115@92cc7230, PG-3)", async () => {
     const config = pagedConfig
       .replace('models: { skill: Skill }', 'models: { skill: Skill, hit: Hit }')
       .replace(
@@ -217,26 +217,30 @@ describe('v2 pagination (M5 task 452)', () => {
       );
     const model = await buildInlineModel(root, pagedSpec, config);
 
-    expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
-      'method skills.search: pagination scheme continuing_page: continue_on_empty_items',
-    ]);
+    const pagination =
+      (await goWriter.write(model, context)).find(
+        ({ path }) => path === 'packages/pagination/pagination.go',
+      )?.content ?? '';
+
+    expect(goWriter.inspect(model).shapes).toEqual([]);
+    expect(pagination).toContain(
+      '\t// to fetch\n\tfor len(r.page.Data) == 0 {\n\t\tr.idx = 0\n\t\tr.page, r.err = r.page.GetNextPage()\n',
+    );
   });
 
-  it('refuses a v1 cursor page with has_more as an evidence gap owned by phase 3 (task 464)', async () => {
+  it("writes A's cursor pages with has_more on v1 too, forward only (task 1390, U-30)", async () => {
     const model = await buildInlineModel(
       root,
       pagedSpec,
       pagedConfig.replace(', enable_v2: true', ''),
     );
     const { shapes } = goWriter.inspect(model);
+    const files = await goWriter.write(model, context);
+    const pageFile = files.find(({ path }) => path === 'packages/pagination/pagination.go');
 
-    expect(shapes).toContainEqual(
-      expect.objectContaining({
-        owner: 'phase 3, re-check on new evidence',
-        description:
-          "method files.list: pagination scheme page on v1, a cursor page in a form no pinned v1 Go SDK shows whole (v1 writes L's forward cursor_id page (L:pagination.go:14-121@008aeaf), K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d) and an offset page with a total)",
-      }),
-    );
+    expect(shapes.filter(({ description }) => description.includes('pagination'))).toEqual([]);
+    expect(pageFile?.content).toContain('FirstID string');
+    expect(pageFile?.content).not.toContain('"before_id"');
   });
 
   it('refuses a method named like another one is auto-paging twin', async () => {
@@ -262,25 +266,58 @@ describe('v2 pagination (M5 task 452)', () => {
     return goWriter.inspect(model).shapes.map(({ description }) => description);
   }
 
-  it.each([
-    [
-      'a previous cursor field without its parameter',
-      (config: string): string =>
-        config.replace(
-          purpose('before_id', 'previous_cursor_param'),
-          '      unused: { type: string }',
-        ),
-      'a previous cursor field without its parameter, or the reverse',
-    ],
-    [
-      'a response with no has_next_page',
-      (config: string): string => config.replace(/\n {6}has_more: [^\n]*has_next_page[^\n]*/, ''),
-      'no has_next_page field',
-    ],
-  ])('refuses %s, naming the scheme', async (_name, edit, reason) => {
-    const refusals = await listRefusals(pagedSpec, edit(pagedConfig));
+  it('writes a previous cursor field without its parameter forward only (task 1391, PG-2)', async () => {
+    const refusals = await listRefusals(
+      pagedSpec,
+      pagedConfig.replace(
+        purpose('before_id', 'previous_cursor_param'),
+        '      unused: { type: string }',
+      ),
+    );
 
-    expect(refusals.some((description) => description.includes(reason))).toBe(true);
+    expect(refusals.filter((description) => description.includes('pagination'))).toEqual([]);
+  });
+
+  it.each([
+    ['v2', pagedConfig],
+    ['v1', pagedConfig.replace(', enable_v2: true', '')],
+  ])(
+    "declares a cursor page's field of no purpose, a plain primitive, and never reads it on %s (task 1378; OG:pagination.go:22-34@a157b3db)",
+    async (_surface, config) => {
+      const model = await buildInlineModel(
+        root,
+        pagedSpec,
+        config.replace(
+          purpose('next_page', 'next_cursor_field'),
+          `${purpose('next_page', 'next_cursor_field')}\n      object: { type: string }`,
+        ),
+      );
+      const pageFile = (await goWriter.write(model, context)).find(
+        ({ path }) => path === 'packages/pagination/pagination.go',
+      );
+
+      expect(
+        goWriter
+          .inspect(model)
+          .shapes.filter(({ description }) => description.includes('pagination')),
+      ).toEqual([]);
+      expect(pageFile?.content).toMatch(/Object +string +`json:"object/);
+      expect(pageFile?.content).not.toContain('r.Object');
+    },
+  );
+
+  it('refuses a field of no purpose that is not a plain primitive (task 1378)', async () => {
+    const refusals = await listRefusals(
+      pagedSpec,
+      pagedConfig.replace(
+        purpose('next_page', 'next_cursor_field'),
+        `${purpose('next_page', 'next_cursor_field')}\n      score: { type: number }`,
+      ),
+    );
+
+    expect(refusals).toContain(
+      'method versions.list: pagination scheme token_page: field score of purpose none and type number',
+    );
   });
 
   it('refuses a cursor that is not a string, naming the parameter and the field types', async () => {
@@ -340,24 +377,27 @@ describe('v2 pagination (M5 task 452)', () => {
     );
   });
 
-  it('refuses a nested response field, naming the field', async () => {
+  it('refuses a response field nested two levels, naming the field (task 1397 writes one level)', async () => {
     const [head = '', tail = ''] = pagedSpec.split('operationId: listSkillVersions');
     const spec = `${head}operationId: listSkillVersions${tail.replace(
       'next_page: { type: string, nullable: true }',
-      'page_info: { type: object, properties: { next_page: { type: string, nullable: true } } }',
+      'page_info: { type: object, properties: { links: { type: object, properties: { next_page: { type: string, nullable: true } } } } }',
     )}`;
     const [configHead = '', configTail = ''] = pagedConfig.split('  - name: token_page\n');
     const nested = `      page_info:
         type: object
         properties:
-          next_page: { type: string, nullable: true, x-stainless-pagination-property: { purpose: next_cursor_field } }`;
+          links:
+            type: object
+            properties:
+              next_page: { type: string, nullable: true, x-stainless-pagination-property: { purpose: next_cursor_field } }`;
     const config = `${configHead}  - name: token_page\n${configTail.replace(
       purpose('next_page', 'next_cursor_field'),
       nested,
     )}`;
 
     expect(await listRefusals(spec, config)).toContain(
-      'method versions.list: pagination scheme token_page: field next_page is nested, per item, from a header or a top-level array',
+      'method versions.list: pagination scheme token_page: field next_page is nested or per item',
     );
   });
 });

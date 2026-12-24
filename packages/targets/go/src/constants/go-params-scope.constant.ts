@@ -3,6 +3,7 @@ import {
   type IMethodModel,
   type IModelDefinition,
   type IParameterModel,
+  type IPropertyModel,
   ModelWireUse,
   ParameterLocation,
   RequestEncoding,
@@ -11,7 +12,10 @@ import {
 } from '@stainlex/sdk-model';
 
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
+import type { IGoParamsField } from '../interfaces/i-go-params-field.js';
 import type { IGoParamsScope } from '../interfaces/i-go-params-scope.js';
+import type { IGoParamsStruct } from '../interfaces/i-go-params-struct.js';
+import type { IGoV1ParamsStruct } from '../interfaces/i-go-v1-params-struct.js';
 import {
   isBodyFieldParameter,
   listEncodedFields,
@@ -19,6 +23,16 @@ import {
   listV2BodyFields,
 } from './go-written-scope.constant.js';
 import { isGoUnknownType } from './go-unknown-type.constant.js';
+
+/**
+ * Whether a params field, on either surface, is a query parameter, tagged `query:` whatever its
+ * struct's encoding, beside a JSON body too (M18 task 1420).
+ *
+ * @param field - a params field.
+ * @returns whether it is a query parameter.
+ */
+export const isQueryField = (field: IParameterModel | IPropertyModel | IGoParamsField): boolean =>
+  'location' in field && field.location === ParameterLocation.query;
 
 /** How the v2 params forms of a struct are written, for a params form's own fields. */
 const paramFormScope: IGoParamsScope = {
@@ -81,59 +95,58 @@ export function isBarePrimitive(goType: string): boolean {
 
 /**
  * Whether v2 writes a method's path fields (`listPathFields`) in its params struct's scope: beside
- * JSON body fields (H:instancevolume.go:69-75@8dd4897) or header fields
- * (A:betaskillversion.go:334-341@80df704), or alone on a DELETE (H:instancevolume.go:86-89@8dd4897)
- * or a POST (UNCONFIRMED, `toParamsArgumentName`). Beside query or multipart fields, or alone on
- * another verb, no pin shows one.
+ * JSON body fields (H:instancevolume.go:69-75@8dd4897), header fields
+ * (A:betaskillversion.go:334-341@80df704), query fields or a multipart body, or alone on a DELETE
+ * (H:instancevolume.go:86-89@8dd4897), a POST or a GET. Alone on a PUT or a PATCH no pin shows one.
  *
  * @remarks
  * The pins show a path field beside JSON body fields only on a POST (H:instancevolume.go:48,
  * instancesnapshot.go:61@8dd4897), and beside header fields only on a GET or a DELETE
- * (A:betaskillversion.go:76, 126@80df704). Two cases are UNCONFIRMED compositions of the pinned
- * path-field rule with the verb's own body or header rule (dated 2026-12-05):
- * - beside JSON body fields on a PUT, PATCH or DELETE;
- * - beside header fields on a POST.
- * No pin contradicts either.
+ * (A:betaskillversion.go:76, 126@80df704). The other cases are UNCONFIRMED compositions of the
+ * pinned path-field rule with the verb's or the struct's own rule:
+ * - beside JSON body fields on a PUT, PATCH or DELETE, and beside header fields on a POST (dated
+ *   2026-12-05);
+ * - alone on a POST (`toParamsArgumentName`);
+ * - beside query fields: H's path field in H's query struct, a v1 form CG shows
+ *   (`AccountID param.Field[string] \`path:"account_id"\`` beside `query:` fields,
+ *   CG:r2/bucketobject.go:377-395@08b721e2); the struct sends its `URLQuery`, and the argument is
+ *   `params` (dated 2026-12-24, M18 task 1424);
+ * - beside a multipart body: H's path field in H's multipart struct (H:build.go:245-295@8dd4897),
+ *   which `apiform` skips through its `json:"-"`; the argument is `params` (dated 2026-12-24, M18
+ *   task 1424);
+ * - alone on a GET: H's DELETE rule, `nil` sent in the struct's place, with the argument named
+ *   `query` as a GET's header fields alone are (A:betafile.go:90@80df704) (dated 2026-12-24, M18
+ *   task 1424).
+ * No pin contradicts any. Beside query fields and a raw body (a positional body, the whole body as
+ * one argument, `findRawBody`) no pin shows a path field, so it is refused (dated 2026-12-24, M18
+ * task 1424 review, I2).
  *
  * @param method - a written method.
  * @param scope - its params struct's scope.
  * @returns whether its path fields are written.
  */
 export function isWrittenPathFieldScope(method: IMethodModel, scope: IGoParamsScope): boolean {
-  if (scope.encoding === GoParamsEncoding.json) {
-    return true;
+  if (scope.encoding === GoParamsEncoding.query) {
+    return !method.parameters.some(
+      ({ location, isPositional }) => location === ParameterLocation.body && isPositional,
+    );
   }
   if (scope.encoding !== GoParamsEncoding.headers) {
-    return false;
+    return true;
   }
   return (
     listHeaderFields(method).length > 0 ||
     method.httpMethod === HttpMethod.delete ||
-    method.httpMethod === HttpMethod.post
+    method.httpMethod === HttpMethod.post ||
+    method.httpMethod === HttpMethod.get
   );
 }
 
 /**
- * Describes why v2 refuses a method's path field, for the shape finder: what it stands beside, or
- * that it stands alone on its verb.
- *
- * @param method - a written method.
- * @param scope - its params struct's scope.
- * @returns the reason, for example `beside query fields`.
- */
-export function describePathFieldScope(method: IMethodModel, scope: IGoParamsScope): string {
-  if (scope.encoding === GoParamsEncoding.query) {
-    return 'beside query fields';
-  }
-  return scope.encoding === GoParamsEncoding.multipart
-    ? 'beside a multipart body'
-    : `alone on the ${method.httpMethod} verb`;
-}
-
-/**
  * Whether a method parameter is a field of its params struct: a header field, a JSON or multipart
- * body field, or a query field of a query struct (moved out of `ParamTypeService` in task 639,
- * unchanged).
+ * body field, or a query field of a query struct (moved out of `ParamTypeService` in task 639) or of
+ * a JSON body's struct (`hasQueryBesideBody`, M18 task 1420). A query field beside a multipart body
+ * is no field: no pin shows one.
  *
  * @param parameter - a method parameter.
  * @param method - its method.
@@ -149,7 +162,7 @@ export const isFieldOfScope = (
     return true;
   }
   if (parameter.location === ParameterLocation.query) {
-    return scope.encoding === GoParamsEncoding.query;
+    return scope.encoding === GoParamsEncoding.query || scope.encoding === GoParamsEncoding.json;
   }
   const isWrittenEncoding =
     method.requestEncoding === RequestEncoding.json ||
@@ -205,3 +218,36 @@ export const isUnwrittenV2Nullable = (
   type: TypeReference,
   mapValues: TypeReference | null,
 ): boolean => type.isNullable && type.kind !== TypeReferenceKind.array && mapValues === null;
+
+/**
+ * Whether a params struct, on either surface, holds query fields beside its JSON body (M18 task
+ * 1420): its fields keep their query tags, and it declares `URLQuery` after its JSON methods, as
+ * openai-go's `ItemNewParams` (OG:conversations/item.go:828-852@a157b3db, sent by POST at :52);
+ * on v1 that is v2's form in v1's types, UNCONFIRMED. The field order is the struct's own rule
+ * (`orderParamsFields`); the pin's one required body field before its optional query field agrees
+ * with it. A multipart body never holds query fields: they are refused beside it
+ * (`queryBesideBody`).
+ *
+ * @param struct - the struct's encoding and fields.
+ * @returns whether it holds query fields beside a JSON body.
+ */
+export const hasQueryBesideBody = ({
+  encoding,
+  fields,
+}:
+  | Pick<IGoParamsStruct, 'encoding' | 'fields'>
+  | Pick<IGoV1ParamsStruct, 'encoding' | 'fields'>): boolean =>
+  encoding === GoParamsEncoding.json && fields.some(isQueryField);
+
+/**
+ * The encoding a v2 params field is typed and tagged in: a query field's is the query string's,
+ * beside a JSON body too (`hasQueryBesideBody`, M18 task 1420); any other field's is its struct's.
+ *
+ * @param location - the field's location.
+ * @param encoding - its struct's encoding.
+ * @returns the field's encoding.
+ */
+export const toFieldEncoding = (
+  location: ParameterLocation,
+  encoding: GoParamsEncoding,
+): GoParamsEncoding => (location === ParameterLocation.query ? GoParamsEncoding.query : encoding);

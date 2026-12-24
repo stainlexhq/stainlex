@@ -1,3 +1,5 @@
+import { resolveRepositorySlug } from '@stainlex/config';
+
 import { PythonDocstringBlockKind } from '../enums/python-docstring-block-kind.enum.js';
 import type { IDocstringSentenceCut } from '../interfaces/i-docstring-sentence-cut.js';
 import type { IPythonArgument } from '../interfaces/i-python-argument.js';
@@ -228,8 +230,8 @@ export function renderWrapperPropertyDocstring(
   docstring: IWrapperPropertyDocstring,
   productionRepo: string | null | undefined,
 ): readonly string[] {
-  const [repository = ''] = (productionRepo ?? '').split('#');
-  if (repository === '') {
+  const repository = resolveRepositorySlug(productionRepo);
+  if (repository === null) {
     return [];
   }
   return [

@@ -81,9 +81,11 @@ describe('MigrationClassificationService', () => {
   });
 
   it('classifies a known unbuilt key as notYetHonoured with Config/NotYetHonoured', () => {
-    expect(migrationClassificationService.classifyKey('organization.github_org')).toMatchObject({
+    expect(
+      migrationClassificationService.classifyKey('targets.go.options.code_style'),
+    ).toMatchObject({
       status: MigrationKeyStatus.notYetHonoured,
-      owner: 'F37',
+      owner: 'F23',
       diagnosticCode: 'Config/NotYetHonoured',
     });
   });
@@ -93,6 +95,14 @@ describe('MigrationClassificationService', () => {
       status: MigrationKeyStatus.honouredLocal,
       owner: 'F38',
       diagnosticCode: 'Migration/HostedServiceKey',
+    });
+  });
+
+  it('classifies organization.github_org as honoured (task 1374, F37)', () => {
+    expect(migrationClassificationService.classifyKey('organization.github_org')).toMatchObject({
+      status: MigrationKeyStatus.honoured,
+      owner: 'F37',
+      diagnosticCode: null,
     });
   });
 

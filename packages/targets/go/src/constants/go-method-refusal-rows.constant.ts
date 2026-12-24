@@ -14,7 +14,11 @@ import { goPhase3Owner } from './go-written-scope.constant.js';
  * the offset page with a total on both surfaces, so the pagination rows no longer cover it; an
  * offset page in another form (no total, a start field) stays under `paginationScheme` on v2 and
  * `v1PaginationScheme` on v1. The integer path parameter (U-2) is written since task 1330; a
- * positional path parameter of any other type is refused by its own row, `pathParameter`.
+ * positional path parameter of any other type is refused by its own row, `pathParameter`. Since
+ * M18 task 1420, `queryBesideBody` covers a query parameter beside a multipart body only: beside a
+ * JSON body it is written (OG:conversations/item.go:828-852@a157b3db). Since
+ * M18 task 1424, `pathField` covers a v2 path field alone on a PUT or a PATCH, or beside a raw body
+ * and query fields, only (`isWrittenPathFieldScope`).
  */
 export const goMethodRefusalRows = {
   httpVerb: toGoRefusalRow(
@@ -39,8 +43,8 @@ export const goMethodRefusalRows = {
     ShapeEvidence.unsurveyed,
   ),
   pageVerb: toGoRefusalRow(
-    'pagination on a verb other than GET',
-    'pagination on a method other than GET is not supported',
+    'pagination on a verb other than GET, or a body cursor on a verb with no body',
+    'pagination on this HTTP method is not supported',
     ShapeEvidence.unsurveyed,
   ),
   /**
@@ -54,6 +58,12 @@ export const goMethodRefusalRows = {
     'its response type is not supported',
     ShapeEvidence.unsurveyed,
   ),
+  /**
+   * A body sent whole that is neither a written raw body nor a list or map sent whole
+   * (`findWholeBody`). Since M18 task 1425 a list or map body with no `body_param_name` is written
+   * as a `Body` field, UNCONFIRMED (ruling R37): no Go pin sends a map body whole or names an
+   * unnamed body `Body`.
+   */
   namedWholeBody: toGoRefusalRow(
     'a named whole body',
     'request bodies sent whole are not supported',
@@ -88,13 +98,13 @@ export const goMethodRefusalRows = {
     ShapeEvidence.unseen,
   ),
   pathField: toGoRefusalRow(
-    'a path parameter that is not positional, beside fields no pin shows it with',
-    'a non-positional path parameter beside these parameters is not supported',
+    'a path parameter that is not positional, alone on a PUT or a PATCH or beside a raw body and query parameters, which no pin shows',
+    'a non-positional path parameter in this position is not supported',
     ShapeEvidence.unseen,
   ),
   queryBesideBody: toGoRefusalRow(
-    'a query parameter beside a body, which no pin shows',
-    'query parameters beside a request body are not supported',
+    'a query parameter beside a multipart body, which no pin shows',
+    'query parameters beside a multipart request body are not supported',
     ShapeEvidence.unseen,
   ),
   headerParameter: toGoRefusalRow(

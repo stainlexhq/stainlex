@@ -17,18 +17,3 @@ expect:
     - { method: GET, path: /documents, rawQuery: after_cursor=c2 }
   outcomes: [{ result: [{ id: doc_1 }, { id: doc_2 }] }]
 divergences: []
-targetExceptions:
-  - target: python
-    kind: notWritten
-    owner: 'F22 (M18 task 1386)'
-    reason: 'pagination scheme header_cursor_page: response field after_cursor is read from a header (seen in TP src/modern_treasury/pagination.py:19-52)'
-  - target: go
-    kind: notWritten
-    buildVariant: v2
-    owner: 'F23 (M18 task 1396)'
-    reason: 'header_cursor_page: a next cursor read from a header (seen in RG packages/pagination/pagination.go:44, corroboration, PG-9)'
-  - target: go
-    kind: notWritten
-    buildVariant: v1
-    owner: 'F23 (M18 task 1396)'
-    reason: 'header_cursor_page on v1: a next cursor read from a header (seen in TG packages/pagination/pagination.go:38-44)'

@@ -12,6 +12,7 @@
   "include": ["src/**/*.ts"],
   "exclude": ["src/**/*.spec.ts", "src/**/*.spec-support.ts"],
   "references": [
+    { "path": "../config/tsconfig.build.json" },
     { "path": "../diagnostics/tsconfig.build.json" },
     { "path": "../writer-kit/tsconfig.build.json" }
   ]

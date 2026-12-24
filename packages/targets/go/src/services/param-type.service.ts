@@ -15,11 +15,11 @@ import {
 import { goTarget } from '../constants/go-target.constant.js';
 import { isStreamSwitch, listRequestProperties } from '../constants/go-written-scope.constant.js';
 import {
-  describePathFieldScope,
   isFieldOfScope,
   isUnwrittenV2Nullable,
   isWrittenPathFieldScope,
   toMethodScope,
+  toFieldEncoding,
   toParamFormScope,
 } from '../constants/go-params-scope.constant.js';
 import { toFileFieldType } from '../constants/go-params-struct.constant.js';
@@ -128,7 +128,8 @@ export class ParamTypeService {
   }
 
   /**
-   * Writes a params field's Go type.
+   * Writes a params field's Go type. A query field beside a body is typed as in a query struct
+   * (`hasQueryBesideBody`, M18 task 1420).
    *
    * @param field - the field.
    * @param scope - the struct's encoding and inline-enum owner.
@@ -146,21 +147,22 @@ export class ParamTypeService {
     if (field.location === ParameterLocation.header) {
       return this.paramHeaderService.toHeaderFieldType(field, context);
     }
+    const fieldScope = { ...scope, encoding: toFieldEncoding(field.location, scope.encoding) };
     if (type.kind === TypeReferenceKind.primitive) {
-      return this.toPrimitiveFieldType(field, scope.encoding);
+      return this.toPrimitiveFieldType(field, fieldScope.encoding);
     }
     if (isUnwrittenV2Nullable(type, this.goTypeService.findMapValues(type))) {
       return null;
     }
     if (type.kind === TypeReferenceKind.constant) {
-      return this.toConstantFieldType(field, scope.encoding, context);
+      return this.toConstantFieldType(field, fieldScope.encoding, context);
     }
     if (type.kind === TypeReferenceKind.enum) {
       return scope.isInlineObject
         ? this.paramInlineObjectService.toValidatedEnumType(field)
-        : this.toInlineEnumType(field, scope, context);
+        : this.toInlineEnumType(field, fieldScope, context);
     }
-    return this.toContainerFieldType(field, scope, context, seen);
+    return this.toContainerFieldType(field, fieldScope, context, seen);
   }
 
   /**
@@ -226,7 +228,7 @@ export class ParamTypeService {
 
   /**
    * Describes a parameter v2 does not write: a list of a declared closed enum, or of an open enum
-   * in a JSON body, by its named shape and reason, a query beside a body or a path field v2 does
+   * in a JSON body, by its named shape and reason, a query beside a multipart body or a path field v2 does
    * not write by its own, any other by its location and wire name (`toParameterRefusal`).
    */
   private describeUnwrittenParam(
@@ -247,13 +249,17 @@ export class ParamTypeService {
       !isPositional &&
       !isWrittenPathFieldScope(method, scope)
     ) {
-      const reason = `path parameter ${wireName}, not positional, ${describePathFieldScope(method, scope)} (no pin shows one)`;
+      const position =
+        scope.encoding === GoParamsEncoding.headers
+          ? `alone on the ${method.httpMethod} verb`
+          : 'beside a raw body and query parameters';
+      const reason = `path parameter ${wireName}, not positional, ${position} (no pin shows one)`;
       return { row: goMethodRefusalRows.pathField, reason, userDetail };
     }
-    return location === ParameterLocation.query && scope.encoding !== GoParamsEncoding.query
+    return location === ParameterLocation.query && scope.encoding === GoParamsEncoding.multipart
       ? {
           row: goMethodRefusalRows.queryBesideBody,
-          reason: `query parameter ${wireName} beside a body (no pin shows one)`,
+          reason: `query parameter ${wireName} beside a multipart body (no pin shows one)`,
           userDetail,
         }
       : toParameterRefusal(parameter);

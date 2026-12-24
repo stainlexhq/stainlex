@@ -18,28 +18,45 @@ const context = { generatorVersion: '0.0.0-test' };
 
 /**
  * Every shape the Go writer refuses of the shared `pagination` conformance fixture on v2, in model
- * order. Only `accounts.list` (`cursor_page`) and `payouts.list` (`offset_page`, task 1336) are
- * written; each other scheme is refused by name.
+ * order. `accounts.list` (`cursor_page`), `cards.list` (`cursor_id_page`, task 1391),
+ * `transfers.list` (`link_page`, task 1392's `Link` header, PG-1),
+ * `invoices.list` (`numbered_page`, task 1393), `events.list` (`single_page`, tasks 1394, 1396),
+ * `payouts.list` (`offset_page`, task 1336), `charges.search` (`search_page`, a body cursor on
+ * `POST`) and `refunds.list` (`continuing_page`, task 1398) are written: none is refused.
  */
-const v2Refusals = [
-  'method cards.list: pagination scheme cursor_id_page: a page of kind cursor_id is not written',
-  'method cards.list: pagination scheme cursor_id_page: field id is nested, per item, from a header or a top-level array',
-  'method cards.list: pagination scheme cursor_id_page: field id of purpose cursor_item_id and type string',
-  'method transfers.list: pagination scheme link_page: a page of kind cursor_url is not written',
-  'method transfers.list: pagination scheme link_page: no has_next_page field',
-  'method transfers.list: pagination scheme link_page: field next is nested, per item, from a header or a top-level array',
-  'method transfers.list: pagination scheme link_page: field next of purpose cursor_url_field and type string',
-  'method invoices.list: pagination scheme numbered_page: a page of kind page_number is not written',
-  'method invoices.list: pagination scheme numbered_page: no has_next_page field',
-  'method invoices.list: pagination scheme numbered_page: field total_pages of purpose total_page_count_field and type integer',
-  'method events.list: pagination scheme single_page: a page of kind fake_page is not written',
-  'method events.list: pagination scheme single_page: no has_next_page field',
-  'method events.list: pagination scheme single_page: field items is nested, per item, from a header or a top-level array',
-  'method charges.search: pagination scheme search_page: next-page parameters sent in the body',
-  'method charges.search: pagination scheme search_page: no has_next_page field',
-  'method charges.search: pagination on a verb other than GET',
-  'method refunds.list: pagination scheme continuing_page: continue_on_empty_items',
-  'method refunds.list: pagination scheme continuing_page: no has_next_page field',
+const v2Refusals: readonly string[] = [];
+
+/**
+ * The single-scheme pagination fixtures (task 1381) whose page each surface writes whole, by
+ * `<fixture>@<surface>`, each with its page file snapshotted (M18 tasks 1389 to 1398).
+ */
+const writtenPageCells: readonly string[] = [
+  'pagination-body-cursor@v1',
+  'pagination-body-cursor@v2',
+  'pagination-continue-on-empty@v1',
+  'pagination-continue-on-empty@v2',
+  'pagination-cursor-header@v1',
+  'pagination-cursor-header@v2',
+  'pagination-cursor-id@v1',
+  'pagination-cursor-id@v2',
+  'pagination-cursor-page@v1',
+  'pagination-cursor-page@v2',
+  'pagination-cursor-url@v1',
+  'pagination-cursor-url@v2',
+  'pagination-cursor-url-header@v1',
+  'pagination-cursor-url-header@v2',
+  'pagination-fake-page@v1',
+  'pagination-fake-page-array@v1',
+  'pagination-fake-page-array@v2',
+  'pagination-fake-page@v2',
+  'pagination-nested@v1',
+  'pagination-nested@v2',
+  'pagination-offset-no-total@v1',
+  'pagination-offset-no-total@v2',
+  'pagination-page-number-no-fields@v1',
+  'pagination-page-number-no-fields@v2',
+  'pagination-page-number@v1',
+  'pagination-page-number@v2',
 ];
 
 describe('the shared pagination fixture with a Go target (M5 task 452)', () => {
@@ -51,14 +68,32 @@ describe('the shared pagination fixture with a Go target (M5 task 452)', () => {
   const { goWriter } = createGoModule(modelNamingService);
   let root: string;
 
-  /** Copies a fixture, `pagination` by default, and swaps its TypeScript target for a Go one. */
-  async function buildModel(options: string, fixture = 'pagination'): Promise<ISdkModel> {
+  /**
+   * Copies a fixture, `pagination` by default, swaps its TypeScript target for a Go one, drops the
+   * config lines `droppedLines` matches and, given a `verb`, moves its `post` endpoint to that verb.
+   */
+  async function buildModel(
+    options: string,
+    fixture = 'pagination',
+    droppedLines = /^$/,
+    verb = 'post',
+  ): Promise<ISdkModel> {
     const directory = mkdtempSync(join(root, 'fixture-'));
     cpSync(join(fixturesDirectory, fixture), directory, { recursive: true });
-    const config = readFileSync(join(directory, 'stainless.yml'), 'utf8').replace(
-      /targets:[\s\S]*$/,
-      `targets:\n  go: { package_name: pagfixture, options: { go_module_path_override: example.invalid/pagination-go${options} } }\n`,
+    const openapiPath = join(directory, 'openapi.yml');
+    writeFileSync(
+      openapiPath,
+      readFileSync(openapiPath, 'utf8').replace('    post:', `    ${verb}:`),
     );
+    const config = readFileSync(join(directory, 'stainless.yml'), 'utf8')
+      .split('\n')
+      .filter((line) => line === '' || !droppedLines.test(line))
+      .join('\n')
+      .replace('post /', `${verb} /`)
+      .replace(
+        /targets:[\s\S]*$/,
+        `targets:\n  go: { package_name: pagfixture, options: { go_module_path_override: example.invalid/pagination-go${options} } }\n`,
+      );
     writeFileSync(join(directory, 'stainless.yml'), config);
     return buildFixtureModel(directory, ['go']);
   }
@@ -71,7 +106,7 @@ describe('the shared pagination fixture with a Go target (M5 task 452)', () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  it('refuses every scheme but cursor_page and offset_page by name on v2', async () => {
+  it('refuses every scheme v2 does not write by name', async () => {
     const model = await buildModel(', enable_v2: true');
 
     expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual(
@@ -79,7 +114,7 @@ describe('the shared pagination fixture with a Go target (M5 task 452)', () => {
     );
   });
 
-  it('writes the page file of the two written schemes as snapshotted', async () => {
+  it('writes the page file of the written schemes as snapshotted', async () => {
     const model = await buildModel(', enable_v2: true');
     const files = await goWriter.write(model, context);
 
@@ -89,23 +124,76 @@ describe('the shared pagination fixture with a Go target (M5 task 452)', () => {
     expect(files.find(({ path }) => path === 'account.go')?.content).toMatchSnapshot('account.go');
   });
 
-  it('refuses every paged method but the offset one on v1 as an evidence gap owned by phase 3 (task 464)', async () => {
+  it('refuses every paged method v1 does not write as an evidence gap owned by phase 3 (task 464; lifted by tasks 1390 to 1398)', async () => {
     const model = await buildModel('');
     const paged = goWriter
       .inspect(model)
       .shapes.filter(({ description }) => description.includes('pagination'));
 
-    expect(paged).toHaveLength(7);
-    expect(paged.some(({ description }) => description.includes('payouts.list'))).toBe(false);
+    expect(paged).toHaveLength(0);
+    for (const written of [
+      'payouts',
+      'accounts',
+      'cards',
+      'invoices',
+      'events',
+      'transfers',
+      'refunds',
+    ]) {
+      expect(paged.some(({ description }) => description.includes(`${written}.list`))).toBe(false);
+    }
     expect(paged.every(({ owner }) => owner === 'phase 3, re-check on new evidence')).toBe(true);
-    expect(paged.map(({ description }) => description)).toContain(
-      "method cards.list: pagination scheme cursor_id_page on v1, a cursor_id page in a form no pinned v1 Go SDK shows whole (v1 writes L's forward cursor_id page (L:pagination.go:14-121@008aeaf), K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d) and an offset page with a total)",
-    );
     expect(
       (await goWriter.write(model, context)).find(
         ({ path }) => path === 'packages/pagination/pagination.go',
       )?.content,
     ).toContain('type OffsetPage[T any] struct {');
+  });
+
+  it.each(writtenPageCells)('writes %s whole, its page file as snapshotted', async (cell) => {
+    const [fixture, surface] = cell.split('@');
+    const model = await buildModel(surface === 'v2' ? ', enable_v2: true' : '', fixture);
+    const files = await goWriter.write(model, context);
+
+    expect(goWriter.inspect(model).shapes).toEqual([]);
+    expect(
+      files.find(({ path }) => path === 'packages/pagination/pagination.go')?.content,
+    ).toMatchSnapshot();
+  });
+
+  /** A GET's body is dropped by the SDK model, so its method is not paged and never reaches Go. */
+  it.each(['delete@v1', 'delete@v2'])(
+    'refuses a body cursor on %s, a verb with no body, through the pageVerb row (SL:pagination.go:739-744@ae48daa2)',
+    async (cell) => {
+      const [verb, surface] = cell.split('@');
+      const options = surface === 'v2' ? ', enable_v2: true' : '';
+      const model = await buildModel(options, 'pagination-body-cursor', /^$/, verb);
+
+      expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toContainEqual(
+        expect.stringContaining('a body cursor on a verb other than POST, PUT or PATCH'),
+      );
+    },
+  );
+
+  it.each(['put@v1', 'put@v2', 'patch@v1', 'patch@v2'])(
+    'writes a body cursor on %s, a verb that carries a body',
+    async (cell) => {
+      const [verb, surface] = cell.split('@');
+      const options = surface === 'v2' ? ', enable_v2: true' : '';
+      const model = await buildModel(options, 'pagination-body-cursor', /^$/, verb);
+
+      expect(goWriter.inspect(model).shapes).toEqual([]);
+    },
+  );
+
+  it("writes GG's cursor page with no has_next_page on v2 (GG:pagination.go:24-77@b5bb6af9, task 1390)", async () => {
+    const model = await buildModel(', enable_v2: true', 'pagination-cursor-page', /has_more:/);
+    const files = await goWriter.write(model, context);
+
+    expect(goWriter.inspect(model).shapes).toEqual([]);
+    expect(
+      files.find(({ path }) => path === 'packages/pagination/pagination.go')?.content,
+    ).toMatchSnapshot();
   });
 
   it("writes L's forward cursor_id page on v1 and refuses nothing (task 464-P)", async () => {

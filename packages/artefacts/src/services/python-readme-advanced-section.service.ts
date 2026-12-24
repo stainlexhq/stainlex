@@ -1,4 +1,5 @@
-import { pythonRawStreamingSlot } from '@stainlex/config';
+import { pythonRawStreamingSlot, resolveRepositorySlug } from '@stainlex/config';
+import type { ISdkModel } from '@stainlex/sdk-model';
 import { ReadmeSectionKind } from '@stainlex/writer-kit';
 
 import { defaultParsedResultName, pythonIndent } from '../constants/python-readme.constant.js';
@@ -17,9 +18,10 @@ const advancedHeading = '## Advanced';
  *
  * @remarks
  * Every text is O's (`O README.md:197-360@b90fe1f`) with the SDK's names substituted, in the order
- * O has them. Three substitutions are not a name: the link to the response classes is relative to
- * the package, because the SDK's repository is not known; the invitation to open an issue names no
- * link for the same reason; and the Contributing section is the one I, L and GP end with
+ * O has them. Three substitutions are not a name: the link to the response classes is the repository's
+ * `tree/main` link, and the invitation to open an issue links its issues (`H README.md:347,349,455@9be4f05`),
+ * both when `production_repo` resolves a repository, else relative to the package and unlinked (what
+ * Stainless writes without one is UNCONFIRMED); and the Contributing section is the one I, L and GP end with
  * (`I README.md:446-448@12b6674`, `L README.md:525-527@a345491`, `GP README.md:472-474@a64efa1`),
  * linking the `CONTRIBUTING.md` the target writes (task 1349). The HTTP client section is written without a
  * `http_agent` slot call, as O's example sets two client options and calls no method. The
@@ -116,8 +118,7 @@ export class PythonReadmeAdvancedSectionService implements IReadmeSectionSource 
       );
     }
     lines.push(
-      `These methods return an [\`APIResponse\`](./src/${packageName}/_response.py) object.`,
-      `The async client returns an [\`AsyncAPIResponse\`](./src/${packageName}/_response.py) with the same structure, the only difference being \`await\`able methods for reading the response content.`,
+      ...this.renderResponseClassLines(model, packageName),
       '#### `.with_streaming_response`',
       'The above interface eagerly reads the full response body when you make the request, which may not always be what you want.',
       'To stream the response body, use `.with_streaming_response` instead, which requires a context manager and only reads the response body once you call `.read()`, `.text()`, `.json()`, `.iter_bytes()`, `.iter_text()`, `.iter_lines()` or `.parse()`. In the async client, these are async methods.',
@@ -230,6 +231,38 @@ export class PythonReadmeAdvancedSectionService implements IReadmeSectionSource 
   }
 
   /**
+   * Writes the two lines that name the response classes, each linking `_response.py`: its `tree/main`
+   * link in the repository (`H README.md:347,349@9be4f05`), else a path relative to the README. Under
+   * a `#branch` naming another release branch (F37, F38) the link is UNCONFIRMED, so `main` is kept.
+   *
+   * @param model - the SDK model.
+   * @param packageName - the Python package.
+   * @returns the two lines.
+   */
+  private renderResponseClassLines(model: ISdkModel, packageName: string): string[] {
+    const repository = resolveRepositorySlug(model.pythonTarget?.productionRepo);
+    const path = `src/${packageName}/_response.py`;
+    const link =
+      repository === null ? `./${path}` : `https://github.com/${repository}/tree/main/${path}`;
+    return [
+      `These methods return an [\`APIResponse\`](${link}) object.`,
+      `The async client returns an [\`AsyncAPIResponse\`](${link}) with the same structure, the only difference being \`await\`able methods for reading the response content.`,
+    ];
+  }
+
+  /**
+   * Names the issues page in the feedback invitation (`H README.md:455@9be4f05`, which spells the host
+   * `www.github.com`, as the wrapper docstrings do); plain text without a repository.
+   *
+   * @param model - the SDK model.
+   * @returns the Markdown link, or the word `issue`.
+   */
+  private renderIssuesLink(model: ISdkModel): string {
+    const repository = resolveRepositorySlug(model.pythonTarget?.productionRepo);
+    return repository === null ? 'issue' : `[issue](https://www.github.com/${repository}/issues)`;
+  }
+
+  /**
    * Writes the versioning section and how to read the installed version (`O README.md:334-355@b90fe1f`).
    *
    * @param context - the section context.
@@ -245,7 +278,7 @@ export class PythonReadmeAdvancedSectionService implements IReadmeSectionSource 
         '3. Changes that we do not expect to impact the vast majority of users in practice.',
       ].join('\n'),
       'We take backwards-compatibility seriously and work hard to ensure you can rely on a smooth upgrade experience.',
-      'We are keen for your feedback; please open an issue with questions, bugs, or suggestions.',
+      `We are keen for your feedback; please open an ${this.renderIssuesLink(context.model)} with questions, bugs, or suggestions.`,
       '### Determining the installed version',
       "If you've upgraded to the latest version but aren't seeing any new features you were expecting then your python environment is likely still using an older version.",
       'You can determine the version that is being used at runtime with:',

@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
 
+import { resolveRepositorySlug } from '@stainlex/config';
 import {
   DomainException,
   FailOnThreshold,
@@ -186,17 +187,6 @@ export class AdoptionStepsService {
   }
 
   /**
-   * Names the repository a `production_repo` is on.
-   *
-   * @param productionRepo - `owner/repo[#branch]`, or `undefined` when the target sets none.
-   * @returns `owner/repo`, or `null` when there is none.
-   */
-  toForgeRepository(productionRepo: string | undefined): string | null {
-    const [slug = ''] = (productionRepo ?? '').split('#');
-    return slug === '' ? null : slug;
-  }
-
-  /**
    * Step 4: classifies D with the parity check and T1's writer check.
    *
    * @param context - the clone, the layout, the model and the sources.
@@ -272,7 +262,7 @@ export class AdoptionStepsService {
     drift: IAdoptionDrift,
   ): Promise<IAdoptionRecord> {
     const { workspace, layout, run, request } = context;
-    const forgeRepository = this.toForgeRepository(context.productionRepositories[target]);
+    const forgeRepository = resolveRepositorySlug(context.productionRepositories[target]);
     const { adoptionIntegrationService } = this.parts.migrateModule.createAdoptionForgeSteps(
       this.parts.createForgeHost(forgeRepository),
     );

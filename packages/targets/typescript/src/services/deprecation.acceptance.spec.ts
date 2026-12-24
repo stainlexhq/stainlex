@@ -429,7 +429,7 @@ describe('deprecation on referenced components (M2a task 9; F7, F8)', () => {
     const { files } = await buildReferencedExtensions();
 
     expect(contentOf(files, widgetsPath)).toContain(
-      'export interface WidgetRetrieveParams {\n  verbose?: boolean;\n\n  /**\n   * @deprecated Use format.\n   */\n  mode?: string;\n}',
+      'export interface WidgetRetrieveParams {\n  /**\n   * @deprecated Use format.\n   */\n  mode?: string;\n\n  verbose?: boolean;\n}',
     );
   });
 });

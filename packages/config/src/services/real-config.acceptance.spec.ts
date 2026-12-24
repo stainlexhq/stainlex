@@ -59,12 +59,12 @@ function checkConfig(configPath: string): IConfigCheck {
     .map((keyPath) => keyPathService.parse(keyPath))
     .filter((tokens) => tokens.length === 2 && tokens[0] === 'targets')
     .map((tokens) => tokens[1] ?? '');
-  configModule.unhonouredKeyReportService.report(
+  configModule.unhonouredKeyReportService.report({
     document,
     enabledTargets,
     shippedTargets,
     collector,
-  );
+  });
   return { document, diagnostics: collector.list(), validationErrors };
 }
 

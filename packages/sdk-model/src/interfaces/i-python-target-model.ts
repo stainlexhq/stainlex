@@ -14,7 +14,8 @@ import type { IConfiguredTargetModel } from './i-configured-target-model.js';
 export interface IPythonTargetModel extends IConfiguredTargetModel {
   /**
    * The customer repo, `targets.python.production_repo` (`org/repo`, `org/repo#branch`, or `null` for a
-   * config that sets it to null), which the resource wrappers' docstrings link to (task 432-M).
+   * config that sets it to null), which the resource wrappers' docstrings link to (task 432-M). A bare
+   * `repo[#branch]` is filed under `organization.github_org` (task 1374, F37).
    */
   productionRepo?: string | null;
   /** The distribution name `pip install` takes: `targets.python.project_name`. */
@@ -34,11 +35,6 @@ export interface IPythonTargetModel extends IConfiguredTargetModel {
   standardwebhooksExtraName?: string;
   /** The PyPI trove classifier for the licence: `settings.python.license_classifier`. */
   licenseClassifier?: string;
-  /**
-   * Whether the models' properties are sorted (`id` first, then alphabetically) rather than kept in
-   * spec order: `settings.sort_schema_properties`, sorted unless `false` (task 1329).
-   */
-  sortsSchemaProperties?: boolean;
   /** The HTTP client's connection limits: `client_settings.python.default_http_limits`. */
   defaultHttpLimits?: IPythonHttpLimitsModel;
 }

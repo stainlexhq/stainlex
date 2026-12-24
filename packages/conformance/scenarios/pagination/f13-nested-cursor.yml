@@ -18,13 +18,3 @@ expect:
     - { method: GET, path: /zones, rawQuery: cursor=c2 }
   outcomes: [{ result: [{ id: zn_1 }, { id: zn_2 }] }]
 divergences: []
-targetExceptions:
-  - target: python
-    kind: notWritten
-    owner: 'F22 (M18 task 1387)'
-    reason: 'pagination scheme nested_cursor_page: response field cursor is nested in another field (seen in CP src/cloudflare/pagination.py:135-163)'
-  - target: go
-    kind: notWritten
-    buildVariant: v2
-    owner: 'F23 (M18 task 1397)'
-    reason: 'nested_cursor_page: a next cursor nested in a holder (seen in XG packages/pagination/pagination.go:991-1023)'

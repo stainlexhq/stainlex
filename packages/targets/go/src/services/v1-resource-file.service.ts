@@ -14,7 +14,7 @@ import {
   sharedReferencePattern,
 } from '../constants/go-target.constant.js';
 import {
-  findArrayBody,
+  findWholeBody,
   isDeclaredInResource,
   listRequestProperties,
   listResponseProperties,
@@ -26,6 +26,7 @@ import {
 import { listWrittenVariants } from '../constants/go-v1-union-scope.constant.js';
 import { findRawBody } from '../constants/go-raw-content.constant.js';
 import { listV1ParamsImports } from '../constants/go-params-struct.constant.js';
+import { isQueryField } from '../constants/go-params-scope.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
@@ -125,7 +126,7 @@ export class V1ResourceFileService {
             declaresInlineEnums: true,
             fields: listV1ParamsFields(method),
             encoding: toV1ParamsEncoding(method),
-            arrayBody: findArrayBody(method),
+            wholeBody: findWholeBody(method),
             isBesideRawBody: findRawBody(method) !== null,
           },
           context,
@@ -211,8 +212,8 @@ export class V1ResourceFileService {
   /**
    * The packages a file's types use, each only when a declaration needs it, so no import is unused:
    * `apijson` for a struct, a JSON params struct or a registration; `param` and the packages of a
-   * params struct beside a raw body (`listV1ParamsImports`); `net/url` and `apiquery` for a query
-   * params struct (O:arrivalanddeparture.go:10,15@f279718);
+   * params struct beside a raw body (`listV1ParamsImports`); `net/url` and `apiquery` for a params
+   * struct with a query field (O:arrivalanddeparture.go:10,15@f279718), beside a body too (M18 task 1420);
    * `reflect`, `gjson` and `shared` for a registration; `time` for a `time.Time` field.
    */
   private listImports(
@@ -234,7 +235,7 @@ export class V1ResourceFileService {
       ...objectModels.flatMap((definition) => this.listFields(definition, context)),
       ...paramsFields,
     ];
-    const hasQuery = isEncodedAs(GoParamsEncoding.query);
+    const hasQuery = paramsFields.some(isQueryField);
     const { modulePath } = context;
     return [
       ...this.listFieldImports(fields, hasQuery, modulePath),
@@ -311,7 +312,7 @@ export class V1ResourceFileService {
       declaresInlineEnums: !hasResponseForm,
       fields: listRequestProperties(definition.properties),
       encoding: GoParamsEncoding.json,
-      arrayBody: null,
+      wholeBody: null,
       isBesideRawBody: false,
     };
     return [

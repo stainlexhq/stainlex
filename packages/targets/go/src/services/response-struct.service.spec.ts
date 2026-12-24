@@ -338,9 +338,9 @@ describe('the v2 response structs, unions and enums (M5b task 448)', () => {
     const model = await buildInlineModel(root, refusedSpec, shapesConfig);
 
     expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
-      'model Card: property last_event',
-      'model Card: property events',
       'model Card: property either',
+      'model Card: property events',
+      'model Card: property last_event',
       'model Card: property version',
       'model Event: not a plain object, a string enum, an open enum or a discriminated union of object models used only in responses',
       "the name CardOpened in package constant, declared by constant 'card_opened' and constant 'card.opened'",

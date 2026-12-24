@@ -15,4 +15,6 @@ export interface IBuildWithRunState extends IBuildWithModel {
   pathScope: IRelativePathScope;
   /** The config's `targets` section; empty when the config did not validate or has none. */
   targets: ITargetsConfig;
+  /** The config's `organization.github_org`, which files a bare `production_repo`; unset when the config did not validate or sets none. */
+  githubOrg: string | undefined;
 }

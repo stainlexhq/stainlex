@@ -3,10 +3,7 @@
     "repository": "run-llama/llama-parse-py",
     "commit": "a1c4565313352ead2f4b90148ebe6ba7d291047f",
     "cacheDirectory": "llama-parse-py-a1c45653-source",
-    "include": [
-      "^src/llama_cloud/pagination[.]py$",
-      "^[.]stats[.]yml$"
-    ],
+    "include": ["^src/llama_cloud/pagination[.]py$", "^[.]stats[.]yml$"],
     "files": [
       {
         "path": ".stats.yml",

@@ -335,6 +335,64 @@ These sit in other lanes; the numbers are the maintainer's. Each follows the
   **Recommendation: (a)** when the skip comes from `--skip-unsupported` (the user did not choose it), and **(c)** for a
   config `skip` (the config contradicts itself and the message tells the user which key to change).
 
+### Task 1374: honour `organization.github_org` for Python and Go (M)
+- **Files.** `packages/sdk-model/src/services/target-option-model.service.ts` resolves each Python and Go target's
+  `productionRepo` once (no parallel field): a `production_repo` naming its organisation wins, a bare `repo[#branch]`
+  is filed under `github_org` (UNCONFIRMED), `github_org` alone derives none (UNCONFIRMED). The Python wrapper
+  docstring links and the Go module path read it. `organization.github_org` joins `honouredKeys`; TypeScript writes no
+  repository link, so it is unchanged. Evidence: H `pyproject.toml:38-39`, `resources/keys.py:33,42,106,115@9be4f05`;
+  knock-go `go.mod:1@4b86a0d`. Ruling R29 (2026-12-23).
+- **Tests.** `python-repository-links.spec.ts` (H's lines exactly); `go.writer.spec.ts` (knock-go's module path form);
+  `target-option-model.acceptance.spec.ts`; the key report and the migrate classification show the key honoured;
+  key-mapping row; F37 dated note.
+- **Commit:** `feat(targets): organization.github_org for Python and Go (F37)`.
+
+### Task 1375: `openapi.code_samples` does not change SDK output (S)
+- **Files.** `packages/config/src/constants/published-spec-keys.constant.ts` (`publishedSpecKeys`), a rules list of
+  `UnhonouredKeyReportService` judged before the D22 tier: `openapi.code_samples*` and `openapi.code_sample_languages*`
+  report `Config/NotYetHonoured` as a Note ("it changes the published OpenAPI spec, not the SDK") for every target.
+  Evidence: no trace in honcho-python-core@9be4f05 (`code_samples: mintlify`) nor knock-go@4b86a0d and
+  knock-python@bed392e (`code_samples: { stainless: true }`). F2, F4 and F36 notes. Ruling R29 (2026-12-23).
+- **Tests.** `it('reports openapi.code_samples as a Note, not an Error')`; the Honcho Python parity row builds and
+  records its check counts; the isaacus and grid parity rows' counts.
+- **Commit:** `feat(config): openapi.code_samples reports a Note; it changes the published spec, not the SDK (F36, F2)`.
+
+### Task 1376: a `targets.<t>.…` key is owned by target <t> at any depth (S)
+- **Files.** `UnhonouredKeyReportService.resolveTier` takes the owner target from the key path for every key under
+  `targets.<t>`, not only the two-token one (a `node` name read as `typescript`); the output-effect Error then names
+  only <t>'s output and is a Note when <t> is not generated. The tier helpers move to
+  `not-yet-honoured-tiers.constant.ts` for the file-length cap. Ruling R35 (2026-12-24).
+- **Tests.** `it('judges targets.node.options.mcp_server by the node target, not by Python')`; a node-generated build
+  still reports the Error; the Honcho Python CLI build exits 0.
+- **Commit:** `fix(config): a key under targets.<t> belongs to <t> at any depth (F2)`.
+
+### Task 1377: Python repository links from the resolved production repo (S)
+- **Files.** `PyprojectFileService` writes `[project.urls]`, `dynamic = ["readme"]`, `hatch-fancy-pypi-readme` in the
+  build requirements and the readme hook with its link substitution (H `pyproject.toml:5,37-39,92,118-127@9be4f05`);
+  `PythonReadmeAdvancedSectionService` links the response classes and the issues page (H `README.md:347,349,455`).
+  All from the resolved `productionRepo`, none without one (UNCONFIRMED: every pin has a repository).
+- **Tests.** Goldens equal to H's lines in `pyproject-file.service.spec.ts` and `python-readme.spec.ts`; the Honcho
+  Python parity row re-measured, its counts unchanged.
+- **Commit:** `feat(python): repository links from production_repo (F22, F37)`.
+
+### Ruling R36: one resolved production repository for every reader (S)
+- **Files.** `resolveProductionRepo` in `@stainlex/config` (beside `findTargetsNamingRepository`) replaces the SDK
+  model's private resolver; `build --integrate`, adoption, `release status` and release mode read it. An empty
+  `github_org` files nothing. Review items: `publishedSpecKeys` derives from F36's key-ownership patterns; the
+  Honcho parity reason is a named constant; the migrate spec places its target entry under `targets:`.
+- **Tests.** `target-repository.constant.spec.ts`, `target-option-model.acceptance.spec.ts`,
+  `integration.github-org.spec.ts`, `release-target.service.spec.ts`.
+- **Commit:** `fix(config): one resolved production repository for every reader (F37)`.
+
+### Rulings R41 and R44: `--target` narrows the verdicts; one repository rule (S)
+- **R41.** `listGeneratedTargets` counts enabled, shipped and selected targets; `BuildSourceService` passes
+  `request.selectedTargets`. Commit `fix(config): --target narrows which targets a key's verdict counts (F2)`.
+- **R44.** `report()` takes the selection in `IUnhonouredKeyReportRequest` (no `withSelection`);
+  `IExtensionScanTargets.verdictTargets` narrows extension verdicts, `generatedTargets` still drives output (D110);
+  `productionRepoPattern`, `resolveRepositorySlug` and a stricter `resolveProductionRepo` in `@stainlex/config`.
+  Tests: `core.module.spec.ts`, `target-repository.constant.spec.ts`, the Python link specs. Commit
+  `fix(config): review findings for 1377 and R41, one repository rule and extension verdicts (F37, F2)`.
+
 ---
 
 ## 4. Decisions (ruled 2026-12-23)
