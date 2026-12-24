@@ -159,6 +159,7 @@ describe('WorkspaceFileWriterService', () => {
       expect(thrown).toBeInstanceOf(WorkspaceFileExistsException);
       expect(thrown).toMatchObject({ reportedPaths: [posixPathIn(root, existingName)] });
       expect(readFileSync(join(root, existingName), 'utf8')).toBe('{}');
+      expect(existsSync(join(root, '.stainlex', '.gitignore'))).toBe(false);
     },
   );
 

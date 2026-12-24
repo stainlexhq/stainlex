@@ -107,23 +107,39 @@ export class WorkspaceFileWriterService {
     };
     this.workspaceDiscoveryService.assertOutputPathsApart(workspace, directory);
     const workspaceFile = this.toWorkspaceFile(workspace, dirname(workspaceFilePath));
+    const hadStainlexDirectory = existsSync(join(directory, stainlexDirectoryName));
     this.createFile(workspaceFilePath, `${JSON.stringify(workspaceFile, null, 2)}\n`);
-    this.createGitignoreOnce(join(directory, stainlexDirectoryName, '.gitignore'));
+    this.createGitignoreOrUndo(
+      join(directory, stainlexDirectoryName),
+      workspaceFilePath,
+      hadStainlexDirectory,
+    );
     return workspace;
   }
 
   /**
-   * Writes the `.stainlex/` ignore file unless one is there.
+   * Writes the `.stainlex/` ignore file unless one is there. When that write fails, the workspace
+   * file just written is removed too, and `.stainlex/` when this run created it, so a retry is not
+   * refused as `workspaceFileExists` by a half-finished run.
    *
    * @throws WorkspaceFileWriteFailedException when the operating system refuses.
    */
-  private createGitignoreOnce(path: string): void {
+  private createGitignoreOrUndo(
+    stainlexDirectory: string,
+    workspaceFilePath: string,
+    hadStainlexDirectory: boolean,
+  ): void {
+    const gitignorePath = join(stainlexDirectory, '.gitignore');
     try {
-      writeFileSync(path, stainlexGitignoreText, { flag: 'wx' });
+      writeFileSync(gitignorePath, stainlexGitignoreText, { flag: 'wx' });
     } catch (error) {
-      if (this.readErrorCode(error) !== 'EEXIST') {
-        this.rethrowAsWriteFailure(error, path);
+      if (this.readErrorCode(error) === 'EEXIST') {
+        return;
       }
+      this.removeQuietly(gitignorePath);
+      this.removeQuietly(workspaceFilePath);
+      this.removeCreatedDirectory(hadStainlexDirectory ? undefined : stainlexDirectory);
+      this.rethrowAsWriteFailure(error, gitignorePath);
     }
   }
 
