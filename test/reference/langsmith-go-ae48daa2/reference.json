@@ -3,7 +3,12 @@
     "repository": "langchain-ai/langsmith-go",
     "commit": "ae48daa2b7702aace1bad4f03aa471b3a7e1600e",
     "cacheDirectory": "langsmith-go-ae48daa2-source",
-    "include": ["^packages/pagination/pagination[.]go$", "^go[.]mod$", "^[.]stats[.]yml$"],
+    "include": [
+      "^run[.]go$",
+      "^packages/pagination/pagination[.]go$",
+      "^go[.]mod$",
+      "^[.]stats[.]yml$"
+    ],
     "files": [
       {
         "path": "go.mod",
@@ -12,6 +17,10 @@
       {
         "path": "packages/pagination/pagination.go",
         "sha256": "45d8a9fccb8c7d81755c3da0001b5c4f30f742ff16493fd3e06959ab3e1fb631"
+      },
+      {
+        "path": "run.go",
+        "sha256": "4cc7e1fa5b9d2018795aabd1322a6fc3384b6dd0cecaec28cf646fc7732c6cbd"
       }
     ]
   }
