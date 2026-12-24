@@ -17,4 +17,4 @@ targetExceptions:
   - target: python
     kind: notWritten
     owner: 'phase 3, re-check on new evidence'
-    reason: 'notWritten because fixture parameters is refused for pets.delete (the header parameter api_key, which no pinned Python SDK shows, ON-65)'
+    reason: 'notWritten because fixture parameters is refused for pets.upload_image (an octet-stream body beside a query parameter, a body sent whole the writer does not write yet); its header parameter api_key is written since M18 task 1432 (UNCONFIRMED, U-50)'

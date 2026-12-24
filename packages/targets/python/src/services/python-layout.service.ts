@@ -15,7 +15,7 @@ import {
 import { type IWrittenResource, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { renameClashingPathAndBodyNames } from '../constants/clashing-parameter-names.constant.js';
-import { isJoinedHeaderList } from '../constants/header-parameters.constant.js';
+import { isWrittenHeaderParameter } from '../constants/header-parameters.constant.js';
 import { toPythonName } from '../constants/python-identifier.constant.js';
 import { pythonClientRefusalRows } from '../constants/python-client-refusal-rows.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
@@ -259,8 +259,8 @@ export class PythonLayoutService {
 
   /**
    * Finds the params type a method's Python writes a module for: its `paramsTypeName`, unless it has
-   * params fields and every one is a header list the method merges into `extra_headers` itself
-   * (`isJoinedHeaderList`). A writes no params module then (no `model_retrieve_params.py` or
+   * params fields and every one is a header the method merges into `extra_headers` itself
+   * (`isWrittenHeaderParameter`; a plain string one is UNCONFIRMED, U-50). A writes no params module then (no `model_retrieve_params.py` or
    * `file_download_params.py` beside `A types/model_list_params.py@40155da`; `A api.md:244,541`
    * link none; task 478 review I1). A keyword path parameter counts with them: A writes no params
    * module for `retrieve(version, *, skill_id, betas)` (`A types/beta/skills/@40155da` has none;
@@ -278,7 +278,7 @@ export class PythonLayoutService {
       (parameter) => isParamsField(parameter) && !parameter.excludedTargets.includes(pythonTarget),
     );
     const isUnsent = (field: IParameterModel): boolean =>
-      isJoinedHeaderList(field, modelsByName) || field.location === ParameterLocation.path;
+      isWrittenHeaderParameter(field, modelsByName) || field.location === ParameterLocation.path;
     return fields.length > 0 && fields.every(isUnsent) ? null : method.paramsTypeName;
   }
 

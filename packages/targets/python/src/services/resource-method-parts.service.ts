@@ -12,6 +12,7 @@ import {
   findResponseModuleTypeName,
   findScalarResponseText,
 } from '../constants/method-responses.constant.js';
+import { toHeaderArgument } from '../constants/header-parameters.constant.js';
 import { readPathArguments, toPathTemplate } from '../constants/path-template.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import { findShadowingParameter } from '../constants/request-options.constant.js';
@@ -70,7 +71,7 @@ import type { PythonLayoutService } from './python-layout.service.js';
  * that is not a declared JSON model (another scalar, a union, a nullable one, an inline object of no
  * properties, a map `findResponseAliasName` does not alias or two composed models), as
  * the pinned SDKs write none; an HTTP verb the resource base does
- * not bind; a body `UploadBodyService` refuses; a cookie parameter, a header parameter other than a list written as A writes `betas` (`isJoinedHeaderList`, task 478; a header the client sends is left out by `listWrittenParameters`), two such header lists, a positional parameter that is
+ * not bind; a body `UploadBodyService` refuses; a cookie parameter, a header parameter other than a list written as A writes `betas` or an optional plain string (`isWrittenHeaderParameter`, tasks 478 and 1432; a header the client sends is left out by `listWrittenParameters`), two such header parameters, a positional parameter that is
  * not a scalar path parameter, a path parameter that is neither positional nor a scalar; a name Python does not take
  * once cased (a keyword; a body field is cased too since task 520-P-init), two parameters of one Python
  * name, or a wire name with a dot or a hyphen; a default sent by `x-stainless-useDefault`, which
@@ -331,14 +332,9 @@ export class ResourceMethodPartsService {
     if (headers.length > 1) {
       this.refuse(scope, methodRows.headerParameterCount);
     }
-    return headers.map(({ name, wireName, type, location, description }) => ({
-      name,
-      wireName,
-      annotation: this.pythonAnnotationService.toAnnotation(type, scope),
-      isRequired: false,
-      location,
-      description,
-    }));
+    return headers.map((header) =>
+      toHeaderArgument(header, this.pythonAnnotationService.toAnnotation(header.type, scope)),
+    );
   }
 
   /**

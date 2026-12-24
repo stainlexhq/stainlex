@@ -1,0 +1,158 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the Petstore v3 gate shapes (M18 tasks 1432 and 1433) > pets.delete: sends the optional header api_key through strip_not_given, with no params module (UNCONFIRMED, U-50) 1`] = `
+"from __future__ import annotations
+
+import httpx
+
+from .._types import Body, Omit, Query, Headers, NoneType, NotGiven, omit, not_given
+from .._utils import path_template, strip_not_given
+from .._compat import cached_property
+from .._resource import SyncAPIResource, AsyncAPIResource
+from .._response import (
+    to_raw_response_wrapper,
+    to_streamed_response_wrapper,
+    async_to_raw_response_wrapper,
+    async_to_streamed_response_wrapper,
+)
+from .._base_client import make_request_options
+
+__all__ = ["PetsResource", "AsyncPetsResource"]
+
+
+class PetsResource(SyncAPIResource):
+    @cached_property
+    def with_raw_response(self) -> PetsResourceWithRawResponse:
+        return PetsResourceWithRawResponse(self)
+
+    @cached_property
+    def with_streaming_response(self) -> PetsResourceWithStreamingResponse:
+        return PetsResourceWithStreamingResponse(self)
+
+    def delete(
+        self,
+        pet_id: int,
+        *,
+        api_key: str | Omit = omit,
+        # Extra request parameters, for anything the arguments above do not cover.
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> None:
+        """
+        Delete a pet.
+
+        Args:
+          extra_headers: Send extra headers
+
+          extra_query: Add additional query parameters to the request
+
+          extra_body: Add additional JSON properties to the request
+
+          timeout: Override the client-level default timeout for this request, in seconds
+        """
+        extra_headers = {"Accept": "*/*", **(extra_headers or {})}
+        extra_headers = {
+            **strip_not_given({"api_key": api_key}),
+            **(extra_headers or {}),
+        }
+        return self._delete(
+            path_template("/pet/{pet_id}", pet_id=pet_id),
+            options=make_request_options(
+                extra_headers=extra_headers,
+                extra_query=extra_query,
+                extra_body=extra_body,
+                timeout=timeout,
+                security=[{"petstore_auth": ["write:pets", "read:pets"]}],
+            ),
+            cast_to=NoneType,
+        )
+
+
+class AsyncPetsResource(AsyncAPIResource):
+    @cached_property
+    def with_raw_response(self) -> AsyncPetsResourceWithRawResponse:
+        return AsyncPetsResourceWithRawResponse(self)
+
+    @cached_property
+    def with_streaming_response(self) -> AsyncPetsResourceWithStreamingResponse:
+        return AsyncPetsResourceWithStreamingResponse(self)
+
+    async def delete(
+        self,
+        pet_id: int,
+        *,
+        api_key: str | Omit = omit,
+        # Extra request parameters, for anything the arguments above do not cover.
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> None:
+        """
+        Delete a pet.
+
+        Args:
+          extra_headers: Send extra headers
+
+          extra_query: Add additional query parameters to the request
+
+          extra_body: Add additional JSON properties to the request
+
+          timeout: Override the client-level default timeout for this request, in seconds
+        """
+        extra_headers = {"Accept": "*/*", **(extra_headers or {})}
+        extra_headers = {
+            **strip_not_given({"api_key": api_key}),
+            **(extra_headers or {}),
+        }
+        return await self._delete(
+            path_template("/pet/{pet_id}", pet_id=pet_id),
+            options=make_request_options(
+                extra_headers=extra_headers,
+                extra_query=extra_query,
+                extra_body=extra_body,
+                timeout=timeout,
+                security=[{"petstore_auth": ["write:pets", "read:pets"]}],
+            ),
+            cast_to=NoneType,
+        )
+
+
+class PetsResourceWithRawResponse:
+    def __init__(self, pets: PetsResource) -> None:
+        self._pets = pets
+
+        self.delete = to_raw_response_wrapper(
+            pets.delete,
+        )
+
+
+class AsyncPetsResourceWithRawResponse:
+    def __init__(self, pets: AsyncPetsResource) -> None:
+        self._pets = pets
+
+        self.delete = async_to_raw_response_wrapper(
+            pets.delete,
+        )
+
+
+class PetsResourceWithStreamingResponse:
+    def __init__(self, pets: PetsResource) -> None:
+        self._pets = pets
+
+        self.delete = to_streamed_response_wrapper(
+            pets.delete,
+        )
+
+
+class AsyncPetsResourceWithStreamingResponse:
+    def __init__(self, pets: AsyncPetsResource) -> None:
+        self._pets = pets
+
+        self.delete = async_to_streamed_response_wrapper(
+            pets.delete,
+        )
+"
+`;

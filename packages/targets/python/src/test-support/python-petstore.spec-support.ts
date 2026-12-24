@@ -17,6 +17,11 @@ const petstoreDirectory = fileURLToPath(
   new URL('../../../../../test/fixtures/openapi/petstore-swagger2/', import.meta.url),
 );
 
+/** The Petstore v3 fixture, the gate's input (task 1373): its own spec and config. */
+const petstoreV3Directory = fileURLToPath(
+  new URL('../../../../../test/fixtures/openapi/petstore-v3/', import.meta.url),
+);
+
 const resourceFileService = createTestResourceFileService();
 const { modelFileService, paramsFileService, pythonLayoutService } = createTestTypesServices();
 
@@ -28,6 +33,19 @@ const { modelFileService, paramsFileService, pythonLayoutService } = createTestT
 export async function buildPetstoreModel(): Promise<ISdkModel> {
   return withPythonPackage(
     await buildFixtureModel(petstoreDirectory, ['python'], 'openapi3.yaml'),
+    'petstore',
+  );
+}
+
+/**
+ * Builds the Petstore v3 SDK model through the real pipeline with Python enabled (M18 tasks 1432
+ * and 1433).
+ *
+ * @returns the model, its Python package named `petstore`.
+ */
+export async function buildPetstoreV3Model(): Promise<ISdkModel> {
+  return withPythonPackage(
+    await buildFixtureModel(petstoreV3Directory, ['python'], 'openapi.json'),
     'petstore',
   );
 }

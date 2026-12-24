@@ -95,6 +95,7 @@ Each is placed with the feature that owns it, for that feature's next milestone 
 | U-47 | Python `offset` with `offset_count_start_field` and no total count field: the next offset is always requested | LP's start read (`pagination.py:26-55@a1c45653`) composed with GP's no-total rule (`:435-463@a64efa11`); LP's page has a total | 1385 |
 | U-48 | Python page items and holder fields aliased as a model field is (`FieldInfo(alias=...)`, `build` keyed by wire name) | no pinned page aliases a field; by analogy with a model field (O `types/vehicles_for_agency_list_response.py:51@b90fe1f`) | 1387, 1388 |
 | U-49 | `continue_on_empty_items` together with a `has_next_page` stop (Python: the field's False stop, then `next_page_info() is not None`; Go: the stop opens the body, then pages past empty pages) | no pin has both (MP, TP, MG, TG have no `has_next_page`); TypeScript's order (R39) | 1388, 1398 |
+| U-50 | Python scalar header parameter: an optional string header is a keyword argument `name: str \| Omit = omit` merged into `extra_headers` as `**strip_not_given({"<header>": name})` ahead of the caller's headers, named as the header when that is a Python identifier; a required, nullable, renamed or non-string one stays refused | no pinned Python SDK sends a scalar header (A, I, O, H, L, lithic; `python-output-observed-v1-5.md` §2); A's list merge composed with the value itself (A `resources/models.py:76-79@40155da`) | 1432 |
 
 ## C. The claim check
 
