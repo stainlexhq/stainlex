@@ -178,8 +178,10 @@ export type { IImportDetectionRequest } from './interfaces/i-import-detection-re
 export { ImportDetectionService } from './services/import-detection.service.js';
 export {
   importBackupDirectory,
+  importBackupIndexFile,
   importForceFlag,
 } from './constants/import-working-tree.constant.js';
+export { ImportBackupExistsException } from './exceptions/import-backup-exists.exception.js';
 export { ImportUnsafeFileReason } from './enums/import-unsafe-file-reason.enum.js';
 export { ImportWorkingTreeUnsafeException } from './exceptions/import-working-tree-unsafe.exception.js';
 export type { IImportApplyRecord } from './interfaces/i-import-apply-record.js';

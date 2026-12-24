@@ -1,11 +1,16 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 import { toPosixPath } from '@stainlex/config';
 import type { GitRepositoryService, IGitPathState } from '@stainlex/repo';
 
+import {
+  importBackupDirectory,
+  importBackupIndexFile,
+} from '../constants/import-working-tree.constant.js';
 import { ImportFileChangeKind } from '../enums/import-file-change-kind.enum.js';
 import { ImportUnsafeFileReason } from '../enums/import-unsafe-file-reason.enum.js';
+import { ImportBackupExistsException } from '../exceptions/import-backup-exists.exception.js';
 import { ImportWorkingTreeUnsafeException } from '../exceptions/import-working-tree-unsafe.exception.js';
 import type { IImportApplyScope } from '../interfaces/i-import-apply-scope.js';
 import type { IImportFileChange } from '../interfaces/i-import-file-change.js';
@@ -39,30 +44,67 @@ export class WorkingTreeGuardService {
    * @returns the scope the plan is applied in.
    * @throws ImportWorkingTreeUnsafeException when a touched file cannot be restored by git and
    *   `--force` was not passed.
+   * @throws ImportBackupExistsException when a forced run finds an earlier forced run's backup.
    */
   async check(request: IWorkingTreeGuardRequest): Promise<IImportApplyScope> {
     const touchedPaths = this.listTouchedPaths(request.plan);
-    const { workingTree } = this.gitRepositoryService;
-    const workTreeRoot = await workingTree.findWorkTreeRoot(request.startDirectory);
-    if (workTreeRoot === null) {
-      const rootDirectory = this.findCommonDirectory([
-        resolve(request.startDirectory),
-        ...touchedPaths,
-      ]);
-      const unsafeFiles = touchedPaths.map((path) => ({
-        path: toPosixPath(relative(rootDirectory, path)),
-        reason: ImportUnsafeFileReason.untracked,
-      }));
-      this.refuseUnlessForced(rootDirectory, false, unsafeFiles, request.isForced);
-      return {
-        rootDirectory,
-        isInWorkTree: false,
-        isForced: request.isForced,
-        touchedPaths,
-        trackedPaths: [],
-      };
-    }
-    const states = await workingTree.readPathStates(
+    const workTreeRoot = await this.gitRepositoryService.workingTree.findWorkTreeRoot(
+      request.startDirectory,
+    );
+    const scope =
+      workTreeRoot === null
+        ? this.checkOutsideWorkTree(request, touchedPaths)
+        : await this.checkWorkTree(request, touchedPaths, workTreeRoot);
+    this.refuseEarlierBackup(scope);
+    return scope;
+  }
+
+  /**
+   * Checks a plan whose start directory is in no git working tree: every touched file is one git
+   * cannot restore.
+   *
+   * @param request - the start directory, the plan and `--force`.
+   * @param touchedPaths - the existing files the plan changes.
+   * @returns the scope, rooted at the deepest directory holding them all.
+   * @throws ImportWorkingTreeUnsafeException when a file is touched and `--force` was not passed.
+   */
+  private checkOutsideWorkTree(
+    request: IWorkingTreeGuardRequest,
+    touchedPaths: readonly string[],
+  ): IImportApplyScope {
+    const rootDirectory = this.findCommonDirectory([
+      resolve(request.startDirectory),
+      ...touchedPaths,
+    ]);
+    const unsafeFiles = touchedPaths.map((path) => ({
+      path: toPosixPath(relative(rootDirectory, path)),
+      reason: ImportUnsafeFileReason.untracked,
+    }));
+    this.refuseUnlessForced(rootDirectory, false, unsafeFiles, request.isForced);
+    return {
+      rootDirectory,
+      isInWorkTree: false,
+      isForced: request.isForced,
+      touchedPaths,
+      trackedPaths: [],
+    };
+  }
+
+  /**
+   * Checks a plan inside a git working tree: every touched file must be tracked and unchanged.
+   *
+   * @param request - the start directory, the plan and `--force`.
+   * @param touchedPaths - the existing files the plan changes.
+   * @param workTreeRoot - the working tree's root, as git reports it.
+   * @returns the scope.
+   * @throws ImportWorkingTreeUnsafeException when a file is unsafe and `--force` was not passed.
+   */
+  private async checkWorkTree(
+    request: IWorkingTreeGuardRequest,
+    touchedPaths: readonly string[],
+    workTreeRoot: string,
+  ): Promise<IImportApplyScope> {
+    const states = await this.gitRepositoryService.workingTree.readPathStates(
       workTreeRoot,
       touchedPaths.map((path) => toPosixPath(relative(workTreeRoot, path))),
     );
@@ -75,6 +117,27 @@ export class WorkingTreeGuardService {
       touchedPaths,
       trackedPaths: touchedPaths.filter((_path, index) => states[index]?.isTracked === true),
     };
+  }
+
+  /**
+   * Refuses a forced run that would back files up while an earlier forced run's backup is still
+   * there, so the only copy of the user's bytes is never overwritten or deleted by a second undo.
+   *
+   * @param scope - the scope just checked.
+   * @throws ImportBackupExistsException when `.stainlex/backup/` is not empty or its index file
+   *   exists.
+   */
+  private refuseEarlierBackup(scope: IImportApplyScope): void {
+    if (!scope.isForced || scope.touchedPaths.length === 0) {
+      return;
+    }
+    const backupDirectory = join(scope.rootDirectory, importBackupDirectory);
+    const hasBackup =
+      (existsSync(backupDirectory) && readdirSync(backupDirectory).length > 0) ||
+      existsSync(join(scope.rootDirectory, importBackupIndexFile));
+    if (hasBackup) {
+      throw new ImportBackupExistsException(toPosixPath(backupDirectory));
+    }
   }
 
   /**

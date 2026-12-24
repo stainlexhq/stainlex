@@ -1,10 +1,13 @@
-import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 
 import { toPosixPath } from '@stainlex/config';
 import type { GitRepositoryService } from '@stainlex/repo';
 
-import { importBackupDirectory } from '../constants/import-working-tree.constant.js';
+import {
+  importBackupDirectory,
+  importBackupIndexFile,
+} from '../constants/import-working-tree.constant.js';
 import type { IImportApplyRecord } from '../interfaces/i-import-apply-record.js';
 import type { IImportApplyScope } from '../interfaces/i-import-apply-scope.js';
 import type { IImportUndo } from '../interfaces/i-import-undo.js';
@@ -20,8 +23,8 @@ import type { IImportUndo } from '../interfaces/i-import-undo.js';
  * - It changes only the paths it is given, after the working-tree guard has passed them, and never
  *   commits.
  * - The undo has two forms. On a clean tracked tree it is git's (`git restore`, `git clean`), which
- *   needs no copy. Under `--force`, or outside git, it copies `.stainlex/backup/` back and deletes
- *   what the import created.
+ *   needs no copy. Under `--force`, or outside git, it copies `.stainlex/backup/` back, puts the
+ *   index entries back, and deletes what the import created, its own backup files included.
  */
 export class ImportFileMoverService {
   /**
@@ -31,18 +34,28 @@ export class ImportFileMoverService {
 
   /**
    * Copies every touched file to `.stainlex/backup/<path>` under the import's root, before any is
-   * changed (`--force`).
+   * changed (`--force`), and keeps the touched tracked files' index entries in
+   * `.stainlex/backup.index`, so a staged version can be put back too.
    *
    * @param scope - the import's scope.
-   * @returns the directories made outside the backup's own tree (`.stainlex/` when it was absent).
+   * @returns the directories made, parent first.
+   * @throws GitCommandFailedException when the index entries cannot be read.
+   * @remarks The working-tree guard has refused a run that finds an earlier backup, so nothing here
+   *   overwrites one.
    */
-  backUp(scope: IImportApplyScope): readonly string[] {
-    const stainlexDirectory = dirname(join(scope.rootDirectory, importBackupDirectory));
-    const createdDirectories = existsSync(stainlexDirectory) ? [] : [stainlexDirectory];
+  async backUp(scope: IImportApplyScope): Promise<readonly string[]> {
+    const createdDirectories: string[] = [];
     for (const path of scope.touchedPaths) {
       const backupPath = this.toBackupPath(scope, path);
-      mkdirSync(dirname(backupPath), { recursive: true });
+      createdDirectories.push(...this.createParentDirectories(backupPath));
       copyFileSync(path, backupPath);
+    }
+    if (scope.trackedPaths.length > 0) {
+      const indexEntries = await this.gitRepositoryService.workingTree.readIndexEntries(
+        scope.rootDirectory,
+        scope.trackedPaths.map((path) => this.toRootPath(scope, path)),
+      );
+      writeFileSync(join(scope.rootDirectory, importBackupIndexFile), indexEntries);
     }
     return createdDirectories;
   }
@@ -147,9 +160,8 @@ export class ImportFileMoverService {
   }
 
   /**
-   * The backup form: delete what the import created, copy `.stainlex/backup/` back, then delete the
-   * backup and the directories the import made. Inside git it also resets the index of the paths it
-   * changed.
+   * The backup form: put back the index entries, delete what the import created, copy each backed-up
+   * file back, then delete only the backup files this run wrote and the directories it made.
    *
    * @param record - what the import changed.
    * @returns the commands.
@@ -157,27 +169,29 @@ export class ImportFileMoverService {
   private buildBackupUndo(record: IImportApplyRecord): readonly string[] {
     const { scope } = record;
     const created = this.quoteAll(scope, record.createdFiles);
-    const tracked = this.quoteAll(scope, scope.trackedPaths);
+    const indexFile = this.quote(scope, join(scope.rootDirectory, importBackupIndexFile));
+    const hasIndexFile = scope.isForced && scope.trackedPaths.length > 0;
     const indexCommands = scope.isInWorkTree
       ? [
           ...this.unstageCreated(created),
-          ...(tracked === '' ? [] : [`git --literal-pathspecs reset -q -- ${tracked}`]),
+          ...(hasIndexFile ? [`git update-index -z --index-info < ${indexFile}`] : []),
         ]
       : [];
     const parents = [
       ...new Set(scope.touchedPaths.map((path) => this.quote(scope, dirname(path)))),
     ];
-    const copies = scope.touchedPaths.map(
-      (path) =>
-        `cp -p -- ${this.quote(scope, this.toBackupPath(scope, path))} ${this.quote(scope, path)}`,
+    const backups = scope.touchedPaths.map((path) =>
+      this.quote(scope, this.toBackupPath(scope, path)),
     );
+    const copies = scope.touchedPaths.map(
+      (path, index) => `cp -p -- ${backups[index] ?? ''} ${this.quote(scope, path)}`,
+    );
+    const writtenBackups = [...backups, ...(hasIndexFile ? [indexFile] : [])];
     return [
       ...indexCommands,
       ...(created === '' ? [] : [`rm -f -- ${created}`]),
       ...(copies.length === 0 ? [] : [`mkdir -p -- ${parents.join(' ')}`, ...copies]),
-      ...(scope.isForced
-        ? [`rm -rf -- ${this.quote(scope, join(scope.rootDirectory, importBackupDirectory))}`]
-        : []),
+      ...(writtenBackups.length === 0 ? [] : [`rm -f -- ${writtenBackups.join(' ')}`]),
       ...this.removeCreatedDirectories(record),
     ];
   }

@@ -13,3 +13,11 @@ export const importForceFlag = '--force';
  * and discovery never searches it.
  */
 export const importBackupDirectory = '.stainlex/backup';
+
+/**
+ * The file that keeps the touched tracked files' index entries (`git ls-files -s -z`) beside the
+ * backup, as a POSIX path from the import's root, so the `--force` undo puts a staged version back
+ * with `git update-index --index-info`. It sits outside the backup folder, so no backed-up file can
+ * share its path, and `.stainlex/.gitignore` keeps it out of git.
+ */
+export const importBackupIndexFile = '.stainlex/backup.index';

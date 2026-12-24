@@ -56,7 +56,7 @@ export class ImportPlanApplyService {
     const created: IImportCreatedPaths = { files: [], directories: [] };
     if (scope.isForced && scope.touchedPaths.length > 0) {
       this.writeGitignore(join(scope.rootDirectory, dirname(importBackupDirectory)), created);
-      created.directories.push(...this.importFileMoverService.backUp(scope));
+      created.directories.push(...(await this.importFileMoverService.backUp(scope)));
     }
     for (const write of this.listWrites(request.plan)) {
       this.writeFile(write.path, write.text ?? '', created);

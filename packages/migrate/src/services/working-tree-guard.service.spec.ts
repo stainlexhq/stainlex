@@ -7,6 +7,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 import { ImportFileChangeKind } from '../enums/import-file-change-kind.enum.js';
 import { ImportUnsafeFileReason } from '../enums/import-unsafe-file-reason.enum.js';
+import { ImportBackupExistsException } from '../exceptions/import-backup-exists.exception.js';
 import { ImportWorkingTreeUnsafeException } from '../exceptions/import-working-tree-unsafe.exception.js';
 import type { IImportApplyScope } from '../interfaces/i-import-apply-scope.js';
 import type { IImportPlan } from '../interfaces/i-import-plan.js';
@@ -105,7 +106,7 @@ function stainlessPlan(root: string): IImportPlan {
  */
 async function applyStainlessPlan(scope: IImportApplyScope): Promise<readonly string[]> {
   const root = scope.rootDirectory;
-  const createdDirectories = scope.isForced ? [...mover.backUp(scope)] : [];
+  const createdDirectories = scope.isForced ? [...(await mover.backUp(scope))] : [];
   writeFileSync(join(root, 'stainlex.yml'), stainlexConfig);
   await mover.move(scope, join(root, 'stainless.yml'), join(root, 'stainlex.yml'));
   writeFileSync(join(root, 'stainlex.yml'), stainlexConfig);
@@ -328,5 +329,47 @@ describe('WorkingTreeGuardService', () => {
 
     expect(snapshotTree(root)).toEqual(treeBefore);
     expect(git(root, 'status', '--porcelain')).toBe('M stainless.yml');
+  });
+
+  it('the printed undo command keeps a staged version under --force', async () => {
+    const root = createStainlessRepository();
+    writeFileSync(join(root, 'stainless.yml'), `${stainlessConfig}# staged\n`);
+    git(root, 'add', 'stainless.yml');
+    writeFileSync(join(root, 'stainless.yml'), `${stainlessConfig}# staged\n# then edited\n`);
+    const treeBefore = snapshotTree(root);
+    const scope = await guard.check({
+      startDirectory: root,
+      plan: stainlessPlan(root),
+      isForced: true,
+    });
+
+    runUndo({ directory: root, commands: await applyStainlessPlan(scope) });
+
+    expect(snapshotTree(root)).toEqual(treeBefore);
+    expect(git(root, 'status', '--porcelain')).toBe('MM stainless.yml');
+    expect(git(root, 'show', ':stainless.yml')).toBe(`${stainlessConfig}# staged`);
+  });
+
+  it('refuses --force when an earlier backup exists', async () => {
+    const root = createStainlessRepository();
+    writeFiles(root, [['.stainlex/backup/stainless.yml', "the user's only copy\n"]]);
+
+    await expect(
+      guard.check({ startDirectory: root, plan: stainlessPlan(root), isForced: true }),
+    ).rejects.toThrow(ImportBackupExistsException);
+    expect(readFileSync(join(root, '.stainlex/backup/stainless.yml'), 'utf8')).toBe(
+      "the user's only copy\n",
+    );
+  });
+
+  it('a forced undo that backed nothing up leaves an earlier backup alone', async () => {
+    const root = createStainlessRepository();
+    writeFiles(root, [['.stainlex/backup/old.yml', 'kept\n']]);
+    const plan: IImportPlan = { ...stainlessPlan(root), fileChanges: [] };
+    const scope = await guard.check({ startDirectory: root, plan, isForced: true });
+
+    const { commands } = mover.buildUndo({ scope, createdFiles: [], createdDirectories: [] });
+
+    expect(commands.join('\n')).not.toContain('backup');
   });
 });
