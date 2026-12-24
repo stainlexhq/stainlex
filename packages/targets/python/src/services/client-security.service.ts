@@ -2,6 +2,7 @@ import { CredentialRole, type IClientModel } from '@stainlex/sdk-model';
 
 import {
   authorizationHeaderName,
+  hasPerEndpointSecurity,
   isClientCredentialsScheme,
   renderSecurityAlternative,
   resolveSchemeHeaderName,
@@ -53,24 +54,13 @@ export class ClientSecurityService {
   }
 
   /**
-   * Whether the client selects security per endpoint: each method passes its alternatives as the
-   * request's `security` option (contract 5).
-   *
-   * @param client - the client model.
-   * @returns `true` when the runtime's `security` option is written (`RuntimeTemplateService`).
-   */
-  hasPerEndpointSecurity(client: IClientModel): boolean {
-    return client.isPerEndpointSecurity && client.securitySchemes.length > 0;
-  }
-
-  /**
    * Whether the client adjusts each request's options: it selects per endpoint or attaches a token.
    *
    * @param client - the client model.
    * @returns `true` when `_prepare_options` is written.
    */
   hasPreparedOptions(client: IClientModel): boolean {
-    return this.hasTokenManager(client) || this.hasPerEndpointSecurity(client);
+    return this.hasTokenManager(client) || hasPerEndpointSecurity(client);
   }
 
   /**
@@ -94,7 +84,7 @@ export class ClientSecurityService {
    * @returns the lines, or none without per-endpoint security.
    */
   renderModuleConstants(client: IClientModel): string[] {
-    if (!this.hasPerEndpointSecurity(client)) {
+    if (!hasPerEndpointSecurity(client)) {
       return [];
     }
     const root = client.securitySchemes.map(({ name, rootScopes }) => ({

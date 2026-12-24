@@ -13,6 +13,7 @@ import {
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
+import { hasPerEndpointSecurity } from '../constants/auth-scheme-shapes.constant.js';
 import { pythonCheckCommands } from '../constants/python-check-commands.constant.js';
 import { reservedTypeNames } from '../constants/python-keywords.constant.js';
 import { hasJsonLinesMethod } from '../constants/runtime-templates.constant.js';
@@ -146,7 +147,7 @@ export class PythonWriter implements ITargetWriter {
         [...templateFiles.slotted, ...jsonLinesFiles],
         model.streamingHandlers,
         isJsonLinesWritten,
-        this.parts.clientSecurityService.hasPerEndpointSecurity(model.client),
+        hasPerEndpointSecurity(model.client),
       ),
       ...testFiles.bannerless,
     ];

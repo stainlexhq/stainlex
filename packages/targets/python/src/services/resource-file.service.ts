@@ -1,6 +1,7 @@
 import { type IModelDefinition, type ISdkModel, ResponseKind } from '@stainlex/sdk-model';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
+import { hasPerEndpointSecurity } from '../constants/auth-scheme-shapes.constant.js';
 import { pythonImports } from '../constants/python-imports.constant.js';
 import type { IPythonCodeBlock } from '../interfaces/i-python-code-block.js';
 import type { IPythonResourceLocation } from '../interfaces/i-python-resource-location.js';
@@ -59,7 +60,7 @@ export class ResourceFileService {
           modelsByName,
           arrayFormat: model.multipartSettings.arrayFormat,
           isAsync,
-          isPerEndpointSecurity: model.client.isPerEndpointSecurity,
+          isPerEndpointSecurity: hasPerEndpointSecurity(model.client),
           hasIdempotencyHeader: model.client.idempotencyHeader !== null,
           casing: model.casing,
           resourceHeaders: resource.defaultHeaders,
