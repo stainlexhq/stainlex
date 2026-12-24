@@ -4,6 +4,6 @@
   "fileMatch": ["stainlex.yml", "*.stainlex.yml"],
   "url": "https://stainlex.dev/schema/stainlex.json",
   "versions": {
-    "0.3.0": "https://stainlex.dev/schema/0.3.0/stainlex.json"
+    "0.4.0": "https://stainlex.dev/schema/0.4.0/stainlex.json"
   }
 }
