@@ -95,6 +95,7 @@ Each is placed with the feature that owns it, for that feature's next milestone 
 | U-47 | Python `offset` with `offset_count_start_field` and no total count field: the next offset is always requested | LP's start read (`pagination.py:26-55@a1c45653`) composed with GP's no-total rule (`:435-463@a64efa11`); LP's page has a total | 1385 |
 | U-48 | Python page items and holder fields aliased as a model field is (`FieldInfo(alias=...)`, `build` keyed by wire name) | no pinned page aliases a field; by analogy with a model field (O `types/vehicles_for_agency_list_response.py:51@b90fe1f`) | 1387, 1388 |
 | U-49 | `continue_on_empty_items` together with a `has_next_page` stop (Python: the field's False stop, then `next_page_info() is not None`; Go: the stop opens the body, then pages past empty pages) | no pin has both (MP, TP, MG, TG have no `has_next_page`); TypeScript's order (R39) | 1388, 1398 |
+| U-50 | Go page item from an `allOf` object no model declares (Spotify `artists.albums.list`), written as the method's own `<Prefix><Method>Response` and paged as `pagination.<Page>[<Prefix><Method>Response]` (both surfaces) | a `$ref` item no model declares is pinned (L `externalbankaccount.go:76,926@008aeaf`; A `betaskill.go:76,215@80df704`); the SDK model merges the `allOf` into the same object, so the composition is matched by the same rule | 1434 |
 
 ## C. The claim check
 

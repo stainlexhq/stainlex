@@ -2,6 +2,7 @@ import {
   type IEnumTypeReference,
   type IMethodModel,
   type IModelDefinition,
+  type IObjectTypeReference,
   type IPropertyModel,
   type IUnionTypeReference,
   ModelWireUse,
@@ -12,11 +13,9 @@ import {
 import {
   findMethodResponseMap,
   findMethodResponseObject,
+  findPageItemObject,
 } from '../constants/go-method-result.constant.js';
-import {
-  listResponseProperties,
-  listWrittenResources,
-} from '../constants/go-written-scope.constant.js';
+import { listResponseProperties } from '../constants/go-written-scope.constant.js';
 import { toGoUnknownType } from '../constants/go-unknown-type.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
@@ -195,7 +194,8 @@ export class ResponseTypeService {
 
   /**
    * Writes a v2 method's own response struct, `<Prefix><Method>Response`
-   * (`GoNamingService.toMethodResponseTypeName`), for the object `findMethodResponseObject` finds,
+   * (`GoNamingService.resolveMethodResponseTypeName`), for the object `findMethodResponseObject` finds,
+   * or a paged method's item `findPageItemObject` finds (A:betaskill.go:215@80df704),
    * by the inline-object rule (`ResponseInlineObjectService.toInlineObjectType`): `HealthCheckResponse` for a `$ref` to a schema
    * no model declares, its inline enum `HealthCheckResponseStatus` (H:health.go:36-64@8dd4897), and
    * A's `BetaSkillNewResponse` (A:betaskill.go:117-157@80df704). For the map
@@ -218,28 +218,40 @@ export class ResponseTypeService {
    */
   toMethodResponse(method: IMethodModel, context: IGoTypeContext): IGoMethodResponse | null {
     const mapResponse = findMethodResponseMap(method);
-    const type = findMethodResponseObject(method) ?? mapResponse;
-    const resource = listWrittenResources(context.model.resources).find(({ methods }) =>
-      methods.includes(method),
-    );
-    if (type === null || resource === undefined) {
-      return null;
-    }
-    const name = this.goNamingService.toMethodResponseTypeName(
-      resource.resourcePath,
-      method.name,
+    const type = findMethodResponseObject(method) ?? findPageItemObject(method) ?? mapResponse;
+    const name = this.goNamingService.resolveMethodResponseTypeName(
+      method,
+      context.model,
       context.namingContext,
     );
+    if (type === null || name === null) {
+      return null;
+    }
     if (mapResponse !== null) {
       const mapType = this.goTypeService.toMapType(mapResponse, context.namingContext.surface);
       return mapType === null ? null : { name, type, mapType };
     }
-    if (type.isNullable) {
-      return null;
-    }
-    return this.responseInlineObjectService.toInlineObjectType(type, name, context) === null
-      ? null
-      : { name, type, mapType: null };
+    return this.toObjectResponse(type, name, context);
+  }
+
+  /**
+   * Writes an object response as its own struct; a whole nullable response object is refused (task
+   * 1423, ruling R49).
+   *
+   * @param type - the response or page item object.
+   * @param name - the struct's name.
+   * @param context - the SDK model and its naming.
+   * @returns the struct, or `null` when v2 does not write it.
+   */
+  private toObjectResponse(
+    type: IObjectTypeReference,
+    name: string,
+    context: IGoTypeContext,
+  ): IGoMethodResponse | null {
+    const isWritten =
+      !type.isNullable &&
+      this.responseInlineObjectService.toInlineObjectType(type, name, context) !== null;
+    return isWritten ? { name, type, mapType: null } : null;
   }
 
   /**

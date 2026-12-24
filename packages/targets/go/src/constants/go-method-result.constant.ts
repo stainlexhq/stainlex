@@ -340,3 +340,23 @@ export const findMethodResponseMap = (method: IMethodModel): IObjectTypeReferenc
     responseType.unmergedTypes.length === 0;
   return isMap ? responseType : null;
 };
+
+/**
+ * The page item a paged method's own response struct is written for, named as an unpaged method's
+ * (`<Prefix><Method>Response`): an object type no model declares, not a map and not nullable, as
+ * L's `pagination.CursorPage[ExternalBankAccountListResponse]` (L:externalbankaccount.go:76,
+ * 926@008aeaf) and A's `pagination.PageCursor[BetaSkillListResponse]` (A:betaskill.go:76,
+ * 215@80df704) are. Spotify's `allOf` item merges into such an object, matched by the same rule,
+ * UNCONFIRMED: no pin pages an `allOf` item (U-50; M18 task 1434).
+ *
+ * @param method - a written method.
+ * @returns the item, or `null` when the method is not paged or its item is something else.
+ */
+export const findPageItemObject = (method: IMethodModel): IObjectTypeReference | null => {
+  const itemType = method.pagination?.itemType;
+  const isItemObject =
+    itemType?.kind === TypeReferenceKind.object &&
+    !itemType.isNullable &&
+    itemType.additionalProperties === null;
+  return isItemObject ? itemType : null;
+};

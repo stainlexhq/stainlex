@@ -337,11 +337,12 @@ describe('v2 pagination (M5 task 452)', () => {
     );
   });
 
-  it('refuses an item that is not a declared object model', async () => {
+  // An object item no model declares is written since task 1434 (`go-page-item-object.process.spec.ts`).
+  it('refuses an item that is not a declared object model, nor an object of its own', async () => {
     const refusals = await listRefusals(
       pagedSpec.replace(
         "items: { $ref: '#/components/schemas/Skill' }",
-        'items: { type: object, properties: { id: { type: string } } }',
+        'items: { type: object, additionalProperties: { type: string } }',
       ),
       pagedConfig,
     );

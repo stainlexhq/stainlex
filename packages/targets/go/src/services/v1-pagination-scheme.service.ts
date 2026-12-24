@@ -14,6 +14,7 @@ import {
 } from '@stainlex/writer-kit';
 
 import { goTarget } from '../constants/go-target.constant.js';
+import { findPageItemObject } from '../constants/go-method-result.constant.js';
 import { goMethodRefusalRows as rows } from '../constants/go-method-refusal-rows.constant.js';
 import { isV1CursorIdPage } from '../constants/go-cursor-id-page.constant.js';
 import {
@@ -255,26 +256,44 @@ export class V1PaginationSchemeService {
       const description = `${subject}, a ${scheme.kind} page in a form no pinned v1 Go SDK shows whole (v1 writes ${writtenV1Pages})`;
       return [toShape(rows.v1PaginationScheme, description)];
     }
+    const itemProblem = this.findItemProblem(method, pagination.itemType, context);
     return [
-      ...(this.isWrittenItem(pagination.itemType, context)
-        ? []
-        : [toShape(rows.pageItem, `${subject}, of an item that is not a declared object model`)]),
+      ...(itemProblem === null ? [] : [toShape(rows.pageItem, `${subject}, ${itemProblem}`)]),
       ...(isWrittenPageVerb(method, scheme)
         ? []
         : [toShape(rows.pageVerb, `${subject}, on ${describeRefusedPageVerb(scheme)}`)]),
     ];
   }
 
-  /** Whether a page's item is a non-nullable declared model v1 writes as a struct. */
-  private isWrittenItem(itemType: TypeReference, context: IGoTypeContext): boolean {
+  /**
+   * Says why v1 does not write a page's item: it writes a non-nullable declared model it writes as
+   * a struct, and an object no model declares that it writes as the method's own response struct
+   * (`findPageItemObject`, `V1InlineObjectService.toMethodResponse`;
+   * L:externalbankaccount.go:76, 926@008aeaf).
+   *
+   * @param method - a paginated method.
+   * @param itemType - its page's item.
+   * @param context - the SDK model and its naming.
+   * @returns the reason, or `null` when the item is written.
+   */
+  private findItemProblem(
+    method: IMethodModel,
+    itemType: TypeReference,
+    context: IGoTypeContext,
+  ): string | null {
+    if (findPageItemObject(method) !== null) {
+      return this.v1TypeService.v1InlineObjectService.toMethodResponse(method, context) === null
+        ? 'of an object item whose own response struct v1 does not write (an unwritten field or composition)'
+        : null;
+    }
     const definition =
       itemType.kind === TypeReferenceKind.model && !itemType.isNullable
         ? this.v1TypeService.findModel(itemType.name, context)
         : undefined;
-    return (
+    const isWritten =
       definition !== undefined &&
-      this.v1TypeService.resolveModelKind(definition, context) === GoModelKind.object
-    );
+      this.v1TypeService.resolveModelKind(definition, context) === GoModelKind.object;
+    return isWritten ? null : 'of an item that is not a declared object model';
   }
 
   /**

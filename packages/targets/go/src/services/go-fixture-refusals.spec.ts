@@ -67,27 +67,16 @@ const petstoreSharedRefusals: readonly string[] = [
 ];
 
 /**
- * Spotify's offset page item, an `allOf` object no model declares, which the Go pagination lane
- * owns (tasks 1381 onwards).
- */
-const spotifyPageItemRefusals: Readonly<Record<GoSurface, string>> = {
-  [GoSurface.v1]:
-    'method artists.albums.list: pagination scheme offset_page on v1, of an item that is not a declared object model',
-  [GoSurface.v2]:
-    'method artists.albums.list: pagination of an item that is not a declared object model',
-};
-
-/**
  * Each fixture's exact Go refusals on each surface (M18 tasks 1338 and 1342, design 2 §8.10): a
- * change to what Go refuses on Petstore v3 or Spotify must change this list on purpose. Spotify's
- * refusals on both surfaces are pagination only.
+ * change to what Go refuses on Petstore v3 or Spotify must change this list on purpose. Spotify has
+ * none on either surface: its last, the offset page item of `artists.albums.list`, an `allOf`
+ * object no model declares, is written as the method's own response struct since task 1434.
  */
 const expectedRefusals: ReadonlyArray<readonly [IRefusalFixture, GoSurface, readonly string[]]> = [
   [petstore, GoSurface.v1, petstoreSharedRefusals],
   [petstore, GoSurface.v2, petstoreSharedRefusals],
-  [spotify, GoSurface.v1, [spotifyPageItemRefusals[GoSurface.v1]]],
-  // A list of inline objects in a v2 response is written since task 1342; only pagination is left.
-  [spotify, GoSurface.v2, [spotifyPageItemRefusals[GoSurface.v2]]],
+  [spotify, GoSurface.v1, []],
+  [spotify, GoSurface.v2, []],
 ];
 
 describe('the Go refusals of the vendored Petstore v3 and Spotify fixtures (M18 task 1338)', () => {

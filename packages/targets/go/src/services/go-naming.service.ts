@@ -22,7 +22,10 @@ import { goMethodNameOverrides } from '../constants/go-method-names.constant.js'
 import { goAutoPagingSuffix } from '../constants/go-pagination.constant.js';
 import { goStreamingMethodSuffix, isStreamOnly } from '../constants/go-streaming.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
-import { isWrittenEnvironment } from '../constants/go-written-scope.constant.js';
+import {
+  isWrittenEnvironment,
+  listWrittenResources,
+} from '../constants/go-written-scope.constant.js';
 import type { IGoClientFunctionCollision } from '../interfaces/i-go-client-function-collision.js';
 import type { IGoMethodNameCollision } from '../interfaces/i-go-method-name-collision.js';
 import type { IGoNamingContext } from '../interfaces/i-go-naming-context.js';
@@ -370,18 +373,27 @@ export class GoNamingService {
    * `BetaSkillNewResponse` (A:betaskill.go:48, 117@80df704), `AgencyGetResponse` (O:agency.go:38,
    * 49@f279718).
    *
-   * @param resourcePath - the resource's snake_case config names, from the top-level resource down.
-   * @param methodName - the method's snake_case config name.
+   * The one lookup of the name, for both surfaces' `toMethodResponse` and a paged method's item
+   * (`PaginationSchemeService.toPagedTypes`, M18 task 1434).
+   *
+   * @param method - a method.
+   * @param model - the SDK model, whose written resources hold the method.
    * @param namingContext - the SDK model's casing and the Go surface.
-   * @returns for example `HealthCheckResponse`.
+   * @returns for example `HealthCheckResponse`; `null` when no written resource holds the method.
    */
-  toMethodResponseTypeName(
-    resourcePath: readonly string[],
-    methodName: string,
+  resolveMethodResponseTypeName(
+    method: IMethodModel,
+    model: ISdkModel,
     namingContext: IGoNamingContext,
-  ): string {
-    const prefix = this.toResourceTypePrefix(resourcePath, namingContext);
-    return `${prefix}${this.toMethodName(methodName, namingContext)}Response`;
+  ): string | null {
+    const resource = listWrittenResources(model.resources).find(({ methods }) =>
+      methods.includes(method),
+    );
+    if (resource === undefined) {
+      return null;
+    }
+    const prefix = this.toResourceTypePrefix(resource.resourcePath, namingContext);
+    return `${prefix}${this.toMethodName(method.name, namingContext)}Response`;
   }
 
   /**

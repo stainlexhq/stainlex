@@ -316,3 +316,7 @@ table of each kind's source page is on [F13 notes](f13-pagination-notes.md). No 
 `notWritten` exception. Two Go divergences are recorded: `f13-acceptance-3` (the `rel="next"` URL's query is laid over
 the call's, as SG's field form) and `f13-backward` (forward only, PG-2). The compositions with no pin are U-28 to U-37
 and U-38 to U-46, U-49 in the [register](../07-implementation/phase-3/m18-python-go-gaps-design-appendix-v1.md).
+
+**Update (2026-12-24, M18 task 1431, R50).** On v1 a `$shared` object model used in requests is written in `shared/shared.go` as its response struct then its `<Model>Param` form, aliased in `aliases.go`, and a root params field names it `shared.<Model>Param`, as lithic-go does (L `shared/shared.go:28,69,93@008aeaf`, `aliases.go:24-30`, `accountholder.go:756`). A `$shared` enum or union on v1 is still refused (L's enum alias form, `aliases.go:17-18`, is not written). Petstore v3 with the `$shared` block `lint --fix` closes builds Go v1.
+
+**Update (2026-12-24, M18 task 1434).** A paged method whose item is an object no model declares (Spotify `artists.albums.list`, an `allOf` the SDK model merges) writes the item as the method's own `<Prefix><Method>Response` struct, by the unpaged method rule, and pages it as `pagination.OffsetPage[ArtistAlbumListResponse]`, on both surfaces, as L (`externalbankaccount.go:76,926@008aeaf`) and A (`betaskill.go:76,215@80df704`) page a `$ref` item. UNCONFIRMED (U-50): no pin pages an `allOf` item. A nullable or map item stays refused. Spotify now builds Go v1 and v2 with no refusal.
