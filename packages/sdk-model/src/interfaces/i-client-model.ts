@@ -27,10 +27,17 @@ export interface IClientModel {
    * The options the generated test client sets so every written operation's security is met
    * (`SecurityRequirementService.selectTestCredentialOptions`): for the root list and then each
    * written operation's alternatives in source order, the first alternative every scheme of which an
-   * option supplies, nullable or not, is added unless an alternative is already met; `{}` needs
-   * none. Empty when there is none. Generated tests read it from F35 (M2c tasks 122 and 138).
+   * option supplies, nullable or not, is added unless a non-empty alternative is already met; a
+   * `{}` alternative never counts as met (R51). Empty when there is none. Generated tests read it
+   * from F35 (M2c tasks 122 and 138).
    */
   testCredentialOptionNames: readonly string[];
+  /**
+   * Whether the root list or a written operation's effective security holds an empty alternative
+   * (`{}`), so a request may go without a credential. The Honcho pin, `[{HTTPBearer: []}, {}]`,
+   * writes no `_validate_headers` (`H src/honcho_core/_client.py@9be4f05`, R51).
+   */
+  isAuthenticationOptional: boolean;
   /**
    * The headers sent on every request, from `client_settings.default_headers`, in the config's
    * source order (F10 contract 7). A caller's own default or per-request header overrides them.

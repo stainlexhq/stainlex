@@ -147,16 +147,10 @@ export class ClientModelService {
       alternativeLists.flat(),
       context,
     );
-    const testCredentialOptionNames =
-      this.parts.securityRequirementService.selectTestCredentialOptions(options, alternativeLists);
     return {
       ...this.resolveClientNames(context),
-      options: this.parts.securityRequirementService.stampTestClientOptions(
-        options,
-        testCredentialOptionNames,
-      ),
+      ...this.parts.securityRequirementService.resolveTestClientSecurity(options, alternativeLists),
       securitySchemes,
-      testCredentialOptionNames,
       isPerEndpointSecurity: editionSwitches.isPerEndpointSecurity,
       requiresWebSocketDependencies: config.settings?.require_websocket_dependencies === true,
       license: this.resolveLicense(config.settings?.license),
