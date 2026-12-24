@@ -44,8 +44,9 @@ const clientCoreDirectory = join(
 const spotifyDirectory = join(repositoryRoot, 'test/fixtures/openapi/spotify');
 
 /**
- * The subresources whose one method pages with Spotify's `offset_page` scheme, which the Python writer still refuses
- * (`pagination[0]`: "the offset kind, which no observed page covers"; its shape lane writes it).
+ * The subresources whose one method pages with Spotify's `offset_page` scheme. The Python writer writes that scheme
+ * now (`python-spotify.spec.ts`, task 1326), but this check has not run the pages through pyright, mypy and pytest
+ * (it needs the seeded wheelhouse, which CI has), so they stay out of it until it does.
  */
 const offsetPagedSubresources: ReadonlyArray<readonly string[]> = [
   ['resources', 'albums', 'subresources'],
@@ -88,8 +89,7 @@ const processes = new ChildProcessService(new EnvService(), checkTimeoutMs);
  * @remarks
  * - The environment is the one every spec that drives `build` sets (`useSeededCheckEnvironment`):
  *   uv offline on the seeded wheelhouse and interpreters, and the seeded pyright.
- * - Spotify is built without the `offset_page` scheme and its three methods, which the Python writer still
- *   refuses (`withoutOffsetPages`). Petstore and Honcho are left to M18's acceptance specs (design 3 §14).
+ * - Spotify is built without the `offset_page` scheme and its three methods (`withoutOffsetPages`). Petstore and Honcho are left to M18's acceptance specs (design 3 §14).
  */
 describe('TargetCheckService on a written Python SDK (M18 task 1350)', () => {
   const { pythonWriter } = createPythonModule(new ModelNamingService());

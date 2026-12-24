@@ -202,7 +202,8 @@ jobs:
   #   5. `go-checks`: the Go vet, build and gofmt gate and the Go 1.22.12 conformance matrix (M5b task 468),
   #      alone because it runs ~13 minutes beside the other Go files; it has its own `timeoutMinutes`.
   #   6. `release-tarball`: the packed CLI installed offline with npm from the release-install seed and run
-  #      from its install (release 0.1, R3, task 1122); `release.yml` runs the same shard. Its Python and Go
+  #      from its install (release 0.1, R3, task 1122); `release.yml` runs no CI of its own, so this shard is the only run
+  #      of the packed CLI before the tag exists, on the PRs into `main`. Its Python and Go
   #      conformance cases (M18 task 1355) need uv, Go and the seeded wheelhouse and module cache.
   # Every file under `test/e2e` belongs to exactly one shard: `tools/ci-e2e-shards.spec.ts` fails otherwise.
   e2e:
