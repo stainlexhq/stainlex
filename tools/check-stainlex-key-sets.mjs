@@ -22,14 +22,22 @@ const projectRoot = resolveProjectRoot();
 const constantsDirectory = join(projectRoot, 'packages', 'config', 'src', 'constants');
 const keySetFilePattern = /-stainlex-keys\.constant\.ts$/;
 const featurePattern = /feature:\s*'(F\d+)'/;
+const exportNamePattern = /export const (\w+)/;
+const registryFileName = 'stainlex-key-sets.constant.ts';
 const keyPatternPattern = /keyPattern:\s*'([^']+)'/g;
+
+const mismatches = [];
 
 /**
  * Reads the key patterns each feature's key set file defines.
  *
- * @returns {Promise<Map<string, string[]>>} the patterns by feature id
+ * @returns {Promise<Map<string, string[]>>} the patterns by feature id; a key set that
+ * `stainlex-key-sets.constant.ts` does not name is added to `mismatches`
  */
 async function readCodeKeySets() {
+  const registrySource = await readFile(join(constantsDirectory, registryFileName), 'utf8').catch(
+    () => '',
+  );
   const fileNames = (await readdir(constantsDirectory).catch(() => []))
     .filter((name) => keySetFilePattern.test(name))
     .sort();
@@ -40,6 +48,11 @@ async function readCodeKeySets() {
     const feature = featurePattern.exec(source)?.[1] ?? fileName;
     const patterns = [...source.matchAll(keyPatternPattern)].map((match) => match[1]);
 
+    const exportName = exportNamePattern.exec(source)?.[1] ?? fileName;
+
+    if (!new RegExp(`\\b${exportName}\\b`).test(registrySource)) {
+      mismatches.push(`${feature}: \`${exportName}\` is not appended to stainlexKeySets.`);
+    }
     keySets.set(feature, [...(keySets.get(feature) ?? []), ...patterns]);
   }
 
@@ -52,7 +65,6 @@ const wikiKeys = new Map(
     .map((row) => [row.feature, row.stainlexKeyPatterns]),
 );
 const codeKeys = await readCodeKeySets();
-const mismatches = [];
 
 for (const feature of [...new Set([...wikiKeys.keys(), ...codeKeys.keys()])].sort()) {
   const wikiPatterns = wikiKeys.get(feature) ?? [];

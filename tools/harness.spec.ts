@@ -735,6 +735,8 @@ describe('check-stainlex-key-sets', () => {
     '---',
     '',
   ].join('\n');
+  const registryPath = 'packages/config/src/constants/stainlex-key-sets.constant.ts';
+  const registrySource = 'export const stainlexKeySets = [f50StainlexKeys];';
   const keySet = [
     "export const f50StainlexKeys = { feature: 'F50', keys: [",
     "  { keyPattern: 'mcp.tools', schema: {}, isHonoured: true },",
@@ -747,8 +749,21 @@ describe('check-stainlex-key-sets', () => {
     const root = await createRepositoryWith('wiki/02-spec/f50-mcp.md', featurePage);
     await mkdir(join(root, 'packages', 'config', 'src', 'constants'), { recursive: true });
     await writeFile(join(root, ...keySetPath.split('/')), keySet);
+    await writeFile(join(root, ...registryPath.split('/')), registrySource);
 
     expect(runChecker('check-stainlex-key-sets.mjs', root).status).toBe(0);
+  });
+
+  it('fails on a key set that is never appended to stainlexKeySets', async () => {
+    const root = await createRepositoryWith('wiki/02-spec/f50-mcp.md', featurePage);
+    await mkdir(join(root, 'packages', 'config', 'src', 'constants'), { recursive: true });
+    await writeFile(join(root, ...keySetPath.split('/')), keySet);
+    await writeFile(join(root, ...registryPath.split('/')), 'export const stainlexKeySets = [];');
+
+    const run = runChecker('check-stainlex-key-sets.mjs', root);
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain('F50: `f50StainlexKeys` is not appended to stainlexKeySets.');
   });
 
   it('fails on a key set that disagrees with stainlex_keys, in either direction', async () => {
