@@ -1,4 +1,12 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -8,6 +16,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { ImportFileChangeKind } from '../enums/import-file-change-kind.enum.js';
 import { ImportUnsafeFileReason } from '../enums/import-unsafe-file-reason.enum.js';
 import { ImportBackupExistsException } from '../exceptions/import-backup-exists.exception.js';
+import { ImportWritePathIsDirectoryException } from '../exceptions/import-write-path-is-directory.exception.js';
 import { ImportWorkingTreeUnsafeException } from '../exceptions/import-working-tree-unsafe.exception.js';
 import type { IImportApplyScope } from '../interfaces/i-import-apply-scope.js';
 import type { IImportPlan } from '../interfaces/i-import-plan.js';
@@ -371,5 +380,32 @@ describe('WorkingTreeGuardService', () => {
     const { commands } = mover.buildUndo({ scope, createdFiles: [], createdDirectories: [] });
 
     expect(commands.join('\n')).not.toContain('backup');
+  });
+
+  it('refuses a directory where the plan writes a file, even with --force', async () => {
+    const root = createStainlessRepository();
+    mkdirSync(join(root, 'stainlex.yml'));
+
+    await expect(
+      guard.check({ startDirectory: root, plan: stainlessPlan(root), isForced: true }),
+    ).rejects.toThrow(ImportWritePathIsDirectoryException);
+  });
+
+  it('checks and undoes a start directory reached through a symlink', async () => {
+    const root = createStainlessRepository();
+    const link = freshDirectory();
+    symlinkSync(root, link, 'junction');
+    const treeBefore = snapshotTree(root);
+
+    const scope = await guard.check({
+      startDirectory: link,
+      plan: stainlessPlan(link),
+      isForced: false,
+    });
+    runUndo({ directory: scope.rootDirectory, commands: await applyStainlessPlan(scope) });
+
+    expect(scope.rootDirectory).toBe(link);
+    expect(scope.trackedPaths).toEqual(scope.touchedPaths);
+    expect(snapshotTree(root)).toEqual(treeBefore);
   });
 });
