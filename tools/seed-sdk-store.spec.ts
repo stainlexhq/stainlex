@@ -1,8 +1,17 @@
-import { readFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { execFile } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 
+import { EnvService } from '@stainlex/core';
+import { mcpServerDependencies } from '@stainlex/target-typescript';
+
+import type { IPackageManifest } from './interfaces/package-manifest.interface.ts';
+import type { IPnpmLockfile } from './interfaces/seed-plan.interface.ts';
 import { planSeed, seedCacheKeyInputs } from './seed-sdk-store.mjs';
 
 const repositoryRoot = fileURLToPath(new URL('..', import.meta.url));
@@ -30,6 +39,50 @@ describe('planSeed', () => {
     });
     expect(plan.sdkPath).toBe(join(scratchRoot, 'acme-typescript'));
   });
+
+  it('installs the MCP server dependencies from a package.json rendered from the constant', () => {
+    const manifest = JSON.parse(plan.mcpServerPackageJson) as IPackageManifest;
+    expect(manifest.dependencies).toEqual({
+      ...mcpServerDependencies.server,
+      '@modelcontextprotocol/sdk': '1.32.3',
+    });
+    expect(Object.values(manifest.dependencies ?? {}).some((range) => /^[\^~]/u.test(range))).toBe(
+      false,
+    );
+    expect(plan.mcpServerInstallCommand.args).toContain('--frozen-lockfile');
+    expect(plan.mcpServerPackageJson.endsWith('}\n')).toBe(true);
+    expect(plan.mcpServerInstallCommand.cwd).toBe(plan.mcpServerPath);
+    expect(plan.mcpServerPath).toBe(join(scratchRoot, 'acme-mcp-server'));
+  });
+});
+
+describe('mcpServerDependencies', () => {
+  it('changes the seed cache key when mcpServerDependencies changes', () => {
+    const constantPath = 'packages/targets/typescript/src/constants/mcp-server-dependencies.constant.ts';
+    expect(seedCacheKeyInputs).toContain(constantPath);
+    const workflow = readFileSync(join(repositoryRoot, '.github/workflows/ci.yml'), 'utf8');
+    expect(workflow).toContain(`'${constantPath}'`);
+  });
+
+  it('commits a seed lockfile whose specifiers are the rendered manifest', () => {
+    const plan = planSeed(repositoryRoot, join(repositoryRoot, '..', 'scratch-seed'));
+    const manifest = JSON.parse(plan.mcpServerPackageJson) as IPackageManifest;
+    const lockfile = parse(readFileSync(plan.mcpServerLockfile, 'utf8')) as IPnpmLockfile;
+    const specifiers = Object.fromEntries(
+      Object.entries(lockfile.importers['.']?.dependencies ?? {}).map(([name, locked]) => [
+        name,
+        locked.specifier,
+      ]),
+    );
+    expect(specifiers).toEqual(manifest.dependencies);
+  });
+
+  it('pins the v1 MCP SDK as a caret range and drops the Deno worker library', () => {
+    expect(mcpServerDependencies.server['@modelcontextprotocol/sdk']).toBe('^1.32.3');
+    expect(mcpServerDependencies.server['fuse.js']).toBe('7.1.0');
+    expect(mcpServerDependencies.server.minisearch).toBe('7.2.0');
+    expect(Object.keys(mcpServerDependencies.server)).not.toContain('@valtown/deno-http-worker');
+  });
 });
 
 describe('seedCacheKeyInputs', () => {
@@ -41,4 +94,35 @@ describe('seedCacheKeyInputs', () => {
       expect(() => readFileSync(join(repositoryRoot, path))).not.toThrow();
     }
   });
+});
+
+describe('the seeded MCP server install', () => {
+  const environment = new EnvService().resolveProcessEnvironment();
+  // The copy of the environment is case-sensitive, and Windows reports its variable names in any case.
+  const storeDirectory = Object.entries(environment).find(
+    ([name]) => name.toLowerCase() === 'pnpm_config_store_dir',
+  )?.[1];
+
+  it.skipIf(storeDirectory === undefined)(
+    'installs the rendered manifest offline from the seeded store, frozen to the committed lockfile',
+    async () => {
+      const plan = planSeed(repositoryRoot, mkdtempSync(join(tmpdir(), 'stainlex-mcp-install-')));
+      try {
+        mkdirSync(plan.mcpServerPath, { recursive: true });
+        writeFileSync(join(plan.mcpServerPath, 'package.json'), plan.mcpServerPackageJson);
+        cpSync(plan.mcpServerLockfile, join(plan.mcpServerPath, 'pnpm-lock.yaml'));
+        await promisify(execFile)(
+          'pnpm',
+          ['install', '--ignore-workspace', '--frozen-lockfile', '--offline'],
+          { cwd: plan.mcpServerPath, env: environment, shell: process.platform === 'win32' },
+        );
+        expect(existsSync(join(plan.mcpServerPath, 'node_modules/@modelcontextprotocol/sdk'))).toBe(
+          true,
+        );
+      } finally {
+        rmSync(join(plan.mcpServerPath, '..'), { recursive: true, force: true });
+      }
+    },
+    240_000,
+  );
 });

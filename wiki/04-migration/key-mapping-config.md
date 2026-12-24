@@ -286,15 +286,15 @@ Source for transforms: https://www.stainless.com/docs/openapi/transforms/referen
 | `openapi.transformations[].args.keys` | renamed → `openapi.transforms[].args.keys` | [F5](../02-spec/f05-openapi-transforms.md) | 1 | Read as its `transforms` twin when `transforms` is unset. |
 | `openapi.transformations[].args.from` | renamed → `openapi.transforms[].args.from` | [F5](../02-spec/f05-openapi-transforms.md) | 1 | Read as its `transforms` twin when `transforms` is unset. |
 | `openapi.transformations[].args.to` | renamed → `openapi.transforms[].args.to` | [F5](../02-spec/f05-openapi-transforms.md) | 1 | Read as its `transforms` twin when `transforms` is unset. |
-| `openapi.code_samples` | honoured | [F36](../02-spec/f36-code-samples.md) | 4 | Either a provider-name string or an object of booleans. |
-| `openapi.code_samples.readme` | honoured | [F36](../02-spec/f36-code-samples.md) | 4 | Writes `x-readme.samples-languages` (ReadMe.com, not the SDK README). |
-| `openapi.code_samples.x-codeSamples` | honoured | [F36](../02-spec/f36-code-samples.md) | 4 | |
-| `openapi.code_samples.redocly` | honoured | [F36](../02-spec/f36-code-samples.md) | 4 | |
-| `openapi.code_samples.mintlify` | honoured | [F36](../02-spec/f36-code-samples.md) | 4 | |
-| `openapi.code_samples.bump.sh` | honoured | [F36](../02-spec/f36-code-samples.md) | 4 | |
-| `openapi.code_samples.gitbook` | honoured | [F36](../02-spec/f36-code-samples.md) | 4 | |
-| `openapi.code_samples.stainless` | honoured (local) | [F36](../02-spec/f36-code-samples.md) | 4 | Writes `x-stainless-snippets` under the same name, consumed by the self-hosted docs site ([F45](../02-spec/f45-docs-site.md)) instead of Stainless Docs. Raises `Migration/HostedServiceKey`. |
-| `openapi.code_sample_languages` | honoured | [F36](../02-spec/f36-code-samples.md) | 4 | |
+| `openapi.code_samples` | honoured | [F36](../02-spec/f36-code-samples.md) | 3 | Either a provider-name string or an object of booleans. |
+| `openapi.code_samples.readme` | honoured | [F36](../02-spec/f36-code-samples.md) | 3 | Writes `x-readme.samples-languages` (ReadMe.com, not the SDK README). |
+| `openapi.code_samples.x-codeSamples` | honoured | [F36](../02-spec/f36-code-samples.md) | 3 | |
+| `openapi.code_samples.redocly` | honoured | [F36](../02-spec/f36-code-samples.md) | 3 | |
+| `openapi.code_samples.mintlify` | honoured | [F36](../02-spec/f36-code-samples.md) | 3 | |
+| `openapi.code_samples.bump.sh` | honoured | [F36](../02-spec/f36-code-samples.md) | 3 | |
+| `openapi.code_samples.gitbook` | honoured | [F36](../02-spec/f36-code-samples.md) | 3 | |
+| `openapi.code_samples.stainless` | honoured (local) | [F36](../02-spec/f36-code-samples.md) | 3 | Writes `x-stainless-snippets` under the same name, consumed by the self-hosted docs site ([F45](../02-spec/f45-docs-site.md)) instead of Stainless Docs. Raises `Migration/HostedServiceKey`. |
+| `openapi.code_sample_languages` | honoured | [F36](../02-spec/f36-code-samples.md) | 3 | |
 
 ---
 

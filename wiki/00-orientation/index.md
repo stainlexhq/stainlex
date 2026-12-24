@@ -41,7 +41,7 @@ intact.
 
 ## Where to go next
 
-- [The 46 features](../02-spec/index.md): the specification
+- [The 49 features](../02-spec/index.md): the specification
 - [The ten design principles](../01-principles/principles.md): the rules every feature obeys
 - [The Stainless reference](../03-stainless-reference/index.md): what Stainless actually did
 - [Migration](../04-migration/index.md): moving a Stainless customer across

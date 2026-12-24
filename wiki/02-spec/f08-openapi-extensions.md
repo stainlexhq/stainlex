@@ -8,7 +8,7 @@ depends_on: [F1, F6, F7]
 stainless_keys: [x-stainless-override-schema, x-stainless-only]
 open_in_later_phase:
   - criterion: `x-stainless-param: false`: no source
-    owner: phase 3
+    owner: phase 4
     reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
 ---
 
@@ -284,3 +284,5 @@ which is left as first written. The code already names that owner (`honoured-ext
 - `x-stainless-param: false`: NO SOURCE (R5 §7). Owner: phase 3.
 
 **2026-11-10 (M5c task 498): the string form is built.** The R2 header parameters carry the string on the parameter's own schema (`cf-r2-storage-class`: `allOf` of the storage-class component, with `x-stainless-param: storage_class`). The SDK model already read that placement (erratum 40-R1), and the TypeScript writer writes it: the params field is `storage_class` and the header goes out as `cf-r2-storage-class`, as CF-TS `r2/buckets/buckets.ts:203-209` shows. Task 498 pins it with `x-stainless-param-header.acceptance.spec.ts`. The same spec's other R2 header, `cf-r2-jurisdiction`, takes the string through a `$ref` to a component schema (`r2_jurisdiction`); that placement is still `OAS/ExtensionMisplaced` and the header keeps its wire name, because no source here shows the SDK name for it (UNCONFIRMED, D38). `x-stainless-param: false` stays `Config/NotYetHonoured`, owner phase 3.
+
+**Note, 2026-12-25 (D168).** The phase renumber moves the Studio and language server to phase 4 and gives phase 3 to the CLI, MCP, docs and code-sample features. The 1 open entry in this page's front matter that named `phase 3` now name `phase 4`. No criterion changed.

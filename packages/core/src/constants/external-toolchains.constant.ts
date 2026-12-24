@@ -40,7 +40,7 @@ export const externalToolchains: Readonly<Record<ExternalToolchainKind, IExterna
     executableNames: ['deno'],
     environmentVariable: 'STAINLEX_TOOLCHAIN_DENO',
     installHint:
-      'Run `stainlex monitor setup`, which downloads Deno into the cache; or install Deno from https://deno.com.',
+      'In a stainlex checkout run `pnpm seed:deno`; otherwise run `stainlex monitor setup`, which downloads Deno into the cache; or install Deno from https://deno.com.',
   },
   npm: {
     tool: 'npm',

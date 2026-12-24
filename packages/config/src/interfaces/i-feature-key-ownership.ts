@@ -10,6 +10,8 @@ export interface IFeatureKeyOwnership {
   feature: string;
   /** The phase the feature ships in. */
   phase: number;
-  /** Every key pattern the feature owns, in its front-matter order. */
+  /** Every `stainless.yml` key pattern the feature owns (origin `stainless`), in its front-matter order. */
   keyPatterns: readonly string[];
+  /** Every stainlex-only key pattern the feature owns (origin `stainlex`); absent when it owns none. */
+  stainlexKeyPatterns?: readonly string[];
 }

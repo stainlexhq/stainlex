@@ -58,7 +58,10 @@ export {
 } from './constants/test-value-shape-rows.constant.js';
 export { listRegistryEntries, toRowShape } from './constants/unwritable-shape-row.constant.js';
 export { ArtefactKind } from './enums/artefact-kind.enum.js';
+export { CliBodyInput } from './enums/cli-body-input.enum.js';
 export { ConformanceCallShape } from './enums/conformance-call-shape.enum.js';
+export { McpDriverTransport } from './enums/mcp-driver-transport.enum.js';
+export { McpScenarioStepKind } from './enums/mcp-scenario-step-kind.enum.js';
 export { PatternFailure } from './enums/pattern-failure.enum.js';
 export { ReadmeSectionKind } from './enums/readme-section-kind.enum.js';
 export { RuntimeAdmissionClause } from './enums/runtime-admission-clause.enum.js';
@@ -82,6 +85,11 @@ export type { IChildProcessOutcome } from './interfaces/i-child-process-outcome.
 export type { IChildProcessRequest } from './interfaces/i-child-process-request.js';
 export type { IComposedTypeSource } from './interfaces/i-composed-type-source.js';
 export type { IArtefactSupport } from './interfaces/i-artefact-support.js';
+export type { ICliCommandEntry } from './interfaces/i-cli-command-entry.js';
+export type { ICliCommandMap } from './interfaces/i-cli-command-map.js';
+export type { ICliFlagEntry } from './interfaces/i-cli-flag-entry.js';
+export type { IMcpDriverManifest } from './interfaces/i-mcp-driver-manifest.js';
+export type { IMcpScenarioStep } from './interfaces/i-mcp-scenario-step.js';
 export type { IConformanceBuildVariant } from './interfaces/i-conformance-build-variant.js';
 export type { IConformanceOverlayDefault } from './interfaces/i-conformance-overlay-default.js';
 export type { IConformancePrepareCommand } from './interfaces/i-conformance-prepare-command.js';

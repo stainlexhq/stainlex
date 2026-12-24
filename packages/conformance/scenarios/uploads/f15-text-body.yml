@@ -20,10 +20,10 @@ targetExceptions:
   - target: go
     kind: notWritten
     buildVariant: v2
-    owner: 'phase 3, re-check on new evidence'
+    owner: 'phase 4, re-check on new evidence'
     reason: "notWritten because fixture uploads-files is refused for files.upload (multipart optional single file and inline object: NOT PINNED; a multipart string list: PARTIALLY PINNED, v2 shows only a file list, A betaskill.go:298) (task 463 evidence survey; openai-go is not Stainless-generated, D103); this scenario's own method files.put_note uses no refused shape; re-check when the fixture builds"
   - target: go
     kind: notWritten
     buildVariant: v1
-    owner: 'phase 3, re-check on new evidence'
+    owner: 'phase 4, re-check on new evidence'
     reason: 'notWritten on go v1: the fixture is refused for files.upload (a multipart body, which v1 does not write) and for files.download and files.summary (a raw response: NOT PINNED on v1, no K, L or O method returns one) (task 464 v1 survey of K, L and O; openai-go is not Stainless-generated, D103); its own method files.put_note is written since M18 task 1335 (a text/plain body as an io.Reader, UNCONFIRMED: no pin takes one); re-check on new evidence'

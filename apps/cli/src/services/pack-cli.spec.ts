@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { stainlexVersion } from '@stainlex/core';
+import { configSchemaUrl } from '@stainlex/config';
+import { createStainlexCore, stainlexVersion } from '@stainlex/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
@@ -228,7 +229,20 @@ describe('pack-cli', () => {
       'package/README.md',
       'package/npm-shrinkwrap.json',
       'package/package.json',
+      'package/schema/stainlex.json',
     ]);
+  });
+
+  it('ships the schema the CLI prints', () => {
+    const { configSchema } = createStainlexCore({
+      clock: { now: () => new Date() },
+      random: { nextFloat: () => Math.random() },
+    });
+    const printedSchema = `${JSON.stringify(configSchema, null, 2)}\n`;
+    const shipped = entries.find((entry) => entry.path === 'package/schema/stainlex.json');
+
+    expect(shipped?.content.toString('utf8')).toBe(printedSchema);
+    expect(configSchema.$id).toBe(configSchemaUrl);
   });
 
   it('ships the pinned Postman converter manifest and lock', () => {

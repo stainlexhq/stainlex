@@ -6,4 +6,9 @@ export interface IDenoCacheLayout {
   readonly denoDirectory: string;
   /** The Deno executable's file name, without a Windows extension. */
   readonly executableName: string;
+  /**
+   * The folder under a stainlex checkout where `pnpm seed:deno` puts the pinned Deno executable
+   * directly, with no version or platform folder.
+   */
+  readonly seedDirectory: string;
 }

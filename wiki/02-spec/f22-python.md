@@ -8,22 +8,22 @@ depends_on: [F3, F10, F11, F12, F13, F14, F15, F16, F17, F18, F19, F20, F34, F35
 stainless_keys: [targets.python, targets.python.package_name, targets.python.project_name, targets.python.options.use_uv, targets.python.options.python_version_range, targets.python.options.websockets_extra_name, targets.python.options.standardwebhooks_extra_name, client_settings.python.default_http_limits, client_settings.python.default_http_limits.max_connections, client_settings.python.default_http_limits.max_keepalive_connections, client_settings.python.default_http_limits.keepalive_expiry, settings.python.license_classifier, targets.python.options.use_eager_iterables, readme.example_requests.python.raw_streaming_response, readme.example_requests.python.raw_streaming_response.type, readme.example_requests.python.raw_streaming_response.endpoint, readme.example_requests.python.raw_streaming_response.params, readme.example_requests.python.raw_streaming_response.assign_to, readme.example_requests.python.raw_streaming_response.response_property]
 open_in_later_phase:
   - criterion: The config choosing library delegation or a hand-written webhook check; the default names of the webhooks extra and the WebSocket extra
-    owner: phase 3
+    owner: phase 4
     reason: re-check on new evidence (the F22 M5a note, 2026-11-10)
   - criterion: Whether `unwrap` and `verify_signature` are fixed output or come from method config; WebSocket reconnect, ping or backoff and naming
-    owner: phase 3
+    owner: phase 4
     reason: re-check on new evidence (the F22 M5a note, 2026-11-10)
   - criterion: `{var}` server variables, per-environment variables and the OAuth client credentials shape
-    owner: phase 3
+    owner: phase 4
     reason: re-check on new evidence (the F22 M5a note, 2026-11-10)
   - criterion: `use_eager_iterables` and the README organisation files, `MIGRATION.md` and `scripts/mock-spec.json`
-    owner: phase 3
+    owner: phase 4
     reason: re-check on new evidence (the F22 M5a note, 2026-11-10)
   - criterion: The 10 check 2 rows on lumaai-python, additive optional keyword arguments from a newer runtime vintage
-    owner: phase 3
+    owner: phase 4
     reason: re-check on new evidence (D109, 2026-12-06)
   - criterion: An operation's `deprecated: true` writes nothing, and a scalar header parameter is refused (`Unsupported/NotYetWritten`)
-    owner: phase 3
+    owner: phase 4
     reason: D116 (the user, 2026-12-06); no pinned Python SDK shows either, so the gap and the refusal stay
 ---
 
@@ -386,3 +386,5 @@ from lithic-python 0.130.0 (ON-49) and refuses every WebSocket method and an uns
 **Update (2026-12-23, M18 task 1368).** Task 1329's field order now lives in the SDK model for every target ([F7](f07-models-and-naming.md) update of that date): the Python writer's own pass is gone and its output is unchanged, except that the generated tests now pass a method's keyword arguments and a nested dict's keys required first, then optional, each alphabetically, as Stainless's tests do (anthropic-sdk-python `0.90.0`, `tests/api_resources/test_messages.py:41-66,95-107`). Keyword arguments are passed by name, so it is not a breaking change.
 
 **Note, 2026-12-24 (M18 net effect).** M18 (Python and Go gaps): the Python lane writes integer path parameters, page, offset and `cursor_url` pagination, whole bodies, map objects, params twins of shared models and `readme_title` (tasks 1320 to 1328), runs its checks in `build` (1350, 1353), and closes the gate blockers: optional security from the root alternative (1430, R55), scalar header parameters (1432, U-51), a raw binary body (1433, U-52) and a positional array body (1435, U-53). See the [M18 proof page](../07-implementation/phase-3/m18-python-go-gaps-proof-v1.md).
+
+**Note, 2026-12-25 (D168).** The phase renumber moves the Studio and language server to phase 4 and gives phase 3 to the CLI, MCP, docs and code-sample features. The 6 open entries in this page's front matter that named `phase 3` now name `phase 4`. No criterion changed.
