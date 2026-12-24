@@ -260,6 +260,30 @@ describe('diagnosticCatalogue', () => {
       owner: 'F48',
     });
   });
+
+  it.each([
+    ['Import/AmbiguousSource', DiagnosticSeverity.fatal, 'F46'],
+    ['Import/UnsupportedSourceFormat', DiagnosticSeverity.fatal, 'F46'],
+    ['Import/SpecNotLocal', DiagnosticSeverity.error, 'F46'],
+    ['Import/MultipleApis', DiagnosticSeverity.error, 'F46'],
+    ['Import/MissingValue', DiagnosticSeverity.error, 'F46'],
+    ['Import/UntranslatableOverlay', DiagnosticSeverity.error, 'F46'],
+    ['Import/NoEquivalent', DiagnosticSeverity.warning, 'F46'],
+    ['Import/PartialMapping', DiagnosticSeverity.warning, 'F46'],
+    ['Import/Guessed', DiagnosticSeverity.note, 'F46'],
+    ['Import/NotImported', DiagnosticSeverity.note, 'F46'],
+    ['Import/ForeignAnnotationsUnread', DiagnosticSeverity.note, 'F8'],
+  ])('catalogues %s at %s, owner %s (M19 design appendix §6.2)', (code, severity, owner) => {
+    expect(diagnosticCatalogue).toContainEqual({ code, allowedSeverities: [severity], owner });
+  });
+
+  it('catalogues exactly the eleven Import/* codes', () => {
+    const importCodes = diagnosticCatalogue.filter((definition) =>
+      definition.code.startsWith('Import/'),
+    );
+
+    expect(importCodes).toHaveLength(11);
+  });
 });
 
 describe('severityRank', () => {

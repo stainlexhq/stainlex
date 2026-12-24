@@ -92,6 +92,7 @@ export function createMigrateModule(
     }),
     adoptionWorkflowScanService: new AdoptionWorkflowScanService({ gitRepositoryService }),
     adoptionWorkspaceService,
+    configImporters: [],
     ...createAdoptionSteps(
       {
         gitRepositoryService,
