@@ -142,7 +142,7 @@ describe('the shared pagination fixture with a Go target (M5 task 452)', () => {
     ]) {
       expect(paged.some(({ description }) => description.includes(`${written}.list`))).toBe(false);
     }
-    expect(paged.every(({ owner }) => owner === 'phase 3, re-check on new evidence')).toBe(true);
+    expect(paged.every(({ owner }) => owner === 'phase 4, re-check on new evidence')).toBe(true);
     expect(
       (await goWriter.write(model, context)).find(
         ({ path }) => path === 'packages/pagination/pagination.go',

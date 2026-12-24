@@ -156,7 +156,7 @@ describe('GoUnwritableShapeFinder (M5b task 460)', () => {
           kind: UnwritableShapeKind.notYetWritten,
           specPointer: '/components/schemas/Gadget',
           configKeyPath: null,
-          owner: 'phase 3, re-check on new evidence',
+          owner: 'phase 4, re-check on new evidence',
           description: 'model Gadget: x-stainless-go-rename-response-model',
           subject: 'Gadget',
           userPhrase: 'x-stainless-go-rename-response-model is not supported',
@@ -168,7 +168,7 @@ describe('GoUnwritableShapeFinder (M5b task 460)', () => {
           severity: DiagnosticSeverity.error,
           specPointer: '/components/schemas/Gadget',
           description: 'model Gadget: x-stainless-go-rename-response-model is not honoured yet',
-          detail: 'Owner: F23, phase 3, re-check on new evidence.',
+          detail: 'Owner: F23, phase 4, re-check on new evidence.',
         },
       ]);
     },
@@ -234,7 +234,7 @@ describe('GoUnwritableShapeFinder (M5b task 460)', () => {
         ],
       ]);
       expect(shapes.map(({ description, owner }) => [description, owner])).toEqual(
-        descriptions.map((description) => [description, 'phase 3, re-check on new evidence']),
+        descriptions.map((description) => [description, 'phase 4, re-check on new evidence']),
       );
     },
   );
@@ -271,7 +271,7 @@ describe('GoUnwritableShapeFinder (M5b task 460)', () => {
           kind: UnwritableShapeKind.notYetWritten,
           specPointer: '/components/schemas/Gadget',
           configKeyPath: null,
-          owner: 'phase 3, re-check on new evidence',
+          owner: 'phase 4, re-check on new evidence',
           description,
           subject: 'Gadget',
           userPhrase: 'properties of this type are not supported (`interval`)',
@@ -297,7 +297,7 @@ describe('GoUnwritableShapeFinder (M5b task 460)', () => {
     const { shapes, warnings } = goWriter.inspect(await buildGadgetsModel(spec, ''));
 
     expect(shapes.map(({ owner, description }) => [owner, description])).toEqual([
-      ['phase 3, re-check on new evidence', 'method gadgets.create: body parameter intervals'],
+      ['phase 4, re-check on new evidence', 'method gadgets.create: body parameter intervals'],
     ]);
     expect(warnings.filter(({ code }) => code === 'Go/NameNotAllowed')).toEqual([
       {

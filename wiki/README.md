@@ -20,7 +20,7 @@ keep releasing with zero breaking changes for their users.
 
 1. **[What we are building](00-orientation/what-we-are-building.md)**: the whole idea, one page
 2. **[Design principles](01-principles/principles.md)**: the ten rules every feature obeys
-3. **[Specification index](02-spec/index.md)**: the 46 features, with area, phase and status
+3. **[Specification index](02-spec/index.md)**: the 49 features, with area, phase and status
 
 That is enough to describe the project accurately and to find any feature.
 
@@ -38,7 +38,7 @@ Read [migration](04-migration/index.md). Start with the [runbook](04-migration/r
 | 3 | [How stainlex works](00-orientation/how-stainlex-works.md) | One run, ingest to publish |
 | 4 | [Success metric](00-orientation/success-metric.md) | Zero breaking changes, as numbers |
 | 5 | [Design principles](01-principles/principles.md) | The ten constraints on every feature |
-| 6 | [Specification](02-spec/index.md) | The 46 features |
+| 6 | [Specification](02-spec/index.md) | The 49 features |
 | 7 | [Stainless reference](03-stainless-reference/index.md) | Everything Stainless provided, documented |
 | 8 | [Migration](04-migration/index.md) | Moving from Stainless without breaking users |
 | 9 | [Build order](05-roadmap/build-order.md) | Five phases. Phases 1–3 make up v1.0 |
@@ -55,7 +55,7 @@ Use [the glossary](00-orientation/glossary.md) whenever a term is unfamiliar.
 |---|---|
 | [`00-orientation/`](00-orientation/index.md) | What stainlex is, why now, how it works, the success metric, the glossary, how to use this wiki |
 | [`01-principles/`](01-principles/index.md) | The ten design principles, each with its evidence |
-| [`02-spec/`](02-spec/index.md) | **The product specification**: one page per feature, F1 to F46. Each page also serves as a parity checklist |
+| [`02-spec/`](02-spec/index.md) | **The product specification**: one page per feature, F1 to F49. Each page also serves as a parity checklist |
 | [`03-stainless-reference/`](03-stainless-reference/index.md) | Every Stainless feature: config keys, extensions, runtime, 12 targets plus the MCP server, diagnostics, editions, workflow, docs, pricing |
 | [`04-migration/`](04-migration/index.md) | Key mapping, compatibility mode, repo adoption, output parity, publishing handover, runbook |
 | [`05-roadmap/`](05-roadmap/index.md) | Build order, success criteria, non-goals |

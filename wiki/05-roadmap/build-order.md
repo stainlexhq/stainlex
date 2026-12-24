@@ -106,3 +106,5 @@ them experimental.
    before any code is written.
 
 **Dated note, 2026-12-10 ([D132](../06-decisions/decision-log-phase-3.md), proposed).** The monitor ([F48](../02-spec/f48-stainlex-monitor.md)) is built first, ahead of the rest of phase 3.
+
+**Dated note, 2026-12-25 (D168).** The phase order is now: phase 3 is the CLI target (F30), the MCP server (F31), code samples (F36), the docs site (F45), the stainlex MCP server (F47), the monitor (F48, built first) and Postman (F49); phase 4 is the Studio (F43) and the language server (F44), which complete v1.0 (phases 1–4); phase 5 is Java, Kotlin, Ruby, PHP, C# and the OpenAPI target (F24–F28, F32); phase 6 is Terraform and SQL (F29, F33). The sections above keep their original wording and are not rewritten; [the specification index](../02-spec/index.md) holds the current groups. D129 proposed this order and was never applied.
