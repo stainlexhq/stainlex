@@ -18,7 +18,9 @@ import { goPhase3Owner } from './go-written-scope.constant.js';
  * M18 task 1420, `queryBesideBody` covers a query parameter beside a multipart body only: beside a
  * JSON body it is written (OG:conversations/item.go:828-852@a157b3db). Since
  * M18 task 1424, `pathField` covers a v2 path field alone on a PUT or a PATCH, or beside a raw body
- * and query fields, only (`isWrittenPathFieldScope`).
+ * and query fields, only (`isWrittenPathFieldScope`). Since M18 task 1379, `pageVerb` no longer
+ * covers a query-paged POST whose body is JSON or empty (MG:v1contractproduct.go:86-101@92cc7230;
+ * v1 UNCONFIRMED, `isWrittenPageVerb`).
  */
 export const goMethodRefusalRows = {
   httpVerb: toGoRefusalRow(
@@ -43,7 +45,8 @@ export const goMethodRefusalRows = {
     ShapeEvidence.unsurveyed,
   ),
   pageVerb: toGoRefusalRow(
-    'pagination on a verb other than GET, or a body cursor on a verb with no body',
+    'pagination on a verb other than GET or a POST with a JSON or no body, ' +
+      'or a body cursor on a verb with no body',
     'pagination on this HTTP method is not supported',
     ShapeEvidence.unsurveyed,
   ),

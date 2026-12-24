@@ -1,9 +1,11 @@
 import {
   HttpMethod,
+  type IMethodModel,
   type IPaginationPropertyModel,
   type IPaginationSchemeModel,
   PaginationKind,
   ParameterLocation,
+  RequestEncoding,
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
@@ -80,20 +82,35 @@ export const listCursorFieldProblems = (scheme: IPaginationSchemeModel): string[
 const bodyCursorVerbs: readonly HttpMethod[] = [HttpMethod.post, HttpMethod.put, HttpMethod.patch];
 
 /**
- * Whether a paged method's verb is written: GET, as every query-paged pin pages, or a verb with a
- * body (`bodyCursorVerbs`) for a scheme that sends its cursor in the body.
+ * Whether a paged method's verb is written. A scheme that sends its cursor in the body is written on
+ * a verb with a body (`bodyCursorVerbs`). Any other scheme is written on GET, and on a POST whose
+ * body is JSON or empty (M18 task 1379): MG pages a POST whose `limit` and
+ * `next_page` sit in the query beside a JSON body (MG:v1contractproduct.go:86-101, 801-828@92cc7230,
+ * v2). Every next page is a clone of the first request (`Clone` keeps the body, ruling R33), so the
+ * body is sent again with each page's parameters. On v1, SL pages a POST with its cursor in the
+ * body in the same method form (SL:run.go:111-126@ae48daa2); no pinned v1 SDK pages a POST with its
+ * page in the query, so that composition is UNCONFIRMED on v1 (U-36). MG's paged POST is a cursor
+ * page: no pin pairs a `page_number` page with a POST, so that composition is UNCONFIRMED on v2 as
+ * well (U-37).
  *
- * @param httpMethod - the method's verb.
+ * @param method - the paged method.
  * @param scheme - its scheme, when configured.
  * @returns whether the verb is written.
  */
 export const isWrittenPageVerb = (
-  httpMethod: HttpMethod,
+  method: IMethodModel,
   scheme: IPaginationSchemeModel | undefined,
-): boolean =>
-  scheme?.paramLocation === ParameterLocation.body
-    ? bodyCursorVerbs.includes(httpMethod)
-    : httpMethod === HttpMethod.get;
+): boolean => {
+  if (scheme?.paramLocation === ParameterLocation.body) {
+    return bodyCursorVerbs.includes(method.httpMethod);
+  }
+  const isJsonOrNoBody =
+    method.requestEncoding === null || method.requestEncoding === RequestEncoding.json;
+  return (
+    method.httpMethod === HttpMethod.get ||
+    (method.httpMethod === HttpMethod.post && isJsonOrNoBody)
+  );
+};
 
 /**
  * Names the verbs a refused paged method's `pageVerb` refusal speaks of (`isWrittenPageVerb`).
@@ -104,7 +121,7 @@ export const isWrittenPageVerb = (
 export const describeRefusedPageVerb = (scheme: IPaginationSchemeModel | undefined): string =>
   scheme?.paramLocation === ParameterLocation.body
     ? 'a body cursor on a verb other than POST, PUT or PATCH'
-    : 'a verb other than GET';
+    : 'a verb other than GET, or a POST whose body is not JSON';
 
 /**
  * Lists a v2 cursor page's fields whose purpose or type no pin shows: items an array, cursors

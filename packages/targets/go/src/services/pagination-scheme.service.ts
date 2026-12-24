@@ -203,7 +203,7 @@ export class PaginationSchemeService {
             reason: `pagination scheme ${scheme.name}: ${problem}`,
           }))),
       ...(isWrittenItem ? [] : [{ row: goMethodRefusalRows.pageItem }]),
-      ...(isWrittenPageVerb(method.httpMethod, scheme)
+      ...(isWrittenPageVerb(method, scheme)
         ? []
         : [
             {
