@@ -245,33 +245,43 @@ export const isStreamSwitch = (method: IMethodModel, parameter: IParameterModel)
   parameter.wireName === method.streaming.paramDiscriminator;
 
 /**
- * Finds the JSON body a method sends whole as a list, on both surfaces (M18 task 1334, design 2
- * §8.5, U-7): the positional body parameter (`IMethodModel.bodyParameterName`) of a non-nullable
- * array. Its params struct holds it as one field named for the parameter, marshalled as the body
- * itself: on v1 `Items []UserParam` tagged `json:"items,required"`, sent by
- * `apijson.MarshalRoot(r.Items)` (WG:user.go:86, 177-182@21c4647e, whose config names the body
- * `items`, test/fixtures/config/real/stainless-docs-platform-pet-store/stainless.yml:83); on v2 in
- * the form v2 holds a model body whole (`findWholeBodyModelName`), UNCONFIRMED: no v2 pin has one.
- * WG tags it `required` though the upstream Petstore body is optional, so the tag does not follow
- * the body's requiredness.
+ * Finds the JSON body a method sends whole as a list or a map, on both surfaces: the body parameter
+ * `IMethodModel.bodyParameterName` names, of a non-nullable array or object. Its params struct holds
+ * it as one field named for the parameter, marshalled as the body itself.
+ *
+ * @remarks
+ * - **A list named by `body_param_name`** (M18 task 1334, design 2 §8.5, U-7): on v1
+ *   `Items []UserParam` tagged `json:"items,required"`, sent by `apijson.MarshalRoot(r.Items)`
+ *   (WG:user.go:86, 177-182@21c4647e, whose config names the body `items`,
+ *   test/fixtures/config/real/stainless-docs-platform-pet-store/stainless.yml:83); on v2 in the
+ *   form v2 holds a model body whole (`findWholeBodyModelName`), UNCONFIRMED: no v2 pin has one.
+ *   WG tags it `required` though the upstream Petstore body is optional, so the tag does not follow
+ *   the body's requiredness.
+ * - **A list or a map with no `body_param_name`** (M18 task 1425): the field is named after the
+ *   default name `body`, `Body`, whether the body is positional or the last params field beside a
+ *   path field (`IParameterModel.isPositional`). A map is `map[string]<Model>Param`, by the analogy
+ *   of K's named map of params forms (`InlinePreferenceSetRequestParam
+ *   map[string]PreferenceSetRequestParam`, K:recipientpreference.go:34@4b86a0d). UNCONFIRMED: no Go
+ *   pin sends a map body whole or names an unnamed body `Body` (controller ruling R37).
+ * - An object body that is no map is held the same way, and its type rule then refuses it.
  *
  * @param method - a written method.
- * @returns the body parameter, or `null` when the method sends no list whole.
+ * @returns the body parameter, or `null` when the method sends no list or map whole.
  */
-export const findArrayBody = (method: IMethodModel): IParameterModel | null =>
+export const findWholeBody = (method: IMethodModel): IParameterModel | null =>
   method.requestEncoding === RequestEncoding.json
     ? (method.parameters.find(
-        ({ location, isPositional, type }) =>
+        ({ location, name, type }) =>
           location === ParameterLocation.body &&
-          isPositional &&
-          type.kind === TypeReferenceKind.array &&
+          name === method.bodyParameterName &&
+          (type.kind === TypeReferenceKind.array || type.kind === TypeReferenceKind.object) &&
           !type.isNullable,
       ) ?? null)
     : null;
 
 /**
  * Whether a body parameter is a field of its method's params struct: one of its named body fields,
- * or the list it sends whole (`findArrayBody`). Any other positional body is an argument of its own
+ * or the list or map it sends whole (`findWholeBody`). Any other positional body is an argument of its own
  * (`findRawBody`) or refused.
  *
  * @param method - a written method.
@@ -280,7 +290,7 @@ export const findArrayBody = (method: IMethodModel): IParameterModel | null =>
  */
 export const isBodyFieldParameter = (method: IMethodModel, parameter: IParameterModel): boolean =>
   parameter.location === ParameterLocation.body &&
-  (!parameter.isPositional || parameter === findArrayBody(method));
+  (!parameter.isPositional || parameter === findWholeBody(method));
 
 /**
  * A method's JSON body fields: its body parameters the SDK does not fill itself and Go does not
@@ -353,28 +363,27 @@ export const listWholeBodyModelNames = (
 ];
 
 /**
- * The fields of a v1 method's params struct: its JSON body fields, else its query fields
+ * The fields of a v1 method's params struct: its JSON body fields, then its query fields
  * (O:arrivalanddeparture.go:756-789@f279718), then its header fields (`listHeaderFields`), last as
- * L's `IdempotencyKey` (L:card.go:1324@008aeaf; M18 task 1331). A method with body and query
- * fields both is refused, as no v1 pin shows one.
+ * L's `IdempotencyKey` (L:card.go:1324@008aeaf; M18 task 1331). Body and query fields together are
+ * one JSON struct with `URLQuery` too, v2's form (OG:conversations/item.go:828-852@a157b3db)
+ * in v1's, UNCONFIRMED: no v1 pin has both (M18 task 1420).
  *
  * @param method - a written method.
  * @returns the fields.
  */
-export const listV1ParamsFields = (method: IMethodModel): IParameterModel[] => {
-  const bodyFields = listBodyFields(method);
-  return [
-    ...(bodyFields.length > 0 ? bodyFields : listQueryFields(method)),
-    ...listHeaderFields(method),
-  ];
-};
+export const listV1ParamsFields = (method: IMethodModel): IParameterModel[] => [
+  ...listBodyFields(method),
+  ...listQueryFields(method),
+  ...listHeaderFields(method),
+];
 
 /**
  * A v2 method's JSON or multipart body fields, the constants the SDK fills in among them: v2 writes
  * such a constant as an elidable `constant.<Name>` field that marshals its value when left zero
  * (A:message.go:6613-6614@80df704), so it is a field, never dropped. A positional body, the whole
- * body as one argument (`findRawBody`), is not a field; a list sent whole (`findArrayBody`) is
- * (`isBodyFieldParameter`, M18 task 1334).
+ * body as one argument (`findRawBody`), is not a field; a list or map sent whole (`findWholeBody`)
+ * is (`isBodyFieldParameter`, M18 tasks 1334 and 1425).
  *
  * @param method - a written method.
  * @returns the parameters, in the SDK model's order.
@@ -426,16 +435,18 @@ export const toV1ParamsEncoding = (method: IMethodModel): GoParamsEncoding => {
 };
 
 /**
- * The fields of a v2 method's body or query string: its body fields, else its query fields. A
- * method with both is refused (`ParamTypeService.listUnwrittenMethodParams`), as no pin shows one.
+ * The fields of a v2 method's body or query string: its body fields, then its query fields, in the
+ * pin's order (`Items` before `Include`, OG:conversations/item.go:828-836@a157b3db; M18 task
+ * 1420). Query fields beside a JSON body are written (`hasQueryBesideBody`); beside a multipart body
+ * they are refused (`ParamTypeService.listUnwrittenMethodParams`), as no pin shows one.
  *
  * @param method - a written method.
  * @returns the fields.
  */
-export const listEncodedFields = (method: IMethodModel): IParameterModel[] => {
-  const bodyFields = listV2BodyFields(method);
-  return bodyFields.length > 0 ? bodyFields : listQueryFields(method);
-};
+export const listEncodedFields = (method: IMethodModel): IParameterModel[] => [
+  ...listV2BodyFields(method),
+  ...listQueryFields(method),
+];
 
 /**
  * The fields of a v2 method's params struct: its path fields, which lead
@@ -456,18 +467,20 @@ export const listParamsFields = (method: IMethodModel): IParameterModel[] => [
  * The name of a v2 method's params argument.
  *
  * @remarks
- * - With no header field: `query` when it sends only query fields, else `body`, as in all 26 H
- *   methods with a params argument and no path field in it (H:volume.go:46, 54@8dd4897).
+ * - With no header field: `query` when it sends only query fields, `params` for body and query
+ *   fields together (OG:conversations/item.go:45@a157b3db; M18 task 1420), else `body`, as in
+ *   all 26 H methods with a params argument and no path field in it (H:volume.go:46, 54@8dd4897).
  * - With a header field beside body or query fields: `params` (A:betamessage.go:54,
  *   betafile.go:48, 122@80df704). A's query beside a header is only on paginated `List` methods, which take `params` too
  *   (A:betafile.go:48@80df704), so pagination leaves the name alone.
  * - With header fields alone: `query` on a GET (A:betafile.go:90, 106@80df704), `body` on a
  *   DELETE or POST (A:betafile.go:74, betamessagebatch.go:153@80df704); other verbs are refused.
  * - With a path field (`listPathFields`): `params` beside body fields (H:instancevolume.go:38@8dd4897)
- *   or header fields (A:betaskillversion.go:62, 112@80df704); `body` alone, on a DELETE
- *   (H:instancevolume.go:54@8dd4897) or a POST (UNCONFIRMED: the DELETE pin composed with the
- *   header-alone rule, which names a POST's argument `body`). Beside query or multipart fields, or
- *   alone on another verb, no pin shows one, so it is refused (`ParamTypeService`).
+ *   or header fields (A:betaskillversion.go:62, 112@80df704), and beside query or multipart fields
+ *   (UNCONFIRMED, M18 task 1424); `body` alone, on a DELETE (H:instancevolume.go:54@8dd4897) or a
+ *   POST (UNCONFIRMED: the DELETE pin composed with the header-alone rule, which names a POST's
+ *   argument `body`); `query` alone on a GET (UNCONFIRMED, M18 task 1424: the header-alone rule's
+ *   GET name). Alone on a PUT or a PATCH no pin shows one, so it is refused (`ParamTypeService`).
  * - Beside a raw body (`findRawBody`), whose argument is `body`: `params`
  *   (H:volume.go:76@8dd4897; task 639).
  *
@@ -483,24 +496,28 @@ export const toParamsArgumentName = (method: IMethodModel): string => {
     }
     return method.httpMethod === HttpMethod.get ? 'query' : 'body';
   }
-  if (hasPathFields) {
-    return hasEncodedFields ? 'params' : 'body';
+  if (hasEncodedFields) {
+    return hasPathFields ? 'params' : toEncodedArgumentName(method);
   }
-  return toEncodedArgumentName(method);
+  return method.httpMethod === HttpMethod.get ? 'query' : 'body';
 };
 
 /**
  * The params argument's name for body or query fields with no header or path field: `params`
- * beside a raw body (a positional body, `findRawBody`), else `body` or `query`.
+ * beside a raw body (a positional body, `findRawBody`) or for body and query fields together
+ * (`New(ctx, conversationID, params ItemNewParams, …)`, OG:conversations/item.go:45@a157b3db;
+ * M18 task 1420), else `body` or `query`.
  *
  * @param method - a written method with body or query fields.
  * @returns the argument name.
  */
 const toEncodedArgumentName = (method: IMethodModel): string => {
-  if (hasRawBodyArgument(method)) {
+  const hasBodyFields = listV2BodyFields(method).length > 0;
+  const hasQueryFields = listQueryFields(method).length > 0;
+  if (hasRawBodyArgument(method) || (hasBodyFields && hasQueryFields)) {
     return 'params';
   }
-  return listV2BodyFields(method).length > 0 ? 'body' : 'query';
+  return hasBodyFields ? 'body' : 'query';
 };
 
 /**
@@ -523,7 +540,8 @@ const hasRawBodyArgument = (method: IMethodModel): boolean =>
  * @remarks
  * - On v1: `body` for JSON body fields, `query` for query fields, and beside a header field v2's
  *   rule (`toParamsArgumentName`: `params` as L:card.go:52@008aeaf, UNCONFIRMED for a header
- *   alone); `params` beside a raw body (CG:r2/bucketobject.go:169@08b721e2; M18 task 1335).
+ *   alone); `params` beside a raw body (CG:r2/bucketobject.go:169@08b721e2; M18 task 1335), and
+ *   for body and query fields together, v2's name (M18 task 1420, UNCONFIRMED on v1).
  * - On v2 by its params fields (`toParamsArgumentName`, task 449).
  *
  * @param method - a written method.
@@ -537,13 +555,24 @@ export const toSurfaceParamsArgumentName = (
   if (surface === GoSurface.v2) {
     return listParamsFields(method).length > 0 ? toParamsArgumentName(method) : null;
   }
-  if (listV1ParamsFields(method).length === 0) {
-    return null;
-  }
+  return listV1ParamsFields(method).length === 0 ? null : toV1ParamsArgumentName(method);
+};
+
+/**
+ * A v1 method's params argument name (`toSurfaceParamsArgumentName`'s v1 rule).
+ *
+ * @param method - a written method with params fields.
+ * @returns the argument name.
+ */
+const toV1ParamsArgumentName = (method: IMethodModel): string => {
   if (listHeaderFields(method).length > 0 || hasRawBodyArgument(method)) {
     return toParamsArgumentName(method);
   }
-  return listBodyFields(method).length > 0 ? 'body' : 'query';
+  const hasBodyFields = listBodyFields(method).length > 0;
+  if (hasBodyFields && listQueryFields(method).length > 0) {
+    return 'params';
+  }
+  return hasBodyFields ? 'body' : 'query';
 };
 
 /**

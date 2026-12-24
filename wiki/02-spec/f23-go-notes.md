@@ -252,3 +252,39 @@ the second request carries `limit=2&page=2` where the scenario expects `page=2`.
   refuses only `$shared.pet`'s use of `Category` and `Tag` on both surfaces (task 1366). The follow-up, a list of
   inline objects in a v2 response, is task 1342's. `go-fixture-refusals.spec.ts`
   pins both fixtures' exact refusals on each surface.
+
+## Update, 2026-12-24: query parameters beside a JSON body (M18 task 1420)
+
+- **v2** writes a method's query parameters beside its JSON body in one params struct: the body fields `json:"x"`,
+  the query fields `query:"x,omitzero" json:"-"`, the shadow `MarshalJSON` and `UnmarshalJSON`, then `URLQuery`, as
+  openai-go's `ItemNewParams` (OG `conversations/item.go:828-852@a157b3db`, tag v2.7.1, sent by POST at `:52`). The
+  argument is `params` (`:45`). The field order is the struct's own run order, which agrees with the pin's one
+  required body field before its optional query field. (Re-cited 2026-12-24 by ruling R46: the first cite,
+  openai-go@e75e3aaf, is Castiron output, which D103 item 2 does not admit.)
+- **v1** writes the same struct in v1's form, `param.Field[T]` tagged `json:` or `query:`, `MarshalJSON` through
+  `apijson.MarshalRoot`, then `URLQuery`. **UNCONFIRMED**: no v1 pin has both on one struct; it is L's two forms
+  composed.
+- A query parameter beside a **multipart** body stays refused on v2 by the `queryBesideBody` row, now re-cited for
+  multipart only. Conformance scenario `f19-query-beside-body` (fixture `parameters`) sends both.
+
+## Update, 2026-12-24: v2 path fields beside query fields, multipart bodies and alone on a GET (M18 task 1424)
+
+- **v2** writes a path parameter that is not positional in three more scopes, each an **UNCONFIRMED** composition of
+  H's path field (`instancevolume.go:69-75@8dd4897`) with the struct's own rule: beside query fields, in the query
+  struct with its `URLQuery` (CG shows the form on v1, `r2/bucketobject.go:377-395@08b721e2`); beside a multipart
+  body, in the multipart struct; and alone on a GET, sent as `nil` by H's DELETE rule. The argument is `params`
+  beside query or multipart fields and `query` alone on a GET. Alone on a PUT or a PATCH it stays refused by the
+  `pathField` row. The dated note is in [Go output observed, part 13](../03-stainless-reference/go-output-observed-v1-13.md).
+
+## Update, 2026-12-24: list and map bodies sent whole with no `body_param_name` (M18 task 1425)
+
+- **Both surfaces** write a JSON body that is a list or a map, named by no `body_param_name`, as one params field
+  named after the default name `body`, `Body`, marshalled as the body itself. That holds whether the body is
+  positional or is the last params field beside a v2 path field (Honcho's `peers.add`, `peers.set` and
+  `peers.remove`). A list is sent by `apijson.MarshalRoot` on v1 (WG `user.go:177-182@21c4647e`) and by `shimjson`
+  on v2. A map of a declared model is `map[string]<Model>Param`: pinned on v2 as a params field
+  (`Configs map[string]BetaMCPToolConfigParam`, A `betamessage.go:4164@80df704`), and on v1 by the analogy of K's
+  named map of params forms (`recipientpreference.go:34@4b86a0d`).
+- **UNCONFIRMED** (ruling R37): no Go pin sends a map body whole or names an unnamed body `Body`. The `namedWholeBody`
+  row keeps every other body sent whole (NDJSON among them) and says so in its doc comment. `findArrayBody` is now
+  `findWholeBody`. The v1 conformance driver refuses a map of declared objects sent whole, which no fixture has.

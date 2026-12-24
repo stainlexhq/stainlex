@@ -11,9 +11,9 @@ import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import { GoParamsFieldRun, goParamsFieldRunOrder } from '../enums/go-params-field-run.enum.js';
 import type { IGoParamsField } from '../interfaces/i-go-params-field.js';
 import type { IGoParamsStruct } from '../interfaces/i-go-params-struct.js';
-import { isBarePrimitive } from './go-params-scope.constant.js';
+import { hasQueryBesideBody, isBarePrimitive } from './go-params-scope.constant.js';
 import { findRawBody } from './go-raw-content.constant.js';
-import { findArrayBody, listV1ParamsFields } from './go-written-scope.constant.js';
+import { findWholeBody, listV1ParamsFields } from './go-written-scope.constant.js';
 import { toGoStringLiteral, toGoStructTag } from './go-string-literal.constant.js';
 
 /** The prefix of an optional or nullable primitive's Go type. */
@@ -25,8 +25,8 @@ export const constantPrefix = 'constant.';
 /**
  * The packages a v1 file's params structs use beyond `apijson` (moved out of
  * `V1ResourceFileService` in M18 task 1335): `param` for a params form or any params field, a
- * header one included (M18 task 1331), but not for a list sent whole, a bare list (`findArrayBody`,
- * M18 task 1334); `bytes`, `mime/multipart` and `apiform` for a params struct beside a raw body,
+ * header one included (M18 task 1331), but not for a list or map sent whole, a bare list or map
+ * (`findWholeBody`, M18 tasks 1334 and 1425); `bytes`, `mime/multipart` and `apiform` for a params struct beside a raw body,
  * whose `MarshalMultipart` uses them (M18 task 1335).
  *
  * @param paramsMethods - the file's methods with a params struct.
@@ -40,7 +40,7 @@ export const listV1ParamsImports = (
   modulePath: string,
 ): string[] => {
   const hasParamField = paramsMethods.some((method) =>
-    listV1ParamsFields(method).some((field) => field !== findArrayBody(method)),
+    listV1ParamsFields(method).some((field) => field !== findWholeBody(method)),
   );
   const isBesideRawBody = paramsMethods.some((method) => findRawBody(method) !== null);
   return [
@@ -107,7 +107,8 @@ export const listWholeBodyImports = (modulePath: string): string[] => [
 
 /**
  * The packages a params struct's own declaration uses: its encoding's (`listEncodingImports`), or a
- * whole body's (`listWholeBodyImports`), a raw body's multipart ones beside them, then `param` for a
+ * whole body's (`listWholeBodyImports`), a raw body's multipart ones beside them, the query
+ * string's beside a body (`hasQueryBesideBody`, M18 task 1420), then `param` for a
  * `param.Opt` field, `io` for a file, `time` for a `time.Time` field (M18 task 1338) and
  * `shared/constant` for a constant (moved out of
  * `ParamStructService.listImports` in task 639).
@@ -126,6 +127,7 @@ export const listStructImports = (
     ? listEncodingImports(struct.encoding, modulePath)
     : listWholeBodyImports(modulePath)),
   ...(struct.isBesideRawBody ? listEncodingImports(GoParamsEncoding.multipart, modulePath) : []),
+  ...(hasQueryBesideBody(struct) ? listEncodingImports(GoParamsEncoding.query, modulePath) : []),
   ...(goTypes.some((goType) => goType.startsWith(optPrefix))
     ? [`${modulePath}/packages/param`]
     : []),
@@ -245,6 +247,27 @@ export function toDocumentedEnumType(type: TypeReference): TypeReference {
     ? type.items
     : type;
 }
+
+/**
+ * A params map of a declared model, `map[string]<Model>Param`, on either surface (M18 task 1425):
+ * pinned on v2 as a params field (`Configs map[string]BetaMCPToolConfigParam`,
+ * A:betamessage.go:4164@80df704), and on v1 by the analogy of K's named map of params forms
+ * (`InlinePreferenceSetRequestParam map[string]PreferenceSetRequestParam`,
+ * K:recipientpreference.go:34@4b86a0d), UNCONFIRMED. Nullable values are refused.
+ *
+ * @param values - the map's value type (`GoTypeService.findMapValues`), or `null` for no map.
+ * @param toFormName - the surface's Go name of a model's params form, or `null` when it is not
+ *   written.
+ * @returns the map's Go type, or `null` when the values are no written params form.
+ */
+export const toFormMapType = (
+  values: TypeReference | null,
+  toFormName: (modelName: string) => string | null,
+): string | null => {
+  const isModelMap = values?.kind === TypeReferenceKind.model && !values.isNullable;
+  const formName = isModelMap ? toFormName(values.name) : null;
+  return formName === null ? null : `map[string]${formName}`;
+};
 
 /**
  * A params field's tags, by its location, encoding and Go type (`ParamStructService`'s tag rule;

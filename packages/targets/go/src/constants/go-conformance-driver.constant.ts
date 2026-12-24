@@ -100,7 +100,7 @@ export const toV1FieldSetter = (head: string, isDecodable: boolean): string =>
 
 /**
  * The statement that sets the v1 field holding a list of objects sent whole
- * (`IGoV1ParamsStruct.arrayBody`, M18 task 1334): the field is a bare list of the model's params
+ * (`IGoV1ParamsStruct.wholeBody`, M18 task 1334): the field is a bare list of the model's params
  * form, which cannot be decoded from JSON, so `setElements` builds each element from its own
  * arguments, one property setter at a time (`toV1FieldSetter`).
  *

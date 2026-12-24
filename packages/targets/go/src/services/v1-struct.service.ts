@@ -11,6 +11,7 @@ import { listWrittenVariants } from '../constants/go-v1-union-scope.constant.js'
 import { goTarget } from '../constants/go-target.constant.js';
 import { listResponseProperties } from '../constants/go-written-scope.constant.js';
 import { joinGoDoc } from '../constants/go-deprecation.constant.js';
+import { hasQueryBesideBody } from '../constants/go-params-scope.constant.js';
 import {
   orderV1ParamsFields,
   toV1MarshalJsonMethod,
@@ -132,8 +133,9 @@ export class V1StructService {
   }
 
   /**
-   * Writes a params struct, its `MarshalJSON` or `URLQuery`, then its inline enums when it declares
-   * them, a list's items' too (`V1InlineEnumService.listInlineEnums`, 457-E). A struct of header
+   * Writes a params struct, its `MarshalJSON` or `URLQuery`, both for query fields beside a JSON
+   * body (M18 task 1420, UNCONFIRMED: v2's order, OG:conversations/item.go:838-852@a157b3db),
+   * then its inline enums when it declares them, a list's items' too (`V1InlineEnumService.listInlineEnums`, 457-E). A struct of header
    * fields alone declares neither, as v2's declare none (A:betafile.go:229-233@80df704), since the
    * method sends `nil` in its place (M18 task 1331; UNCONFIRMED on v1, no pin has one). Its fields
    * come in `orderV1ParamsFields` order.
@@ -143,14 +145,14 @@ export class V1StructService {
    * @returns the declarations, without a trailing newline.
    */
   renderParams(struct: IGoV1ParamsStruct, context: IGoTypeContext): string {
-    const { typeName, enumOwnerName, encoding, arrayBody } = struct;
+    const { typeName, enumOwnerName, encoding, wholeBody } = struct;
     const ordered = orderV1ParamsFields(struct.fields, context.model.sortsSchemaProperties);
     const encoder =
       encoding === GoParamsEncoding.query
         ? this.renderUrlQuery(typeName, context)
         : toV1MarshalJsonMethod(
             typeName,
-            arrayBody === null ? null : this.v1TypeService.toFieldName(arrayBody.name, context),
+            wholeBody === null ? null : this.v1TypeService.toFieldName(wholeBody.name, context),
           );
     const fields = ordered.map((field) => this.toParamsField(field, struct, context));
     const inlineEnums = struct.declaresInlineEnums
@@ -168,6 +170,7 @@ export class V1StructService {
       }),
       ...(struct.isBesideRawBody ? [toV1MultipartMethodLines(typeName).join('\n')] : []),
       ...(encoding === GoParamsEncoding.headers ? [] : [encoder]),
+      ...(hasQueryBesideBody(struct) ? [this.renderUrlQuery(typeName, context)] : []),
       ...inlineEnums,
     ].join('\n\n');
   }
