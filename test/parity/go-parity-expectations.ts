@@ -140,7 +140,8 @@ const runtimeSpellingReason =
 export const goParityExpectations: readonly IParityExpectation[] = [
   {
     fixtureId: 'anthropic-sdk-go-1.31.0',
-    refusingCodes: [{ code: 'Unsupported/NotYetWritten', count: 81 }],
+    // 81 → 75 (2026-12-24): M18 tasks 1421 to 1423, 1431 and 1434 lift six refusals (`go-parity-refusals.ts`).
+    refusingCodes: [{ code: 'Unsupported/NotYetWritten', count: 75 }],
     checkStatuses: [],
     differenceCounts: [],
     owner: phase3Owner,

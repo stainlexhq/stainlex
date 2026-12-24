@@ -169,9 +169,11 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
     // writes no method doc from an operation's description (the SDK model carries none, as
     // GoServiceRenderer's notes say), as the TypeScript writer writes none.
     isOperationDescriptionWritten: false,
-    // Observed 2026-12-08 (task go-regens round 2): patch 10 changes no .go file. The Go writer writes
-    // no method deprecation; it raises Unsupported/BehaviourNotWritten (a Warning, F23's M5 work).
-    isOperationDeprecationWritten: false,
+    // Observed 2026-12-08 (task go-regens round 2): patch 10 changed no .go file then. Since M18 task 1339
+    // (183da501b) the Go writer writes a method's deprecation comment, so patch 10 changes health.go, the
+    // anchor operation's file, which carries the overlay's operationFileLine edit, and merges cleanly
+    // (observed 2026-12-24).
+    isOperationDeprecationWritten: true,
     // Observed 2026-12-06 (task go-regens): from the shared patch 07 the Go writer refused the anchor
     // operation health.check, "header parameter X-Adoption-Trace" (F23), as lumaai's Python writer
     // did, and regenerations 7 to 10 built nothing. Since round 2 (2026-12-08) hypeman-go takes the
