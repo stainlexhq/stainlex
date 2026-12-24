@@ -70,7 +70,7 @@ export const toApplyCursorLines = (
  * An auto-pager's `Next` body, the same on both surfaces: it stops on a missing or empty page and
  * fetches the next page past the last item (A:pagination.go:110-127@80df704; L:94-111@008aeaf).
  * Under `continue_on_empty_items` it loops over empty pages until one holds items or none is left
- * (MG:91-115@92cc7230, v2; TG:82-102@d2cad611, v1; the key UNCONFIRMED, PG-3).
+ * (MG:91-115@92cc7230, v2; TG:82-102@d2cad611, v1; the key UNCONFIRMED, PG-3, U-34).
  *
  * @param items - the Go path of the items from the page, for example `Data`.
  * @param continuesOnEmptyItems - whether the page keeps paging past an empty page.

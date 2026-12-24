@@ -112,7 +112,7 @@ export class PaginationFileService {
   /**
    * A struct with its `respjson` metadata, `RawJSON` and `UnmarshalJSON`: a holder as GG's
    * `OffsetPageCDNLogsMeta` (GG:pagination.go:961-975@b5bb6af9), generic when it holds the items
-   * (CG's shape, CG:pagination.go:17-36@08b721e2, composed on v2, UNCONFIRMED); a page as A's,
+   * (CG's shape, CG:pagination.go:17-36@08b721e2, composed on v2, UNCONFIRMED, U-45); a page as A's,
    * with its private `cfg` and `res` (A:pagination.go:21-43@80df704).
    *
    * @param typeName - the struct's name.

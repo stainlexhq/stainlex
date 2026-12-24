@@ -60,7 +60,7 @@ const importedNames: ReadonlySet<string> = new Set(
  *   present (`H pagination.py:13-37@9be4f05`; `LP src/llama_cloud/pagination.py:212-234@a1c45653`),
  *   or, with no current page field, the request's page plus one, stopping on an empty page
  *   (`GP src/gcore/pagination.py:315-329@a64efa11`), with the total stop when there is a total
- *   (composed, UNCONFIRMED, PG-7; task 1384);
+ *   (composed, UNCONFIRMED, PG-7, U-22; task 1384);
  * - `offset`: the request's offset plus the items received, sent as the offset parameter while it
  *   is below the total count field (`GP pagination.py:91-116@a64efa11`, gcore-python, task 1326),
  *   with no total until an empty page (`GP :435-463`), or from `offset_count_start_field`
@@ -68,7 +68,7 @@ const importedNames: ReadonlySet<string> = new Set(
  *   observed page;
  * - `cursor_url`: a field holds the next page's URL, requested as given
  *   (`SP src/spotted/pagination.py:15-52@b51a3cc6`, task 1383); read from the `Link` header, its
- *   `rel="next"` target, set by the page's `build` (UNCONFIRMED, PG-1).
+ *   `rel="next"` target, set by the page's `build` (UNCONFIRMED, PG-1, U-21).
  *
  * A response field with no purpose (H's `total` and `size`, declared with none at
  * `openapi.stainless.yml:136-165@d0fe5dad`) is a plain optional field of the page, `Optional[T] = None`

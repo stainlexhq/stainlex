@@ -104,7 +104,7 @@ export const toPageNumberNavigation = (
 /**
  * A `page_number` page's `GetNextPage` lines before its request. It stops on an empty page and on
  * a present, false `has_next_page` (no pin shows it on this kind: A's and L's stop composed,
- * A:52@80df704, L:46@008aeaf, UNCONFIRMED); reads the current page from its field (XG:65@f400f98a) or
+ * A:52@80df704, L:46@008aeaf, UNCONFIRMED, U-46); reads the current page from its field (XG:65@f400f98a) or
  * else from the request's page parameter, `1` when absent or not a number
  * (GG:packages/pagination/pagination.go:584-588@b5bb6af9; DG:44-48@9734396e); stops when a stated
  * total is reached (XG:66-68, 413-415); and sets the parameter to the next page on a clone of the

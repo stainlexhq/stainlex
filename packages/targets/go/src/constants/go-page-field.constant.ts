@@ -239,8 +239,8 @@ export const isPlainInteger = ({ type, path }: IPaginationPropertyModel): boolea
 /**
  * Lists what a scheme's location and `continue_on_empty_items` ask that Go does not write, the same
  * on both surfaces. A forward-only `cursor` page may send its cursor in the JSON body
- * (SL:pagination.go:739-744@ae48daa2, v1; on v2 UNCONFIRMED, PG-4) and may page past empty pages
- * (MG:91-115@92cc7230, v2; TG:82-102@d2cad611, v1; the key UNCONFIRMED, PG-3); no pin shows either
+ * (SL:pagination.go:739-744@ae48daa2, v1; on v2 UNCONFIRMED, PG-4, U-35) and may page past empty pages
+ * (MG:91-115@92cc7230, v2; TG:82-102@d2cad611, v1; the key UNCONFIRMED, PG-3, U-34); no pin shows either
  * on another kind or a body-located previous cursor.
  *
  * @param scheme - a scheme.

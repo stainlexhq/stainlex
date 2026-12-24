@@ -22,7 +22,7 @@ export const listHolderFields = (
  * A holder's struct, `<Page><Holder>`, the same on both surfaces (GG:pagination.go:961-975@b5bb6af9;
  * K:pagination.go:13-16, 34-37@4b86a0d; CG:packages/pagination/pagination.go:312-336@08b721e2),
  * generic when it holds the items (CG:17-36, a v1 pin: the v2 generic holder is composed,
- * UNCONFIRMED). Each surface types the fields its own way.
+ * UNCONFIRMED, U-45). Each surface types the fields its own way.
  *
  * @param scheme - the scheme.
  * @param holder - a top-level response field that holds others.

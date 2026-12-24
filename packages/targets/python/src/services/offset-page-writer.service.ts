@@ -23,7 +23,7 @@ import type { IPythonPageScheme } from '../interfaces/i-python-page-scheme.js';
  * - from `offset_count_start_field`, no next page when it is missing, then requested while below
  *   the total count field, no next page when that is missing
  *   (`LP src/llama_cloud/pagination.py:26-55@a1c45653`, task 1385); with no total count field it is
- *   always requested (composed, UNCONFIRMED: LP's page has a total).
+ *   always requested (composed, UNCONFIRMED, U-47: LP's page has a total).
  *
  * A total nested in a holder stops the list when missing, as LP's does
  * (`GP src/gcore/pagination.py:513-531@a64efa11`, task 1387).

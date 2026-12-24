@@ -237,16 +237,16 @@ const isEmptyPageStopped = (
  * A cursor page's `GetNextPage` lines before its request. Under `continue_on_empty_items` no page
  * stops on an empty page (MG:45-49@92cc7230; TG:38-42@d2cad611, PG-3), and a `has_next_page` stop
  * opens the body: no pin shows the two together (MG and TG have no `has_next_page`), so that
- * combination is UNCONFIRMED; otherwise v2 stops on one first
+ * combination is UNCONFIRMED, U-49; otherwise v2 stops on one first
  * (A:48-50@80df704; GG:48-50@b5bb6af9); v1 does too when it checks `has_next_page`
  * (L:pagination.go:42-46@008aeaf) or holds a previous cursor field (SL:pagination.go:1154-1156@ae48daa2),
  * and K's page with neither does not (K:61-66@4b86a0d). Then
  * a present, false `has_next_page` stops (A:52-54; on v1 L:46@008aeaf, composed with K's lines,
- * UNCONFIRMED, PG-7). A forward-only page reads the next cursor, stops when it is empty and sends
+ * UNCONFIRMED, PG-7, U-30). A forward-only page reads the next cursor, stops when it is empty and sends
  * it (A:165-181, 271-287@80df704; GG:51-58; K:61-67@4b86a0d); a v2 page with a previous cursor
  * sends the previous one when the request already carried its parameter, else the next one
  * (A:55-75). v1 pages forward only: its previous cursor is never sent (SL:1123-1162, PG-2). A
- * body-located cursor is set with `option.WithJSONSet` (SL:739-744; on v2 UNCONFIRMED, PG-4).
+ * body-located cursor is set with `option.WithJSONSet` (SL:739-744; on v2 UNCONFIRMED, PG-4, U-35).
  *
  * @param page - the page.
  * @param navigation - its cursors.

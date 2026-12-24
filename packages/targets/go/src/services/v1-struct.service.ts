@@ -134,7 +134,7 @@ export class V1StructService {
 
   /**
    * Writes a params struct, its `MarshalJSON` or `URLQuery`, both for query fields beside a JSON
-   * body (M18 task 1420, UNCONFIRMED: v2's order, OG:conversations/item.go:838-852@a157b3db),
+   * body (M18 task 1420, UNCONFIRMED, U-39: v2's order, OG:conversations/item.go:838-852@a157b3db),
    * then its inline enums when it declares them, a list's items' too (`V1InlineEnumService.listInlineEnums`, 457-E). A struct of header
    * fields alone declares neither, as v2's declare none (A:betafile.go:229-233@80df704), since the
    * method sends `nil` in its place (M18 task 1331; UNCONFIRMED on v1, no pin has one). Its fields

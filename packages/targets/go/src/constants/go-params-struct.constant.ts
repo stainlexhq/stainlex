@@ -253,7 +253,7 @@ export function toDocumentedEnumType(type: TypeReference): TypeReference {
  * pinned on v2 as a params field (`Configs map[string]BetaMCPToolConfigParam`,
  * A:betamessage.go:4164@80df704), and on v1 by the analogy of K's named map of params forms
  * (`InlinePreferenceSetRequestParam map[string]PreferenceSetRequestParam`,
- * K:recipientpreference.go:34@4b86a0d), UNCONFIRMED. Nullable values are refused.
+ * K:recipientpreference.go:34@4b86a0d), UNCONFIRMED, U-44. Nullable values are refused.
  *
  * @param values - the map's value type (`GoTypeService.findMapValues`), or `null` for no map.
  * @param toFormName - the surface's Go name of a model's params form, or `null` when it is not
