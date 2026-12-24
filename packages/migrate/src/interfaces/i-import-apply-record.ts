@@ -9,8 +9,8 @@ export interface IImportApplyRecord {
   /** Files that did not exist before the import and do now (writes and move destinations), absolute. */
   createdFiles: readonly string[];
   /**
-   * Directories the import created, absolute, in creation order (a parent before its child),
-   * leaving out the backup directory's own tree.
+   * Directories the import created, absolute, in creation order (a parent before its child), the
+   * backup folder's included; the undo removes them once they are empty.
    */
   createdDirectories: readonly string[];
 }

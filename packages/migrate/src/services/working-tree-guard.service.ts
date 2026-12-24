@@ -1,11 +1,17 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 import { toPosixPath } from '@stainlex/config';
 import type { GitRepositoryService, IGitPathState } from '@stainlex/repo';
 
+import {
+  importBackupDirectory,
+  importBackupIndexFile,
+} from '../constants/import-working-tree.constant.js';
 import { ImportFileChangeKind } from '../enums/import-file-change-kind.enum.js';
 import { ImportUnsafeFileReason } from '../enums/import-unsafe-file-reason.enum.js';
+import { ImportBackupExistsException } from '../exceptions/import-backup-exists.exception.js';
+import { ImportWritePathIsDirectoryException } from '../exceptions/import-write-path-is-directory.exception.js';
 import { ImportWorkingTreeUnsafeException } from '../exceptions/import-working-tree-unsafe.exception.js';
 import type { IImportApplyScope } from '../interfaces/i-import-apply-scope.js';
 import type { IImportFileChange } from '../interfaces/i-import-file-change.js';
@@ -39,42 +45,122 @@ export class WorkingTreeGuardService {
    * @returns the scope the plan is applied in.
    * @throws ImportWorkingTreeUnsafeException when a touched file cannot be restored by git and
    *   `--force` was not passed.
+   * @throws ImportBackupExistsException when a forced run finds an earlier forced run's backup.
+   * @throws ImportWritePathIsDirectoryException when a directory is where the plan writes a file.
    */
   async check(request: IWorkingTreeGuardRequest): Promise<IImportApplyScope> {
     const touchedPaths = this.listTouchedPaths(request.plan);
-    const { workingTree } = this.gitRepositoryService;
-    const workTreeRoot = await workingTree.findWorkTreeRoot(request.startDirectory);
-    if (workTreeRoot === null) {
-      const rootDirectory = this.findCommonDirectory([
-        resolve(request.startDirectory),
-        ...touchedPaths,
-      ]);
-      const unsafeFiles = touchedPaths.map((path) => ({
-        path: toPosixPath(relative(rootDirectory, path)),
-        reason: ImportUnsafeFileReason.untracked,
-      }));
-      this.refuseUnlessForced(rootDirectory, false, unsafeFiles, request.isForced);
-      return {
-        rootDirectory,
-        isInWorkTree: false,
-        isForced: request.isForced,
-        touchedPaths,
-        trackedPaths: [],
-      };
-    }
-    const states = await workingTree.readPathStates(
-      workTreeRoot,
-      touchedPaths.map((path) => toPosixPath(relative(workTreeRoot, path))),
+    const workTreeRoot = await this.gitRepositoryService.workingTree.findWorkTreeRoot(
+      request.startDirectory,
+    );
+    const scope =
+      workTreeRoot === null
+        ? this.checkOutsideWorkTree(request, touchedPaths)
+        : await this.checkWorkTree(request, touchedPaths, workTreeRoot);
+    this.refuseEarlierBackup(scope);
+    return scope;
+  }
+
+  /**
+   * Checks a plan whose start directory is in no git working tree: every touched file is one git
+   * cannot restore.
+   *
+   * @param request - the start directory, the plan and `--force`.
+   * @param touchedPaths - the existing files the plan changes.
+   * @returns the scope, rooted at the deepest directory holding them all.
+   * @throws ImportWorkingTreeUnsafeException when a file is touched and `--force` was not passed.
+   */
+  private checkOutsideWorkTree(
+    request: IWorkingTreeGuardRequest,
+    touchedPaths: readonly string[],
+  ): IImportApplyScope {
+    const rootDirectory = this.findCommonDirectory([
+      resolve(request.startDirectory),
+      ...touchedPaths,
+    ]);
+    const unsafeFiles = touchedPaths.map((path) => ({
+      path: toPosixPath(relative(rootDirectory, path)),
+      reason: ImportUnsafeFileReason.untracked,
+    }));
+    this.refuseUnlessForced(rootDirectory, false, unsafeFiles, request.isForced);
+    return {
+      rootDirectory,
+      isInWorkTree: false,
+      isForced: request.isForced,
+      touchedPaths,
+      trackedPaths: [],
+    };
+  }
+
+  /**
+   * Checks a plan inside a git working tree: every touched file must be tracked and unchanged.
+   *
+   * @param request - the start directory, the plan and `--force`.
+   * @param touchedPaths - the existing files the plan changes.
+   * @param workTreeRoot - the working tree's root, as git reports it.
+   * @returns the scope.
+   * @throws ImportWorkingTreeUnsafeException when a file is unsafe and `--force` was not passed.
+   */
+  private async checkWorkTree(
+    request: IWorkingTreeGuardRequest,
+    touchedPaths: readonly string[],
+    workTreeRoot: string,
+  ): Promise<IImportApplyScope> {
+    const rootDirectory = this.toLogicalRoot(request.startDirectory, workTreeRoot);
+    const states = await this.gitRepositoryService.workingTree.readPathStates(
+      rootDirectory,
+      touchedPaths.map((path) => toPosixPath(relative(rootDirectory, path))),
     );
     const unsafeFiles = states.flatMap((state) => this.toUnsafeFile(state));
-    this.refuseUnlessForced(workTreeRoot, true, unsafeFiles, request.isForced);
+    this.refuseUnlessForced(rootDirectory, true, unsafeFiles, request.isForced);
     return {
-      rootDirectory: workTreeRoot,
+      rootDirectory,
       isInWorkTree: true,
       isForced: request.isForced,
       touchedPaths,
       trackedPaths: touchedPaths.filter((_path, index) => states[index]?.isTracked === true),
     };
+  }
+
+  /**
+   * Spells the working tree's root the way the start directory reaches it, so paths under the start
+   * directory are relative to it even through a symlink or junction (git reports the real path).
+   *
+   * @param startDirectory - the directory the import runs in, as the user gave it.
+   * @param workTreeRoot - the working tree's root, as git reports it.
+   * @returns the start directory's ancestor whose real path is the root; git's path when none is.
+   */
+  private toLogicalRoot(startDirectory: string, workTreeRoot: string): string {
+    const realRoot = realpathSync.native(workTreeRoot);
+    let directory = resolve(startDirectory);
+    while (realpathSync.native(directory) !== realRoot) {
+      if (dirname(directory) === directory) {
+        return workTreeRoot;
+      }
+      directory = dirname(directory);
+    }
+    return directory;
+  }
+
+  /**
+   * Refuses a forced run that would back files up while an earlier forced run's backup is still
+   * there, so the only copy of the user's bytes is never overwritten or deleted by a second undo.
+   *
+   * @param scope - the scope just checked.
+   * @throws ImportBackupExistsException when `.stainlex/backup/` is not empty or its index file
+   *   exists.
+   */
+  private refuseEarlierBackup(scope: IImportApplyScope): void {
+    if (!scope.isForced || scope.touchedPaths.length === 0) {
+      return;
+    }
+    const backupDirectory = join(scope.rootDirectory, importBackupDirectory);
+    const hasBackup =
+      (existsSync(backupDirectory) && readdirSync(backupDirectory).length > 0) ||
+      existsSync(join(scope.rootDirectory, importBackupIndexFile));
+    if (hasBackup) {
+      throw new ImportBackupExistsException(toPosixPath(backupDirectory));
+    }
   }
 
   /**
@@ -92,15 +178,30 @@ export class WorkingTreeGuardService {
       ...plan.fileChanges.flatMap((change) => this.toChangeWrite(change)),
     ];
     const overwritten = writes
-      .filter(
-        ({ path, text }) =>
-          existsSync(path) && (text === null || readFileSync(path, 'utf8') !== text),
-      )
+      .filter(({ path, text }) => this.isOverwritten(path, text))
       .map(({ path }) => path);
     const retired = plan.fileChanges
       .filter((change) => change.kind !== ImportFileChangeKind.write && existsSync(change.path))
       .map((change) => change.path);
     return [...new Set([...retired, ...overwritten].map((path) => resolve(path)))];
+  }
+
+  /**
+   * Tells whether a planned write replaces an existing file's bytes.
+   *
+   * @param path - the file, absolute.
+   * @param text - its planned text, or `null` for a move destination taking the source's bytes.
+   * @returns whether a file is there with other bytes; `false` for no file or the same bytes.
+   * @throws ImportWritePathIsDirectoryException when a directory is at the path.
+   */
+  private isOverwritten(path: string, text: string | null): boolean {
+    if (!existsSync(path)) {
+      return false;
+    }
+    if (!statSync(path).isFile()) {
+      throw new ImportWritePathIsDirectoryException(toPosixPath(path));
+    }
+    return text === null || readFileSync(path, 'utf8') !== text;
   }
 
   /**

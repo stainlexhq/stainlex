@@ -179,9 +179,12 @@ export type { IImportDetectionRequest } from './interfaces/i-import-detection-re
 export { ImportDetectionService } from './services/import-detection.service.js';
 export {
   importBackupDirectory,
+  importBackupIndexFile,
   importForceFlag,
 } from './constants/import-working-tree.constant.js';
+export { ImportBackupExistsException } from './exceptions/import-backup-exists.exception.js';
 export { ImportUnsafeFileReason } from './enums/import-unsafe-file-reason.enum.js';
+export { ImportWritePathIsDirectoryException } from './exceptions/import-write-path-is-directory.exception.js';
 export { ImportWorkingTreeUnsafeException } from './exceptions/import-working-tree-unsafe.exception.js';
 export type { IImportApplyRecord } from './interfaces/i-import-apply-record.js';
 export type { IImportApplyScope } from './interfaces/i-import-apply-scope.js';
@@ -192,4 +195,5 @@ export { ImportFileMoverService } from './services/import-file-mover.service.js'
 export { WorkingTreeGuardService } from './services/working-tree-guard.service.js';
 export type { IImportPlanApplyRequest } from './interfaces/i-import-plan-apply-request.js';
 export type { IImportPlanApplyResult } from './interfaces/i-import-plan-apply-result.js';
+export { ImportApplyInterruptedException } from './exceptions/import-apply-interrupted.exception.js';
 export { ImportPlanApplyService } from './services/import-plan-apply.service.js';

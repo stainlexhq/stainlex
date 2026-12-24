@@ -106,6 +106,30 @@ export class GitWorkingTreeService {
   }
 
   /**
+   * Reads the index entries of tracked files, as `git update-index -z --index-info` takes them back,
+   * so a staged version that a move or removal drops can be restored.
+   *
+   * @param rootDirectory - the working tree's root.
+   * @param paths - the tracked files, as POSIX paths from the root.
+   * @returns the `git ls-files -s -z` output: one `<mode> <blob> <stage>	<path>` entry per file,
+   *   each ended by a NUL; empty when no path is given.
+   * @throws GitCommandFailedException when git cannot run.
+   */
+  async readIndexEntries(rootDirectory: string, paths: readonly string[]): Promise<string> {
+    if (paths.length === 0) {
+      return '';
+    }
+    const gitArguments = ['ls-files', '-s', '-z', '--', ...paths];
+    const outcome = await this.commands.runGitList(
+      rootDirectory,
+      gitArguments,
+      literalNoLocksEnvironment,
+    );
+    this.commands.assertSucceeded(rootDirectory, gitArguments, outcome);
+    return outcome.stdout;
+  }
+
+  /**
    * Moves a tracked file with `git mv`, so `git log --follow` reaches its history once committed.
    *
    * @param rootDirectory - the working tree's root.

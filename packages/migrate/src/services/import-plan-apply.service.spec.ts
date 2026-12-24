@@ -11,6 +11,8 @@ import { GitRepositoryService } from '@stainlex/repo';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { ImportFileChangeKind } from '../enums/import-file-change-kind.enum.js';
+import { ImportApplyInterruptedException } from '../exceptions/import-apply-interrupted.exception.js';
+import type { IImportApplyScope } from '../interfaces/i-import-apply-scope.js';
 import type { IImportPlan } from '../interfaces/i-import-plan.js';
 import { gitExecutable, SpawnProcessRunner } from './git-process-runner.spec-support.js';
 import { ImportFileMoverService } from './import-file-mover.service.js';
@@ -39,6 +41,18 @@ let directoryCount = 0;
 class CrashingMover extends ImportFileMoverService {
   override move(): Promise<readonly string[]> {
     return Promise.reject(new Error('crashed after the writes'));
+  }
+}
+
+/** Moves the file, then fails, standing in for a failure between a `git mv` and the rewrite. */
+class MoveThenFailMover extends ImportFileMoverService {
+  override async move(
+    scope: IImportApplyScope,
+    fromPath: string,
+    toPath: string,
+  ): Promise<readonly string[]> {
+    await super.move(scope, fromPath, toPath);
+    throw new Error('failed after the move');
   }
 }
 
@@ -76,17 +90,27 @@ function stainlessPlan(root: string): IImportPlan {
   };
 }
 
-/** A collector, holding one Error when asked. */
-function collector(hasError: boolean): DiagnosticCollector {
+/** A collector holding one finding at the severity given, or none. */
+function collector(severity: DiagnosticSeverity | null): DiagnosticCollector {
   const findings = new DiagnosticCollector(diagnosticCatalogue);
-  if (hasError) {
+  if (severity === DiagnosticSeverity.error) {
     findings.add({
       code: 'Import/MissingValue',
-      severity: DiagnosticSeverity.error,
+      severity,
       message: 'organization.name is missing.',
       location: { spec: null, config: null, surface: null },
       target: null,
       fix: 'Add organization.name.',
+    });
+  }
+  if (severity === DiagnosticSeverity.fatal) {
+    findings.add({
+      code: 'Import/UnsupportedSourceFormat',
+      severity,
+      message: 'The source API is not OpenAPI.',
+      location: { spec: null, config: null, surface: null },
+      target: null,
+      fix: 'Export it as OpenAPI first.',
     });
   }
   return findings;
@@ -104,7 +128,7 @@ describe('ImportPlanApplyService', () => {
       startDirectory: root,
       plan: stainlessPlan(root),
       isForced: false,
-      collector: collector(false),
+      collector: collector(null),
     });
 
     expect(result.isSourceRetired).toBe(true);
@@ -121,21 +145,24 @@ describe('ImportPlanApplyService', () => {
     ]);
   });
 
-  it('keeps the sources when the import has an Error', async () => {
-    const root = createStainlessRepository();
+  it.each([DiagnosticSeverity.error, DiagnosticSeverity.fatal])(
+    'keeps the sources when the import has an %s',
+    async (severity) => {
+      const root = createStainlessRepository();
 
-    const result = await applyService.apply({
-      startDirectory: root,
-      plan: stainlessPlan(root),
-      isForced: false,
-      collector: collector(true),
-    });
+      const result = await applyService.apply({
+        startDirectory: root,
+        plan: stainlessPlan(root),
+        isForced: false,
+        collector: collector(severity),
+      });
 
-    expect(result.isSourceRetired).toBe(false);
-    expect(readFileSync(join(root, 'stainlex.yml'), 'utf8')).toBe(stainlexConfig);
-    expect(readFileSync(join(root, 'stainless.yml'), 'utf8')).toBe(stainlessConfig);
-    expect(existsSync(join(root, '.stainless/workspace.json'))).toBe(true);
-  });
+      expect(result.isSourceRetired).toBe(false);
+      expect(readFileSync(join(root, 'stainlex.yml'), 'utf8')).toBe(stainlexConfig);
+      expect(readFileSync(join(root, 'stainless.yml'), 'utf8')).toBe(stainlessConfig);
+      expect(existsSync(join(root, '.stainless/workspace.json'))).toBe(true);
+    },
+  );
 
   it('leaves a state a re-run finishes when it stops after the writes', async () => {
     const root = createStainlessRepository();
@@ -144,10 +171,10 @@ describe('ImportPlanApplyService', () => {
       startDirectory: root,
       plan: stainlessPlan(root),
       isForced: false,
-      collector: collector(false),
+      collector: collector(null),
     };
 
-    await expect(crashing.apply(request)).rejects.toThrow('crashed after the writes');
+    await expect(crashing.apply(request)).rejects.toThrow(ImportApplyInterruptedException);
     expect(readFileSync(join(root, 'stainlex.yml'), 'utf8')).toBe(stainlexConfig);
     expect(readFileSync(join(root, 'stainless.yml'), 'utf8')).toBe(stainlessConfig);
 
@@ -158,6 +185,30 @@ describe('ImportPlanApplyService', () => {
     expect(readFileSync(join(root, 'stainlex.yml'), 'utf8')).toBe(stainlexConfig);
   });
 
+  it('carries an undo that restores the tree when it fails between a git mv and the rewrite', async () => {
+    const root = createStainlessRepository();
+    const treeBefore = snapshotTree(root);
+    const failing = new ImportPlanApplyService(guard, new MoveThenFailMover(gitRepositoryService));
+
+    const failure: unknown = await failing
+      .apply({
+        startDirectory: root,
+        plan: stainlessPlan(root),
+        isForced: false,
+        collector: collector(null),
+      })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(ImportApplyInterruptedException);
+    expect(readFileSync(join(root, 'stainlex.yml'), 'utf8')).toBe(stainlessConfig);
+    if (failure instanceof ImportApplyInterruptedException) {
+      expect(failure.message).toContain('failed after the move');
+      runUndo(failure.undo);
+    }
+    expect(snapshotTree(root)).toEqual(treeBefore);
+    expect(git(root, 'status', '--porcelain')).toBe('');
+  });
+
   it('the printed undo command restores the pre-import tree byte for byte', async () => {
     const root = createStainlessRepository();
     const treeBefore = snapshotTree(root);
@@ -166,7 +217,7 @@ describe('ImportPlanApplyService', () => {
       startDirectory: root,
       plan: stainlessPlan(root),
       isForced: false,
-      collector: collector(false),
+      collector: collector(null),
     });
     runUndo(undo);
 
@@ -183,7 +234,7 @@ describe('ImportPlanApplyService', () => {
       startDirectory: root,
       plan: stainlessPlan(root),
       isForced: true,
-      collector: collector(false),
+      collector: collector(null),
     });
 
     expect(readFileSync(join(root, '.stainlex/backup/stainless.yml'), 'utf8')).toBe(
@@ -204,7 +255,7 @@ describe('ImportPlanApplyService', () => {
         startDirectory: root,
         plan: stainlessPlan(root),
         isForced: false,
-        collector: collector(false),
+        collector: collector(null),
       }),
     ).rejects.toMatchObject({ exitCode: 2 });
     expect(snapshotTree(root)).toEqual(treeBefore);
