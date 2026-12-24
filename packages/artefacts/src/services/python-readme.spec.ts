@@ -239,6 +239,7 @@ describe('the Python README raw and streaming response examples (F22, F34)', () 
         target: 'python',
         packageName: 'acme',
         productionRepo: 'acme-org/acme-python#main',
+        repositorySlug: 'acme-org/acme-python',
       },
     } as const;
     const { content } = readmeFileService.build(linked);
@@ -259,7 +260,12 @@ describe('the Python README raw and streaming response examples (F22, F34)', () 
     // A bare repo no organisation files names no repository (R44).
     const bare = {
       ...model,
-      pythonTarget: { target: 'python', packageName: 'acme', productionRepo: 'honcho-python-core' },
+      pythonTarget: {
+        target: 'python',
+        packageName: 'acme',
+        productionRepo: 'honcho-python-core',
+        repositorySlug: null,
+      },
     } as const;
 
     for (const { content } of [readmeFileService.build(model), readmeFileService.build(bare)]) {

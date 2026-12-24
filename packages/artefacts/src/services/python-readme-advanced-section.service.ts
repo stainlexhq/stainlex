@@ -1,4 +1,4 @@
-import { pythonRawStreamingSlot, resolveRepositorySlug } from '@stainlex/config';
+import { pythonRawStreamingSlot } from '@stainlex/config';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import { ReadmeSectionKind } from '@stainlex/writer-kit';
 
@@ -240,7 +240,7 @@ export class PythonReadmeAdvancedSectionService implements IReadmeSectionSource 
    * @returns the two lines.
    */
   private renderResponseClassLines(model: ISdkModel, packageName: string): string[] {
-    const repository = resolveRepositorySlug(model.pythonTarget?.productionRepo);
+    const repository = model.pythonTarget?.repositorySlug ?? null;
     const path = `src/${packageName}/_response.py`;
     const link =
       repository === null ? `./${path}` : `https://github.com/${repository}/tree/main/${path}`;
@@ -258,7 +258,7 @@ export class PythonReadmeAdvancedSectionService implements IReadmeSectionSource 
    * @returns the Markdown link, or the word `issue`.
    */
   private renderIssuesLink(model: ISdkModel): string {
-    const repository = resolveRepositorySlug(model.pythonTarget?.productionRepo);
+    const repository = model.pythonTarget?.repositorySlug ?? null;
     return repository === null ? 'issue' : `[issue](https://www.github.com/${repository}/issues)`;
   }
 
