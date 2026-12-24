@@ -92,7 +92,7 @@ Pin keys:
 ### Task 1423: Go nullable inline objects and maps in responses (S)
 - **Files.** `services/go-type.service.ts:170-183` (`isPlainInlineObject`) and the response struct and map rules:
   a nullable inline object is its struct (OG `chatcompletion.go:665, 794`) tagged `api:"nullable"` on v2 (H
-  `resource.go:358`).
+  `resource.go:358`), UNCONFIRMED: no pin tags a nullable inline object so (ruling R48).
   A nullable map of objects is tagged `,nullable` on v1 (K `recipientpreference.go:43`); the v2 form is
   UNCONFIRMED.
 - **Tests.** Goldens on both surfaces. `sessions.summaries`, `sessions.get_context` (together with 1421) and

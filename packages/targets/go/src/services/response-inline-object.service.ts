@@ -30,7 +30,8 @@ import type { ResponseTypeService } from './response-type.service.js';
  * - **A nullable inline object** is its struct `<Owner><Field>` (`Logprobs
  *   ChatCompletionChunkChoiceLogprobs`, OG:chatcompletion.go:665, 794@a157b3db, whose older tag is
  *   `json:"…,nullable"`) tagged `api:"nullable"`, as a nullable struct field is today (`GPU
- *   GPUResourceStatus \`json:"gpu" api:"nullable"\``, H:resource.go:358@8dd4897; M18 task 1423).
+ *   GPUResourceStatus \`json:"gpu" api:"nullable"\``, H:resource.go:358@8dd4897; M18 task 1423),
+ *   UNCONFIRMED: no pin tags a nullable inline object `api:"nullable"` (ruling R48).
  * - **A map of inline objects** is `map[string]<Owner><Singular>`, nullable or not, named as a
  *   list's items: v2's params map (`Credentials map[string]InstanceNewParamsCredential`,
  *   H:instance.go:1444@8dd4897) in a response, UNCONFIRMED (M18 task 1423, ruling R37).
