@@ -15,7 +15,7 @@ A shape a target cannot write yet stops that target's build with `Unsupported/No
 | Target | Writer | Artefacts written | Artefacts not written |
 |---|---|---|---|
 | `go` | shipped | `CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`; `LICENSE`; `README.md`; `api.md`; `.stats.yml`; `scripts/mock-spec.json` | `MIGRATION.md`; the breaking-change workflow |
-| `python` | shipped | `README.md`; `api.md`; `LICENSE`; `.stats.yml`; the breaking-change workflow | `CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`; `MIGRATION.md`; `scripts/mock-spec.json` |
+| `python` | shipped | `CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`; `README.md`; `api.md`; `LICENSE`; `.stats.yml`; the breaking-change workflow; `scripts/mock-spec.json` | `MIGRATION.md` |
 | `typescript` | shipped | `README.md`; `api.md`; `CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`; `MIGRATION.md`; `LICENSE`; `.stats.yml`; the breaking-change workflow; `scripts/mock-spec.json` | none |
 
 Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terraform`, `cli`, `openapi`, `sql`.
@@ -30,20 +30,19 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 **go**: refused:
 
 - `method.pageItem`: pagination of items that are not object models is not supported
-- `method.pageVerb`: pagination on a method other than GET is not supported
+- `method.pageVerb`: pagination on this HTTP method is not supported
 - `method.paginationScheme`: this pagination scheme is not supported
 - `method.v1PaginationScheme`: this pagination scheme is not supported with the v1 Go surface
 
 **python**: refused:
 
-- `client.paginationContinueOnEmpty`: continue_on_empty_items is not supported
 - `client.paginationCursor`: a cursor needs both its request parameter and its response field
-- `client.paginationDescription`: a description on a pagination scheme is not supported
 - `client.paginationField`: a pagination field of this kind is not supported
+- `client.paginationHolderName`: a pagination field holder named like another class or import of pagination.py is not supported
 - `client.paginationItemsField`: pagination schemes with no items field are not supported
 - `client.paginationKind`: this pagination type is not supported
-- `client.paginationPreviousCursorInBody`: a previous-page cursor sent in the request body is not supported
-- `client.paginationTotalPageCount`: page_number pagination needs total_page_count_field
+- `client.paginationOffsetInBody`: offset pagination with its offset in the request body is not supported
+- `client.paginationPageInBody`: page_number pagination with no current page field and its page in the request body is not supported
 - `method.paginatedBody`: a paginated method with a request body that is not JSON is not supported
 - `method.paginatedResponse`: a paginated method with a response that is not JSON is not supported
 - `method.paginatedStream`: a paginated stream is not supported
@@ -55,7 +54,7 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 
 ## go: shapes not written yet
 
-56 shapes are refused, in 3 kinds. `UNCONFIRMED` means no pinned Stainless SDK shows the shape.
+57 shapes are refused, in 3 kinds. `UNCONFIRMED` means no pinned Stainless SDK shows the shape.
 
 ### `go`: Not yet written
 
@@ -97,14 +96,15 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 | `method.modelPlacement` | a model shared this way between resources is not supported | Not surveyed | F23 (M5) |
 | `method.namedWholeBody` | request bodies sent whole are not supported | Not surveyed | F23 (M5) |
 | `method.pageItem` | pagination of items that are not object models is not supported | Not surveyed | F23 (M5) |
-| `method.pageVerb` | pagination on a method other than GET is not supported | Not surveyed | F23 (M5) |
+| `method.pageVerb` | pagination on this HTTP method is not supported | Not surveyed | F23 (M5) |
 | `method.paginationScheme` | this pagination scheme is not supported | Not surveyed | F23 (M5) |
 | `method.paramForm` | this model cannot be used in a request yet | UNCONFIRMED | F23 (M5) |
 | `method.parameter` | parameters of this type or location are not supported | Not surveyed | F23 (M5) |
 | `method.paramsOnlyEnum` | a request-only inline enum on a model used in responses too is not supported | UNCONFIRMED | F23 (M5) |
-| `method.pathField` | a non-positional path parameter beside these parameters is not supported | UNCONFIRMED | F23 (M5) |
+| `method.pathField` | a non-positional path parameter in this position is not supported | UNCONFIRMED | F23 (M5) |
+| `method.pathParameter` | path parameters of this type are not supported | UNCONFIRMED | F23 (M5) |
 | `method.property` | properties of this type are not supported | Not surveyed | F23 (M5) |
-| `method.queryBesideBody` | query parameters beside a request body are not supported | UNCONFIRMED | F23 (M5) |
+| `method.queryBesideBody` | query parameters beside a multipart request body are not supported | UNCONFIRMED | F23 (M5) |
 | `method.reOwnedType` | nominal enums and enum values with no Go name are not supported | UNCONFIRMED | phase 3, re-check on new evidence |
 | `method.response` | its response type is not supported | Not surveyed | F23 (M5) |
 | `method.v1Enum` | enums of this kind are not supported with the v1 Go surface | UNCONFIRMED | F23 (M5) |
@@ -130,7 +130,7 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 
 ## python: shapes not written yet
 
-125 shapes are refused, in 3 kinds. `UNCONFIRMED` means no pinned Stainless SDK shows the shape.
+124 shapes are refused, in 3 kinds. `UNCONFIRMED` means no pinned Stainless SDK shows the shape.
 
 ### `python`: Not yet written
 
@@ -153,14 +153,13 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 | `client.optionServerVariable` | client options that fill a server variable are not supported | UNCONFIRMED | F22 (M5) |
 | `client.packageConstants` | package constants are not supported | Not surveyed | F22 (M5) |
 | `client.packageNameNotSet` | targets.python.package_name must be set | Not applicable | F22 (M5) |
-| `client.paginationContinueOnEmpty` | continue_on_empty_items is not supported | UNCONFIRMED | F22 (M5) |
 | `client.paginationCursor` | a cursor needs both its request parameter and its response field | Not applicable | F22 (M5) |
-| `client.paginationDescription` | a description on a pagination scheme is not supported | UNCONFIRMED | F22 (M5) |
 | `client.paginationField` | a pagination field of this kind is not supported | Not surveyed | F22 (M5) |
+| `client.paginationHolderName` | a pagination field holder named like another class or import of pagination.py is not supported | Not applicable | F22 (M5) |
 | `client.paginationItemsField` | pagination schemes with no items field are not supported | Not applicable | F22 (M5) |
 | `client.paginationKind` | this pagination type is not supported | UNCONFIRMED | F22 (M5) |
-| `client.paginationPreviousCursorInBody` | a previous-page cursor sent in the request body is not supported | Not surveyed | F22 (M5) |
-| `client.paginationTotalPageCount` | page_number pagination needs total_page_count_field | Not surveyed | F22 (M5) |
+| `client.paginationOffsetInBody` | offset pagination with its offset in the request body is not supported | Not surveyed | F22 (M5) |
+| `client.paginationPageInBody` | page_number pagination with no current page field and its page in the request body is not supported | Not surveyed | F22 (M5) |
 | `client.resourcePythonNameTaken` | two resources would have the same Python name | UNCONFIRMED | F22 (M5) |
 | `client.schemeHeaderTaken` | two security schemes would send the same header | Not applicable | F22 (M5) |
 | `client.schemeWithoutOption` | a security scheme needs a client option for each of its credentials | Not applicable | F22 (M5) |
@@ -172,7 +171,7 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 | `method.bodyComposition` | a request body composing declared models is not supported | Not surveyed | F22 (M5) |
 | `method.bodyEncoding` | this request body encoding is not supported | UNCONFIRMED | F22 (M5) |
 | `method.bodyMediaType` | a request body with no media type is not supported | Not applicable | F22 (M5) |
-| `method.bodySentWhole` | request bodies sent whole are not supported | Seen in a pinned SDK | F22 (M5) |
+| `method.bodySentWhole` | request bodies sent whole other than a non-nullable map or array are not supported | Seen in a pinned SDK | F22 (M5) |
 | `method.bodySpread` | a request body spread over its variants is not supported | Not surveyed | F22 (M5) |
 | `method.headerParameterCount` | more than one header parameter is not supported | UNCONFIRMED | F22 (M5) |
 | `method.httpVerb` | this HTTP method is not supported | Not surveyed | F22 (M5) |
@@ -227,6 +226,7 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 | `type.fieldName` | a field name that does not become a Python identifier is not supported | Not surveyed | F22 (M5) |
 | `type.fileInModel` | a file inside a model is not supported | Not surveyed | F22 (M5) |
 | `type.importedName` | its name is taken by a name the SDK imports | UNCONFIRMED | F22 (M5) |
+| `type.importedNameClash` | a module using a shared model and its request form together is not supported | UNCONFIRMED | F22 (M5) |
 | `type.inlineComposition` | an inline allOf composition is not supported | Not surveyed | F22 (M5) |
 | `type.inlineResponseAlias` | a response that is a list or map of inline objects is not supported | Not surveyed | F22 (M5) |
 | `type.keywordModelName` | a model named like a Python keyword is not supported | UNCONFIRMED | F22 (M5) |
@@ -244,7 +244,6 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 | `type.responseComposition` | a response composing a model that is not an object is not supported | Not surveyed | F22 (M5) |
 | `type.selfName` | a parameter named self is not supported | UNCONFIRMED | F22 (M5) |
 | `type.shadowedModule` | a module import that a name of the same module would shadow is not supported | UNCONFIRMED | F22 (M5) |
-| `type.sharedParamsTwin` | a shared model used in a request is not supported | Seen in a pinned SDK | F22 (M5) |
 | `type.typeNameNotClass` | a type name that is no Python class name is not supported | Not applicable | F22 (M5) |
 | `type.typesPackageModule` | a type module named like the types package beside it is not supported | UNCONFIRMED | F22 (M5) |
 | `type.unnamedInlineObject` | an inline object with no name is not supported | Not surveyed | F22 (M5) |
