@@ -19,6 +19,18 @@ export interface IAnnotationRule {
   /** The kind of object the extension sits on. */
   placement: AnnotationPlacement;
   /**
+   * The `stainlex.yml` key paths the rule may write, dot-separated from the document root, such as
+   * `client_settings.opts` or `resources.$resource.methods.$method_name`.
+   *
+   * @remarks
+   * Declared up front so the annotation engine can check every rule against the documented keys
+   * when it is built, before any spec is read, and refuse a rule that would invent a key. A segment
+   * that starts with `$` is a slot the spec fills (`$resource`, `$method_name`, `$method`); every
+   * other segment must be a documented key. A fragment the rule returns must fall under one of
+   * these paths.
+   */
+  readonly configKeys: readonly string[];
+  /**
    * Turns one occurrence of the extension into config.
    *
    * @param value - the extension's value, as parsed.
