@@ -374,7 +374,7 @@ describe('stainlex CLI acceptance', () => {
             location: expect.objectContaining({
               config: expect.objectContaining({ keyPath: 'targets.kotlin' }) as unknown,
             }) as unknown,
-            detail: 'Owner: F25, phase 4.',
+            detail: 'Owner: F25, phase 5.',
           }) as unknown,
         ]) as unknown,
       });
