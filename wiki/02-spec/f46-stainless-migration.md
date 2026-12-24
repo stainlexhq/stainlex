@@ -230,3 +230,5 @@ Until 628-W lands, the runbook's step 15 append keeps its UNCONFIRMED text.
 - Success metric M4 is not met at phase 2 (D121). The page stays `in-progress`, with every open entry owned by phase 3.
 
 **Note, 2026-12-23 (M18 task 1357).** Parity check 1's compile step type-checks Python with the pinned pyright from the new SDK's cached check environment, with `--pythonpath` set to its venv ([F22](f22-python.md)), the one `build` and `diff --breaking` use; the new SDK's directory keys it, and the lease is held for the step. No `pyright` on `PATH` is run for Python any more: the pyright toolchain resolves only `STAINLEX_TOOLCHAIN_PYRIGHT` or the pinned install. The suite run (pytest) still uses the seeded interpreter. Stainlex-own, UNCONFIRMED.
+
+**Note, 2026-12-24 (M18 net effect).** M18 (Python and Go gaps): the parity runner type-checks Python with the pinned pyright (task 1357), the migration paths `init`, `lint --fix` and `--breaking` gained the M18 fixes (1362 to 1366, 1352, 1360), and the parity re-measure is deferred to the gate (1373). See the [M18 proof page](../07-implementation/phase-3/m18-python-go-gaps-proof-v1.md).
