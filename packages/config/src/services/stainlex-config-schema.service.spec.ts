@@ -93,4 +93,35 @@ describe('StainlexConfigSchemaService', () => {
     expect(validate({ organization, fake_tools: [{ name: 3 }] })).toBe(false);
     expect(validate({ organization, something_else: 1 })).toBe(true);
   });
+
+  it('keeps a child fragment when its parent is registered after it, and in either order', () => {
+    const parent = { keyPattern: 'mcp.tools', schema: { type: 'array' }, isHonoured: true };
+    const child = { keyPattern: 'mcp.tools[].name', schema: { type: 'string' }, isHonoured: true };
+    const expected = {
+      mcp: {
+        properties: {
+          tools: { type: 'array', items: { properties: { name: { type: 'string' } } } },
+        },
+      },
+    };
+
+    for (const keys of [
+      [parent, child],
+      [child, parent],
+    ]) {
+      const schema = compose([{ feature: 'F99', keys }]);
+
+      expect(schema.properties).toMatchObject(expected);
+    }
+  });
+
+  it('never mutates the fragments a feature registers', () => {
+    const parent = { keyPattern: 'mcp.tools', schema: { type: 'array' }, isHonoured: true };
+    const child = { keyPattern: 'mcp.tools[].name', schema: { type: 'string' }, isHonoured: true };
+
+    compose([{ feature: 'F99', keys: [parent, child] }]);
+
+    expect(parent.schema).toEqual({ type: 'array' });
+    expect(child.schema).toEqual({ type: 'string' });
+  });
 });

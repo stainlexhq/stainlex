@@ -35,6 +35,8 @@ export class StainlexConfigSchemaService {
    * @returns a clone of the Stainless schema with every key fragment placed at its path, carrying the
    *   stainlex `$id` and `title`.
    * @remarks
+   * Keys are placed parents first (fewest path tokens first, registration order within a depth), and each
+   * fragment is cloned, so the result never depends on registration order and a feature's constant is never mutated.
    * A path through a map `*` lands in `additionalProperties` and one through an item `[]` in `items`.
    * A path through a `$ref` into `$defs` (the recursive `resource`) is placed in the definition, so it
    * applies to sub-resources too, as the key-ownership patterns do.
@@ -45,10 +47,12 @@ export class StainlexConfigSchemaService {
       $id: configSchemaUrl,
       title: 'stainlex.yml',
     };
-    for (const { keys } of this.keySets) {
-      for (const { keyPattern, schema: fragment } of keys) {
-        this.place(schema, keyPattern, fragment);
-      }
+    const keys = this.keySets
+      .flatMap((keySet) => keySet.keys)
+      .map((key) => ({ ...key, depth: this.keyPathService.toPatternTokens(key.keyPattern).length }))
+      .sort((left, right) => left.depth - right.depth);
+    for (const { keyPattern, schema: fragment } of keys) {
+      this.place(schema, keyPattern, structuredClone(fragment));
     }
     return schema;
   }
