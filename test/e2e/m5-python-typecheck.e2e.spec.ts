@@ -87,6 +87,9 @@ const writtenFixtureNames: readonly string[] = [
   'pagination-page-number',
   'pagination-page-number-no-fields',
   'pagination-single',
+  // Written since M18 tasks 1432, 1433 and 1435 (its header parameter, raw body beside a query parameter and
+  // positional array body).
+  'parameters',
   'serialisation-plain',
   'serialisation-plain-repeat-dots',
   'serialisation-whole-body',
