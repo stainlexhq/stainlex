@@ -13,7 +13,10 @@ import {
   repositoryRoot,
   writeFiles,
 } from '../../test/python-process.js';
-import { buildPetstoreModel } from '../test-support/python-petstore.spec-support.js';
+import {
+  buildPetstoreModel,
+  withoutPositionalJsonBodies,
+} from '../test-support/python-petstore.spec-support.js';
 import { createTestPythonModule } from './python-fixture.spec-support.js';
 
 /**
@@ -69,7 +72,7 @@ describe('the Petstore SDK, written with Python and run offline (M18 Python lane
 
   beforeAll(async () => {
     requirePythonWheelhouse(repositoryRoot);
-    const model = await buildPetstoreModel();
+    const model = withoutPositionalJsonBodies(await buildPetstoreModel());
     root = mkdtempSync(join(tmpdir(), 'stainlex-python-petstore-'));
     files = await pythonWriter.write(model, { generatorVersion: '0.0.0-spec' });
     writeFiles(join(root, 'sdk'), files);

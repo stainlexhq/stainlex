@@ -19,6 +19,7 @@ import { findShadowingParameter } from '../constants/request-options.constant.js
 import { orderRequestFields } from '../constants/request-field-order.constant.js';
 import { verbByHttpMethod } from '../constants/resource-verbs.constant.js';
 import { listParameterRefusals } from '../constants/unwritable-shape-rules.constant.js';
+import { hasPositionalJsonBody } from '../constants/whole-body.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import { pythonMethodRefusalRows as methodRows } from '../constants/python-method-refusal-rows.constant.js';
 import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
@@ -231,7 +232,8 @@ export class ResourceMethodPartsService {
 
   /**
    * Refuses each parameter `assertWritableParameter` refuses, in order, then one that shadows a
-   * request option (`assertNoShadowingParameter`).
+   * request option (`assertNoShadowingParameter`), then a positional JSON body
+   * (`hasPositionalJsonBody`, task 1433).
    */
   private assertWritableParameters(
     method: IMethodModel,
@@ -247,6 +249,9 @@ export class ResourceMethodPartsService {
       ),
     );
     this.assertNoShadowingParameter(method, parameters, context, scope);
+    if (hasPositionalJsonBody(method, parameters)) {
+      this.refuse(scope, methodRows.bodySentWhole);
+    }
   }
 
   /**

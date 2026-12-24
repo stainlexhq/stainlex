@@ -98,7 +98,7 @@ const reownedScenarioIds: readonly string[] = [
   'f19-acceptance-3-b',
   'f19-const-filled',
   'f19-header-parameter',
-  // parameters (M18 tasks 1330, 1331, 1334, 1335 and 1420's fixture): its octet-stream body beside a query refuses the fixture
+  // parameters (M18 tasks 1330, 1331, 1334, 1335 and 1420's fixture): its positional JSON body refuses the fixture
   'f15-binary-body-query',
   'f19-array-body',
   'f19-header-optional',

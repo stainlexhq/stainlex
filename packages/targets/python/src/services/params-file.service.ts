@@ -11,7 +11,11 @@ import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import { pythonMethodRefusalRows as methodRows } from '../constants/python-method-refusal-rows.constant.js';
-import { findWholeBodyParameter, isWrittenWholeBody } from '../constants/whole-body.constant.js';
+import {
+  findWholeBodyParameter,
+  isRawUploadBody,
+  isWrittenWholeBody,
+} from '../constants/whole-body.constant.js';
 import type { IPythonField } from '../interfaces/i-python-field.js';
 import type { IPythonModuleBody } from '../interfaces/i-python-module-body.js';
 import type { IPythonResourceLocation } from '../interfaces/i-python-resource-location.js';
@@ -263,11 +267,14 @@ export class ParamsFileService {
   }
 
   /**
-   * Whether the method sends a body whole in a shape the writer does not write (`isWrittenWholeBody`).
+   * Whether the method sends a body whole in a shape the writer does not write: neither a keyword
+   * body (`isWrittenWholeBody`) nor a raw upload the upload writer sends (`isRawUploadBody`).
    */
   private isUnwrittenWholeBody(method: IMethodModel): boolean {
     const wholeBody = findWholeBodyParameter(method, method.parameters);
-    return wholeBody !== null && !isWrittenWholeBody(wholeBody);
+    return (
+      wholeBody !== null && !isWrittenWholeBody(wholeBody) && !isRawUploadBody(method, wholeBody)
+    );
   }
 
   /**

@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import {
   buildPetstoreV3Model,
   requirePetstoreResource,
+  writePetstoreParams,
   writePetstoreResource,
 } from '../test-support/python-petstore.spec-support.js';
 import { createTestTypesServices } from './python-fixture.spec-support.js';
@@ -44,5 +45,27 @@ describe('the Petstore v3 gate shapes (M18 tasks 1432 and 1433)', () => {
             modelFileService.mapModelsByName(petstore),
           ),
     ).toBeNull();
+  });
+
+  /**
+   * No pinned Python SDK sends a raw `content=` body: the raw form already written is composed with
+   * O's query form (O resources/arrival_and_departure.py:78-97@b90fe1f; UNCONFIRMED, U-51).
+   */
+  it('pets.upload_image: sends the octet-stream body as content= and additional_metadata in the query (UNCONFIRMED, U-51)', async () => {
+    const location = requirePetstoreResource(petstore, 'pets', 'upload_image');
+    const written = await writePetstoreResource(petstore, location);
+    const params = await writePetstoreParams(petstore, location);
+
+    expect(written).toMatchSnapshot();
+    expect(params).toMatchSnapshot();
+    expect(written).toContain('        image: FileContent,\n        *,');
+    expect(written).toContain('content=read_file_content(image)');
+    expect(written).toContain('content=await async_read_file_content(image)');
+    expect(written).toContain(
+      'extra_headers = {"Content-Type": "application/octet-stream", **(extra_headers or {})}',
+    );
+    expect(params).toContain(
+      '    additional_metadata: Annotated[str, PropertyInfo(alias="additionalMetadata")]\n',
+    );
   });
 });

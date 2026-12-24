@@ -156,3 +156,185 @@ class AsyncPetsResourceWithStreamingResponse:
         )
 "
 `;
+
+exports[`the Petstore v3 gate shapes (M18 tasks 1432 and 1433) > pets.upload_image: sends the octet-stream body as content= and additional_metadata in the query (UNCONFIRMED, U-51) 1`] = `
+"from __future__ import annotations
+
+import httpx
+
+from ..types import pet_upload_image_params
+from .._files import read_file_content, async_read_file_content
+from .._types import Body, Omit, Query, Headers, NotGiven, FileContent, omit, not_given
+from .._utils import path_template, maybe_transform, async_maybe_transform
+from .._compat import cached_property
+from .._resource import SyncAPIResource, AsyncAPIResource
+from .._response import (
+    to_raw_response_wrapper,
+    to_streamed_response_wrapper,
+    async_to_raw_response_wrapper,
+    async_to_streamed_response_wrapper,
+)
+from .._base_client import make_request_options
+from ..types.api_response import APIResponse
+
+__all__ = ["PetsResource", "AsyncPetsResource"]
+
+
+class PetsResource(SyncAPIResource):
+    @cached_property
+    def with_raw_response(self) -> PetsResourceWithRawResponse:
+        return PetsResourceWithRawResponse(self)
+
+    @cached_property
+    def with_streaming_response(self) -> PetsResourceWithStreamingResponse:
+        return PetsResourceWithStreamingResponse(self)
+
+    def upload_image(
+        self,
+        pet_id: int,
+        image: FileContent,
+        *,
+        additional_metadata: str | Omit = omit,
+        # Extra request parameters, for anything the arguments above do not cover.
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> APIResponse:
+        """
+        Upload image of the pet.
+
+        Args:
+          additional_metadata: Additional Metadata
+
+          extra_headers: Send extra headers
+
+          extra_query: Add additional query parameters to the request
+
+          extra_body: Add additional JSON properties to the request
+
+          timeout: Override the client-level default timeout for this request, in seconds
+        """
+        extra_headers = {"Content-Type": "application/octet-stream", **(extra_headers or {})}
+        return self._post(
+            path_template("/pet/{pet_id}/uploadImage", pet_id=pet_id),
+            content=read_file_content(image),
+            options=make_request_options(
+                extra_headers=extra_headers,
+                extra_query=extra_query,
+                extra_body=extra_body,
+                timeout=timeout,
+                query=maybe_transform(
+                    {"additional_metadata": additional_metadata}, pet_upload_image_params.PetUploadImageParams
+                ),
+                security=[{"petstore_auth": ["write:pets", "read:pets"]}],
+            ),
+            cast_to=APIResponse,
+        )
+
+
+class AsyncPetsResource(AsyncAPIResource):
+    @cached_property
+    def with_raw_response(self) -> AsyncPetsResourceWithRawResponse:
+        return AsyncPetsResourceWithRawResponse(self)
+
+    @cached_property
+    def with_streaming_response(self) -> AsyncPetsResourceWithStreamingResponse:
+        return AsyncPetsResourceWithStreamingResponse(self)
+
+    async def upload_image(
+        self,
+        pet_id: int,
+        image: FileContent,
+        *,
+        additional_metadata: str | Omit = omit,
+        # Extra request parameters, for anything the arguments above do not cover.
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> APIResponse:
+        """
+        Upload image of the pet.
+
+        Args:
+          additional_metadata: Additional Metadata
+
+          extra_headers: Send extra headers
+
+          extra_query: Add additional query parameters to the request
+
+          extra_body: Add additional JSON properties to the request
+
+          timeout: Override the client-level default timeout for this request, in seconds
+        """
+        extra_headers = {"Content-Type": "application/octet-stream", **(extra_headers or {})}
+        return await self._post(
+            path_template("/pet/{pet_id}/uploadImage", pet_id=pet_id),
+            content=await async_read_file_content(image),
+            options=make_request_options(
+                extra_headers=extra_headers,
+                extra_query=extra_query,
+                extra_body=extra_body,
+                timeout=timeout,
+                query=await async_maybe_transform(
+                    {"additional_metadata": additional_metadata}, pet_upload_image_params.PetUploadImageParams
+                ),
+                security=[{"petstore_auth": ["write:pets", "read:pets"]}],
+            ),
+            cast_to=APIResponse,
+        )
+
+
+class PetsResourceWithRawResponse:
+    def __init__(self, pets: PetsResource) -> None:
+        self._pets = pets
+
+        self.upload_image = to_raw_response_wrapper(
+            pets.upload_image,
+        )
+
+
+class AsyncPetsResourceWithRawResponse:
+    def __init__(self, pets: AsyncPetsResource) -> None:
+        self._pets = pets
+
+        self.upload_image = async_to_raw_response_wrapper(
+            pets.upload_image,
+        )
+
+
+class PetsResourceWithStreamingResponse:
+    def __init__(self, pets: PetsResource) -> None:
+        self._pets = pets
+
+        self.upload_image = to_streamed_response_wrapper(
+            pets.upload_image,
+        )
+
+
+class AsyncPetsResourceWithStreamingResponse:
+    def __init__(self, pets: AsyncPetsResource) -> None:
+        self._pets = pets
+
+        self.upload_image = async_to_streamed_response_wrapper(
+            pets.upload_image,
+        )
+"
+`;
+
+exports[`the Petstore v3 gate shapes (M18 tasks 1432 and 1433) > pets.upload_image: sends the octet-stream body as content= and additional_metadata in the query (UNCONFIRMED, U-51) 2`] = `
+"from __future__ import annotations
+
+from typing_extensions import Annotated, TypedDict
+
+from .._utils import PropertyInfo
+
+__all__ = ["PetUploadImageParams"]
+
+
+class PetUploadImageParams(TypedDict, total=False):
+    additional_metadata: Annotated[str, PropertyInfo(alias="additionalMetadata")]
+    """Additional Metadata"""
+"
+`;

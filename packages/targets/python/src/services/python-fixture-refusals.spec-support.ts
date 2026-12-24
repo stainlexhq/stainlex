@@ -65,10 +65,10 @@ export const refusalsByFixture: Readonly<Record<string, readonly string[]>> = {
   'pagination-page-number': [],
   'pagination-page-number-no-fields': [],
   parameters: [
-    // M18 tasks 1330 and 1331's fixture: its header parameter api_key is written since task 1432
-    // M18 task 1335: a raw body beside a query parameter, which Python sends whole; task 1324 writes
-    // only a map or array body sent whole, so this one is still F22's refusal
-    'method pets.upload_image: a body sent whole, but for a map or an array in the params object',
+    // M18 tasks 1330, 1331 and 1335's fixture: its header parameter (task 1432) and its raw body
+    // beside a query parameter (task 1433) are written. Task 1433: a positional JSON array body, which
+    // no pinned Python SDK has, is refused instead of being written without its body
+    'method pets.create_batch: a body sent whole, but for a map or an array in the params object',
   ],
   serialisation: [
     // task 436: no pinned Python SDK shows either, re-owned on F22 for gate 425's notWritten list

@@ -2,6 +2,7 @@ import {
   type IMethodModel,
   type IParameterModel,
   ParameterLocation,
+  RequestEncoding,
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
@@ -51,7 +52,8 @@ const isMap = (type: TypeReference): boolean =>
  * same shape with `| Omit = omit` (UNCONFIRMED: H's are required).
  *
  * Refused, each UNCONFIRMED or shown otherwise:
- * - a positional body (no path or header field beside it): no pinned Python SDK has one;
+ * - a positional JSON body (no path or header field beside it): no pinned Python SDK has one (a raw
+ *   positional body is the upload writer's, `isRawUploadBody`);
  * - a nullable map, array or union: no pinned Python SDK sends one whole (a nullable model is not
  *   sent whole: the SDK model spreads its fields, as H does, `H resources/workspaces/workspaces.py:135-183`,
  *   `types/workspace_list_params.py:11-18@9be4f05`);
@@ -65,6 +67,42 @@ export const isWrittenWholeBody = (parameter: IParameterModel): boolean => {
   const isArrayOrMap = type.kind === TypeReferenceKind.array || isMap(type);
   return !parameter.isPositional && !type.isNullable && isArrayOrMap;
 };
+
+/**
+ * Whether a body sent whole is a raw upload (M18 task 1433): a positional body that is neither JSON
+ * nor multipart, which `UploadBodyService` sends as `content=` beside any query parameters, so the
+ * params object holds the query fields alone (Petstore `pets.upload_image`, an octet-stream body
+ * beside `additionalMetadata`). No pinned Python SDK sends a raw `content=` body; the raw form
+ * already written is composed with O's query form (`O resources/arrival_and_departure.py:78-97@b90fe1f`;
+ * UNCONFIRMED, U-51).
+ *
+ * @param method - the method, whose request encoding is read.
+ * @param parameter - the parameter holding its body sent whole.
+ * @returns `true` for such a body.
+ */
+export const isRawUploadBody = (method: IMethodModel, parameter: IParameterModel): boolean =>
+  parameter.isPositional &&
+  method.requestEncoding !== null &&
+  method.requestEncoding !== RequestEncoding.json &&
+  method.requestEncoding !== RequestEncoding.multipart;
+
+/**
+ * Whether a method keeps a JSON body positional: a body sent whole no rule writes, as no pinned
+ * Python SDK has one (`isWrittenWholeBody`), so the method is refused rather than written without
+ * its body (task 1433). A raw positional body is the upload writer's (`isRawUploadBody`).
+ *
+ * @param method - the method, whose request encoding is read.
+ * @param parameters - its parameters as written.
+ * @returns `true` for such a body.
+ */
+export const hasPositionalJsonBody = (
+  method: IMethodModel,
+  parameters: readonly IParameterModel[],
+): boolean =>
+  method.requestEncoding === RequestEncoding.json &&
+  parameters.some(
+    ({ isPositional, location }) => isPositional && location === ParameterLocation.body,
+  );
 
 /**
  * Finds the keyword argument holding a body sent whole (`isWrittenWholeBody`), the method's one body
