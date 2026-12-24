@@ -97,8 +97,10 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
     ],
     // Task 1375 (2026-12-23): the first written run. Check 1 2 rows, check 2 91, check 3 40; task 1377
     // (2026-12-24) re-measured them unchanged: the repository links are files the checks do not compare.
-    checkStatuses: [ParityCheckStatus.failed, ParityCheckStatus.failed, ParityCheckStatus.failed],
-    differenceCounts: [2, 91, 40],
+    // Task 1373 (2026-12-24) re-measured after task 1430 (optional security sets the test key and
+    // writes no header validation): check 1 2 → 0 and passes; checks 2 and 3 are unchanged at 91 and 40.
+    checkStatuses: [ParityCheckStatus.passed, ParityCheckStatus.failed, ParityCheckStatus.failed],
+    differenceCounts: [0, 91, 40],
     owner: phase3Owner,
     ownerReason: m18GateReason,
     ownersByCheck: [],
