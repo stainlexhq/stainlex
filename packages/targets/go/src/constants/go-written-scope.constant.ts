@@ -261,7 +261,7 @@ export const isStreamSwitch = (method: IMethodModel, parameter: IParameterModel)
  *   default name `body`, `Body`, whether the body is positional or the last params field beside a
  *   path field (`IParameterModel.isPositional`). A map is `map[string]<Model>Param`, by the analogy
  *   of K's named map of params forms (`InlinePreferenceSetRequestParam
- *   map[string]PreferenceSetRequestParam`, K:recipientpreference.go:34@4b86a0d). UNCONFIRMED: no Go
+ *   map[string]PreferenceSetRequestParam`, K:recipientpreference.go:34@4b86a0d), UNCONFIRMED on v1, U-44. UNCONFIRMED, U-43: no Go
  *   pin sends a map body whole or names an unnamed body `Body` (controller ruling R37).
  * - An object body that is no map is held the same way, and its type rule then refuses it.
  *
@@ -367,7 +367,7 @@ export const listWholeBodyModelNames = (
  * (O:arrivalanddeparture.go:756-789@f279718), then its header fields (`listHeaderFields`), last as
  * L's `IdempotencyKey` (L:card.go:1324@008aeaf; M18 task 1331). Body and query fields together are
  * one JSON struct with `URLQuery` too, v2's form (OG:conversations/item.go:828-852@a157b3db)
- * in v1's, UNCONFIRMED: no v1 pin has both (M18 task 1420).
+ * in v1's, UNCONFIRMED, U-39: no v1 pin has both (M18 task 1420).
  *
  * @param method - a written method.
  * @returns the fields.
@@ -477,9 +477,9 @@ export const listParamsFields = (method: IMethodModel): IParameterModel[] => [
  *   DELETE or POST (A:betafile.go:74, betamessagebatch.go:153@80df704); other verbs are refused.
  * - With a path field (`listPathFields`): `params` beside body fields (H:instancevolume.go:38@8dd4897)
  *   or header fields (A:betaskillversion.go:62, 112@80df704), and beside query or multipart fields
- *   (UNCONFIRMED, M18 task 1424); `body` alone, on a DELETE (H:instancevolume.go:54@8dd4897) or a
+ *   (UNCONFIRMED, M18 task 1424, U-40 and U-41); `body` alone, on a DELETE (H:instancevolume.go:54@8dd4897) or a
  *   POST (UNCONFIRMED: the DELETE pin composed with the header-alone rule, which names a POST's
- *   argument `body`); `query` alone on a GET (UNCONFIRMED, M18 task 1424: the header-alone rule's
+ *   argument `body`); `query` alone on a GET (UNCONFIRMED, M18 task 1424, U-42: the header-alone rule's
  *   GET name). Alone on a PUT or a PATCH no pin shows one, so it is refused (`ParamTypeService`).
  * - Beside a raw body (`findRawBody`), whose argument is `body`: `params`
  *   (H:volume.go:76@8dd4897; task 639).
@@ -541,7 +541,7 @@ const hasRawBodyArgument = (method: IMethodModel): boolean =>
  * - On v1: `body` for JSON body fields, `query` for query fields, and beside a header field v2's
  *   rule (`toParamsArgumentName`: `params` as L:card.go:52@008aeaf, UNCONFIRMED for a header
  *   alone); `params` beside a raw body (CG:r2/bucketobject.go:169@08b721e2; M18 task 1335), and
- *   for body and query fields together, v2's name (M18 task 1420, UNCONFIRMED on v1).
+ *   for body and query fields together, v2's name (M18 task 1420, UNCONFIRMED on v1, U-39).
  * - On v2 by its params fields (`toParamsArgumentName`, task 449).
  *
  * @param method - a written method.

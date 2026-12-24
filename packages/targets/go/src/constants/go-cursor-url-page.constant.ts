@@ -93,7 +93,7 @@ const toLinkNextUrlLines = (value: string): string[] => [
 /**
  * A `cursor_url` page's `GetNextPage` lines before its request (SG:pagination.go:44-65@16d4fcb9):
  * stop on an empty page, on a present, false `has_next_page` when the scheme has one (no pin shows
- * it on this kind: A's and L's stop composed, A:52@80df704, L:46@008aeaf, UNCONFIRMED), and on an
+ * it on this kind: A's and L's stop composed, A:52@80df704, L:46@008aeaf, UNCONFIRMED, U-46), and on an
  * empty URL; then parse the URL and apply each of its query pairs on a clone of the request, so
  * the request's path is kept and each key the URL names replaces the request's. A URL with no query
  * pair (a cursor in its path) stops, rather than sending the same request again (SG applies its

@@ -118,7 +118,7 @@ const v1ParamsFieldPattern = /^param\.Field\[(.+)\]$/;
  * @remarks
  * - A field is its `param.Field[T]`, tagged by its encoding, `header:` for a header
  *   (L:card.go:1197, 1203, 1303, 1324@008aeaf; O:arrivalanddeparture.go:757@f279718), `query:` for
- *   a query field beside a JSON body too (M18 task 1420, UNCONFIRMED: L's query tag composed with
+ *   a query field beside a JSON body too (M18 task 1420, UNCONFIRMED, U-39: L's query tag composed with
  *   L's JSON struct; no v1 pin has both), then
  *   `api:"required"` when required, then its `format` tag.
  * - The field that holds a list or map sent whole (`IGoV1ParamsStruct.wholeBody`) is bare, not a

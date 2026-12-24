@@ -364,7 +364,7 @@ page is gcore-python's `OffsetPageCDN` (GP `a64efa11`, `src/gcore/pagination.py:
 the items received is always requested, and an empty page ends the list. With `offset_count_start_field`, the page is
 llama-parse-py's (LP `a1c45653`, `src/llama_cloud/pagination.py:26-55`): `offset = self.<start>` (no next page when it
 is `None`), then the next offset while it is below the total, with no next page when the total is `None`; with a start
-field and no total, the next offset is always requested (composed, **UNCONFIRMED**). The generated pages equal GP's and
+field and no total, the next offset is always requested (composed, **UNCONFIRMED**, U-47). The generated pages equal GP's and
 LP's lines. A scheme sent in the body stays refused (`paginationOffsetInBody`), as does F13's I1
 (`continue_on_empty_items` with no stop field, `Config/NotYetHonoured` in the SDK model). `f13-offset-no-total` is
 run for Python, its `notWritten` exception removed.
@@ -390,7 +390,7 @@ each level (CP `528eb8e8`, `src/cloudflare/pagination.py:9-36,41-69,135-163,189-
 lines. A nested request or header field stays refused (`paginationField`). A holder named as another name
 `pagination.py` binds (an import such as `PageInfo`, or any scheme's class) is refused (`paginationHolderName`); a
 declared model is no clash (R39). A camelCase items or holder wire name is aliased as a model field is
-(**UNCONFIRMED** for a page); `build` keys by wire name. `f13-nested-cursor` runs for Python.
+(**UNCONFIRMED** for a page, U-48); `build` keys by wire name. `f13-nested-cursor` runs for Python.
 
 **Later dated notes.** The 2026-12-23 updates of M18 task 1388 (Python, the last refused options) and task 1398 (Go,
 body cursors) moved to [F13 dated notes](f13-pagination-notes.md) to keep this page under its budget.

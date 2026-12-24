@@ -83,6 +83,18 @@ Each is placed with the feature that owns it, for that feature's next milestone 
 | U-35 | Go v2 body cursor sent with `option.WithJSONSet` | MG sends the query; SL (v1) and the Python twins the body (v4 §2.2, PG-4) | 1398 |
 | U-36 | Go v1 paged POST with its page parameters in the query (beside a JSON body or with none) | MG pages one on v2 (`v1contractproduct.go:86-101, 801-828@92cc7230`); SL pages a v1 POST by a body cursor only (`run.go:111-126@ae48daa2`) | 1379 |
 | U-37 | Go v2 `page_number` page on a POST (the body re-sent with each page number) | MG's paged POST is a cursor page (`v1contractproduct.go:86-101@92cc7230`); no pinned `page_number` page (XG `pagination.go:43-77@f400f98a`) is shown paging a POST | 1379 |
+| U-38 | Go v2 query fields beside a JSON body, an optional body field before a required query field | pinned for one required body field before an optional query field (OG `conversations/item.go:828-852@a157b3db`); the order for the other case is the struct's run order | 1420 |
+| U-39 | Go v1 query fields beside a JSON body in one struct (`MarshalJSON`, then `URLQuery`, the argument `params`) | v2's form in v1's types; no v1 pin has both (L's query tag with L's JSON struct) | 1420 |
+| U-40 | Go v2 path field beside query fields, in the query struct with its `URLQuery`, the argument `params` | H's path field composed with the query struct; CG shows the form on v1 only (`r2/bucketobject.go:377-395@08b721e2`) | 1424 |
+| U-41 | Go v2 path field beside a multipart body, in the multipart struct, the argument `params` | H's path field composed with H's multipart struct (`build.go:245-295@8dd4897`); no pin has both | 1424 |
+| U-42 | Go v2 path field alone on a GET, sent as `nil` with the argument `query` | H's DELETE rule composed with the header-alone GET name (A `betafile.go:90@80df704`) | 1424 |
+| U-43 | Go list or map body with no `body_param_name`, held as one `Body` field and marshalled as the body (both surfaces; Honcho's non-positional form beside a path field) | no Go pin sends a map whole or names an unnamed body `Body` (R37); WG's list (`user.go:177-182@21c4647e`) is named by config | 1425 |
+| U-44 | Go v1 params map of a declared model, `map[string]<Model>Param` | K's named map of params forms (`recipientpreference.go:34@4b86a0d`); v2's form is pinned (A `betamessage.go:4164@80df704`) | 1425 |
+| U-45 | Go v2 generic page holder (a holder of the items is `<Page><Holder>[T any]`) | CG's v1 form ported (`pagination.go:17-36@08b721e2`); no v2 pin has a generic holder | 1389 |
+| U-46 | Go `cursor_url` and `page_number` page stopping on a present, false `has_next_page` | A `:52@80df704` and L `:46@008aeaf` composed; no pin shows the stop on either kind | 1392, 1393 |
+| U-47 | Python `offset` with `offset_count_start_field` and no total count field: the next offset is always requested | LP's start read (`pagination.py:26-55@a1c45653`) composed with GP's no-total rule (`:435-463@a64efa11`); LP's page has a total | 1385 |
+| U-48 | Python page items and holder fields aliased as a model field is (`FieldInfo(alias=...)`, `build` keyed by wire name) | no pinned page aliases a field; by analogy with a model field (O `types/vehicles_for_agency_list_response.py:51@b90fe1f`) | 1387, 1388 |
+| U-49 | `continue_on_empty_items` together with a `has_next_page` stop (Python: the field's False stop, then `next_page_info() is not None`; Go: the stop opens the body, then pages past empty pages) | no pin has both (MP, TP, MG, TG have no `has_next_page`); TypeScript's order (R39) | 1388, 1398 |
 
 ## C. The claim check
 

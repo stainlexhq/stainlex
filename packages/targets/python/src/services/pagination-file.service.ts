@@ -204,7 +204,7 @@ export class PaginationFileService {
    * The fields of the page or of a holder, unindented: the items `List[_T]` on the page and
    * `Optional[List[_T]] = None` in a holder (`CP :42`), a holder `Optional[<Holder>] = None`
    * (`CP :52-53`), and any other field as a model's. The items and holder lines take a model field's
-   * name and alias (`PythonClassService.renderModelMember`); an alias there is UNCONFIRMED, as no
+   * name and alias (`PythonClassService.renderModelMember`); an alias there is UNCONFIRMED, U-48, as no
    * pinned page aliases a field (by analogy with a model field,
    * `O types/vehicles_for_agency_list_response.py:51@b90fe1f`).
    */
@@ -294,7 +294,7 @@ export class PaginationFileService {
    * UNCONFIRMED, PG-3, U-24), else from the scheme's `has_next_page` field when it has one. With
    * both, a `has_next_page` field that is `False` stops first, then `next_page_info` decides, as the
    * TypeScript page does (`typescript/src/services/page-navigation.service.ts:36,56-60`; composed,
-   * UNCONFIRMED: no pin has both, ruling R39).
+   * UNCONFIRMED, U-49: no pin has both, ruling R39).
    */
   private renderHasNextPage({ hasNextPage, continuesOnEmptyItems }: IPythonPageScheme): string[] {
     let body: string[];

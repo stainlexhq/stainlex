@@ -109,13 +109,13 @@ export function isBarePrimitive(goType: string): boolean {
  * - beside query fields: H's path field in H's query struct, a v1 form CG shows
  *   (`AccountID param.Field[string] \`path:"account_id"\`` beside `query:` fields,
  *   CG:r2/bucketobject.go:377-395@08b721e2); the struct sends its `URLQuery`, and the argument is
- *   `params` (dated 2026-12-24, M18 task 1424);
+ *   `params` (dated 2026-12-24, M18 task 1424, UNCONFIRMED, U-40);
  * - beside a multipart body: H's path field in H's multipart struct (H:build.go:245-295@8dd4897),
  *   which `apiform` skips through its `json:"-"`; the argument is `params` (dated 2026-12-24, M18
- *   task 1424);
+ *   task 1424, UNCONFIRMED, U-41);
  * - alone on a GET: H's DELETE rule, `nil` sent in the struct's place, with the argument named
  *   `query` as a GET's header fields alone are (A:betafile.go:90@80df704) (dated 2026-12-24, M18
- *   task 1424).
+ *   task 1424, UNCONFIRMED, U-42).
  * No pin contradicts any. Beside query fields and a raw body (a positional body, the whole body as
  * one argument, `findRawBody`) no pin shows a path field, so it is refused (dated 2026-12-24, M18
  * task 1424 review, I2).
@@ -187,9 +187,9 @@ export const isWrittenListEncoding = (items: TypeReference, encoding: GoParamsEn
  * Whether a params struct, on either surface, holds query fields beside its JSON body (M18 task
  * 1420): its fields keep their query tags, and it declares `URLQuery` after its JSON methods, as
  * openai-go's `ItemNewParams` (OG:conversations/item.go:828-852@a157b3db, sent by POST at :52);
- * on v1 that is v2's form in v1's types, UNCONFIRMED. The field order is the struct's own rule
+ * on v1 that is v2's form in v1's types, UNCONFIRMED, U-39. The field order is the struct's own rule
  * (`orderParamsFields`); the pin's one required body field before its optional query field agrees
- * with it. A multipart body never holds query fields: they are refused beside it
+ * with it; an optional body field before a required query field is UNCONFIRMED, U-38. A multipart body never holds query fields: they are refused beside it
  * (`queryBesideBody`).
  *
  * @param struct - the struct's encoding and fields.

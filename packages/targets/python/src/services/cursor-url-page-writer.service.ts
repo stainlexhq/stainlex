@@ -14,7 +14,7 @@ import type { IPythonPageScheme } from '../interfaces/i-python-page-scheme.js';
  * @remarks
  * The URL field is `Optional[str] = None` as any optional page field is (`SP :16`). Read from the
  * `Link` header (`from_header: Link`), the field is set by the page's `build` from the target whose
- * `rel` is `next` (UNCONFIRMED, PG-1: no Python pin reads a `Link` header; written by analogy with
+ * `rel` is `next` (UNCONFIRMED, PG-1, U-21: no Python pin reads a `Link` header; written by analogy with
  * the TypeScript writer's `rel="next"` read).
  */
 export class CursorUrlPageWriter implements IPythonPageKindWriter {

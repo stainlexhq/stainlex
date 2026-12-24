@@ -78,7 +78,7 @@ export interface IGoCursorNavigation {
   hasPreviousField: boolean;
   /**
    * Whether the cursors are sent in the JSON body (`param_location: body`) with
-   * `option.WithJSONSet` (SL:pagination.go:739-744@ae48daa2, v1; on v2 UNCONFIRMED, PG-4), rather
+   * `option.WithJSONSet` (SL:pagination.go:739-744@ae48daa2, v1; on v2 UNCONFIRMED, PG-4, U-35), rather
    * than in the query.
    */
   isBodyLocated: boolean;
@@ -178,7 +178,7 @@ export interface IGoPageScheme {
   /**
    * Whether the page keeps paging past an empty page (`continue_on_empty_items`): `GetNextPage`
    * has no empty-page stop and the auto-pager loops over empty pages (MG:91-115@92cc7230, v2;
-   * TG:82-102@d2cad611, v1; the key UNCONFIRMED, PG-3).
+   * TG:82-102@d2cad611, v1; the key UNCONFIRMED, PG-3, U-34).
    */
   continuesOnEmptyItems: boolean;
   /** The integer header fields `GetNextPage` parses first; empty for most pages. */

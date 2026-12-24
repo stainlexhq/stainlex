@@ -259,17 +259,18 @@ the second request carries `limit=2&page=2` where the scenario expects `page=2`.
   the query fields `query:"x,omitzero" json:"-"`, the shadow `MarshalJSON` and `UnmarshalJSON`, then `URLQuery`, as
   openai-go's `ItemNewParams` (OG `conversations/item.go:828-852@a157b3db`, tag v2.7.1, sent by POST at `:52`). The
   argument is `params` (`:45`). The field order is the struct's own run order, which agrees with the pin's one
-  required body field before its optional query field. (Re-cited 2026-12-24 by ruling R46: the first cite,
+  required body field before its optional query field; an optional body field before a required query field is
+  **UNCONFIRMED** (U-38). (Re-cited 2026-12-24 by ruling R46: the first cite,
   openai-go@e75e3aaf, is Castiron output, which D103 item 2 does not admit.)
 - **v1** writes the same struct in v1's form, `param.Field[T]` tagged `json:` or `query:`, `MarshalJSON` through
-  `apijson.MarshalRoot`, then `URLQuery`. **UNCONFIRMED**: no v1 pin has both on one struct; it is L's two forms
+  `apijson.MarshalRoot`, then `URLQuery`. **UNCONFIRMED** (U-39): no v1 pin has both on one struct; it is L's two forms
   composed.
 - A query parameter beside a **multipart** body stays refused on v2 by the `queryBesideBody` row, now re-cited for
   multipart only. Conformance scenario `f19-query-beside-body` (fixture `parameters`) sends both.
 
 ## Update, 2026-12-24: v2 path fields beside query fields, multipart bodies and alone on a GET (M18 task 1424)
 
-- **v2** writes a path parameter that is not positional in three more scopes, each an **UNCONFIRMED** composition of
+- **v2** writes a path parameter that is not positional in three more scopes, each an **UNCONFIRMED** composition (U-40 beside query fields, U-41 beside a multipart body, U-42 alone on a GET) of
   H's path field (`instancevolume.go:69-75@8dd4897`) with the struct's own rule: beside query fields, in the query
   struct with its `URLQuery` (CG shows the form on v1, `r2/bucketobject.go:377-395@08b721e2`); beside a multipart
   body, in the multipart struct; and alone on a GET, sent as `nil` by H's DELETE rule. The argument is `params`
@@ -284,8 +285,8 @@ the second request carries `limit=2&page=2` where the scenario expects `page=2`.
   `peers.remove`). A list is sent by `apijson.MarshalRoot` on v1 (WG `user.go:177-182@21c4647e`) and by `shimjson`
   on v2. A map of a declared model is `map[string]<Model>Param`: pinned on v2 as a params field
   (`Configs map[string]BetaMCPToolConfigParam`, A `betamessage.go:4164@80df704`), and on v1 by the analogy of K's
-  named map of params forms (`recipientpreference.go:34@4b86a0d`).
-- **UNCONFIRMED** (ruling R37): no Go pin sends a map body whole or names an unnamed body `Body`. The `namedWholeBody`
+  named map of params forms (`recipientpreference.go:34@4b86a0d`, **UNCONFIRMED**, U-44).
+- **UNCONFIRMED** (ruling R37, U-43): no Go pin sends a map body whole or names an unnamed body `Body`. The `namedWholeBody`
   row keeps every other body sent whole (NDJSON among them) and says so in its doc comment. `findArrayBody` is now
   `findWholeBody`. The v1 conformance driver refuses a map of declared objects sent whole, which no fixture has.
 
@@ -305,3 +306,13 @@ the second request carries `limit=2&page=2` where the scenario expects `page=2`.
   (no pin pages one), and a body cursor on a verb with no body. Honcho's 5 POST `list`s are written on both surfaces.
 - The first citation, openai-go `adminorganizationcertificate.go:123-139`, is only in e75e3aaf (Castiron output,
   inadmissible under D103); a157b3db has no admin files and pages no POST.
+
+## Status 2026-12-24: pagination (M18 task 1399)
+
+Go writes every pagination kind and option F13 defines on both surfaces: `cursor` (v2's previous cursor is sent; v1
+pages forward only), `cursor_id`, `cursor_url` (a field or the `Link` header), `page_number`, `offset` (a total, none
+or a start field), `fake_page`, header and nested fields, body cursors, `continue_on_empty_items` and paged POSTs. The
+table of each kind's source page is on [F13 notes](f13-pagination-notes.md). No `f13-*` scenario keeps a Go
+`notWritten` exception. Two Go divergences are recorded: `f13-acceptance-3` (the `rel="next"` URL's query is laid over
+the call's, as SG's field form) and `f13-backward` (forward only, PG-2). The compositions with no pin are U-28 to U-37
+and U-38 to U-46, U-49 in the [register](../07-implementation/phase-3/m18-python-go-gaps-design-appendix-v1.md).

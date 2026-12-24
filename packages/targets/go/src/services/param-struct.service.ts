@@ -79,7 +79,7 @@ export class ParamStructService {
 
   /**
    * Builds a method's params struct. A body held whole, as a model (`findWholeBodyModelName`) or a
-   * list (`findWholeBody`, M18 task 1334, UNCONFIRMED on v2), is its one body field, named for the
+   * list (`findWholeBody`, M18 task 1334, UNCONFIRMED on v2, U-43), is its one body field, named for the
    * model or the body parameter and marshalled as the body.
    *
    * @param resource - the method's resource.
