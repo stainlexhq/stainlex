@@ -19,7 +19,7 @@ const passingInitOutcome: IInitOutcome = {
   error: null,
   isFailing: false,
   configPath: 'stainlex.yml',
-  workspaceFilePath: '.stainless/workspace.json',
+  workspaceFilePath: '.stainlex/workspace.json',
   diff: null,
 };
 
@@ -73,7 +73,7 @@ describe('stainlex init', () => {
     expect(laterPhaseCommands.map(({ name }) => name)).not.toContain('init');
     expect(exitCode).toBe(ExitCode.success);
     expect(requests).toEqual([expect.objectContaining({ org: 'acme', specOverrides: ['s.yml'] })]);
-    expect(reporter.stdout).toContain('Wrote stainlex.yml\nWrote .stainless/workspace.json\n');
+    expect(reporter.stdout).toContain('Wrote stainlex.yml\nWrote .stainlex/workspace.json\n');
   });
 
   it('passes each --target to init, and none by default', async () => {

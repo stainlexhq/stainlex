@@ -2,7 +2,8 @@ import { existsSync, mkdirSync, rmdirSync, rmSync, statSync, writeFileSync } fro
 import { dirname, join, relative, resolve } from 'node:path';
 
 import {
-  stainlessWorkspaceFileName,
+  stainlexDirectoryName,
+  stainlexWorkspaceFileName,
   workspaceFileNames,
 } from '../constants/workspace-file-names.constant.js';
 import { ConfigDiscoveryStep } from '../enums/config-discovery-step.enum.js';
@@ -34,8 +35,11 @@ const refusalCodes: readonly string[] = [
   'ENOTSUP',
 ];
 
+/** What `.stainlex/.gitignore` holds: everything ignored but itself and the workspace file. */
+const stainlexGitignoreText = '*\n!.gitignore\n!workspace.json\n';
+
 /**
- * Writes `.stainless/workspace.json` for `workspace init` (F2, F42).
+ * Writes `.stainlex/workspace.json` for `workspace init` (F2, F42).
  *
  * @remarks
  * - It never overwrites. Any workspace file already in the directory is refused first.
@@ -45,8 +49,11 @@ const refusalCodes: readonly string[] = [
  * - The write never overwrites, and is atomic where the file system has hard links: the whole file
  *   is written to a temporary file beside it, then hard-linked to its name, which fails if a file
  *   appeared there meanwhile. Without hard links it is an exclusive direct write. The temporary
- *   file is always removed, and `.stainless/` too, best effort, when this run created it and the
+ *   file is always removed, and `.stainlex/` too, best effort, when this run created it and the
  *   write failed.
+ * - It then writes `.stainlex/.gitignore` when there is none, so the directory's other files stay
+ *   out of git while `workspace.json` is kept (M19 design §2.3a). An existing `.gitignore` is the
+ *   user's and is never touched.
  * - Every path in the file is relative to the file and POSIX-separated (S14, ruling G31). Keys are
  *   written in the order S14 documents them, two-space indented with a final LF (P3).
  */
@@ -82,7 +89,7 @@ export class WorkspaceFileWriterService {
   write(request: IWorkspaceInitRequest): IWorkspace {
     const directory = resolve(request.directory);
     this.assertNoWorkspaceFile(directory);
-    const workspaceFilePath = join(directory, stainlessWorkspaceFileName);
+    const workspaceFilePath = join(directory, stainlexWorkspaceFileName);
     const workspace: IWorkspace = {
       rootDirectory: toPosixPath(directory),
       workspaceFilePath: toPosixPath(workspaceFilePath),
@@ -101,7 +108,23 @@ export class WorkspaceFileWriterService {
     this.workspaceDiscoveryService.assertOutputPathsApart(workspace, directory);
     const workspaceFile = this.toWorkspaceFile(workspace, dirname(workspaceFilePath));
     this.createFile(workspaceFilePath, `${JSON.stringify(workspaceFile, null, 2)}\n`);
+    this.createGitignoreOnce(join(directory, stainlexDirectoryName, '.gitignore'));
     return workspace;
+  }
+
+  /**
+   * Writes the `.stainlex/` ignore file unless one is there.
+   *
+   * @throws WorkspaceFileWriteFailedException when the operating system refuses.
+   */
+  private createGitignoreOnce(path: string): void {
+    try {
+      writeFileSync(path, stainlexGitignoreText, { flag: 'wx' });
+    } catch (error) {
+      if (this.readErrorCode(error) !== 'EEXIST') {
+        this.rethrowAsWriteFailure(error, path);
+      }
+    }
   }
 
   /**
@@ -250,7 +273,7 @@ export class WorkspaceFileWriterService {
   }
 
   /**
-   * Removes `.stainless/` when this run created it, best effort: it may hold a file a concurrent
+   * Removes `.stainlex/` when this run created it, best effort: it may hold a file a concurrent
    * run wrote, and the failure being reported matters more than the cleanup.
    */
   private removeCreatedDirectory(createdDirectory: string | undefined): void {

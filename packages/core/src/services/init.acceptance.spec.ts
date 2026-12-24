@@ -159,7 +159,11 @@ describe('F9 acceptance', () => {
     expect(countErrors(firstOutcome)).toBe(0);
     expect(firstOutcome.isFailing).toBe(false);
     const firstHashes = hashWrittenFiles(first);
-    expect([...firstHashes.keys()]).toEqual(['.stainless/workspace.json', 'stainlex.yml']);
+    expect([...firstHashes.keys()]).toEqual([
+      '.stainlex/.gitignore',
+      '.stainlex/workspace.json',
+      'stainlex.yml',
+    ]);
     expect(hashWrittenFiles(second)).toEqual(firstHashes);
     for (const hash of firstHashes.values()) {
       expect(hash).toMatch(/^[0-9a-f]{64}$/);
