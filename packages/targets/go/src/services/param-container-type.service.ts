@@ -27,10 +27,12 @@ const listPrefix = '[]';
  * - **A map** is `GoTypeService.toMapType`'s, in a JSON body or the query string
  *   (`isWrittenMapEncoding`); a map of a declared object model's params form,
  *   `map[string]<Model>Param`, in a JSON body (`toFormMapType`, M18 task 1425).
- * - **A nullable list or map** is the plain slice or map, `omitzero`, which the caller sets to
- *   null with `param.NullSlice` / `param.NullMap` (H:packages/param/null.go:5-19@0.21.0). No pin
- *   pairs a nullable spec list or map with its params field, so the form is UNCONFIRMED (ruling
- *   R37); `ParamTypeService.toParamsFieldType` lets it through (`isUnwrittenV2Nullable`).
+ * - **A nullable list or map in a JSON body** is the plain slice or map, `omitzero`, which the
+ *   caller sets to null with `param.NullSlice` / `param.NullMap`
+ *   (H:packages/param/null.go:5-19@0.21.0). No pin pairs a nullable spec list or map with its params
+ *   field, so the form is UNCONFIRMED (ruling R37); `ParamTypeService.toParamsFieldType` lets it
+ *   through (`isUnwrittenV2Nullable`). Null is sent in a JSON body only, so in the query string a
+ *   nullable list or map stays refused (ruling R49).
  */
 export class ParamContainerTypeService {
   /**

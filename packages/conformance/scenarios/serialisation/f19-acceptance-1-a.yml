@@ -29,7 +29,7 @@ targetExceptions:
     kind: notWritten
     buildVariant: v2
     owner: 'phase 3, re-check on new evidence'
-    reason: 'query list, query object and query date-time: PARTIALLY PINNED, v1 only (K, L, O); no v2 Stainless Go SDK shows them (task 463 evidence survey; openai-go is not Stainless-generated, D103)'
+    reason: 'the query object filter: PARTIALLY PINNED, v1 only (K); no v2 Stainless Go SDK shows it (the query list is written since M18 task 1338 and the query date-time since task 1422) (task 463 evidence survey; openai-go is not Stainless-generated, D103)'
   - target: go
     kind: notWritten
     buildVariant: v1

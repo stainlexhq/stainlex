@@ -277,4 +277,18 @@ describe('per-method response structs on the Go surfaces (M7 task 636 B3, GH1, G
       'method skills.create: its response',
     ]);
   });
+
+  it('refuses a whole nullable response object on v2: no pin and no Honcho method answers with one (ruling R49)', async () => {
+    const v2Model = await buildModel(
+      healthSpec.replace(
+        '    Health:\n      type: object\n',
+        '    Health:\n      type: object\n      nullable: true\n',
+      ),
+      healthConfig,
+    );
+
+    expect(goWriter.inspect(v2Model).shapes.map(({ description }) => description)).toEqual([
+      'method health.check: its response',
+    ]);
+  });
 });

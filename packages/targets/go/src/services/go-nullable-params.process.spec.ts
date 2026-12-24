@@ -197,13 +197,14 @@ describe('nullable maps and lists and a nullable query time in v2 params (M18 ta
   });
 
   /**
-   * Builds the model of the spec and config.
+   * Builds the model of a spec and the config.
    *
+   * @param spec - the OpenAPI document.
    * @returns the model.
    */
-  async function buildModel(): Promise<ISdkModel> {
+  async function buildModel(spec: string = sessionsSpec): Promise<ISdkModel> {
     const directory = mkdtempSync(join(root, 'fixture-'));
-    writeFileSync(join(directory, 'openapi.yml'), sessionsSpec);
+    writeFileSync(join(directory, 'openapi.yml'), spec);
     writeFileSync(join(directory, 'stainless.yml'), sessionsConfig);
     return buildFixtureModel(directory, ['go']);
   }
@@ -224,6 +225,23 @@ describe('nullable maps and lists and a nullable query time in v2 params (M18 ta
     );
     expect(session).toMatchSnapshot();
     expect(key).toMatchSnapshot();
+  });
+
+  it('refuses a nullable list in the query, where URLQuery sends no null (ruling R49)', async () => {
+    const queryList = sessionsSpec.replace(
+      '- name: expires_at',
+      `- name: labels
+          in: query
+          schema:
+            anyOf: [{ type: array, items: { type: string } }, { type: 'null' }]
+        - name: expires_at`,
+    );
+
+    const model = await buildModel(queryList);
+
+    expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
+      'method keys.create: query parameter labels',
+    ]);
   });
 
   it(

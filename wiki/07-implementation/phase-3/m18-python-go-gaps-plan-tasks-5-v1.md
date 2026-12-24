@@ -82,9 +82,9 @@ Pin keys:
 
 ### Task 1422: Go v2 nullable maps, lists and formatted query primitives in params (S)
 - **Files.** `services/param-type.service.ts:131-133` and `go-type.service.ts:501-508`: a nullable map or list
-  param is the plain map or slice, `omitzero`, and is set to null with `param.NullMap` / `param.NullSlice`
-  (H `packages/param/null.go:5-19`). A nullable formatted primitive in the query is `param.Opt[time.Time]`. Both are
-  UNCONFIRMED compositions.
+  in a JSON body is the plain map or slice, `omitzero`, and is set to null with `param.NullMap` / `param.NullSlice`
+  (H `packages/param/null.go:5-19`); in the query, which sends no null, it stays refused (ruling R49). A nullable
+  formatted primitive in the query is `param.Opt[time.Time]`. Both are UNCONFIRMED compositions.
 - **Tests.** v2 goldens. The `MessageCreate` and `MessageSearchOptions` params forms are written, and so are
   Honcho's 22 map params, `messages` and `expires_at`.
 - **Commit:** `feat(go): nullable maps and lists in v2 params (F23)`. **Depends on:** 1421.
@@ -93,8 +93,8 @@ Pin keys:
 - **Files.** `services/go-type.service.ts:170-183` (`isPlainInlineObject`) and the response struct and map rules:
   a nullable inline object is its struct (OG `chatcompletion.go:665, 794`) tagged `api:"nullable"` on v2 (H
   `resource.go:358`), UNCONFIRMED: no pin tags a nullable inline object so (ruling R48).
-  A nullable map of objects is tagged `,nullable` on v1 (K `recipientpreference.go:43`); the v2 form is
-  UNCONFIRMED.
+  On v1 the nullable tag is `api:"nullable"` (O `arrivalanddeparture.go:281`); K's `,nullable` on a map of objects
+  (`recipientpreference.go:43`) is the older form. The v2 map form is UNCONFIRMED.
 - **Tests.** Goldens on both surfaces. `sessions.summaries`, `sessions.get_context` (together with 1421) and
   `DeriverStatus.sessions` are written.
 - **Commit:** `feat(go): nullable inline objects and maps in responses (F23)`. **Depends on:** 1421.

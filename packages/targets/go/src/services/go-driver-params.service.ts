@@ -126,7 +126,7 @@ export class GoDriverParamsService {
         isV1DecodableType(property.type, context.model),
       ),
     );
-    const elementType = `sdk.${this.parts.v1TypeService.toParamFormName(definition.name)}`;
+    const elementType = `sdk.${this.parts.goTypeService.toParamFormName(definition.name)}`;
     return toV1ElementsSetter(head, elementType, setters);
   }
 

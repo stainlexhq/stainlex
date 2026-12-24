@@ -204,20 +204,29 @@ export const isWrittenMapEncoding = (
   (encoding === GoParamsEncoding.query && !isGoUnknownType(values));
 
 /**
- * Whether v2 refuses a params field for being nullable: anything nullable but a list or a map,
- * which is the plain slice or map set to null with `param.NullSlice` / `param.NullMap`
+ * Whether v2 refuses a params field for being nullable: anything nullable but a list or a map in a
+ * JSON body, which is the plain slice or map set to null with `param.NullSlice` / `param.NullMap`
  * (H:packages/param/null.go:5-19@0.21.0), UNCONFIRMED: no pin pairs a nullable spec list or map
- * with its params field (M18 task 1422, ruling R37). A nullable primitive is `param.Opt[T]`, typed
- * before this check (`ParamTypeService.toParamsFieldType`).
+ * with its params field (M18 task 1422, ruling R37). Null is sent in a JSON body only: `URLQuery`
+ * writes no null, so a nullable list or map in the query string stays refused (the `parameter`
+ * row; ruling R49). A nullable primitive is `param.Opt[T]`, typed before this check
+ * (`ParamTypeService.toParamsFieldType`).
  *
  * @param type - the field's type.
  * @param mapValues - its map values (`GoTypeService.findMapValues`), or `null` when it is no map.
+ * @param encoding - the field's encoding (`toFieldEncoding`).
  * @returns whether the field is refused for being nullable.
  */
 export const isUnwrittenV2Nullable = (
   type: TypeReference,
   mapValues: TypeReference | null,
-): boolean => type.isNullable && type.kind !== TypeReferenceKind.array && mapValues === null;
+  encoding: GoParamsEncoding,
+): boolean => {
+  const isJsonContainer =
+    encoding === GoParamsEncoding.json &&
+    (type.kind === TypeReferenceKind.array || mapValues !== null);
+  return type.isNullable && !isJsonContainer;
+};
 
 /**
  * Whether a params struct, on either surface, holds query fields beside its JSON body (M18 task

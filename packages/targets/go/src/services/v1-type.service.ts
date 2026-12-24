@@ -202,16 +202,6 @@ export class V1TypeService {
   }
 
   /**
-   * Names a declared object model's params form, `<Model>Param` (L:accountholder.go:679@008aeaf).
-   *
-   * @param modelName - the model's type name.
-   * @returns for example `AddressUpdateParam`.
-   */
-  toParamFormName(modelName: string): string {
-    return this.goTypeService.toParamFormName(modelName);
-  }
-
-  /**
    * Writes the `format` tag a field keeps (`goFormats`).
    *
    * @param type - the field's type.
@@ -538,6 +528,6 @@ export class V1TypeService {
     if (kind === GoModelKind.union) {
       return this.toUnionName(name, isParams);
     }
-    return isParams ? this.toParamFormName(name) : name;
+    return isParams ? this.goTypeService.toParamFormName(name) : name;
   }
 }

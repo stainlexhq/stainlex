@@ -201,7 +201,9 @@ export class ResponseTypeService {
    * A's `BetaSkillNewResponse` (A:betaskill.go:117-157@80df704). For the map
    * `findMethodResponseMap` finds, the same name declares the map (`GoTypeService.toMapType`), as
    * v1's `type StoreInventoryResponse map[string]int64` (WG:store.go:52@21c4647e); on v2 that form
-   * is UNCONFIRMED (task 1332, U-8).
+   * is UNCONFIRMED (task 1332, U-8). A whole nullable response object is refused: no pin and no
+   * Honcho method answers with one (ruling R49); a nullable inline object field is written (M18 task
+   * 1423).
    *
    * @remarks
    * Where A answers with a schema-named type (`DeletedFile`, `FileMetadata`, A:betafile.go:74,
@@ -231,6 +233,9 @@ export class ResponseTypeService {
     if (mapResponse !== null) {
       const mapType = this.goTypeService.toMapType(mapResponse, context.namingContext.surface);
       return mapType === null ? null : { name, type, mapType };
+    }
+    if (type.isNullable) {
+      return null;
     }
     return this.responseInlineObjectService.toInlineObjectType(type, name, context) === null
       ? null

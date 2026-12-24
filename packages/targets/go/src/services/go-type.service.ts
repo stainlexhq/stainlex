@@ -77,63 +77,6 @@ export class GoTypeService {
   }
 
   /**
-   * Writes the type of a params field: a required primitive is the bare type and an optional one
-   * `param.Opt[T]` (H:volume.go:151-161@8dd4897); a declared model is its params form,
-   * `<Model>Param`, bare whether required or not (H:ingress.go:216-217, instance.go:459-461@8dd4897).
-   *
-   * @param type - the field's type.
-   * @param isRequired - whether the field is required.
-   * @returns the Go type, or `null` when the skeleton cannot write it: anything but a non-nullable
-   *   primitive or model. Whether the model's params form is written is the shape finder's
-   *   question (`ParamTypeService.isWrittenParamForm`).
-   */
-  toParamsFieldType(type: TypeReference, isRequired: boolean): string | null {
-    if (type.kind === TypeReferenceKind.model && !type.isNullable) {
-      return this.toParamFormName(type.name);
-    }
-    const primitiveType = this.toPrimitiveType(type);
-    if (primitiveType === null || type.isNullable) {
-      return null;
-    }
-    return isRequired ? primitiveType : `param.Opt[${primitiveType}]`;
-  }
-
-  /**
-   * Writes the type of a response field the shape finder let through.
-   *
-   * @param type - the field's type.
-   * @param surface - the Go surface written.
-   * @param subject - what holds it, for the exception.
-   * @returns the Go type.
-   * @throws UnwritableSdkModelException when the skeleton cannot write it, which means
-   *   `GoUnwritableShapeFinder` missed the shape: never an empty type in the output.
-   */
-  requireResponseType(type: TypeReference, surface: GoSurface, subject: string): string {
-    const goType = this.toResponseType(type, surface);
-    if (goType === null) {
-      throw new UnwritableSdkModelException(goTarget, subject, 'its type');
-    }
-    return goType;
-  }
-
-  /**
-   * Writes the type of a params field the shape finder let through.
-   *
-   * @param type - the field's type.
-   * @param isRequired - whether the field is required.
-   * @param subject - what holds it, for the exception.
-   * @returns the Go type.
-   * @throws UnwritableSdkModelException when the skeleton cannot write it (a missed shape).
-   */
-  requireParamsFieldType(type: TypeReference, isRequired: boolean, subject: string): string {
-    const goType = this.toParamsFieldType(type, isRequired);
-    if (goType === null) {
-      throw new UnwritableSdkModelException(goTarget, subject, 'its type');
-    }
-    return goType;
-  }
-
-  /**
    * Writes the type a method's `res` points at. A whole untyped response (`{}`) is `res *any` on
    * v2 and `res *interface{}` on v1 (`toGoUnknownType`), UNCONFIRMED (ruling R37, 2026-12-24): no pin
    * returns one, so it is written by analogy with the unknown field the pins show, and with

@@ -151,7 +151,7 @@ export class ParamTypeService {
     if (type.kind === TypeReferenceKind.primitive) {
       return this.toPrimitiveFieldType(field, fieldScope.encoding);
     }
-    if (isUnwrittenV2Nullable(type, this.goTypeService.findMapValues(type))) {
+    if (isUnwrittenV2Nullable(type, this.goTypeService.findMapValues(type), fieldScope.encoding)) {
       return null;
     }
     if (type.kind === TypeReferenceKind.constant) {
