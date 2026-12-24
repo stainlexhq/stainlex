@@ -83,7 +83,8 @@ let installed: IInstalledCli;
  * What the installed CLI's Python and Go conformance runs get (M18 task 1355), since the isolated child
  * has only `PATH`, `SYSTEMROOT`, `TEMP` and `TMP`: the seeded offline environment, so the first-use install
  * reaches the seeded wheelhouse, interpreters and module proxy instead of the network (P8), and a home,
- * uv cache and Go build cache in the scratch directory.
+ * uv cache and Go build cache in the scratch directory. The determinism builds get it too: their Python and
+ * Go fixtures run their checks (task 1350), and `go build` refuses to run with no build cache and no home.
  *
  * @param stainlexCacheDirectory - the run's `STAINLEX_CACHE_DIR`.
  * @returns the variables.
@@ -159,7 +160,7 @@ describe('the packed CLI installed with npm', () => {
         runIsolatedNode(
           ['tools/hash-build-output.mjs', '--cli', cliPath, '--out', manifests, '--os', label],
           repositoryRoot,
-          { STAINLEX_CACHE_DIR: installed.cacheDirectory },
+          toPackageConformanceEnvironment(installed.cacheDirectory),
           hashTimeoutMs,
         );
       const installedRun = await hash('installed', installed.binPath);
