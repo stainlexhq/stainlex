@@ -221,9 +221,13 @@ func TestInnerFlagsNeverChangeTheDefault(t *testing.T) {
 	rows := &Flag[[]map[string]any]{Name: "r", Default: []map[string]any{{"a": "default"}}}
 	require.NoError(t, object.PreParse())
 	require.NoError(t, rows.PreParse())
-	object.SetInnerField("b", 1)
-	rows.SetInnerField("b", 1)
+	object.SetInnerField("b", 1, OriginCommandLine)
+	rows.SetInnerField("b", 1, OriginCommandLine)
 
+	assert.Equal(t, OriginDefault, rows.OriginOf("0", "a"), "the default beside a typed field is not typed")
+	assert.Equal(t, OriginCommandLine, rows.OriginOf("0", "b"))
+	assert.Equal(t, OriginDefault, rows.OriginOf("0"))
+	assert.Equal(t, OriginDefault, rows.OriginOf())
 	assert.Equal(t, map[string]any{"a": "default", "b": 1}, object.Get())
 	assert.Equal(t, []map[string]any{{"a": "default", "b": 1}}, rows.Get())
 	assert.Equal(t, map[string]any{"a": "default"}, object.Default)
@@ -240,14 +244,14 @@ func TestInnerFlagsExtendAnUntypedListOfObjects(t *testing.T) {
 
 	scalars := &Flag[any]{Name: "rows"}
 	require.NoError(t, scalars.Set("rows", "[1]"))
-	scalars.SetInnerField("n", 1)
+	scalars.SetInnerField("n", 1, OriginCommandLine)
 	assert.Equal(t, []any{uint64(1)}, scalars.Get())
 }
 
 func TestInnerFlagsStartANewObjectAfterANilOne(t *testing.T) {
 	rows := &Flag[[]map[string]any]{Name: "rows"}
 	require.NoError(t, rows.Set("rows", "null"))
-	rows.SetInnerField("n", 1)
+	rows.SetInnerField("n", 1, OriginCommandLine)
 	assert.Equal(t, []map[string]any{nil, {"n": 1}}, rows.Get())
 }
 
@@ -351,7 +355,7 @@ func TestAMixedObjectKeepsTheOriginOfEachField(t *testing.T) {
 	}
 }
 
-func TestInnerFieldsOfAListShareOneOrigin(t *testing.T) {
+func TestATypedListTakesNoPipedInnerField(t *testing.T) {
 	build := func() (*Flag[[]map[string]any], cli.Command) {
 		items := &Flag[[]map[string]any]{Name: "item", BodyPath: "items"}
 		return items, WithInnerFlags(cli.Command{Flags: []cli.Flag{items}}, map[string][]HasOuterFlag{
@@ -388,4 +392,25 @@ func TestATypedOuterValueReplacesTheOriginOfItsFields(t *testing.T) {
 	require.NoError(t, inner.Set("filter.b", "@typed"))
 	assert.Equal(t, OriginDefault, filter.OriginOf("a"))
 	assert.Equal(t, OriginCommandLine, filter.OriginOf("b"))
+}
+
+func TestSetInnerFieldRecordsTheOriginItIsGiven(t *testing.T) {
+	for _, origin := range []Origin{OriginUnknown, OriginPiped, OriginEnvironment, Origin(99)} {
+		object := &Flag[map[string]any]{Name: "object"}
+		rows := &Flag[[]map[string]any]{Name: "rows"}
+		require.NoError(t, object.Set("object", `{a: "@typed"}`))
+		require.NoError(t, rows.Set("rows", `{a: "@typed"}`))
+		object.SetInnerField("b", "@x", origin)
+		rows.SetInnerField("b", "@x", origin)
+		rows.SetInnerField("b", "@x", origin)
+
+		assert.Equal(t, origin, object.OriginOf("b"))
+		assert.Equal(t, origin, rows.OriginOf("0", "b"))
+		assert.Equal(t, origin, rows.OriginOf("1", "b"))
+		assert.Equal(t, OriginCommandLine, object.OriginOf("a"))
+		assert.Equal(t, OriginCommandLine, rows.OriginOf("0", "a"))
+		for _, whole := range []Origin{object.OriginOf(), rows.OriginOf(), rows.OriginOf("0"), rows.OriginOf("1")} {
+			assert.NotEqual(t, OriginCommandLine, whole, "a value with a part that is not typed is not typed as a whole")
+		}
+	}
 }

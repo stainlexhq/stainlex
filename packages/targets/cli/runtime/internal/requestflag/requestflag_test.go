@@ -760,3 +760,45 @@ func TestATypedListOrObjectIsTypedAtEveryDepth(t *testing.T) {
 	assert.Equal(t, OriginCommandLine, list.OriginOf("1"))
 	assert.Equal(t, OriginCommandLine, untyped.OriginOf("a", "0"))
 }
+
+func TestAnUnknownOriginIsNotTyped(t *testing.T) {
+	never := &Flag[string]{Name: "never", Default: "@default"}
+	assert.Equal(t, OriginUnknown, never.OriginOf())
+
+	object := &Flag[map[string]any]{Name: "object"}
+	require.NoError(t, object.Set("object", `{a: {b: ["@typed"]}, none: null}`))
+	assert.Equal(t, OriginCommandLine, object.OriginOf("a", "b", "0"))
+	for _, path := range [][]string{
+		{"missing"}, {"a", "missing"}, {"a", "b", "1"}, {"a", "b", "00"}, {"a", "b", "-1"}, {"a", "b", "0", "c"}, {"none", "x"},
+	} {
+		assert.Equal(t, OriginUnknown, object.OriginOf(path...), "%v is not part of the value", path)
+	}
+}
+
+func TestSetMarksOnlyTheNewElementsOfAPipedList(t *testing.T) {
+	tags := &Flag[[]string]{Name: "tag"}
+	require.NoError(t, tags.setPiped([]any{"@piped", "@piped"}))
+	require.NoError(t, tags.Set("tag", "@typed"))
+
+	assert.Equal(t, []string{"@piped", "@piped", "@typed"}, tags.Get())
+	assert.Equal(t, OriginPiped, tags.OriginOf("0"))
+	assert.Equal(t, OriginPiped, tags.OriginOf("1"))
+	assert.Equal(t, OriginCommandLine, tags.OriginOf("2"))
+	assert.Equal(t, OriginPiped, tags.OriginOf())
+}
+
+func TestAListFromTheEnvironmentIsNotTyped(t *testing.T) {
+	t.Setenv("REQUESTFLAG_TEST_ORIGIN", "@env")
+	tags := &Flag[[]string]{Name: "tag", Sources: cli.EnvVars("REQUESTFLAG_TEST_ORIGIN")}
+	runCommand(t, []cli.Flag{tags})
+	assert.Equal(t, OriginEnvironment, tags.OriginOf("0"))
+}
+
+func TestIsPlainWord(t *testing.T) {
+	for _, word := range []string{"...draft", "a-b_c.d=", "\u00e9t\u00e9", "\u0663"} {
+		assert.True(t, isPlainWord(word), word)
+	}
+	for _, text := range []string{"{key: [", "two words", "a:b", "line\n", "50%"} {
+		assert.False(t, isPlainWord(text), text)
+	}
+}
