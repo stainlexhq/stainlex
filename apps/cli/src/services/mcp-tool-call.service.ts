@@ -11,6 +11,7 @@ import type { IMcpToolCallResult } from '../interfaces/i-mcp-tool-call-result.js
 import type { IMcpToolDefinition } from '../interfaces/i-mcp-tool-definition.js';
 import type { IMcpToolInput } from '../interfaces/i-mcp-tool-input.js';
 import type { IMcpToolSession } from '../interfaces/i-mcp-tool-session.js';
+import { McpResultFolderService } from './mcp-result-folder.service.js';
 import { McpToolCatalogueService } from './mcp-tool-catalogue.service.js';
 import { McpToolResultService } from './mcp-tool-result.service.js';
 
@@ -30,7 +31,9 @@ export class McpToolCallService {
 
   private readonly mcpToolCatalogueService = new McpToolCatalogueService();
 
-  private readonly mcpToolResultService = new McpToolResultService();
+  private readonly mcpResultFolderService = new McpResultFolderService();
+
+  private readonly mcpToolResultService = new McpToolResultService(this.mcpResultFolderService);
 
   /** Settles, and never rejects, once every call received so far has ended. */
   private lastCall: Promise<void> = Promise.resolve();
@@ -63,6 +66,13 @@ export class McpToolCallService {
       );
     }
     return this.enqueue(context, () => this.run(tool, input, context.cancelSignal));
+  }
+
+  /**
+   * Ends the session: removes the folder of its long results. It never throws, and a second call does nothing.
+   */
+  close(): void {
+    this.mcpResultFolderService.close();
   }
 
   /**

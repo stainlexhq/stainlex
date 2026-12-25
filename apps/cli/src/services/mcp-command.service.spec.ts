@@ -22,6 +22,7 @@ import {
 import { CommandRegistrationService } from './command-registration.service.js';
 import { ExitCodeService } from './exit-code.service.js';
 import { McpServerService } from './mcp-server.service.js';
+import { McpToolCallService } from './mcp-tool-call.service.js';
 
 /** The protocol revisions a client may open with: today's `initialize`, or pinned to 2026-07-28. */
 const protocolPins = [null, '2026-07-28'] as const;
@@ -259,6 +260,23 @@ describe('stainlex mcp', () => {
     await call;
     expect(hostProcess.listenerCount('unhandledRejection')).toBe(0);
     expect(hostProcess.listenerCount('uncaughtException')).toBe(0);
+  });
+
+  it('removes the result folder before a crash or a closed stdin ends the process', async () => {
+    const closeSpy = vi.spyOn(McpToolCallService.prototype, 'close');
+    const crashed = startOverStreams();
+    const exitSpy = vi.spyOn(crashed.hostProcess, 'exit');
+    crashed.hostProcess.emit('unhandledRejection', new Error('a stray promise'));
+    expect(closeSpy.mock.invocationCallOrder[0]).toBeLessThan(
+      exitSpy.mock.invocationCallOrder[0] ?? 0,
+    );
+    await crashed.finished;
+
+    closeSpy.mockClear();
+    const ended = startOverStreams();
+    ended.stdin.end();
+    await ended.finished;
+    expect(closeSpy).toHaveBeenCalled();
   });
 
   it('closes on the interrupt signal and the run exits 130', async () => {

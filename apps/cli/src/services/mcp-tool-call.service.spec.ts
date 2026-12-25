@@ -421,28 +421,61 @@ describe('McpToolCallService, through a connected client', () => {
     expect((await call('lint')).isError).toBe(false);
   });
 
-  it('writes a result over the cap to a content-addressed file and names it', async () => {
-    for (const name of ['TMPDIR', 'TMP', 'TEMP']) {
-      vi.stubEnv(name, workspace);
-    }
-    run = (): Promise<IBuildOutcome> =>
-      Promise.resolve(createOutcome('x'.repeat(resultCharacterLimit), true));
-    await connect();
-    const result = await call('lint');
-    const directory = join(workspace, 'stainlex-mcp');
-    const [fileName = ''] = readdirSync(directory);
-    const text = readFileSync(join(directory, fileName), 'utf8');
+  describe('a result over the cap', () => {
+    /** The private result folders in the spec's temporary directory. */
+    const listFolders = (): string[] =>
+      readdirSync(workspace).filter((name) => name.startsWith('stainlex-mcp'));
 
-    expect(fileName).toBe(`${createHash('sha256').update(text).digest('hex')}.json`);
-    expect(JSON.parse(text)).toMatchObject({ isFailing: true });
-    expect(readText(result)).toContain(join(directory, fileName));
-    expect(readText(result)).toContain('schemaVersion, isFailing, diagnostics');
-    expect(readText(result).length).toBeLessThan(1000);
-    expect(result.structuredContent).toBeUndefined();
-    expect(result.isError).toBe(true);
+    beforeEach(() => {
+      for (const name of ['TMPDIR', 'TMP', 'TEMP']) {
+        vi.stubEnv(name, workspace);
+      }
+      run = (): Promise<IBuildOutcome> =>
+        Promise.resolve(createOutcome('x'.repeat(resultCharacterLimit), true));
+    });
 
-    await call('lint');
-    expect(readdirSync(directory)).toEqual([fileName]);
+    it('writes a result over the cap to a content-addressed file and names it', async () => {
+      await connect();
+      const result = await call('lint');
+      const [folder = ''] = listFolders();
+      const directory = join(workspace, folder);
+      const [fileName = ''] = readdirSync(directory);
+      const text = readFileSync(join(directory, fileName), 'utf8');
+
+      expect(fileName).toBe(`${createHash('sha256').update(text).digest('hex')}.json`);
+      expect(JSON.parse(text)).toMatchObject({ isFailing: true });
+      expect(readText(result)).toContain(join(directory, fileName));
+      expect(readText(result)).toContain('schemaVersion, isFailing, diagnostics');
+      expect(readText(result).length).toBeLessThan(1000);
+      expect(result.structuredContent).toBeUndefined();
+      expect(result.isError).toBe(true);
+
+      expect(readText(await call('lint'))).toBe(readText(result));
+      expect(listFolders()).toEqual([folder]);
+      expect(readdirSync(directory)).toEqual([fileName]);
+    });
+
+    it('removes the folder when the session ends, and a call that ends later makes none', async () => {
+      await connect();
+      await call('lint');
+      expect(listFolders()).toHaveLength(1);
+      const late = createHangingRun();
+      run = async (request): Promise<IBuildOutcome> => {
+        await late.run(request);
+        return createOutcome('x'.repeat(resultCharacterLimit), true);
+      };
+      const lateCall = expect(call('lint')).rejects.toThrow();
+      await late.started;
+
+      await client.close();
+      await vi.waitFor(() => {
+        expect(listFolders()).toEqual([]);
+      });
+      late.release();
+      await lateCall;
+      expect(await finished).toBe(ExitCode.success);
+      expect(listFolders()).toEqual([]);
+    });
   });
 
   it('says a failed call ran offline, and how to run it online', async () => {

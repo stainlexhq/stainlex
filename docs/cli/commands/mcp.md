@@ -142,7 +142,8 @@ npx skills add stainlexhq/stainlex
 
 - A result is the command's own `--format json` document, as text and as `structuredContent`. Its exit code is in `_meta`, under `stainlex/exitCode`.
 - A call whose command exits with anything but 0 is an error result, and still carries the document.
-- A document over 40,000 characters goes to a file in the system's temporary directory. The result names the file and the document's top-level keys.
+- A document over 40,000 characters goes to a file. The result names the file and the document's top-level keys. The file is in a private folder of this server, `stainlex-mcp-` and a random ending, in the system's temporary directory. Only your user can open the folder on Linux and macOS.
+- The folder is removed when the server ends. A server that is killed outright leaves it behind, and you can delete it.
 - Calls run one at a time, in the order they arrive. A cancelled call stops, or never starts.
 - An input the tool does not take is an error result. When a wider `--allow` would take it, the message says so, as it does for a tool that is not served.
 

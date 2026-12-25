@@ -84,6 +84,7 @@ export class McpCommandService {
     const onCrash = (error: unknown): void => {
       commandRun.killLiveCores();
       this.diagnosticsReporterService.reportError(error, false);
+      mcpToolCallService.close();
       commandRun.exitCode = ExitCode.internal;
       hostProcess.exit(ExitCode.internal);
       crash.abort();
@@ -96,10 +97,14 @@ export class McpCommandService {
         instructions: this.mcpServerService.renderInstructions(toolsets, tools, access),
         tools,
         callTool: (name, input, context) => mcpToolCallService.call(name, input, context),
-        onClosed: () => commandRun.killLiveCores(),
+        onClosed: () => {
+          commandRun.killLiveCores();
+          mcpToolCallService.close();
+        },
         interruptSignal: AbortSignal.any([interruptSignal, crash.signal]),
       });
     } finally {
+      mcpToolCallService.close();
       hostProcess.off('uncaughtException', onCrash);
       hostProcess.off('unhandledRejection', onCrash);
     }

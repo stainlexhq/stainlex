@@ -28,7 +28,8 @@ around it.
 - `isError` is true whenever the command exited with anything but 0. **The document is still there.** For `lint`, exit
   code 1 means it found something, and `diagnostics` says what and where.
 - `_meta["stainlex/exitCode"]` is the exit code. [Exit codes](../cli/exit-codes.md) says what each one means.
-- A document over 40,000 characters is in a file. The result gives its path and top-level keys. Read the part you need.
+- A document over 40,000 characters is in a file. The result gives its path and top-level keys. Read the part you need
+  while the server runs: the file goes when it ends.
 
 ## 3. Work in this order
 
