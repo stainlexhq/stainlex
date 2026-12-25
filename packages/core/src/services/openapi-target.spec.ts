@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { ITransformConfig } from '@stainlex/config';
+import type { IJsonObject, ITransformConfig } from '@stainlex/config';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 import {
   createOpenapiModule,
@@ -53,25 +53,28 @@ async function loadSpec(
 async function publish(spec: ISpecDocument, model: ISdkModel): Promise<readonly IOutputFile[]> {
   const [sourceFile, ...otherFiles] = spec.sourceFiles;
   const names = ['plain.yml', 'plain.json', 'transformed.yml', 'transformed.json'];
-  return createOpenApiModule().openApiWriter.write({
-    ...model,
-    openapiPublication: {
-      sourceDocument:
-        sourceFile === undefined || otherFiles.length > 0
-          ? null
-          : { path: sourceFile.path, text: new TextDecoder().decode(sourceFile.rawBytes) },
-      untransformedDocument: spec.untransformedDocument,
-      transformedDocument: spec.bundledDocument,
-      exactNumbers: [],
-      files: names.map((fileName) => ({
-        fileName,
-        hasTransforms: fileName.startsWith('transformed'),
-        hasCodeSamples: false,
-      })),
-      hasTransforms: true,
-      codeSamples: null,
+  return createOpenApiModule().openApiWriter.write(
+    {
+      ...model,
+      openapiPublication: {
+        sourceDocument:
+          sourceFile === undefined || otherFiles.length > 0
+            ? null
+            : { path: sourceFile.path, text: new TextDecoder().decode(sourceFile.rawBytes) },
+        untransformedDocument: spec.untransformedDocument,
+        transformedDocument: spec.bundledDocument,
+        exactNumbers: [],
+        files: names.map((fileName) => ({
+          fileName,
+          hasTransforms: fileName.startsWith('transformed'),
+          hasCodeSamples: false,
+        })),
+        hasTransforms: true,
+        codeSamples: null,
+      },
     },
-  });
+    { generatorVersion: '0.0.0-test', dependencyReleases: new Map(), sdkJson: null },
+  );
 }
 
 /** Reads a published file back as the spec loader reads a spec. */
@@ -80,7 +83,38 @@ function readBack(files: readonly IOutputFile[], path: string): unknown {
   return yamlSourceService.parse(path, new TextEncoder().encode(content)).data;
 }
 
-/** The OpenAPI target over real specs and through the real build wiring (F32, M20 task 1556). */
+/** The acme M0 operations the SDK has a method for, in spec order. */
+const configuredEndpoints = ['get /accounts/{account_id}', 'post /accounts'];
+
+/** Lists the operations with samples, each with its `x-codeSamples`. */
+function listSamples(
+  document: IJsonObject,
+): Array<[string, ReadonlyArray<Record<string, string>>]> {
+  const paths = document.paths as Record<string, Record<string, IJsonObject>>;
+  return Object.entries(paths).flatMap(([path, item]) =>
+    Object.entries(item).flatMap(([method, operation]) =>
+      operation['x-codeSamples'] === undefined
+        ? []
+        : [
+            [
+              `${method} ${path}`,
+              operation['x-codeSamples'] as unknown as ReadonlyArray<Record<string, string>>,
+            ] as [string, ReadonlyArray<Record<string, string>>],
+          ],
+    ),
+  );
+}
+
+/** The document without any `x-codeSamples`. */
+function removeSamples(document: IJsonObject): unknown {
+  return JSON.parse(
+    JSON.stringify(document, (key, value: unknown) =>
+      key === 'x-codeSamples' ? undefined : value,
+    ),
+  );
+}
+
+/** The OpenAPI target over real specs and through the real build wiring (F32, F36; M20 tasks 1556 and 1557). */
 describe('the OpenAPI target', () => {
   let model: ISdkModel;
   let directory = '';
@@ -155,5 +189,97 @@ describe('the OpenAPI target', () => {
     expect(new Map(written).get('openapi.with-transforms.yml')).toContain('x-merged: true');
     expect(readAll(join(directory, 'two'))).toEqual(written);
     expect(collector.list()).toEqual([]);
+
+    const sampled = readBack(
+      written.map(([path, content]) => ({
+        path,
+        content: Buffer.from(content, 'latin1').toString('utf8'),
+      })),
+      'openapi.with-code-samples.yml',
+    ) as IJsonObject;
+    const samples = listSamples(sampled);
+    expect(
+      samples.map(([endpoint, entries]) => [endpoint, entries.map(({ lang }) => lang)]),
+    ).toEqual(configuredEndpoints.map((endpoint) => [endpoint, ['JavaScript', 'Python']]));
+    expect(removeSamples(sampled)).toEqual(inputs.spec.untransformedDocument);
+    for (const { source } of samples.flatMap(([, entries]) => entries)) {
+      expect(source).toMatch(/ACME_API_KEY/);
+    }
+  });
+
+  it('turns a hand-written snippet into the one sample of its language', async () => {
+    const workspace = join(directory, 'hand-written');
+    const mine = 'client.accounts.create()  # mine';
+    copyAcmeWorkspace(workspace, [
+      '  python: { package_name: acme }',
+      '  openapi: { options: { files: { docs.json: { with: [code-samples, transforms] } } } }',
+      'openapi:',
+      '  transforms:',
+      '    - command: merge',
+      '      args:',
+      '        target: $.paths["/accounts"].post',
+      `        value: { x-codeSamples: [{ lang: Python, source: "${mine}" }], x-stainless-snippets: { python: "${mine}" } }`,
+      '  code_samples: { mintlify: true, stainless: true, readme: false }',
+      '  code_sample_languages: { curl: true, typescript: false }',
+    ]);
+    const outputPath = join(directory, 'hand-written-output');
+
+    await buildOpenApiTarget(
+      await buildAcmeTargetInputs(workspace),
+      outputPath,
+      new DiagnosticCollector(diagnosticCatalogue),
+    );
+
+    expect(readdirSync(outputPath)).toEqual(['docs.json']);
+    expect(JSON.parse(readFileSync(join(outputPath, 'docs.json'), 'utf8'))).toMatchObject({
+      paths: {
+        '/accounts': {
+          post: {
+            'x-codeSamples': [
+              { lang: 'Python', source: mine },
+              { lang: 'Shell', source: expect.stringContaining('curl') as string },
+            ],
+            'x-stainless-snippets': {
+              python: mine,
+              curl: expect.stringContaining('curl') as string,
+            },
+          },
+        },
+      },
+    });
+  });
+
+  it('publishes a spec of 2,000 operations in time that grows in a straight line', async () => {
+    const measure = async (count: number): Promise<number> => {
+      const paths = Object.fromEntries(
+        Array.from({ length: count }, (_, index) => [
+          `/pets/${String(index)}`,
+          { get: { summary: 'on', responses: { 200: { description: 'one\ntwo' } } } },
+        ]),
+      );
+      const document = { openapi: '3.1.0', paths };
+      const startedAt = performance.now();
+      await createOpenApiModule().openApiWriter.write(
+        {
+          ...model,
+          openapiPublication: {
+            sourceDocument: { path: 'openapi.json', text: JSON.stringify(document) },
+            untransformedDocument: document,
+            transformedDocument: { ...document, 'x-added': true },
+            exactNumbers: [],
+            files: [],
+            hasTransforms: true,
+            codeSamples: null,
+          },
+        },
+        { generatorVersion: '0.0.0-test', dependencyReleases: new Map(), sdkJson: null },
+      );
+      return performance.now() - startedAt;
+    };
+    await measure(500);
+    const smallMs = await measure(500);
+
+    // Four times the operations: 16 times the time would be a loop within a loop.
+    expect(await measure(2_000)).toBeLessThan(Math.max(smallMs, 20) * 10);
   });
 });

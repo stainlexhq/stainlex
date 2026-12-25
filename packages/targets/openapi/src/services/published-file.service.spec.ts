@@ -6,6 +6,11 @@ import type {
 import { describe, expect, it } from 'vitest';
 import { parse, parseDocument } from 'yaml';
 
+import { CodeSampleProvider } from '../enums/code-sample-provider.enum.js';
+import type { ICodeSampleSource } from '../interfaces/i-code-sample-source.js';
+import { CodeSampleService } from './code-sample.service.js';
+import { CodeSampleFieldService } from './code-sample-field.service.js';
+import { CodeSampleSettingsService } from './code-sample-settings.service.js';
 import { PublishedFileService } from './published-file.service.js';
 import { SpecDocumentService } from './spec-document.service.js';
 import { SpecDocumentUpdateService } from './spec-document-update.service.js';
@@ -13,6 +18,10 @@ import { SpecTextService } from './spec-text.service.js';
 
 const specDocumentService = new SpecDocumentService();
 const publishedFileService = new PublishedFileService({
+  codeSampleService: new CodeSampleService(
+    new CodeSampleSettingsService(),
+    new CodeSampleFieldService(),
+  ),
   specDocumentService,
   specDocumentUpdateService: new SpecDocumentUpdateService(specDocumentService),
   specTextService: new SpecTextService(),
@@ -92,18 +101,39 @@ function writeTransformed(
       files: [namedFile(fileName, 'transforms')],
       ...overrides,
     }),
+    null,
   );
   return file?.content ?? '';
 }
 
 describe('PublishedFileService (F32, M20 task 1556)', () => {
-  const allFeatures: Partial<IOpenApiPublicationModel> = {
-    hasTransforms: true,
-    codeSamples: { providers: ['mintlify'], languages: [] },
+  /** Code samples are on, and the SDKJSON has none. */
+  const noSnippets: ICodeSampleSource = {
+    sdkJson: {
+      name: 'acme',
+      kind: 'spec',
+      security_schemes: [],
+      resources: {},
+      diagnostics: {},
+      metadata: {},
+      readme: {},
+      decls: {},
+      snippets: {},
+      snippetResponses: {},
+      docs: { languages: [] },
+    },
+    settings: {
+      providers: [CodeSampleProvider.xCodeSamples],
+      languages: [],
+      endpointsWithoutHttp: new Set(),
+    },
   };
 
   it('writes the three default files', () => {
-    const files = publishedFileService.buildFiles(buildPublication(hostileSpec, allFeatures));
+    const files = publishedFileService.buildFiles(
+      buildPublication(hostileSpec, { hasTransforms: true }),
+      noSnippets,
+    );
 
     expect(files.map(({ path }) => path)).toEqual([
       'openapi.yml',
@@ -114,7 +144,7 @@ describe('PublishedFileService (F32, M20 task 1556)', () => {
 
   it('writes only the input when the config sets no transforms and no code samples', () => {
     const paths = (text: string): string[] =>
-      publishedFileService.buildFiles(buildPublication(text)).map(({ path }) => path);
+      publishedFileService.buildFiles(buildPublication(text), null).map(({ path }) => path);
 
     expect(paths(hostileSpec)).toEqual(['openapi.yml']);
     expect(paths('{"openapi": "3.1.0"}')).toEqual(['openapi.json']);
@@ -123,10 +153,11 @@ describe('PublishedFileService (F32, M20 task 1556)', () => {
   it('writes only the custom files when options.files is set', () => {
     const files = publishedFileService.buildFiles(
       buildPublication('openapi: 3.1.0\n', {
-        ...allFeatures,
+        hasTransforms: true,
         transformedDocument: { openapi: '3.1.0', 'x-added': true },
         files: [namedFile('docs.yml', 'code-samples', 'transforms'), namedFile('plain.yml')],
       }),
+      noSnippets,
     );
 
     expect(files).toEqual([
@@ -136,10 +167,10 @@ describe('PublishedFileService (F32, M20 task 1556)', () => {
   });
 
   it('writes byte-identical files twice', () => {
-    const publication = buildPublication(hostileSpec, allFeatures);
+    const publication = buildPublication(hostileSpec, { hasTransforms: true });
 
-    expect(publishedFileService.buildFiles(publication)).toEqual(
-      publishedFileService.buildFiles(publication),
+    expect(publishedFileService.buildFiles(publication, noSnippets)).toEqual(
+      publishedFileService.buildFiles(publication, noSnippets),
     );
   });
 
@@ -147,7 +178,7 @@ describe('PublishedFileService (F32, M20 task 1556)', () => {
     ['YAML', '\uFEFF# note\r\nopenapi: 3.1.0\r\nx: &a {b: 1}\r\ny: *a', 'openapi.yml'],
     ['JSON', '{ "openapi":"3.1.0",\r\n\t"x": 1.0 }', 'openapi.json'],
   ])('copies a %s input as it is', (_format, text, path) => {
-    expect(publishedFileService.buildFiles(buildPublication(text))).toEqual([
+    expect(publishedFileService.buildFiles(buildPublication(text), null)).toEqual([
       { path, content: text, isVerbatim: true },
     ]);
   });
@@ -246,8 +277,19 @@ describe('PublishedFileService (F32, M20 task 1556)', () => {
       exactNumbers: [{ value: document.id, text: '9223372036854775807' }],
     });
 
-    expect(publishedFileService.buildFiles(publication)).toEqual([
+    expect(publishedFileService.buildFiles(publication, null)).toEqual([
       { path: 'openapi.yml', content: 'openapi: 3.1.0\nid: 9223372036854775807\n' },
+    ]);
+  });
+
+  it('copies the input for a file whose only feature the config does not set', () => {
+    const text = 'openapi:   3.1.0';
+    const publication = buildPublication(text, {
+      files: [namedFile('docs.yml', 'code-samples', 'transforms')],
+    });
+
+    expect(publishedFileService.buildFiles(publication, null)).toEqual([
+      { path: 'docs.yml', content: text, isVerbatim: true },
     ]);
   });
 

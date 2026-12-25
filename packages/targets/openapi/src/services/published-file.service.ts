@@ -1,5 +1,6 @@
 import type { IOpenApiPublicationModel, IOpenApiPublishedFileModel } from '@stainlex/sdk-model';
 import type { IOutputFile } from '@stainlex/writer-kit';
+import type { Document } from 'yaml';
 
 import {
   jsonSpecFileName,
@@ -8,6 +9,7 @@ import {
   yamlSpecFileName,
 } from '../constants/openapi-target.constant.js';
 import { SpecFormat } from '../enums/spec-format.enum.js';
+import type { ICodeSampleSource } from '../interfaces/i-code-sample-source.js';
 import type { IPublishedFileParts } from '../interfaces/i-published-file-parts.js';
 
 /** The extension that makes a custom file JSON; every other file is YAML. */
@@ -33,20 +35,24 @@ export class PublishedFileService {
    * Writes every file.
    *
    * @param publication - what the target publishes.
+   * @param codeSampleSource - what the code samples are written from, or `null` for none.
    * @returns the files, in the order they are named.
    */
-  buildFiles(publication: IOpenApiPublicationModel): IOutputFile[] {
-    return this.listFiles(publication).map((file) => this.buildFile(publication, file));
+  buildFiles(
+    publication: IOpenApiPublicationModel,
+    codeSampleSource: ICodeSampleSource | null,
+  ): IOutputFile[] {
+    return this.listFiles(publication, codeSampleSource !== null).map((file) =>
+      this.buildFile(publication, file, codeSampleSource),
+    );
   }
 
-  /**
-   * Lists the files of a publication: the custom ones, else the default ones.
-   *
-   * @param publication - what the target publishes.
-   * @returns each file with what is applied to it.
-   */
-  listFiles(publication: IOpenApiPublicationModel): readonly IOpenApiPublishedFileModel[] {
-    const { files, hasTransforms, codeSamples } = publication;
+  /** Lists the files, each with what is applied to it: the custom ones, else the default ones. */
+  private listFiles(
+    publication: IOpenApiPublicationModel,
+    hasSamples: boolean,
+  ): readonly IOpenApiPublishedFileModel[] {
+    const { files, hasTransforms } = publication;
     if (files.length > 0) {
       return files;
     }
@@ -59,7 +65,6 @@ export class PublishedFileService {
       { fileName: transformedSpecFileName, hasTransforms: true, hasCodeSamples: false },
       { fileName: sampledSpecFileName, hasTransforms: false, hasCodeSamples: true },
     ];
-    const hasSamples = (codeSamples?.providers ?? []).length > 0;
     return defaultFiles.filter(
       (file) => (hasTransforms || !file.hasTransforms) && (hasSamples || !file.hasCodeSamples),
     );
@@ -68,23 +73,39 @@ export class PublishedFileService {
   private buildFile(
     publication: IOpenApiPublicationModel,
     file: IOpenApiPublishedFileModel,
+    codeSampleSource: ICodeSampleSource | null,
   ): IOutputFile {
-    const { sourceDocument, exactNumbers, transformedDocument } = publication;
-    const { specDocumentService, specDocumentUpdateService, specTextService } = this.parts;
+    const { sourceDocument } = publication;
     const { fileName } = file;
     const format = fileName.toLowerCase().endsWith(jsonFileExtension)
       ? SpecFormat.json
       : SpecFormat.yaml;
     const isTransformed = file.hasTransforms && publication.hasTransforms;
-    const isUnchanged = !isTransformed && !file.hasCodeSamples;
+    const fileSampleSource = file.hasCodeSamples ? codeSampleSource : null;
+    const isUnchanged = !isTransformed && fileSampleSource === null;
     if (isUnchanged && sourceDocument !== null && format === this.resolveInputFormat(publication)) {
       return { path: fileName, content: sourceDocument.text, isVerbatim: true };
     }
+    const document = this.buildDocument(publication, isTransformed, fileSampleSource);
+    return { path: fileName, content: this.parts.specTextService.write(document, format) };
+  }
+
+  /** Reads the input and applies one file's features to it. */
+  private buildDocument(
+    publication: IOpenApiPublicationModel,
+    isTransformed: boolean,
+    codeSampleSource: ICodeSampleSource | null,
+  ): Document {
+    const { codeSampleService, specDocumentService, specDocumentUpdateService } = this.parts;
+    const { exactNumbers, transformedDocument } = publication;
     const document = specDocumentService.readInput(publication);
     if (isTransformed) {
       specDocumentUpdateService.applyData({ document, exactNumbers }, transformedDocument);
     }
-    return { path: fileName, content: specTextService.write(document, format) };
+    if (codeSampleSource !== null) {
+      codeSampleService.decorate(document, codeSampleSource);
+    }
+    return document;
   }
 
   /** The input's own format; YAML for an input of several files, which is written as one. */

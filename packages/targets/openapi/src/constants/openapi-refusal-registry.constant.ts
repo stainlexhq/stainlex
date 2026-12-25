@@ -27,6 +27,22 @@ export const openApiRefusalRows = {
     owner: 'F32 (M20)',
     evidence: ShapeEvidence.unseen,
   },
+  hyphenatedCodeSamples: {
+    kind: UnwritableShapeKind.notYetWritten,
+    userPhrase:
+      'a hand-written `x-code-samples` is published as `x-codeSamples`, with its samples as they are',
+    reason: 'the same docs tools read both spellings, and Stainless documents both',
+    owner: 'F36 (M20)',
+    evidence: ShapeEvidence.unseen,
+  },
+  everyProviderOff: {
+    kind: UnwritableShapeKind.notYetWritten,
+    userPhrase:
+      '`openapi.code_samples` with every docs tool set to false writes no code sample file, with a Note',
+    reason: 'no docs tool names a field to write',
+    owner: 'F36 (M20)',
+    evidence: ShapeEvidence.unseen,
+  },
 } as const satisfies Readonly<Record<string, IUnwritableShapeRow>>;
 
 /**

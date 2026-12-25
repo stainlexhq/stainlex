@@ -196,13 +196,15 @@ These 3 forms are written. No Stainless SDK we have checked shows them, so a Sta
 
 ## openapi: shapes not written yet
 
-2 shapes are refused, in 1 kinds. The Evidence column says whether a Stainless SDK shows the shape.
+4 shapes are refused, in 1 kinds. The Evidence column says whether a Stainless SDK shows the shape.
 
 ### `openapi`: Not yet written
 
 | Row | Not supported | Evidence |
 |---|---|---|
 | `spec.aliases` | a file with transforms or code samples has the values of YAML aliases written out in place; the unchanged copy keeps its anchors and aliases | No Stainless SDK shows this shape |
+| `spec.everyProviderOff` | `openapi.code_samples` with every docs tool set to false writes no code sample file, with a Note | No Stainless SDK shows this shape |
+| `spec.hyphenatedCodeSamples` | a hand-written `x-code-samples` is published as `x-codeSamples`, with its samples as they are | No Stainless SDK shows this shape |
 | `spec.severalInputFiles` | a spec made of several files is published as one bundled `openapi.yml`, not as copies of its files | No Stainless SDK shows this shape |
 
 ## python: shapes not written yet

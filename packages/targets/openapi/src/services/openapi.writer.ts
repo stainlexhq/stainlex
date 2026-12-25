@@ -4,12 +4,15 @@ import {
   type ITargetCheckCommand,
   type ITargetInspection,
   type ITargetWriter,
+  type ITargetWriterContext,
   TargetReleaseState,
 } from '@stainlex/writer-kit';
 
 import { openApiTarget } from '../constants/openapi-target.constant.js';
+import { CodeSampleSdkJsonMissingException } from '../exceptions/code-sample-sdk-json-missing.exception.js';
 import { OpenApiPublicationMissingException } from '../exceptions/openapi-publication-missing.exception.js';
-import type { PublishedFileService } from './published-file.service.js';
+import type { ICodeSampleSource } from '../interfaces/i-code-sample-source.js';
+import type { IOpenApiWriterParts } from '../interfaces/i-openapi-writer-parts.js';
 
 /**
  * The OpenAPI target's writer (F32, M20 task 1556): a target with no language profile, whose output is
@@ -34,38 +37,76 @@ export class OpenApiWriter implements ITargetWriter {
   readonly ownedPaths: readonly string[] | null = null;
 
   /**
-   * @param publishedFileService - writes the spec files.
+   * @param parts - the services that read the settings and write the spec files.
    */
-  constructor(private readonly publishedFileService: PublishedFileService) {}
+  constructor(private readonly parts: IOpenApiWriterParts) {}
 
   /**
    * {@inheritDoc ITargetWriter.isSdkJsonNeeded}
    *
-   * @returns `true` when the config names a code sample provider: the samples are SDKJSON's snippets.
+   * @returns `true` when the config names a docs tool to write code samples for: they are SDKJSON's
+   *   snippets.
    */
-  isSdkJsonNeeded(model: ISdkModel): boolean {
-    return (model.openapiPublication?.codeSamples?.providers ?? []).length > 0;
+  isSdkJsonNeeded({ openapiPublication }: ISdkModel): boolean {
+    return (
+      openapiPublication !== null &&
+      this.parts.codeSampleSettingsService.listProviders(openapiPublication).length > 0
+    );
   }
 
   /**
    * {@inheritDoc ITargetWriter.inspect}
    *
-   * @returns nothing: every spec the loader accepts can be published.
+   * @returns no shape, as every spec the loader accepts can be published, and the code sample
+   *   settings that write nothing.
    */
-  inspect(): ITargetInspection {
-    return { shapes: [], warnings: [] };
+  inspect(model: ISdkModel): ITargetInspection {
+    return {
+      shapes: [],
+      warnings: this.parts.codeSampleFindingService.listFindings(
+        model,
+        this.requirePublication(model),
+      ),
+    };
   }
 
   /**
    * {@inheritDoc ITargetWriter.write}
    *
    * @param model - the SDK model, whose `openapiPublication` is written.
+   * @param context - the SDKJSON the code samples are read from.
    * @returns the spec files.
-   * @throws OpenApiPublicationMissingException when the model has nothing to publish, an internal
-   *   fault.
+   * @throws OpenApiPublicationMissingException when the model has nothing to publish, and
+   *   CodeSampleSdkJsonMissingException when there are samples to write and core passed no SDKJSON:
+   *   internal faults.
    */
-  write(model: ISdkModel): Promise<readonly IOutputFile[]> {
-    return Promise.resolve(this.publishedFileService.buildFiles(this.requirePublication(model)));
+  write(model: ISdkModel, context: ITargetWriterContext): Promise<readonly IOutputFile[]> {
+    return Promise.resolve(
+      this.parts.publishedFileService.buildFiles(
+        this.requirePublication(model),
+        this.resolveCodeSampleSource(model, context),
+      ),
+    );
+  }
+
+  private resolveCodeSampleSource(
+    model: ISdkModel,
+    { sdkJson }: ITargetWriterContext,
+  ): ICodeSampleSource | null {
+    if (!this.isSdkJsonNeeded(model)) {
+      return null;
+    }
+    if (sdkJson === null) {
+      throw new CodeSampleSdkJsonMissingException();
+    }
+    return {
+      sdkJson,
+      settings: this.parts.codeSampleSettingsService.resolveSettings(
+        model,
+        this.requirePublication(model),
+        sdkJson,
+      ),
+    };
   }
 
   private requirePublication({ openapiPublication }: ISdkModel): IOpenApiPublicationModel {
