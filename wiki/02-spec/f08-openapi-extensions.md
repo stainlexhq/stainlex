@@ -38,7 +38,11 @@ unchanged, because many customers cannot edit an upstream spec (P1).
     (Error). Models get the matching `Model/XStainless*` codes.
 - **Unknown extensions are never dropped silently (P1).** An `x-stainless-*` key that is not in the
   catalogue raises `Config/UndocumentedKey` (Warning, [F4](f04-diagnostics.md)) naming the key and the
-  closest documented one.
+  closest documented one. Stainlex's own extensions use the `x-stainlex-` prefix, and an unknown
+  `x-stainlex-` key is treated the same way; there is no alias between the two prefixes (D186).
+- **Foreign extensions are not read.** `x-fern-*` and `x-speakeasy-*` annotations are converted to
+  config once, at import; `build` raises one `Import/ForeignAnnotationsUnread` Note per prefix with
+  their count, so a spec that gains one later is never silently ignored (D186).
 - **Strip extensions from emitted artefacts** that are not meant to carry them. The decorated spec of
   [F32](f32-openapi-target.md) keeps them only when configured to.
 
