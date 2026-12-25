@@ -116,6 +116,15 @@ describe('CodeSnippetService', () => {
     expect(snippets?.warnings).toEqual([]);
   });
 
+  it("keeps a path parameter's value out of the optional body field of the same wire name", () => {
+    const snippets = codeSnippetService.renderMethodSnippets(
+      snippetsModel,
+      locate(snippetsModel, 'orders', 'update'),
+    );
+
+    expect(snippets?.defaultSnippet).toContain('client.orders.update(0, [photoUrls])');
+  });
+
   it('warns, never throws, when that optional positional body cannot be derived', () => {
     const located = locate(snippetsModel, 'orders', 'import_all');
     const method = {

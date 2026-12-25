@@ -116,6 +116,7 @@ export type { IMethodCall } from './interfaces/i-method-call.js';
 export type { IMethodCallTarget } from './interfaces/i-method-call-target.js';
 export type {
   MethodCallSuppliedValues,
+  MethodCallValueReader,
   MethodCallValues,
 } from './interfaces/i-method-call-values.js';
 export type { INamedSnippet } from './interfaces/i-named-snippet.js';

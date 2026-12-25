@@ -3,6 +3,7 @@ import {
   type IReadmeExampleModel,
   isSpreadBody,
   type ISdkModel,
+  ParameterLocation,
 } from '@stainlex/sdk-model';
 
 import type { ICodeSnippetParts } from '../interfaces/i-code-snippet-parts.js';
@@ -127,8 +128,8 @@ export class CodeSnippetService {
   }
 
   /**
-   * Builds the call in README form: the example's JSON values, or the derived values' source text,
-   * with a dual-mode stream's discriminator set.
+   * Builds the call in README form: the example's JSON values, or the derived values, each read by
+   * where it travels and its wire name, with a dual-mode stream's discriminator set.
    */
   private buildCall(
     model: ISdkModel,
@@ -136,15 +137,22 @@ export class CodeSnippetService {
     values: ISnippetValues,
   ): IMethodCall {
     const { languageProfile, methodCallRenderService } = this.parts;
+    const { exampleValues, derivedValues } = values;
     const discriminator = languageProfile.findWrittenStreaming(located.method)?.paramDiscriminator;
     const streamValue: MethodCallSuppliedValues =
       discriminator === undefined || discriminator === null
         ? {}
         : { [discriminator]: languageProfile.toScalarLiteral(true) };
     const target = { resourcePath: located.resourcePath, methodName: located.method.name };
-    return methodCallRenderService.build(model, target, values.exampleValues, {
-      ...values.suppliedValues,
-      ...streamValue,
+    if (exampleValues !== null) {
+      return methodCallRenderService.build(model, target, exampleValues, streamValue);
+    }
+    return methodCallRenderService.buildFromReader(model, target, ({ location, wireName }) => {
+      const isStreamField = location !== ParameterLocation.path;
+      const derived = derivedValues.find(
+        (value) => value.location === location && value.wireName === wireName,
+      );
+      return (isStreamField ? streamValue[wireName] : undefined) ?? derived?.source ?? null;
     });
   }
 
@@ -194,9 +202,9 @@ export class CodeSnippetService {
       const blocking = gaps.map(({ wireName }) =>
         snippetValueService.toUnsentValue(wireName, wireName === example.fileParam, context),
       );
-      return { exampleValues: example.params, suppliedValues: {}, blocking };
+      return { exampleValues: example.params, derivedValues: [], blocking };
     }
-    const values: ISnippetValues = { exampleValues: {}, suppliedValues: {}, blocking: [] };
+    const values: ISnippetValues = { exampleValues: null, derivedValues: [], blocking: [] };
     const parameters = snippetValueService.listRequiredParameters(
       located.method,
       languageProfile.target,
@@ -208,7 +216,7 @@ export class CodeSnippetService {
         isSpreadBody(located.method, parameter),
       );
       if (Array.isArray(entries)) {
-        this.addSources(entries, context, values);
+        this.addSources(parameter.location, entries, context, values);
       } else {
         values.blocking.push(entries);
       }
@@ -218,6 +226,7 @@ export class CodeSnippetService {
 
   /** Writes each derived entry as source text, or records a file, which no profile writes. */
   private addSources(
+    location: ParameterLocation,
     entries: readonly ITestValueEntry[],
     context: ITestValueContext,
     values: ISnippetValues,
@@ -228,7 +237,7 @@ export class CodeSnippetService {
       if (source === null) {
         values.blocking.push(this.parts.snippetValueService.toUnsentValue(wireName, true, context));
       } else {
-        values.suppliedValues[wireName] = source;
+        values.derivedValues.push({ location, wireName, source });
       }
     }
   }

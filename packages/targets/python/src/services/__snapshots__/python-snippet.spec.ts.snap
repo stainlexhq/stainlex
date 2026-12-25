@@ -86,5 +86,19 @@ print(response)",
     "language": "python",
     "warnings": [],
   },
+  "orders.update": {
+    "customSnippets": [],
+    "defaultSnippet": "import os
+from acme import Acme
+
+client = Acme(
+    api_key=os.environ.get("ACME_API_KEY"),  # This is the default and can be omitted
+)
+
+response = client.orders.update(0, photo_urls=["photoUrls"])
+print(response)",
+    "language": "python",
+    "warnings": [],
+  },
 }
 `;

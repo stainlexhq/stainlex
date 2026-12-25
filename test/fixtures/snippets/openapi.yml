@@ -119,6 +119,37 @@ paths:
             text/event-stream:
               schema:
                 $ref: '#/components/schemas/Message'
+  /orders/{userName}:
+    put:
+      operationId: updateOrder
+      parameters:
+        - name: userName
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - photoUrls
+              properties:
+                photoUrls:
+                  type: array
+                  items:
+                    type: string
+                userName:
+                  type: string
+      responses:
+        '200':
+          description: The order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
   /orders/import:
     post:
       operationId: importOrders

@@ -87,5 +87,19 @@ console.log(response);",
     "language": "typescript",
     "warnings": [],
   },
+  "orders.update": {
+    "customSnippets": [],
+    "defaultSnippet": "import Acme from 'acme';
+
+const client = new Acme({
+  apiKey: process.env['ACME_API_KEY'], // This is the default and can be omitted
+});
+
+const response = await client.orders.update(0, { photoUrls: ['photoUrls'] });
+
+console.log(response);",
+    "language": "typescript",
+    "warnings": [],
+  },
 }
 `;
