@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { type ISdkModel, ModelNamingService } from '@stainlex/sdk-model';
 import { createGoModule } from '@stainlex/target-go';
 import { GoSurface } from '@stainlex/target-go/naming';
-import type { IOutputFile, ISdkTargetWriter } from '@stainlex/writer-kit';
+import type { IOutputFile, ISdkTargetWriter, ITargetWriterContext } from '@stainlex/writer-kit';
 
 import { EnvService, ToolchainService } from '../../../core/src/index.js';
 import { listUnformattedGoFiles } from '../../../../test/support/gofmt-check.mjs';
@@ -92,12 +92,14 @@ export async function buildCommandsModel(surface: GoSurface): Promise<ISdkModel>
  *
  * @param writer - the target's writer.
  * @param model - the SDK model.
+ * @param dependencyReleases - what the Go SDK has released; nothing by default.
  * @returns its files.
  * @throws Error when the target refuses a shape.
  */
-async function writeTarget(
+export async function writeTarget(
   writer: ISdkTargetWriter,
   model: ISdkModel,
+  dependencyReleases: ITargetWriterContext['dependencyReleases'] = new Map(),
 ): Promise<readonly IOutputFile[]> {
   const { shapes } = writer.inspect(model);
   if (shapes.length > 0) {
@@ -108,12 +110,17 @@ async function writeTarget(
   return writer.write(model, {
     generatorVersion: '0.0.0-spec',
     sdkJson: null,
-    dependencyReleases: new Map(),
+    dependencyReleases,
   });
 }
 
-/** Writes files under a directory. */
-function writeTree(directory: string, files: readonly IOutputFile[]): void {
+/**
+ * Writes files under a directory.
+ *
+ * @param directory - the directory.
+ * @param files - the files, by their path in it.
+ */
+export function writeTree(directory: string, files: readonly IOutputFile[]): void {
   for (const { content, path } of files) {
     mkdirSync(dirname(join(directory, path)), { recursive: true });
     writeFileSync(join(directory, path), content);
