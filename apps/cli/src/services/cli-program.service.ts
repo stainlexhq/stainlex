@@ -232,6 +232,7 @@ export class CliProgramService {
    * - The nested pipeline is in `outer.liveCores` while it runs, so a signal reaches it; it is
    *   stopped, then removed, on every way out.
    * - A cancel stops only this pipeline and aborts only this run's interrupt; the run exits `130`.
+   *   A call already cancelled when it arrives exits `130` at once, creating no pipeline.
    * - A relative start directory is refused as an internal fault, before any pipeline exists: it
    *   would resolve against `process.cwd()`, which is the launch directory, not the caller's.
    */
@@ -239,6 +240,11 @@ export class CliProgramService {
     commandLine: ICommandLine,
     outer: IProgramRunScope,
   ): Promise<ICommandLineResult> {
+    // An abort listener never fires for a signal that is already aborted, so a call cancelled while it was queued
+    // would otherwise run in full; it ends here, before any pipeline exists.
+    if (commandLine.cancelSignal.aborted) {
+      return { exitCode: ExitCode.interrupted, stdout: '', stderr: '' };
+    }
     const output = { stdout: '', stderr: '' };
     const reporter = this.diagnosticsReporterService.withOutputStreams({
       writeOut: (text) => {
@@ -298,8 +304,11 @@ export class CliProgramService {
       return cancelSignal.aborted ? ExitCode.interrupted : exitCode;
     } finally {
       cancelSignal.removeEventListener('abort', stopOnCancel);
-      await nestedCore.stop();
-      outer.liveCores.delete(nestedCore);
+      try {
+        await nestedCore.stop();
+      } finally {
+        outer.liveCores.delete(nestedCore);
+      }
     }
   }
 

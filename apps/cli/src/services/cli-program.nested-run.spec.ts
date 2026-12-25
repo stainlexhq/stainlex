@@ -314,6 +314,35 @@ describe('CliProgramService nested command-line runs (M11 task 841)', () => {
     expect(results.map(({ exitCode }) => exitCode)).toEqual([ExitCode.success]);
   });
 
+  it('returns 130 without creating a core for an already-cancelled call', async () => {
+    const cancel = new AbortController();
+    cancel.abort();
+    let nestedCoresCreated = 0;
+    const results: ICommandLineResult[] = [];
+
+    await runWithNestedDriver({
+      createNestedCore: () => {
+        nestedCoresCreated += 1;
+        return createFakeCore('nested', events, () => Promise.resolve(passingOutcome));
+      },
+      hostProcess,
+      events,
+      drive: async (commandRun) => {
+        results.push(
+          await commandRun.runCommandLine({
+            arguments: ['build', '--format=json'],
+            startDirectory: workspace,
+            cancelSignal: cancel.signal,
+          }),
+        );
+      },
+    });
+
+    expect(results).toEqual([{ exitCode: ExitCode.interrupted, stdout: '', stderr: '' }]);
+    expect(nestedCoresCreated).toBe(0);
+    expect(events.filter((event) => event.startsWith('nested:'))).toEqual([]);
+  });
+
   it('returns exit 2 and the usage text for an unknown option', async () => {
     const result = await runNested(['lint', '--no-such-option'], () =>
       createFakeCore('nested', events, () => Promise.resolve(passingOutcome)),
@@ -340,6 +369,7 @@ describe('CliProgramService nested command-line runs (M11 task 841)', () => {
     // Prism resolves a relative spec path against process.cwd() (prism.mock-server.ts:152), the launch directory,
     // and the mock spec path is joined under the build's output path, which is resolved from the start directory
     // (target-build.service.ts:333). So a nested run reaches the pipeline only with an absolute start directory.
+    // This proves that precondition (an absolute start directory, or a refusal), not Prism's own launch.
     const requests: IBuildRequest[] = [];
     const recordingCore = (): IStainlexCore =>
       createFakeCore('nested', events, (request) => {
