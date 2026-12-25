@@ -195,6 +195,15 @@ func TestPrintAndQuit(t *testing.T) {
 	}
 }
 
+func TestPrintADeepValue(t *testing.T) {
+	raw := strings.Repeat("[", 10_000) + strings.Repeat("]", 10_000)
+	var output bytes.Buffer
+	picked := press(t, open(t, raw, 40, 10), "p")
+	if err := picked.finish(&output); err != nil || output.String() != raw+"\n" {
+		t.Errorf("got %v and %d bytes", err, output.Len())
+	}
+}
+
 // count returns a list of count numbers, and how many of them were fetched so far.
 func count(count int, failure error) (iter.Seq2[gjson.Result, error], *int) {
 	fetched := 0

@@ -91,8 +91,12 @@ func (m *explorer) finish(output io.Writer) error {
 		m.stop()
 	}
 	if m.picked != nil {
-		text := EscapeControls(string(pretty.Pretty([]byte(m.picked.raw))))
-		if _, err := io.WriteString(output, text); err != nil {
+		text := m.picked.raw + "\n"
+		// Each line is indented by its depth, which would make a very deep value many times as long.
+		if !isDeeper(text, maxDisplayDepth) {
+			text = string(pretty.Pretty([]byte(text)))
+		}
+		if _, err := io.WriteString(output, EscapeControls(text)); err != nil {
 			return err
 		}
 	}
