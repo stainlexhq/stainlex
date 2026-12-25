@@ -47,7 +47,7 @@ Each failure mode is pinned by a named test; a reviewer checks it exists and fai
 4. **A client config breaks.** `it('keeps every Stainless flag and env name')` against E-5's list (744).
 5. **A hosted name leaks.** The guard over every fixture's output (761).
 6. **The server does not compile.** `tsc` on each fixture's server (765).
-7. **Docs search drifts from Stainless.** `it('ranks with the Stainless boosts')` (750).
+7. **Docs search drifts from Stainless.** `it('ranks a name match above a description match')` (R51) (750).
 8. **A header widens permissions.** `it('never widens the operator set from a header')` (751).
 9. **A raw verb bypasses permissions.** `it('refuses a raw client.delete to a blocked path')` (778).
 10. **A credential reaches the sandbox.** `it('finds no credential in the sandbox environment')` (778).
@@ -240,7 +240,7 @@ docs-index file from `context.sdkJson`, the byte-identical gate without `mcp_ser
 - **Behaviour.** D194, E-14 to E-17b: `src/docs-index.json` (M8 `DocsSearchService.serializeEntries` over `context.sdkJson`) and
   `src/readmes/<language>.md`, loaded at start
   (copied into `dist` by the build), MiniSearch options, language filter, limits, `--docs-dir`; exposed methods only.
-- **Tests.** `it('ranks with the Stainless boosts')`; `it('returns the python example when language is python')`;
+- **Tests.** `it('ranks a name match above a description match')` (R51); `it('returns the python example when language is python')`;
   `it('truncates past 100000 characters with the notice')`; `it('loads --docs-dir markdown')`.
 - **Commit:** `feat(target-typescript): MCP local docs search (F31, D194)`. **Depends on:** M8 727, 719.
 
