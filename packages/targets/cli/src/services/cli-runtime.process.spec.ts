@@ -117,6 +117,7 @@ describe('the CLI runtime, compiled and tested offline (M10 tasks 796 to 801)', 
         'internal/binaryparam',
         'internal/debugmiddleware',
         'internal/autocomplete',
+        'internal/jsonview',
         'pkg/cmd',
       ]) {
         expect(output).toMatch(

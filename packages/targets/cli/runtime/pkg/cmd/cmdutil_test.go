@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"unicode"
 
 	"stainlex.invalid/runtime/option"
 
@@ -108,7 +109,7 @@ func captureStderr(t *testing.T, run func()) string {
 func TestPrintsPlainJSONWhenStdoutIsNotATerminal(t *testing.T) {
 	clearColorSettings(t)
 	want := "{\n  \"id\": \"a\",\n  \"n\": 1.0\n}\n"
-	for _, format := range []string{"", "auto", "json", "JSON", "explore", "pretty"} {
+	for _, format := range []string{"", "auto", "json", "JSON", "explore"} {
 		assert.Equal(t, want, show(t, `{"id":"a","n":1.0}`, DisplayOptions{Format: format}), format)
 	}
 }
@@ -119,6 +120,7 @@ func TestEachFormat(t *testing.T) {
 	assert.Equal(t, value+"\n", show(t, value, DisplayOptions{Format: "raw"}))
 	assert.Equal(t, `{"b":[1,2],"a":null}`+"\n", show(t, value, DisplayOptions{Format: "jsonl"}))
 	assert.Equal(t, "b:\n  - 1\n  - 2\na: null\n", show(t, value, DisplayOptions{Format: "yaml"}))
+	assert.Equal(t, "b:\n  - 1\n  - 2\na: null\n", show(t, value, DisplayOptions{Format: "pretty"}))
 	assert.ErrorContains(t, ShowJSON(gjson.Parse("1"), DisplayOptions{Format: "xml", Output: io.Discard}), `"xml"`)
 }
 
@@ -227,6 +229,7 @@ const hostile = "a\x1b]0;x\x07b\u009b2Jc\rd\x7fe\u202ef"
 func TestATerminalNeverGetsControlCharactersFromTheAPI(t *testing.T) {
 	clearColorSettings(t)
 	terminal := screen{isTerminal: true}
+	isControl := func(char rune) bool { return char != '\n' && unicode.IsControl(char) || char == '\u202e' }
 	// JSON lets a text hold the last three of these as they are, and any of them as an escape.
 	const valid = `{"t":"b` + "\u009b2J\x7f\u202e" + `","u":"\u001b]0;x\u0007\r"}`
 	value := gjson.Result{Type: gjson.JSON, Raw: valid}
@@ -251,8 +254,6 @@ func TestATerminalNeverGetsControlCharactersFromTheAPI(t *testing.T) {
 		assert.Equal(t, format == "yaml", err != nil, format)
 		assert.False(t, strings.ContainsFunc(safe, isControl), format)
 	}
-	assert.Equal(t, "a\ufffdb", escapeControls("a\x9bb"), "an 8-bit control byte")
-	assert.Equal(t, "h\u00e9 \u4e16\n\t", escapeControls("h\u00e9 \u4e16\n\t"))
 
 	plain, err := formatValue(text, DisplayOptions{RawOutput: true}, screen{})
 	require.NoError(t, err)
