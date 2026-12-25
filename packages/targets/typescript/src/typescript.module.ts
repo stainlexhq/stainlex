@@ -1,11 +1,18 @@
 import type { ModelNamingService } from '@stainlex/sdk-model';
-import { createCodeSnippetService, ModelRenameService } from '@stainlex/writer-kit';
+import {
+  createCodeSnippetService,
+  ModelRenameService,
+  SnippetCheckUnitService,
+} from '@stainlex/writer-kit';
 
 import { TypePosition } from './enums/type-position.enum.js';
 import type { IResourceServices } from './interfaces/i-resource-services.js';
 import type { ITypeServices } from './interfaces/i-type-services.js';
 import type { ITypescriptModule } from './interfaces/i-typescript-module.js';
-import type { ITypeScriptWriterParts } from './interfaces/i-typescript-writer-parts.js';
+import type {
+  ITypeScriptWriterParts,
+  TypeScriptBaseWriterParts,
+} from './interfaces/i-typescript-writer-parts.js';
 import type { IUnwritableShapeFinderParts } from './interfaces/i-unwritable-shape-finder-parts.js';
 import { ClientAuthHeaderService } from './services/client-auth-header.service.js';
 import { ClientBaseUrlService } from './services/client-base-url.service.js';
@@ -88,9 +95,20 @@ export function createTypescriptModule(modelNamingService: ModelNamingService): 
       namingOverrideService: writerParts.namingOverrideService,
     },
   );
+  const { typePositionService, composedTypeService } = typeServices;
+  const codeSnippetService = createCodeSnippetService(
+    typeScriptLanguageProfile,
+    (model) =>
+      new TypeScriptTestValueTypeReader(
+        typePositionService,
+        composedTypeService,
+        typePositionService.buildScope(TypePosition.request, model.models),
+      ),
+  );
   const typeScriptWriter = new TypeScriptWriter(
     {
       ...writerParts,
+      snippetCheckUnitService: new SnippetCheckUnitService(codeSnippetService),
       formatter: prettierFormatter,
       typeScriptPackageFilesService: new TypeScriptPackageFilesService(
         writerParts.fileHeaderService,
@@ -104,21 +122,12 @@ export function createTypescriptModule(modelNamingService: ModelNamingService): 
     writerParts.resourceLayoutService,
     writerParts.memberExclusionService,
   );
-  const { typePositionService, composedTypeService } = typeServices;
   return {
     typeScriptWriter,
     prettierFormatter,
     typeScriptNamingService,
     typeScriptConformanceDriver,
-    codeSnippetService: createCodeSnippetService(
-      typeScriptLanguageProfile,
-      (model) =>
-        new TypeScriptTestValueTypeReader(
-          typePositionService,
-          composedTypeService,
-          typePositionService.buildScope(TypePosition.request, model.models),
-        ),
-    ),
+    codeSnippetService,
   };
 }
 
@@ -137,7 +146,7 @@ function createWriterParts(
   typeScriptNamingService: TypeScriptNamingService,
   sourceFileRendererService: SourceFileRendererService,
   typeServices: ITypeServices,
-): Omit<ITypeScriptWriterParts, 'formatter' | 'typeScriptPackageFilesService'> {
+): TypeScriptBaseWriterParts {
   const {
     typeDeclarationService,
     endpointTestFileService,

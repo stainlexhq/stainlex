@@ -34,6 +34,7 @@ import { DependencyTargetService } from './services/dependency-target.service.js
 import { EnvService } from './services/env.service.js';
 import { PythonCheckEnvironmentService } from './services/python-check-environment.service.js';
 import { ReadmeBlockCheckService } from './services/readme-block-check.service.js';
+import { SnippetCheckService } from './services/snippet-check.service.js';
 import { SdkJsonBuildService } from './services/sdk-json-build.service.js';
 import { TargetBuildService } from './services/target-build.service.js';
 import { TargetCheckService } from './services/target-check.service.js';
@@ -209,6 +210,7 @@ function createTargetBuildService(
         checkCommandRunnerService,
         checkCommandTimeoutMs,
       ),
+      snippetCheckService: new SnippetCheckService(checkCommandRunnerService),
       mockServer: createMockServerModule(childProcessService, resolveToolchainModulesDirectory)
         .mockServer,
       pythonCheckEnvironmentService,

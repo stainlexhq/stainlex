@@ -12,6 +12,7 @@ import {
   type ITargetInspection,
   type IToolCommand,
   type IUnwritableShape,
+  snippetUnitDirectory,
   TargetCheckStep,
   ToolchainKind,
   UnwritableSdkModelException,
@@ -21,6 +22,7 @@ import { isSecuritySelectionWritten } from '../constants/client-credentials-sche
 import { resolveJestWorkerCount } from '../constants/jest-worker-count.constant.js';
 import { isQueryStringLibraryShipped } from '../constants/query-string-library.constant.js';
 import { readmeCheckTsconfigFileName } from '../constants/readme-check-tsconfig.constant.js';
+import { snippetCheckTsconfigFileName } from '../constants/snippet-check-tsconfig.constant.js';
 import { topLevelTestFilePath } from '../constants/resource-file-paths.constant.js';
 import { reservedTypeNames } from '../constants/reserved-type-names.constant.js';
 import {
@@ -94,6 +96,13 @@ export class TypeScriptWriter implements ISdkTargetWriter {
     command: typescriptCompilerCommand,
     toolchain: ToolchainKind.nodePackage,
     args: ['--noEmit', '--pretty', 'false', '-p', readmeCheckTsconfigFileName],
+  };
+
+  /** tsc over the snippet units, with the check-only `tsconfig.snippets.json` (F36, task 717). */
+  readonly snippetCheckCommand: IToolCommand = {
+    command: typescriptCompilerCommand,
+    toolchain: ToolchainKind.nodePackage,
+    args: ['--noEmit', '--pretty', 'false', '-p', snippetCheckTsconfigFileName],
   };
 
   /**
@@ -262,6 +271,21 @@ export class TypeScriptWriter implements ISdkTargetWriter {
   /** {@inheritDoc ISdkTargetWriter.buildCheckConfigFiles} */
   buildCheckConfigFiles(model: ISdkModel, context: ICheckConfigContext): readonly IOutputFile[] {
     return this.parts.typeScriptPackageFilesService.buildCheckConfigFiles(model, context);
+  }
+
+  /**
+   * {@inheritDoc ISdkTargetWriter.buildSnippetCheckFiles}
+   *
+   * @remarks One `snippets/<stem>.ts` per snippet, compiled by `tsconfig.snippets.json`.
+   */
+  buildSnippetCheckFiles(model: ISdkModel): readonly IOutputFile[] {
+    const units = this.parts.snippetCheckUnitService.buildUnits(model).map(({ stem, content }) => ({
+      path: `${snippetUnitDirectory}/${stem}.ts`,
+      content: `${content}\n`,
+    }));
+    return units.length === 0
+      ? []
+      : [...units, this.parts.typeScriptPackageFilesService.buildSnippetCheckConfigFile()];
   }
 
   /**

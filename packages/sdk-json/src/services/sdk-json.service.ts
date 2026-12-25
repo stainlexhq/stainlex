@@ -12,7 +12,7 @@ import type { ISdkJsonSnippetSource } from '../interfaces/i-sdk-json-snippet-sou
  * Run by core once per build, only when a selected writer's `isSdkJsonNeeded(model)` is true (task
  * 720), because only core holds every configured target's snippet renderer. Field names are
  * Stainless's, written fresh from docs-platform's public consumers (appendix 2 §B), never from the
- * unlicensed `@stainless/sdk-json`. The same model gives the same bytes (P3): every map is built in
+ * unlicensed Stainless SDKJSON package. The same model gives the same bytes (P3): every map is built in
  * model and source order, and nothing reads a clock.
  */
 export class SdkJsonService {

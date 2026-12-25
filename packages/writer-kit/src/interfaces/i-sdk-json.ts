@@ -14,7 +14,7 @@ import type { ISdkJsonSnippetSet } from './i-sdk-json-snippet-set.js';
  * @remarks
  * Field names are Stainless's external contract, written fresh from the public consumers in
  * docs-platform (MIT, pin `docs-platform-5ae2b1f9`; appendix 2 §B), never from the unlicensed
- * `@stainless/sdk-json`. Built by `@stainlex/sdk-json` in core; delivered to a writer as
+ * Stainless SDKJSON package. Built by `@stainlex/sdk-json` in core; delivered to a writer as
  * `ITargetWriterContext.sdkJson`. Every map keeps model order (P3).
  */
 export interface ISdkJson {
