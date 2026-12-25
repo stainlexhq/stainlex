@@ -81,6 +81,7 @@ export { UnwritableSdkModelException } from './exceptions/unwritable-sdk-model.e
 export type { ICheckConfigContext } from './interfaces/i-check-config-context.js';
 export type { ICodeSnippetParts } from './interfaces/i-code-snippet-parts.js';
 export type { ICodeSnippetSet } from './interfaces/i-code-snippet-set.js';
+export type { ICurlSnippetOutcome } from './interfaces/i-curl-snippet-outcome.js';
 export type { IChildProcessOutcome } from './interfaces/i-child-process-outcome.js';
 export type { IChildProcessRequest } from './interfaces/i-child-process-request.js';
 export type { IComposedTypeSource } from './interfaces/i-composed-type-source.js';
@@ -179,5 +180,5 @@ export { WireNameTestValueTypeReader } from './services/wire-name.test-value-typ
 export { OutputFileWriterService } from './services/output-file-writer.service.js';
 export { TargetWriterRegistryService } from './services/target-writer-registry.service.js';
 export { createTestValueModule } from './test-value.module.js';
-export { createCodeSnippetService } from './code-snippet.module.js';
+export { createCodeSnippetService, createHttpSnippetService } from './code-snippet.module.js';
 export { createWriterKitModule } from './writer-kit.module.js';

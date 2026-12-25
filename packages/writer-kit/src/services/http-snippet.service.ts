@@ -1,20 +1,20 @@
 import {
-  CredentialRole,
   HttpMethod,
-  type IClientOptionModel,
   type IMethodModel,
+  type IReadmeExampleModel,
   isSpreadBody,
   type ISdkModel,
-  type ISecuritySchemeModel,
   listSpreadBodyFieldNames,
   ParameterLocation,
   RequestEncoding,
-  SecuritySchemeKind,
 } from '@stainlex/sdk-model';
 
+import { renderCurlCredentials } from '../constants/curl-credentials.constant.js';
 import { renderJsonText } from '../constants/json-text.constant.js';
+import { quoteForShell } from '../constants/shell-quote.constant.js';
 import { TestValueKind } from '../enums/test-value-kind.enum.js';
-import type { ICurlCredentials } from '../interfaces/i-curl-credentials.js';
+import type { ICurlQueryCredential } from '../interfaces/i-curl-query-credential.js';
+import type { ICurlSnippetOutcome } from '../interfaces/i-curl-snippet-outcome.js';
 import type { IHttpSnippetValue } from '../interfaces/i-http-snippet-value.js';
 import type { ILocatedResourceMethod } from '../interfaces/i-located-resource-method.js';
 import type { TestValue } from '../interfaces/i-test-value.js';
@@ -30,22 +30,28 @@ const bodyIndent = '        ';
 /** The file a curl snippet uploads (UNCONFIRMED: no source shows Stainless's placeholder path). */
 const uploadPath = '/path/to/file';
 
+/** A file value, the one every upload sends. */
+const fileValue: TestValue = { kind: TestValueKind.file };
+
 /**
  * Writes one method's curl snippet, target-neutral (F36, D173, E-10), for SDKJSON's
  * `snippets['http.curl']`.
  *
  * @remarks
+ * - **Shell safety.** Every literal piece is single-quoted (`quoteForShell`); only a credential's
+ *   variable sits in double quotes, and only when it is a shell variable name (`renderCurlCredentials`),
+ *   so no config or spec string can expand or run in a reader's shell.
  * - **URL.** The default environment's base URL, the path with its values filled, the query in the
- *   URL; quoted when it has a query, so an API key read there expands.
- * - **Values.** The method's README example, else each required parameter's value derived as the
- *   generated tests derive it, by wire name (`WireNameTestValueTypeReader`). A required value with no
- *   valid derivation leaves the snippet out; the language snippets raise `Test/ValueOmitted` for it.
- * - **Credentials.** The method's first security alternative, each credential read from its
- *   option's environment variable (`$ACME_API_KEY`), never a literal: bearer and API-key headers in
- *   double quotes so the variable expands, basic as `-u "$ID:$SECRET"`. OAuth 2 and digest write
- *   none (UNCONFIRMED: Stainless's form for them).
- * - **Body.** JSON as `-d`, pretty-printed in the shared field order; multipart as one `-F` a part,
- *   a file as `@/path/to/file`; a binary body as `--data-binary`. Any other encoding writes no
+ *   URL; always quoted. An API key read in the query follows as `'&name='"$VAR"`.
+ * - **Values.** The method's README example, its `file_param` sent as the upload file; else each
+ *   required parameter's value derived as the generated tests derive it, by wire name
+ *   (`WireNameTestValueTypeReader`). A required value with no valid derivation, or one the example
+ *   leaves out that is no file, leaves the snippet out; the language snippets raise
+ *   `Test/ValueOmitted` for it. A `null` path value leaves it out too; a `null` query or header value
+ *   is not sent.
+ * - **Body.** JSON as `-d`, pretty-printed in the shared field order; multipart as one
+ *   `--form-string` a text part, so a value starting `@` or `<` is never read as a file, and a file
+ *   as `-F 'name=@/path/to/file'`; a binary body as `--data-binary`. Any other encoding writes no
  *   snippet (UNCONFIRMED).
  * - **Method.** `-X` unless curl infers it: a GET with no body or a POST with one (UNCONFIRMED:
  *   whether Stainless writes `-X` for those).
@@ -61,61 +67,72 @@ export class HttpSnippetService {
    *
    * @param model - the SDK model.
    * @param located - the method and the resources that reach it.
-   * @returns the snippet, LF line ends, no trailing LF; or `null` when the method is
-   *   `document: false`, the client has no environment, a required value cannot be derived, or the
-   *   body's encoding has no curl form here.
+   * @returns the snippet; or `null` when it is left out (`renderCurlSnippet` says why).
    */
   renderCurl(model: ISdkModel, located: ILocatedResourceMethod): string | null {
+    return this.renderCurlSnippet(model, located).snippet;
+  }
+
+  /**
+   * Writes a method's curl snippet, with the findings that leave it out.
+   *
+   * @param model - the SDK model.
+   * @param located - the method and the resources that reach it.
+   * @returns the snippet, or `null` with no finding when the method is `document: false`, the client
+   *   has no environment, a required value cannot be sent or the body's encoding has no curl form
+   *   here; or `null` with the finding of a credential variable that is not a shell name.
+   */
+  renderCurlSnippet(model: ISdkModel, located: ILocatedResourceMethod): ICurlSnippetOutcome {
     const environment = model.client.environments[0];
     const { method } = located;
     const values = this.resolveValues(model, located);
+    const credentials = renderCurlCredentials(model, located);
+    if (credentials.warnings.length > 0) {
+      return { snippet: null, warnings: credentials.warnings };
+    }
     if (environment === undefined || !method.isDocumented || values === null) {
-      return null;
+      return { snippet: null, warnings: [] };
     }
     const bodyLines = this.renderBody(method, values);
-    const pathValues = values.filter(
-      ({ parameter }) => parameter.location === ParameterLocation.path,
-    );
-    const path = this.fillPath(method.path, pathValues);
-    if (bodyLines === null || path === null) {
-      return null;
+    const url = this.buildUrl(environment.baseUrl, method.path, values, credentials.queryPairs);
+    if (bodyLines === null || url === null) {
+      return { snippet: null, warnings: [] };
     }
-    const credentials = this.renderCredentials(model, method);
-    const queryPairs = [...this.listQueryPairs(values), ...credentials.queryPairs];
-    const base = `${environment.baseUrl.replace(/\/+$/u, '')}${path}`;
-    const url = queryPairs.length === 0 ? base : `"${base}?${queryPairs.join('&')}"`;
+    const optionLines = [...this.renderHeaderOptions(values), ...credentials.optionLines];
+    return { snippet: this.joinOptions(url, method, optionLines, bodyLines), warnings: [] };
+  }
+
+  /**
+   * Joins a curl snippet's options, one a line: the URL, the method when curl does not infer it,
+   * the headers and credentials, then the body.
+   */
+  private joinOptions(
+    url: string,
+    method: IMethodModel,
+    optionLines: readonly string[],
+    bodyLines: readonly string[],
+  ): string {
     return [
       `curl ${url}`,
       ...this.renderMethodOption(method, bodyLines.length > 0),
-      ...this.renderHeaderOptions(values),
-      ...credentials.optionLines,
+      ...optionLines,
       ...bodyLines,
     ].join(optionSeparator);
   }
 
   /**
-   * Resolves the values: the README example's by wire name, a spread body's variant fields as its
-   * body; else each required parameter's derived value.
+   * Resolves the values: the README example's, else each required parameter's derived value.
    *
-   * @returns the values in parameter order, or `null` when a required value cannot be derived.
+   * @returns the values in parameter order, or `null` when a required value cannot be sent.
    */
   private resolveValues(
     model: ISdkModel,
     located: ILocatedResourceMethod,
   ): IHttpSnippetValue[] | null {
     const { snippetValueService } = this;
-    const { method } = located;
     const example = snippetValueService.findReadmeExample(model, located);
     if (example !== undefined) {
-      return method.parameters.flatMap((parameter): IHttpSnippetValue[] => {
-        const wireNames = isSpreadBody(method, parameter) ? listSpreadBodyFieldNames(method) : null;
-        const value = wireNames === null ? example.params[parameter.wireName] : example.params;
-        if (value === undefined) {
-          return [];
-        }
-        const testValue = snippetValueService.toTestValue(value);
-        return [{ parameter, value: this.keepEntries(testValue, wireNames) }];
-      });
+      return this.readExampleValues(located, example);
     }
     const context = snippetValueService.buildValueContext(
       model,
@@ -123,7 +140,7 @@ export class HttpSnippetService {
       new WireNameTestValueTypeReader(model),
     );
     const values: IHttpSnippetValue[] = [];
-    for (const parameter of snippetValueService.listRequiredParameters(method, null)) {
+    for (const parameter of snippetValueService.listRequiredParameters(located.method, null)) {
       const entries = snippetValueService.deriveEntries(parameter, context, false);
       const [entry] = Array.isArray(entries) ? entries : [];
       if (entry === undefined) {
@@ -132,6 +149,36 @@ export class HttpSnippetService {
       values.push({ parameter, value: entry.value });
     }
     return values;
+  }
+
+  /**
+   * Reads a README example's values by wire name, a spread body's variant fields as its body, and
+   * its `file_param` as the upload file, which the example never holds.
+   *
+   * @returns the values in parameter order, or `null` when the example leaves out a required value
+   *   that is no file.
+   */
+  private readExampleValues(
+    located: ILocatedResourceMethod,
+    example: IReadmeExampleModel,
+  ): IHttpSnippetValue[] | null {
+    const { method } = located;
+    const gaps = this.snippetValueService.listExampleGaps(located, example, null);
+    if (gaps.some(({ wireName }) => wireName !== example.fileParam)) {
+      return null;
+    }
+    return method.parameters.flatMap((parameter): IHttpSnippetValue[] => {
+      if (gaps.includes(parameter)) {
+        return [{ parameter, value: fileValue }];
+      }
+      const wireNames = isSpreadBody(method, parameter) ? listSpreadBodyFieldNames(method) : null;
+      const value = wireNames === null ? example.params[parameter.wireName] : example.params;
+      if (value === undefined) {
+        return [];
+      }
+      const testValue = this.snippetValueService.toTestValue(value);
+      return [{ parameter, value: this.keepEntries(testValue, wireNames) }];
+    });
   }
 
   /**
@@ -150,36 +197,68 @@ export class HttpSnippetService {
   /**
    * Fills a path's `{name}` templates with their values, URL-encoded.
    *
-   * @returns the path, or `null` when a path value is not a scalar.
+   * @returns the path, or `null` when a path value is not a scalar, or is `null`.
    */
-  private fillPath(path: string, pathValues: readonly IHttpSnippetValue[]): string | null {
+  private fillPath(path: string, values: readonly IHttpSnippetValue[]): string | null {
     let filled = path;
-    for (const { parameter, value } of pathValues) {
-      if (value.kind !== TestValueKind.scalar) {
+    for (const { parameter, value } of values) {
+      if (parameter.location !== ParameterLocation.path) {
+        continue;
+      }
+      if (value.kind !== TestValueKind.scalar || value.value === null) {
         return null;
       }
-      filled = filled.replaceAll(
-        `{${parameter.wireName}}`,
-        encodeURIComponent(String(value.value)),
-      );
+      const text = encodeURIComponent(String(value.value));
+      filled = filled.replaceAll(`{${parameter.wireName}}`, text);
     }
     return filled;
   }
 
-  /** The query's `name=value` pairs, URL-encoded, a list's items repeating the name. */
+  /** The query's `name=value` pairs, URL-encoded, a list's items repeating the name; `null` is not sent. */
   private listQueryPairs(values: readonly IHttpSnippetValue[]): string[] {
     return values
       .filter(({ parameter }) => parameter.location === ParameterLocation.query)
       .flatMap(({ parameter, value }) => {
         const items = value.kind === TestValueKind.list ? value.items : [value];
         return items.flatMap((item) =>
-          item.kind === TestValueKind.scalar
+          item.kind === TestValueKind.scalar && item.value !== null
             ? [
                 `${encodeURIComponent(parameter.wireName)}=${encodeURIComponent(String(item.value))}`,
               ]
             : [],
         );
       });
+  }
+
+  /**
+   * Writes the URL, always quoted: the base URL, the path with its values filled and the query,
+   * single-quoted, each API key read in the query appended as `'&name='"$VAR"`, so the variable
+   * alone expands.
+   *
+   * @param baseUrl - the default environment's base URL.
+   * @param path - the method's path template.
+   * @param values - the values, whose path and query ones the URL carries.
+   * @param credentials - the API keys the query carries.
+   * @returns the URL, or `null` when a path value cannot be written.
+   */
+  private buildUrl(
+    baseUrl: string,
+    path: string,
+    values: readonly IHttpSnippetValue[],
+    credentials: readonly ICurlQueryCredential[],
+  ): string | null {
+    const filledPath = this.fillPath(path, values);
+    if (filledPath === null) {
+      return null;
+    }
+    const queryPairs = this.listQueryPairs(values);
+    const query = queryPairs.length === 0 ? '' : `?${queryPairs.join('&')}`;
+    const reads = credentials.map(({ name, read }, index) => {
+      const separator = query === '' && index === 0 ? '?' : '&';
+      return `${quoteForShell(`${separator}${name}=`)}${read}`;
+    });
+    const base = baseUrl.replace(/[/]+$/u, '');
+    return `${quoteForShell(`${base}${filledPath}${query}`)}${reads.join('')}`;
   }
 
   /** `-X <METHOD>`, unless curl infers the method (UNCONFIRMED). */
@@ -190,11 +269,13 @@ export class HttpSnippetService {
     return isInferred ? [] : [`-X ${method.httpMethod.toUpperCase()}`];
   }
 
-  /** One `-H 'Name: value'` a header parameter with a scalar value. */
+  /** One `-H 'Name: value'` a header parameter with a scalar value; `null` is not sent. */
   private renderHeaderOptions(values: readonly IHttpSnippetValue[]): string[] {
     return values.flatMap(({ parameter, value }) =>
-      parameter.location === ParameterLocation.header && value.kind === TestValueKind.scalar
-        ? [`-H ${this.quote(`${parameter.wireName}: ${String(value.value)}`)}`]
+      parameter.location === ParameterLocation.header &&
+      value.kind === TestValueKind.scalar &&
+      value.value !== null
+        ? [`-H ${quoteForShell(`${parameter.wireName}: ${String(value.value)}`)}`]
         : [],
     );
   }
@@ -215,7 +296,7 @@ export class HttpSnippetService {
     const bodyWriters: Readonly<Partial<Record<RequestEncoding, () => string[] | null>>> = {
       [RequestEncoding.json]: () => this.renderJsonBody(method, bodyValues),
       [RequestEncoding.multipart]: () => this.renderParts(bodyValues),
-      [RequestEncoding.binary]: () => [`--data-binary '@${uploadPath}'`],
+      [RequestEncoding.binary]: () => [`--data-binary ${quoteForShell(`@${uploadPath}`)}`],
     };
     const writeBody =
       method.requestEncoding === null ? undefined : bodyWriters[method.requestEncoding];
@@ -247,119 +328,24 @@ export class HttpSnippetService {
       return null;
     }
     const indented = text.replaceAll('\n', `\n${bodyIndent}`);
-    return ["-H 'Content-Type: application/json'", `-d ${this.quote(indented)}`];
+    return ["-H 'Content-Type: application/json'", `-d ${quoteForShell(indented)}`];
   }
 
   /**
-   * One `-F` a multipart part: a scalar as its text, a file as `@/path/to/file`, anything else as
-   * its JSON on one line.
+   * One option a multipart part: a file as `-F 'name=@/path/to/file'`; any other as
+   * `--form-string`, its text, or its JSON on one line, which curl never reads as a file.
    */
   private renderParts(bodyValues: readonly IHttpSnippetValue[]): string[] | null {
     const parts = bodyValues.map(({ parameter, value }) => {
       if (value.kind === TestValueKind.file) {
-        return `${parameter.wireName}=@${uploadPath}`;
+        return `-F ${quoteForShell(`${parameter.wireName}=@${uploadPath}`)}`;
       }
       const text =
         value.kind === TestValueKind.scalar ? String(value.value) : renderJsonText(value);
-      return text === null ? null : `${parameter.wireName}=${text.replace(/\n\s*/gu, '')}`;
+      return text === null
+        ? null
+        : `--form-string ${quoteForShell(`${parameter.wireName}=${text.replace(/\n\s*/gu, '')}`)}`;
     });
-    return parts.every((part): part is string => part !== null)
-      ? parts.map((part) => `-F ${this.quote(part)}`)
-      : null;
-  }
-
-  /**
-   * Writes the credentials of the method's first security alternative, each read from its
-   * option's environment variable.
-   */
-  private renderCredentials(model: ISdkModel, method: IMethodModel): ICurlCredentials {
-    const credentials: ICurlCredentials = { queryPairs: [], optionLines: [] };
-    for (const { schemeName } of method.securityAlternatives[0] ?? []) {
-      const scheme = model.client.securitySchemes.find(({ name }) => name === schemeName);
-      const options = model.client.options.filter(
-        ({ securitySchemeName }) => securitySchemeName === schemeName,
-      );
-      if (scheme !== undefined) {
-        this.addCredential(scheme, options, credentials);
-      }
-    }
-    return credentials;
-  }
-
-  /** Adds one scheme's credential, by its kind; OAuth 2 and digest add none (UNCONFIRMED). */
-  private addCredential(
-    scheme: ISecuritySchemeModel,
-    options: readonly IClientOptionModel[],
-    credentials: ICurlCredentials,
-  ): void {
-    const [token] = options;
-    const credentialWriters: Readonly<Partial<Record<SecuritySchemeKind, () => void>>> = {
-      [SecuritySchemeKind.bearer]: () => this.addBearerCredential(scheme, token, credentials),
-      [SecuritySchemeKind.basic]: () => this.addBasicCredential(options, credentials),
-      [SecuritySchemeKind.apiKey]: () => this.addApiKey(scheme, token, credentials),
-    };
-    credentialWriters[scheme.kind]?.();
-  }
-
-  /** Adds a bearer token as `-H "Authorization: Bearer $VARIABLE"`, or the scheme's own keyword. */
-  private addBearerCredential(
-    scheme: ISecuritySchemeModel,
-    token: IClientOptionModel | undefined,
-    credentials: ICurlCredentials,
-  ): void {
-    if (token !== undefined) {
-      const keyword = scheme.authKeyword ?? 'Bearer';
-      credentials.optionLines.push(`-H "Authorization: ${keyword} ${this.readEnvironment(token)}"`);
-    }
-  }
-
-  /** Adds basic credentials as `-u "$ID:$SECRET"`, from the options whose roles name them. */
-  private addBasicCredential(
-    options: readonly IClientOptionModel[],
-    credentials: ICurlCredentials,
-  ): void {
-    const username = options.find(
-      ({ credentialRole }) => credentialRole === CredentialRole.username,
-    );
-    const password = options.find(
-      ({ credentialRole }) => credentialRole === CredentialRole.password,
-    );
-    if (username !== undefined && password !== undefined) {
-      const reads = `${this.readEnvironment(username)}:${this.readEnvironment(password)}`;
-      credentials.optionLines.push(`-u "${reads}"`);
-    }
-  }
-
-  /** Adds an API key where its scheme sends it: a header or the query; a cookie key adds none. */
-  private addApiKey(
-    scheme: ISecuritySchemeModel,
-    token: IClientOptionModel | undefined,
-    credentials: ICurlCredentials,
-  ): void {
-    if (token === undefined) {
-      return;
-    }
-    const read = this.readEnvironment(token);
-    const apiKeyName = scheme.apiKeyName ?? '';
-    if (scheme.apiKeyLocation === ParameterLocation.query) {
-      credentials.queryPairs.push(`${encodeURIComponent(apiKeyName)}=${read}`);
-    } else if (scheme.apiKeyLocation === ParameterLocation.header) {
-      credentials.optionLines.push(`-H "${apiKeyName}: ${read}"`);
-    }
-  }
-
-  /**
-   * Reads an option's credential from the shell: `$` and its `read_env` variable, else its name in
-   * upper snake case (UNCONFIRMED: the variable Stainless names for an option with no `read_env`).
-   */
-  private readEnvironment(option: IClientOptionModel): string {
-    const variable =
-      option.environmentVariable ?? option.name.replace(/[^A-Za-z0-9]+/gu, '_').toUpperCase();
-    return `$${variable}`;
-  }
-
-  /** Quotes text for the shell in single quotes, each `'` in it closed, escaped and reopened. */
-  private quote(text: string): string {
-    return `'${text.replaceAll("'", "'\\''")}'`;
+    return parts.every((part): part is string => part !== null) ? parts : null;
   }
 }
