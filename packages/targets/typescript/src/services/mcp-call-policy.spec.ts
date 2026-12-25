@@ -1,0 +1,92 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  createCallPolicy,
+  type McpMethod,
+  type MethodPermissions,
+} from '../../runtime/mcp-server/src/methods-resolver.js';
+
+/** The policy template the code tool's pre-check (M9 task 747) and its gate (778) both ask (F31, R49). */
+
+const toMethod = (name: string, httpMethod: string, isExposed = true): McpMethod => ({
+  callName: `client.${name}`,
+  name,
+  httpMethod,
+  httpPath: `/${name}`,
+  isExposed,
+});
+
+const list = toMethod('users.list', 'get');
+const create = toMethod('users.create', 'post');
+const remove = toMethod('accountHolders.delete', 'delete');
+const rotate = toMethod('secrets.rotate', 'post', false);
+const openMethods = [list, create, remove];
+const methods = [...openMethods, rotate];
+
+const allow = (permissions: MethodPermissions, table = methods): string[] =>
+  createCallPolicy(table, permissions).allowedMethods.map(({ name }) => name);
+
+describe('createCallPolicy', () => {
+  it('allows every exposed method when no permission is set', () => {
+    expect(allow({})).toEqual(['users.list', 'users.create', 'accountHolders.delete']);
+  });
+
+  it('resolves GET-only plus allowed minus blocked', () => {
+    const permissions = {
+      allowHttpGets: true,
+      allowedMethods: ['create$', '^accountHolders'],
+      blockedMethods: ['delete'],
+    };
+
+    expect(allow(permissions)).toEqual(['users.list', 'users.create']);
+  });
+
+  it('matches patterns unanchored and case-sensitively', () => {
+    expect(allow({ allowedMethods: ['Holders'] })).toEqual(['accountHolders.delete']);
+    expect(allow({ allowedMethods: ['holders'] })).toEqual([]);
+  });
+
+  it('allows nothing for an empty allowed list', () => {
+    expect(allow({ allowedMethods: [] })).toEqual([]);
+  });
+
+  it.each<MethodPermissions>([
+    {},
+    { allowHttpGets: true },
+    { allowedMethods: ['.'] },
+    { allowedMethods: ['^secrets\\.rotate$'] },
+    { blockedMethods: ['users'] },
+  ])('always refuses a hidden method, whatever the permissions: %j', (permissions) => {
+    const policy = createCallPolicy(methods, permissions);
+
+    expect(policy.mayRun([rotate])).toBe(false);
+    expect(policy.refusedMethods).toContain(rotate);
+  });
+
+  it('answers for each method exactly as its two lists do', () => {
+    const policy = createCallPolicy(methods, { blockedMethods: ['delete'] });
+
+    for (const method of methods) {
+      expect(policy.mayRun([method])).toBe(policy.allowedMethods.includes(method));
+      expect(policy.mayRun([method])).toBe(!policy.refusedMethods.includes(method));
+    }
+  });
+
+  it('lets a request run when one of the methods that send it may', () => {
+    const policy = createCallPolicy(methods, { blockedMethods: ['delete'] });
+
+    expect(policy.mayRun([remove, list])).toBe(true);
+    expect(policy.mayRun([remove, rotate])).toBe(false);
+  });
+
+  it.each<[string, McpMethod[], MethodPermissions, boolean]>([
+    ['nothing is restricted', openMethods, {}, true],
+    ['a method is hidden', methods, {}, false],
+    ['GETs are allowed', openMethods, { allowHttpGets: true }, false],
+    ['GETs are not allowed', openMethods, { allowHttpGets: false }, false],
+    ['methods are allowed', openMethods, { allowedMethods: ['.'] }, false],
+    ['a block pattern matches nothing', openMethods, { blockedMethods: ['nope'] }, false],
+  ])('judges a call that matches no method when %s', (_case, table, permissions, mayRun) => {
+    expect(createCallPolicy(table, permissions).mayRun([])).toBe(mayRun);
+  });
+});

@@ -5,14 +5,9 @@ import { join } from 'node:path';
 import { ModelNamingService } from '@stainlex/sdk-model';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import {
-  resolveAllowedMethods,
-  resolveRefusedMethods,
-  type MethodPermissions,
-  type McpMethod,
-} from '../../runtime/mcp-server/src/methods-resolver.js';
+import type { McpMethod } from '../../runtime/mcp-server/src/methods-resolver.js';
 import { buildMcpFileRequest, defaultMcpServer } from '../test-support/mcp-server.spec-support.js';
-import { buildModel } from '../test-support/sdk-pipeline.spec-support.js';
+import { buildAcmeFixtureModel, buildModel } from '../test-support/sdk-pipeline.spec-support.js';
 import { McpMethodsFileService } from './mcp-methods-file.service.js';
 import { ResourceLayoutService } from './resource-layout.service.js';
 import { TypeScriptNamingService } from './typescript-naming.service.js';
@@ -102,46 +97,65 @@ describe('McpMethodsFileService (F31, M9 task 743)', () => {
     methods = readMethods(content);
   });
 
-  it('lists every exposed method in declaration order, as the SDK calls it', () => {
-    expect(methods).toEqual([
-      { callName: 'client.getStatus', name: 'getStatus', httpMethod: 'get', httpPath: '/status' },
-      {
-        callName: 'client.secrets.list',
-        name: 'secrets.list',
-        httpMethod: 'get',
-        httpPath: '/secrets',
-      },
-      {
-        callName: 'client.accountHolders.list',
-        name: 'accountHolders.list',
-        httpMethod: 'get',
-        httpPath: '/holders',
-      },
-      {
-        callName: 'client.accountHolders.create',
-        name: 'accountHolders.create',
-        httpMethod: 'post',
-        httpPath: '/holders',
-      },
-      {
-        callName: 'client.accountHolders.delete',
-        name: 'accountHolders.delete',
-        httpMethod: 'delete',
-        httpPath: '/holders/{holder_id}',
-      },
-      {
-        callName: 'client.accountHolders.cards.listAll',
-        name: 'accountHolders.cards.listAll',
-        httpMethod: 'get',
-        httpPath: '/holders/{holder_id}/cards',
-      },
+  it('lists every method in declaration order, as the SDK calls it, saying which are hidden', () => {
+    expect(
+      methods.map(({ callName, name, httpMethod, httpPath, isExposed }) => {
+        expect(callName).toBe(`client.${name}`);
+        return [name, httpMethod, httpPath, isExposed];
+      }),
+    ).toEqual([
+      ['getStatus', 'get', '/status', true],
+      ['secrets.list', 'get', '/secrets', true],
+      ['secrets.rotate', 'post', '/secrets', false],
+      ['accountHolders.list', 'get', '/holders', true],
+      ['accountHolders.create', 'post', '/holders', true],
+      ['accountHolders.delete', 'delete', '/holders/{holder_id}', true],
+      ['accountHolders.cards.listAll', 'get', '/holders/{holder_id}/cards', true],
     ]);
   });
 
-  it('leaves out a method whose resource sets mcp false', async () => {
-    const names = namesOf(readMethods(await buildMethodsFile('mcp: false')));
+  it('marks every method of a resource with mcp false as hidden, sub-resources included', async () => {
+    const written = readMethods(await buildMethodsFile('mcp: false'));
 
-    expect(names).toEqual(['getStatus', 'secrets.list']);
+    expect(written).toHaveLength(methods.length);
+    expect(namesOf(written.filter(({ isExposed }) => isExposed))).toEqual([
+      'getStatus',
+      'secrets.list',
+    ]);
+  });
+
+  it('marks a WebSocket method as hidden: submitted code has no way to open one', async () => {
+    const model = await buildAcmeFixtureModel();
+    const [accounts] = model.resources;
+    const payload = accounts?.methods[0]?.responseType ?? null;
+    if (accounts === undefined || payload === null) {
+      throw new Error('the fixture has no resource with a response type');
+    }
+    const webSocketMethod = {
+      name: 'connect_live',
+      path: '/live',
+      clientEvent: payload,
+      serverEvent: payload,
+      clientDiscriminator: 'type',
+      serverDiscriminator: 'type',
+      query: null,
+      description: null,
+      summary: null,
+      excludedTargets: [],
+      configKeyPath: 'resources.accounts.methods.connect_live',
+      securityAlternatives: [],
+    };
+    const [file] = await service.buildFiles(
+      buildMcpFileRequest({ ...model, resources: [{ ...accounts, webSocketMethod }] }),
+    );
+
+    expect(readMethods(file?.content ?? '').at(-1)).toEqual({
+      callName: 'client.accounts.connectLive',
+      name: 'accounts.connectLive',
+      httpMethod: 'get',
+      httpPath: '/live',
+      isExposed: false,
+    });
   });
 
   it('writes the configured permissions, an unset one left out', () => {
@@ -150,53 +164,6 @@ describe('McpMethodsFileService (F31, M9 task 743)', () => {
     expect(JSON.parse(permissions.exec(content)?.[1] ?? 'null')).toEqual({
       allowHttpGets: true,
       allowedMethods: ['^accountHolders\\.create$'],
-    });
-  });
-
-  describe('the permission resolver', () => {
-    const allow = (permissions: MethodPermissions): string[] =>
-      namesOf(resolveAllowedMethods(methods, permissions));
-
-    it('allows every method when no allow setting is given', () => {
-      expect(allow({})).toEqual(namesOf(methods));
-      expect(allow({ allowHttpGets: false })).toEqual(namesOf(methods));
-      expect(resolveRefusedMethods(methods, {})).toEqual([]);
-    });
-
-    it('resolves GET-only plus allowed minus blocked', () => {
-      const permissions = {
-        allowHttpGets: true,
-        allowedMethods: ['^accountHolders\\.create$'],
-        blockedMethods: ['^secrets\\.'],
-      };
-
-      expect(allow(permissions)).toEqual([
-        'getStatus',
-        'accountHolders.list',
-        'accountHolders.create',
-        'accountHolders.cards.listAll',
-      ]);
-      expect(namesOf(resolveRefusedMethods(methods, permissions))).toEqual([
-        'secrets.list',
-        'accountHolders.delete',
-      ]);
-    });
-
-    it('blocks from everything when only blocked methods are given', () => {
-      expect(allow({ blockedMethods: ['delete'] })).not.toContain('accountHolders.delete');
-      expect(allow({ blockedMethods: ['delete'] })).toHaveLength(methods.length - 1);
-    });
-
-    it('matches patterns unanchored', () => {
-      expect(allow({ allowedMethods: ['list'] })).toEqual([
-        'secrets.list',
-        'accountHolders.list',
-        'accountHolders.cards.listAll',
-      ]);
-    });
-
-    it('allows nothing for an empty allowed list', () => {
-      expect(allow({ allowedMethods: [] })).toEqual([]);
     });
   });
 });

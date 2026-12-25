@@ -1,4 +1,4 @@
-/** One SDK method that code run by the code tool may call. */
+/** One method of the SDK. */
 export interface McpMethod {
   /** How code calls it, for example `client.users.messages.list`. */
   callName: string;
@@ -8,6 +8,8 @@ export interface McpMethod {
   httpMethod: string;
   /** The path it sends the request to, with its parameters in braces, for example `/users/{user_id}/messages`. */
   httpPath: string;
+  /** Whether submitted code can be let call it. A method that is not exposed is always refused. */
+  isExposed: boolean;
 }
 
 /** Which SDK methods the code tool may call. Unset, every method may be called. */
@@ -20,33 +22,57 @@ export interface MethodPermissions {
   blockedMethods?: readonly string[] | undefined;
 }
 
+/** Decides which calls submitted code may make. Every check asks the same policy, so no two can disagree. */
+export interface CallPolicy {
+  /** The methods submitted code may call, in the SDK's order. */
+  readonly allowedMethods: readonly McpMethod[];
+  /** Every other method, in the SDK's order. */
+  readonly refusedMethods: readonly McpMethod[];
+  /**
+   * Whether a call may run.
+   *
+   * @param matches the methods the call may be: the one a name stands for, or every one that sends the request. A
+   *   request that one allowed method sends may run. A call that matches no method may run only when nothing at all
+   *   is restricted: no permission is set, and every method is exposed.
+   */
+  mayRun(matches: readonly McpMethod[]): boolean;
+}
+
 /**
- * Lists the methods the permissions allow: the GET methods when they are allowed, and those an allowed pattern
- * matches, or every method when neither is set; then less those a blocked pattern matches.
+ * Creates the policy for the SDK's methods under the given permissions.
+ *
+ * The permissions allow the GET methods, when those are allowed, and the methods an allowed pattern matches, or every
+ * method when neither is set. A blocked pattern then takes away what it matches, and a method that is not exposed is
+ * refused whatever the permissions say.
  *
  * Patterns are not anchored: `list` matches `users.list` and `lists.create`. Write `^users\.list$` for one method.
  */
-export function resolveAllowedMethods(
+export function createCallPolicy(
   methods: readonly McpMethod[],
-  { allowHttpGets = false, allowedMethods, blockedMethods = [] }: MethodPermissions,
-): McpMethod[] {
-  const isEveryMethodAllowed = !allowHttpGets && allowedMethods === undefined;
-  const isAllowed = matchAny(allowedMethods ?? []);
-  const isBlocked = matchAny(blockedMethods);
-  return methods.filter(
-    (method) =>
-      (isEveryMethodAllowed || (allowHttpGets && method.httpMethod === 'get') || isAllowed(method.name)) &&
-      !isBlocked(method.name),
+  { allowHttpGets, allowedMethods, blockedMethods = [] }: MethodPermissions,
+): CallPolicy {
+  const isEveryMethodAllowed = allowHttpGets !== true && allowedMethods === undefined;
+  const isNameAllowed = matchAny(allowedMethods ?? []);
+  const isNameBlocked = matchAny(blockedMethods);
+  const allowed = new Set(
+    methods.filter(
+      ({ name, httpMethod, isExposed }) =>
+        isExposed &&
+        (isEveryMethodAllowed || (allowHttpGets === true && httpMethod === 'get') || isNameAllowed(name)) &&
+        !isNameBlocked(name),
+    ),
   );
-}
-
-/** Lists the methods the permissions do not allow, in the same order. */
-export function resolveRefusedMethods(
-  methods: readonly McpMethod[],
-  permissions: MethodPermissions,
-): McpMethod[] {
-  const allowed = new Set(resolveAllowedMethods(methods, permissions));
-  return methods.filter((method) => !allowed.has(method));
+  const isUnrestricted =
+    allowHttpGets === undefined &&
+    allowedMethods === undefined &&
+    blockedMethods.length === 0 &&
+    methods.every(({ isExposed }) => isExposed);
+  return {
+    allowedMethods: methods.filter((method) => allowed.has(method)),
+    refusedMethods: methods.filter((method) => !allowed.has(method)),
+    mayRun: (matches) =>
+      matches.length === 0 ? isUnrestricted : matches.some((method) => allowed.has(method)),
+  };
 }
 
 /** Compiles the patterns once into a test of one name. */

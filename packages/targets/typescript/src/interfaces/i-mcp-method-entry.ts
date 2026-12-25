@@ -8,4 +8,6 @@ export interface IMcpMethodEntry {
   httpMethod: string;
   /** Its path template. */
   httpPath: string;
+  /** `false` for a method `mcp: false` hides, and for a WebSocket method. */
+  isExposed: boolean;
 }
