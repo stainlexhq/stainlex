@@ -45,7 +45,9 @@ export class OpenApiPublicationModelService {
     if (sourceFile === undefined || otherFiles.length > 0) {
       return null;
     }
-    return { path: sourceFile.path, text: new TextDecoder().decode(sourceFile.rawBytes) };
+    // `ignoreBOM` keeps a byte-order mark in the text: the file is written unchanged (F32).
+    const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
+    return { path: sourceFile.path, text: decoder.decode(sourceFile.rawBytes) };
   }
 
   private listFiles(openapiTarget: IOpenApiTargetConfig): IOpenApiPublishedFileModel[] {

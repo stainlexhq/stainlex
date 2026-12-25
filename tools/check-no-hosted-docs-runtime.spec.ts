@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -28,15 +28,12 @@ describe('the docs runtime passes the hosted-identifier guard', () => {
   /**
    * Runs the guard over a copy of the runtime, as it lands in a site.
    *
-   * @returns its exit code and its stdout.
+   * @returns the finished run.
    */
-  function scanRuntime(): { status: number | null; stdout: string } {
-    const { status, stdout } = spawnSync(
-      process.execPath,
-      [checker, '--root', siteDirectory, '--sdk-output'],
-      { encoding: 'utf8' },
-    );
-    return { status, stdout };
+  function scanRuntime(): SpawnSyncReturns<string> {
+    return spawnSync(process.execPath, [checker, '--root', siteDirectory, '--sdk-output'], {
+      encoding: 'utf8',
+    });
   }
 
   it('names no @stainless package or hosted host', () => {

@@ -70,6 +70,15 @@ describe('OpenApiPublicationModelService', () => {
     expect(service.buildPublication(configWith({ targets }), spec)?.codeSamples).toBeNull();
   });
 
+  it('keeps a byte-order mark, so the input spec is written unchanged', () => {
+    const rawBytes = new Uint8Array([0xef, 0xbb, 0xbf, ...sourceFile.rawBytes]);
+    const publication = service.buildPublication(configWith({ targets: { openapi: {} } }), {
+      sourceFiles: [{ ...sourceFile, rawBytes }],
+    });
+
+    expect(new TextEncoder().encode(publication?.sourceDocument?.text)).toEqual(rawBytes);
+  });
+
   it('has no source document when the spec was read from several files', () => {
     const publication = service.buildPublication(configWith({ targets: { openapi: {} } }), {
       sourceFiles: [sourceFile, { ...sourceFile, path: 'schemas.yml' }],
