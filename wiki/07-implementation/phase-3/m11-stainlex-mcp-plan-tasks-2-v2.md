@@ -13,6 +13,8 @@ are on that page.
 
 ### Task 848: `stainlex mcp`, command and lifecycle (M)
 - **Note (2026-12-25, task 840 spike, binding):** serve through `serveStdio(factory, { transport })`, not `server.connect(transport)`: a client pinned to protocol 2026-07-28 cannot connect otherwise. Register tools with `McpServer.registerTool` and `fromJsonSchema()`.
+  **Amended 2026-12-25 (lane D review):** the tool handlers are set on `McpServer.server`, because `registerTool` cannot name
+  the flag to restart with; the lane checks the closed schema itself.
 - **Files.**
   - `services/mcp-command.service.ts`: `register(program: Command, commandRun: ICommandRun): void`. It takes a
     transport factory, defaulting to the v2 stdio transport. It is registered from `CommandRegistrationService`, with

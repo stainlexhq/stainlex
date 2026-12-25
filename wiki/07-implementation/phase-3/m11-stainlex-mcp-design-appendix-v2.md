@@ -77,6 +77,10 @@ and the constant together, and `--check` stays green. `X` below is the released 
 | Cursor | `cursor://anysphere.cursor-deeplink/mcp/install?name=stainlex&config=<URL-encoded base64 of {"type":"stdio","command":"npx","args":["-y","@stainlex/cli@X","mcp","--cwd","${workspaceFolder}"]}>`, or the same object in `.cursor/mcp.json`; Cursor has no `cwd` field, so `--cwd` is needed here | [CUR-MCP] |
 | Agents with a shell | `npx skills add stainlexhq/stainlex` (finds `skills/stainlex/SKILL.md`) | [SKILLS] |
 
+**Note (2026-12-25, lane D review):** Cursor is documented through `.cursor/mcp.json` only. The one-click link is not
+offered, because the release bot cannot bump the version inside its base64. Under R44, no tool lets the caller choose a
+credential variable or its destination, and none can push.
+
 Widening access is a flag appended to `args`, for example `"--allow","write"`.
 
 ## §C Competitor comparison: exposing the generator's own tooling to agents
