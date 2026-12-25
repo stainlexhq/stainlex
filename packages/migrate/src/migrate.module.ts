@@ -25,6 +25,7 @@ import {
 import type { IClock } from '@stainlex/writer-kit';
 
 import { createAdoptionSteps } from './adoption.wiring.js';
+import { createConfigImporters } from './importer.wiring.js';
 import { honouredLocalKeys } from './constants/honoured-local-keys.constant.js';
 import { migrationRenames } from './constants/migration-renames.constant.js';
 import { paritySuites } from './constants/parity-runner.constant.js';
@@ -32,7 +33,6 @@ import type { IExportCheckParts } from './interfaces/i-export-check-parts.js';
 import type { IMigrateModule } from './interfaces/i-migrate-module.js';
 import type { IImportServices } from './interfaces/i-import-services.js';
 import type { IParityModuleParts } from './interfaces/i-parity-module-parts.js';
-import type { IConfigImporter } from './ports/config-importer.port.js';
 import { AdoptionDatePairingService } from './services/adoption-date-pairing.service.js';
 import { AdoptionInputPinningService } from './services/adoption-input-pinning.service.js';
 import { AdoptionLayoutService } from './services/adoption-layout.service.js';
@@ -104,7 +104,7 @@ export function createMigrateModule(
     }),
     adoptionWorkflowScanService: new AdoptionWorkflowScanService({ gitRepositoryService }),
     adoptionWorkspaceService,
-    ...createImportServices(gitRepositoryService),
+    ...createImportServices(gitRepositoryService, yamlSourceService),
     ...createAdoptionSteps(
       {
         gitRepositoryService,
@@ -216,10 +216,14 @@ function createParityRunnerService(
  *
  * @param gitRepositoryService - the git service the working-tree guard, the file mover and the
  *   Stainless checklist run through.
+ * @param yamlSourceService - parses the files the importers read.
  * @returns the services.
- * @remarks A new import source is one line in the `configImporters` list.
+ * @remarks A new import source is one line in `createConfigImporters`.
  */
-function createImportServices(gitRepositoryService: GitRepositoryService): IImportServices {
+function createImportServices(
+  gitRepositoryService: GitRepositoryService,
+  yamlSourceService: YamlSourceService,
+): IImportServices {
   const configImporters: readonly IConfigImporter[] = [
     new StainlessConfigImporter({
       stainlessImportSourceService: new StainlessImportSourceService(new StainlessFileScanService()),
@@ -229,6 +233,7 @@ function createImportServices(gitRepositoryService: GitRepositoryService): IImpo
       stainlessWorkspaceRewriteService: new StainlessWorkspaceRewriteService(),
       stainlessImportChecklistService: new StainlessImportChecklistService(gitRepositoryService),
     }),
+    ...createConfigImporters(yamlSourceService),
   ];
   return {
     configImporters,
