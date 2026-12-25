@@ -89,7 +89,7 @@ export class PythonGeneratedSourceService implements IGeneratedSource {
 
   /** {@inheritDoc IGeneratedSource.findDeclaration} */
   findDeclaration(name: string, scope: string): IGeneratedDeclaration | null {
-    const segments = name.split('.');
+    const segments = this.toQualifiedName(name, scope).split('.');
     const className = segments.at(-1) ?? name;
     const moduleName = segments.at(-2);
     const files =
@@ -98,5 +98,10 @@ export class PythonGeneratedSourceService implements IGeneratedSource {
         : (this.filesByModule.get(moduleName) ?? []);
     const declared = files.find((file) => file?.has(className) === true)?.get(className);
     return declared ?? this.firstByClass.get(className) ?? null;
+  }
+
+  /** The class a module's name stands for: `status.Status` for one it imports as `StatusModel`, else itself. */
+  private toQualifiedName(name: string, scope: string): string {
+    return this.index.importedNames.get(scope)?.get(name) ?? name;
   }
 }
