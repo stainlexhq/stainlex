@@ -113,6 +113,9 @@ generic seam; reuse; the standard tool; least brain work). The maintainer may ov
 - **Why.** What the client sees is identical; JSON is stored as JSON, one serialisation is shared with M20, and a
   12 000-line literal is not type-checked and diffed per fixture. Converted once now, not "later".
 - **Cost if wrong.** Low. If file-layout parity ever matters, the template returns to the literal.
+- **Amended 2026-12-25 (R51).** The tool's inputs stay Stainless's (nine languages, `detail`, `javascript` answered as TypeScript). The
+  ranking is stainlex's own: a match in a method's name or path always ranks above one in its description. Files are read
+  from `src/` beside `dist`. README sections that call a method hidden from MCP are left out of the index.
 
 ### D195 — Method permissions: Stainless's pre-check, then a host-side gate (replaced 2026-12-24)
 - **Options.** (a) [SAPI]'s substring pre-check over unanchored regex resolution (E-11, E-12); (b) (a) plus a check in
