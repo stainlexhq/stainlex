@@ -261,6 +261,18 @@ describe('stainlex mcp', () => {
     expect(hostProcess.listenerCount('uncaughtException')).toBe(0);
   });
 
+  it('says on stderr what it could not read, and goes on serving', async () => {
+    const { reporter, stdin, finished } = startOverStreams();
+
+    stdin.write('{"not":"JSON-RPC"}\n');
+
+    expect(await isStillRunning(finished)).toBe(true);
+    expect(reporter.stderr).toMatch(/^mcp: .+\n$/u);
+    expect(reporter.stdout).toBe('');
+    stdin.end();
+    expect(await finished).toBe(ExitCode.success);
+  });
+
   it('closes on the interrupt signal and the run exits 130', async () => {
     const { finished, hostProcess } = await connect();
 

@@ -17,6 +17,9 @@ import { McpToolCatalogueService } from './mcp-tool-catalogue.service.js';
 /** The toolsets served when `--toolsets` is left out. */
 const defaultToolsets = 'get-started,build-and-release,migrate';
 
+/** How much of a transport error is printed. */
+const transportErrorChars = 300;
+
 /**
  * Adds `stainlex mcp` to the program: stainlex's own MCP server over stdio, whose tools are the commands registered
  * beside it (F47, M11 design v2 §2.4).
@@ -99,12 +102,22 @@ export class McpCommandService {
         version: stainlexCore.version,
         instructions,
         onClosed: () => commandRun.killLiveCores(),
+        onError: (error) => this.reportTransportError(error),
         interruptSignal: AbortSignal.any([interruptSignal, crash.signal]),
       });
     } finally {
       hostProcess.off('uncaughtException', onCrash);
       hostProcess.off('unhandledRejection', onCrash);
     }
+  }
+
+  /**
+   * Says on stderr what the connection could not read or write, on one line: the SDK words a malformed message as a
+   * long JSON list of every shape it is not.
+   */
+  private reportTransportError(error: Error): void {
+    const message = error.message.replaceAll(/\s+/gu, ' ').slice(0, transportErrorChars);
+    this.diagnosticsReporterService.writeErr(`mcp: ${message}\n`);
   }
 
   /**
