@@ -46,6 +46,11 @@ export class McpNamingService {
   /**
    * Lists the environment variables the server reads its credentials from.
    *
+   * @remarks
+   * Not a list of every secret: an option that holds one without a security scheme, such as a webhook signing key,
+   * is left out. So the code tool's sandbox gets its environment from a list of what it may see, never by taking
+   * these variables away (M9 tasks 748 and 778).
+   *
    * @param client - the client model.
    * @returns the variable of each option that supplies part of a credential and has one, in client-option
    *   order, each once.
