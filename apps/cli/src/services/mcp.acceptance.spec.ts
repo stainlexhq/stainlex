@@ -467,15 +467,14 @@ describe('stainlex mcp, F47 acceptance', { timeout: runTimeoutMs }, () => {
       ]);
       const started: string[] = [];
       for (const { name } of (await session.client.listTools()).tools) {
-        // An import moves files with git, and git runs the user's hooks when it writes, as it does at a shell.
-        if (name === 'init') {
-          continue;
-        }
         programs.clear();
         await session.call(name);
         started.push(...programs.read().map((program) => `${name}: ${program}`));
       }
-      expect(started).toEqual([]);
+      // An import compares files with git, which reads them through their content filter, as Git LFS needs. No hook and no
+      // file-system monitor starts, for an import either.
+      const importFilters = ['init: clean', 'init: smudge'];
+      expect(started.filter((program) => !importFilters.includes(program))).toEqual([]);
       expect(sentinel.attempts).toEqual([]);
       await session.close();
     });
