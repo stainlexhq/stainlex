@@ -21,6 +21,15 @@ import type { PythonNamingService } from './python-naming.service.js';
  * then in every module.
  */
 export class PythonGeneratedSourceService implements IGeneratedSource {
+  /** Each module's files, by the module's name, in the order they are written. */
+  private readonly filesByModule = new Map<
+    string,
+    ReadonlyArray<ReadonlyMap<string, IGeneratedDeclaration>>
+  >();
+
+  /** The first declaration of each class in any module, so a name no module declares costs one lookup. */
+  private readonly firstByClass = new Map<string, IGeneratedDeclaration>();
+
   /**
    * @param source - the modules, and the model and resources they are written from.
    * @param index - the declarations read from the modules.
@@ -32,7 +41,19 @@ export class PythonGeneratedSourceService implements IGeneratedSource {
     private readonly index: IPythonSourceIndex,
     private readonly pythonLayoutService: PythonLayoutService,
     private readonly pythonNamingService: PythonNamingService,
-  ) {}
+  ) {
+    for (const [path, file] of index.declarations) {
+      const moduleName = /\/([^/]+)\.py$/u.exec(path)?.[1];
+      if (moduleName !== undefined) {
+        this.filesByModule.set(moduleName, [...(this.filesByModule.get(moduleName) ?? []), file]);
+      }
+      for (const [className, declaration] of file) {
+        if (!this.firstByClass.has(className)) {
+          this.firstByClass.set(className, declaration);
+        }
+      }
+    }
+  }
 
   /** {@inheritDoc IGeneratedSource.findMethod} */
   findMethod({ resourcePath, method }: ILocatedResourceMethod): IGeneratedMethod | null {
@@ -68,22 +89,14 @@ export class PythonGeneratedSourceService implements IGeneratedSource {
 
   /** {@inheritDoc IGeneratedSource.findDeclaration} */
   findDeclaration(name: string, scope: string): IGeneratedDeclaration | null {
-    const { declarations } = this.index;
     const segments = name.split('.');
     const className = segments.at(-1) ?? name;
     const moduleName = segments.at(-2);
-    const moduleFiles = [...declarations].filter(([path]) => path.endsWith(`/${moduleName}.py`));
-    const files = [
-      ...(moduleName === undefined ? [declarations.get(scope)] : []),
-      ...moduleFiles.map(([, file]) => file),
-      ...declarations.values(),
-    ];
-    for (const file of files) {
-      const declaration = file?.get(className);
-      if (declaration !== undefined) {
-        return declaration;
-      }
-    }
-    return null;
+    const files =
+      moduleName === undefined
+        ? [this.index.declarations.get(scope)]
+        : (this.filesByModule.get(moduleName) ?? []);
+    const declared = files.find((file) => file?.has(className) === true)?.get(className);
+    return declared ?? this.firstByClass.get(className) ?? null;
   }
 }

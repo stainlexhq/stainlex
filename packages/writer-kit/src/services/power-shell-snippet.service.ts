@@ -26,6 +26,12 @@ const jsonDepth = 10;
 /** The media type a binary body is sent as when the method declares none. */
 const defaultBinaryMediaType = 'application/octet-stream';
 
+/** Sends the parts of a multipart body, which the caller has put in `$form`. */
+const formParameter = '-Form $form';
+
+/** The first line of an upload sample: Windows ships PowerShell 5.1, which has no `-Form`. */
+const formVersionComment = '# Needs PowerShell 6.1 or later';
+
 /** The methods `Invoke-RestMethod` refuses to send a body with in Windows PowerShell. */
 const bodylessMethods: readonly HttpMethod[] = [HttpMethod.get, HttpMethod.head];
 
@@ -66,6 +72,7 @@ export class PowerShellSnippetService {
       ...body.parameters,
     ].join(' ');
     return [
+      ...(body.parameters.includes(formParameter) ? [formVersionComment] : []),
       ...(headers.length === 0 ? [] : [`$headers = ${renderHashtable('@{', headers)}`]),
       ...body.statements,
       call,
@@ -160,7 +167,7 @@ export class PowerShellSnippetService {
     });
     return parts.length < bodyValues.length || hasClashingNames(parts)
       ? null
-      : { statements: [`$form = ${renderHashtable('@{', parts)}`], parameters: ['-Form $form'] };
+      : { statements: [`$form = ${renderHashtable('@{', parts)}`], parameters: [formParameter] };
   }
 }
 

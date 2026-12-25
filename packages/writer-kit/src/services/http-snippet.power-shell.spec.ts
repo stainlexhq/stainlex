@@ -100,6 +100,10 @@ describe('HttpSnippetService.renderPowerShell (M20 task 1571)', () => {
     expect(snippet).toContain("    'purpose' = '@/etc/passwd'\n");
     expect(snippet).toContain("    'file' = Get-Item -LiteralPath '/path/to/file'\n");
     expect(snippet).toMatch(/ -Form \$form$/);
+    // Windows ships PowerShell 5.1, which has no -Form; only an upload says so.
+    expect(snippet).toMatch(/^# Needs PowerShell 6\.1 or later$/m);
+    expect(snippet?.startsWith('# Needs')).toBe(true);
+    expect(render('accounts', 'update')).not.toContain('# Needs');
   });
 
   it('leaves out what curl leaves out, and a body whose names differ only in case', () => {
