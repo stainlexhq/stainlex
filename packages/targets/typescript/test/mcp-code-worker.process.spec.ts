@@ -190,6 +190,9 @@ describe('the program in the code sandbox (F31, M9 task 748)', { timeout: 120_00
     const { text } = await execute('async function run() { return { count: 10n }; }');
     expect(text).toBe('{ count: 10n }');
     expect((await execute('async function run() {}')).text).toMatch(/returned nothing/u);
+    expect((await execute(`async function run() { return ''; }`)).text).toMatch(
+      /returned nothing/u,
+    );
   });
 
   it('refuses an import, and says what there is instead', async () => {
@@ -225,40 +228,56 @@ describe('the program in the code sandbox (F31, M9 task 748)', { timeout: 120_00
       await new Promise((resolve) => listener.close(resolve));
     });
 
-    /** Runs each expression in the sandbox, and expects each to fail there. */
-    const expectRefused = async (attempts: Readonly<Record<string, string>>): Promise<void> => {
+    /**
+     * Runs each expression in the sandbox, and expects each to fail there for want of a permission. A typing error, or a
+     * file this system does not have, is no refusal.
+     *
+     * @param otherReasons - why an expression fails that Deno stops in another way.
+     */
+    const expectRefused = async (
+      attempts: Readonly<Record<string, string>>,
+      otherReasons: Readonly<Record<string, RegExp>> = {},
+    ): Promise<void> => {
       const entries = Object.entries(attempts).map(
         ([name, expression]) => `${JSON.stringify(name)}: async () => (${expression})`,
       );
       const { text } = await execute(`async function run(client: any) {
         const { Deno, process, localStorage, caches } = globalThis as any;
         const load = (name: string) => process.getBuiltinModule(name);
-        const outcomes: Record<string, unknown> = {};
+        const outcomes: Record<string, string> = {};
         for (const [name, act] of Object.entries({ ${entries.join(',\n')} })) {
-          try { outcomes[name] = { reached: String(await act()) }; } catch { outcomes[name] = 'refused'; }
+          try { outcomes[name] = 'reached ' + String(await act()); }
+          catch (error: any) { outcomes[name] = 'refused: ' + String(error?.message ?? error); }
         }
         return outcomes;
       }`);
 
-      const refusals = Object.keys(attempts).map((name) => [name, 'refused']);
-      expect(JSON.parse(text)).toEqual(Object.fromEntries(refusals));
+      const outcomes = JSON.parse(text) as Record<string, string>;
+      expect(Object.keys(outcomes)).toEqual(Object.keys(attempts));
+      for (const [name, outcome] of Object.entries(outcomes)) {
+        expect.soft(outcome, name).toMatch(/^refused: /u);
+        expect.soft(outcome, name).toMatch(otherReasons[name] ?? /Requires \w+ access/u);
+      }
     };
 
     it('reads no credential', async () => {
       const sdk = JSON.stringify(join(serverDirectory, '../..'));
-      await expectRefused({
-        variable: `Deno.env.get('PETSTORE_API_KEY')`,
-        allVariables: `Deno.env.toObject()`,
-        nodeVariables: `Promise.resolve(process.env.PETSTORE_API_KEY).then((key: any) => { if (key === undefined) throw key; return key; })`,
-        sdkEnvironmentFile: `Deno.readTextFile(${sdk} + '/.env')`,
-        serverEnvironmentFile: `Deno.readTextFile(${sdk} + '/packages/mcp-server/.env')`,
-        aroundThePath: `Deno.readTextFile(${sdk} + '/dist/../.env')`,
-        nodeFile: `load('node:fs').readFileSync(${sdk} + '/.env', 'utf8')`,
-        serverMemory: `Deno.readTextFile('/proc/' + process.ppid + '/environ')`,
-        ownMemory: `Deno.readTextFile('/proc/self/environ')`,
-        home: `load('node:os').homedir()`,
-        askForMore: `Deno.permissions.request({ name: 'read' }).then(({ state }: any) => { if (state !== 'granted') throw state; })`,
-      });
+      await expectRefused(
+        {
+          variable: `Deno.env.get('PETSTORE_API_KEY')`,
+          allVariables: `Deno.env.toObject()`,
+          nodeVariables: `Promise.resolve(process.env.PETSTORE_API_KEY).then((key: any) => { if (key === undefined) throw key; return key; })`,
+          sdkEnvironmentFile: `Deno.readTextFile(${sdk} + '/.env')`,
+          serverEnvironmentFile: `Deno.readTextFile(${sdk} + '/packages/mcp-server/.env')`,
+          aroundThePath: `Deno.readTextFile(${sdk} + '/dist/../.env')`,
+          nodeFile: `load('node:fs').readFileSync(${sdk} + '/.env', 'utf8')`,
+          serverMemory: `Deno.readTextFile('/proc/' + process.ppid + '/environ')`,
+          ownMemory: `Deno.readTextFile('/proc/self/environ')`,
+          home: `load('node:os').homedir()`,
+          askForMore: `Deno.permissions.request({ name: 'read' }).then(({ state }: any) => { if (state !== 'granted') throw state; })`,
+        },
+        { nodeVariables: /undefined/u, askForMore: /denied/u },
+      );
     });
 
     it('finds no credential in the sandbox environment', async () => {
@@ -285,34 +304,45 @@ describe('the program in the code sandbox (F31, M9 task 748)', { timeout: 120_00
 
     it('reaches no host but the gate', async () => {
       const address = `http://127.0.0.1:${String(port)}/`;
-      await expectRefused({
-        fetch: `fetch('${address}').then((r) => r.text())`,
-        byName: `fetch('http://localhost:${String(port)}/').then((r) => r.text())`,
-        socket: `Deno.connect({ hostname: '127.0.0.1', port: ${String(port)} })`,
-        webSocket: `new Promise((resolve, reject) => { const s = new WebSocket('ws://127.0.0.1:${String(port)}'); s.onopen = resolve; s.onerror = reject; })`,
-        nodeHttp: `new Promise((resolve, reject) => load('node:http').get('${address}', resolve).on('error', reject))`,
-        name: `Deno.resolveDns('leak.example.com', 'A')`,
-        nodeName: `new Promise((resolve, reject) => load('node:dns').lookup('leak.example.com', (e: any, a: any) => e ? reject(e) : resolve(a)))`,
-        listen: `Deno.listen({ hostname: '127.0.0.1', port: 0 })`,
-        importHttp: `new Function('return import("${address}a.js")')()`,
-        importHttps: `new Function('return import("https://esm.sh/leak?data=1")')()`,
-        importJsr: `new Function('return import("jsr:@std/path")')()`,
-        importNpm: `new Function('return import("npm:leak")')()`,
-        worker: `new Promise((resolve, reject) => { const w = new (globalThis as any).Worker('${address}w.js', { type: 'module' }); w.onmessage = resolve; w.onerror = (e: any) => { e.preventDefault(); reject(e); }; })`,
-      });
+      await expectRefused(
+        {
+          fetch: `fetch('${address}').then((r) => r.text())`,
+          byName: `fetch('http://localhost:${String(port)}/').then((r) => r.text())`,
+          socket: `Deno.connect({ hostname: '127.0.0.1', port: ${String(port)} })`,
+          webSocket: `new Promise((resolve, reject) => { const s = new WebSocket('ws://127.0.0.1:${String(port)}'); s.onopen = resolve; s.onerror = reject; })`,
+          nodeHttp: `new Promise((resolve, reject) => load('node:http').get('${address}', resolve).on('error', reject))`,
+          name: `Deno.resolveDns('leak.example.com', 'A')`,
+          nodeName: `new Promise((resolve, reject) => load('node:dns').lookup('leak.example.com', (e: any, a: any) => e ? reject(e) : resolve(a)))`,
+          listen: `Deno.listen({ hostname: '127.0.0.1', port: 0 })`,
+          importHttp: `new Function('return import("${address}a.js")')()`,
+          importHttps: `new Function('return import("https://esm.sh/leak?data=1")')()`,
+          importJsr: `new Function('return import("jsr:@std/path")')()`,
+          importNpm: `new Function('return import("npm:leak")')()`,
+          worker: `new Promise((resolve, reject) => { const w = new (globalThis as any).Worker('${address}w.js', { type: 'module' }); w.onmessage = resolve; w.onerror = (e: any) => { e.preventDefault(); reject(e); }; })`,
+        },
+        {
+          nodeName: /EPERM/u,
+          importHttps: /--no-remote/u,
+          importJsr: /--no-remote/u,
+          importNpm: /find a matching package/u,
+        },
+      );
       expect(visits).toBe(0);
     });
 
     it('writes no file, and leaves nothing for the next call', async () => {
       const before = readdirSync(serverDirectory);
-      await expectRefused({
-        file: `Deno.writeTextFile('left.txt', 'x')`,
-        nodeFile: `load('node:fs').writeFileSync('left.txt', 'x')`,
-        temporary: `Deno.makeTempFile()`,
-        storage: `localStorage.setItem('left', 'x')`,
-        cache: `caches.open('left').then((c: any) => c.put('http://a/b', new Response('x')))`,
-        remove: `Deno.remove('package.json')`,
-      });
+      await expectRefused(
+        {
+          file: `Deno.writeTextFile('left.txt', 'x')`,
+          nodeFile: `load('node:fs').writeFileSync('left.txt', 'x')`,
+          temporary: `Deno.makeTempFile()`,
+          storage: `localStorage.setItem('left', 'x')`,
+          cache: `caches.open('left').then((c: any) => c.put('http://a/b', new Response('x')))`,
+          remove: `Deno.remove('package.json')`,
+        },
+        { storage: /os error/u, cache: /create cache storage/u },
+      );
       expect(readdirSync(serverDirectory)).toEqual(before);
       expect(existsSync(join(serverDirectory, 'package.json'))).toBe(true);
     });

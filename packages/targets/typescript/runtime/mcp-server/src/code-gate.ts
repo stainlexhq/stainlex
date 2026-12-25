@@ -81,11 +81,16 @@ const redirectStatuses = new Set([301, 302, 303, 307, 308]);
 export async function openCodeGate(options: GateOptions): Promise<CodeGate> {
   const secret = randomBytes(32).toString('hex');
   const running = new Set<ClientRequest>();
+  let isClosed = false;
   let port = 0;
   const server = createServer((request, response) => {
     const forward = async (): Promise<void> => {
       const target = readTarget(request, { ...options, port, secret });
       const outgoing = await buildOutgoing(request, target, options);
+      // The client may have fetched a token for that, and the run may be over since. Nobody waits for the answer then.
+      if (isClosed || response.destroyed) {
+        return;
+      }
       const call = send(outgoing, target, { request, response, mask: options.mask });
       running.add(call);
       call.once('close', () => running.delete(call));
@@ -104,6 +109,7 @@ export async function openCodeGate(options: GateOptions): Promise<CodeGate> {
     url: `http://127.0.0.1:${port}/${secret}`,
     close: () =>
       new Promise((resolve) => {
+        isClosed = true;
         server.close(() => {
           resolve();
         });
@@ -161,7 +167,7 @@ function readTarget(
   if (!knownMethods.has(httpMethod) || !policy.mayRun(httpMethod, path)) {
     throw new GateRefusal(
       403,
-      `The permissions of this server do not allow ${httpMethod} ${path}. Use a method that search_docs lists as allowed, or ask whoever runs the server to change --code-allowed-methods, --code-blocked-methods or --code-allow-http-gets.`,
+      `The permissions of this server do not allow ${httpMethod} ${path}. Use a method that they allow, or ask whoever runs the server to change --code-allowed-methods, --code-blocked-methods or --code-allow-http-gets.`,
     );
   }
   if ([...new URLSearchParams(query).keys()].some((name) => /^_(?:http_?)?method$/i.test(name))) {

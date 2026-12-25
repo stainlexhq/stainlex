@@ -159,6 +159,24 @@ export function describeSharedRequests(
       ];
 }
 
+/**
+ * Describes, in one line, each method that the permissions allow and the policy never lets through; nothing when there is
+ * none. Its request, read as some servers read it, is the request of a method that is refused: `/users/export` beside
+ * `/users/export/`. The server should print it when it starts, as nothing else says why every call fails.
+ */
+export function describeUncallableMethods(policy: CallPolicy): string[] {
+  const uncallable = policy.allowedMethods
+    .filter(
+      ({ httpMethod, httpPath }) => !policy.mayRun(httpMethod, httpPath.replace(/\{[^}]*\}/g, 'any-value')),
+    )
+    .map(({ name }) => name);
+  return uncallable.length === 0 ?
+      []
+    : [
+        `Code cannot call these methods although the permissions allow them, because some servers read the request of each as that of a method that is not allowed: ${uncallable.join(', ')}. Allow both methods, or block both.`,
+      ];
+}
+
 /** Lists the methods that the permissions allow by their own names, whatever other methods send the same request. */
 function listPermittedMethods(
   methods: readonly McpMethod[],

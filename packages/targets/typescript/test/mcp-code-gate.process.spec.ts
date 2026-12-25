@@ -1,5 +1,6 @@
 import { request as sendRequest, type OutgoingHttpHeaders } from 'node:http';
 import { connect } from 'node:net';
+import { setTimeout as delay } from 'node:timers/promises';
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -263,6 +264,30 @@ describe('the gate of the code sandbox (F31, M9 task 778)', { timeout: 60_000 },
     } finally {
       await other.close();
     }
+  });
+
+  it('never sends a request that still waits for a token when the run is over', async () => {
+    const { openCodeGate, createCallPolicy, mcpMethods, ApiClient, SecretMask } = modules;
+    const client = new ApiClient({ defaultHeaders: {} });
+    const buildRequest = client.buildRequest.bind(client);
+    const waiting = Promise.withResolvers<undefined>();
+    const token = Promise.withResolvers<undefined>();
+    client.buildRequest = async (options): Promise<object> => {
+      waiting.resolve(undefined);
+      await token.promise;
+      return buildRequest(options);
+    };
+    const policy = createCallPolicy(mcpMethods, {});
+    const slow = await openCodeGate({ client, policy, mask: new SecretMask() });
+    const answer = send('DELETE', '/pets/1', { to: slow }).catch(() => 'cut off');
+    await waiting.promise;
+    await slow.close();
+    token.resolve(undefined);
+
+    expect(await answer).toBe('cut off');
+    // Long enough for the request to arrive, had it been sent.
+    await delay(300);
+    expect(petstore.calls).toEqual([]);
   });
 
   it('refuses TRACE, whose answer would repeat the credential', async () => {

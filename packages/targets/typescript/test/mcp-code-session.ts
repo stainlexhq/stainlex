@@ -63,6 +63,8 @@ export interface ICodeRun {
 /** The client of the generated petstore SDK. */
 export interface IPetstoreClient {
   baseURL: string;
+  /** Builds a request, with the credentials. */
+  buildRequest: (options: object) => Promise<object>;
 }
 
 /** An open gate, as `code-gate.ts` gives it. */

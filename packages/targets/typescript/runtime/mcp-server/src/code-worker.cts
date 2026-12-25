@@ -273,7 +273,7 @@ function createClient({ gateUrl, heldCredentials }: CodeRequest): ApiClient {
 
 /** Writes a value as the model should read it: as JSON where that says it all. */
 function toText(value: unknown): string {
-  if (value === undefined) {
+  if (value === undefined || value === '') {
     return 'The code returned nothing. Return a value from run to see it here.';
   }
   if (typeof value === 'string') {

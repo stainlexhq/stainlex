@@ -18,6 +18,7 @@ import { configuredPermissions, mcpMethods } from './methods';
 import {
   createCallPolicy,
   describeSharedRequests,
+  describeUncallableMethods,
   describeUnmatchedPatterns,
   mergePermissions,
 } from './methods-resolver';
@@ -44,6 +45,7 @@ export async function prepareServer(options: ServerOptions, logger: Logger): Pro
     for (const notice of [
       ...describeUnmatchedPatterns(mcpMethods, permissions),
       ...describeSharedRequests(mcpMethods, permissions),
+      ...describeUncallableMethods(policy),
     ]) {
       logger.warn(notice);
     }
