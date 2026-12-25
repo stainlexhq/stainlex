@@ -280,7 +280,7 @@ describe('stainlex CLI acceptance', () => {
     expect(JSON.parse(run.stdout)).toMatchObject({
       error: {
         code: 'configFileNotFound',
-        message: expect.stringContaining('No stainless config file at missing.yml.') as unknown,
+        message: expect.stringContaining('No config file at missing.yml.') as unknown,
       },
     });
   });
