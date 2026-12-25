@@ -62,7 +62,7 @@ describe('KeyOwnershipRegistryService', () => {
     expect(registry.ownerOf('targets.kotlin')).toEqual({
       keyPattern: 'targets.kotlin',
       feature: 'F25',
-      phase: 4,
+      phase: 5,
       origin: KeyOrigin.stainless,
     });
     expect(registry.ownerOf('targets.typscript')).toBeNull();
