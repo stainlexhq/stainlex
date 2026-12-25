@@ -12,8 +12,11 @@ export interface ITargetCheckRequest {
   model: ISdkModel;
   /** The prepared SDK directory. */
   sdkPath: string;
-  /** The spec the mock server serves while the test step runs. */
-  mockSpecPath: string;
+  /**
+   * The spec the mock server serves while the test step runs, or `null` for a target with no
+   * language profile, which writes no mock spec.
+   */
+  mockSpecPath: string | null;
   /** The README the target ships, whose blocks are type-checked, or `null` when it has none. */
   readmeContent: string | null;
   /** Whether the test step is skipped (`--skip-tests`); the lint step still runs. */

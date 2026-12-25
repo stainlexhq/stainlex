@@ -16,7 +16,7 @@ import {
   PipelineStoppedException,
 } from '@stainlex/diagnostics';
 import type { ISpecDocument } from '@stainlex/openapi';
-import type { ITargetWriter } from '@stainlex/writer-kit';
+import { isSdkTargetWriter, type ITargetWriter } from '@stainlex/writer-kit';
 
 import {
   initAlongsideConfigFileName,
@@ -230,7 +230,7 @@ export class InitCommandService {
     const organizationName = request.org ?? document.info.title;
     const resourceGuess = bootstrap.resourceGuessService.guess(document, positions);
     const methods = bootstrap.methodGuessService.nameMethods(resourceGuess, collector);
-    return bootstrap.initYamlEmitterService.emit({
+    const text = bootstrap.initYamlEmitterService.emit({
       organizationName,
       methods,
       models: bootstrap.modelGuessService.guessModels(document, methods),
@@ -241,13 +241,16 @@ export class InitCommandService {
         positions,
         targets: writers.map(({ target }) => target),
         isClientOptionNameFree: (optionName, schemeNames) =>
-          writers.every(({ languageProfile }) =>
-            languageProfile.isClientOptionNameFree(optionName, schemeNames),
-          ),
+          writers
+            .filter(isSdkTargetWriter)
+            .every(({ languageProfile }) =>
+              languageProfile.isClientOptionNameFree(optionName, schemeNames),
+            ),
       }),
       unspecifiedOperations: resourceGuess.unspecifiedOperations,
       assistProviders: this.parts.assistProviders,
     });
+    return this.parts.readmeSettingsConfigService.apply(spec, text, collector);
   }
 
   /**

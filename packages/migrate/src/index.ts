@@ -161,3 +161,46 @@ export type { IParitySuite } from './interfaces/i-parity-suite.js';
 export type { IParityWriterCheck } from './interfaces/i-parity-writer-check.js';
 export type { IParityTestToolchain } from './interfaces/i-parity-test-toolchain.js';
 export { ParityRunnerService } from './services/parity-runner.service.js';
+export { AnnotationPlacement } from './enums/annotation-placement.enum.js';
+export { ImportFileChangeKind } from './enums/import-file-change-kind.enum.js';
+export { ImportSource } from './enums/import-source.enum.js';
+export { readmeAnnotationRules } from './constants/readme-annotation-rules.constant.js';
+export {
+  createReadmeSettingsConfigService,
+  createSpecAnnotationConversionService,
+} from './annotation.wiring.js';
+export type { ReadmeSettingsConfigService } from './services/readme-settings-config.service.js';
+export type { SpecAnnotationConversionService } from './services/spec-annotation-conversion.service.js';
+export type { IAnnotationRule } from './interfaces/i-annotation-rule.js';
+export type { IConfigFragment } from './interfaces/i-config-fragment.js';
+export type { IImportChecklistItem } from './interfaces/i-import-checklist-item.js';
+export type { IImportContext } from './interfaces/i-import-context.js';
+export type { IImportDetectRequest } from './interfaces/i-import-detect-request.js';
+export type { IImportFileChange } from './interfaces/i-import-file-change.js';
+export type { IImportPlan } from './interfaces/i-import-plan.js';
+export type { IImportSourceMatch } from './interfaces/i-import-source-match.js';
+export type { IConfigImporter } from './ports/config-importer.port.js';
+export { ImportSourceNotFoundException } from './exceptions/import-source-not-found.exception.js';
+export { ImportSourceUnreadableException } from './exceptions/import-source-unreadable.exception.js';
+export type { IImportDetectionRequest } from './interfaces/i-import-detection-request.js';
+export { ImportDetectionService } from './services/import-detection.service.js';
+export {
+  importBackupDirectory,
+  importBackupIndexFile,
+  importForceFlag,
+} from './constants/import-working-tree.constant.js';
+export { ImportBackupExistsException } from './exceptions/import-backup-exists.exception.js';
+export { ImportUnsafeFileReason } from './enums/import-unsafe-file-reason.enum.js';
+export { ImportWritePathIsDirectoryException } from './exceptions/import-write-path-is-directory.exception.js';
+export { ImportWorkingTreeUnsafeException } from './exceptions/import-working-tree-unsafe.exception.js';
+export type { IImportApplyRecord } from './interfaces/i-import-apply-record.js';
+export type { IImportApplyScope } from './interfaces/i-import-apply-scope.js';
+export type { IImportUndo } from './interfaces/i-import-undo.js';
+export type { IImportUnsafeFile } from './interfaces/i-import-unsafe-file.js';
+export type { IWorkingTreeGuardRequest } from './interfaces/i-working-tree-guard-request.js';
+export { ImportFileMoverService } from './services/import-file-mover.service.js';
+export { WorkingTreeGuardService } from './services/working-tree-guard.service.js';
+export type { IImportPlanApplyRequest } from './interfaces/i-import-plan-apply-request.js';
+export type { IImportPlanApplyResult } from './interfaces/i-import-plan-apply-result.js';
+export { ImportApplyInterruptedException } from './exceptions/import-apply-interrupted.exception.js';
+export { ImportPlanApplyService } from './services/import-plan-apply.service.js';

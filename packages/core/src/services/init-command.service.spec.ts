@@ -122,7 +122,7 @@ describe('InitCommandService', () => {
     expect(countErrors(outcome)).toBe(0);
     expect(outcome).toMatchObject({
       configPath: 'stainlex.yml',
-      workspaceFilePath: '.stainless/workspace.json',
+      workspaceFilePath: '.stainlex/workspace.json',
       diff: null,
       isFailing: false,
     });
@@ -152,7 +152,7 @@ describe('InitCommandService', () => {
     expect(config).toMatch(/^ {2}python:/mu);
     expect(config).toMatch(/^ {2}go:/mu);
     expect(config).not.toMatch(/^ {2}typescript:/mu);
-    const workspace = readFileSync(join(directory, '.stainless/workspace.json'), 'utf8');
+    const workspace = readFileSync(join(directory, '.stainlex/workspace.json'), 'utf8');
     expect(workspace).toContain('sdks/python');
     expect(workspace).toContain('sdks/go');
     expect(workspace).not.toContain('sdks/typescript');
@@ -198,7 +198,7 @@ describe('InitCommandService', () => {
     await createCore().init(requestFor(first));
     await createCore().init(requestFor(second));
 
-    for (const file of ['stainlex.yml', '.stainless/workspace.json']) {
+    for (const file of ['stainlex.yml', '.stainlex/workspace.json']) {
       const bytes = readFileSync(join(first, file));
       expect(bytes.equals(readFileSync(join(second, file)))).toBe(true);
       expect(bytes.includes(13)).toBe(false);
@@ -258,7 +258,7 @@ describe('InitCommandService', () => {
     const outcome = await createCore().init(requestFor(directory));
 
     expect(readFileSync(join(directory, 'stainless.yml'), 'utf8')).toBe(existing);
-    expect(existsSync(join(directory, '.stainless', 'workspace.json'))).toBe(false);
+    expect(existsSync(join(directory, '.stainlex', 'workspace.json'))).toBe(false);
     expect(outcome).toMatchObject({ configPath: 'stainlex.init.yml', workspaceFilePath: null });
     expect(outcome.diff).toContain('--- stainless.yml\n+++ stainlex.init.yml\n');
     expect(outcome.diff).toContain('- organization: { name: mine }');

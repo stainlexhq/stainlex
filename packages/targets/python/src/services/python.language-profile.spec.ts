@@ -200,7 +200,7 @@ describe('PythonLanguageProfile', () => {
     expect(writtenArtefacts).toContain(ArtefactKind.organisationFiles);
     expect(writtenArtefacts).not.toContain(ArtefactKind.migrationGuide);
     expect(writtenArtefacts).toContain(ArtefactKind.mockSpec);
-    expect(owner).toBe('phase 3, re-check on new evidence');
+    expect(owner).toBe('phase 4, re-check on new evidence');
   });
 
   it('writes Python literals for a nested value', () => {

@@ -148,7 +148,37 @@ function countErrors(outcome: IInitOutcome): number {
   ).length;
 }
 
+const readmeFixture = fileURLToPath(
+  new URL('../../../../test/fixtures/import/readme/x-readme/', import.meta.url),
+);
+
 describe('F9 acceptance', () => {
+  it('maps x-readme with no flag: init --spec sets the ReadMe sample keys', async () => {
+    const directory = createDirectory('readme');
+    cpSync(readmeFixture, directory, { recursive: true });
+
+    const outcome = await createStainlexCore({
+      clock: new SystemClock(),
+      random: new CryptoRandom(),
+      assistProviders: [],
+    }).init({ ...requestFor(directory), specOverrides: ['openapi.yaml'] });
+
+    const text = readFileSync(join(directory, 'stainlex.yml'), 'utf8');
+    expect(text).toContain(
+      [
+        'openapi:',
+        '  code_samples:',
+        '    readme: true',
+        '  code_sample_languages:',
+        '    python: true',
+        '    typescript: true',
+        '',
+      ].join('\n'),
+    );
+    expect(outcome.diagnostics.map(({ code }) => code)).toContain('Import/NotImported');
+    expect(countErrors(outcome)).toBe(0);
+  });
+
   it('f09-acceptance-1', async () => {
     const first = createFixtureDirectory('a1-first', 'openapi3.yaml', 'openapi.yml');
     const second = createFixtureDirectory('a1-second', 'openapi3.yaml', 'openapi.yml');
@@ -159,7 +189,11 @@ describe('F9 acceptance', () => {
     expect(countErrors(firstOutcome)).toBe(0);
     expect(firstOutcome.isFailing).toBe(false);
     const firstHashes = hashWrittenFiles(first);
-    expect([...firstHashes.keys()]).toEqual(['.stainless/workspace.json', 'stainlex.yml']);
+    expect([...firstHashes.keys()]).toEqual([
+      '.stainlex/.gitignore',
+      '.stainlex/workspace.json',
+      'stainlex.yml',
+    ]);
     expect(hashWrittenFiles(second)).toEqual(firstHashes);
     for (const hash of firstHashes.values()) {
       expect(hash).toMatch(/^[0-9a-f]{64}$/);

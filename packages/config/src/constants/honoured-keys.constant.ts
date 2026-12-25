@@ -1,4 +1,5 @@
 import { pythonHonouredKeys } from './python-honoured-keys.constant.js';
+import { stainlexHonouredKeys } from './stainlex-honoured-keys.constant.js';
 
 /**
  * The config keys M0 honours: every one of them changes the generated SDK exactly as Stainless's
@@ -252,7 +253,7 @@ import { pythonHonouredKeys } from './python-honoured-keys.constant.js';
  * and the release mode (task 591, once it adopts the resolver). `preview` reads the key alone for its base, for
  * `typescript`, `python` and `go`.
  */
-export const honouredKeys: readonly string[] = [
+const stainlessHonouredKeys: readonly string[] = [
   'organization.name',
   'organization.docs',
   'organization.contact',
@@ -546,3 +547,9 @@ export const honouredKeys: readonly string[] = [
   'openapi.transformations[].args.from',
   'openapi.transformations[].args.to',
 ];
+
+/**
+ * Every config key stainlex honours: the Stainless keys above, plus the honoured keys of each feature's
+ * stainlex key set (design section 2.6).
+ */
+export const honouredKeys: readonly string[] = [...stainlessHonouredKeys, ...stainlexHonouredKeys];

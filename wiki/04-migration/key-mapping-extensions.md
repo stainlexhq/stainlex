@@ -48,12 +48,12 @@ An extension stainlex does not recognise is handled the same way as an unknown c
 | `x-stainless-method` | honoured | [F6](../02-spec/f06-resources-and-methods.md) | 1 | On an operation. A string `resource.method`, or an object. A `$client` prefix places the method on the client. |
 | `x-stainless-method.path` | honoured | [F6](../02-spec/f06-resources-and-methods.md) | 1 | Object form. The page says the object takes the same options as a config method; only `path` and `deprecated` are shown. |
 | `x-stainless-method.deprecated` | honoured | [F6](../02-spec/f06-resources-and-methods.md) | 1 | |
-| `x-stainless-snippets` | honoured | [F36](../02-spec/f36-code-samples.md) | 4 | Hand-written per-language snippets that replace generated examples. Language keys seen: python and node; the prose also lists typescript, go, java and kotlin. It is also an **output**: `openapi.code_samples: stainless` writes it. |
+| `x-stainless-snippets` | honoured | [F36](../02-spec/f36-code-samples.md) | 3 | Hand-written per-language snippets that replace generated examples. Language keys seen: python and node; the prose also lists typescript, go, java and kotlin. It is also an **output**: `openapi.code_samples: stainless` writes it. |
 | `x-stainless-deprecation-message` | honoured | [F6](../02-spec/f06-resources-and-methods.md) | 1 | On an operation or a schema marked `deprecated: true`. The message appears in language deprecation annotations, so it is visible to users. Schema placement is applied by [F7](../02-spec/f07-models-and-naming.md). |
-| `x-stainless-examples` | honoured | [F45](../02-spec/f45-docs-site.md) | 5 | Custom docs examples. An object or an array. |
-| `x-stainless-examples.title` | honoured | [F45](../02-spec/f45-docs-site.md) | 5 | |
-| `x-stainless-examples.request` | honoured | [F45](../02-spec/f45-docs-site.md) | 5 | Per-language code. |
-| `x-stainless-examples.response` | honoured | [F45](../02-spec/f45-docs-site.md) | 5 | |
+| `x-stainless-examples` | honoured | [F45](../02-spec/f45-docs-site.md) | 3 | Custom docs examples. An object or an array. |
+| `x-stainless-examples.title` | honoured | [F45](../02-spec/f45-docs-site.md) | 3 | |
+| `x-stainless-examples.request` | honoured | [F45](../02-spec/f45-docs-site.md) | 3 | Per-language code. |
+| `x-stainless-examples.response` | honoured | [F45](../02-spec/f45-docs-site.md) | 3 | |
 
 ---
 
@@ -125,9 +125,9 @@ total_page_count_field. The pagination guide adds has_next_page, max_per_page an
 |---|---|---|---|---|
 | `x-stainless-go-rename-response-model` | honoured | [F23](../02-spec/f23-go.md) | 2 | Advised by Stainless's `Go/AddedParamsSuffix` diagnostic: keeps a model's earlier Go name once it starts appearing in responses, so the Go type name stays stable. **UNCONFIRMED:** exact semantics. |
 | `x-stainless-typescript-use-array-suffix` | honoured | [F21](../02-spec/f21-typescript.md) | 1 | A legacy, backwards-compatibility name (an `Item` suffix in arrays). Must be honoured exactly, because SDKs that used it already export those names. |
-| `x-stainless-terraform-configurability` | honoured | [F29](../02-spec/f29-terraform.md) | 5 | required, computed, optional or computed_optional. |
-| `x-stainless-collection-type` | honoured | [F29](../02-spec/f29-terraform.md) | 5 | list (the default) or set. |
-| `x-stainless-terraform-always-send` | honoured | [F29](../02-spec/f29-terraform.md) | 5 | |
+| `x-stainless-terraform-configurability` | honoured | [F29](../02-spec/f29-terraform.md) | 6 | required, computed, optional or computed_optional. |
+| `x-stainless-collection-type` | honoured | [F29](../02-spec/f29-terraform.md) | 6 | list (the default) or set. |
+| `x-stainless-terraform-always-send` | honoured | [F29](../02-spec/f29-terraform.md) | 6 | |
 
 ---
 

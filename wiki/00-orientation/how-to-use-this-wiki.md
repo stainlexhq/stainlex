@@ -19,7 +19,7 @@ Read in this order:
 2. [Why now](why-now.md): the Stainless wind-down, and why migration is the headline feature
 3. [How stainlex works](how-stainlex-works.md): the pipeline, stage by stage
 4. [Design principles](../01-principles/principles.md): the ten rules every feature obeys
-5. [Specification index](../02-spec/index.md): the 46 features
+5. [Specification index](../02-spec/index.md): the 49 features
 
 After that, use [the Stainless reference](../03-stainless-reference/index.md) when you need to know
 exactly what Stainless did, and [migration](../04-migration/index.md) when you are moving a Stainless
@@ -74,7 +74,7 @@ feature; don't read it through.
 |---|---|
 | [`00-orientation/`](index.md) | What stainlex is, why now, how it works, the success metric, the glossary, this page |
 | [`01-principles/`](../01-principles/index.md) | The ten design principles |
-| [`02-spec/`](../02-spec/index.md) | **The product specification**: one page per feature, F1 to F46 |
+| [`02-spec/`](../02-spec/index.md) | **The product specification**: one page per feature, F1 to F49 |
 | [`03-stainless-reference/`](../03-stainless-reference/index.md) | Everything Stainless provided, documented: config keys, extensions, runtime features, every target, diagnostics, editions, workflow, docs, pricing |
 | [`04-migration/`](../04-migration/index.md) | Moving from Stainless: key mapping, compatibility mode, repo adoption, output parity, publishing handover, runbook |
 | [`05-roadmap/`](../05-roadmap/index.md) | Build order, success criteria, non-goals |

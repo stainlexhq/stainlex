@@ -18,7 +18,7 @@ import process from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { resolveProjectRoot } from './lib/source-walk.mjs';
-import { renderSupportMatrix } from './lib/support-matrix-render.mjs';
+import { renderSupportMatrix, toSupportMatrixTarget } from './lib/support-matrix-render.mjs';
 
 const sourceRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const projectRoot = resolveProjectRoot();
@@ -66,12 +66,7 @@ async function readWriters() {
     const module = exports[factoryNames[0]](new ModelNamingService());
     const writer = Object.entries(module).find(([name]) => name.endsWith('Writer'))[1];
 
-    targets.push({
-      name: writer.target,
-      releaseState: writer.releaseState,
-      writtenArtefacts: writer.languageProfile.artefactSupport.writtenArtefacts,
-      registry: exports[registryNames[0]],
-    });
+    targets.push(toSupportMatrixTarget(writer, exports[registryNames[0]]));
   }
 
   return {

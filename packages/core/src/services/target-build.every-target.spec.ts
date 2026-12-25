@@ -11,7 +11,7 @@ import { ModelNamingService, npmRegistry, RegistryAuthMethod } from '@stainlex/s
 import { createTypescriptModule } from '@stainlex/target-typescript';
 import {
   createWriterKitModule,
-  type ITargetWriter,
+  type ISdkTargetWriter,
   TargetReleaseState,
 } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it, type MockInstance, vi } from 'vitest';
@@ -37,12 +37,14 @@ import { ToolchainService } from './toolchain.service.js';
 import { UnsupportedSkipService } from './unsupported-skip.service.js';
 
 /** A second writer beside TypeScript: one source file, no checks, no README check, no package files. */
-const stubWriter: ITargetWriter = {
+const stubWriter: ISdkTargetWriter = {
   target: 'stub',
   releaseState: TargetReleaseState.shipped,
   reservedTypeNames: [],
   checkCommands: [],
   readmeCheckCommand: null,
+  ownedPaths: null,
+  isSdkJsonNeeded: () => false,
   languageProfile: createStubLanguageProfile('stub'),
   inspect: () => ({ shapes: [], warnings: [] }),
   write: () => Promise.resolve([{ path: 'client.stub', content: 'stub\n' }]),

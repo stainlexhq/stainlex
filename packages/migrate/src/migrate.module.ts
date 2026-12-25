@@ -1,4 +1,4 @@
-import { KeyPathService, type IConfigModule } from '@stainlex/config';
+import { KeyPathService, type IConfigModule, StainlessFileScanService } from '@stainlex/config';
 import {
   DiagnosticCollector,
   diagnosticCatalogue,
@@ -11,6 +11,7 @@ import {
   ReleaseJsonService,
   ReleaseManifestService,
 } from '@stainlex/release';
+import type { GitRepositoryService } from '@stainlex/repo';
 import { extensionCatalogue, honouredExtensions } from '@stainlex/sdk-model';
 import { YamlEditService, YamlSourceService } from '@stainlex/source-positions';
 import {
@@ -24,11 +25,13 @@ import {
 import type { IClock } from '@stainlex/writer-kit';
 
 import { createAdoptionSteps } from './adoption.wiring.js';
+import { createConfigImporters } from './importer.wiring.js';
 import { honouredLocalKeys } from './constants/honoured-local-keys.constant.js';
 import { migrationRenames } from './constants/migration-renames.constant.js';
 import { paritySuites } from './constants/parity-runner.constant.js';
 import type { IExportCheckParts } from './interfaces/i-export-check-parts.js';
 import type { IMigrateModule } from './interfaces/i-migrate-module.js';
+import type { IImportServices } from './interfaces/i-import-services.js';
 import type { IParityModuleParts } from './interfaces/i-parity-module-parts.js';
 import { AdoptionDatePairingService } from './services/adoption-date-pairing.service.js';
 import { AdoptionInputPinningService } from './services/adoption-input-pinning.service.js';
@@ -39,12 +42,21 @@ import { AdoptionReleasePathService } from './services/adoption-release-path.ser
 import { AdoptionWorkflowScanService } from './services/adoption-workflow-scan.service.js';
 import { AdoptionWorkspaceService } from './services/adoption-workspace.service.js';
 import { ExportCheckService } from './services/export-check.service.js';
+import { ImportDetectionService } from './services/import-detection.service.js';
+import { ImportFileMoverService } from './services/import-file-mover.service.js';
+import { ImportPlanApplyService } from './services/import-plan-apply.service.js';
 import { MigrationClassificationService } from './services/migration-classification.service.js';
 import { MigrationReportService } from './services/migration-report.service.js';
 import { MigrationRewriteService } from './services/migration-rewrite.service.js';
+import { StainlessConfigDerivationService } from './services/stainless-config-derivation.service.js';
+import { StainlessImportChecklistService } from './services/stainless-import-checklist.service.js';
+import { StainlessImportSourceService } from './services/stainless-import-source.service.js';
+import { StainlessWorkspaceRewriteService } from './services/stainless-workspace-rewrite.service.js';
+import { StainlessConfigImporter } from './services/stainless.config-importer.js';
 import { ParityRunnerService } from './services/parity-runner.service.js';
 import { WireComparisonService } from './services/wire-comparison.service.js';
 import { WireRecordingService } from './services/wire-recording.service.js';
+import { WorkingTreeGuardService } from './services/working-tree-guard.service.js';
 
 /**
  * Wires the migrate package: constructs its services and hands them to the composition root.
@@ -92,6 +104,7 @@ export function createMigrateModule(
     }),
     adoptionWorkflowScanService: new AdoptionWorkflowScanService({ gitRepositoryService }),
     adoptionWorkspaceService,
+    ...createImportServices(gitRepositoryService, yamlSourceService),
     ...createAdoptionSteps(
       {
         gitRepositoryService,
@@ -195,4 +208,39 @@ function createParityRunnerService(
     limits,
     inheritedPythonPath,
   });
+}
+
+/**
+ * Wires the importer framework (M19 design §4): the registered importers, the detection over them,
+ * and the guarded apply step.
+ *
+ * @param gitRepositoryService - the git service the working-tree guard, the file mover and the
+ *   Stainless checklist run through.
+ * @param yamlSourceService - parses the files the importers read.
+ * @returns the services.
+ * @remarks A new import source is one line in `createConfigImporters`.
+ */
+function createImportServices(
+  gitRepositoryService: GitRepositoryService,
+  yamlSourceService: YamlSourceService,
+): IImportServices {
+  const configImporters: readonly IConfigImporter[] = [
+    new StainlessConfigImporter({
+      stainlessImportSourceService: new StainlessImportSourceService(new StainlessFileScanService()),
+      stainlessConfigDerivationService: new StainlessConfigDerivationService(
+        new MigrationRewriteService(new YamlEditService()),
+      ),
+      stainlessWorkspaceRewriteService: new StainlessWorkspaceRewriteService(),
+      stainlessImportChecklistService: new StainlessImportChecklistService(gitRepositoryService),
+    }),
+    ...createConfigImporters(yamlSourceService),
+  ];
+  return {
+    configImporters,
+    importDetectionService: new ImportDetectionService(configImporters),
+    importPlanApplyService: new ImportPlanApplyService(
+      new WorkingTreeGuardService(gitRepositoryService),
+      new ImportFileMoverService(gitRepositoryService),
+    ),
+  };
 }

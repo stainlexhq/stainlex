@@ -3,7 +3,7 @@ id: F25
 title: Kotlin target
 status: specified
 area: target
-phase: 4
+phase: 5
 depends_on: [F3, F10, F11, F12, F13, F14, F15, F16, F17, F18, F19, F20, F24, F34, F35, F39]
 stainless_keys: [targets.kotlin, targets.kotlin.reverse_domain, targets.kotlin.publish.docs, targets.kotlin.publish.proguard, targets.kotlin.publish.graalvm_metadata, targets.kotlin.publish.spring_boot_starter, targets.kotlin.options.gradle_properties, targets.kotlin.options.gradle_properties.jvm_min_memory, targets.kotlin.options.gradle_properties.jvm_max_memory]
 ---

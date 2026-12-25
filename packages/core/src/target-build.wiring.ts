@@ -12,6 +12,7 @@ import { createGoModule, goTarget } from '@stainlex/target-go';
 import { createPythonModule, pythonTarget } from '@stainlex/target-python';
 import { createTypescriptModule } from '@stainlex/target-typescript';
 import {
+  isSdkTargetWriter,
   type ITargetWriter,
   type IWriterKitModule,
   TargetReleaseState,
@@ -128,7 +129,7 @@ export function createTargetBuildWiring(
  *
  * @param writers - the registered writers, in registry order. Each gets the artefacts built from
  *   its own language profile, so each target gets exactly the artefacts its profile provides, in its
- *   own language (ruling ON-25).
+ *   own language (ruling ON-25). A writer with no language profile gets none.
  * @param targetParts - the version and the spec pointer service.
  * @param writerKitModule - the output file writer.
  * @param checkWiring - the check runner and the child-process service: every check command, the
@@ -162,10 +163,9 @@ function createTargetBuildService(
     releaseDoctorService: new ReleaseDoctorService(),
     writerArtefacts: writers.map((writer) => ({
       writer,
-      artefactsModule: createArtefactsModule(
-        writer.languageProfile,
-        targetParts.specPointerService,
-      ),
+      artefactsModule: isSdkTargetWriter(writer)
+        ? createArtefactsModule(writer.languageProfile, targetParts.specPointerService)
+        : null,
       registryPublishers: registryPublishers
         .filter(({ target }) => target === writer.target)
         .map(({ registryPublisher }) => registryPublisher),

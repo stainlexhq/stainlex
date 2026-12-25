@@ -314,7 +314,9 @@ export class TargetBuildService {
     const sourceFiles = await writer.write(inputs.model, {
       generatorVersion: this.parts.generatorVersion,
     });
-    const mockSpecFile = artefactsModule.mockSpecFileService.build(inputs.spec);
+    // A writer with no language profile has no artefacts module, so no mock spec and no artefacts.
+    const mockSpecFile =
+      artefactsModule === null ? null : artefactsModule.mockSpecFileService.build(inputs.spec);
     const artefactFiles = buildArtefactFiles(selectedTarget, inputs, mockSpecFile, collector);
     const publishFiles = this.listPublishFiles(inputs.model, registryPublishers);
     const prepared = await outputFileWriterService.prepare(outputPath, [
@@ -328,7 +330,8 @@ export class TargetBuildService {
           selectedTarget,
           model: inputs.model,
           sdkPath: prepared.temporaryPath,
-          mockSpecPath: join(prepared.temporaryPath, mockSpecFile.path),
+          mockSpecPath:
+            mockSpecFile === null ? null : join(prepared.temporaryPath, mockSpecFile.path),
           readmeContent: artefactFiles.find(({ path }) => path === readmeFilePath)?.content ?? null,
           isTestStepSkipped: inputs.isTestStepSkipped,
           isOffline: inputs.isOffline,

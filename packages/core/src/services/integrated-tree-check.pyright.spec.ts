@@ -3,7 +3,12 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 import { type ISdkModel, ModelNamingService } from '@stainlex/sdk-model';
-import { type IToolchain, TargetWriterRegistryService, ToolchainKind } from '@stainlex/writer-kit';
+import {
+  isSdkTargetWriter,
+  type IToolchain,
+  TargetWriterRegistryService,
+  ToolchainKind,
+} from '@stainlex/writer-kit';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { resolvePyrightEntry } from '../../../../tools/seed-pyright.mjs';
@@ -80,9 +85,14 @@ describe('IntegratedTreeCheckService on the seeded pyright (G2 round 2, fix roun
       'import pytest\n\n\n@pytest.mark.parametrize("x", [1])\ndef test_x(x: int) -> None:\n    assert x\n',
     );
 
-    const outcome = await new IntegratedTreeCheckService(writers, runner, toolchain, {
-      ensurePyright: (): Promise<string> => Promise.resolve(resolvePyrightEntry(repositoryRoot)),
-    }).check(model, {
+    const outcome = await new IntegratedTreeCheckService(
+      writers.filter(isSdkTargetWriter),
+      runner,
+      toolchain,
+      {
+        ensurePyright: (): Promise<string> => Promise.resolve(resolvePyrightEntry(repositoryRoot)),
+      },
+    ).check(model, {
       target: 'python',
       treeDirectory,
     });
