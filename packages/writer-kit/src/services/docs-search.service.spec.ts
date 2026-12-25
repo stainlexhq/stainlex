@@ -1,0 +1,179 @@
+import { fileURLToPath } from 'node:url';
+
+import type { ISdkModel } from '@stainlex/sdk-model';
+import { beforeAll, describe, expect, it } from 'vitest';
+
+import { buildFixtureModel } from '../../test/fixture-model.js';
+import type { ISdkJson } from '../interfaces/i-sdk-json.js';
+import type { ISdkJsonMethod } from '../interfaces/i-sdk-json-method.js';
+import { DocsSearchService } from './docs-search.service.js';
+
+/** The SDKJSON fixture; `accounts.internal` is `document: false`, `accounts.create` is `mcp: false`. */
+const fixtureDirectory = fileURLToPath(
+  new URL('../../../../test/fixtures/sdk-json/', import.meta.url),
+);
+const docsSearchService = new DocsSearchService();
+let model: ISdkModel;
+
+beforeAll(async () => {
+  model = await buildFixtureModel(fixtureDirectory, ['typescript', 'python']);
+});
+
+/** An SDKJSON method of the fixture, as `SdkJsonService` writes it. */
+function toMethod(
+  path: string,
+  name: string,
+  endpoint: string,
+  summary: string | null,
+): ISdkJsonMethod {
+  const [httpMethod = ''] = endpoint.split(' ');
+  return {
+    kind: 'http_method',
+    name,
+    title: summary ?? name,
+    stainlessPath: `(resource) ${path} > (method) ${name}`,
+    configRef: '',
+    oasRef: '',
+    httpMethod,
+    endpoint,
+    summary,
+    description: null,
+    deprecated: false,
+    security: [],
+  };
+}
+
+/** The fixture's SDKJSON, two languages and http, as task 718 builds it (snippets shortened). */
+const sdkJson: ISdkJson = {
+  name: 'acme',
+  kind: 'spec',
+  security_schemes: [],
+  resources: {
+    $client: {
+      kind: 'resource',
+      name: '$client',
+      title: 'Client',
+      stainlessPath: '(resource) $client',
+      configRef: 'resources.$client',
+      methods: { health: toMethod('$client', 'health', 'get /health', 'Check health') },
+      models: {},
+    },
+    accounts: {
+      kind: 'resource',
+      name: 'accounts',
+      title: 'Accounts',
+      stainlessPath: '(resource) accounts',
+      configRef: 'resources.accounts',
+      methods: {
+        retrieve: toMethod(
+          'accounts',
+          'retrieve',
+          'get /accounts/{account_id}',
+          'Retrieve an account',
+        ),
+        create: toMethod('accounts', 'create', 'post /accounts', 'Create an account'),
+      },
+      models: {},
+      subresources: {
+        cards: {
+          kind: 'resource',
+          name: 'cards',
+          title: 'Cards',
+          stainlessPath: '(resource) accounts.cards',
+          configRef: 'resources.accounts.subresources.cards',
+          methods: {
+            list: toMethod('accounts.cards', 'list', 'get /accounts/{account_id}/cards', null),
+          },
+          models: {},
+        },
+      },
+    },
+  },
+  diagnostics: {},
+  metadata: {},
+  readme: { typescript: '# Acme TypeScript\n', python: '# Acme Python\n' },
+  decls: {
+    typescript: {
+      '(resource) accounts > (method) retrieve': {
+        kind: 'http_method',
+        stainlessPath: '(resource) accounts > (method) retrieve',
+        qualified: 'client.accounts.retrieve',
+      },
+    },
+    python: {},
+  },
+  snippets: {
+    'typescript.default': {
+      '(resource) accounts > (method) retrieve': { default: { content: 'ts retrieve' } },
+      '(resource) accounts > (method) create': { default: { content: 'ts create' } },
+    },
+    'python.default': {
+      '(resource) accounts > (method) retrieve': { default: { content: 'py retrieve' } },
+    },
+    'http.curl': {
+      '(resource) accounts > (method) retrieve': { default: { content: 'curl retrieve' } },
+    },
+  },
+  snippetResponses: { http: {} },
+  docs: { languages: ['typescript', 'python', 'http'] },
+};
+
+describe('DocsSearchService (M8 task 719)', () => {
+  it('writes the E-9 record field for field for a two-language SDK', () => {
+    const entries = docsSearchService.toMethodEntries(sdkJson, model, 'typescript');
+    expect(entries[1]).toStrictEqual({
+      name: 'retrieve',
+      endpoint: '/accounts/{account_id}',
+      httpMethod: 'get',
+      summary: 'Retrieve an account',
+      description: '',
+      stainlessPath: '(resource) accounts > (method) retrieve',
+      qualified: 'client.accounts.retrieve',
+      perLanguage: {
+        typescript: { method: 'client.accounts.retrieve', example: 'ts retrieve' },
+        python: { example: 'py retrieve' },
+        http: { example: 'curl retrieve' },
+      },
+    });
+    expect(entries.map(({ qualified }) => qualified)).toEqual([
+      'client.health',
+      'client.accounts.retrieve',
+      'client.accounts.cards.list',
+    ]);
+    expect(entries[2]).not.toHaveProperty('perLanguage');
+  });
+
+  it('drops methods with mcp: false', () => {
+    const paths = docsSearchService
+      .toMethodEntries(sdkJson, model, 'typescript')
+      .map(({ stainlessPath }) => stainlessPath);
+    expect(paths).not.toContain('(resource) accounts > (method) create');
+    expect(Object.keys(sdkJson.resources.accounts?.methods ?? {})).toContain('create');
+  });
+
+  it('fills perLanguage from the snippets, http from curl', () => {
+    const [, retrieve] = docsSearchService.toMethodEntries(sdkJson, model, 'typescript');
+    expect(Object.keys(retrieve?.perLanguage ?? {})).toEqual(['typescript', 'python', 'http']);
+    expect(retrieve?.perLanguage?.http).toEqual({ example: 'curl retrieve' });
+  });
+
+  it('lists one readme entry per language', () => {
+    expect(docsSearchService.toReadmeEntries(sdkJson)).toEqual([
+      { language: 'typescript', content: '# Acme TypeScript\n' },
+      { language: 'python', content: '# Acme Python\n' },
+    ]);
+  });
+
+  it('serializes the entries as a JSON array with a trailing LF, the same on two runs', () => {
+    const first = docsSearchService.serializeEntries(
+      docsSearchService.toMethodEntries(sdkJson, model, 'typescript'),
+    );
+    expect(first.startsWith('[\n  {\n    "name": "health",')).toBe(true);
+    expect(first.endsWith(']\n')).toBe(true);
+    expect(
+      docsSearchService.serializeEntries(
+        docsSearchService.toMethodEntries(sdkJson, model, 'typescript'),
+      ),
+    ).toBe(first);
+  });
+});

@@ -101,6 +101,9 @@ export type { IConformanceNameMap } from './interfaces/i-conformance-name-map.js
 export type { IConformanceNamePair } from './interfaces/i-conformance-name-pair.js';
 export type { IConformanceWebSocketEntry } from './interfaces/i-conformance-web-socket-entry.js';
 export type { IDiscriminatorSetting } from './interfaces/i-discriminator-setting.js';
+export type { IDocsSearchLanguageEntry } from './interfaces/i-docs-search-language-entry.js';
+export type { IDocsSearchMethodEntry } from './interfaces/i-docs-search-method-entry.js';
+export type { IDocsSearchReadmeEntry } from './interfaces/i-docs-search-readme-entry.js';
 export type { IFileSystemEntry } from './interfaces/i-file-system-entry.js';
 export type { ILocatedResourceMethod } from './interfaces/i-located-resource-method.js';
 export type { IOutputFile } from './interfaces/i-output-file.js';
@@ -177,6 +180,7 @@ export type { IToolchain } from './ports/toolchain.port.js';
 export { NodeFileSystem } from './services/node.file-system.js';
 export { ClientConstructionRenderService } from './services/client-construction-render.service.js';
 export { CodeSnippetService } from './services/code-snippet.service.js';
+export { DocsSearchService } from './services/docs-search.service.js';
 export { MethodCallRenderService } from './services/method-call-render.service.js';
 export { FieldSelectionService } from './services/field-selection.service.js';
 export { HttpSnippetService } from './services/http-snippet.service.js';
