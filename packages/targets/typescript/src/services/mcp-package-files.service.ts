@@ -50,6 +50,9 @@ export class McpPackageFilesService implements IMcpServerFileBuilder {
         [requirePackageName(model, typescriptTarget)]: sdkLink,
         ...mcpServerDependencies.server,
       },
+      ...(mcpServer.isCodeToolEnabled
+        ? { optionalDependencies: mcpServerDependencies.serverOptional }
+        : {}),
       devDependencies: mcpServerDependencies.serverDevelopment,
     };
     const tsconfig = {
