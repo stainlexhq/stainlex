@@ -230,7 +230,10 @@ export class InitCommandService {
       unspecifiedOperations: resourceGuess.unspecifiedOperations,
       assistProviders: this.parts.assistProviders,
     });
-    return this.parts.readmeSettingsConfigService.apply(spec, text, collector);
+    return this.parts.importTargetCompletionService.completeGuess(
+      this.parts.readmeSettingsConfigService.apply(spec, text, collector),
+      collector,
+    );
   }
 
   /**

@@ -1,7 +1,7 @@
 import { KeyPathService, StainlessFileScanService } from '@stainlex/config';
 import { SpecPointerService, TransformTargetService } from '@stainlex/openapi';
 import { ReleaseJsonService, ReleaseManifestService } from '@stainlex/release';
-import { YamlEditService } from '@stainlex/source-positions';
+import { YamlEditService, type YamlSourceService } from '@stainlex/source-positions';
 
 import { createSpecAnnotationConversionService } from './annotation.wiring.js';
 import { speakeasyAnnotationRules } from './constants/speakeasy-annotation-rules.constant.js';
@@ -96,12 +96,22 @@ export function createImportPipelineParts(parts: IImportPipelineWiringParts): II
       new WorkingTreeGuardService(gitRepositoryService),
       new ImportFileMoverService(gitRepositoryService, parts.undoShell),
     ),
-    importTargetCompletionService: new ImportTargetCompletionService(
-      yamlSourceService,
-      new YamlEditService(),
-    ),
+    importTargetCompletionService: createImportTargetCompletionService(yamlSourceService),
     yamlSourceService,
   };
+}
+
+/**
+ * Wires the service that settles the keys a target needs, for the import pipeline and the config
+ * `init` guesses.
+ *
+ * @param yamlSourceService - reads the config text.
+ * @returns the service.
+ */
+export function createImportTargetCompletionService(
+  yamlSourceService: YamlSourceService,
+): ImportTargetCompletionService {
+  return new ImportTargetCompletionService(yamlSourceService, new YamlEditService());
 }
 
 /**

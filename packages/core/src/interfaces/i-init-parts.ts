@@ -1,7 +1,7 @@
 import type { IAssistProvider, IBootstrapModule } from '@stainlex/bootstrap';
 import type { IConfigModule } from '@stainlex/config';
 import type { IDiagnosticsModule } from '@stainlex/diagnostics';
-import type { ReadmeSettingsConfigService } from '@stainlex/migrate';
+import type { ImportTargetCompletionService, ReadmeSettingsConfigService } from '@stainlex/migrate';
 import type { IOpenapiModule } from '@stainlex/openapi';
 import type { ITargetWriter } from '@stainlex/writer-kit';
 
@@ -25,6 +25,8 @@ export interface IInitParts {
   buildService: BuildService;
   /** Lays the config a spec's `x-readme` settings map to over the emitted config. */
   readmeSettingsConfigService: ReadmeSettingsConfigService;
+  /** Guesses the keys the enabled targets need and the spec does not name. */
+  importTargetCompletionService: ImportTargetCompletionService;
   /** Imports a detected source, and holds the config check and the findings merge (M19 design §3.1). */
   initImportService: InitImportService;
   /** The registered writers: their targets are the ones `init` enables, and their profiles refuse the option names their clients use. */

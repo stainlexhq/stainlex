@@ -1,6 +1,7 @@
 import { createBootstrapModule, type IBootstrapModule } from '@stainlex/bootstrap';
 import {
   createImportPipelineService,
+  createImportTargetCompletionService,
   createReadmeSettingsConfigService,
   PosixUndoShell,
   PowershellUndoShell,
@@ -77,6 +78,7 @@ export function createSetupMethods(
       buildService,
       bootstrapModule,
       initImportService,
+      yamlSourceService,
     ]),
     ...createMigrateMethod(pipelineParts, buildPipeline, [
       sdkModelModule,
@@ -94,18 +96,19 @@ export function createSetupMethods(
  * @param options - the front end's options: the assist providers `init` may ask (none by default).
  * @param writers - the shipped writers; `init` enables the ones `--target` names, else `initTargets`.
  * @param pipelineParts - the modules and services `init` shares with the rest of the pipeline.
- * @param initWiring - the build service, the bootstrap module and the import service `migrate`
- *   shares.
+ * @param initWiring - the build service, the bootstrap module, the import service `migrate` shares
+ *   and the YAML parser.
  * @returns the pipeline method.
  */
 function createInitMethod(
   options: ICoreOptions,
   writers: readonly ITargetWriter[],
   pipelineParts: IPipelineParts,
-  [buildService, bootstrapModule, initImportService]: readonly [
+  [buildService, bootstrapModule, initImportService, yamlSourceService]: readonly [
     BuildService,
     IBootstrapModule,
     InitImportService,
+    YamlSourceService,
   ],
 ): Pick<IStainlexCore, 'init'> {
   const { configModule, openapiModule, diagnosticsModule } = pipelineParts;
@@ -119,6 +122,7 @@ function createInitMethod(
       openapiModule.specPointerService,
       new YamlEditService(),
     ),
+    importTargetCompletionService: createImportTargetCompletionService(yamlSourceService),
     bootstrapModule,
     initImportService,
     writers,
