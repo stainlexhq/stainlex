@@ -21,8 +21,9 @@ func enableColor(console *os.File) bool {
 	return windows.SetConsoleMode(handle, mode|windows.ENABLE_VIRTUAL_TERMINAL_PROCESSING) == nil
 }
 
-// isClosedReader tells whether a write failed because the program reading the output has ended.
+// isClosedReader tells whether a write failed because the program reading the output has ended. Once a pager has
+// ended, the pipe to it is closed here too.
 func isClosedReader(err error) bool {
 	return errors.Is(err, windows.ERROR_BROKEN_PIPE) || errors.Is(err, windows.ERROR_NO_DATA) ||
-		errors.Is(err, io.ErrClosedPipe)
+		errors.Is(err, io.ErrClosedPipe) || errors.Is(err, os.ErrClosed)
 }

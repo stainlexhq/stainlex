@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 	"unicode"
 
 	"stainlex.invalid/runtime/option"
@@ -44,8 +45,25 @@ func TestMain(m *testing.M) {
 			os.Exit(1)
 		}
 		os.Exit(0)
+	case "stalled list":
+		playStalledList()
 	}
 	os.Exit(m.Run())
+}
+
+// playStalledList shows a list that opens the pager and then waits for its next page.
+func playStalledList() {
+	items := func(yield func(gjson.Result, error) bool) {
+		for range pagerMargin + 2 {
+			if !yield(gjson.Parse("1"), nil) {
+				return
+			}
+		}
+		os.Stdout.WriteString("stalled\n")
+		time.Sleep(time.Minute)
+	}
+	target := screen{isTerminal: true, width: 80, height: pagerMargin + pagerMargin + 1}
+	_ = showItems(items, DisplayOptions{Output: os.Stdout}, target)
 }
 
 // clearColorSettings gives a test an environment that says nothing about colour or pagers.

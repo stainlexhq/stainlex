@@ -12,7 +12,8 @@ import (
 // enableColor tells whether a terminal shows colours; every Unix terminal is taken to.
 func enableColor(*os.File) bool { return true }
 
-// isClosedReader tells whether a write failed because the program reading the output has ended.
+// isClosedReader tells whether a write failed because the program reading the output has ended. Once a pager has
+// ended, the pipe to it is closed here too.
 func isClosedReader(err error) bool {
-	return errors.Is(err, syscall.EPIPE) || errors.Is(err, io.ErrClosedPipe)
+	return errors.Is(err, syscall.EPIPE) || errors.Is(err, io.ErrClosedPipe) || errors.Is(err, os.ErrClosed)
 }

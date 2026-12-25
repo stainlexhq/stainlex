@@ -377,9 +377,8 @@ func countRows(text string, width int) int {
 
 // pager is a running pager.
 type pager struct {
-	command    *exec.Cmd
-	input      io.WriteCloser
-	interrupts chan os.Signal
+	input io.WriteCloser
+	ended chan struct{} // closed when the pager has ended
 }
 
 // startPager starts the pager PAGER names, `less` by default. It returns nil when PAGER is empty or the pager
@@ -414,15 +413,21 @@ func startPager(output io.Writer) *pager {
 		signal.Stop(interrupts)
 		return nil
 	}
-	return &pager{command: command, input: input, interrupts: interrupts}
+	started := &pager{input: input, ended: make(chan struct{})}
+	go func() {
+		defer close(started.ended)
+		// How the pager ends says nothing about the command.
+		_ = command.Wait()
+		// The user may leave it while the next items are on their way: from now on, Ctrl+C ends the command.
+		signal.Stop(interrupts)
+	}()
+	return started
 }
 
 // wait ends the pager's input and waits until the user closes it.
 func (p *pager) wait() {
 	_ = p.input.Close()
-	// How the pager ends says nothing about the command.
-	_ = p.command.Wait()
-	signal.Stop(p.interrupts)
+	<-p.ended
 }
 
 // writeBinaryResponse writes a response's body to the file at path, or to stdout when path is `-`. Without a
