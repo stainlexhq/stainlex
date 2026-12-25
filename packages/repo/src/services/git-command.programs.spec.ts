@@ -77,23 +77,34 @@ describe('GitCommandService and the programs a repository configures', () => {
   });
 
   it('turns off a filter offline whatever its name holds, and keeps the command its own settings', async () => {
-    const name = 'a=b.c d';
+    const name = 'a=b.c';
     git(repository, ['config', `filter.${name}.clean`, `${record('clean')};cat`]);
+    // Git prefers `process` to `clean` and `smudge`, and Git LFS sets all three.
+    git(repository, ['config', `filter.${name}.process`, record('process')]);
     git(repository, ['config', `filter.${name}.required`, 'true']);
     writeFileSync(join(repository, '.git', 'info', 'attributes'), '*.txt filter=a=b.c\n');
+    writeFileSync(join(repository, 'f.txt'), 'two\n');
     const runner = new OfflineRunner();
 
-    await new GitCommandService(runner, gitExecutable).runGit(repository, ['diff', 'HEAD'], {
-      GIT_CONFIG_COUNT: '1',
-      GIT_CONFIG_KEY_0: 'core.quotePath',
-      GIT_CONFIG_VALUE_0: 'false',
-    });
+    const outcome = await new GitCommandService(runner, gitExecutable).runGit(
+      repository,
+      ['diff', 'HEAD'],
+      {
+        GIT_CONFIG_COUNT: '1',
+        GIT_CONFIG_KEY_0: 'core.quotePath',
+        GIT_CONFIG_VALUE_0: 'false',
+      },
+    );
 
+    expect(outcome.stdout).toContain('+two');
+    expect(readPrograms()).toEqual([]);
     expect(runner.requests.at(-1)?.environment).toMatchObject({
       GIT_CONFIG_COUNT: '5',
       GIT_CONFIG_KEY_0: 'core.quotePath',
       GIT_CONFIG_KEY_1: `filter.${name}.clean`,
       GIT_CONFIG_VALUE_1: '',
+      GIT_CONFIG_KEY_3: `filter.${name}.process`,
+      GIT_CONFIG_VALUE_3: '',
       GIT_CONFIG_KEY_4: `filter.${name}.required`,
       GIT_CONFIG_VALUE_4: 'false',
     });
