@@ -7,9 +7,9 @@ group: Build and release
 
 # stainlex preview
 
+<!-- generated:start -->
 Builds the base revision and the working tree offline, and shows the diagnostics your change introduced and fixed, the SDK diff and the breaking changes. Use it before you open a pull request.
 
-<!-- generated:start -->
 **Usage**
 
 ```sh
@@ -33,6 +33,8 @@ stainlex preview [flags]
 **Global flags**
 
 Every command also takes the [global flags](../global-flags.md): `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.
+
+**Agent access:** the `preview` tool of [`stainlex mcp`](mcp.md), served with `--allow remote`.
 <!-- generated:end -->
 
 ## Rules

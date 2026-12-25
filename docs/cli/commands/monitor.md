@@ -7,9 +7,9 @@ group: Monitor
 
 # stainlex monitor
 
+<!-- generated:start -->
 Run API checks against your SDK and its API. A check is a short YAML file of steps that call your API and assert on the answers. Use the subcommands to write, run, schedule and explain checks.
 
-<!-- generated:start -->
 **Usage**
 
 ```sh
@@ -33,6 +33,8 @@ stainlex monitor <command>
 **Global flags**
 
 Every command also takes the [global flags](../global-flags.md): `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.
+
+**Agent access:** not served over MCP, because it only groups its subcommands.
 <!-- generated:end -->
 
 ## Rules

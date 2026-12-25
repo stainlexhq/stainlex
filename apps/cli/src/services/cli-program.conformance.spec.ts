@@ -1,5 +1,5 @@
 import { tmpdir } from 'node:os';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 
 import {
   auditedContractRows,
@@ -263,7 +263,7 @@ describe('stainlex conformance', () => {
       {
         target: 'typescript',
         scenarioPatterns: null,
-        runtime: '/tools/bun.exe',
+        runtime: resolve('/tools/bun.exe'),
         isIsolated: false,
         buildVariant: null,
         isOffline: false,
@@ -429,7 +429,7 @@ describe('stainlex conformance', () => {
       'isFailing',
     ]);
     expect(document).toMatchObject({
-      schemaVersion: 7,
+      schemaVersion: 8,
       target: 'typescript',
       runtime: null,
       results: report.results,

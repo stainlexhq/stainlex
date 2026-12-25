@@ -10,6 +10,11 @@ export interface IGoParamsStruct extends IGoParamsScope {
   /** Its fields, in the SDK model's order. */
   fields: readonly IGoParamsField[];
   /**
+   * The params forms it embeds after its own fields, as it spells them, for example `BaseParam`: the
+   * models its method's body composes (`GoComposedBodyService`, M8 task 735); none for any other struct.
+   */
+  embeddedTypeNames: readonly string[];
+  /**
    * Whether its method also takes a raw body (`findRawBody`), so its query struct declares
    * `MarshalMultipart` before `URLQuery`, as H's `VolumeNewFromArchiveParams`
    * (H:volume.go:185-222@8dd4897).

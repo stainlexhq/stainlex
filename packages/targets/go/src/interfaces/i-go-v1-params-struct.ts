@@ -21,6 +21,11 @@ export interface IGoV1ParamsStruct {
   /** Its fields: a method's body or query fields, or a model's properties. */
   fields: ReadonlyArray<IParameterModel | IPropertyModel>;
   /**
+   * The params forms it embeds after its own fields, as it spells them, for example `BaseParam`: the
+   * models its method's body composes (`GoComposedBodyService`, M8 task 735); none for any other struct.
+   */
+  embeddedTypeNames: readonly string[];
+  /**
    * How it is sent: `json`, tagged `json:` with `MarshalJSON`, or `query`, tagged `query:` with
    * `URLQuery` (task 457, O:arrivalanddeparture.go:756-771@f279718).
    */

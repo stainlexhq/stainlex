@@ -114,7 +114,7 @@ These 4 forms are written. No Stainless SDK we have checked shows them, so a Sta
 
 ## go: shapes not written yet
 
-57 shapes are refused, in 3 kinds. The Evidence column says whether a Stainless SDK shows the shape.
+58 shapes are refused, in 3 kinds. The Evidence column says whether a Stainless SDK shows the shape.
 
 ### `go`: Not yet written
 
@@ -148,6 +148,7 @@ These 4 forms are written. No Stainless SDK we have checked shows them, so a Sta
 | `client.v1Streaming` | streaming methods are not supported with the v1 Go surface | No Stainless SDK shows this shape |
 | `client.webSocketMethod` | WebSocket methods are not supported | No Stainless SDK shows this shape |
 | `client.webhookMethods` | webhook-unwrap methods are not supported | No Stainless SDK shows this shape |
+| `method.bodyComposition` | a request body composed with allOf is not supported when two parts declare one field differently, two models share a field, a field takes the name of a composed model type, a composed model is not an object, or the body is not JSON | No Stainless SDK shows this shape |
 | `method.enumListParameter` | lists of this enum are not supported here | No Stainless SDK shows this shape |
 | `method.headerParameter` | header parameters of this kind are not supported | No Stainless SDK shows this shape |
 | `method.httpVerb` | this HTTP method is not supported | No Stainless SDK checked yet |

@@ -123,7 +123,10 @@ export class ConfigSchemaPathService {
     if (token === anyNameToken) {
       return mapValue;
     }
-    const property: unknown = isSchemaObject(properties) ? properties[token] : undefined;
+    const property: unknown =
+      isSchemaObject(properties) && Object.hasOwn(properties, token)
+        ? properties[token]
+        : undefined;
     return isSchemaObject(property) ? property : mapValue;
   }
 

@@ -1,0 +1,27 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import type { GetStaticPaths } from 'astro';
+import options from 'virtual:stainlex-docs/options';
+
+import type { IReferenceRoute } from '../interfaces/i-reference-route.js';
+import { resolveLanguageLabel } from '../lib/languages.js';
+import { sdk } from '../lib/sdk.js';
+import { buildReferenceRoutes } from '../lib/routes.js';
+
+interface Props {
+  readonly route: IReferenceRoute;
+}
+
+export const getStaticPaths = (() =>
+  buildReferenceRoutes(sdk, options.basePath).map((route) => ({
+    params: { slug: route.slug },
+    props: { route },
+  }))) satisfies GetStaticPaths;
+
+const { route } = Astro.props;
+const title = `${route.methodName ?? route.resourceNames.at(-1) ?? sdk.name} (${resolveLanguageLabel(route.language)})`;
+---
+
+<StarlightPage frontmatter={{ title }}>
+  <p data-stainlex-route={route.path}>{route.kind}</p>
+</StarlightPage>

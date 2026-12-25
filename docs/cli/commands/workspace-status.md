@@ -7,9 +7,9 @@ group: Migrate
 
 # stainlex workspace status
 
+<!-- generated:start -->
 Prints the workspace a run in this directory would use: the workspace file, the config, the specs, the targets and the pinned generator version. Use it to check what stainlex picks up before you build.
 
-<!-- generated:start -->
 **Usage**
 
 ```sh
@@ -19,6 +19,8 @@ stainlex workspace status [flags]
 **Global flags**
 
 Every command also takes the [global flags](../global-flags.md): `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.
+
+**Agent access:** the `workspace_status` tool of [`stainlex mcp`](mcp.md), served by default.
 <!-- generated:end -->
 
 ## Rules
@@ -37,7 +39,7 @@ $ stainlex workspace status --format json
 
 ```text
 {
-  "schemaVersion": 7,
+  "schemaVersion": 8,
   "workspaceFile": ".stainless/workspace.json",
   "config": "stainless.yml",
   "specs": [ "openapi.yml" ],

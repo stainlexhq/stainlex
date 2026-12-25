@@ -282,6 +282,7 @@ export class GoUnwritableShapeFinder {
       ...this.parts.paginationSchemeService.listUnwrittenMethodParts(method, typeContext),
       ...listUnwrittenContentParts(method, surface, hasResultType),
       ...this.listUnwrittenParameters(resource, withoutRawBody(method), typeContext),
+      ...this.parts.goTypeService.goComposedBodyService.listRefusals(method, typeContext),
     ];
     return refusals.map(({ row, reason = row.reason, userDetail }) =>
       toRowShape(

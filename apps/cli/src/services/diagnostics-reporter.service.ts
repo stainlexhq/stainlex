@@ -17,6 +17,7 @@ import {
   type IConfigLocation,
   type IDiagnostic,
   type ISpecLocation,
+  stripUrlCredentials,
 } from '@stainlex/diagnostics';
 import type { SchemaObject } from 'ajv';
 import { CommanderError } from 'commander';
@@ -29,6 +30,7 @@ import type { IJsonReport } from '../interfaces/i-json-report.js';
 import type { IOutputStreams } from '../interfaces/i-output-streams.js';
 import type { IWorkspaceStatusReport } from '../interfaces/i-workspace-status-report.js';
 import { renderBuildOutcomeLines } from './build-outcome-lines.function.js';
+import { renderInitText, renderNextStepText } from './import-summary-lines.function.js';
 
 /**
  * The CLI's only writer to stdout and stderr (conventions §3, P6).
@@ -100,13 +102,8 @@ export class DiagnosticsReporterService {
     exitCode: ExitCode,
     display: IDiagnosticDisplay,
   ): void {
-    if (format === OutputFormat.json) {
-      this.writeJson(this.toJsonReport(outcome, exitCode === ExitCode.failed));
-      return;
-    }
-    if (format === OutputFormat.jsonl) {
-      this.writeOut(`${JSON.stringify(this.toJsonReport(outcome, exitCode === ExitCode.failed))}
-`);
+    if (format !== OutputFormat.pretty) {
+      this.writeJsonReport(this.toJsonReport(outcome, exitCode === ExitCode.failed), format);
       return;
     }
     const lines = [
@@ -121,9 +118,10 @@ export class DiagnosticsReporterService {
   }
 
   /**
-   * Prints a finished `init`: under `pretty`, the files it wrote and the diff against the config it
-   * wrote beside, then the diagnostic pass as for `lint`; under `json` and `jsonl` the same document
-   * as `lint`.
+   * Prints a finished `init`: under `pretty`, what it imported (the files, the steps outside the
+   * repository and the undo) and the files it wrote, then the diagnostic pass as for `lint` and the
+   * next step, or that the project is already set up; under `json` and `jsonl` the same document as `lint`,
+   * its `import` member filled when it imported.
    *
    * @param outcome - what `init` wrote and the findings.
    * @param format - `--format`.
@@ -136,16 +134,17 @@ export class DiagnosticsReporterService {
     exitCode: ExitCode,
     display: IDiagnosticDisplay,
   ): void {
-    if (format === OutputFormat.pretty) {
-      const written = [outcome.configPath, outcome.workspaceFilePath]
-        .filter((path) => path !== null)
-        .map((path) => `Wrote ${path}`);
-      const lines = outcome.diff === null ? written : [...written, outcome.diff];
-      if (lines.length > 0) {
-        this.writeOut(`${lines.join('\n')}\n`);
-      }
+    if (format !== OutputFormat.pretty) {
+      const report = this.toJsonReport(outcome, exitCode === ExitCode.failed);
+      const { existingConfigPath: existingConfig } = outcome;
+      this.writeJsonReport({ ...report, import: outcome.import, existingConfig }, format);
+      return;
     }
-    this.reportOutcome(outcome, format, exitCode, display);
+    this.writeOut(renderInitText(outcome));
+    if (outcome.existingConfigPath === null) {
+      this.reportOutcome(outcome, format, exitCode, display);
+      this.writeOut(renderNextStepText(outcome));
+    }
   }
 
   /**
@@ -321,7 +320,7 @@ export class DiagnosticsReporterService {
       debug && error instanceof Error
         ? (error.stack ?? message)
         : 'Run again with --debug for the stack trace.';
-    this.writeErr(`internal error: ${message}\n${detail}\n`);
+    this.writeErr(stripUrlCredentials(`internal error: ${message}\n${detail}\n`));
   }
 
   /**
@@ -381,6 +380,20 @@ export class DiagnosticsReporterService {
   }
 
   /**
+   * Writes a result document: indented under `json`, one compact line under `jsonl`.
+   *
+   * @param report - the document.
+   * @param format - `json` or `jsonl`.
+   */
+  private writeJsonReport(report: IJsonReport, format: OutputFormat): void {
+    if (format === OutputFormat.jsonl) {
+      this.writeOut(`${JSON.stringify(report)}\n`);
+      return;
+    }
+    this.writeJson(report);
+  }
+
+  /**
    * The `--format json` document, with every key in a fixed order (P3).
    *
    * @param isFailing - whether the run exits `1`.
@@ -411,6 +424,8 @@ export class DiagnosticsReporterService {
               message: outcome.error.message,
               exitCode: outcome.error.exitCode,
             },
+      import: null,
+      existingConfig: null,
     };
   }
 

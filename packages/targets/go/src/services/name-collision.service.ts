@@ -11,8 +11,8 @@ import {
   resolveGoClientName,
 } from '../constants/go-target.constant.js';
 import {
+  hasParamsStruct,
   isDeclaredInResource,
-  listParamsFields,
   listPathArguments,
   listRequestProperties,
   listV1ParamsFields,
@@ -26,6 +26,7 @@ import {
   toSharedModelNames,
 } from '../constants/go-name-collision.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
+import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoDeclaredName } from '../interfaces/i-go-declared-name.js';
 import type { IGoNameCollisionParts } from '../interfaces/i-go-name-collision-parts.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
@@ -93,7 +94,7 @@ export class NameCollisionService {
         );
         const fields = listV1ParamsFields(method);
         return [
-          ...(fields.length > 0 ? [paramsName] : []),
+          ...(hasParamsStruct(method, GoSurface.v1) ? [paramsName] : []),
           ...v1TypeService.v1InlineEnumService.listEnumNames(fields, paramsName, context),
           ...v1TypeService.v1InlineObjectService.listMethodResponseTypeNames(method, context),
         ].map((name) => ({
@@ -327,7 +328,6 @@ export class NameCollisionService {
     const { goNamingService, responseTypeService } = this.parts;
     const scope = `method ${resource.resourcePath.join('.')}.${method.name}`;
     const hasResult = responseTypeService.toMethodResultType(method, context) !== null;
-    const hasParams = listParamsFields(method).length > 0;
     const rawBody = findRawBody(method);
     return [
       ...[
@@ -349,7 +349,7 @@ export class NameCollisionService {
               source: `raw body ${rawBody.wireName}`,
             },
           ]),
-      ...(hasParams
+      ...(hasParamsStruct(method, GoSurface.v2)
         ? [{ scope, name: toParamsArgumentName(method), source: 'the params argument' }]
         : []),
     ];

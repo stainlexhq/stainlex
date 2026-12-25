@@ -127,12 +127,10 @@ export class StainlessConfigDerivationService {
    * @param sourceText - its text.
    * @param collector - where an edition the rename drops, or a rename left undone, is reported.
    * @returns the text.
+   * @remarks Public for `adopt`'s rung 2 (M19 design §4.6), which derives the candidate again from
+   *   the pre-migration bytes git holds.
    */
-  private deriveText(
-    shownPath: string,
-    sourceText: string,
-    collector: DiagnosticCollector,
-  ): string {
+  deriveText(shownPath: string, sourceText: string, collector: DiagnosticCollector): string {
     const byteOrderMarkPrefix = sourceText.startsWith(byteOrderMark) ? byteOrderMark : '';
     const body = sourceText.slice(byteOrderMarkPrefix.length);
     const renamed = this.renameNodeTarget(shownPath, body, collector);

@@ -7,9 +7,9 @@ group: Monitor
 
 # stainlex monitor daemon
 
-Run every check when it is due, in this process, until you stop it. It keeps to the schedule of each check, never overlaps two runs, and shuts down on SIGINT or SIGTERM.
-
 <!-- generated:start -->
+Run every check when it is due, in this process, until you stop it. Use it on a machine that stays on. It keeps to the schedule of each check, never overlaps two runs, and shuts down on SIGINT or SIGTERM.
+
 **Usage**
 
 ```sh
@@ -53,6 +53,8 @@ stainlex monitor daemon [flags]
 **Global flags**
 
 Every command also takes the [global flags](../global-flags.md): `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.
+
+**Agent access:** not served over MCP, because it runs until it is stopped.
 <!-- generated:end -->
 
 ## Rules

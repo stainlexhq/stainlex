@@ -1,3 +1,5 @@
+import { resolve } from 'node:path';
+
 import {
   FileRunHistoryStore,
   type ClaimCreateOutcome,
@@ -54,7 +56,7 @@ export class RoutingRunHistoryStore implements IRunHistoryStore, IAlertClaimStor
     if (isGcsPath(history)) {
       return new GcsRunHistoryStore(sources.gcsClient, history);
     }
-    return new FileRunHistoryStore(history);
+    return new FileRunHistoryStore(resolve(sources.startDirectory ?? '.', history));
   }
 
   /** @inheritdoc */

@@ -133,6 +133,7 @@ describe('GoAstMergeService: resolving', () => {
     expect(runner.requests.every(({ environment }) => environment.GOFLAGS === '')).toBe(true);
     expect(checks[0]?.environment).toEqual({
       GOPROXY: 'off',
+      GONOPROXY: 'none',
       GOTOOLCHAIN: 'local',
       GOWORK: 'off',
       CGO_ENABLED: '0',

@@ -46,8 +46,11 @@ export class MonitorBundleCommandService {
   register(monitor: Command, commandRun: ICommandRun, inputs: IMonitorCommandInputs): void {
     monitor
       .command('bundle')
-      .description(
+      .summary(
         'Write a deployable bundle of the checks for a serverless runner, never over a file.',
+      )
+      .description(
+        'Write a deployable bundle of your checks for a serverless runner, AWS Lambda or Cloudflare Workers. Use it before you deploy to either. It writes into an absent or empty directory and never over a file. Cloud Run needs no bundle: its image holds the CLI.',
       )
       .addOption(
         new Option('--target <target>', 'the serverless runner to bundle for (required)')

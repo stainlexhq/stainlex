@@ -1,3 +1,5 @@
+import { resolve } from 'node:path';
+
 import type { IBuildRequest } from '@stainlex/core';
 import type { Command } from 'commander';
 
@@ -42,7 +44,10 @@ export class DiffCommandService {
   ): void {
     program
       .command('diff')
-      .description('Diff the SDK public surface between two revisions of the spec and config.')
+      .summary('Diff the SDK public surface between two revisions of the spec and config.')
+      .description(
+        "Builds two revisions of the repository that holds the spec and the config, and prints what changed in the SDK's public surface and in the SDK model. `head` defaults to the working tree. Use `--breaking` to turn breaking changes into diagnostics and to compile the baseline tests against the new output.",
+      )
       .argument('<base>', 'the revision built as the baseline')
       .argument('[head]', 'the revision built as the new side (default: the working tree)')
       .option(
@@ -81,7 +86,8 @@ export class DiffCommandService {
             base,
             head: head ?? null,
             isBreaking: options.breaking,
-            sdkRepository: options.sdkRepo ?? null,
+            sdkRepository:
+              options.sdkRepo === undefined ? null : resolve(startDirectory, options.sdkRepo),
             isOffline: options.offline,
           });
           commandRun.exitCode = this.exitCodeService.resolveDiffExitCode(outcome);

@@ -18,12 +18,11 @@ import {
 } from '@stainlex/source-positions';
 import { createWriterKitModule } from '@stainlex/writer-kit';
 
-import { createInitMethod } from './init.wiring.js';
+import { createSetupMethods } from './init.wiring.js';
 import { createBuildPipeline, createConformanceBuildServices } from './build-pipeline.wiring.js';
 import { createTargetModules } from './target-build.wiring.js';
 import { createNodeFileWatcher } from './file-watcher.wiring.js';
 import { createDiffAndPreviewMethods } from './preview.wiring.js';
-import { createMigrateMethod } from './migrate.wiring.js';
 import { createReleaseStatusMethod } from './release.wiring.js';
 import { createMonitorMethods } from './monitor.wiring.js';
 import { createPostmanMethods } from './postman.wiring.js';
@@ -106,11 +105,13 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
   return {
     version: stainlexVersion,
     configSchema: configModule.stainlexConfigSchema,
-    ...createInitMethod(options, shippedWriters, modelNamingService, {
-      ...pipelineParts,
-      buildService,
-    }),
-    ...createBuildMethods(buildService),
+    ...createSetupMethods(options, pipelineParts, buildPipeline, [
+      sdkModelModule,
+      yamlSourceService,
+      { writers, checkCommandRunnerService },
+      shippedWriters,
+    ]),
+    ...createBuildMethods(buildService, childProcessService),
     ...createWorkspaceAndWatchMethods(
       buildService,
       configModule,
@@ -127,11 +128,6 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
       directories: options.conformanceDirectories ?? defaultConformanceDirectories,
     }),
     ...createDiffAndPreviewMethods(pipelineParts, buildPipeline, writers),
-    ...createMigrateMethod(pipelineParts, buildPipeline, [
-      sdkModelModule,
-      yamlSourceService,
-      { writers, checkCommandRunnerService },
-    ]),
     ...createReleaseStatusMethod(pipelineParts, buildService, yamlSourceService, options.clock),
     ...createExternalServiceMethods(pipelineParts, buildService, yamlSourceService, options),
     ...createProcessControls(childProcessService),
@@ -205,13 +201,18 @@ function createConformanceMethod(
  * Binds `build`, `lint` and `transformSpec` to the one build service.
  *
  * @param buildService - runs the pipeline for every command that reads a spec and a config.
+ * @param childProcessService - keeps every child of a `build --offline` off the network.
  * @returns the three pipeline methods.
  */
 function createBuildMethods(
   buildService: BuildService,
+  childProcessService: ChildProcessService,
 ): Pick<IStainlexCore, 'build' | 'lint' | 'transformSpec'> {
   return {
-    build: (request) => buildService.build(request),
+    build: (request) =>
+      request.isOffline === true
+        ? childProcessService.runOffline(() => buildService.build(request))
+        : buildService.build(request),
     lint: (request) => buildService.lint(request),
     transformSpec: (request) => buildService.transformSpec(request),
   };
