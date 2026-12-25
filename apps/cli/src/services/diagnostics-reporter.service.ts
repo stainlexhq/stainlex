@@ -17,6 +17,7 @@ import {
   type IConfigLocation,
   type IDiagnostic,
   type ISpecLocation,
+  stripUrlCredentials,
 } from '@stainlex/diagnostics';
 import type { SchemaObject } from 'ajv';
 import { CommanderError } from 'commander';
@@ -321,7 +322,7 @@ export class DiagnosticsReporterService {
       debug && error instanceof Error
         ? (error.stack ?? message)
         : 'Run again with --debug for the stack trace.';
-    this.writeErr(`internal error: ${message}\n${detail}\n`);
+    this.writeErr(stripUrlCredentials(`internal error: ${message}\n${detail}\n`));
   }
 
   /**

@@ -293,4 +293,14 @@ describe('GitCloneService', () => {
       expect.arrayContaining([realWorktree, realpathSync(sourcePath)]),
     );
   });
+
+  it('names a remote it cannot reach without its credentials, in the arguments and in what git said', async () => {
+    const cloning = clones.cloneRemote(
+      'http://bot:s3cret%40x@127.0.0.1:1/o/r.git',
+      join(scratchDirectory, 'unreachable'),
+    );
+
+    await expect(cloning).rejects.toThrow(/clone .*http:\/\/127\.0\.0\.1:1\/o\/r\.git/u);
+    await expect(cloning).rejects.not.toThrow(/s3cret|bot/u);
+  });
 });
