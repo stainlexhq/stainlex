@@ -20,7 +20,9 @@ export const seededDeno = join(
   process.platform === 'win32' ? 'deno.exe' : 'deno',
 );
 
-/** A petstore: list, read, create and delete a pet, a hidden method, an event stream and a photo upload. */
+/**
+ * A petstore: list, read, create and delete a pet, a hidden method, an event stream, a photo
+ * upload, and two methods whose paths overlap. */
 const specYaml = `openapi: 3.1.0
 info: { title: Petstore, version: 1.0.0 }
 security: [{ BearerAuth: [] }]
@@ -66,6 +68,16 @@ paths:
         content: { application/octet-stream: { schema: { type: string, format: binary } } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Pet' } } } }
+  /shops/{shop_id}/stock:
+    parameters: [{ name: shop_id, in: path, required: true, schema: { type: string } }]
+    get:
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Pet' } } } }
+  /shops/main/{section}:
+    parameters: [{ name: section, in: path, required: true, schema: { type: string } }]
+    get:
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Pet' } } } }
   /vaults/rotate:
     post:
       responses: { '204': { description: Done } }
@@ -88,6 +100,10 @@ resources:
       delete: delete /pets/{pet_id}
       watch: { endpoint: 'get /pets/{pet_id}/events', streaming: { param_discriminator: null, stream_event_model: pets.pet_event } }
       upload_photo: put /pets/{pet_id}/photo
+  shops:
+    methods:
+      stock: get /shops/{shop_id}/stock
+      section: get /shops/main/{section}
   vaults:
     methods:
       rotate: { endpoint: post /vaults/rotate, mcp: false }

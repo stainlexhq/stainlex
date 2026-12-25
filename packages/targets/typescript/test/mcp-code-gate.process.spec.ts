@@ -1,0 +1,395 @@
+import { request as sendRequest, type OutgoingHttpHeaders } from 'node:http';
+import { connect } from 'node:net';
+
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  type ICodeGate,
+  type ICodeModules,
+  type IFakePetstore,
+  type IPermissions,
+  loadCodeModules,
+  startFakePetstore,
+} from './mcp-code-session.js';
+import { buildPetstoreServer, removePetstoreServer } from './mcp-petstore.js';
+
+/**
+ * The gate of the generated MCP server's code tool (F31, M9 task 778; D195): the one address the sandbox can reach. The
+ * specs send it raw requests, as hostile code would, without the SDK's client and without a sandbox.
+ */
+
+const scratchName = 'mcp gate';
+const apiKey = 'sk-live-0123456789abcdef';
+
+interface IGateAnswer {
+  status: number;
+  headers: NodeJS.Dict<string | string[]>;
+  body: string;
+}
+
+let modules: ICodeModules;
+let petstore: IFakePetstore;
+let gate: ICodeGate;
+
+async function openGate(permissions: IPermissions = {}): Promise<ICodeGate> {
+  const { openCodeGate, createCallPolicy, mcpMethods, ApiClient, SecretMask, clientHeaders } =
+    modules;
+  const mask = new SecretMask();
+  mask.add(apiKey);
+  return openCodeGate({
+    client: new ApiClient({ defaultHeaders: clientHeaders }),
+    policy: createCallPolicy(mcpMethods, permissions),
+    mask,
+  });
+}
+
+/** Sends one request to a gate, exactly as given: nothing is normalised or added. */
+function send(
+  method: string,
+  path: string,
+  options: { headers?: OutgoingHttpHeaders; body?: string | Buffer; to?: ICodeGate } = {},
+): Promise<IGateAnswer> {
+  const { headers = {}, body, to = gate } = options;
+  const { pathname } = new URL(to.url);
+  return new Promise((resolve, reject) => {
+    const call = sendRequest(
+      { host: '127.0.0.1', port: to.port, method, path: `${pathname}${path}`, headers },
+      (response) => {
+        const chunks: Buffer[] = [];
+        response.on('data', (chunk: Buffer) => chunks.push(chunk));
+        response.on('error', reject);
+        response.on('end', () => {
+          resolve({
+            status: response.statusCode ?? 0,
+            headers: response.headers,
+            body: Buffer.concat(chunks).toString(),
+          });
+        });
+      },
+    );
+    call.on('error', reject);
+    call.end(body);
+  });
+}
+
+/** Writes bytes to the gate's port and gives everything it answers. */
+function sendRaw(text: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    let answer = '';
+    const socket = connect(gate.port, '127.0.0.1', () => socket.end(text));
+    socket.on('data', (chunk: Buffer) => (answer += chunk.toString()));
+    socket.on('close', () => {
+      resolve(answer);
+    });
+    socket.on('error', reject);
+  });
+}
+
+describe('the gate of the code sandbox (F31, M9 task 778)', { timeout: 60_000 }, () => {
+  beforeAll(async () => {
+    modules = loadCodeModules(await buildPetstoreServer(scratchName));
+    petstore = await startFakePetstore();
+  }, 300_000);
+
+  beforeEach(async () => {
+    vi.stubEnv('PETSTORE_API_KEY', apiKey);
+    vi.stubEnv('PETSTORE_BASE_URL', petstore.url);
+    vi.stubEnv('PETSTORE_REGION', 'eu');
+    petstore.calls.length = 0;
+    petstore.answer = null;
+    gate = await openGate();
+  });
+
+  afterEach(async () => {
+    await gate.close();
+    vi.unstubAllEnvs();
+  });
+
+  afterAll(async () => {
+    await petstore.close();
+    removePetstoreServer(scratchName);
+  });
+
+  it('adds the credential and the default headers of the server, under the base path', async () => {
+    const { status, body } = await send('GET', '/pets?tags=a&tags=b%20c');
+
+    expect(status).toBe(200);
+    expect(JSON.parse(body)).toHaveLength(2);
+    const [call] = petstore.calls;
+    // The repeated parameter arrives as it was written.
+    expect(call?.url).toBe('/v1/pets?tags=a&tags=b%20c');
+    expect(call?.headers).toMatchObject({
+      authorization: `Bearer ${apiKey}`,
+      'x-stainless-mcp': 'true',
+      'x-region': 'eu',
+    });
+  });
+
+  it('takes away a credential the code sends, under any spelling of its name', async () => {
+    await send('GET', '/pets', {
+      headers: {
+        Authorization: 'Bearer of-someone-else',
+        'Proxy-Authorization': 'Basic eA==',
+        Cookie: 'session=1',
+        'X-Stainless-MCP': 'false',
+        X_Stainless_MCP: 'false',
+        'X-Trace': 'kept',
+      },
+    });
+
+    const headers = petstore.calls[0]?.headers;
+    expect(headers).toMatchObject({
+      authorization: `Bearer ${apiKey}`,
+      'x-stainless-mcp': 'true',
+      'x-trace': 'kept',
+    });
+    expect(headers).not.toHaveProperty('cookie');
+    expect(headers).not.toHaveProperty('proxy-authorization');
+    expect(headers).not.toHaveProperty('x_stainless_mcp');
+  });
+
+  it('sends on exactly the path the policy judged', async () => {
+    const { host } = new URL(petstore.url);
+    const paths = ['/pets/%7e1', '/pets/%c3%A9', "/pets/a'b", '/pets/a%2Fb', '/pets/{1}'];
+    for (const path of paths) {
+      await send('GET', path);
+      await send('GET', `/__host/${host}/v1${path}`);
+    }
+
+    expect(petstore.calls.map(({ url }) => url)).toEqual(
+      paths.flatMap((path) => [`/v1${path}`, `/v1${path}`]),
+    );
+  });
+
+  it('refuses a raw client.delete to a blocked path', async () => {
+    const restricted = await openGate({ blockedMethods: ['delete'] });
+    try {
+      const { status, body, headers } = await send('DELETE', '/pets/1', { to: restricted });
+
+      expect(status).toBe(403);
+      expect(body).toMatch(/do not allow DELETE \/pets\/1.*--code-blocked-methods/u);
+      expect(headers['x-should-retry']).toBe('false');
+      expect(petstore.calls).toEqual([]);
+      expect((await send('GET', '/pets/1', { to: restricted })).status).toBe(200);
+    } finally {
+      await restricted.close();
+    }
+  });
+
+  it('refuses a hidden method, and every spelling of a path that hides one', async () => {
+    const paths = [
+      '/vaults/rotate',
+      '/vaults/%72otate',
+      '/VAULTS/rotate',
+      '/vaults/x/../rotate',
+      '/vaults/x/%2e%2e/rotate',
+      '//vaults/rotate',
+      '/vaults%2Frotate',
+      '/vaults\\rotate',
+      '/vaults;x/rotate',
+      '/__host/127.0.0.1/v1/vaults/rotate',
+    ];
+    const statuses = await Promise.all(
+      paths.map(async (path) => (await send('POST', path)).status),
+    );
+
+    expect(statuses).toEqual(paths.map(() => 403));
+    expect(petstore.calls).toEqual([]);
+  });
+
+  it('drops the headers and refuses the query that choose another method or path', async () => {
+    const restricted = await openGate({ blockedMethods: ['delete'] });
+    try {
+      const headers = {
+        'X-HTTP-Method-Override': 'DELETE',
+        X_HTTP_Method_Override: 'DELETE',
+        'X-HTTP-Method': 'DELETE',
+        'X-Method-Override': 'DELETE',
+        'X-Original-URL': '/v1/vaults/rotate',
+        'X-Rewrite-URL': '/v1/vaults/rotate',
+        'X-Forwarded-Host': 'example.com',
+      };
+      await send('POST', '/pets', { headers, body: '{}', to: restricted });
+
+      expect(Object.keys(petstore.calls[0]?.headers ?? {}).join()).not.toMatch(
+        /method|original|rewrite|forwarded/u,
+      );
+      expect((await send('POST', '/pets?_method=DELETE', { to: restricted })).status).toBe(403);
+      expect((await send('POST', '/pets?%5Fmethod=DELETE', { to: restricted })).status).toBe(403);
+    } finally {
+      await restricted.close();
+    }
+  });
+
+  it('refuses a gate route to an unmodelled host', async () => {
+    const { status, body } = await send('GET', '/__host/evil.example/v1/pets');
+
+    expect(status).toBe(403);
+    expect(body).toMatch(/may call only 127\.0\.0\.1:\d+\/v1.*evil\.example/u);
+    expect(petstore.calls).toEqual([]);
+  });
+
+  it("passes on a call that names the API's own host, under its base path only", async () => {
+    const { host } = new URL(petstore.url);
+
+    expect((await send('GET', `/__host/${host}/v1/pets?page=2`)).status).toBe(200);
+    expect(petstore.calls[0]?.url).toBe('/v1/pets?page=2');
+    expect((await send('GET', `/__host/${host}/v2/pets`)).status).toBe(403);
+    expect((await send('GET', `/__host/${host}/v1secret/pets`)).status).toBe(403);
+    expect(petstore.calls).toHaveLength(1);
+  });
+
+  it("serves only this call's sandbox", async () => {
+    const other = await openGate();
+    try {
+      const { pathname } = new URL(other.url);
+      const { port } = gate;
+      const host = `127.0.0.1:${String(port)}`;
+      const secret = new URL(gate.url).pathname;
+      const requests = [
+        `GET ${pathname}/pets HTTP/1.1\r\nHost: ${host}`,
+        `GET /pets HTTP/1.1\r\nHost: ${host}`,
+        `GET / HTTP/1.1\r\nHost: ${host}`,
+        // A name another page gave this address.
+        `GET ${secret}/pets HTTP/1.1\r\nHost: evil.example:${String(port)}`,
+        `GET http://${host}${secret}/pets HTTP/1.1\r\nHost: ${host}`,
+        `GET http://evil.example/ HTTP/1.1\r\nHost: evil.example`,
+      ];
+      for (const text of requests) {
+        expect(await sendRaw(`${text}\r\nConnection: close\r\n\r\n`)).toMatch(/^HTTP\/1\.1 403 /u);
+      }
+      expect(await sendRaw(`CONNECT evil.example:443 HTTP/1.1\r\nHost: ${host}\r\n\r\n`)).toBe('');
+      expect(petstore.calls).toEqual([]);
+    } finally {
+      await other.close();
+    }
+  });
+
+  it('refuses TRACE, whose answer would repeat the credential', async () => {
+    expect((await send('TRACE', '/pets')).status).toBe(403);
+    expect(petstore.calls).toEqual([]);
+  });
+
+  it('sends a body on as a body, so that no second request hides in it', async () => {
+    const hidden = 'POST /v1/vaults/rotate HTTP/1.1\r\nHost: x\r\nContent-Length: 0\r\n\r\n';
+    const headers = { 'Transfer-Encoding': 'chunked' };
+    await send('GET', '/pets', { headers, body: hidden });
+    await send('DELETE', '/pets/1', { headers, body: hidden });
+    await send('GET', '/pets', { headers: { 'Content-Length': hidden.length }, body: hidden });
+
+    expect(petstore.calls.map(({ method, url }) => `${method} ${url}`)).toEqual([
+      'GET /v1/pets',
+      'DELETE /v1/pets/1',
+      'GET /v1/pets',
+    ]);
+    expect(petstore.calls.map(({ body }) => body.toString())).toEqual([hidden, hidden, hidden]);
+  });
+
+  it('follows no redirect itself, leads one inside the API back here, and refuses any other', async () => {
+    const redirectTo = (location: string): void => {
+      petstore.answer = (response): void => {
+        response.writeHead(302, { location }).end();
+      };
+    };
+    redirectTo('/v1/pets/2?a=b');
+    const inside = await send('GET', '/pets/1');
+    expect(inside.status).toBe(302);
+    expect(inside.headers.location).toBe(`${gate.url}/pets/2?a=b`);
+
+    for (const location of [
+      'https://files.example/signed?key=1',
+      '//evil.example/v1/',
+      '/v2/pets',
+    ]) {
+      redirectTo(location);
+      const outside = await send('GET', '/pets/1');
+      expect(outside.status).toBe(502);
+      expect(outside.headers.location).toBeUndefined();
+      expect(outside.body).toMatch(/redirect to/u);
+      expect(outside.body).not.toContain('key=1');
+    }
+    expect(petstore.calls).toHaveLength(4);
+  });
+
+  it('hides the credential in an answer that repeats it, wherever its chunks are cut', async () => {
+    petstore.answer = (response): void => {
+      response.writeHead(400, { 'x-echo': `Bearer ${apiKey}`, 'set-cookie': 'session=abc' });
+      response.write(`{"message":"bad key ${apiKey.slice(0, 7)}`);
+      setTimeout(() => response.end(`${apiKey.slice(7)}, and ${apiKey}"}`), 50);
+    };
+    const { status, headers, body } = await send('GET', '/pets');
+
+    expect(status).toBe(400);
+    expect(body).toBe(
+      `{"message":"bad key ${'*'.repeat(apiKey.length)}, and ${'*'.repeat(apiKey.length)}"}`,
+    );
+    expect(headers['x-echo']).not.toContain(apiKey);
+    expect(headers).not.toHaveProperty('set-cookie');
+    // Compressed, the credential would pass unseen.
+    expect(petstore.calls[0]?.headers['accept-encoding']).toBe('identity');
+  });
+
+  it('streams a server-sent response through', async () => {
+    let finish = (): void => undefined;
+    petstore.answer = (response): void => {
+      response.writeHead(200, { 'content-type': 'text/event-stream' });
+      response.write('data: {"step":1}\n\n');
+      finish = (): void => void response.end('data: {"step":2}\n\n');
+    };
+    const response = await fetch(`${gate.url}/pets/1/events`);
+    const reader = response.body?.pipeThrough(new TextDecoderStream()).getReader();
+
+    expect(response.headers.get('content-type')).toBe('text/event-stream');
+    // The first event is here while the API has not sent the second.
+    expect((await reader?.read())?.value).toBe('data: {"step":1}\n\n');
+    finish();
+    expect((await reader?.read())?.value).toBe('data: {"step":2}\n\n');
+    expect((await reader?.read())?.done).toBe(true);
+  });
+
+  it('passes a binary upload through', async () => {
+    const photo = Buffer.from(Array.from({ length: 300_000 }, (_, index) => index % 256));
+    const { status } = await send('PUT', '/pets/1/photo', {
+      headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': photo.length },
+      body: photo,
+    });
+
+    expect(status).toBe(200);
+    expect(petstore.calls[0]?.body.equals(photo)).toBe(true);
+    expect(petstore.calls[0]?.headers).toMatchObject({
+      'content-type': 'application/octet-stream',
+      'content-length': String(photo.length),
+    });
+  });
+
+  it('closes with the call, and ends what is still running', async () => {
+    let isBrokenOff = false;
+    petstore.answer = (response): void => {
+      response.on('close', () => (isBrokenOff = true));
+      response.writeHead(200);
+      response.write('waiting');
+    };
+    const response = await fetch(`${gate.url}/pets`);
+    await gate.close();
+
+    await expect(response.text()).rejects.toThrow();
+    await vi.waitFor(() => {
+      expect(isBrokenOff).toBe(true);
+    });
+    await expect(fetch(`${gate.url}/pets`)).rejects.toThrow();
+  });
+
+  it('says that the API does not answer, without a credential', async () => {
+    vi.stubEnv('PETSTORE_BASE_URL', 'http://127.0.0.1:1/v1');
+    const lost = await openGate();
+    try {
+      const { status, body } = await send('GET', '/pets', { to: lost });
+
+      expect(status).toBe(502);
+      expect(body).toMatch(/did not answer \(ECONNREFUSED\)/u);
+      expect(body).not.toContain(apiKey);
+    } finally {
+      await lost.close();
+    }
+  });
+});

@@ -390,6 +390,19 @@ describe('the program in the code sandbox (F31, M9 task 748)', { timeout: 120_00
       expect(petstore.calls).toEqual([]);
     });
 
+    it('reaches no blocked method through the overlapping path of one that is allowed', async () => {
+      const call = (shop: string): string =>
+        `async function run(client) { return (await client.shops.stock('${shop}')).name; }`;
+      const permissions = { blockedMethods: ['^shops\\.section$'] };
+
+      // The API may answer /shops/main/stock with the blocked /shops/main/{section}.
+      const { text, isError } = await execute(call('main'), permissions);
+      expect(isError).toBe(true);
+      expect(text).toMatch(/403.*do not allow GET \/shops\/main\/stock/u);
+      expect(petstore.calls).toEqual([]);
+      expect(await execute(call('north'), permissions)).toEqual({ text: 'Rex', isError: false });
+    });
+
     it('cannot pass anything off as a result', async () => {
       const forged = JSON.stringify({ isError: false, value: 7, log: '', errors: '' });
       const { text, isError } = await execute(`async function run() {
