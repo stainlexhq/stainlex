@@ -35,7 +35,7 @@ resources:
       import_all: post /orders/import
       update: put /orders/{userName}
       place: post /orders
-      amend: { endpoint: post /orders/amend, skip: [python, go] }
+      amend: { endpoint: post /orders/amend, skip: [python] }
 readme:
   example_requests:
     # Leaves out the optional array body on purpose: the SDK model drops it (`ReadmeExample/MissingParam`).
