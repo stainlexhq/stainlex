@@ -49,6 +49,10 @@ export const cliShapeDiagnostics: Readonly<Record<CliShapeKind, ICliShapeDiagnos
     code: 'CLI/HomebrewTapInvalid',
     severity: DiagnosticSeverity.error,
   },
+  [CliShapeKind.homebrewNotSigned]: {
+    code: 'CLI/HomebrewNotSigned',
+    severity: DiagnosticSeverity.note,
+  },
   [CliShapeKind.derivedName]: {
     code: 'CLI/DerivedName',
     severity: DiagnosticSeverity.note,

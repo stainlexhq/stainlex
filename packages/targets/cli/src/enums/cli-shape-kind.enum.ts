@@ -23,6 +23,8 @@ export enum CliShapeKind {
   goVersionTooLow = 'goVersionTooLow',
   /** `publish.homebrew` without a tap repository a cask can be pushed to. Stops the target. */
   homebrewTapInvalid = 'homebrewTapInvalid',
+  /** `publish.homebrew` without `publish.macos`: macOS blocks the cask's program. A Note. */
+  homebrewNotSigned = 'homebrewNotSigned',
   /** A repository or binary name that was derived, not set. A Note, on every run (D209). */
   derivedName = 'derivedName',
 }

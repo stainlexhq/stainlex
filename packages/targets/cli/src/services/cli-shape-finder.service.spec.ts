@@ -78,6 +78,29 @@ describe('the CLI shape finder (M10 task 793)', () => {
     expect(listFindings(tapped, 'CLI/HomebrewTapInvalid')).toEqual([]);
   });
 
+  it.each([true, false])(
+    'notes a Homebrew cask whose macOS program is not signed, with publish.macos %j',
+    (isMacosNotarized) => {
+      const tapped = withHomebrewTap('acme/homebrew-tools');
+      const { cliTarget } = tapped;
+      const publish = cliTarget?.publish ?? null;
+      if (cliTarget === null || publish === null) {
+        throw new Error('the CLI fixture publishes no CLI');
+      }
+      const notarized = {
+        ...tapped,
+        cliTarget: { ...cliTarget, publish: { ...publish, isMacosNotarized } },
+      };
+
+      const findings = listFindings(notarized, 'CLI/HomebrewNotSigned');
+
+      expect(findings.map(({ configKeyPath, severity }) => `${configKeyPath} ${severity}`)).toEqual(
+        isMacosNotarized ? [] : ['targets.cli.publish.macos note'],
+      );
+      expect(cliWriter.inspect(notarized).shapes).toEqual(cliWriter.inspect(model).shapes);
+    },
+  );
+
   it('warns CLI/UnsupportedCookie and omits the method', () => {
     const [finding, ...others] = listFindings(model, 'CLI/UnsupportedCookie');
 
