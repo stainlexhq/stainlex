@@ -92,12 +92,12 @@ export class ImportDetectionService {
   ): never {
     const listed = matches.map(
       (match) =>
-        `${match.source} (${match.markerPaths.map((path) => toPosixPath(relative(startDirectory, path))).join(', ')})`,
+        `--from ${match.source} (found ${match.markerPaths.map((path) => toPosixPath(relative(startDirectory, path))).join(', ')})`,
     );
     const diagnostic: IDiagnostic = {
       code: 'Import/AmbiguousSource',
       severity: DiagnosticSeverity.fatal,
-      message: `The markers of more than one import source were found: ${listed.join('; ')}. stainlex will not pick one silently.`,
+      message: `This directory holds more than one project to import, and stainlex will not pick one silently. Run it again with one of: ${listed.join('; ')}.`,
       location: { spec: null, config: null, surface: null },
       target: null,
       fix: `Pass --from <source>, one of: ${matches.map((match) => match.source).join(', ')}.`,

@@ -71,7 +71,7 @@ describe('FernConfigImporter', () => {
   });
 
   it.skipIf(!existsSync(join(pinnedFiles, 'generators.yml')))(
-    'imports the private-gpt pin: one Python target, one question, the rest explained',
+    'imports the private-gpt pin: one Python target, every setting explained',
     async () => {
       const project = join(temporaryDirectory, 'private-gpt');
       mkdirSync(join(project, 'fern', 'openapi'), { recursive: true });
@@ -89,13 +89,8 @@ describe('FernConfigImporter', () => {
       const { result, collector } = await plan(project);
       const codes = codesOf(collector);
 
-      expect(codes.filter((code) => code === 'Import/MissingValue')).toHaveLength(1);
-      expect(
-        collector.list().find(({ code }) => code === 'Import/MissingValue')?.message,
-      ).toContain('import name');
-      expect(collector.list().find(({ code }) => code === 'Import/MissingValue')?.fix).toContain(
-        'targets.python.package_name',
-      );
+      // The import name Fern never gives is guessed by the pipeline, for every source alike.
+      expect(codes).not.toContain('Import/MissingValue');
       expect(codes.filter((code) => code === 'Import/NotImported')).toHaveLength(4);
       expect(codes).toContain('Import/Guessed');
       expect(result.configText).toContain('name: privategpt');

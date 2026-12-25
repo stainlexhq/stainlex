@@ -1,51 +1,126 @@
-import { createBootstrapModule } from '@stainlex/bootstrap';
-import { createReadmeSettingsConfigService } from '@stainlex/migrate';
-import type { ModelNamingService } from '@stainlex/sdk-model';
-import { YamlEditService } from '@stainlex/source-positions';
-import type { ITargetWriter } from '@stainlex/writer-kit';
+import { createBootstrapModule, type IBootstrapModule } from '@stainlex/bootstrap';
+import {
+  createImportPipelineService,
+  createReadmeSettingsConfigService,
+  PosixUndoShell,
+  PowershellUndoShell,
+} from '@stainlex/migrate';
+import { GitRepositoryService } from '@stainlex/repo';
+import type { ISdkModelModule } from '@stainlex/sdk-model';
+import { YamlEditService, type YamlSourceService } from '@stainlex/source-positions';
+import { isSdkTargetWriter, type ITargetWriter } from '@stainlex/writer-kit';
 
+import type { IBuildPipeline } from './interfaces/i-build-pipeline.js';
 import type { ICoreOptions } from './interfaces/i-core-options.js';
-import type { IInitParts } from './interfaces/i-init-parts.js';
+import type { IPipelineParts } from './interfaces/i-pipeline-parts.js';
 import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
+import type { IWriterCheckWiring } from './interfaces/i-writer-check-wiring.js';
+import { createMigrateMethod } from './migrate.wiring.js';
+import type { BuildService } from './services/build.service.js';
+import { EnvService } from './services/env.service.js';
 import { InitCommandService } from './services/init-command.service.js';
+import { InitImportService } from './services/init-import.service.js';
 
 /**
- * Binds `init` to `InitCommandService`, over the bootstrap module's guesses and emitter.
+ * Binds the two setup entrances, `init` and `migrate` (with `adopt`), over one import pipeline (M19
+ * design §4.2, D183), so `migrate --write` imports exactly as `init` does.
+ *
+ * @param options - the front end's options: the assist providers `init` may ask (none by default).
+ * @param pipelineParts - the modules and services the commands share with the rest of the pipeline.
+ * @param buildPipeline - the build service and the check environments.
+ * @param wiring - the sdk-model module, the YAML parser, the writer check's wiring and the shipped
+ *   writers (`init` enables the ones `--target` names, else `initTargets`).
+ * @returns the pipeline methods.
+ */
+export function createSetupMethods(
+  options: ICoreOptions,
+  pipelineParts: IPipelineParts,
+  buildPipeline: IBuildPipeline,
+  wiring: readonly [
+    ISdkModelModule,
+    YamlSourceService,
+    IWriterCheckWiring,
+    readonly ITargetWriter[],
+  ],
+): Pick<IStainlexCore, 'init'> & ReturnType<typeof createMigrateMethod> {
+  const [sdkModelModule, yamlSourceService, tools, shippedWriters] = wiring;
+  const { configModule, openapiModule, childProcessService } = pipelineParts;
+  const { buildService } = buildPipeline;
+  const bootstrapModule = createBootstrapModule(
+    openapiModule.specPointerService,
+    configModule.editionService,
+    new YamlEditService(),
+    sdkModelModule.modelNamingService,
+  );
+  const sdkWriters = shippedWriters.filter(isSdkTargetWriter);
+  const importPipelineService = createImportPipelineService({
+    configModule,
+    gitRepositoryService: new GitRepositoryService(childProcessService, 'git'),
+    yamlSourceService,
+    specLoaderService: openapiModule.specLoaderService,
+    bootstrapModule,
+    undoShell: new EnvService().isPosixShell() ? new PosixUndoShell() : new PowershellUndoShell(),
+    isClientOptionNameFree: (optionName, schemeNames) =>
+      sdkWriters.every(({ languageProfile }) =>
+        languageProfile.isClientOptionNameFree(optionName, schemeNames),
+      ),
+  });
+  const initImportService = new InitImportService({
+    importPipelineService,
+    configModule,
+    diagnosticsModule: pipelineParts.diagnosticsModule,
+    buildService,
+    workspaceRelativePathService: pipelineParts.workspaceRelativePathService,
+  });
+  return {
+    ...createInitMethod(options, shippedWriters, pipelineParts, [
+      buildService,
+      bootstrapModule,
+      initImportService,
+    ]),
+    ...createMigrateMethod(pipelineParts, buildPipeline, [
+      sdkModelModule,
+      yamlSourceService,
+      tools,
+      initImportService,
+    ]),
+  };
+}
+
+/**
+ * Binds `init` to `InitCommandService`, over the bootstrap module's guesses and emitter and the
+ * import pipeline.
  *
  * @param options - the front end's options: the assist providers `init` may ask (none by default).
  * @param writers - the shipped writers; `init` enables the ones `--target` names, else `initTargets`.
- * @param modelNamingService - the sdk-model module's naming service, shared with the bootstrap
- *   module rather than built twice.
- * @param parts - the modules and services `init` shares with the rest of the pipeline.
+ * @param pipelineParts - the modules and services `init` shares with the rest of the pipeline.
+ * @param initWiring - the build service, the bootstrap module and the import service `migrate`
+ *   shares.
  * @returns the pipeline method.
  */
-export function createInitMethod(
+function createInitMethod(
   options: ICoreOptions,
   writers: readonly ITargetWriter[],
-  modelNamingService: ModelNamingService,
-  parts: Pick<
-    IInitParts,
-    | 'configModule'
-    | 'openapiModule'
-    | 'diagnosticsModule'
-    | 'buildService'
-    | 'workspaceRelativePathService'
-  >,
+  pipelineParts: IPipelineParts,
+  [buildService, bootstrapModule, initImportService]: readonly [
+    BuildService,
+    IBootstrapModule,
+    InitImportService,
+  ],
 ): Pick<IStainlexCore, 'init'> {
-  const yamlEditService = new YamlEditService();
+  const { configModule, openapiModule, diagnosticsModule } = pipelineParts;
   const initCommandService = new InitCommandService({
-    ...parts,
+    configModule,
+    openapiModule,
+    diagnosticsModule,
+    buildService,
     readmeSettingsConfigService: createReadmeSettingsConfigService(
-      parts.configModule,
-      parts.openapiModule.specPointerService,
-      yamlEditService,
+      configModule,
+      openapiModule.specPointerService,
+      new YamlEditService(),
     ),
-    bootstrapModule: createBootstrapModule(
-      parts.openapiModule.specPointerService,
-      parts.configModule.editionService,
-      yamlEditService,
-      modelNamingService,
-    ),
+    bootstrapModule,
+    initImportService,
     writers,
     assistProviders: options.assistProviders ?? [],
   });

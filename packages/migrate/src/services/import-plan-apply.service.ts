@@ -50,9 +50,9 @@ export class ImportPlanApplyService {
   /**
    * Applies a plan.
    *
-   * @param request - the plan, the start directory, `--force` and the import's findings.
+   * @param request - the plan, the start directory, `--allow-dirty` and the import's findings.
    * @returns whether the sources were retired, and the undo.
-   * @throws ImportWorkingTreeUnsafeException when the tree is not safe and `--force` was not passed;
+   * @throws ImportWorkingTreeUnsafeException when the tree is not safe and `--allow-dirty` was not passed;
    *   nothing has been changed then.
    * @throws ImportApplyInterruptedException when a write, move or removal fails after files were
    *   changed; it carries the undo of what was changed.
@@ -65,13 +65,17 @@ export class ImportPlanApplyService {
       await this.changeFiles(request.plan, scope, created, isRetiring);
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
-      throw new ImportApplyInterruptedException(reason, this.buildUndo(scope, created));
+      throw new ImportApplyInterruptedException(
+        reason,
+        this.buildUndo(scope, created),
+        scope.isDirtyAllowed,
+      );
     }
     return { isSourceRetired: isRetiring, undo: this.buildUndo(scope, created) };
   }
 
   /**
-   * Backs up under `--force`, writes, and retires the sources when the import may.
+   * Backs up under `--allow-dirty`, writes, and retires the sources when the import may.
    *
    * @param plan - the plan.
    * @param scope - the guarded scope.
@@ -85,7 +89,7 @@ export class ImportPlanApplyService {
     created: IImportCreatedPaths,
     isRetiring: boolean,
   ): Promise<void> {
-    if (scope.isForced && scope.touchedPaths.length > 0) {
+    if (scope.isDirtyAllowed && scope.touchedPaths.length > 0) {
       this.writeGitignore(join(scope.rootDirectory, dirname(importBackupDirectory)), created);
       created.directories.push(...(await this.importFileMoverService.backUp(scope)));
     }
@@ -131,12 +135,12 @@ export class ImportPlanApplyService {
 
   /**
    * Lists the files written before any source moves: the config, the workspace file and its
-   * folder's `.gitignore`, and the plan's writes.
+   * folder's `.gitignore`, and the plan's writes, without those that already hold their text.
    *
    * @param plan - the plan.
    * @returns the writes, in that order.
    */
-  private listWrites(plan: IImportPlan): readonly IPlannedFileWrite[] {
+  listWrites(plan: IImportPlan): readonly IPlannedFileWrite[] {
     const writes: IPlannedFileWrite[] = [];
     if (plan.configText !== null) {
       writes.push({ path: plan.configPath, text: plan.configText });
@@ -147,7 +151,7 @@ export class ImportPlanApplyService {
         writes.push({ path: change.path, text: change.text });
       }
     }
-    return writes;
+    return writes.filter(({ path, text }) => !this.holdsText(path, text ?? ''));
   }
 
   /**
@@ -203,7 +207,7 @@ export class ImportPlanApplyService {
   }
 
   /**
-   * Writes `.stainlex/.gitignore` when the folder has none, before `--force` backs files up into it.
+   * Writes `.stainlex/.gitignore` when the folder has none, before `--allow-dirty` backs files up into it.
    *
    * @param folder - the `.stainlex/` folder, absolute.
    * @param created - what the apply has created, extended here.
@@ -225,7 +229,7 @@ export class ImportPlanApplyService {
    * @param created - what the apply has created, extended here.
    */
   private writeFile(path: string, text: string, created: IImportCreatedPaths): void {
-    if (existsSync(path) && readFileSync(path, 'utf8') === text) {
+    if (this.holdsText(path, text)) {
       return;
     }
     this.recordIfNew(path, created);
@@ -237,6 +241,11 @@ export class ImportPlanApplyService {
     } finally {
       rmSync(temporaryPath, { force: true });
     }
+  }
+
+  /** Whether a file is there and holds exactly the text. */
+  private holdsText(path: string, text: string): boolean {
+    return existsSync(path) && readFileSync(path, 'utf8') === text;
   }
 
   /**

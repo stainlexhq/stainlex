@@ -41,6 +41,9 @@ const mintlifyReference =
 export class MintlifyConfigImporter implements IConfigImporter {
   public readonly source = ImportSource.mintlify;
 
+  /** The plan holds only the mapped keys; the pipeline lays the guess under them. */
+  public readonly isConfigComplete = false;
+
   /**
    * @param parts - the reader, the `openapi` section builder and the YAML printer.
    */

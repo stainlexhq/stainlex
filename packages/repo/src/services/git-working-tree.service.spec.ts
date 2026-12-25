@@ -1,4 +1,5 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -29,6 +30,18 @@ describe('GitWorkingTreeService', () => {
 
   afterAll(() => {
     rmSync(scratchDirectory, { recursive: true, force: true });
+  });
+
+  it('lists every tracked file from the root, from a subdirectory, and none outside git', async () => {
+    writeFileSync(join(repositoryPath, 'untracked.ts'), 'export {};\n');
+    const plainDirectory = join(scratchDirectory, `plain-list-${String(count)}`);
+    mkdirSync(plainDirectory);
+
+    expect(await workingTree.listTrackedFiles(join(repositoryPath, 'src'))).toEqual([
+      'src/keep.ts',
+      'stainless.yml',
+    ]);
+    expect(await workingTree.listTrackedFiles(plainDirectory)).toEqual([]);
   });
 
   it('finds the root of the working tree from a subdirectory', async () => {
@@ -64,6 +77,37 @@ describe('GitWorkingTreeService', () => {
       { path: 'new.yml', isTracked: false, isStaged: false, isModified: false },
     ]);
   });
+
+  it.each([
+    ['true', 'a: 1\r\n'],
+    ['input', 'a: 1\n'],
+    ['false', 'a: 1\n'],
+  ])(
+    'reads a fresh clone under core.autocrlf=%s as clean, with a stale index',
+    async (autocrlf, expectedText) => {
+      const originPath = createRepository(scratchDirectory, `origin-${String(count)}`, 'main', [
+        ['stainless.yml', 'a: 1\n'],
+      ]);
+      const clonePath = join(scratchDirectory, `clone-${String(count)}`);
+      spawnSync(gitExecutable, [
+        'clone',
+        '--quiet',
+        '-c',
+        `core.autocrlf=${autocrlf}`,
+        originPath,
+        clonePath,
+      ]);
+      const file = join(clonePath, 'stainless.yml');
+      utimesSync(file, 1_000, 1_000);
+
+      const states = await workingTree.readPathStates(clonePath, ['stainless.yml']);
+
+      expect(readFileSync(file, 'utf8')).toBe(expectedText);
+      expect(states).toEqual([
+        { path: 'stainless.yml', isTracked: true, isStaged: false, isModified: false },
+      ]);
+    },
+  );
 
   it('reads an ignored file as untracked', async () => {
     writeFileSync(join(repositoryPath, '.gitignore'), 'ignored.yml\n');

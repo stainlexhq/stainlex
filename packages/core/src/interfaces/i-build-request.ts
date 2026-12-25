@@ -2,6 +2,7 @@ import type { FailOnThreshold } from '@stainlex/diagnostics';
 import type { IReviewRequestHost } from '@stainlex/repo';
 
 import type { ICommitMessageSource } from './i-commit-message-source.js';
+import type { IPlannedProject } from './i-planned-project.js';
 
 /**
  * What a front end asks the pipeline to build or lint.
@@ -39,6 +40,12 @@ export interface IBuildRequest {
    * task 1313). Absent is off, as for `lint` and every other command.
    */
   isSkippingUnsupported?: boolean;
+  /**
+   * A planned project to read in place of discovering one and loading its config, so `migrate` can
+   * lint an import before it is written (M19 design §3.2). Absent, the files on disk are read. Set
+   * only for `lint`-stage runs, which write nothing.
+   */
+  plannedProject?: IPlannedProject;
   /**
    * A directory every enabled target is written under, as `<scratchOutputRoot>/<target>`, instead of
    * its workspace output path; absent for a run that writes where the workspace says. Set only by

@@ -18,7 +18,7 @@ stainlex workspace <command>
 
 **Subcommands**
 
-- [`stainlex workspace init`](workspace-init.md): Write .stainless/workspace.json in the current directory; never overwrites.
+- [`stainlex workspace init`](workspace-init.md): Write .stainlex/workspace.json in the current directory; never overwrites.
 - [`stainlex workspace status`](workspace-status.md): Print the workspace a run here would use.
 
 **Global flags**
