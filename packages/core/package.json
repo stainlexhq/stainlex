@@ -34,6 +34,7 @@
     "@stainlex/source-positions": "workspace:*",
     "@stainlex/surface": "workspace:*",
     "@stainlex/target-cli": "workspace:*",
+    "@stainlex/target-docs": "workspace:*",
     "@stainlex/target-go": "workspace:*",
     "@stainlex/target-python": "workspace:*",
     "@stainlex/target-typescript": "workspace:*",

@@ -66,6 +66,25 @@ describe('check-file-placement', () => {
     expect(run.stdout).toContain("not '@stainlex/sdk-json'");
   });
 
+  it('refuses @stainlex/config from the docs target', async () => {
+    const path = 'packages/targets/docs/src/services/docs.writer.ts';
+    const run = await checkImport(path, '@stainlex/config');
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain(`${path}: a target with no language profile may import only`);
+    expect(run.stdout).toContain("not '@stainlex/config'");
+  });
+
+  it("refuses another target's /naming subpath from the docs target (R56)", async () => {
+    const path = 'packages/targets/docs/src/services/docs.writer.ts';
+    const run = await checkImport(path, '@stainlex/target-go/naming');
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain(
+      `${path}: a target with no language profile may import only @stainlex/sdk-model, @stainlex/writer-kit`,
+    );
+  });
+
   it('still refuses any target from artefacts', async () => {
     const path = 'packages/artefacts/src/services/readme-file.service.ts';
     const run = await checkImport(path, '@stainlex/target-go/naming');

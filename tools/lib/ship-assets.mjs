@@ -30,6 +30,7 @@ export const actionWorkspacePaths = [
   'packages/surface/readers',
   'packages/targets/cli/runtime',
   'packages/targets/cli/conformance',
+  'packages/targets/docs/runtime',
   'packages/targets/go/runtime',
   'packages/targets/go/conformance',
   'packages/targets/python/runtime',

@@ -165,6 +165,18 @@ describe('generate-support-matrix', () => {
     }
   });
 
+  it('lists the docs rows in the support matrix', async () => {
+    const page = await readFile(
+      join(repositoryRoot, 'docs', 'targets', 'support-matrix.md'),
+      'utf8',
+    );
+    const docsSection = page.slice(page.indexOf('## docs: shapes not written yet'));
+
+    expect(docsSection).toContain('webhook events get no reference page');
+    expect(docsSection).toContain('an example response that is not JSON is shown as plain text');
+    expect(docsSection).toContain('only one SDK version is documented');
+  });
+
   it('keeps the committed page equal to the registries', () => {
     expect(runGenerator(repositoryRoot, '--check').status).toBe(0);
   }, 60_000);
