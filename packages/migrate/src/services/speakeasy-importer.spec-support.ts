@@ -27,12 +27,14 @@ import type { IImportContext } from '../interfaces/i-import-context.js';
 import type { IImportPlan } from '../interfaces/i-import-plan.js';
 import { AnnotatedNodeWalkService } from './annotated-node-walk.service.js';
 import { AnnotationFragmentMergeService } from './annotation-fragment-merge.service.js';
+import { AnnotationRuleKeyService } from './annotation-rule-key.service.js';
 import { IgnoreFileService } from './ignore-file.service.js';
 import { ImportedConfigMergeService } from './imported-config-merge.service.js';
 import { ImportSpecGuessService } from './import-spec-guess.service.js';
 import { OverlayTransformService } from './overlay-transform.service.js';
 import { SpeakeasyFindingService } from './speakeasy-finding.service.js';
 import { SpeakeasyGenMappingService } from './speakeasy-gen-mapping.service.js';
+import { SpeakeasyImportFilesService } from './speakeasy-import-files.service.js';
 import { SpeakeasyImportChecklistService } from './speakeasy-import-checklist.service.js';
 import { SpeakeasyOverlayService } from './speakeasy-overlay.service.js';
 import { SpeakeasyProjectReaderService } from './speakeasy-project-reader.service.js';
@@ -51,7 +53,7 @@ const bootstrapModule = createBootstrapModule(
   new YamlEditService(),
   new ModelNamingService(),
 );
-const { specLoaderService } = createOpenapiModule(
+const { specLoaderService, transformTargetService } = createOpenapiModule(
   yamlSourceService,
   new NodeRemoteDocumentFetcher(null),
 );
@@ -77,7 +79,7 @@ export function createSpeakeasyImporter(
     speakeasyGenMappingService: new SpeakeasyGenMappingService(findingService),
     speakeasyOverlayService: new SpeakeasyOverlayService(
       yamlSourceService,
-      new OverlayTransformService(),
+      new OverlayTransformService(transformTargetService, specPointerService),
       findingService,
     ),
     speakeasyImportChecklistService: new SpeakeasyImportChecklistService(),
@@ -91,6 +93,10 @@ export function createSpeakeasyImporter(
     specAnnotationConversionService: new SpecAnnotationConversionService({
       annotatedNodeWalkService: new AnnotatedNodeWalkService(specPointerService),
       annotationFragmentMergeService: new AnnotationFragmentMergeService(specPointerService),
+      annotationRuleKeyService: new AnnotationRuleKeyService(
+        new KeyPathService(),
+        annotationConfigTargets,
+      ),
       keyOwnershipRegistryService: configModule.keyOwnershipRegistryService,
       keyPathService: new KeyPathService(),
       configTargets: annotationConfigTargets,
@@ -99,9 +105,13 @@ export function createSpeakeasyImporter(
     importedConfigMergeService: new ImportedConfigMergeService(
       bootstrapModule.initYamlEmitterService,
       new YamlEditService(),
+      yamlSourceService,
       new KeyPathService(),
     ),
-    releaseManifestService: new ReleaseManifestService(new ReleaseJsonService()),
+    speakeasyImportFilesService: new SpeakeasyImportFilesService(
+      new ReleaseManifestService(new ReleaseJsonService()),
+      findingService,
+    ),
     annotationRules,
     listTrackedFiles: () => Promise.resolve(trackedFiles),
   });
@@ -164,6 +174,10 @@ export function listConfigProblems(plan: IImportPlan): readonly string[] {
 const annotationEngine = new SpecAnnotationConversionService({
   annotatedNodeWalkService: new AnnotatedNodeWalkService(specPointerService),
   annotationFragmentMergeService: new AnnotationFragmentMergeService(specPointerService),
+  annotationRuleKeyService: new AnnotationRuleKeyService(
+    new KeyPathService(),
+    annotationConfigTargets,
+  ),
   keyOwnershipRegistryService: configModule.keyOwnershipRegistryService,
   keyPathService: new KeyPathService(),
   configTargets: annotationConfigTargets,

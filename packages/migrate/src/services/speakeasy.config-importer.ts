@@ -1,29 +1,28 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 
-import { type IWorkspaceFile, stainlexDirectoryName, toPosixPath } from '@stainlex/config';
+import { toPosixPath } from '@stainlex/config';
 import type { DiagnosticCollector } from '@stainlex/diagnostics';
-import { rootPackagePath, releaseManifestFileName } from '@stainlex/release';
+import { rootPackagePath } from '@stainlex/release';
 
 import {
   genignoreFileName,
   importedConfigFileName,
-  importedOutputDirectory,
   importedWorkspaceFileName,
   speakeasyGenFileName,
   speakeasyGenLockFileName,
   speakeasyWorkflowFileName,
 } from '../constants/speakeasy-files.constant.js';
-import { ImportFileChangeKind } from '../enums/import-file-change-kind.enum.js';
 import { ImportSource } from '../enums/import-source.enum.js';
 import type { IConfigFragment } from '../interfaces/i-config-fragment.js';
 import type { IImportContext } from '../interfaces/i-import-context.js';
 import type { IImportDetectRequest } from '../interfaces/i-import-detect-request.js';
-import type { IImportFileChange } from '../interfaces/i-import-file-change.js';
 import type { IImportPlan } from '../interfaces/i-import-plan.js';
 import type { IImportSourceMatch } from '../interfaces/i-import-source-match.js';
 import type { ISpeakeasyGenMapping } from '../interfaces/i-speakeasy-gen-mapping.js';
 import type { ISpeakeasyImporterParts } from '../interfaces/i-speakeasy-importer-parts.js';
+import type { ISpeakeasyLoadedSpec } from '../interfaces/i-speakeasy-loaded-spec.js';
+import type { ISpeakeasyOverlayLoadRequest } from '../interfaces/i-speakeasy-overlay-load-request.js';
 import type { ISpeakeasyPlanInput } from '../interfaces/i-speakeasy-plan-input.js';
 import type { ISpeakeasyProject } from '../interfaces/i-speakeasy-project.js';
 import type { ISpeakeasyProjectMapping } from '../interfaces/i-speakeasy-project-mapping.js';
@@ -117,9 +116,13 @@ export class SpeakeasyConfigImporter implements IConfigImporter {
     return {
       configPath: join(root, importedConfigFileName),
       configText,
-      workspaceFile: this.renderWorkspaceFile(input, collector),
+      workspaceFile: this.parts.speakeasyImportFilesService.renderWorkspaceFile(input, collector),
       workspaceFilePath: join(root, importedWorkspaceFileName),
-      fileChanges: this.planManifest(root, input.files, mapped.blockVersion),
+      fileChanges: this.parts.speakeasyImportFilesService.planManifest(
+        root,
+        input.files,
+        mapped.blockVersion,
+      ),
       checklist: this.parts.speakeasyImportChecklistService.build(root),
     };
   }
@@ -147,14 +150,17 @@ export class SpeakeasyConfigImporter implements IConfigImporter {
       { project, choice, context, projectDirectory: root },
       collector,
     );
-    const transforms = parts.speakeasyOverlayService.translate(project, choice, root, collector);
-    const spec =
+    const loaded =
       specPath === null
         ? null
-        : await parts.importSpecGuessService.load(specPath, transforms, collector);
-    if (specPath === null || spec === null) {
+        : await this.loadSpecWithOverlays(
+            { project, choice, projectDirectory: root, specPath },
+            collector,
+          );
+    if (specPath === null || loaded === null) {
       return null;
     }
+    const { spec, transforms } = loaded;
     return {
       root,
       project,
@@ -165,6 +171,38 @@ export class SpeakeasyConfigImporter implements IConfigImporter {
       transforms,
       files: this.readTargetFiles(project, choice, root),
     };
+  }
+
+  /**
+   * Loads the spec as it is, translates the overlays against it, and loads it again with their
+   * transforms applied when there are any (an overlay's `update` is judged against the raw spec).
+   *
+   * @returns the spec and the transforms, or `null` when the spec does not load.
+   */
+  private async loadSpecWithOverlays(
+    request: ISpeakeasyOverlayLoadRequest,
+    collector: DiagnosticCollector,
+  ): Promise<ISpeakeasyLoadedSpec | null> {
+    const { importSpecGuessService, speakeasyOverlayService } = this.parts;
+    const { specPath } = request;
+    const rawSpec = await importSpecGuessService.load(specPath, [], collector);
+    if (rawSpec === null) {
+      return null;
+    }
+    const transforms = speakeasyOverlayService.translate(
+      {
+        project: request.project,
+        choice: request.choice,
+        projectDirectory: request.projectDirectory,
+        spec: rawSpec.bundledDocument,
+      },
+      collector,
+    );
+    const spec =
+      transforms.length === 0
+        ? rawSpec
+        : await importSpecGuessService.load(specPath, transforms, collector);
+    return spec === null ? null : { spec, transforms };
   }
 
   /** Every key the project maps: `gen.yaml`, the workflow, the overlays, `.genignore` and the annotations. */
@@ -291,64 +329,5 @@ export class SpeakeasyConfigImporter implements IConfigImporter {
     return keepFiles.length === 0
       ? []
       : [{ keyPath: ['targets', choice.kind, 'keep_files'], value: keepFiles }];
-  }
-
-  /**
-   * The workspace file: the spec, the config and the target's output path, relative to
-   * `.stainlex/`. A source whose output is the repository root writes to `sdks/<target>`, as `init`
-   * does, since an output path may not contain the project.
-   */
-  private renderWorkspaceFile(
-    input: ISpeakeasyPlanInput,
-    collector: DiagnosticCollector,
-  ): string | null {
-    const { root, choice, files } = input;
-    const workspacePath = join(root, importedWorkspaceFileName);
-    if (existsSync(workspacePath)) {
-      this.parts.speakeasyFindingService.partialMapping(
-        null,
-        [],
-        `${toPosixPath(workspacePath)} already exists and is kept, so check that it names the spec, the config and the ${choice.kind} output path.`,
-        collector,
-      );
-      return null;
-    }
-    const outputPath =
-      files.relativeDirectory === rootPackagePath
-        ? `${importedOutputDirectory}/${choice.kind}`
-        : files.relativeDirectory;
-    const workspaceDirectory = join(root, stainlexDirectoryName);
-    const toWorkspaceRelative = (path: string): string =>
-      toPosixPath(relative(workspaceDirectory, resolve(root, path)));
-    const workspaceFile: IWorkspaceFile = {
-      openapi_spec: toPosixPath(relative(workspaceDirectory, input.specPath)),
-      stainless_config: toWorkspaceRelative(importedConfigFileName),
-      targets: { [choice.kind]: { output_path: toWorkspaceRelative(outputPath) } },
-    };
-    return `${JSON.stringify(workspaceFile, null, 2)}\n`;
-  }
-
-  /** `.release-please-manifest.json`, seeded with the released version when the repository has none. */
-  private planManifest(
-    root: string,
-    files: ISpeakeasyTargetFiles,
-    blockVersion: string | null,
-  ): readonly IImportFileChange[] {
-    const version = files.lock?.releaseVersion ?? blockVersion;
-    const manifestPath = join(root, releaseManifestFileName);
-    if (version === null || existsSync(manifestPath)) {
-      return [];
-    }
-    return [
-      {
-        kind: ImportFileChangeKind.write,
-        path: manifestPath,
-        destination: null,
-        text: this.parts.releaseManifestService.write({
-          entries: [{ path: files.relativeDirectory, version }],
-          format: { indent: '  ', trailingNewline: true },
-        }),
-      },
-    ];
   }
 }

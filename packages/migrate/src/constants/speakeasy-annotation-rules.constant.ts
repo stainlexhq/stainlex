@@ -115,7 +115,7 @@ export const speakeasyAnnotationRules: readonly IAnnotationRule[] = [
   {
     extensionName: 'x-speakeasy-globals',
     placement: AnnotationPlacement.document,
-    configKeys: ['client_settings.opts.*'],
+    configKeys: ['client_settings.opts.$option'],
     convert: convertGlobals,
   },
   {
@@ -149,7 +149,7 @@ export const speakeasyAnnotationRules: readonly IAnnotationRule[] = [
   {
     extensionName: 'x-speakeasy-server-id',
     placement: AnnotationPlacement.server,
-    configKeys: ['environments.*'],
+    configKeys: ['environments.$environment'],
     convert: convertServerId,
   },
   {

@@ -14,6 +14,7 @@ import {
 } from '../constants/speakeasy-files.constant.js';
 import { nothingToDo } from '../constants/speakeasy-gen-keys.constant.js';
 import { hostedLocation } from '../constants/speakeasy-workflow-keys.constant.js';
+import type { ISpeakeasyOverlayRequest } from '../interfaces/i-speakeasy-overlay-request.js';
 import type { ISpeakeasyProject } from '../interfaces/i-speakeasy-project.js';
 import type { ISpeakeasyTargetChoice } from '../interfaces/i-speakeasy-target-choice.js';
 import type { OverlayTransformService } from './overlay-transform.service.js';
@@ -47,22 +48,19 @@ export class SpeakeasyOverlayService {
   /**
    * Translates the overlays.
    *
-   * @param project - the files read.
-   * @param choice - the target the import is for.
-   * @param projectDirectory - the directory holding `.speakeasy/`, absolute.
+   * @param request - the files read, the target, the project directory and the spec as loaded.
    * @param collector - receives the findings.
    * @returns the transforms, listed overlays first in order, then unlisted files by name.
    */
   public translate(
-    project: ISpeakeasyProject,
-    choice: ISpeakeasyTargetChoice,
-    projectDirectory: string,
+    request: ISpeakeasyOverlayRequest,
     collector: DiagnosticCollector,
   ): readonly IJsonObject[] {
+    const { project, choice, projectDirectory } = request;
     const listed = this.listReferencedPaths(project, choice, projectDirectory, collector);
     const unlisted = this.listUnreferencedPaths(projectDirectory, listed);
     return [
-      ...listed.flatMap((path) => this.translateFile(path, projectDirectory, collector)),
+      ...listed.flatMap((path) => this.translateFile(path, request, collector)),
       ...unlisted.flatMap((path) => {
         this.speakeasyFindingService.partialMapping(
           null,
@@ -70,7 +68,7 @@ export class SpeakeasyOverlayService {
           `${this.toDisplayPath(path, projectDirectory)} is not listed in workflow.yaml and stainlex has no per-target transform, so its actions apply to every target.`,
           collector,
         );
-        return this.translateFile(path, projectDirectory, collector);
+        return this.translateFile(path, request, collector);
       }),
     ];
   }
@@ -149,13 +147,14 @@ export class SpeakeasyOverlayService {
   /** Translates one overlay file. */
   private translateFile(
     path: string,
-    projectDirectory: string,
+    request: ISpeakeasyOverlayRequest,
     collector: DiagnosticCollector,
   ): readonly IJsonObject[] {
     return this.overlayTransformService.translate(
       {
         overlay: this.parse(path),
-        displayPath: this.toDisplayPath(path, projectDirectory),
+        displayPath: this.toDisplayPath(path, request.projectDirectory),
+        spec: request.spec,
       },
       collector,
     );

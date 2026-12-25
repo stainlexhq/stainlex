@@ -1,9 +1,8 @@
-import type { ReleaseManifestService } from '@stainlex/release';
-
 import type { IAnnotationRule } from './i-annotation-rule.js';
 import type { ImportedConfigMergeService } from '../services/imported-config-merge.service.js';
 import type { IgnoreFileService } from '../services/ignore-file.service.js';
 import type { ImportSpecGuessService } from '../services/import-spec-guess.service.js';
+import type { SpeakeasyImportFilesService } from '../services/speakeasy-import-files.service.js';
 import type { SpeakeasyFindingService } from '../services/speakeasy-finding.service.js';
 import type { SpeakeasyGenMappingService } from '../services/speakeasy-gen-mapping.service.js';
 import type { SpeakeasyImportChecklistService } from '../services/speakeasy-import-checklist.service.js';
@@ -42,8 +41,8 @@ export interface ISpeakeasyImporterParts {
   speakeasySpecPrepareService: SpeakeasySpecPrepareService;
   /** Lays the mapped keys over the guess and prints `stainlex.yml`. */
   importedConfigMergeService: ImportedConfigMergeService;
-  /** Writes the seeded `.release-please-manifest.json`. */
-  releaseManifestService: ReleaseManifestService;
+  /** Plans the workspace file and the seeded release manifest. */
+  speakeasyImportFilesService: SpeakeasyImportFilesService;
   /** The rows that convert `x-speakeasy-*` annotations (`speakeasyAnnotationRules`). */
   annotationRules: readonly IAnnotationRule[];
   /**

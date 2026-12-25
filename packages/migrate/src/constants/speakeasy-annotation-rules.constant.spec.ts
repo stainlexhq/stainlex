@@ -33,7 +33,8 @@ describe('speakeasyAnnotationRules', () => {
   it('names only documented keys in every rule', () => {
     const keys = speakeasyAnnotationRules
       .flatMap(({ configKeys }) => configKeys)
-      .filter((key) => !key.startsWith('$'));
+      .filter((key) => !key.startsWith('$'))
+      .map((key) => key.replace(/[$][a-z_]+/g, '*'));
 
     expect(keys.length).toBeGreaterThan(0);
     for (const key of keys) {
