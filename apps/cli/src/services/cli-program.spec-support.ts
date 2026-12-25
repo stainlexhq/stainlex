@@ -3,6 +3,7 @@ import { EventEmitter } from 'node:events';
 import { DiffReportService, type IStainlexCore } from '@stainlex/core';
 import { createDiagnosticsModule } from '@stainlex/diagnostics';
 
+import { processOutputStreams } from '../constants/process-output-streams.constant.js';
 import type { IHostProcess } from '../interfaces/i-host-process.js';
 import { CliProgramService } from './cli-program.service.js';
 import { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
@@ -25,7 +26,11 @@ export class CapturingReporter extends DiagnosticsReporterService {
 
   constructor() {
     const { diagnosticJsonService } = createDiagnosticsModule();
-    super(diagnosticJsonService, new DiffReportService(diagnosticJsonService));
+    super(
+      diagnosticJsonService,
+      new DiffReportService(diagnosticJsonService),
+      processOutputStreams,
+    );
   }
 
   override writeOut(text: string): void {

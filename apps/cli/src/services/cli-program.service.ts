@@ -1,3 +1,5 @@
+import { isAbsolute } from 'node:path';
+
 import type { IStainlexCore } from '@stainlex/core';
 import { FailOnThreshold } from '@stainlex/diagnostics';
 import { Command, Option } from 'commander';
@@ -7,8 +9,11 @@ import { OutputFormat } from '../enums/output-format.enum.js';
 import type { ICliCommandDoc } from '../interfaces/i-cli-command-doc.js';
 import type { ICliOptionDoc } from '../interfaces/i-cli-option-doc.js';
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
+import type { ICommandLineResult } from '../interfaces/i-command-line-result.js';
+import type { ICommandLine } from '../interfaces/i-command-line.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
 import type { IHostProcess } from '../interfaces/i-host-process.js';
+import type { IProgramRunScope } from '../interfaces/i-program-run-scope.js';
 import { CliCommandDocService } from './cli-command-doc.service.js';
 import { CommandRegistrationService } from './command-registration.service.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
@@ -38,6 +43,11 @@ import type { ExitCodeService } from './exit-code.service.js';
  *     started is killed at once and synchronously, and stainlex exits `130` or `143` straight away;
  *   - on every exit path the pipeline is stopped again as a safety net, and the handlers stay in
  *     place until that stop has finished, so a signal during it is still handled.
+ * - A command may run another command line in-process through `ICommandRun.runCommandLine`, as
+ *   `stainlex mcp` runs a tool call (M11 design v2 §2.3). The nested run gets a fresh program,
+ *   registration, buffering reporter and pipeline from the same factory, and its pipeline joins the
+ *   run's live cores while it runs: the signals above stop or kill every live core, nested ones
+ *   included.
  */
 export class CliProgramService {
   private readonly commandRegistrationService: CommandRegistrationService;
@@ -78,8 +88,16 @@ export class CliProgramService {
       this.diagnosticsReporterService.reportError(error, argv.includes('--debug'));
       return this.exitCodeService.resolveErrorExitCode(error);
     }
-    return this.runStoppingOnSignals(stainlexCore, (interruptSignal) =>
-      this.runProgram(stainlexCore, argv, startDirectory, interruptSignal),
+    const liveCores = new Set<IStainlexCore>([stainlexCore]);
+    return this.runStoppingOnSignals(stainlexCore, liveCores, (interruptSignal) =>
+      this.runProgram({
+        stainlexCore,
+        argv,
+        startDirectory,
+        interruptSignal,
+        reporter: this.diagnosticsReporterService,
+        liveCores,
+      }),
     );
   }
 
@@ -113,26 +131,31 @@ export class CliProgramService {
    */
   private createRegisteredProgram(): Command {
     const stainlexCore = this.createStainlexCore();
-    const program = this.createProgram(stainlexCore.version);
+    const program = this.createProgram(stainlexCore.version, this.diagnosticsReporterService);
     this.commandRegistrationService.register(program, {
       stainlexCore,
       startDirectory: '',
       exitCode: ExitCode.success,
       interruptSignal: new AbortController().signal,
+      runCommandLine: () => Promise.reject(new Error('A described program runs no command line.')),
+      killLiveCores: () => undefined,
     });
     return program;
   }
 
   /**
-   * Runs the command, stopping the pipeline on SIGINT or SIGTERM, killing it outright on a repeat
-   * signal, and always stopping it on the way out.
+   * Runs the command, stopping every live pipeline on SIGINT or SIGTERM, killing them all outright
+   * on a repeat signal, and always stopping the run's own pipeline on the way out.
    *
+   * @param stainlexCore - the run's own pipeline.
+   * @param liveCores - every pipeline still running: the run's own and each nested one.
    * @param runCommand - runs the command; the signal it is given is aborted on the first SIGINT
    *   or SIGTERM, which ends a command that runs until stopped (`lint --watch`).
    * @returns the command's exit code, or `130` or `143` when a signal interrupted it.
    */
   private async runStoppingOnSignals(
     stainlexCore: IStainlexCore,
+    liveCores: ReadonlySet<IStainlexCore>,
     runCommand: (interruptSignal: AbortSignal) => Promise<ExitCode>,
   ): Promise<ExitCode> {
     const interruptions: ExitCode[] = [];
@@ -141,10 +164,12 @@ export class CliProgramService {
       interruptions.push(exitCode);
       if (interruptions.length === 1) {
         interruptController.abort();
-        void stainlexCore.stop();
+        for (const liveCore of [...liveCores]) {
+          void liveCore.stop();
+        }
         return;
       }
-      stainlexCore.kill();
+      this.killEveryCore(liveCores);
       this.hostProcess.exit(exitCode);
     };
     const onInterrupt = (): void => handleSignal(ExitCode.interrupted);
@@ -162,37 +187,129 @@ export class CliProgramService {
   }
 
   /**
-   * Parses the command line and runs the command it names.
+   * Kills every pipeline in the set at once and synchronously.
    */
-  private async runProgram(
-    stainlexCore: IStainlexCore,
-    argv: readonly string[],
-    startDirectory: string,
-    interruptSignal: AbortSignal,
-  ): Promise<ExitCode> {
-    const program = this.createProgram(stainlexCore.version);
+  private killEveryCore(liveCores: ReadonlySet<IStainlexCore>): void {
+    for (const liveCore of [...liveCores]) {
+      liveCore.kill();
+    }
+  }
+
+  /**
+   * Parses the command line and runs the command it names.
+   *
+   * @param scope - what to parse, with which pipeline and reporter, and the run's live cores.
+   */
+  private async runProgram(scope: IProgramRunScope): Promise<ExitCode> {
+    const { stainlexCore, reporter, liveCores } = scope;
+    const program = this.createProgram(stainlexCore.version, reporter);
     const commandRun: ICommandRun = {
       stainlexCore,
-      startDirectory,
+      startDirectory: scope.startDirectory,
       exitCode: ExitCode.success,
-      interruptSignal,
+      interruptSignal: scope.interruptSignal,
+      runCommandLine: (commandLine) => this.runNestedCommandLine(commandLine, scope),
+      killLiveCores: () => this.killEveryCore(liveCores),
     };
-    this.commandRegistrationService.register(program, commandRun);
+    new CommandRegistrationService(reporter, this.exitCodeService).register(program, commandRun);
     try {
-      await program.parseAsync([...argv]);
+      await program.parseAsync([...scope.argv]);
     } catch (error) {
-      this.diagnosticsReporterService.reportError(error, program.opts<ICliOptions>().debug);
+      reporter.reportError(error, program.opts<ICliOptions>().debug);
       commandRun.exitCode = this.exitCodeService.resolveErrorExitCode(error);
     }
     return commandRun.exitCode;
   }
 
   /**
+   * Runs a command line in-process (M11 design v2 §2.3): a fresh pipeline from the same factory, a
+   * reporter that writes to buffers, and the program parsed exactly as {@link run} parses it.
+   *
+   * @param commandLine - the arguments, the absolute start directory and the cancel signal.
+   * @param outer - the parse whose command asked for the run: its interrupt and its live cores.
+   * @returns the exit code and what the run printed.
+   * @remarks
+   * - The nested pipeline is in `outer.liveCores` while it runs, so a signal reaches it; it is
+   *   stopped, then removed, on every way out.
+   * - A cancel stops only this pipeline and aborts only this run's interrupt; the run exits `130`.
+   * - A relative start directory is refused as an internal fault, before any pipeline exists: it
+   *   would resolve against `process.cwd()`, which is the launch directory, not the caller's.
+   */
+  private async runNestedCommandLine(
+    commandLine: ICommandLine,
+    outer: IProgramRunScope,
+  ): Promise<ICommandLineResult> {
+    const output = { stdout: '', stderr: '' };
+    const reporter = this.diagnosticsReporterService.withOutputStreams({
+      writeOut: (text) => {
+        output.stdout += text;
+      },
+      writeErr: (text) => {
+        output.stderr += text;
+      },
+    });
+    let nestedCore: IStainlexCore;
+    try {
+      nestedCore = this.createNestedCore(commandLine);
+    } catch (error) {
+      reporter.reportError(error, false);
+      return { exitCode: this.exitCodeService.resolveErrorExitCode(error), ...output };
+    }
+    const exitCode = await this.runNestedProgram(commandLine, outer, nestedCore, reporter);
+    return { exitCode, ...output };
+  }
+
+  /**
+   * Creates a nested run's pipeline once its start directory is known to be absolute.
+   */
+  private createNestedCore(commandLine: ICommandLine): IStainlexCore {
+    if (!isAbsolute(commandLine.startDirectory)) {
+      throw new Error(
+        `A nested command line needs an absolute start directory, not ${commandLine.startDirectory}.`,
+      );
+    }
+    return this.createStainlexCore();
+  }
+
+  /**
+   * Parses a nested command line with its pipeline live, stopping that pipeline alone on a cancel.
+   *
+   * @returns the command's exit code, or `130` when the run was cancelled.
+   */
+  private async runNestedProgram(
+    commandLine: ICommandLine,
+    outer: IProgramRunScope,
+    nestedCore: IStainlexCore,
+    reporter: DiagnosticsReporterService,
+  ): Promise<ExitCode> {
+    const { cancelSignal } = commandLine;
+    const stopOnCancel = (): void => void nestedCore.stop();
+    outer.liveCores.add(nestedCore);
+    cancelSignal.addEventListener('abort', stopOnCancel, { once: true });
+    try {
+      const exitCode = await this.runProgram({
+        stainlexCore: nestedCore,
+        argv: ['node', 'stainlex', ...commandLine.arguments],
+        startDirectory: commandLine.startDirectory,
+        interruptSignal: AbortSignal.any([outer.interruptSignal, cancelSignal]),
+        reporter,
+        liveCores: outer.liveCores,
+      });
+      return cancelSignal.aborted ? ExitCode.interrupted : exitCode;
+    } finally {
+      cancelSignal.removeEventListener('abort', stopOnCancel);
+      await nestedCore.stop();
+      outer.liveCores.delete(nestedCore);
+    }
+  }
+
+  /**
    * The program with its global flags.
    *
    * @param version - what `--version` prints.
+   * @param reporter - where commander's help, version and usage errors go.
    */
-  private createProgram(version: string): Command {
+  private createProgram(version: string, reporter: DiagnosticsReporterService): Command {
     return new Command('stainlex')
       .description('Generate SDKs from an OpenAPI spec and an unchanged stainless.yml.')
       .version(version)
@@ -233,8 +350,8 @@ export class CliProgramService {
       )
       .exitOverride()
       .configureOutput({
-        writeOut: (text) => this.diagnosticsReporterService.writeOut(text),
-        writeErr: (text) => this.diagnosticsReporterService.writeErr(text),
+        writeOut: (text) => reporter.writeOut(text),
+        writeErr: (text) => reporter.writeErr(text),
       });
   }
 }
