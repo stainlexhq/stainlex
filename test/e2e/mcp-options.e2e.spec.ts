@@ -108,7 +108,8 @@ function describeLog(loadModule: () => IMcpLoggerModule): void {
     ],
     ['a body cut short', { body: '{"password":"secret-value","pa' }, 'pa'],
     ['a form body', { body: 'client_secret=secret-value&page=2' }, 'page=2'],
-    ['an authorization line', { text: 'Authorization: Bearer secret-value, page 2' }, 'page 2'],
+    ['an authorization line', { text: 'page 2\nAuthorization: Token secret-value' }, 'page 2'],
+    ['a cookie line', { text: 'Cookie: a=b; sid=secret-value\npage 2' }, 'page 2'],
     ['a name of the API', { body: '{"pin":"secret-value","page":2}', pin: 'secret-value' }, 'page'],
   ])('hides the credential in %s', (_case, fields, kept) => {
     const lines: string[] = [];
@@ -518,14 +519,16 @@ describe.skipIf(isMcpInstallSkipped)('the generated MCP server options (M9 task 
   });
 
   it.each([
-    [['--tools=code,everything'], /tools.*everything/iu],
-    [['--no-tools=everything'], /no-tools.*everything/iu],
-    [['--transport=smoke'], /transport/iu],
-    [['--port=http'], /port/iu],
-    [['--code-execution-mode=cloud'], /code-execution-mode.*cloud/iu],
-    [['--code-allowed-methods=('], /code-allowed-methods/iu],
-  ])('refuses %j, naming the flag', (args, message) => {
+    [['--tools=code,secret-value'], /^--tools: .*code or docs/u],
+    [['--no-tools=secret-value'], /^--no-tools: .*code or docs/u],
+    [['--transport=secret-value'], /^--transport: .*stdio or http/u],
+    [['--log-format=secret-value'], /^--log-format: .*json or pretty/u],
+    [['--port=secret-value'], /^--port: .*0 to 65535/u],
+    [['--code-execution-mode=secret-value'], /^--code-execution-mode: .*local/u],
+    [['--code-allowed-methods', 'a', 'secret-value('], /^--code-allowed-methods: value 2 /u],
+  ])('refuses %j, naming the flag and not the value', (args, message) => {
     expect(() => read(...args)).toThrow(message);
+    expect(() => read(...args)).not.toThrow(/secret-value/u);
   });
 
   it.each(['operation', 'resource', 'tag', 'tool'].flatMap((name) => [name, `no_${name}`]))(

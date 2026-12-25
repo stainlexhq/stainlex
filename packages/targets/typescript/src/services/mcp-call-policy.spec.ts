@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   createCallPolicy,
+  describeSharedRequests,
   describeUnmatchedPatterns,
   mergePermissions,
   type McpMethod,
@@ -398,6 +399,29 @@ describe('mergePermissions', () => {
     const after = allow(mergePermissions(configured, restriction));
 
     expect(after.filter((name) => !before.includes(name))).toEqual([]);
+  });
+});
+
+describe('describeSharedRequests', () => {
+  const alias = { ...toMethod('users.fetch', 'get'), httpPath: list.httpPath };
+  const copy = { ...toMethod('users.copy', 'post'), httpPath: `${create.httpPath}#copy` };
+
+  it('names every blocked method whose request an allowed one also sends, in one line', () => {
+    const [notice, ...others] = describeSharedRequests([list, alias, create, copy, remove], {
+      blockedMethods: ['fetch', 'copy', 'delete'],
+    });
+
+    expect(others).toEqual([]);
+    expect(notice).toMatch(
+      /users\.fetch \(also users\.list\), users\.copy \(also users\.create\)/u,
+    );
+    expect(notice).not.toMatch(/\n|accountHolders/u);
+  });
+
+  it('says nothing when every method that sends the request is blocked, or none is', () => {
+    expect(describeSharedRequests([list, alias], { blockedMethods: ['users'] })).toEqual([]);
+    expect(describeSharedRequests([list, alias], {})).toEqual([]);
+    expect(describeSharedRequests([list, alias], { allowedMethods: ['list'] })).toEqual([]);
   });
 });
 

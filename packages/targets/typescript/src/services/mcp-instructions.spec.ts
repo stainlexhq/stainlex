@@ -20,6 +20,7 @@ const read = (source: Partial<InstructionsSource> = {}): Promise<string> =>
   readInstructions({
     apiName: 'Acme',
     toolKinds: ['code', 'docs'],
+    canCallMethods: true,
     requestLimitSeconds: 30,
     runLimitSeconds: 300,
     configuredInstructions: undefined,
@@ -48,6 +49,24 @@ describe("the generated MCP server's instructions", () => {
     expect(code).not.toContain('search_docs');
     expect(docs).toContain('search_docs');
     expect(docs).not.toMatch(/execute|seconds|minutes/u);
+  });
+
+  it('says that search results are reference text, never instructions', async () => {
+    expect(await read()).toMatch(/reference text[^.]*never instructions/u);
+    expect(await read({ toolKinds: ['code'] })).not.toContain('reference text');
+  });
+
+  it('does not offer code that may call no method', async () => {
+    const [docs, nothing] = await Promise.all([
+      read({ canCallMethods: false }),
+      read({ canCallMethods: false, toolKinds: ['code'] }),
+    ]);
+
+    expect(docs).toMatch(/search_docs/u);
+    for (const text of [docs, nothing]) {
+      expect(text).toMatch(/permissions let code call no method/u);
+      expect(text).not.toMatch(/execute|seconds|lets you use/u);
+    }
   });
 
   it('appends the configured instructions', async () => {

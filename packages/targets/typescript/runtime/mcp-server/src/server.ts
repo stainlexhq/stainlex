@@ -15,7 +15,12 @@ import { createDocsSearchTool } from './docs-search-tool';
 import { readInstructions } from './instructions';
 import type { McpTool } from './mcp-tool';
 import { configuredPermissions, mcpMethods } from './methods';
-import { createCallPolicy, describeUnmatchedPatterns, mergePermissions } from './methods-resolver';
+import {
+  createCallPolicy,
+  describeSharedRequests,
+  describeUnmatchedPatterns,
+  mergePermissions,
+} from './methods-resolver';
 import type { ServerOptions } from './options';
 import { apiName, configuredInstructions, generatedTools } from './server-settings';
 
@@ -36,7 +41,10 @@ export async function prepareServer(options: ServerOptions, logger: Logger): Pro
   const permissions = mergePermissions(configuredPermissions, options.permissions);
   const policy = createCallPolicy(mcpMethods, permissions);
   if (toolKinds.includes('code')) {
-    for (const notice of describeUnmatchedPatterns(mcpMethods, permissions)) {
+    for (const notice of [
+      ...describeUnmatchedPatterns(mcpMethods, permissions),
+      ...describeSharedRequests(mcpMethods, permissions),
+    ]) {
       logger.warn(notice);
     }
   }
@@ -45,6 +53,7 @@ export async function prepareServer(options: ServerOptions, logger: Logger): Pro
   const instructions = await readInstructions({
     apiName,
     toolKinds,
+    canCallMethods: policy.allowedMethods.length > 0,
     requestLimitSeconds,
     runLimitSeconds,
     configuredInstructions,

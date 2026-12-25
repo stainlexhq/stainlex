@@ -140,6 +140,28 @@ export function describeUnmatchedPatterns(
   ];
 }
 
+/**
+ * Describes, in one line, each blocked method whose request an allowed method also sends; nothing when there is none.
+ * The server should print it when it starts, because code can still make those requests.
+ */
+export function describeSharedRequests(
+  methods: readonly McpMethod[],
+  permissions: MethodPermissions,
+): string[] {
+  const { allowedMethods } = createCallPolicy(methods, permissions);
+  const isBlocked = matchAny(permissions.blockedMethods ?? []);
+  const shared = groupByTemplate(methods).flatMap(({ methods: senders }) => {
+    const allowed = senders.filter((method) => allowedMethods.includes(method)).map(({ name }) => name);
+    const blocked = allowed.length === 0 ? [] : senders.filter(({ name }) => isBlocked(name));
+    return blocked.map(({ name }) => `${name} (also ${allowed.join(', ')})`);
+  });
+  return shared.length === 0 ?
+      []
+    : [
+        `Code can still send the request of these blocked methods, because an allowed method sends the same one: ${shared.join(', ')}. Block that method too.`,
+      ];
+}
+
 /** Finds the method name, or the part of one, that a pattern most likely meant. */
 function findNearestName(pattern: string, methods: readonly McpMethod[]): string | undefined {
   const toComparable = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]/g, '');

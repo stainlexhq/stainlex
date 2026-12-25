@@ -30,6 +30,11 @@ const docsServerDirectory = join(scratchRoot, 'docs-only', mcpSdkOutputPath, mcp
 const secret = 'sk-secret-value';
 const credentials = { ACME_API_KEY: secret };
 
+/** Starts the server with the text it is given as its whole input, and prints the server's log. */
+const runWithInput = `const run = require('node:child_process').spawnSync(process.execPath, ['dist/index.js'], {
+  input: process.argv[1], encoding: 'utf8' });
+process.stdout.write(run.stderr);`;
+
 /** Calls `execute` on a server started for this one call, and gives the text of its result and its log. */
 async function execute(
   options: readonly string[],
@@ -152,6 +157,8 @@ describe.skipIf(isMcpInstallSkipped)(
         ['--custom-instructions-path=gone.md'],
         /--custom-instructions-path: cannot read "gone\.md"/u,
       ],
+      ['its folder of pages is missing', ['--docs-dir=gone'], /--docs-dir: cannot read "gone"/u],
+      ['a flag has a wrong value', ['--transport=smoke'], /--transport: .*stdio or http/u],
     ])('does not start when %s, and says what to do', async (_, options, message) => {
       const run = await runTool(
         process.execPath,
@@ -161,6 +168,8 @@ describe.skipIf(isMcpInstallSkipped)(
 
       expect(run.exitCode).toBe(1);
       expect(run.stderr).toMatch(message);
+      // One line, without the stack.
+      expect(run.stderr.trimEnd().split('\n')).toHaveLength(1);
       expect(run.stdout).toBe('');
     });
 
@@ -182,6 +191,36 @@ describe.skipIf(isMcpInstallSkipped)(
 
       expect(log).toContain('acounts');
       expect(log).toContain('matches no SDK method');
+    });
+
+    it('says in one line that an allowed method still sends the request of a blocked one', async () => {
+      const preload = join(serverDirectory, 'aliased-method.cjs');
+      writeFileSync(
+        preload,
+        `const { mcpMethods } = require('./dist/methods.js');
+        mcpMethods.push({ ...mcpMethods.find(({ name }) => name.endsWith('create')), name: 'accounts.open' });`,
+      );
+      const session = await openMcpSession(serverDirectory, [
+        '--require',
+        preload,
+        'dist/index.js',
+      ]);
+      expect(await session.close()).toBe(0);
+
+      expect(session.stderrText()).toMatch(/accounts\.create \(also accounts\.open\)/u);
+      expect(session.stderrText().trimEnd().split('\n')).toHaveLength(1);
+    });
+
+    it('logs the kind of a protocol error, never what the client sent', async () => {
+      const run = await runTool(
+        process.execPath,
+        ['-e', runWithInput, 'not json sk-zzz\n{"sk-zzz":1}\n'],
+        serverDirectory,
+      );
+
+      expect(run.stdout.trim().split('\n')).toHaveLength(2);
+      expect(run.stdout).toContain('SyntaxError');
+      expect(run.stdout).not.toMatch(/sk-zzz|\n\s+at /u);
     });
 
     it('stops a call still running when the client leaves', async () => {

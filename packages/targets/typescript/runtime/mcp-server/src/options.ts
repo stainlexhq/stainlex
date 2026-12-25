@@ -68,7 +68,8 @@ const flagDefinitions = {
   'code-allowed-methods': {
     kind: 'list',
     alias: 'allowed-methods',
-    describe: 'Regular expressions of the SDK methods code may call, such as ^users\\.list$',
+    describe:
+      'Regular expressions of the SDK methods code may call, such as ^users\\.list$, besides every GET when those are allowed, here or in the configuration this server was generated with. Add --code-allow-http-gets=false to allow these methods alone.',
   },
   'code-blocked-methods': {
     kind: 'list',
@@ -77,7 +78,11 @@ const flagDefinitions = {
   },
   'code-execution-mode': { kind: 'text', describe: 'Where code runs: local' },
   'docs-search-mode': { kind: 'text', describe: 'Where documentation is searched: local' },
-  'docs-dir': { kind: 'text', describe: 'A directory of further documentation to search' },
+  'docs-dir': {
+    kind: 'text',
+    describe:
+      'A directory of further documentation to search. Folders named node_modules or starting with a dot are left out.',
+  },
   'custom-instructions-path': {
     kind: 'text',
     describe: "A file whose text replaces the server's instructions",
@@ -343,7 +348,7 @@ function readChoice<Choice extends string>(
   const text = readText(flags, name);
   const choice = choices.find((candidate) => candidate === text);
   if (text !== undefined && choice === undefined) {
-    throw new Error(`${sourceOf(flags, name)}: "${text}" is not a choice; use ${choices.join(' or ')}`);
+    throw new Error(`${sourceOf(flags, name)}: use ${choices.join(' or ')}`);
   }
   return choice;
 }
@@ -379,11 +384,11 @@ function readPermissions(flags: GivenFlags): MethodPermissions {
 
 /** Reads a list of method patterns, checking each now rather than at the first tool call. */
 function readPatterns({ source, values }: GivenValues): readonly string[] {
-  for (const pattern of values) {
+  for (const [index, pattern] of values.entries()) {
     try {
       new RegExp(pattern);
     } catch {
-      throw new Error(`${source}: "${pattern}" is not a regular expression`);
+      throw new Error(`${source}: value ${index + 1} is not a regular expression`);
     }
   }
   return values;
@@ -416,7 +421,7 @@ function noteLocalOnly(
       `${sourceOf(flags, name)}=${hostedMode} has no effect: the hosted service is not used. ${localBehaviour}`,
     );
   } else if (mode !== 'local') {
-    throw new Error(`${sourceOf(flags, name)}: "${mode}" is not a mode; use local`);
+    throw new Error(`${sourceOf(flags, name)}: use local`);
   }
 }
 
@@ -439,7 +444,7 @@ function readToolKinds({ source, values }: GivenValues): ToolKind[] {
   return splitNames(values).map((name) => {
     const kind = toolKinds.find((candidate) => candidate === name);
     if (kind === undefined) {
-      throw new Error(`${source}: "${name}" is not a tool; use ${toolKinds.join(' or ')}`);
+      throw new Error(`${source}: use ${toolKinds.join(' or ')}`);
     }
     return kind;
   });
