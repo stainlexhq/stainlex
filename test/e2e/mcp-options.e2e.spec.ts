@@ -326,6 +326,44 @@ describe.skipIf(!isMcpInstallExpected)('the generated MCP server options (M9 tas
     },
   );
 
+  it.each([
+    'tools',
+    'no-tools',
+    'transport',
+    'port',
+    'docs-dir',
+    'code-allowed-methods',
+    'code-blocked-methods',
+  ])('refuses --%s without a value, which could mean anything', (flag) => {
+    const message = new RegExp(`--${flag}: .*needs a value`, 'u');
+
+    for (const args of [
+      [`--${flag}`],
+      [`--${flag}=`],
+      [`--${flag}`, ' '],
+      [`--${flag}`, '--debug'],
+    ]) {
+      expect(() => read(...args)).toThrow(message);
+    }
+  });
+
+  it('takes a switch alone as true, and refuses one whose value came out empty', () => {
+    expect(read('--code-allow-http-gets').permissions).toEqual({ allowHttpGets: true });
+    expect(() => read('--code-allow-http-gets=')).toThrow(
+      /--code-allow-http-gets: .*needs a value/u,
+    );
+    expect(() => read('--allow-http-gets=')).toThrow(/needs a value/u);
+  });
+
+  it.each(['tools=', 'no_tools=', 'tools=code&tools='])(
+    'refuses the query %s for lack of a value',
+    (query) => {
+      expect(() => optionsModule.applyQueryOptions(read(), new URLSearchParams(query))).toThrow(
+        /tools: .*needs a value/u,
+      );
+    },
+  );
+
   it('turns client header overrides off with the negated flag', () => {
     expect(read('--no-client-header-overrides').areClientHeaderOverridesAllowed).toBe(false);
   });

@@ -178,9 +178,10 @@ export function applyQueryOptions(options: ServerOptions, query: URLSearchParams
   if (filter !== undefined) {
     throw new Error(`${filter}: this server cannot filter by it; use tools or no_tools`);
   }
-  const requested =
-    query.has('tools') ? readToolKinds({ source: 'tools', values: query.getAll('tools') }) : toolKinds;
-  const leftOut = readToolKinds({ source: 'no_tools', values: query.getAll('no_tools') });
+  const readParameter = (source: string): ToolKind[] =>
+    readToolKinds({ source, values: requireValues(source, query.getAll(source)) });
+  const requested = query.has('tools') ? readParameter('tools') : toolKinds;
+  const leftOut = query.has('no_tools') ? readParameter('no_tools') : [];
   const selected = selectToolKinds(requested, leftOut);
   return { ...options, tools: options.tools.filter((kind) => selected.includes(kind)) };
 }
@@ -216,9 +217,20 @@ function readArguments(args: readonly string[], note: (text: string) => void): M
     const value = parsed[name];
     if (value !== undefined) {
       const values = (Array.isArray(value) ? value : [value]).map(String);
+      const source = `--${name}`;
+      const { kind, describe }: FlagDefinition = flagDefinitions[name];
       // A switch alone, `--debug`, turns it on.
-      const isAlone = flagDefinitions[name].kind === 'switch' && values.every((text) => text === '');
-      given.set(name, { source: `--${name}`, values: isAlone ? ['true'] : values });
+      const isSwitchAlone =
+        kind === 'switch' && !hasEmptyValue(args, name) && values.every((text) => text === '');
+      // A flag of an older server has no effect, with a value or without.
+      const isRetired = describe === undefined;
+      // Two answers to one question are refused where the answer is read.
+      const isRepeated = kind !== 'list' && values.length > 1;
+      const checked =
+        isRetired || isRepeated ? values
+        : isSwitchAlone ? ['true']
+        : requireValues(source, values);
+      given.set(name, { source, values: checked });
     }
   }
   return given;
@@ -278,6 +290,20 @@ function toVariableNames(flag: FlagName): string[] {
 
 function toVariableName(flag: string): string {
   return `${variablePrefix}${flag.toUpperCase().replaceAll('-', '_')}`;
+}
+
+/** Refuses values that came out empty: what was meant, perhaps a restriction, cannot be known. */
+function requireValues(source: string, values: readonly string[]): readonly string[] {
+  if (values.length === 0 || values.some((value) => value.trim() === '')) {
+    throw new Error(`${source}: the option needs a value`);
+  }
+  return values;
+}
+
+/** Whether a flag was written with `=` and nothing after it, which yargs reads as the flag alone. */
+function hasEmptyValue(args: readonly string[], name: FlagName): boolean {
+  const { alias }: FlagDefinition = flagDefinitions[name];
+  return args.some((arg) => arg.trimEnd() === `--${name}=` || arg.trimEnd() === `--${alias ?? name}=`);
 }
 
 /** Gives a flag's values from the command line, or else from its variable. */
