@@ -124,6 +124,25 @@ describe('init --target in a fresh project (task 738)', () => {
     expect(listGuesses(outcome.diagnostics)).toContain('environments.production');
   });
 
+  it('turns the x-codeSamples of the spec into snippets the config sets (user ruling N2)', async () => {
+    const directory = mkdtempSync(join(scratchDirectory, 'samples-'));
+    writeFileSync(
+      join(directory, 'openapi.yml'),
+      renderSpec([]).replace(
+        '    get:\n',
+        '    get:\n      x-codeSamples: [{ lang: TypeScript, source: await client.first() }]\n',
+      ),
+    );
+
+    const outcome = await core.init(requestFor(directory, ['typescript']));
+
+    expect(listErrors(outcome.diagnostics)).toEqual([]);
+    const { document } = await core.transformSpec(requestFor(directory, []));
+    expect(JSON.stringify(document)).toContain(
+      '"x-stainless-snippets":{"typescript":"await client.first()"}',
+    );
+  });
+
   it('guesses nothing for TypeScript, which can do without an environment', async () => {
     const { outcome, config } = await initProject(['typescript'], []);
 

@@ -5,6 +5,7 @@ import {
   createReadmeSettingsConfigService,
   PosixUndoShell,
   PowershellUndoShell,
+  SpecCodeSamplesService,
 } from '@stainlex/migrate';
 import { GitRepositoryService } from '@stainlex/repo';
 import type { ISdkModelModule } from '@stainlex/sdk-model';
@@ -123,6 +124,7 @@ function createInitMethod(
       new YamlEditService(),
     ),
     importTargetCompletionService: createImportTargetCompletionService(yamlSourceService),
+    specCodeSamplesService: new SpecCodeSamplesService(new YamlEditService()),
     bootstrapModule,
     initImportService,
     writers,

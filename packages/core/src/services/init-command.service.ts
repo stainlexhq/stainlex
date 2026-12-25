@@ -297,10 +297,13 @@ export class InitCommandService {
       unspecifiedOperations: resourceGuess.unspecifiedOperations,
       assistProviders: this.parts.assistProviders,
     });
-    return this.parts.importTargetCompletionService.completeGuess(
-      this.parts.readmeSettingsConfigService.apply(spec, text, collector),
+    const { readmeSettingsConfigService, importTargetCompletionService, specCodeSamplesService } =
+      this.parts;
+    const completed = importTargetCompletionService.completeGuess(
+      readmeSettingsConfigService.apply(spec, text, collector),
       collector,
     );
+    return specCodeSamplesService.apply(spec, completed, [], collector);
   }
 
   /**

@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,6 +25,7 @@ import { PosixUndoShell } from './posix.undo-shell.js';
 const mintlifyFixture = fileURLToPath(
   new URL('../../../../test/fixtures/import/mintlify/api-block/', import.meta.url),
 );
+const importFixtures = fileURLToPath(new URL('../../../../test/fixtures/import/', import.meta.url));
 const scratchDirectory = mkdtempSync(join(tmpdir(), 'stainlex-import-pipeline-'));
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
@@ -108,6 +109,53 @@ describe('ImportPipelineService', () => {
       .map(({ message }) => message);
     expect(guessed.some((message) => message.includes('resources'))).toBe(true);
   });
+
+  it.each([
+    [ImportSource.mintlify, 'api-reference/openapi.yaml', []],
+    [ImportSource.fern, 'fern/openapi/openapi.yml', []],
+    [ImportSource.speakeasy, 'petstore.yaml', ['petstore.yaml']],
+  ])(
+    'converts the hand-written x-codeSamples of a %s project once (user ruling N2)',
+    async (source, specFile, specOverrides) => {
+      const directory = createDirectory(null);
+      if (source === ImportSource.speakeasy) {
+        mkdirSync(join(directory, '.speakeasy'));
+        cpSync(
+          join(importFixtures, 'speakeasy/go-gen.yaml'),
+          join(directory, '.speakeasy/gen.yaml'),
+        );
+        cpSync(join(importFixtures, 'speakeasy/petstore.yaml'), join(directory, 'petstore.yaml'));
+      } else {
+        const name = source === ImportSource.fern ? 'fern/sdk-config' : 'mintlify/api-block';
+        cpSync(join(importFixtures, name), directory, { recursive: true });
+      }
+      const specPath = join(directory, specFile);
+      writeFileSync(
+        specPath,
+        readFileSync(specPath, 'utf8').replace(
+          '    get:\n',
+          '    get:\n      x-codeSamples: [{ lang: python, source: client.first() }]\n',
+        ),
+      );
+      const collector = new DiagnosticCollector(diagnosticCatalogue);
+
+      const planned = await pipeline.plan(
+        {
+          ...requestFor(directory),
+          specOverrides: specOverrides.map((path) => join(directory, path)),
+        },
+        collector,
+      );
+
+      const text = planned?.plan.configText ?? '';
+      expect(planned?.match.source).toBe(source);
+      expect(text).toMatch(/target: .*\.get/u);
+      expect(text).toContain('python: client.first()');
+      expect(
+        collector.list().filter(({ message }) => message.includes('hand-written x-codeSamples (')),
+      ).toHaveLength(1);
+    },
+  );
 
   it('plans the same bytes twice from the same files', async () => {
     const first = await pipeline.plan(

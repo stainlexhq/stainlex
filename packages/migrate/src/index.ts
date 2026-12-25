@@ -213,6 +213,7 @@ export {
   createImportPipelineService,
   createImportTargetCompletionService,
 } from './importer.wiring.js';
+export { SpecCodeSamplesService } from './services/spec-code-samples.service.js';
 export type { ImportTargetCompletionService } from './services/import-target-completion.service.js';
 export { ImportPipelineService } from './services/import-pipeline.service.js';
 export type { IImportPipelinePlan } from './interfaces/i-import-pipeline-plan.js';

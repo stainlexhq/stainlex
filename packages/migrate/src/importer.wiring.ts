@@ -45,6 +45,7 @@ import { SpeakeasySpecPrepareService } from './services/speakeasy-spec-prepare.s
 import { SpeakeasyTargetSelectionService } from './services/speakeasy-target-selection.service.js';
 import { SpeakeasyWorkflowMappingService } from './services/speakeasy-workflow-mapping.service.js';
 import { SpeakeasyConfigImporter } from './services/speakeasy.config-importer.js';
+import { SpecCodeSamplesService } from './services/spec-code-samples.service.js';
 import { StainlessConfigDerivationService } from './services/stainless-config-derivation.service.js';
 import { StainlessImportChecklistService } from './services/stainless-import-checklist.service.js';
 import { StainlessImportSourceService } from './services/stainless-import-source.service.js';
@@ -96,6 +97,7 @@ export function createImportPipelineParts(parts: IImportPipelineWiringParts): II
       new WorkingTreeGuardService(gitRepositoryService),
       new ImportFileMoverService(gitRepositoryService, parts.undoShell),
     ),
+    specCodeSamplesService: new SpecCodeSamplesService(new YamlEditService()),
     importTargetCompletionService: createImportTargetCompletionService(yamlSourceService),
     yamlSourceService,
   };
