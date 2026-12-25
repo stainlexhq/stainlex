@@ -1,9 +1,14 @@
+import { execFile } from 'node:child_process';
 import { type ChannelListener, subscribe, unsubscribe } from 'node:diagnostics_channel';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { Socket } from 'node:net';
+import { connect, Socket } from 'node:net';
+import { promisify } from 'node:util';
+
+import { EnvService } from '@stainlex/core';
 
 import type {
   IClientSocketMessage,
+  IEgressAttempt,
   IEgressRecord,
   IEgressSentinel,
 } from './interfaces/i-egress-sentinel.js';
@@ -13,6 +18,9 @@ const loopbackHost = '127.0.0.1';
 
 /** The channel Node publishes every client socket on, before it connects. */
 const clientSocketChannel = 'net.client.socket';
+
+/** The host the process-watch control names; its lookup is answered locally, never by DNS. */
+export const egressControlHost = 'egress-control.invalid';
 
 /** The hosts a request may name and still stay on this machine. */
 const loopbackNames: readonly string[] = ['localhost', '::1', '[::1]'];
@@ -135,4 +143,37 @@ export async function startEgressSentinel(): Promise<IEgressSentinel> {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     },
   };
+}
+
+/**
+ * The positive controls, which send nothing beyond this machine (shared by the M7 releases flow and the M11 MCP
+ * acceptance, task 852):
+ * - the proxy: a child Node, told to use the proxy environment, fetches a `.invalid` host; the proxy
+ *   records the `CONNECT` and refuses it;
+ * - the process watch: a socket of this process names {@link egressControlHost}, whose lookup is answered
+ *   locally with `0.0.0.0`, so the watch must record the non-loopback host and address; the connect
+ *   fails on this machine (refused) and no DNS query is made.
+ *
+ * @param sentinel - the started sentinel, whose environment the process already carries.
+ * @returns what the sentinel recorded.
+ */
+export async function runEgressControl(sentinel: IEgressSentinel): Promise<IEgressAttempt[]> {
+  const script = "fetch('https://example.invalid/').then(() => 0, () => process.exit(1))";
+  await promisify(execFile)(process.execPath, ['-e', script], {
+    env: new EnvService().resolveChildEnvironment({ NODE_USE_ENV_PROXY: '1' }),
+  }).catch(() => null);
+  const socket = connect({
+    host: egressControlHost,
+    port: 9,
+    autoSelectFamily: false,
+    lookup: (_host, _options, callback) => {
+      callback(null, '0.0.0.0', 4);
+    },
+  });
+  await new Promise<void>((resolve) => {
+    socket.once('error', () => resolve());
+    socket.once('connect', () => resolve());
+  });
+  socket.destroy();
+  return [...sentinel.attempts];
 }

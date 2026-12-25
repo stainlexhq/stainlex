@@ -26,6 +26,7 @@ import { ExitCode } from '../enums/exit-code.enum.js';
 import { OutputFormat } from '../enums/output-format.enum.js';
 import type { IDiagnosticDisplay } from '../interfaces/i-diagnostic-display.js';
 import type { IJsonReport } from '../interfaces/i-json-report.js';
+import type { IOutputStreams } from '../interfaces/i-output-streams.js';
 import type { IWorkspaceStatusReport } from '../interfaces/i-workspace-status-report.js';
 import { renderBuildOutcomeLines } from './build-outcome-lines.function.js';
 
@@ -51,17 +52,35 @@ import { renderBuildOutcomeLines } from './build-outcome-lines.function.js';
  * - A diagnostic's `detail` (its owner, phase and evidence, design v1 §5.2) is printed under its
  *   message only with `--debug`; every JSON document carries it whenever the diagnostic has one.
  * - Every write is one string with LF line endings, so output is the same on every platform (P3).
+ * - Every write goes through its {@link IOutputStreams}: the process streams for a command line typed at a shell,
+ *   buffers for a nested run (M11 task 841).
  */
 export class DiagnosticsReporterService {
   /**
    * @param diagnosticJsonService - renders diagnostics in F4's JSON shape.
    * @param diffReportService - writes the `diff --format json` document, which the action's
    *   `preview` mode writes too.
+   * @param outputStreams - where stdout and stderr text goes: `processOutputStreams` at a shell.
    */
   constructor(
     private readonly diagnosticJsonService: DiagnosticJsonService,
     private readonly diffReportService: DiffReportService,
+    private readonly outputStreams: IOutputStreams,
   ) {}
+
+  /**
+   * A reporter that renders exactly as this one does, but writes to other streams: a nested run's buffers.
+   *
+   * @param outputStreams - where the new reporter writes.
+   * @returns a new reporter over the same renderers.
+   */
+  withOutputStreams(outputStreams: IOutputStreams): DiagnosticsReporterService {
+    return new DiagnosticsReporterService(
+      this.diagnosticJsonService,
+      this.diffReportService,
+      outputStreams,
+    );
+  }
 
   /**
    * Prints a finished run. In `pretty`, a target committed under `build --integrate` names the
@@ -330,7 +349,7 @@ export class DiagnosticsReporterService {
    * @param text - the text, already ending in a newline.
    */
   writeOut(text: string): void {
-    process.stdout.write(text);
+    this.outputStreams.writeOut(text);
   }
 
   /**
@@ -339,7 +358,7 @@ export class DiagnosticsReporterService {
    * @param text - the text, already ending in a newline.
    */
   writeErr(text: string): void {
-    process.stderr.write(text);
+    this.outputStreams.writeErr(text);
   }
 
   /**

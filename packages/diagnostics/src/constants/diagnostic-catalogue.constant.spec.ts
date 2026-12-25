@@ -12,6 +12,15 @@ function definitionOf(code: string): IDiagnosticDefinition | undefined {
   return diagnosticCatalogue.find((definition) => definition.code === code);
 }
 
+/** The catalogue with each code's meaning left out, for the specs that pin a code's severities and owner only. */
+const definitionsWithoutMeanings = diagnosticCatalogue.map(
+  ({ code, allowedSeverities, owner }) => ({
+    code,
+    allowedSeverities,
+    owner,
+  }),
+);
+
 describe('diagnosticCatalogue', () => {
   it('holds 218 Stainless codes and every F4 stainlex-only code, each once', () => {
     const wikiTable = readFileSync(
@@ -29,6 +38,12 @@ describe('diagnosticCatalogue', () => {
     expect(new Set(diagnosticCatalogue.map((definition) => definition.code)).size).toBe(
       diagnosticCatalogue.length,
     );
+  });
+
+  it('gives every code a non-empty meaning', () => {
+    const blank = diagnosticCatalogue.filter((definition) => definition.meaning.trim() === '');
+
+    expect(blank.map(({ code }) => code)).toEqual([]);
   });
 
   it('FormatterCommandError is fatal-only, as the Stainless catalogue says', () => {
@@ -59,7 +74,7 @@ describe('diagnosticCatalogue', () => {
   });
 
   it('Model/Recommended is a note owned by F7', () => {
-    expect(definitionOf('Model/Recommended')).toEqual({
+    expect(definitionOf('Model/Recommended')).toMatchObject({
       code: 'Model/Recommended',
       allowedSeverities: [DiagnosticSeverity.note],
       owner: 'F7',
@@ -67,7 +82,7 @@ describe('diagnosticCatalogue', () => {
   });
 
   it('Migration/ExportIncomplete is an error or a warning owned by F4', () => {
-    expect(definitionOf('Migration/ExportIncomplete')).toEqual({
+    expect(definitionOf('Migration/ExportIncomplete')).toMatchObject({
       code: 'Migration/ExportIncomplete',
       allowedSeverities: [DiagnosticSeverity.warning, DiagnosticSeverity.error],
       owner: 'F4',
@@ -75,7 +90,7 @@ describe('diagnosticCatalogue', () => {
   });
 
   it('Adoption/HostedReferenceInCustomCode is an error owned by F4', () => {
-    expect(definitionOf('Adoption/HostedReferenceInCustomCode')).toEqual({
+    expect(definitionOf('Adoption/HostedReferenceInCustomCode')).toMatchObject({
       code: 'Adoption/HostedReferenceInCustomCode',
       allowedSeverities: [DiagnosticSeverity.error],
       owner: 'F4',
@@ -95,7 +110,7 @@ describe('diagnosticCatalogue', () => {
   });
 
   it('catalogues OAS/DuplicateKey as an F1 error', () => {
-    expect(diagnosticCatalogue).toContainEqual({
+    expect(definitionsWithoutMeanings).toContainEqual({
       code: 'OAS/DuplicateKey',
       allowedSeverities: [DiagnosticSeverity.error],
       owner: 'F1',
@@ -103,7 +118,7 @@ describe('diagnosticCatalogue', () => {
   });
 
   it('catalogues OAS/NotValid as an F1 error that may also be a warning (D28: no info.version)', () => {
-    expect(diagnosticCatalogue).toContainEqual({
+    expect(definitionsWithoutMeanings).toContainEqual({
       code: 'OAS/NotValid',
       allowedSeverities: [DiagnosticSeverity.warning, DiagnosticSeverity.error],
       owner: 'F1',
@@ -111,7 +126,7 @@ describe('diagnosticCatalogue', () => {
   });
 
   it('catalogues Monitor/CheckFileInvalid at Error, owner F48', () => {
-    expect(diagnosticCatalogue).toContainEqual({
+    expect(definitionsWithoutMeanings).toContainEqual({
       code: 'Monitor/CheckFileInvalid',
       allowedSeverities: [DiagnosticSeverity.error],
       owner: 'F48',
@@ -119,7 +134,7 @@ describe('diagnosticCatalogue', () => {
   });
 
   it('catalogues Monitor/RunscopeRequestFailed at Error, owner F48', () => {
-    expect(diagnosticCatalogue).toContainEqual({
+    expect(definitionsWithoutMeanings).toContainEqual({
       code: 'Monitor/RunscopeRequestFailed',
       allowedSeverities: [DiagnosticSeverity.error],
       owner: 'F48',
@@ -127,7 +142,7 @@ describe('diagnosticCatalogue', () => {
   });
 
   it('catalogues Monitor/RunscopeTokenMissing at Error, owner F48', () => {
-    expect(diagnosticCatalogue).toContainEqual({
+    expect(definitionsWithoutMeanings).toContainEqual({
       code: 'Monitor/RunscopeTokenMissing',
       allowedSeverities: [DiagnosticSeverity.error],
       owner: 'F48',
@@ -135,7 +150,7 @@ describe('diagnosticCatalogue', () => {
   });
 
   it('catalogues Monitor/GenerateMethodSkipped at Warning, owner F48', () => {
-    expect(diagnosticCatalogue).toContainEqual({
+    expect(definitionsWithoutMeanings).toContainEqual({
       code: 'Monitor/GenerateMethodSkipped',
       allowedSeverities: [DiagnosticSeverity.warning],
       owner: 'F48',
@@ -143,7 +158,7 @@ describe('diagnosticCatalogue', () => {
   });
 
   it('catalogues Monitor/ReportFileUnwritable at Error, owner F48', () => {
-    expect(diagnosticCatalogue).toContainEqual({
+    expect(definitionsWithoutMeanings).toContainEqual({
       code: 'Monitor/ReportFileUnwritable',
       allowedSeverities: [DiagnosticSeverity.error],
       owner: 'F48',
@@ -151,7 +166,7 @@ describe('diagnosticCatalogue', () => {
   });
 
   it('catalogues Monitor/EnvironmentUnknown at Error, owner F48', () => {
-    expect(diagnosticCatalogue).toContainEqual({
+    expect(definitionsWithoutMeanings).toContainEqual({
       code: 'Monitor/EnvironmentUnknown',
       allowedSeverities: [DiagnosticSeverity.error],
       owner: 'F48',
@@ -159,7 +174,7 @@ describe('diagnosticCatalogue', () => {
   });
 
   it('catalogues Monitor/InitParameterIdCollision at Error, owner F48', () => {
-    expect(diagnosticCatalogue).toContainEqual({
+    expect(definitionsWithoutMeanings).toContainEqual({
       code: 'Monitor/InitParameterIdCollision',
       allowedSeverities: [DiagnosticSeverity.error],
       owner: 'F48',
@@ -167,7 +182,7 @@ describe('diagnosticCatalogue', () => {
   });
 
   it('catalogues Monitor/BundleScriptUnsupported at Error, owner F48', () => {
-    expect(diagnosticCatalogue).toContainEqual({
+    expect(definitionsWithoutMeanings).toContainEqual({
       code: 'Monitor/BundleScriptUnsupported',
       allowedSeverities: [DiagnosticSeverity.error],
       owner: 'F48',
@@ -175,7 +190,7 @@ describe('diagnosticCatalogue', () => {
   });
 
   it('catalogues Monitor/BundleTooLarge at Error, owner F48', () => {
-    expect(diagnosticCatalogue).toContainEqual({
+    expect(definitionsWithoutMeanings).toContainEqual({
       code: 'Monitor/BundleTooLarge',
       allowedSeverities: [DiagnosticSeverity.error],
       owner: 'F48',
@@ -183,7 +198,7 @@ describe('diagnosticCatalogue', () => {
   });
 
   it('catalogues Monitor/BundleRuntimeMissing at Error, owner F48', () => {
-    expect(diagnosticCatalogue).toContainEqual({
+    expect(definitionsWithoutMeanings).toContainEqual({
       code: 'Monitor/BundleRuntimeMissing',
       allowedSeverities: [DiagnosticSeverity.error],
       owner: 'F48',
@@ -191,7 +206,7 @@ describe('diagnosticCatalogue', () => {
   });
 
   it('catalogues Monitor/QuorumUnavailable at Warning, owner F48', () => {
-    expect(diagnosticCatalogue).toContainEqual({
+    expect(definitionsWithoutMeanings).toContainEqual({
       code: 'Monitor/QuorumUnavailable',
       allowedSeverities: [DiagnosticSeverity.warning],
       owner: 'F48',
@@ -199,7 +214,7 @@ describe('diagnosticCatalogue', () => {
   });
 
   it('catalogues Monitor/LiteralSecret at Warning and Error (Error when monitor bundle refuses it), owner F48', () => {
-    expect(diagnosticCatalogue).toContainEqual({
+    expect(definitionsWithoutMeanings).toContainEqual({
       code: 'Monitor/LiteralSecret',
       allowedSeverities: [DiagnosticSeverity.warning, DiagnosticSeverity.error],
       owner: 'F48',
@@ -207,7 +222,7 @@ describe('diagnosticCatalogue', () => {
   });
 
   it('catalogues Monitor/RunLeaseHeld at Warning, owner F48', () => {
-    expect(diagnosticCatalogue).toContainEqual({
+    expect(definitionsWithoutMeanings).toContainEqual({
       code: 'Monitor/RunLeaseHeld',
       allowedSeverities: [DiagnosticSeverity.warning],
       owner: 'F48',
@@ -215,7 +230,7 @@ describe('diagnosticCatalogue', () => {
   });
 
   it('catalogues Monitor/StateConflict at Warning, owner F48', () => {
-    expect(diagnosticCatalogue).toContainEqual({
+    expect(definitionsWithoutMeanings).toContainEqual({
       code: 'Monitor/StateConflict',
       allowedSeverities: [DiagnosticSeverity.warning],
       owner: 'F48',
@@ -223,14 +238,14 @@ describe('diagnosticCatalogue', () => {
   });
 
   it('catalogues Monitor/StateUnwritable at Error, owner F48', () => {
-    expect(diagnosticCatalogue).toContainEqual({
+    expect(definitionsWithoutMeanings).toContainEqual({
       code: 'Monitor/StateUnwritable',
       allowedSeverities: [DiagnosticSeverity.error],
       owner: 'F48',
     });
   });
   it('catalogues Monitor/DenoPlatformUnsupported at Error, owner F48', () => {
-    expect(diagnosticCatalogue).toContainEqual({
+    expect(definitionsWithoutMeanings).toContainEqual({
       code: 'Monitor/DenoPlatformUnsupported',
       allowedSeverities: [DiagnosticSeverity.error],
       owner: 'F48',
@@ -238,7 +253,7 @@ describe('diagnosticCatalogue', () => {
   });
 
   it('catalogues Monitor/DenoDownloadMismatch at Error, owner F48', () => {
-    expect(diagnosticCatalogue).toContainEqual({
+    expect(definitionsWithoutMeanings).toContainEqual({
       code: 'Monitor/DenoDownloadMismatch',
       allowedSeverities: [DiagnosticSeverity.error],
       owner: 'F48',
@@ -246,7 +261,7 @@ describe('diagnosticCatalogue', () => {
   });
 
   it('catalogues Monitor/DenoLibraryMismatch at Error, owner F48', () => {
-    expect(diagnosticCatalogue).toContainEqual({
+    expect(definitionsWithoutMeanings).toContainEqual({
       code: 'Monitor/DenoLibraryMismatch',
       allowedSeverities: [DiagnosticSeverity.error],
       owner: 'F48',
@@ -254,7 +269,7 @@ describe('diagnosticCatalogue', () => {
   });
 
   it('catalogues Monitor/DenoSetupFailed at Error, owner F48', () => {
-    expect(diagnosticCatalogue).toContainEqual({
+    expect(definitionsWithoutMeanings).toContainEqual({
       code: 'Monitor/DenoSetupFailed',
       allowedSeverities: [DiagnosticSeverity.error],
       owner: 'F48',
@@ -274,11 +289,15 @@ describe('diagnosticCatalogue', () => {
     ['Import/NotImported', DiagnosticSeverity.note, 'F46'],
     ['Import/ForeignAnnotationsUnread', DiagnosticSeverity.note, 'F8'],
   ])('catalogues %s at %s, owner %s (M19 design appendix §6.2)', (code, severity, owner) => {
-    expect(diagnosticCatalogue).toContainEqual({ code, allowedSeverities: [severity], owner });
+    expect(definitionsWithoutMeanings).toContainEqual({
+      code,
+      allowedSeverities: [severity],
+      owner,
+    });
   });
 
   it('catalogues Migration/LeftoverStainlessFile at Error, owner F2 (M19 design §2.2, §4.5)', () => {
-    expect(diagnosticCatalogue).toContainEqual({
+    expect(definitionsWithoutMeanings).toContainEqual({
       code: 'Migration/LeftoverStainlessFile',
       allowedSeverities: [DiagnosticSeverity.error],
       owner: 'F2',

@@ -1,8 +1,5 @@
-import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
-import { connect } from 'node:net';
 import { delimiter, dirname, join } from 'node:path';
-import { promisify } from 'node:util';
 
 import { EnvService } from '@stainlex/core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -11,7 +8,11 @@ import { resolveSeededCheckEnvironment } from '../../tools/lib/seeded-check-envi
 import { planPyrightSeed } from '../../tools/seed-pyright.mjs';
 import { adoptionRegenerationFixtures } from '../parity/adoption-regeneration-fixtures.js';
 import type { IAdoptionRegenerationFixture } from '../parity/interfaces/i-adoption-regeneration-fixture.js';
-import { startEgressSentinel } from '../support/egress-sentinel.mts';
+import {
+  egressControlHost,
+  runEgressControl,
+  startEgressSentinel,
+} from '../support/egress-sentinel.mts';
 import type { IEgressAttempt, IEgressSentinel } from '../support/interfaces/i-egress-sentinel.js';
 import type { IScriptedGithubApi } from '../support/interfaces/i-scripted-github-api.js';
 import { assertLoopbackBaseUrl, startScriptedGithubApi } from '../support/scripted-github-api.mjs';
@@ -56,9 +57,6 @@ const scratchRoot = resolveSuiteScratchRoot('m7-releases-flow');
 
 /** Three real adopts with full TypeScript, Python and Go builds, then the publish steps. */
 const legTimeoutMs = 1_800_000;
-
-/** The host the process-watch control names; its lookup is answered locally, never by DNS. */
-const controlHost = 'egress-control.invalid';
 
 /** hypeman-go's module path, from its pinned `go.mod`. */
 const goModule = 'github.com/kernel/hypeman-go';
@@ -185,7 +183,7 @@ describe.skipIf(missingCacheReason !== null)(
         // The control proves the proxy sees a child's request; each fake saw its leg's requests.
         expect(controlAttempts).toEqual([
           { source: 'proxy', target: 'example.invalid:443' },
-          { source: 'process', target: controlHost },
+          { source: 'process', target: egressControlHost },
           { source: 'process', target: '0.0.0.0' },
         ]);
         expect(sentinel.loopbackConnectionCount).toBeGreaterThan(0);
@@ -235,38 +233,6 @@ function findFixture(fixtureId: string): IAdoptionRegenerationFixture {
     throw new Error(`no adoption fixture ${fixtureId}`);
   }
   return fixture;
-}
-
-/**
- * The positive controls, which send nothing beyond this machine:
- * - the proxy: a child Node, told to use the proxy environment, fetches a `.invalid` host; the proxy
- *   records the `CONNECT` and refuses it;
- * - the process watch: a socket of this process names {@link controlHost}, whose lookup is answered
- *   locally with `0.0.0.0`, so the watch must record the non-loopback host and address; the connect
- *   fails on this machine (refused) and no DNS query is made.
- *
- * @param sentinel - the started sentinel, whose environment the process already carries.
- * @returns what the sentinel recorded.
- */
-async function runEgressControl(sentinel: IEgressSentinel): Promise<IEgressAttempt[]> {
-  const script = "fetch('https://example.invalid/').then(() => 0, () => process.exit(1))";
-  await promisify(execFile)(process.execPath, ['-e', script], {
-    env: new EnvService().resolveChildEnvironment({ NODE_USE_ENV_PROXY: '1' }),
-  }).catch(() => null);
-  const socket = connect({
-    host: controlHost,
-    port: 9,
-    autoSelectFamily: false,
-    lookup: (_host, _options, callback) => {
-      callback(null, '0.0.0.0', 4);
-    },
-  });
-  await new Promise<void>((resolve) => {
-    socket.once('error', () => resolve());
-    socket.once('connect', () => resolve());
-  });
-  socket.destroy();
-  return [...sentinel.attempts];
 }
 
 /**

@@ -284,6 +284,13 @@ export default tseslint.config(
     },
   },
 
+  // The process's own stdout and stderr as the reporter's output streams (M11 task 841): the reporter writes through
+  // them at a shell and through buffers in a nested run, so the streams it writes to are named in this one file.
+  {
+    files: ['apps/cli/src/constants/process-output-streams.constant.ts'],
+    rules: { 'no-restricted-properties': ['error', processEnvRestriction] },
+  },
+
   // A Worker has no reporter: the Workers runner's one anomaly line (a held run lease or a failed run, which no Slack
   // card reports) goes to the Worker's logs through `console.error`, and nothing else prints.
   {
