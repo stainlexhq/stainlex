@@ -42,6 +42,8 @@ migration.
 ---
 
 ### Task 812: unsupported methods and the skip cascade (S)
+- **Note (2026-12-25, M10 lane A, binding):** when the Go target is refused or blocked, core also blocks the CLI target, with a
+  diagnostic that names the Go refusal. A CLI is never written for an SDK that was not.
 - **Files.** `src/services/cli-shape-finder.service.ts` (omit rows); `src/services/cli-command-tree.service.ts`
   (read `excludedTargets`).
 - **Behaviour.** Design §3.9 and appendix §C.3:
