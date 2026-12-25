@@ -1,7 +1,8 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { createStainlexCore } from '@stainlex/core';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,12 +14,28 @@ import type { IEgressSentinel } from '../../../../test/support/interfaces/i-egre
 import { CliProgramService } from './cli-program.service.js';
 import { CapturingReporter, FakeHostProcess } from './cli-program.spec-support.js';
 import { ExitCodeService } from './exit-code.service.js';
-import { prepareMcpWorkspace, runGit, withEmptyCache } from './mcp-workspace.spec-support.js';
+import {
+  mcpWorkspaceReleaseVersion,
+  prepareMcpWorkspace,
+  runGit,
+  withEmptyCache,
+} from './mcp-workspace.spec-support.js';
 
 /** What one command line printed. */
 interface IOfflineRun {
   readonly stdout: string;
   readonly stderr: string;
+}
+
+/** A clone that lacks the blobs of its older revisions, and the server its `origin` names. */
+interface IBloblessClone {
+  readonly directory: string;
+  readonly recorder: Server;
+}
+
+/** One command line in a blobless clone, with every request its `origin` got. */
+interface IBloblessRun extends IOfflineRun {
+  readonly requests: readonly string[];
 }
 
 const typescriptTarget = '  typescript: { package_name: acme }';
@@ -165,4 +182,85 @@ describe('an offline run reaches no network', { timeout: runTimeoutMs }, () => {
       expect(sentinel.attempts).toEqual([]);
     },
   );
+
+  /** The workspace as an SDK repository too, whose entry point changed since the release tag. */
+  function prepareReleasedWorkspace(): string {
+    const directory = prepareWorkspace(
+      '  typescript: { package_name: acme, production_repo: acme/sdk }',
+    );
+    mkdirSync(join(directory, 'src'));
+    for (const entry of ['export const a = 1;\n', 'export const a = 2;\n']) {
+      writeFileSync(join(directory, 'src', 'index.ts'), entry);
+      runGit(directory, ['add', '-A']);
+      runGit(directory, ['commit', '-m', 'feat: change the entry point']);
+      if (entry.includes('1')) {
+        runGit(directory, ['tag', '--force', `v${mcpWorkspaceReleaseVersion}`]);
+      }
+    }
+    return directory;
+  }
+
+  /**
+   * Clones the workspace without its blobs (all but `HEAD`'s, or all of them with `--no-checkout`), and sends every
+   * fetch from its GitHub `origin` to a recorder on 127.0.0.1.
+   */
+  async function cloneWithoutBlobs(
+    directory: string,
+    requests: string[],
+    options: readonly string[],
+  ): Promise<IBloblessClone> {
+    const clone = `${directory}-blobless`;
+    runGit(directory, ['config', 'uploadpack.allowFilter', 'true']);
+    const source = pathToFileURL(directory).href;
+    runGit(directory, ['clone', '--filter=blob:none', ...options, source, clone]);
+    const recorder = createServer((request, response) => {
+      requests.push(request.url ?? '');
+      response.writeHead(404).end();
+    });
+    await new Promise<void>((resolve) => recorder.listen(0, '127.0.0.1', resolve));
+    const address = recorder.address();
+    const port = address === null || typeof address === 'string' ? 0 : address.port;
+    runGit(clone, ['remote', 'set-url', 'origin', 'https://github.com/acme/sdk.git']);
+    const recorded = `url.http://127.0.0.1:${String(port)}/.insteadOf`;
+    runGit(clone, ['config', recorded, 'https://github.com/']);
+    return { directory: clone, recorder };
+  }
+
+  /** Runs one command in a blobless clone, and says what it printed and what its `origin` was asked for. */
+  async function runInBloblessClone(args: readonly string[]): Promise<IBloblessRun> {
+    const requests: string[] = [];
+    const directory = prepareReleasedWorkspace();
+    const isExportCheck = args.includes('--check-export');
+    const { directory: clone, recorder } = await cloneWithoutBlobs(
+      directory,
+      requests,
+      isExportCheck ? ['--no-checkout'] : [],
+    );
+    try {
+      const run = isExportCheck
+        ? await runCli(directory, [...args, '--config-repo', clone])
+        : await runCli(clone, args);
+      return { ...run, requests };
+    } finally {
+      recorder.closeAllConnections();
+      recorder.close();
+    }
+  }
+
+  it('records the lazy fetch of an online diff in a blobless clone (the positive control)', async () => {
+    const run = await runInBloblessClone(['diff', '--format=json', '--', 'HEAD~1']);
+
+    expect(run.requests).toContain('/acme/sdk.git/info/refs?service=git-upload-pack');
+  });
+
+  it.each([
+    ['diff --offline', ['diff', '--offline', '--format=json', '--', 'HEAD~1']],
+    ['release status', ['release', 'status', '--format=json']],
+    ['migrate --check-export', ['migrate', '--format=json', '--check-export']],
+  ])('%s fetches nothing in a blobless clone', async (_name, args) => {
+    const run = await runInBloblessClone(args);
+
+    expect(run.requests).toEqual([]);
+    expect(run.stderr).toContain('git fetch --refetch --no-filter');
+  });
 });

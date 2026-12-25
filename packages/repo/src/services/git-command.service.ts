@@ -14,6 +14,7 @@ import {
 } from '../constants/git-command-limits.constant.js';
 import { gitIdentityEnvironment } from '../constants/git-identity.constant.js';
 import { GitCommandFailedException } from '../exceptions/git-command-failed.exception.js';
+import { PartialCloneOfflineException } from '../exceptions/partial-clone-offline.exception.js';
 import type { IGitCommitMessage } from '../interfaces/i-git-commit-message.js';
 
 /** Set before every subcommand, so a user's or system `core.autocrlf=true` never rewrites bytes. */
@@ -38,6 +39,24 @@ const noSystemConfigEnvironment: Readonly<Record<string, string>> = { GIT_CONFIG
 /** Pins git's messages to English, so the stderr that is parsed or reported never depends on the machine (ON-35). */
 const stableLocaleEnvironment: Readonly<Record<string, string>> = { LC_ALL: 'C', LANGUAGE: 'C' };
 
+/**
+ * Set on every command of an offline run that names no remote, so git cannot fetch the objects a partial clone lacks:
+ * every transport is refused, by every git version.
+ *
+ * @remarks
+ * Not `GIT_NO_LAZY_FETCH=1`: only git 2.45 and later know it, and with it a missing object reads as an absent path or
+ * revision (`cat-file -t` in a treeless clone says the path does not exist), so a caller would answer wrongly. A
+ * refused transport always prints {@link refusedFetchPattern}.
+ */
+const noTransportEnvironment: Readonly<Record<string, string>> = { GIT_ALLOW_PROTOCOL: 'none' };
+
+/** The subcommands that reach a remote because their caller asked for it (`build --push`), offline or not. */
+const transportSubcommands: readonly string[] = ['clone', 'fetch', 'ls-remote', 'push'];
+
+/** What git prints when it needs an object a partial clone lacks and {@link noTransportEnvironment} stops the fetch. */
+const refusedFetchPattern =
+  /transport '[^']+' not allowed|could not fetch \S+ from promisor remote/u;
+
 /** `git rev-parse --verify --quiet` exits `1`, printing nothing, when the revision does not exist. */
 const revisionMissingExitCode = 1;
 
@@ -60,6 +79,8 @@ const revisionMissingExitCode = 1;
  *   belongs to the runner's user) unless `safe.directory` names it, and it honours that key only
  *   from protected config, which includes the command line. With no global config read, the command
  *   line is the one place it can come from, and naming the one repository trusts nothing else.
+ * - In an offline run (`IProcessRunner.isOffline`) no command fetches the objects a partial clone lacks; needing one
+ *   is a {@link PartialCloneOfflineException}.
  */
 export class GitCommandService {
   /**
@@ -155,7 +176,10 @@ export class GitCommandService {
     environment: Readonly<Record<string, string>>,
     stdin?: string,
   ): Promise<IChildProcessOutcome> {
-    return this.runner.run({ ...this.toRequest(repositoryPath, gitArguments, environment), stdin });
+    return this.launch(repositoryPath, {
+      ...this.toRequest(repositoryPath, gitArguments, environment),
+      stdin,
+    });
   }
 
   /**
@@ -173,7 +197,7 @@ export class GitCommandService {
     gitArguments: readonly string[],
     environment: Readonly<Record<string, string>>,
   ): Promise<IChildProcessOutcome> {
-    return this.runner.run({
+    return this.launch(repositoryPath, {
       ...this.toRequest(repositoryPath, gitArguments, environment),
       outputLimitChars: gitListLimitChars,
     });
@@ -193,10 +217,47 @@ export class GitCommandService {
     gitArguments: readonly string[],
     environment: Readonly<Record<string, string>>,
   ): Promise<IChildProcessOutcome> {
-    return this.runner.run({
+    return this.launch(repositoryPath, {
       ...this.toRequest(repositoryPath, gitArguments, environment),
       outputLimitChars: gitFileLimitChars,
     });
+  }
+
+  /**
+   * Starts one git command, and refuses its outcome when an offline run lacked an object it needed.
+   *
+   * @param repositoryPath - the repository it runs in.
+   * @param request - the command.
+   * @returns how the command ended.
+   * @throws PartialCloneOfflineException when the run is offline and the object was never downloaded.
+   */
+  private async launch(
+    repositoryPath: string,
+    request: IChildProcessRequest,
+  ): Promise<IChildProcessOutcome> {
+    const outcome = await this.runner.run(request);
+    if (this.runner.isOffline === true && refusedFetchPattern.test(outcome.stderr)) {
+      throw new PartialCloneOfflineException(repositoryPath);
+    }
+    return outcome;
+  }
+
+  /**
+   * The variables that keep one command of an offline run from fetching what it was not asked to.
+   *
+   * @param gitArguments - the subcommand and its arguments, after any `-c <key>=<value>`.
+   * @returns none when the run is online, or the command names a remote.
+   */
+  private resolveOfflineEnvironment(
+    gitArguments: readonly string[],
+  ): Readonly<Record<string, string>> {
+    if (this.runner.isOffline !== true) {
+      return {};
+    }
+    const subcommand = gitArguments.find(
+      (argument, index) => argument !== '-c' && gitArguments[index - 1] !== '-c',
+    );
+    return transportSubcommands.includes(subcommand ?? '') ? {} : noTransportEnvironment;
   }
 
   /**
@@ -228,6 +289,7 @@ export class GitCommandService {
         ...stableLocaleEnvironment,
         ...gitIdentityEnvironment,
         ...environment,
+        ...this.resolveOfflineEnvironment(gitArguments),
       },
       timeoutMs: gitCommandTimeoutMs,
       outputLimitChars: gitOutputLimitChars,

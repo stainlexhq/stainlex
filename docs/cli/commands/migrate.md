@@ -59,6 +59,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - `--write` rewrites the config to rename `targets.node` to `targets.typescript`, and prints `migrate --write applied: nodeTarget` to stderr for each rewrite.
 - `--format pretty` prints the Markdown report. `--format json` prints the report as JSON.
 - A missing spec exits 2.
+- `--check-export` never fetches. In a partial clone (`git clone --filter`), needing a file that was never downloaded exits 1 and names the command that completes the clone.
 
 ## Examples
 

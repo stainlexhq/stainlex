@@ -33,6 +33,7 @@ import { AdoptionInputService } from './services/adoption-input.service.js';
 import { AdoptionResumeService } from './services/adoption-resume.service.js';
 import { AdoptionService } from './services/adoption.service.js';
 import { AdoptionStepsService } from './services/adoption-steps.service.js';
+import type { ChildProcessService } from './services/child-process.service.js';
 import type { PythonCheckEnvironmentService } from './services/python-check-environment.service.js';
 import { MigrateCommandService } from './services/migrate-command.service.js';
 import { EnvService } from './services/env.service.js';
@@ -104,7 +105,7 @@ export function createMigrateMethod(
     workspaceRelativePathService: pipelineParts.workspaceRelativePathService,
   });
   return {
-    migrate: (request) => migrateCommandService.migrate(request),
+    migrate: bindOfflineMigrate(childProcessService, migrateCommandService),
     describeConfigKey: (keyPath) => describeConfigKey(pipelineParts, migrateModule, keyPath),
     ...createAdoptionMethods({
       pipelineParts,
@@ -116,6 +117,20 @@ export function createMigrateMethod(
       writerCheckWiring,
     }),
   };
+}
+
+/**
+ * Binds `migrate` to run with no network: it only reads files and repositories, and has no `--offline` to say so.
+ *
+ * @param childProcessService - keeps every child of the run, git above all, off the network.
+ * @param migrateCommandService - writes the report.
+ * @returns the pipeline method.
+ */
+function bindOfflineMigrate(
+  childProcessService: ChildProcessService,
+  migrateCommandService: MigrateCommandService,
+): IStainlexCore['migrate'] {
+  return (request) => childProcessService.runOffline(() => migrateCommandService.migrate(request));
 }
 
 /**
