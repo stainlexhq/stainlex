@@ -7,6 +7,7 @@ import {
   toClientFlagName,
   toClientFlagType,
 } from '../constants/cli-client-flag.constant.js';
+import { commandHelperLines } from '../constants/cli-command-helper.constant.js';
 import { alignFields, toImportLines } from '../constants/cli-go-source.constant.js';
 import {
   completionCommandLines,
@@ -23,8 +24,8 @@ import type { ICliWriteContext } from '../interfaces/i-cli-write-context.js';
  * appendix A.4 to A.8).
  *
  * @remarks
- * - The file needs these names of the fixed runtime: `OutputFormats` and `ValidateBaseURL` in
- *   package `cmd` (task 799), and `Complete` and `PrintScript` in `internal/autocomplete` (task 801).
+ * - The file needs these names of the fixed runtime: `DisplayOptions`, `OutputFormats` and
+ *   `ValidateBaseURL` in package `cmd` (task 799), and `Complete` and `PrintScript` in `internal/autocomplete` (task 801).
  * - The root command is built in `init`, so `generateManpages` can read it without an initialisation
  *   cycle.
  * - The man page and the scripts come from the command tree alone, with no clock, and a gzip header
@@ -80,6 +81,8 @@ export class CliRootCommandService {
       '}',
       '',
       ...formatValidatorLines,
+      '',
+      ...commandHelperLines,
       '',
       ...toManpageFunctionLines(identity.binaryName),
     ];

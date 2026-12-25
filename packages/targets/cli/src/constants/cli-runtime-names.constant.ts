@@ -12,7 +12,7 @@ export const reservedFileStems: readonly string[] = [
 ];
 
 /**
- * The unexported names package `cmd` declares in its fixed files and in `cmd.go`, which a command's variable must not
+ * The unexported camelCase names package `cmd` declares in its fixed files and in `cmd.go`, which a command's variable must not
  * repeat (M10 design §3.2, §3.8). Only a camelCase name can clash: a command's variable always has
  * the resource's name before the method's.
  */
@@ -21,6 +21,8 @@ export const reservedGoVariables: readonly string[] = [
   'generateManpages',
   'getDefaultRequestOptions',
   'isInputPiped',
+  'newDisplayOptions',
+  'takeArguments',
   'validateEnvironment',
   'validateFormat',
   'writeBinaryResponse',

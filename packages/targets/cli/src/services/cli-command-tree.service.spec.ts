@@ -1,6 +1,11 @@
 import { fileURLToPath } from 'node:url';
 
-import { type IMethodModel, type ISdkModel, ModelNamingService } from '@stainlex/sdk-model';
+import {
+  type IMethodModel,
+  type ISdkModel,
+  ModelNamingService,
+  ResponseKind,
+} from '@stainlex/sdk-model';
 import { GoNamingService, GoSurface } from '@stainlex/target-go/naming';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -204,5 +209,33 @@ describe('CliCommandTreeService (M10 task 794)', () => {
 
     expect(versions).toMatchObject({ name: 'versions', fileStem: 'version_' });
     expect(flag?.leaves[0]?.goVariable).toBe('flagOptions2');
+  });
+
+  it('keeps a variable off the name of another command’s handler', () => {
+    const [files] = model.resources.filter(({ name }) => name === 'files');
+    const [upload] = files?.methods ?? [];
+    if (files === undefined || upload === undefined) {
+      throw new Error('the CLI fixture has no files.upload');
+    }
+    // `files upload` is run by handleFilesUpload, as `handle files-upload` would be named.
+    const clashing: ISdkModel = {
+      ...model,
+      resources: [
+        { ...files, methods: [upload] },
+        { ...files, name: 'handle', methods: [{ ...upload, name: 'files_upload' }] },
+      ],
+    };
+
+    expect(buildTree(clashing).groups[1]?.leaves[0]?.goVariable).toBe('handleFilesUpload2');
+  });
+
+  it('writes a text response out as it writes a file, since the Go SDK hands both over unread', () => {
+    const textual = mapMethods((method) =>
+      method.name === 'download' ? { ...method, responseKind: ResponseKind.text } : method,
+    );
+
+    expect(findLeaf(buildTree(textual), 'files', 'download').handlerKind).toBe(
+      CliHandlerKind.binaryResponse,
+    );
   });
 });

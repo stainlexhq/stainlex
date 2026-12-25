@@ -11,6 +11,7 @@ import { toCommandName, toGroupName } from '../constants/cli-command-name.consta
 import { listNameCollisions } from '../constants/cli-name-collision.constant.js';
 import { reservedFileStems, reservedGoVariables } from '../constants/cli-runtime-names.constant.js';
 import { cliTarget } from '../constants/cli-target.constant.js';
+import { toHandlerName } from '../constants/cli-resource-source.constant.js';
 import { listCliResources, listCommandMethods } from '../constants/cli-written-scope.constant.js';
 import { CliBodyKind } from '../enums/cli-body-kind.enum.js';
 import { CliHandlerKind } from '../enums/cli-handler-kind.enum.js';
@@ -20,6 +21,9 @@ import type { ICliCommandTree } from '../interfaces/i-cli-command-tree.js';
 
 /** The word a `$client` command's variable starts with, so it never hides an import or a builtin. */
 const clientVariablePrefix = 'client';
+
+/** The responses the Go SDK hands over unread, which a command writes out as they are. */
+const rawResponseKinds: readonly ResponseKind[] = [ResponseKind.binary, ResponseKind.text];
 
 /** The body kind of each request encoding a command sends. */
 const bodyKindByEncoding: ReadonlyMap<RequestEncoding, CliBodyKind> = new Map([
@@ -97,7 +101,8 @@ export class CliCommandTreeService {
   /**
    * Names a command's variable, `<resourcePath><Method>` in camelCase (M10 appendix A.9), and takes it:
    * a name already taken gets the first free number from 2, since a sub-resource and a method can
-   * join to one name (`accounts.cards` `list`, `accounts` `cards_list`).
+   * join to one name (`accounts.cards` `list`, `accounts` `cards_list`). Its handler's name is taken with
+   * it, which a resource named `handle` could repeat.
    */
   private takeGoVariable(
     method: IMethodModel,
@@ -111,10 +116,14 @@ export class CliCommandTreeService {
       namingContext,
     );
     let candidate = variable;
-    for (let suffix = 2; usedVariables.has(candidate); suffix += 1) {
+    for (
+      let suffix = 2;
+      usedVariables.has(candidate) || usedVariables.has(toHandlerName(candidate));
+      suffix += 1
+    ) {
       candidate = `${variable}${String(suffix)}`;
     }
-    usedVariables.add(candidate);
+    usedVariables.add(candidate).add(toHandlerName(candidate));
     return candidate;
   }
 
@@ -140,7 +149,7 @@ export class CliCommandTreeService {
     if (method.pagination !== null) {
       return CliHandlerKind.paginated;
     }
-    return method.responseKind === ResponseKind.binary
+    return rawResponseKinds.includes(method.responseKind)
       ? CliHandlerKind.binaryResponse
       : CliHandlerKind.plain;
   }

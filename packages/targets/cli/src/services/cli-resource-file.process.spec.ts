@@ -1,0 +1,202 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { join } from 'node:path';
+
+import { GoSurface } from '@stainlex/target-go/naming';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { goColdBuildTimeoutMs } from '../../../../../test/support/go-build-limit.mjs';
+import {
+  buildCommandsModel,
+  compileCli,
+  type ICliRun,
+  type ICompiledCli,
+} from '../../test/commands-cli.js';
+
+/** One request the scripted server received. */
+interface IReceivedRequest {
+  /** `<METHOD> <path and query>`. */
+  target: string;
+  /** Its headers. */
+  headers: IncomingMessage['headers'];
+  /** Its body. */
+  body: string;
+}
+
+/** The two pages of orders, by cursor. */
+const pages: Readonly<Record<string, string>> = {
+  '': '{"data":[{"id":"o1","extra":1},{"id":"o2"}],"next_cursor":"c2","has_more":true}',
+  c2: '{"data":[{"id":"o3"}],"next_cursor":"","has_more":false}',
+};
+
+describe.each([GoSurface.v1, GoSurface.v2])(
+  'the generated commands, compiled and run on the %s Go SDK (M10 task 806)',
+  (surface) => {
+    const received: IReceivedRequest[] = [];
+    let server: Server;
+    let origin: string;
+    let cli: ICompiledCli | undefined;
+
+    /** The compiled CLI. */
+    function requireCli(): ICompiledCli {
+      if (cli === undefined) {
+        throw new Error('the CLI was not compiled');
+      }
+      return cli;
+    }
+
+    /** Runs the CLI against the scripted server. */
+    const run = (...args: string[]): Promise<ICliRun> =>
+      requireCli().run(['--base-url', origin, '--api-key', 'secret', ...args]);
+
+    beforeAll(async () => {
+      server = createServer((request: IncomingMessage, response: ServerResponse) => {
+        const chunks: Buffer[] = [];
+        request.on('data', (chunk: Buffer) => chunks.push(chunk));
+        request.on('end', () => {
+          const target = `${request.method ?? ''} ${request.url ?? ''}`;
+          received.push({
+            target,
+            headers: request.headers,
+            body: Buffer.concat(chunks).toString('utf8'),
+          });
+          if (request.method === 'DELETE' || target.endsWith('/labels')) {
+            response.statusCode = 204;
+            response.end();
+            return;
+          }
+          if (target.startsWith('GET /files/')) {
+            response.end('file bytes');
+            return;
+          }
+          response.setHeader('content-type', 'application/json');
+          const { pathname, searchParams } = new URL(request.url ?? '', 'http://localhost');
+          const isPage = request.method === 'GET' && pathname === '/orders';
+          response.end(
+            isPage ? pages[searchParams.get('after') ?? ''] : '{"id":"o1","extra":{"kept":true}}',
+          );
+        });
+      });
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+      origin = `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`;
+      cli = await compileCli(await buildCommandsModel(surface));
+    }, goColdBuildTimeoutMs);
+
+    afterAll(async () => {
+      cli?.remove();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    });
+
+    it('compiles against the v1 and the v2 Go SDK of one spec', async () => {
+      expect(requireCli().unformattedFiles).toEqual([]);
+      expect(await run('orders', 'retrieve', '--order-id', 'o1')).toEqual({
+        exitCode: 0,
+        stdout: 'auto false {"id":"o1","extra":{"kept":true}}\n',
+        stderr: '',
+      });
+      expect(received.at(-1)?.headers.authorization).toBe('Bearer secret');
+    });
+
+    it('sends each flag where its parameter travels', async () => {
+      await run(
+        ...['orders', 'create', '--name', 'n', '--address', '{street: s}', '--address.city', 'c'],
+        ...['--quantity', '2', '--gift', '--tags', 'a', '--tags', 'b', '--labels.text', 't'],
+      );
+      expect(received.at(-1)?.target).toBe('POST /orders');
+      expect(JSON.parse(received.at(-1)?.body ?? '')).toEqual({
+        name: 'n',
+        address: { street: 's', city: 'c' },
+        quantity: 2,
+        gift: true,
+        tags: ['a', 'b'],
+        labels: [{ text: 't' }],
+      });
+
+      await run('orders', 'update', 'o1', '--idempotency-key', 'k', '--name', 'n');
+      expect(received.at(-1)).toMatchObject({ target: 'PATCH /orders/o1', body: '{"name":"n"}' });
+      expect(received.at(-1)?.headers['idempotency-key']).toBe('k');
+
+      await run('orders', 'set-labels', 'o1', '--labels.text', 'a', '--labels.text', 'b');
+      expect(received.at(-1)).toMatchObject({
+        target: 'PUT /orders/o1/labels',
+        body: '[{"text":"a"},{"text":"b"}]',
+      });
+    });
+
+    it('fills the first path parameter from a positional argument', async () => {
+      await run('orders', 'delete', 'o9');
+      expect(received.at(-1)?.target).toBe('DELETE /orders/o9');
+
+      const count = received.length;
+      const extra = await run('orders', 'delete', '--order-id', 'o9', 'o8');
+      expect(extra).toMatchObject({ exitCode: 1, stderr: 'unexpected arguments: ["o8"]\n' });
+      const missing = await run('orders', 'delete');
+      expect(missing.stderr).toContain('--order-id');
+      expect(received).toHaveLength(count);
+    });
+
+    it('calls AutoPaging unless the format is raw', async () => {
+      const items = await run('orders', 'list', '--status', 'open', '--status', 'paid');
+      expect(items.stdout).toBe(
+        'auto false {"id":"o1","extra":1}\nauto false {"id":"o2"}\nauto false {"id":"o3"}\n',
+      );
+      expect(received.at(-1)?.target).toContain('after=c2');
+      expect(received.at(-1)?.target).toContain('status=open&status=paid');
+
+      expect((await run('orders', 'list', '--max-items', '1')).stdout).toBe(
+        'auto false {"id":"o1","extra":1}\n',
+      );
+      const count = received.length;
+      expect((await run('orders', 'list', '--format', 'raw')).stdout).toBe(
+        `raw true ${pages[''] ?? ''}\n`,
+      );
+      expect(received).toHaveLength(count + 1);
+    });
+
+    it('keeps a parameter apart from the global flag it is named like', async () => {
+      const output = await run(
+        ...['--format', 'yaml', 'orders', 'create', '--name', 'n', '--address.city', 'c'],
+        ...['--format', 'a4'],
+      );
+
+      expect(output.stdout).toMatch(/^yaml true /u);
+      expect(JSON.parse(received.at(-1)?.body ?? '')).toMatchObject({ format: 'a4' });
+    });
+
+    it('sends a file as the whole body', async () => {
+      const path = join(requireCli().directory, 'upload.bin');
+      writeFileSync(path, 'raw bytes');
+      await run('files', 'upload-raw', '--body', path);
+
+      expect(received.at(-1)).toMatchObject({ target: 'POST /files/raw', body: 'raw bytes' });
+      expect(received.at(-1)?.headers['content-type']).toBe('application/octet-stream');
+    });
+
+    it.runIf(surface === GoSurface.v2)('adds --output to binary responses', async () => {
+      const path = join(requireCli().directory, 'download.bin');
+
+      expect((await run('v2-only', 'download', 'f1')).stdout).toBe('file bytes');
+      expect((await run('v2-only', 'summary', 'f1')).stdout).toBe('file bytes');
+      expect((await run('v2-only', 'download', 'f1', '-o', path)).stdout).toBe('');
+      expect(readFileSync(path, 'utf8')).toBe('file bytes');
+    });
+
+    it.runIf(surface === GoSurface.v2)(
+      'fills the path parameters v2 keeps in its params',
+      async () => {
+        await run('v2-only', 'retrieve', '7', '--order-id', 'o1');
+        expect(received.at(-1)?.target).toBe('GET /orders/o1/items/7');
+      },
+    );
+
+    it.runIf(surface === GoSurface.v2)('uploads a file in a multipart body', async () => {
+      const path = join(requireCli().directory, 'part.txt');
+      writeFileSync(path, 'part bytes');
+      await run('v2-only', 'upload', '--file', path, '--purpose', 'p');
+
+      expect(received.at(-1)?.headers['content-type']).toContain('multipart/form-data');
+      expect(received.at(-1)?.body).toContain('part bytes');
+    });
+  },
+);

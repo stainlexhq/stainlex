@@ -8,6 +8,9 @@ import {
 
 import { toCommandName } from './cli-command-name.constant.js';
 
+/** The flag that picks an environment, for a client with more than one. */
+const environmentFlagName = 'environment';
+
 /**
  * The names the root command's own flags take (M10 design §3.7), with those `urfave/cli` adds to it.
  */
@@ -20,7 +23,7 @@ const rootFlagNames: readonly string[] = [
   'transform-error',
   'raw-output',
   'r',
-  'environment',
+  environmentFlagName,
   'help',
   'h',
   'version',
@@ -46,6 +49,25 @@ export const toClientFlagName = ({ name }: Pick<IClientOptionModel, 'name'>): st
   const flagName = toCommandName(name);
   return rootFlagNames.includes(flagName) ? `client-${flagName}` : flagName;
 };
+
+/** The root command's flags that only it takes, or that every command has, so no parameter hides them. */
+const unhiddenFlagNames: readonly string[] = ['help', 'h', 'version', 'v'];
+
+/**
+ * Lists the global flags a command takes too, which a parameter of the same name hides from it (ruling
+ * R46).
+ *
+ * @param model - the SDK model.
+ * @returns the flag names, without dashes.
+ */
+export const listGlobalFlagNames = (model: ISdkModel): string[] => [
+  ...rootFlagNames.filter(
+    (name) =>
+      !unhiddenFlagNames.includes(name) &&
+      (name !== environmentFlagName || listSelectableEnvironments(model).length > 0),
+  ),
+  ...model.client.options.map(toClientFlagName),
+];
 
 /**
  * Lists the global flags that hold a credential: those of the options a security scheme or a webhook
