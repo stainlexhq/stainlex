@@ -13,7 +13,7 @@ import type { ITargetWriter } from './target-writer.port.js';
  * @remarks
  * A target with no language profile, such as M20's docs site or OpenAPI document, implements only
  * `ITargetWriter`; core narrows with `isSdkTargetWriter` before it reads any member here (M8 task
- * 734, M20 S0). M8 task 717 adds the snippet-check members beside `readmeCheckCommand`.
+ * 734, M20 S0). The snippet-check members (M8 task 717, M20 S6) sit beside `readmeCheckCommand`.
  */
 export interface ISdkTargetWriter extends ITargetWriter {
   /**
@@ -51,4 +51,24 @@ export interface ISdkTargetWriter extends ITargetWriter {
    *   checks run inside its own output.
    */
   buildCheckConfigFiles(model: ISdkModel, context: ICheckConfigContext): readonly IOutputFile[];
+  /**
+   * The command that type-checks the SDK's generated snippets (F36), run from the check-only config
+   * directory over the units `buildSnippetCheckFiles` writes under `snippetUnitDirectory`; `null`
+   * when the target's snippets are not checked.
+   *
+   * @remarks
+   * Resolved as a check command is. It mirrors `readmeCheckCommand`, and M20's docs target reads it
+   * to check every language's snippets (M8 task 717, M20 S6).
+   */
+  readonly snippetCheckCommand: IToolCommand | null;
+  /**
+   * Builds the compile units of every generated snippet, and the configs that compile them against
+   * the SDK, to be written to the check-only config directory (M8 task 717).
+   *
+   * @param model - the SDK model.
+   * @param context - the SDK directory, the directory these files go in, and the toolchain.
+   * @returns the units under `snippetUnitDirectory` and the configs, with paths relative to
+   *   `context.configDirectory`; none when the target writes no snippet.
+   */
+  buildSnippetCheckFiles(model: ISdkModel, context: ICheckConfigContext): readonly IOutputFile[];
 }

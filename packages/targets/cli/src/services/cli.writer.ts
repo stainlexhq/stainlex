@@ -39,6 +39,9 @@ export class CliWriter implements ISdkTargetWriter {
   /** None: a CLI README holds shell commands, which no compiler checks. */
   readonly readmeCheckCommand: IToolCommand | null = null;
 
+  /** None: a CLI snippet is a shell command, which no compiler checks (M8 task 717, ruling below). */
+  readonly snippetCheckCommand: IToolCommand | null = null;
+
   /**
    * @param languageProfile - the CLI's language profile, which writes its snippets.
    */
@@ -61,6 +64,11 @@ export class CliWriter implements ISdkTargetWriter {
 
   /** {@inheritDoc ISdkTargetWriter.buildCheckConfigFiles} None until the CLI has checks. */
   buildCheckConfigFiles(_model: ISdkModel): readonly IOutputFile[] {
+    return [];
+  }
+
+  /** {@inheritDoc ISdkTargetWriter.buildSnippetCheckFiles} None: the CLI's snippets are not compiled. */
+  buildSnippetCheckFiles(_model: ISdkModel): readonly IOutputFile[] {
     return [];
   }
 }
