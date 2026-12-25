@@ -4,9 +4,9 @@
  * outside `src/` because a target's source may not import another target's writer, the core or the tools.
  */
 import { execFile } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { type ISdkModel, ModelNamingService } from '@stainlex/sdk-model';
@@ -27,6 +27,7 @@ import {
 import { buildCliWriteContext } from '../src/test-support/cli-write-context.spec-support.js';
 
 const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url));
+const packageRoot = fileURLToPath(new URL('../', import.meta.url));
 const toolchain = new ToolchainService(new EnvService());
 
 /** The resources left out on each surface: those whose methods the v1 Go SDK refuses. */
@@ -57,6 +58,10 @@ export interface ICompiledCli {
   run(args: readonly string[], input?: string): Promise<ICliRun>;
   /** Runs its generated Go tests against a server, and returns what `go test -v` prints. */
   runGeneratedTests(baseUrl: string): Promise<string>;
+  /** What `go mod tidy` would change in its `go.mod` and `go.sum`, with its Go SDK in the sibling folder. */
+  findTidyDifference(): Promise<string>;
+  /** Runs it on a terminal that never answers, on Linux, and returns what `go test -v` prints (ruling R55). */
+  runOnSilentTerminal(): Promise<string>;
   /** Deletes it. */
   remove(): void;
 }
@@ -126,6 +131,23 @@ function runBinary(binary: string, args: readonly string[], input: string): Prom
 }
 
 /**
+ * What `go mod tidy` would change in a CLI, with its Go SDK in the sibling folder.
+ *
+ * @param root - the folder that holds both.
+ * @param sdkModulePath - the Go SDK's module path.
+ * @returns the difference, an empty text for none.
+ */
+function findTidyDifference(root: string, sdkModulePath: string): Promise<string> {
+  const directory = join(root, 'cli');
+  const goMod = readFileSync(join(directory, 'go.mod'), 'utf8');
+  writeFileSync(join(root, 'tidy.go.mod'), `${goMod}\nreplace ${sdkModulePath} => ../sdk\n`);
+  copyFileSync(join(directory, 'go.sum'), join(root, 'tidy.go.sum'));
+  return runGoOffline(directory, ['mod', 'tidy', '-diff', '-modfile=../tidy.go.mod'], {
+    GOWORK: 'off',
+  });
+}
+
+/**
  * Writes the CLI and its Go SDK, vets and builds the CLI, offline.
  *
  * @param model - the SDK model.
@@ -165,6 +187,21 @@ export async function compileCli(model: ISdkModel): Promise<ICompiledCli> {
       }).catch((error: unknown) => {
         const { stdout } = error as { stdout: string };
         throw new Error(`the generated tests failed: ${stdout}`, { cause: error });
+      });
+    },
+    findTidyDifference: (): Promise<string> => findTidyDifference(root, identity.sdkModulePath),
+    runOnSilentTerminal: (): Promise<string> => {
+      const testDirectory = join(directory, 'internal/terminaltest');
+      mkdirSync(testDirectory);
+      for (const path of [
+        'startup-probe/terminal_linux_test.go',
+        'cli-terminal/cli_linux_test.go',
+      ]) {
+        copyFileSync(join(packageRoot, 'test', path), join(testDirectory, basename(path)));
+      }
+      return runGoOffline(directory, ['test', '-count=1', '-v', './internal/terminaltest'], {
+        ...environment,
+        CLI_PROGRAM: binary,
       });
     },
     remove: (): void => {

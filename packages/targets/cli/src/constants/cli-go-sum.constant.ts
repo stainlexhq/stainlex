@@ -3,6 +3,7 @@ import {
   goModuleRequirements,
   goModuleSums,
   type IGoModuleRequirement,
+  type IGoModuleSum,
 } from '@stainlex/target-go/naming';
 
 import type { ICliGoSumLine } from '../interfaces/i-cli-go-sum-line.js';
@@ -59,18 +60,23 @@ const compareLines = (first: ICliGoSumLine, second: ICliGoSumLine): number =>
     compareOrdinal(first.version, second.version),
   ]);
 
-/** The lines of the third-party modules, the CLI's and the Go SDK's, each once. */
+/**
+ * The Go SDK's third-party sums, less the source of a version that a higher one the CLI requires replaces: Go
+ * reads only its `go.mod`.
+ */
+const sdkModuleSums: readonly IGoModuleSum[] = goModuleSums.map((sum) => {
+  const isBuilt = allCliRequirements.some(
+    ({ path, version }) => path === sum.path && version === sum.version,
+  );
+  return isBuilt ? sum : { ...sum, sourceHash: null };
+});
+
+/** The lines of the third-party modules, the CLI's and the Go SDK's. */
 const listModuleLines = (): ICliGoSumLine[] =>
-  [...cliModuleSums, ...goModuleSums].flatMap(({ goModHash, path, sourceHash, version }) => {
-    // Go reads only the go.mod of a version that a higher one replaces.
-    const isBuilt = allCliRequirements.some(
-      (requirement) => requirement.path === path && requirement.version === version,
-    );
-    return [
-      ...(sourceHash === null || !isBuilt ? [] : [{ path, version, hash: sourceHash }]),
-      { path, version: `${version}${goModSuffix}`, hash: goModHash },
-    ];
-  });
+  [...cliModuleSums, ...sdkModuleSums].flatMap(({ goModHash, path, sourceHash, version }) => [
+    ...(sourceHash === null ? [] : [{ path, version, hash: sourceHash }]),
+    { path, version: `${version}${goModSuffix}`, hash: goModHash },
+  ]);
 
 /**
  * Lists the lines of a CLI's `go.sum`.

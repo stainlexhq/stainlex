@@ -118,6 +118,20 @@ describe.each([GoSurface.v1, GoSurface.v2])(
       expect(received.at(-1)?.headers.authorization).toBe('Bearer secret');
     });
 
+    it('writes a go.mod and a go.sum that go mod tidy keeps as they are', async () => {
+      expect(await requireCli().findTidyDifference()).toBe('');
+    });
+
+    it.runIf(process.platform === 'linux')(
+      'writes nothing to a terminal before its output, and waits for no answer (R55)',
+      async () => {
+        expect(await requireCli().runOnSilentTerminal()).toContain(
+          '--- PASS: TestTheCLIAsksTheTerminalNothing',
+        );
+      },
+      goColdBuildTimeoutMs,
+    );
+
     it('sends each flag where its parameter travels', async () => {
       await run(
         ...['orders', 'create', '--name', 'n', '--address', '{street: s}', '--address.city', 'c'],
