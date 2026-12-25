@@ -8,6 +8,6 @@ export interface IWorkingTreeGuardRequest {
   startDirectory: string;
   /** The plan about to be applied. */
   plan: IImportPlan;
-  /** Whether `--force` was passed. */
-  isForced: boolean;
+  /** Whether `--allow-dirty` was passed. */
+  isDirtyAllowed: boolean;
 }

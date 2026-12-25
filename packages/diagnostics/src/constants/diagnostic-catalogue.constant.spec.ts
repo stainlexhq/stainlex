@@ -296,6 +296,21 @@ describe('diagnosticCatalogue', () => {
     });
   });
 
+  it.each([
+    ['CLI/CommandNameCollision', DiagnosticSeverity.error],
+    ['CLI/GoModuleUnresolved', DiagnosticSeverity.error],
+    ['CLI/BinaryNameNotAllowed', DiagnosticSeverity.error],
+    ['CLI/GoSdkVersionMismatch', DiagnosticSeverity.error],
+    ['CLI/GoVersionTooLow', DiagnosticSeverity.error],
+    ['CLI/DerivedName', DiagnosticSeverity.note],
+  ])('catalogues %s at %s, owner F30 (M10 task 793)', (code, severity) => {
+    expect(definitionsWithoutMeanings).toContainEqual({
+      code,
+      allowedSeverities: [severity],
+      owner: 'F30',
+    });
+  });
+
   it('catalogues Migration/LeftoverStainlessFile at Error, owner F2 (M19 design §2.2, §4.5)', () => {
     expect(definitionsWithoutMeanings).toContainEqual({
       code: 'Migration/LeftoverStainlessFile',

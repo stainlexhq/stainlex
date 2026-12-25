@@ -13,6 +13,7 @@ import { join, resolve } from 'node:path';
 import { GitRepositoryService } from '@stainlex/repo';
 import { afterAll, describe, expect, it } from 'vitest';
 
+import { UndoShellKind } from '../enums/undo-shell-kind.enum.js';
 import { ImportFileChangeKind } from '../enums/import-file-change-kind.enum.js';
 import { ImportUnsafeFileReason } from '../enums/import-unsafe-file-reason.enum.js';
 import { ImportBackupExistsException } from '../exceptions/import-backup-exists.exception.js';
@@ -30,12 +31,13 @@ import {
   snapshotTree,
   writeFiles,
 } from './import-working-tree.spec-support.js';
+import { PosixUndoShell } from './posix.undo-shell.js';
 import { WorkingTreeGuardService } from './working-tree-guard.service.js';
 
 const scratchDirectory = mkdtempSync(join(tmpdir(), 'stainlex-working-tree-guard-'));
 const gitRepositoryService = new GitRepositoryService(new SpawnProcessRunner(), gitExecutable);
 const guard = new WorkingTreeGuardService(gitRepositoryService);
-const mover = new ImportFileMoverService(gitRepositoryService);
+const mover = new ImportFileMoverService(gitRepositoryService, new PosixUndoShell());
 
 /** The config's body, long enough that git finds the rename by content, as with a real config. */
 const configBody = [
@@ -115,7 +117,7 @@ function stainlessPlan(root: string): IImportPlan {
  */
 async function applyStainlessPlan(scope: IImportApplyScope): Promise<readonly string[]> {
   const root = scope.rootDirectory;
-  const createdDirectories = scope.isForced ? [...(await mover.backUp(scope))] : [];
+  const createdDirectories = scope.isDirtyAllowed ? [...(await mover.backUp(scope))] : [];
   writeFileSync(join(root, 'stainlex.yml'), stainlexConfig);
   await mover.move(scope, join(root, 'stainless.yml'), join(root, 'stainlex.yml'));
   writeFileSync(join(root, 'stainlex.yml'), stainlexConfig);
@@ -139,11 +141,15 @@ describe('WorkingTreeGuardService', () => {
     rmSync(scratchDirectory, { recursive: true, force: true });
   });
 
-  it('refuses a modified stainless.yml without --force', async () => {
+  it('refuses a modified stainless.yml without --allow-dirty', async () => {
     const root = createStainlessRepository();
     writeFileSync(join(root, 'stainless.yml'), `${stainlessConfig}# edited\n`);
 
-    const check = guard.check({ startDirectory: root, plan: stainlessPlan(root), isForced: false });
+    const check = guard.check({
+      startDirectory: root,
+      plan: stainlessPlan(root),
+      isDirtyAllowed: false,
+    });
 
     await expect(check).rejects.toThrow(ImportWorkingTreeUnsafeException);
     await expect(check).rejects.toMatchObject({
@@ -169,7 +175,7 @@ describe('WorkingTreeGuardService', () => {
     };
 
     await expect(
-      guard.check({ startDirectory: root, plan, isForced: false }),
+      guard.check({ startDirectory: root, plan, isDirtyAllowed: false }),
     ).rejects.toMatchObject({
       unsafeFiles: [{ path: 'openapi.stainless.yml', reason: ImportUnsafeFileReason.untracked }],
     });
@@ -181,7 +187,7 @@ describe('WorkingTreeGuardService', () => {
     git(root, 'add', 'stainless.yml');
 
     await expect(
-      guard.check({ startDirectory: root, plan: stainlessPlan(root), isForced: false }),
+      guard.check({ startDirectory: root, plan: stainlessPlan(root), isDirtyAllowed: false }),
     ).rejects.toMatchObject({
       unsafeFiles: [{ path: 'stainless.yml', reason: ImportUnsafeFileReason.staged }],
     });
@@ -196,7 +202,7 @@ describe('WorkingTreeGuardService', () => {
     ]);
 
     await expect(
-      guard.check({ startDirectory: root, plan: stainlessPlan(root), isForced: false }),
+      guard.check({ startDirectory: root, plan: stainlessPlan(root), isDirtyAllowed: false }),
     ).rejects.toMatchObject({
       isInWorkTree: false,
       message: expect.stringContaining('not in a git working tree') as string,
@@ -210,7 +216,7 @@ describe('WorkingTreeGuardService', () => {
     const scope = await guard.check({
       startDirectory: join(root, 'src'),
       plan: stainlessPlan(root),
-      isForced: false,
+      isDirtyAllowed: false,
     });
 
     expect(scope.rootDirectory).toBe(root);
@@ -222,7 +228,7 @@ describe('WorkingTreeGuardService', () => {
     expect(scope.trackedPaths).toEqual(scope.touchedPaths);
   });
 
-  it('backs up and renames outside a git work tree with --force', async () => {
+  it('backs up and renames outside a git work tree with --allow-dirty', async () => {
     const root = freshDirectory();
     writeFiles(root, [
       ['stainless.yml', stainlessConfig],
@@ -233,7 +239,7 @@ describe('WorkingTreeGuardService', () => {
     const scope = await guard.check({
       startDirectory: root,
       plan: stainlessPlan(root),
-      isForced: true,
+      isDirtyAllowed: true,
     });
     await applyStainlessPlan(scope);
 
@@ -252,7 +258,7 @@ describe('WorkingTreeGuardService', () => {
     const scope = await guard.check({
       startDirectory: root,
       plan: stainlessPlan(root),
-      isForced: false,
+      isDirtyAllowed: false,
     });
 
     await applyStainlessPlan(scope);
@@ -272,10 +278,14 @@ describe('WorkingTreeGuardService', () => {
     const scope = await guard.check({
       startDirectory: root,
       plan: stainlessPlan(root),
-      isForced: false,
+      isDirtyAllowed: false,
     });
 
-    runUndo({ directory: root, commands: await applyStainlessPlan(scope) });
+    runUndo({
+      shell: UndoShellKind.posix,
+      directory: root,
+      commands: await applyStainlessPlan(scope),
+    });
 
     expect(snapshotTree(root)).toEqual(treeBefore);
     expect(git(root, 'status', '--porcelain')).toBe(statusBefore);
@@ -296,15 +306,19 @@ describe('WorkingTreeGuardService', () => {
     const scope = await guard.check({
       startDirectory: root,
       plan: stainlessPlan(root),
-      isForced: false,
+      isDirtyAllowed: false,
     });
 
-    runUndo({ directory: root, commands: await applyStainlessPlan(scope) });
+    runUndo({
+      shell: UndoShellKind.posix,
+      directory: root,
+      commands: await applyStainlessPlan(scope),
+    });
 
     expect(snapshotTree(root)).toEqual(treeBefore);
   });
 
-  it('the printed undo command restores a plain directory byte for byte under --force', async () => {
+  it('the printed undo command restores a plain directory byte for byte under --allow-dirty', async () => {
     const root = freshDirectory();
     writeFiles(root, [
       ['stainless.yml', stainlessConfig],
@@ -315,15 +329,19 @@ describe('WorkingTreeGuardService', () => {
     const scope = await guard.check({
       startDirectory: root,
       plan: stainlessPlan(root),
-      isForced: true,
+      isDirtyAllowed: true,
     });
 
-    runUndo({ directory: root, commands: await applyStainlessPlan(scope) });
+    runUndo({
+      shell: UndoShellKind.posix,
+      directory: root,
+      commands: await applyStainlessPlan(scope),
+    });
 
     expect(snapshotTree(root)).toEqual(treeBefore);
   });
 
-  it('the printed undo command restores a dirty tree byte for byte under --force', async () => {
+  it('the printed undo command restores a dirty tree byte for byte under --allow-dirty', async () => {
     const root = createStainlessRepository();
     writeFileSync(join(root, 'stainless.yml'), `${stainlessConfig}# edited\n`);
     mkdirSync(join(root, 'notes'));
@@ -331,16 +349,20 @@ describe('WorkingTreeGuardService', () => {
     const scope = await guard.check({
       startDirectory: root,
       plan: stainlessPlan(root),
-      isForced: true,
+      isDirtyAllowed: true,
     });
 
-    runUndo({ directory: root, commands: await applyStainlessPlan(scope) });
+    runUndo({
+      shell: UndoShellKind.posix,
+      directory: root,
+      commands: await applyStainlessPlan(scope),
+    });
 
     expect(snapshotTree(root)).toEqual(treeBefore);
     expect(git(root, 'status', '--porcelain')).toBe('M stainless.yml');
   });
 
-  it('the printed undo command keeps a staged version under --force', async () => {
+  it('the printed undo command keeps a staged version under --allow-dirty', async () => {
     const root = createStainlessRepository();
     writeFileSync(join(root, 'stainless.yml'), `${stainlessConfig}# staged\n`);
     git(root, 'add', 'stainless.yml');
@@ -349,45 +371,52 @@ describe('WorkingTreeGuardService', () => {
     const scope = await guard.check({
       startDirectory: root,
       plan: stainlessPlan(root),
-      isForced: true,
+      isDirtyAllowed: true,
     });
 
-    runUndo({ directory: root, commands: await applyStainlessPlan(scope) });
+    runUndo({
+      shell: UndoShellKind.posix,
+      directory: root,
+      commands: await applyStainlessPlan(scope),
+    });
 
     expect(snapshotTree(root)).toEqual(treeBefore);
     expect(git(root, 'status', '--porcelain')).toBe('MM stainless.yml');
     expect(git(root, 'show', ':stainless.yml')).toBe(`${stainlessConfig}# staged`);
   });
 
-  it('refuses --force when an earlier backup exists', async () => {
+  it('refuses --allow-dirty when an earlier backup exists', async () => {
     const root = createStainlessRepository();
     writeFiles(root, [['.stainlex/backup/stainless.yml', "the user's only copy\n"]]);
 
     await expect(
-      guard.check({ startDirectory: root, plan: stainlessPlan(root), isForced: true }),
+      guard.check({ startDirectory: root, plan: stainlessPlan(root), isDirtyAllowed: true }),
     ).rejects.toThrow(ImportBackupExistsException);
+    await expect(
+      guard.check({ startDirectory: root, plan: stainlessPlan(root), isDirtyAllowed: true }),
+    ).rejects.toThrow('run the undo it printed first');
     expect(readFileSync(join(root, '.stainlex/backup/stainless.yml'), 'utf8')).toBe(
       "the user's only copy\n",
     );
   });
 
-  it('a forced undo that backed nothing up leaves an earlier backup alone', async () => {
+  it('an --allow-dirty undo that backed nothing up leaves an earlier backup alone', async () => {
     const root = createStainlessRepository();
     writeFiles(root, [['.stainlex/backup/old.yml', 'kept\n']]);
     const plan: IImportPlan = { ...stainlessPlan(root), fileChanges: [] };
-    const scope = await guard.check({ startDirectory: root, plan, isForced: true });
+    const scope = await guard.check({ startDirectory: root, plan, isDirtyAllowed: true });
 
     const { commands } = mover.buildUndo({ scope, createdFiles: [], createdDirectories: [] });
 
     expect(commands.join('\n')).not.toContain('backup');
   });
 
-  it('refuses a directory where the plan writes a file, even with --force', async () => {
+  it('refuses a directory where the plan writes a file, even with --allow-dirty', async () => {
     const root = createStainlessRepository();
     mkdirSync(join(root, 'stainlex.yml'));
 
     await expect(
-      guard.check({ startDirectory: root, plan: stainlessPlan(root), isForced: true }),
+      guard.check({ startDirectory: root, plan: stainlessPlan(root), isDirtyAllowed: true }),
     ).rejects.toThrow(ImportWritePathIsDirectoryException);
   });
 
@@ -400,9 +429,13 @@ describe('WorkingTreeGuardService', () => {
     const scope = await guard.check({
       startDirectory: link,
       plan: stainlessPlan(link),
-      isForced: false,
+      isDirtyAllowed: false,
     });
-    runUndo({ directory: scope.rootDirectory, commands: await applyStainlessPlan(scope) });
+    runUndo({
+      shell: UndoShellKind.posix,
+      directory: scope.rootDirectory,
+      commands: await applyStainlessPlan(scope),
+    });
 
     expect(scope.rootDirectory).toBe(link);
     expect(scope.trackedPaths).toEqual(scope.touchedPaths);

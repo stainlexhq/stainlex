@@ -1,6 +1,9 @@
+import { createBootstrapModule } from '@stainlex/bootstrap';
 import { createConfigModule } from '@stainlex/config';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
-import { createSourcePositionsModule } from '@stainlex/source-positions';
+import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
+import { ModelNamingService } from '@stainlex/sdk-model';
+import { createSourcePositionsModule, YamlEditService } from '@stainlex/source-positions';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import { AnnotationPlacement } from '../enums/annotation-placement.enum.js';
@@ -11,14 +14,16 @@ import type { IImportContext } from '../interfaces/i-import-context.js';
 import type { IImportDetectRequest } from '../interfaces/i-import-detect-request.js';
 import type { IImportPlan } from '../interfaces/i-import-plan.js';
 import type { IImportSourceMatch } from '../interfaces/i-import-source-match.js';
-import { createMigrateModule } from '../migrate.module.js';
+import { createImportPipelineParts } from '../importer.wiring.js';
 import { exportCheckParts } from '../services/export-check-parts.spec-support.js';
-import { createParityModuleParts } from '../services/parity-runner.spec-support.js';
+import { PosixUndoShell } from '../services/posix.undo-shell.js';
 import type { IConfigImporter } from './config-importer.port.js';
 
 /** A source that is found when its marker directory is the start directory, and plans one move. */
 class FakeConfigImporter implements IConfigImporter {
   readonly source = ImportSource.fern;
+
+  readonly isConfigComplete = true;
 
   detect(request: IImportDetectRequest): IImportSourceMatch | null {
     if (request.startDirectory !== '/repo') {
@@ -63,7 +68,7 @@ const context: IImportContext = {
   targets: [],
   org: 'acme',
   specOverrides: [],
-  isForced: false,
+  isDirtyAllowed: false,
 };
 
 describe('IConfigImporter', () => {
@@ -105,14 +110,33 @@ describe('IConfigImporter', () => {
     expect(plan.fileChanges[0]?.kind).toBe(ImportFileChangeKind.move);
   });
 
-  it('registers the Mintlify importer', () => {
-    const { configImporters } = createMigrateModule(
-      createConfigModule(createSourcePositionsModule().yamlSourceService),
-      exportCheckParts,
-      { now: (): Date => new Date(0) },
-      createParityModuleParts(),
+  it('registers the Stainless, Fern, Speakeasy and Mintlify importers', () => {
+    const { yamlSourceService } = createSourcePositionsModule();
+    const configModule = createConfigModule(yamlSourceService);
+    const openapiModule = createOpenapiModule(
+      yamlSourceService,
+      new NodeRemoteDocumentFetcher(null),
     );
+    const { configImporters } = createImportPipelineParts({
+      configModule,
+      gitRepositoryService: exportCheckParts.gitRepositoryService,
+      yamlSourceService,
+      specLoaderService: openapiModule.specLoaderService,
+      bootstrapModule: createBootstrapModule(
+        openapiModule.specPointerService,
+        configModule.editionService,
+        new YamlEditService(),
+        new ModelNamingService(),
+      ),
+      undoShell: new PosixUndoShell(),
+      isClientOptionNameFree: () => true,
+    });
 
-    expect(configImporters.map(({ source }) => source)).toEqual([ImportSource.mintlify]);
+    expect(configImporters.map(({ source }) => source)).toEqual([
+      ImportSource.stainless,
+      ImportSource.fern,
+      ImportSource.speakeasy,
+      ImportSource.mintlify,
+    ]);
   });
 });

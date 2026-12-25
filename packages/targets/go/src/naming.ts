@@ -8,6 +8,7 @@ export {
 } from './constants/go-conformance-driver.constant.js';
 export { goAutoPagingSuffix } from './constants/go-pagination.constant.js';
 export { goStreamingMethodSuffix, isStreamOnly } from './constants/go-streaming.constant.js';
+export { toGoStringLiteral } from './constants/go-string-literal.constant.js';
 export { defaultGoLanguageVersion, resolveGoClientName } from './constants/go-target.constant.js';
 export { GoSurface } from './enums/go-surface.enum.js';
 export type { IGoModuleRequirement } from './interfaces/i-go-module-requirement.js';

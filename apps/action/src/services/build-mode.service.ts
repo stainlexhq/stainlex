@@ -152,7 +152,14 @@ export class BuildModeService implements IActionModeRunner {
       org: null,
       isIntegrating: false,
       isPushing: false,
+      from: null,
+      apiName: null,
+      isDirtyAllowed: false,
     });
+    if (initOutcome.existingConfigPath !== null) {
+      notes.push(this.parts.actionInputService.toGuessConfigNote(null));
+      return true;
+    }
     if (initOutcome.configPath === null) {
       notes.push(...initOutcome.diagnostics);
       return false;

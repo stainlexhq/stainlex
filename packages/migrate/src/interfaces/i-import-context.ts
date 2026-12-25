@@ -12,6 +12,6 @@ export interface IImportContext {
   org: string | null;
   /** The specs `--spec` named, absolute, in the order given; they replace the source's own spec paths. */
   specOverrides: readonly string[];
-  /** Whether `--force` was passed (design §3.3): files git cannot restore are backed up and moved anyway. */
-  isForced: boolean;
+  /** Whether `--allow-dirty` was passed (design §3.3): files git cannot restore are backed up and moved anyway. */
+  isDirtyAllowed: boolean;
 }

@@ -8,6 +8,7 @@ import {
 
 import { MigrationKeyStatus } from '../enums/migration-key-status.enum.js';
 import type { IClassifiedKey } from '../interfaces/i-classified-key.js';
+import type { IImportSummary } from '../interfaces/i-import-summary.js';
 import type { IManualExportItem } from '../interfaces/i-manual-export-item.js';
 import type { IMigrationFinding } from '../interfaces/i-migration-finding.js';
 import type { IMigrationReport } from '../interfaces/i-migration-report.js';
@@ -15,6 +16,7 @@ import type { IMigrationReportRequest } from '../interfaces/i-migration-report-r
 import type { IMigrationResult } from '../interfaces/i-migration-result.js';
 import type { IMigrationStatusCount } from '../interfaces/i-migration-status-count.js';
 import type { IMigrationSummary } from '../interfaces/i-migration-summary.js';
+import { listFirstSteps, renderImportSections } from './migration-report-import-text.js';
 
 /** The public docs page the report points a customer to for every hosted service it lists. */
 const publishingHandoverPage = `${stainlexSiteUrl}/docs/publishing-handover`;
@@ -56,7 +58,7 @@ export class MigrationReportService {
     const hostedServices = [...keys, ...extensions].filter(
       ({ status }) => status === MigrationKeyStatus.honouredLocal,
     );
-    const result = this.toResult(diagnostics, classification === null);
+    const result = this.toResult(diagnostics, request.isIncomplete);
     return {
       inputs: request.inputs,
       editions: classification?.editions ?? null,
@@ -66,10 +68,11 @@ export class MigrationReportService {
       findings: diagnostics.map((diagnostic) => this.toFinding(diagnostic, ownersByKey)),
       hostedServices,
       nextSteps: [
-        ...this.listNextSteps(summary, hostedServices.length, result),
+        ...this.listNextSteps(summary, hostedServices.length, result, request.importSummary),
         ...this.listManualSteps(request.manualExportItems ?? []),
       ],
       result,
+      import: request.importSummary,
     };
   }
 
@@ -77,12 +80,14 @@ export class MigrationReportService {
    * Writes the report as Markdown, for people.
    *
    * @param report - the assembled report.
-   * @returns the document: a title and six `##` sections, ending in the result line and one line
-   *   feed.
+   * @returns the document: a title, the import's **Files** and **Outside the repository** sections
+   *   (or the line saying there is nothing to migrate), the six `##` sections, then the result line
+   *   and one line feed.
    */
   renderMarkdown(report: IMigrationReport): string {
     const sections = [
       '# stainlex migrate report',
+      renderImportSections(report.import),
       this.renderInputs(report),
       this.renderEditions(report),
       this.renderSummary(report),
@@ -163,15 +168,11 @@ export class MigrationReportService {
     summary: IMigrationSummary,
     hostedServiceCount: number,
     result: IMigrationResult,
+    importSummary: IImportSummary | null,
   ): string[] {
     const undocumented = this.countStatus(summary, MigrationKeyStatus.undocumented);
     const notYetHonoured = this.countStatus(summary, MigrationKeyStatus.notYetHonoured);
-    const steps: string[] = [];
-    if (result.isFailing) {
-      steps.push(
-        'Resolve every Error and Fatal under Findings, then run `stainlex migrate` again.',
-      );
-    }
+    const steps: string[] = [...listFirstSteps(result.isFailing, importSummary)];
     if (undocumented > 0) {
       steps.push(
         `Settle ${undocumented} undocumented key(s) or extension(s): compare the stainlex output with the last build, then suppress each with a reason in \`diagnostics.ignored\`.`,

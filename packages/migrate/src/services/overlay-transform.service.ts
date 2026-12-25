@@ -21,6 +21,7 @@ import {
 } from '../constants/overlay-transform.constant.js';
 import { OverlayTargetKind } from '../enums/overlay-target-kind.enum.js';
 import type { IOverlayTranslationRequest } from '../interfaces/i-overlay-translation-request.js';
+import type { RootMergeTransformService } from './root-merge-transform.service.js';
 
 /** The overlay document's keys, and the transform commands its actions become (F5). */
 const actionsKey = 'actions';
@@ -39,7 +40,8 @@ const removeCommand = 'remove';
  *   `remove`; an `update` becomes `merge` when its target selects objects, and `append` with the
  *   entry wrapped in a one-item list when it selects arrays (F5's `append` spreads a list value, and
  *   Overlay appends the value whole). The target is evaluated against the spec as loaded, before any
- *   earlier action, through the same JSONPath-Plus the transforms use.
+ *   earlier action, through the same JSONPath-Plus the transforms use. An `update` of the root becomes
+ *   transforms on the root's keys (`RootMergeTransformService`), as no transform may target the root.
  * - Each transform's `reason` names the file and the action index (and the action's `description`),
  *   so a later `Transform/*` finding leads back to the overlay. The spec is never edited.
  * - An action that cannot be expressed is Error `Import/UntranslatableOverlay`, naming the file, the
@@ -57,10 +59,12 @@ export class OverlayTransformService {
   /**
    * @param transformTargetService - evaluates an `update` target against the spec, as F5 does.
    * @param specPointerService - reads the nodes the target selects.
+   * @param rootMergeTransformService - writes an `update` of the root as transforms on its keys.
    */
   public constructor(
     private readonly transformTargetService: TransformTargetService,
     private readonly specPointerService: SpecPointerService,
+    private readonly rootMergeTransformService: RootMergeTransformService,
   ) {}
 
   /**
@@ -87,25 +91,33 @@ export class OverlayTransformService {
       this.refuse(request, [], 'it has no `actions` list', collector);
       return [];
     }
+    let root = request.spec;
     return actions.flatMap((action, index) => {
       const segments = [actionsKey, String(index)];
       const outcome = isJsonObject(action)
-        ? this.translateAction(action, index, request)
+        ? this.translateAction(action, index, { ...request, spec: root })
         : 'the action is not an object';
       if (typeof outcome === 'string') {
         this.refuse(request, segments, outcome, collector);
         return [];
       }
-      return [outcome];
+      if (
+        isJsonObject(action) &&
+        action.target === overlayRootTarget &&
+        isJsonObject(action.update)
+      ) {
+        root = this.rootMergeTransformService.merge(root, action.update);
+      }
+      return outcome;
     });
   }
 
-  /** One action as one transform, or why it cannot be one. */
+  /** One action as its transforms (one, unless it updates the root), or why it cannot be any. */
   private translateAction(
     action: IJsonObject,
     index: number,
     request: IOverlayTranslationRequest,
-  ): IJsonObject | string {
+  ): readonly IJsonObject[] | string {
     const { target, update } = action;
     const problem = this.describeActionProblem(action);
     if (problem !== null) {
@@ -118,7 +130,7 @@ export class OverlayTransformService {
     if (action.remove === true) {
       return target === overlayRootTarget
         ? 'it removes the root, which a `remove` transform never does'
-        : { command: removeCommand, reason, args: { target } };
+        : [{ command: removeCommand, reason, args: { target } }];
     }
     if (update === undefined) {
       return 'the action has neither `update` nor `remove: true`';
@@ -132,14 +144,17 @@ export class OverlayTransformService {
     update: JsonValue,
     reason: string,
     spec: IJsonObject,
-  ): IJsonObject | string {
+  ): readonly IJsonObject[] | string {
+    if (target === overlayRootTarget && isJsonObject(update)) {
+      return this.rootMergeTransformService.split(spec, update, reason);
+    }
     const kind = this.resolveTargetKind(spec, target);
     switch (kind) {
       case OverlayTargetKind.array:
-        return { command: appendCommand, reason, args: { target, value: [update] } };
+        return [{ command: appendCommand, reason, args: { target, value: [update] } }];
       case OverlayTargetKind.object:
         return isJsonObject(update)
-          ? { command: mergeCommand, reason, args: { target, value: update } }
+          ? [{ command: mergeCommand, reason, args: { target, value: update } }]
           : 'its `update` is not an object, and its target is an object, which Overlay merges into';
       case OverlayTargetKind.none:
         return `its target \`${target}\` selects nothing in the spec, so whether it appends or merges cannot be told`;

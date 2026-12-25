@@ -52,13 +52,13 @@ export interface IStainlexCore {
   build(request: IBuildRequest): Promise<IBuildOutcome>;
 
   /**
-   * Guesses a first config from a spec and writes it, never over a file, then runs the diagnostic
-   * pass over it (F9 `stainlex init`).
+   * Sets stainlex up: imports a detected project, or guesses a first config from a spec, then runs
+   * the diagnostic pass over it (F9 `stainlex init`). A project already set up is left as it is.
    *
    * @param request - where to write, the spec, the `--org` value and the threshold.
    * @returns the findings of the guess and of the pass, what was written, and whether the run failed.
-   * @throws DomainException for a refusal: no spec, more than one spec, or a config and
-   *   `stainlex.init.yml` that both exist (`initConfigExists`, exit `2`).
+   * @throws DomainException for a refusal: no spec, more than one spec, or an import git could not
+   *   undo.
    */
   init(request: IInitRequest): Promise<IInitOutcome>;
 

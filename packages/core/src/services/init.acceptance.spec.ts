@@ -1,6 +1,8 @@
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -12,11 +14,20 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { DiagnosticSeverity, FailOnThreshold } from '@stainlex/diagnostics';
+import {
+  DiagnosticSeverity,
+  FailOnThreshold,
+  PipelineStoppedException,
+} from '@stainlex/diagnostics';
+import {
+  ImportSource,
+  ImportWorkingTreeUnsafeException,
+  type IImportUndo,
+  UndoShellKind,
+} from '@stainlex/migrate';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createStainlexCore } from '../core.module.js';
-import { InitConfigExistsException } from '../exceptions/init-config-exists.exception.js';
 import type { IInitOutcome } from '../interfaces/i-init-outcome.js';
 import type { IInitRequest } from '../interfaces/i-init-request.js';
 import { CryptoRandom } from './crypto.random.js';
@@ -113,6 +124,9 @@ function requestFor(directory: string): IInitRequest {
     isPushing: false,
     isResuming: false,
     org: null,
+    from: null,
+    apiName: null,
+    isDirtyAllowed: false,
   };
 }
 
@@ -147,6 +161,64 @@ function countErrors(outcome: IInitOutcome): number {
       severity === DiagnosticSeverity.error || severity === DiagnosticSeverity.fatal,
   ).length;
 }
+
+const importFixtures = fileURLToPath(new URL('../../../../test/fixtures/import/', import.meta.url));
+
+const mintlifyFixture = fileURLToPath(
+  new URL('../../../../test/fixtures/import/mintlify/api-block/', import.meta.url),
+);
+
+/** Runs git in a directory with a fixed identity, failing the test on a non-zero exit. */
+function git(directory: string, ...gitArguments: string[]): string {
+  return execFileSync(
+    'git',
+    ['-c', 'user.name=stainlex', '-c', 'user.email=stainlex@example.invalid', ...gitArguments],
+    { cwd: directory, encoding: 'utf8' },
+  ).trim();
+}
+
+/** A directory holding a Stainless config and the accounts spec, committed to git when asked. */
+function createStainlessDirectory(name: string, isCommitted: boolean): string {
+  const directory = createInlineDirectory(name, accountsSpec);
+  writeFileSync(join(directory, 'stainless.yml'), stainlessConfig);
+  if (isCommitted) {
+    git(directory, 'init', '-q', '-b', 'main');
+    git(directory, 'config', 'core.autocrlf', 'false');
+    git(directory, 'add', '.');
+    git(directory, 'commit', '-q', '-m', 'Stainless project');
+  }
+  return directory;
+}
+
+/** `hashWrittenFiles` without git's own folder, which `git mv` and the undo change. */
+function hashTrackedTree(directory: string): Map<string, string> {
+  return new Map([...hashWrittenFiles(directory)].filter(([path]) => !path.startsWith('.git/')));
+}
+
+/** Runs each printed undo command in the shell it is written for, as the user would. */
+function runUndo(undo: IImportUndo | null): void {
+  for (const command of undo?.commands ?? []) {
+    const options = { cwd: undo?.directory, encoding: 'utf8' } as const;
+    const child =
+      undo?.shell === UndoShellKind.powershell
+        ? spawnSync('powershell.exe', ['-NoProfile', '-Command', command], options)
+        : spawnSync('sh', ['-c', command], options);
+    expect(child.status, `${command}: ${child.stderr}`).toBe(0);
+  }
+}
+
+const stainlessConfig = [
+  'organization:',
+  '  name: accounts',
+  'targets:',
+  '  node:',
+  '    package_name: accounts',
+  'resources:',
+  '  accounts:',
+  '    methods:',
+  '      list: get /accounts',
+  '',
+].join('\n');
 
 const readmeFixture = fileURLToPath(
   new URL('../../../../test/fixtures/import/readme/x-readme/', import.meta.url),
@@ -244,20 +316,23 @@ describe('F9 acceptance', () => {
 
   it('f09-acceptance-4', async () => {
     const directory = createInlineDirectory('a4', accountsSpec);
-    const existingPath = join(directory, 'stainless.yml');
+    const existingPath = join(directory, 'stainlex.yml');
     writeFileSync(existingPath, 'organization: { name: mine }\n');
     const before = sha256Of(existingPath);
+    const filesBefore = hashWrittenFiles(directory);
 
     const outcome = await runInit(directory);
 
     expect(sha256Of(existingPath)).toBe(before);
-    expect(outcome.configPath).toBe('stainlex.init.yml');
-    expect(readFileSync(join(directory, 'stainlex.init.yml'), 'utf8')).toContain('  accounts:\n');
-
-    const rerun = runInit(directory);
-
-    await expect(rerun).rejects.toBeInstanceOf(InitConfigExistsException);
-    await expect(rerun).rejects.toMatchObject({ exitCode: 2 });
+    expect(hashWrittenFiles(directory)).toEqual(filesBefore);
+    expect(outcome).toMatchObject({
+      existingConfigPath: 'stainlex.yml',
+      configPath: null,
+      workspaceFilePath: null,
+      import: null,
+      isFailing: false,
+      diagnostics: [],
+    });
   });
 
   it('f09-acceptance-5', async () => {
@@ -271,5 +346,181 @@ describe('F9 acceptance', () => {
     const text = readFileSync(join(directory, 'stainlex.yml'), 'utf8');
     expect(text).not.toMatch(/(Pet|User|Order)2/);
     expect(text).toContain('      pet: "#/components/schemas/Pet"\n');
+  });
+});
+
+describe('M19 init imports (task 1522)', () => {
+  it('imports a committed Stainless project with git mv, and the printed undo restores it', async () => {
+    const directory = createStainlessDirectory('import-stainless', true);
+    const before = hashTrackedTree(directory);
+
+    const outcome = await runInit(directory);
+
+    expect(outcome.import?.source).toBe(ImportSource.stainless);
+    expect(outcome.import?.isSourceRetired).toBe(true);
+    expect(countErrors(outcome)).toBe(0);
+    expect(outcome.configPath).toBe('stainlex.yml');
+    expect(existsSync(join(directory, 'stainless.yml'))).toBe(false);
+    const text = readFileSync(join(directory, 'stainlex.yml'), 'utf8');
+    expect(text).toMatch(/^# yaml-language-server: \$schema=/);
+    expect(text).toContain('  typescript:\n    package_name: accounts\n');
+    expect(git(directory, 'status', '--porcelain')).toContain('stainless.yml -> stainlex.yml');
+    expect(outcome.import?.undo?.commands.length).toBeGreaterThan(0);
+
+    runUndo(outcome.import?.undo ?? null);
+
+    expect(hashTrackedTree(directory)).toEqual(before);
+    expect(git(directory, 'status', '--porcelain')).toBe('');
+  });
+
+  it('refuses a Stainless project outside git, and --allow-dirty backs it up and imports it', async () => {
+    const directory = createStainlessDirectory('import-force', false);
+
+    const refusal = runInit(directory);
+
+    await expect(refusal).rejects.toBeInstanceOf(ImportWorkingTreeUnsafeException);
+    await expect(refusal).rejects.toMatchObject({ exitCode: 2 });
+    expect(existsSync(join(directory, 'stainlex.yml'))).toBe(false);
+
+    const outcome = await createStainlexCore({
+      clock: new SystemClock(),
+      random: new CryptoRandom(),
+      assistProviders: [],
+    }).init({ ...requestFor(directory), isDirtyAllowed: true });
+
+    expect(outcome.import?.isSourceRetired).toBe(true);
+    expect(readFileSync(join(directory, '.stainlex/backup/stainless.yml'), 'utf8')).toBe(
+      stainlessConfig,
+    );
+    expect(outcome.import?.undo?.commands.join('\n')).toContain('.stainlex/backup/stainless.yml');
+  });
+
+  it('imports a Mintlify project over the bootstrap guess and keeps docs.json', async () => {
+    const directory = createDirectory('import-mintlify');
+    cpSync(mintlifyFixture, directory, { recursive: true });
+
+    const outcome = await runInit(directory);
+
+    expect(outcome.import?.source).toBe(ImportSource.mintlify);
+    expect(existsSync(join(directory, 'docs.json'))).toBe(true);
+    const text = readFileSync(join(directory, 'stainlex.yml'), 'utf8');
+    expect(text).toContain('organization:\n  name: Acme Docs\n');
+    expect(text).toContain('  pets:\n');
+    expect(outcome.diagnostics.map(({ code }) => code)).toContain('Import/Guessed');
+    expect(countErrors(outcome)).toBe(0);
+  });
+
+  it('imports a Fern project from its sdk-config.yml over the bootstrap guess, keeping fern/', async () => {
+    const directory = createDirectory('import-fern');
+    cpSync(join(importFixtures, 'fern', 'sdk-config'), directory, { recursive: true });
+
+    const outcome = await runInit(directory);
+
+    expect(outcome.import?.source).toBe(ImportSource.fern);
+    expect(existsSync(join(directory, 'fern', 'sdk-config.yml'))).toBe(true);
+    const text = readFileSync(join(directory, 'stainlex.yml'), 'utf8');
+    expect(text).toContain('package_name: "@plant-store/sdk"');
+    expect(text).toContain('resources:');
+    expect(outcome.diagnostics.map(({ code }) => code)).toContain('Import/Guessed');
+    expect(countErrors(outcome)).toBe(0);
+  });
+
+  it('imports a Speakeasy project from gen.yaml with --spec, keeping .speakeasy/', async () => {
+    const directory = createDirectory('import-speakeasy');
+    mkdirSync(join(directory, '.speakeasy'));
+    cpSync(
+      join(importFixtures, 'speakeasy', 'go-gen.yaml'),
+      join(directory, '.speakeasy', 'gen.yaml'),
+    );
+    cpSync(join(importFixtures, 'speakeasy', 'petstore.yaml'), join(directory, 'petstore.yaml'));
+
+    const outcome = await createStainlexCore({
+      clock: new SystemClock(),
+      random: new CryptoRandom(),
+      assistProviders: [],
+    }).init({ ...requestFor(directory), specOverrides: ['petstore.yaml'] });
+
+    expect(outcome.import?.source).toBe(ImportSource.speakeasy);
+    expect(existsSync(join(directory, '.speakeasy', 'gen.yaml'))).toBe(true);
+    const text = readFileSync(join(directory, 'stainlex.yml'), 'utf8');
+    expect(text).toContain('go_module_path_override: github.com/acme/acme-go');
+    // The spec names no server, and Go cannot write its untyped list yet (import-verdict spec).
+    expect(countErrors(outcome)).toBe(3);
+    expect(text).toContain('resources:');
+  });
+
+  it('reports the import Errors, writing nothing, when a source names no spec', async () => {
+    const directory = createDirectory('import-no-spec');
+    mkdirSync(join(directory, '.speakeasy'));
+    cpSync(
+      join(importFixtures, 'speakeasy', 'go-gen.yaml'),
+      join(directory, '.speakeasy', 'gen.yaml'),
+    );
+
+    const outcome = await runInit(directory);
+
+    expect(outcome.diagnostics.map(({ code }) => code)).toContain('Import/MissingValue');
+    expect(outcome.isFailing).toBe(true);
+    expect(outcome.configPath).toBeNull();
+    expect(outcome.import?.fileChanges).toEqual([]);
+    expect(existsSync(join(directory, 'stainlex.yml'))).toBe(false);
+  });
+
+  it('keeps the undo when the lint of the imported config cannot find its spec', async () => {
+    const directory = createStainlessDirectory('import-lint-fails', false);
+    rmSync(join(directory, 'openapi.yml'));
+    git(directory, 'init', '-q', '-b', 'main');
+    git(directory, 'add', '.');
+    git(directory, 'commit', '-q', '-m', 'Stainless project without its spec');
+
+    const outcome = await runInit(directory);
+
+    expect(outcome.error?.code).toBe('specFileNotFound');
+    expect(outcome.isFailing).toBe(true);
+    expect(outcome.import?.undo?.commands.length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ['fern', 'fern/sdk-config', []],
+    ['mintlify', 'mintlify/api-block', []],
+  ])('a second init on an imported %s project changes nothing', async (_name, fixture, specs) => {
+    const directory = createDirectory(`import-twice-${_name}`);
+    cpSync(join(importFixtures, fixture), directory, { recursive: true });
+    await runInit(directory);
+    const before = hashWrittenFiles(directory);
+
+    const second = await createStainlexCore({
+      clock: new SystemClock(),
+      random: new CryptoRandom(),
+    }).init({ ...requestFor(directory), specOverrides: specs });
+
+    expect(second).toMatchObject({ existingConfigPath: 'stainlex.yml', isFailing: false });
+    expect(hashWrittenFiles(directory)).toEqual(before);
+  });
+
+  it('refuses to import over an existing stainlex.yml when --from names the source', async () => {
+    const directory = createDirectory('import-from-twice');
+    cpSync(mintlifyFixture, directory, { recursive: true });
+    await runInit(directory);
+
+    await expect(
+      createStainlexCore({ clock: new SystemClock(), random: new CryptoRandom() }).init({
+        ...requestFor(directory),
+        from: ImportSource.mintlify,
+      }),
+    ).rejects.toMatchObject({ code: 'importOverwritesConfig', exitCode: 2 });
+  });
+
+  it('stops with Import/AmbiguousSource when two sources are present', async () => {
+    const directory = createStainlessDirectory('import-ambiguous', false);
+    cpSync(mintlifyFixture, directory, { recursive: true });
+
+    const ambiguous = runInit(directory);
+
+    await expect(ambiguous).rejects.toBeInstanceOf(PipelineStoppedException);
+    await expect(ambiguous).rejects.toMatchObject({
+      diagnostic: { code: 'Import/AmbiguousSource' },
+    });
+    expect(existsSync(join(directory, 'stainlex.yml'))).toBe(false);
   });
 });

@@ -1,6 +1,5 @@
 import type { IReviewRequestHost } from '@stainlex/repo';
 
-import type { IConfigImporter } from '../ports/config-importer.port.js';
 import type { AdoptionDatePairingService } from '../services/adoption-date-pairing.service.js';
 import type { AdoptionDriftService } from '../services/adoption-drift.service.js';
 import type { AdoptionInputPinningService } from '../services/adoption-input-pinning.service.js';
@@ -14,15 +13,13 @@ import type { AdoptionWorkspaceService } from '../services/adoption-workspace.se
 import type { ExportCheckService } from '../services/export-check.service.js';
 import type { MigrationClassificationService } from '../services/migration-classification.service.js';
 import type { MigrationReportService } from '../services/migration-report.service.js';
-import type { MigrationRewriteService } from '../services/migration-rewrite.service.js';
 import type { ParityRunnerService } from '../services/parity-runner.service.js';
 import type { IAdoptionForgeSteps } from './i-adoption-forge-steps.js';
-import type { IImportServices } from './i-import-services.js';
 
 /**
  * The services the migrate package wires up, handed to the composition root.
  */
-export interface IMigrateModule extends IImportServices {
+export interface IMigrateModule {
   /** Finds rung 4's one config-repo commit, which `adopt` measures as the candidate without the flags. */
   adoptionDatePairingService: AdoptionDatePairingService;
   /** Pins the spec and config of a Stainless repo being adopted (`adopt` precondition 3, the ladder). */
@@ -51,19 +48,12 @@ export interface IMigrateModule extends IImportServices {
   createAdoptionForgeSteps: (host: IReviewRequestHost) => IAdoptionForgeSteps;
   /** Makes `adopt`'s scratch clone, writes T1 into it and deletes it (`adopt` steps 3 and the rollback). */
   adoptionWorkspaceService: AdoptionWorkspaceService;
-  /**
-   * The registered config importers, one per import source (M19 design §4.1). Empty until the
-   * adapters land (tasks 1515–1521); a new source is one line in `migrate.module.ts`.
-   */
-  configImporters: readonly IConfigImporter[];
   /** Checks a Stainless export for the items a file or a git ref can show (`--check-export`). */
   exportCheckService: ExportCheckService;
   /** Gives every config key and spec extension one status and its owning feature. */
   migrationClassificationService: MigrationClassificationService;
   /** Assembles the migration report and writes it as Markdown. */
   migrationReportService: MigrationReportService;
-  /** Applies `migrate --write`'s two opt-in rewrites to the config's text. */
-  migrationRewriteService: MigrationRewriteService;
   /** Runs parity checks 1–3: a fixture's run, and `adopt`'s `IParityCheck` (M7 task 631). */
   parityRunnerService: ParityRunnerService;
 }

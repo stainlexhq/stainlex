@@ -11,10 +11,16 @@ export interface IImportApplyScope {
   rootDirectory: string;
   /** Whether the root is a git working tree, so tracked files are moved with `git mv` and `git rm`. */
   isInWorkTree: boolean;
-  /** Whether `--force` was passed, so touched files are backed up first. */
-  isForced: boolean;
+  /** Whether `--allow-dirty` was passed, so touched files are backed up first. */
+  isDirtyAllowed: boolean;
   /** The existing files the plan moves, deletes or overwrites, absolute, in plan order. */
   touchedPaths: readonly string[];
   /** The touched files git tracks, absolute; empty outside a working tree. */
   trackedPaths: readonly string[];
+  /**
+   * The git options (`-c core.autocrlf=…`) each touched file's `git restore` needs to write exactly
+   * the bytes that were on disk, by absolute path: none for a file the user's own settings give
+   * back. Empty when the undo copies backups instead.
+   */
+  restoreOptions: ReadonlyMap<string, readonly string[]>;
 }

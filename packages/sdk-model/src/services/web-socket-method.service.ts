@@ -175,7 +175,7 @@ export class WebSocketMethodService {
     const { declaration, location } = method;
     const methodTokens = [...scope.keyTokens, 'methods', method.name];
     this.reportIgnoredKeys(methodTokens, declaration, context);
-    const { excludedTargets } = this.methodConfigReadService.readAttributes(
+    const { cli, excludedTargets } = this.methodConfigReadService.readAttributes(
       scope,
       declaration,
       location,
@@ -219,6 +219,7 @@ export class WebSocketMethodService {
       description: declaration.description ?? null,
       summary: declaration.summary ?? null,
       excludedTargets,
+      cli,
       configKeyPath: this.keyPathService.format(methodTokens),
       securityAlternatives: this.securitySchemeSourceService.resolveRootSecurity(context) ?? [],
     };

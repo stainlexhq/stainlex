@@ -141,6 +141,7 @@ describe('ApiMdFileService', () => {
       summary: null,
       deprecation: null,
       excludedTargets: [],
+      cli: { isEnabled: true },
       configKeyPath: 'resources.models.methods.unwrap',
       eventSpecPointers: [],
     };
