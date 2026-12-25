@@ -8,9 +8,12 @@ import {
   type ISdkJsonSnippetSet,
   sdkJsonCurlSnippetKey,
   sdkJsonCustomSnippetPrefix,
-  toSdkJsonExampleName,
+  listSdkJsonExampleNames,
   toSdkJsonSnippetKey,
 } from '@stainlex/writer-kit';
+
+import type { ISdkJsonResourceTree } from '../interfaces/i-sdk-json-resource-tree.js';
+import type { ISdkJsonSnippetSource } from '../interfaces/i-sdk-json-snippet-source.js';
 
 /** A success status: `2XX` or a three-digit code from 200 to 299. */
 const successStatusPattern = /^2(?:\d\d|XX)$/i;
@@ -20,9 +23,6 @@ const defaultSuccessStatus = 200;
 
 /** The media type a response is shown with when the method declares none. */
 const defaultResponseMediaType = 'application/json';
-
-import type { ISdkJsonResourceTree } from '../interfaces/i-sdk-json-resource-tree.js';
-import type { ISdkJsonSnippetSource } from '../interfaces/i-sdk-json-snippet-source.js';
 
 /**
  * Builds SDKJSON's `snippets` and `decls`, each keyed by the paths of the resource tree's methods
@@ -91,13 +91,14 @@ export class SdkJsonSnippetService {
     const responses: Record<string, ISdkJsonSnippetResponseSet> = {};
     for (const { located, stainlessPath } of tree.methods) {
       const { method } = located;
+      const names = listSdkJsonExampleNames(method.examples);
       const customResponses = Object.fromEntries(
-        method.examples.flatMap(({ title, response }, index) =>
+        method.examples.flatMap(({ response }, index) =>
           response === null
             ? []
             : [
                 [
-                  `${sdkJsonCustomSnippetPrefix}${toSdkJsonExampleName(title, index)}`,
+                  `${sdkJsonCustomSnippetPrefix}${names[index] ?? ''}`,
                   [this.toSnippetResponse(method, JSON.stringify(response, null, 2))],
                 ],
               ],

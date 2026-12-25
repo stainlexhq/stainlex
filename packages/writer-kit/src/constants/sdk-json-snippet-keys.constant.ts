@@ -1,3 +1,5 @@
+import type { IMethodExampleModel } from '@stainlex/sdk-model';
+
 /**
  * The language SDKJSON keys HTTP snippets and responses by, and that docs-ui routes without a prefix
  * (docs-platform `packages/docs-ui/src/routing.ts:50-52,208@5ae2b1f`).
@@ -25,14 +27,24 @@ export function toSdkJsonSnippetKey(language: string): string {
 const untitledExampleWord = 'Example';
 
 /**
- * Names an `x-stainless-examples` entry, as SDKJSON keys its snippets and response:
+ * Names a method's `x-stainless-examples` entries, as SDKJSON keys their snippets and responses:
  * `custom:<name>` (F36, D174, U-5).
  *
- * @param title - the example's title, or `null`.
- * @param index - its position among the method's examples, from 0, in spec order.
- * @returns the title, else `Example <n>` counting from 1 (UNCONFIRMED: Stainless's name for an
- *   untitled example).
+ * @param examples - the method's examples, in spec order.
+ * @returns one name per example, in the same order: its title, else `Example <n>` by its place
+ *   among the examples, counting from 1 (UNCONFIRMED: Stainless's name for an untitled example). A
+ *   name an earlier example already took gets ` 2`, ` 3`, ... until it is free, so no example's
+ *   snippet or response overwrites another's (UNCONFIRMED: Stainless's rule for a repeated title).
  */
-export function toSdkJsonExampleName(title: string | null, index: number): string {
-  return title ?? `${untitledExampleWord} ${index + 1}`;
+export function listSdkJsonExampleNames(examples: readonly IMethodExampleModel[]): string[] {
+  const names: string[] = [];
+  examples.forEach(({ title }, index) => {
+    const name = title ?? `${untitledExampleWord} ${index + 1}`;
+    let candidate = name;
+    for (let suffix = 2; names.includes(candidate); suffix += 1) {
+      candidate = `${name} ${suffix}`;
+    }
+    names.push(candidate);
+  });
+  return names;
 }

@@ -5,7 +5,7 @@ import {
   type ISdkModel,
 } from '@stainlex/sdk-model';
 
-import { toSdkJsonExampleName } from '../constants/sdk-json-snippet-keys.constant.js';
+import { listSdkJsonExampleNames } from '../constants/sdk-json-snippet-keys.constant.js';
 import type { ICodeSnippetParts } from '../interfaces/i-code-snippet-parts.js';
 import type { ICodeSnippetSet } from '../interfaces/i-code-snippet-set.js';
 import type { ILocatedResourceMethod } from '../interfaces/i-located-resource-method.js';
@@ -77,17 +77,19 @@ export class CodeSnippetService {
 
   /**
    * Lists a method's `x-stainless-examples` requests written in the language, verbatim, each named by
-   * its example: the title, else `Example <n>` by its place among all the method's examples (D174, U-5).
+   * its example (`listSdkJsonExampleNames`: the title, else `Example <n>`, a repeat made unique;
+   * D174, U-5).
    *
    * @param method - the method.
    * @param language - the snippet language.
    * @returns the named snippets, in spec order.
    */
   private listCustomSnippets(method: IMethodModel, language: string): INamedSnippet[] {
-    return method.examples.flatMap(({ title, requests }, index) =>
+    const names = listSdkJsonExampleNames(method.examples);
+    return method.examples.flatMap(({ requests }, index) =>
       requests
         .filter(({ target }) => target === language)
-        .map(({ code }) => ({ name: toSdkJsonExampleName(title, index), content: code })),
+        .map(({ code }) => ({ name: names[index] ?? '', content: code })),
     );
   }
 
