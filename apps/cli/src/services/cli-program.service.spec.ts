@@ -176,7 +176,14 @@ const passingSpecOutcome: ISpecOutcome = {
 };
 
 /** The result's list keys an outcome that wrote, skipped and applied nothing prints empty. */
-const emptyReportLists = { writtenTargets: [], failedTargets: [], skipped: [], applied: [] };
+const emptyReportParts = {
+  writtenTargets: [],
+  failedTargets: [],
+  skipped: [],
+  applied: [],
+  import: null,
+  existingConfig: null,
+};
 
 /**
  * Runs one command line against a fake pipeline.
@@ -572,7 +579,7 @@ describe('CliProgramService', () => {
       schemaVersion: 8,
       isFailing: false,
       diagnostics: [expect.objectContaining({ code: 'Config/UndocumentedKey' })],
-      ...emptyReportLists,
+      ...emptyReportParts,
       error: {
         code: 'missingOutputPath',
         message: expect.stringContaining('targets.typescript.output_path') as unknown,
