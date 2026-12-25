@@ -292,6 +292,8 @@ export interface ISdkJsonDeclarationWriter {
   writeModelDeclaration(model: ISdkModel, definition: IModelDefinition, stainlessPath: string): ISdkJsonDeclaration;
 }
 
+**Erratum (2026-12-25, M20 task 1570):** the port has one method, `writeDeclarations(request)`; the code is the source of truth.
+
 // packages/sdk-json (core only)
 export interface ISdkJsonSnippetSource { language: string; codeSnippetService: CodeSnippetService; languageProfile: ILanguageProfile }
 export class SdkJsonService {
