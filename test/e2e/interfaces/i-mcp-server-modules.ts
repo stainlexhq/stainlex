@@ -54,7 +54,9 @@ export interface IMcpLogger {
 /** `dist/logger.js`. */
 export interface IMcpLoggerModule {
   createLogger(
-    options: Pick<IMcpServerOptions, 'isDebug' | 'logFormat'>,
+    options: Pick<IMcpServerOptions, 'isDebug' | 'logFormat'> & {
+      readonly credentialNames?: readonly string[];
+    },
     destination: { write(text: string): void },
   ): IMcpLogger;
 }
