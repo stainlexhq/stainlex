@@ -104,13 +104,13 @@ afterEach(() => {
 });
 
 describe('WorkspaceDiscoveryService', () => {
-  it('f2-acceptance-2: finds .stainless/workspace.json two levels up and resolves openapi_spec relative to it', () => {
+  it('f2-acceptance-2: finds .stainlex/workspace.json two levels up and resolves openapi_spec relative to it', () => {
     const root = createTree({
       '.git/': '',
-      '.stainless/workspace.json': JSON.stringify({
+      '.stainlex/workspace.json': JSON.stringify({
         project: 'acme',
         openapi_spec: '../api/openapi.yml',
-        stainless_config: '../stainless.yml',
+        stainless_config: '../stainlex.yml',
         targets: { typescript: { output_path: '../sdks/typescript' } },
       }),
       'packages/app/': '',
@@ -120,10 +120,10 @@ describe('WorkspaceDiscoveryService', () => {
 
     expect(workspace).toEqual({
       rootDirectory: toPosixPath(root),
-      workspaceFilePath: `${toPosixPath(root)}/.stainless/workspace.json`,
+      workspaceFilePath: `${toPosixPath(root)}/.stainlex/workspace.json`,
       projectName: 'acme',
       specPaths: [`${toPosixPath(root)}/api/openapi.yml`],
-      configPath: `${toPosixPath(root)}/stainless.yml`,
+      configPath: `${toPosixPath(root)}/stainlex.yml`,
       discoveryStep: ConfigDiscoveryStep.workspaceStainlessConfig,
       targetOutputPaths: [
         { target: 'typescript', outputPath: `${toPosixPath(root)}/sdks/typescript` },
@@ -135,9 +135,9 @@ describe('WorkspaceDiscoveryService', () => {
 
   it('stops discovery at the first directory containing .git', () => {
     const root = createTree({
-      '.stainless/workspace.json': JSON.stringify({ openapi_spec: 'outer.yml' }),
+      '.stainlex/workspace.json': JSON.stringify({ openapi_spec: 'outer.yml' }),
       'inner/.git/': '',
-      'inner/app/stainless.yml': 'organization:\n  name: acme\n',
+      'inner/app/stainlex.yml': 'organization:\n  name: acme\n',
     });
     const start = join(root, 'inner', 'app');
 
@@ -148,46 +148,18 @@ describe('WorkspaceDiscoveryService', () => {
       workspaceFilePath: null,
       projectName: null,
       specPaths: [],
-      configPath: `${toPosixPath(start)}/stainless.yml`,
-      discoveryStep: ConfigDiscoveryStep.currentDirectoryStainlessYml,
+      configPath: `${toPosixPath(start)}/stainlex.yml`,
+      discoveryStep: ConfigDiscoveryStep.currentDirectoryStainlexYml,
       targetOutputPaths: [],
       generatorVersion: null,
       generatorVersionLocation: null,
     });
   });
 
-  it('stainlex.yml beside stainless.yml raises Migration/AmbiguousConfigFile and throws PipelineStoppedException', () => {
-    const root = createTree({ '.git/': '', 'stainlex.yml': '', 'stainless.yml': '' });
-
-    const raised = captureError(() => discoverFrom(root));
-
-    expect(raised).toBeInstanceOf(PipelineStoppedException);
-    if (raised instanceof PipelineStoppedException) {
-      expect(raised.diagnostic.code).toBe('Migration/AmbiguousConfigFile');
-      expect(raised.diagnostic.severity).toBe(DiagnosticSeverity.fatal);
-      expect(raised.diagnostic.message).toContain('stainless.yml, stainlex.yml');
-    }
-  });
-
-  it('raises one Migration/AmbiguousConfigFile for two *.stainless.yml files', () => {
-    const root = createTree({ '.git/': '', 'a.stainless.yml': '', 'b.stainless.yml': '' });
-    const collector = new DiagnosticCollector(diagnosticCatalogue);
-
-    const raised = captureError(() => discoverFrom(root, {}, collector));
-
-    expect(raised).toBeInstanceOf(PipelineStoppedException);
-    if (raised instanceof PipelineStoppedException) {
-      expect(raised.diagnostic.code).toBe('Migration/AmbiguousConfigFile');
-      expect(raised.diagnostic.severity).toBe(DiagnosticSeverity.fatal);
-      expect(raised.diagnostic.message).toContain('a.stainless.yml, b.stainless.yml');
-    }
-    expect(collector.list()).toEqual([]);
-  });
-
   it('prefers openapi.yml over openapi.json', () => {
     const root = createTree({
       '.git/': '',
-      'stainless.yml': '',
+      'stainlex.yml': '',
       'openapi.json': '',
       'openapi.yml': '',
     });
@@ -195,19 +167,11 @@ describe('WorkspaceDiscoveryService', () => {
     expect(discoverFrom(root).specPaths).toEqual([`${toPosixPath(root)}/openapi.yml`]);
   });
 
-  it('names the current-directory rule that matched, one step per rung', () => {
+  it('names the current-directory rule that matched', () => {
     const stainlexRoot = createTree({ '.git/': '', 'stainlex.yml': '' });
-    const stainlessRoot = createTree({ '.git/': '', 'stainless.yml': '' });
-    const perProjectRoot = createTree({ '.git/': '', 'acme.stainless.yml': '' });
 
     expect(discoverFrom(stainlexRoot).discoveryStep).toBe(
       ConfigDiscoveryStep.currentDirectoryStainlexYml,
-    );
-    expect(discoverFrom(stainlessRoot).discoveryStep).toBe(
-      ConfigDiscoveryStep.currentDirectoryStainlessYml,
-    );
-    expect(discoverFrom(perProjectRoot).discoveryStep).toBe(
-      ConfigDiscoveryStep.currentDirectoryPerProjectConfig,
     );
   });
 
@@ -216,18 +180,18 @@ describe('WorkspaceDiscoveryService', () => {
     expect(ConfigDiscoveryStep.workspaceStainlessConfig).toBe(
       "the workspace file's stainless_config",
     );
-    const flagRoot = createTree({ '.git/': '', 'stainless.yml': '' });
-    expect(discoverFrom(flagRoot, { configOverride: 'stainless.yml' }).discoveryStep).toBe(
+    const flagRoot = createTree({ '.git/': '', 'stainlex.yml': '' });
+    expect(discoverFrom(flagRoot, { configOverride: 'stainlex.yml' }).discoveryStep).toBe(
       ConfigDiscoveryStep.configFlag,
     );
   });
 
-  it('finds a *.stainless.yml and openapi.yml in the current directory when there is no workspace file', () => {
-    const root = createTree({ '.git/': '', 'acme.stainless.yml': '', 'openapi.yml': '' });
+  it('finds openapi.yml in the current directory beside stainlex.yml when there is no workspace file', () => {
+    const root = createTree({ '.git/': '', 'stainlex.yml': '', 'openapi.yml': '' });
 
     const workspace = discoverFrom(root);
 
-    expect(workspace.configPath).toBe(`${toPosixPath(root)}/acme.stainless.yml`);
+    expect(workspace.configPath).toBe(`${toPosixPath(root)}/stainlex.yml`);
     expect(workspace.specPaths).toEqual([`${toPosixPath(root)}/openapi.yml`]);
   });
 
@@ -236,7 +200,7 @@ describe('WorkspaceDiscoveryService', () => {
       '.git/': '',
       'stainless-workspace.json': JSON.stringify({
         openapi_spec: 'from-workspace.yml',
-        stainless_config: 'from-workspace.stainless.yml',
+        stainless_config: 'from-workspace.stainlex.yml',
       }),
     });
 
@@ -251,19 +215,6 @@ describe('WorkspaceDiscoveryService', () => {
     });
   });
 
-  it('reads the legacy stainless-workspace.json relative to its own directory', () => {
-    const root = createTree({
-      '.git/': '',
-      'stainless-workspace.json': JSON.stringify({ stainless_config: 'config/stainless.yml' }),
-      'sub/': '',
-    });
-
-    const workspace = discoverFrom(join(root, 'sub'));
-
-    expect(workspace.rootDirectory).toBe(toPosixPath(root));
-    expect(workspace.configPath).toBe(`${toPosixPath(root)}/config/stainless.yml`);
-  });
-
   it('throws ConfigFileNotFoundException when no config file can be found', () => {
     const root = createTree({ '.git/': '' });
 
@@ -273,14 +224,14 @@ describe('WorkspaceDiscoveryService', () => {
   it('raises UserGeneratedFatalError at the offending key for a workspace file of the wrong shape', () => {
     const root = createTree({
       '.git/': '',
-      '.stainless/workspace.json': '{\n  "openapi_spec": 5\n}\n',
+      '.stainlex/workspace.json': '{\n  "openapi_spec": 5\n}\n',
     });
 
     const fatal = captureFatal(() => discoverFrom(root));
 
     expect(fatal.message).toContain('/openapi_spec');
     expect(fatal.location.config).toEqual({
-      file: '.stainless/workspace.json',
+      file: '.stainlex/workspace.json',
       line: 2,
       column: 3,
       keyPath: 'openapi_spec',
@@ -298,28 +249,28 @@ describe('WorkspaceDiscoveryService', () => {
   ])('raises UserGeneratedFatalError for a null %s', (_key, workspaceFile) => {
     const root = createTree({
       '.git/': '',
-      'stainless.yml': '',
-      '.stainless/workspace.json': JSON.stringify(workspaceFile),
+      'stainlex.yml': '',
+      '.stainlex/workspace.json': JSON.stringify(workspaceFile),
     });
 
     expect(captureFatal(() => discoverFrom(root)).code).toBe('UserGeneratedFatalError');
   });
 
   it('raises UserGeneratedFatalError, not an internal fault, when the workspace file is a directory', () => {
-    const root = createTree({ '.git/': '', '.stainless/workspace.json/': '' });
+    const root = createTree({ '.git/': '', '.stainlex/workspace.json/': '' });
 
     const fatal = captureFatal(() => discoverFrom(root));
 
     expect(fatal.message).toBe(
-      'The workspace file .stainless/workspace.json cannot be read (EISDIR).',
+      'The workspace file .stainlex/workspace.json cannot be read (EISDIR).',
     );
     expect(fatal.location.config).toBeNull();
   });
 
-  it('a trailing comma in .stainless/workspace.json raises one UserGeneratedFatalError at line 3', () => {
+  it('a trailing comma in .stainlex/workspace.json raises one UserGeneratedFatalError at line 3', () => {
     const root = createTree({
       '.git/': '',
-      '.stainless/workspace.json': '{\n  "project": "acme",\n}\n',
+      '.stainlex/workspace.json': '{\n  "project": "acme",\n}\n',
     });
     const collector = new DiagnosticCollector(diagnosticCatalogue);
 
@@ -333,12 +284,12 @@ describe('WorkspaceDiscoveryService', () => {
       severity: DiagnosticSeverity.fatal,
     });
     expect(fatal?.location.config).toMatchObject({
-      file: '.stainless/workspace.json',
+      file: '.stainlex/workspace.json',
       line: 3,
     });
   });
 
-  it('.stainlex and .stainless in one directory: .stainlex wins with one Config/WorkspaceFileShadowed warning', () => {
+  it('.stainlex beside .stainless in one directory: .stainlex wins and the Stainless file is one Migration/LeftoverStainlessFile', () => {
     const root = createTree({
       '.git/': '',
       '.stainlex/workspace.json': JSON.stringify({ stainless_config: 'from-stainlex.yml' }),
@@ -349,41 +300,20 @@ describe('WorkspaceDiscoveryService', () => {
     const workspace = discoverFrom(root, {}, collector);
 
     expect(workspace.configPath).toBe(`${toPosixPath(root)}/.stainlex/from-stainlex.yml`);
-    expect(workspace.rootDirectory).toBe(toPosixPath(root));
     expect(workspace.workspaceFilePath).toBe(`${toPosixPath(root)}/.stainlex/workspace.json`);
-    const [shadowed, ...others] = collector.list();
-    expect(others).toEqual([]);
-    expect(shadowed).toMatchObject({
-      code: 'Config/WorkspaceFileShadowed',
-      severity: DiagnosticSeverity.warning,
+    expect(collector.list()).toHaveLength(1);
+    expect(collector.list()[0]).toMatchObject({
+      code: 'Migration/LeftoverStainlessFile',
+      severity: DiagnosticSeverity.error,
+      detail: '.stainless/workspace.json',
     });
-    expect(shadowed?.message).toBe(
-      '.stainlex/workspace.json and .stainless/workspace.json both exist; only .stainlex/workspace.json is read.',
-    );
-    expect(shadowed?.fix).toBe(
-      'Delete .stainless/workspace.json, or merge it into .stainlex/workspace.json.',
-    );
-  });
-
-  it('.stainless here and .stainlex one level up: the nearer wins and nothing is shadowed', () => {
-    const root = createTree({
-      '.git/': '',
-      '.stainlex/workspace.json': JSON.stringify({ stainless_config: 'outer.yml' }),
-      'inner/.stainless/workspace.json': JSON.stringify({ stainless_config: 'inner.yml' }),
-    });
-    const collector = new DiagnosticCollector(diagnosticCatalogue);
-
-    const workspace = discoverFrom(join(root, 'inner'), {}, collector);
-
-    expect(workspace.configPath).toBe(`${toPosixPath(root)}/inner/.stainless/inner.yml`);
-    expect(collector.list()).toEqual([]);
   });
 
   it('project: acme raises one Migration/HostedServiceKey note at the project key', () => {
     const root = createTree({
       '.git/': '',
-      'stainless.yml': '',
-      '.stainless/workspace.json': '{\n  "project": "acme"\n}\n',
+      'stainlex.yml': '',
+      '.stainlex/workspace.json': '{\n  "project": "acme"\n}\n',
     });
     const collector = new DiagnosticCollector(diagnosticCatalogue);
 
@@ -395,7 +325,7 @@ describe('WorkspaceDiscoveryService', () => {
       severity: DiagnosticSeverity.note,
       location: {
         config: {
-          file: '.stainless/workspace.json',
+          file: '.stainlex/workspace.json',
           line: 2,
           column: 3,
           keyPath: 'project',
@@ -407,7 +337,7 @@ describe('WorkspaceDiscoveryService', () => {
   it('generator_version in .stainlex/workspace.json is read', () => {
     const root = createTree({
       '.git/': '',
-      'stainless.yml': '',
+      'stainlex.yml': '',
       '.stainlex/workspace.json': JSON.stringify({ generator_version: '1.2.3' }),
     });
     const collector = new DiagnosticCollector(diagnosticCatalogue);
@@ -424,36 +354,14 @@ describe('WorkspaceDiscoveryService', () => {
     expect(collector.list()).toEqual([]);
   });
 
-  it.each(['.stainless/workspace.json', 'stainless-workspace.json'])(
-    'generator_version in %s is Config/UndocumentedKey and is not read',
-    (workspaceFileName) => {
-      const root = createTree({
-        '.git/': '',
-        'stainless.yml': '',
-        [workspaceFileName]: '{\n  "generator_version": "1.2.3"\n}\n',
-      });
-      const collector = new DiagnosticCollector(diagnosticCatalogue);
-
-      const workspace = discoverFrom(root, {}, collector);
-
-      expect(workspace.generatorVersion).toBeNull();
-      expect(collector.list()).toHaveLength(1);
-      expect(collector.list()[0]).toMatchObject({
-        code: 'Config/UndocumentedKey',
-        severity: DiagnosticSeverity.warning,
-        location: { config: { line: 2, column: 3, keyPath: 'generator_version' } },
-      });
-    },
-  );
-
   it('isVerbose true yields Config/DiscoveryStep notes with workspace-relative paths; false yields none', () => {
     const root = createTree({
       '.git/': '',
-      '.stainless/workspace.json': JSON.stringify({ stainless_config: '../conf/a.yml' }),
+      '.stainlex/workspace.json': JSON.stringify({ stainless_config: '../conf/a.yml' }),
       'conf/a.yml': '',
       'conf/b.yml': '',
     });
-    const plainRoot = createTree({ '.git/': '', 'stainless.yml': '' });
+    const plainRoot = createTree({ '.git/': '', 'stainlex.yml': '' });
     const messagesOf = (collector: DiagnosticCollector): readonly string[] =>
       collector.list().map((diagnostic) => `${diagnostic.code}: ${diagnostic.message}`);
     const verboseWorkspace = new DiagnosticCollector(diagnosticCatalogue);
@@ -473,7 +381,7 @@ describe('WorkspaceDiscoveryService', () => {
       'Config/DiscoveryStep: The config file conf/b.yml was found by --config.',
     ]);
     expect(messagesOf(verboseFallback)).toEqual([
-      'Config/DiscoveryStep: The config file stainless.yml was found by the current-directory stainless.yml.',
+      'Config/DiscoveryStep: The config file stainlex.yml was found by the current-directory stainlex.yml.',
     ]);
     expect(quiet.list()).toEqual([]);
   });
@@ -481,13 +389,13 @@ describe('WorkspaceDiscoveryService', () => {
   it('raises UserGeneratedFatalError, located in the file, for a workspace file that is YAML but not JSON', () => {
     const root = createTree({
       '.git/': '',
-      'stainless-workspace.json': '{\n  "project": oops\n}\n',
+      '.stainlex/workspace.json': '{\n  "project": oops\n}\n',
     });
 
     const fatal = captureFatal(() => discoverFrom(root));
 
     expect(fatal.location.config).toMatchObject({
-      file: 'stainless-workspace.json',
+      file: '.stainlex/workspace.json',
     });
     expect(fatal.message).toContain('not well-formed JSON');
   });
@@ -495,20 +403,20 @@ describe('WorkspaceDiscoveryService', () => {
 
 describe('WorkspaceDiscoveryService output path guard', () => {
   /**
-   * Builds a project whose `.stainless/workspace.json` names one TypeScript output path, with the
+   * Builds a project whose `.stainlex/workspace.json` names one TypeScript output path, with the
    * spec under `api/`.
    *
-   * @param outputPath - the `output_path` as written, relative to `.stainless/`.
+   * @param outputPath - the `output_path` as written, relative to `.stainlex/`.
    * @returns the project root.
    */
   function createProject(outputPath: string): string {
     return createTree({
       '.git/': '',
-      'stainless.yml': '',
+      'stainlex.yml': '',
       'api/openapi.yml': '',
-      '.stainless/workspace.json': JSON.stringify({
+      '.stainlex/workspace.json': JSON.stringify({
         openapi_spec: '../api/openapi.yml',
-        stainless_config: '../stainless.yml',
+        stainless_config: '../stainlex.yml',
         targets: { typescript: { output_path: outputPath } },
       }),
     });
@@ -583,10 +491,10 @@ describe('WorkspaceDiscoveryService output path guard', () => {
     const root = createProject('../sdk');
     const outputPath = `${toPosixPath(root).toUpperCase()}/API`;
     writeFileSync(
-      join(root, '.stainless', 'workspace.json'),
+      join(root, '.stainlex', 'workspace.json'),
       JSON.stringify({
         openapi_spec: '../api/openapi.yml',
-        stainless_config: '../stainless.yml',
+        stainless_config: '../stainlex.yml',
         targets: { typescript: { output_path: outputPath } },
       }),
     );

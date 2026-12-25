@@ -233,12 +233,14 @@ export class BodyParameterService {
         specPointer,
         context,
       ),
+      cliDataAliases: [],
     };
     return {
       parameters: [parameter],
       bodyParameterName,
       composedModels: [],
       bodyModelName: null,
+      isBodyClosed: false,
       objectConstraints: null,
     };
   }
@@ -250,6 +252,7 @@ export class BodyParameterService {
       bodyParameterName: null,
       composedModels: [],
       bodyModelName: null,
+      isBodyClosed: false,
       objectConstraints: null,
     };
   }
@@ -288,12 +291,14 @@ export class BodyParameterService {
       paginationPurpose: null,
       deprecation: null,
       excludedTargets: [],
+      cliDataAliases: [],
     };
     return {
       parameters: [parameter],
       bodyParameterName,
       composedModels: [],
       bodyModelName: null,
+      isBodyClosed: false,
       objectConstraints: null,
     };
   }
@@ -352,13 +357,7 @@ export class BodyParameterService {
       return null;
     }
     if (body.additionalProperties !== null) {
-      return {
-        parameters: [],
-        bodyParameterName: null,
-        composedModels: [],
-        bodyModelName: null,
-        objectConstraints: null,
-      };
+      return this.buildNoBody();
     }
     const bodyPointer = this.specPointerService.format(requestBody.schemaLocation);
     this.propertyExtensionService.reportUncarriedTerraform(body.properties, bodyPointer, context);
@@ -387,12 +386,14 @@ export class BodyParameterService {
         context,
         property.excludedTargets,
       ),
+      cliDataAliases: property.cliDataAliases,
     }));
     return {
       parameters,
       bodyParameterName: null,
       composedModels: body.composedModels,
       bodyModelName: this.findBodyModelName(requestBody, context),
+      isBodyClosed: body.isClosed,
       objectConstraints: body.objectConstraints,
     };
   }

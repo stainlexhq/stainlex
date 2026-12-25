@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest';
+
+import type { IDocsDeclaration } from '../../runtime/interfaces/i-docs-sdk-json.js';
+import type { IDeclarationNode } from '../../runtime/interfaces/i-declaration-node.js';
+import { buildDeclarationNodes } from '../../runtime/lib/declaration-tree.js';
+
+const petModel = '(resource) pets > (model) pet';
+
+const declarations: Readonly<Record<string, IDocsDeclaration>> = {
+  body: {
+    ident: 'body',
+    typeText: 'PetCreateParams',
+    optional: false,
+    children: ['name', 'owner', 'kind', 'parent'],
+  },
+  name: {
+    key: 'name',
+    typeText: 'string',
+    optional: false,
+    docstring: 'The *name*.',
+    constraints: { minLength: 1, pattern: '^a' },
+  },
+  owner: {
+    key: 'owner',
+    typeText: 'Owner | null',
+    optional: true,
+    nullable: true,
+    children: ['email'],
+  },
+  email: { key: 'email', typeText: 'string', deprecated: 'Use phone.' },
+  kind: {
+    key: 'kind',
+    typeText: "'cat' | 'dog'",
+    childrenParentSchema: 'enum',
+    children: ['cat', 'dog'],
+    deprecated: true,
+  },
+  cat: { typeText: "'cat'" },
+  dog: { ident: 'KindDog', value: 'dog' },
+  parent: { key: 'parent', typeText: 'Pet', modelPath: petModel, children: ['name', 'parent'] },
+  [`${petModel} > (schema)`]: { ident: 'Pet', children: ['name', 'parent'] },
+  adoption: { ident: 'body', typeText: 'PetAdoptParams', children: ['pet'] },
+  pet: { key: 'pet', typeText: 'PetParam', modelPath: petModel, children: ['name', 'parent'] },
+  response: { typeText: 'Pet', modelPath: petModel, children: ['name', 'parent'] },
+  union: { ident: 'Animal', childrenParentSchema: 'union', children: ['parent', 'owner'] },
+  loop: { key: 'loop', typeText: 'Loop', children: ['loop', 'name'] },
+};
+
+const build = (...paths: string[]): IDeclarationNode[] =>
+  buildDeclarationNodes(paths, declarations, (path) =>
+    path === petModel ? '/api/typescript/resources/pets/#model-pet' : undefined,
+  );
+
+const names = (nodes: readonly IDeclarationNode[]): Array<string | undefined> =>
+  nodes.map(({ name }) => name);
+
+describe('buildDeclarationNodes (M20 task 1549)', () => {
+  it('keeps the shared field order', () => {
+    const [body] = build('body');
+    expect(body).toMatchObject({ name: 'body', typeText: 'PetCreateParams', isOptional: false });
+    expect(names(body?.children ?? [])).toEqual(['name', 'owner', 'kind', 'parent']);
+  });
+
+  it('carries flags, constraints, the description and the deprecation message', () => {
+    const [name, owner, kind] = build('body')[0]?.children ?? [];
+    expect(name).toMatchObject({
+      description: 'The *name*.',
+      constraints: ['minLength: 1', 'pattern: ^a'],
+    });
+    expect(owner).toMatchObject({ isOptional: true, isNullable: true, isDeprecated: false });
+    expect(owner?.children[0]).toMatchObject({
+      isDeprecated: true,
+      deprecationMessage: 'Use phone.',
+    });
+    expect(kind).toMatchObject({ isDeprecated: true, deprecationMessage: undefined });
+  });
+
+  it('lists an enum’s values and gives it no children', () => {
+    const kind = build('kind')[0];
+    expect(kind?.enumValues).toEqual(["'cat'", 'KindDog = "dog"']);
+    expect(kind?.children).toEqual([]);
+  });
+
+  it('expands a model below the top row, and links the models inside it', () => {
+    const pet = build('adoption')[0]?.children[0];
+    expect(pet?.typeHref).toBe('/api/typescript/resources/pets/#model-pet');
+    expect(names(pet?.children ?? [])).toEqual(['name', 'parent']);
+    expect(pet?.children[1]).toMatchObject({ name: 'parent', children: [] });
+  });
+
+  it('links the models inside a model’s own section', () => {
+    const [pet] = build(`${petModel} > (schema)`);
+    expect(names(pet?.children ?? [])).toEqual(['name', 'parent']);
+    expect(pet?.children[1]?.children).toEqual([]);
+  });
+
+  it('expands the model a method responds with, and links the models inside it', () => {
+    const [response] = build('response');
+    expect(names(response?.children ?? [])).toEqual(['name', 'parent']);
+    expect(response?.children[1]).toMatchObject({
+      typeHref: '/api/typescript/resources/pets/#model-pet',
+      children: [],
+    });
+  });
+
+  it('names a union’s variants', () => {
+    expect(build('union')[0]).toMatchObject({ isUnion: true });
+    expect(build('union')[0]?.children.map(({ typeHref }) => typeHref !== undefined)).toEqual([
+      true,
+      false,
+    ]);
+  });
+
+  it('stops at a declaration already above it, and skips a path that is not declared', () => {
+    expect(names(build('loop')[0]?.children ?? [])).toEqual(['name']);
+    expect(build('missing')).toEqual([]);
+  });
+});

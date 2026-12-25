@@ -141,10 +141,10 @@ export class DiagnosticsReporterService {
       return;
     }
     this.writeOut(renderInitText(outcome));
-    if (outcome.existingConfigPath === null) {
+    if (outcome.existingConfigPath === null || outcome.diagnostics.length > 0) {
       this.reportOutcome(outcome, format, exitCode, display);
-      this.writeOut(renderNextStepText(outcome));
     }
+    this.writeOut(renderNextStepText(outcome));
   }
 
   /**

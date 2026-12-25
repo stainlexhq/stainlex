@@ -39,11 +39,17 @@ type DisplayOptions struct {
 	Format           string
 	IsFormatExplicit bool
 	Output           io.Writer
+	RawOutput        bool
 	Transform        string
 }
 
 func ShowJSON(result gjson.Result, options DisplayOptions) error {
 	_, err := fmt.Fprintln(options.Output, options.Format, options.IsFormatExplicit, result.Raw)
+	return err
+}
+
+func ShowText(output io.Writer, text string) error {
+	_, err := fmt.Fprintln(output, text)
 	return err
 }
 
@@ -98,15 +104,35 @@ func NewError(request *http.Request, status int, body string) error {
 `;
 
 /**
+ * The SDK's `option` package with the functions a generated file calls: every option takes a text, and an
+ * environment nothing.
+ *
+ * @param clientOptions - the generated `clientoptions.go`.
+ */
+const toOptionStub = (clientOptions: string): string => {
+  const names = [...clientOptions.matchAll(/option\.(With\w+)\(/gu)].map(([, name = '']) => name);
+  const functions = names.map((name) => {
+    const parameter = name.startsWith('WithEnvironment') ? '' : 'string';
+    return `func ${name}(${parameter}) RequestOption { return nil }`;
+  });
+  return `package option\n\ntype RequestOption func()\n\n${functions.join('\n\n')}\n`;
+};
+
+/**
  * Lists what the generated `cmd.go`, `main.go` and `version.go` need to compile before the writer is
  * assembled (M10 task 816): the runtime's debug middleware, stubs of the rest of it and of the SDK, and a
  * `go.mod`.
  *
  * @param context - what the CLI is written from.
  * @param isV2 - whether the SDK is on the v2 surface.
+ * @param clientOptions - the generated `clientoptions.go`, whose option functions the SDK must have.
  * @returns the files.
  */
-export function listStubFiles(context: ICliWriteContext, isV2: boolean): IOutputFile[] {
+export function listStubFiles(
+  context: ICliWriteContext,
+  isV2: boolean,
+  clientOptions: string,
+): IOutputFile[] {
   const { goVersion, modulePath, sdkModulePath, sdkPackageName, sdkVersion } = context.identity;
   return [
     { path: 'pkg/cmd/stub.go', content: toCommandStub(context) },
@@ -134,6 +160,7 @@ func PrintScript(context.Context, *cli.Command) error { return nil }
       content: readFileSync(new URL(debugMiddlewarePath, runtimeDirectory), 'utf8'),
     },
     { path: 'sdk/sdk.go', content: toSdkStub(sdkPackageName, isV2) },
+    { path: 'sdk/option/option.go', content: toOptionStub(clientOptions) },
     { path: 'sdk/go.mod', content: `module ${sdkModulePath}\n\ngo 1.22\n` },
     {
       path: 'go.mod',

@@ -273,6 +273,30 @@ describe('InitCommandService', () => {
     expect(existsSync(join(directory, 'stainlex.yml'))).toBe(false);
   });
 
+  it('names each option it did not apply to a project that is already set up', async () => {
+    const directory = createPetstoreDirectory('options-not-applied');
+    await createCore().init(requestFor(directory));
+    const before = readFileSync(join(directory, 'stainlex.yml'), 'utf8');
+
+    const asked = await createCore().init({
+      ...requestFor(directory),
+      targets: ['typescript', 'python'],
+      org: 'Other',
+    });
+    const held = await createCore().init({ ...requestFor(directory), targets: ['typescript'] });
+
+    expect(asked.diagnostics).toHaveLength(1);
+    expect(asked.diagnostics[0]).toMatchObject({
+      code: 'Init/OptionNotApplied',
+      severity: DiagnosticSeverity.warning,
+    });
+    expect(asked.diagnostics[0]?.message).toContain('--target python, --org Other not applied');
+    expect(asked.diagnostics[0]?.fix).toContain('stainlex.yml');
+    expect(asked.isFailing).toBe(false);
+    expect(readFileSync(join(directory, 'stainlex.yml'), 'utf8')).toBe(before);
+    expect(held.diagnostics).toEqual([]);
+  });
+
   it('guesses a config beside a workspace file that names none', async () => {
     const directory = createPetstoreDirectory('workspace-only');
     mkdirSync(join(directory, '.stainlex'));

@@ -88,7 +88,7 @@ async function runCli(
 
 describe('stainlex workspace', () => {
   it('workspace init writes .stainlex/workspace.json with ../openapi.yml and the output path', async () => {
-    const directory = createDirectory({ 'openapi.yml': 'openapi: 3.1.0\n', 'stainless.yml': '' });
+    const directory = createDirectory({ 'openapi.yml': 'openapi: 3.1.0\n', 'stainlex.yml': '' });
 
     const run = await runCli(directory, [
       'workspace',
@@ -100,14 +100,14 @@ describe('stainlex workspace', () => {
     expect(run).toMatchObject({ exitCode: ExitCode.success, stderr: '' });
     expect(JSON.parse(readFileSync(join(directory, '.stainlex/workspace.json'), 'utf8'))).toEqual({
       openapi_spec: '../openapi.yml',
-      stainless_config: '../stainless.yml',
+      stainless_config: '../stainlex.yml',
       targets: { typescript: { output_path: '../sdks/typescript' } },
     });
     expect(run.stdout).toBe(
       [
         'Wrote .stainlex/workspace.json.',
         'Workspace file: .stainlex/workspace.json',
-        'Config: stainless.yml',
+        'Config: stainlex.yml',
         'Specs: openapi.yml',
         'Targets: typescript -> sdks/typescript',
         'Generator version: not pinned',
@@ -117,7 +117,7 @@ describe('stainlex workspace', () => {
   });
 
   it('workspace init takes --spec and --config placed after it, relative to the current directory', async () => {
-    const directory = createDirectory({ 'api/spec.yml': '', 'conf/stainless.yml': '' });
+    const directory = createDirectory({ 'api/spec.yml': '', 'conf/stainlex.yml': '' });
 
     const run = await runCli(directory, [
       'workspace',
@@ -125,21 +125,21 @@ describe('stainlex workspace', () => {
       '--spec',
       'api/spec.yml',
       '--config',
-      'conf/stainless.yml',
+      'conf/stainlex.yml',
     ]);
 
     expect(run.exitCode).toBe(ExitCode.success);
     expect(JSON.parse(readFileSync(join(directory, '.stainlex/workspace.json'), 'utf8'))).toEqual({
       openapi_spec: '../api/spec.yml',
-      stainless_config: '../conf/stainless.yml',
+      stainless_config: '../conf/stainlex.yml',
     });
   });
 
   it('workspace init over an existing file exits 2 and leaves it byte-identical', async () => {
     const existing = '{ "openapi_spec":"../mine.yml" }\r\n';
     const directory = createDirectory({
-      'stainless.yml': '',
-      '.stainless/workspace.json': existing,
+      'stainlex.yml': '',
+      '.stainlex/workspace.json': existing,
     });
 
     const run = await runCli(directory, ['workspace', 'init', '--output-path', 'typescript=out']);
@@ -147,9 +147,9 @@ describe('stainlex workspace', () => {
     expect(run.exitCode).toBe(ExitCode.usage);
     expect(run.stdout).toBe('');
     expect(run.stderr).toBe(
-      'error: A workspace file already exists at .stainless/workspace.json, and workspace init never overwrites one. Edit it, or delete it and run workspace init again.\n',
+      'error: A workspace file already exists at .stainlex/workspace.json, and workspace init never overwrites one. Edit it, or delete it and run workspace init again.\n',
     );
-    expect(readFileSync(join(directory, '.stainless/workspace.json'), 'utf8')).toBe(existing);
+    expect(readFileSync(join(directory, '.stainlex/workspace.json'), 'utf8')).toBe(existing);
   });
 
   it.each([
@@ -159,7 +159,7 @@ describe('stainlex workspace', () => {
     [['--output-path', 'typescript=']],
     [['--output-path', 'typescript=a', '--output-path', 'typescript=b']],
   ])('workspace init %j is invalid usage and writes nothing', async (flags) => {
-    const directory = createDirectory({ 'stainless.yml': '' });
+    const directory = createDirectory({ 'stainlex.yml': '' });
 
     const run = await runCli(directory, ['workspace', 'init', ...flags]);
 
@@ -179,8 +179,8 @@ describe('stainlex workspace', () => {
     const report: unknown = JSON.parse(run.stdout);
     expect(report).toEqual({
       schemaVersion: cliResultSchemaVersion,
-      workspaceFile: '.stainless/workspace.json',
-      config: 'stainless.yml',
+      workspaceFile: '.stainlex/workspace.json',
+      config: 'stainlex.yml',
       specs: ['openapi.yml'],
       targets: [{ target: 'typescript', outputPath: 'out/typescript' }],
       generatorVersion: null,
@@ -193,9 +193,9 @@ describe('stainlex workspace', () => {
   });
 
   it('workspace status prints what discovery found about the workspace file: pretty on stderr, JSON in diagnostics', async () => {
-    const workspaceText = '{"stainless_config": "../stainless.yml"}';
+    const workspaceText = '{"stainless_config": "../stainlex.yml"}';
     const directory = createDirectory({
-      'stainless.yml': '',
+      'stainlex.yml': '',
       '.stainlex/workspace.json': workspaceText,
       '.stainless/workspace.json': workspaceText,
     });
@@ -205,23 +205,23 @@ describe('stainlex workspace', () => {
 
     expect(pretty.exitCode).toBe(ExitCode.success);
     expect(pretty.stdout).toContain('Workspace file: .stainlex/workspace.json\n');
-    expect(pretty.stderr.startsWith('warning Config/WorkspaceFileShadowed\n')).toBe(true);
+    expect(pretty.stderr.startsWith('error Migration/LeftoverStainlessFile\n')).toBe(true);
     expect(json).toMatchObject({ exitCode: ExitCode.success, stderr: '' });
     const report: unknown = JSON.parse(json.stdout);
     expect(report).toMatchObject({
       workspaceFile: '.stainlex/workspace.json',
-      diagnostics: [{ code: 'Config/WorkspaceFileShadowed', severity: 'warning' }],
+      diagnostics: [{ code: 'Migration/LeftoverStainlessFile', severity: 'error' }],
     });
     expect(new Ajv().compile(workspaceStatusSchema)(report)).toBe(true);
   });
 
   it.each([
-    [['--config', 'missing.yml'], 'error: No stainless config file at missing.yml.'],
+    [['--config', 'missing.yml'], 'error: No config file at missing.yml.'],
     [['--spec', 'missing.yml'], 'error: No OpenAPI spec at missing.yml'],
   ])(
     'workspace init %j names the missing file relative to the current directory and exits 2',
     async (flags, message) => {
-      const directory = createDirectory({ 'stainless.yml': '' });
+      const directory = createDirectory({ 'stainlex.yml': '' });
 
       const run = await runCli(directory, ['workspace', 'init', ...flags]);
 
@@ -237,7 +237,7 @@ describe('stainlex workspace', () => {
     const run = await runCli(directory, ['workspace', 'status']);
 
     expect(run.exitCode).toBe(ExitCode.usage);
-    expect(run.stderr).toContain('No stainless config file at ./.');
+    expect(run.stderr).toContain('No config file at ./.');
   });
 });
 

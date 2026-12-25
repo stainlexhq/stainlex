@@ -182,8 +182,8 @@ class StubDiscovery {
       workspaceFilePath: null,
       projectName: null,
       specPaths: [],
-      configPath: '/checkout/stainless.yml',
-      discoveryStep: ConfigDiscoveryStep.currentDirectoryStainlessYml,
+      configPath: '/checkout/stainlex.yml',
+      discoveryStep: ConfigDiscoveryStep.currentDirectoryStainlexYml,
       targetOutputPaths: [],
       generatorVersion: null,
       generatorVersionLocation: null,
@@ -702,6 +702,52 @@ describe('BuildModeService guess_config', () => {
 
     expect(core.initRequests).toEqual([]);
     expect(core.requests).toHaveLength(1);
+  });
+
+  it('surfaces Migration/NotMigrated and its fix when the build stops on an unmigrated checkout', async () => {
+    const notMigrated: IDiagnostic = {
+      code: 'Migration/NotMigrated',
+      severity: DiagnosticSeverity.fatal,
+      message: 'This project has Stainless files (stainless.yml) and no stainlex.yml.',
+      location: { spec: null, config: null, surface: null },
+      target: null,
+      fix: 'Run `stainlex init` once in the project root. To keep building until then, pass `--config stainless.yml` (in the GitHub Action, `config_path: stainless.yml`).',
+    };
+    core.outcome = {
+      ...emptyOutcome,
+      diagnostics: [notMigrated],
+      error: new PipelineStoppedException(notMigrated),
+      isFailing: true,
+    };
+
+    const outcome = await service.run(createInputs(), {});
+
+    expect(outcome.diagnostics).toEqual([notMigrated]);
+    expect(outcome.diagnostics[0]?.fix).toContain('config_path: stainless.yml');
+  });
+
+  it('does not draft a config over an unmigrated checkout, which the build reports instead', async () => {
+    discovery.failure = new PipelineStoppedException({
+      code: 'Migration/NotMigrated',
+      severity: DiagnosticSeverity.fatal,
+      message: 'unmigrated',
+      location: { spec: null, config: null, surface: null },
+      target: null,
+      fix: null,
+    });
+
+    await service.run(guessInputs(), {});
+
+    expect(core.initRequests).toEqual([]);
+    expect(core.requests).toHaveLength(1);
+  });
+
+  it('builds with config_path: stainless.yml as the pointer, without discovering', async () => {
+    discovery.failure = new ConfigFileNotFoundException('/checkout');
+
+    await service.run(createInputs({ config_path: 'stainless.yml' }), {});
+
+    expect(core.requests).toEqual([expect.objectContaining({ configOverride: 'stainless.yml' })]);
   });
 
   it('treats a directory the discovery stops on, such as one with several configs, as having one', async () => {

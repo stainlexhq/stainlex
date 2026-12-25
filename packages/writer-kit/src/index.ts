@@ -1,6 +1,7 @@
 // Re-exported so a target, which may import only the SDK model and the writer kit, can give a
 // finding its catalogued severity (`ITargetWarning.severity`).
 export { DiagnosticSeverity } from '@stainlex/diagnostics';
+export { toLfText } from './constants/output-text.constant.js';
 export { buildCommentBlock, buildSourceFileHeader } from './constants/comment-block.constant.js';
 export {
   singleConformanceBuildVariants,
@@ -47,6 +48,10 @@ export {
   steadyPackage,
 } from './constants/steady-mock-scripts.constant.js';
 export { readmeBlockOmittedCode } from './constants/readme-block-omitted-code.constant.js';
+export {
+  checkConfigDirectoryToken,
+  checkedSdkPathToken,
+} from './constants/check-path-token.constant.js';
 export { testValueOmittedCode } from './constants/test-value-omitted-code.constant.js';
 export {
   describeUndeclaredRequired,
@@ -143,7 +148,6 @@ export type {
 export type { IProjectCommand } from './interfaces/i-project-command.js';
 export type { IScaffoldRule } from './interfaces/i-scaffold-rule.js';
 export { ownedFileRecordName } from './constants/owned-file-record.constant.js';
-export { toLfText } from './constants/output-text.constant.js';
 export type { IApiMdMethodOwner } from './interfaces/i-api-md-method-owner.js';
 export type { IMethodCall } from './interfaces/i-method-call.js';
 export type { IMethodCallTarget } from './interfaces/i-method-call-target.js';
@@ -179,7 +183,7 @@ export type { ISdkJsonTypeDeclaration } from './interfaces/i-sdk-json-type-decla
 export type { ISdkJsonTypeMember } from './interfaces/i-sdk-json-type-member.js';
 export type { ISdkJsonTypeNode } from './interfaces/i-sdk-json-type-node.js';
 export type { ISnippetParts } from './interfaces/i-snippet-parts.js';
-export type { ISnippetValueSource } from './interfaces/i-snippet-value-source.js';
+export type { ISnippetValueSource, SnippetField } from './interfaces/i-snippet-value-source.js';
 export type { ITargetCheckCommand } from './interfaces/i-target-check-command.js';
 export type { ITargetInspection } from './interfaces/i-target-inspection.js';
 export type { ITargetWarning } from './interfaces/i-target-warning.js';

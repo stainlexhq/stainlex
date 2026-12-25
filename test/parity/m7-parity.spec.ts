@@ -76,8 +76,11 @@ function requireExpectation<T extends IParityExpectation>(
  * @param expectation - the recorded verdict.
  */
 function expectRecordedVerdict(outcome: IParityRunOutcome, expectation: IParityExpectation): void {
+  const refusingCodes = outcome.refusal?.refusingCodes ?? [];
   expect(
-    (outcome.refusal?.refusingCodes ?? []).map(({ code, count }) => ({ code, count })),
+    refusingCodes.map(({ code, count }) => ({ code, count })),
+    refusingCodes.flatMap(({ messages }) => messages).join('
+'),
   ).toEqual(expectation.refusingCodes);
   expect(outcome.result?.checks.map(({ status }) => status) ?? []).toEqual(
     expectation.checkStatuses,

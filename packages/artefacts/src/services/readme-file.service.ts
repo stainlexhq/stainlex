@@ -1,4 +1,4 @@
-import type { ISdkModel } from '@stainlex/sdk-model';
+import { findRootPackageName, type ISdkModel } from '@stainlex/sdk-model';
 import {
   type ILanguageProfile,
   type IOutputFile,
@@ -44,7 +44,8 @@ export class ReadmeFileService {
    * @param model - the SDK model: the client's name, options and defaults, the package name, the
    *   docs link, the README settings and the README examples.
    * @returns `README.md`.
-   * @throws MissingPackageNameException when the model names no package for the profile's target.
+   * @throws MissingPackageNameException when the model names no package for the profile's target, unless the
+   *   profile writes its own section text (`renderReadmeSection`), which reads its own names: a CLI has none.
    * @remarks
    * Without a README example (none configured, or one that does not fit the SDK, which the SDK
    * model reports) the README still has its sections, but no code that calls a method: inventing a
@@ -53,13 +54,22 @@ export class ReadmeFileService {
   build(model: ISdkModel): IOutputFile {
     const context: IReadmeSectionContext = {
       model,
-      packageName: requirePackageName(model, this.languageProfile.target),
+      packageName: this.resolvePackageName(model),
       slotCalls: this.buildSlotCalls(model),
     };
     const sections = this.buildSections(context).filter(
       (section): section is string => section !== null,
     );
     return { path: readmeFilePath, content: `${sections.join('\n\n')}\n` };
+  }
+
+  /** The package the README installs; empty for a profile with its own text whose target has none. */
+  private resolvePackageName(model: ISdkModel): string {
+    const { languageProfile } = this;
+    const { target } = languageProfile;
+    return languageProfile.renderReadmeSection === undefined
+      ? requirePackageName(model, target)
+      : (findRootPackageName(model, target) ?? '');
   }
 
   /**

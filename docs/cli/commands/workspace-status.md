@@ -26,7 +26,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 ## Rules
 
 - Takes no flags of its own. It uses the global `--spec` and `--config`, and does not use `--fail-on`.
-- With no config found, it exits 2 with `No stainless config file …`.
+- With no config found, it exits 2 with `No config file at …`.
 - Only `--format json` changes the output. Every other format prints the text form.
 
 ## Examples
@@ -40,8 +40,8 @@ $ stainlex workspace status --format json
 ```text
 {
   "schemaVersion": 8,
-  "workspaceFile": ".stainless/workspace.json",
-  "config": "stainless.yml",
+  "workspaceFile": ".stainlex/workspace.json",
+  "config": "stainlex.yml",
   "specs": [ "openapi.yml" ],
   "targets": [ { "target": "typescript", "outputPath": "out/typescript" } ],
   "generatorVersion": null,

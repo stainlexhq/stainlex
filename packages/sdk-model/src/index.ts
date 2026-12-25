@@ -40,6 +40,7 @@ export {
   isSpreadBody,
   listSpreadBodyFieldNames,
 } from './constants/whole-body-placement.constant.js';
+export { listComposedBodyFieldNames } from './constants/composed-body.constant.js';
 export { noValueConstraints } from './constants/no-value-constraints.constant.js';
 export { mergeStrictestConstraints } from './constants/value-constraint-merge.constant.js';
 export { listNamedModels, listPartTypes } from './constants/model-reach.constant.js';

@@ -1,12 +1,16 @@
 import {
   type IClientOptionModel,
   type IEnvironmentModel,
+  type IResourceModel,
   type ISdkModel,
   PrimitiveKind,
 } from '@stainlex/sdk-model';
 
 import type { ICliClientFlag } from '../interfaces/i-cli-client-flag.js';
 import { toCommandName } from './cli-command-name.constant.js';
+
+/** The flag that picks an environment, for a client with more than one. */
+const environmentFlagName = 'environment';
 
 /**
  * The names the root command's own flags take (M10 design §3.7), with those `urfave/cli` adds to it.
@@ -20,7 +24,7 @@ const rootFlagNames: readonly string[] = [
   'transform-error',
   'raw-output',
   'r',
-  'environment',
+  environmentFlagName,
   'help',
   'h',
   'version',
@@ -56,6 +60,50 @@ export const listClientFlags = ({ client }: ISdkModel): ICliClientFlag[] => {
     return { flagName: candidate, option };
   });
 };
+
+/** The root command's flags that only it takes, or that every command has, so no parameter hides them. */
+const unhiddenFlagNames: readonly string[] = ['help', 'h', 'version', 'v'];
+
+/**
+ * Lists the global flags a command takes too, which a parameter of the same name hides from it (ruling
+ * R46).
+ *
+ * @param model - the SDK model.
+ * @returns the flag names, without dashes.
+ */
+export const listGlobalFlagNames = (model: ISdkModel): string[] => [
+  ...rootFlagNames.filter(
+    (name) =>
+      !unhiddenFlagNames.includes(name) &&
+      (name !== environmentFlagName || listSelectableEnvironments(model).length > 0),
+  ),
+  ...listClientFlags(model).map(({ flagName }) => flagName),
+];
+
+/**
+ * Lists the global flags that hold a credential: those of the options a security scheme or a webhook
+ * signature reads. No parameter of a command takes one of these names, or a user would send a secret
+ * as data by habit (ruling R46).
+ *
+ * @param model - the SDK model.
+ * @returns the flag names, without dashes.
+ */
+export const listCredentialFlagNames = (model: ISdkModel): string[] => {
+  const webhookOptionNames = listWebhookKeyOptionNames(model.resources);
+  return listClientFlags(model)
+    .filter(
+      ({ option: { name, securitySchemeName } }) =>
+        securitySchemeName !== null || webhookOptionNames.includes(name),
+    )
+    .map(({ flagName }) => flagName);
+};
+
+/** The options that hold a webhook's signing key, in every resource. */
+const listWebhookKeyOptionNames = (resources: readonly IResourceModel[]): string[] =>
+  resources.flatMap(({ subresources, webhookUnwrapMethods }) => [
+    ...webhookUnwrapMethods.flatMap(({ key }) => key?.optionName ?? []),
+    ...listWebhookKeyOptionNames(subresources),
+  ]);
 
 /**
  * The `urfave/cli` flag type that holds a client option's value.

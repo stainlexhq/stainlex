@@ -158,8 +158,10 @@ describe('applyApiSidebar', () => {
   });
 
   it('leaves the sidebar and pagination alone outside the reference', () => {
-    const { pagination } = applyApiSidebar([guide], sdk, '/api', '/docs/', '/docs/intro/');
-    expect(pagination).toBeUndefined();
+    for (const path of ['/docs/intro/', '/docs/', '/docs/api-keys/']) {
+      const { pagination } = applyApiSidebar([guide], sdk, '/api', '/docs/', path);
+      expect(pagination, path).toBeUndefined();
+    }
   });
 });
 

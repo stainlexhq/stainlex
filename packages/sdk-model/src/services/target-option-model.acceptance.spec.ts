@@ -505,6 +505,7 @@ describe('the CLI target and method cli options (M8 task 707)', () => {
       productionRepo: 'acme/acme-cli',
       isProductionRepoDerived: true,
       repositorySlug: 'acme/acme-cli',
+      homebrewTapRepo: null,
     });
     expect(model.resources[0]?.methods[0]?.cli).toEqual({ isEnabled: true });
   });
@@ -517,6 +518,7 @@ describe('the CLI target and method cli options (M8 task 707)', () => {
         '    edition: cli.2025-10-08',
         '    binary_name: acme',
         '    production_repo: acme/acme-tool#main',
+        '    publish: { homebrew: { tap_repo: acme/homebrew-tools } }',
         '    default_format: pretty',
         '    default_json_get_format: json',
         '    default_error_format: raw',
@@ -537,6 +539,7 @@ describe('the CLI target and method cli options (M8 task 707)', () => {
       productionRepo: 'acme/acme-tool#main',
       isProductionRepoDerived: false,
       repositorySlug: 'acme/acme-tool',
+      homebrewTapRepo: 'acme/homebrew-tools',
       goModulePathOverride: 'example.com/acme-tool',
       goSdkPackage: 'github.com/acme/acme-go',
       goSdkVersion: 'v1.2.3',

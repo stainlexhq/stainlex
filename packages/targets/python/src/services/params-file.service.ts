@@ -122,10 +122,14 @@ export class ParamsFileService {
         description,
       }));
     const discriminator = method.streaming?.paramDiscriminator ?? null;
+    const moduleScope = this.parts.pythonClassService.toModuleScope(
+      fields.map(({ type }) => type),
+      scope,
+    );
     const body =
       discriminator === null
-        ? this.toPlainBody(typeName, fields, scope)
-        : this.toStreamingBody(typeName, discriminator, fields, scope);
+        ? this.toPlainBody(typeName, fields, moduleScope)
+        : this.toStreamingBody(typeName, discriminator, fields, moduleScope);
     return this.parts.typesModuleService.assembleModule({
       ...body,
       modulePath: this.parts.pythonLayoutService.toMethodParamsModulePath(

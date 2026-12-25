@@ -16,6 +16,11 @@ export interface IBuildRequest {
   specOverrides: readonly string[];
   /** Whether `--verbose` is on, which turns each discovery step that matched into a Note. */
   isVerbose: boolean;
+  /**
+   * Whether this builds a past revision rather than the working tree, so discovery reads the
+   * Stainless names of a pre-migration revision (M19 design §2.2). Set by the diff's side build.
+   */
+  isHistoricalRevision?: boolean;
   /** Whether remote `$ref`s may be fetched. Read by the spec loader. */
   allowRemoteRefs: boolean;
   /** The lowest severity that fails the run (`--fail-on`). */

@@ -3,6 +3,7 @@ import type { YamlSourceService } from '@stainlex/source-positions';
 import type { IConfigImporter } from '../ports/config-importer.port.js';
 import type { ImportDetectionService } from '../services/import-detection.service.js';
 import type { ImportTargetCompletionService } from '../services/import-target-completion.service.js';
+import type { SpecCodeSamplesService } from '../services/spec-code-samples.service.js';
 import type { ImportPlanApplyService } from '../services/import-plan-apply.service.js';
 import type { IImportGuessServices } from './i-import-guess-services.js';
 
@@ -18,6 +19,8 @@ export interface IImportPipelineParts extends IImportGuessServices {
   importPlanApplyService: ImportPlanApplyService;
   /** Settles the target values a foreign source never names, before the config is checked (step 4). */
   importTargetCompletionService: ImportTargetCompletionService;
+  /** Converts the spec's hand-written `x-codeSamples` for a foreign source (user ruling N2). */
+  specCodeSamplesService: SpecCodeSamplesService;
   /** Reads an importer's `configText` back into its keys. */
   yamlSourceService: YamlSourceService;
 }

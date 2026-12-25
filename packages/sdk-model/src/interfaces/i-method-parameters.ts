@@ -25,6 +25,8 @@ export interface IMethodParameters {
    * for any other body (task 639).
    */
   bodyModelName: string | null;
+  /** Whether `additionalProperties: false` closes that object body; `false` for any other body. */
+  isBodyClosed: boolean;
   /**
    * What an object body whose fields are parameters says of its properties as a whole; `null` for
    * any other body, or one that says nothing (T4).

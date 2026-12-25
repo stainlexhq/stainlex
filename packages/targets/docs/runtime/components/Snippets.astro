@@ -1,0 +1,28 @@
+---
+import { Code, TabItem, Tabs } from '@astrojs/starlight/components';
+
+import type { IReferenceSnippet } from '../interfaces/i-reference-snippet.js';
+
+interface Props {
+  readonly snippets: readonly IReferenceSnippet[];
+  /** Under what the reader's choice of tab is remembered; absent where the tabs differ from page to page. */
+  readonly syncKey?: string;
+}
+
+const { snippets, syncKey } = Astro.props;
+const [onlySnippet] = snippets;
+---
+
+{
+  snippets.length === 1 && onlySnippet !== undefined ? (
+    <Code code={onlySnippet.content} lang={onlySnippet.fence} frame="none" />
+  ) : (
+    <Tabs syncKey={syncKey}>
+      {snippets.map(({ label, fence, content }) => (
+        <TabItem label={label}>
+          <Code code={content} lang={fence} frame="none" />
+        </TabItem>
+      ))}
+    </Tabs>
+  )
+}

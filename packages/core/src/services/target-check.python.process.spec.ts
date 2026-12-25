@@ -33,6 +33,7 @@ import { TargetCheckService } from './target-check.service.js';
 import { ToolchainService } from './toolchain.service.js';
 import { refuseDependencyOutputPath } from './refuse-dependency-output-path.function.js';
 import { createUnusedProjectCheckService } from './project-check.spec-support.js';
+import { resolveFixtureConfigPath } from '../../../../test/support/fixture-config-path.mjs';
 
 /** The repository root, where the seeded wheelhouse, interpreters and pyright live. */
 const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url));
@@ -126,7 +127,7 @@ describe('TargetCheckService on a written Python SDK (M18 task 1350)', () => {
     const staged = join(scratchRoot, `${name}-source`);
     cpSync(fixtureDirectory, staged, { recursive: true });
     cpSync(join(fixtureDirectory, specFile), join(staged, 'openapi.yml'));
-    const configPath = join(staged, 'stainless.yml');
+    const configPath = resolveFixtureConfigPath(staged);
     writeFileSync(configPath, editConfig(readFileSync(configPath, 'utf8')));
     const model = await buildFixtureModel(staged, ['python']);
     expect(pythonWriter.inspect(model).shapes).toEqual([]);

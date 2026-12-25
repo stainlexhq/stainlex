@@ -1,3 +1,5 @@
+import { toLfText } from '@stainlex/writer-kit';
+
 import { templateSlotLinePattern } from '../constants/go-target.constant.js';
 import { UnfilledTemplateSlotException } from '../exceptions/unfilled-template-slot.exception.js';
 import type { IGoStructField } from '../interfaces/i-go-struct-field.js';
@@ -69,14 +71,18 @@ export class GoSourceService {
    * Writes a comment, its words wrapped so no line's text passes 80 characters after the `// `, as
    * the reference SDK's generated comments are (H:client.go:31-32@8dd4897; the width is inferred,
    * UNCONFIRMED). A blank line in the text is a bare `//` line; one at its end (a YAML `|` description
-   * ends in a line break) is dropped, as gofmt would, so a comment never ends in `//`.
+   * ends in a line break) is dropped, as gofmt would, so a comment never ends in `//`. A carriage
+   * return, which gofmt drops, ends a line; a NUL or a byte order mark, which no Go source can hold, is
+   * U+FFFD, the character CommonMark reads a NUL as (spec 0.31.2, §2.3).
    *
    * @param text - the comment's text.
    * @param indent - what each line starts with.
    * @returns the comment's lines.
    */
   wrapComment(text: string, indent: string): string[] {
-    return text
+    return toLfText(text)
+      .replaceAll('\0', '\uFFFD')
+      .replaceAll('\uFEFF', '\uFFFD')
       .trimEnd()
       .split('\n')
       .flatMap((paragraph) => {

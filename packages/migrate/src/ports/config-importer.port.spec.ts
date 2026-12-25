@@ -122,6 +122,7 @@ describe('IConfigImporter', () => {
       gitRepositoryService: exportCheckParts.gitRepositoryService,
       yamlSourceService,
       specLoaderService: openapiModule.specLoaderService,
+      transformTargetService: openapiModule.transformTargetService,
       bootstrapModule: createBootstrapModule(
         openapiModule.specPointerService,
         configModule.editionService,

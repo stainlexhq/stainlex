@@ -1,6 +1,6 @@
 import type { IBootstrapModule } from '@stainlex/bootstrap';
 import type { IConfigModule } from '@stainlex/config';
-import type { SpecLoaderService } from '@stainlex/openapi';
+import type { SpecLoaderService, TransformTargetService } from '@stainlex/openapi';
 import type { GitRepositoryService } from '@stainlex/repo';
 import type { YamlSourceService } from '@stainlex/source-positions';
 
@@ -20,6 +20,8 @@ export interface IImportPipelineWiringParts {
   yamlSourceService: YamlSourceService;
   /** Loads a foreign source's spec, with its transforms. */
   specLoaderService: SpecLoaderService;
+  /** Resolves the nodes a translated overlay names. */
+  transformTargetService: TransformTargetService;
   /** The guesses and the emitter `init` uses, so an import fills its gaps exactly as `init` would. */
   bootstrapModule: IBootstrapModule;
   /** Writes the undo for the user's shell. */

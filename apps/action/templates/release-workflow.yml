@@ -19,7 +19,7 @@
 # the release this workflow creates starts.
 #
 # The release mode reads the target whose `production_repo` names this repository from
-# `stainless.yml`, which an SDK repository does not hold: the second checkout below fetches it from
+# `stainlex.yml`, which an SDK repository does not hold: the second checkout below fetches it from
 # the repository that holds your config. Replace `<owner>/<config-repository>`.
 #
 # Token: the release must be created with a token that starts other workflows, or the publish
@@ -80,5 +80,5 @@ jobs:
           token: ${{ secrets.STAINLEX_RELEASE_TOKEN }}
       - uses: <owner>/<repository>/release@<ref>
         with:
-          config_path: .stainlex-config/stainless.yml
+          config_path: .stainlex-config/stainlex.yml
           github_token: ${{ secrets.STAINLEX_RELEASE_TOKEN }}

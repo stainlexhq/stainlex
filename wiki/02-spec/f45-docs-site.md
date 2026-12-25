@@ -71,6 +71,11 @@ static build the user deploys anywhere ([P8](../01-principles/principles.md)).
   [OpenAPI extensions](../03-stainless-reference/openapi-extensions.md),
   [key mapping — extensions](../04-migration/key-mapping-extensions.md).
 
+**Limits** (for the hosting guide, M20 task 1560)
+- A resource's page holds all its models, about 6.5 KB of HTML each: 300 models in `$shared` make a page of about 2 MB.
+- A link in a description that starts with `/` is put below the site's `base` on the HTML page. The Markdown twin keeps
+  the description as the spec has it, so such a link needs a full URL to work there.
+
 **Out of scope**
 - An AI chat assistant on the site.
 - Code samples inside third-party docs tools; that is [F36](f36-code-samples.md).

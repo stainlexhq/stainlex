@@ -79,14 +79,14 @@ async function loadSpec(): Promise<ISpecDocument> {
  */
 async function buildEnvironments(lines: readonly string[]): Promise<IBuiltEnvironments> {
   const directory = mkdtempSync(join(temporaryDirectory, 'build-'));
-  const configPath = join(directory, 'stainless.yml');
+  const configPath = join(directory, 'stainlex.yml');
   writeFileSync(configPath, ['organization: { name: acme }', ...lines, ''].join('\n'));
   const loadFindings = new DiagnosticCollector(diagnosticCatalogue);
   const configDocument = configModule.configLoaderService.load(configPath, loadFindings);
   const config = configModule.configValidationService.validate(configDocument, loadFindings);
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   if (config === null) {
-    throw new Error('stainless.yml did not validate');
+    throw new Error('stainlex.yml did not validate');
   }
   const context: ISdkModelBuildContext = {
     spec: await loadSpec(),
