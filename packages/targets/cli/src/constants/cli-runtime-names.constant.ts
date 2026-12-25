@@ -26,6 +26,7 @@ export const reservedFileStems: readonly string[] = [
 export const reservedGoVariables: readonly string[] = [
   'allowsExtraFields',
   'applyPipedData',
+  'bodyMediaType',
   'checkRequiredFlags',
   'clientName',
   'colorCode',

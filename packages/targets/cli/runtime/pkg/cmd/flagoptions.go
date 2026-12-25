@@ -55,6 +55,10 @@ const (
 	refusesExtraFields = "refusesExtraFields"
 )
 
+// bodyMediaType is the key in a command's Metadata that holds the media type of a JSON body, when the API
+// names another than application/json.
+const bodyMediaType = "bodyMediaType"
+
 // flagOptions turns a command's flags, and the YAML or JSON piped to it, into the options of its API
 // request. Flags win over piped data. Only a value typed on the command line can name a file to read.
 //
@@ -430,7 +434,7 @@ func (r *valueReader) buildOptions(
 	if err != nil || !hasBody {
 		return options, err
 	}
-	bodyOption, err := r.buildBodyOption(body, bodyKind, settings)
+	bodyOption, err := r.buildBodyOption(cmd, body, bodyKind, settings)
 	if err != nil {
 		return nil, err
 	}
@@ -513,7 +517,7 @@ func mergeFields(piped any, flagValue any) any {
 // buildBodyOption encodes the body. A body without files is kept in memory, so the SDK can send it again
 // when it retries; a file is streamed.
 func (r *valueReader) buildBodyOption(
-	body any, bodyKind BodyContentType, settings apiquery.QuerySettings,
+	cmd *cli.Command, body any, bodyKind BodyContentType, settings apiquery.QuerySettings,
 ) (option.RequestOption, error) {
 	switch bodyKind {
 	case ApplicationOctetStream:
@@ -539,7 +543,11 @@ func (r *valueReader) buildBodyOption(
 	if err := encoder.Encode(body); err != nil {
 		return nil, fmt.Errorf("the body cannot be written as JSON: %w", err)
 	}
-	return option.WithRequestBody("application/json", bytes.TrimRight(encoded.Bytes(), "\n")), nil
+	mediaType, isNamed := cmd.Metadata[bodyMediaType].(string)
+	if !isNamed {
+		mediaType = "application/json"
+	}
+	return option.WithRequestBody(mediaType, bytes.TrimRight(encoded.Bytes(), "\n")), nil
 }
 
 // buildMultipartOption encodes a multipart body, streaming it when it has files.
@@ -782,9 +790,15 @@ func (r *valueReader) readReference(text string) (any, error) {
 }
 
 // readParameterFile reads or opens the file of a file parameter; `-` is standard input, which can be read
-// only once.
+// only once. A path that starts with `@` and names no file is read without the `@`, as other flags write one.
 func (r *valueReader) readParameterFile(path string) (any, error) {
 	if !binaryparam.IsStdin(path) {
+		if rest, isReference := strings.CutPrefix(path, "@"); isReference {
+			// Any failure counts: Windows calls an absolute path after `@` a bad name, not a missing file.
+			if _, err := os.Stat(path); err != nil {
+				path = rest
+			}
+		}
 		file, err := openFile(path)
 		if err != nil {
 			return nil, err
