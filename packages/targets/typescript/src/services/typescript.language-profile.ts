@@ -18,6 +18,7 @@ import {
   type ISnippetParts,
   type ReadmeSectionKind,
   requirePackageName,
+  UnwritableSdkModelException,
   snippetNames,
   snippetPropertyPattern,
 } from '@stainlex/writer-kit';
@@ -84,6 +85,9 @@ export class TypeScriptLanguageProfile implements ILanguageProfile {
 
   /** {@inheritDoc ILanguageProfile.snippetLanguage} */
   readonly snippetLanguage = typescriptTarget;
+
+  /** {@inheritDoc ILanguageProfile.hasOwnSnippetCall} TypeScript: the shared README call. */
+  readonly hasOwnSnippetCall = false;
 
   /** {@inheritDoc ILanguageProfile.readmeSectionPlan} TypeScript: every section, in README order. */
   readonly readmeSectionPlan: readonly ReadmeSectionKind[] = readmeSectionPlan;
@@ -425,6 +429,7 @@ export class TypeScriptLanguageProfile implements ILanguageProfile {
    * client, then the call with its result logged, its items looped over when it returns a page, or
    * its events when it streams. An empty params object, which the README keeps so an options
    * argument lands in place, is left off.
+   * @throws UnwritableSdkModelException, as an internal guard, when the shared call is missing.
    */
   renderSnippet({
     model,
@@ -432,9 +437,13 @@ export class TypeScriptLanguageProfile implements ILanguageProfile {
     clientConstruction,
     isPaginated,
     isStreamed,
-  }: ISnippetParts): string | null {
+  }: ISnippetParts): string {
     if (call === null || clientConstruction === null) {
-      return null;
+      throw new UnwritableSdkModelException(
+        this.target,
+        `the snippet of ${model.client.className}`,
+        'a snippet without the shared call, which hasOwnSnippetCall: false always gives',
+      );
     }
     const hasEmptyParams = call.args.at(-1) === this.renderParamsObject([]);
     const args = hasEmptyParams ? call.args.slice(0, -1) : call.args;

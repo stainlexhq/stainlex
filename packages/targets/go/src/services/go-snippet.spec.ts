@@ -11,6 +11,9 @@ const fixtureDirectory = fileURLToPath(
   new URL('../../../../../test/fixtures/snippets/', import.meta.url),
 );
 const { codeSnippetService } = createGoModule(new ModelNamingService());
+const readmeTargetsDirectory = fileURLToPath(
+  new URL('../../../../../test/fixtures/readme-targets/', import.meta.url),
+);
 let model: ISdkModel;
 
 beforeAll(async () => {
@@ -32,6 +35,25 @@ function renderEveryMethod(): Record<string, ICodeSnippetSet | null> {
 describe('the Go snippets (M8 task 715)', () => {
   it('writes a whole program per method: a list, a create with a body, a page and a stream', () => {
     expect(renderEveryMethod()).toMatchSnapshot();
+  });
+
+  it('raises Test/ValueOmitted for a value the Go call cannot write, never a bare null', async () => {
+    const readmeModel = await buildFixtureModel(readmeTargetsDirectory, ['go']);
+    const cards = readmeModel.resources.find(({ name }) => name === 'cards');
+    const replace = cards?.methods.find(({ name }) => name === 'replace');
+    if (replace === undefined) {
+      throw new Error('no method cards.replace');
+    }
+    const snippets = codeSnippetService.renderMethodSnippets(readmeModel, {
+      resourcePath: ['cards'],
+      method: replace,
+    });
+
+    expect(snippets?.defaultSnippet).toBeNull();
+    expect(snippets?.warnings.map(({ code }) => code)).toContain('Test/ValueOmitted');
+    expect(snippets?.warnings.map(({ description }) => description).join('\n')).toContain(
+      'method cards.replace: the snippet is not written, because card is',
+    );
   });
 
   it('writes the same snippets on a second run (P3)', () => {

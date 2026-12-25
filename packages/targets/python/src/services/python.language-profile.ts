@@ -101,6 +101,9 @@ export class PythonLanguageProfile implements ILanguageProfile {
   /** {@inheritDoc ILanguageProfile.snippetLanguage} */
   readonly snippetLanguage = pythonTarget;
 
+  /** {@inheritDoc ILanguageProfile.hasOwnSnippetCall} Python: the shared README call. */
+  readonly hasOwnSnippetCall = false;
+
   /**
    * The README's sections, in the order of O's headings (`O README.md@b90fe1f`; topic 14 of
    * `python-output-observed-v1-2.md`). The conditional ones sit where I, L and H place
@@ -329,10 +332,15 @@ export class PythonLanguageProfile implements ILanguageProfile {
    * reads the environment, the import, the client, then the call with its result printed, or its
    * items looped over when it returns a page. The skeleton writes no stream, so no snippet loops over
    * one.
+   * @throws UnwritableSdkModelException, as an internal guard, when the shared call is missing.
    */
-  renderSnippet({ model, call, clientConstruction, isPaginated }: ISnippetParts): string | null {
+  renderSnippet({ model, call, clientConstruction, isPaginated }: ISnippetParts): string {
     if (call === null || clientConstruction === null) {
-      return null;
+      throw new UnwritableSdkModelException(
+        pythonTarget,
+        `the snippet of ${model.client.className}`,
+        'a snippet without the shared call, which hasOwnSnippetCall: false always gives',
+      );
     }
     const args = call.args.filter((argument) => argument !== '');
     const callSource = `${call.callee}(${args.join(', ')})`;

@@ -9,8 +9,8 @@ import type { ISnippetValueSource } from './i-snippet-value-source.js';
  * D173).
  *
  * @remarks
- * A profile whose README text is its own (`renderReadmeSection`, Go) writes no call through the
- * shared renderers, so `call` and `clientConstruction` are `null` for it and it writes both from
+ * A profile that writes the snippet's call itself (`ILanguageProfile.hasOwnSnippetCall`, Go) writes
+ * no call through the shared renderers, so `call` and `clientConstruction` are `null` for it and it writes both from
  * `located` and `valueSource` in its own forms.
  */
 export interface ISnippetParts {
@@ -20,7 +20,7 @@ export interface ISnippetParts {
   located: ILocatedResourceMethod;
   /** The values the call sends, asked per parameter. */
   valueSource: ISnippetValueSource;
-  /** The call in README form (`MethodCallRenderService`), or `null` for a profile with its own README text. */
+  /** The call in README form (`MethodCallRenderService`), or `null` for a profile with its own call. */
   call: IMethodCall | null;
   /** The client's construction in README form (`ClientConstructionRenderService`), or `null` as `call` is. */
   clientConstruction: string | null;

@@ -15,6 +15,7 @@ import {
   type ILanguageProfile,
   type IRenderedArgument,
   type ISnippetParts,
+  type ITargetWarning,
   type IWrittenResource,
   ReadmeSectionKind,
   UnwritableSdkModelException,
@@ -54,13 +55,18 @@ const streamedResponseKinds: ReadonlySet<ResponseKind> = new Set([
  * @remarks
  * What the skeleton refuses (pagination, webhooks, WebSockets, v1 streaming, models outside a written
  * top-level resource) it never writes, so the profile lists none of them; a member that names one
- * throws `UnwritableSdkModelException`, which only a missed refusal could reach.
+ * throws `UnwritableSdkModelException`, which only a missed refusal could reach. The members that
+ * render a call for the shared README sections refuse; the README's code blocks and each method's
+ * snippet are written by `GoReadmeService` and `GoReadmeExampleService` instead (F34, F36).
  */
 export class GoLanguageProfile implements ILanguageProfile {
   readonly target = goTarget;
 
   /** {@inheritDoc ILanguageProfile.snippetLanguage} */
   readonly snippetLanguage = goTarget;
+
+  /** {@inheritDoc ILanguageProfile.hasOwnSnippetCall} Go: the module's names and the surface's forms. */
+  readonly hasOwnSnippetCall = true;
 
   readonly clientMethodsFilePath = 'client.go';
 
@@ -341,13 +347,13 @@ export class GoLanguageProfile implements ILanguageProfile {
    *
    * @remarks
    * Refused: the Go form needs the module's import alias and the surface's option constructors, which
-   * the port does not give, and the Go README writes no call.
+   * the port does not give; the Go README and snippets write their own (`GoReadmeExampleService`).
    */
   renderClientConstruction(variableName: string, clientClassName: string): string {
     throw this.refuseRendering(`the construction of ${variableName} (${clientClassName})`);
   }
 
-  /** {@inheritDoc ILanguageProfile.renderEnvironmentRead} Refused: the Go README writes no call. */
+  /** {@inheritDoc ILanguageProfile.renderEnvironmentRead} Refused: the Go README and snippets write their own calls. */
   renderEnvironmentRead(variable: string): string {
     throw this.refuseRendering(`the read of ${variable}`);
   }
@@ -373,7 +379,7 @@ export class GoLanguageProfile implements ILanguageProfile {
     throw this.refuseRendering(`an object of ${fields.length} fields`);
   }
 
-  /** {@inheritDoc ILanguageProfile.renderIteration} Refused: the Go README writes no call. */
+  /** {@inheritDoc ILanguageProfile.renderIteration} Refused: the Go README and snippets write their own calls. */
   renderIteration(itemName: string): string {
     throw this.refuseRendering(`the loop over ${itemName}`);
   }
@@ -406,7 +412,7 @@ export class GoLanguageProfile implements ILanguageProfile {
    * Go: `GoReadmeService`'s, the README's Usage program around the call (E-10), because the call
    * needs the module's names and the surface's forms, which the shared renderers do not write.
    */
-  renderSnippet(parts: ISnippetParts): string | null {
+  renderSnippet(parts: ISnippetParts): string | readonly ITargetWarning[] {
     return this.goReadmeService.renderSnippet(parts);
   }
 
