@@ -28,6 +28,7 @@ export const annotationConfigTargets: readonly string[] = [
   'client_settings.default_retries',
   'client_settings.idempotency',
   'readme.example_requests',
+  'readme.example_requests.default',
   'openapi.code_samples',
   'openapi.code_sample_languages',
 ];
@@ -56,3 +57,9 @@ export const clientResourceName = '$client';
 
 /** The key whose fragments each propose one list item, deduplicated by shape: the pagination schemes (F13). */
 export const paginationKey = 'pagination';
+
+/**
+ * The list keys whose fragments each propose items that are appended, once each, into one list: the
+ * endpoints left unspecified (F6), so two annotated operations both end up in it.
+ */
+export const appendedListKeys: readonly string[] = ['unspecified_endpoints'];

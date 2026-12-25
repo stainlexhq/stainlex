@@ -44,7 +44,7 @@ function rule(
   placement: AnnotationPlacement,
   convert: (value: JsonValue, pointer: string) => readonly IConfigFragment[],
 ): IAnnotationRule {
-  return { extensionName, placement, convert };
+  return { extensionName, placement, configKeys: [], convert };
 }
 
 /** A fake source's rule table: group and method names, a cursor scheme, and document retries. */

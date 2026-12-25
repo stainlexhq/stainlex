@@ -15,9 +15,14 @@ import type { IImportContext } from '../interfaces/i-import-context.js';
 import type { ITrackedFileLister } from '../ports/tracked-file-lister.port.js';
 import { AnnotatedNodeWalkService } from './annotated-node-walk.service.js';
 import { AnnotationFragmentMergeService } from './annotation-fragment-merge.service.js';
+import { FernAnnotationFindingService } from './fern-annotation-finding.service.js';
+import { FernAnnotationRulesService } from './fern-annotation-rules.service.js';
+import { FernClientRuleService } from './fern-client-rule.service.js';
 import { FernConfigFileReaderService } from './fern-config-file-reader.service.js';
 import { FernConfigFragmentService } from './fern-config-fragment.service.js';
 import { FernGeneratorMapperService } from './fern-generator-mapper.service.js';
+import { FernOperationRuleService } from './fern-operation-rule.service.js';
+import { FernPaginationRuleService } from './fern-pagination-rule.service.js';
 import { FernProjectMapperService } from './fern-project-mapper.service.js';
 import { FernProjectReaderService } from './fern-project-reader.service.js';
 import { FernConfigImporter } from './fern.config-importer.js';
@@ -56,6 +61,16 @@ export const annotationEngine = new SpecAnnotationConversionService({
   configTargets: annotationConfigTargets,
 });
 
+const fernAnnotationFindingService = new FernAnnotationFindingService(importFindingService);
+
+/** The Fern rule table, built the way the composition root builds it. */
+export const fernAnnotationRulesService = new FernAnnotationRulesService({
+  findingService: fernAnnotationFindingService,
+  paginationRuleService: new FernPaginationRuleService(importFindingService),
+  operationRuleService: new FernOperationRuleService(fernAnnotationFindingService),
+  clientRuleService: new FernClientRuleService(fernAnnotationFindingService),
+});
+
 /** The collaborators of the Fern importer, wired as `migrate.module.ts` wires them. */
 export const fernImporterParts: IFernConfigImporterParts = {
   yamlSourceService,
@@ -69,7 +84,7 @@ export const fernImporterParts: IFernConfigImporterParts = {
     importFindingService,
   }),
   fernConfigFragmentService: new FernConfigFragmentService(importFindingService),
-  annotationRules: [],
+  annotationRules: fernAnnotationRulesService.rules,
   specAnnotationConversionService: annotationEngine,
   overlayTransformService: new OverlayTransformService(),
   ignoreFileService: new IgnoreFileService(),

@@ -1,11 +1,15 @@
 import { isDeepStrictEqual } from 'node:util';
 
-import { type IJsonObject, isJsonObject, type JsonValue } from '@stainlex/config';
+import { type IJsonObject, isJsonArray, isJsonObject, type JsonValue } from '@stainlex/config';
 import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IPointerPositionIndex, SpecPointerService } from '@stainlex/openapi';
 
-import { paginationKey } from '../constants/annotation-config-targets.constant.js';
+import {
+  appendedListKeys,
+  paginationKey,
+} from '../constants/annotation-config-targets.constant.js';
 import { importDiagnosticCodes } from '../constants/import-diagnostic-codes.constant.js';
+import type { IAnnotationMergeState } from '../interfaces/i-annotation-merge-state.js';
 import type { IConfigFragment } from '../interfaces/i-config-fragment.js';
 import type { IPaginationSchemeDedupContext } from '../interfaces/i-pagination-scheme-dedup-context.js';
 import type { IPlacedFragment } from '../interfaces/i-placed-fragment.js';
@@ -24,6 +28,8 @@ const paginatedKey = 'paginated';
  *   whose `paginated` names it is pointed at the earlier name. A scheme reusing an earlier name with
  *   another shape is `Import/PartialMapping`, and the earlier one is kept. The schemes become one
  *   `pagination` list, where the first one was proposed.
+ * - **Appended lists are joined.** Each `unspecified_endpoints` fragment proposes items; they become
+ *   one list, each item once, after the other fragments.
  * - **Conflicts keep the first fragment.** A fragment at the same key as an earlier one, or above or
  *   below it, is dropped: silently when it is the same key with an equal value, else as
  *   `Import/PartialMapping` naming the key and both annotated nodes, so nothing is lost unseen (P1).
@@ -48,24 +54,51 @@ export class AnnotationFragmentMergeService {
     positions: IPointerPositionIndex,
     collector: DiagnosticCollector,
   ): readonly IConfigFragment[] {
-    const schemes: IJsonObject[] = [];
-    const schemeRenames = new Map<string, string>();
+    const state: IAnnotationMergeState = {
+      schemes: [],
+      schemeRenames: new Map(),
+      schemeIndex: null,
+      appendedLists: new Map(),
+    };
     const kept: IPlacedFragment[] = [];
-    let schemeIndex: number | null = null;
     for (const entry of placed) {
       const { keyPath, value } = entry.fragment;
       if (keyPath.length === 1 && keyPath[0] === paginationKey && isJsonObject(value)) {
-        schemeIndex ??= kept.length;
-        this.addScheme(value, entry, { schemes, schemeRenames, positions, collector });
-      } else {
+        state.schemeIndex ??= kept.length;
+        this.addScheme(value, entry, { ...state, positions, collector });
+      } else if (!this.appendToList(entry.fragment, state.appendedLists)) {
         this.keepUnlessConflicting(entry, kept, positions, collector);
       }
     }
-    const fragments = kept.map(({ fragment }) => this.renameScheme(fragment, schemeRenames));
-    if (schemeIndex !== null) {
-      fragments.splice(schemeIndex, 0, { keyPath: [paginationKey], value: schemes });
+    return this.assemble(kept, state);
+  }
+
+  /** The kept fragments, then the pagination list where its first scheme was proposed, then the appended lists. */
+  private assemble(
+    kept: readonly IPlacedFragment[],
+    state: IAnnotationMergeState,
+  ): readonly IConfigFragment[] {
+    const fragments = kept.map(({ fragment }) => this.renameScheme(fragment, state.schemeRenames));
+    if (state.schemeIndex !== null) {
+      fragments.splice(state.schemeIndex, 0, { keyPath: [paginationKey], value: state.schemes });
+    }
+    for (const [listKey, items] of state.appendedLists) {
+      fragments.push({ keyPath: listKey.split('.'), value: items });
     }
     return fragments;
+  }
+
+  /** Adds an appended-list fragment's items, each once; `false` for any other fragment. */
+  private appendToList(fragment: IConfigFragment, lists: Map<string, JsonValue[]>): boolean {
+    const listKey = fragment.keyPath.join('.');
+    const { value } = fragment;
+    if (!appendedListKeys.includes(listKey) || !isJsonArray(value)) {
+      return false;
+    }
+    const items = lists.get(listKey) ?? [];
+    items.push(...value.filter((item) => !items.some((have) => isDeepStrictEqual(have, item))));
+    lists.set(listKey, items);
+    return true;
   }
 
   /**

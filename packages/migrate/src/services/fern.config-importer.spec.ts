@@ -197,6 +197,23 @@ describe('FernConfigImporter', () => {
     expect(validate(text)).toBe(0);
   });
 
+  it('runs the Fern annotations over a project whose override adds one', async () => {
+    const { result, collector } = await plan(join(fixtures, 'annotations'));
+    const text = result.configText ?? '';
+
+    expect(text).toContain('command: merge');
+    expect(text).toContain('fern/overrides.yml');
+    expect(text).toContain('fern/overlays.yml action 0');
+    expect(text).toContain('overridden:');
+    expect(text).toContain('plants:');
+    expect(text).toContain('unspecified_endpoints:');
+    expect(text).toContain('package_name: "@plantstore/sdk"');
+    expect(
+      collector.list().filter(({ severity }) => severity === DiagnosticSeverity.fatal),
+    ).toEqual([]);
+    expect(validate(text)).toBe(0);
+  });
+
   it('plans the same bytes on every run and writes nothing', async () => {
     const first = await plan(join(fixtures, 'overrides'));
     const second = await plan(join(fixtures, 'overrides'));
