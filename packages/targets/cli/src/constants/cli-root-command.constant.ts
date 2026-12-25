@@ -75,7 +75,7 @@ export const redactionLines: readonly string[] = [
 export const manpageCommandLines: readonly string[] = [
   '{',
   '\tName:            "@manpages",',
-  '\tUsage:           "Write the man page to man1/ in a directory",',
+  '\tUsage:           "Write the man page, compressed unless --text is given",',
   '\tHidden:          true,',
   '\tHideHelpCommand: true,',
   '\tAction:          generateManpages,',
@@ -84,15 +84,15 @@ export const manpageCommandLines: readonly string[] = [
   '\t\t\tName:    "output",',
   '\t\t\tAliases: []string{"o"},',
   '\t\t\tUsage:   "The directory to write man1/ in",',
-  '\t\t\tValue:   ".",',
+  '\t\t\tValue:   "man",',
   '\t\t},',
   '\t\t&cli.BoolFlag{',
   '\t\t\tName:  "gzip",',
-  '\t\t\tUsage: "Write the page compressed, as .1.gz",',
+  '\t\t\tUsage: "Write the page compressed, as .1.gz (the default without --text)",',
   '\t\t},',
   '\t\t&cli.BoolFlag{',
   '\t\t\tName:  "text",',
-  '\t\t\tUsage: "Write the page as text, as .1 (the default without --gzip)",',
+  '\t\t\tUsage: "Write the page as text, as .1",',
   '\t\t},',
   '\t},',
   '},',
@@ -117,8 +117,9 @@ export const completionCommandLines: readonly string[] = [
 ];
 
 /**
- * Writes the function behind `@manpages`: `man1/<binary>.1` in the directory of `--output`, and
- * `.1.gz` beside or instead of it under `--gzip` (M10 design §3.8).
+ * Writes the function behind `@manpages`: `man1/<binary>.1.gz` in the directory of `--output`, `man` by
+ * default, which is what the release packages (D207, M10 design §3.8); `--text` writes `.1` instead, and
+ * both flags write both.
  *
  * @param binaryName - the binary's name.
  * @returns the function's lines.
@@ -135,13 +136,13 @@ export const toManpageFunctionLines = (binaryName: string): string[] => [
   '\t\treturn err',
   '\t}',
   `\tpath := filepath.Join(directory, ${toGoStringLiteral(`${binaryName}.1`)})`,
-  '\tif cmd.Bool("text") || !cmd.Bool("gzip") {',
+  '\tif cmd.Bool("text") {',
   '\t\tif err := os.WriteFile(path, []byte(page), 0o644); err != nil {',
   '\t\t\treturn err',
   '\t\t}',
-  '\t}',
-  '\tif !cmd.Bool("gzip") {',
-  '\t\treturn nil',
+  '\t\tif !cmd.Bool("gzip") {',
+  '\t\t\treturn nil',
+  '\t\t}',
   '\t}',
   '\treturn writeCompressed(path+".gz", page)',
   '}',

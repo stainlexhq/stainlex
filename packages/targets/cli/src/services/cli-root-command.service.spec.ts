@@ -183,6 +183,14 @@ describe('CliRootCommandService (M10 task 804)', () => {
     expect(file).toMatch(/Name: +"format-error",\n.*\n\t+Value: +"pretty",/u);
   });
 
+  it('writes the compressed man page to man/ unless told otherwise (D207)', () => {
+    const file = writeCommandFile(petstoreModel);
+
+    expect(file).toMatch(/Name: +"output",\n.*\n.*\n\t+Value: +"man",/u);
+    expect(file).toContain('filepath.Join(cmd.String("output"), "man1")');
+    expect(file).toContain('\tif cmd.Bool("text") {\n');
+  });
+
   it('puts the $client commands at the root, before the groups', () => {
     const file = writeCommandFile(acmeModel);
 
