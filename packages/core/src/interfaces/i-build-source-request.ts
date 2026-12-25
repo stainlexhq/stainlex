@@ -11,6 +11,7 @@ export type IBuildSourceRequest = Pick<
   | 'configOverride'
   | 'specOverrides'
   | 'isVerbose'
+  | 'isHistoricalRevision'
   | 'allowRemoteRefs'
   | 'scratchOutputRoot'
   | 'selectedTargets'

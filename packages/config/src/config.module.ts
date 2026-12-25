@@ -17,6 +17,7 @@ import { stainlexKeySets } from './constants/stainlex-key-sets.constant.js';
 import { undocumentedEffectKeys } from './constants/undocumented-effect-keys.constant.js';
 import { stainlessConfigSchema } from './schemas/stainless-config.schema.js';
 import type { IConfigModule } from './interfaces/i-config-module.js';
+import { ConfigChoiceService } from './services/config-choice.service.js';
 import { ConfigDiagnosticService } from './services/config-diagnostic.service.js';
 import { ConfigLoaderService } from './services/config-loader.service.js';
 import { ConfigValidationService } from './services/config-validation.service.js';
@@ -56,7 +57,7 @@ export function createConfigModule(yamlSourceService: YamlSourceService): IConfi
   const workspaceDiscoveryService = new WorkspaceDiscoveryService(
     new WorkspaceFileReaderService(yamlSourceService, ajv, configDiagnosticService, keyPathService),
     configDiagnosticService,
-    new StainlessFileScanService(),
+    new ConfigChoiceService(configDiagnosticService, new StainlessFileScanService()),
   );
   return {
     workspaceDiscoveryService,

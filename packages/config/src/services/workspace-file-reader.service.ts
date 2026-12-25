@@ -15,6 +15,7 @@ import {
   stainlessWorkspaceFileName,
   stainlexDirectoryName,
   stainlexWorkspaceFileName,
+  workspaceFileNames,
 } from '../constants/workspace-file-names.constant.js';
 import type { IFoundWorkspaceFile } from '../interfaces/i-found-workspace-file.js';
 import type { ILoadedWorkspaceFile } from '../interfaces/i-loaded-workspace-file.js';
@@ -64,6 +65,8 @@ export class WorkspaceFileReaderService {
    * @param startDirectory - an absolute directory; the search walks up from here and stops after the
    *   first directory holding `.git`, so a parent project's workspace is never picked up.
    * @param collector - the run's collector.
+   * @param isHistoricalRevision - whether the tree is a past revision, which may hold only the
+   *   Stainless workspace file names (M19 design §2.2).
    * @returns the file's keys, or a result of `null`s when there is no workspace file.
    * @throws PipelineStoppedException carrying `UserGeneratedFatalError` when the file cannot be
    *   read, is not well-formed YAML or JSON, or has the wrong shape.
@@ -72,8 +75,12 @@ export class WorkspaceFileReaderService {
    * `Config/WorkspaceFileShadowed` names both. A `.stainless/workspace.json` alone is never read,
    * so the search passes it and goes on up.
    */
-  read(startDirectory: string, collector: DiagnosticCollector): ILoadedWorkspaceFile {
-    const found = this.find(startDirectory);
+  read(
+    startDirectory: string,
+    collector: DiagnosticCollector,
+    isHistoricalRevision = false,
+  ): ILoadedWorkspaceFile {
+    const found = this.find(startDirectory, isHistoricalRevision);
     if (found === null) {
       return {
         path: null,
@@ -129,16 +136,22 @@ export class WorkspaceFileReaderService {
   }
 
   /**
-   * The nearest `.stainlex/workspace.json`. A `.stainless/workspace.json` is never read from a
-   * working tree (M19 design §2.2): beside the stainlex file it is reported as shadowed, and alone
-   * it is the scan's `Migration/NotMigrated`.
+   * The nearest workspace file: `.stainlex/workspace.json`, and for a past revision the Stainless
+   * names too, in the documented precedence. In a working tree a `.stainless/workspace.json` is
+   * never read (M19 design §2.2): beside the stainlex file it is reported as shadowed, and alone it
+   * is the scan's `Migration/NotMigrated`.
    */
-  private find(startDirectory: string): IFoundWorkspaceFile | null {
+  private find(startDirectory: string, isHistoricalRevision: boolean): IFoundWorkspaceFile | null {
+    const names = isHistoricalRevision ? workspaceFileNames : [stainlexWorkspaceFileName];
     for (const directory of this.listSearchedDirectories(startDirectory)) {
-      const winner = join(directory, stainlexWorkspaceFileName);
-      if (existsSync(winner)) {
+      const [winner] = names
+        .map((name) => join(directory, name))
+        .filter((candidate) => existsSync(candidate));
+      if (winner !== undefined) {
         const shadowedPath = join(directory, stainlessWorkspaceFileName);
-        return { path: winner, shadowedPath: existsSync(shadowedPath) ? shadowedPath : null };
+        const isShadowing =
+          winner === join(directory, stainlexWorkspaceFileName) && existsSync(shadowedPath);
+        return { path: winner, shadowedPath: isShadowing ? shadowedPath : null };
       }
     }
     return null;
