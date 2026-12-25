@@ -130,14 +130,20 @@ export class CliModuleIdentityService {
   }
 
   /** The CLI's `go` directive: `go_language_version`, else the later of what its modules and the Go SDK need. */
-  private resolveGoVersion({
-    cliTarget: cliTargetModel,
-    goTarget: goTargetModel,
-  }: ISdkModel): string {
+  private resolveGoVersion(model: ISdkModel): string {
     return (
-      cliTargetModel?.goLanguageVersion ??
-      toDefaultCliGoVersion(goTargetModel?.goLanguageVersion ?? defaultGoLanguageVersion)
+      model.cliTarget?.goLanguageVersion ?? toDefaultCliGoVersion(this.resolveSdkGoVersion(model))
     );
+  }
+
+  /**
+   * Resolves the Go version the Go SDK declares.
+   *
+   * @param model - the SDK model.
+   * @returns its `go` directive.
+   */
+  resolveSdkGoVersion({ goTarget: goTargetModel }: ISdkModel): string {
+    return goTargetModel?.goLanguageVersion ?? defaultGoLanguageVersion;
   }
 
   /** Adds `/vN` from major version 2 to a path that has none. */
@@ -187,11 +193,13 @@ export class CliModuleIdentityService {
     }
   }
 
-  /** The key the Go SDK's module path comes from, in the order `resolveSdkModulePath` reads them. */
-  private findSdkPathKey({
-    cliTarget: cliTargetModel,
-    goTarget: goTargetModel,
-  }: ISdkModel): string {
+  /**
+   * Finds the key the Go SDK's module path comes from, in the order `resolveSdkModulePath` reads them.
+   *
+   * @param model - the SDK model.
+   * @returns the key's path.
+   */
+  findSdkPathKey({ cliTarget: cliTargetModel, goTarget: goTargetModel }: ISdkModel): string {
     if (cliTargetModel?.goSdkPackage !== undefined) {
       return 'targets.cli.options.go_sdk_package';
     }

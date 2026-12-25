@@ -73,6 +73,7 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 | `method.unsupportedMethodType` | webhook and WebSocket methods have no command | No Stainless SDK shows this shape |
 | `target.binaryNameNotAllowed` | the binary name cannot name a Go command | A mistake in the spec or settings, not an SDK shape |
 | `target.commandNameCollision` | two commands have the same name | A mistake in the spec or settings, not an SDK shape |
+| `target.goModulePathNotAllowed` | the Go module path is not one Go allows | A mistake in the spec or settings, not an SDK shape |
 | `target.goModuleUnresolved` | the Go module path is not set | A mistake in the spec or settings, not an SDK shape |
 | `target.goSdkVersionMismatch` | the Go SDK version does not fit its module path | A mistake in the spec or settings, not an SDK shape |
 | `target.goVersionTooLow` | the Go version is too low for the modules the CLI is built on | A mistake in the spec or settings, not an SDK shape |
