@@ -65,7 +65,7 @@ describe.skipIf(isMcpInstallSkipped)(
 
     afterAll(() => {
       rmSync(scratchRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-    });
+    }, testTimeoutMs);
 
     it('lists its tools with no credential set, and creates no client until a call', async () => {
       const session = await openMcpSession(serverDirectory, ['dist/index.js']);

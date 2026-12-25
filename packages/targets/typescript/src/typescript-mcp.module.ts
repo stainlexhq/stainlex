@@ -36,7 +36,7 @@ export function createMcpServerWriterService(parts: IMcpModuleParts): McpServerW
   const mcpNamingService = new McpNamingService();
   const sourceFiles = [
     new McpRuntimeFilesService(mcpServerTemplates, mcpNamingService),
-    new McpServerFileService(parts.typeScriptNamingService),
+    new McpServerFileService(parts.typeScriptNamingService, mcpNamingService),
     new McpMethodsFileService(parts.resourceLayoutService, parts.typeScriptNamingService),
   ];
   return new McpServerWriterService(

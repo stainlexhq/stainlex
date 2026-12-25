@@ -116,7 +116,7 @@ describe.skipIf(isMcpInstallSkipped)(
 
     afterAll(() => {
       rmSync(scratchRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-    });
+    }, testTimeoutMs);
 
     it('finds a method and the README in what a build writes', async () => {
       const method = await search({ query: 'create an account', language: 'typescript' });

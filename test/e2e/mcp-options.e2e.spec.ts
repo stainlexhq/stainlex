@@ -170,7 +170,7 @@ describe.skipIf(isMcpInstallSkipped)('the generated MCP server options (M9 task 
 
   afterAll(() => {
     rmSync(scratchRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-  });
+  }, testTimeoutMs);
 
   it('serves both tools over stdio by default, with no permission set', () => {
     expect(read()).toEqual({

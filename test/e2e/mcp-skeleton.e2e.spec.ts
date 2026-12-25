@@ -108,7 +108,7 @@ describe('the generated MCP server skeleton (F31, M8 task 727)', () => {
 
   afterAll(() => {
     rmSync(scratchRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-  });
+  }, testTimeoutMs);
 
   // The same build with and without the option. That an SDK without it is unchanged by this feature is proved by the
   // determinism manifests (`tools/hash-build-output.mjs`), compared before and after.
