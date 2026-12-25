@@ -29,4 +29,9 @@ export interface IPreparedOutput {
   ownedPaths: readonly string[] | null;
   /** The scaffold files not written because they or an equivalent exist (M20 task 1554 reads it). */
   keptScaffoldPaths: readonly string[];
+  /**
+   * The kept scaffold files that an interrupted first build may have left half written: no build has
+   * finished yet, and they hold only the start of what stainlex writes there.
+   */
+  halfWrittenScaffoldPaths: readonly string[];
 }

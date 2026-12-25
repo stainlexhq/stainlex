@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 
 import { compareByPath, toLfText } from '../constants/output-text.constant.js';
+import { FileSystemEntryKind } from '../enums/file-system-entry-kind.enum.js';
 import { OutputPathNotOwnedException } from '../exceptions/output-path-not-owned.exception.js';
 import { OutputWriteFailedException } from '../exceptions/output-write-failed.exception.js';
 import type { IFileSystemEntry } from '../interfaces/i-file-system-entry.js';
@@ -13,6 +14,7 @@ import type { IScaffoldSelection } from '../interfaces/i-scaffold-selection.js';
 import type { IFileSystem } from '../ports/file-system.port.js';
 import type { OwnedFileRecordService } from './owned-file-record.service.js';
 import type { OwnedPathGuardService } from './owned-path-guard.service.js';
+import type { OwnedPrefixCheckService } from './owned-prefix-check.service.js';
 
 /** The segments a plain directory name in an owned prefix may not be. */
 const forbiddenPrefixSegments: readonly string[] = ['', '.', '..'];
@@ -26,11 +28,13 @@ const forbiddenPrefixSegments: readonly string[] = ['', '.', '..'];
  *   prefix): the rest of the output path, a `.git` at its root included, is the user's.
  * - A scaffold file is written only while neither it nor an equivalent exists, and is never
  *   overwritten or deleted.
- * - Each prefix keeps a record of the files the build wrote (ruling R38). With one, a file it lists
- *   that is unchanged is stainlex's: replaced, or deleted when this build no longer writes it. A file
- *   that already has the text about to be written is stainlex's too, which is what a crash leaves.
- *   Anything else, an edited file above all, is refused. With no record, as in a site from before
- *   it, a file this build writes is replaced and any other is refused.
+ * - Each prefix keeps a record of the files the build wrote (ruling R38). A file it lists that is
+ *   unchanged is stainlex's: replaced, or deleted when this build no longer writes it. A file that
+ *   already has the text about to be written is stainlex's too, which is what a crash leaves.
+ *   Anything else is refused (`OwnedPrefixCheckService`), and with no record nothing is listed.
+ * - A scaffold file is the user's from the moment it exists. One cut short by a crash of the first
+ *   build therefore stays, and is reported (`halfWrittenScaffoldPaths`). A later stainlex version that
+ *   adds a scaffold file and crashes inside that one write is not noticed: the record is there.
  * - Staging and backups live in the operating system's temp directory, never under the output path.
  */
 export class OwnedOutputService {
@@ -38,11 +42,13 @@ export class OwnedOutputService {
    * @param fileSystem - the file system to read and write through.
    * @param ownedFileRecordService - builds and reads each prefix's record.
    * @param ownedPathGuardService - refuses links and prefixes outside the output path.
+   * @param ownedPrefixCheckService - refuses files that may be the user's.
    */
   constructor(
     private readonly fileSystem: IFileSystem,
     private readonly ownedFileRecordService: OwnedFileRecordService,
     private readonly ownedPathGuardService: OwnedPathGuardService,
+    private readonly ownedPrefixCheckService: OwnedPrefixCheckService,
   ) {}
 
   /**
@@ -72,6 +78,9 @@ export class OwnedOutputService {
     const files = this.addRecords(sortedFiles, ownedPrefixes);
     await this.planCleanup(location, files, ownedPrefixes);
     const selection = await this.selectWrittenFiles(location, files);
+    const hasRecords = await Promise.all(
+      ownedPrefixes.map((path) => this.ownedFileRecordService.hasRecord(location, path)),
+    );
     const temporaryPath = await this.createTemporaryDirectory(outputPath, 'stainlex-stage-');
     const backupPath = await this.createTemporaryDirectory(outputPath, 'stainlex-backup-').catch(
       async (error: unknown) => {
@@ -87,6 +96,9 @@ export class OwnedOutputService {
       files: selection.writtenFiles,
       ownedPaths: ownedPrefixes,
       keptScaffoldPaths: selection.keptScaffoldPaths,
+      halfWrittenScaffoldPaths: hasRecords.includes(true)
+        ? []
+        : await this.listHalfWritten(location, files, selection.keptScaffoldPaths),
     };
   }
 
@@ -167,9 +179,8 @@ export class OwnedOutputService {
    * @param files - the files the build writes, the records included.
    * @param ownedPaths - the owned prefixes.
    * @returns what the sync removes before it writes.
-   * @throws {OutputPathNotOwnedException} naming the first link, or else the first file that is not
-   *   stainlex's, with what to do about it; or a prefix that cannot be listed or a record that cannot
-   *   be read.
+   * @throws {OutputPathNotOwnedException} naming the first link, or else every file under a prefix
+   *   that is not known to be stainlex's, with one way out; or a prefix that cannot be listed.
    */
   async planCleanup(
     location: IOutputLocation,
@@ -183,7 +194,7 @@ export class OwnedOutputService {
     for (const ownedPath of ownedPaths) {
       const entries = await this.listPrefixEntries(location, ownedPath);
       const unwrittenEntries = entries.filter((entry) => !entryKeys.has(this.toEntryKey(entry)));
-      await this.assertFilesOwned(location, ownedPath, entries, ownedFiles);
+      await this.ownedPrefixCheckService.assertFilesOwned(location, ownedPath, entries, ownedFiles);
       filePaths.push(
         ...unwrittenEntries.filter((entry) => !entry.isDirectory).map(({ path }) => path),
       );
@@ -193,57 +204,6 @@ export class OwnedOutputService {
       );
     }
     return { filePaths, directoryPaths };
-  }
-
-  /**
-   * Refuses the first file under a prefix that is not stainlex's.
-   *
-   * @param location - the output path.
-   * @param ownedPath - the owned prefix.
-   * @param entries - what the prefix holds, with no link.
-   * @param ownedFiles - the files the build writes under any prefix.
-   */
-  private async assertFilesOwned(
-    location: IOutputLocation,
-    ownedPath: string,
-    entries: readonly IFileSystemEntry[],
-    ownedFiles: readonly IOutputFile[],
-  ): Promise<void> {
-    const record = await this.ownedFileRecordService.readRecord(location, ownedPath);
-    const recordPath = this.ownedFileRecordService.toRecordPath(ownedPath);
-    const contentByPath = new Map(ownedFiles.map(({ path, content }) => [path, content]));
-    for (const { path } of entries.filter((entry) => !entry.isDirectory)) {
-      const content = contentByPath.get(path);
-      const isReplacedAsBefore = record === null && content !== undefined;
-      if (path === recordPath || isReplacedAsBefore) {
-        continue;
-      }
-      const text = await this.fileSystem.readFile(join(location.rootPath, ...path.split('/')));
-      const listedHash = record && this.ownedFileRecordService.findHash(record, path);
-      if (toLfText(text) !== content && listedHash !== this.ownedFileRecordService.hashText(text)) {
-        throw this.refuseFile(location, ownedPath, path, listedHash !== null);
-      }
-    }
-  }
-
-  /** Builds the refusal of a file: one the record lists was edited, any other is not stainlex's. */
-  private refuseFile(
-    location: IOutputLocation,
-    ownedPath: string,
-    path: string,
-    isListed: boolean,
-  ): OutputPathNotOwnedException {
-    return isListed
-      ? new OutputPathNotOwnedException(
-          location.outputPath,
-          `'${path}', which was edited after stainlex wrote it`,
-          `Keep your change outside '${ownedPath}', delete the file and build again. If a formatter changed it, exclude '${ownedPath}' from the formatter.`,
-        )
-      : new OutputPathNotOwnedException(
-          location.outputPath,
-          `'${path}', which stainlex did not write`,
-          `Move it out of '${ownedPath}', which stainlex owns, or delete it, then build again.`,
-        );
   }
 
   /**
@@ -270,6 +230,28 @@ export class OwnedOutputService {
       }
     }
     return { writtenFiles, keptScaffoldPaths };
+  }
+
+  /**
+   * Lists the kept scaffold files that hold only the start of what stainlex writes there, as a write
+   * cut short by a crash leaves them.
+   */
+  private async listHalfWritten(
+    { rootPath }: IOutputLocation,
+    files: readonly IOutputFile[],
+    keptScaffoldPaths: readonly string[],
+  ): Promise<readonly string[]> {
+    const halfWrittenPaths: string[] = [];
+    for (const { path, content } of files.filter((file) => keptScaffoldPaths.includes(file.path))) {
+      const targetPath = join(rootPath, ...path.split('/'));
+      if ((await this.fileSystem.readEntryKind(targetPath)) === FileSystemEntryKind.file) {
+        const text = toLfText(await this.fileSystem.readFile(targetPath));
+        if (text !== content && content.startsWith(text)) {
+          halfWrittenPaths.push(path);
+        }
+      }
+    }
+    return halfWrittenPaths;
   }
 
   /**

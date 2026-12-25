@@ -88,17 +88,32 @@ describe('OutputFileWriterService with the owned file record', () => {
     expect(await site.holds('src/stainlex/gone.ts')).toBe(false);
   });
 
+  /** The one way out a refusal gives, which never costs the user a file. */
+  const wayOut =
+    "stainlex rebuilds 'src/stainlex/' from scratch. Copy out any change you want to keep, move your own files somewhere else, delete 'src/stainlex/' and build again. If a formatter changed the files, exclude 'src/stainlex/' from it first.";
+
+  /** Reads the message of a refused build. */
+  async function readRefusal(failure: Promise<unknown>): Promise<string> {
+    const error: unknown = await failure.then(
+      () => null,
+      (reason: unknown) => reason,
+    );
+    expect(error).toBeInstanceOf(OutputPathNotOwnedException);
+    return error instanceof Error ? error.message : '';
+  }
+
   it('refuses a leftover that was edited, saying what to do, and changes nothing', async () => {
     await site.build([owned('index.ts', 'index\n'), owned('gone.ts', 'gone\n')]);
     await site.plant('src/stainlex/gone.ts', 'my edit\n');
 
-    const failure = site.build([owned('index.ts', 'new\n')]);
+    const message = await readRefusal(site.build([owned('index.ts', 'new\n')]));
 
-    await expect(failure).rejects.toBeInstanceOf(OutputPathNotOwnedException);
-    await expect(failure).rejects.toThrow(
-      /'src\/stainlex\/gone\.ts', which was edited after stainlex wrote it\. .*delete the file/,
+    expect(message).toContain(
+      "1 file changed since stainlex wrote it, by an edit, a formatter or an interrupted build: 'src/stainlex/gone.ts'",
     );
-    await expect(failure).rejects.not.toThrow(/output_path/);
+    expect(message).toContain(wayOut);
+    expect(message).not.toContain('did not write');
+    expect(message).not.toContain('output_path');
     expect(await site.read('src/stainlex/gone.ts')).toBe('my edit\n');
     expect(await site.read('src/stainlex/index.ts')).toBe('index\n');
   });
@@ -107,20 +122,40 @@ describe('OutputFileWriterService with the owned file record', () => {
     await site.build([owned('index.ts', 'index\n')]);
     await site.plant('src/stainlex/index.ts', 'my edit\n');
 
-    await expect(site.build([owned('index.ts', 'new\n')])).rejects.toThrow(
-      /'src\/stainlex\/index\.ts', which was edited after stainlex wrote it/,
-    );
+    const message = await readRefusal(site.build([owned('index.ts', 'new\n')]));
+
+    expect(message).toContain('1 file changed since stainlex wrote it');
     expect(await site.read('src/stainlex/index.ts')).toBe('my edit\n');
   });
 
-  it('refuses a file the record does not list, saying what to do', async () => {
-    await site.build([owned('index.ts', 'index\n')]);
-    await site.plant('src/stainlex/mine.ts', 'mine\n');
+  it('names every blocking file at once, the changed ones apart from the ones it did not write', async () => {
+    const files = ['a.ts', 'b.ts', 'c.ts'].map((path) => owned(path, `${path}\n`));
+    await site.build(files);
+    await site.plant('src/stainlex/a.ts', 'a . ts\n');
+    await site.plant('src/stainlex/c.ts', 'c . ts\n');
+    await site.plant('src/stainlex/lib/mine.ts', 'mine\n');
+    await site.plant('src/stainlex/notes.md', 'notes\n');
 
-    await expect(site.build([owned('index.ts', 'new\n')])).rejects.toThrow(
-      /'src\/stainlex\/mine\.ts', which stainlex did not write\. .*[Mm]ove/,
+    const message = await readRefusal(site.build(files));
+
+    expect(message).toContain(
+      "2 files changed since stainlex wrote them, by an edit, a formatter or an interrupted build: 'src/stainlex/a.ts', 'src/stainlex/c.ts'",
     );
-    expect(await site.read('src/stainlex/mine.ts')).toBe('mine\n');
+    expect(message).toContain(
+      "2 files stainlex did not write: 'src/stainlex/lib/mine.ts', 'src/stainlex/notes.md'",
+    );
+    expect(message).not.toContain("'src/stainlex/b.ts'");
+    expect(message).toContain(wayOut);
+  });
+
+  it('goes on once the user followed the way out', async () => {
+    await site.build([owned('index.ts', 'index\n')]);
+    await site.plant('src/stainlex/index.ts', 'my edit\n');
+    await rm(site.resolve('src/stainlex'), { recursive: true });
+
+    await site.build([owned('index.ts', 'new\n')]);
+
+    expect(await site.read('src/stainlex/index.ts')).toBe('new\n');
   });
 
   it('goes on after a crash that left new files and the old record', async () => {
@@ -200,23 +235,66 @@ describe('OutputFileWriterService with the owned file record', () => {
     await site.build([owned('index.ts', 'index\n')]);
     await site.plant(recordPath, text);
 
-    await expect(site.build([owned('index.ts', 'new\n')])).rejects.toThrow(
-      /'src\/stainlex\/stainlex-files\.json', which is not a file record stainlex can read\. .*[Dd]elete/,
-    );
+    const message = await readRefusal(site.build([owned('index.ts', 'new\n')]));
+
+    expect(message).toContain(`'${recordPath}', which is not a file record stainlex can read`);
+    expect(message).toContain(wayOut);
     expect(await site.read('src/stainlex/index.ts')).toBe('index\n');
   });
 
-  it('behaves as before with no record: replaces what it writes, refuses anything else', async () => {
-    await site.plant('src/stainlex/index.ts', 'from an older stainlex\n');
+  it('refuses a folder where the record goes, and names what is in it', async () => {
+    await site.plant(`${recordPath}/mine.md`, 'mine\n');
 
-    await site.build([owned('index.ts', 'new\n')]);
+    const message = await readRefusal(site.build([owned('index.ts', 'new\n')]));
+
+    expect(message).toContain(`'${recordPath}', which is not a file record stainlex can read`);
+    expect(message).toContain(`1 file stainlex did not write: '${recordPath}/mine.md'`);
+  });
+
+  it('never overwrites an edit after the record is deleted', async () => {
+    await site.build([owned('index.ts', 'index\n')]);
+    await site.plant('src/stainlex/index.ts', 'my edit\n');
     await rm(site.resolve(recordPath));
-    await site.plant('src/stainlex/old.ts', 'old\n');
 
-    expect(await site.read('src/stainlex/index.ts')).toBe('new\n');
-    await expect(site.build([owned('index.ts', 'newer\n')])).rejects.toThrow(
-      /'src\/stainlex\/old\.ts', which stainlex did not write/,
-    );
+    const message = await readRefusal(site.build([owned('index.ts', 'new\n')]));
+
+    expect(message).toContain('1 file changed since stainlex wrote it');
+    expect(await site.read('src/stainlex/index.ts')).toBe('my edit\n');
+  });
+
+  it('with no record, accepts only files that already hold the text it is about to write', async () => {
+    await site.plant('src/stainlex/index.ts', 'index\n');
+
+    await site.build([owned('index.ts', 'index\n'), owned('new.ts', 'new\n')]);
+
+    expect(await site.read(recordPath)).toContain('index.ts');
+  });
+
+  it('refuses a file it cannot read, as one that changed', async () => {
+    await site.build([owned('index.ts', 'index\n')]);
+    vi.spyOn(site.fileSystem, 'readFile').mockRejectedValue(new Error('EACCES'));
+
+    const message = await readRefusal(site.build([owned('index.ts', 'new\n')]));
+
+    expect(message).toContain('is not a file record stainlex can read');
+    expect(message).toContain('1 file changed since stainlex wrote it');
+  });
+
+  it('names a scaffold file that an interrupted first build may have left half written', async () => {
+    const config = {
+      path: 'astro.config.mjs',
+      content: 'export default {\n  title,\n};\n',
+      scaffold: { presentWhenAnyOf: [] },
+    };
+    await site.plant('astro.config.mjs', 'export default {\n  ti');
+
+    const interrupted = await site.build([config, owned('index.ts', 'index\n')]);
+    const rebuilt = await site.build([config, owned('index.ts', 'index\n')]);
+
+    expect(interrupted.halfWrittenScaffoldPaths).toEqual(['astro.config.mjs']);
+    expect(await site.read('astro.config.mjs')).toBe('export default {\n  ti');
+    // A finished build has left its record, so a shorter file is the user's own choice.
+    expect(rebuilt.halfWrittenScaffoldPaths).toEqual([]);
   });
 
   it('puts a deleted file back when a later write fails', async () => {

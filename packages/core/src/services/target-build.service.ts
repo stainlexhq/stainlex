@@ -28,6 +28,7 @@ import type { ITargetsOutcome } from '../interfaces/i-targets-outcome.js';
 import type { ITargetSkipOutcome } from '../interfaces/i-target-skip-outcome.js';
 import type { IUnwritableShapeReport } from '../interfaces/i-unwritable-shape-report.js';
 import type { IWrittenTarget } from '../interfaces/i-written-target.js';
+import { toHalfWrittenScaffoldDiagnostic } from './half-written-scaffold-diagnostic.function.js';
 import { buildArtefactFiles } from './target-artefact-files.function.js';
 import { TargetCommitService } from './target-commit.service.js';
 import { toWrittenTarget } from './written-target.function.js';
@@ -342,6 +343,9 @@ export class TargetBuildService {
     const sourceFiles = await this.writeSourceFiles(selectedTarget, inputs.model, sdkJson);
     const preparedTarget = await this.prepareTarget(selectedTarget, inputs, sourceFiles, collector);
     const checkResult = await this.targetCommitService.checkAndCommit(preparedTarget, collector);
+    for (const path of preparedTarget.prepared.halfWrittenScaffoldPaths) {
+      collector.add(toHalfWrittenScaffoldDiagnostic(selectedTarget.writer.target, path));
+    }
     if (checkResult.outcome === TargetCheckOutcome.failed) {
       return null;
     }

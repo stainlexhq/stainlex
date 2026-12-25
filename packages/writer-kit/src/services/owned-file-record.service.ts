@@ -3,9 +3,9 @@ import { join, posix } from 'node:path';
 
 import { ownedFileRecordName } from '../constants/owned-file-record.constant.js';
 import { toLfText } from '../constants/output-text.constant.js';
-import { OutputPathNotOwnedException } from '../exceptions/output-path-not-owned.exception.js';
 import type { IOutputFile } from '../interfaces/i-output-file.js';
 import type { IOutputLocation } from '../interfaces/i-output-location.js';
+import type { IOwnedFileRecord } from '../interfaces/i-owned-file-record.js';
 import type { IOwnedFileRecordEntry } from '../interfaces/i-owned-file-record-entry.js';
 import type { IFileSystem } from '../ports/file-system.port.js';
 
@@ -56,51 +56,54 @@ export class OwnedFileRecordService {
   }
 
   /**
+   * Tells whether an owned prefix has a record. It is written last, so a prefix without one was never
+   * finished by a build.
+   *
+   * @param location - the output path.
+   * @param ownedPath - the owned prefix.
+   * @returns whether anything is at the record's path.
+   */
+  async hasRecord({ rootPath }: IOutputLocation, ownedPath: string): Promise<boolean> {
+    const recordPath = join(rootPath, ...this.toRecordPath(ownedPath).split('/'));
+    return (await this.fileSystem.readEntryKind(recordPath)) !== null;
+  }
+
+  /**
    * Reads an owned prefix's record.
    *
    * @param location - the output path.
    * @param ownedPath - the owned prefix, already checked to hold no link.
-   * @returns each listed file's hash, by its POSIX path relative to the output root; `null` when
-   *   there is no record.
-   * @throws {OutputPathNotOwnedException} when the record cannot be read, such as after a Git merge
-   *   conflict: guessing could delete or overwrite a user's file.
+   * @returns the hashes it lists; none, and `isUnreadable`, when it is a directory, cannot be opened or
+   *   is not of the record's shape, as after a Git merge conflict.
    */
-  async readRecord(
-    location: IOutputLocation,
-    ownedPath: string,
-  ): Promise<ReadonlyMap<string, string> | null> {
-    const recordPath = this.toRecordPath(ownedPath);
-    const absolutePath = join(location.rootPath, ...recordPath.split('/'));
-    if ((await this.fileSystem.readEntryKind(absolutePath)) === null) {
-      return null;
+  async readRecord(location: IOutputLocation, ownedPath: string): Promise<IOwnedFileRecord> {
+    if (!(await this.hasRecord(location, ownedPath))) {
+      return { hashes: new Map(), isUnreadable: false };
     }
-    const entries = this.parseEntries(await this.fileSystem.readFile(absolutePath));
-    if (entries === null) {
-      throw new OutputPathNotOwnedException(
-        location.outputPath,
-        `'${recordPath}', which is not a file record stainlex can read`,
-        'Restore it from Git, or delete it and build again.',
-      );
-    }
-    return new Map(
-      entries
-        .filter(({ path }) => this.isPlainPath(path))
-        .map(({ path, hash }): [string, string] => [`${ownedPath}${path}`, hash]),
-    );
+    const recordPath = join(location.rootPath, ...this.toRecordPath(ownedPath).split('/'));
+    const text = await this.fileSystem.readFile(recordPath).catch(() => null);
+    const entries = text === null ? null : this.parseEntries(text);
+    const plainEntries = (entries ?? []).filter(({ path }) => this.isPlainPath(path));
+    return {
+      hashes: new Map(
+        plainEntries.map(({ path, hash }): [string, string] => [`${ownedPath}${path}`, hash]),
+      ),
+      isUnreadable: entries === null,
+    };
   }
 
   /**
    * Finds a file's recorded hash.
    *
-   * @param record - an owned prefix's record.
+   * @param hashes - the hashes an owned prefix's record lists.
    * @param path - the file's POSIX path, relative to the output root, as it is on disk.
    * @returns the hash; `null` for a file the record does not list. A path that differs only in case
    *   counts as listed, because Git keeps a file's old spelling on a case-insensitive disk.
    */
-  findHash(record: ReadonlyMap<string, string>, path: string): string | null {
+  findHash(hashes: ReadonlyMap<string, string>, path: string): string | null {
     const foldedPath = path.toLowerCase();
-    const foldedEntry = [...record].find(([listedPath]) => listedPath.toLowerCase() === foldedPath);
-    return record.get(path) ?? foldedEntry?.[1] ?? null;
+    const foldedEntry = [...hashes].find(([listedPath]) => listedPath.toLowerCase() === foldedPath);
+    return hashes.get(path) ?? foldedEntry?.[1] ?? null;
   }
 
   /**

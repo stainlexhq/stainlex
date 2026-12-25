@@ -144,6 +144,7 @@ export class OutputFileWriterService {
       files: sortedFiles,
       ownedPaths: null,
       keptScaffoldPaths: [],
+      halfWrittenScaffoldPaths: [],
     };
   }
 
