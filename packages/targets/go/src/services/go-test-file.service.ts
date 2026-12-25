@@ -68,9 +68,10 @@ export class GoTestFileService {
       if (tests.length === 0) {
         return [];
       }
-      const path = this.parts.goNamingService
-        .toResourceFilePath(resource.resourcePath, context.namingContext)
-        .replace(/\.go$/u, '_test.go');
+      const path = this.parts.goNamingService.goFileNameService.toTestFilePath(
+        resource.resourcePath,
+        context,
+      );
       return [
         {
           path,

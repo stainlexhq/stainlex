@@ -257,7 +257,10 @@ export class GoLanguageProfile implements ILanguageProfile {
         propertyPath: resource.resourcePath.map((name) =>
           this.goNamingService.toExportedName(name, namingContext),
         ),
-        filePath: this.goNamingService.toResourceFilePath(resource.resourcePath, namingContext),
+        filePath: this.goNamingService.goFileNameService.toSourceFilePath(resource.resourcePath, {
+          model,
+          namingContext,
+        }),
       }));
   }
 
