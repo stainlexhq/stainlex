@@ -7,6 +7,7 @@ import type { IAuthGuess } from '../interfaces/i-auth-guess.js';
 import type { IGuessedModel } from '../interfaces/i-guessed-model.js';
 import type { IGuessedPaginationScheme } from '../interfaces/i-guessed-pagination-scheme.js';
 import type { IInitConfig } from '../interfaces/i-init-config.js';
+import type { IInitDocument } from '../interfaces/i-init-document.js';
 import type { IInitEmitContext } from '../interfaces/i-init-emit-context.js';
 import type { IInitEmitInput } from '../interfaces/i-init-emit-input.js';
 import type { IInitPaginationFragment } from '../interfaces/i-init-pagination-fragment.js';
@@ -60,12 +61,28 @@ export class InitYamlEmitterService {
    *   providers add comment lines only.
    */
   public emit(input: IInitEmitInput): string {
-    const comments: IYamlComment[] = [];
-    const config = this.buildConfig(input, comments);
+    const { config, ruleComments } = this.build(input);
     const assistComments = input.assistProviders.flatMap((provider) =>
       provider.suggestComments(structuredClone(config)),
     );
-    return `${schemaModeline}\n${this.yamlEditService.stringify(config, [...comments, ...assistComments])}`;
+    return `${schemaModeline}\n${this.yamlEditService.stringify(config, [...ruleComments, ...assistComments])}`;
+  }
+
+  /**
+   * Builds the config and its rule comments without printing them.
+   *
+   * @param input - the guesses; the assist providers are not asked.
+   * @returns the config, its blocks in the order F9 lists them, and one `init: <rule id>` comment
+   *   per guessed block.
+   * @remarks
+   * An import (M19 design §4.2 step 3) lays the source's mapped keys over this config and prints it
+   * with `YamlEditService.stringify`, so the guessed blocks it keeps print exactly as `emit` prints
+   * them, in the shared field order.
+   */
+  public build(input: IInitEmitInput): IInitDocument {
+    const ruleComments: IYamlComment[] = [];
+    const config = this.buildConfig(input, ruleComments);
+    return { config, ruleComments };
   }
 
   /** The config, its blocks in the order F9 lists them; `comments` receives one per block. */

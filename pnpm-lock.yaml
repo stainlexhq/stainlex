@@ -367,6 +367,9 @@ importers:
       '@stainlex/artefacts':
         specifier: workspace:*
         version: link:../artefacts
+      '@stainlex/bootstrap':
+        specifier: workspace:*
+        version: link:../bootstrap
       '@stainlex/config':
         specifier: workspace:*
         version: link:../config
@@ -376,6 +379,9 @@ importers:
       '@stainlex/mock-server':
         specifier: workspace:*
         version: link:../mock-server
+      '@stainlex/openapi':
+        specifier: workspace:*
+        version: link:../openapi
       '@stainlex/release':
         specifier: workspace:*
         version: link:../release
