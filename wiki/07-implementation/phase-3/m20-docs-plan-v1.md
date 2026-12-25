@@ -105,6 +105,7 @@ Each failure mode is pinned by a named test. A reviewer checks that the test exi
 | 1569 | Final review | S | L12 | 1568 | tasks 2 |
 | 1570 | SDKJSON declaration writers for TypeScript, Python and Go | L | L13 | M8 718 | tasks 2 |
 | 1571 | `HttpSnippetService.renderPowerShell` (`http.powershell`) | M | L13 | M8 715–718 | tasks 2 |
+| 1572 | `HttpDeclarationWriter` (`decls.http`) | M | L13 | 1549, 1570 | tasks 2 |
 
 **Count.** 31 live tasks (1545 deleted): S 9, M 16, L 6.
 
@@ -116,7 +117,7 @@ then 1564, then 1568 and 1569. 1570 (after M8 718) feeds 1549 and runs beside th
 - The writer split is M8 734, so 1544 shrinks to "adopt 734" (S).
 - 1545 is deleted in favour of M8 720.
 - 1558 keeps only its scan spec over M8 726's one list.
-- 1570 and 1571 are new M20 tasks.
+- 1570 and 1571 are new M20 tasks. 1572 was added on 2026-12-25 (ruling R59).
 
 M20 needs M8 715–721, 726 and 734. The runtime lane (1541, 1548, 1549, 1550) runs beside the critical path and joins
 at 1553.
@@ -140,7 +141,7 @@ heavy tasks are 1542, 1563, 1564 and 1565, plus any running the full conformance
 | L10 user docs | 1559, 1560, 1561 | — | 1555 lands |
 | L11 proof | 1562, then 1563, 1564, 1565 and 1566 in parallel | 1563, 1564, 1565 | 1553 lands |
 | L12 close | 1568, 1569 | — | L11 and L8 are green |
-| L13 seam implementations | 1570, 1571 | — | M8 718 lands (1571 needs only the HTTP snippet service) |
+| L13 seam implementations | 1570, 1571, 1572 | — | M8 718 lands (1571 needs only the HTTP snippet service) |
 
 The S and M review groups follow the grouping rule: S tasks share one implementer per lane, and S and M tasks share one
 reviewer. 1542, 1548, 1549, 1564, 1565 and 1570 each keep their own reviewer, because they are seams or L tasks.

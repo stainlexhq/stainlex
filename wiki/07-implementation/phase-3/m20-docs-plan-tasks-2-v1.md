@@ -1,5 +1,5 @@
 ---
-title: M20 docs site plan (v1), tasks 2 — runtime, writer, check, command, OpenAPI target, user docs, proof, seam implementations (1548–1571)
+title: M20 docs site plan (v1), tasks 2 — runtime, writer, check, command, OpenAPI target, user docs, proof, seam implementations (1548–1572)
 version: 1
 status: draft 2026-12-24
 milestone: M20
@@ -7,7 +7,7 @@ milestone: M20
 
 # M20 docs site plan, tasks 2
 
-These are the task briefs 1548–1571 of the [M20 plan](m20-docs-plan-v1.md) for **stainlex**, the open-source SDK
+These are the task briefs 1548–1572 of the [M20 plan](m20-docs-plan-v1.md) for **stainlex**, the open-source SDK
 generator with the full functionality of Stainless and native `stainless.yml` migration. The global constraints,
 review focus and lanes are on the plan page. Sections are cited from the [design](m20-docs-design-v1.md) and its
 [appendix](m20-docs-design-appendix-v1.md).
@@ -365,3 +365,20 @@ review focus and lanes are on the plan page. Sections are cited from the [design
   - a process spec parsing the petstore snippets with the PowerShell parser when `pwsh` is present, skipped with a
     note otherwise.
 - **Commit:** `feat(writer-kit): render HTTP examples as PowerShell`. **Depends on:** M8 715–718. **Waits on:** D221.
+
+### Task 1572: the HTTP declarations (M)
+- **Added 2026-12-25 (ruling R59).** The HTTP page is the default page of every method, and it had no parameter or response tree: task 1570
+  wrote declarations for the SDK languages only.
+- **Files.** An `HttpDeclarationWriter` in `packages/sdk-json/src/services/` that implements the port `ISdkJsonDeclarationWriter` and writes
+  `decls.http` for every method and model, from the SDK model.
+- **Behaviour.**
+  - Names are those on the wire, never an SDK's renamed ones. Type text is neutral: `string`, `number`, `array of Pet`, the values of an enum.
+  - Parameters are grouped by place: path, query, header, body. The response tree starts at the raw response, before any unwrapping or paging.
+  - The order, flags, constraints and children are those of task 1570. The docs components show it with no code of their own for HTTP.
+- **Tests.**
+  - `it('writes the wire name of a renamed parameter')`;
+  - `it('groups parameters by place')`;
+  - `it('writes the raw response of a paged and of an unwrapped method')`;
+  - a recursive model ends;
+  - the SDKJSON golden on petstore-v3, and one site build whose HTTP page shows both trees.
+- **Commit:** `feat(sdk-json): write HTTP declarations`. **Depends on:** 1549, 1570.
