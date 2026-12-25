@@ -1,10 +1,10 @@
 package jsonview
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
 	"github.com/tidwall/gjson"
 )
 
@@ -43,7 +43,7 @@ func TestRenderPrettyInColour(t *testing.T) {
 		t.Errorf("got %q", colored)
 	}
 	plain := RenderPretty(gjson.Parse(raw), 80, false)
-	if lipgloss.Width(colored) != lipgloss.Width(plain) {
+	if regexp.MustCompile(`\x1b\[\d*m`).ReplaceAllString(colored, "") != plain {
 		t.Errorf("colours changed the layout: %q", colored)
 	}
 }

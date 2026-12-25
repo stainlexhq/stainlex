@@ -88,7 +88,7 @@ func getDefaultRequestOptions(cmd *cli.Command) []option.RequestOption {
 func ShowJSON(result gjson.Result, options DisplayOptions) error {
 	target := describeScreen(options.Output)
 	if target.canExplore(options) {
-		return exploreValue(transform(result, options.Transform))
+		return exploreValue(transform(result, options.Transform), target.isColored)
 	}
 	text, err := formatValue(result, options, target)
 	if err != nil {
@@ -104,7 +104,7 @@ func ShowJSONIterator(items iter.Seq2[gjson.Result, error], maxItems int64, opti
 	target := describeScreen(options.Output)
 	items = limitItems(items, maxItems)
 	if target.canExplore(options) {
-		return exploreItems(transformItems(items, options.Transform))
+		return exploreItems(transformItems(items, options.Transform), target.isColored)
 	}
 	return showItems(items, options, target)
 }

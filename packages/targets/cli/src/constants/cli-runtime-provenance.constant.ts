@@ -80,6 +80,12 @@ export const cliRuntimeProvenance: readonly IRuntimeProvenanceEntry[] = [
     clause: RuntimeAdmissionClause.contract,
   },
   {
+    path: 'internal/jsonview/keys.go',
+    citation:
+      'M10 design §3.5 and §3.8; ruling R55; written from the design and its tests alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
     path: 'internal/jsonview/rawview.go',
     citation: 'M10 design §3.5 and §3.8; written from the design and its tests alone (R37)',
     clause: RuntimeAdmissionClause.contract,
@@ -87,6 +93,24 @@ export const cliRuntimeProvenance: readonly IRuntimeProvenanceEntry[] = [
   {
     path: 'internal/jsonview/staticdisplay.go',
     citation: 'M10 design §3.5 and §3.8; written from the design and its tests alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
+    path: 'internal/jsonview/terminal.go',
+    citation:
+      'M10 design §3.5 and §3.8; ruling R55; written from the design and its tests alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
+    path: 'internal/jsonview/terminal_unix.go',
+    citation:
+      'M10 design §3.5 and §3.8; ruling R55; written from the design and its tests alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
+    path: 'internal/jsonview/terminal_windows.go',
+    citation:
+      'M10 design §3.5 and §3.8; ruling R55; written from the design and its tests alone (R37)',
     clause: RuntimeAdmissionClause.contract,
   },
   {

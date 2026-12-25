@@ -6,7 +6,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/charmbracelet/lipgloss"
+	"github.com/mattn/go-runewidth"
 )
 
 // EscapeControls writes each character that could control a terminal as its JSON escape, such as \u001b, so
@@ -50,7 +50,7 @@ func measureLine(text string, width int) int {
 		case isControl(char):
 			size = len(`\u0000`)
 		case char >= utf8.RuneSelf:
-			size = lipgloss.Width(string(char))
+			size = runewidth.RuneWidth(char)
 		}
 		if columns += size; columns > width && index > 0 {
 			return index

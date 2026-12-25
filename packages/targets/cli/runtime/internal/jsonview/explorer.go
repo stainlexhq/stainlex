@@ -5,14 +5,12 @@ import (
 	"fmt"
 	"io"
 	"iter"
-	"os"
 	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	"github.com/mattn/go-runewidth"
 	"github.com/tidwall/gjson"
 	"github.com/tidwall/pretty"
 )
@@ -26,34 +24,23 @@ const (
 	rawHelp  = "arrows scroll · r back · p print · q quit"
 )
 
-// The looks of the tree. A terminal without colours shows the same text.
-var (
-	cursorStyle = lipgloss.NewStyle().Reverse(true)
-	keyStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("6"))
-	statusStyle = lipgloss.NewStyle().Faint(true)
+// The looks of the tree, when it has colours. Without them it shows the same text.
+const (
+	cursorColor = "\x1b[7m"
+	statusColor = "\x1b[2m"
 )
 
 // ExploreValue lets the user browse one value on the terminal, until they quit.
-func ExploreValue(value gjson.Result) error {
+func ExploreValue(value gjson.Result, isColored bool) error {
 	root := newNode(nil, 0, entry{raw: value.Raw})
 	root.isOpen = true
-	return explore(root)
+	return explore(newExplorer(root, isColored))
 }
 
 // ExploreItems lets the user browse the items of a list on the terminal, until they quit. Items are fetched
 // when the user gets to them.
-func ExploreItems(items iter.Seq2[gjson.Result, error]) error {
-	return explore(newList(items))
-}
-
-// explore runs the explorer, then prints the value the user picked, if any. It returns the error that ended a
-// list.
-func explore(root *node) error {
-	final, err := tea.NewProgram(newExplorer(root), tea.WithAltScreen(), tea.WithOutput(os.Stdout)).Run()
-	if err != nil {
-		return err
-	}
-	return final.(explorer).finish(os.Stdout)
+func ExploreItems(items iter.Seq2[gjson.Result, error], isColored bool) error {
+	return explore(newExplorer(newList(items), isColored))
 }
 
 // explorer is the state of the explorer.
@@ -63,6 +50,9 @@ type explorer struct {
 	cursor *node // the selected row, or nil in an empty list
 	width  int
 	height int // of the rows, without the status line
+
+	isColored bool
+	isDone    bool // whether the user quit
 
 	isSearching bool     // whether the user is typing what to search for
 	search      string   // what to search for, as typed so far
@@ -74,16 +64,16 @@ type explorer struct {
 	picked     *node // the value to print after the explorer closes
 }
 
-// itemsMsg holds items that were fetched.
-type itemsMsg struct {
+// fetched is what one fetch of a list brought.
+type fetched struct {
 	items []entry
 	isEnd bool
 	err   error // what ended the list
 }
 
 // newExplorer returns the explorer of a tree.
-func newExplorer(root *node) explorer {
-	model := explorer{root: root, width: 80, height: 23, isFetching: root.isRemote}
+func newExplorer(root *node, isColored bool) *explorer {
+	model := &explorer{root: root, width: 80, height: 23, isColored: isColored}
 	if !root.isRemote {
 		model.top, model.cursor = root, root
 	}
@@ -91,7 +81,7 @@ func newExplorer(root *node) explorer {
 }
 
 // finish prints the value the user picked, and ends every reading that is not over.
-func (m explorer) finish(output io.Writer) error {
+func (m *explorer) finish(output io.Writer) error {
 	// A fetch that still runs cannot be ended from here: it ends with the program.
 	if !m.isFetching {
 		m.root.close()
@@ -105,38 +95,19 @@ func (m explorer) finish(output io.Writer) error {
 	return m.failure
 }
 
-// Init fetches the first items of a list.
-func (m explorer) Init() tea.Cmd {
-	if !m.isFetching {
-		return nil
+// press handles a key, named as decodeKeys names it.
+func (m *explorer) press(key string) {
+	m.message = ""
+	switch {
+	case key == "ctrl+c":
+		m.isDone = true
+	case m.isSearching:
+		m.handleSearchKey(key)
+	case m.raw != nil:
+		m.handleRawKey(key)
+	default:
+		m.handleKey(key)
 	}
-	return m.fetch()
-}
-
-// Update handles a key, a new size or items that arrived.
-func (m explorer) Update(message tea.Msg) (tea.Model, tea.Cmd) {
-	var command tea.Cmd
-	switch message := message.(type) {
-	case tea.WindowSizeMsg:
-		m.resize(message.Width, message.Height)
-	case itemsMsg:
-		m.addItems(message)
-	case tea.KeyMsg:
-		m.message = ""
-		switch {
-		case m.isSearching:
-			command = m.handleSearchKey(message)
-		case m.raw != nil:
-			command = m.handleRawKey(message.String())
-		default:
-			command = m.handleKey(message.String())
-		}
-	}
-	if m.needsItems() {
-		m.isFetching = true
-		command = tea.Batch(command, m.fetch())
-	}
-	return m, command
 }
 
 // resize fits the explorer to the terminal.
@@ -149,7 +120,7 @@ func (m *explorer) resize(width int, height int) {
 }
 
 // needsItems tells whether the screen goes past the items fetched so far, and more may follow.
-func (m explorer) needsItems() bool {
+func (m *explorer) needsItems() bool {
 	if !m.root.isRemote || m.root.isRead || m.isFetching {
 		return false
 	}
@@ -160,32 +131,36 @@ func (m explorer) needsItems() bool {
 	return row == nil
 }
 
-// fetch fetches a screen of items, or fewer when they are slow. Until its message arrives, nothing else may
-// read the list.
-func (m explorer) fetch() tea.Cmd {
+// nextFetch returns what fetches a screen of items, or fewer when they are slow, or nil when none are needed. It
+// may run beside the explorer. Nothing else may read the list until addItems has its result.
+func (m *explorer) nextFetch() func() fetched {
+	if !m.needsItems() {
+		return nil
+	}
+	m.isFetching = true
 	list, count := m.root, m.height
-	return func() tea.Msg {
-		fetched := itemsMsg{}
-		for start := time.Now(); len(fetched.items) < count; {
+	return func() fetched {
+		var result fetched
+		for start := time.Now(); len(result.items) < count; {
 			item, hasMore := list.next()
 			if !hasMore || item.err != nil {
-				fetched.isEnd, fetched.err = true, item.err
+				result.isEnd, result.err = true, item.err
 				break
 			}
-			fetched.items = append(fetched.items, item)
+			result.items = append(result.items, item)
 			if time.Since(start) > fetchTime {
 				break
 			}
 		}
-		return fetched
+		return result
 	}
 }
 
 // addItems adds items to the list.
-func (m *explorer) addItems(fetched itemsMsg) {
+func (m *explorer) addItems(result fetched) {
 	m.isFetching = false
-	m.root.isRead, m.failure = fetched.isEnd, fetched.err
-	for _, item := range fetched.items {
+	m.root.isRead, m.failure = result.isEnd, result.err
+	for _, item := range result.items {
 		m.root.children = append(m.root.children, newNode(m.root, len(m.root.children), item))
 	}
 	if m.cursor == nil && len(m.root.children) > 0 {
@@ -194,16 +169,17 @@ func (m *explorer) addItems(fetched itemsMsg) {
 }
 
 // handleKey handles a key in the tree.
-func (m *explorer) handleKey(key string) tea.Cmd {
+func (m *explorer) handleKey(key string) {
 	switch key {
-	case "q", "esc", "ctrl+c":
-		return tea.Quit
+	case "q", "esc":
+		m.isDone = true
+		return
 	case "/":
 		m.isSearching, m.search = true, ""
-		return nil
+		return
 	}
 	if m.cursor == nil {
-		return nil
+		return
 	}
 	switch key {
 	case "up", "k":
@@ -243,41 +219,38 @@ func (m *explorer) handleKey(key string) tea.Cmd {
 	case "r":
 		m.raw = newRawView(m.cursor.raw, m.width)
 	case "p":
-		m.picked = m.cursor
-		return tea.Quit
+		m.picked, m.isDone = m.cursor, true
 	}
-	return nil
 }
 
 // handleSearchKey handles a key while the user types what to search for.
-func (m *explorer) handleSearchKey(message tea.KeyMsg) tea.Cmd {
-	switch message.Type {
-	case tea.KeyCtrlC:
-		return tea.Quit
-	case tea.KeyEsc:
+func (m *explorer) handleSearchKey(key string) {
+	switch key {
+	case "esc":
 		m.isSearching = false
-	case tea.KeyEnter:
+	case "enter":
 		m.isSearching = false
 		m.find()
-	case tea.KeyBackspace:
+	case "backspace":
 		_, size := utf8.DecodeLastRuneInString(m.search)
 		m.search = m.search[:len(m.search)-size]
-	case tea.KeyRunes, tea.KeySpace:
-		m.search += string(message.Runes)
+	default:
+		// The other keys with a name are not text.
+		if utf8.RuneCountInString(key) == 1 {
+			m.search += key
+		}
 	}
-	return nil
 }
 
 // handleRawKey handles a key while a value is shown as text.
-func (m *explorer) handleRawKey(key string) tea.Cmd {
+func (m *explorer) handleRawKey(key string) {
 	switch key {
-	case "q", "ctrl+c":
-		return tea.Quit
+	case "q":
+		m.isDone = true
 	case "r", "esc":
 		m.raw = nil
 	case "p":
-		m.picked = m.cursor
-		return tea.Quit
+		m.picked, m.isDone = m.cursor, true
 	case "up", "k":
 		m.raw.scroll(-1)
 	case "down", "j":
@@ -291,7 +264,6 @@ func (m *explorer) handleRawKey(key string) tea.Cmd {
 	case "end", "G":
 		m.raw.scroll(len(m.raw.text))
 	}
-	return nil
 }
 
 // move moves the cursor a number of rows. above is how many rows stay over it when it leaves the screen.
@@ -350,8 +322,8 @@ func (m *explorer) find() {
 	m.follow(m.height / 2)
 }
 
-// View draws the screen.
-func (m explorer) View() string {
+// view draws the screen, a line per row and the status line.
+func (m *explorer) view() string {
 	rows := make([]string, 0, m.height+1)
 	if m.raw != nil {
 		rows = m.raw.appendLines(rows, m.height)
@@ -367,7 +339,7 @@ func (m explorer) View() string {
 }
 
 // drawRow draws one value: its key or place, and its text, or the start of its JSON while it is folded.
-func (m explorer) drawRow(row *node) string {
+func (m *explorer) drawRow(row *node) string {
 	mark := "  "
 	switch {
 	case row.isOpen:
@@ -384,16 +356,16 @@ func (m explorer) drawRow(row *node) string {
 	}
 	// A deep value keeps half of the screen for its text.
 	start := strings.Repeat("  ", min(row.depth(), m.width/4)) + mark
-	room := max(1, m.width-2-lipgloss.Width(start))
+	room := max(1, m.width-2-runewidth.StringWidth(start))
 	name = fitLine(name, room)
 	text := ""
-	if room -= lipgloss.Width(name); room > 0 && !row.isOpen {
+	if room -= runewidth.StringWidth(name); room > 0 && !row.isOpen {
 		text = preview(row.raw, room)
 	}
 	if row == m.cursor {
-		return cursorStyle.Render("> " + start + name + text)
+		return colorize(m.isColored, cursorColor, "> "+start+name+text)
 	}
-	return "  " + start + keyStyle.Render(name) + text
+	return "  " + start + colorize(m.isColored, keyColor, name) + text
 }
 
 // preview returns the start of a value's JSON, in one line.
@@ -414,7 +386,7 @@ func preview(raw string, width int) string {
 }
 
 // drawStatus draws the line under the rows: what is typed, found or selected, and the keys.
-func (m explorer) drawStatus() string {
+func (m *explorer) drawStatus() string {
 	if m.isSearching {
 		return fitLine("/"+m.search+"_", m.width)
 	}
@@ -437,5 +409,5 @@ func (m explorer) drawStatus() string {
 	if state != "" {
 		help = state + " · " + help
 	}
-	return statusStyle.Render(fitLine(strings.ReplaceAll(help, "\n", " "), m.width))
+	return colorize(m.isColored, statusColor, fitLine(strings.ReplaceAll(help, "\n", " "), m.width))
 }
