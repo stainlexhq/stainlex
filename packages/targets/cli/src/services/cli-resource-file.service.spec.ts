@@ -2,9 +2,13 @@ import { fileURLToPath } from 'node:url';
 
 import {
   CliOutputFormat,
+  type IMethodModel,
   type ISdkModel,
   ModelNamingService,
+  PrimitiveKind,
   ResponseKind,
+  type TypeReference,
+  TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { GoNamingService, GoSurface } from '@stainlex/target-go/naming';
 import type { IOutputFile } from '@stainlex/writer-kit';
@@ -38,6 +42,33 @@ beforeAll(async () => {
   );
   commandsModel = await buildFixtureModel(toFixturePath('cli-commands'), ['go', 'cli']);
 });
+
+/** Any value. */
+const unknownType: TypeReference = {
+  kind: TypeReferenceKind.primitive,
+  primitive: PrimitiveKind.unknown,
+  format: null,
+  constraints: null,
+  isNullable: false,
+  isRecursionCut: false,
+};
+
+/** A map of any value. */
+const mapType: TypeReference = {
+  kind: TypeReferenceKind.object,
+  properties: [],
+  additionalProperties: unknownType,
+  isClosed: false,
+  composedModels: [],
+  unmergedTypes: [],
+  objectConstraints: null,
+  isNullable: false,
+  description: null,
+  isEmptyObject: false,
+  nestedName: null,
+  hasArraySuffix: false,
+  namingOverrides: [],
+};
 
 /** The model with its Go SDK on v1. */
 function toV1(model: ISdkModel): ISdkModel {
@@ -184,5 +215,57 @@ describe('CliResourceFileService (M10 task 806)', () => {
       'Prints each event on a line of its own, as it arrives. This command always streams, so it has no flag for the body field stream.',
     );
     expect(file).not.toContain('"stream",');
+  });
+
+  it('marks a command whose body allows extra fields, and only that one', () => {
+    const marker = 'map[string]any{"allowsExtraFields": true},';
+    const withBody = (changes: Partial<IMethodModel>, models = commandsModel.models): string =>
+      readFile(
+        {
+          ...commandsModel,
+          models,
+          resources: commandsModel.resources.map((resource) => ({
+            ...resource,
+            methods: resource.methods
+              .filter(({ name }) => name === 'update')
+              .map((method) => ({ ...method, ...changes })),
+          })),
+        },
+        'order',
+      );
+    const openModels = commandsModel.models.map((definition) =>
+      definition.name === 'Address'
+        ? { ...definition, additionalProperties: unknownType }
+        : definition,
+    );
+    const address = { kind: TypeReferenceKind.model, name: 'Address', isNullable: false } as const;
+
+    expect(readFile(commandsModel, 'order')).not.toContain('allowsExtraFields');
+    expect(withBody({ bodyModelName: 'Address' })).not.toContain('allowsExtraFields');
+    expect(withBody({ bodyModelName: 'Address' }, openModels)).toContain(marker);
+    expect(
+      withBody({ paramsComposedModels: [{ ...address, isEmptyObject: false }] }, openModels),
+    ).toContain(marker);
+  });
+
+  it('marks a body that is a map, whose every key is an extra field', () => {
+    const model = {
+      ...commandsModel,
+      resources: commandsModel.resources.map((resource) => ({
+        ...resource,
+        methods: resource.methods
+          .filter(({ name }) => name === 'set_labels')
+          .map((method) => ({
+            ...method,
+            parameters: method.parameters.map((parameter) =>
+              parameter.name === method.bodyParameterName
+                ? { ...parameter, type: mapType }
+                : parameter,
+            ),
+          })),
+      })),
+    };
+
+    expect(readFile(model, 'order')).toContain('map[string]any{"allowsExtraFields": true}');
   });
 });

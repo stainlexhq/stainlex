@@ -17,6 +17,7 @@ import type { ICliFlag } from '../interfaces/i-cli-flag.js';
 import type { ICliGoDeclaration } from '../interfaces/i-cli-go-declaration.js';
 import type { ICliInnerFlag } from '../interfaces/i-cli-inner-flag.js';
 import type { ICliWriteContext } from '../interfaces/i-cli-write-context.js';
+import { CliFlagTypeService } from './cli-flag-type.service.js';
 
 /** The field of `requestflag.Flag` that says where a value is sent, but for a body sent whole. */
 const locationFields: ReadonlyMap<CliFlagLocation, string> = new Map([
@@ -58,6 +59,12 @@ const indent = (lines: readonly string[]): string[] => lines.map((line) => `\t${
  * §3.3, appendix A.9).
  */
 export class CliCommandRenderer {
+  /**
+   * @param cliFlagTypeService - says whether a body allows extra fields; stateless, so one of its own by
+   *   default.
+   */
+  constructor(private readonly cliFlagTypeService: CliFlagTypeService = new CliFlagTypeService()) {}
+
   /**
    * Writes one command's variable.
    *
@@ -113,6 +120,10 @@ export class CliCommandRenderer {
       'Suggest: true,',
       'HideHelpCommand: true,',
       `Action: ${toHandlerName(leaf.goVariable)},`,
+      // The runtime refuses an unknown piped key unless the body allows one (task 798).
+      ...(this.cliFlagTypeService.allowsExtraFields(leaf.method, model)
+        ? ['Metadata: map[string]any{"allowsExtraFields": true},']
+        : []),
     ]);
   }
 

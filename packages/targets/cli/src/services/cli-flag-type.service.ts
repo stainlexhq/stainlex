@@ -1,11 +1,13 @@
 import {
   type IArrayTypeReference,
+  type IMethodModel,
   type IModelTypeReference,
   type IObjectTypeReference,
   type IPrimitiveTypeReference,
   type IPropertyModel,
   type ISdkModel,
   type IUnionTypeReference,
+  ParameterLocation,
   PrimitiveKind,
   type TypeReference,
   TypeReferenceKind,
@@ -127,6 +129,46 @@ export class CliFlagTypeService {
     }
     return [...fields.values()].filter(
       ({ excludedTargets, isReadOnly }) => !isReadOnly && !isExcludedFromCli(excludedTargets),
+    );
+  }
+
+  /**
+   * Whether a method's body takes fields the spec does not name (`additionalProperties`): the body itself,
+   * the model it is, or one it composes.
+   *
+   * @param method - the method.
+   * @param model - the SDK model.
+   * @returns whether a key with no flag can be sent.
+   */
+  allowsExtraFields(method: IMethodModel, model: ISdkModel): boolean {
+    const wholeBody = method.parameters.find(
+      ({ location, name }) =>
+        location === ParameterLocation.body && name === method.bodyParameterName,
+    );
+    const modelNames = [
+      method.bodyModelName,
+      ...method.paramsComposedModels.map(({ name }) => name),
+    ];
+    return (
+      (wholeBody !== undefined && this.isOpenObject(wholeBody.type, model)) ||
+      model.models.some(
+        ({ additionalProperties, name }) =>
+          additionalProperties !== null && modelNames.includes(name),
+      )
+    );
+  }
+
+  /** Whether a type is an object with `additionalProperties`. */
+  private isOpenObject(type: TypeReference, model: ISdkModel): boolean {
+    const resolved = this.resolveAlias(type, model);
+    const holder =
+      resolved.kind === TypeReferenceKind.model
+        ? model.models.find(({ name }) => name === resolved.name)
+        : resolved;
+    return (
+      holder !== undefined &&
+      'additionalProperties' in holder &&
+      holder.additionalProperties !== null
     );
   }
 
