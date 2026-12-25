@@ -19,6 +19,7 @@ import {
   createWriterKitModule,
   type ISdkTargetWriter,
   TargetReleaseState,
+  UnwritableShapeKind,
 } from '@stainlex/writer-kit';
 import { createSdkJsonModule } from '@stainlex/sdk-json';
 import { afterAll, beforeAll, describe, expect, it, type MockInstance, vi } from 'vitest';
@@ -358,5 +359,48 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
     );
     expect(isCliExcluded(cliWrite.mock.calls[0]?.[0])).toEqual([false, true]);
     expect(cliWrite.mock.calls[0]?.[1].dependencyReleases).toEqual(new Map());
+  });
+
+  it('blocks the CLI when the Go SDK it wraps is refused, and names the refusal (M10 task 812)', () => {
+    const cliInspect = vi.fn<ISdkTargetWriter['inspect']>(() => ({ shapes: [], warnings: [] }));
+    const goStub: ISdkTargetWriter = {
+      ...stubWriter,
+      target: 'go',
+      inspect: () => ({
+        shapes: [
+          {
+            kind: UnwritableShapeKind.notYetWritten,
+            specPointer: null,
+            configKeyPath: null,
+            owner: 'F23',
+            description: 'a client the Go SDK cannot write',
+          },
+        ],
+        warnings: [],
+      }),
+    };
+    const dependentBuildService = new TargetBuildService({
+      ...dependentBuildParts,
+      writerArtefacts: [goStub, { ...stubWriter, target: 'cli', inspect: cliInspect }].map(
+        (writer) => ({ writer, artefactsModule: null, registryPublishers: [] }),
+      ),
+    });
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+    const report = dependentBuildService.reportUnwritableShapes(
+      buildInputs.model,
+      { ...buildSources, enabledTargets: ['go', 'cli'] },
+      collector,
+      true,
+    );
+
+    expect(report.blockedTargets).toEqual(['go', 'cli']);
+    expect(cliInspect).not.toHaveBeenCalled();
+    const [goFinding, cliFinding, ...others] = collector.list();
+    expect(others).toEqual([]);
+    expect(cliFinding).toMatchObject({ code: 'Unsupported/NotYetWritten', target: 'cli' });
+    expect(cliFinding?.message).toContain(
+      'The cli target is not built, because the go target it is built on is not.',
+    );
+    expect(cliFinding?.message).toContain(goFinding?.message ?? 'no finding');
   });
 });

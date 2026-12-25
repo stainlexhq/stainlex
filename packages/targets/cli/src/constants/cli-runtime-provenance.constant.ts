@@ -35,6 +35,36 @@ export const cliRuntimeProvenance: readonly IRuntimeProvenanceEntry[] = [
     clause: RuntimeAdmissionClause.a,
   },
   {
+    path: 'internal/autocomplete/autocomplete.go',
+    citation:
+      'M10 design §3.8 and the docs of urfave/cli; written from the design and its tests alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
+    path: 'internal/autocomplete/shellscripts/bash_autocomplete.bash',
+    citation:
+      'M10 design §3.8 and the shell’s own manual; written from the design and its tests alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
+    path: 'internal/autocomplete/shellscripts/fish_autocomplete.fish',
+    citation:
+      'M10 design §3.8 and the shell’s own manual; written from the design and its tests alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
+    path: 'internal/autocomplete/shellscripts/pwsh_autocomplete.ps1',
+    citation:
+      'M10 design §3.8 and the shell’s own manual; written from the design and its tests alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
+    path: 'internal/autocomplete/shellscripts/zsh_autocomplete.zsh',
+    citation:
+      'M10 design §3.8 and the shell’s own manual; written from the design and its tests alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
     path: 'internal/binaryparam/binary_param.go',
     citation: `C internal/binaryparam/binary_param.go:1-30${courier}; L internal/binaryparam/binary_param.go${llamaParse} (A.11, design §3.4)`,
     clause: RuntimeAdmissionClause.a,
@@ -45,6 +75,71 @@ export const cliRuntimeProvenance: readonly IRuntimeProvenanceEntry[] = [
     clause: RuntimeAdmissionClause.a,
   },
   {
+    path: 'internal/jsonview/explorer.go',
+    citation: 'M10 design §3.5 and §3.8; written from the design and its tests alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
+    path: 'internal/jsonview/keys.go',
+    citation:
+      'M10 design §3.5 and §3.8; ruling R55; written from the design and its tests alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
+    path: 'internal/jsonview/rawview.go',
+    citation: 'M10 design §3.5 and §3.8; written from the design and its tests alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
+    path: 'internal/jsonview/scan.go',
+    citation: 'M10 design §3.5 and §3.8; written from the design and its tests alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
+    path: 'internal/jsonview/search.go',
+    citation: 'M10 design §3.5 and §3.8; written from the design and its tests alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
+    path: 'internal/jsonview/staticdisplay.go',
+    citation: 'M10 design §3.5 and §3.8; written from the design and its tests alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
+    path: 'internal/jsonview/terminal.go',
+    citation:
+      'M10 design §3.5 and §3.8; ruling R55; written from the design and its tests alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
+    path: 'internal/jsonview/terminal_unix.go',
+    citation:
+      'M10 design §3.5 and §3.8; ruling R55; written from the design and its tests alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
+    path: 'internal/jsonview/terminal_windows.go',
+    citation:
+      'M10 design §3.5 and §3.8; ruling R55; written from the design and its tests alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
+    path: 'internal/jsonview/text.go',
+    citation: 'M10 design §3.5 and §3.8; written from the design and its tests alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
+    path: 'internal/jsonview/tree.go',
+    citation: 'M10 design §3.5 and §3.8; written from the design and its tests alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
+    path: 'internal/mocktest/mocktest.go',
+    citation:
+      'M10 design §2 and §4.4; the interface of tasks 802 and 809; written from the design and its tests alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
     path: 'internal/requestflag/innerflag.go',
     citation: `C internal/requestflag/innerflag.go:1-289${courier}; C pkg/cmd/audience.go:65-88${courier}; S internal/requestflag/innerflag.go:1-289${stainlessApi} (A.9)`,
     clause: RuntimeAdmissionClause.a,
@@ -53,5 +148,42 @@ export const cliRuntimeProvenance: readonly IRuntimeProvenanceEntry[] = [
     path: 'internal/requestflag/requestflag.go',
     citation: `C internal/requestflag/requestflag.go:1-992${courier}; S internal/requestflag/requestflag.go:57,104-106${stainlessApi} (A.9, A.21; S adds Local, and a field set by flag wins over piped data, design §3.4)`,
     clause: RuntimeAdmissionClause.a,
+  },
+  {
+    path: 'internal/requestflag/yaml.go',
+    citation: 'M10 design §3.3 and §3.4; written from the behaviour contract alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
+    path: 'pkg/cmd/cmdutil.go',
+    citation: 'M10 design §3.5 to §3.7; written from the behaviour contract alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
+    path: 'pkg/cmd/cmdutil_save.go',
+    citation: 'M10 design §3.5 to §3.7; written from the behaviour contract alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
+    path: 'pkg/cmd/cmdutil_unix.go',
+    citation: 'M10 design §3.5 to §3.7; written from the behaviour contract alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
+    path: 'pkg/cmd/cmdutil_windows.go',
+    citation: 'M10 design §3.5 to §3.7; written from the behaviour contract alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
+    path: 'pkg/cmd/flagoptions.go',
+    citation:
+      'M10 design §3.3 and §3.4; rulings R39 and R41; written from the behaviour contract alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
+    path: 'pkg/cmd/suggest.go',
+    citation:
+      'M10 design §3.8 and the docs of urfave/cli; written from the design and its tests alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
   },
 ];

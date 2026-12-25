@@ -1,0 +1,19 @@
+---
+interface Props {
+  /** The page's language: the value of the search filter to turn on. */
+  readonly language: string;
+}
+
+const { language } = Astro.props;
+---
+
+<stainlex-search-language data-language={language} hidden></stainlex-search-language>
+
+<script>
+  import { preselectSearchLanguage } from '../lib/search-language-filter.js';
+
+  const marker = document.querySelector<HTMLElement>('stainlex-search-language');
+  if (marker?.dataset.language !== undefined) {
+    preselectSearchLanguage(marker.dataset.language);
+  }
+</script>

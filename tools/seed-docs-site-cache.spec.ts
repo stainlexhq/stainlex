@@ -39,6 +39,7 @@ describe('the docs site seed', () => {
       '@astrojs/starlight': docsSiteDependencies.starlight,
       astro: docsSiteDependencies.astro,
       ...docsSiteDependencies.guideConversion,
+      ...docsSiteDependencies.descriptionRendering,
       ...docsSiteDependencies.mdxRendering,
     });
     expect(plan.packageJson.endsWith('}\n')).toBe(true);

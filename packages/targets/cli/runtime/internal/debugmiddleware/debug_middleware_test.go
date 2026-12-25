@@ -328,3 +328,19 @@ func TestABodyClosedEarlyIsLoggedAsFarAsItWasRead(t *testing.T) {
 	require.NoError(t, resp.Body.Close())
 	assert.Contains(t, logged.String(), "Response body:\nfirst")
 }
+
+func TestAServerCannotControlTheTerminalThroughTheLog(t *testing.T) {
+	logged := captureLog(t)
+	req := newRequest(t, http.MethodGet, "https://example.com/items", nil)
+	_, err := NewRequestLogger(Credentials{}).Middleware()(req, func(*http.Request) (*http.Response, error) {
+		return &http.Response{
+			StatusCode: http.StatusOK, Status: "200 \x1b[2JOK", Header: http.Header{"X-Name": {"a\x1b]0;x\x07b\x9bc"}},
+			Body: io.NopCloser(strings.NewReader("")),
+		}, nil
+	})
+	require.NoError(t, err)
+	assert.Contains(t, logged.String(), "X-Name: a\ufffd]0;x\ufffdb\ufffdc")
+	for _, control := range []string{"\x1b", "\x07", "\x9bc"} {
+		assert.NotContains(t, logged.String(), control)
+	}
+}

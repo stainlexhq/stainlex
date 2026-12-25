@@ -4,11 +4,11 @@ import {
   ModulePathService,
   SurfaceSelectionService,
 } from '@stainlex/target-go/naming';
-import { buildSourceFileHeader } from '@stainlex/writer-kit';
 
 import type { ICliWriteContext } from '../interfaces/i-cli-write-context.js';
 import { CliCommandTreeService } from '../services/cli-command-tree.service.js';
 import { CliModuleIdentityService } from '../services/cli-module-identity.service.js';
+import { CliWriteContextService } from '../services/cli-write-context.service.js';
 
 /**
  * Builds what a CLI is written from, as the writer does, for the specs of one file's service.
@@ -17,18 +17,11 @@ import { CliModuleIdentityService } from '../services/cli-module-identity.servic
  * @returns the context, on the Go surface the model selects.
  */
 export function buildCliWriteContext(model: ISdkModel): ICliWriteContext {
-  const goNamingService = new GoNamingService(new ModelNamingService());
-  const namingContext = new SurfaceSelectionService().resolveNamingContext(model);
-  return {
-    model,
-    namingContext,
-    tree: new CliCommandTreeService(goNamingService).buildTree(model, namingContext),
-    identity: new CliModuleIdentityService(new ModulePathService()).resolveIdentity(
-      model,
-      new Map(),
-    ),
-    header: buildSourceFileHeader(model.client.fileHeader, '0.0.0-spec', '//'),
-  };
+  return new CliWriteContextService(
+    new CliCommandTreeService(new GoNamingService(new ModelNamingService())),
+    new CliModuleIdentityService(new ModulePathService()),
+    new SurfaceSelectionService(),
+  ).buildContext(model, '0.0.0-spec');
 }
 
 /**

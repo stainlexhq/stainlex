@@ -87,6 +87,13 @@ describe('the guide conversion packages', () => {
     const manifest = JSON.parse(
       readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
     ) as { devDependencies: Record<string, string> };
-    expect(manifest.devDependencies).toEqual(docsSiteDependencies.guideConversion);
+    // The checker runs in this repository's own e2e, not in a user's site.
+    const { '@astrojs/check': _checker, ...siteDependencies } = manifest.devDependencies;
+    expect(siteDependencies).toEqual({
+      astro: docsSiteDependencies.astro,
+      '@astrojs/starlight': docsSiteDependencies.starlight,
+      ...docsSiteDependencies.guideConversion,
+      ...docsSiteDependencies.descriptionRendering,
+    });
   });
 });

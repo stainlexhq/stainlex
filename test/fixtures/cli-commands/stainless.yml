@@ -1,0 +1,54 @@
+# The CLI command fixture (M10 tasks 806 to 814): one method of each kind a command calls, each of which
+# the v2 Go SDK writes. The compile test leaves `v2_only` and `messages` out of the v1 SDK, which refuses them.
+organization: { name: acme }
+environments:
+  production: https://api.acme.example
+  sandbox: https://sandbox.acme.example
+client_settings:
+  opts:
+    api_key: { type: string, read_env: ACME_API_KEY, auth: { security_scheme: BearerAuth } }
+query_settings: { array_format: repeat, nested_format: dots }
+pagination:
+  - name: cursor_page
+    type: cursor
+    request:
+      after: { type: string, x-stainless-pagination-property: { purpose: next_cursor_param } }
+    response:
+      data: { type: array, x-stainless-pagination-property: { purpose: items } }
+      next_cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }
+      has_more: { type: boolean, x-stainless-pagination-property: { purpose: has_next_page } }
+resources:
+  orders:
+    models: { order: Order, address: Address, label: Label }
+    methods:
+      create: post /orders
+      retrieve: get /orders/{order_id}
+      update: patch /orders/{order_id}
+      list: { endpoint: get /orders, paginated: cursor_page }
+      delete: delete /orders/{order_id}
+      set_labels: { endpoint: 'put /orders/{order_id}/labels', body_param_name: labels }
+      search: get /orders/search
+      totals: { endpoint: get /orders/totals, cli: { filter: id, format: yaml } }
+    subresources:
+      notes:
+        methods:
+          create: post /orders/{order_id}/notes
+  files:
+    methods:
+      upload_raw: post /files/raw
+  v2_only:
+    methods:
+      retrieve: get /orders/{order_id}/items/{item_id}
+      upload: post /files
+      set_nicknames: 'put /orders/{order_id}/nicknames'
+      download: get /files/{file_id}/content
+      summary: get /files/{file_id}/summary
+  messages:
+    models: { message: Message, message_event: MessageEvent }
+    methods:
+      create: { endpoint: post /messages, streaming: { stream_event_model: messages.message_event, param_discriminator: stream } }
+      watch: { endpoint: get /messages/watch, streaming: { stream_event_model: messages.message_event, param_discriminator: null } }
+      logs: get /messages/logs
+targets:
+  go: { package_name: acme, options: { go_module_path_override: example.invalid/acme-go, enable_v2: true } }
+  cli: { binary_name: acme, options: { go_module_path_override: example.invalid/acme-cli } }

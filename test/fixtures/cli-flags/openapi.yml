@@ -1,0 +1,119 @@
+openapi: 3.1.0
+info: { title: Acme CLI flags API, version: 1.0.0 }
+security:
+  - BearerAuth: []
+paths:
+  /stores/{store_id}/orders:
+    post:
+      parameters:
+        - { name: store_id, in: path, required: true, description: The store., schema: { type: string } }
+        - { name: dry_run, in: query, schema: { type: boolean } }
+        - { name: created_after, in: query, schema: { type: string, format: date-time } }
+        - { name: X-Request-Tag, in: header, schema: { type: string } }
+        - { name: X-Client-Version, in: header, schema: { type: string } }
+        - { name: X-Internal, in: header, schema: { type: string, x-stainless-skip: [go] } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [zone, token, address, kind]
+              properties:
+                zone: { type: string }
+                token: { type: string }
+                kind: { type: string, enum: [order], x-stainless-const: true }
+                note: { type: [string, 'null'], description: A note to the driver. }
+                quantity: { type: integer }
+                weight: { type: number }
+                gift: { type: [boolean, 'null'] }
+                ship_on: { type: string, format: date }
+                ship_at: { type: string, format: time }
+                status: { $ref: '#/components/schemas/Status' }
+                tags: { type: array, items: { type: string } }
+                scores: { type: array, items: { type: [number, 'null'] } }
+                metadata: { type: object, additionalProperties: { type: string } }
+                extra: {}
+                open_api_url: { type: string }
+                reference: { anyOf: [{ type: string }, { type: integer }] }
+                secret: { type: string, x-stainless-skip: [go] }
+                document: { $ref: '#/components/schemas/Document' }
+                address:
+                  type: object
+                  required: [city]
+                  x-stainless-cli-data-alias: destination
+                  properties:
+                    street: { type: string, x-stainless-cli-data-alias: [line1, streetName] }
+                    city: { type: string }
+                    postCode: { type: [string, 'null'] }
+                    checked: { type: boolean, readOnly: true }
+                    hidden: { type: string, x-stainless-skip: [go] }
+                    geo: { type: object, properties: { lat: { type: number } } }
+                labels: { type: array, items: { $ref: '#/components/schemas/Label' } }
+      responses: { '204': { description: Done. } }
+  /orders:
+    put:
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Label' } } } }
+      responses: { '204': { description: Done. } }
+  /orders/import:
+    post:
+      requestBody:
+        required: true
+        content: { application/octet-stream: { schema: { type: string, format: binary } } }
+      responses: { '204': { description: Done. } }
+  /orders/upload:
+    post:
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+                pages: { type: array, items: { type: string, format: binary } }
+                purpose: { type: string }
+      responses: { '204': { description: Done. } }
+  /orders/{id}:
+    patch:
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: id, in: query, schema: { type: string } }
+        - { name: help, in: query, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id: { type: string }
+                fooBar: { type: string }
+                foo_bar: { type: string }
+                名前: { type: string }
+                $: { type: string }
+      responses: { '204': { description: Done. } }
+  /orders/events:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { text: { type: string }, stream: { type: boolean } } }
+      responses:
+        '200':
+          description: Events.
+          content: { text/event-stream: { schema: { $ref: '#/components/schemas/Label' } } }
+components:
+  securitySchemes:
+    BearerAuth: { type: http, scheme: bearer }
+  schemas:
+    Status: { type: string, enum: [open, closed] }
+    Label: { type: object, required: [text], properties: { text: { type: string }, color: { type: string } } }
+    Document:
+      anyOf:
+        - { type: string }
+        - { type: array, items: { $ref: '#/components/schemas/Document' } }

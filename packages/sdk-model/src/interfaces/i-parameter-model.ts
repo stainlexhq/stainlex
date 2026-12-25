@@ -105,4 +105,11 @@ export interface IParameterModel {
    * `typescript`: the extension scan reports that skip as not honoured.
    */
   excludedTargets: readonly string[];
+  /**
+   * The alternate names the CLI accepts for it in piped YAML or JSON input, as
+   * {@link IPropertyModel.cliDataAliases}: a body field's are its property's. Empty for any other
+   * parameter and for a body sent whole, where the catalogue does not place the extension (F30,
+   * M10 task 807).
+   */
+  cliDataAliases: readonly string[];
 }

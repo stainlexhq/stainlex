@@ -1,5 +1,6 @@
 import type { IDocsMethod, IDocsResource, IDocsSdkJson } from '../interfaces/i-docs-sdk-json.js';
 import type { IReferenceRoute } from '../interfaces/i-reference-route.js';
+import { isMethodAvailable } from './availability.js';
 import { resolveLanguageLabel } from './languages.js';
 import {
   closeOpenFence,
@@ -9,23 +10,12 @@ import {
   toInlineText,
   toLinkTarget,
 } from './markdown-text.js';
-import { buildRoutePath, hasReferencePage, httpLanguage } from './routes.js';
+import { resolveMethodHeading } from './method-page.js';
+import { buildRoutePath, findResource, hasReferencePage, httpLanguage } from './routes.js';
+import { listSnippets } from './snippets.js';
 
 /** Turns a page's path from the site root (no `BASE_URL`) into the link a twin holds. */
 export type HrefResolver = (path: string) => string;
-
-/** One snippet to print: the heading it has when there are several, the fence language and the program. */
-interface IPrintedSnippet {
-  readonly label: string;
-  readonly fence: string;
-  readonly content: string;
-}
-
-/** The snippet keys the HTTP page shows, in order. */
-const httpSnippetKeys = ['http.curl', 'http.powershell'];
-
-/** The fence language of a snippet key: curl and PowerShell are shell, the rest name their language. */
-const httpFences: Readonly<Record<string, string>> = { curl: 'bash', powershell: 'powershell' };
 
 /**
  * Prints a Markdown heading.
@@ -51,39 +41,20 @@ function link(text: string, href: string): string {
 }
 
 /**
- * Collects the snippets of a method in one language, the default one first, then the custom ones.
- *
- * @param sdk - the SDK document.
- * @param language - the page's language.
- * @param method - the method.
- * @returns the snippets that exist.
- */
-function collectSnippets(
-  sdk: IDocsSdkJson,
-  language: string,
-  method: IDocsMethod,
-): IPrintedSnippet[] {
-  const keys = language === httpLanguage ? httpSnippetKeys : [`${language}.default`];
-  return keys.flatMap((key) => {
-    const set = sdk.snippets[key]?.[method.stainlessPath] ?? {};
-    const variant = key.split('.')[1] ?? '';
-    return Object.entries(set).map(([name, snippet]) => ({
-      label: name === 'default' ? variant : `${variant} ${name}`.trim(),
-      fence: language === httpLanguage ? (httpFences[variant] ?? variant) : language,
-      content: snippet.content,
-    }));
-  });
-}
-
-/**
  * Prints a method page: its title, endpoint, description, the language's call, and the snippets.
  *
  * @param sdk - the SDK document.
  * @param route - the method route.
+ * @param resource - the method's resource.
  * @param method - the method.
  * @returns the page's blocks.
  */
-function printMethod(sdk: IDocsSdkJson, route: IReferenceRoute, method: IDocsMethod): string[] {
+function printMethod(
+  sdk: IDocsSdkJson,
+  route: IReferenceRoute,
+  resource: IDocsResource,
+  method: IDocsMethod,
+): string[] {
   const [httpMethod = '', ...pathParts] = method.endpoint.split(' ');
   const text =
     method.description === null
@@ -92,10 +63,13 @@ function printMethod(sdk: IDocsSdkJson, route: IReferenceRoute, method: IDocsMet
         : toInlineText(method.summary)
       : closeOpenFence(stripControlCharacters(method.description));
   const qualified = sdk.decls[route.language]?.[method.stainlessPath]?.qualified;
-  const snippets = collectSnippets(sdk, route.language, method);
+  const snippets = listSnippets(sdk, route.language, method.stainlessPath);
+  const languageLabel = resolveLanguageLabel(route.language);
+  const isAvailable = isMethodAvailable(sdk, route.language, method.stainlessPath);
   return [
-    heading(1, method.title, ` (${resolveLanguageLabel(route.language)})`),
+    heading(1, resolveMethodHeading(method, resource), ` (${languageLabel})`),
     toCodeSpan(`${httpMethod.toUpperCase()} ${pathParts.join(' ')}`),
+    ...(isAvailable ? [] : [`This method is not available in the ${languageLabel} SDK.`]),
     ...(text === null ? [] : [text]),
     ...(qualified === undefined || route.language === httpLanguage
       ? []
@@ -178,14 +152,11 @@ export function printReferencePage(
       items.join('\n'),
     ];
   } else {
-    resource = route.resourceNames.reduce<IDocsResource | undefined>(
-      (parent, name, index) => (index === 0 ? sdk.resources[name] : parent?.subresources[name]),
-      undefined,
-    );
+    resource = findResource(sdk, route.resourceNames);
   }
   const method = route.methodName === undefined ? undefined : resource?.methods[route.methodName];
   if (resource !== undefined && method !== undefined) {
-    blocks = printMethod(sdk, route, method);
+    blocks = printMethod(sdk, route, resource, method);
   } else if (resource !== undefined && route.kind === 'resource') {
     blocks = printResource(route, resource, basePath, toHref);
   }

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type { AstroIntegration } from 'astro';
 import type { StarlightPlugin } from '@astrojs/starlight/types';
 
+import type { IPackageManifest } from './interfaces/i-package-manifest.js';
 import type {
   IRuntimeDocsOptions,
   IStainlexDocsOptions,
@@ -33,14 +34,16 @@ function buildReferenceIntegration(options: IRuntimeDocsOptions): AstroIntegrati
   return {
     name: 'stainlex-docs-routes',
     hooks: {
-      'astro:config:setup': ({ injectRoute, updateConfig }) => {
+      'astro:config:setup': ({ injectRoute, updateConfig }): void => {
         updateConfig({
           vite: {
             plugins: [
               {
                 name: 'stainlex-docs-options',
-                resolveId: (id) => (id === optionsModuleId ? `\0${optionsModuleId}` : undefined),
-                load: (id) => (id === `\0${optionsModuleId}` ? optionsSource : undefined),
+                resolveId: (id): string | undefined =>
+                  id === optionsModuleId ? `\0${optionsModuleId}` : undefined,
+                load: (id): string | undefined =>
+                  id === `\0${optionsModuleId}` ? optionsSource : undefined,
               },
             ],
           },
@@ -52,12 +55,12 @@ function buildReferenceIntegration(options: IRuntimeDocsOptions): AstroIntegrati
           });
         }
       },
-      'astro:build:done': async ({ dir, logger }) => {
+      'astro:build:done': async ({ dir, logger }): Promise<void> => {
         await writeGuideTwins(fileURLToPath(dir), basePath, convertPageToMarkdown, (message) => {
           logger.warn(message);
         });
       },
-      'astro:config:done': ({ config }) => {
+      'astro:config:done': ({ config }): void => {
         const collision = findGuideCollision(fileURLToPath(config.srcDir), basePath);
         if (collision !== undefined) {
           throw new Error(
@@ -89,7 +92,7 @@ export function stainlexDocs(options: IStainlexDocsOptions = {}): StarlightPlugi
         astroConfig,
         config,
         updateConfig,
-      }) => {
+      }): void => {
         const starlightManifest = new URL(
           'node_modules/@astrojs/starlight/package.json',
           astroConfig.root,
@@ -97,7 +100,8 @@ export function stainlexDocs(options: IStainlexDocsOptions = {}): StarlightPlugi
         // Skipped when Starlight is not installed in the site's own `node_modules` (a hoisted install); the
         // site's peer dependency range still holds the minimum.
         if (existsSync(starlightManifest)) {
-          assertStarlightVersion(JSON.parse(readFileSync(starlightManifest, 'utf8')).version);
+          const manifest = JSON.parse(readFileSync(starlightManifest, 'utf8')) as IPackageManifest;
+          assertStarlightVersion(manifest.version);
         }
         const sidebar = placeApiSidebarGroup(
           config.sidebar,

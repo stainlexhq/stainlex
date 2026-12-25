@@ -7,41 +7,35 @@ import type {
   IWebhookUnwrapMethodModel,
 } from '@stainlex/sdk-model';
 import {
+  ArtefactKind,
+  createCodeSnippetService,
   type IArtefactSupport,
   type ILanguageProfile,
   type ISnippetParts,
-  type ISnippetValueSource,
+  type ITargetWarning,
   type IWrittenResource,
-  type ReadmeSectionKind,
-  TestValueKind,
+  ReadmeSectionKind,
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
-import { toTypedCommand } from '../constants/cli-command-name.constant.js';
+import { renderCliContributingGuide } from '../constants/cli-readme-text.constant.js';
+import { toShellWord } from '../constants/cli-shell-word.constant.js';
 import { cliShapeOwner, cliTarget } from '../constants/cli-target.constant.js';
-import { listCommandMethods } from '../constants/cli-written-scope.constant.js';
-
-/** A shell word that needs no quoting: letters, digits and the punctuation a shell leaves alone. */
-const bareShellWordPattern = /^[\w./:@%+=,-]+$/u;
+import { listCommandMethods, listLocatedMethods } from '../constants/cli-written-scope.constant.js';
+import type { CliReadmeService } from './cli-readme.service.js';
+import type { CliSnippetService } from './cli-snippet.service.js';
+import { CliTestValueTypeReader } from './cli.test-value-type-reader.js';
 
 /**
- * The CLI's language profile (F30; M8 task 713): a preview scaffold that writes the CLI's snippet,
- * `<binary> <resource> <method> --flag value`, and nothing else yet.
+ * The CLI's language profile (F30; M10 task 811): its snippets, its README and its repository files.
  *
  * @remarks
- * - The snippet is one command line: the binary (`targets.cli.binary_name`, else the name the SDK
- *   model derives, M8 task 707), the resource path in kebab case joined with `:` (M10 design §3.1),
- *   the method in kebab case, then one `--<name> <value>` per scalar the snippet's values set. A
- *   value a shell would split or expand is single-quoted. A model without `targets.cli` has no
- *   binary, so asking for its snippet is refused rather than given an invented name.
- * - The flag rules are the scaffold's own, and M10 task 807 replaces them: names are kebab-cased by
- *   replacing `_` alone (807 cases them through the SDK model's casing), flags come in parameter
- *   order (807 uses `schema-property-order`, M10 appendix §C.4), a boolean is written
- *   `--flag true` (807 fixes the bool-flag form), and lists, objects and files are left out.
- * - It writes its own call (`hasOwnSnippetCall`): a command line has no call expression or client
- *   construction for the shared renderers to build.
- * - Every artefact member is a guard: `artefactSupport` lists none, so the README and `api.md` are
- *   never built for the CLI and only a missed gate reaches one. M10 task 811 writes them.
+ * - A snippet is one command line, written by `CliSnippetService` with the command's own flags. The CLI
+ *   writes its own call (`hasOwnSnippetCall`): a command line has no call expression or client construction
+ *   for the shared renderers to build. A model without `targets.cli` has no binary, so asking for its snippet
+ *   is refused rather than given an invented name.
+ * - The CLI has no `api.md`: `--help` and the man page list its commands. The members that only `api.md`, or
+ *   a README of a library, needs are guards.
  */
 export class CliLanguageProfile implements ILanguageProfile {
   readonly target = cliTarget;
@@ -52,13 +46,36 @@ export class CliLanguageProfile implements ILanguageProfile {
   /** {@inheritDoc ILanguageProfile.hasOwnSnippetCall} The CLI: a command line, from the values. */
   readonly hasOwnSnippetCall = true;
 
-  /** No artefact yet: M10 task 811 writes the README and the repository files. */
-  readonly artefactSupport: IArtefactSupport = { writtenArtefacts: [], owner: cliShapeOwner };
+  /** {@inheritDoc ILanguageProfile.artefactSupport} */
+  readonly artefactSupport: IArtefactSupport = {
+    writtenArtefacts: [
+      ArtefactKind.organisationFiles,
+      ArtefactKind.license,
+      ArtefactKind.readme,
+      ArtefactKind.stats,
+      ArtefactKind.mockSpec,
+    ],
+    inapplicableArtefacts: [ArtefactKind.apiMd],
+    owner: cliShapeOwner,
+  };
 
   /** {@inheritDoc ILanguageProfile.codeFenceLanguage} A shell command. */
   readonly codeFenceLanguage = 'sh';
 
-  readonly readmeSectionPlan: readonly ReadmeSectionKind[] = [];
+  /** {@inheritDoc ILanguageProfile.readmeSectionPlan} M10 plan, task 811. */
+  readonly readmeSectionPlan: readonly ReadmeSectionKind[] = [
+    ReadmeSectionKind.introduction,
+    ReadmeSectionKind.attribution,
+    ReadmeSectionKind.installation,
+    ReadmeSectionKind.runningLocally,
+    ReadmeSectionKind.usage,
+    ReadmeSectionKind.environmentVariables,
+    ReadmeSectionKind.globalFlags,
+    ReadmeSectionKind.fileUploads,
+    ReadmeSectionKind.fileEncoding,
+    ReadmeSectionKind.sdkLinking,
+    ReadmeSectionKind.contributing,
+  ];
 
   readonly apiMdTypesLabel = null;
 
@@ -70,23 +87,38 @@ export class CliLanguageProfile implements ILanguageProfile {
 
   readonly nullLiteral = 'null';
 
-  /** The CLI has no client methods file yet: a guard, as for every artefact member. */
+  /**
+   * @param cliSnippetService - writes a method's command line.
+   * @param cliReadmeService - writes the README's sections.
+   */
+  constructor(
+    private readonly cliSnippetService: CliSnippetService,
+    private readonly cliReadmeService: CliReadmeService,
+  ) {}
+
+  /** A guard: only `api.md` links to the client's methods. */
   get clientMethodsFilePath(): string {
     throw this.refuseRendering('the client methods file');
   }
 
   /** {@inheritDoc ILanguageProfile.renderSnippet} */
-  renderSnippet({ model, located, valueSource }: ISnippetParts): string {
-    if (model.cliTarget === null) {
+  renderSnippet(parts: ISnippetParts): string | ITargetWarning[] {
+    const { cliTarget: cliTargetModel } = parts.model;
+    if (cliTargetModel === null) {
       throw this.refuseRendering('a command line without targets.cli');
     }
-    const { binaryName } = model.cliTarget;
-    const flags = located.method.parameters.flatMap((parameter) =>
-      this.renderFlag(parameter, valueSource),
-    );
-    return [binaryName, toTypedCommand(located.resourcePath, located.method.name), ...flags].join(
-      ' ',
-    );
+    return this.cliSnippetService.renderSnippet(cliTargetModel.binaryName, parts);
+  }
+
+  /** {@inheritDoc ILanguageProfile.renderReadmeSection} */
+  renderReadmeSection(kind: ReadmeSectionKind, model: ISdkModel): string | null {
+    const usageExample = kind === ReadmeSectionKind.usage ? this.findUsageExample(model) : null;
+    return this.cliReadmeService.renderSection(kind, model, usageExample);
+  }
+
+  /** {@inheritDoc ILanguageProfile.renderContributingGuide} */
+  renderContributingGuide({ client }: ISdkModel): string {
+    return renderCliContributingGuide(client.className);
   }
 
   /** The methods that become commands (`listCommandMethods`), so no other gets a snippet. */
@@ -106,33 +138,35 @@ export class CliLanguageProfile implements ILanguageProfile {
     return method.parameters.filter(({ excludedTargets }) => !excludedTargets.includes(cliTarget));
   }
 
-  /** No streamed command yet: M10 task 794's `streaming` handler writes one. */
+  /**
+   * None: a streaming command needs no argument that asks for the stream, since the Go SDK sets it, so its
+   * snippet is written as any other's.
+   */
   findWrittenStreaming(): IMethodStreamingModel | null {
     return null;
   }
 
   /** {@inheritDoc ILanguageProfile.toScalarLiteral} A shell word, quoted when it must be. */
   toScalarLiteral(value: string | number | boolean): string {
-    const text = String(value);
-    return bareShellWordPattern.test(text) ? text : `'${text.replaceAll("'", `'\\''`)}'`;
+    return toShellWord(String(value));
   }
 
-  /** A guard: the CLI's names are M10's. */
+  /** A guard: the CLI writes its own names. */
   toMemberName(): string {
     throw this.refuseRendering('a member name');
   }
 
-  /** A guard: the CLI's names are M10's. */
+  /** A guard: the CLI writes its own names. */
   toArgumentName(): string {
     throw this.refuseRendering('an argument name');
   }
 
-  /** A guard: the CLI's names are M10's. */
+  /** A guard: the CLI writes its own names. */
   toClientOptionName(): string {
     throw this.refuseRendering('a client option name');
   }
 
-  /** A guard: the CLI's names are M10's. */
+  /** A guard: the CLI writes its own names. */
   isClientOptionNameFree(): boolean {
     throw this.refuseRendering('a client option name');
   }
@@ -142,12 +176,12 @@ export class CliLanguageProfile implements ILanguageProfile {
     throw this.refuseRendering('a client name');
   }
 
-  /** A guard: the CLI's names are M10's. */
+  /** A guard: the CLI writes its own names. */
   isPackageNameWritable(): boolean {
     throw this.refuseRendering('a package name');
   }
 
-  /** A guard: the CLI's names are M10's. */
+  /** A guard: the CLI writes its own names. */
   toPropertyKey(): string {
     throw this.refuseRendering('a property key');
   }
@@ -157,7 +191,7 @@ export class CliLanguageProfile implements ILanguageProfile {
     throw this.refuseRendering('a type name');
   }
 
-  /** A guard: the CLI's names are M10's. */
+  /** A guard: the CLI writes its own names. */
   toTitleWords(): string {
     throw this.refuseRendering('a title');
   }
@@ -172,12 +206,12 @@ export class CliLanguageProfile implements ILanguageProfile {
     throw this.refuseRendering('a webhook event type');
   }
 
-  /** A guard: the README and `api.md` list resources, and the CLI writes neither yet. */
+  /** A guard: only `api.md` lists the resources. */
   listWrittenResources(): IWrittenResource[] {
     throw this.refuseRendering('the written resources');
   }
 
-  /** A guard: the README and `api.md` list webhook methods, and the CLI writes neither yet. */
+  /** A guard: only `api.md` lists the webhook methods. */
   listWrittenWebhookMethods(): IWebhookUnwrapMethodModel[] {
     throw this.refuseRendering('the webhook methods');
   }
@@ -202,94 +236,93 @@ export class CliLanguageProfile implements ILanguageProfile {
     throw this.refuseRendering('a models-only file');
   }
 
-  /** A guard: the README is M10's. */
+  /** A guard: the CLI writes its own README sections. */
   isStreamedResponseKind(): boolean {
     throw this.refuseRendering('a response kind');
   }
 
-  /** A guard: the README is M10's. */
+  /** A guard: the CLI writes its own README sections. */
   findResponseBodyTypeName(): string | null {
     throw this.refuseRendering('a response type');
   }
 
-  /** A guard: the README is M10's. */
+  /** A guard: the CLI writes its own README sections. */
   renderArrayLiteral(): string {
     throw this.refuseRendering('a list literal');
   }
 
-  /** A guard: the README is M10's. */
+  /** A guard: the CLI writes its own README sections. */
   renderObjectLiteral(): string {
     throw this.refuseRendering('an object literal');
   }
 
-  /** A guard: the README is M10's. */
+  /** A guard: the CLI writes its own README sections. */
   renderClientConstruction(): string {
     throw this.refuseRendering('a client construction');
   }
 
-  /** A guard: the README is M10's. */
+  /** A guard: the CLI writes its own README sections. */
   renderEnvironmentRead(): string {
     throw this.refuseRendering('an environment read');
   }
 
-  /** A guard: the README is M10's. */
+  /** A guard: the CLI writes its own README sections. */
   renderParamsObject(): string {
     throw this.refuseRendering('a params object');
   }
 
-  /** A guard: the README is M10's. */
+  /** A guard: the CLI writes its own README sections. */
   renderIteration(): string {
     throw this.refuseRendering('an iteration');
   }
 
-  /** A guard: the README is M10's. */
+  /** A guard: the CLI writes its own README sections. */
   renderAsyncIteration(): string {
     throw this.refuseRendering('an iteration');
   }
 
-  /** A guard: the CLI writes no `api.md` (M10 task 811). */
+  /** A guard: the CLI writes no `api.md`. */
   renderApiMdTypes(): string[] {
     throw this.refuseRendering('the api.md types');
   }
 
-  /** A guard: the CLI writes no `api.md` (M10 task 811). */
+  /** A guard: the CLI writes no `api.md`. */
   renderApiMdMethodLine(): string {
     throw this.refuseRendering('an api.md entry');
   }
 
   /**
-   * Writes one parameter's flag, when the snippet's values set it to a scalar.
-   *
-   * @returns `--<name> <value>`, or nothing for a parameter left out, client-managed or not scalar.
+   * Finds the command the README shows: that of the first README example, else of the first method, in the
+   * config's order, whose command line can be written.
    */
-  private renderFlag(parameter: IParameterModel, valueSource: ISnippetValueSource): string[] {
-    const isSent = parameter.isRequired || valueSource.includesOptional;
-    if (parameter.isClientManaged || !isSent || !valueSource.isSet(parameter)) {
-      return [];
+  private findUsageExample(model: ISdkModel): string | null {
+    const codeSnippetService = createCodeSnippetService(
+      this,
+      (snippetModel) => new CliTestValueTypeReader(snippetModel),
+    );
+    const methods = listLocatedMethods(model);
+    const examples = model.readmeExamples.flatMap(({ methodName, resourcePath }) =>
+      methods.filter(
+        ({ method, resourcePath: path }) =>
+          method.name === methodName && path.join('.') === resourcePath.join('.'),
+      ),
+    );
+    for (const located of [...examples, ...methods]) {
+      const snippet = codeSnippetService.renderMethodSnippets(model, located)?.defaultSnippet;
+      if (snippet !== undefined && snippet !== null) {
+        return snippet;
+      }
     }
-    const value = valueSource.resolveValue(parameter);
-    if (value?.kind !== TestValueKind.scalar || value.value === null) {
-      return [];
-    }
-    return [`--${this.toKebabCase(parameter.name)} ${this.toScalarLiteral(value.value)}`];
-  }
-
-  /** Writes a parameter name in kebab case: `account_id` becomes `account-id` (M10 task 807 replaces it). */
-  private toKebabCase(name: string): string {
-    return name.replaceAll('_', '-');
+    return null;
   }
 
   /**
-   * Builds the guard an artefact member throws.
+   * Builds the guard a member the CLI has no use for throws.
    *
    * @param subject - what could not be rendered.
    * @returns the exception to throw.
    */
   private refuseRendering(subject: string): UnwritableSdkModelException {
-    return new UnwritableSdkModelException(
-      cliTarget,
-      subject,
-      `the CLI target is a preview; ${cliShapeOwner} writes it`,
-    );
+    return new UnwritableSdkModelException(cliTarget, subject, 'the CLI writes no such file');
   }
 }
