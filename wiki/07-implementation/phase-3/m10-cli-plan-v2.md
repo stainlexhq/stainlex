@@ -257,6 +257,8 @@ union export list, which includes `IGoModuleRequirement` and `IGoModuleSum`.
 
 ### Task 800: runtime `internal/jsonview` (L)
 - **Files.** `runtime/internal/jsonview/{explorer.go,staticdisplay.go}` and their tests.
+- **Note (2026-12-25, ruling R55, binding):** the explorer has its own screen loop on `charmbracelet/x/term`, without
+  bubbletea. Its tests script raw keys. See the note under D202.
 - **Behaviour.** A bubbletea fold-and-search explorer over a `gjson.Result` and over an `Iterator[T]`
   (`Next`/`Current`/`Err`):
   - arrows and vim keys navigate, `/` searches, `p` prints, `r` shows raw, `q` quits;

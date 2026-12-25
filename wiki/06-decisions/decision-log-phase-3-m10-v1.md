@@ -42,6 +42,11 @@ goccy/go-yaml v1.19.2, seeded offline. The fixed runtime keeps the pins' paths a
 deltas, and is never copied (the M5 rule). **Vintage policy (R-5):** the seeded set follows the newest admissible
 Stainless CLI pin and is bumped in one task.
 
+**Note (2026-12-25, ruling R55, binding):** bubbletea, bubbles and lipgloss are not used. bubbletea
+questions the terminal in its package `init`, so on a terminal that does not answer, every command took 5 extra
+seconds. The explorer has its own screen loop on `charmbracelet/x/term`. No generated command may question the terminal
+at start-up.
+
 **Why.** S is the newest generator output, and its runtime differs from C, L and M only in small generator deltas. An
 alpha docs library should not ship in every customer's `go.mod`. The runtime is 4,827 lines plus 2,676 test lines.
 

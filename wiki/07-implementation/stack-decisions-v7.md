@@ -83,6 +83,7 @@ newer versions; they are recorded as drift, not followed.
   llama-parse, mercury) agree on an older set: v3.3.2, v3.0.0-alpha6, v1.3.6, v1.18.0. The newest Stainless-generated
   set is chosen; `stainless-api-cli` mixes hand-written commands, so M10 confirms `go.mod` is generator-managed there
   and amends this row by dated note if not.
+- **Note (2026-12-25, ruling R55):** bubbletea is no longer used by the generated CLI. See the note under D202.
 - **Cost if wrong.** Low: a `go.mod` line and its `go.sum` seed.
 
 ## Seeding
