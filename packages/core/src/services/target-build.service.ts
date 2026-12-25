@@ -250,11 +250,14 @@ export class TargetBuildService {
       // Sequential on purpose: each target's checks spawn a toolchain, and the mock's free port is
       // only free until the next target asks for one.
       const selectedTargets = this.selectTargets(inputs);
-      const sdkJson = this.parts.sdkJsonBuildService.buildIfNeeded(
-        inputs.model,
+      const sdkJson = this.parts.sdkJsonBuildService.buildIfNeeded({
+        model: inputs.model,
         selectedTargets,
-        inputs.enabledTargets,
-      );
+        configuredTargets: this.parts.writerArtefacts.filter(({ writer }) =>
+          inputs.configuredTargets.includes(writer.target),
+        ),
+        resolveTargetModel: (target) => this.resolveTargetModel(target, inputs),
+      });
       for (const { writer } of this.listEnabledTargets(inputs)) {
         const selected = selectedTargets.find((candidate) => candidate.writer === writer);
         const writtenTarget = selected

@@ -88,6 +88,7 @@ describe('createTargetBuildWiring binds the PyPI publisher to the Python target 
         ],
       },
       enabledTargets: ['typescript', 'python'],
+      configuredTargets: ['typescript', 'python'],
       targetOutputPaths: ['typescript', 'python'].map((target) => ({
         target,
         outputPath: join(temporaryRoot, target),

@@ -1,5 +1,5 @@
-import type { ISdkModel } from '@stainlex/sdk-model';
 import type { ISdkJsonSnippetSource, SdkJsonService } from '@stainlex/sdk-json';
+import type { ISdkModel } from '@stainlex/sdk-model';
 import {
   ArtefactKind,
   type ISdkJson,
@@ -7,7 +7,7 @@ import {
   type ITargetWriter,
 } from '@stainlex/writer-kit';
 
-import type { IWriterArtefacts } from '../interfaces/i-writer-artefacts.js';
+import type { ISdkJsonBuildRequest } from '../interfaces/i-sdk-json-build-request.js';
 
 /**
  * Builds SDKJSON once per build for the writers that read it (F31, F45, D172, M8 task 720).
@@ -16,10 +16,12 @@ import type { IWriterArtefacts } from '../interfaces/i-writer-artefacts.js';
  * - **When.** Only when a selected writer's `isSdkJsonNeeded(model)` is true: the TypeScript writer
  *   with `mcp_server` (M9's docs index), M20's docs target. Any other build builds none, so its cost
  *   and its output are unchanged.
- * - **What from.** Every configured target's snippet source (`ITargetModules.snippetSources`), in
- *   registry order, and the README each of their writers' artefacts write, keyed by snippet language.
- *   Only core holds every target's snippet renderer, so the builder runs here, never in a target
- *   (R56).
+ * - **What from.** The snippet source (`ITargetModules.snippetSources`) of every target the config
+ *   enables, in registry order, and the README each of their writers' artefacts write, from the model
+ *   that target writes, keyed by snippet language. The configured targets, not the ones `--target`
+ *   selects, so `build --target typescript` carries Python and Go, and `build --target docs` every
+ *   SDK language (P3). Only core holds every target's snippet renderer, so the builder runs here,
+ *   never in a target (R56).
  * - **Who gets it.** A writer that needs it gets it in `ITargetWriterContext.sdkJson`; every other
  *   writer gets `null`.
  */
@@ -36,23 +38,19 @@ export class SdkJsonBuildService {
   /**
    * Builds SDKJSON when a selected writer needs it.
    *
-   * @param model - the SDK model.
-   * @param selectedTargets - the targets this build writes, in registry order.
-   * @param enabledTargets - the targets the config enables, whose snippets SDKJSON carries.
+   * @param request - the model, the selected and the configured targets, and each target's model.
    * @returns the SDKJSON, or `null` when no selected writer needs it.
    */
-  buildIfNeeded(
-    model: ISdkModel,
-    selectedTargets: readonly IWriterArtefacts[],
-    enabledTargets: readonly string[],
-  ): ISdkJson | null {
+  buildIfNeeded(request: ISdkJsonBuildRequest): ISdkJson | null {
+    const { model, selectedTargets, configuredTargets } = request;
     if (!selectedTargets.some(({ writer }) => writer.isSdkJsonNeeded(model))) {
       return null;
     }
+    const configured = configuredTargets.map(({ writer }) => writer.target);
     const sources = this.snippetSources.filter(({ languageProfile }) =>
-      enabledTargets.includes(languageProfile.target),
+      configured.includes(languageProfile.target),
     );
-    return this.sdkJsonService.build(model, sources, this.collectReadmes(model, selectedTargets));
+    return this.sdkJsonService.build(model, sources, this.collectReadmes(request));
   }
 
   /**
@@ -72,14 +70,12 @@ export class SdkJsonBuildService {
   }
 
   /**
-   * Builds the README of every selected SDK target that writes one, keyed by its snippet language.
+   * Builds the README of every configured SDK target that writes one, from the model that target
+   * writes, keyed by its snippet language.
    */
-  private collectReadmes(
-    model: ISdkModel,
-    selectedTargets: readonly IWriterArtefacts[],
-  ): Record<string, string> {
+  private collectReadmes(request: ISdkJsonBuildRequest): Record<string, string> {
     const readmes: Record<string, string> = {};
-    for (const { writer, artefactsModule } of selectedTargets) {
+    for (const { writer, artefactsModule } of request.configuredTargets) {
       if (artefactsModule === null || !isSdkTargetWriter(writer)) {
         continue;
       }
@@ -88,7 +84,8 @@ export class SdkJsonBuildService {
         snippetLanguage !== null &&
         artefactSupport.writtenArtefacts.includes(ArtefactKind.readme)
       ) {
-        readmes[snippetLanguage] = artefactsModule.readmeFileService.build(model).content;
+        const targetModel = request.resolveTargetModel(writer.target);
+        readmes[snippetLanguage] = artefactsModule.readmeFileService.build(targetModel).content;
       }
     }
     return readmes;

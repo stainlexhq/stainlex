@@ -9,10 +9,15 @@ import { createSdkJsonModule, type ISdkJsonSnippetSource } from '@stainlex/sdk-j
 import { type ISdkModel, ModelNamingService } from '@stainlex/sdk-model';
 import { createPythonModule } from '@stainlex/target-python';
 import { createTypescriptModule } from '@stainlex/target-typescript';
-import type { ISdkTargetWriter } from '@stainlex/writer-kit';
+import {
+  type ISdkTargetWriter,
+  type ITargetWriter,
+  TargetReleaseState,
+} from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { buildFixtureModel } from '../../../writer-kit/test/fixture-model.js';
+import type { ISdkJsonBuildRequest } from '../interfaces/i-sdk-json-build-request.js';
 import type { IWriterArtefacts } from '../interfaces/i-writer-artefacts.js';
 import { SdkJsonBuildService } from './sdk-json-build.service.js';
 
@@ -50,7 +55,7 @@ function selectWriter(writer: ISdkTargetWriter): IWriterArtefacts {
   };
 }
 
-const selectedTargets = [
+const configuredTargets: IWriterArtefacts[] = [
   selectWriter(typescriptModule.typeScriptWriter),
   selectWriter(pythonModule.pythonWriter),
 ];
@@ -79,28 +84,76 @@ function copyFixture(directory: string): void {
   writeFileSync(join(directory, 'stainless.yml'), config);
 }
 
+/** M20's docs target as core sees it: no language profile, and it reads SDKJSON. */
+const docsWriter: ITargetWriter = {
+  target: 'docs',
+  releaseState: TargetReleaseState.preview,
+  checkCommands: [],
+  ownedPaths: null,
+  isSdkJsonNeeded: () => true,
+  inspect: () => ({ shapes: [], warnings: [] }),
+  write: () => Promise.resolve([]),
+};
+
+/** Builds this run's request: the selected targets, every configured target, each writing `model`. */
+function buildRequest(
+  model: ISdkModel,
+  selected: readonly IWriterArtefacts[],
+  resolvedTargets: string[] = [],
+): ISdkJsonBuildRequest {
+  return {
+    model,
+    selectedTargets: selected,
+    configuredTargets,
+    resolveTargetModel: (target): ISdkModel => {
+      resolvedTargets.push(target);
+      return model;
+    },
+  };
+}
+
 describe('SdkJsonBuildService (M8 task 720)', () => {
   it('builds SDKJSON only when a selected writer needs it', () => {
     expect(mcpModel.typescriptTarget?.mcpServer).not.toBeNull();
     expect(
-      sdkJsonBuildService.buildIfNeeded(plainModel, selectedTargets, ['typescript', 'python']),
+      sdkJsonBuildService.buildIfNeeded(buildRequest(plainModel, configuredTargets)),
     ).toBeNull();
-    const sdkJson = sdkJsonBuildService.buildIfNeeded(mcpModel, selectedTargets, [
-      'typescript',
-      'python',
-    ]);
+    const sdkJson = sdkJsonBuildService.buildIfNeeded(buildRequest(mcpModel, configuredTargets));
     expect(sdkJson?.docs.languages).toEqual(['typescript', 'python', 'http']);
     expect(Object.keys(sdkJson?.readme ?? {})).toEqual(['typescript', 'python']);
     expect(sdkJson?.readme.typescript).toContain('npm install acme');
   });
 
-  it('carries the snippets of the enabled targets only', () => {
-    const sdkJson = sdkJsonBuildService.buildIfNeeded(mcpModel, selectedTargets, ['typescript']);
-    expect(sdkJson?.docs.languages).toEqual(['typescript', 'http']);
+  it('builds the same SDKJSON whichever target is selected', () => {
+    const [typescriptTarget] = configuredTargets;
+    const everyTarget = sdkJsonBuildService.buildIfNeeded(
+      buildRequest(mcpModel, configuredTargets),
+    );
+    const typescriptOnly = sdkJsonBuildService.buildIfNeeded(
+      buildRequest(mcpModel, typescriptTarget === undefined ? [] : [typescriptTarget]),
+    );
+    expect(typescriptOnly?.docs.languages).toEqual(['typescript', 'python', 'http']);
+    expect(Object.keys(typescriptOnly?.readme ?? {})).toEqual(['typescript', 'python']);
+    expect(typescriptOnly).toEqual(everyTarget);
+  });
+
+  it('gives a docs target every configured SDK language, each README from its own model', () => {
+    const resolvedTargets: string[] = [];
+    const docsTarget: IWriterArtefacts = {
+      writer: docsWriter,
+      artefactsModule: null,
+      registryPublishers: [],
+    };
+    const sdkJson = sdkJsonBuildService.buildIfNeeded(
+      buildRequest(plainModel, [docsTarget], resolvedTargets),
+    );
+    expect(sdkJson?.docs.languages).toEqual(['typescript', 'python', 'http']);
+    expect(Object.keys(sdkJson?.readme ?? {})).toEqual(['typescript', 'python']);
+    expect(resolvedTargets).toEqual(['typescript', 'python']);
   });
 
   it('passes null to writers that do not need it', () => {
-    const sdkJson = sdkJsonBuildService.buildIfNeeded(mcpModel, selectedTargets, ['typescript']);
+    const sdkJson = sdkJsonBuildService.buildIfNeeded(buildRequest(mcpModel, configuredTargets));
     const { typeScriptWriter } = typescriptModule;
     expect(sdkJsonBuildService.resolveForWriter(typeScriptWriter, mcpModel, sdkJson)).toBe(sdkJson);
     expect(

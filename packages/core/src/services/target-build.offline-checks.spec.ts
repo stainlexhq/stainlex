@@ -131,6 +131,7 @@ describe('TargetBuildService with --offline and a cold Python check environment'
         ...acmeInputs,
         model: await buildFixtureModel(skeletonFixtureDirectory, ['python']),
         enabledTargets: ['python'],
+        configuredTargets: ['python'],
         blockedTargets: [],
         targetOutputPaths: [{ target: 'python', outputPath }],
         isTestStepSkipped: false,
