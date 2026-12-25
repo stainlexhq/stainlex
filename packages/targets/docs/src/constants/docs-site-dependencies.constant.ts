@@ -12,14 +12,14 @@ import type { IDocsSiteDependencies } from '../interfaces/i-docs-site-dependenci
  * Both versions are the newest that were at least seven days old on the spike date (the repository's
  * `minimumReleaseAge`): Astro 7.5.3 and Starlight 0.43.4 came out on 2026-12-21. Starlight 0.43.3 depends on
  * `@astrojs/mdx` `^8.0.3` and wants `@astrojs/markdown-satteri` `^0.4`, but `@astrojs/mdx` 8.2.x wants `^0.5`;
- * `overrides` holds `@astrojs/mdx` at 8.1.6 so no peer is left unmet.
+ * `mdxRendering` holds `@astrojs/mdx` at 8.1.6 and its peer at 0.4.10. As direct dependencies they reach npm and pnpm,
+ * in a workspace too, where pnpm reads no `overrides` of a site's own; Yarn 1 also needs the scaffold's `resolutions`.
  *
  * `guideConversion` is the stack that writes the Markdown twin of every guide page from its built HTML (the runtime's
  * `lib/guide-twins.ts`, task 1550). Each is the newest release, all older than seven days.
  *
- * There is no `sharp`: the scaffold sets `image.service` to `passthroughImageService()`, and the seed's
- * `sharp: '-'` override removes Astro's optional `sharp` from the install, so no native image library is
- * downloaded or built.
+ * `sharp` is not listed, but it is installed: it is an optional dependency of Astro. The site does not use it, as the
+ * scaffold sets `image.service` to `passthroughImageService()`.
  *
  * Bump these to the latest Starlight minor on every stainlex minor release, regenerate the seed lockfile, and
  * rerun the docs e2e (task 1564). Release runbook: task 1561.
@@ -39,5 +39,5 @@ export const docsSiteDependencies: IDocsSiteDependencies = {
     'remark-stringify': '11.0.0',
     unified: '11.0.5',
   },
-  overrides: { '@astrojs/mdx': '8.1.6' },
+  mdxRendering: { '@astrojs/markdown-satteri': '0.4.10', '@astrojs/mdx': '8.1.6' },
 };

@@ -2,6 +2,7 @@ import {
   GeneratedCommitService,
   IntegrationChainService,
   ProductionCloneService,
+  UserScaffoldService,
 } from '@stainlex/repo';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -26,6 +27,19 @@ describe('build --integrate with scaffold files', () => {
 
   it("passes the written target's scaffold files to the generated commit", async () => {
     const scaffoldPaths = ['astro.config.mjs', 'package.json'];
+    const ownedOutput = {
+      ownedPaths: ['src/stainlex/'],
+      scaffoldFiles: scaffoldPaths.map((path) => ({
+        path,
+        content: '',
+        scaffold: { presentWhenAnyOf: [] },
+      })),
+    };
+    vi.spyOn(UserScaffoldService.prototype, 'findKept').mockResolvedValue(
+      ownedOutput.scaffoldFiles
+        .filter(({ path }) => path === 'package.json')
+        .map((file) => ({ file, text: '', isDeletedByUser: false })),
+    );
     vi.spyOn(ProductionCloneService.prototype, 'assertClone').mockResolvedValue();
     vi.spyOn(IntegrationChainService.prototype, 'prepareIntegratedBranch').mockResolvedValue(
       'next',
@@ -40,7 +54,7 @@ describe('build --integrate with scaffold files', () => {
             fileCount: 2,
             hasCheckCommands: false,
             uncheckedReason: null,
-            scaffoldPaths,
+            ownedOutput,
           },
         ],
         failedTargets: [],
@@ -59,6 +73,12 @@ describe('build --integrate with scaffold files', () => {
     });
 
     expect(outcome.error).toBeNull();
-    expect(commit.mock.calls.map(([request]) => request.scaffoldPaths)).toEqual([scaffoldPaths]);
+    expect(commit.mock.calls.map(([request]) => request.scaffold)).toEqual([
+      {
+        ownedPaths: ['src/stainlex/'],
+        scaffoldPaths,
+        userScaffoldPaths: ['package.json'],
+      },
+    ]);
   });
 });

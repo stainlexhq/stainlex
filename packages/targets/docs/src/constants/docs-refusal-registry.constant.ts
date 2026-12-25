@@ -7,6 +7,12 @@ import {
 } from '@stainlex/writer-kit';
 
 /**
+ * The longest resource or method name a page can have, in bytes of UTF-8. A file name may have 255; the
+ * rest is room for `.md` and for the search index.
+ */
+export const maximumPageNameBytes = 200;
+
+/**
  * The docs site's refusal rows (M20 design appendix E): what the site does not render, or renders
  * in a reduced form, each with its evidence.
  *
@@ -17,10 +23,36 @@ import {
  *   listed on its resource page, as a method.
  * - An example response that is not JSON is shown as plain text, with no tree, as Stainless shows a
  *   response's content and content type (`docs-ui/src/components/snippets.tsx:185`).
+ * - A name that cannot be part of an address is refused before anything is written, as its page could not
+ *   be served. So are a name too long for a file system, and one of two names that would share a page
+ *   where letter case and the encoding of accents do not count (Windows, macOS).
  * - One SDK version only (D228): Stainless's docs read only the first configured version
  *   (docs-stainless research page, `loadPluginConfig.ts`); side-by-side versions are M21.
  */
-const docsSiteRefusalRows: Readonly<Record<string, IUnwritableShapeRow>> = {
+export const docsSiteRefusalRows = {
+  pageName: {
+    kind: UnwritableShapeKind.notYetWritten,
+    userPhrase:
+      'its name cannot be part of a page address; rename it in the config, with letters, digits, `_` and `-`',
+    reason: 'a page is served under the resource and method names',
+    owner: 'F45 (M20)',
+    evidence: ShapeEvidence.unseen,
+  },
+  longPageName: {
+    kind: UnwritableShapeKind.notYetWritten,
+    userPhrase: `its name is longer than the ${String(maximumPageNameBytes)} bytes a page address can hold; give it a shorter name in the config`,
+    reason: 'a page is a file under the resource and method names',
+    owner: 'F45 (M20)',
+    evidence: ShapeEvidence.unseen,
+  },
+  collidingPageName: {
+    kind: UnwritableShapeKind.notYetWritten,
+    userPhrase:
+      'its page and the page of another name would be one file on Windows and macOS, as only letter case or an accent tells the names apart; rename one of the two in the config, for example `pets` to `pets_v2`',
+    reason: 'a page is a file under the resource and method names',
+    owner: 'F45 (M20)',
+    evidence: ShapeEvidence.unseen,
+  },
   webhookEventPage: {
     kind: UnwritableShapeKind.notYetWritten,
     userPhrase:
@@ -43,7 +75,7 @@ const docsSiteRefusalRows: Readonly<Record<string, IUnwritableShapeRow>> = {
     owner: 'F45 (M21)',
     evidence: ShapeEvidence.unseen,
   },
-};
+} as const satisfies Readonly<Record<string, IUnwritableShapeRow>>;
 
 /**
  * The docs refusal registry (M20 task 1546, design appendix E): every docs row with its stable id

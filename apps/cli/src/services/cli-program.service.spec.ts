@@ -263,7 +263,7 @@ const writtenTypescriptTarget: IWrittenTarget = {
   fileCount: 3,
   hasCheckCommands: true,
   uncheckedReason: null,
-  scaffoldPaths: [],
+  ownedOutput: null,
 };
 
 describe('CliProgramService build checks (M18 task 1350)', () => {
@@ -286,7 +286,7 @@ describe('CliProgramService build checks (M18 task 1350)', () => {
             fileCount: 3,
             hasCheckCommands: true,
             uncheckedReason: 'uv was not found',
-            scaffoldPaths: [],
+            ownedOutput: null,
           },
         ],
       }),

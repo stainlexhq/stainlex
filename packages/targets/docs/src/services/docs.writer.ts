@@ -1,12 +1,15 @@
+import type { ISdkModel } from '@stainlex/sdk-model';
 import {
   type IOutputFile,
   type ITargetCheckCommand,
   type ITargetInspection,
   type ITargetWriter,
+  type ITargetWriterContext,
   TargetReleaseState,
 } from '@stainlex/writer-kit';
 
-import { docsOwnedPaths, docsTarget } from '../constants/docs-target.constant.js';
+import { docsOwnedPath, docsTarget } from '../constants/docs-target.constant.js';
+import type { IDocsWriterParts } from '../interfaces/i-docs-writer-parts.js';
 
 /**
  * The docs site's target writer (F45, M20 task 1546): a target with no language profile, which owns
@@ -17,8 +20,7 @@ import { docsOwnedPaths, docsTarget } from '../constants/docs-target.constant.js
  *   (ruling ON-22).
  * - It reads every enabled language's snippets and declarations from SDKJSON, never another target
  *   (D221), so it always asks core for SDKJSON.
- * - Its files (`sdk.json`, the runtime, the scaffold) come with task 1552, and its check commands
- *   with task 1553; until then it writes nothing and checks nothing.
+ * - Its check commands come with task 1553; until then the site is written and not checked.
  */
 export class DocsWriter implements ITargetWriter {
   /** {@inheritDoc ITargetWriter.target} */
@@ -31,7 +33,12 @@ export class DocsWriter implements ITargetWriter {
   readonly checkCommands: readonly ITargetCheckCommand[] = [];
 
   /** {@inheritDoc ITargetWriter.ownedPaths} Only `src/stainlex/`: the rest of the site is the user's. */
-  readonly ownedPaths: readonly string[] = docsOwnedPaths;
+  readonly ownedPaths: readonly string[] = [docsOwnedPath];
+
+  /**
+   * @param parts - the services that build the site's files.
+   */
+  constructor(private readonly parts: IDocsWriterParts) {}
 
   /**
    * {@inheritDoc ITargetWriter.isSdkJsonNeeded}
@@ -45,19 +52,30 @@ export class DocsWriter implements ITargetWriter {
   /**
    * {@inheritDoc ITargetWriter.inspect}
    *
-   * @returns no shape and no warning: the site renders every model the SDK targets accept, and its
-   *   reduced forms are refusal registry rows, not shapes.
+   * @returns the resource and method names no page can be served under, and no warning: the site
+   *   renders every model the SDK targets accept, and its reduced forms are refusal registry rows,
+   *   not shapes.
    */
-  inspect(): ITargetInspection {
-    return { shapes: [], warnings: [] };
+  inspect(model: ISdkModel): ITargetInspection {
+    return { shapes: this.parts.docsPageNameService.findShapes(model), warnings: [] };
   }
 
   /**
    * {@inheritDoc ITargetWriter.write}
    *
-   * @returns no files yet: task 1552 writes `sdk.json`, the runtime and the scaffold.
+   * @param model - the SDK model, whose organisation titles the site.
+   * @param context - the generator version, and the SDKJSON every page is rendered from.
+   * @returns the owned files under `src/stainlex/` (`sdk.json`, the README and the runtime) and the
+   *   scaffold files around them.
+   * @throws SdkJsonMissingException when core passed no SDKJSON, an internal fault.
    */
-  write(): Promise<readonly IOutputFile[]> {
-    return Promise.resolve([]);
+  write(model: ISdkModel, context: ITargetWriterContext): Promise<readonly IOutputFile[]> {
+    const { docsRuntimeFileService, docsScaffoldFileService, docsSiteFileService } = this.parts;
+    return Promise.resolve([
+      docsSiteFileService.buildSdkJsonFile(context.sdkJson),
+      docsSiteFileService.buildReadmeFile(context.generatorVersion),
+      ...docsRuntimeFileService.listFiles(),
+      ...docsScaffoldFileService.listFiles(model.organizationName),
+    ]);
   }
 }

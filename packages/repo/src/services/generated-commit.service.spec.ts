@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { KeepFilePathInvalidException } from '../exceptions/keep-file-path-invalid.exception.js';
 import type { IGeneratedCommitRequest } from '../interfaces/i-generated-commit-request.js';
+import type { IScaffoldCommit } from '../interfaces/i-scaffold-commit.js';
 import { GeneratedCommitService } from './generated-commit.service.js';
 import {
   commitFiles,
@@ -60,12 +61,17 @@ function requestFor(
     treeDirectory,
     target: 'typescript',
     keepFiles: [],
-    scaffoldPaths: [],
+    scaffold: null,
     specHash,
     configHash,
     generatorVersion: '1.2.3',
     ...overrides,
   };
+}
+
+/** The scaffold of a docs target, none of it on the user's branch. */
+function docsScaffold(scaffoldPaths: readonly string[]): IScaffoldCommit {
+  return { ownedPaths: ['src/stainlex/'], scaffoldPaths, userScaffoldPaths: [] };
 }
 
 /**
@@ -292,7 +298,7 @@ describe('GeneratedCommitService', () => {
     ]);
 
     await service.commit(
-      requestFor(tree, { target: 'docs', scaffoldPaths: ['astro.config.mjs'] }),
+      requestFor(tree, { target: 'docs', scaffold: docsScaffold(['astro.config.mjs']) }),
       collector,
     );
 
@@ -301,7 +307,10 @@ describe('GeneratedCommitService', () => {
   });
 
   it('keeps an edited scaffold file on the next generated commit', async () => {
-    const scaffold = { target: 'docs', scaffoldPaths: ['astro.config.mjs', 'package.json'] };
+    const scaffold = {
+      target: 'docs',
+      scaffold: docsScaffold(['astro.config.mjs', 'package.json']),
+    };
     git(repositoryPath, ['checkout', '--quiet', '-b', 'scratch']);
     commitFiles(
       repositoryPath,

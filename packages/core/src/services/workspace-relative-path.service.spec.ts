@@ -221,7 +221,7 @@ describe('WorkspaceRelativePathService', () => {
             fileCount: 3,
             hasCheckCommands: true,
             uncheckedReason: null,
-            scaffoldPaths: [],
+            ownedOutput: null,
           },
         ],
         scope,
@@ -233,7 +233,7 @@ describe('WorkspaceRelativePathService', () => {
         fileCount: 3,
         hasCheckCommands: true,
         uncheckedReason: null,
-        scaffoldPaths: [],
+        ownedOutput: null,
       },
     ]);
   });

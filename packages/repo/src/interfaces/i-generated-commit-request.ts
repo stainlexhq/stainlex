@@ -1,3 +1,5 @@
+import type { IScaffoldCommit } from './i-scaffold-commit.js';
+
 /**
  * What one generated commit is made from: where it goes, the generator's output, the paths to
  * keep, and the three values the commit's trailers record.
@@ -14,11 +16,10 @@ export interface IGeneratedCommitRequest {
   /** `targets.<lang>.keep_files`: repo-relative paths regeneration never deletes or overwrites. */
   readonly keepFiles: readonly string[];
   /**
-   * The scaffold files the target writes once and never again (M20 D222), POSIX and repo-relative,
-   * as the writer names them: protected like a `keep_files` path once the branch's previous tree
-   * holds them, so the user's edits survive every later generated commit. Empty for an SDK target.
+   * The scaffold of a target with owned paths, which the commit leaves to the user once it is there;
+   * `null` for an SDK target, whose whole tree is generated.
    */
-  readonly scaffoldPaths: readonly string[];
+  readonly scaffold: IScaffoldCommit | null;
   /** The MD5 of the spec, equal to `openapi_spec_hash` in `.stats.yml` (D24). */
   readonly specHash: string;
   /** The MD5 of the config, equal to `config_hash` in `.stats.yml` (D24). */
