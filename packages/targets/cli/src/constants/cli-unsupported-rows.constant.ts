@@ -49,6 +49,11 @@ export const cliTargetRows = {
     'the Go module path is not set',
     ShapeEvidence.notApplicable,
   ),
+  goSdkVersionMismatch: toCliRow(
+    'the major version of the Go SDK differs from its module path (go.dev/ref/mod)',
+    'the Go SDK version does not fit its module path',
+    ShapeEvidence.notApplicable,
+  ),
   goVersionTooLow: toCliRow(
     'a `go_language_version` lower than the modules the CLI requires declare (D202, R45)',
     'the Go version is too low for the modules the CLI is built on',

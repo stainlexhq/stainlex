@@ -12,7 +12,7 @@ import { toMethodConfigPath, toTypedCommand } from '../constants/cli-command-nam
 import { isGoVersionSupported, minimumCliGoVersion } from '../constants/cli-go-version.constant.js';
 import { listNameCollisions } from '../constants/cli-name-collision.constant.js';
 import { cliShapeDiagnostics } from '../constants/cli-shape-diagnostics.constant.js';
-import { cliShapeOwner, cliTarget } from '../constants/cli-target.constant.js';
+import { cliShapeOwner, cliTarget, sdkVersionKey } from '../constants/cli-target.constant.js';
 import { cliMethodRows, cliTargetRows } from '../constants/cli-unsupported-rows.constant.js';
 import {
   findUnsupportedKind,
@@ -23,6 +23,16 @@ import { CliShapeKind } from '../enums/cli-shape-kind.enum.js';
 import type { ICliLeftOutMethod } from '../interfaces/i-cli-left-out-method.js';
 import type { ICliShape } from '../interfaces/i-cli-shape.js';
 import type { CliModuleIdentityService } from './cli-module-identity.service.js';
+
+/** The kinds that stop the target, each with a row of the target as a whole. */
+type TargetShapeKind =
+  | CliShapeKind.commandNameCollision
+  | CliShapeKind.goModuleUnresolved
+  | CliShapeKind.goSdkVersionMismatch
+  | CliShapeKind.goVersionTooLow;
+
+/** Whether a kind stops the target. */
+const isTargetKind = (kind: CliShapeKind): kind is TargetShapeKind => kind in cliTargetRows;
 
 /** The key that sets the CLI's `go` directive. */
 const goVersionKey = `targets.${cliTarget}.options.go_language_version`;
@@ -92,6 +102,7 @@ export class CliShapeFinder {
       ...this.listResourceShapes(model.resources, []),
       ...this.listCollisionShapes(model),
       ...this.listGoModuleShapes(model),
+      ...this.listSdkVersionShapes(model),
       ...this.listGoVersionShapes(model),
       ...this.listDerivedNameShapes(model),
     ];
@@ -242,6 +253,25 @@ export class CliShapeFinder {
     return isMissing ? `the CLI has no module path; ${toModulePathAdvice(cliTarget)}` : null;
   }
 
+  /** The Error of a Go SDK version its module path does not allow, once that path resolves. */
+  private listSdkVersionShapes(model: ISdkModel): ICliShape[] {
+    const problem =
+      this.findSdkModuleProblem(model) === null
+        ? this.cliModuleIdentityService.findSdkVersionProblem(model, new Map())
+        : null;
+    return problem === null
+      ? []
+      : [
+          {
+            kind: CliShapeKind.goSdkVersionMismatch,
+            configPath: sdkVersionKey,
+            specPointer: null,
+            description: problem,
+            detail: this.toDetail(cliTargetRows.goSdkVersionMismatch.reason, [sdkVersionKey]),
+          },
+        ];
+  }
+
   /** The Error of a `go_language_version` the CLI's modules do not build with (R45). */
   private listGoVersionShapes({ cliTarget: cliTargetModel }: ISdkModel): ICliShape[] {
     const version = cliTargetModel?.goLanguageVersion;
@@ -296,11 +326,7 @@ export class CliShapeFinder {
 
   /** The shape an Error stops the target with: of the target as a whole, so it is never skipped. */
   private toBlockingShape({ kind, description }: ICliShape): IUnwritableShape[] {
-    if (
-      kind !== CliShapeKind.commandNameCollision &&
-      kind !== CliShapeKind.goModuleUnresolved &&
-      kind !== CliShapeKind.goVersionTooLow
-    ) {
+    if (!isTargetKind(kind)) {
       return [];
     }
     return [

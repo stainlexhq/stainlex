@@ -18,3 +18,6 @@ export const cliSdkDirectoryName = 'cli';
  * driver's are (M10 task 818 writes them); `.exe` on Windows.
  */
 export const cliDriverBinaryName = process.platform === 'win32' ? 'driver.exe' : 'driver';
+
+/** The key that sets the Go SDK's version in the CLI's `go.mod`. */
+export const sdkVersionKey = `targets.${cliTarget}.options.go_sdk_version`;
