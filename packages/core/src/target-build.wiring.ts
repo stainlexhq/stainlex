@@ -10,6 +10,7 @@ import {
 import { createSdkJsonModule } from '@stainlex/sdk-json';
 import type { ModelNamingService } from '@stainlex/sdk-model';
 import { createCliModule } from '@stainlex/target-cli';
+import { createDocsModule } from '@stainlex/target-docs';
 import { createGoModule, goTarget } from '@stainlex/target-go';
 import { createPythonModule, pythonTarget } from '@stainlex/target-python';
 import { createTypescriptModule } from '@stainlex/target-typescript';
@@ -34,6 +35,7 @@ import { DependencyTargetService } from './services/dependency-target.service.js
 import { EnvService } from './services/env.service.js';
 import { PythonCheckEnvironmentService } from './services/python-check-environment.service.js';
 import { ReadmeBlockCheckService } from './services/readme-block-check.service.js';
+import { SnippetCheckService } from './services/snippet-check.service.js';
 import { SdkJsonBuildService } from './services/sdk-json-build.service.js';
 import { TargetBuildService } from './services/target-build.service.js';
 import { TargetCheckService } from './services/target-check.service.js';
@@ -51,7 +53,8 @@ import { ToolchainService } from './services/toolchain.service.js';
  * @returns the writers, the shipped ones among them, the conformance drivers and the snippet sources
  *   SDKJSON is built from (M8 task 720), in registry order:
  *   TypeScript, then the Python (M4 task 325, shipped by 520-P) and Go (M4 task 326, shipped by 520-G) writers,
- *   then the CLI writer, a preview (M8 task 713) whose conformance driver M10 registers.
+ *   then the CLI writer, a preview (M8 task 713) whose conformance driver is registered (task 728), then the docs
+ *   site's (M20 task 1546), a preview with no conformance driver.
  *   The Python driver runs on the runtime leg `STAINLEX_PYTHON_VERSION` and `STAINLEX_PYDANTIC_MAJOR`
  *   name (M5 task 426), 3.14 with Pydantic v2 when they are unset. The Go driver compiles on the
  *   `GOTOOLCHAIN` stainlex inherits (M5 task 461), `local` when it is unset.
@@ -63,17 +66,17 @@ export function createTargetModules(modelNamingService: ModelNamingService): ITa
     modelNamingService,
     resolvePythonRuntimeLeg(new EnvService().resolveProcessEnvironment()),
   );
-  const goModule = createGoModule(
-    modelNamingService,
-    resolveGoToolchain(new EnvService().resolveProcessEnvironment()),
-  );
+  const goToolchain = resolveGoToolchain(new EnvService().resolveProcessEnvironment());
+  const goModule = createGoModule(modelNamingService, goToolchain);
+  const cliModule = createCliModule(modelNamingService, goToolchain);
   // Typed as the port, so the filter below keeps the preview CLI writer out of the shipped ones. The
   // CLI follows Go: a dependency is written and skipped before its dependent (M8 task 733).
   const writers: ITargetWriter[] = [
     typescriptModule.typeScriptWriter,
     pythonModule.pythonWriter,
     goModule.goWriter,
-    createCliModule(modelNamingService).cliWriter,
+    cliModule.cliWriter,
+    createDocsModule().docsWriter,
   ];
   return {
     writers,
@@ -84,6 +87,7 @@ export function createTargetModules(modelNamingService: ModelNamingService): ITa
       typescriptModule.typeScriptConformanceDriver,
       pythonModule.pythonConformanceDriver,
       goModule.goConformanceDriver,
+      cliModule.cliConformanceDriver,
     ],
     snippetSources: [
       {
@@ -209,6 +213,7 @@ function createTargetBuildService(
         checkCommandRunnerService,
         checkCommandTimeoutMs,
       ),
+      snippetCheckService: new SnippetCheckService(checkCommandRunnerService),
       mockServer: createMockServerModule(childProcessService, resolveToolchainModulesDirectory)
         .mockServer,
       pythonCheckEnvironmentService,

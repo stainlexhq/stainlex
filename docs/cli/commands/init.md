@@ -7,7 +7,7 @@ group: Get started
 
 # stainlex init
 
-Sets stainlex up in the working directory. When it finds a Stainless, Fern, Speakeasy or Mintlify project it imports it into `stainlex.yml`; otherwise it guesses a first config from your OpenAPI spec. It then lints the result. A guess never overwrites a file: a second run writes `stainlex.init.yml` beside the first and prints the difference. To see an import before it happens, run [`stainlex migrate`](migrate.md).
+Sets stainlex up in the working directory. When it finds a Stainless, Fern, Speakeasy or Mintlify project it imports it into `stainlex.yml`; otherwise it guesses a first config from your OpenAPI spec. It then lints the result. It never overwrites a config: when the project is already set up, it changes nothing and says so. To see an import before it happens, run [`stainlex migrate`](migrate.md).
 
 <!-- generated:start -->
 **Usage**
@@ -20,11 +20,11 @@ stainlex init [flags]
 
 - `--org <name>`
 
-  the name organization.name and the read_env prefix take (default: the spec's title)
+  the name organization.name and the read_env prefix take (default: the project's, else the spec's title)
 
 - `--target <target>`
 
-  a target to enable, with its output_path; repeatable (default: typescript)
+  a target to enable, with its output_path; repeatable (default: the project's, else typescript)
 
 - `--from <source>`
 
@@ -51,9 +51,11 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - `--target <name>` is repeatable and names the targets the config enables: `typescript`, `python` or `go`. Without it, only `typescript` is enabled. Python and Go are opt-in because a config guessed from a real spec can still hit shapes their writers do not write yet; run `stainlex lint` and read what it reports. A name stainlex has no writer for exits 2 before anything is written.
 - Each enabled target gets an `output_path` of `sdks/<target>` in `.stainlex/workspace.json`, under `targets.<target>.output_path`. It is where `build` writes that target; edit it there. Where a config already exists, no workspace file is written, so set the paths yourself.
 - An import moves the Stainless files to their stainlex names with `git mv`, and leaves the files of the other tools in place. It never commits, and it prints the commands that undo it.
+- The undo is printed for your shell: PowerShell on Windows, and a POSIX shell everywhere else, Git Bash included.
 - An import refuses, with exit 2, when git could not restore a file it would change. Commit or stash first, or pass `--allow-dirty`, which copies each touched file to `.stainlex/backup/` first.
-- When the import has errors, the source files stay; fix them and run it again.
-- More than one kind of project in the directory is an error; pick one with `--from`.
+- When the import has errors, the last line says what to do next. Stainless files stay until a second run finishes the import; for the other tools you fix `stainlex.yml` itself.
+- When `stainlex.yml` already exists and there is nothing left to import, it changes no file and exits 0. Naming a source with `--from` then exits 2, because an import never replaces your config.
+- More than one kind of project in the directory is an error that lists each with the `--from` value to pass.
 - A guess needs a spec: `--spec`, `openapi_spec` in `.stainlex/workspace.json`, or an `openapi.yml` or `openapi.json` in the working directory.
 - `--format pretty` lists what was imported and the files written, then the lint output. Any other format prints the same document as `lint`.
 
@@ -73,6 +75,7 @@ warning Config/NormalizerV2Unverified stainlex.yml:5:1 edition
   fix: Review the generated diff before releasing, or set settings.normalizer: v1 to opt out.
 …
 4 diagnostic(s); the run succeeded.
+Next: review and commit these changes, then run `stainlex build`.
 ```
 
 **Enable Python and Go as well**
@@ -96,10 +99,8 @@ $ stainlex init --org acme
 ```
 
 ```text
-Wrote stainlex.init.yml
---- stainlex.yml
-+++ stainlex.init.yml
-…
+stainlex.yml is already the config, so there is nothing to set up. No file was changed.
+Next: run `stainlex build`.
 ```
 
 **Pass a config by mistake**
@@ -123,7 +124,7 @@ error: init writes a config and does not read one, so it takes no --config; name
 
 ## JSON output
 
-`--format json` prints the same document as [`lint`](lint.md), with `import` holding what was imported, or `null`. Print its schema with [`stainlex schema --result`](schema.md).
+`--format json` prints the same document as [`lint`](lint.md), with `import` holding what was imported, or `null`, and `existingConfig` naming the config of a project that was already set up, or `null`. Print its schema with [`stainlex schema --result`](schema.md).
 
 ## See also
 

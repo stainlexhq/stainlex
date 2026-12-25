@@ -14,6 +14,7 @@ import {
   type IImportPipelinePlan,
   type IImportPipelineRequest,
   type IImportPlan,
+  type IImportSourceMatch,
   type IImportSummary,
   ImportFileChangeKind,
   ImportSource,
@@ -78,13 +79,28 @@ export class InitImportService {
    *
    * @param request - the pipeline request; the start directory is absolute.
    * @param collector - receives the import's findings.
-   * @returns the source and the plan, or `null` when there is no source.
+   * @returns the source, the plan and the files it writes, or `null` when there is no source.
    */
-  plan(
+  async plan(
     request: IImportPipelineRequest,
     collector: DiagnosticCollector,
-  ): Promise<IImportPipelinePlan | null> {
-    return this.parts.importPipelineService.plan(request, collector);
+  ): Promise<IImportRun | null> {
+    const { importPipelineService } = this.parts;
+    const planned = await importPipelineService.plan(request, collector);
+    return planned === null
+      ? null
+      : { ...planned, writes: importPipelineService.listWrites(planned.plan), applied: null };
+  }
+
+  /**
+   * Finds the config stainlex already has in the directory, with which `init` has nothing to do.
+   *
+   * @param directory - the start directory, absolute.
+   * @returns the config, relative to it and POSIX, or `null`.
+   */
+  findExistingConfig(directory: string): string | null {
+    const path = this.parts.importPipelineService.findStainlexConfig(directory);
+    return path === null ? null : this.toRelativePath(directory, path);
   }
 
   /**
@@ -104,12 +120,12 @@ export class InitImportService {
     collector: DiagnosticCollector,
   ): Promise<IImportRun | null> {
     const { importPipelineService, diagnosticsModule } = this.parts;
-    const pipelinePlan = await importPipelineService.plan(request, collector);
-    if (pipelinePlan === null) {
+    const planned = await this.plan(request, collector);
+    if (planned === null) {
       return null;
     }
-    const { plan } = pipelinePlan;
-    this.assertNotOverwriting(pipelinePlan);
+    const { plan } = planned;
+    this.assertNotOverwriting(planned);
     const loadFindings =
       plan.configText === null ? [] : this.checkConfigLoads(plan.configPath, plan.configText);
     if (loadFindings.length > 0) {
@@ -125,7 +141,7 @@ export class InitImportService {
         workspaceFilePath: null,
         fileChanges: [],
       };
-      return { ...pipelinePlan, plan: unapplied, applied: null };
+      return { ...planned, plan: unapplied, writes: [], applied: null };
     }
     const applied = await importPipelineService.apply({
       startDirectory: request.startDirectory,
@@ -133,7 +149,7 @@ export class InitImportService {
       isDirtyAllowed: request.isDirtyAllowed,
       collector,
     });
-    return { ...pipelinePlan, applied };
+    return { ...planned, applied };
   }
 
   /**
@@ -144,13 +160,18 @@ export class InitImportService {
    * @throws ImportOverwritesConfigException when it would.
    */
   private assertNotOverwriting({ match, plan }: IImportPipelinePlan): void {
-    const isOverwrite =
-      match.source !== ImportSource.stainless &&
-      plan.configText !== null &&
-      existsSync(plan.configPath);
-    if (isOverwrite) {
+    if (this.isOverwriting(match, plan)) {
       throw new ImportOverwritesConfigException(match.source, toPosixPath(plan.configPath));
     }
+  }
+
+  /** Whether applying the plan would replace an existing config with a foreign import. */
+  private isOverwriting(match: IImportSourceMatch, plan: IImportPlan): boolean {
+    return (
+      match.source !== ImportSource.stainless &&
+      plan.configText !== null &&
+      existsSync(plan.configPath)
+    );
   }
 
   /**
@@ -162,10 +183,12 @@ export class InitImportService {
    */
   summarize(directory: string, run: IImportRun): IImportSummary {
     const { plan, match, applied } = run;
-    const areSourcesKept = applied !== null && !applied.isSourceRetired;
+    const isRefused = applied === null && this.isOverwriting(match, plan);
+    const changes = isRefused ? [] : this.listFileChanges(run);
     return {
       source: match.source,
-      fileChanges: this.listFileChanges(plan, areSourcesKept).map((change) => ({
+      existingConfigPath: isRefused ? this.toRelativePath(directory, plan.configPath) : null,
+      fileChanges: changes.map((change) => ({
         ...change,
         path: this.toRelativePath(directory, change.path),
         destination:
@@ -193,7 +216,8 @@ export class InitImportService {
 
   /**
    * Joins the findings of `init`'s first step (the guess, or the import) with the diagnostic pass's,
-   * in the collector's order, the first step's paths made relative to the directory.
+   * in the collector's order, the first step's paths made relative to the directory. Both read the
+   * spec, so a finding they share is kept once.
    *
    * @param directory - the start directory, absolute.
    * @param firstDiagnostics - the guess's or the import's findings.
@@ -206,11 +230,17 @@ export class InitImportService {
     passDiagnostics: readonly IDiagnostic[],
   ): readonly IDiagnostic[] {
     const collector = this.parts.diagnosticsModule.createCollector();
+    const seen = new Set<string>();
     for (const diagnostic of [
       ...this.toRelativeDiagnostics(directory, firstDiagnostics),
       ...passDiagnostics,
     ]) {
-      collector.add(diagnostic);
+      const { code, message, location, target } = diagnostic;
+      const identity = JSON.stringify([code, message, location, target]);
+      if (!seen.has(identity)) {
+        seen.add(identity);
+        collector.add(diagnostic);
+      }
     }
     return collector.list();
   }
@@ -254,7 +284,7 @@ export class InitImportService {
         isFailing: true,
         configPath: null,
         workspaceFilePath: null,
-        diff: null,
+        existingConfigPath: null,
         import: summary,
       };
     }
@@ -277,7 +307,7 @@ export class InitImportService {
         plan.workspaceFilePath === null
           ? null
           : this.findChangedPath(summary, this.toRelativePath(directory, plan.workspaceFilePath)),
-      diff: null,
+      existingConfigPath: null,
       import: summary,
     };
   }
@@ -298,37 +328,24 @@ export class InitImportService {
   }
 
   /**
-   * Every file a plan changes, in the order the apply step changes them: the config and the
-   * workspace file first, then the plan's writes, moves and removals. A file a move lands on is
-   * listed once, as the move.
+   * Every file an import changes, in the order the apply step changes them: the writes, then the
+   * moves and removals. A file a move lands on is listed once, as the move.
    *
-   * @param plan - the plan.
-   * @param areSourcesKept - whether an apply kept the sources (the import has an Error), so only the
+   * @param run - the import; when it was applied and kept the sources (it has an Error), only the
    *   writes happened.
    * @returns the changes, with absolute paths.
    */
-  private listFileChanges(
-    plan: IImportPlan,
-    areSourcesKept: boolean,
-  ): readonly IImportFileSummary[] {
-    const writes: IImportFileSummary[] = [];
-    if (plan.configText !== null) {
-      writes.push({ kind: ImportFileChangeKind.write, path: plan.configPath, destination: null });
-    }
-    if (plan.workspaceFile !== null && plan.workspaceFilePath !== null) {
-      writes.push({
-        kind: ImportFileChangeKind.write,
-        path: plan.workspaceFilePath,
-        destination: null,
-      });
-    }
-    const changes = plan.fileChanges.filter(
-      ({ kind }) => !areSourcesKept || kind === ImportFileChangeKind.write,
-    );
-    const destinations = new Set(changes.map(({ destination }) => destination));
+  private listFileChanges({ plan, writes, applied }: IImportRun): readonly IImportFileSummary[] {
+    const areSourcesKept = applied !== null && !applied.isSourceRetired;
+    const retired = areSourcesKept
+      ? []
+      : plan.fileChanges.filter(({ kind }) => kind !== ImportFileChangeKind.write);
+    const destinations = new Set(retired.map(({ destination }) => destination));
     return [
-      ...writes.filter(({ path }) => !destinations.has(path)),
-      ...changes.map(({ kind, path, destination }) => ({ kind, path, destination })),
+      ...writes
+        .filter(({ path }) => !destinations.has(path))
+        .map(({ path }) => ({ kind: ImportFileChangeKind.write, path, destination: null })),
+      ...retired.map(({ kind, path, destination }) => ({ kind, path, destination })),
     ];
   }
 

@@ -27,8 +27,8 @@ import type { IWorkingTreeGuardRequest } from '../interfaces/i-working-tree-guar
  * @remarks
  * - A file is touched when the plan moves or deletes it, or writes over it with different bytes. A
  *   new file, or one that already holds exactly the planned bytes (a resumed import), is not.
- * - Touched files must be tracked by git and unmodified, byte for byte, so the printed `git restore`
- *   puts every byte back. Otherwise, and for any touched file outside a git working tree, the import
+ * - Touched files must be tracked by git and clean as the user's own `git status` sees them, line-ending
+ *   conversion included, and `git restore` must be able to write their bytes back exactly. Otherwise, and for any touched file outside a git working tree, the import
  *   is refused (exit `2`) unless `--allow-dirty`.
  * - It reads files and git state only; it changes nothing.
  */
@@ -89,6 +89,7 @@ export class WorkingTreeGuardService {
       isDirtyAllowed: request.isDirtyAllowed,
       touchedPaths,
       trackedPaths: [],
+      restoreOptions: new Map(),
     };
   }
 
@@ -114,12 +115,47 @@ export class WorkingTreeGuardService {
     const unsafeFiles = states.flatMap((state) => this.toUnsafeFile(state));
     this.refuseUnlessDirtyAllowed(rootDirectory, true, unsafeFiles, request.isDirtyAllowed);
     return {
+      restoreOptions: request.isDirtyAllowed
+        ? new Map()
+        : await this.findRestoreOptions(rootDirectory, touchedPaths),
       rootDirectory,
       isInWorkTree: true,
       isDirtyAllowed: request.isDirtyAllowed,
       touchedPaths,
       trackedPaths: touchedPaths.filter((_path, index) => states[index]?.isTracked === true),
     };
+  }
+
+  /**
+   * Finds, for each clean file, the git options that make `git restore` write its bytes as they are.
+   *
+   * @param rootDirectory - the working tree's root.
+   * @param touchedPaths - the touched files, each clean and tracked.
+   * @returns the options by absolute path.
+   * @throws ImportWorkingTreeUnsafeException naming each file whose line endings no checkout gives
+   *   back, which `--allow-dirty` would keep a copy of.
+   */
+  private async findRestoreOptions(
+    rootDirectory: string,
+    touchedPaths: readonly string[],
+  ): Promise<ReadonlyMap<string, readonly string[]>> {
+    const options = new Map<string, readonly string[]>();
+    const unsafeFiles: IImportUnsafeFile[] = [];
+    for (const touchedPath of touchedPaths) {
+      const path = toPosixPath(relative(rootDirectory, touchedPath));
+      const found = await this.gitRepositoryService.workingTree.findRestoreOptions(
+        rootDirectory,
+        path,
+        readFileSync(touchedPath, 'utf8'),
+      );
+      if (found === null) {
+        unsafeFiles.push({ path, reason: ImportUnsafeFileReason.lineEndings });
+      } else {
+        options.set(touchedPath, found);
+      }
+    }
+    this.refuseUnlessDirtyAllowed(rootDirectory, true, unsafeFiles, false);
+    return options;
   }
 
   /**

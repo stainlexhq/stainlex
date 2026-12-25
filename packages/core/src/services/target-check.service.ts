@@ -133,7 +133,21 @@ export class TargetCheckService {
         await writeFile(join(configDirectory, file.path), file.content, 'utf8');
       }
       const workingDirectory = configFiles.length === 0 ? sdkPath : configDirectory;
-      return await this.runChecks(request, workingDirectory, checkEnvironment, collector);
+      const isPassed = await this.runChecks(request, workingDirectory, checkEnvironment, collector);
+      if (isPassed && isSdkTargetWriter(writer)) {
+        await this.parts.snippetCheckService.check(
+          {
+            writer,
+            model,
+            sdkPath,
+            configDirectory,
+            resolveDependencyOutputPath: (target) => request.resolveDependencyOutputPath(target),
+            checkEnvironment,
+          },
+          collector,
+        );
+      }
+      return isPassed;
     } finally {
       await rm(configDirectory, { recursive: true, force: true }).catch(() => undefined);
     }

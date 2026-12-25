@@ -9,7 +9,7 @@
     "tsBuildInfoFile": "dist/tsconfig.tsbuildinfo"
   },
   "include": ["src/**/*.ts"],
-  "exclude": ["src/**/*.spec.ts"],
+  "exclude": ["src/**/*.spec.ts", "src/test-support/**"],
   "references": [
     { "path": "../../sdk-model/tsconfig.build.json" },
     { "path": "../../writer-kit/tsconfig.build.json" },

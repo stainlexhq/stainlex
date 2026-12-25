@@ -1,5 +1,10 @@
 import { createBootstrapModule, type IBootstrapModule } from '@stainlex/bootstrap';
-import { createImportPipelineService, createReadmeSettingsConfigService } from '@stainlex/migrate';
+import {
+  createImportPipelineService,
+  createReadmeSettingsConfigService,
+  PosixUndoShell,
+  PowershellUndoShell,
+} from '@stainlex/migrate';
 import { GitRepositoryService } from '@stainlex/repo';
 import type { ISdkModelModule } from '@stainlex/sdk-model';
 import { YamlEditService, type YamlSourceService } from '@stainlex/source-positions';
@@ -12,6 +17,7 @@ import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
 import type { IWriterCheckWiring } from './interfaces/i-writer-check-wiring.js';
 import { createMigrateMethod } from './migrate.wiring.js';
 import type { BuildService } from './services/build.service.js';
+import { EnvService } from './services/env.service.js';
 import { InitCommandService } from './services/init-command.service.js';
 import { InitImportService } from './services/init-import.service.js';
 
@@ -53,6 +59,7 @@ export function createSetupMethods(
     yamlSourceService,
     specLoaderService: openapiModule.specLoaderService,
     bootstrapModule,
+    undoShell: new EnvService().isPosixShell() ? new PosixUndoShell() : new PowershellUndoShell(),
     isClientOptionNameFree: (optionName, schemeNames) =>
       sdkWriters.every(({ languageProfile }) =>
         languageProfile.isClientOptionNameFree(optionName, schemeNames),

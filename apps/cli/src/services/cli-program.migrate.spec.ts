@@ -25,6 +25,8 @@ import { CliProgramService } from './cli-program.service.js';
 import { CapturingReporter, FakeHostProcess } from './cli-program.spec-support.js';
 import { ExitCodeService } from './exit-code.service.js';
 
+const importFixtures = fileURLToPath(new URL('../../../../test/fixtures/import/', import.meta.url));
+
 const mintlifyFixture = fileURLToPath(
   new URL('../../../../test/fixtures/import/mintlify/api-block/', import.meta.url),
 );
@@ -138,11 +140,13 @@ describe('stainlex migrate', () => {
       diagnosticCode: 'Config/NotYetHonoured',
       replacement: null,
     });
+    // The preview is linted as `init` lints it, so the unbound endpoint's Note is there too.
     expect(report.findings).toEqual([
       expect.objectContaining({
         code: 'Config/NotYetHonoured',
         key: 'targets.python.options.use_eager_iterables',
       }),
+      expect.objectContaining({ code: 'Endpoint/NotConfigured', severity: 'note' }),
     ]);
   });
 
@@ -231,8 +235,8 @@ describe('stainlex migrate', () => {
     expect(report.inputs).toBeNull();
     expect(report.editions).toBeNull();
     expect(report.findings).toEqual([
-      expect.objectContaining({ code: 'Migration/LeftoverStainlessFile', severity: 'error' }),
       expect.objectContaining({ code: 'Migration/AmbiguousConfigFile', severity: 'fatal' }),
+      expect.objectContaining({ code: 'Migration/LeftoverStainlessFile', severity: 'error' }),
     ]);
   });
 
@@ -353,7 +357,10 @@ describe('stainlex migrate', () => {
     const preview = await runCli(directory, ['migrate', '--from', 'mintlify']);
     const write = await runCli(directory, ['migrate', '--from', 'mintlify', '--write']);
 
-    expect(preview.stdout).toContain('The mintlify import would change these files.');
+    expect(preview.stdout).toContain(
+      '`stainlex.yml` is already the config, so `--write` refuses this import',
+    );
+    expect(preview.stdout).not.toContain('would change these files');
     expect(write.exitCode).toBe(ExitCode.usage);
     expect(write.stderr).toContain('never writes a mintlify import over it');
     expect(readFileSync(join(directory, 'stainlex.yml'), 'utf8')).toBe(config);
@@ -395,6 +402,60 @@ describe('stainlex migrate', () => {
     expect(run.stderr).toContain('error: ');
     expect(run.stdout).toContain('Result: FAILED');
     expect(run.exitCode).toBe(ExitCode.usage);
+  });
+
+  it.each([['init'], ['migrate']])(
+    'names each source found and its --from value when %s finds several',
+    async (command) => {
+      const directory = prepareDirectory('');
+      cpSync(mintlifyFixture, directory, { recursive: true });
+
+      const run = await runCli(directory, [command]);
+
+      expect(run.exitCode).toBe(ExitCode.failed);
+      expect(run.stderr).toContain('--from stainless (found ');
+      expect(run.stderr).toContain('--from mintlify (found docs.json)');
+    },
+  );
+
+  it('takes --api, --target and --org, as init does', async () => {
+    const directory = mkdtempSync(join(temporaryRoot, 'choices-'));
+    cpSync(join(importFixtures, 'fern', 'two-apis'), directory, { recursive: true });
+
+    const several = await runCli(directory, ['migrate']);
+    const chosen = await runCli(directory, ['migrate', '--api', 'beta', '--org', 'Plants']);
+
+    expect(several.stdout).toContain('Pick one with `--api <name>`');
+    expect(chosen.stdout).not.toContain('Import/MultipleApis');
+    expect(chosen.stdout).toContain('- write `stainlex.yml`');
+  });
+
+  it('lists every file --write creates, the .gitignore included', async () => {
+    const directory = commitDirectory(prepareDirectory(''));
+    const preview = await runCli(directory, ['migrate']);
+    const write = await runCli(directory, ['migrate', '--write']);
+    const filesOf = (report: string): readonly string[] =>
+      (report.split('## Files')[1]?.split('## Outside')[0] ?? '')
+        .split('\n')
+        .filter((line) => line.startsWith('- '));
+
+    expect(filesOf(preview.stdout)).toContain('- write `.stainlex/.gitignore`');
+    expect(filesOf(write.stdout)).toEqual(filesOf(preview.stdout));
+  });
+
+  it('tells the next step that is true for the source and the mode', async () => {
+    const fern = mkdtempSync(join(temporaryRoot, 'next-'));
+    cpSync(join(importFixtures, 'fern', 'cli-generator'), fern, { recursive: true });
+    const stainless = prepareDirectory('');
+
+    const preview = await runCli(stainless, ['migrate']);
+    const failedWrite = await runCli(fern, ['migrate', '--write']);
+
+    expect(preview.stdout).toContain('Apply the import with `stainlex migrate --write`');
+    expect(failedWrite.stdout).toContain(
+      'Resolve every Error and Fatal in `stainlex.yml`, then run `stainlex lint`.',
+    );
+    expect(failedWrite.stdout).not.toContain('run `stainlex migrate` again');
   });
 
   it('refuses --allow-dirty without --write, as a usage error', async () => {

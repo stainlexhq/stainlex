@@ -24,10 +24,10 @@ export interface IMigrationReportRequest {
    */
   manualExportItems?: readonly IManualExportItem[];
   /**
-   * Whether the run only previews an import where no config exists yet, so there is no config to
-   * classify and its absence does not fail the report.
+   * Whether the run could not read all it had to report on, which fails the report whatever its
+   * findings are.
    */
-  isPreviewWithoutConfig: boolean;
+  isIncomplete: boolean;
   /** The import planned or applied, or `null` when there is no source. */
   importSummary: IImportSummary | null;
 }

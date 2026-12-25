@@ -8,7 +8,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join, posix, relative } from 'node:path';
 
 import { toPosixPath } from '@stainlex/config';
 import type { GitRepositoryService } from '@stainlex/repo';
@@ -20,6 +20,7 @@ import {
 import type { IImportApplyRecord } from '../interfaces/i-import-apply-record.js';
 import type { IImportApplyScope } from '../interfaces/i-import-apply-scope.js';
 import type { IImportUndo } from '../interfaces/i-import-undo.js';
+import type { IUndoShell } from '../ports/undo-shell.port.js';
 
 /**
  * Moves and removes an import's files, backs them up under `--allow-dirty`, and builds the undo command
@@ -38,8 +39,12 @@ import type { IImportUndo } from '../interfaces/i-import-undo.js';
 export class ImportFileMoverService {
   /**
    * @param gitRepositoryService - runs `git mv` and `git rm` in the working tree.
+   * @param undoShell - writes the undo for the user's shell.
    */
-  constructor(private readonly gitRepositoryService: GitRepositoryService) {}
+  constructor(
+    private readonly gitRepositoryService: GitRepositoryService,
+    private readonly undoShell: IUndoShell,
+  ) {}
 
   /**
    * Copies every touched file to `.stainlex/backup/<path>` under the import's root, before any is
@@ -158,16 +163,17 @@ export class ImportFileMoverService {
   }
 
   /**
-   * Builds the command that undoes an applied import.
+   * Builds the commands that undo an applied import, for the user's shell.
    *
    * @param record - what the import changed.
-   * @returns the commands and the directory they run in.
+   * @returns the commands, the shell they are for and the directory they run in.
    */
   buildUndo(record: IImportApplyRecord): IImportUndo {
     const { scope } = record;
     const isGitUndo = scope.isInWorkTree && !scope.isDirtyAllowed;
     return {
-      directory: scope.rootDirectory,
+      directory: toPosixPath(scope.rootDirectory),
+      shell: this.undoShell.kind,
       commands: isGitUndo ? this.buildGitUndo(record) : this.buildBackupUndo(record),
     };
   }
@@ -178,22 +184,42 @@ export class ImportFileMoverService {
    *
    * @param record - what the import changed.
    * @returns the commands.
-   * @remarks The restore runs with the user's own git settings, so it applies the same line-ending
-   *   conversion (`core.autocrlf`, `.gitattributes`) that produced their checkout: a CRLF checkout
-   *   of an LF blob comes back as CRLF. The guard's status read trusts the index's stat cache, so it
-   *   is not a byte comparison, and pinning the conversion here would write the blob's bytes instead.
+   * @remarks The guard proved, for each touched file, which line-ending options make `git restore`
+   *   write the bytes that were on disk; files that need none are restored with the user's own
+   *   settings, which is what checked them out.
    */
   private buildGitUndo(record: IImportApplyRecord): readonly string[] {
-    const created = this.quoteAll(record.scope, record.createdFiles);
-    const touched = this.quoteAll(record.scope, record.scope.touchedPaths);
+    const { scope } = record;
+    const created = this.toRootPaths(scope, record.createdFiles);
     return [
       ...this.unstageCreated(created),
-      ...(touched === ''
+      ...this.restoreTouched(scope),
+      ...(created.length === 0
         ? []
-        : [`git --literal-pathspecs restore --source=HEAD --staged --worktree -- ${touched}`]),
-      ...(created === '' ? [] : [`git --literal-pathspecs clean -f -x -q -- ${created}`]),
+        : [`git --literal-pathspecs clean -f -x -q -- ${this.list(created)}`]),
       ...this.removeCreatedDirectories(record),
     ];
+  }
+
+  /**
+   * One `git restore` per set of line-ending options the touched files need.
+   *
+   * @param scope - the import's scope.
+   * @returns the commands, in the order the options are first needed.
+   */
+  private restoreTouched(scope: IImportApplyScope): readonly string[] {
+    const pathsByOptions = new Map<string, string[]>();
+    for (const path of scope.touchedPaths) {
+      const options = (scope.restoreOptions.get(path) ?? []).map((option) => `${option} `).join('');
+      pathsByOptions.set(options, [
+        ...(pathsByOptions.get(options) ?? []),
+        this.toRootPath(scope, path),
+      ]);
+    }
+    return [...pathsByOptions].map(
+      ([options, paths]) =>
+        `git ${options}--literal-pathspecs restore --source=HEAD --staged --worktree -- ${this.list(paths)}`,
+    );
   }
 
   /**
@@ -204,32 +230,37 @@ export class ImportFileMoverService {
    * @returns the commands.
    */
   private buildBackupUndo(record: IImportApplyRecord): readonly string[] {
+    const { undoShell } = this;
     const { scope } = record;
-    const created = this.quoteAll(scope, record.createdFiles);
-    const indexFile = this.quote(scope, join(scope.rootDirectory, importBackupIndexFile));
-    const hasIndexFile = scope.isDirtyAllowed && scope.trackedPaths.length > 0;
-    const indexCommands = scope.isInWorkTree
-      ? [
-          ...this.unstageCreated(created),
-          ...(hasIndexFile ? [`git update-index -z --index-info < ${indexFile}`] : []),
-        ]
-      : [];
-    const parents = [
-      ...new Set(scope.touchedPaths.map((path) => this.quote(scope, dirname(path)))),
-    ];
-    const backups = scope.touchedPaths.map((path) =>
-      this.quote(scope, this.toBackupPath(scope, path)),
-    );
-    const copies = scope.touchedPaths.map(
-      (path, index) => `cp -p -- ${backups[index] ?? ''} ${this.quote(scope, path)}`,
-    );
-    const writtenBackups = [...backups, ...(hasIndexFile ? [indexFile] : [])];
+    const created = this.toRootPaths(scope, record.createdFiles);
+    const touched = this.toRootPaths(scope, scope.touchedPaths);
+    const indexFiles =
+      scope.isDirtyAllowed && scope.trackedPaths.length > 0 ? [importBackupIndexFile] : [];
     return [
-      ...indexCommands,
-      ...(created === '' ? [] : [`rm -f -- ${created}`]),
-      ...(copies.length === 0 ? [] : [`mkdir -p -- ${parents.join(' ')}`, ...copies]),
-      ...(writtenBackups.length === 0 ? [] : [`rm -f -- ${writtenBackups.join(' ')}`]),
+      ...(scope.isInWorkTree ? this.unstageCreated(created) : []),
+      ...indexFiles.map((indexFile) => undoShell.restoreIndex(indexFile)),
+      ...(created.length === 0 ? [] : [undoShell.deleteFiles(created)]),
+      ...(touched.length === 0 ? [] : this.copyBackupsBack(touched, indexFiles)),
       ...this.removeCreatedDirectories(record),
+    ];
+  }
+
+  /**
+   * Copies each backed-up file back, then deletes the files the backup wrote.
+   *
+   * @param touched - the touched files, from the root; at least one.
+   * @param indexFiles - the kept index entries, when there are any.
+   * @returns the commands.
+   */
+  private copyBackupsBack(
+    touched: readonly string[],
+    indexFiles: readonly string[],
+  ): readonly string[] {
+    const toBackup = (path: string): string => `${importBackupDirectory}/${path}`;
+    return [
+      this.undoShell.makeDirectories([...new Set(touched.map((path) => posix.dirname(path)))]),
+      ...touched.map((path) => this.undoShell.copyFile(toBackup(path), path)),
+      this.undoShell.deleteFiles([...touched.map(toBackup), ...indexFiles]),
     ];
   }
 
@@ -241,20 +272,20 @@ export class ImportFileMoverService {
    * @returns the command, or none.
    */
   private removeCreatedDirectories(record: IImportApplyRecord): readonly string[] {
-    const directories = this.quoteAll(record.scope, [...record.createdDirectories].reverse());
-    return directories === '' ? [] : [`rmdir -- ${directories}`];
+    const directories = this.toRootPaths(record.scope, [...record.createdDirectories].reverse());
+    return directories.length === 0 ? [] : [this.undoShell.deleteEmptyDirectories(directories)];
   }
 
   /**
    * The command that takes created files out of the index (a `git mv` destination is staged).
    *
-   * @param created - the created files, quoted, or empty.
+   * @param created - the created files, from the root.
    * @returns the command, or none.
    */
-  private unstageCreated(created: string): readonly string[] {
-    return created === ''
+  private unstageCreated(created: readonly string[]): readonly string[] {
+    return created.length === 0
       ? []
-      : [`git --literal-pathspecs rm -r -q -f --cached --ignore-unmatch -- ${created}`];
+      : [`git --literal-pathspecs rm -r -q -f --cached --ignore-unmatch -- ${this.list(created)}`];
   }
 
   /**
@@ -280,25 +311,13 @@ export class ImportFileMoverService {
     return rootPath === '' ? '.' : rootPath;
   }
 
-  /**
-   * Quotes a path from the root for a POSIX shell: in single quotes, each `'` written `'\''`.
-   *
-   * @param scope - the import's scope.
-   * @param path - an absolute path.
-   * @returns the quoted path.
-   */
-  private quote(scope: IImportApplyScope, path: string): string {
-    return `'${this.toRootPath(scope, path).replaceAll("'", "'\\''")}'`;
+  /** Several paths from the import's root. */
+  private toRootPaths(scope: IImportApplyScope, paths: readonly string[]): readonly string[] {
+    return paths.map((path) => this.toRootPath(scope, path));
   }
 
-  /**
-   * Quotes several paths, space-separated.
-   *
-   * @param scope - the import's scope.
-   * @param paths - absolute paths.
-   * @returns the quoted paths, or empty when there are none.
-   */
-  private quoteAll(scope: IImportApplyScope, paths: readonly string[]): string {
-    return paths.map((path) => this.quote(scope, path)).join(' ');
+  /** Paths quoted for the undo's shell and separated by spaces, as a git command takes them. */
+  private list(paths: readonly string[]): string {
+    return paths.map((path) => this.undoShell.quote(path)).join(' ');
   }
 }

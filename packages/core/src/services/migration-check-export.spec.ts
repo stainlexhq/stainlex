@@ -17,6 +17,12 @@ const fixtureDirectory = fileURLToPath(
 );
 
 /** `migrate --check-export` through the real composition root, on a copy of the acme fixture and a scripted mirror. */
+/** The fixture's one finding of its own: the preview is linted as `init` lints it (M19 design §3.2). */
+const unboundEndpointNote: unknown = expect.objectContaining({
+  code: 'Endpoint/NotConfigured',
+  severity: DiagnosticSeverity.note,
+});
+
 describe('migrate --check-export', () => {
   const temporaryRoot = mkdtempSync(join(tmpdir(), 'stainlex-migrate-export-'));
   const projectDirectory = join(temporaryRoot, 'project');
@@ -60,6 +66,9 @@ describe('migrate --check-export', () => {
       allowRemoteRefs: false,
       isWrite: false,
       from: null,
+      apiName: null,
+      targets: [],
+      org: null,
       isDirtyAllowed: false,
       exportCheck,
     });
@@ -99,6 +108,7 @@ describe('migrate --check-export', () => {
         severity: DiagnosticSeverity.error,
         message: expect.stringContaining('X7 (conflict PRs)') as string,
       }),
+      unboundEndpointNote,
     ]);
     expect(outcome.report.result).toMatchObject({ errorCount: 2, isFailing: true });
   });
@@ -117,13 +127,14 @@ describe('migrate --check-export', () => {
         severity: DiagnosticSeverity.warning,
         message: 'X3 (transformed spec): not in the export.',
       }),
+      unboundEndpointNote,
     ]);
   });
 
   it('reads no export without --check-export', async () => {
     const outcome = await migrate(null);
 
-    expect(outcome.report.findings).toEqual([]);
+    expect(outcome.report.findings).toEqual([unboundEndpointNote]);
     expect(outcome.report.nextSteps.join('\n')).not.toContain('Manual, not verified');
   });
 });

@@ -118,6 +118,34 @@ describe('generate-support-matrix', () => {
     expect(toSupportMatrixTarget(goWriter, []).writtenArtefacts).toEqual(['readme']);
   });
 
+  it('lists a written but unconfirmed form apart, and never counts it as refused', () => {
+    const input = inputWith('seen');
+    const [python, ...others] = input.targets;
+    if (python === undefined) {
+      throw new Error('the input has no target');
+    }
+    const page = renderSupportMatrix({
+      ...input,
+      targets: [
+        {
+          ...python,
+          unconfirmedForms: [
+            { id: 'zeta', description: 'zeta | form' },
+            { id: 'eta', description: 'eta form' },
+          ],
+        },
+        ...others,
+      ],
+    });
+    const [refusals = '', forms = ''] = page.split('## python: written in an unconfirmed form');
+
+    expect(refusals).toContain('2 shapes are refused');
+    expect(refusals).not.toContain('eta form');
+    expect(forms).toContain('These 2 forms are written.');
+    expect(forms.indexOf('eta form')).toBeLessThan(forms.indexOf('zeta \\| form'));
+    expect(renderSupportMatrix(input)).not.toContain('unconfirmed form');
+  });
+
   it('changes the page when a registry row changes', () => {
     expect(renderSupportMatrix(inputWith('seen'))).not.toBe(
       renderSupportMatrix(inputWith('unseen')),
@@ -163,6 +191,18 @@ describe('generate-support-matrix', () => {
       expect(new Set(registries).size, `${directory} exports one refusal registry`).toBe(1);
       expect(page).toContain(`## ${directory}: shapes not written yet`);
     }
+  });
+
+  it('lists the docs rows in the support matrix', async () => {
+    const page = await readFile(
+      join(repositoryRoot, 'docs', 'targets', 'support-matrix.md'),
+      'utf8',
+    );
+    const docsSection = page.slice(page.indexOf('## docs: shapes not written yet'));
+
+    expect(docsSection).toContain('webhook events get no reference page');
+    expect(docsSection).toContain('an example response that is not JSON is shown as plain text');
+    expect(docsSection).toContain('only one SDK version is documented');
   });
 
   it('keeps the committed page equal to the registries', () => {

@@ -20,6 +20,7 @@ import type { IConfigImporter } from '../ports/config-importer.port.js';
 import { gitExecutable, SpawnProcessRunner } from './git-process-runner.spec-support.js';
 import { ImportDetectionService } from './import-detection.service.js';
 import { ImportPipelineService } from './import-pipeline.service.js';
+import { PosixUndoShell } from './posix.undo-shell.js';
 
 const mintlifyFixture = fileURLToPath(
   new URL('../../../../test/fixtures/import/mintlify/api-block/', import.meta.url),
@@ -39,6 +40,7 @@ const pipelineParts = createImportPipelineParts({
     new YamlEditService(),
     new ModelNamingService(),
   ),
+  undoShell: new PosixUndoShell(),
   isClientOptionNameFree: () => true,
 });
 const pipeline = new ImportPipelineService(pipelineParts);
@@ -139,7 +141,8 @@ describe('ImportPipelineService', () => {
     async (configFile) => {
       const directory = createDirectory(mintlifyFixture);
       mkdirSync(join(directory, '.stainlex'));
-      writeFileSync(join(directory, configFile), '{}\n');
+      writeFileSync(join(directory, 'config.yml'), '{}\n');
+      writeFileSync(join(directory, configFile), '{ "stainless_config": "../config.yml" }\n');
       const collector = new DiagnosticCollector(diagnosticCatalogue);
 
       expect(await pipeline.plan(requestFor(directory), collector)).toBeNull();

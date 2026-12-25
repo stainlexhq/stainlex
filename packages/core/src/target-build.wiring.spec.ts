@@ -1,0 +1,33 @@
+import { ModelNamingService } from '@stainlex/sdk-model';
+import { isSdkTargetWriter, TargetReleaseState } from '@stainlex/writer-kit';
+import { describe, expect, it } from 'vitest';
+
+import { createTargetModules } from './target-build.wiring.js';
+
+/**
+ * The composition root's target registry: the docs site joins it as a preview target with no
+ * language profile (M20 task 1546).
+ */
+describe('createTargetModules', () => {
+  const { writers, shippedWriters, drivers } = createTargetModules(new ModelNamingService());
+
+  it('registers the docs target as preview', () => {
+    const docsWriter = writers.find(({ target }) => target === 'docs');
+
+    expect(writers.map(({ target }) => target)).toEqual([
+      'typescript',
+      'python',
+      'go',
+      'cli',
+      'docs',
+    ]);
+    expect(docsWriter).toMatchObject({
+      releaseState: TargetReleaseState.preview,
+      ownedPaths: ['src/stainlex/'],
+      checkCommands: [],
+    });
+    expect(docsWriter !== undefined && isSdkTargetWriter(docsWriter)).toBe(false);
+    expect(shippedWriters.map(({ target }) => target)).not.toContain('docs');
+    expect(drivers).toHaveLength(4);
+  });
+});

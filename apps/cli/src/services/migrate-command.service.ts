@@ -11,8 +11,11 @@ import {
 import { type Command, Option } from 'commander';
 
 import {
+  createConfigTargetOption,
   createImportAllowDirtyOption,
+  createImportApiOption,
   createImportFromOption,
+  createOrganizationOption,
 } from '../constants/import-options.constant.js';
 import { ExitCode } from '../enums/exit-code.enum.js';
 import { OutputFormat } from '../enums/output-format.enum.js';
@@ -72,6 +75,9 @@ export class MigrateCommandService {
           false,
         )
         .addOption(createImportFromOption())
+        .addOption(createImportApiOption())
+        .addOption(createOrganizationOption())
+        .addOption(createConfigTargetOption())
         .addOption(createImportAllowDirtyOption()),
     );
     migrate.action(async (options: IMigrateCommandOptions, command: Command) => {
@@ -88,6 +94,9 @@ export class MigrateCommandService {
         allowRemoteRefs,
         isWrite: options.write,
         from: options.from ?? null,
+        apiName: options.api ?? null,
+        org: options.org ?? null,
+        targets: options.target,
         isDirtyAllowed,
         exportCheck: this.toExportCheck(commandRun.startDirectory, options),
       });

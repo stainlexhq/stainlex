@@ -37,6 +37,7 @@ import type { PythonCheckEnvironmentService } from './services/python-check-envi
 import { MigrateCommandService } from './services/migrate-command.service.js';
 import { EnvService } from './services/env.service.js';
 import type { InitImportService } from './services/init-import.service.js';
+import { PlannedProjectService } from './services/planned-project.service.js';
 import { ToolchainService } from './services/toolchain.service.js';
 import { createWriterCheck } from './writer-check.wiring.js';
 
@@ -103,6 +104,9 @@ export function createMigrateMethod(
     buildService,
     migrateModule,
     initImportService,
+    plannedProjectService: new PlannedProjectService(
+      pipelineParts.configModule.workspaceDiscoveryService,
+    ),
     openapiModule: pipelineParts.openapiModule,
     diagnosticsModule: pipelineParts.diagnosticsModule,
     extensionScanService: sdkModelModule.extensionScanService,

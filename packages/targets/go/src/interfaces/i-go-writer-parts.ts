@@ -1,5 +1,5 @@
 import type { ModelWireUseService } from '@stainlex/sdk-model';
-import type { ILanguageProfile } from '@stainlex/writer-kit';
+import type { ILanguageProfile, SnippetCheckUnitService } from '@stainlex/writer-kit';
 
 import type { ConstantFileService } from '../services/constant-file.service.js';
 import type { GoClientFileService } from '../services/go-client-file.service.js';
@@ -64,4 +64,6 @@ export interface IGoWriterParts {
   goLanguageProfile: ILanguageProfile;
   /** Writes the surface-positions sidecar (F41, design 3 §10.2). */
   goSurfacePositionService: GoSurfacePositionService;
+  /** Turns every generated snippet into a compile unit for the snippet check (F36, task 717). */
+  snippetCheckUnitService: SnippetCheckUnitService;
 }

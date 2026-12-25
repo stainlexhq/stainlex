@@ -13,6 +13,7 @@ import { join, resolve } from 'node:path';
 import { GitRepositoryService } from '@stainlex/repo';
 import { afterAll, describe, expect, it } from 'vitest';
 
+import { UndoShellKind } from '../enums/undo-shell-kind.enum.js';
 import { ImportFileChangeKind } from '../enums/import-file-change-kind.enum.js';
 import { ImportUnsafeFileReason } from '../enums/import-unsafe-file-reason.enum.js';
 import { ImportBackupExistsException } from '../exceptions/import-backup-exists.exception.js';
@@ -30,12 +31,13 @@ import {
   snapshotTree,
   writeFiles,
 } from './import-working-tree.spec-support.js';
+import { PosixUndoShell } from './posix.undo-shell.js';
 import { WorkingTreeGuardService } from './working-tree-guard.service.js';
 
 const scratchDirectory = mkdtempSync(join(tmpdir(), 'stainlex-working-tree-guard-'));
 const gitRepositoryService = new GitRepositoryService(new SpawnProcessRunner(), gitExecutable);
 const guard = new WorkingTreeGuardService(gitRepositoryService);
-const mover = new ImportFileMoverService(gitRepositoryService);
+const mover = new ImportFileMoverService(gitRepositoryService, new PosixUndoShell());
 
 /** The config's body, long enough that git finds the rename by content, as with a real config. */
 const configBody = [
@@ -279,7 +281,11 @@ describe('WorkingTreeGuardService', () => {
       isDirtyAllowed: false,
     });
 
-    runUndo({ directory: root, commands: await applyStainlessPlan(scope) });
+    runUndo({
+      shell: UndoShellKind.posix,
+      directory: root,
+      commands: await applyStainlessPlan(scope),
+    });
 
     expect(snapshotTree(root)).toEqual(treeBefore);
     expect(git(root, 'status', '--porcelain')).toBe(statusBefore);
@@ -303,7 +309,11 @@ describe('WorkingTreeGuardService', () => {
       isDirtyAllowed: false,
     });
 
-    runUndo({ directory: root, commands: await applyStainlessPlan(scope) });
+    runUndo({
+      shell: UndoShellKind.posix,
+      directory: root,
+      commands: await applyStainlessPlan(scope),
+    });
 
     expect(snapshotTree(root)).toEqual(treeBefore);
   });
@@ -322,7 +332,11 @@ describe('WorkingTreeGuardService', () => {
       isDirtyAllowed: true,
     });
 
-    runUndo({ directory: root, commands: await applyStainlessPlan(scope) });
+    runUndo({
+      shell: UndoShellKind.posix,
+      directory: root,
+      commands: await applyStainlessPlan(scope),
+    });
 
     expect(snapshotTree(root)).toEqual(treeBefore);
   });
@@ -338,7 +352,11 @@ describe('WorkingTreeGuardService', () => {
       isDirtyAllowed: true,
     });
 
-    runUndo({ directory: root, commands: await applyStainlessPlan(scope) });
+    runUndo({
+      shell: UndoShellKind.posix,
+      directory: root,
+      commands: await applyStainlessPlan(scope),
+    });
 
     expect(snapshotTree(root)).toEqual(treeBefore);
     expect(git(root, 'status', '--porcelain')).toBe('M stainless.yml');
@@ -356,7 +374,11 @@ describe('WorkingTreeGuardService', () => {
       isDirtyAllowed: true,
     });
 
-    runUndo({ directory: root, commands: await applyStainlessPlan(scope) });
+    runUndo({
+      shell: UndoShellKind.posix,
+      directory: root,
+      commands: await applyStainlessPlan(scope),
+    });
 
     expect(snapshotTree(root)).toEqual(treeBefore);
     expect(git(root, 'status', '--porcelain')).toBe('MM stainless.yml');
@@ -409,7 +431,11 @@ describe('WorkingTreeGuardService', () => {
       plan: stainlessPlan(link),
       isDirtyAllowed: false,
     });
-    runUndo({ directory: scope.rootDirectory, commands: await applyStainlessPlan(scope) });
+    runUndo({
+      shell: UndoShellKind.posix,
+      directory: scope.rootDirectory,
+      commands: await applyStainlessPlan(scope),
+    });
 
     expect(scope.rootDirectory).toBe(link);
     expect(scope.trackedPaths).toEqual(scope.touchedPaths);

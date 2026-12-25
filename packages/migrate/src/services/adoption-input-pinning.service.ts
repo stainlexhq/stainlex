@@ -31,7 +31,7 @@ import type { IRungResult } from '../interfaces/i-rung-result.js';
  *   spec against stainlex's.
  * - A config `init` migrated no longer has the bytes Stainless hashed. When its MD5 misses, rung 2
  *   hashes the pre-migration bytes git holds instead, only when the Stainless import derives the
- *   candidate from them byte for byte, and its line says so (M19 design §4.6).
+ *   candidate from them, line endings aside, and its line says so (M19 design §4.6).
  * - Anything short of a rung 2 pin with rung 3 passed and no failed rung raises `Adoption/InputsUnpinned` (Error),
  *   unless a mismatch was already raised. That covers no candidate, a date-paired rung 4, and a
  *   hash-less repo where only rungs 1 and 3 pass. Suppressing it needs a reasoned
@@ -201,7 +201,7 @@ export class AdoptionInputPinningService {
   private describeMigration(preMigrationConfig: IPreMigrationConfig | null): string {
     return preMigrationConfig === null
       ? ''
-      : ` config_hash is the pre-migration config's, ${preMigrationConfig.source}, from which the Stainless import derives the candidate byte for byte.`;
+      : ` config_hash is the pre-migration config's, ${preMigrationConfig.source}, from which the Stainless import derives the candidate.`;
   }
 
   /**

@@ -4,6 +4,8 @@ import type { SpecLoaderService } from '@stainlex/openapi';
 import type { GitRepositoryService } from '@stainlex/repo';
 import type { YamlSourceService } from '@stainlex/source-positions';
 
+import type { IUndoShell } from '../ports/undo-shell.port.js';
+
 /**
  * What the composition root hands `createImportPipelineService` (M19 design §4.2): the config
  * module, the git service, the readers, and the bootstrap's guesses with the writers' option-name
@@ -20,6 +22,8 @@ export interface IImportPipelineWiringParts {
   specLoaderService: SpecLoaderService;
   /** The guesses and the emitter `init` uses, so an import fills its gaps exactly as `init` would. */
   bootstrapModule: IBootstrapModule;
+  /** Writes the undo for the user's shell. */
+  undoShell: IUndoShell;
   /**
    * Whether a client option of this name can be written in every enabled target: the writers'
    * `ILanguageProfile.isClientOptionNameFree`, combined by the composition root, so this package

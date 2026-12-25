@@ -113,3 +113,25 @@ export function runUndo(undo: IImportUndo): void {
     expect(child.status, `${command}: ${child.stderr}`).toBe(0);
   }
 }
+
+/**
+ * Runs a printed PowerShell undo, each command in Windows PowerShell in the undo's directory, as a
+ * user would paste it.
+ *
+ * @param undo - the undo.
+ */
+export function runPowershellUndo(undo: IImportUndo): void {
+  for (const command of undo.commands) {
+    const child = spawnSync(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-Command',
+        `$ErrorActionPreference = 'Stop'; Set-Location -LiteralPath '${undo.directory.replaceAll("'", "''")}'; ${command}; exit $LASTEXITCODE`,
+      ],
+      { encoding: 'utf8' },
+    );
+    expect(child.status, `${command}: ${child.stderr}`).toBe(0);
+  }
+}

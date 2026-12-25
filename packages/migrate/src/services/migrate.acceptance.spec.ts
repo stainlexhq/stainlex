@@ -77,6 +77,9 @@ describe('F46 acceptance 1', () => {
       allowRemoteRefs: false,
       isWrite: false,
       from: null,
+      apiName: null,
+      targets: [],
+      org: null,
       isDirtyAllowed: false,
       exportCheck: null,
     });

@@ -1,17 +1,23 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-import { ConfigFileNotFoundException, toPosixPath } from '@stainlex/config';
-import { type DiagnosticCollector, DomainException } from '@stainlex/diagnostics';
-import type {
-  IImportPipelineRequest,
-  IMigrationClassification,
-  IMigrationInputs,
-  IMigrationReport,
-  IMigrationReportRequest,
+import { toPosixPath } from '@stainlex/config';
+import {
+  type DiagnosticCollector,
+  type DomainException,
+  FailOnThreshold,
+} from '@stainlex/diagnostics';
+import {
+  type IImportPipelineRequest,
+  type IMigrationClassification,
+  type IMigrationInputs,
+  type IMigrationReport,
+  type IMigrationReportRequest,
+  ImportSource,
 } from '@stainlex/migrate';
 
 import type { IBuildLoaded } from '../interfaces/i-build-loaded.js';
+import type { IBuildRequest } from '../interfaces/i-build-request.js';
 import type { IImportRun } from '../interfaces/i-import-run.js';
 import type { IMigrateOutcome } from '../interfaces/i-migrate-outcome.js';
 import type { IMigrateParts } from '../interfaces/i-migrate-parts.js';
@@ -26,6 +32,8 @@ import type { IMigrateSources } from '../interfaces/i-migrate-sources.js';
  * also checks the Stainless export (F46, M7 appendix §B) and folds its findings into the report.
  *
  * @remarks
+ * - An import is judged as `init` judges it, SDK model and target checks included, whether it is
+ *   previewed or applied, so `migrate` never passes where `init` would fail.
  * - The findings are the import's and the build's: the same discovery, validation, editions,
  *   `openapi.transforms` and unhonoured-key report, with `diagnostics.ignored` applied, so `migrate`
  *   and `build` cannot disagree about a key. Classification adds statuses and owners to them, never
@@ -63,14 +71,16 @@ export class MigrateCommandService {
     );
     const importSummary =
       run === null ? null : this.parts.initImportService.summarize(directory, run);
+    const classification = loaded === null ? null : this.classify(loaded);
     const reportRequest = await this.addExportCheck(request, loaded, {
       inputs: loaded === null ? null : this.toInputs(loaded),
-      classification: loaded === null ? null : this.classify(loaded),
-      diagnostics: [
-        ...this.parts.initImportService.toRelativeDiagnostics(directory, importCollector.list()),
-        ...diagnostics,
-      ],
-      isPreviewWithoutConfig,
+      classification,
+      diagnostics: this.parts.initImportService.mergeDiagnostics(
+        directory,
+        importCollector.list(),
+        diagnostics,
+      ),
+      isIncomplete: error !== null || (classification === null && !isPreviewWithoutConfig),
       importSummary,
     });
     const report = this.parts.migrateModule.migrationReportService.build(reportRequest);
@@ -78,15 +88,15 @@ export class MigrateCommandService {
   }
 
   /**
-   * Reads the config and the spec as they are once the import has run.
+   * Reads and checks the project the report is about: with no import, the config and spec there are;
+   * with one, everything `init` lints, over the project as the import leaves it.
    *
    * @param request - the `migrate` request.
    * @param directory - the start directory, absolute.
    * @param run - the import, or `null` when there is no source.
-   * @returns what was loaded and found. Nothing is loaded when the import leaves no config to read
-   *   (the preview of a project stainlex has no config for yet, or an import whose Errors say why),
-   *   or when the read fails after files were changed: that failure is returned, so the undo is
-   *   still printed.
+   * @returns what was loaded and found. Nothing is loaded when the import leaves no config (its
+   *   Errors say why), or when the read fails after files were changed: that failure is returned, so
+   *   the undo is still printed.
    * @throws DomainException for a deliberate failure when no file was changed.
    */
   private async inspectSources(
@@ -94,41 +104,56 @@ export class MigrateCommandService {
     directory: string,
     run: IImportRun | null,
   ): Promise<IMigrateSources> {
-    const isApplied = run !== null && run.applied !== null;
-    try {
-      const sources = await this.parts.buildService.inspectSources(
-        isApplied ? this.dropMovedOverride(request, directory) : request,
-      );
+    if (run === null) {
+      const sources = await this.parts.buildService.inspectSources(request);
       return { ...sources, error: null, isPreviewWithoutConfig: false };
-    } catch (error) {
-      if (run !== null && error instanceof DomainException) {
-        return this.toStoppedSources(error, isApplied, request.configOverride !== null);
-      }
+    }
+    const lintRequest = this.toLintRequest(request, directory, run);
+    if (lintRequest === null) {
+      return { loaded: null, diagnostics: [], error: null, isPreviewWithoutConfig: true };
+    }
+    const { loaded, diagnostics, error } = await this.parts.buildService.inspectModel(lintRequest);
+    if (error !== null && run.applied === null) {
       throw error;
     }
+    return { loaded, diagnostics, error, isPreviewWithoutConfig: false };
   }
 
   /**
-   * What `migrate` reports when its import was planned or applied but the sources then failed to read.
+   * The run that judges an import as `init`'s lint does: over the files once they are written; over
+   * the plan for a foreign source that is only previewed; and over the user's own files for a
+   * Stainless preview, whose copy is lossless, so every finding points at a line they have.
    *
-   * @param error - the deliberate failure.
-   * @param isApplied - whether the import changed files, so its undo must still be printed.
-   * @param isConfigNamed - whether `--config` named the config that was looked for.
-   * @returns nothing loaded: a preview where no config exists yet, or the failure after an apply.
-   * @throws DomainException the failure itself, when neither applies.
+   * @param request - the `migrate` request.
+   * @param directory - the start directory, absolute.
+   * @param run - the import.
+   * @returns the request, or `null` when there is no config to judge.
    */
-  private toStoppedSources(
-    error: DomainException,
-    isApplied: boolean,
-    isConfigNamed: boolean,
-  ): IMigrateSources {
-    if (error instanceof ConfigFileNotFoundException && !isConfigNamed) {
-      return { loaded: null, diagnostics: [], error: null, isPreviewWithoutConfig: true };
+  private toLintRequest(
+    request: IMigrateRequest,
+    directory: string,
+    run: IImportRun,
+  ): IBuildRequest | null {
+    const lintRequest: IBuildRequest = {
+      ...(run.applied === null ? request : this.dropMovedOverride(request, directory)),
+      failOn: FailOnThreshold.error,
+      isTestStepSkipped: false,
+      isIntegrating: false,
+      isPushing: false,
+      isResuming: false,
+    };
+    if (run.match.source === ImportSource.stainless) {
+      return lintRequest;
     }
-    if (isApplied) {
-      return { loaded: null, diagnostics: [], error, isPreviewWithoutConfig: false };
+    if (run.applied !== null) {
+      return existsSync(run.plan.configPath) ? lintRequest : null;
     }
-    throw error;
+    const plannedProject = this.parts.plannedProjectService.build(
+      run.plan,
+      directory,
+      request.specOverrides.map((path) => toPosixPath(resolve(directory, path))),
+    );
+    return plannedProject === null ? null : { ...lintRequest, plannedProject };
   }
 
   /**
@@ -162,17 +187,16 @@ export class MigrateCommandService {
     const pipelineRequest: IImportPipelineRequest = {
       startDirectory: directory,
       from: request.from,
-      apiName: null,
-      targets: [],
-      org: null,
+      apiName: request.apiName,
+      targets: request.targets,
+      org: request.org,
       specOverrides: request.specOverrides.map((path) => toPosixPath(resolve(directory, path))),
       isDirtyAllowed: request.isDirtyAllowed,
     };
     if (request.isWrite) {
       return this.parts.initImportService.run(pipelineRequest, collector);
     }
-    const planned = await this.parts.initImportService.plan(pipelineRequest, collector);
-    return planned === null ? null : { ...planned, applied: null };
+    return this.parts.initImportService.plan(pipelineRequest, collector);
   }
 
   /**

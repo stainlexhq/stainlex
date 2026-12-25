@@ -4,6 +4,7 @@ import {
   ImportSource,
   nullableStringSchema,
   nullValueSchema,
+  UndoShellKind,
 } from '@stainlex/core';
 import type { JSONSchemaType } from 'ajv';
 
@@ -14,9 +15,10 @@ import type { JSONSchemaType } from 'ajv';
 export const importSummarySchema: JSONSchemaType<IImportSummary> = {
   type: 'object',
   additionalProperties: false,
-  required: ['source', 'fileChanges', 'checklist', 'isSourceRetired', 'undo'],
+  required: ['source', 'existingConfigPath', 'fileChanges', 'checklist', 'isSourceRetired', 'undo'],
   properties: {
     source: { type: 'string', enum: Object.values(ImportSource) },
+    existingConfigPath: nullableStringSchema,
     fileChanges: {
       type: 'array',
       items: {
@@ -46,9 +48,10 @@ export const importSummarySchema: JSONSchemaType<IImportSummary> = {
         {
           type: 'object',
           additionalProperties: false,
-          required: ['directory', 'commands'],
+          required: ['directory', 'shell', 'commands'],
           properties: {
             directory: { type: 'string' },
+            shell: { type: 'string', enum: Object.values(UndoShellKind) },
             commands: { type: 'array', items: { type: 'string' } },
           },
         },
