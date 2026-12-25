@@ -263,3 +263,50 @@ func TestSeedInnerCollectionLeavesOtherFlags(t *testing.T) {
 	untyped.SeedInnerCollection(false)
 	assert.Equal(t, []map[string]any{}, untyped.Get())
 }
+
+func TestAPipedListOfObjectsFillsAListFlagWithInnerFields(t *testing.T) {
+	piped := map[string]any{"items": []any{map[string]any{"name": "a"}, map[string]any{"name": "b"}}}
+	for _, tc := range []struct {
+		args []string
+		want []map[string]any
+	}{
+		{nil, []map[string]any{{"name": "a"}, {"name": "b"}}},
+		{[]string{"--item.name", "flag"}, []map[string]any{{"name": "flag"}}},
+	} {
+		items := &Flag[[]map[string]any]{Name: "item", QueryPath: "items"}
+		cmd := WithInnerFlags(cli.Command{Flags: []cli.Flag{items}}, map[string][]HasOuterFlag{
+			"item": {&InnerFlag[string]{Name: "item.name", InnerField: "name"}},
+		})
+		parsed := runCommand(t, cmd.Flags, tc.args...)
+		require.NoError(t, ApplyStdinDataToFlags(parsed, piped))
+		assert.Equal(t, tc.want, items.Get())
+	}
+}
+
+func TestAPipedListFillsOnlyAnInnerFlagThatHoldsOne(t *testing.T) {
+	apply := func(inner HasOuterFlag, piped any) (any, error) {
+		filter := &Flag[map[string]any]{Name: "filter", BodyPath: "filter"}
+		cmd := WithInnerFlags(cli.Command{Flags: []cli.Flag{filter}}, map[string][]HasOuterFlag{"filter": {inner}})
+		parsed := runCommand(t, cmd.Flags)
+		err := ApplyStdinDataToFlags(parsed, map[string]any{"filter": map[string]any{"x": piped}})
+		return filter.Get().(map[string]any)["x"], err
+	}
+
+	days, err := apply(&InnerFlag[[]DateValue]{Name: "filter.x", InnerField: "x"}, []any{"01/02/2006", "2006-01-03"})
+	require.NoError(t, err)
+	assert.Equal(t, []DateValue{"2006-01-02", "2006-01-03"}, days)
+
+	empty, err := apply(&InnerFlag[[]string]{Name: "filter.x", InnerField: "x"}, []any{})
+	require.NoError(t, err)
+	assert.Equal(t, []string{}, empty)
+
+	_, err = apply(&InnerFlag[[]int64]{Name: "filter.x", InnerField: "x"}, []any{uint64(1), "two"})
+	require.ErrorContains(t, err, "--filter.x")
+	assert.ErrorContains(t, err, "element 2")
+
+	for _, piped := range []any{[]any{"a"}, map[string]any{"a": "b"}} {
+		value, err := apply(&InnerFlag[string]{Name: "filter.x", InnerField: "x"}, piped)
+		assert.ErrorContains(t, err, "--filter.x")
+		assert.Nil(t, value)
+	}
+}

@@ -447,3 +447,106 @@ func TestADateErrorShowsTheAcceptedLayouts(t *testing.T) {
 	assert.Contains(t, err.Error(), `"yesterday"`)
 	assert.Contains(t, err.Error(), "2006-01-02")
 }
+
+func TestAPipedListSetsEachElementInOrder(t *testing.T) {
+	tags := &Flag[[]string]{Name: "tag", QueryPath: "tags", Default: []string{"default"}}
+	ids := &Flag[[]int64]{Name: "id", QueryPath: "ids"}
+	days := &Flag[[]DateValue]{Name: "day", HeaderPath: "X-Days"}
+	values := &Flag[[]any]{Name: "value", QueryPath: "values"}
+	cmd := runCommand(t, []cli.Flag{tags, ids, days, values})
+	require.NoError(t, ApplyStdinDataToFlags(cmd, map[string]any{
+		"tags":   []any{"a", "b", uint64(3)},
+		"ids":    []any{uint64(1), uint64(2)},
+		"X-Days": []any{"01/02/2006"},
+		"values": []any{uint64(1), nil, []any{"x"}, map[string]any{"k": "v"}},
+	}))
+
+	assert.Equal(t, []string{"a", "b", "3"}, tags.Get())
+	assert.Equal(t, []int64{1, 2}, ids.Get())
+	assert.Equal(t, []DateValue{"2006-01-02"}, days.Get())
+	assert.Equal(t, []any{uint64(1), nil, []any{"x"}, map[string]any{"k": "v"}}, values.Get())
+	assert.Equal(t, 3, tags.Count())
+}
+
+func TestAnEmptyPipedListSendsAnEmptyList(t *testing.T) {
+	tags := &Flag[[]string]{Name: "tag", QueryPath: "tags", Default: []string{"default"}}
+	cmd := runCommand(t, []cli.Flag{tags})
+	require.NoError(t, ApplyStdinDataToFlags(cmd, map[string]any{"tags": []any{}}))
+	assert.True(t, tags.IsSet())
+	assert.Equal(t, map[string]any{"tags": []string{}}, ExtractRequestContents(cmd).Queries)
+
+	checked := &Flag[[]string]{Name: "tag", QueryPath: "tags", Validator: func(tags []string) error {
+		if tags != nil && len(tags) == 0 {
+			return assert.AnError
+		}
+		return nil
+	}}
+	cmd = runCommand(t, []cli.Flag{checked})
+	assert.ErrorIs(t, ApplyStdinDataToFlags(cmd, map[string]any{"tags": []any{}}), assert.AnError)
+	assert.False(t, checked.IsSet())
+}
+
+func TestAPipedListErrorNamesTheFlagAndThePosition(t *testing.T) {
+	for _, tc := range []struct {
+		flag  cli.Flag
+		piped []any
+	}{
+		{&Flag[[]int64]{Name: "list", QueryPath: "list"}, []any{uint64(1), "two"}},
+		{&Flag[[]string]{Name: "list", QueryPath: "list"}, []any{"a", nil}},
+		{&Flag[[]string]{Name: "list", QueryPath: "list"}, []any{"a", []any{"b"}}},
+		{&Flag[[]string]{Name: "list", QueryPath: "list"}, []any{"a", map[string]any{"b": "c"}}},
+		{&Flag[[]map[string]any]{Name: "list", QueryPath: "list"}, []any{map[string]any{}, "word"}},
+	} {
+		cmd := runCommand(t, []cli.Flag{tc.flag})
+		err := ApplyStdinDataToFlags(cmd, map[string]any{"list": tc.piped})
+		if assert.Error(t, err, "%v", tc.piped) {
+			assert.Contains(t, err.Error(), "--list")
+			assert.Contains(t, err.Error(), "element 2")
+		}
+	}
+}
+
+func TestAPipedListOrObjectNeedsAFlagThatHoldsOne(t *testing.T) {
+	list, object := []any{"a", "b"}, map[string]any{"a": "b"}
+	for _, tc := range []struct {
+		flag  cli.Flag
+		piped any
+	}{
+		{&Flag[string]{Name: "one", QueryPath: "one"}, list},
+		{&Flag[*string]{Name: "one", QueryPath: "one"}, list},
+		{&Flag[int64]{Name: "one", QueryPath: "one"}, list},
+		{&Flag[map[string]any]{Name: "one", QueryPath: "one"}, list},
+		{&Flag[string]{Name: "one", PathParam: "one"}, []any{}},
+		{&Flag[string]{Name: "one", QueryPath: "one"}, object},
+		{&Flag[*string]{Name: "one", QueryPath: "one"}, object},
+		{&Flag[[]string]{Name: "one", QueryPath: "one"}, object},
+	} {
+		cmd := runCommand(t, []cli.Flag{tc.flag})
+		err := ApplyStdinDataToFlags(cmd, map[string]any{"one": tc.piped})
+		assert.ErrorContains(t, err, "--one", "%T %v", tc.flag, tc.piped)
+		assert.False(t, tc.flag.IsSet(), "%T %v", tc.flag, tc.piped)
+	}
+}
+
+func TestAPipedListOrObjectFillsAnUntypedFlag(t *testing.T) {
+	for _, piped := range []any{[]any{"a", uint64(1)}, []any{}, map[string]any{"a": "b"}} {
+		untyped := &Flag[any]{Name: "value", QueryPath: "value"}
+		cmd := runCommand(t, []cli.Flag{untyped})
+		require.NoError(t, ApplyStdinDataToFlags(cmd, map[string]any{"value": piped}))
+		assert.Equal(t, piped, untyped.Get())
+	}
+}
+
+func TestAPipedObjectIsOneElementOfAListOfObjects(t *testing.T) {
+	items := &Flag[[]map[string]any]{Name: "item", QueryPath: "items"}
+	cmd := runCommand(t, []cli.Flag{items})
+	require.NoError(t, ApplyStdinDataToFlags(cmd, map[string]any{"items": map[string]any{"a": "b"}}))
+	assert.Equal(t, []map[string]any{{"a": "b"}}, items.Get())
+}
+
+func TestAListOnTheCommandLineWinsOverTheWholePipedList(t *testing.T) {
+	tags := &Flag[[]string]{Name: "tag", QueryPath: "tags"}
+	cmd := runCommand(t, []cli.Flag{tags}, "--tag", "flag")
+	require.NoError(t, ApplyStdinDataToFlags(cmd, map[string]any{"tags": []any{"a", "b"}}))
+	assert.Equal(t, []string{"flag"}, tags.Get())
+}

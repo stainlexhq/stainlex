@@ -56,8 +56,8 @@ func (f *InnerFlag[T]) GetInnerField() string { return f.InnerField }
 // GetDataAliases returns the other keys piped data may use for the field.
 func (f *InnerFlag[T]) GetDataAliases() []string { return f.DataAliases }
 
-// takesNull tells whether the field can hold null.
-func (f *InnerFlag[T]) takesNull() bool { return typeTakesNull[T]() }
+// valueType returns the type of the field.
+func (f *InnerFlag[T]) valueType() reflect.Type { return reflect.TypeFor[T]() }
 
 // PreParse does nothing: the outer flag prepares the value.
 func (f *InnerFlag[T]) PreParse() error { return nil }
@@ -68,13 +68,27 @@ func (f *InnerFlag[T]) PostParse() error { return nil }
 // Set parses raw and stores it as the flag's field of the outer flag's value, which marks the outer flag
 // set. On an error the outer flag is unchanged.
 func (f *InnerFlag[T]) Set(_ string, raw string) error {
-	outer, ok := f.OuterFlag.(SettableInnerField)
-	if !ok {
-		return fmt.Errorf("--%s cannot be used: its outer flag does not hold an object", f.Name)
-	}
 	parsed, err := parseValue[T](raw)
 	if err != nil {
 		return err
+	}
+	return f.storeField(parsed)
+}
+
+// setPipedList sets a list field to piped elements. On an error the outer flag is unchanged.
+func (f *InnerFlag[T]) setPipedList(elements reflect.Value) error {
+	list, err := parsePipedList[T](elements)
+	if err != nil {
+		return err
+	}
+	return f.storeField(list)
+}
+
+// storeField validates a parsed value and sets it as the field of the outer flag's value.
+func (f *InnerFlag[T]) storeField(parsed T) error {
+	outer, ok := f.OuterFlag.(SettableInnerField)
+	if !ok {
+		return fmt.Errorf("--%s cannot be used: its outer flag does not hold an object", f.Name)
 	}
 	if f.Validator != nil {
 		if err := f.Validator(parsed); err != nil {

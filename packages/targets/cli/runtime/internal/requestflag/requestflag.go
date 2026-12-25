@@ -124,8 +124,8 @@ func (f Flag[T]) IsFileInput() bool { return f.FileInput }
 // GetDataAliases returns the other keys piped data may use for the value.
 func (f Flag[T]) GetDataAliases() []string { return f.DataAliases }
 
-// takesNull tells whether the flag can hold null.
-func (f *Flag[T]) takesNull() bool { return typeTakesNull[T]() }
+// valueType returns the type of the flag's value.
+func (f *Flag[T]) valueType() reflect.Type { return reflect.TypeFor[T]() }
 
 // sendsToRequest tells whether the flag has a place in the request.
 func (f *Flag[T]) sendsToRequest() bool {
@@ -183,6 +183,24 @@ func (f *Flag[T]) Set(_ string, raw string) error {
 		}
 	}
 	f.value = &next
+	f.hasBeenSet = true
+	return nil
+}
+
+// setPipedList sets a list flag to piped elements, counting one use for each. On an error the flag is
+// unchanged.
+func (f *Flag[T]) setPipedList(elements reflect.Value) error {
+	list, err := parsePipedList[T](elements)
+	if err != nil {
+		return err
+	}
+	if f.Validator != nil {
+		if err := f.Validator(list); err != nil {
+			return err
+		}
+	}
+	f.value = &flagValue[T]{held: list}
+	f.count += elements.Len()
 	f.hasBeenSet = true
 	return nil
 }
@@ -385,7 +403,8 @@ func bodySupplies(body any, flag cli.Flag) bool {
 // key or one of its data aliases, so piped data can satisfy them. Body flags are left alone: the
 // caller merges the piped body itself. An inner flag is set from the object under its outer flag's
 // body key, unless the command line already set that field or set the outer flag to null. A piped null
-// supplies only a flag that can hold null.
+// supplies only a flag that can hold null. A piped list sets a list flag as if the flag were repeated
+// for each element; a list or an object for a flag that cannot hold one is an error.
 func ApplyStdinDataToFlags(cmd *cli.Command, data map[string]any) error {
 	for _, flag := range cmd.Flags {
 		if flag.IsSet() {
@@ -396,26 +415,90 @@ func ApplyStdinDataToFlags(cmd *cli.Command, data map[string]any) error {
 			continue
 		}
 		name := flag.Names()[0]
-		raw, err := renderPipedValue(pipedValue)
-		if err != nil {
-			return fmt.Errorf("piped value for --%s: %w", name, err)
-		}
-		if err := flag.Set(name, raw); err != nil {
+		if err := setPipedValue(flag, pipedValue); err != nil {
 			return fmt.Errorf("piped value for --%s is not valid: %w", name, err)
 		}
 	}
 	return nil
 }
 
-// nullTaker is a flag that knows whether it can hold null.
-type nullTaker interface {
-	takesNull() bool
+// pipedFlag is a flag that piped data can set by the type of its value.
+type pipedFlag interface {
+	valueType() reflect.Type
+	setPipedList(elements reflect.Value) error
+}
+
+// setPipedValue sets a flag from one piped value. A list flag takes a piped list element by element, and
+// any other piped value as its only element.
+func setPipedValue(flag cli.Flag, pipedValue any) error {
+	if target, ok := flag.(pipedFlag); ok {
+		holds := target.valueType()
+		if isSliceType(holds) {
+			if elements := reflect.ValueOf(pipedValue); elements.Kind() == reflect.Slice {
+				return target.setPipedList(elements)
+			}
+			holds = holds.Elem()
+		}
+		if err := checkPipedShape(pipedValue, holds); err != nil {
+			return err
+		}
+	}
+	raw, err := renderPipedValue(pipedValue)
+	if err != nil {
+		return err
+	}
+	return flag.Set(flag.Names()[0], raw)
+}
+
+// parsePipedList parses each piped element as an element of the list type T. An error names the
+// element's position, counted from 1.
+func parsePipedList[T FlagValue](elements reflect.Value) (T, error) {
+	listType := reflect.TypeFor[T]()
+	list := flagValue[T]{held: reflect.MakeSlice(listType, 0, elements.Len()).Interface().(T)}
+	for index := range elements.Len() {
+		element := elements.Index(index).Interface()
+		err := checkPipedShape(element, listType.Elem())
+		if err == nil {
+			var raw string
+			if raw, err = renderPipedValue(element); err == nil {
+				err = list.Set(raw)
+			}
+		}
+		if err != nil {
+			var none T
+			return none, fmt.Errorf("element %d: %w", index+1, err)
+		}
+	}
+	return list.held, nil
+}
+
+// checkPipedShape returns an error when a piped null, list or object meets a type that cannot hold it.
+// Without the check, a text flag would take its JSON as the text.
+func checkPipedShape(pipedValue any, holds reflect.Type) error {
+	if pipedValue == nil {
+		if canHoldNull(holds) {
+			return nil
+		}
+		return fmt.Errorf("null is given where a %s is needed", describeType(holds))
+	}
+	if isKind(holds, reflect.Interface) {
+		return nil
+	}
+	switch reflect.TypeOf(pipedValue).Kind() {
+	case reflect.Slice:
+		return errors.New("a list is given where a single value is needed")
+	case reflect.Map:
+		if !isKind(holds, reflect.Map) {
+			return fmt.Errorf("an object is given where a %s is needed", describeType(holds))
+		}
+	}
+	return nil
 }
 
 // findPipedValue finds a flag's value in piped data. A null the flag cannot hold is not a value.
 func findPipedValue(flag cli.Flag, data map[string]any) (any, bool) {
-	nullable, ok := flag.(nullTaker)
-	allowNull := ok && nullable.takesNull()
+	typed, ok := flag.(pipedFlag)
+	allowNull := ok && canHoldNull(typed.valueType())
 	if inner, ok := flag.(HasOuterFlag); ok {
 		outer, ok := inner.GetOuterFlag().(InRequest)
 		if !ok || outer.GetBodyPath() == "" || outerHoldsField(inner) {
@@ -682,10 +765,10 @@ func acceptsNull(zero any) bool {
 	return false
 }
 
-// typeTakesNull tells whether a flag of type T can hold null: a nullable, object or untyped one can.
-func typeTakesNull[T FlagValue]() bool {
-	var zero T
-	return acceptsNull(zero) || reflect.TypeFor[T]().Kind() == reflect.Interface
+// canHoldNull tells whether a flag of a type can hold null: a nullable, object or untyped one can.
+func canHoldNull(valueType reflect.Type) bool {
+	return isKind(valueType, reflect.Pointer) || isKind(valueType, reflect.Map) ||
+		isKind(valueType, reflect.Interface)
 }
 
 // errNotScalar says parseScalar has no rule for the type.
