@@ -2,17 +2,23 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { type IMcpServerModel, type ISdkModel, ModelNamingService } from '@stainlex/sdk-model';
-import type { ISdkJson, ITargetWriterContext } from '@stainlex/writer-kit';
+import { type ISdkModel, ModelNamingService } from '@stainlex/sdk-model';
+import type { ITargetWriterContext } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { mcpServerDependencies } from '../constants/mcp-server-dependencies.constant.js';
 import { mcpServerTemplates } from '../constants/mcp-server-templates.constant.js';
 import { MissingSdkJsonException } from '../exceptions/missing-sdk-json.exception.js';
 import type { IMcpServerFileBuilder } from '../interfaces/i-mcp-server-file-builder.js';
+import {
+  buildMcpFileRequest,
+  defaultMcpServer,
+  emptySdkJson,
+} from '../test-support/mcp-server.spec-support.js';
 import { buildAcmeFixtureModel } from '../test-support/sdk-pipeline.spec-support.js';
 import { createMcpServerWriterService } from '../typescript-mcp.module.js';
 import { FileHeaderService } from './file-header.service.js';
+import { McpNamingService } from './mcp-naming.service.js';
 import { McpRuntimeFilesService } from './mcp-runtime-files.service.js';
 import { McpServerWriterService } from './mcp-server-writer.service.js';
 import { PrettierFormatter } from './prettier.formatter.js';
@@ -24,20 +30,7 @@ const writerParts = {
   typeScriptNamingService: new TypeScriptNamingService(new ModelNamingService()),
 };
 const writerService = createMcpServerWriterService(writerParts);
-
-const emptySdkJson: ISdkJson = {
-  name: 'acme',
-  kind: 'spec',
-  security_schemes: [],
-  resources: {},
-  diagnostics: {},
-  metadata: {},
-  readme: {},
-  decls: {},
-  snippets: {},
-  snippetResponses: {},
-  docs: { languages: [] },
-};
+const mcpNamingService = new McpNamingService();
 
 const context: ITargetWriterContext = {
   generatorVersion: '0.0.0-test',
@@ -47,15 +40,6 @@ const context: ITargetWriterContext = {
 
 let plainModel: ISdkModel;
 let mcpModel: ISdkModel;
-
-/** Gives the model's MCP server, failing the test when it has none. */
-function requireMcpServer(model: ISdkModel): IMcpServerModel {
-  const mcpServer = model.typescriptTarget?.mcpServer ?? null;
-  if (mcpServer === null) {
-    throw new Error('the model has no MCP server');
-  }
-  return mcpServer;
-}
 
 /** Reads one written file, failing the test when it is missing. */
 async function readWritten(path: string): Promise<string> {
@@ -74,21 +58,7 @@ beforeAll(async () => {
     typescriptTarget: {
       target: 'typescript',
       packageName: 'acme',
-      mcpServer: {
-        packageName: '@acme/$&-mcp',
-        isCodeToolEnabled: true,
-        isDocsToolEnabled: true,
-        isCloudflareWorkerGenerated: false,
-        instructions: null,
-        oauthResourceMetadata: null,
-        oauthAuthorizationFlow: null,
-        codePermissions: {
-          isHttpGetAllowed: null,
-          allowedMethodPatterns: null,
-          blockedMethodPatterns: [],
-        },
-        docker: null,
-      },
+      mcpServer: { ...defaultMcpServer, packageName: '@acme/$&-mcp' },
     },
   };
 });
@@ -124,13 +94,13 @@ describe('McpServerWriterService', () => {
     ]);
   });
 
-  it('states the package name and version as written, and leaves no placeholder', async () => {
+  it('states the server name and version, and leaves no placeholder', async () => {
     const sources = (await writerService.write(mcpModel, context))
       .filter(({ path }) => path.endsWith('.ts'))
       .map(({ content }) => content)
       .join('');
 
-    expect(sources).toContain("'@acme/$&-mcp'");
+    expect(sources).toContain("'acme_api'");
     expect(sources).toContain("'0.1.0-alpha.1'");
     expect(sources).not.toMatch(/stainlex-mcp-server|0\.0\.0-stainlex/u);
   });
@@ -173,18 +143,19 @@ describe('McpServerWriterService', () => {
       mkdirSync(join(runtimeDirectory, 'mcp-server/cloudflare-worker/src'), { recursive: true });
       writeFileSync(join(runtimeDirectory, 'mcp-server/a.txt'), 'server');
       writeFileSync(join(runtimeDirectory, 'mcp-server/cloudflare-worker/src/b.txt'), 'worker');
-      const request = {
-        mcpServer: requireMcpServer(mcpModel),
-        model: mcpModel,
-        sdkJson: emptySdkJson,
-      };
-      const server = new McpRuntimeFilesService(mcpServerTemplates, runtimeDirectory);
+      const request = buildMcpFileRequest(mcpModel);
+      const server = new McpRuntimeFilesService(
+        mcpServerTemplates,
+        mcpNamingService,
+        runtimeDirectory,
+      );
       const worker = new McpRuntimeFilesService(
         {
           templateFolder: 'mcp-server/cloudflare-worker',
           outputDirectory: 'packages/mcp-server/cloudflare-worker',
           excludedFolders: [],
         },
+        mcpNamingService,
         runtimeDirectory,
       );
 
