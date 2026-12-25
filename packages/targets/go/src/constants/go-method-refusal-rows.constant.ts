@@ -78,7 +78,7 @@ export const goMethodRefusalRows = {
    */
   bodyComposition: toGoRefusalRow(
     'a body composed with allOf that a Go params struct cannot send whole',
-    'a request body whose allOf models share a field, are not all objects, or are not sent as JSON is not supported',
+    'a request body composed with allOf is not supported when two parts declare one field differently, two models share a field, a field takes the name of a composed model type, a composed model is not an object, or the body is not JSON',
     ShapeEvidence.unseen,
   ),
   jsonMultipartParts: toGoRefusalRow(

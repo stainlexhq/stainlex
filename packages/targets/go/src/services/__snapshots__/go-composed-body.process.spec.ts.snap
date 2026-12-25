@@ -71,6 +71,13 @@ func (r *PetService) Replace(ctx context.Context, name string, params PetReplace
 	return res, err
 }
 
+func (r *PetService) Strict(ctx context.Context, body PetStrictParams, opts ...option.RequestOption) (res *Pet, err error) {
+	opts = slices.Concat(r.Options, opts)
+	path := "pets/strict"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, &res, opts...)
+	return res, err
+}
+
 type BaseParam struct {
 	Name param.Field[string] \`json:"name" api:"required"\`
 	Note param.Field[string] \`json:"note"\`
@@ -155,6 +162,16 @@ func (r PetReplaceParams) URLQuery() (v url.Values) {
 		ArrayFormat:  apiquery.ArrayQueryFormatComma,
 		NestedFormat: apiquery.NestedQueryFormatBrackets,
 	})
+}
+
+type PetStrictParams struct {
+	Name param.Field[string] \`json:"name" api:"required"\`
+	Note param.Field[string] \`json:"note" api:"required"\`
+	AuditParam
+}
+
+func (r PetStrictParams) MarshalJSON() (data []byte, err error) {
+	return apijson.MarshalRoot(r)
 }
 "
 `;
@@ -299,6 +316,34 @@ func TestPetReplaceWithOptionalParams(t *testing.T) {
 		t.Fatalf("err should be nil: %s", err.Error())
 	}
 }
+
+func TestPetStrictWithOptionalParams(t *testing.T) {
+	baseURL := "http://localhost:4010"
+	if envURL, ok := os.LookupEnv("TEST_API_BASE_URL"); ok {
+		baseURL = envURL
+	}
+	if !testutil.CheckTestServer(t, baseURL) {
+		return
+	}
+	client := petstore.NewClient(
+		option.WithBaseURL(baseURL),
+	)
+	_, err := client.Pets.Strict(context.TODO(), petstore.PetStrictParams{
+		Name: petstore.F("name"),
+		Note: petstore.F("note"),
+		AuditParam: petstore.AuditParam{
+			Author:   petstore.F("author"),
+			Revision: petstore.F(int64(0)),
+		},
+	})
+	if err != nil {
+		var apierr *petstore.Error
+		if errors.As(err, &apierr) {
+			t.Log(string(apierr.DumpRequest(true)))
+		}
+		t.Fatalf("err should be nil: %s", err.Error())
+	}
+}
 "
 `;
 
@@ -374,6 +419,13 @@ func (r *PetService) Replace(ctx context.Context, name string, params PetReplace
 	return res, err
 }
 
+func (r *PetService) Strict(ctx context.Context, body PetStrictParams, opts ...option.RequestOption) (res *Pet, err error) {
+	opts = slices.Concat(r.Options, opts)
+	path := "pets/strict"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, &res, opts...)
+	return res, err
+}
+
 // The property Name is required.
 type BaseParam struct {
 	Name string            \`json:"name" api:"required"\`
@@ -420,6 +472,7 @@ func (r *Pet) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
+// Set extra fields on this struct: those set on a struct it embeds are not sent.
 type PetNewParams struct {
 	Kind     string            \`json:"kind" api:"required"\`
 	Nickname param.Opt[string] \`json:"nickname,omitzero"\`
@@ -439,6 +492,7 @@ func (r *PetNewParams) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
+// Set extra fields on this struct: those set on a struct it embeds are not sent.
 type PetImportParams struct {
 	BaseParam
 	AuditParam
@@ -456,6 +510,7 @@ func (r *PetImportParams) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
+// Set extra fields on this struct: those set on a struct it embeds are not sent.
 type PetNestParams struct {
 	Flag bool \`json:"flag" api:"required"\`
 	BaseParam
@@ -474,6 +529,7 @@ func (r *PetNestParams) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
+// Set extra fields on this struct: those set on a struct it embeds are not sent.
 type PetReplaceParams struct {
 	Nickname param.Opt[string] \`json:"nickname,omitzero"\`
 	Note     param.Opt[string] \`query:"note,omitzero" json:"-"\`
@@ -498,6 +554,25 @@ func (r PetReplaceParams) URLQuery() (v url.Values, err error) {
 		ArrayFormat:  apiquery.ArrayQueryFormatComma,
 		NestedFormat: apiquery.NestedQueryFormatBrackets,
 	})
+}
+
+// Set extra fields on this struct: those set on a struct it embeds are not sent.
+type PetStrictParams struct {
+	Name string \`json:"name" api:"required"\`
+	Note string \`json:"note" api:"required"\`
+	AuditParam
+	paramObj
+}
+
+func (r PetStrictParams) MarshalJSON() (data []byte, err error) {
+	type shadow struct {
+		*PetStrictParams
+		MarshalJSON bool \`json:"-"\` // Prevent inheriting [json.Marshaler] from the embedded field
+	}
+	return param.MarshalObject(r, shadow{&r, false})
+}
+func (r *PetStrictParams) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
 }
 "
 `;
@@ -634,6 +709,34 @@ func TestPetReplaceWithOptionalParams(t *testing.T) {
 			},
 		},
 	)
+	if err != nil {
+		var apierr *petstore.Error
+		if errors.As(err, &apierr) {
+			t.Log(string(apierr.DumpRequest(true)))
+		}
+		t.Fatalf("err should be nil: %s", err.Error())
+	}
+}
+
+func TestPetStrictWithOptionalParams(t *testing.T) {
+	baseURL := "http://localhost:4010"
+	if envURL, ok := os.LookupEnv("TEST_API_BASE_URL"); ok {
+		baseURL = envURL
+	}
+	if !testutil.CheckTestServer(t, baseURL) {
+		return
+	}
+	client := petstore.NewClient(
+		option.WithBaseURL(baseURL),
+	)
+	_, err := client.Pets.Strict(context.TODO(), petstore.PetStrictParams{
+		Name: "name",
+		Note: "note",
+		AuditParam: petstore.AuditParam{
+			Author:   "author",
+			Revision: petstore.Int(0),
+		},
+	})
 	if err != nil {
 		var apierr *petstore.Error
 		if errors.As(err, &apierr) {

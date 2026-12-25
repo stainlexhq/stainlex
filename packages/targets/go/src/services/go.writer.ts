@@ -13,6 +13,7 @@ import {
   ToolchainKind,
 } from '@stainlex/writer-kit';
 
+import { mergeModelRedeclaredFields } from '../constants/go-composed-body.constant.js';
 import {
   buildSnippetCheckModuleFiles,
   buildSnippetUnitPath,
@@ -213,14 +214,17 @@ export class GoWriter implements ISdkTargetWriter {
   /**
    * Turns the SDK model into the one the SDK is written from, which the writer, the shape finder and
    * the conformance driver read: the model as Go writes it (the profile's `applyNamingOverrides`:
-   * Go's model names, without the declared models Go does not write, D113), then read as the surface
+   * Go's model names, without the declared models Go does not write, D113), each field of a composed
+   * body in one place (`mergeRedeclaredFields`, M8 task 735), then read as the surface
    * writes it (`toV2Model`).
    *
    * @param model - the SDK model.
    * @returns the written model.
    */
   toWrittenModel(model: ISdkModel): ISdkModel {
-    return this.toV2Model(this.parts.goLanguageProfile.applyNamingOverrides(model));
+    return this.toV2Model(
+      mergeModelRedeclaredFields(this.parts.goLanguageProfile.applyNamingOverrides(model)),
+    );
   }
 
   /**

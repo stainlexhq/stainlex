@@ -107,16 +107,13 @@ export class ParamStructService {
     return {
       ...toMethodScope(method, typeName),
       typeName,
-      docLines: [],
       isBesideRawBody: findRawBody(method) !== null,
       wholeBodyFieldName:
         wholeBodyName === null
           ? null
           : this.parts.responseTypeService.toFieldName(wholeBodyName, context),
       fields: toParamsStructFields(listParamsFields(method), findWholeBodyModelName(method)),
-      embeddedTypeNames: this.parts.goTypeService.goComposedBodyService
-        .listEmbeddedModels(method, context)
-        .map((embedded) => embedded.typeName),
+      ...this.parts.goTypeService.goComposedBodyService.toStructParts(method, context),
     };
   }
 

@@ -67,6 +67,22 @@ paths:
                 - $ref: '#/components/schemas/Audit'
       responses:
         '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Pet' } } } }
+  /pets/strict:
+    post:
+      operationId: strictPet
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Base'
+                - $ref: '#/components/schemas/Audit'
+                - type: object
+                  required: [note]
+                  properties: { note: { type: string } }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Pet' } } } }
   /pets/{name}:
     put:
       operationId: replacePet
@@ -118,6 +134,7 @@ function toComposedConfig(surface: GoSurface): string {
     '      create: post /pets\n',
     '      import: post /pets/import\n',
     '      nest: post /pets/nested\n',
+    '      strict: post /pets/strict\n',
     '      replace: put /pets/{name}\n',
     'readme:\n  example_requests:\n',
     "    default: { endpoint: 'post /pets', params: { kind: dog, name: Rex, author: ann } }\n",
@@ -133,12 +150,14 @@ const paramsLiterals: Readonly<Record<GoSurface, readonly string[]>> = {
     'petstore.PetImportParams{BaseParam: petstore.BaseParam{Name: petstore.F("Rex")}, AuditParam: petstore.AuditParam{Author: petstore.F("ann")}}',
     'petstore.PetNestParams{Flag: petstore.F(true), BaseParam: petstore.BaseParam{Name: petstore.F("Rex")}, AuditParam: petstore.AuditParam{Author: petstore.F("ann")}}',
     'petstore.PetReplaceParams{Note: petstore.F("q"), BaseParam: petstore.BaseParam{Name: petstore.F("Rex"), Note: petstore.F("n")}}',
+    'petstore.PetStrictParams{Name: petstore.F("Rex"), Note: petstore.F("n"), AuditParam: petstore.AuditParam{Author: petstore.F("ann")}}',
   ],
   [GoSurface.v2]: [
     'petstore.PetNewParams{Kind: "dog", Nickname: petstore.String("R"), BaseParam: petstore.BaseParam{Name: "Rex", Note: petstore.String("n")}, AuditParam: petstore.AuditParam{Author: "ann", Revision: petstore.Int(2)}}',
     'petstore.PetImportParams{BaseParam: petstore.BaseParam{Name: "Rex"}, AuditParam: petstore.AuditParam{Author: "ann"}}',
     'petstore.PetNestParams{Flag: true, BaseParam: petstore.BaseParam{Name: "Rex"}, AuditParam: petstore.AuditParam{Author: "ann"}}',
     'petstore.PetReplaceParams{Note: petstore.String("q"), BaseParam: petstore.BaseParam{Name: "Rex", Note: petstore.String("n")}}',
+    'petstore.PetStrictParams{Name: "Rex", Note: "n", AuditParam: petstore.AuditParam{Author: "ann"}}',
   ],
 };
 
@@ -150,7 +169,7 @@ const paramsLiterals: Readonly<Record<GoSurface, readonly string[]>> = {
  * @returns the Go test.
  */
 function toComposedTest(surface: GoSurface): string {
-  const [create, importAll, nest, replace] = paramsLiterals[surface];
+  const [create, importAll, nest, replace, strict] = paramsLiterals[surface];
   return `package petstore_test
 
 import (
@@ -194,6 +213,8 @@ func TestComposedBody(t *testing.T) {
 	check(err, "POST /pets/nested", map[string]any{"flag": true, "name": "Rex", "author": "ann"})
 	_, err = client.Pets.Replace(ctx, "p1", ${replace ?? ''})
 	check(err, "PUT /pets/p1?note=q", map[string]any{"name": "Rex", "note": "n"})
+	_, err = client.Pets.Strict(ctx, ${strict ?? ''})
+	check(err, "POST /pets/strict", map[string]any{"name": "Rex", "note": "n", "author": "ann"})
 }
 `;
 }
@@ -217,7 +238,10 @@ async function listRefusals(
   surface: GoSurface,
   change: (spec: string) => string,
 ): Promise<string[]> {
-  const model: ISdkModel = await buildShapeModel(change(composedSpec), toComposedConfig(surface));
+  const model: ISdkModel = await buildShapeModel(
+    change(composedSpec),
+    change(toComposedConfig(surface)),
+  );
   return goWriter.inspect(model).shapes.map(({ description }) => description);
 }
 
@@ -304,15 +328,41 @@ describe.each([GoSurface.v1, GoSurface.v2])(
       );
     });
 
-    it('writes a field both models declare once the body declares it itself', async () => {
+    it('writes a field the body redeclares once, required as either says, and embeds no copy of it', () => {
+      const struct = readStruct(readWritten(surface, 'pet.go'), 'PetStrictParams');
+
+      expect(struct.match(/^\t(?:Name|Note) /gmu)).toEqual(['\tName ', '\tNote ']);
+      expect(struct).toMatch(/Name .*json:"name" api:"required"/u);
+      expect(struct).toMatch(/Note .*json:"note" api:"required"/u);
+      expect(struct).not.toContain('BaseParam');
+      expect(struct).toContain('\n\tAuditParam\n');
+    });
+
+    it('refuses a field the body redeclares with another type, naming both', async () => {
       const shapes = await listRefusals(surface, (spec) =>
-        spec
-          .replace('revision: { type: integer }', 'nickname: { type: string }')
-          .replace('note: { type: string }\n    Audit', 'nickname: { type: string }\n    Audit'),
+        spec.replace(
+          'properties: { note: { type: string } }',
+          'properties: { note: { type: integer } }',
+        ),
       );
 
-      expect(shapes).not.toContainEqual(expect.stringContaining('method pets.create'));
-      expect(shapes).toContainEqual(expect.stringContaining('method pets.import'));
+      expect(shapes).toEqual([
+        'method pets.strict: a body that declares note with another type than its composed model Base',
+      ]);
+    });
+
+    it('embeds a model composed twice once, and lets a path argument take an embedded type name', async () => {
+      const shapes = await listRefusals(surface, (spec) =>
+        spec
+          .replace(
+            "- $ref: '#/components/schemas/Audit'",
+            "- $ref: '#/components/schemas/Audit'\n                - $ref: '#/components/schemas/Base'",
+          )
+          .replace('/pets/{name}:', '/pets/{base_param}:')
+          .replace('{ name: name, in: path', '{ name: base_param, in: path'),
+      );
+
+      expect(shapes).toEqual([]);
     });
 
     it('refuses a composed body that is not JSON, a composed model Go does not write and a nested declared one', async () => {
