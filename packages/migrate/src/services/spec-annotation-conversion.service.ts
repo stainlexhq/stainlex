@@ -187,14 +187,22 @@ export class SpecAnnotationConversionService {
 
   /**
    * Records a method setting, `['$method', <key>]`; `false` for any other depth, which then fails
-   * the key check as an undocumented key.
+   * the key check as an undocumented key. Two rules that set one object setting (`mcp`: a tool name
+   * and a description) are joined, the later key winning, so neither is lost.
    */
   private fillSetting(fragment: IConfigFragment, method: IOperationMethod): boolean {
     const [, setting] = fragment.keyPath;
     if (setting === undefined || fragment.keyPath.length !== 2) {
       return false;
     }
-    method.settings.set(setting, fragment.value);
+    const earlier = method.settings.get(setting);
+    const { value } = fragment;
+    method.settings.set(
+      setting,
+      earlier !== undefined && isJsonObject(earlier) && isJsonObject(value)
+        ? { ...earlier, ...value }
+        : value,
+    );
     return true;
   }
 

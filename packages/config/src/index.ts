@@ -64,6 +64,8 @@ export {
   stainlexPerProjectConfigSuffix,
   stainlexWorkspaceFileName,
 } from './constants/workspace-file-names.constant.js';
+export type { IWorkspaceFile } from './interfaces/i-workspace-file.js';
+export type { IWorkspaceTargetFile } from './interfaces/i-workspace-target-file.js';
 export { KeyOrigin } from './enums/key-origin.enum.js';
 export type { IKeyOwnershipEntry } from './interfaces/i-key-ownership-entry.js';
 export type { IKeyPositionIndex } from './interfaces/i-key-position-index.js';
