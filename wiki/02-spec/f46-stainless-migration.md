@@ -246,5 +246,6 @@ Until 628-W lands, the runbook's step 15 append keeps its UNCONFIRMED text.
 
 **Note, 2026-12-25 (M19): the new flow.** The move is now `migrate` (preview), `init` (import), then `lint`, `build`
 and `adopt`. After the import only `stainlex.yml` is read ([F2](f02-config-file.md), D180), and the Must do above says
-so. The import keeps every key, so a project builds the same SDK before and after it, and `diff --breaking` across the
-commit that moves the files reports nothing (`test/import-build-compare.spec.ts`, task 1529).
+so. The import keeps every key, so a project builds the same SDK before and after it (only
+`config_hash` in `.stats.yml` changes, since the schema comment is part of the hashed bytes), and `diff --breaking` across the
+commit that moves the files reports nothing (`import-build-compare.process.spec.ts`, task 1529).

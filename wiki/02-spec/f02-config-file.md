@@ -27,7 +27,8 @@ belongs to [F13](f13-pagination.md). The full key → feature table is the
   - Stainless files with no `stainlex.yml` stop the run: Fatal `Migration/NotMigrated`, whose fix is `stainlex init`.
   - A Stainless file beside `stainlex.yml` is the Error `Migration/LeftoverStainlessFile`. It is never read.
   - A path the user names (`--config`, `stainless_config`) is read whatever its name. A Stainless name raises
-    `Migration/NotMigrated` at Warning.
+    `Migration/NotMigrated` at Warning. With `--config`, the project's Stainless workspace file is then read too, so
+    a project that has not moved yet keeps building.
   - YAML and JSON are both accepted.
 - **Discovery order** (first match wins). Each step is reported at Note level in verbose output:
   1. An explicit `--config` path.

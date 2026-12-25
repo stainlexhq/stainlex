@@ -49,6 +49,21 @@ export class ConfigChoiceService {
   ) {}
 
   /**
+   * Says whether `--config` names a Stainless-named file. Such a run is a project that has not moved
+   * yet, so the spec and output paths of its Stainless workspace file are read with it: that is what
+   * keeps it building until `stainlex init`.
+   *
+   * @param request - the overrides of the run.
+   * @returns whether discovery reads the Stainless workspace file names too.
+   */
+  isStainlessConfigNamed(request: IDiscoveryRequest): boolean {
+    return (
+      request.configOverride !== null &&
+      this.stainlessFileScanService.isStainlessFileName(request.configOverride)
+    );
+  }
+
+  /**
    * Applies the discovery rules of M19 design §2.2: `--config`, then the workspace file's
    * `stainless_config`, then `stainlex.yml` in the current directory. A run that found a config
    * by the last two also reports the Stainless files still in the project.
@@ -65,9 +80,7 @@ export class ConfigChoiceService {
     const start = resolve(request.startDirectory);
     if (request.configOverride !== null) {
       const path = resolve(start, request.configOverride);
-      const unreadWorkspaceFile =
-        workspaceFile === null ? this.findWorkspaceFile(this.listStainlessFiles(start)) : null;
-      this.warnOnStainlessPointer(path, start, unreadWorkspaceFile, collector);
+      this.warnOnStainlessPointer(path, start, collector);
       return { path, step: ConfigDiscoveryStep.configFlag };
     }
     const choice = this.resolveImplicitConfig(start, workspaceDirectory, workspaceFile, collector);
@@ -140,7 +153,7 @@ export class ConfigChoiceService {
     const configFromWorkspace = workspaceFile?.stainless_config;
     if (configFromWorkspace !== undefined) {
       const path = resolve(workspaceDirectory, configFromWorkspace);
-      this.warnOnStainlessPointer(path, start, null, collector);
+      this.warnOnStainlessPointer(path, start, collector);
       return { path, step: ConfigDiscoveryStep.workspaceStainlessConfig };
     }
     const stainlexYmlPath = join(start, stainlexConfigFileName);
@@ -154,14 +167,12 @@ export class ConfigChoiceService {
   private warnOnStainlessPointer(
     path: string,
     start: string,
-    unreadWorkspaceFile: string | null,
     collector: DiagnosticCollector,
   ): void {
     if (this.stainlessFileScanService.isStainlessFileName(path)) {
       this.configDiagnosticService.reportNotMigratedPointer(
         collector,
         toPosixPath(relative(start, path)),
-        unreadWorkspaceFile,
       );
     }
   }
@@ -171,11 +182,6 @@ export class ConfigChoiceService {
     return this.stainlessFileScanService
       .findStainlessFiles(start)
       .map((found) => toPosixPath(relative(start, found.path)));
-  }
-
-  /** The Stainless workspace file among the found files, or `null`; discovery never reads it. */
-  private findWorkspaceFile(stainlessFiles: readonly string[]): string | null {
-    return stainlessFiles.find((file) => file.endsWith(workspaceFileEnding)) ?? null;
   }
 
   /**
@@ -212,12 +218,7 @@ export class ConfigChoiceService {
     const stainlessFiles = this.listStainlessFiles(start);
     if (stainlessFiles.length > 0) {
       const configFile = stainlessFiles.find((file) => !file.endsWith(workspaceFileEnding));
-      this.configDiagnosticService.raiseNotMigrated(
-        collector,
-        stainlessFiles,
-        configFile ?? null,
-        this.findWorkspaceFile(stainlessFiles),
-      );
+      this.configDiagnosticService.raiseNotMigrated(collector, stainlessFiles, configFile ?? null);
     }
     const perProjectConfigs = readdirSync(start)
       .filter((name) => name.endsWith(stainlexPerProjectConfigSuffix))

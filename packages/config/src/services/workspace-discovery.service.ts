@@ -78,7 +78,8 @@ export class WorkspaceDiscoveryService {
     } = this.workspaceFileReaderService.read(
       start,
       collector,
-      request.isHistoricalRevision === true,
+      request.isHistoricalRevision === true ||
+        this.configChoiceService.isStainlessConfigNamed(request),
     );
     // Paths in a workspace file are relative to the file itself (S14).
     const workspaceDirectory = workspaceFilePath === null ? start : dirname(workspaceFilePath);

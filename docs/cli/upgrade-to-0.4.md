@@ -17,7 +17,8 @@ npx @stainlex/cli@latest init
 ```
 
 It renames the files with `git mv`, checks the result, and prints the commands that undo it. Review the change and commit
-it. The format is the same, so the SDKs you build stay the same.
+it. The format is the same, so the SDKs you build stay the same: only `config_hash` in `.stats.yml` changes, because it is
+the hash of the config file.
 
 ## What breaks
 
@@ -48,8 +49,8 @@ Name the old file, and it is read as before, with one warning:
 stainlex --config stainless.yml build
 ```
 
-In the action, set `config_path: stainless.yml`. `.stainless/workspace.json` is not read, so also name the spec with
-`--spec` (`oas_path` in the action) when that file named it.
+In the action, set `config_path: stainless.yml`. While you name the old config, the spec and output paths in
+`.stainless/workspace.json` are read too.
 
 ## See also
 

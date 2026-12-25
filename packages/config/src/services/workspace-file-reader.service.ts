@@ -63,22 +63,23 @@ export class WorkspaceFileReaderService {
    * @param startDirectory - an absolute directory; the search walks up from here and stops after the
    *   first directory holding `.git`, so a parent project's workspace is never picked up.
    * @param collector - the run's collector.
-   * @param isHistoricalRevision - whether the tree is a past revision, which may hold only the
-   *   Stainless workspace file names (M19 design §2.2).
+   * @param areStainlessNamesRead - whether the Stainless workspace file names are read too: in a past
+   *   revision, which may hold only those, and beside a `--config` naming a Stainless config (M19
+   *   design §2.2, §2.3).
    * @returns the file's keys, or a result of `null`s when there is no workspace file.
    * @throws PipelineStoppedException carrying `UserGeneratedFatalError` when the file cannot be
    *   read, is not well-formed YAML or JSON, or has the wrong shape.
    * @remarks
-   * Only `.stainlex/workspace.json` is read. A `.stainless/workspace.json`, alone or beside it, is
+   * Otherwise only `.stainlex/workspace.json` is read. A `.stainless/workspace.json`, alone or beside it, is
    * never read, so the search passes it; discovery reports it as `Migration/NotMigrated` or
    * `Migration/LeftoverStainlessFile`.
    */
   read(
     startDirectory: string,
     collector: DiagnosticCollector,
-    isHistoricalRevision = false,
+    areStainlessNamesRead = false,
   ): ILoadedWorkspaceFile {
-    const found = this.find(startDirectory, isHistoricalRevision);
+    const found = this.find(startDirectory, areStainlessNamesRead);
     if (found === null) {
       return {
         path: null,
@@ -123,14 +124,14 @@ export class WorkspaceFileReaderService {
   }
 
   /**
-   * The nearest workspace file: `.stainlex/workspace.json`, and for a past revision the Stainless
-   * names too, in the documented precedence. In a working tree a `.stainless/workspace.json` is
+   * The nearest workspace file: `.stainlex/workspace.json`, and the Stainless
+   * names too when asked, in the documented precedence. In a working tree a `.stainless/workspace.json` is
    * never read (M19 design §2.2).
    *
    * @returns the file's operating-system path, or `null` when there is none.
    */
-  private find(startDirectory: string, isHistoricalRevision: boolean): string | null {
-    const names = isHistoricalRevision ? workspaceFileNames : [stainlexWorkspaceFileName];
+  private find(startDirectory: string, areStainlessNamesRead: boolean): string | null {
+    const names = areStainlessNamesRead ? workspaceFileNames : [stainlexWorkspaceFileName];
     for (const directory of this.listSearchedDirectories(startDirectory)) {
       const [winner] = names
         .map((name) => join(directory, name))

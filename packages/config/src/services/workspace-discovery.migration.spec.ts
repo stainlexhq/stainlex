@@ -131,14 +131,19 @@ describe('WorkspaceDiscoveryService working-tree discovery (M19 design §2.2, §
     );
   });
 
-  it('says that --config leaves the Stainless workspace file unread', () => {
-    const root = createProject({ 'stainless.yml': '', '.stainless/workspace.json': '{}' });
+  it('reads the spec and output paths of the Stainless workspace file beside --config stainless.yml', () => {
+    const root = createProject({
+      'stainless.yml': '',
+      '.stainless/workspace.json':
+        '{"openapi_spec":"../api/spec.yml","targets":{"python":{"output_path":"../out"}}}',
+    });
     const collector = new DiagnosticCollector(diagnosticCatalogue);
 
-    discoverIn(root, collector, 'stainless.yml');
+    const workspace = discoverIn(root, collector, 'stainless.yml');
 
-    expect(collector.list()[0]?.fix).toContain('.stainless/workspace.json is not read');
-    expect(collector.list()[0]?.fix).toContain('`--spec`');
+    expect(workspace.specPaths.map((path) => path.endsWith('/api/spec.yml'))).toEqual([true]);
+    expect(workspace.targetOutputPaths.map(({ target }) => target)).toEqual(['python']);
+    expect(collector.list().map(({ code }) => code)).toEqual(['Migration/NotMigrated']);
   });
 
   it('raises no leftover for the Stainless workspace file of an unmigrated parent project', () => {
