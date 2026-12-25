@@ -81,7 +81,11 @@ async function buildFixture(directory: string): Promise<ITestValuesBuild> {
     unwritableShapes,
     files:
       unwritableShapes.length === 0
-        ? await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' })
+        ? await typeScriptWriter.write(model, {
+            generatorVersion: '0.0.0-test',
+            sdkJson: null,
+            dependencyReleases: new Map(),
+          })
         : [],
   };
 }

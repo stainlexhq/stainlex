@@ -2,6 +2,7 @@ import type { IConfigModule } from '@stainlex/config';
 import type { IDiagnosticsModule } from '@stainlex/diagnostics';
 import type { IHttpRequester } from '@stainlex/monitor';
 import type { IOpenapiModule } from '@stainlex/openapi';
+import type { ISdkJsonSnippetSource } from '@stainlex/sdk-json';
 import type { ModelNamingService, SdkModelBuilderService } from '@stainlex/sdk-model';
 import type { IClock, IWriterKitModule } from '@stainlex/writer-kit';
 
@@ -39,4 +40,6 @@ export interface IPipelineParts {
   httpRequester: IHttpRequester;
   /** Hears a Python check environment's wait for another build's lock: the front end's, else a silent one. */
   checkEnvironmentListener: ICheckEnvironmentListener;
+  /** Every target's snippet source, in registry order, for SDKJSON (M8 task 720). */
+  snippetSources: readonly ISdkJsonSnippetSource[];
 }

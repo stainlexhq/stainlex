@@ -16,18 +16,21 @@ A shape a target cannot write yet stops that target's build with `Unsupported/No
 
 | Target | Writer | Artefacts written | Artefacts not written |
 |---|---|---|---|
+| `cli` | preview | none | `README.md`; `api.md`; `CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`; `MIGRATION.md`; `LICENSE`; `.stats.yml`; the breaking-change workflow; `scripts/mock-spec.json` |
 | `go` | shipped | `CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`; `LICENSE`; `README.md`; `api.md`; `.stats.yml`; `scripts/mock-spec.json` | `MIGRATION.md`; the breaking-change workflow |
 | `python` | shipped | `CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`; `README.md`; `api.md`; `LICENSE`; `.stats.yml`; the breaking-change workflow; `scripts/mock-spec.json` | `MIGRATION.md` |
 | `typescript` | shipped | `README.md`; `api.md`; `CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`; `MIGRATION.md`; `LICENSE`; `.stats.yml`; the breaking-change workflow; `scripts/mock-spec.json` | none |
 
-Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terraform`, `cli`, `openapi`, `sql`.
+Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terraform`, `openapi`, `sql`.
 
 ## Written with caveats
 
-- **`MIGRATION.md`.** typescript writes it when `targets.typescript.options.node_migration` is set. go and python write none, and no setting of theirs asks for one.
+- **`MIGRATION.md`.** typescript writes it when `targets.typescript.options.node_migration` is set. cli and go and python write none, and no setting of theirs asks for one.
 - **Skipping members.** By default a shape a target cannot write stops that target. With `stainlex build --skip-unsupported`, each method or model with such a shape is left out instead, exactly as a `skip: [<target>]` on it in `stainless.yml` would leave it out: it is absent from the code, `api.md` and the README, and one `Unsupported/Skipped` Warning names it. A model that a written type still uses takes the methods that use it with it, and a pagination scheme takes every method that uses it. A shape of the client itself still blocks the target. The build exits 0 when the rest is written and passes its checks, and 1 with `--fail-on warning`.
 
 ## Pagination
+
+**cli**: no pagination shape is refused.
 
 **go**: refused:
 
@@ -53,6 +56,10 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 **typescript**: refused:
 
 - `kind.paginatedMultipartBody`: paginated methods with a multipart body are not supported
+
+## cli: shapes not written yet
+
+0 shapes are refused, in 0 kinds. The Evidence column says whether a Stainless SDK shows the shape.
 
 ## go: shapes not written yet
 

@@ -17,6 +17,7 @@ export {
   type ReadmeExampleTypeForm,
 } from './constants/readme-example-slots.constant.js';
 export { nodeTargetSynonyms, typescriptTarget } from './constants/node-target-synonyms.constant.js';
+export { targetDependencies } from './constants/target-dependencies.constant.js';
 export { defaultReleaseBranch, resolveReleaseBranch } from './constants/release-branch.constant.js';
 export {
   findTargetsNamingRepository,

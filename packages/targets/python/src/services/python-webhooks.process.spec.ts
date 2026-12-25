@@ -42,7 +42,7 @@ describe('the generated webhooks resource, tested offline with pytest (M5a task 
     sdkDirectory = join(root, 'sdk');
     const files = await createTestPythonModule().pythonWriter.write(
       graftWebhooks(skeleton, fixture, 'webhooks'),
-      { generatorVersion: '0.0.0-test' },
+      { generatorVersion: '0.0.0-test', sdkJson: null, dependencyReleases: new Map() },
     );
     writeFiles(sdkDirectory, files);
     writeFiles(sdkDirectory, [

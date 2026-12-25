@@ -160,6 +160,8 @@ describe('sub-resources and the models they declare, written and run offline (M5
     const model = await buildFixtureModel(subresourcesFixtureDirectory, ['python']);
     files = await createTestPythonModule().pythonWriter.write(model, {
       generatorVersion: '0.0.0-spec',
+      sdkJson: null,
+      dependencyReleases: new Map(),
     });
     root = mkdtempSync(join(tmpdir(), 'stainlex-python-subresources-'));
     writeFiles(join(root, 'sdk'), files);

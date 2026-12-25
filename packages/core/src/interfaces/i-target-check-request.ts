@@ -26,4 +26,13 @@ export interface ITargetCheckRequest {
    * fails the target (M18 task 1350).
    */
   isOffline: boolean;
+  /**
+   * Finds the output path of a target this one is built on, for its check-only configs (M8 task
+   * 733): `ICheckConfigContext.resolveDependencyOutputPath`.
+   *
+   * @param target - the dependency's target, for example `go`.
+   * @returns its output path.
+   * @throws MissingOutputPathException when the dependency has none.
+   */
+  resolveDependencyOutputPath(target: string): string;
 }

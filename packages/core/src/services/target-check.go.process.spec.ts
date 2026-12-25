@@ -38,6 +38,7 @@ import { PythonCheckEnvironmentService } from './python-check-environment.servic
 import { ReadmeBlockCheckService } from './readme-block-check.service.js';
 import { TargetCheckService } from './target-check.service.js';
 import { ToolchainService } from './toolchain.service.js';
+import { refuseDependencyOutputPath } from './refuse-dependency-output-path.function.js';
 
 /** The repository root, where the seeded Go module cache lives. */
 const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url));
@@ -174,7 +175,11 @@ describe('TargetCheckService on a written Go SDK (M18 task 1351)', () => {
     }
     const mockSpecFile = artefactsModule.mockSpecFileService.build(spec);
     const sdkPath = join(scratchRoot, `${name}-sdk`);
-    for (const file of await goWriter.write(model, { generatorVersion: '0.0.0-test' })) {
+    for (const file of await goWriter.write(model, {
+      generatorVersion: '0.0.0-test',
+      sdkJson: null,
+      dependencyReleases: new Map(),
+    })) {
       mkdirSync(dirname(join(sdkPath, file.path)), { recursive: true });
       writeFileSync(join(sdkPath, file.path), file.content);
     }
@@ -211,6 +216,7 @@ describe('TargetCheckService on a written Go SDK (M18 task 1351)', () => {
         readmeContent: null,
         isTestStepSkipped,
         isOffline: false,
+        resolveDependencyOutputPath: refuseDependencyOutputPath,
       },
       collector,
     );
