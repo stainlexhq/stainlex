@@ -7,9 +7,9 @@ group: Monitor
 
 # stainlex monitor generate
 
-Write starter smoke checks from the SDK model. It is deterministic and uses no language model. It never overwrites a file.
-
 <!-- generated:start -->
+Write starter smoke checks from the SDK model. Use it to get a first set of checks to edit. It is deterministic and uses no language model. It never overwrites a file.
+
 **Usage**
 
 ```sh
@@ -29,6 +29,8 @@ stainlex monitor generate [flags]
 **Global flags**
 
 Every command also takes the [global flags](../global-flags.md): `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.
+
+**Agent access:** the `monitor_generate` tool of [`stainlex mcp`](mcp.md), served with `--allow write --toolsets monitor`.
 <!-- generated:end -->
 
 ## Rules

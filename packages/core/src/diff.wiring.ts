@@ -103,5 +103,10 @@ export function createDiffMethod(wiring: IDiffWiring): Pick<IStainlexCore, 'diff
     diagnosticsModule: createDiagnosticsModule(),
     workspaceRelativePathService,
   });
-  return { diff: (request) => diffService.diff(request) };
+  return {
+    diff: (request) =>
+      request.isOffline === true
+        ? childProcessService.runOffline(() => diffService.diff(request))
+        : diffService.diff(request),
+  };
 }

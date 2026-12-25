@@ -1,4 +1,5 @@
 import { todoContext } from '../constants/go-readme-example.constant.js';
+import { renderParamsArgumentLines } from '../constants/go-test-call-lines.constant.js';
 import { GoReadmeBlock, type GoReadmeOptionBlock } from '../enums/go-readme-block.enum.js';
 import type { IGoReadmeCallSource } from '../interfaces/i-go-readme-call-source.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
@@ -132,7 +133,10 @@ export class GoReadmeOptionBlockService {
     optionLines: readonly string[],
   ): string[] {
     const hasComment = optionLines.some((line) => line.startsWith('//'));
-    const hasArguments = call.positionalArguments.length > 0 || call.fieldRows.length > 0;
+    const hasArguments =
+      call.positionalArguments.length > 0 ||
+      call.fieldRows.length > 0 ||
+      call.embeddedStructs.length > 0;
     const head = `${prefix}${call.callee}(`;
     if (!hasArguments && !hasComment) {
       const params = call.paramsType === null ? [] : [`${call.paramsType}{}`];
@@ -142,23 +146,11 @@ export class GoReadmeOptionBlockService {
     return [
       head,
       ...[contextExpression, ...call.positionalArguments].map((argument) => `\t${argument},`),
-      ...this.renderParamsArgument(call),
+      ...(call.paramsType === null
+        ? []
+        : renderParamsArgumentLines(call, '\t', this.goSourceService)),
       ...optionLines.map((line) => `\t${line}`),
       ')',
     ];
-  }
-
-  /** The params struct as its own argument lines, one tab in; none for a method without params. */
-  private renderParamsArgument(call: IGoTestCall): string[] {
-    if (call.paramsType === null) {
-      return [];
-    }
-    return call.fieldRows.length === 0
-      ? [`\t${call.paramsType}{},`]
-      : [
-          `\t${call.paramsType}{`,
-          ...this.goSourceService.alignColumns(call.fieldRows, '\t\t'),
-          '\t},',
-        ];
   }
 }

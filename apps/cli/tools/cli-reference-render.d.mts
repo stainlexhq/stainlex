@@ -1,5 +1,6 @@
 import type { ICliCommandDoc } from '../src/interfaces/i-cli-command-doc.js';
 import type { ICliCommandGroup } from '../src/interfaces/i-cli-command-group.js';
+import type { ICliMcpDocs } from '../src/interfaces/i-cli-mcp-docs.js';
 import type { ICliOptionDoc } from '../src/interfaces/i-cli-option-doc.js';
 
 /** Opens the generated block of a page. */
@@ -44,6 +45,7 @@ export function planPages(
   commands: readonly ICliCommandDoc[],
   globalOptions: readonly ICliOptionDoc[],
   groups: readonly ICliCommandGroup[],
+  mcpDocs: ICliMcpDocs,
 ): ICliReferencePage[];
 
 /** Sets the front-matter keys the generator owns. */

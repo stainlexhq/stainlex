@@ -86,7 +86,10 @@ export class MonitorCommandService {
   register(program: Command, commandRun: ICommandRun): void {
     const monitor = program
       .command('monitor')
-      .description('Run API checks against your SDK and its API.');
+      .summary('Run API checks against your SDK and its API.')
+      .description(
+        'Run API checks against your SDK and its API. A check is a short YAML file of steps that call your API and assert on the answers. Use the subcommands to write, run, schedule and explain checks.',
+      );
     const inputs = this.buildInputs(commandRun);
     new MonitorRunCommandService(this.monitorRunReporterService, this.exitCodeService).register(
       monitor,

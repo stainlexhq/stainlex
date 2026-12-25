@@ -47,8 +47,11 @@ export class PreviewCommandService {
   ): void {
     program
       .command('preview')
-      .description(
+      .summary(
         'Show what the working tree changes against a base: diagnostics delta, SDK diff and breaking changes.',
+      )
+      .description(
+        'Builds the base revision and the working tree offline, and shows the diagnostics your change introduced and fixed, the SDK diff and the breaking changes. Use it before you open a pull request.',
       )
       .option(
         '--base <rev>',

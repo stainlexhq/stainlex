@@ -4,10 +4,10 @@ import { resolve } from 'node:path';
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 
 import { BundleApiModelNeed } from '../enums/bundle-api-model-need.enum.js';
-import type { IApiModelLoader } from '../interfaces/i-api-model-loader.js';
 import type { IMonitorBundleOutcome } from '../interfaces/i-monitor-bundle-outcome.js';
 import type { IMonitorBundlePlan } from '../interfaces/i-monitor-bundle-plan.js';
 import type { IMonitorBundleRequest } from '../interfaces/i-monitor-bundle-request.js';
+import type { IMonitorModuleParts } from '../interfaces/i-monitor-module-parts.js';
 import type { CheckFileLoaderService } from './check-file-loader.service.js';
 import { CheckFileWriterService } from './check-file-writer.service.js';
 import type { MonitorBundlePlanService } from './monitor-bundle-plan.service.js';
@@ -29,13 +29,13 @@ export class MonitorBundleService {
   /**
    * @param checkFileLoaderService - loads and validates the check directory, as `monitor run` does.
    * @param monitorBundlePlanService - decides what the bundle holds.
-   * @param apiModelLoader - builds the SDK model, when a check reads it.
+   * @param parts - the loader that builds the SDK model, when a check reads it, and the start directory.
    * @param monitorBundleRefusalService - decides every refusal and how much the model is needed.
    */
   constructor(
     private readonly checkFileLoaderService: CheckFileLoaderService,
     private readonly monitorBundlePlanService: MonitorBundlePlanService,
-    private readonly apiModelLoader: IApiModelLoader,
+    private readonly parts: Pick<IMonitorModuleParts, 'loadApiModel' | 'startDirectory'>,
     private readonly monitorBundleRefusalService: MonitorBundleRefusalService,
   ) {}
 
@@ -69,7 +69,7 @@ export class MonitorBundleService {
     const apiModel =
       apiModelNeed === BundleApiModelNeed.none
         ? null
-        : await this.apiModelLoader.load(request.buildSource);
+        : await this.parts.loadApiModel.load(request.buildSource);
     if (apiModel === null && apiModelNeed === BundleApiModelNeed.required) {
       return this.refuse([
         ...loadDiagnostics,
@@ -101,10 +101,11 @@ export class MonitorBundleService {
     loadDiagnostics: readonly IDiagnostic[],
   ): IMonitorBundleOutcome {
     const root = outputDirectory.replace(/[\\/]+$/, '');
-    const written = new CheckFileWriterService(outputDirectory).writeAll(plan.files, false);
+    const outputPath = resolve(this.parts.startDirectory ?? '.', outputDirectory);
+    const written = new CheckFileWriterService(outputPath).writeAll(plan.files, false);
     if (!written.isFailing) {
       for (const copy of plan.copies) {
-        cpSync(copy.source, resolve(outputDirectory, copy.path), {
+        cpSync(copy.source, resolve(outputPath, copy.path), {
           recursive: true,
           errorOnExist: true,
           force: false,

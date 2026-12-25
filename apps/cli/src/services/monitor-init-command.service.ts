@@ -38,7 +38,10 @@ export class MonitorInitCommandService {
   register(monitor: Command, commandRun: ICommandRun): void {
     monitor
       .command('init')
-      .description('Write the deploy files that run the checks on a schedule, never over a file.')
+      .summary('Write the deploy files that run the checks on a schedule, never over a file.')
+      .description(
+        'Write the files that run your checks on a schedule: a CI workflow, or the files of a serverless runner. Use it once your checks pass locally. It never overwrites a file. It never reads or writes a secret value.',
+      )
       .addOption(
         new Option('--target <target>', 'what to write the deploy files for (required)')
           .choices(Object.values(MonitorRunnerTarget))
