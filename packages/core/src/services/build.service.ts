@@ -305,6 +305,10 @@ export class BuildService {
       targetModels,
       targetOutputPaths: sources.workspace.targetOutputPaths,
       isTestStepSkipped: request.isTestStepSkipped,
+      isProjectCheckSkipped:
+        request.isProjectCheckSkipped === true ||
+        request.isIntegrating ||
+        request.scratchOutputRoot !== undefined,
       isOffline: request.isOffline ?? false,
     };
     return this.writeTargets(request, run, targetInputs);

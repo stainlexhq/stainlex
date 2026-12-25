@@ -9,7 +9,7 @@ import { promisify } from 'node:util';
 
 import { EnvService } from '@stainlex/core';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { buildAcmeTargetInputs } from '../../packages/core/src/services/acme-model.spec-support.js';
 import { buildDocsSite } from '../../packages/core/src/services/docs-target.spec-support.js';
@@ -100,7 +100,25 @@ describe('the docs scaffold (M20 task 1552)', () => {
         expect(homePage).toContain('<title>acme');
         expect(homePage).toContain('href="/api/"');
         expect(existsSync(join(sitePath, 'dist/api/index.html'))).toBe(true);
+
+        // The build's own check (task 1553) of the site: the frozen install, the build and verify.mjs.
+        rmSync(join(sitePath, 'dist'), { recursive: true });
+        for (const name of ['BASE_URL', 'DEV', 'MODE', 'PROD', 'SSR']) {
+          vi.stubEnv(name, undefined);
+        }
+        const collector = new DiagnosticCollector(diagnosticCatalogue);
+        const checked = await buildDocsSite(await buildAcmeTargetInputs(), sitePath, collector, {
+          isOffline: true,
+        });
+        expect(collector.list()).toEqual([]);
+        expect(checked).toMatchObject({
+          writtenTargets: [{ hasCheckCommands: true, uncheckedReason: null }],
+          failedTargets: [],
+          error: null,
+        });
+        expect(existsSync(join(sitePath, 'dist/api/index.html'))).toBe(true);
       } finally {
+        vi.unstubAllEnvs();
         await new Promise((resolve) => denyAllProxy.close(resolve));
         rmSync(root, { recursive: true, force: true });
       }

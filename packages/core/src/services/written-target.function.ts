@@ -23,7 +23,8 @@ export function toWrittenTarget(
     outputPath,
     fileCount: prepared.files.length,
     hasCheckCommands:
-      writer.checkCommands.length > 0 && checkResult.outcome === TargetCheckOutcome.passed,
+      (writer.checkCommands.length > 0 || writer.projectCheck !== undefined) &&
+      checkResult.outcome === TargetCheckOutcome.passed,
     uncheckedReason: checkResult.uncheckedReason,
     ownedOutput:
       prepared.ownedPaths === null

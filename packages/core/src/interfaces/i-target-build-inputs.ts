@@ -44,6 +44,12 @@ export interface ITargetBuildInputs {
    */
   isTestStepSkipped: boolean;
   /**
+   * Whether a target that is part of the user's own project (`ITargetWriter.projectCheck`, M20 task 1553)
+   * is written and not checked: its output path is a scratch folder, which has none of the user's files,
+   * or its dev server is about to show it. Absent is `false`.
+   */
+  isProjectCheckSkipped?: boolean;
+  /**
    * Whether `build --offline` is on: each target's check environment is taken only from the cache,
    * and nothing is installed (M18 task 1350).
    */

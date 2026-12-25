@@ -36,6 +36,7 @@ import { TargetCheckService } from './target-check.service.js';
 import { TargetFindingMapperService } from './target-finding-mapper.service.js';
 import { ToolchainService } from './toolchain.service.js';
 import { UnsupportedSkipService } from './unsupported-skip.service.js';
+import { createUnusedProjectCheckService } from './project-check.spec-support.js';
 
 /**
  * A target with no language profile, as M20's docs site and OpenAPI document are: only the
@@ -76,6 +77,7 @@ function createNonSdkTargetBuildService(
     writerArtefacts: [{ writer, artefactsModule: null, registryPublishers: [] }],
     outputFileWriterService: writerKitModule.outputFileWriterService,
     targetCheckService: new TargetCheckService({
+      projectCheckService: createUnusedProjectCheckService(),
       checkCommandRunnerService,
       readmeBlockCheckService: new ReadmeBlockCheckService(
         new ReadmeBlockUnitService(),

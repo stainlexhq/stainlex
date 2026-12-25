@@ -46,6 +46,7 @@ import { TargetCheckService } from './target-check.service.js';
 import { TargetFindingMapperService } from './target-finding-mapper.service.js';
 import { ToolchainService } from './toolchain.service.js';
 import { UnsupportedSkipService } from './unsupported-skip.service.js';
+import { createUnusedProjectCheckService } from './project-check.spec-support.js';
 
 /**
  * A second writer beside TypeScript: one source file, no checks, no README check, no package files.
@@ -85,6 +86,7 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
     1_000,
   );
   const targetCheckService = new TargetCheckService({
+    projectCheckService: createUnusedProjectCheckService(),
     checkCommandRunnerService,
     readmeBlockCheckService: new ReadmeBlockCheckService(
       new ReadmeBlockUnitService(),

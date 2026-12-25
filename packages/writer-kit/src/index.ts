@@ -135,6 +135,12 @@ export type { IPackageManagerCommands } from './interfaces/i-package-manager-com
 export type { IPreparedOutput } from './interfaces/i-prepared-output.js';
 export type { IKeptScaffold } from './interfaces/i-kept-scaffold.js';
 export type { IKeptScaffoldFinding } from './interfaces/i-kept-scaffold-finding.js';
+export type { IProjectCheckContext } from './interfaces/i-project-check-context.js';
+export type {
+  IProjectCheckFinding,
+  IProjectCheckResult,
+} from './interfaces/i-project-check-result.js';
+export type { IProjectCommand } from './interfaces/i-project-command.js';
 export type { IScaffoldRule } from './interfaces/i-scaffold-rule.js';
 export { ownedFileRecordName } from './constants/owned-file-record.constant.js';
 export { toLfText } from './constants/output-text.constant.js';
@@ -212,6 +218,7 @@ export type { IFormatter } from './ports/formatter.port.js';
 export type { IGeneratedSource } from './ports/generated-source.port.js';
 export type { ILanguageProfile } from './ports/language-profile.port.js';
 export type { IProcessRunner } from './ports/process-runner.port.js';
+export type { IProjectCheck } from './ports/project-check.port.js';
 export type { IRandom } from './ports/random.port.js';
 export type { ISdkJsonDeclarationWriter } from './ports/sdk-json-declaration-writer.port.js';
 export type { ISdkTargetWriter } from './ports/sdk-target-writer.port.js';

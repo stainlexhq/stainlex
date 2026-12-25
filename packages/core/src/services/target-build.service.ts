@@ -393,6 +393,7 @@ export class TargetBuildService {
         mockSpecPath: mockSpecFile === null ? null : join(sdkPath, mockSpecFile.path),
         readmeContent: artefactFiles.find(({ path }) => path === readmeFilePath)?.content ?? null,
         isTestStepSkipped: inputs.isTestStepSkipped,
+        isProjectCheckSkipped: inputs.isProjectCheckSkipped ?? false,
         isOffline: inputs.isOffline,
         resolveDependencyOutputPath: (dependency) =>
           this.parts.dependencyTargetService.resolveDependencyOutputPath(

@@ -1,6 +1,6 @@
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 
 import { pythonBaselineCheckCommands, resolveToolInvocation } from '@stainlex/surface';
 import { denoCacheLayout, denoPins } from '@stainlex/monitor';
@@ -74,6 +74,27 @@ describe('ToolchainService', () => {
 
     expect(toolchainService.resolve(kind)).toBe(expected);
   });
+
+  it.each([
+    ['npm', '%dp0%\\node_modules\\pnpm\\bin\\pnpm.mjs', '"%dp0%\\node.exe"'],
+    ['Corepack', '%~dp0\\node_modules\\corepack\\dist\\pnpm.js', '"%~dp0\\node.exe"'],
+  ])(
+    'resolves pnpm to the script of the command file %s installs on Windows, never to the file (M20 task 1553)',
+    (_installer, reference, node) => {
+      const script = join(binDirectory, ...reference.split('\\').slice(1));
+      mkdirSync(dirname(script), { recursive: true });
+      writeFileSync(script, 'run();\n');
+      writeFileSync(
+        join(binDirectory, 'pnpm.cmd'),
+        `@ECHO off\r\nIF EXIST ${node} (\r\n  ${node}  "${reference}" %*\r\n)\r\n`,
+      );
+
+      expect(toolchainService.resolve(ToolchainKind.pnpm)).toBe(script);
+      expect(() => toolchainService.resolve(ToolchainKind.yarn)).toThrow(
+        ToolchainNotFoundException,
+      );
+    },
+  );
 
   it('never resolves pyright from PATH (M18 task 1357)', () => {
     writeExecutable(binDirectory, 'pyright');
