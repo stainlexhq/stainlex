@@ -19,6 +19,9 @@
  * is dropped (stack decisions v8, D175): code runs on the Deno that `denoPins` pins, and a generated
  * server reads that pin from there, never from this file.
  *
+ * `serverDevelopment` is what only the server's own compile needs: the declarations of a runtime package that
+ * ships none (M9 task 744).
+ *
  * M9 task 759 adds the Cloudflare Worker group to this object.
  */
 export const mcpServerDependencies = {
@@ -34,5 +37,8 @@ export const mcpServerDependencies = {
     typescript: '5.8.3',
     yargs: '17.7.2',
     zod: '3.25.76',
+  },
+  serverDevelopment: {
+    '@types/yargs': '17.0.35',
   },
 };

@@ -50,6 +50,18 @@ export const seedCacheKeyInputs = [
 ];
 
 /**
+ * Makes every caret range of a dependency list exact.
+ *
+ * @param {Readonly<Record<string, string>>} dependencies - the list, name to range.
+ * @returns {Record<string, string>} the list, name to version.
+ */
+function pinRanges(dependencies) {
+  return Object.fromEntries(
+    Object.entries(dependencies).map(([name, range]) => [name, range.replace(/^\^/u, '')]),
+  );
+}
+
+/**
  * Plans the seed without running it: where each step runs and what it runs.
  *
  * @param {string} repositoryRoot - the stainlex checkout, with the CLI built.
@@ -89,12 +101,8 @@ export function planSeed(repositoryRoot, scratchRoot) {
         name: 'acme-mcp-server',
         version: '0.0.0',
         private: true,
-        dependencies: Object.fromEntries(
-          Object.entries(mcpServerDependencies.server).map(([name, range]) => [
-            name,
-            range.replace(/^\^/u, ''),
-          ]),
-        ),
+        dependencies: pinRanges(mcpServerDependencies.server),
+        devDependencies: pinRanges(mcpServerDependencies.serverDevelopment),
       },
       null,
       2,

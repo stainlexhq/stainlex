@@ -36,6 +36,7 @@ export class McpPackageFilesService implements IMcpServerFileBuilder {
       files: ['dist'],
       scripts: { build: 'tsc -p tsconfig.json' },
       dependencies: mcpServerDependencies.server,
+      devDependencies: mcpServerDependencies.serverDevelopment,
     };
     const tsconfig = {
       include: ['src'],

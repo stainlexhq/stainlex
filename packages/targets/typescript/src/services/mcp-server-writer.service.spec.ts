@@ -79,7 +79,9 @@ describe('McpServerWriterService', () => {
       'packages/mcp-server/package.json',
       'packages/mcp-server/tsconfig.json',
       'packages/mcp-server/src/index.ts',
+      'packages/mcp-server/src/logger.ts',
       'packages/mcp-server/src/methods-resolver.ts',
+      'packages/mcp-server/src/options.ts',
       'packages/mcp-server/src/server.ts',
       'packages/mcp-server/src/stdio.ts',
       'packages/mcp-server/src/methods.ts',
@@ -110,13 +112,14 @@ describe('McpServerWriterService', () => {
     expect(sources).not.toMatch(/stainlex-mcp-server|0\.0\.0-stainlex/u);
   });
 
-  it('declares the bin and the one dependency list', async () => {
+  it('declares the bin and the dependencies of the one list', async () => {
     const manifest: unknown = JSON.parse(await readWritten('packages/mcp-server/package.json'));
 
     expect(manifest).toMatchObject({
       name: '@acme/$&-mcp',
       bin: { 'mcp-server': 'dist/index.js' },
       dependencies: mcpServerDependencies.server,
+      devDependencies: mcpServerDependencies.serverDevelopment,
     });
   });
 

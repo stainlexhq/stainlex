@@ -1,18 +1,17 @@
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { EnvService } from '@stainlex/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
   copyFixture,
-  offlineInstallEnvironment,
   repositoryRoot,
   resolveSuiteScratchRoot,
   runJson,
   runTool,
   testTimeoutMs,
 } from './e2e-support.js';
+import { installMcpServer, isMcpInstallExpected } from './mcp-package-support.js';
 import type { IMcpStdioSession } from '../support/interfaces/i-mcp-stdio-session.ts';
 import { createMcpStdioSession } from '../support/mcp-stdio-session.mts';
 import { replaceOnce } from '../support/replace-once.mts';
@@ -32,20 +31,12 @@ import { DiagnosticSeverity } from '../../packages/diagnostics/src/index.js';
  */
 
 const fixtureDirectory = join(repositoryRoot, 'test/fixtures/acme/m0');
-const seedLockfilePath = join(repositoryRoot, 'tools/seeds/mcp-server-pnpm-lock.yaml');
 const scratchRoot = resolveSuiteScratchRoot('mcp-skeleton');
 const outputRelativePath = 'out/typescript';
 const plainSdkDirectory = join(scratchRoot, 'plain', outputRelativePath);
 const mcpSdkDirectory = join(scratchRoot, 'mcp', outputRelativePath);
 const serverPrefix = 'packages/mcp-server/';
 const serverDirectory = join(mcpSdkDirectory, serverPrefix);
-
-const environment = new EnvService().resolveProcessEnvironment();
-// The copy of the environment is case-sensitive, and Windows reports its variable names in any case.
-const isStoreSeeded = Object.keys(environment).some(
-  (name) => name.toLowerCase() === 'pnpm_config_store_dir',
-);
-const isCi = environment.CI !== undefined;
 
 /**
  * Builds the fixture's TypeScript SDK with the built CLI.
@@ -173,42 +164,12 @@ describe('the generated MCP server skeleton (F31, M8 task 727)', () => {
     ]);
   });
 
-  // A local run without the seeded store skips (seed it with `node tools/seed-sdk-store.mjs` and set
-  // `pnpm_config_store_dir`). In CI a missing store fails the test instead.
-  describe.skipIf(!isStoreSeeded && !isCi)(
+  describe.skipIf(!isMcpInstallExpected)(
     'installed offline and compiled',
     { timeout: testTimeoutMs },
     () => {
       beforeAll(async () => {
-        if (!isStoreSeeded) {
-          throw new Error(
-            'pnpm_config_store_dir is not set: CI must restore the SDK seed (task 702).',
-          );
-        }
-        // The seed's lockfile pins the range's one seeded version; the package declares the range itself.
-        const lockfile = replaceOnce(
-          readFileSync(seedLockfilePath, 'utf8'),
-          'specifier: 1.32.3',
-          'specifier: ^1.32.3',
-        );
-        writeFileSync(join(serverDirectory, 'pnpm-lock.yaml'), lockfile);
-        const isWindows = process.platform === 'win32';
-        const installArgs = ['install', '--ignore-workspace', '--frozen-lockfile', '--offline'];
-        const install = await runTool(
-          isWindows ? 'cmd.exe' : 'pnpm',
-          isWindows ? ['/d', '/s', '/c', 'pnpm', ...installArgs] : installArgs,
-          serverDirectory,
-          offlineInstallEnvironment,
-        );
-        expect(`${install.stdout}${install.stderr}`, 'pnpm install').toContain('Done');
-        expect(install.exitCode).toBe(0);
-        const compile = await runTool(
-          process.execPath,
-          ['node_modules/typescript/bin/tsc', '-p', 'tsconfig.json'],
-          serverDirectory,
-        );
-        expect(`${compile.stdout}${compile.stderr}`, 'tsc').toBe('');
-        expect(compile.exitCode).toBe(0);
+        await installMcpServer(serverDirectory);
       }, testTimeoutMs);
 
       it('lists execute and search_docs to the shared v2 client over protocol 2025-11-25 (U-10)', async () => {
