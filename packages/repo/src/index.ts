@@ -95,6 +95,7 @@ export { GitPathHistoryService } from './services/git-path-history.service.js';
 export { GitCloneService } from './services/git-clone.service.js';
 export { GitWorkingTreeService } from './services/git-working-tree.service.js';
 export type { IGitPathState } from './interfaces/i-git-path-state.js';
+export type { IGitGrepMatch } from './interfaces/i-git-grep-match.js';
 export type { IRevisionFetch } from './interfaces/i-revision-fetch.js';
 export type { IAddedLine } from './interfaces/i-added-line.js';
 export { GeneratedBranchService } from './services/generated-branch.service.js';

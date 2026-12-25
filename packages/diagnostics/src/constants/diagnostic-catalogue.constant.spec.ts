@@ -277,6 +277,14 @@ describe('diagnosticCatalogue', () => {
     expect(diagnosticCatalogue).toContainEqual({ code, allowedSeverities: [severity], owner });
   });
 
+  it('catalogues Migration/LeftoverStainlessFile at Error, owner F2 (M19 design §2.2, §4.5)', () => {
+    expect(diagnosticCatalogue).toContainEqual({
+      code: 'Migration/LeftoverStainlessFile',
+      allowedSeverities: [DiagnosticSeverity.error],
+      owner: 'F2',
+    });
+  });
+
   it('catalogues exactly the eleven Import/* codes', () => {
     const importCodes = diagnosticCatalogue.filter((definition) =>
       definition.code.startsWith('Import/'),

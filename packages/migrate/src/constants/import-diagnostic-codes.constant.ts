@@ -8,16 +8,16 @@
 export const importDiagnosticCodes = {
   /** Note: keys filled from the spec bootstrap, listed once. */
   guessed: 'Import/Guessed',
-  /** Warning: an import-source setting with no stainlex meaning. */
-  noEquivalent: 'Import/NoEquivalent',
-  /** Note: hosted-only, a vendor pin or docs content, no effect on the SDK. */
+  /** Note: docs content or a vendor setting with no effect on the SDK. */
   notImported: 'Import/NotImported',
+  /** Error: the spec is hosted or in a registry, not in the repository. */
+  specNotLocal: 'Import/SpecNotLocal',
+  /** Error: more than one spec or API, and none picked. */
+  multipleApis: 'Import/MultipleApis',
   /** Error: a required value the source lacks. */
   missingValue: 'Import/MissingValue',
-  /** Error: the source holds more than one API or spec. */
-  multipleApis: 'Import/MultipleApis',
-  /** Error: the spec is hosted or in a registry. */
-  specNotLocal: 'Import/SpecNotLocal',
+  /** Warning: an import-source setting with no stainlex meaning. */
+  noEquivalent: 'Import/NoEquivalent',
   /** Fatal: the source's API is not OpenAPI. */
   unsupportedSourceFormat: 'Import/UnsupportedSourceFormat',
   /** Warning: mapped with loss. */

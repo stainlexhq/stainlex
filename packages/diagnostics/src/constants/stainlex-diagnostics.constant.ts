@@ -19,6 +19,7 @@ export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'Config/UndocumentedKey', allowedSeverities: [DiagnosticSeverity.warning, DiagnosticSeverity.error], owner: 'F2' },
   { code: 'Config/WorkspaceFileShadowed', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F2' },
   { code: 'Migration/AmbiguousConfigFile', allowedSeverities: [DiagnosticSeverity.fatal], owner: 'F2' },
+  { code: 'Migration/LeftoverStainlessFile', allowedSeverities: [DiagnosticSeverity.error], owner: 'F2' },
   { code: 'Migration/AmbiguousPlacement', allowedSeverities: [DiagnosticSeverity.note], owner: 'F4' },
   { code: 'Migration/DeprecatedTarget', allowedSeverities: [DiagnosticSeverity.warning, DiagnosticSeverity.fatal], owner: 'F21' },
   { code: 'Migration/HostedServiceKey', allowedSeverities: [DiagnosticSeverity.note], owner: 'F4' },

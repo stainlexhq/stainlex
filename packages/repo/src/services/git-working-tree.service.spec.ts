@@ -96,4 +96,33 @@ describe('GitWorkingTreeService', () => {
 
     expect(git(repositoryPath, ['status', '--porcelain'])).toBe('D  stainless.yml');
   });
+
+  it('finds each line of a tracked file holding one of the texts, with its file and line', async () => {
+    writeFileSync(
+      join(repositoryPath, 'README.md'),
+      'Edit stainless.yml\nnothing\nsee stainless.yml\n',
+    );
+    mkdirSync(join(repositoryPath, '.github/workflows'), { recursive: true });
+    writeFileSync(
+      join(repositoryPath, '.github/workflows/sync.yml'),
+      'steps:\n  - uses: acme/upload@v1\n',
+    );
+    writeFileSync(join(repositoryPath, 'untracked.md'), 'stainless.yml\n');
+    git(repositoryPath, ['add', 'README.md', '.github/workflows/sync.yml']);
+
+    const matches = await workingTree.grepTrackedFiles(repositoryPath, [
+      'stainless.yml',
+      'acme/upload',
+    ]);
+
+    expect(matches).toEqual([
+      { path: '.github/workflows/sync.yml', line: 2, text: '  - uses: acme/upload@v1' },
+      { path: 'README.md', line: 1, text: 'Edit stainless.yml' },
+      { path: 'README.md', line: 3, text: 'see stainless.yml' },
+    ]);
+  });
+
+  it('finds no line when no tracked file holds the text', async () => {
+    expect(await workingTree.grepTrackedFiles(repositoryPath, ['no-such-text'])).toEqual([]);
+  });
 });

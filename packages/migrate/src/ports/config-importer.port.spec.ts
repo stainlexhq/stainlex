@@ -105,7 +105,7 @@ describe('IConfigImporter', () => {
     expect(plan.fileChanges[0]?.kind).toBe(ImportFileChangeKind.move);
   });
 
-  it('starts with no registered importers', () => {
+  it('registers the Mintlify importer', () => {
     const { configImporters } = createMigrateModule(
       createConfigModule(createSourcePositionsModule().yamlSourceService),
       exportCheckParts,
@@ -113,6 +113,6 @@ describe('IConfigImporter', () => {
       createParityModuleParts(),
     );
 
-    expect(configImporters).toEqual([]);
+    expect(configImporters.map(({ source }) => source)).toEqual([ImportSource.mintlify]);
   });
 });

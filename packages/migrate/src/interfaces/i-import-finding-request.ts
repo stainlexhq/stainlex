@@ -1,18 +1,17 @@
+import type { DiagnosticSeverity } from '@stainlex/diagnostics';
+
 /**
- * What an importer says about one source item it cannot map, or maps with loss (M19 design
- * appendix §6.2).
+ * One `Import/*` finding an importer or annotation rule reports with no source position.
  */
 export interface IImportFindingRequest {
-  /** The sentence, naming the item and what happens to it. */
+  /** The `Import/*` code, from `importDiagnosticCodes`. */
+  code: string;
+  /** The severity the catalogue allows for the code. */
+  severity: DiagnosticSeverity;
+  /** One sentence, in the user's terms. */
   message: string;
-  /** The source file the item is in, absolute and POSIX, or `null` for a spec annotation. */
-  file: string | null;
-  /** The 1-based line of the item in the file, or `null` when it has none. */
-  line: number | null;
-  /** The JSON pointer of the spec object that carries a spec annotation, or `null` for a file item. */
-  specPointer: string | null;
-  /** The vendor document the mapping follows, so `detail` can cite it. */
-  source: string;
-  /** What the user does about it; `null` takes the code's standard sentence. */
-  fix: string | null;
+  /** What to do next. */
+  fix: string;
+  /** The vendor doc or open ruling behind the finding, for `detail`. */
+  reason: string;
 }
