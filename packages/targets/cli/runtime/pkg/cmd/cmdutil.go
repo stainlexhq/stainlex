@@ -450,19 +450,6 @@ func writeBinaryResponse(response *http.Response, stdout io.Writer, path string)
 	return showBody(response.Body, stdout, target)
 }
 
-// saveBody writes a body to a file.
-func saveBody(body io.Reader, path string) error {
-	file, err := os.Create(path)
-	if err != nil {
-		return err
-	}
-	_, err = io.Copy(file, body)
-	if err := errors.Join(err, file.Close()); err != nil {
-		return fmt.Errorf("%s is incomplete: %w", path, err)
-	}
-	return nil
-}
-
 // showBody prints a body on a terminal while it is text, and refuses one that is binary.
 func showBody(body io.Reader, stdout io.Writer, target screen) error {
 	buffer := make([]byte, 32<<10)

@@ -4,6 +4,7 @@ package cmd
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"syscall"
@@ -11,6 +12,21 @@ import (
 
 // enableColor tells whether a terminal shows colours; every Unix terminal is taken to.
 func enableColor(*os.File) bool { return true }
+
+// newFileMode returns the mode a new file gets. The system tells the user's mask only when it is changed.
+func newFileMode() os.FileMode {
+	mask := syscall.Umask(0o077)
+	syscall.Umask(mask)
+	return 0o666 &^ os.FileMode(mask)
+}
+
+// endBy ends the program by a signal it has received, so that a shell script it is part of ends too.
+func endBy(received os.Signal) error {
+	if number, isNumber := received.(syscall.Signal); isNumber {
+		_ = syscall.Kill(os.Getpid(), number)
+	}
+	return fmt.Errorf("ended by a signal: %v", received)
+}
 
 // isTerminalPipe tells whether a pipe leads to a terminal's window, which only happens on Windows.
 func isTerminalPipe(*os.File) bool { return false }

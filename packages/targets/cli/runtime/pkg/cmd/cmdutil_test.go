@@ -47,6 +47,8 @@ func TestMain(m *testing.M) {
 		os.Exit(0)
 	case "stalled list":
 		playStalledList()
+	case "stalled download":
+		playStalledDownload()
 	}
 	os.Exit(m.Run())
 }
@@ -419,8 +421,32 @@ func TestSavesABinaryResponseWhereTheUserSays(t *testing.T) {
 	assert.Len(t, entries, 1, "the server's file name is not used")
 
 	broken := io.MultiReader(strings.NewReader("part"), failingReader{})
-	assert.ErrorContains(t, writeBinaryResponse(binaryResponse(broken), &stdout, path), "is incomplete")
+	assert.ErrorContains(t, writeBinaryResponse(binaryResponse(broken), &stdout, path), "was not saved")
+	saved, err = os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Equal(t, "\x00raw", string(saved), "the file that was there stays")
+	entries, err = os.ReadDir(folder)
+	require.NoError(t, err)
+	assert.Len(t, entries, 1, "nothing is left of the body")
 	assert.Error(t, writeBinaryResponse(binaryResponse(strings.NewReader("x")), &stdout, folder))
+}
+
+func TestOutputToADeviceIsWrittenToIt(t *testing.T) {
+	require.NoError(t, saveBody(strings.NewReader("a"), os.DevNull))
+	assert.ErrorIs(t, saveBody(failingReader{}, os.DevNull), assert.AnError)
+	assert.Error(t, saveBody(strings.NewReader("a"), filepath.Join(t.TempDir(), "missing", "x")))
+}
+
+// playStalledDownload saves a body whose end does not arrive.
+func playStalledDownload() {
+	reader, writer := io.Pipe()
+	go func() {
+		_, _ = writer.Write([]byte("part"))
+		os.Stdout.WriteString("stalled\n")
+	}()
+	if err := saveBody(reader, os.Getenv("CMDUTIL_TEST_FILE")); err != nil {
+		os.Exit(1)
+	}
 }
 
 // failingReader always fails.

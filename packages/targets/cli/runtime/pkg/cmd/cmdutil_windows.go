@@ -4,6 +4,7 @@ package cmd
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"regexp"
@@ -21,6 +22,14 @@ func enableColor(console *os.File) bool {
 		return false
 	}
 	return windows.SetConsoleMode(handle, mode|windows.ENABLE_VIRTUAL_TERMINAL_PROCESSING) == nil
+}
+
+// newFileMode returns the mode a new file gets; the folder decides who may read it.
+func newFileMode() os.FileMode { return 0o666 }
+
+// endBy returns the error that ends the program after a signal; Windows has no other way.
+func endBy(received os.Signal) error {
+	return fmt.Errorf("ended by a signal: %v", received)
 }
 
 // terminalPipeName matches the name of the pipe from a program to a terminal's window that Cygwin's library makes,

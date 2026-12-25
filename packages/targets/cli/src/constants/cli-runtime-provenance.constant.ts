@@ -155,6 +155,11 @@ export const cliRuntimeProvenance: readonly IRuntimeProvenanceEntry[] = [
     clause: RuntimeAdmissionClause.contract,
   },
   {
+    path: 'pkg/cmd/cmdutil_save.go',
+    citation: 'M10 design §3.5 to §3.7; written from the behaviour contract alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
     path: 'pkg/cmd/cmdutil_unix.go',
     citation: 'M10 design §3.5 to §3.7; written from the behaviour contract alone (R37)',
     clause: RuntimeAdmissionClause.contract,
