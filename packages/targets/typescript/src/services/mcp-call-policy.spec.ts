@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   createCallPolicy,
+  describeUnmatchedPatterns,
   mergePermissions,
   type McpMethod,
   type MethodPermissions,
@@ -138,5 +139,48 @@ describe('mergePermissions', () => {
     const after = allow(mergePermissions(configured, restriction));
 
     expect(after.filter((name) => !before.includes(name))).toEqual([]);
+  });
+});
+
+describe('describeUnmatchedPatterns', () => {
+  it('says nothing of patterns that match, those of a hidden method included', () => {
+    expect(
+      describeUnmatchedPatterns(methods, { allowedMethods: ['users'], blockedMethods: ['rotate'] }),
+    ).toEqual([]);
+    expect(describeUnmatchedPatterns(methods, {})).toEqual([]);
+  });
+
+  it.each([
+    ['account_holders', 'accountHolders'],
+    ['DELETE', 'delete'],
+    ['acountHolders\\.', 'accountHolders'],
+    ['^users\\.lists$', 'users.list'],
+    ['accountHolders,users', 'accountHolders'],
+  ])('says that the blocked pattern %s blocks nothing, and suggests %s', (pattern, nearest) => {
+    const [notice, ...others] = describeUnmatchedPatterns(methods, { blockedMethods: [pattern] });
+
+    expect(others).toEqual([]);
+    expect(notice).toContain(`"${pattern}"`);
+    expect(notice).toMatch(/blocks nothing/u);
+    expect(notice).toContain(`nearest name is "${nearest}"`);
+  });
+
+  it('gives one notice for each pattern, saying which kind it is', () => {
+    const notices = describeUnmatchedPatterns(methods, {
+      allowedMethods: ['user_list', 'users', 'nope'],
+      blockedMethods: ['Delete'],
+    });
+
+    expect(notices).toEqual([
+      expect.stringMatching(/"user_list".*allows nothing/u),
+      expect.stringMatching(/"nope".*allows nothing/u),
+      expect.stringMatching(/"Delete".*blocks nothing/u),
+    ]);
+  });
+
+  it('has no name to suggest for an SDK with no method', () => {
+    expect(describeUnmatchedPatterns([], { blockedMethods: ['a'] })).toEqual([
+      expect.not.stringContaining('nearest'),
+    ]);
   });
 });

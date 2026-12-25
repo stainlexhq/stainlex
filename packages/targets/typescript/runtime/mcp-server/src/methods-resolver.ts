@@ -90,6 +90,72 @@ export function mergePermissions(configured: MethodPermissions, own: MethodPermi
   };
 }
 
+/**
+ * Describes each pattern that matches no method, one line each. The server should print them when it starts: a
+ * blocked pattern with a slip in it blocks nothing, and nothing else would show it.
+ */
+export function describeUnmatchedPatterns(
+  methods: readonly McpMethod[],
+  { allowedMethods = [], blockedMethods = [] }: MethodPermissions,
+): string[] {
+  const describe = (patterns: readonly string[], kind: string, effect: string): string[] =>
+    patterns
+      .filter((pattern) => !methods.some(({ name }) => new RegExp(pattern).test(name)))
+      .map((pattern) => {
+        const nearest = findNearestName(pattern, methods);
+        return [
+          `The ${kind} pattern "${pattern}" matches no SDK method, so it ${effect} nothing.`,
+          "Patterns are case-sensitive and use the SDK's spelling.",
+          ...(pattern.includes(',') ? ['A comma does not separate two patterns; use | instead.'] : []),
+          ...(nearest === undefined ? [] : [`The nearest name is "${nearest}".`]),
+        ].join(' ');
+      });
+  return [
+    ...describe(allowedMethods, 'allowed-method', 'allows'),
+    ...describe(blockedMethods, 'blocked-method', 'blocks'),
+  ];
+}
+
+/** Finds the method name, or the part of one, that a pattern most likely meant. */
+function findNearestName(pattern: string, methods: readonly McpMethod[]): string | undefined {
+  const toComparable = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const wanted = toComparable(pattern);
+  // Parts come first, so that of two equally near names the shorter is suggested.
+  const names = new Set([
+    ...methods.flatMap(({ name }) => name.split('.')),
+    ...methods.map(({ name }) => name),
+  ]);
+  let nearest: string | undefined;
+  let nearestDistance = Number.POSITIVE_INFINITY;
+  for (const name of names) {
+    const distance = countEdits(wanted, toComparable(name));
+    if (distance < nearestDistance) {
+      nearest = name;
+      nearestDistance = distance;
+    }
+  }
+  return nearest;
+}
+
+/** Counts the letters to add, drop or change to turn one text into another (the Levenshtein distance). */
+function countEdits(from: string, to: string): number {
+  let previous = Array.from({ length: to.length + 1 }, (_, index) => index);
+  for (const [row, fromLetter] of [...from].entries()) {
+    const current = [row + 1];
+    for (const [column, toLetter] of [...to].entries()) {
+      current.push(
+        Math.min(
+          (previous[column + 1] ?? 0) + 1,
+          (current[column] ?? 0) + 1,
+          (previous[column] ?? 0) + (fromLetter === toLetter ? 0 : 1),
+        ),
+      );
+    }
+    previous = current;
+  }
+  return previous[to.length] ?? 0;
+}
+
 /** Compiles the patterns once into a test of one name. */
 function matchAny(patterns: readonly string[]): (name: string) => boolean {
   const expressions = patterns.map((pattern) => new RegExp(pattern));

@@ -45,6 +45,8 @@ const variablePrefix = 'MCP_SERVER_';
 /** How a flag's value is read: `switch` is true or false, and `list` is one or more values. */
 interface FlagDefinition {
   kind: 'switch' | 'text' | 'list';
+  /** A second name for the flag and its variable. */
+  alias?: string;
   /** The flag's line in `--help`. A flag without one is of an older server: accepted, noted and not shown. */
   describe?: string;
 }
@@ -60,14 +62,17 @@ const flagDefinitions = {
   },
   'code-allow-http-gets': {
     kind: 'switch',
+    alias: 'allow-http-gets',
     describe: 'Let code call every SDK method that sends a GET; false lets it call none of them',
   },
   'code-allowed-methods': {
     kind: 'list',
+    alias: 'allowed-methods',
     describe: 'Regular expressions of the SDK methods code may call, such as ^users\\.list$',
   },
   'code-blocked-methods': {
     kind: 'list',
+    alias: 'blocked-methods',
     describe: 'Regular expressions of further SDK methods code may never call',
   },
   'code-execution-mode': { kind: 'text', describe: 'Where code runs: local' },
@@ -99,6 +104,12 @@ type FlagName = keyof typeof flagDefinitions;
 
 const flagNames = Object.keys(flagDefinitions) as FlagName[];
 
+/** The flags yargs adds, and the names it keeps for itself. */
+const parserNames = ['help', 'version', '_', '$0'];
+
+/** The flags older servers filtered their tools by. Ignored in silence, they would leave a server open. */
+const retiredFilters = ['operation', 'resource', 'tag', 'tool'].flatMap((name) => [name, `no-${name}`]);
+
 /** The values one flag was given in one place, and what to call that place in a message. */
 interface GivenValues {
   source: string;
@@ -127,7 +138,8 @@ export function readCommandLine(
   args: readonly string[],
   note: (text: string) => void = (text) => console.error(text),
 ): ServerOptions {
-  const flags: GivenFlags = { commandLine: readArguments(args), environment: readEnvironment() };
+  const flags: GivenFlags = { commandLine: readArguments(args, note), environment: readEnvironment() };
+  noteUnknownVariables(note);
   noteRetiredFlags(flags, note);
   noteLocalOnly(flags, 'code-execution-mode', 'stainless-sandbox', 'Code runs locally.', note);
   noteLocalOnly(flags, 'docs-search-mode', 'stainless-api', 'Docs are searched locally.', note);
@@ -165,19 +177,22 @@ export function applyQueryOptions(options: ServerOptions, query: URLSearchParams
   return { ...options, tools: options.tools.filter((kind) => selected.includes(kind)) };
 }
 
-/** Parses the command line, leaving every value as the text it was given as. */
-function readArguments(args: readonly string[]): Map<FlagName, GivenValues> {
+/** Parses the command line, noting what it does not know and leaving every value as the text it was given as. */
+function readArguments(args: readonly string[], note: (text: string) => void): Map<FlagName, GivenValues> {
   const parser = yargs([...args]).parserConfiguration({
     // `--no-tools` takes values of its own, so yargs must not read `--no-x` as "x is false".
     'boolean-negation': false,
     'camel-case-expansion': false,
     'dot-notation': false,
+    'short-option-groups': false,
+    'strip-aliased': true,
   });
   for (const name of flagNames) {
-    const { kind, describe }: FlagDefinition = flagDefinitions[name];
+    const { kind, alias, describe }: FlagDefinition = flagDefinitions[name];
     parser.option(name, {
       type: 'string',
       array: kind === 'list',
+      alias: alias ?? [],
       describe,
       hidden: describe === undefined,
     });
@@ -187,6 +202,7 @@ function readArguments(args: readonly string[]): Map<FlagName, GivenValues> {
       throw error ?? new Error(message);
     })
     .parseSync() as Record<string, unknown>;
+  noteUnknownFlags(parsed, note);
   const given = new Map<FlagName, GivenValues>();
   for (const name of flagNames) {
     const value = parsed[name];
@@ -204,13 +220,52 @@ function readArguments(args: readonly string[]): Map<FlagName, GivenValues> {
 function readEnvironment(): Map<FlagName, GivenValues> {
   const given = new Map<FlagName, GivenValues>();
   for (const name of flagNames) {
-    const variable = toVariableName(name);
-    const value = process.env[variable];
-    if (value !== undefined && value.trim() !== '') {
-      given.set(name, { source: variable, values: [value] });
+    const set = toVariableNames(name).flatMap((source) => {
+      const value = process.env[source];
+      return value === undefined || value.trim() === '' ? [] : [{ source, value }];
+    });
+    if (set.length > 0) {
+      given.set(name, {
+        source: set.map(({ source }) => source).join(' and '),
+        values: set.map(({ value }) => value),
+      });
     }
   }
   return given;
+}
+
+/** Notes every flag the server does not have, and values that follow none. A value may be a secret: only names are said. */
+function noteUnknownFlags(parsed: Readonly<Record<string, unknown>>, note: (text: string) => void): void {
+  const known: readonly string[] = [...flagNames, ...parserNames];
+  for (const name of Object.keys(parsed).filter((candidate) => !known.includes(candidate))) {
+    note(describeUnknown(`${name.length === 1 ? '-' : '--'}${name}`, name));
+  }
+  if (Array.isArray(parsed['_']) && parsed['_'].length > 0) {
+    note('The command line has a value that belongs to no flag; it has no effect.');
+  }
+}
+
+/** Notes every variable that looks like one of the server's and is not. */
+function noteUnknownVariables(note: (text: string) => void): void {
+  const known = flagNames.flatMap(toVariableNames);
+  for (const variable of Object.keys(process.env).sort()) {
+    if (variable.startsWith(variablePrefix) && !known.includes(variable)) {
+      const flag = variable.slice(variablePrefix.length).toLowerCase().replaceAll('_', '-');
+      note(describeUnknown(variable, flag));
+    }
+  }
+}
+
+function describeUnknown(source: string, flag: string): string {
+  return retiredFilters.includes(flag) ?
+      `${source} has no effect: this server does not filter by it, so it restricts nothing. Limit what code may call with --code-allow-http-gets, --code-allowed-methods and --code-blocked-methods.`
+    : `${source} has no effect: the server has no such option.`;
+}
+
+/** Lists a flag's variables: that of its name, and that of its second name. */
+function toVariableNames(flag: FlagName): string[] {
+  const { alias }: FlagDefinition = flagDefinitions[flag];
+  return [flag, ...(alias === undefined ? [] : [alias])].map(toVariableName);
 }
 
 function toVariableName(flag: string): string {

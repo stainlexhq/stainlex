@@ -265,6 +265,67 @@ describe.skipIf(!isMcpInstallExpected)('the generated MCP server options (M9 tas
     expect(() => read()).toThrow(new RegExp(`${name}.*true or false`, 'u'));
   });
 
+  it.each([
+    ['allow-http-gets', 'true', { allowHttpGets: true }],
+    ['allowed-methods', 'list', { allowedMethods: ['list'] }],
+    ['blocked-methods', 'delete', { blockedMethods: ['delete'] }],
+  ])("reads the name Stainless's documentation gives: --%s", (flag, value, permissions) => {
+    expect(read(`--${flag}=${value}`).permissions).toEqual(permissions);
+
+    vi.stubEnv(`MCP_SERVER_${flag.toUpperCase().replaceAll('-', '_')}`, value);
+    expect(read().permissions).toEqual(permissions);
+    expect(notices).toEqual([]);
+  });
+
+  it('adds up what both names of a flag block, and refuses two answers to one question', () => {
+    expect(read('--blocked-methods=a', '--code-blocked-methods=b').permissions).toEqual({
+      blockedMethods: ['a', 'b'],
+    });
+    expect(() => read('--allow-http-gets=false', '--code-allow-http-gets')).toThrow(/one value/u);
+
+    vi.stubEnv('MCP_SERVER_ALLOW_HTTP_GETS', 'false');
+    vi.stubEnv('MCP_SERVER_CODE_ALLOW_HTTP_GETS', 'true');
+    expect(() => read()).toThrow(/MCP_SERVER_ALLOW_HTTP_GETS.*one value/u);
+  });
+
+  it('names an unknown flag or variable, never its value, and still starts', () => {
+    vi.stubEnv('MCP_SERVER_CODE_BLOCKED_METHOD', 'secret-value');
+
+    expect(
+      read('--code-blocked-method=secret-value', '--oauth-client-secret', 'secret-value', '-x'),
+    ).toEqual(read());
+    expect(notices.slice(0, 4).sort()).toEqual([
+      expect.stringMatching(/^--code-blocked-method .*no effect/u),
+      expect.stringMatching(/^--oauth-client-secret .*no effect/u),
+      expect.stringMatching(/^-x .*no effect/u),
+      expect.stringMatching(/^MCP_SERVER_CODE_BLOCKED_METHOD .*no effect/u),
+    ]);
+    // The second run, with no flags, notes the variable again.
+    expect(notices).toHaveLength(5);
+    expect(notices.join('')).not.toContain('secret-value');
+  });
+
+  it('notes a value that belongs to no flag, without repeating it', () => {
+    read('--debug=true', 'secret-value');
+
+    expect(notices).toEqual([expect.stringContaining('belongs to no flag')]);
+    expect(notices.join('')).not.toContain('secret-value');
+  });
+
+  it.each(['operation', 'resource', 'tag', 'tool'].flatMap((name) => [name, `no-${name}`]))(
+    'says that the 2025 filter --%s restricts nothing',
+    (name) => {
+      read(`--${name}=read`);
+      vi.stubEnv(`MCP_SERVER_${name.toUpperCase().replaceAll('-', '_')}`, 'read');
+      read();
+
+      expect(notices).toEqual([
+        expect.stringMatching(new RegExp(`^--${name} .*restricts nothing`, 'u')),
+        expect.stringMatching(/^MCP_SERVER_.*restricts nothing/u),
+      ]);
+    },
+  );
+
   it('turns client header overrides off with the negated flag', () => {
     expect(read('--no-client-header-overrides').areClientHeaderOverridesAllowed).toBe(false);
   });
