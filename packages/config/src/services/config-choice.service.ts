@@ -7,13 +7,12 @@ import {
   PipelineStoppedException,
 } from '@stainlex/diagnostics';
 
-import {
-  configFileNames,
-  configFileSuffix,
-  perProjectStainlexSuffix,
-  stainlexConfigFileName,
-} from '../constants/config-file-names.constant.js';
+import { configFileNames, configFileSuffix } from '../constants/config-file-names.constant.js';
 import { toPosixPath } from '../constants/posix-path.constant.js';
+import {
+  stainlexConfigFileName,
+  stainlexPerProjectConfigSuffix,
+} from '../constants/workspace-file-names.constant.js';
 import { ConfigDiscoveryStep } from '../enums/config-discovery-step.enum.js';
 import { ConfigFileNotFoundException } from '../exceptions/config-file-not-found.exception.js';
 import type { IConfigChoice } from '../interfaces/i-config-choice.js';
@@ -169,7 +168,7 @@ export class ConfigChoiceService {
       this.configDiagnosticService.raiseNotMigrated(collector, stainlessFiles, configFile ?? null);
     }
     const perProjectConfigs = readdirSync(start)
-      .filter((name) => name.endsWith(perProjectStainlexSuffix))
+      .filter((name) => name.endsWith(stainlexPerProjectConfigSuffix))
       .sort();
     throw new ConfigFileNotFoundException(toPosixPath(start), null, perProjectConfigs);
   }
