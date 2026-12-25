@@ -167,8 +167,9 @@ export class BuildModeService implements IActionModeRunner {
   /**
    * Whether the build would find a config: `config_path` names one, or discovery finds one.
    *
-   * @remarks A directory holding several configs counts as present: the build then refuses it with
-   *   `Migration/AmbiguousConfigFile`, which `init` must not hide by writing another.
+   * @remarks A directory holding several configs, or only Stainless files, counts as present: the
+   *   build then refuses it with `Migration/AmbiguousConfigFile` or `Migration/NotMigrated`, which
+   *   `init` must not hide by writing another config.
    */
   private isConfigPresent(request: IBuildRequest): boolean {
     if (request.configOverride !== null) {
