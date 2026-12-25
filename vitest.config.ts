@@ -28,6 +28,7 @@ const processSpecs = [
   'apps/cli/src/services/build-integrate.merge-config-branch.acceptance.spec.ts',
   'apps/action/src/services/build-mode.acceptance.spec.ts',
   'apps/action/src/services/merge-mode.acceptance.spec.ts',
+  'packages/targets/typescript/test/mcp-runner.spike.spec.ts',
   'packages/targets/python/src/services/python-generated-tests.process.spec.ts',
   'packages/core/src/services/target-check.go.process.spec.ts',
   'packages/core/src/services/target-check.python.process.spec.ts',
