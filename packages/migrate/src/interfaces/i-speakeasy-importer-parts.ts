@@ -9,6 +9,7 @@ import type { SpeakeasyGenMappingService } from '../services/speakeasy-gen-mappi
 import type { SpeakeasyImportChecklistService } from '../services/speakeasy-import-checklist.service.js';
 import type { SpeakeasyOverlayService } from '../services/speakeasy-overlay.service.js';
 import type { SpeakeasyProjectReaderService } from '../services/speakeasy-project-reader.service.js';
+import type { SpeakeasySpecPrepareService } from '../services/speakeasy-spec-prepare.service.js';
 import type { SpeakeasyTargetSelectionService } from '../services/speakeasy-target-selection.service.js';
 import type { SpeakeasyWorkflowMappingService } from '../services/speakeasy-workflow-mapping.service.js';
 import type { SpecAnnotationConversionService } from '../services/spec-annotation-conversion.service.js';
@@ -37,6 +38,8 @@ export interface ISpeakeasyImporterParts {
   importSpecGuessService: ImportSpecGuessService;
   /** Reads the spec's `x-speakeasy-*` annotations. */
   specAnnotationConversionService: SpecAnnotationConversionService;
+  /** Readies the spec data for the rules: extension rewrites, global refs and server ids. */
+  speakeasySpecPrepareService: SpeakeasySpecPrepareService;
   /** Lays the mapped keys over the guess and prints `stainlex.yml`. */
   importedConfigMergeService: ImportedConfigMergeService;
   /** Writes the seeded `.release-please-manifest.json`. */

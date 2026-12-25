@@ -19,6 +19,12 @@ export interface IAnnotationRule {
   /** The kind of object the extension sits on. */
   placement: AnnotationPlacement;
   /**
+   * The stainlex.yml key paths the rule may write, as dotted patterns (`*` is one name in a
+   * user-defined map); slot segments such as `$resource` and `$method.mcp` are allowed. Empty for a
+   * rule that only reports.
+   */
+  readonly configKeys: readonly string[];
+  /**
    * Turns one occurrence of the extension into config.
    *
    * @param value - the extension's value, as parsed.

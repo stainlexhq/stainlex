@@ -20,7 +20,9 @@ import { ModelNamingService } from '@stainlex/sdk-model';
 import { createSourcePositionsModule, YamlEditService } from '@stainlex/source-positions';
 
 import { annotationConfigTargets } from '../constants/annotation-config-targets.constant.js';
+import { speakeasyAnnotationRules } from '../constants/speakeasy-annotation-rules.constant.js';
 import type { IAnnotationRule } from '../interfaces/i-annotation-rule.js';
+import type { ISpeakeasyAnnotationRun } from '../interfaces/i-speakeasy-annotation-run.js';
 import type { IImportContext } from '../interfaces/i-import-context.js';
 import type { IImportPlan } from '../interfaces/i-import-plan.js';
 import { AnnotatedNodeWalkService } from './annotated-node-walk.service.js';
@@ -36,6 +38,7 @@ import { SpeakeasyOverlayService } from './speakeasy-overlay.service.js';
 import { SpeakeasyProjectReaderService } from './speakeasy-project-reader.service.js';
 import { SpeakeasyTargetSelectionService } from './speakeasy-target-selection.service.js';
 import { SpeakeasyWorkflowMappingService } from './speakeasy-workflow-mapping.service.js';
+import { SpeakeasySpecPrepareService } from './speakeasy-spec-prepare.service.js';
 import { SpecAnnotationConversionService } from './spec-annotation-conversion.service.js';
 import { SpeakeasyConfigImporter } from './speakeasy.config-importer.js';
 
@@ -65,7 +68,7 @@ export const mistralPinDirectory = join(
 /** The importer, built over the real services, with the given tracked files and annotation rules. */
 export function createSpeakeasyImporter(
   trackedFiles: readonly string[] = [],
-  annotationRules: readonly IAnnotationRule[] = [],
+  annotationRules: readonly IAnnotationRule[] = speakeasyAnnotationRules,
 ): SpeakeasyConfigImporter {
   return new SpeakeasyConfigImporter({
     speakeasyProjectReaderService: new SpeakeasyProjectReaderService(yamlSourceService),
@@ -92,6 +95,7 @@ export function createSpeakeasyImporter(
       keyPathService: new KeyPathService(),
       configTargets: annotationConfigTargets,
     }),
+    speakeasySpecPrepareService: new SpeakeasySpecPrepareService(),
     importedConfigMergeService: new ImportedConfigMergeService(
       bootstrapModule.initYamlEmitterService,
       new YamlEditService(),
@@ -154,4 +158,41 @@ export function listConfigProblems(plan: IImportPlan): readonly string[] {
         severity === DiagnosticSeverity.error || severity === DiagnosticSeverity.fatal,
     )
     .map(({ message }) => message);
+}
+
+/** The annotation engine over the full target list, as the importer builds it. */
+const annotationEngine = new SpecAnnotationConversionService({
+  annotatedNodeWalkService: new AnnotatedNodeWalkService(specPointerService),
+  annotationFragmentMergeService: new AnnotationFragmentMergeService(specPointerService),
+  keyOwnershipRegistryService: configModule.keyOwnershipRegistryService,
+  keyPathService: new KeyPathService(),
+  configTargets: annotationConfigTargets,
+});
+
+/**
+ * Loads a spec from `test/fixtures/import/speakeasy/annotations/` and converts its `x-speakeasy-*`
+ * annotations, as the importer does.
+ */
+export async function convertAnnotationFixture(name: string): Promise<ISpeakeasyAnnotationRun> {
+  const collector = createCollector();
+  const path = fileURLToPath(
+    new URL(`../../../../test/fixtures/import/speakeasy/annotations/${name}`, import.meta.url),
+  );
+  const spec = await new ImportSpecGuessService({
+    specLoaderService,
+    bootstrapModule,
+    isClientOptionNameFree: (): boolean => true,
+  }).load(path, [], collector);
+  if (spec === null) {
+    throw new Error(`the fixture ${name} did not load`);
+  }
+  const fragments = annotationEngine.convert(
+    {
+      document: new SpeakeasySpecPrepareService().prepare(spec.bundledDocument),
+      positions: spec.positions,
+      rules: speakeasyAnnotationRules,
+    },
+    collector,
+  );
+  return { fragments, findings: collector.list() };
 }

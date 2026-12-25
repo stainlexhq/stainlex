@@ -183,7 +183,11 @@ export class SpeakeasyConfigImporter implements IConfigImporter {
         : [{ keyPath: ['openapi', 'transforms'], value: [...input.transforms] }]),
       ...(await this.mapGenignore(files, input.root, choice, collector)),
       ...parts.specAnnotationConversionService.convert(
-        { document: spec.bundledDocument, positions: spec.positions, rules: parts.annotationRules },
+        {
+          document: parts.speakeasySpecPrepareService.prepare(spec.bundledDocument),
+          positions: spec.positions,
+          rules: parts.annotationRules,
+        },
         collector,
       ),
     ];
