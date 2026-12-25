@@ -239,11 +239,12 @@ func formatValue(value gjson.Result, options DisplayOptions, target screen) (str
 	default:
 		return "", fmt.Errorf("format %q is not one of: %s", options.Format, strings.Join(OutputFormats, ", "))
 	}
-	text = []byte(target.protect(string(bytes.TrimSpace(text))))
-	if target.isColored {
-		text = pretty.Color(text, nil)
+	text = bytes.TrimSpace(text)
+	if !target.isColored {
+		return target.protect(string(text)) + "\n", nil
 	}
-	return string(text) + "\n", nil
+	// In JSON, an escape stands for the same character.
+	return string(pretty.Color([]byte(jsonview.EscapeControls(string(text))), nil)) + "\n", nil
 }
 
 // screen is what is known of the place output goes to.
@@ -299,7 +300,7 @@ func (s screen) canExplore(options DisplayOptions) bool {
 
 // protect returns text that is safe to print here. Text for a file or another program stays as it is.
 func (s screen) protect(text string) string {
-	if s.isTerminal || s.isColored {
+	if s.isTerminal {
 		return jsonview.EscapeControls(text)
 	}
 	return text

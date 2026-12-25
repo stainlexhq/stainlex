@@ -222,6 +222,29 @@ func TestHonoursNOCOLORBeforeFORCECOLOR(t *testing.T) {
 	assert.False(t, wantsColor(true))
 }
 
+// TestForcedColourChangesNoTextForAFile forces colours into a file, as many CI systems do, and expects the text
+// that is there without them.
+func TestForcedColourChangesNoTextForAFile(t *testing.T) {
+	clearColorSettings(t)
+	const value = "{\r\n" + `"content":"a,b\r\nc,d\r\n"` + "\r\n}"
+	tests := map[string]struct {
+		options DisplayOptions
+		want    string
+	}{
+		"json":   {DisplayOptions{Format: "json"}, "{\n  " + `"content": "a,b\r\nc,d\r\n"` + "\n}\n"},
+		"jsonl":  {DisplayOptions{Format: "jsonl"}, `{"content":"a,b\r\nc,d\r\n"}` + "\n"},
+		"raw":    {DisplayOptions{Format: "raw"}, value + "\n"},
+		"yaml":   {DisplayOptions{Format: "yaml"}, `content: "a,b\r\nc,d\r\n"` + "\n"},
+		"a text": {DisplayOptions{Transform: "content", RawOutput: true}, "a,b\r\nc,d\r\n\n"},
+	}
+	for name, test := range tests {
+		t.Setenv("FORCE_COLOR", "")
+		assert.Equal(t, test.want, show(t, value, test.options), name)
+		t.Setenv("FORCE_COLOR", "1")
+		assert.Equal(t, test.want, colorCode.ReplaceAllString(show(t, value, test.options), ""), name)
+	}
+}
+
 // hostile holds what a terminal acts on: an escape sequence, its one-character form, a bell, a return, a delete
 // and a change of text direction.
 const hostile = "a\x1b]0;x\x07b\u009b2Jc\rd\x7fe\u202ef"
