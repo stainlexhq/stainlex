@@ -43,6 +43,7 @@ export {
   steadyCommand,
   steadyPackage,
 } from './constants/steady-mock-scripts.constant.js';
+export { readmeBlockOmittedCode } from './constants/readme-block-omitted-code.constant.js';
 export { testValueOmittedCode } from './constants/test-value-omitted-code.constant.js';
 export {
   describeUndeclaredRequired,

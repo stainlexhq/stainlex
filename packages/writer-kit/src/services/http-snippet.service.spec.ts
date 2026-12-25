@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 
-import type { ISdkModel } from '@stainlex/sdk-model';
+import { type ISdkModel, ParameterLocation, SecuritySchemeKind } from '@stainlex/sdk-model';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { buildFixtureModel } from '../../test/fixture-model.js';
@@ -133,6 +133,75 @@ describe('HttpSnippetService (M8 task 716)', () => {
     );
     expect(renderCurl('accounts', 'retrieve', bearer)).toContain(
       `-H 'Authorization: Tok'\\''en $(id) '"$ACME_BEARER_TOKEN"`,
+    );
+  });
+
+  it('warns once for a hostile basic username', () => {
+    const outcome = httpSnippetService.renderCurlSnippet(
+      withReadEnv('username', 'BAD VAR'),
+      locate('accounts', 'create'),
+    );
+
+    expect(outcome.snippet).toBeNull();
+    expect(outcome.warnings).toHaveLength(1);
+  });
+
+  it.each([SecuritySchemeKind.oauth2, SecuritySchemeKind.digest])(
+    'keeps the snippet of a %s scheme, which writes no credential, whatever its variable',
+    (kind) => {
+      const hostile = withReadEnv('bearer_token', 'BAD VAR');
+      const securitySchemes = hostile.client.securitySchemes.map((scheme) =>
+        scheme.name === 'BearerAuth' ? { ...scheme, kind } : scheme,
+      );
+      const outcome = httpSnippetService.renderCurlSnippet(
+        { ...hostile, client: { ...hostile.client, securitySchemes } },
+        locate('accounts', 'retrieve'),
+      );
+
+      expect(outcome).toEqual({
+        snippet: "curl 'https://api.acme.example/v1/accounts/account_id'",
+        warnings: [],
+      });
+    },
+  );
+
+  it('keeps the snippet of a cookie API key, which writes no credential, whatever its variable', () => {
+    const hostile = withReadEnv('api_key', 'BAD VAR');
+    const securitySchemes = hostile.client.securitySchemes.map((scheme) =>
+      scheme.name === 'HeaderKey'
+        ? { ...scheme, apiKeyLocation: ParameterLocation.cookie }
+        : scheme,
+    );
+    const outcome = httpSnippetService.renderCurlSnippet(
+      { ...hostile, client: { ...hostile.client, securitySchemes } },
+      locate('accounts', 'update'),
+    );
+
+    expect(outcome.warnings).toEqual([]);
+    expect(outcome.snippet).not.toContain('X-Api-Key');
+  });
+
+  it('raises no credential finding for a document: false method', () => {
+    const located = locate('accounts', 'update');
+
+    expect(
+      httpSnippetService.renderCurlSnippet(withReadEnv('api_key', 'BAD VAR'), {
+        ...located,
+        method: { ...located.method, isDocumented: false },
+      }),
+    ).toEqual({ snippet: null, warnings: [] });
+  });
+
+  it('turns curl globbing off for a base URL with a server template', () => {
+    const environments = [{ name: 'production', baseUrl: 'https://{region}.acme.example/v1' }];
+    const templated = { ...model, client: { ...model.client, environments } };
+
+    expect(renderCurl('accounts', 'retrieve', templated)).toBe(
+      [
+        "curl 'https://{region}.acme.example/v1/accounts/account_id' \\",
+        '    -g \\',
+        `    -H 'Authorization: Bearer '"$ACME_BEARER_TOKEN"`,
+      ].join('\n'),
     );
   });
 

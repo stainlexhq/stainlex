@@ -232,22 +232,22 @@ exports[`SdkJsonService (M8 task 718) > writes the fixture's SDKJSON 1`] = `
     "http.curl": {
       "(resource) $client > (method) health": {
         "default": {
-          "content": "curl https://api.acme.example/health \\\\\\n    -H \\"Authorization: Bearer $ACME_API_KEY\\""
+          "content": "curl 'https://api.acme.example/health' \\\\\\n    -H 'Authorization: Bearer '\\"$ACME_API_KEY\\""
         }
       },
       "(resource) accounts > (method) retrieve": {
         "default": {
-          "content": "curl https://api.acme.example/accounts/account_id \\\\\\n    -H \\"Authorization: Bearer $ACME_API_KEY\\""
+          "content": "curl 'https://api.acme.example/accounts/account_id' \\\\\\n    -H 'Authorization: Bearer '\\"$ACME_API_KEY\\""
         }
       },
       "(resource) accounts > (method) create": {
         "default": {
-          "content": "curl https://api.acme.example/accounts \\\\\\n    -H \\"Authorization: Bearer $ACME_API_KEY\\" \\\\\\n    -H 'Content-Type: application/json' \\\\\\n    -d '{\\n          \\"name\\": \\"name\\"\\n        }'"
+          "content": "curl 'https://api.acme.example/accounts' \\\\\\n    -H 'Authorization: Bearer '\\"$ACME_API_KEY\\" \\\\\\n    -H 'Content-Type: application/json' \\\\\\n    -d '{\\n          \\"name\\": \\"name\\"\\n        }'"
         }
       },
       "(resource) accounts.cards > (method) list": {
         "default": {
-          "content": "curl https://api.acme.example/accounts/account_id/cards \\\\\\n    -H \\"Authorization: Bearer $ACME_API_KEY\\""
+          "content": "curl 'https://api.acme.example/accounts/account_id/cards' \\\\\\n    -H 'Authorization: Bearer '\\"$ACME_API_KEY\\""
         }
       }
     }
