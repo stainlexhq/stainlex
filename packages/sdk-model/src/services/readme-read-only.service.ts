@@ -1,5 +1,6 @@
 import { type IJsonObject, isJsonArray, isJsonObject, type JsonValue } from '@stainlex/config';
 
+import { listComposedBodyFields } from '../constants/composed-body.constant.js';
 import { isParamsField } from '../constants/parameter-presence.constant.js';
 import { isSpreadBody } from '../constants/whole-body-placement.constant.js';
 import { ModelWireUse } from '../enums/model-wire-use.enum.js';
@@ -20,8 +21,8 @@ import type { TypeReference } from '../interfaces/i-type-reference.js';
  * returns and `XParam` for what a caller sends, and `XParam` has no read-only field, so an example
  * that sets one would not compile. A model used on one side keeps its one type, read-only fields
  * included, so its example is left as written. The walk follows params fields typed as a model, or
- * an array of one, through their properties to any depth; a union, an inline object and a body
- * spread into its variants are left as written.
+ * an array of one, and the fields of the models a body composes, through their properties to any
+ * depth; a union, an inline object and a body spread into its variants are left as written.
  */
 export class ReadmeReadOnlyService {
   /**
@@ -38,12 +39,25 @@ export class ReadmeReadOnlyService {
     models: readonly IModelDefinition[],
   ): IReadOnlyStripOutcome {
     const dropped: IReadOnlyExampleField[] = [];
-    const entries = Object.entries(params).map(([wireName, value]): [string, JsonValue] => {
-      const parameter = method.parameters.find((candidate) => candidate.wireName === wireName);
-      return parameter !== undefined && isParamsField(parameter) && !isSpreadBody(method, parameter)
-        ? [wireName, this.stripValue(value, parameter.type, { models, path: [wireName] }, dropped)]
-        : [wireName, value];
-    });
+    const composedFields = listComposedBodyFields(method, models);
+    const entries = Object.entries(params).flatMap(
+      ([wireName, value]): Array<[string, JsonValue]> => {
+        const walk: IReadOnlyStripWalk = { models, path: [wireName] };
+        const parameter = method.parameters.find((candidate) => candidate.wireName === wireName);
+        if (parameter !== undefined) {
+          return isParamsField(parameter) && !isSpreadBody(method, parameter)
+            ? [[wireName, this.stripValue(value, parameter.type, walk, dropped)]]
+            : [[wireName, value]];
+        }
+        const composed = composedFields.find(({ property }) => property.wireName === wireName);
+        const owner = composed?.model ?? null;
+        return owner === null
+          ? [[wireName, value]]
+          : Object.entries(
+              this.stripModelFields({ [wireName]: value }, owner, { models, path: [] }, dropped),
+            );
+      },
+    );
     const kept: IJsonObject = Object.fromEntries(entries);
     return { params: kept, dropped };
   }

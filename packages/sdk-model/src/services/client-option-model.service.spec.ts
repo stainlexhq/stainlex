@@ -80,7 +80,7 @@ interface IBuiltClientOptions {
  */
 async function buildClientOptions(lines: readonly string[]): Promise<IBuiltClientOptions> {
   const directory = mkdtempSync(join(temporaryDirectory, 'build-'));
-  const configPath = join(directory, 'stainless.yml');
+  const configPath = join(directory, 'stainlex.yml');
   writeFileSync(
     configPath,
     ['organization: { name: acme }', 'client_settings:', ...lines, ''].join('\n'),
@@ -90,7 +90,7 @@ async function buildClientOptions(lines: readonly string[]): Promise<IBuiltClien
   const config = configModule.configValidationService.validate(configDocument, loadFindings);
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   if (config === null) {
-    throw new Error('stainless.yml did not validate');
+    throw new Error('stainlex.yml did not validate');
   }
   const context: ISdkModelBuildContext = {
     spec: await loadSpec(),

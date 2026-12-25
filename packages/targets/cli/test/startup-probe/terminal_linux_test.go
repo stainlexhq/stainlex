@@ -143,7 +143,7 @@ func (s *session) finish() error {
 // what kind of terminal it is.
 func expectNoQuestion(t *testing.T, output string) {
 	t.Helper()
-	for _, question := range []string{"]", "P", "[6n", "[c", "[0c", "[>", "[?u", "$p"} {
+	for _, question := range []string{"\x1b]", "\x1bP", "\x1b[6n", "\x1b[c", "\x1b[0c", "\x1b[>", "\x1b[?u", "$p"} {
 		if strings.Contains(output, question) {
 			t.Errorf("the terminal is asked %q in %q", question, output)
 		}

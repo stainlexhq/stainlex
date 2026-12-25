@@ -123,7 +123,7 @@ describe(
       root = mkdtempSync(join(tmpdir(), 'stainlex-merge-config-branch-spec-'));
       workspace = join(root, 'workspace');
       cpSync(fixtureDirectory, workspace, { recursive: true });
-      const configPath = join(workspace, 'stainless.yml');
+      const configPath = join(workspace, 'stainlex.yml');
       writeFileSync(
         configPath,
         replaceOnce(

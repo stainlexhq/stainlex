@@ -209,7 +209,12 @@ export type { IImportPlanApplyRequest } from './interfaces/i-import-plan-apply-r
 export type { IImportPlanApplyResult } from './interfaces/i-import-plan-apply-result.js';
 export { ImportApplyInterruptedException } from './exceptions/import-apply-interrupted.exception.js';
 export { ImportPlanApplyService } from './services/import-plan-apply.service.js';
-export { createImportPipelineService } from './importer.wiring.js';
+export {
+  createImportPipelineService,
+  createImportTargetCompletionService,
+} from './importer.wiring.js';
+export { SpecCodeSamplesService } from './services/spec-code-samples.service.js';
+export type { ImportTargetCompletionService } from './services/import-target-completion.service.js';
 export { ImportPipelineService } from './services/import-pipeline.service.js';
 export type { IImportPipelinePlan } from './interfaces/i-import-pipeline-plan.js';
 export type { IImportFileSummary } from './interfaces/i-import-file-summary.js';

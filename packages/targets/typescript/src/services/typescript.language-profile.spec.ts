@@ -265,11 +265,11 @@ describe('TypeScriptLanguageProfile', () => {
   beforeAll(async () => {
     readmeModel = await buildModel(
       join(fixturesDirectory, 'readme/openapi.yml'),
-      join(fixturesDirectory, 'readme/stainless.yml'),
+      join(fixturesDirectory, 'readme/stainlex.yml'),
     );
     acmeModel = await buildModel(
       join(fixturesDirectory, 'acme/m1/openapi/models.yaml'),
-      join(fixturesDirectory, 'acme/m1/stainless.yml'),
+      join(fixturesDirectory, 'acme/m1/stainlex.yml'),
     );
     const specPath = join(temporaryDirectory, 'openapi.yml');
     const configPath = join(temporaryDirectory, 'stainless.yml');

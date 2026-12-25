@@ -15,7 +15,11 @@ import type { IConformanceDirectories } from '../interfaces/i-conformance-direct
 /** `packages/conformance/scenarios/`: one `<row>/<id>.yml` per scenario. */
 export const scenariosDirectory = fileURLToPath(new URL('../../scenarios/', import.meta.url));
 
-/** `packages/conformance/fixtures/`: one `<name>/` per fixture, each holding `stainless.yml`. */
+/**
+ * `packages/conformance/fixtures/`: one `<name>/` per fixture, each holding `stainless.yml`. The
+ * fixtures keep their Stainless evidence names; the runner stages a copy as `stainlex.yml` with a
+ * `.stainlex/workspace.json` (M19 design §2.3).
+ */
 export const fixturesDirectory = fileURLToPath(new URL('../../fixtures/', import.meta.url));
 
 /** The config file at the root of every fixture, `fixtures/<name>/stainless.yml`. */

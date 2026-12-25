@@ -13,7 +13,7 @@ import {
   ToolchainKind,
 } from '@stainlex/writer-kit';
 
-import { mergeModelRedeclaredFields } from '../constants/go-composed-body.constant.js';
+import { settleModelParamsFields } from '../constants/go-clashing-params.constant.js';
 import {
   buildSnippetCheckModuleFiles,
   buildSnippetUnitPath,
@@ -33,6 +33,7 @@ import {
   listWrittenResources,
 } from '../constants/go-written-scope.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
+import type { IGoDeclarationSource } from '../interfaces/i-go-declaration-source.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoWriterParts } from '../interfaces/i-go-writer-parts.js';
 
@@ -199,6 +200,28 @@ export class GoWriter implements ISdkTargetWriter {
   }
 
   /**
+   * Writes the source the SDK's methods and types are declared in, for its SDKJSON declarations to be
+   * read back from (M20 task 1570), exactly as `write` writes it.
+   *
+   * @param model - the SDK model, as `write` takes it.
+   * @returns the resource files and `shared/shared.go`, and what they are written from; `null` for a
+   *   model with a shape `inspect` lists, which is not written.
+   */
+  buildDeclarationSource(model: ISdkModel): IGoDeclarationSource | null {
+    const writtenModel = this.toWrittenModel(model);
+    if (this.parts.goUnwritableShapeFinder.inspect(writtenModel).shapes.length > 0) {
+      return null;
+    }
+    const context = this.buildSdkContext(writtenModel, '');
+    const typeFiles =
+      context.namingContext.surface === GoSurface.v1
+        ? this.parts.v1ResourceFileService.listFiles(context)
+        : this.listV2TypeFiles(context);
+    const sharedFile = this.parts.sharedFileService.buildFile(context);
+    return { context, files: [...typeFiles, ...(sharedFile === null ? [] : [sharedFile])] };
+  }
+
+  /**
    * The v2 type files: one per written resource, then `shared/constant/constants.go`, which every
    * v2 SDK ships (H:shared/constant/constants.go@8dd4897), holding each constant once.
    *
@@ -219,15 +242,22 @@ export class GoWriter implements ISdkTargetWriter {
    * Turns the SDK model into the one the SDK is written from, which the writer, the shape finder and
    * the conformance driver read: the model as Go writes it (the profile's `applyNamingOverrides`:
    * Go's model names, without the declared models Go does not write, D113), each field of a composed
-   * body in one place (`mergeRedeclaredFields`, M8 task 735), then read as the surface
+   * body in one place and each params field under its own name (`settleParamsFields`), then read as the surface
    * writes it (`toV2Model`).
    *
    * @param model - the SDK model.
    * @returns the written model.
    */
   toWrittenModel(model: ISdkModel): ISdkModel {
+    const { goLanguageProfile, goNamingService, surfaceSelectionService } = this.parts;
     return this.toV2Model(
-      mergeModelRedeclaredFields(this.parts.goLanguageProfile.applyNamingOverrides(model)),
+      settleModelParamsFields(
+        {
+          model: goLanguageProfile.applyNamingOverrides(model),
+          namingContext: surfaceSelectionService.resolveNamingContext(model),
+        },
+        goNamingService,
+      ),
     );
   }
 

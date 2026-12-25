@@ -1,3 +1,5 @@
+import type { ISdkJsonDeclarationWriter } from '@stainlex/writer-kit';
+
 import type { PythonApiMdLineService } from '../services/python-api-md-line.service.js';
 import type { PythonNamingOverrideService } from '../services/python-naming-override.service.js';
 
@@ -7,4 +9,6 @@ export interface IPythonLanguageProfileParts {
   pythonApiMdLineService: PythonApiMdLineService;
   /** Renames the models a `python` `type_name` renames, as the writer does. */
   pythonNamingOverrideService: PythonNamingOverrideService;
+  /** Writes the SDKJSON declarations from the source the writer writes (M20 task 1570). */
+  declarationWriter: ISdkJsonDeclarationWriter;
 }

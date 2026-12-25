@@ -63,6 +63,7 @@ export class DiffSideBuildService {
     const buildRequest: IBuildRequest = {
       ...request,
       startDirectory: await this.resolveStartDirectory(request, revision, join(scratchRoot, side)),
+      isHistoricalRevision: revision !== null,
       failOn: FailOnThreshold.never,
       isTestStepSkipped: true,
       isIntegrating: false,

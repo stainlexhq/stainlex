@@ -21,6 +21,7 @@ import {
   startEgressSentinel,
 } from '../../../../test/support/egress-sentinel.mts';
 import type { IEgressSentinel } from '../../../../test/support/interfaces/i-egress-sentinel.js';
+import { convertToStainlessLayout } from '../../../../test/support/stainless-layout-of-acme.mts';
 import { hashTree } from '../../../../test/support/tree-manifest.mts';
 import { ExitCode } from '../enums/exit-code.enum.js';
 import type { IMigrateJsonReport } from '../interfaces/i-migrate-json-report.js';
@@ -71,7 +72,7 @@ const toolsWithoutResultSchema = [
 /** What a tool that starts a project needs to find there. */
 const filesOfNewProjects: Readonly<Record<string, readonly string[]>> = {
   init: ['openapi.yml'],
-  workspace_init: ['openapi.yml', 'stainless.yml'],
+  workspace_init: ['openapi.yml', 'stainlex.yml'],
 };
 
 /** A secret planted where a tool could pick it up; no result may hold it. */
@@ -155,6 +156,15 @@ describe('stainlex mcp, F47 acceptance', { timeout: runTimeoutMs }, () => {
     return directory;
   }
 
+  /** The acme workspace as Stainless lays it out, committed, which `init` and `migrate` import. */
+  function prepareStainlessWorkspace(): string {
+    const { directory } = prepareMcpWorkspace(createDirectory('stainless'));
+    convertToStainlessLayout(directory);
+    runGit(directory, ['add', '-A']);
+    runGit(directory, ['commit', '-m', 'chore: use the Stainless layout']);
+    return directory;
+  }
+
   /** A directory with some of the workspace's files and nothing else. */
   function prepareNewProject(workspace: string, files: readonly string[]): string {
     const directory = createDirectory('new');
@@ -166,7 +176,7 @@ describe('stainlex mcp, F47 acceptance', { timeout: runTimeoutMs }, () => {
 
   it('f47-acceptance-2: lint reports an unknown key at its place', async () => {
     const directory = prepareWorkspace();
-    const configPath = join(directory, 'stainless.yml');
+    const configPath = join(directory, 'stainlex.yml');
     appendFileSync(configPath, 'client_setings: {}\n');
     const line = readFileSync(configPath, 'utf8').trimEnd().split('\n').length;
     const session = await startAcceptanceSession(directory);
@@ -179,7 +189,7 @@ describe('stainlex mcp, F47 acceptance', { timeout: runTimeoutMs }, () => {
           code: 'Config/UndocumentedKey',
           severity: 'warning',
           location: expect.objectContaining({
-            config: expect.objectContaining({ file: 'stainless.yml', line }) as unknown,
+            config: expect.objectContaining({ file: 'stainlex.yml', line }) as unknown,
           }) as unknown,
         }),
       ]) as unknown,
@@ -236,7 +246,7 @@ describe('stainlex mcp, F47 acceptance', { timeout: runTimeoutMs }, () => {
   });
 
   it('init moves files at write only when git can restore them, and its undo restores them', async () => {
-    const directory = prepareWorkspace();
+    const directory = prepareStainlessWorkspace();
     const session = await startAcceptanceSession(directory, ['--allow', 'write']);
     const tool = (await session.client.listTools()).tools.find(({ name }) => name === 'init');
     expect(tool?.description).toContain('An import moves and removes files');
@@ -366,7 +376,7 @@ describe('stainlex mcp, F47 acceptance', { timeout: runTimeoutMs }, () => {
       ]) {
         vi.stubEnv(name, plantedSecret);
       }
-      appendFileSync(join(directory, 'stainless.yml'), `api_token: ${plantedSecret}\n`);
+      appendFileSync(join(directory, 'stainlex.yml'), `api_token: ${plantedSecret}\n`);
       const origin = `https://bot:${plantedSecret}@github.com/acme`;
       const flags = ['--allow', 'remote', '--toolsets', 'all'];
       const session = await startAcceptanceSession(directory, flags, stubNetworkCalls);
@@ -467,15 +477,14 @@ describe('stainlex mcp, F47 acceptance', { timeout: runTimeoutMs }, () => {
       ]);
       const started: string[] = [];
       for (const { name } of (await session.client.listTools()).tools) {
-        // An import moves files with git, and git runs the user's hooks when it writes, as it does at a shell.
-        if (name === 'init') {
-          continue;
-        }
         programs.clear();
         await session.call(name);
         started.push(...programs.read().map((program) => `${name}: ${program}`));
       }
-      expect(started).toEqual([]);
+      // An import compares files with git, which reads them through their content filter, as Git LFS needs. No hook and no
+      // file-system monitor starts, for an import either.
+      const importFilters = ['init: clean', 'init: smudge'];
+      expect(started.filter((program) => !importFilters.includes(program))).toEqual([]);
       expect(sentinel.attempts).toEqual([]);
       await session.close();
     });

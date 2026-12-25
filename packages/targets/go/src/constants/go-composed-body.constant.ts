@@ -6,8 +6,6 @@ import {
   type IModelTypeReference,
   type IParameterModel,
   type IPropertyModel,
-  type IResourceModel,
-  type ISdkModel,
   ParameterLocation,
 } from '@stainlex/sdk-model';
 
@@ -144,24 +142,3 @@ export const mergeRedeclaredFields = (
   }
   return deduplicated;
 };
-
-/** A resource and its sub-resources, each method merged. */
-const mergeResource = (
-  resource: IResourceModel,
-  models: readonly IModelDefinition[],
-): IResourceModel => ({
-  ...resource,
-  methods: resource.methods.map((method) => mergeRedeclaredFields(method, models)),
-  subresources: resource.subresources.map((subresource) => mergeResource(subresource, models)),
-});
-
-/**
- * Applies `mergeRedeclaredFields` to every method of an SDK model.
- *
- * @param model - the SDK model.
- * @returns the model Go writes its params structs from.
- */
-export const mergeModelRedeclaredFields = (model: ISdkModel): ISdkModel => ({
-  ...model,
-  resources: model.resources.map((resource) => mergeResource(resource, model.models)),
-});

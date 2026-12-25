@@ -23,6 +23,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ICommandLineResult } from '../interfaces/i-command-line-result.js';
 import type { IMigrateJsonReport } from '../interfaces/i-migrate-json-report.js';
+import { convertToStainlessLayout } from '../../../../test/support/stainless-layout-of-acme.mts';
 import { CliProgramService } from './cli-program.service.js';
 import { CapturingReporter, FakeHostProcess } from './cli-program.spec-support.js';
 import { CommandRegistrationService } from './command-registration.service.js';
@@ -42,10 +43,8 @@ const runscopeTests = fileURLToPath(
   new URL('../../../../test/fixtures/runscope/auth-chain-bucket/tests.json', import.meta.url),
 );
 
-/** A project as Stainless lays it out: a config, a spec and its workspace file. */
-const stainlessProject = fileURLToPath(
-  new URL('../../../../test/fixtures/acme/m0/', import.meta.url),
-);
+/** The acme project: a config, a spec and its workspace file. */
+const acmeProject = fileURLToPath(new URL('../../../../test/fixtures/acme/m0/', import.meta.url));
 
 const checkFile = [
   'name: ping',
@@ -213,7 +212,7 @@ describe('a nested run with a start directory other than the launch directory', 
     const fixture = fileURLToPath(
       new URL('../../../../test/fixtures/monitor/cards/', import.meta.url),
     );
-    for (const name of ['openapi.yml', 'stainless.yml']) {
+    for (const name of ['openapi.yml', 'stainlex.yml']) {
       writeStart(name, readFileSync(join(fixture, name), 'utf8'));
     }
 
@@ -271,14 +270,15 @@ describe('a nested run with a start directory other than the launch directory', 
 
   /** The acme project, as Stainless lays one out, committed. */
   function writeStainlessProject(): void {
-    cpSync(stainlessProject, start, { recursive: true });
+    cpSync(acmeProject, start, { recursive: true });
+    convertToStainlessLayout(start);
     runGit(start, ['init', '-b', 'main']);
     runGit(start, ['add', '-A']);
     runGit(start, ['commit', '-m', 'chore: base']);
   }
 
   it('init reads its spec and writes a guessed project there', async () => {
-    writeStart('specs/api.yml', readFileSync(join(stainlessProject, 'openapi.yml'), 'utf8'));
+    writeStart('specs/api.yml', readFileSync(join(acmeProject, 'openapi.yml'), 'utf8'));
 
     const result = await runNested(['init', '--spec', 'specs/api.yml', '--format=json']);
 

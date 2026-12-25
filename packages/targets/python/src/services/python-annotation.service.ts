@@ -20,6 +20,7 @@ import {
   toFormattedAnnotation,
 } from '../constants/formatted-param.constant.js';
 import { findListParamHead } from '../constants/list-param-heads.constant.js';
+import { toModelImport } from '../constants/python-model-import.constant.js';
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import {
@@ -257,7 +258,8 @@ export class PythonAnnotationService {
 
   /**
    * A declared model: its class in a model, its params twin in a param, or, in a param, its class
-   * when requests use it but it has no twin (`PythonLayoutService.hasParamTwin`, task 481).
+   * when requests use it but it has no twin (`PythonLayoutService.hasParamTwin`, task 481). One named
+   * like a class the module declares for an inline object is imported under another (`toModelImport`).
    */
   private toModelAnnotation(type: IModelTypeReference, scope: IPythonTypeScope): IPythonAnnotation {
     const definition = scope.modelsByName.get(type.name);
@@ -276,7 +278,7 @@ export class PythonAnnotationService {
     const modulePath = isModelSide
       ? this.pythonLayoutService.toModelModulePath(definition, scope.casing)
       : this.pythonLayoutService.toParamTwinModulePath(definition, scope.casing);
-    return { text, imports: [{ module: modulePath.join('.'), name: text, isPackageModule: true }] };
+    return toModelImport(text, modulePath.join('.'), scope);
   }
 
   /** A list: `List[T]` in a model; in a param, by its item (see the class remarks). */

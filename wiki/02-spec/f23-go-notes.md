@@ -267,6 +267,11 @@ the second request carries `limit=2&page=2` where the scenario expects `page=2`.
   composed.
 - A query parameter beside a **multipart** body stays refused on v2 by the `queryBesideBody` row, now re-cited for
   multipart only. Conformance scenario `f19-query-beside-body` (fixture `parameters`) sends both.
+- **One Go name for a query parameter and a body field** (`api_key` beside `api-key`, both `APIKey`; R-C, 2026-12-25):
+  both surfaces write `QueryAPIKey` and `BodyAPIKey`, each under its own wire name. This is the TypeScript target's rule
+  (OD-66), and cloudflare-go writes the same names (`QueryDevices`, `BodyDevices`,
+  `zero_trust/organization.go:1898-1900`, `main`, read 2026-12-25; not a pinned SHA). v1 used to declare the field twice
+  and v2 to refuse it. Any other clash of two params fields is refused on both surfaces.
 
 ## Update, 2026-12-24: v2 path fields beside query fields, multipart bodies and alone on a GET (M18 task 1424)
 

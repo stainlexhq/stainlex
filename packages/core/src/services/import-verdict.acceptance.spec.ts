@@ -22,6 +22,7 @@ import type { IMigrateOutcome } from '../interfaces/i-migrate-outcome.js';
 import type { IStainlexCore } from '../interfaces/i-stainlex-core.js';
 import { CryptoRandom } from './crypto.random.js';
 import { SystemClock } from './system.clock.js';
+import { convertToStainlessLayout } from '../../../../test/support/stainless-layout-of-acme.mjs';
 
 const importFixtures = fileURLToPath(new URL('../../../../test/fixtures/import/', import.meta.url));
 const acmeFixture = fileURLToPath(new URL('../../../../test/fixtures/acme/m0/', import.meta.url));
@@ -58,6 +59,7 @@ function copySpeakeasy(genFile: string): (directory: string) => void {
 function commitStainless(targetEntry: string): (directory: string) => void {
   return (directory) => {
     cpSync(acmeFixture, directory, { recursive: true });
+    convertToStainlessLayout(directory);
     const configPath = join(directory, 'stainless.yml');
     const [before = '', ...after] = readFileSync(configPath, 'utf8').split('targets:');
     writeFileSync(configPath, `${before}targets:${targetEntry}${after.join('targets:')}`);

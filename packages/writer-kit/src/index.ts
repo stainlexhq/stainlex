@@ -1,6 +1,7 @@
 // Re-exported so a target, which may import only the SDK model and the writer kit, can give a
 // finding its catalogued severity (`ITargetWarning.severity`).
 export { DiagnosticSeverity } from '@stainlex/diagnostics';
+export { toLfText } from './constants/output-text.constant.js';
 export { buildCommentBlock, buildSourceFileHeader } from './constants/comment-block.constant.js';
 export {
   singleConformanceBuildVariants,
@@ -61,6 +62,7 @@ export { snippetUnitDirectory } from './constants/snippet-unit-directory.constan
 export { snippetNames, snippetPropertyPattern } from './constants/snippet-names.constant.js';
 export {
   sdkJsonCurlSnippetKey,
+  sdkJsonPowerShellSnippetKey,
   sdkJsonCustomSnippetPrefix,
   sdkJsonHttpLanguage,
   listSdkJsonExampleNames,
@@ -78,6 +80,7 @@ export { listRegistryEntries, toRowShape } from './constants/unwritable-shape-ro
 export { ArtefactKind } from './enums/artefact-kind.enum.js';
 export { CliBodyInput } from './enums/cli-body-input.enum.js';
 export { ConformanceCallShape } from './enums/conformance-call-shape.enum.js';
+export { GeneratedTypeKind } from './enums/generated-type-kind.enum.js';
 export { McpDriverTransport } from './enums/mcp-driver-transport.enum.js';
 export { McpScenarioStepKind } from './enums/mcp-scenario-step-kind.enum.js';
 export { PatternFailure } from './enums/pattern-failure.enum.js';
@@ -125,6 +128,10 @@ export type { IDiscriminatorSetting } from './interfaces/i-discriminator-setting
 export type { IDocsSearchLanguageEntry } from './interfaces/i-docs-search-language-entry.js';
 export type { IDocsSearchMethodEntry } from './interfaces/i-docs-search-method-entry.js';
 export type { IDocsSearchReadmeEntry } from './interfaces/i-docs-search-readme-entry.js';
+export type { IGeneratedDeclaration } from './interfaces/i-generated-declaration.js';
+export type { IGeneratedMember } from './interfaces/i-generated-member.js';
+export type { IGeneratedMethod } from './interfaces/i-generated-method.js';
+export type { IGeneratedType } from './interfaces/i-generated-type.js';
 export type { IFileSystemEntry } from './interfaces/i-file-system-entry.js';
 export type { ILocatedResourceMethod } from './interfaces/i-located-resource-method.js';
 export type { IOutputFile } from './interfaces/i-output-file.js';
@@ -147,10 +154,14 @@ export type { IScalarComposition } from './interfaces/i-scalar-composition.js';
 export type { ISnippetCheckUnit } from './interfaces/i-snippet-check-unit.js';
 export type { ISdkJson } from './interfaces/i-sdk-json.js';
 export type { ISdkJsonDeclaration } from './interfaces/i-sdk-json-declaration.js';
+export type { ISdkJsonDeclarationRequest } from './interfaces/i-sdk-json-declaration-request.js';
 export type { ISdkJsonDiagnostic } from './interfaces/i-sdk-json-diagnostic.js';
 export type { ISdkJsonDocs } from './interfaces/i-sdk-json-docs.js';
 export type { ISdkJsonLanguageMetadata } from './interfaces/i-sdk-json-language-metadata.js';
+export type { ISdkJsonLocatedMethod } from './interfaces/i-sdk-json-located-method.js';
+export type { ISdkJsonLocatedModel } from './interfaces/i-sdk-json-located-model.js';
 export type { ISdkJsonMethod } from './interfaces/i-sdk-json-method.js';
+export type { ISdkJsonMethodDeclaration } from './interfaces/i-sdk-json-method-declaration.js';
 export type { ISdkJsonModel } from './interfaces/i-sdk-json-model.js';
 export type { ISdkJsonResource } from './interfaces/i-sdk-json-resource.js';
 export type { ISdkJsonSecurityRequirement } from './interfaces/i-sdk-json-security-requirement.js';
@@ -159,6 +170,9 @@ export type { ISdkJsonSnippet } from './interfaces/i-sdk-json-snippet.js';
 export type { ISdkJsonSnippetResponse } from './interfaces/i-sdk-json-snippet-response.js';
 export type { ISdkJsonSnippetResponseSet } from './interfaces/i-sdk-json-snippet-response-set.js';
 export type { ISdkJsonSnippetSet } from './interfaces/i-sdk-json-snippet-set.js';
+export type { ISdkJsonTypeDeclaration } from './interfaces/i-sdk-json-type-declaration.js';
+export type { ISdkJsonTypeMember } from './interfaces/i-sdk-json-type-member.js';
+export type { ISdkJsonTypeNode } from './interfaces/i-sdk-json-type-node.js';
 export type { ISnippetParts } from './interfaces/i-snippet-parts.js';
 export type { ISnippetValueSource, SnippetField } from './interfaces/i-snippet-value-source.js';
 export type { ITargetCheckCommand } from './interfaces/i-target-check-command.js';
@@ -193,8 +207,10 @@ export type { IWriterKitModule } from './interfaces/i-writer-kit-module.js';
 export type { IWrittenResource } from './interfaces/i-written-resource.js';
 export type { IClock } from './ports/clock.port.js';
 export type { IConformanceDriver } from './ports/conformance-driver.port.js';
+export type { IDeclarationDialect, ReferenceResolver } from './ports/declaration-dialect.port.js';
 export type { IFileSystem } from './ports/file-system.port.js';
 export type { IFormatter } from './ports/formatter.port.js';
+export type { IGeneratedSource } from './ports/generated-source.port.js';
 export type { ILanguageProfile } from './ports/language-profile.port.js';
 export type { IProcessRunner } from './ports/process-runner.port.js';
 export type { IRandom } from './ports/random.port.js';
@@ -206,6 +222,7 @@ export type { IToolchain } from './ports/toolchain.port.js';
 export { NodeFileSystem } from './services/node.file-system.js';
 export { ClientConstructionRenderService } from './services/client-construction-render.service.js';
 export { CodeSnippetService } from './services/code-snippet.service.js';
+export { DeclarationTreeService } from './services/declaration-tree.service.js';
 export { DocsSearchService } from './services/docs-search.service.js';
 export { MethodCallRenderService } from './services/method-call-render.service.js';
 export { FieldSelectionService } from './services/field-selection.service.js';

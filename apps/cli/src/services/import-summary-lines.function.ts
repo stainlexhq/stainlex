@@ -28,7 +28,6 @@ export function renderInitText(outcome: IInitOutcome): string {
         ]
       : [
           `${existingConfigPath} is already the config, so there is nothing to set up. No file was changed.`,
-          'Next: run `stainlex build`.',
         ];
   return lines.map((line) => `${line}\n`).join('');
 }
@@ -46,6 +45,9 @@ export function renderNextStepText(outcome: IInitOutcome): string {
 
 /** The next step itself. */
 function describeNextStep(outcome: IInitOutcome): string {
+  if (outcome.existingConfigPath !== null) {
+    return 'run `stainlex build`.';
+  }
   if (!outcome.isFailing) {
     return 'review and commit these changes, then run `stainlex build`.';
   }

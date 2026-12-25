@@ -59,14 +59,19 @@ export function listFirstSteps(
  * The first next step of a run with an Error, true for what the import did.
  *
  * @param summary - the import, or `null` when there is no source.
- * @returns the step. A foreign import is written once and then edited, while a Stainless one keeps
- *   its sources and finishes on a second run.
+ * @returns the step. A foreign import is written once, Errors included, and then edited, so a preview
+ *   of one says to apply it: the file its findings name does not exist yet. A Stainless one keeps its
+ *   sources and finishes on a second run.
  */
 function describeFailedImport(summary: IImportSummary | null): string {
-  const undo = summary?.undo ?? null;
-  const isForeignWritten = undo !== null && summary?.source !== ImportSource.stainless;
-  return isForeignWritten
-    ? 'Resolve every Error and Fatal in `stainlex.yml`, then run `stainlex lint`.'
+  const isForeign = summary !== null && summary.source !== ImportSource.stainless;
+  if (isForeign && summary.undo !== null) {
+    return 'Resolve every Error and Fatal in `stainlex.yml`, then run `stainlex lint`.';
+  }
+  const canApply =
+    isForeign && summary.existingConfigPath === null && summary.fileChanges.length > 0;
+  return canApply
+    ? 'Apply the import with `stainlex migrate --write`, or `stainlex init`: it writes `stainlex.yml` with these findings open. Then resolve every Error and Fatal in that file, and run `stainlex lint`.'
     : 'Resolve every Error and Fatal under Findings, then run `stainlex migrate` again.';
 }
 
