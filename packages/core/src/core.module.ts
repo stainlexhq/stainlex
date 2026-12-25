@@ -38,7 +38,6 @@ import type { IConformanceWiring } from './interfaces/i-conformance-wiring.js';
 import type { ICoreOptions } from './interfaces/i-core-options.js';
 import type { ILintWithInputs } from './interfaces/i-lint-with-inputs.js';
 import type { IPipelineParts } from './interfaces/i-pipeline-parts.js';
-import type { IWriterCheckWiring } from './interfaces/i-writer-check-wiring.js';
 import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
 import type { BuildService } from './services/build.service.js';
 import { ChildProcessDriverRunner } from './services/child-process.driver-runner.js';
@@ -78,17 +77,17 @@ import { MissingTargetWriterException } from './exceptions/missing-target-writer
  */
 export function createStainlexCore(options: ICoreOptions): IStainlexCore {
   const { yamlSourceService } = createSourcePositionsModule();
-  const diagnosticsModule = createDiagnosticsModule();
   const configModule = createConfigModule(yamlSourceService);
   const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
   const sdkModelModule = createSdkModelModule(openapiModule, configModule);
   const { sdkModelBuilderService, modelNamingService } = sdkModelModule;
-  const { writers, shippedWriters, drivers } = createTargetModules(modelNamingService);
+  const { writers, shippedWriters, drivers, snippetSources } =
+    createTargetModules(modelNamingService);
   const childProcessService = new ChildProcessService(new EnvService(), childProcessKillGraceMs);
   const pipelineParts: IPipelineParts = {
     configModule,
     openapiModule,
-    diagnosticsModule,
+    diagnosticsModule: createDiagnosticsModule(),
     sdkModelBuilderService,
     writerKitModule: createWriterKitModule(writers, options.random),
     childProcessService,
@@ -98,24 +97,24 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
     modelNamingService,
     httpRequester: new NodeHttpRequester(new GlobalMonotonicClock()),
     checkEnvironmentListener: options.checkEnvironmentListener ?? silentCheckEnvironmentListener,
+    snippetSources,
   };
   const buildPipeline = createBuildPipeline(pipelineParts, shippedWriters);
   const { buildService, checkCommandRunnerService } = buildPipeline;
-  const tools: IWriterCheckWiring = { writers, checkCommandRunnerService };
   return {
     version: stainlexVersion,
     configSchema: configModule.stainlexConfigSchema,
     ...createSetupMethods(options, pipelineParts, buildPipeline, [
       sdkModelModule,
       yamlSourceService,
-      tools,
+      { writers, checkCommandRunnerService },
       shippedWriters,
     ]),
     ...createBuildMethods(buildService),
     ...createWorkspaceAndWatchMethods(
       buildService,
       configModule,
-      diagnosticsModule,
+      pipelineParts.diagnosticsModule,
       pipelineParts.workspaceRelativePathService,
     ),
     ...createConformanceMethod({

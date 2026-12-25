@@ -19,7 +19,8 @@ import type { IHonouredExtension } from '../interfaces/i-honoured-extension.js';
  * - Task 20 (F8) binds operations with `x-stainless-method`, applies `x-stainless-override-schema`
  *   and reads `x-stainless-auth` (config winning), and carries every other catalogued extension
  *   into a model field (D31: the Go, Terraform and docs fields are carried only, and a writer
- *   refuses a field that would change its output before its owner lands). `x-stainless-only` is
+ *   refuses a field that would change its output before its owner lands). `x-stainless-snippets`
+ *   and `x-stainless-examples` are no longer carried only: SDKJSON writes them (M8 task 721, D174). `x-stainless-only` is
  *   carried on a request body's media types; `x-stainless-go-rename-response-model` on a declared
  *   model. Elsewhere those two stay not honoured, as do the model extensions on a schema that is not a
  *   declared model, and `x-stainless-param` beyond a params type name.

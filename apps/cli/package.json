@@ -13,6 +13,7 @@
     "test": "vitest run --root ../.. --project unit --project unit-process apps/cli/"
   },
   "dependencies": {
+    "@modelcontextprotocol/server": "2.6.0",
     "@stainlex/config": "workspace:*",
     "@stainlex/core": "workspace:*",
     "@stainlex/diagnostics": "workspace:*",

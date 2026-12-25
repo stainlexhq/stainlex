@@ -165,6 +165,9 @@ importers:
 
   apps/cli:
     dependencies:
+      '@modelcontextprotocol/server':
+        specifier: 2.6.0
+        version: 2.6.0
       '@stainlex/config':
         specifier: workspace:*
         version: link:../../packages/config
@@ -320,6 +323,9 @@ importers:
       '@stainlex/repo':
         specifier: workspace:*
         version: link:../repo
+      '@stainlex/sdk-json':
+        specifier: workspace:*
+        version: link:../sdk-json
       '@stainlex/sdk-model':
         specifier: workspace:*
         version: link:../sdk-model
@@ -329,6 +335,9 @@ importers:
       '@stainlex/surface':
         specifier: workspace:*
         version: link:../surface
+      '@stainlex/target-cli':
+        specifier: workspace:*
+        version: link:../targets/cli
       '@stainlex/target-go':
         specifier: workspace:*
         version: link:../targets/go
@@ -589,6 +598,34 @@ importers:
         specifier: 0.27.1
         version: 0.27.1
 
+  packages/sdk-json:
+    dependencies:
+      '@stainlex/sdk-model':
+        specifier: workspace:*
+        version: link:../sdk-model
+      '@stainlex/writer-kit':
+        specifier: workspace:*
+        version: link:../writer-kit
+    devDependencies:
+      '@stainlex/config':
+        specifier: workspace:*
+        version: link:../config
+      '@stainlex/diagnostics':
+        specifier: workspace:*
+        version: link:../diagnostics
+      '@stainlex/openapi':
+        specifier: workspace:*
+        version: link:../openapi
+      '@stainlex/source-positions':
+        specifier: workspace:*
+        version: link:../source-positions
+      '@stainlex/target-python':
+        specifier: workspace:*
+        version: link:../targets/python
+      '@stainlex/target-typescript':
+        specifier: workspace:*
+        version: link:../targets/typescript
+
   packages/sdk-model:
     dependencies:
       '@stainlex/config':
@@ -628,6 +665,18 @@ importers:
       typescript:
         specifier: ^5.7.3
         version: 5.9.3
+
+  packages/targets/cli:
+    dependencies:
+      '@stainlex/sdk-model':
+        specifier: workspace:*
+        version: link:../../sdk-model
+      '@stainlex/target-go':
+        specifier: workspace:*
+        version: link:../go
+      '@stainlex/writer-kit':
+        specifier: workspace:*
+        version: link:../../writer-kit
 
   packages/targets/go:
     dependencies:
@@ -1329,6 +1378,10 @@ packages:
 
   '@modelcontextprotocol/core@2.6.0':
     resolution: {integrity: sha512-FQ6rdYfD52Nn+wQCUYi+QpHNvFfiBobEcWyUYsWCo4gbmwHoaDwaTTjRQccRW7d4MtfQgdG1JlNlkGh5OzR5bA==}
+    engines: {node: '>=20'}
+
+  '@modelcontextprotocol/server@2.6.0':
+    resolution: {integrity: sha512-pNAHpwuJ7EhB70XxG3EQOiRSe7/LMA70OaHzK38xnoUaSl/tVxTlqE2OR3fHDcwJsPyS6wNqLMlT4pvWiG7iFg==}
     engines: {node: '>=20'}
 
   '@napi-rs/lzma-linux-x64-gnu@1.5.1':
@@ -4702,6 +4755,12 @@ snapshots:
 
   '@modelcontextprotocol/core@2.6.0':
     dependencies:
+      zod: 4.6.7
+
+  '@modelcontextprotocol/server@2.6.0':
+    dependencies:
+      '@modelcontextprotocol/core': 2.6.0
+      '@opentelemetry/api': 1.9.1
       zod: 4.6.7
 
   '@napi-rs/lzma-linux-x64-gnu@1.5.1':

@@ -280,6 +280,7 @@ describe('stainlex lint --watch', () => {
       runConformance: unused,
       diff: unused,
       migrate: unused,
+      describeConfigKey: unused,
       adopt: unused,
       resumeAdoption: unused,
       rollBackAdoption: unused,

@@ -36,7 +36,7 @@ export function createSetupMethods(
     IWriterCheckWiring,
     readonly ITargetWriter[],
   ],
-): Pick<IStainlexCore, 'init' | 'adopt' | 'migrate' | 'resumeAdoption' | 'rollBackAdoption'> {
+): Pick<IStainlexCore, 'init'> & ReturnType<typeof createMigrateMethod> {
   const [sdkModelModule, yamlSourceService, tools, shippedWriters] = wiring;
   const { configModule, openapiModule, childProcessService } = pipelineParts;
   const { buildService } = buildPipeline;

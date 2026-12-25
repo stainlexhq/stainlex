@@ -1,17 +1,35 @@
-import type { IImportFileSummary, IImportSummary } from '@stainlex/core';
+import type { IImportFileSummary, IImportSummary, IInitOutcome } from '@stainlex/core';
+
+/**
+ * The `pretty` lines `init` prints before its diagnostic pass: what it imported, the files it wrote,
+ * and the diff against the config it wrote beside.
+ *
+ * @remarks
+ * Kept out of `DiagnosticsReporterService`, which is at the file-length cap.
+ *
+ * @param outcome - what `init` did.
+ * @returns the lines, in print order; none when it wrote nothing and found no source.
+ */
+export function renderInitLines(outcome: IInitOutcome): string[] {
+  const written = [outcome.configPath, outcome.workspaceFilePath]
+    .filter((path) => path !== null)
+    .map((path) => `Wrote ${path}`);
+  return [
+    ...(outcome.import === null ? [] : renderImportSummaryLines(outcome.import)),
+    ...written,
+    ...(outcome.diff === null ? [] : [outcome.diff]),
+  ];
+}
 
 /**
  * The `pretty` lines of an import, which `init` prints before its diagnostic pass (M19 design §3.1
  * step 4): the source, the **Files** section, the
  * **Outside the repository** checklist, and the undo when anything was applied.
  *
- * @remarks
- * Kept out of `DiagnosticsReporterService`, which is at the file-length cap.
- *
  * @param summary - what the import planned or did.
  * @returns the lines, in print order.
  */
-export function renderImportSummaryLines(summary: IImportSummary): string[] {
+function renderImportSummaryLines(summary: IImportSummary): string[] {
   const heading =
     summary.fileChanges.length === 0
       ? `Found the ${summary.source} project; the import changed no file.`

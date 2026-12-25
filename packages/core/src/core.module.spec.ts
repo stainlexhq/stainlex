@@ -16,7 +16,7 @@ import { createBootstrapModule } from '@stainlex/bootstrap';
 import { ModelNamingService } from '@stainlex/sdk-model';
 import { SpecPointerService } from '@stainlex/openapi';
 import { DiagnosticSeverity, FailOnThreshold, type IDiagnostic } from '@stainlex/diagnostics';
-import { createMigrateModule } from '@stainlex/migrate';
+import { createMigrateModule, MigrationKeyStatus } from '@stainlex/migrate';
 import { createMockServerModule } from '@stainlex/mock-server';
 import { GitBranchService, GitRepositoryService } from '@stainlex/repo';
 import { NodeFileSystem } from '@stainlex/writer-kit';
@@ -803,5 +803,55 @@ describe('the package modules', () => {
       'migrationReportService',
       'parityRunnerService',
     ]);
+  });
+});
+
+describe('createStainlexCore().describeConfigKey (M11 task 845)', () => {
+  const core = createStainlexCore({
+    clock: { now: () => new Date(0) },
+    random: { nextFloat: () => 0.5 },
+  });
+
+  it('describes targets.typescript.package_name as honoured by F21 in phase 1', () => {
+    expect(core.describeConfigKey('targets.typescript.package_name')).toEqual({
+      keyPath: 'targets.typescript.package_name',
+      status: MigrationKeyStatus.honoured,
+      owner: 'F21',
+      phase: 1,
+      diagnosticCode: null,
+      replacement: null,
+      nearestDocumentedKey: null,
+    });
+  });
+
+  it('describes targets.node as renamed to targets.typescript', () => {
+    expect(core.describeConfigKey('targets.node')).toMatchObject({
+      keyPath: 'targets.node',
+      status: MigrationKeyStatus.renamed,
+      replacement: 'targets.typescript',
+      nearestDocumentedKey: null,
+    });
+  });
+
+  it('describes client_setings as undocumented with client_settings nearest', () => {
+    expect(core.describeConfigKey('client_setings')).toEqual({
+      keyPath: 'client_setings',
+      status: MigrationKeyStatus.undocumented,
+      owner: null,
+      phase: null,
+      diagnosticCode: 'Config/UndocumentedKey',
+      replacement: null,
+      nearestDocumentedKey: 'client_settings',
+    });
+  });
+
+  it('describes targets.cli.binary_name as not yet honoured by F30', () => {
+    expect(core.describeConfigKey('targets.cli.binary_name')).toMatchObject({
+      keyPath: 'targets.cli.binary_name',
+      status: MigrationKeyStatus.notYetHonoured,
+      owner: 'F30',
+      diagnosticCode: 'Config/NotYetHonoured',
+      nearestDocumentedKey: null,
+    });
   });
 });

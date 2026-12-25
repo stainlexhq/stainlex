@@ -1,8 +1,11 @@
+import { keyOwnership } from '@stainlex/config';
 import type { ISdkModelModule } from '@stainlex/sdk-model';
 import {
   createMigrateModule,
+  type IMigrateModule,
   type IParityCheckEnvironmentLessor,
   type IParityWriterCheck,
+  MigrationKeyStatus,
 } from '@stainlex/migrate';
 import { createMockServerModule } from '@stainlex/mock-server';
 import {
@@ -21,6 +24,7 @@ import { checkCommandTimeoutMs } from './constants/check-command-timeout.constan
 import type { IBuildPipeline } from './interfaces/i-build-pipeline.js';
 import type { IAdoptOutcome } from './interfaces/i-adopt-outcome.js';
 import type { IAdoptionWiring } from './interfaces/i-adoption-wiring.js';
+import type { IConfigKeyClassification } from './interfaces/i-config-key-classification.js';
 import type { IPipelineParts } from './interfaces/i-pipeline-parts.js';
 import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
 import type { IWriterCheckWiring } from './interfaces/i-writer-check-wiring.js';
@@ -36,9 +40,22 @@ import type { InitImportService } from './services/init-import.service.js';
 import { ToolchainService } from './services/toolchain.service.js';
 import { createWriterCheck } from './writer-check.wiring.js';
 
+/** The pipeline methods {@link createMigrateMethod} binds. */
+type MigrateMethodName =
+  'adopt' | 'migrate' | 'describeConfigKey' | 'resumeAdoption' | 'rollBackAdoption';
+
+/** What {@link createMigrateMethod} needs beside the pipeline: each is built once by the caller. */
+type MigrateWiring = readonly [
+  ISdkModelModule,
+  YamlSourceService,
+  IWriterCheckWiring,
+  InitImportService,
+];
+
 /**
- * Binds `migrate` to `MigrateCommandService`, and `adopt`, `adopt --resume` and `adopt --rollback`
- * to the adoption services, over the migrate module and the build.
+ * Binds `migrate` to `MigrateCommandService`, `describeConfigKey` to the migrate classification, and
+ * `adopt`, `adopt --resume` and `adopt --rollback` to the adoption services, over the migrate module
+ * and the build.
  *
  * @param pipelineParts - the shared config, openapi and diagnostics modules and path service.
  * @param buildPipeline - its build service runs the source stages the report's findings come from and
@@ -52,13 +69,8 @@ import { createWriterCheck } from './writer-check.wiring.js';
 export function createMigrateMethod(
   pipelineParts: IPipelineParts,
   buildPipeline: IBuildPipeline,
-  [sdkModelModule, yamlSourceService, writerCheckWiring, initImportService]: readonly [
-    ISdkModelModule,
-    YamlSourceService,
-    IWriterCheckWiring,
-    InitImportService,
-  ],
-): Pick<IStainlexCore, 'adopt' | 'migrate' | 'resumeAdoption' | 'rollBackAdoption'> {
+  [sdkModelModule, yamlSourceService, writerCheckWiring, initImportService]: MigrateWiring,
+): Pick<IStainlexCore, MigrateMethodName> {
   const { childProcessService } = pipelineParts;
   const { buildService, pythonCheckEnvironmentService } = buildPipeline;
   const gitRepositoryService = new GitRepositoryService(childProcessService, 'git');
@@ -98,6 +110,7 @@ export function createMigrateMethod(
   });
   return {
     migrate: (request) => migrateCommandService.migrate(request),
+    describeConfigKey: (keyPath) => describeConfigKey(pipelineParts, migrateModule, keyPath),
     ...createAdoptionMethods({
       pipelineParts,
       buildService,
@@ -107,6 +120,34 @@ export function createMigrateMethod(
       yamlSourceService,
       writerCheckWiring,
     }),
+  };
+}
+
+/**
+ * Classifies one config key path through the migrate classification (M11 task 845).
+ *
+ * @param pipelineParts - its config module's key ownership registry suggests the nearest documented key.
+ * @param migrateModule - its classification service decides the status, owner and diagnostic.
+ * @param keyPath - the key, as a config writes it.
+ * @returns the classification, with the owner's phase from the generated key ownership.
+ */
+function describeConfigKey(
+  pipelineParts: IPipelineParts,
+  migrateModule: IMigrateModule,
+  keyPath: string,
+): IConfigKeyClassification {
+  const classified = migrateModule.migrationClassificationService.classifyKey(keyPath);
+  const isUndocumented = classified.status === MigrationKeyStatus.undocumented;
+  return {
+    keyPath,
+    status: classified.status,
+    owner: classified.owner,
+    phase: keyOwnership.find(({ feature }) => feature === classified.owner)?.phase ?? null,
+    diagnosticCode: classified.diagnosticCode,
+    replacement: classified.replacement,
+    nearestDocumentedKey: isUndocumented
+      ? pipelineParts.configModule.keyOwnershipRegistryService.nearestDocumentedKey(keyPath)
+      : null,
   };
 }
 
