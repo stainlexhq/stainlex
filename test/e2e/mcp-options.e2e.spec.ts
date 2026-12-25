@@ -550,7 +550,7 @@ describe.skipIf(isMcpInstallSkipped)('the generated MCP server options (M9 task 
     expect(narrow(read(), 'tools=docs')).toEqual(['docs']);
     expect(narrow(read(), 'tools=code&tools=docs&no_tools=docs')).toEqual(['code']);
     expect(narrow(read('--no-tools=code'), 'tools=code,docs')).toEqual(['docs']);
-    expect(() => narrow(read(), 'tools=everything')).toThrow(/tools.*everything/iu);
+    expect(() => narrow(read(), 'tools=everything')).toThrow(/^tools: use code or docs$/u);
   });
 
   describeLog(() => loggerModule);
