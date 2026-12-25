@@ -24,5 +24,10 @@
  *
  * Version 7 (M18 task 1311): a diagnostic may carry `detail` (F4), the owner, phase and evidence its
  * message leaves out, which the closed v6 diagnostic schema refuses.
+ *
+ * Version 8 (M19 tasks 1522, 1523; design appendix §9): the `build`, `lint` and `init` result gains
+ * `import` (what `init` imported, `null` otherwise), and the `migrate` result gains `import` (the
+ * planned or applied import, `null` when there is no source), which the closed v7 schemas refuse.
+ * One bump for both commands.
  */
-export const cliResultSchemaVersion = 7;
+export const cliResultSchemaVersion = 8;

@@ -7,9 +7,10 @@ import {
 import type { JSONSchemaType } from 'ajv';
 
 import type { IJsonReport } from '../interfaces/i-json-report.js';
+import { importSummarySchema } from './import-summary.schema.js';
 
 /**
- * The published schema of the `build` and `lint` `--format json` result (F42, acceptance 5), one of
+ * The published schema of the `build`, `lint` and `init` `--format json` result (F42, acceptance 5), one of
  * the results `stainlex schema --result` prints (`resultSchema`).
  *
  * @remarks
@@ -36,6 +37,7 @@ export const cliResultSchema: JSONSchemaType<IJsonReport> = {
     'skipped',
     'applied',
     'error',
+    'import',
   ],
   properties: {
     schemaVersion: { type: 'integer', const: cliResultSchemaVersion },
@@ -96,5 +98,6 @@ export const cliResultSchema: JSONSchemaType<IJsonReport> = {
         },
       ],
     },
+    import: { anyOf: [nullValueSchema, importSummarySchema] },
   },
 };

@@ -1,3 +1,5 @@
+import type { ImportSource } from '@stainlex/migrate';
+
 import type { IBuildRequest } from './i-build-request.js';
 
 /**
@@ -18,4 +20,13 @@ export interface IInitRequest extends IBuildRequest {
    * Stainless.
    */
   targets?: readonly string[];
+  /** `init --from <source>`: the source to import, or `null` to detect it (M19 design §3.1). */
+  from: ImportSource | null;
+  /** `init --api <name>`: the API to import when the source holds several, or `null`. */
+  apiName: string | null;
+  /**
+   * `init --force` (the name is `importForceFlag`'s): back up and change files git cannot restore
+   * (M19 design §3.3).
+   */
+  isForced: boolean;
 }

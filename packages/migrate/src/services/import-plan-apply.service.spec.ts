@@ -185,6 +185,21 @@ describe('ImportPlanApplyService', () => {
     expect(readFileSync(join(root, 'stainlex.yml'), 'utf8')).toBe(stainlexConfig);
   });
 
+  it('says a re-run is refused until the undo runs when a --force run stops part way', async () => {
+    const root = createStainlessRepository();
+    const crashing = new ImportPlanApplyService(guard, new CrashingMover(gitRepositoryService));
+    const request = {
+      startDirectory: root,
+      plan: stainlessPlan(root),
+      isForced: true,
+      collector: collector(null),
+    };
+
+    await expect(crashing.apply(request)).rejects.toThrow(
+      "Until you run them, a re-run is refused: .stainlex/backup/ still holds this --force run's backup",
+    );
+  });
+
   it('carries an undo that restores the tree when it fails between a git mv and the rewrite', async () => {
     const root = createStainlessRepository();
     const treeBefore = snapshotTree(root);
@@ -205,6 +220,36 @@ describe('ImportPlanApplyService', () => {
       expect(failure.message).toContain('failed after the move');
       runUndo(failure.undo);
     }
+    expect(snapshotTree(root)).toEqual(treeBefore);
+    expect(git(root, 'status', '--porcelain')).toBe('');
+  });
+
+  it('removes the .stainless/ folder a git mv leaves empty, and the undo makes it again', async () => {
+    const root = createStainlessRepository();
+    const treeBefore = snapshotTree(root);
+    const plan: IImportPlan = {
+      ...stainlessPlan(root),
+      workspaceFile: null,
+      workspaceFilePath: null,
+      fileChanges: [
+        {
+          kind: ImportFileChangeKind.move,
+          path: join(root, '.stainless/workspace.json'),
+          destination: join(root, '.stainlex/workspace.json'),
+          text: workspaceFile,
+        },
+      ],
+    };
+
+    const { undo } = await applyService.apply({
+      startDirectory: root,
+      plan,
+      isForced: false,
+      collector: collector(null),
+    });
+
+    expect(existsSync(join(root, '.stainless'))).toBe(false);
+    runUndo(undo);
     expect(snapshotTree(root)).toEqual(treeBefore);
     expect(git(root, 'status', '--porcelain')).toBe('');
   });

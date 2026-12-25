@@ -366,6 +366,9 @@ describe('WorkingTreeGuardService', () => {
     await expect(
       guard.check({ startDirectory: root, plan: stainlessPlan(root), isForced: true }),
     ).rejects.toThrow(ImportBackupExistsException);
+    await expect(
+      guard.check({ startDirectory: root, plan: stainlessPlan(root), isForced: true }),
+    ).rejects.toThrow('Run the undo that run printed first');
     expect(readFileSync(join(root, '.stainlex/backup/stainless.yml'), 'utf8')).toBe(
       "the user's only copy\n",
     );

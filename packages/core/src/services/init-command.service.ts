@@ -3,7 +3,6 @@ import { relative, resolve } from 'node:path';
 
 import {
   ConfigFileNotFoundException,
-  type IStainlessConfig,
   SpecFileNotFoundException,
   TooManyWorkspaceSpecsException,
   toPosixPath,
@@ -11,7 +10,6 @@ import {
 } from '@stainlex/config';
 import {
   type DiagnosticCollector,
-  DiagnosticSeverity,
   type IDiagnostic,
   PipelineStoppedException,
 } from '@stainlex/diagnostics';
@@ -27,7 +25,6 @@ import { initTargets } from '../constants/init-targets.constant.js';
 import { noTargetsOutcome } from '../constants/no-targets-outcome.constant.js';
 import { renderChangedLines } from '../constants/render-changed-lines.constant.js';
 import { InitConfigExistsException } from '../exceptions/init-config-exists.exception.js';
-import { InitConfigInvalidException } from '../exceptions/init-config-invalid.exception.js';
 import { TargetSelectionInvalidException } from '../exceptions/target-selection-invalid.exception.js';
 import type { IInitConfigTarget } from '../interfaces/i-init-config-target.js';
 import type { IInitOutcome } from '../interfaces/i-init-outcome.js';
@@ -35,10 +32,13 @@ import type { IInitParts } from '../interfaces/i-init-parts.js';
 import type { IInitRequest } from '../interfaces/i-init-request.js';
 
 /**
- * Runs `stainlex init` (F9): guesses a first config from a spec, writes it without replacing
- * anything, then runs the full diagnostic pass over it.
+ * Runs `stainlex init` (F9, M19 design §3.1): imports an existing Stainless, Fern, Speakeasy or
+ * Mintlify project when one is detected, else guesses a first config from a spec, writes it without
+ * replacing anything, then runs the full diagnostic pass over it.
  *
  * @remarks
+ * - The import is `InitImportService`'s, through the migrate package's pipeline; `migrate --write`
+ *   runs the same one.
  * - The guess is the bootstrap package's, and uses no clock, randomness, network or model, so two
  *   runs over one spec write the same bytes (P3, D13). A registered assist provider may add comment
  *   lines only.
@@ -68,8 +68,21 @@ export class InitCommandService {
    * @throws TooManyWorkspaceSpecsException when more than one spec is named.
    * @throws InitConfigExistsException when a config and `stainlex.init.yml` both exist.
    * @throws InitConfigInvalidException when the proposed config does not load, which is a bug.
+   * @throws ImportWorkingTreeUnsafeException, ImportBackupExistsException,
+   *   ImportApplyInterruptedException or ImportSourceNotFoundException from the import.
    */
   async init(request: IInitRequest): Promise<IInitOutcome> {
+    const imported = await this.parts.initImportService.importProject(request);
+    return imported ?? this.bootstrap(request);
+  }
+
+  /**
+   * The spec bootstrap: guesses the config from the spec, writes it and lints it (F9).
+   *
+   * @param request - where to write, the spec, the `--org` value and the threshold.
+   * @returns the findings of the guess and of the pass, what was written, and whether the run failed.
+   */
+  private async bootstrap(request: IInitRequest): Promise<IInitOutcome> {
     const directory = resolve(request.startDirectory);
     const specPath = this.resolveSpecPath(directory, request);
     const target = this.resolveConfigTarget(directory);
@@ -80,7 +93,7 @@ export class InitCommandService {
       return this.toUnwrittenOutcome(directory, guessCollector.list());
     }
     const text = this.guessConfig(spec, request, writers, guessCollector);
-    this.assertConfigLoads(target.path, text);
+    this.parts.initImportService.assertConfigLoads(target.path, text);
     this.writeConfig(target.path, text);
     const workspaceFilePath =
       target.existingPath === null
@@ -93,7 +106,7 @@ export class InitCommandService {
       specOverrides: [specPath],
       isTestStepSkipped: false,
     });
-    const diagnostics = this.mergeDiagnostics(
+    const diagnostics = this.parts.initImportService.mergeDiagnostics(
       directory,
       guessCollector.list(),
       lintOutcome.diagnostics,
@@ -110,6 +123,7 @@ export class InitCommandService {
         target.existingPath === null
           ? null
           : this.renderDiff(directory, target.existingPath, target.path, text),
+      import: null,
     };
   }
 
@@ -254,40 +268,6 @@ export class InitCommandService {
   }
 
   /**
-   * Loads and validates the proposed config from its bytes before anything is written.
-   *
-   * @throws InitConfigInvalidException when it does not load or fails the schema.
-   */
-  private assertConfigLoads(path: string, text: string): void {
-    const { configLoaderService, configValidationService } = this.parts.configModule;
-    const collector = this.parts.diagnosticsModule.createCollector();
-    let config: IStainlessConfig | null = null;
-    try {
-      const document = configLoaderService.loadBytes(
-        path,
-        new TextEncoder().encode(text),
-        collector,
-      );
-      config = configValidationService.validate(document, collector);
-    } catch (error) {
-      if (error instanceof PipelineStoppedException) {
-        throw new InitConfigInvalidException([error.diagnostic.message]);
-      }
-      throw error;
-    }
-    const findings = collector
-      .list()
-      .filter(
-        ({ severity }) =>
-          severity === DiagnosticSeverity.error || severity === DiagnosticSeverity.fatal,
-      )
-      .map(({ message }) => message);
-    if (config === null || findings.length > 0) {
-      throw new InitConfigInvalidException(findings);
-    }
-  }
-
-  /**
    * Writes the config, never over a file.
    *
    * @throws InitConfigExistsException when the file appeared after the check.
@@ -344,40 +324,13 @@ export class InitCommandService {
   private toUnwrittenOutcome(directory: string, diagnostics: readonly IDiagnostic[]): IInitOutcome {
     return {
       ...noTargetsOutcome,
-      diagnostics: this.toRelativeDiagnostics(directory, diagnostics),
+      diagnostics: this.parts.initImportService.toRelativeDiagnostics(directory, diagnostics),
       isFailing: true,
       configPath: null,
       workspaceFilePath: null,
       diff: null,
+      import: null,
     };
-  }
-
-  /** The guess's findings and the pass's, in the collector's order, paths relative to the directory. */
-  private mergeDiagnostics(
-    directory: string,
-    guessDiagnostics: readonly IDiagnostic[],
-    passDiagnostics: readonly IDiagnostic[],
-  ): readonly IDiagnostic[] {
-    const collector = this.parts.diagnosticsModule.createCollector();
-    for (const diagnostic of [
-      ...this.toRelativeDiagnostics(directory, guessDiagnostics),
-      ...passDiagnostics,
-    ]) {
-      collector.add(diagnostic);
-    }
-    return collector.list();
-  }
-
-  /** Makes the findings' paths relative to the directory `init` ran in. */
-  private toRelativeDiagnostics(
-    directory: string,
-    diagnostics: readonly IDiagnostic[],
-  ): IDiagnostic[] {
-    const { workspaceRelativePathService } = this.parts;
-    return workspaceRelativePathService.toRelativeDiagnostics(
-      diagnostics,
-      workspaceRelativePathService.createStartScope(directory),
-    );
   }
 
   /**

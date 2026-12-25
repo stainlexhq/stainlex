@@ -28,6 +28,7 @@ import type { IDiagnosticDisplay } from '../interfaces/i-diagnostic-display.js';
 import type { IJsonReport } from '../interfaces/i-json-report.js';
 import type { IWorkspaceStatusReport } from '../interfaces/i-workspace-status-report.js';
 import { renderBuildOutcomeLines } from './build-outcome-lines.function.js';
+import { renderImportSummaryLines } from './import-summary-lines.function.js';
 
 /**
  * The CLI's only writer to stdout and stderr (conventions §3, P6).
@@ -81,13 +82,8 @@ export class DiagnosticsReporterService {
     exitCode: ExitCode,
     display: IDiagnosticDisplay,
   ): void {
-    if (format === OutputFormat.json) {
-      this.writeJson(this.toJsonReport(outcome, exitCode === ExitCode.failed));
-      return;
-    }
-    if (format === OutputFormat.jsonl) {
-      this.writeOut(`${JSON.stringify(this.toJsonReport(outcome, exitCode === ExitCode.failed))}
-`);
+    if (format !== OutputFormat.pretty) {
+      this.writeJsonReport(this.toJsonReport(outcome, exitCode === ExitCode.failed), format);
       return;
     }
     const lines = [
@@ -102,9 +98,10 @@ export class DiagnosticsReporterService {
   }
 
   /**
-   * Prints a finished `init`: under `pretty`, the files it wrote and the diff against the config it
-   * wrote beside, then the diagnostic pass as for `lint`; under `json` and `jsonl` the same document
-   * as `lint`.
+   * Prints a finished `init`: under `pretty`, what it imported (the files, the steps outside the
+   * repository and the undo), the files it wrote and the diff against the config it wrote beside,
+   * then the diagnostic pass as for `lint`; under `json` and `jsonl` the same document as `lint`,
+   * its `import` member filled when it imported.
    *
    * @param outcome - what `init` wrote and the findings.
    * @param format - `--format`.
@@ -117,11 +114,21 @@ export class DiagnosticsReporterService {
     exitCode: ExitCode,
     display: IDiagnosticDisplay,
   ): void {
+    if (format !== OutputFormat.pretty && outcome.import !== null) {
+      const report = this.toJsonReport(outcome, exitCode === ExitCode.failed);
+      this.writeJsonReport({ ...report, import: outcome.import }, format);
+      return;
+    }
     if (format === OutputFormat.pretty) {
       const written = [outcome.configPath, outcome.workspaceFilePath]
         .filter((path) => path !== null)
         .map((path) => `Wrote ${path}`);
-      const lines = outcome.diff === null ? written : [...written, outcome.diff];
+      const imported =
+        outcome.import === null ? [] : renderImportSummaryLines(outcome.import, false);
+      const lines = [
+        ...imported,
+        ...(outcome.diff === null ? written : [...written, outcome.diff]),
+      ];
       if (lines.length > 0) {
         this.writeOut(`${lines.join('\n')}\n`);
       }
@@ -366,6 +373,20 @@ export class DiagnosticsReporterService {
    *
    * @param isFailing - whether the run exits `1`.
    */
+  /**
+   * Writes a result document: indented under `json`, one compact line under `jsonl`.
+   *
+   * @param report - the document.
+   * @param format - `json` or `jsonl`.
+   */
+  private writeJsonReport(report: IJsonReport, format: OutputFormat): void {
+    if (format === OutputFormat.jsonl) {
+      this.writeOut(`${JSON.stringify(report)}\n`);
+      return;
+    }
+    this.writeJson(report);
+  }
+
   private toJsonReport(outcome: IBuildOutcome, isFailing: boolean): IJsonReport {
     return {
       schemaVersion: cliResultSchemaVersion,
@@ -392,6 +413,7 @@ export class DiagnosticsReporterService {
               message: outcome.error.message,
               exitCode: outcome.error.exitCode,
             },
+      import: null,
     };
   }
 

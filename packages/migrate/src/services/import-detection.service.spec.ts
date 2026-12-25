@@ -15,6 +15,8 @@ import { ImportDetectionService } from './import-detection.service.js';
 
 /** An importer that finds its source when `isPresent` and plans nothing. */
 class StubImporter implements IConfigImporter {
+  readonly isConfigComplete = true;
+
   constructor(
     readonly source: ImportSource,
     private readonly marker: string,

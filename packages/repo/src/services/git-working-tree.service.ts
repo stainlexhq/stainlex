@@ -205,6 +205,22 @@ export class GitWorkingTreeService {
   }
 
   /**
+   * Lists every file git tracks in the repository a directory is in (`git ls-files`), so an import
+   * can expand an ignore file's globs against them (M19 task 1513).
+   *
+   * @param directory - any directory inside the repository.
+   * @returns the tracked files, as POSIX paths from the working tree's root, in git's byte order
+   *   (code-point order for UTF-8 paths); empty when the directory is in no working tree.
+   * @throws GitCommandFailedException when git cannot run, or fails for another reason.
+   */
+  async listTrackedFiles(directory: string): Promise<readonly string[]> {
+    const rootDirectory = await this.findWorkTreeRoot(directory);
+    return rootDirectory === null
+      ? []
+      : this.listNulSeparated(rootDirectory, ['ls-files', '-z', '--full-name']);
+  }
+
+  /**
    * Runs a command whose output is a NUL-separated list.
    *
    * @param rootDirectory - the working tree's root.

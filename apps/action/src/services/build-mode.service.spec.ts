@@ -102,6 +102,7 @@ class RecordingCore {
     configPath: 'stainlex.yml',
     workspaceFilePath: '.stainless/workspace.json',
     diff: null,
+    import: null,
   };
 
   init(request: IInitRequest): Promise<IInitOutcome> {

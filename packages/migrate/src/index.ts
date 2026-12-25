@@ -204,3 +204,11 @@ export type { IImportPlanApplyRequest } from './interfaces/i-import-plan-apply-r
 export type { IImportPlanApplyResult } from './interfaces/i-import-plan-apply-result.js';
 export { ImportApplyInterruptedException } from './exceptions/import-apply-interrupted.exception.js';
 export { ImportPlanApplyService } from './services/import-plan-apply.service.js';
+export { createImportPipelineService } from './importer.wiring.js';
+export { ImportPipelineService } from './services/import-pipeline.service.js';
+export type { IImportPipelinePlan } from './interfaces/i-import-pipeline-plan.js';
+export type { IImportFileSummary } from './interfaces/i-import-file-summary.js';
+export type { IImportSummary } from './interfaces/i-import-summary.js';
+export type { IImportPipelineRequest } from './interfaces/i-import-pipeline-request.js';
+export type { IImportPipelineWiringParts } from './interfaces/i-import-pipeline-wiring-parts.js';
+export { ImportConfigUndiscoverableException } from './exceptions/import-config-undiscoverable.exception.js';

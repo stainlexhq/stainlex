@@ -48,6 +48,9 @@ export class FernConfigImporter implements IConfigImporter {
   /** The source this adapter imports. */
   public readonly source = ImportSource.fern;
 
+  /** The plan merges its keys over the shared guess itself. */
+  public readonly isConfigComplete = true;
+
   /**
    * @param parts - the readers, mappers, engine and translators the import runs through.
    */

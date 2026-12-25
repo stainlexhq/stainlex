@@ -1,3 +1,5 @@
+import type { IImportSummary } from '@stainlex/migrate';
+
 import type { IBuildOutcome } from './i-build-outcome.js';
 
 /**
@@ -17,4 +19,6 @@ export interface IInitOutcome extends IBuildOutcome {
    * in the existing config and `+` for one only in the new; `null` when `init` wrote the first config.
    */
   diff: string | null;
+  /** What the import did, or `null` when no source was found and the config was guessed from the spec. */
+  import: IImportSummary | null;
 }

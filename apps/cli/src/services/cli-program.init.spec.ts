@@ -1,8 +1,17 @@
-import type { IBuildRequest, IInitOutcome, IInitRequest, IStainlexCore } from '@stainlex/core';
+import {
+  type IBuildRequest,
+  type IInitOutcome,
+  type IInitRequest,
+  ImportFileChangeKind,
+  ImportSource,
+  type IStainlexCore,
+} from '@stainlex/core';
+import { Ajv } from 'ajv';
 import { describe, expect, it } from 'vitest';
 
 import { laterPhaseCommands } from '../constants/later-phase-commands.constant.js';
 import { ExitCode } from '../enums/exit-code.enum.js';
+import { cliResultSchema } from '../schemas/cli-result.schema.js';
 import { CliProgramService } from './cli-program.service.js';
 import {
   CapturingReporter,
@@ -21,6 +30,30 @@ const passingInitOutcome: IInitOutcome = {
   configPath: 'stainlex.yml',
   workspaceFilePath: '.stainlex/workspace.json',
   diff: null,
+  import: null,
+};
+
+/** What the fake pipeline answers an `init` that imported a Stainless project with. */
+const importedInitOutcome: IInitOutcome = {
+  ...passingInitOutcome,
+  workspaceFilePath: null,
+  import: {
+    source: ImportSource.stainless,
+    fileChanges: [
+      { kind: ImportFileChangeKind.write, path: 'stainlex.yml', destination: null },
+      { kind: ImportFileChangeKind.move, path: 'stainless.yml', destination: 'stainlex.yml' },
+    ],
+    checklist: [
+      { location: '.github/workflows/sync.yml:13', action: 'Remove the upload-openapi-spec step.' },
+    ],
+    isSourceRetired: true,
+    undo: {
+      directory: '/work',
+      commands: [
+        "git --literal-pathspecs restore --source=HEAD --staged --worktree -- 'stainless.yml'",
+      ],
+    },
+  },
 };
 
 /** What `runCli` returns: the exit code, what was printed and the requests `init` received. */
@@ -74,6 +107,37 @@ describe('stainlex init', () => {
     expect(exitCode).toBe(ExitCode.success);
     expect(requests).toEqual([expect.objectContaining({ org: 'acme', specOverrides: ['s.yml'] })]);
     expect(reporter.stdout).toContain('Wrote stainlex.yml\nWrote .stainlex/workspace.json\n');
+  });
+
+  it('prints the import: the files, the steps outside the repository and the undo', async () => {
+    const { reporter } = await runCli(['init'], importedInitOutcome);
+
+    expect(reporter.stdout).toContain(
+      [
+        'Imported the stainless project.',
+        'Files:',
+        '  write stainlex.yml',
+        '  move stainless.yml -> stainlex.yml',
+        'Outside the repository:',
+        '  .github/workflows/sync.yml:13: Remove the upload-openapi-spec step.',
+        'To undo, before you commit (after it, use git revert), run in /work:',
+        "  git --literal-pathspecs restore --source=HEAD --staged --worktree -- 'stainless.yml'",
+      ].join('\n'),
+    );
+  });
+
+  it('prints a JSON document that validates against the v8 result schema, with import', async () => {
+    const imported = await runCli(['init', '--format', 'json'], importedInitOutcome);
+    const guessed = await runCli(['init', '--format', 'json']);
+    const validate = new Ajv({ allErrors: true }).compile(cliResultSchema);
+
+    const importedDocument: unknown = JSON.parse(imported.reporter.stdout);
+    const guessedDocument: unknown = JSON.parse(guessed.reporter.stdout);
+
+    expect(validate(importedDocument), JSON.stringify(validate.errors)).toBe(true);
+    expect(validate(guessedDocument), JSON.stringify(validate.errors)).toBe(true);
+    expect(importedDocument).toMatchObject({ schemaVersion: 8, import: { source: 'stainless' } });
+    expect(guessedDocument).toMatchObject({ import: null });
   });
 
   it('passes each --target to init, and none by default', async () => {

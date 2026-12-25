@@ -31,6 +31,18 @@ describe('GitWorkingTreeService', () => {
     rmSync(scratchDirectory, { recursive: true, force: true });
   });
 
+  it('lists every tracked file from the root, from a subdirectory, and none outside git', async () => {
+    writeFileSync(join(repositoryPath, 'untracked.ts'), 'export {};\n');
+    const plainDirectory = join(scratchDirectory, `plain-list-${String(count)}`);
+    mkdirSync(plainDirectory);
+
+    expect(await workingTree.listTrackedFiles(join(repositoryPath, 'src'))).toEqual([
+      'src/keep.ts',
+      'stainless.yml',
+    ]);
+    expect(await workingTree.listTrackedFiles(plainDirectory)).toEqual([]);
+  });
+
   it('finds the root of the working tree from a subdirectory', async () => {
     expect(await workingTree.findWorkTreeRoot(join(repositoryPath, 'src'))).toBe(
       resolve(repositoryPath),

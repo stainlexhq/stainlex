@@ -72,6 +72,9 @@ function requestFor(directory: string): IInitRequest {
     isPushing: false,
     isResuming: false,
     org: null,
+    from: null,
+    apiName: null,
+    isForced: false,
   };
 }
 
@@ -253,21 +256,21 @@ describe('InitCommandService', () => {
   it('writes stainlex.init.yml and a diff beside an existing config, touching nothing', async () => {
     const directory = createPetstoreDirectory('alongside');
     const existing = 'organization: { name: mine }\n';
-    writeFileSync(join(directory, 'stainless.yml'), existing);
+    writeFileSync(join(directory, 'stainlex.yml'), existing);
 
     const outcome = await createCore().init(requestFor(directory));
 
-    expect(readFileSync(join(directory, 'stainless.yml'), 'utf8')).toBe(existing);
+    expect(readFileSync(join(directory, 'stainlex.yml'), 'utf8')).toBe(existing);
     expect(existsSync(join(directory, '.stainlex', 'workspace.json'))).toBe(false);
     expect(outcome).toMatchObject({ configPath: 'stainlex.init.yml', workspaceFilePath: null });
-    expect(outcome.diff).toContain('--- stainless.yml\n+++ stainlex.init.yml\n');
+    expect(outcome.diff).toContain('--- stainlex.yml\n+++ stainlex.init.yml\n');
     expect(outcome.diff).toContain('- organization: { name: mine }');
     expect(outcome.diff).toContain('+ organization:');
   });
 
   it('refuses with exit 2 when stainlex.init.yml exists', async () => {
     const directory = createPetstoreDirectory('refused');
-    writeFileSync(join(directory, 'stainless.yml'), 'organization: { name: mine }\n');
+    writeFileSync(join(directory, 'stainlex.yml'), 'organization: { name: mine }\n');
     writeFileSync(join(directory, 'stainlex.init.yml'), 'kept\n');
 
     const refusal = createCore().init(requestFor(directory));

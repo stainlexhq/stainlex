@@ -1,0 +1,20 @@
+import type { YamlSourceService } from '@stainlex/source-positions';
+
+import type { IConfigImporter } from '../ports/config-importer.port.js';
+import type { ImportDetectionService } from '../services/import-detection.service.js';
+import type { ImportPlanApplyService } from '../services/import-plan-apply.service.js';
+import type { IImportGuessServices } from './i-import-guess-services.js';
+
+/**
+ * The collaborators of `ImportPipelineService` (M19 design §4.2).
+ */
+export interface IImportPipelineParts extends IImportGuessServices {
+  /** The registered importers, one per source. */
+  configImporters: readonly IConfigImporter[];
+  /** Finds the one source to import (step 1). */
+  importDetectionService: ImportDetectionService;
+  /** Guards the working tree, then writes, moves and removes (step 6). */
+  importPlanApplyService: ImportPlanApplyService;
+  /** Reads an importer's `configText` back into its keys. */
+  yamlSourceService: YamlSourceService;
+}

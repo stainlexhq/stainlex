@@ -1,13 +1,11 @@
 import { DomainException } from '@stainlex/diagnostics';
 
-import {
-  importBackupDirectory,
-  importForceFlag,
-} from '../constants/import-working-tree.constant.js';
+import { importForceFlag } from '../constants/import-working-tree.constant.js';
 
 /**
  * Raised when a `--force` import would back files up while an earlier forced run's backup is still
- * in `.stainlex/backup/` (M19 design §3.3).
+ * in `.stainlex/backup/` (M19 design §3.3): an earlier forced run stopped part way, and a re-run is
+ * refused until the user runs the undo it printed.
  *
  * @remarks
  * Exit `2`, invalid usage (F42): nothing has been changed. The earlier backup may hold the only copy
@@ -24,7 +22,7 @@ export class ImportBackupExistsException extends DomainException {
    */
   constructor(readonly backupDirectory: string) {
     super(
-      `An earlier ${importForceFlag} backup is still in ${backupDirectory}. Restore it with the undo that run printed, or delete it, then run again; ${importBackupDirectory}/ holds one run's backup at a time.`,
+      `An earlier ${importForceFlag} run stopped part way and its backup is still in ${backupDirectory}, so this run is refused: a second backup would overwrite the only copy of those bytes. Run the undo that run printed first (it copies the backup back), or delete ${backupDirectory} if you no longer need it, then run again.`,
       [backupDirectory],
     );
   }

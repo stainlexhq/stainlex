@@ -61,6 +61,9 @@ export class InitCommandService {
           ...toBuildRequest(globals),
           org: options.org ?? null,
           targets: options.target,
+          from: null,
+          apiName: null,
+          isForced: false,
         });
         commandRun.exitCode = this.exitCodeService.resolveOutcomeExitCode(outcome);
         this.diagnosticsReporterService.reportInit(

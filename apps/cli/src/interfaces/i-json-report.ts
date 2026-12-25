@@ -1,4 +1,4 @@
-import type { IAppliedPatch } from '@stainlex/core';
+import type { IAppliedPatch, IImportSummary } from '@stainlex/core';
 import type { IDiagnostic } from '@stainlex/diagnostics';
 
 import type { IJsonReportError } from './i-json-report-error.js';
@@ -43,4 +43,6 @@ export interface IJsonReport {
   applied: readonly IAppliedPatch[];
   /** The deliberate failure that ended the run, or `null`. */
   error: IJsonReportError | null;
+  /** What `init` imported (M19 design appendix §9); `null` for `build` and `lint`, and for an `init` that guessed from the spec. */
+  import: IImportSummary | null;
 }

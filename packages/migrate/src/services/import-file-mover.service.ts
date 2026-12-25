@@ -1,4 +1,13 @@
-import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  renameSync,
+  rmdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 
 import { toPosixPath } from '@stainlex/config';
@@ -61,7 +70,8 @@ export class ImportFileMoverService {
   }
 
   /**
-   * Moves one file; a file already at the destination is replaced.
+   * Moves one file; a file already at the destination is replaced. A folder the move leaves empty
+   * (`.stainless/` once its workspace file has moved) is removed, up to the import's root.
    *
    * @param scope - the import's scope.
    * @param fromPath - the file, absolute.
@@ -84,11 +94,37 @@ export class ImportFileMoverService {
     } else {
       renameSync(fromPath, toPath);
     }
+    this.removeEmptyParents(scope, fromPath);
     return createdDirectories;
   }
 
   /**
-   * Deletes one file.
+   * Removes the folders a moved or deleted file left empty, from its own up to (not including) the import's
+   * root; `git rm` may already have removed one. The undo needs no step for them: `git restore` and the backup copy (`mkdir -p`) make them
+   * again.
+   *
+   * @param scope - the import's scope.
+   * @param movedPath - the file that moved away or was deleted, absolute.
+   */
+  private removeEmptyParents(scope: IImportApplyScope, movedPath: string): void {
+    const rootPath = toPosixPath(scope.rootDirectory);
+    for (
+      let directory = dirname(movedPath);
+      toPosixPath(directory).startsWith(`${rootPath}/`);
+      directory = dirname(directory)
+    ) {
+      if (!existsSync(directory)) {
+        continue;
+      }
+      if (readdirSync(directory).length > 0) {
+        return;
+      }
+      rmdirSync(directory);
+    }
+  }
+
+  /**
+   * Deletes one file, and the folders it leaves empty up to the import's root.
    *
    * @param scope - the import's scope.
    * @param path - the file, absolute.
@@ -100,9 +136,10 @@ export class ImportFileMoverService {
         scope.rootDirectory,
         this.toRootPath(scope, path),
       );
-      return;
+    } else {
+      rmSync(path);
     }
-    rmSync(path);
+    this.removeEmptyParents(scope, path);
   }
 
   /**

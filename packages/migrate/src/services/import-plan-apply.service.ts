@@ -65,7 +65,11 @@ export class ImportPlanApplyService {
       await this.changeFiles(request.plan, scope, created, isRetiring);
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
-      throw new ImportApplyInterruptedException(reason, this.buildUndo(scope, created));
+      throw new ImportApplyInterruptedException(
+        reason,
+        this.buildUndo(scope, created),
+        scope.isForced,
+      );
     }
     return { isSourceRetired: isRetiring, undo: this.buildUndo(scope, created) };
   }
