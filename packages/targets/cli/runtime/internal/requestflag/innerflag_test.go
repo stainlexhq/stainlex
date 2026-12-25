@@ -310,3 +310,22 @@ func TestAPipedListFillsOnlyAnInnerFlagThatHoldsOne(t *testing.T) {
 		assert.Nil(t, value)
 	}
 }
+
+func TestAnInnerFlagKeepsThePipedType(t *testing.T) {
+	filter := &Flag[map[string]any]{Name: "filter", BodyPath: "filter"}
+	cmd := WithInnerFlags(cli.Command{Flags: []cli.Flag{filter}}, map[string][]HasOuterFlag{
+		"filter": {
+			&InnerFlag[any]{Name: "filter.version", InnerField: "version"},
+			&InnerFlag[*string]{Name: "filter.word", InnerField: "word"},
+			&InnerFlag[[]string]{Name: "filter.tags", InnerField: "tags"},
+		},
+	})
+	require.NoError(t, pipe(t, `filter: {version: "1.0", word: "null", tags: solo}`, cmd.Flags...))
+	assert.Equal(t, map[string]any{"version": "1.0", "word": Ptr("null"), "tags": []string{"solo"}}, filter.Get())
+
+	count := &InnerFlag[int64]{Name: "filter.count", InnerField: "count"}
+	filter = &Flag[map[string]any]{Name: "filter", BodyPath: "filter"}
+	cmd = WithInnerFlags(cli.Command{Flags: []cli.Flag{filter}}, map[string][]HasOuterFlag{"filter": {count}})
+	assert.ErrorContains(t, pipe(t, `filter: {count: "7"}`, cmd.Flags...), "--filter.count")
+	assert.False(t, filter.IsSet())
+}

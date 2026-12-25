@@ -2,8 +2,10 @@ package requestflag
 
 import (
 	"context"
+	"math"
 	"testing"
 
+	"github.com/goccy/go-yaml"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/urfave/cli/v3"
@@ -304,26 +306,6 @@ func TestGetMissingRequiredFlagsSkipsConstFlags(t *testing.T) {
 	assert.Empty(t, GetMissingRequiredFlags(cmd, nil))
 }
 
-func TestRenderPipedValue(t *testing.T) {
-	for _, tc := range []struct {
-		piped any
-		want  string
-	}{
-		{"text", "text"},
-		{true, "true"},
-		{uint64(3), "3"},
-		{1.5, "1.5"},
-		{[]any{"a", uint64(1)}, `["a",1]`},
-		{map[string]any{"k": "v"}, `{"k":"v"}`},
-	} {
-		got, err := renderPipedValue(tc.piped)
-		require.NoError(t, err)
-		assert.Equal(t, tc.want, got)
-	}
-	_, err := renderPipedValue(func() {})
-	assert.Error(t, err)
-}
-
 func TestPtr(t *testing.T) {
 	assert.Equal(t, "x", *Ptr("x"))
 }
@@ -549,4 +531,120 @@ func TestAListOnTheCommandLineWinsOverTheWholePipedList(t *testing.T) {
 	cmd := runCommand(t, []cli.Flag{tags}, "--tag", "flag")
 	require.NoError(t, ApplyStdinDataToFlags(cmd, map[string]any{"tags": []any{"a", "b"}}))
 	assert.Equal(t, []string{"flag"}, tags.Get())
+}
+
+// pipe decodes YAML the way piped data is read, and applies it to unset flags.
+func pipe(t *testing.T, piped string, flags ...cli.Flag) error {
+	t.Helper()
+	var data map[string]any
+	require.NoError(t, yaml.Unmarshal([]byte(piped), &data))
+	return ApplyStdinDataToFlags(runCommand(t, flags), data)
+}
+
+func TestAPipedStringIsNeverParsedAgain(t *testing.T) {
+	for _, text := range []string{"1.0", "0x10", "true", "null", "a: b", "{key: [", "[1]", "2026-01-02", ""} {
+		untyped := &Flag[any]{Name: "untyped", QueryPath: "v"}
+		nullable := &Flag[*string]{Name: "nullable", QueryPath: "v"}
+		plain := &Flag[string]{Name: "plain", QueryPath: "v"}
+		list := &Flag[[]any]{Name: "list", QueryPath: "list"}
+		cmd := runCommand(t, []cli.Flag{untyped, nullable, plain, list})
+		require.NoError(t, ApplyStdinDataToFlags(cmd, map[string]any{"v": text, "list": []any{text}}), text)
+
+		assert.Equal(t, text, untyped.Get())
+		assert.Equal(t, &text, nullable.Get())
+		assert.Equal(t, text, plain.Get())
+		assert.Equal(t, []any{text}, list.Get())
+	}
+}
+
+func TestQuotesInPipedYAMLDecideTheType(t *testing.T) {
+	quoted, bare := &Flag[any]{Name: "quoted", QueryPath: "quoted"}, &Flag[any]{Name: "bare", QueryPath: "bare"}
+	word, null := &Flag[*string]{Name: "word", QueryPath: "word"}, &Flag[*string]{Name: "null", QueryPath: "none"}
+	require.NoError(t, pipe(t, `{quoted: "1.5", bare: 1.5, word: "null", none: null}`, quoted, bare, word, null))
+	assert.Equal(t, "1.5", quoted.Get())
+	assert.Equal(t, 1.5, bare.Get())
+	assert.Equal(t, Ptr("null"), word.Get())
+	assert.True(t, null.IsSet())
+	assert.Nil(t, null.Get())
+}
+
+func TestAValueOnTheCommandLineIsStillParsed(t *testing.T) {
+	untyped := &Flag[any]{Name: "untyped", QueryPath: "v"}
+	nullable := &Flag[*string]{Name: "nullable", QueryPath: "w"}
+	runCommand(t, []cli.Flag{untyped, nullable}, "--untyped", "a: b", "--nullable", "null")
+	assert.Equal(t, map[string]any{"a": "b"}, untyped.Get())
+	assert.Nil(t, nullable.Get())
+}
+
+func TestPipedConversionsThatLoseNothing(t *testing.T) {
+	for _, tc := range []struct {
+		flag  cli.Flag
+		piped any
+		want  any
+	}{
+		{&Flag[float64]{Name: "v", QueryPath: "v"}, uint64(3), 3.0},
+		{&Flag[float64]{Name: "v", QueryPath: "v"}, int64(-3), -3.0},
+		{&Flag[*float64]{Name: "v", QueryPath: "v"}, uint64(3), Ptr(3.0)},
+		{&Flag[float64]{Name: "v", QueryPath: "v"}, math.Inf(1), math.Inf(1)},
+		{&Flag[int64]{Name: "v", QueryPath: "v"}, 1000.0, int64(1000)},
+		{&Flag[int64]{Name: "v", QueryPath: "v"}, uint64(math.MaxInt64), int64(math.MaxInt64)},
+		{&Flag[string]{Name: "v", QueryPath: "v"}, uint64(18446744073709551615), "18446744073709551615"},
+		{&Flag[*string]{Name: "v", QueryPath: "v"}, int64(-7), Ptr("-7")},
+		{&Flag[*bool]{Name: "v", QueryPath: "v"}, false, Ptr(false)},
+		{&Flag[DateValue]{Name: "v", QueryPath: "v"}, "Jan 2, 2006", DateValue("2006-01-02")},
+		{&Flag[DateTimeValue]{Name: "v", QueryPath: "v"}, "2006-01-02T15:04:05.123+05:30",
+			DateTimeValue("2006-01-02T15:04:05.123+05:30")},
+		{&Flag[DateTimeValue]{Name: "v", QueryPath: "v"}, "2006-01-02 15:04:05.5", DateTimeValue("2006-01-02T15:04:05.5Z")},
+		{&Flag[*TimeValue]{Name: "v", QueryPath: "v"}, "15:04:05.5+02:00", Ptr(TimeValue("15:04:05.5+02:00"))},
+		{&Flag[TimeValue]{Name: "v", QueryPath: "v"}, "3:04 PM", TimeValue("15:04:00")},
+	} {
+		cmd := runCommand(t, []cli.Flag{tc.flag})
+		require.NoError(t, ApplyStdinDataToFlags(cmd, map[string]any{"v": tc.piped}), "%T %v", tc.flag, tc.piped)
+		assert.Equal(t, tc.want, tc.flag.Get(), "%T %v", tc.flag, tc.piped)
+	}
+}
+
+func TestAPipedValueOfTheWrongTypeIsAnError(t *testing.T) {
+	for _, tc := range []struct {
+		flag  cli.Flag
+		piped any
+	}{
+		{&Flag[int64]{Name: "one", QueryPath: "one"}, "7"},
+		{&Flag[int64]{Name: "one", QueryPath: "one"}, 1.5},
+		{&Flag[int64]{Name: "one", QueryPath: "one"}, uint64(math.MaxInt64) + 1},
+		{&Flag[int64]{Name: "one", QueryPath: "one"}, math.NaN()},
+		{&Flag[int64]{Name: "one", QueryPath: "one"}, true},
+		{&Flag[float64]{Name: "one", QueryPath: "one"}, "1.5"},
+		{&Flag[float64]{Name: "one", QueryPath: "one"}, uint64(1<<53 + 1)},
+		{&Flag[bool]{Name: "one", QueryPath: "one"}, "true"},
+		{&Flag[bool]{Name: "one", QueryPath: "one"}, uint64(1)},
+		{&Flag[string]{Name: "one", QueryPath: "one"}, 1.5},
+		{&Flag[string]{Name: "one", QueryPath: "one"}, true},
+		{&Flag[DateValue]{Name: "one", QueryPath: "one"}, uint64(20060102)},
+		{&Flag[DateValue]{Name: "one", QueryPath: "one"}, "yesterday"},
+		{&Flag[map[string]any]{Name: "one", QueryPath: "one"}, "{a: 1}"},
+	} {
+		cmd := runCommand(t, []cli.Flag{tc.flag})
+		err := ApplyStdinDataToFlags(cmd, map[string]any{"one": tc.piped})
+		assert.ErrorContains(t, err, "--one", "%T %v", tc.flag, tc.piped)
+		assert.False(t, tc.flag.IsSet(), "%T %v", tc.flag, tc.piped)
+	}
+}
+
+func TestAPipedDateTimeWithAnUnknownZoneIsAnError(t *testing.T) {
+	at := &Flag[DateTimeValue]{Name: "at", QueryPath: "at"}
+	assert.ErrorContains(t, pipe(t, `at: "Mon, 02 Jan 2006 15:04:05 QQT"`, at), "QQT")
+	require.NoError(t, pipe(t, `at: "Mon, 02 Jan 2006 15:04:05 GMT"`, at))
+	assert.Equal(t, DateTimeValue("2006-01-02T15:04:05Z"), at.Get())
+}
+
+func TestAPipedValueIsValidated(t *testing.T) {
+	flag := &Flag[int64]{Name: "n", QueryPath: "n", Validator: func(n int64) error {
+		if n > 5 {
+			return assert.AnError
+		}
+		return nil
+	}}
+	assert.ErrorIs(t, pipe(t, "n: 6", flag), assert.AnError)
+	assert.False(t, flag.IsSet())
 }

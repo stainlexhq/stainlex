@@ -75,13 +75,13 @@ func (f *InnerFlag[T]) Set(_ string, raw string) error {
 	return f.storeField(parsed)
 }
 
-// setPipedList sets a list field to piped elements. On an error the outer flag is unchanged.
-func (f *InnerFlag[T]) setPipedList(elements reflect.Value) error {
-	list, err := parsePipedList[T](elements)
+// setPiped sets the field to a decoded piped value. On an error the outer flag is unchanged.
+func (f *InnerFlag[T]) setPiped(pipedValue any) error {
+	converted, err := convertPiped[T](pipedValue)
 	if err != nil {
 		return err
 	}
-	return f.storeField(list)
+	return f.storeField(converted)
 }
 
 // storeField validates a parsed value and sets it as the field of the outer flag's value.

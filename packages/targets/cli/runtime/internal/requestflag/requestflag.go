@@ -4,10 +4,11 @@
 package requestflag
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
+	"math"
+	"math/big"
 	"reflect"
 	"slices"
 	"strconv"
@@ -187,20 +188,24 @@ func (f *Flag[T]) Set(_ string, raw string) error {
 	return nil
 }
 
-// setPipedList sets a list flag to piped elements, counting one use for each. On an error the flag is
-// unchanged.
-func (f *Flag[T]) setPipedList(elements reflect.Value) error {
-	list, err := parsePipedList[T](elements)
+// setPiped sets the flag to a decoded piped value, counting one use for each element of a list. On an
+// error the flag is unchanged.
+func (f *Flag[T]) setPiped(pipedValue any) error {
+	converted, err := convertPiped[T](pipedValue)
 	if err != nil {
 		return err
 	}
 	if f.Validator != nil {
-		if err := f.Validator(list); err != nil {
+		if err := f.Validator(converted); err != nil {
 			return err
 		}
 	}
-	f.value = &flagValue[T]{held: list}
-	f.count += elements.Len()
+	uses := 1
+	if isSliceType(f.valueType()) {
+		uses = reflect.ValueOf(converted).Len()
+	}
+	f.value = &flagValue[T]{held: converted}
+	f.count += uses
 	f.hasBeenSet = true
 	return nil
 }
@@ -404,101 +409,183 @@ func bodySupplies(body any, flag cli.Flag) bool {
 // caller merges the piped body itself. An inner flag is set from the object under its outer flag's
 // body key, unless the command line already set that field or set the outer flag to null. A piped null
 // supplies only a flag that can hold null. A piped list sets a list flag as if the flag were repeated
-// for each element; a list or an object for a flag that cannot hold one is an error.
+// for each element. A piped value keeps the type it was decoded with: its strings are never parsed again,
+// and a value of another type than the flag's is an error unless converting it loses nothing.
 func ApplyStdinDataToFlags(cmd *cli.Command, data map[string]any) error {
 	for _, flag := range cmd.Flags {
-		if flag.IsSet() {
+		target, ok := flag.(pipedFlag)
+		if !ok || target.IsSet() {
 			continue
 		}
-		pipedValue, found := findPipedValue(flag, data)
+		pipedValue, found := findPipedValue(target, data)
 		if !found {
 			continue
 		}
-		name := flag.Names()[0]
-		if err := setPipedValue(flag, pipedValue); err != nil {
-			return fmt.Errorf("piped value for --%s is not valid: %w", name, err)
+		if err := target.setPiped(pipedValue); err != nil {
+			return fmt.Errorf("piped value for --%s is not valid: %w", target.Names()[0], err)
 		}
 	}
 	return nil
 }
 
-// pipedFlag is a flag that piped data can set by the type of its value.
+// pipedFlag is a flag that takes a decoded piped value.
 type pipedFlag interface {
+	cli.Flag
 	valueType() reflect.Type
-	setPipedList(elements reflect.Value) error
+	setPiped(pipedValue any) error
 }
 
-// setPipedValue sets a flag from one piped value. A list flag takes a piped list element by element, and
-// any other piped value as its only element.
-func setPipedValue(flag cli.Flag, pipedValue any) error {
-	if target, ok := flag.(pipedFlag); ok {
-		holds := target.valueType()
-		if isSliceType(holds) {
-			if elements := reflect.ValueOf(pipedValue); elements.Kind() == reflect.Slice {
-				return target.setPipedList(elements)
-			}
-			holds = holds.Elem()
-		}
-		if err := checkPipedShape(pipedValue, holds); err != nil {
-			return err
-		}
+// convertPiped converts a decoded piped value to the flag type T.
+func convertPiped[T FlagValue](pipedValue any) (T, error) {
+	var typed T
+	converted, err := convertToType(pipedValue, reflect.TypeFor[T]())
+	if err == nil {
+		reflect.ValueOf(&typed).Elem().Set(converted)
 	}
-	raw, err := renderPipedValue(pipedValue)
-	if err != nil {
-		return err
-	}
-	return flag.Set(flag.Names()[0], raw)
+	return typed, err
 }
 
-// parsePipedList parses each piped element as an element of the list type T. An error names the
-// element's position, counted from 1.
-func parsePipedList[T FlagValue](elements reflect.Value) (T, error) {
-	listType := reflect.TypeFor[T]()
-	list := flagValue[T]{held: reflect.MakeSlice(listType, 0, elements.Len()).Interface().(T)}
-	for index := range elements.Len() {
-		element := elements.Index(index).Interface()
-		err := checkPipedShape(element, listType.Elem())
-		if err == nil {
-			var raw string
-			if raw, err = renderPipedValue(element); err == nil {
-				err = list.Set(raw)
-			}
-		}
-		if err != nil {
-			var none T
-			return none, fmt.Errorf("element %d: %w", index+1, err)
-		}
-	}
-	return list.held, nil
-}
-
-// checkPipedShape returns an error when a piped null, list or object meets a type that cannot hold it.
-// Without the check, a text flag would take its JSON as the text.
-func checkPipedShape(pipedValue any, holds reflect.Type) error {
+// convertToType converts a decoded piped value to a flag's type. An untyped flag takes any value as it
+// is, and a list flag takes a value that is not a list as its only element.
+func convertToType(pipedValue any, target reflect.Type) (reflect.Value, error) {
 	if pipedValue == nil {
-		if canHoldNull(holds) {
-			return nil
+		if canHoldNull(target) {
+			return reflect.Zero(target), nil
 		}
-		return fmt.Errorf("null is given where a %s is needed", describeType(holds))
+		return reflect.Value{}, wrongTypeError(pipedValue, target)
 	}
-	if isKind(holds, reflect.Interface) {
-		return nil
-	}
-	switch reflect.TypeOf(pipedValue).Kind() {
+	switch target.Kind() {
+	case reflect.Interface:
+		return reflect.ValueOf(pipedValue), nil
+	case reflect.Pointer:
+		pointed, err := convertToType(pipedValue, target.Elem())
+		if err != nil {
+			return reflect.Value{}, err
+		}
+		pointer := reflect.New(target.Elem())
+		pointer.Elem().Set(pointed)
+		return pointer, nil
 	case reflect.Slice:
-		return errors.New("a list is given where a single value is needed")
-	case reflect.Map:
-		if !isKind(holds, reflect.Map) {
-			return fmt.Errorf("an object is given where a %s is needed", describeType(holds))
+		return convertToList(pipedValue, target)
+	}
+	converted, err := convertToSingle(pipedValue, target)
+	return reflect.ValueOf(converted), err
+}
+
+// convertToList converts a piped list element by element. An error names the element's position, counted
+// from 1.
+func convertToList(pipedValue any, listType reflect.Type) (reflect.Value, error) {
+	elements := reflect.ValueOf(pipedValue)
+	if elements.Kind() != reflect.Slice {
+		only, err := convertToType(pipedValue, listType.Elem())
+		if err != nil {
+			return reflect.Value{}, err
+		}
+		return reflect.Append(reflect.MakeSlice(listType, 0, 1), only), nil
+	}
+	list := reflect.MakeSlice(listType, elements.Len(), elements.Len())
+	for index := range elements.Len() {
+		converted, err := convertToType(elements.Index(index).Interface(), listType.Elem())
+		if err != nil {
+			return reflect.Value{}, fmt.Errorf("element %d: %w", index+1, err)
+		}
+		list.Index(index).Set(converted)
+	}
+	return list, nil
+}
+
+// convertToSingle converts a piped value to an object, boolean, number, text, date or time.
+func convertToSingle(pipedValue any, target reflect.Type) (any, error) {
+	if reflect.TypeOf(pipedValue) == target {
+		return pipedValue, nil
+	}
+	text, isText := pipedValue.(string)
+	number, isInteger := toNumber(pipedValue)
+	switch {
+	case isText:
+		if moment, err := convertToMoment(text, target); err != errNotScalar {
+			return moment, err
+		}
+	case number != nil && target == reflect.TypeFor[int64]():
+		if whole, accuracy := number.Int64(); accuracy == big.Exact {
+			return whole, nil
+		}
+		return nil, fmt.Errorf("%v is not a whole number of 64 bits", pipedValue)
+	case number != nil && target == reflect.TypeFor[float64]():
+		if float, accuracy := number.Float64(); accuracy == big.Exact {
+			return float, nil
+		}
+		return nil, fmt.Errorf("%v has too many digits for a float", pipedValue)
+	case isInteger && target == reflect.TypeFor[string]():
+		return fmt.Sprint(pipedValue), nil
+	}
+	return nil, wrongTypeError(pipedValue, target)
+}
+
+// toNumber returns a decoded number exactly, and whether it was decoded as an integer. It returns nil for
+// any other value and for NaN.
+func toNumber(pipedValue any) (*big.Float, bool) {
+	number := reflect.ValueOf(pipedValue)
+	switch {
+	case number.CanInt():
+		return new(big.Float).SetInt64(number.Int()), true
+	case number.CanUint():
+		return new(big.Float).SetUint64(number.Uint()), true
+	case number.CanFloat() && !math.IsNaN(number.Float()):
+		return big.NewFloat(number.Float()), false
+	}
+	return nil, false
+}
+
+// convertToMoment reads piped text for a date or time flag, in the layouts the flag accepts. Unlike the
+// flag's own Parse it keeps fractions of a second and a time's zone. It returns errNotScalar for a target
+// that is no date or time.
+func convertToMoment(text string, target reflect.Type) (any, error) {
+	switch target {
+	case reflect.TypeFor[DateValue]():
+		return parseValue[DateValue](text)
+	case reflect.TypeFor[TimeValue]():
+		if _, err := parseWithLayouts(text, []string{"15:04:05", "15:04:05Z07:00"}); err == nil {
+			return TimeValue(text), nil
+		}
+		return parseValue[TimeValue](text)
+	case reflect.TypeFor[DateTimeValue]():
+		moment, err := parseWithLayouts(text, dateTimeLayouts)
+		if err != nil {
+			return nil, fmt.Errorf("not a date-time: %w", err)
+		}
+		// Go reads a zone abbreviation it does not know, such as EST, as an offset of zero.
+		if zone, offset := moment.Zone(); offset == 0 && zone != "" && zone != "UTC" && zone != "GMT" {
+			return nil, fmt.Errorf("the time zone %s is not known; write its offset, such as -05:00", zone)
+		}
+		return DateTimeValue(moment.Format(time.RFC3339Nano)), nil
+	}
+	return nil, errNotScalar
+}
+
+// wrongTypeError says which type a flag needs and which kind of value was piped.
+func wrongTypeError(pipedValue any, target reflect.Type) error {
+	given, hint := "null", ""
+	value := reflect.ValueOf(pipedValue)
+	switch {
+	case value.Kind() == reflect.Slice:
+		given = "a list"
+	case value.Kind() == reflect.Map:
+		given = "an object"
+	case value.Kind() == reflect.String:
+		given = "a string"
+	case value.IsValid():
+		given = fmt.Sprintf("%s %v", describeType(value.Type()), pipedValue)
+		if target.Kind() == reflect.String {
+			hint = "; put it in quotes to send it as text"
 		}
 	}
-	return nil
+	return fmt.Errorf("the type %s is needed, but %s is given%s", describeType(target), given, hint)
 }
 
 // findPipedValue finds a flag's value in piped data. A null the flag cannot hold is not a value.
-func findPipedValue(flag cli.Flag, data map[string]any) (any, bool) {
-	typed, ok := flag.(pipedFlag)
-	allowNull := ok && canHoldNull(typed.valueType())
+func findPipedValue(flag pipedFlag, data map[string]any) (any, bool) {
+	allowNull := canHoldNull(flag.valueType())
 	if inner, ok := flag.(HasOuterFlag); ok {
 		outer, ok := inner.GetOuterFlag().(InRequest)
 		if !ok || outer.GetBodyPath() == "" || outerHoldsField(inner) {
@@ -554,25 +641,6 @@ func lookupFirst(data map[string]any, keys []string, allowNull bool) (any, bool)
 		}
 	}
 	return nil, false
-}
-
-// renderPipedValue turns a piped value into the text a flag's Set reads back as the same value: a string
-// unquoted, a boolean or number as Go prints it, and anything else as JSON.
-func renderPipedValue(pipedValue any) (string, error) {
-	if text, ok := pipedValue.(string); ok {
-		return text, nil
-	}
-	switch reflect.ValueOf(pipedValue).Kind() {
-	case reflect.Bool, reflect.Float32, reflect.Float64,
-		reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
-		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
-		return fmt.Sprint(pipedValue), nil
-	}
-	encoded, err := json.Marshal(pipedValue)
-	if err != nil {
-		return "", fmt.Errorf("cannot be written as JSON: %w", err)
-	}
-	return string(encoded), nil
 }
 
 // flagValue is the cli.Value behind a Flag.
