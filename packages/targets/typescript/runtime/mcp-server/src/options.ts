@@ -63,7 +63,7 @@ const flagDefinitions = {
   'code-allow-http-gets': {
     kind: 'switch',
     alias: 'allow-http-gets',
-    describe: 'Let code call every SDK method that sends a GET; false lets it call none of them',
+    describe: 'Let code call every SDK method that sends a GET; false leaves only the allowed methods',
   },
   'code-allowed-methods': {
     kind: 'list',

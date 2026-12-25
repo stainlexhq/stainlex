@@ -183,13 +183,23 @@ describe.skipIf(!isMcpInstallExpected)('the generated MCP server options (M9 tas
         expected: ['users.list'],
       },
       { configured: open, variables: { BLOCKED_METHODS: '' }, expected: everyName },
-      // An explicit false takes the GETs away. It never means "no permission is set".
+      // An explicit false stops GETs being allowed as a group: only methods named are left, and with none named, none.
       { configured: getsOnly, flags: ['--code-allow-http-gets=false'], expected: [] },
       { configured: getsOnly, variables: { ALLOW_HTTP_GETS: 'false' }, expected: [] },
       { configured: open, flags: ['--code-allow-http-gets=false'], expected: [] },
       {
         configured: open,
         flags: ['--code-allow-http-gets=false', '--code-allowed-methods=users'],
+        expected: ['users.list', 'users.create'],
+      },
+      {
+        configured: { allowedMethods: ['list'] },
+        variables: { ALLOW_HTTP_GETS: 'false' },
+        expected: ['users.list'],
+      },
+      {
+        configured: { allowHttpGets: false, allowedMethods: ['users'] },
+        flags: ['--code-blocked-methods=list'],
         expected: ['users.create'],
       },
       // A flag wins over its variable, and either over the config.

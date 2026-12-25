@@ -14,7 +14,7 @@ export interface McpMethod {
 
 /** Which SDK methods the code tool may call. Unset, every method may be called. */
 export interface MethodPermissions {
-  /** `true` allows every method that sends a GET. `false` takes those methods away, whatever else allows them. */
+  /** `true` allows every method that sends a GET. `false` leaves only the methods an allowed pattern names. */
   allowHttpGets?: boolean | undefined;
   /** Regular expressions; a method whose dotted name one of them matches is allowed. */
   allowedMethods?: readonly string[] | undefined;
@@ -31,6 +31,9 @@ export interface CallPolicy {
   /**
    * Whether a call may run.
    *
+   * It judges requests, not names. When two methods send the same request, refusing one of them does not stop that
+   * request while the other is allowed.
+   *
    * @param matches the methods the call may be: the one a name stands for, or every one that sends the request. A
    *   request that one allowed method sends may run. A call that matches no method may run only when nothing at all
    *   is restricted: no permission is set, and every method is exposed.
@@ -42,9 +45,9 @@ export interface CallPolicy {
  * Creates the policy for the SDK's methods under the given permissions.
  *
  * The permissions allow the GET methods, when those are allowed, and the methods an allowed pattern matches, or every
- * method when neither is set. GETs that are explicitly not allowed, and what a blocked pattern matches, are then taken
- * away, and a method that is not exposed is refused whatever the permissions say. So a restriction never allows more:
- * GETs set to not allowed, with nothing else set, leaves no method at all.
+ * method when neither is set. GETs set to not allowed count as set: with no pattern beside them, no method is allowed.
+ * What a blocked pattern matches is then taken away, and a method that is not exposed is refused whatever the
+ * permissions say.
  *
  * Patterns are not anchored: `list` matches `users.list` and `lists.create`. Write `^users\.list$` for one method.
  */
@@ -60,7 +63,6 @@ export function createCallPolicy(
       ({ name, httpMethod, isExposed }) =>
         isExposed &&
         (isEveryMethodAllowed || (allowHttpGets === true && httpMethod === 'get') || isNameAllowed(name)) &&
-        !(allowHttpGets === false && httpMethod === 'get') &&
         !isNameBlocked(name),
     ),
   );

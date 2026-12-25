@@ -48,9 +48,15 @@ describe('createCallPolicy', () => {
     expect(allow({ allowedMethods: ['holders'] })).toEqual([]);
   });
 
-  it('takes the GETs away when they are explicitly not allowed, even all that is left', () => {
+  it('allows only the methods named when the GETs are explicitly not allowed, and none when none is', () => {
     expect(allow({ allowHttpGets: false })).toEqual([]);
-    expect(allow({ allowHttpGets: false, allowedMethods: ['^users'] })).toEqual(['users.create']);
+    expect(allow({ allowHttpGets: false, allowedMethods: ['^users'] })).toEqual([
+      'users.list',
+      'users.create',
+    ]);
+    expect(
+      allow({ allowHttpGets: false, allowedMethods: ['^users'], blockedMethods: ['list'] }),
+    ).toEqual(['users.create']);
   });
 
   it('allows nothing for an empty allowed list', () => {
