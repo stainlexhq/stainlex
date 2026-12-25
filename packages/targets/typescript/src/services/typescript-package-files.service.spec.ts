@@ -448,7 +448,15 @@ describe('TypeScriptPackageFilesService', () => {
   it('jest.config.ts escapes a scoped, dotted package name in its module mapper', () => {
     const scopedModel = {
       ...model,
-      targetPackages: [{ target: 'typescript', packageName: '@acme/sdk.node', registries: [] }],
+      targetPackages: [
+        {
+          target: 'typescript',
+          packageName: '@acme/sdk.node',
+          directory: '.',
+          releaseAssetPattern: null,
+          registries: [],
+        },
+      ],
     };
     const scopedFiles = createPackageFilesService().build(scopedModel, sourcePaths);
     const jestConfig = scopedFiles.find((file) => file.path === 'jest.config.ts')?.content;

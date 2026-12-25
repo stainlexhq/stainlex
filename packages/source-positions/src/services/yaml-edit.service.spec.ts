@@ -42,6 +42,23 @@ describe('YamlEditService', () => {
     expect(service.setIn(withReadme, ['readme'], {})).toBe(withReadme);
   });
 
+  it('writes several values in one pass, a later edit winning, as setIn one by one would', () => {
+    const edits = [
+      { segments: ['organization', 'name'], value: 'acme' },
+      { segments: ['readme', 'example_requests'], value: {} },
+      { segments: ['organization', 'name'], value: 'globex' },
+    ];
+    const oneByOne = edits.reduce(
+      (text, { segments, value }) => service.setIn(text, segments, value),
+      'edition: 2025-10-10\n',
+    );
+
+    expect(service.setEachIn('edition: 2025-10-10\n', edits)).toBe(oneByOne);
+    expect(oneByOne).toBe(
+      'edition: 2025-10-10\norganization:\n  name: globex\nreadme:\n  example_requests: {}\n',
+    );
+  });
+
   it('adds the missing parents of an absent nested key', () => {
     expect(service.setIn('name: acme\n', ['readme', 'example_requests'], {})).toBe(
       'name: acme\nreadme:\n  example_requests: {}\n',

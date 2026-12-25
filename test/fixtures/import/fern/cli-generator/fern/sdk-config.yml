@@ -1,0 +1,20 @@
+# The CLI target as https://buildwithfern.com/learn/cli-generator/get-started/quickstart shows it
+# (retrieved 2026-12-25): `language: cli`, with `binaryName` in its `generation` block.
+# `generation.wireTests.enabled` is named on https://buildwithfern.com/learn/sdks/reference/sdk-config.
+schemaVersion: sdk-config/v1
+
+source:
+  specs:
+    - id: plant-store
+      type: openapi
+      path: ./openapi/openapi.yml
+
+targets:
+  - language: cli
+    generation:
+      binaryName: plants
+      wireTests:
+        enabled: true
+    output:
+      delivery: files
+      path: ../my-cli

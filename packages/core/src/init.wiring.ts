@@ -1,4 +1,5 @@
 import { createBootstrapModule } from '@stainlex/bootstrap';
+import { createReadmeSettingsConfigService } from '@stainlex/migrate';
 import type { ModelNamingService } from '@stainlex/sdk-model';
 import { YamlEditService } from '@stainlex/source-positions';
 import type { ITargetWriter } from '@stainlex/writer-kit';
@@ -31,12 +32,18 @@ export function createInitMethod(
     | 'workspaceRelativePathService'
   >,
 ): Pick<IStainlexCore, 'init'> {
+  const yamlEditService = new YamlEditService();
   const initCommandService = new InitCommandService({
     ...parts,
+    readmeSettingsConfigService: createReadmeSettingsConfigService(
+      parts.configModule,
+      parts.openapiModule.specPointerService,
+      yamlEditService,
+    ),
     bootstrapModule: createBootstrapModule(
       parts.openapiModule.specPointerService,
       parts.configModule.editionService,
-      new YamlEditService(),
+      yamlEditService,
       modelNamingService,
     ),
     writers,

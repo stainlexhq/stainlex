@@ -8,7 +8,7 @@ depends_on: [F4, F37, F41, F42]
 stainless_keys: [codeflow, codeflow.reviewers, "targets.*.publish.release.branch", "targets.*.publish.release.prerelease"]
 open_in_later_phase:
   - criterion: Acceptance 1 to 5 on Python and Go histories
-    owner: phase 3
+    owner: phase 4
     reason: D117 (the user, 2026-12-06) accepts success criterion 7 (one spec-change history each on Python and Go), the lumaai release from 1.18.2 and the Python preview pack as the evidence; the per-acceptance e2e runs TypeScript histories
 ---
 
@@ -257,3 +257,7 @@ Task 644's review (finding 3) found that the action's `build` mode committed eve
 - **Tests.** `apps/action/src/services/build-mode.service.spec.ts` (the message per diff, the base, the shared message, the shallow refusal, the first-commit and failed-diff Notes, and no diff when nothing was built) and `build-mode.acceptance.spec.ts` (a real push that adds `accounts.delete` commits `feat(api): api update` onto `generated`, which the release rules plan as `0.3.0` from `0.2.2`).
 
 **Note (2026-12-08, M7 close, [D117](../06-decisions/decision-log-phase-2-close.md)).** By the user's decision of 2026-12-06 (triage B-4), success criterion 7, the lumaai release from 1.18.2 and the Python preview pack are accepted as the Python and Go evidence. The per-acceptance Python and Go histories are owned by phase 3. The page stays `in-progress`.
+
+**Note, 2026-12-25 (D168).** The phase renumber moves the Studio and language server to phase 4 and gives phase 3 to the CLI, MCP, docs and code-sample features. The 1 open entry in this page's front matter that named `phase 3` now name `phase 4`. No criterion changed.
+
+**Note, 2026-12-25 (D129, D168).** The Python and Go per-acceptance matrix (D117) is owned by `phase 4`: the lumaai release and the Python preview pack stay the evidence meanwhile.

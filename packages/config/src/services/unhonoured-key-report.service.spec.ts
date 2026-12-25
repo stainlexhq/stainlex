@@ -104,7 +104,7 @@ describe('UnhonouredKeyReportService', () => {
     ]);
   });
 
-  it('targets.kotlin raises Config/NotYetHonoured warning naming F25 and phase 4 in its detail only', () => {
+  it('targets.kotlin raises Config/NotYetHonoured warning naming F25 and phase 5 in its detail only', () => {
     const [diagnostic, ...others] = reportFixture('kotlin-target.yml', ['typescript', 'kotlin']);
 
     expect(others).toEqual([]);
@@ -116,7 +116,7 @@ describe('UnhonouredKeyReportService', () => {
     });
     expect(diagnostic?.message).toMatch(/^targets\.kotlin is not honoured yet; /);
     expect(diagnostic?.message).not.toMatch(/F25|phase/);
-    expect(diagnostic?.detail).toBe('Owner: F25, phase 4.');
+    expect(diagnostic?.detail).toBe('Owner: F25, phase 5.');
   });
 
   it('an enabled target without a writer raises its Warning, and a typo inside it raises Config/UndocumentedKey with a suggestion (F20)', () => {

@@ -3,7 +3,7 @@ id: F36
 title: Code samples and docs integrations
 status: specified
 area: artefact
-phase: 4
+phase: 3
 depends_on: [F8, F21, F22, F23, F24, F25, F26, F27, F28, F34]
 stainless_keys: [openapi.code_samples, openapi.code_samples.readme, openapi.code_samples.redocly, openapi.code_samples.mintlify, openapi.code_samples.gitbook, openapi.code_samples.x-codeSamples, openapi.code_samples.stainless, openapi.code_sample_languages, x-stainless-snippets, openapi.code_samples.bump.sh]
 ---

@@ -8,10 +8,10 @@ depends_on: [F3, F10, F12]
 stainless_keys: [security, security_schemes, x-stainless-auth, "security_schemes.*.x-stainless-auth.scheme_keyword", "security_schemes.*.x-stainless-auth.disable_base64", "client_settings.opts.*.auth", "client_settings.opts.*.auth.security_scheme", "client_settings.opts.*.auth.role", settings.per_endpoint_security, "security[]", "security_schemes.*", "security_schemes.*.type", "security_schemes.*.description", "security_schemes.*.scheme", "security_schemes.*.bearerFormat", "security_schemes.*.in", "security_schemes.*.name", "security_schemes.*.flows", "security_schemes.*.flows.*.authorizationUrl", "security_schemes.*.flows.*.tokenUrl", "security_schemes.*.flows.*.refreshUrl", "security_schemes.*.flows.*.scopes", x-stainless-auth.scheme_keyword, x-stainless-auth.disable_base64]
 open_in_later_phase:
   - criterion: An `http` scheme's `Authorization` as a client-managed header: omit-by-null and override-by-header only
-    owner: phase 3
+    owner: phase 4
     reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
   - criterion: `disable_base64` on a non-basic scheme: schema only, no basic-auth SDK found
-    owner: phase 3
+    owner: phase 4
     reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
 ---
 
@@ -387,3 +387,5 @@ source supports one (UNCONFIRMED).
 - **Tests.** `authentication.acceptance.spec.ts`, describe block "two schemes on one header under per-endpoint security". It covers two bearer schemes, plus the Finch pair (bearer and basic) and the keycard pair (bearer and OAuth2 client credentials). The keycard pair builds and compiles, and a request without `__security` fetches one token and sends it as the later scheme. A method naming either scheme sends only that one. The conformance scenario is `client/f11-shared-header` on the new fixture `auth-shared-header`: the method sends `Bearer first`, and `client.get` sends `Bearer second`.
 
 Later dated notes: [Authentication dated notes](f11-authentication-notes.md).
+
+**Note, 2026-12-25 (D168).** The phase renumber moves the Studio and language server to phase 4 and gives phase 3 to the CLI, MCP, docs and code-sample features. The 2 open entries in this page's front matter that named `phase 3` now name `phase 4`. No criterion changed.

@@ -5,7 +5,6 @@ import {
   createConfigModule,
   type IConfigModule,
   KeyPathService,
-  stainlessConfigSchema,
 } from '@stainlex/config';
 import { createConformanceModule, defaultConformanceDirectories } from '@stainlex/conformance';
 import { createDiagnosticsModule, type IDiagnosticsModule } from '@stainlex/diagnostics';
@@ -105,7 +104,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
   const { buildService, checkCommandRunnerService } = buildPipeline;
   return {
     version: stainlexVersion,
-    configSchema: stainlessConfigSchema,
+    configSchema: configModule.stainlexConfigSchema,
     ...createInitMethod(options, shippedWriters, modelNamingService, {
       ...pipelineParts,
       buildService,

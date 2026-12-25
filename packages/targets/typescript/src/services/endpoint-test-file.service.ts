@@ -1,4 +1,5 @@
 import {
+  findRootPackageName,
   type IMethodModel,
   type IParameterModel,
   type ISdkModel,
@@ -91,9 +92,7 @@ export class EndpointTestFileService {
     const tests = scope.methods.flatMap((method) =>
       testVariants.map((variant) => this.buildTest(scope.receiver, method, variant, baseContext)),
     );
-    const packageName = model.targetPackages.find(
-      ({ target }) => target === typescriptTarget,
-    )?.packageName;
+    const packageName = findRootPackageName(model, typescriptTarget);
     if (packageName === undefined) {
       throw new UnwritableSdkModelException(
         typescriptTarget,

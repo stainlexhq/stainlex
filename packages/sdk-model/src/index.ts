@@ -48,6 +48,11 @@ export {
   type OptionTransportKey,
   optionTransportLocationByKey,
 } from './constants/option-transport-keys.constant.js';
+export {
+  findRootPackageName,
+  mcpServerPackageDirectory,
+  rootPackageDirectory,
+} from './constants/target-package-directory.constant.js';
 export { ArrayFormat } from './enums/array-format.enum.js';
 export { BrowserState } from './enums/browser-state.enum.js';
 export { CliOutputFormat } from './enums/cli-output-format.enum.js';

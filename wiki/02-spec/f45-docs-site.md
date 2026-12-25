@@ -3,7 +3,7 @@ id: F45
 title: Docs site and API reference
 status: specified
 area: platform
-phase: 5
+phase: 3
 depends_on: [F8, F20, F21, F22, F23, F24, F25, F26, F27, F28, F29, F30, F34, F36]
 stainless_keys: [x-stainless-examples, x-stainless-examples.title, x-stainless-examples.request, x-stainless-examples.response]
 ---
@@ -90,6 +90,8 @@ static build the user deploys anywhere ([P8](../01-principles/principles.md)).
 3. An endpoint with `x-stainless-examples` shows the hand-written request and response.
 4. SDKJSON regenerated from the same inputs is byte-identical ([P3](../01-principles/principles.md)).
 5. No file in the build depends on `@stainless/sdk-json` or contacts a Stainless endpoint.
+
+**2026-12-25 (M8 task 726, D179): acceptance 5 is checked by one list.** The same `--sdk-output` list as [F31](f31-mcp-server.md) bans `@stainless/sdk-json`, `@stainless-api/docs` (which covers `docs-ui` and `docs-search`), `stldocs.app` and `api.stainless.com` in docs output. A user's own `@stainless-api/` package scope stays allowed.
 
 ---
 

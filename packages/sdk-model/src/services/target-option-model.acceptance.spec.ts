@@ -207,7 +207,13 @@ describe('the Python and Go target option models (task 320)', () => {
     expect(model.pythonTarget).toBeNull();
     expect(model.goTarget).toBeNull();
     expect(model.targetPackages).toEqual([
-      { target: 'typescript', packageName: 'acme', registries: [] },
+      {
+        target: 'typescript',
+        packageName: 'acme',
+        directory: '.',
+        registries: [],
+        releaseAssetPattern: null,
+      },
     ]);
   });
 
@@ -602,5 +608,44 @@ describe('the CLI target and method cli options (M8 task 707)', () => {
       binaryName: 'acme',
       isBinaryNameDerived: false,
     });
+  });
+});
+
+describe('the target package directory and the MCP package entry (M8 task 709)', () => {
+  it('lists the MCP package after the TypeScript package', async () => {
+    const { model } = await buildTargets([
+      '  typescript:',
+      '    package_name: acme',
+      '    publish: { npm: { auth_method: oidc } }',
+      '    options: { mcp_server: { package_name: acme-mcp-server } }',
+      '  python: { package_name: acme_sdk }',
+    ]);
+    const npm = model.targetPackages[0]?.registries;
+
+    expect(
+      model.targetPackages.map(({ target, packageName, directory }) => [
+        target,
+        packageName,
+        directory,
+      ]),
+    ).toEqual([
+      ['typescript', 'acme', '.'],
+      ['typescript', 'acme-mcp-server', 'packages/mcp-server'],
+      ['python', 'acme_sdk', '.'],
+    ]);
+    expect(model.targetPackages[1]).toEqual({
+      target: 'typescript',
+      packageName: 'acme-mcp-server',
+      directory: 'packages/mcp-server',
+      registries: npm,
+      releaseAssetPattern: null,
+    });
+    expect(npm).toHaveLength(1);
+  });
+
+  it('lists no MCP package without mcp_server', async () => {
+    const { model } = await buildTargets(['  typescript: { package_name: acme }']);
+
+    expect(model.targetPackages.map(({ directory }) => directory)).toEqual(['.']);
   });
 });

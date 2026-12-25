@@ -167,7 +167,7 @@ describe('GoWriter on client-core (M4 task 326)', () => {
       ].map(([description, configKeyPath]) => ({
         description: `${description ?? ''}, which no pinned Stainless Go SDK shows`,
         configKeyPath,
-        owner: 'phase 3, re-check on new evidence',
+        owner: 'phase 4, re-check on new evidence',
       })),
     );
     expect(
