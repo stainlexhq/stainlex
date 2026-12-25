@@ -98,6 +98,16 @@ describe('stainlex explain', () => {
     );
   });
 
+  it.each(['', ' ', '__proto__', 'constructor', 'organization.toString'])(
+    'refuses the subject "%s", which names no key',
+    async (subject) => {
+      const { exitCode, stdout } = await run('explain', subject);
+
+      expect(exitCode).toBe(ExitCode.usage);
+      expect(stdout).toBe('');
+    },
+  );
+
   it('prints a document that validates against schema --result', async () => {
     const { stdout } = await run('schema', '--result');
     const validate = new Ajv({ strict: false }).compile(JSON.parse(stdout) as object);
