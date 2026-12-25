@@ -15,6 +15,7 @@ import {
   mcpSdkOutputPath,
   mcpServerPath,
   openMcpSession,
+  seededDeno,
 } from './mcp-server-support.js';
 
 /**
@@ -28,7 +29,7 @@ const serverDirectory = join(scratchRoot, 'both', mcpSdkOutputPath, mcpServerPat
 const docsServerDirectory = join(scratchRoot, 'docs-only', mcpSdkOutputPath, mcpServerPath);
 
 const secret = 'sk-secret-value';
-const credentials = { ACME_API_KEY: secret };
+const credentials = { ACME_API_KEY: secret, DENO_PATH: seededDeno };
 
 /** Calls `execute` on a server started for this one call, and gives the text of its result and its log. */
 async function execute(
@@ -91,7 +92,7 @@ describe.skipIf(isMcpInstallSkipped)(
     it('never prints a credential, in a result or in the log', async () => {
       const { text, log } = await execute(['--debug'], credentials);
 
-      expect(text).toMatch(/not implemented/iu);
+      expect(text).toMatch(/no function named run/iu);
       expect(`${text}${log}`).not.toContain(secret);
     });
 
@@ -179,6 +180,61 @@ describe.skipIf(isMcpInstallSkipped)(
       expect(await session.close()).toBe(0);
       expect(session.stderrText()).toContain('search stopped');
       await call;
+    });
+
+    describe('running code', () => {
+      let api: Server;
+      let environment: Readonly<Record<string, string>>;
+      let requests: string[] = [];
+
+      beforeAll(async () => {
+        api = createServer(({ method, url, headers }, response) => {
+          requests.push(`${String(method)} ${String(url)} ${String(headers.authorization)}`);
+          response.setHeader('content-type', 'application/json');
+          response.end(JSON.stringify({ id: '1', name: 'Jane' }));
+        });
+        await new Promise<void>((resolve) => api.listen(0, '127.0.0.1', resolve));
+        const { port } = api.address() as AddressInfo;
+        environment = { ...credentials, ACME_BASE_URL: `http://127.0.0.1:${String(port)}` };
+      });
+
+      afterEach(() => {
+        requests = [];
+      });
+
+      afterAll(async () => {
+        api.closeAllConnections();
+        await new Promise((resolve) => api.close(resolve));
+      });
+
+      it('runs code against the API, with the credential the server holds', async () => {
+        const session = await openMcpSession(serverDirectory, ['dist/index.js'], environment);
+        try {
+          const code =
+            "async function run(client) { return (await client.accounts.retrieve('1')).name; }";
+          const result = await session.callTool('execute', { code, intent: 'Read a name' });
+
+          expect(result.content).toEqual([{ type: 'text', text: 'Jane' }]);
+          expect(requests).toEqual([`GET /accounts/1 Bearer ${secret}`]);
+        } finally {
+          expect(await session.close()).toBe(0);
+        }
+      });
+
+      it('stops running code when the client leaves', async () => {
+        const session = await openMcpSession(serverDirectory, ['dist/index.js'], environment);
+        const code =
+          "async function run(client) { while (true) await client.accounts.retrieve('1'); }";
+        const call = session.callTool('execute', { code }).catch(() => null);
+        await vi.waitFor(() => expect(requests.length).toBeGreaterThan(0), 60_000);
+
+        // A server that still runs something is killed after a while, and has no exit code then.
+        expect(await session.close()).toBe(0);
+        const { length } = requests;
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        expect(requests).toHaveLength(length);
+        await call;
+      });
     });
 
     describe('the API client', () => {
