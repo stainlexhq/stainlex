@@ -32,6 +32,7 @@ import { IgnoreFileService } from './ignore-file.service.js';
 import { ImportedConfigMergeService } from './imported-config-merge.service.js';
 import { ImportSpecGuessService } from './import-spec-guess.service.js';
 import { OverlayTransformService } from './overlay-transform.service.js';
+import { RootMergeTransformService } from './root-merge-transform.service.js';
 import { SpecAnnotationConversionService } from './spec-annotation-conversion.service.js';
 
 const { yamlSourceService } = createSourcePositionsModule();
@@ -84,7 +85,12 @@ export const fernImporterParts: IFernConfigImporterParts = {
   specAnnotationConversionService: annotationEngine,
   fernSpecTransformService: new FernSpecTransformService(
     yamlSourceService,
-    new OverlayTransformService(transformTargetService, specPointerService),
+    new OverlayTransformService(
+      transformTargetService,
+      specPointerService,
+      new RootMergeTransformService(),
+    ),
+    new RootMergeTransformService(),
   ),
   ignoreFileService: new IgnoreFileService(),
   importSpecGuessService: new ImportSpecGuessService({
@@ -123,7 +129,7 @@ export function createContext(
     targets: [],
     org: null,
     specOverrides: [],
-    isForced: false,
+    isDirtyAllowed: false,
     ...overrides,
   };
 }

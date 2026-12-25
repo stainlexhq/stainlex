@@ -20,6 +20,7 @@ import { MintlifyConfigImporter } from './mintlify.config-importer.js';
 import { MintlifyConfigReaderService } from './mintlify-config-reader.service.js';
 import { MintlifyOpenapiSectionService } from './mintlify-openapi-section.service.js';
 import { OverlayTransformService } from './overlay-transform.service.js';
+import { RootMergeTransformService } from './root-merge-transform.service.js';
 
 const { yamlSourceService } = createSourcePositionsModule();
 const specPointerService = new SpecPointerService();
@@ -28,7 +29,11 @@ const importer = new MintlifyConfigImporter({
   mintlifyConfigReaderService: new MintlifyConfigReaderService(yamlSourceService),
   mintlifyOpenapiSectionService: new MintlifyOpenapiSectionService(
     yamlSourceService,
-    new OverlayTransformService(new TransformTargetService(specPointerService), specPointerService),
+    new OverlayTransformService(
+      new TransformTargetService(specPointerService),
+      specPointerService,
+      new RootMergeTransformService(),
+    ),
   ),
   yamlEditService: new YamlEditService(),
 });
@@ -50,7 +55,7 @@ const context: IImportContext = {
   targets: [],
   org: null,
   specOverrides: [],
-  isForced: false,
+  isDirtyAllowed: false,
 };
 
 /** Detects and plans one directory. */

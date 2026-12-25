@@ -13,6 +13,7 @@ import {
   goTarget,
   type IConformanceBuildVariant,
   type IConformanceDriver,
+  type IConformanceOverlayDefault,
   type IConformancePrepareCommand,
   type IOutputFile,
   type IToolCommand,
@@ -39,6 +40,9 @@ const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url)
 
 /** The driver program's module path: it never leaves the fixture, so it names no real host. */
 const driverModulePath = 'stainlex.invalid/cli-conformance';
+
+/** The owner of every fixture's CLI repository, which is never fetched. */
+const cliFixtureOrganisation = 'example';
 
 /** A line break as Windows, old Mac or POSIX tools write it. */
 const lineBreakPattern = /\r\n?/g;
@@ -91,6 +95,20 @@ export class CliConformanceDriver implements IConformanceDriver {
     private readonly cliSkeletonService: CliSkeletonService,
     private readonly modulePathService: ModulePathService,
   ) {}
+
+  /**
+   * {@inheritDoc IConformanceDriver.fixtureOverlayDefault}
+   *
+   * @remarks
+   * `production_repo`, for a fixture with neither key the CLI's module path is read from: a CLI with no
+   * path of its own is refused (`CLI/GoModuleUnresolved`, ruling R42). Not `go_module_path_override`,
+   * which `Config/NotYetHonoured` refuses while the target is a preview.
+   */
+  readonly fixtureOverlayDefault = (fixture: string): IConformanceOverlayDefault => ({
+    keyPath: ['production_repo'],
+    value: `${cliFixtureOrganisation}/${fixture}-cli`,
+    unlessSet: [['production_repo'], ['options', 'go_module_path_override']],
+  });
 
   /**
    * {@inheritDoc IConformanceDriver.prepareCommands}

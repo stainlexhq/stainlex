@@ -189,6 +189,7 @@ export type { IToolCommand } from './interfaces/i-tool-command.js';
 export type { IToolEnvironmentVariable } from './interfaces/i-tool-environment-variable.js';
 export type { IUnionPart } from './interfaces/i-union-part.js';
 export type { IRefusalRegistryEntry } from './interfaces/i-refusal-registry-entry.js';
+export type { IUnconfirmedForm } from './interfaces/i-unconfirmed-form.js';
 export type { IShapeRefusal } from './interfaces/i-shape-refusal.js';
 export type { IUnwritableShape } from './interfaces/i-unwritable-shape.js';
 export type { IUnwritableShapeOrigin } from './interfaces/i-unwritable-shape-origin.js';

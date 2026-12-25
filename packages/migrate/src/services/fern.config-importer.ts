@@ -1,7 +1,12 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 
-import { type IWorkspaceFile, stainlexWorkspaceFileName, toPosixPath } from '@stainlex/config';
+import {
+  type IJsonObject,
+  type IWorkspaceFile,
+  stainlexWorkspaceFileName,
+  toPosixPath,
+} from '@stainlex/config';
 import type { DiagnosticCollector } from '@stainlex/diagnostics';
 
 import {
@@ -38,7 +43,7 @@ import { reportPartialMappingAt } from './import-finding.js';
  *   become config through the annotation engine (task 1518); `.fernignore` becomes `keep_files`.
  *   The bootstrap fills what Fern never named. The spec and the Fern files are never changed.
  * - **Overrides.** An override file is a partial OpenAPI document merged over the spec, so it
- *   becomes one `merge` transform at `$`. UNCONFIRMED: that stainlex's `merge` and Fern's override
+ *   becomes transforms on the root's keys. UNCONFIRMED: that stainlex's `merge` and Fern's override
  *   merge treat arrays alike.
  * - **Workspace file.** The spec sits under `fern/`, so the plan always writes
  *   `.stainlex/workspace.json` naming it and the config (design �4.2 step 5).
@@ -47,6 +52,9 @@ import { reportPartialMappingAt } from './import-finding.js';
 export class FernConfigImporter implements IConfigImporter {
   /** The source this adapter imports. */
   public readonly source = ImportSource.fern;
+
+  /** The plan merges its keys over the shared guess itself. */
+  public readonly isConfigComplete = true;
 
   /**
    * @param parts - the readers, mappers, engine and translators the import runs through.
@@ -140,24 +148,13 @@ export class FernConfigImporter implements IConfigImporter {
     collector: DiagnosticCollector,
   ): Promise<IFernLoadedSpec | null> {
     const { project, context } = request;
-    const overrides = this.parts.fernSpecTransformService.readOverrides(
-      request.specSource,
-      request.rootDirectory,
-      collector,
-    );
     const { importSpecGuessService } = this.parts;
-    const overridden = await importSpecGuessService.load(request.specPath, overrides, collector);
-    if (overridden === null) {
-      return null;
-    }
-    const overlays = this.parts.fernSpecTransformService.readOverlays(
-      { specSource: request.specSource, rootDirectory: request.rootDirectory },
-      overridden.bundledDocument,
-      collector,
-    );
-    const transforms = [...overrides, ...overlays];
-    const spec = await importSpecGuessService.load(request.specPath, transforms, collector);
-    if (spec === null) {
+    const transforms = await this.readTransforms(request, collector);
+    const spec =
+      transforms === null
+        ? null
+        : await importSpecGuessService.load(request.specPath, transforms, collector);
+    if (transforms === null || spec === null) {
       return null;
     }
     const guess = importSpecGuessService.guess(
@@ -172,6 +169,40 @@ export class FernConfigImporter implements IConfigImporter {
       collector,
     );
     return { spec, guess, transforms };
+  }
+
+  /**
+   * The overrides, then the overlays, as transforms: each is written against the spec as the files
+   * before it leave it, so the spec is loaded as it is, then with the overrides.
+   *
+   * @returns the transforms, or `null` when the spec did not load (the findings say why).
+   */
+  private async readTransforms(
+    request: IFernSpecLoadRequest,
+    collector: DiagnosticCollector,
+  ): Promise<readonly IJsonObject[] | null> {
+    const { importSpecGuessService, fernSpecTransformService } = this.parts;
+    const { specSource, rootDirectory, specPath } = request;
+    const raw = await importSpecGuessService.load(specPath, [], collector);
+    if (raw === null) {
+      return null;
+    }
+    const overrides = fernSpecTransformService.readOverrides(
+      specSource,
+      { rootDirectory, document: raw.bundledDocument },
+      collector,
+    );
+    const overridden = await importSpecGuessService.load(specPath, overrides, collector);
+    return overridden === null
+      ? null
+      : [
+          ...overrides,
+          ...fernSpecTransformService.readOverlays(
+            { specSource, rootDirectory },
+            overridden.bundledDocument,
+            collector,
+          ),
+        ];
   }
 
   /** `organization.name` copies Fern's slug, which may differ from the display name (from-fern �2). */

@@ -10,8 +10,8 @@ export interface IImportPlanApplyRequest {
   startDirectory: string;
   /** The plan, already checked to load. */
   plan: IImportPlan;
-  /** Whether `--force` was passed. */
-  isForced: boolean;
+  /** Whether `--allow-dirty` was passed. */
+  isDirtyAllowed: boolean;
   /** The import's findings: with any Error the sources are kept (design §3.3). */
   collector: DiagnosticCollector;
 }

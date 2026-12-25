@@ -182,6 +182,7 @@ export function measureCandidate(
   const blobIds = services.gitRepositoryService.pathHistory;
   return {
     origin: '--spec and --config',
+    configPath: '/acceptance/not-on-disk/stainless.yml',
     configMd5: digest('md5', configText),
     specMd5: digest('md5', acceptanceSpecText),
     specSha256: digest('sha256', acceptanceSpecText),

@@ -3,12 +3,20 @@ import { join, resolve } from 'node:path';
 
 import {
   cliResultSchemaVersion,
+  importAllowDirtyFlag,
   type IBuildRequest,
   type IMigrateExportCheckRequest,
   type IMigrateOutcome,
 } from '@stainlex/core';
 import { type Command, Option } from 'commander';
 
+import {
+  createConfigTargetOption,
+  createImportAllowDirtyOption,
+  createImportApiOption,
+  createImportFromOption,
+  createOrganizationOption,
+} from '../constants/import-options.constant.js';
 import { ExitCode } from '../enums/exit-code.enum.js';
 import { OutputFormat } from '../enums/output-format.enum.js';
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
@@ -17,6 +25,7 @@ import type { IMigrateCommandOptions } from '../interfaces/i-migrate-command-opt
 import type { IMigrateJsonReport } from '../interfaces/i-migrate-json-report.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
 import type { ExitCodeService } from './exit-code.service.js';
+import { renderUndoLines } from './import-summary-lines.function.js';
 
 /** The file names `--out` writes into its directory. */
 const markdownReportFileName = 'migration-report.md';
@@ -37,9 +46,12 @@ export class MigrateCommandService {
   ) {}
 
   /**
-   * Adds `migrate [--out <dir>] [--write] [--check-export [--repo <path>]...]`: reads the config and the spec, prints the migration report as
-   * Markdown (or JSON under `--format json`), writes both files under `--out`, and exits `1` on any
-   * unsuppressed Error or Fatal (an X7 Fatal included). It changes no other file, except the config under `--write`.
+   * Adds `migrate [--out <dir>] [--write] [--check-export [--repo <path>]...]`: plans the import
+   * `init` would run and reads the config and the spec, prints the migration report as Markdown (or
+   * JSON under `--format json`) with the planned files and the steps outside the repository, writes
+   * both files under `--out`, and exits `1` on any unsuppressed Error or Fatal (an X7 Fatal
+   * included). It changes no other file, except under `--write`, which applies the import exactly as
+   * `init` does (M19 design §3.2, D183) and prints the undo on stderr.
    *
    * @param program - the program with its global flags.
    * @param commandRun - the run the command calls the pipeline for and records its exit code on.
@@ -54,17 +66,23 @@ export class MigrateCommandService {
       program
         .command('migrate')
         .description(
-          'Report how every key of an existing stainless.yml and every spec extension is handled.',
+          'Preview moving an existing Stainless, Fern, Speakeasy or Mintlify project to stainlex.yml, and report how every key and spec extension is handled; --write applies it, the same as init.',
         )
         .option('--out <dir>', 'also write migration-report.md and migration-report.json to <dir>')
         .option(
           '--write',
-          'also rewrite the config: rename targets.node to targets.typescript',
+          'apply the import, exactly as init does: write stainlex.yml, move and remove the source files',
           false,
-        ),
+        )
+        .addOption(createImportFromOption())
+        .addOption(createImportApiOption())
+        .addOption(createOrganizationOption())
+        .addOption(createConfigTargetOption())
+        .addOption(createImportAllowDirtyOption()),
     );
     migrate.action(async (options: IMigrateCommandOptions, command: Command) => {
       this.assertExportFlags(command, options);
+      const isDirtyAllowed = this.readAllowDirtyFlag(command, options);
       const globals = command.optsWithGlobals<ICliOptions>();
       const { startDirectory, configOverride, specOverrides, isVerbose, allowRemoteRefs } =
         toBuildRequest(globals);
@@ -75,6 +93,11 @@ export class MigrateCommandService {
         isVerbose,
         allowRemoteRefs,
         isWrite: options.write,
+        from: options.from ?? null,
+        apiName: options.api ?? null,
+        org: options.org ?? null,
+        targets: options.target,
+        isDirtyAllowed,
         exportCheck: this.toExportCheck(commandRun.startDirectory, options),
       });
       const json = this.toJsonText(outcome);
@@ -82,13 +105,7 @@ export class MigrateCommandService {
         const directory = resolve(commandRun.startDirectory, options.out);
         this.writeReports(directory, outcome.markdown, json);
       }
-      for (const rewrite of outcome.appliedRewrites) {
-        const dropped =
-          outcome.droppedNodeEdition === null
-            ? ''
-            : ` (dropped edition ${outcome.droppedNodeEdition})`;
-        this.diagnosticsReporterService.writeErr(`migrate --write applied: ${rewrite}${dropped}\n`);
-      }
+      this.reportApplied(outcome);
       commandRun.exitCode = this.exitCodeService.resolveMigrateExitCode(outcome);
       this.diagnosticsReporterService.writeOut(
         globals.format === OutputFormat.json ? json : outcome.markdown,
@@ -124,6 +141,42 @@ export class MigrateCommandService {
         '--build-record <path>',
         'the exported build record, checked by --check-export (location UNCONFIRMED)',
       );
+  }
+
+  /**
+   * Prints on stderr what `--write` leaves the user to know: the undo of the applied import, and the
+   * failure that stopped the report after it, if any. A preview prints nothing here.
+   *
+   * @param outcome - the run's outcome.
+   */
+  private reportApplied(outcome: IMigrateOutcome): void {
+    const { error, report } = outcome;
+    const lines = [
+      ...(report.import === null ? [] : renderUndoLines(report.import)),
+      ...(error === null ? [] : [`error: ${error.message}`]),
+    ];
+    if (lines.length > 0) {
+      this.diagnosticsReporterService.writeErr(`${lines.join('\n')}\n`);
+    }
+  }
+
+  /**
+   * Reads `--allow-dirty`, refusing it without `--write`, so it is never silently ignored (P1).
+   *
+   * @param command - the parsed command.
+   * @param options - its flags.
+   * @returns whether the flag was passed.
+   * @throws CommanderError, a usage error (exit `2`), when it was passed without `--write`.
+   */
+  private readAllowDirtyFlag(command: Command, options: IMigrateCommandOptions): boolean {
+    const isDirtyAllowed = options.allowDirty;
+    if (isDirtyAllowed && !options.write) {
+      command.error(`error: ${importAllowDirtyFlag} changes files, so it needs --write.`, {
+        exitCode: ExitCode.usage,
+        code: 'stainlex.allowDirtyFlag',
+      });
+    }
+    return isDirtyAllowed;
   }
 
   /**
