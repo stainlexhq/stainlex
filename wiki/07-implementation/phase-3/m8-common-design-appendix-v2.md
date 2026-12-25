@@ -323,6 +323,14 @@ export interface ISdkJsonModule { sdkJsonService: SdkJsonService }
 How the entries are emitted into the MCP package is M9's (750: `src/docs-index.json` from `serializeEntries`); its
 module reads `context.sdkJson` and calls `DocsSearchService`.
 
+**Erratum 2026-12-25 (M8 tasks 718, 720, lane E review M-7).** As built: `ISdkJsonMethod` and `ISdkJsonModel` gain
+`title: string`; `ISdkJsonResource.subresources` is required (`{}` when empty); `ISdkJsonDeclaration` gains
+`qualified?: string` (DP `packages/docs-search/src/indexer.ts:89,148@5ae2b1f`); `ISdkJsonMethod.endpoint` is
+`<httpMethod> <path>` (appendix 2 erratum). `SdkJsonService`'s constructor takes `ISdkJsonParts` (resource, snippet
+and metadata services) in place of `HttpSnippetService`; `build` and `serialize` are as above. Core's
+`SdkJsonBuildService.buildIfNeeded` reads every configured target (`ITargetBuildInputs.configuredTargets`), not the
+ones `--target` selects.
+
 ## E. Conformance driver protocols (`@stainlex/writer-kit`, tasks 722, 723)
 
 ```ts

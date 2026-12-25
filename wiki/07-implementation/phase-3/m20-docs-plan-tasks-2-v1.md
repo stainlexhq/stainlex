@@ -28,6 +28,12 @@ review focus and lanes are on the plan page. Sections are cited from the [design
   - a runtime type-check with the pinned Astro, from the 1541 cache.
 - **Commit:** `feat(docs): add the stainlexDocs integration and reference routes`. **Depends on:** 1541.
   **Waits on:** D223, U-6.
+- **Note 2026-12-25 (from the M8 lane E review, M-6).** M8 writes client methods under a `$client` resource, so
+  docs-ui's walk gives them the slug `resources/$client/...` (UNCONFIRMED: Stainless's client-method path); settle
+  it here. docs-search's `generateIndex` reads `resource[language].{Name, QualifiedName}` (DP `indexer.ts:131-135`),
+  which `ISdkJsonResource` lacks, so resources are not indexed until this milestone adds the per-language resource
+  data. `snippetResponses.http[path].default` is `[]` (the SDK model holds no spec response example), so a generated
+  default snippet shows no response. The CLI target needs a snippet source once `target-cli` writes snippets.
 
 ### Task 1549: the page components (L)
 - **Files.** `runtime/routes/reference.astro` and `runtime/components/*.astro` (appendix C.2).
@@ -335,6 +341,10 @@ review focus and lanes are on the plan page. Sections are cited from the [design
   - an SDKJSON golden on petstore-v3.
 - **Commit:** `feat(sdk-json): write per-language declarations for TypeScript, Python and Go`. **Depends on:** M8 718.
   **Waits on:** D221. One reviewer per language.
+- **Note 2026-12-25 (from the M8 lane E review, M-6).** Until this task lands, `decls` is `{}` for every language, so
+  docs-ui's SDK method page renders "not implemented" (DP `sdk.tsx:581-583`), and the docs-search projection falls back
+  to `client.<config names>.<method>` for `qualified`. Each declaration should set `qualified` (the base declares it
+  optional), which the projection and docs-search read.
 
 ### Task 1571: PowerShell HTTP snippets (M)
 - **Files.** `packages/writer-kit/src/services/http-snippet.service.ts` gains `renderPowerShell(method)`, written

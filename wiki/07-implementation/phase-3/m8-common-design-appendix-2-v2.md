@@ -99,6 +99,14 @@ Each field: where stainlex takes it from, and the consumer that proves the name.
 | `diagnostics` | `{}` | U-6 |
 | `docs.languages` | the configured snippet languages plus `http` | DP `packages/docs-ui/src/routing.ts:197,221@5ae2b1f` (routes from `spec.docs?.languages ?? ['http']`) |
 
+**Erratum 2026-12-25 (M8 task 718, lane E review M-7).** As built, three rows differ from this table, each on pin
+evidence: `endpoint` is `<httpMethod> <path>` (`post /accounts`), not the bare path, as docs-ui and docs-search take
+the path from after the method (DP `packages/docs-ui/src/components/overview.tsx:73`, `markdown/index.ts:50`,
+`packages/docs-search/src/indexer.ts:74@5ae2b1f`); methods and models carry `title` (DP `routing.ts:211-214`,
+`indexer.ts:73,138,159`); and every resource carries `subresources`, `{}` when empty, because docs-ui's
+`isResourceEmpty` reads it unguarded (DP `packages/docs-ui/src/utils.ts:34-39`). The docs-search record (719) keeps
+E-9's bare-path `endpoint`. Do not change the code back to this table.
+
 ---
 
 ## C. The renumber's file list (task 700, D168)

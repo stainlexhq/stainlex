@@ -12,6 +12,7 @@ with the full functionality of Stainless and native `stainless.yml` migration. T
 are on that page.
 
 ### Task 848: `stainlex mcp`, command and lifecycle (M)
+- **Note (2026-12-25, task 840 spike, binding):** serve through `serveStdio(factory, { transport })`, not `server.connect(transport)`: a client pinned to protocol 2026-07-28 cannot connect otherwise. Register tools with `McpServer.registerTool` and `fromJsonSchema()`.
 - **Files.**
   - `services/mcp-command.service.ts`: `register(program: Command, commandRun: ICommandRun): void`. It takes a
     transport factory, defaulting to the v2 stdio transport. It is registered from `CommandRegistrationService`, with
@@ -134,6 +135,7 @@ are on that page.
   **Depends on:** none.
 
 ### Task 853: in-process acceptance (M, heavy)
+- **Note (2026-12-25, task 840 spike, binding):** `vitest.config.ts` needs `test.server.deps.inline: [/@modelcontextprotocol/, 'eventsource']` before any spec imports `@modelcontextprotocol/client` (added by 841's fix round).
 - **Files.** `apps/cli/src/services/mcp.acceptance.spec.ts`: the real core, the v2 client in memory, and the 852
   workspace. It is added to `processSpecs`.
 - **Tests.**
@@ -159,6 +161,7 @@ are on that page.
   **Depends on:** 849, 852.
 
 ### Task 854: the stdio conformance run (M, heavy)
+- **Note (2026-12-25, task 840 spike, binding):** same `server.deps.inline` line as 853; drive the server through `serveStdio`, testing both 2025-11-25 and 2026-07-28 clients.
 - **Files.** `test/e2e/m11-stainlex-mcp.e2e.spec.ts`. It uses `createMcpStdioSession` (v2 client; design §7) on
   `node apps/cli/dist/main.js mcp --cwd <workspace> [--allow write]`, with `sentinel.environment` and an explicit
   timeout. The session is written at `test/support/mcp-stdio-session.mts` if M8 has not.
