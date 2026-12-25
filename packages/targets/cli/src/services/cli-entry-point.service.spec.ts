@@ -58,7 +58,7 @@ describe('CliEntryPointService (M10 task 805)', () => {
     const { content } = service.buildMainFile(buildCliWriteContext(model));
 
     expect(content).toContain('apiErr.Request.Method, cmd.RedactURL(apiErr.Request.URL), status');
-    expect(content).toContain('fmt.Fprintln(os.Stderr, cmd.RedactError(err))');
+    expect(content).toContain('cmd.ShowText(os.Stderr, cmd.RedactError(err))');
   });
 
   it('hands the runtime the error format in lower case', () => {

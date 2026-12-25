@@ -22,11 +22,16 @@ describe('the names of the fixed CLI runtime', () => {
   );
 
   it('reserves every file and every unexported name of package cmd', () => {
-    expect(files).toContain('flagoptions.go');
+    expect(files).toEqual([
+      'cmdutil.go',
+      'cmdutil_unix.go',
+      'cmdutil_windows.go',
+      'flagoptions.go',
+    ]);
     for (const file of files) {
       expect(reservedFileStems).toContain(file.replace('.go', ''));
       const names = listDeclaredNames(readFileSync(new URL(file, packageDirectory), 'utf8'));
-      expect(names).toContain('flagOptions');
+      expect(names.length).toBeGreaterThan(0);
       expect(reservedGoVariables).toEqual(
         expect.arrayContaining(names.filter((name) => /^[a-z]/u.test(name))),
       );

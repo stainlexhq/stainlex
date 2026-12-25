@@ -16,6 +16,7 @@ type Request struct {
 	Header      http.Header
 	Body        io.Reader
 	Middlewares []Middleware
+	BaseURL     string
 }
 
 type (
@@ -26,6 +27,10 @@ type (
 
 func WithHeader(key, value string) RequestOption {
 	return func(r *Request) error { r.Header.Set(key, value); return nil }
+}
+
+func WithBaseURL(base string) RequestOption {
+	return func(r *Request) error { r.BaseURL = base; return nil }
 }
 
 func WithQueryAdd(key, value string) RequestOption {
@@ -54,13 +59,22 @@ func WithRequestBody(contentType string, body any) RequestOption {
 	}
 }
 
-// Send sends a POST request with the options to an address.
-func Send(address string, options ...RequestOption) (*http.Response, error) {
+// Describe returns what the options describe.
+func Describe(options ...RequestOption) (Request, error) {
 	described := Request{Query: url.Values{}, Header: http.Header{}}
 	for _, option := range options {
 		if err := option(&described); err != nil {
-			return nil, err
+			return described, err
 		}
+	}
+	return described, nil
+}
+
+// Send sends a POST request with the options to an address.
+func Send(address string, options ...RequestOption) (*http.Response, error) {
+	described, err := Describe(options...)
+	if err != nil {
+		return nil, err
 	}
 	request, err := http.NewRequest(http.MethodPost, address, described.Body)
 	if err != nil {

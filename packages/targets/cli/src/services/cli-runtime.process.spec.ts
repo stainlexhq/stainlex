@@ -29,13 +29,8 @@ const sdkModulePath = 'stainlex.invalid/runtime';
 /** What stands in for the SDK's `option` package. */
 const sdkStubDirectory = fileURLToPath(new URL('../../test/sdk-stub/', import.meta.url));
 
-/** The part of the generated `cmd.go` that the runtime needs: the names of the API's credentials. */
-const commandStub = `package cmd
-
-import "${scratchModulePath}/internal/debugmiddleware"
-
-var credentials = debugmiddleware.Credentials{Headers: []string{"X-Stub-Key"}}
-`;
+/** What the generated files of package `cmd` give the runtime: the client's name, version, options and credentials. */
+const commandStubPath = fileURLToPath(new URL('../../test/command-stub.go.txt', import.meta.url));
 
 /**
  * Renders the scratch module's `go.mod` from the CLI's requirements, at the pins' `go 1.25`
@@ -75,7 +70,7 @@ describe('the CLI runtime, compiled and tested offline (M10 tasks 796 to 798)', 
     moduleDirectory = mkdtempSync(join(tmpdir(), 'stainlex-cli-runtime-'));
     cpSync(runtimeDirectory, moduleDirectory, { recursive: true });
     cpSync(sdkStubDirectory, join(moduleDirectory, 'sdk-stub'), { recursive: true });
-    writeFileSync(join(moduleDirectory, 'pkg/cmd/stub.go'), commandStub);
+    cpSync(commandStubPath, join(moduleDirectory, 'pkg/cmd/stub.go'));
     writeFileSync(join(moduleDirectory, 'go.mod'), renderGoMod());
     writeFileSync(join(moduleDirectory, 'go.sum'), renderGoSum());
   });
@@ -92,6 +87,16 @@ describe('the CLI runtime, compiled and tested offline (M10 tasks 796 to 798)', 
     'passes go vet with the constant go.mod and go.sum, read-only',
     async () => {
       await runGoOffline(moduleDirectory, ['vet', './...'], readOnlyModules);
+    },
+    goColdBuildTimeoutMs,
+  );
+
+  it(
+    'compiles for Windows, macOS and Linux, tests included',
+    async () => {
+      for (const GOOS of ['windows', 'darwin', 'linux']) {
+        await runGoOffline(moduleDirectory, ['vet', './...'], { ...readOnlyModules, GOOS });
+      }
     },
     goColdBuildTimeoutMs,
   );
