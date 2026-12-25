@@ -105,7 +105,7 @@ describe('IConfigImporter', () => {
     expect(plan.fileChanges[0]?.kind).toBe(ImportFileChangeKind.move);
   });
 
-  it('registers the Mintlify importer', () => {
+  it('registers the Stainless and Mintlify importers', () => {
     const { configImporters } = createMigrateModule(
       createConfigModule(createSourcePositionsModule().yamlSourceService),
       exportCheckParts,
@@ -113,6 +113,9 @@ describe('IConfigImporter', () => {
       createParityModuleParts(),
     );
 
-    expect(configImporters.map(({ source }) => source)).toEqual([ImportSource.mintlify]);
+    expect(configImporters.map(({ source }) => source)).toEqual([
+      ImportSource.stainless,
+      ImportSource.mintlify,
+    ]);
   });
 });

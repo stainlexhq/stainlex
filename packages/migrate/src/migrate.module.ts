@@ -1,4 +1,4 @@
-import { KeyPathService, type IConfigModule, StainlessFileScanService } from '@stainlex/config';
+import { KeyPathService, type IConfigModule } from '@stainlex/config';
 import {
   DiagnosticCollector,
   diagnosticCatalogue,
@@ -48,11 +48,6 @@ import { ImportPlanApplyService } from './services/import-plan-apply.service.js'
 import { MigrationClassificationService } from './services/migration-classification.service.js';
 import { MigrationReportService } from './services/migration-report.service.js';
 import { MigrationRewriteService } from './services/migration-rewrite.service.js';
-import { StainlessConfigDerivationService } from './services/stainless-config-derivation.service.js';
-import { StainlessImportChecklistService } from './services/stainless-import-checklist.service.js';
-import { StainlessImportSourceService } from './services/stainless-import-source.service.js';
-import { StainlessWorkspaceRewriteService } from './services/stainless-workspace-rewrite.service.js';
-import { StainlessConfigImporter } from './services/stainless.config-importer.js';
 import { ParityRunnerService } from './services/parity-runner.service.js';
 import { WireComparisonService } from './services/wire-comparison.service.js';
 import { WireRecordingService } from './services/wire-recording.service.js';
@@ -224,17 +219,7 @@ function createImportServices(
   gitRepositoryService: GitRepositoryService,
   yamlSourceService: YamlSourceService,
 ): IImportServices {
-  const configImporters: readonly IConfigImporter[] = [
-    new StainlessConfigImporter({
-      stainlessImportSourceService: new StainlessImportSourceService(new StainlessFileScanService()),
-      stainlessConfigDerivationService: new StainlessConfigDerivationService(
-        new MigrationRewriteService(new YamlEditService()),
-      ),
-      stainlessWorkspaceRewriteService: new StainlessWorkspaceRewriteService(),
-      stainlessImportChecklistService: new StainlessImportChecklistService(gitRepositoryService),
-    }),
-    ...createConfigImporters(yamlSourceService),
-  ];
+  const configImporters = createConfigImporters(gitRepositoryService, yamlSourceService);
   return {
     configImporters,
     importDetectionService: new ImportDetectionService(configImporters),
