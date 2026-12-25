@@ -109,7 +109,7 @@ export class ConformanceFixtureService {
       isPushing: false,
       isResuming: false,
     });
-    if (preparation.isRefusalExpected && this.isRefused(outcome, this.resolveConfigTarget(driver))) {
+    if (preparation.isRefusalExpected && this.isRefused(outcome, driver)) {
       return true;
     }
     if (outcome.isFailing || model === null) {
@@ -315,18 +315,19 @@ export class ConformanceFixtureService {
   }
 
   /**
-   * Whether the build failed only because the target's writer refused a shape: it has an Error or
-   * Fatal, every one is `Unsupported/NotYetWritten` for the target, and no deliberate failure ended
-   * it. Any other fault still throws, so a refusal never masks it.
+   * Whether the build failed only because the target's writer, or a dependency target's, refused a
+   * shape: it has an Error or Fatal, every one is `Unsupported/NotYetWritten` for one of them, and no
+   * deliberate failure ended it. Any other fault still throws, so a refusal never masks it.
    */
-  private isRefused(outcome: IBuildOutcome, target: string): boolean {
+  private isRefused(outcome: IBuildOutcome, driver: IConformanceDriver): boolean {
+    const targets = [this.resolveConfigTarget(driver), ...(driver.dependencyTargets ?? [])];
     const errors = this.listErrors(outcome);
     return (
       outcome.error === null &&
       errors.length > 0 &&
       errors.every(
-        (diagnostic) =>
-          diagnostic.code === 'Unsupported/NotYetWritten' && diagnostic.target === target,
+        ({ code, target }) =>
+          code === 'Unsupported/NotYetWritten' && target !== null && targets.includes(target),
       )
     );
   }

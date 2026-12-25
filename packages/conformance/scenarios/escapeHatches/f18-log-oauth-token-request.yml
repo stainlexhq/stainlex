@@ -27,6 +27,21 @@ expect:
     present: ['POST https://auth.conformance.invalid/oauth/token: 200']
     absent: [csecret, Y2lkOmNzZWNyZXQ=, tok_logged_1]
 divergences:
+  - target: cli
+    editions: [cli.2025-10-08]
+    # The log of --debug is HTTP text, and shows the token request like any other (F18 contract 8).
+    expect:
+      requests:
+        - method: POST
+          path: /oauth/token
+          headers: { authorization: { equals: Basic Y2lkOmNzZWNyZXQ= } }
+        - method: GET
+          path: /records/r1
+          headers: { authorization: { equals: Bearer tok_logged_1 } }
+      outcomes: [{ result: { id: r1 } }]
+      logs:
+        present: [POST /oauth/token HTTP/1.1]
+        absent: [csecret, Y2lkOmNzZWNyZXQ=, tok_logged_1]
   - target: go
     editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
     # Go has no logger (F20), so it logs no line and nothing can leak: the log checks only the absences.
