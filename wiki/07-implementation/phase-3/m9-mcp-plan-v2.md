@@ -183,6 +183,8 @@ docs-index file from `context.sdkJson`, the byte-identical gate without `mcp_ser
 - **Commit:** `test(target-typescript): MCP stdio runner spike (F31, D192)`. **Depends on:** 743, 744; S-7.
 
 ### Task 747: the code tool and the runner (L)
+- **Note (2026-12-25, R49, binding):** a method with `mcp: false` is always refused, whatever the permission settings are. The
+  pre-check in the code tool (747) and the host-side gate (778) both call the one function that answers "may this call run?".
 - **Files.** `services/mcp-code-tool-file.service.ts`; `runtime/mcp-server/src/{code-tool-types.ts,code-tool-paths.cts,
   code-tool-runner.ts,deno-path.ts}`; `constants/mcp-sandbox-limits.constant.ts` (300 s, 100 000 characters, 512 MB);
   `constants/mcp-deno-version.constant.ts` (read from the monitor's `denoPins` at generation time, floor 2.9).
@@ -204,6 +206,8 @@ docs-index file from `context.sdkJson`, the byte-identical gate without `mcp_ser
 - **Commit:** `feat(target-typescript): MCP code worker (F31, D192)`. **Depends on:** 747.
 
 ### Task 778: the host-side gate (L)
+- **Note (2026-12-25, R49, binding):** a method with `mcp: false` is always refused, whatever the permission settings are. The
+  pre-check in the code tool (747) and the host-side gate (778) both call the one function that answers "may this call run?".
 - **Files.** `services/mcp-code-gate-file.service.ts` (writes `src/code-gate.ts`); `services/mcp-methods-file.service.ts`
   (path templates and hosts).
 - **Behaviour.** D195: a loopback listener per call on a free port; matches `(verb, path template)` against the
