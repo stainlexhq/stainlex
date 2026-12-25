@@ -4,12 +4,16 @@
 package requestflag
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/goccy/go-yaml"
 	"github.com/urfave/cli/v3"
@@ -96,14 +100,32 @@ var (
 	_ InRequest                       = (*Flag[any])(nil)
 )
 
-func (f Flag[T]) IsLocal() bool            { return f.Local }
-func (f Flag[T]) GetQueryPath() string     { return f.QueryPath }
-func (f Flag[T]) GetHeaderPath() string    { return f.HeaderPath }
-func (f Flag[T]) GetBodyPath() string      { return f.BodyPath }
-func (f Flag[T]) GetPathParam() string     { return f.PathParam }
-func (f Flag[T]) IsBodyRoot() bool         { return f.BodyRoot }
-func (f Flag[T]) IsFileInput() bool        { return f.FileInput }
+// IsLocal tells whether the flag applies to its own command only.
+func (f Flag[T]) IsLocal() bool { return f.Local }
+
+// GetQueryPath returns the query parameter the value is sent as, if any.
+func (f Flag[T]) GetQueryPath() string { return f.QueryPath }
+
+// GetHeaderPath returns the header the value is sent as, if any.
+func (f Flag[T]) GetHeaderPath() string { return f.HeaderPath }
+
+// GetBodyPath returns the body property the value is sent as, if any.
+func (f Flag[T]) GetBodyPath() string { return f.BodyPath }
+
+// GetPathParam returns the URL path parameter the value fills, if any.
+func (f Flag[T]) GetPathParam() string { return f.PathParam }
+
+// IsBodyRoot tells whether the value is the whole request body.
+func (f Flag[T]) IsBodyRoot() bool { return f.BodyRoot }
+
+// IsFileInput tells whether the value is always a file path.
+func (f Flag[T]) IsFileInput() bool { return f.FileInput }
+
+// GetDataAliases returns the other keys piped data may use for the value.
 func (f Flag[T]) GetDataAliases() []string { return f.DataAliases }
+
+// takesNull tells whether the flag can hold null.
+func (f *Flag[T]) takesNull() bool { return typeTakesNull[T]() }
 
 // sendsToRequest tells whether the flag has a place in the request.
 func (f *Flag[T]) sendsToRequest() bool {
@@ -138,9 +160,31 @@ func (f *Flag[T]) PostParse() error {
 	return nil
 }
 
-// Set takes one command-line value.
+// Set parses raw and marks the flag set. A list gains one element per call, and the first call replaces
+// its default. A value that does not parse, or that the validator refuses, leaves the flag as it was.
 func (f *Flag[T]) Set(_ string, raw string) error {
-	panic("not implemented")
+	f.count++
+	if !f.applied && !f.hasBeenSet {
+		if err := f.PreParse(); err != nil {
+			return err
+		}
+	}
+	var next flagValue[T]
+	startsList := isSliceType(reflect.TypeFor[T]()) && !f.hasBeenSet
+	if current, ok := f.value.(*flagValue[T]); ok && !startsList {
+		next = *current
+	}
+	if err := next.Set(raw); err != nil {
+		return err
+	}
+	if f.Validator != nil {
+		if err := f.Validator(next.held); err != nil {
+			return err
+		}
+	}
+	f.value = &next
+	f.hasBeenSet = true
+	return nil
 }
 
 // Get returns the parsed value, or the default before any parsing.
@@ -151,11 +195,22 @@ func (f *Flag[T]) Get() any {
 	return f.value.Get()
 }
 
-func (f *Flag[T]) String() string      { return cli.FlagStringer(f) }
-func (f *Flag[T]) IsSet() bool         { return f.hasBeenSet || f.Const }
-func (f *Flag[T]) Names() []string     { return cli.FlagNames(f.Name, f.Aliases) }
-func (f *Flag[T]) IsVisible() bool     { return !f.Hidden }
+// String renders the flag's line in help.
+func (f *Flag[T]) String() string { return cli.FlagStringer(f) }
+
+// IsSet tells whether the flag has a value to send: one it was given, or a constant.
+func (f *Flag[T]) IsSet() bool { return f.hasBeenSet || f.Const }
+
+// Names returns the flag's name, then its aliases.
+func (f *Flag[T]) Names() []string { return cli.FlagNames(f.Name, f.Aliases) }
+
+// IsVisible tells whether help lists the flag.
+func (f *Flag[T]) IsVisible() bool { return !f.Hidden }
+
+// GetCategory returns the flag's help category.
 func (f *Flag[T]) GetCategory() string { return f.Category }
+
+// SetCategory sets the flag's help category.
 func (f *Flag[T]) SetCategory(category string) {
 	f.Category = category
 }
@@ -177,11 +232,20 @@ func (f *Flag[T]) TakesValue() bool {
 	return !isKind(reflect.TypeOf(zero), reflect.Bool)
 }
 
-func (f *Flag[T]) GetUsage() string       { return f.Usage }
+// GetUsage returns the flag's help text.
+func (f *Flag[T]) GetUsage() string { return f.Usage }
+
+// GetDefaultText returns the default shown in help.
 func (f *Flag[T]) GetDefaultText() string { return f.DefaultText }
-func (f *Flag[T]) GetEnvVars() []string   { return f.Sources.EnvKeys() }
+
+// GetEnvVars returns the environment variables the flag can read its value from.
+func (f *Flag[T]) GetEnvVars() []string { return f.Sources.EnvKeys() }
+
+// IsDefaultVisible tells whether help shows the default.
 func (f *Flag[T]) IsDefaultVisible() bool { return !f.HideDefault }
-func (f *Flag[T]) Count() int             { return f.count }
+
+// Count returns how many times Set was called.
+func (f *Flag[T]) Count() int { return f.count }
 
 // GetValue renders the current value for help.
 func (f *Flag[T]) GetValue() string {
@@ -208,14 +272,33 @@ func (f *Flag[T]) IsBoolFlag() bool {
 	return isBool
 }
 
-// SetInnerField sets one field of the value; an inner flag calls it.
+// SetInnerField sets one field of the flag's object, or of the last object of its list, and marks the
+// flag set; an inner flag calls it. A flag that was never prepared starts from an empty value.
 func (f *Flag[T]) SetInnerField(field string, fieldValue any) {
-	panic("not implemented")
+	holder, ok := f.value.(*flagValue[T])
+	if !ok {
+		holder = &flagValue[T]{}
+		f.value = holder
+	}
+	holder.SetInnerField(field, fieldValue)
+	f.hasBeenSet = true
 }
 
-// SeedInnerCollection makes an untyped value ready to take inner fields.
+// SeedInnerCollection makes an untyped flag that holds nothing ready to take inner fields, as an empty
+// list of objects or an empty object. It changes no other flag, and does not mark the flag set.
 func (f *Flag[T]) SeedInnerCollection(isArrayOfObjects bool) {
-	panic("not implemented")
+	untyped, ok := any(f).(*Flag[any])
+	if !ok {
+		return
+	}
+	if holder, ok := untyped.value.(*flagValue[any]); ok && holder.held != nil {
+		return
+	}
+	var seed any = map[string]any{}
+	if isArrayOfObjects {
+		seed = []map[string]any{}
+	}
+	untyped.value = &flagValue[any]{held: seed}
 }
 
 // SettableInnerField is a flag whose object value an inner flag can set a field on.
@@ -233,20 +316,76 @@ func Ptr[T any](value T) *T {
 	return &value
 }
 
-// ExtractRequestContents returns what the set flags send, by part of the request.
+// ExtractRequestContents returns what a command's set flags send, by part of the request. A body-root
+// flag's value is the whole body. Path parameters are left out: the command reads them itself.
 func ExtractRequestContents(cmd *cli.Command) RequestContents {
-	panic("not implemented")
+	fields := map[string]any{}
+	contents := RequestContents{Queries: map[string]any{}, Headers: map[string]any{}, Body: fields}
+	for _, flag := range cmd.Flags {
+		target, ok := flag.(InRequest)
+		if !ok || !flag.IsSet() {
+			continue
+		}
+		sent := flag.Get()
+		if path := target.GetQueryPath(); path != "" {
+			contents.Queries[path] = sent
+		}
+		if path := target.GetHeaderPath(); path != "" {
+			contents.Headers[path] = sent
+		}
+		if path := target.GetBodyPath(); path != "" {
+			fields[path] = sent
+		}
+		if target.IsBodyRoot() {
+			contents.Body = sent
+		}
+	}
+	return contents
 }
 
-// GetMissingRequiredFlags returns the required flags nobody supplied.
+// GetMissingRequiredFlags returns a command's required flags that neither the command line nor the piped
+// body supplies, in the command's order. A nil body means nothing was piped.
 func GetMissingRequiredFlags(cmd *cli.Command, body any) []cli.Flag {
-	panic("not implemented")
+	missing := []cli.Flag{}
+	for _, flag := range cmd.Flags {
+		if !flag.IsSet() && needsValue(flag, body) {
+			missing = append(missing, flag)
+		}
+	}
+	return missing
+}
+
+// needsValue tells whether an unset flag is required and the piped body does not stand in for it.
+func needsValue(flag cli.Flag, body any) bool {
+	if strict, ok := flag.(cli.RequiredFlag); ok && strict.IsRequired() {
+		return true
+	}
+	lenient, ok := flag.(RequiredFlagOrStdin)
+	return ok && lenient.IsRequiredAsFlagOrStdin() && !bodySupplies(body, flag)
+}
+
+// bodySupplies tells whether the piped body holds a body flag's value.
+func bodySupplies(body any, flag cli.Flag) bool {
+	target, ok := flag.(InRequest)
+	if !ok || body == nil {
+		return false
+	}
+	if target.IsBodyRoot() {
+		return true
+	}
+	fields, isObject := body.(map[string]any)
+	if !isObject || target.GetBodyPath() == "" {
+		return false
+	}
+	_, supplied := fields[target.GetBodyPath()]
+	return supplied
 }
 
 // ApplyStdinDataToFlags sets each unset path, query and header flag from piped data, by its request
 // key or one of its data aliases, so piped data can satisfy them. Body flags are left alone: the
 // caller merges the piped body itself. An inner flag is set from the object under its outer flag's
-// body key, unless the command line already set that field.
+// body key, unless the command line already set that field or set the outer flag to null. A piped null
+// supplies only a flag that can hold null.
 func ApplyStdinDataToFlags(cmd *cli.Command, data map[string]any) error {
 	for _, flag := range cmd.Flags {
 		if flag.IsSet() {
@@ -268,8 +407,15 @@ func ApplyStdinDataToFlags(cmd *cli.Command, data map[string]any) error {
 	return nil
 }
 
-// findPipedValue finds a flag's value in piped data.
+// nullTaker is a flag that knows whether it can hold null.
+type nullTaker interface {
+	takesNull() bool
+}
+
+// findPipedValue finds a flag's value in piped data. A null the flag cannot hold is not a value.
 func findPipedValue(flag cli.Flag, data map[string]any) (any, bool) {
+	nullable, ok := flag.(nullTaker)
+	allowNull := ok && nullable.takesNull()
 	if inner, ok := flag.(HasOuterFlag); ok {
 		outer, ok := inner.GetOuterFlag().(InRequest)
 		if !ok || outer.GetBodyPath() == "" || outerHoldsField(inner) {
@@ -279,7 +425,7 @@ func findPipedValue(flag cli.Flag, data map[string]any) (any, bool) {
 		if !ok {
 			return nil, false
 		}
-		return lookupFirst(nested, append([]string{inner.GetInnerField()}, inner.GetDataAliases()...))
+		return lookupFirst(nested, append([]string{inner.GetInnerField()}, inner.GetDataAliases()...), allowNull)
 	}
 	target, ok := flag.(InRequest)
 	if !ok {
@@ -289,7 +435,7 @@ func findPipedValue(flag cli.Flag, data map[string]any) (any, bool) {
 		if key == "" {
 			continue
 		}
-		if pipedValue, found := lookupFirst(data, append([]string{key}, target.GetDataAliases()...)); found {
+		if pipedValue, found := lookupFirst(data, append([]string{key}, target.GetDataAliases()...), allowNull); found {
 			return pipedValue, true
 		}
 	}
@@ -297,33 +443,53 @@ func findPipedValue(flag cli.Flag, data map[string]any) (any, bool) {
 }
 
 // outerHoldsField tells whether the command line already set an inner flag's field on its outer flag,
-// through either flag. An inner flag never reports itself set, so its outer flag's value says.
+// through either flag. An inner flag never reports itself set, so its outer flag's value says. An outer
+// flag set to null holds every field: the user asked for no object at all.
 func outerHoldsField(inner HasOuterFlag) bool {
 	outer := inner.GetOuterFlag()
 	if !outer.IsSet() {
 		return false
 	}
-	object, _ := outer.Get().(map[string]any)
+	outerValue := outer.Get()
+	object, isObject := outerValue.(map[string]any)
+	if outerValue == nil || (isObject && object == nil) {
+		return true
+	}
 	_, held := object[inner.GetInnerField()]
 	return held
 }
 
-// lookupFirst returns the value of the first non-empty key present in data.
-func lookupFirst(data map[string]any, keys []string) (any, bool) {
+// lookupFirst returns the value of the first non-empty key present in data, passing over a null unless
+// allowNull is true.
+func lookupFirst(data map[string]any, keys []string, allowNull bool) (any, bool) {
 	for _, key := range keys {
 		if key == "" {
 			continue
 		}
-		if found, ok := data[key]; ok {
+		if found, ok := data[key]; ok && (found != nil || allowNull) {
 			return found, true
 		}
 	}
 	return nil, false
 }
 
-// renderPipedValue turns a piped value into the text a flag's Set reads.
+// renderPipedValue turns a piped value into the text a flag's Set reads back as the same value: a string
+// unquoted, a boolean or number as Go prints it, and anything else as JSON.
 func renderPipedValue(pipedValue any) (string, error) {
-	panic("not implemented")
+	if text, ok := pipedValue.(string); ok {
+		return text, nil
+	}
+	switch reflect.ValueOf(pipedValue).Kind() {
+	case reflect.Bool, reflect.Float32, reflect.Float64,
+		reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		return fmt.Sprint(pipedValue), nil
+	}
+	encoded, err := json.Marshal(pipedValue)
+	if err != nil {
+		return "", fmt.Errorf("cannot be written as JSON: %w", err)
+	}
+	return string(encoded), nil
 }
 
 // flagValue is the cli.Value behind a Flag.
@@ -381,6 +547,7 @@ func parseElement(elementType reflect.Type, raw string) (any, error) {
 	return parseValue[any](raw)
 }
 
+// Get returns the held value.
 func (v *flagValue[T]) Get() any { return v.held }
 
 // IsBoolFlag is true for a plain boolean value.
@@ -389,14 +556,96 @@ func (v *flagValue[T]) IsBoolFlag() bool {
 	return isBool
 }
 
-// String renders the value for help.
+// String renders the value for help: `null` for a nil nullable value, one line of YAML for objects and
+// untyped values, and Go's own formatting for everything else.
 func (v *flagValue[T]) String() string {
-	panic("not implemented")
+	shape := reflect.TypeFor[T]()
+	if shape.Kind() == reflect.Pointer {
+		pointer := reflect.ValueOf(v.held)
+		if pointer.IsNil() {
+			return "null"
+		}
+		return fmt.Sprint(pointer.Elem().Interface())
+	}
+	if isSliceType(shape) {
+		shape = shape.Elem()
+	}
+	if isKind(shape, reflect.Map) || isKind(shape, reflect.Interface) {
+		if line, ok := renderYAMLLine(v.held); ok {
+			return line
+		}
+	}
+	return fmt.Sprint(v.held)
 }
 
-// SetInnerField sets one field of the held object or list of objects.
+// renderYAMLLine writes a value as one line of YAML, or returns false when it has no YAML form. Flow
+// style still spreads a text with line breaks over several lines, so that value is written in YAML's
+// JSON form, which escapes them.
+func renderYAMLLine(value any) (string, bool) {
+	for _, style := range []yaml.EncodeOption{yaml.Flow(true), yaml.JSON()} {
+		encoded, err := yaml.MarshalWithOptions(value, style)
+		if err != nil {
+			return "", false
+		}
+		if line := strings.TrimSuffix(string(encoded), "\n"); !strings.Contains(line, "\n") {
+			return line, true
+		}
+	}
+	return "", false
+}
+
+// SetInnerField sets one field of the held object, or of the last object of a held list; any other value
+// stays as it is. The object is copied first, so a flag's Default never changes.
 func (v *flagValue[T]) SetInnerField(field string, fieldValue any) {
-	panic("not implemented")
+	var updated any
+	switch held := any(v.held).(type) {
+	case map[string]any:
+		updated = withField(held, field, fieldValue)
+	case []map[string]any:
+		updated = withFieldOnLast(held, field, fieldValue)
+	case []any:
+		if !holdsOnlyObjects(held) {
+			return
+		}
+		updated = withFieldOnLast(held, field, fieldValue)
+	default:
+		return
+	}
+	v.held = updated.(T)
+}
+
+// withField returns a copy of an object, which may be nil, with one field set.
+func withField(object map[string]any, field string, fieldValue any) map[string]any {
+	copied := maps.Clone(object)
+	if copied == nil {
+		copied = map[string]any{}
+	}
+	copied[field] = fieldValue
+	return copied
+}
+
+// withFieldOnLast returns a copy of a list of objects with a field set on its last object, or on a new
+// object at the end when there is no last object or it already has the field.
+func withFieldOnLast[E any](objects []E, field string, fieldValue any) []E {
+	copied := slices.Clone(objects)
+	if last := len(copied) - 1; last >= 0 {
+		object, _ := any(copied[last]).(map[string]any)
+		if _, taken := object[field]; object != nil && !taken {
+			copied[last] = any(withField(object, field, fieldValue)).(E)
+			return copied
+		}
+	}
+	return append(copied, any(withField(nil, field, fieldValue)).(E))
+}
+
+// holdsOnlyObjects tells whether each element of an untyped list is an object or null.
+func holdsOnlyObjects(list []any) bool {
+	for _, element := range list {
+		if _, isObject := element.(map[string]any); !isObject && element != nil {
+			return false
+		}
+	}
+	return true
 }
 
 // parseValue parses one command-line value as T. Numbers accept Go's prefixes (`0x`), dates and times
@@ -431,6 +680,12 @@ func acceptsNull(zero any) bool {
 		return true
 	}
 	return false
+}
+
+// typeTakesNull tells whether a flag of type T can hold null: a nullable, object or untyped one can.
+func typeTakesNull[T FlagValue]() bool {
+	var zero T
+	return acceptsNull(zero) || reflect.TypeFor[T]().Kind() == reflect.Interface
 }
 
 // errNotScalar says parseScalar has no rule for the type.
@@ -512,14 +767,50 @@ func parseStructured[T FlagValue](raw string) (any, error) {
 	return nil, fmt.Errorf("not valid YAML or JSON: %w", err)
 }
 
-// isPlainWord tells whether text that is not YAML may be kept as a string.
+// isPlainWord tells whether text that is not YAML is still plainly one word, so it is kept as a string:
+// it holds only letters, digits, `_`, `-`, `.` and `=`.
 func isPlainWord(text string) bool {
-	panic("not implemented")
+	for _, char := range text {
+		if !unicode.IsLetter(char) && !unicode.IsDigit(char) && !strings.ContainsRune("_-.=", char) {
+			return false
+		}
+	}
+	return true
 }
 
-// describeType names a value type in help, as TypeName documents.
+// describeType names a value type in help, as TypeName documents. A nullable type is named after the
+// type it points to, and the nil type of an untyped flag has no name.
 func describeType(valueType reflect.Type) string {
-	panic("not implemented")
+	if valueType == nil {
+		return ""
+	}
+	switch valueType {
+	case reflect.TypeFor[DateTimeValue]():
+		return "datetime"
+	case reflect.TypeFor[DateValue]():
+		return "date"
+	case reflect.TypeFor[TimeValue]():
+		return "time"
+	}
+	switch valueType.Kind() {
+	case reflect.Pointer, reflect.Slice:
+		return describeType(valueType.Elem())
+	case reflect.Map:
+		return describeType(valueType.Key()) + "=" + describeType(valueType.Elem())
+	case reflect.String:
+		return "string"
+	case reflect.Bool:
+		return "boolean"
+	case reflect.Float32, reflect.Float64:
+		return "float"
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		return "int"
+	}
+	if valueType.Name() == "" {
+		return "any"
+	}
+	return strings.ToLower(valueType.Name())
 }
 
 // isSliceType tells whether a type is a slice.
@@ -541,9 +832,14 @@ type DateTimeValue string
 // TimeValue is a time-of-day flag value, normalised to `15:04:05`.
 type TimeValue string
 
-func (d DateValue) String() string     { return string(d) }
+// String returns the normalised date.
+func (d DateValue) String() string { return string(d) }
+
+// String returns the normalised date-time.
 func (d DateTimeValue) String() string { return string(d) }
-func (t TimeValue) String() string     { return string(t) }
+
+// String returns the normalised time of day.
+func (t TimeValue) String() string { return string(t) }
 
 // dateLayouts are the layouts a date flag accepts.
 var dateLayouts = []string{"2006-01-02", "01/02/2006", "Jan 2, 2006", "January 2, 2006", "2-Jan-2006"}
@@ -557,9 +853,15 @@ var dateTimeLayouts = []string{
 // timeLayouts are the layouts a time flag accepts.
 var timeLayouts = []string{"15:04:05", "15:04:05.999999999Z07:00", "3:04:05PM", "3:04 PM", "15:04", time.Kitchen}
 
-// parseWithLayouts reads text in one of several time layouts.
+// parseWithLayouts reads text in the first of several time layouts that accepts it. The error shows the
+// accepted layouts, which are written as example values.
 func parseWithLayouts(text string, layouts []string) (time.Time, error) {
-	panic("not implemented")
+	for _, layout := range layouts {
+		if parsed, err := time.Parse(layout, text); err == nil {
+			return parsed, nil
+		}
+	}
+	return time.Time{}, fmt.Errorf("%q is not written like any of: %s", text, strings.Join(layouts, "; "))
 }
 
 // Parse reads a date in any accepted layout.

@@ -199,3 +199,67 @@ func TestInnerFlagValidatorRejectsAValue(t *testing.T) {
 	require.NoError(t, inner.Set("filter.limit", "10"))
 	assert.Equal(t, map[string]any{"limit": int64(10)}, outer.Get())
 }
+
+func TestAPipedNullSuppliesOnlyANullableInnerFlag(t *testing.T) {
+	filter := &Flag[map[string]any]{Name: "filter", BodyPath: "filter"}
+	cmd := WithInnerFlags(cli.Command{Flags: []cli.Flag{filter}}, map[string][]HasOuterFlag{
+		"filter": {
+			&InnerFlag[int64]{Name: "filter.limit", InnerField: "limit"},
+			&InnerFlag[*string]{Name: "filter.path", InnerField: "path"},
+			&InnerFlag[any]{Name: "filter.extra", InnerField: "extra"},
+		},
+	})
+	parsed := runCommand(t, cmd.Flags)
+	require.NoError(t, ApplyStdinDataToFlags(parsed, map[string]any{
+		"filter": map[string]any{"limit": nil, "path": nil, "extra": nil},
+	}))
+	assert.Equal(t, map[string]any{"path": (*string)(nil), "extra": nil}, filter.Get())
+}
+
+func TestInnerFlagsNeverChangeTheDefault(t *testing.T) {
+	object := &Flag[map[string]any]{Name: "o", Default: map[string]any{"a": "default"}}
+	rows := &Flag[[]map[string]any]{Name: "r", Default: []map[string]any{{"a": "default"}}}
+	require.NoError(t, object.PreParse())
+	require.NoError(t, rows.PreParse())
+	object.SetInnerField("b", 1)
+	rows.SetInnerField("b", 1)
+
+	assert.Equal(t, map[string]any{"a": "default", "b": 1}, object.Get())
+	assert.Equal(t, []map[string]any{{"a": "default", "b": 1}}, rows.Get())
+	assert.Equal(t, map[string]any{"a": "default"}, object.Default)
+	assert.Equal(t, []map[string]any{{"a": "default"}}, rows.Default)
+}
+
+func TestInnerFlagsExtendAnUntypedListOfObjects(t *testing.T) {
+	rows := &Flag[any]{Name: "rows"}
+	inner := &InnerFlag[int64]{Name: "rows.n", InnerField: "n", OuterFlag: rows, OuterIsArrayOfObjects: true}
+	require.NoError(t, rows.Set("rows", "[{a: x}]"))
+	require.NoError(t, inner.Set("rows.n", "1"))
+	require.NoError(t, inner.Set("rows.n", "2"))
+	assert.Equal(t, []any{map[string]any{"a": "x", "n": int64(1)}, map[string]any{"n": int64(2)}}, rows.Get())
+
+	scalars := &Flag[any]{Name: "rows"}
+	require.NoError(t, scalars.Set("rows", "[1]"))
+	scalars.SetInnerField("n", 1)
+	assert.Equal(t, []any{uint64(1)}, scalars.Get())
+}
+
+func TestInnerFlagsStartANewObjectAfterANilOne(t *testing.T) {
+	rows := &Flag[[]map[string]any]{Name: "rows"}
+	require.NoError(t, rows.Set("rows", "null"))
+	rows.SetInnerField("n", 1)
+	assert.Equal(t, []map[string]any{nil, {"n": 1}}, rows.Get())
+}
+
+func TestSeedInnerCollectionLeavesOtherFlags(t *testing.T) {
+	object := &Flag[map[string]any]{Name: "object"}
+	object.SeedInnerCollection(false)
+	assert.Nil(t, object.Get())
+
+	untyped := &Flag[any]{Name: "untyped"}
+	untyped.SeedInnerCollection(true)
+	assert.Equal(t, []map[string]any{}, untyped.Get())
+	assert.False(t, untyped.IsSet())
+	untyped.SeedInnerCollection(false)
+	assert.Equal(t, []map[string]any{}, untyped.Get())
+}

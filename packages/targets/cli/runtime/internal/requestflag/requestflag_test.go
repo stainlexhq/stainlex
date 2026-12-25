@@ -358,3 +358,92 @@ func TestAPipedNullSuppliesOnlyANullableFlag(t *testing.T) {
 	assert.True(t, cursor.IsSet())
 	assert.Nil(t, cursor.Get())
 }
+
+func TestHelpRendersStructuredValuesAsOneLineOfYAML(t *testing.T) {
+	render := func(flag *Flag[any]) string {
+		require.NoError(t, flag.PreParse())
+		return flag.GetValue()
+	}
+	assert.Equal(t, "{a: {b: true}, c: [1, x]}",
+		render(&Flag[any]{Default: map[string]any{"c": []any{1, "x"}, "a": map[string]any{"b": true}}}))
+	assert.Equal(t, `{"text": "one\ntwo"}`, render(&Flag[any]{Default: map[string]any{"text": "one\ntwo"}}))
+	assert.Contains(t, render(&Flag[any]{Default: func() {}}), "0x", "a value with no YAML form uses Go's")
+
+	rows := &Flag[[]map[string]any]{Default: []map[string]any{{"a": 1}, {"b": nil}}}
+	require.NoError(t, rows.PreParse())
+	assert.Equal(t, "[{a: 1}, {b: null}]", rows.GetValue())
+
+	tags := &Flag[[]string]{Default: []string{"a", "b"}}
+	require.NoError(t, tags.PreParse())
+	assert.Equal(t, "[a b]", tags.GetValue())
+}
+
+func TestARefusedValueLeavesTheFlagAsItWas(t *testing.T) {
+	ids := &Flag[[]int64]{Name: "id", Default: []int64{7}, Validator: func(ids []int64) error {
+		if len(ids) > 1 {
+			return assert.AnError
+		}
+		return nil
+	}}
+	require.Error(t, ids.Set("id", "ten"))
+	assert.False(t, ids.IsSet())
+	assert.Equal(t, []int64{7}, ids.Get())
+
+	require.NoError(t, ids.Set("id", "1"))
+	assert.ErrorIs(t, ids.Set("id", "2"), assert.AnError, "the validator sees the whole list")
+	assert.Equal(t, []int64{1}, ids.Get())
+}
+
+func TestSetValidatesTheDefaultOfAFlagNobodyPrepared(t *testing.T) {
+	flag := &Flag[int64]{Name: "n", Default: -1, Validator: func(n int64) error {
+		if n < 0 {
+			return assert.AnError
+		}
+		return nil
+	}}
+	assert.ErrorIs(t, flag.Set("n", "1"), assert.AnError)
+	assert.False(t, flag.IsSet())
+}
+
+func TestExtractRequestContentsWithNothingSet(t *testing.T) {
+	cmd := runCommand(t, []cli.Flag{&Flag[string]{Name: "name", BodyPath: "name"}})
+	assert.Equal(t, RequestContents{
+		Queries: map[string]any{}, Headers: map[string]any{}, Body: map[string]any{},
+	}, ExtractRequestContents(cmd))
+}
+
+func TestBodyRootWinsWhateverTheFlagOrder(t *testing.T) {
+	cmd := runCommand(t, []cli.Flag{
+		&Flag[string]{Name: "root", BodyRoot: true},
+		&Flag[string]{Name: "name", BodyPath: "name"},
+	}, "--root", "whole", "--name", "n")
+	assert.Equal(t, "whole", ExtractRequestContents(cmd).Body)
+}
+
+func TestAPipedNullGivesWayToAnAlias(t *testing.T) {
+	limit := &Flag[int64]{Name: "limit", QueryPath: "limit", DataAliases: []string{"max"}}
+	cmd := runCommand(t, []cli.Flag{limit})
+	require.NoError(t, ApplyStdinDataToFlags(cmd, map[string]any{"limit": nil, "max": uint64(4)}))
+	assert.Equal(t, int64(4), limit.Get())
+}
+
+func TestAPipedNullSetsObjectAndUntypedFlagsButNoList(t *testing.T) {
+	object := &Flag[map[string]any]{Name: "object", QueryPath: "object"}
+	untyped := &Flag[any]{Name: "untyped", QueryPath: "untyped"}
+	list := &Flag[[]any]{Name: "list", QueryPath: "list"}
+	cmd := runCommand(t, []cli.Flag{object, untyped, list})
+	require.NoError(t, ApplyStdinDataToFlags(cmd, map[string]any{"object": nil, "untyped": nil, "list": nil}))
+
+	assert.True(t, object.IsSet())
+	assert.Nil(t, object.Get())
+	assert.True(t, untyped.IsSet())
+	assert.Nil(t, untyped.Get())
+	assert.False(t, list.IsSet())
+}
+
+func TestADateErrorShowsTheAcceptedLayouts(t *testing.T) {
+	err := (&Flag[DateValue]{Name: "day"}).Set("day", "yesterday")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `"yesterday"`)
+	assert.Contains(t, err.Error(), "2006-01-02")
+}

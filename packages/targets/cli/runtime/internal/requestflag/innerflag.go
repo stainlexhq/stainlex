@@ -1,6 +1,9 @@
 package requestflag
 
 import (
+	"errors"
+	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -40,8 +43,11 @@ var (
 	_ cli.DocGenerationMultiValueFlag = (*InnerFlag[any])(nil)
 )
 
+// SetOuterFlag links the flag to the one whose value it sets a field on.
 func (f *InnerFlag[T]) SetOuterFlag(outer cli.Flag) { f.OuterFlag = outer }
-func (f *InnerFlag[T]) GetOuterFlag() cli.Flag      { return f.OuterFlag }
+
+// GetOuterFlag returns the flag whose value this flag sets a field on.
+func (f *InnerFlag[T]) GetOuterFlag() cli.Flag { return f.OuterFlag }
 
 // GetInnerField returns the API name of the field the flag sets, which neither its flag name nor its
 // data aliases need match.
@@ -50,12 +56,36 @@ func (f *InnerFlag[T]) GetInnerField() string { return f.InnerField }
 // GetDataAliases returns the other keys piped data may use for the field.
 func (f *InnerFlag[T]) GetDataAliases() []string { return f.DataAliases }
 
-func (f *InnerFlag[T]) PreParse() error  { return nil }
+// takesNull tells whether the field can hold null.
+func (f *InnerFlag[T]) takesNull() bool { return typeTakesNull[T]() }
+
+// PreParse does nothing: the outer flag prepares the value.
+func (f *InnerFlag[T]) PreParse() error { return nil }
+
+// PostParse does nothing: an inner flag has no other source.
 func (f *InnerFlag[T]) PostParse() error { return nil }
 
-// Set takes one command-line value for the field.
+// Set parses raw and stores it as the flag's field of the outer flag's value, which marks the outer flag
+// set. On an error the outer flag is unchanged.
 func (f *InnerFlag[T]) Set(_ string, raw string) error {
-	panic("not implemented")
+	outer, ok := f.OuterFlag.(SettableInnerField)
+	if !ok {
+		return fmt.Errorf("--%s cannot be used: its outer flag does not hold an object", f.Name)
+	}
+	parsed, err := parseValue[T](raw)
+	if err != nil {
+		return err
+	}
+	if f.Validator != nil {
+		if err := f.Validator(parsed); err != nil {
+			return err
+		}
+	}
+	if seeder, ok := f.OuterFlag.(InnerFieldSeeder); ok {
+		seeder.SeedInnerCollection(f.OuterIsArrayOfObjects)
+	}
+	outer.SetInnerField(f.InnerField, parsed)
+	return nil
 }
 
 // Get returns the zero value: the value lives on the outer flag.
@@ -67,13 +97,28 @@ func (f *InnerFlag[T]) Get() any {
 // IsSet is always false: the outer flag is the one that becomes set.
 func (f *InnerFlag[T]) IsSet() bool { return false }
 
-func (f *InnerFlag[T]) String() string         { return cli.FlagStringer(f) }
-func (f *InnerFlag[T]) Names() []string        { return cli.FlagNames(f.Name, f.Aliases) }
-func (f *InnerFlag[T]) GetUsage() string       { return f.Usage }
-func (f *InnerFlag[T]) GetValue() string       { return "" }
+// String renders the flag's line in help.
+func (f *InnerFlag[T]) String() string { return cli.FlagStringer(f) }
+
+// Names returns the flag's name, then its aliases.
+func (f *InnerFlag[T]) Names() []string { return cli.FlagNames(f.Name, f.Aliases) }
+
+// GetUsage returns the flag's help text.
+func (f *InnerFlag[T]) GetUsage() string { return f.Usage }
+
+// GetValue returns nothing for help: the value lives on the outer flag.
+func (f *InnerFlag[T]) GetValue() string { return "" }
+
+// GetDefaultText returns the default shown in help.
 func (f *InnerFlag[T]) GetDefaultText() string { return f.DefaultText }
-func (f *InnerFlag[T]) GetEnvVars() []string   { return nil }
+
+// GetEnvVars returns none: an inner flag reads no environment variable.
+func (f *InnerFlag[T]) GetEnvVars() []string { return nil }
+
+// IsDefaultVisible is always false: only the outer flag has a default.
 func (f *InnerFlag[T]) IsDefaultVisible() bool { return false }
+
+// IsMultiValueFlag is always false: each use sets one field.
 func (f *InnerFlag[T]) IsMultiValueFlag() bool { return false }
 
 // TakesValue is false only for a plain boolean field.
@@ -92,14 +137,52 @@ func (f *InnerFlag[T]) IsBoolFlag() bool {
 	return isBool
 }
 
-// WithInnerFlags adds inner flags to a command, keyed by a name of their outer flag.
+// WithInnerFlags returns a command with inner flags linked to, and listed right after, their outer flags.
+// Each key is a name or an alias of an outer flag. It panics when a key names no flag, which only a
+// wrongly generated command can cause.
 func WithInnerFlags(cmd cli.Command, innerFlags map[string][]HasOuterFlag) cli.Command {
-	panic("not implemented")
+	if len(innerFlags) == 0 {
+		return cmd
+	}
+	unplaced := maps.Clone(innerFlags)
+	var flags []cli.Flag
+	for _, outer := range cmd.Flags {
+		flags = append(flags, outer)
+		for _, name := range outer.Names() {
+			for _, inner := range unplaced[name] {
+				inner.SetOuterFlag(outer)
+				flags = append(flags, inner)
+			}
+			delete(unplaced, name)
+		}
+	}
+	if len(unplaced) > 0 {
+		panic(fmt.Sprintf("inner flags name no outer flag: %v", slices.Sorted(maps.Keys(unplaced))))
+	}
+	cmd.Flags = flags
+	return cmd
 }
 
-// CheckInnerFlags reports the inner flags of a command that are declared wrongly.
+// CheckInnerFlags returns one error naming each inner flag of a command that has no outer flag, or whose
+// name does not start with a name of its outer flag and a dot.
 func CheckInnerFlags(cmd cli.Command) error {
-	panic("not implemented")
+	var faults []string
+	for _, flag := range cmd.Flags {
+		inner, ok := flag.(HasOuterFlag)
+		if !ok {
+			continue
+		}
+		name := inner.Names()[0]
+		if outer := inner.GetOuterFlag(); outer == nil {
+			faults = append(faults, fmt.Sprintf("inner flag %s has no outer flag", name))
+		} else if !hasOuterPrefix(name, outer.Names()) {
+			faults = append(faults, fmt.Sprintf("inner flag %s is not named after its outer flag", name))
+		}
+	}
+	if len(faults) == 0 {
+		return nil
+	}
+	return errors.New(strings.Join(faults, "; "))
 }
 
 // hasOuterPrefix tells whether name is `<one of outerNames>.<field>`.
