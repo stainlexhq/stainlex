@@ -15,7 +15,6 @@ import {
   stainlessWorkspaceFileName,
   stainlexDirectoryName,
   stainlexWorkspaceFileName,
-  workspaceFileNames,
 } from '../constants/workspace-file-names.constant.js';
 import type { IFoundWorkspaceFile } from '../interfaces/i-found-workspace-file.js';
 import type { ILoadedWorkspaceFile } from '../interfaces/i-loaded-workspace-file.js';
@@ -69,10 +68,9 @@ export class WorkspaceFileReaderService {
    * @throws PipelineStoppedException carrying `UserGeneratedFatalError` when the file cannot be
    *   read, is not well-formed YAML or JSON, or has the wrong shape.
    * @remarks
-   * Of `.stainlex/workspace.json` and `.stainless/workspace.json` in one directory, the stainlex
-   * one wins and `Config/WorkspaceFileShadowed` names both. The search stops at the nearest
-   * directory holding any workspace file, so a nearer `.stainless` is never shadowed by a farther
-   * `.stainlex`.
+   * Only `.stainlex/workspace.json` is read. With a `.stainless/workspace.json` beside it,
+   * `Config/WorkspaceFileShadowed` names both. A `.stainless/workspace.json` alone is never read,
+   * so the search passes it and goes on up.
    */
   read(startDirectory: string, collector: DiagnosticCollector): ILoadedWorkspaceFile {
     const found = this.find(startDirectory);
@@ -130,17 +128,17 @@ export class WorkspaceFileReaderService {
     return directories;
   }
 
+  /**
+   * The nearest `.stainlex/workspace.json`. A `.stainless/workspace.json` is never read from a
+   * working tree (M19 design §2.2): beside the stainlex file it is reported as shadowed, and alone
+   * it is the scan's `Migration/NotMigrated`.
+   */
   private find(startDirectory: string): IFoundWorkspaceFile | null {
     for (const directory of this.listSearchedDirectories(startDirectory)) {
-      const present = workspaceFileNames
-        .map((name) => join(directory, name))
-        .filter((candidate) => existsSync(candidate));
-      const [winner] = present;
-      if (winner !== undefined) {
+      const winner = join(directory, stainlexWorkspaceFileName);
+      if (existsSync(winner)) {
         const shadowedPath = join(directory, stainlessWorkspaceFileName);
-        const isShadowing =
-          winner === join(directory, stainlexWorkspaceFileName) && present.includes(shadowedPath);
-        return { path: winner, shadowedPath: isShadowing ? shadowedPath : null };
+        return { path: winner, shadowedPath: existsSync(shadowedPath) ? shadowedPath : null };
       }
     }
     return null;

@@ -20,10 +20,17 @@ import type { IWorkspace } from '../interfaces/i-workspace.js';
 import type { IWorkspaceFile } from '../interfaces/i-workspace-file.js';
 import { toPosixPath } from '../constants/posix-path.constant.js';
 import type { ConfigDiagnosticService } from './config-diagnostic.service.js';
+import type { StainlessFileScanService } from './stainless-file-scan.service.js';
 import type { WorkspaceFileReaderService } from './workspace-file-reader.service.js';
 
 /** Config file names read identically (D5), and the suffix of the per-project form. */
 const configFileNames = ['stainlex.yml', 'stainless.yml'];
+
+/** The only config file discovery reads from the current directory (M19 design §2.2 rule 3). */
+const stainlexConfigFileName = 'stainlex.yml';
+
+/** The suffix of a per-project stainlex config, which discovery never picks but `--config` can name. */
+const perProjectStainlexSuffix = '.stainlex.yml';
 const configFileSuffix = '.stainless.yml';
 
 /** The spec names looked for in the current directory when nothing names a spec, in preference order. */
@@ -33,18 +40,22 @@ const fallbackSpecNames = ['openapi.yml', 'openapi.json'];
  * Resolves the config file, the specs and the target output paths of one run.
  *
  * @remarks
- * Precedence (F2, first match wins): an explicit `--config` path, then the workspace file's
- * `stainless_config`, then a config file in the current directory. Every path is returned absolute
- * and POSIX.
+ * Precedence (F2, first match wins): an explicit `--config` path, then the `.stainlex/workspace.json`
+ * `stainless_config`, then `stainlex.yml` in the current directory. Stainless files are never read
+ * by discovery: alone they stop the run with `Migration/NotMigrated`, beside a config they are a
+ * `Migration/LeftoverStainlessFile`, and a pointer at one reads it with a Warning (M19 design
+ * §2.2, §2.3). Every path is returned absolute and POSIX.
  */
 export class WorkspaceDiscoveryService {
   /**
    * @param workspaceFileReaderService - finds and reads the workspace file.
-   * @param configDiagnosticService - records the discovery Notes.
+   * @param configDiagnosticService - records the discovery findings.
+   * @param stainlessFileScanService - finds the Stainless files that are still in the project.
    */
   constructor(
     private readonly workspaceFileReaderService: WorkspaceFileReaderService,
     private readonly configDiagnosticService: ConfigDiagnosticService,
+    private readonly stainlessFileScanService: StainlessFileScanService,
   ) {}
 
   /**
@@ -55,10 +66,9 @@ export class WorkspaceDiscoveryService {
    * @param collector - the run's collector.
    * @returns the resolved workspace.
    * @throws PipelineStoppedException carrying a fatal `UserGeneratedFatalError` when the workspace
-   *   file cannot be read, parsed or shaped, or a fatal `Migration/AmbiguousConfigFile` when the
-   *   current directory holds more than one config file and nothing chose one (P6: never pick
-   *   silently).
-   * @throws ConfigFileNotFoundException when no config file can be found.
+   *   file cannot be read, parsed or shaped, or a fatal `Migration/NotMigrated` when only Stainless
+   *   files are found.
+   * @throws ConfigFileNotFoundException when nothing is found.
    * @throws OutputPathOverlapException when an output path is, or contains, the workspace file's
    *   directory, the config file, a spec, the current directory, the home directory or a
    *   filesystem root.
@@ -78,7 +88,7 @@ export class WorkspaceDiscoveryService {
     // Paths in a workspace file are relative to the file itself (S14).
     const workspaceDirectory = workspaceFilePath === null ? start : dirname(workspaceFilePath);
     const rootDirectory = workspaceRoot ?? start;
-    const configChoice = this.chooseConfig(request, start, workspaceDirectory, workspaceFile);
+    const configChoice = this.chooseConfig(request, workspaceDirectory, workspaceFile, collector);
     this.noteDiscoveryStep(request, rootDirectory, configChoice, collector);
     const workspace: IWorkspace = {
       rootDirectory: toPosixPath(rootDirectory),
@@ -295,37 +305,97 @@ export class WorkspaceDiscoveryService {
     }
   }
 
-  /** Applies F2's precedence: `--config`, then the workspace file's `stainless_config`, then the current directory. */
+  /**
+   * Applies the discovery rules of M19 design §2.2: `--config`, then the workspace file's
+   * `stainless_config`, then `stainlex.yml` in the current directory. A run that found a config
+   * by the last two also reports the Stainless files still in the project.
+   */
   private chooseConfig(
     request: IDiscoveryRequest,
+    workspaceDirectory: string,
+    workspaceFile: IWorkspaceFile | null,
+    collector: DiagnosticCollector,
+  ): IConfigChoice {
+    const start = resolve(request.startDirectory);
+    if (request.configOverride !== null) {
+      const path = resolve(start, request.configOverride);
+      this.warnOnStainlessPointer(path, start, collector);
+      return { path, step: ConfigDiscoveryStep.configFlag };
+    }
+    const choice = this.resolveImplicitConfig(start, workspaceDirectory, workspaceFile, collector);
+    this.reportLeftoverStainlessFiles(start, choice.path, collector);
+    return choice;
+  }
+
+  /** Rules 2 and 3: the workspace file's `stainless_config`, else `stainlex.yml` here, else a stop. */
+  private resolveImplicitConfig(
     start: string,
     workspaceDirectory: string,
     workspaceFile: IWorkspaceFile | null,
+    collector: DiagnosticCollector,
   ): IConfigChoice {
-    if (request.configOverride !== null) {
-      return { path: resolve(start, request.configOverride), step: ConfigDiscoveryStep.configFlag };
-    }
     const configFromWorkspace = workspaceFile?.stainless_config;
     if (configFromWorkspace !== undefined) {
-      return {
-        path: resolve(workspaceDirectory, configFromWorkspace),
-        step: ConfigDiscoveryStep.workspaceStainlessConfig,
-      };
+      const path = resolve(workspaceDirectory, configFromWorkspace);
+      this.warnOnStainlessPointer(path, start, collector);
+      return { path, step: ConfigDiscoveryStep.workspaceStainlessConfig };
     }
-    const path = this.findConfigFile(start);
-    return { path, step: this.toCurrentDirectoryStep(basename(path)) };
+    const stainlexYmlPath = join(start, stainlexConfigFileName);
+    if (existsSync(stainlexYmlPath)) {
+      return { path: stainlexYmlPath, step: ConfigDiscoveryStep.currentDirectoryStainlexYml };
+    }
+    return this.stopWithoutStainlexConfig(start, collector);
   }
 
-  /** Names the compatibility mode rule-5 rung a current-directory config file name matched. */
-  private toCurrentDirectoryStep(fileName: string): ConfigDiscoveryStep {
-    const [stainlexYml, stainlessYml] = configFileNames;
-    if (fileName === stainlexYml) {
-      return ConfigDiscoveryStep.currentDirectoryStainlexYml;
+  /** Warns when an explicit pointer names a Stainless-named file; the file is still read. */
+  private warnOnStainlessPointer(
+    path: string,
+    start: string,
+    collector: DiagnosticCollector,
+  ): void {
+    if (this.stainlessFileScanService.isStainlessFileName(path)) {
+      this.configDiagnosticService.reportNotMigratedPointer(
+        collector,
+        toPosixPath(relative(start, path)),
+      );
     }
-    if (fileName === stainlessYml) {
-      return ConfigDiscoveryStep.currentDirectoryStainlessYml;
+  }
+
+  /** Reports the Stainless files in the project, except the one the run was pointed at. */
+  private reportLeftoverStainlessFiles(
+    start: string,
+    configPath: string,
+    collector: DiagnosticCollector,
+  ): void {
+    const leftoverFiles = this.stainlessFileScanService
+      .findStainlessFiles(start)
+      .map((found) => found.path)
+      .filter((path) => path !== toPosixPath(configPath))
+      .map((path) => toPosixPath(relative(start, path)));
+    if (leftoverFiles.length > 0) {
+      this.configDiagnosticService.reportLeftoverStainlessFile(collector, leftoverFiles);
     }
-    return ConfigDiscoveryStep.currentDirectoryPerProjectConfig;
+  }
+
+  /**
+   * Ends a run that has no config: `Migration/NotMigrated` when Stainless files are there, else
+   * the not-found stop, which lists any `*.stainlex.yml` for `--config`.
+   *
+   * @throws PipelineStoppedException carrying a fatal `Migration/NotMigrated`.
+   * @throws ConfigFileNotFoundException when nothing is found.
+   */
+  private stopWithoutStainlexConfig(start: string, collector: DiagnosticCollector): never {
+    const stainlessFiles = this.stainlessFileScanService
+      .findStainlessFiles(start)
+      .map((found) => toPosixPath(relative(start, found.path)));
+    if (stainlessFiles.length > 0) {
+      const configFile = stainlessFiles.find((file) => !file.endsWith('workspace.json'));
+      this.configDiagnosticService.raiseNotMigrated(collector, stainlessFiles, configFile ?? null);
+    }
+    const perProjectConfigs = readdirSync(start)
+      .filter((name) => name.endsWith(perProjectStainlexSuffix))
+      .sort();
+    throw new ConfigFileNotFoundException(toPosixPath(start), null, perProjectConfigs);
   }
 
   private stopOnAmbiguousConfig(directory: string, candidates: readonly string[]): never {

@@ -26,6 +26,7 @@ import { EditionSwitchDiagnosticService } from './services/edition-switch-diagno
 import { KeyOwnershipRegistryService } from './services/key-ownership-registry.service.js';
 import { KeyPathService } from './services/key-path.service.js';
 import { StainlexConfigSchemaService } from './services/stainlex-config-schema.service.js';
+import { StainlessFileScanService } from './services/stainless-file-scan.service.js';
 import { UnhonouredKeyReportService } from './services/unhonoured-key-report.service.js';
 import { WorkspaceDiscoveryService } from './services/workspace-discovery.service.js';
 import { WorkspaceFileReaderService } from './services/workspace-file-reader.service.js';
@@ -55,6 +56,7 @@ export function createConfigModule(yamlSourceService: YamlSourceService): IConfi
   const workspaceDiscoveryService = new WorkspaceDiscoveryService(
     new WorkspaceFileReaderService(yamlSourceService, ajv, configDiagnosticService, keyPathService),
     configDiagnosticService,
+    new StainlessFileScanService(),
   );
   return {
     workspaceDiscoveryService,

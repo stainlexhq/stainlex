@@ -240,7 +240,7 @@ describe('WorkspaceRelativePathService', () => {
     [
       'configFileNotFound',
       new ConfigFileNotFoundException(`${root}/custom.yml`),
-      'No stainless config file at custom.yml.',
+      'No stainlex.yml at custom.yml. Run stainlex init to create one, or name a config with --config.',
     ],
     [
       'specFileNotFound',
