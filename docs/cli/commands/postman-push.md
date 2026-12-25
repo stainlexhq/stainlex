@@ -68,7 +68,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - With `--dry-run` it reads the collection, prints the change and sends nothing else.
 - With `--create --workspace <id>`, a missing collection is created in that workspace. Push prints its UID: set `POSTMAN_COLLECTION_UID` to it for the next push.
 - With `--format json` it prints one document with `added`, `changed`, `removed`, `kept`, `unchangedCount` and `created`. Its schema is part of `stainlex schema --result`. The `Postman/RequestKept` warnings go to stderr as a JSON array, so stdout stays one document.
-- EU teams pass `--api-url https://api.eu.postman.com`.
+- EU teams pass `--api-url https://api.eu.postman.com`. An agent cannot pass it over [`stainlex mcp`](mcp.md), which pushes only to the default address, so EU teams run the push themselves.
 
 ## Examples
 

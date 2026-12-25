@@ -203,6 +203,24 @@ describe('McpToolCatalogueService', () => {
     expect(requireTool(McpAccess.remote, 'build').inputSchema.properties).toHaveProperty('offline');
   });
 
+  it('never lets an agent name an environment variable, an address to send it to or a program to run', () => {
+    const tools = listTools(McpAccess.remote, ['all']);
+    const served = tools.flatMap((tool) => {
+      const names = Object.keys(tool.inputSchema.properties);
+      return requireCommand(tool.commandPath)
+        .options.filter((option) => names.includes(option.attributeName))
+        .map((option) => `${tool.name} ${option.flags}`);
+    });
+
+    expect(served.length).toBeGreaterThan(0);
+    expect(
+      served.filter((option) => /<NAME>|<url>|<executable>|header|proxy/u.test(option)),
+    ).toEqual([]);
+    expect(requireTool(McpAccess.remote, 'postman_push').inputSchema.properties).toHaveProperty(
+      'collection',
+    );
+  });
+
   it('forces --offline on build and diff below remote', async () => {
     const lines = [
       { access: McpAccess.write, name: 'build', input: {} },

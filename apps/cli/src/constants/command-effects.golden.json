@@ -254,7 +254,7 @@
       },
       {
         "long": "--runtime",
-        "effect": "remote",
+        "effect": "unservable",
         "omittedEffect": null
       },
       {
@@ -505,12 +505,12 @@
       },
       {
         "long": "--token-env",
-        "effect": "remote",
+        "effect": "unservable",
         "omittedEffect": null
       },
       {
         "long": "--api-url",
-        "effect": "remote",
+        "effect": "unservable",
         "omittedEffect": null
       },
       {
@@ -657,12 +657,12 @@
       },
       {
         "long": "--api-key-env",
-        "effect": "read",
+        "effect": "unservable",
         "omittedEffect": null
       },
       {
         "long": "--api-url",
-        "effect": "read",
+        "effect": "unservable",
         "omittedEffect": null
       },
       {

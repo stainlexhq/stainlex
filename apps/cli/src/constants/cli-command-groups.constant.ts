@@ -43,9 +43,11 @@ const offline = classify('--offline', CommandEffect.read, CommandEffect.remote);
  * - **Fails closed (D211).** Every option of every command is listed; an option missing here fails
  *   `cli-reference.spec.ts` and is never served by `stainlex mcp`. Any network I/O is `remote` (D212). The resolved
  *   list is pinned in `command-effects.golden.json`, so a change to a classification is a reviewed diff.
- * - Raised above appendix §A by the task 842 audit, never lowered: `adopt --resume` (it continues a pushed adoption),
- *   `conformance --runtime` (it runs any executable it is given), and `monitor import runscope --token-env` and
- *   `--api-url` (they only steer the Runscope download `--bucket` starts).
+ * - Raised above appendix §A by the task 842 audit, never lowered: `adopt --resume` (it continues a pushed adoption).
+ * - **An agent never names an environment variable or the address its value goes to** (M11 lane D review, I-2):
+ *   `--token-env`, `--api-key-env` and `--api-url` are unservable, so a call uses the vendor's own variable and
+ *   address. Together they would send any secret of the user's anywhere. `conformance --runtime` is unservable too,
+ *   because the program it runs gets the whole environment.
  * - The group names, in kebab case, are the `stainlex mcp --toolsets` slugs.
  */
 export const cliCommandGroups: readonly ICliCommandGroup[] = [
@@ -156,7 +158,7 @@ export const cliCommandGroups: readonly ICliCommandGroup[] = [
         optionEffects: [
           classify('--target'),
           classify('--scenario'),
-          classify('--runtime', CommandEffect.remote),
+          classify('--runtime', CommandEffect.unservable),
           classify('--isolated'),
           classify('--build-variant'),
           offline,
@@ -180,8 +182,8 @@ export const cliCommandGroups: readonly ICliCommandGroup[] = [
         effect: CommandEffect.write,
         optionEffects: [
           classify('--bucket', CommandEffect.remote),
-          classify('--token-env', CommandEffect.remote),
-          classify('--api-url', CommandEffect.remote),
+          classify('--token-env', CommandEffect.unservable),
+          classify('--api-url', CommandEffect.unservable),
           classify('--out'),
           classify('--dry-run'),
         ],
@@ -280,16 +282,12 @@ export const cliCommandGroups: readonly ICliCommandGroup[] = [
       {
         path: 'postman push',
         effect: CommandEffect.remote,
-        optionEffects: readOptions(
-          '--out',
-          '--collection',
-          '--api-key-env',
-          '--api-url',
-          '--prune',
-          '--dry-run',
-          '--create',
-          '--workspace',
-        ),
+        optionEffects: [
+          ...readOptions('--out', '--collection'),
+          classify('--api-key-env', CommandEffect.unservable),
+          classify('--api-url', CommandEffect.unservable),
+          ...readOptions('--prune', '--dry-run', '--create', '--workspace'),
+        ],
       },
     ],
   },
