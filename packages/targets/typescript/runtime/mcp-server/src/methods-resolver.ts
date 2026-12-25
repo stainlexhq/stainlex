@@ -14,7 +14,7 @@ export interface McpMethod {
 
 /** Which SDK methods the code tool may call. Unset, every method may be called. */
 export interface MethodPermissions {
-  /** Allow every method that sends a GET. */
+  /** `true` allows every method that sends a GET. `false` takes those methods away, whatever else allows them. */
   allowHttpGets?: boolean | undefined;
   /** Regular expressions; a method whose dotted name one of them matches is allowed. */
   allowedMethods?: readonly string[] | undefined;
@@ -42,8 +42,9 @@ export interface CallPolicy {
  * Creates the policy for the SDK's methods under the given permissions.
  *
  * The permissions allow the GET methods, when those are allowed, and the methods an allowed pattern matches, or every
- * method when neither is set. A blocked pattern then takes away what it matches, and a method that is not exposed is
- * refused whatever the permissions say.
+ * method when neither is set. GETs that are explicitly not allowed, and what a blocked pattern matches, are then taken
+ * away, and a method that is not exposed is refused whatever the permissions say. So a restriction never allows more:
+ * GETs set to not allowed, with nothing else set, leaves no method at all.
  *
  * Patterns are not anchored: `list` matches `users.list` and `lists.create`. Write `^users\.list$` for one method.
  */
@@ -51,7 +52,7 @@ export function createCallPolicy(
   methods: readonly McpMethod[],
   { allowHttpGets, allowedMethods, blockedMethods = [] }: MethodPermissions,
 ): CallPolicy {
-  const isEveryMethodAllowed = allowHttpGets !== true && allowedMethods === undefined;
+  const isEveryMethodAllowed = allowHttpGets === undefined && allowedMethods === undefined;
   const isNameAllowed = matchAny(allowedMethods ?? []);
   const isNameBlocked = matchAny(blockedMethods);
   const allowed = new Set(
@@ -59,6 +60,7 @@ export function createCallPolicy(
       ({ name, httpMethod, isExposed }) =>
         isExposed &&
         (isEveryMethodAllowed || (allowHttpGets === true && httpMethod === 'get') || isNameAllowed(name)) &&
+        !(allowHttpGets === false && httpMethod === 'get') &&
         !isNameBlocked(name),
     ),
   );
@@ -72,6 +74,19 @@ export function createCallPolicy(
     refusedMethods: methods.filter((method) => !allowed.has(method)),
     mayRun: (matches) =>
       matches.length === 0 ? isUnrestricted : matches.some((method) => allowed.has(method)),
+  };
+}
+
+/**
+ * Combines the permissions the server was generated with and those it was started with. What it was started with wins,
+ * but its blocked patterns are added: a restriction never undoes another.
+ */
+export function mergePermissions(configured: MethodPermissions, own: MethodPermissions): MethodPermissions {
+  const blockedMethods = [...(configured.blockedMethods ?? []), ...(own.blockedMethods ?? [])];
+  return {
+    ...configured,
+    ...own,
+    ...(blockedMethods.length === 0 ? {} : { blockedMethods }),
   };
 }
 

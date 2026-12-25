@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   createCallPolicy,
+  mergePermissions,
   type McpMethod,
   type MethodPermissions,
 } from '../../runtime/mcp-server/src/methods-resolver.js';
@@ -46,6 +47,11 @@ describe('createCallPolicy', () => {
     expect(allow({ allowedMethods: ['holders'] })).toEqual([]);
   });
 
+  it('takes the GETs away when they are explicitly not allowed, even all that is left', () => {
+    expect(allow({ allowHttpGets: false })).toEqual([]);
+    expect(allow({ allowHttpGets: false, allowedMethods: ['^users'] })).toEqual(['users.create']);
+  });
+
   it('allows nothing for an empty allowed list', () => {
     expect(allow({ allowedMethods: [] })).toEqual([]);
   });
@@ -88,5 +94,49 @@ describe('createCallPolicy', () => {
     ['a block pattern matches nothing', openMethods, { blockedMethods: ['nope'] }, false],
   ])('judges a call that matches no method when %s', (_case, table, permissions, mayRun) => {
     expect(createCallPolicy(table, permissions).mayRun([])).toBe(mayRun);
+  });
+});
+
+describe('mergePermissions', () => {
+  it("lets the server's own settings override the configured ones", () => {
+    expect(
+      mergePermissions(
+        { allowHttpGets: true, allowedMethods: ['a'] },
+        { allowHttpGets: false, allowedMethods: ['b'] },
+      ),
+    ).toEqual({ allowHttpGets: false, allowedMethods: ['b'] });
+    expect(mergePermissions({ allowHttpGets: true }, {})).toEqual({ allowHttpGets: true });
+  });
+
+  it('blocks what either blocks', () => {
+    expect(mergePermissions({ blockedMethods: ['a'] }, { blockedMethods: ['b'] })).toEqual({
+      blockedMethods: ['a', 'b'],
+    });
+  });
+
+  const configurations: MethodPermissions[] = [
+    {},
+    { allowHttpGets: true },
+    { allowHttpGets: false },
+    { allowedMethods: ['^users'] },
+    { allowHttpGets: true, allowedMethods: ['create'], blockedMethods: ['Holders'] },
+    { blockedMethods: ['list'] },
+  ];
+  const restrictions: MethodPermissions[] = [
+    { allowHttpGets: false },
+    { blockedMethods: ['users'] },
+    { blockedMethods: ['matches-nothing'] },
+    { allowHttpGets: false, blockedMethods: ['delete'] },
+  ];
+
+  it.each(
+    configurations.flatMap((configured) =>
+      restrictions.map((restriction) => [configured, restriction] as const),
+    ),
+  )('never widens %j by adding the restriction %j', (configured, restriction) => {
+    const before = allow(configured);
+    const after = allow(mergePermissions(configured, restriction));
+
+    expect(after.filter((name) => !before.includes(name))).toEqual([]);
   });
 });

@@ -18,6 +18,8 @@ import {
 import { repositoryRoot, resolveSuiteScratchRoot, runTool, testTimeoutMs } from './e2e-support.js';
 import type {
   IMcpLoggerModule,
+  IMcpMethod,
+  IMcpMethodsResolverModule,
   IMcpOptionsModule,
   IMcpServerOptions,
 } from './interfaces/i-mcp-server-modules.js';
@@ -53,6 +55,7 @@ const stainlessFlags: ReadonlyArray<readonly [string, string, Partial<IMcpServer
 describe.skipIf(!isMcpInstallExpected)('the generated MCP server options (M9 task 744)', () => {
   let optionsModule: IMcpOptionsModule;
   let loggerModule: IMcpLoggerModule;
+  let resolverModule: IMcpMethodsResolverModule;
   const notices: string[] = [];
 
   const read = (...args: string[]): IMcpServerOptions =>
@@ -76,6 +79,7 @@ describe.skipIf(!isMcpInstallExpected)('the generated MCP server options (M9 tas
     const load = createRequire(join(serverDirectory, 'dist/index.js'));
     optionsModule = load('./options.js') as IMcpOptionsModule;
     loggerModule = load('./logger.js') as IMcpLoggerModule;
+    resolverModule = load('./methods-resolver.js') as IMcpMethodsResolverModule;
   }, testTimeoutMs);
 
   afterEach(() => {
@@ -128,6 +132,137 @@ describe.skipIf(!isMcpInstallExpected)('the generated MCP server options (M9 tas
     expect(read('--code-allowed-methods', '^a{1,2}$', 'b').permissions).toEqual({
       allowedMethods: ['^a{1,2}$', 'b'],
     });
+  });
+
+  it.each(stainlessFlags.map(([flag]) => flag))(
+    'reads an empty or blank variable as unset: %s',
+    (flag) => {
+      const name = `MCP_SERVER_${flag.toUpperCase().replaceAll('-', '_')}`;
+      const defaults = read();
+
+      for (const blank of ['', '   ']) {
+        vi.stubEnv(name, blank);
+        expect(read()).toEqual(defaults);
+      }
+    },
+  );
+
+  describe('the methods code may call, over what the config allows', () => {
+    const everyName = ['users.list', 'users.create', 'accountHolders.delete'];
+    const methods: IMcpMethod[] = [
+      ['users.list', 'get', true] as const,
+      ['users.create', 'post', true] as const,
+      ['accountHolders.delete', 'delete', true] as const,
+      ['secrets.rotate', 'get', false] as const,
+    ].map(([name, httpMethod, isExposed]) => ({
+      callName: `client.${name}`,
+      name,
+      httpMethod,
+      httpPath: `/${name}`,
+      isExposed,
+    }));
+    const open: IMcpServerOptions['permissions'] = {};
+    const getsOnly: IMcpServerOptions['permissions'] = { allowHttpGets: true };
+    const noDelete: IMcpServerOptions['permissions'] = { blockedMethods: ['delete'] };
+
+    /** What each environment, command line and query leaves callable over a config. */
+    const cases: ReadonlyArray<{
+      configured: IMcpServerOptions['permissions'];
+      variables?: Readonly<Record<string, string>>;
+      flags?: readonly string[];
+      query?: string;
+      expected: readonly string[];
+    }> = [
+      { configured: open, expected: everyName },
+      { configured: getsOnly, expected: ['users.list'] },
+      // Blank variables, as Compose's `${VAR:-}` writes them, change nothing.
+      {
+        configured: getsOnly,
+        variables: { ALLOW_HTTP_GETS: '', ALLOWED_METHODS: '', BLOCKED_METHODS: ' ' },
+        expected: ['users.list'],
+      },
+      { configured: open, variables: { BLOCKED_METHODS: '' }, expected: everyName },
+      // An explicit false takes the GETs away. It never means "no permission is set".
+      { configured: getsOnly, flags: ['--code-allow-http-gets=false'], expected: [] },
+      { configured: getsOnly, variables: { ALLOW_HTTP_GETS: 'false' }, expected: [] },
+      { configured: open, flags: ['--code-allow-http-gets=false'], expected: [] },
+      {
+        configured: open,
+        flags: ['--code-allow-http-gets=false', '--code-allowed-methods=users'],
+        expected: ['users.create'],
+      },
+      // A flag wins over its variable, and either over the config.
+      {
+        configured: open,
+        variables: { ALLOW_HTTP_GETS: 'false' },
+        flags: ['--code-allow-http-gets'],
+        expected: ['users.list'],
+      },
+      {
+        configured: getsOnly,
+        variables: { ALLOWED_METHODS: 'delete' },
+        flags: ['--code-allowed-methods=create'],
+        expected: ['users.list', 'users.create'],
+      },
+      // Blocked methods add up wherever they are set.
+      {
+        configured: noDelete,
+        variables: { BLOCKED_METHODS: 'list' },
+        flags: ['--code-blocked-methods=create'],
+        expected: [],
+      },
+      { configured: noDelete, flags: ['--code-blocked-methods=list'], expected: ['users.create'] },
+      {
+        configured: noDelete,
+        variables: { ALLOWED_METHODS: '.' },
+        expected: everyName.slice(0, 2),
+      },
+      // A hidden method stays hidden, and a query has no say.
+      { configured: open, flags: ['--code-allowed-methods=rotate'], expected: [] },
+      {
+        configured: getsOnly,
+        query: 'code_allowed_methods=.&allow_http_gets=true&no_tools=docs',
+        expected: ['users.list'],
+      },
+    ];
+
+    it.each(cases)(
+      'config $configured, environment $variables, flags $flags, query $query',
+      ({ configured, variables = {}, flags = [], query = '', expected }) => {
+        for (const [name, value] of Object.entries(variables)) {
+          vi.stubEnv(`MCP_SERVER_CODE_${name}`, value);
+        }
+        const { permissions } = optionsModule.applyQueryOptions(
+          read(...flags),
+          new URLSearchParams(query),
+        );
+        const { allowedMethods } = resolverModule.createCallPolicy(
+          methods,
+          resolverModule.mergePermissions(configured, permissions),
+        );
+
+        expect(allowedMethods.map(({ name }) => name)).toEqual(expected);
+      },
+    );
+  });
+
+  it('adds up the tools left out by the variable and by the flag', () => {
+    vi.stubEnv('MCP_SERVER_NO_TOOLS', 'docs');
+
+    expect(read('--no-tools=code').tools).toEqual([]);
+    expect(read('--tools=code,docs').tools).toEqual(['code']);
+  });
+
+  it.each([
+    'code-allow-http-gets',
+    'client-header-overrides',
+    'no-client-header-overrides',
+    'debug',
+  ])('refuses a value of --%s that is neither true nor false, from either source', (flag) => {
+    expect(() => read(`--${flag}=1`)).toThrow(new RegExp(`--${flag}.*true or false`, 'u'));
+    const name = `MCP_SERVER_${flag.toUpperCase().replaceAll('-', '_')}`;
+    vi.stubEnv(name, 'yes');
+    expect(() => read()).toThrow(new RegExp(`${name}.*true or false`, 'u'));
   });
 
   it('turns client header overrides off with the negated flag', () => {

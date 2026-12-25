@@ -23,6 +23,27 @@ export interface IMcpOptionsModule {
   applyQueryOptions(options: IMcpServerOptions, query: URLSearchParams): IMcpServerOptions;
 }
 
+/** An entry of the server's method table, `McpMethod` in `runtime/mcp-server/src/methods-resolver.ts`. */
+export interface IMcpMethod {
+  readonly callName: string;
+  readonly name: string;
+  readonly httpMethod: string;
+  readonly httpPath: string;
+  readonly isExposed: boolean;
+}
+
+/** `dist/methods-resolver.js`. */
+export interface IMcpMethodsResolverModule {
+  mergePermissions(
+    configured: IMcpServerOptions['permissions'],
+    own: IMcpServerOptions['permissions'],
+  ): IMcpServerOptions['permissions'];
+  createCallPolicy(
+    methods: readonly IMcpMethod[],
+    permissions: IMcpServerOptions['permissions'],
+  ): { readonly allowedMethods: readonly IMcpMethod[] };
+}
+
 /** The part of a pino logger the suite calls. */
 export interface IMcpLogger {
   info(fields: Readonly<Record<string, string>>, message: string): void;
