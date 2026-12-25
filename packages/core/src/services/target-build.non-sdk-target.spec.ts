@@ -30,6 +30,7 @@ import { SdkJsonBuildService } from './sdk-json-build.service.js';
 import { ShapeMemberService } from './shape-member.service.js';
 import { SkippedMemberCascadeService } from './skipped-member-cascade.service.js';
 import { SkippedReadmeExampleService } from './skipped-readme-example.service.js';
+import { SnippetCheckService } from './snippet-check.service.js';
 import { TargetBuildService } from './target-build.service.js';
 import { TargetCheckService } from './target-check.service.js';
 import { TargetFindingMapperService } from './target-finding-mapper.service.js';
@@ -76,6 +77,7 @@ function createNonSdkTargetBuildService(
     outputFileWriterService: writerKitModule.outputFileWriterService,
     targetCheckService: new TargetCheckService({
       checkCommandRunnerService,
+      snippetCheckService: new SnippetCheckService(checkCommandRunnerService),
       readmeBlockCheckService: new ReadmeBlockCheckService(
         new ReadmeBlockUnitService(),
         processes,
