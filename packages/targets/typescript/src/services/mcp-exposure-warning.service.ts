@@ -7,12 +7,21 @@ import type { ResourceLayoutService } from './resource-layout.service.js';
 /** One parameter of a path template, whatever its name. */
 const pathParameterPattern = /\{[^}]*\}/g;
 
+/** Writes a path template as the server's request matcher compares it: no query, and every parameter alike. */
+const toRequestPath = (path: string): string =>
+  (path.split('?')[0] ?? '').replace(pathParameterPattern, '{}');
+
 /**
  * Warns of a method `mcp: false` hides whose request another, exposed method also sends (F31, R49).
  *
  * @remarks
  * The generated server's gate judges requests, not names, because submitted code can send one without naming a method. So
  * the hidden method's request stays allowed while the exposed method is, which the config's owner surely did not mean.
+ *
+ * Two methods send the same request when their templates are equal, as the server's matcher has it
+ * (`createCallPolicy` in `runtime/mcp-server/src/methods-resolver.ts`, a template this package cannot import): a wider
+ * template never reaches a hidden method, so it needs no warning. The spec holds the two to one answer.
+ *
  * Only an SDK whose MCP server has the code tool is judged: nothing else sends requests.
  */
 export class McpExposureWarningService {
@@ -59,7 +68,7 @@ export class McpExposureWarningService {
     return this.resourceLayoutService.listWrittenMethods(methods).map((method) => ({
       method,
       name: [...resourceNames, method.name].join('.'),
-      request: `${method.httpMethod} ${method.path.replace(pathParameterPattern, '{}')}`,
+      request: `${method.httpMethod} ${toRequestPath(method.path)}`,
     }));
   }
 

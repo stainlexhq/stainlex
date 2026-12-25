@@ -72,24 +72,27 @@ describe('createCallPolicy', () => {
   ])('always refuses a hidden method, whatever the permissions: %j', (permissions) => {
     const policy = createCallPolicy(methods, permissions);
 
-    expect(policy.mayRun([rotate])).toBe(false);
+    expect(policy.mayRun('post', rotate.httpPath)).toBe(false);
     expect(policy.refusedMethods).toContain(rotate);
   });
 
-  it('answers for each method exactly as its two lists do', () => {
+  it('answers for each request exactly as its two lists do', () => {
     const policy = createCallPolicy(methods, { blockedMethods: ['delete'] });
 
     for (const method of methods) {
-      expect(policy.mayRun([method])).toBe(policy.allowedMethods.includes(method));
-      expect(policy.mayRun([method])).toBe(!policy.refusedMethods.includes(method));
+      const mayRun = policy.mayRun(method.httpMethod.toUpperCase(), method.httpPath);
+
+      expect(mayRun).toBe(policy.allowedMethods.includes(method));
+      expect(mayRun).toBe(!policy.refusedMethods.includes(method));
     }
   });
 
-  it('lets a request run when one of the methods that send it may', () => {
-    const policy = createCallPolicy(methods, { blockedMethods: ['delete'] });
+  it('lets a request run when one of the methods with its template may', () => {
+    const alias = { ...toMethod('users.fetch', 'get', false), httpPath: list.httpPath };
+    const policy = createCallPolicy([list, alias], {});
 
-    expect(policy.mayRun([remove, list])).toBe(true);
-    expect(policy.mayRun([remove, rotate])).toBe(false);
+    expect(policy.mayRun('get', list.httpPath)).toBe(true);
+    expect(policy.refusedMethods).toEqual([alias]);
   });
 
   it.each<[string, McpMethod[], MethodPermissions, boolean]>([
@@ -100,7 +103,111 @@ describe('createCallPolicy', () => {
     ['methods are allowed', openMethods, { allowedMethods: ['.'] }, false],
     ['a block pattern matches nothing', openMethods, { blockedMethods: ['nope'] }, false],
   ])('judges a call that matches no method when %s', (_case, table, permissions, mayRun) => {
-    expect(createCallPolicy(table, permissions).mayRun([])).toBe(mayRun);
+    expect(createCallPolicy(table, permissions).mayRun('get', '/unknown')).toBe(mayRun);
+  });
+});
+
+describe('the request matcher', () => {
+  const toRoute = (name: string, httpPath: string, isExposed = true): McpMethod => ({
+    ...toMethod(name, 'get', isExposed),
+    httpPath,
+  });
+  const retrieve = toRoute('users.retrieve', '/users/{id}');
+  const exportAll = toRoute('users.export', '/users/export');
+  const hiddenExport = toRoute('users.export', '/users/export', false);
+
+  it.each<[string, McpMethod[], MethodPermissions]>([
+    ['blocked', [retrieve, exportAll], { blockedMethods: ['export'] }],
+    ['hidden', [retrieve, hiddenExport], {}],
+    ['not allowed', [retrieve, exportAll], { allowedMethods: ['retrieve'] }],
+  ])('keeps a %s method out of reach of a wider template', (_case, table, permissions) => {
+    for (const routes of [table, table.toReversed()]) {
+      const policy = createCallPolicy(routes, permissions);
+
+      expect(policy.mayRun('get', '/users/export')).toBe(false);
+      expect(policy.mayRun('get', '/users/ex%70ort?x=1')).toBe(false);
+      expect(policy.mayRun('get', '/users/EXPORT')).toBe(false);
+      expect(policy.mayRun('get', '/users/42')).toBe(true);
+    }
+  });
+
+  it('lets the narrower template run when the wider one is blocked, spelled as it is only', () => {
+    const policy = createCallPolicy([retrieve, exportAll], { blockedMethods: ['retrieve'] });
+
+    expect(policy.mayRun('get', '/users/export')).toBe(true);
+    expect(policy.mayRun('get', '/users/Export')).toBe(false);
+    expect(policy.mayRun('get', '/users/42')).toBe(false);
+  });
+
+  it('compares templates segment by segment, from the left', () => {
+    const table = [toRoute('left', '/a/{x}/{y}'), toRoute('right', '/{x}/b/c')];
+
+    expect(createCallPolicy(table, { blockedMethods: ['right'] }).mayRun('get', '/a/b/c')).toBe(
+      true,
+    );
+    expect(createCallPolicy(table, { blockedMethods: ['left'] }).mayRun('get', '/a/b/c')).toBe(
+      false,
+    );
+  });
+
+  it('needs both when two templates are equally specific', () => {
+    const table = [
+      toRoute('byName', '/files/{name}.json'),
+      toRoute('byKind', '/files/list.{kind}'),
+    ];
+
+    expect(
+      createCallPolicy(table, { allowedMethods: ['by'] }).mayRun('get', '/files/list.json'),
+    ).toBe(true);
+    for (const blocked of ['byName', 'byKind']) {
+      const policy = createCallPolicy(table, { blockedMethods: [blocked] });
+
+      expect(policy.mayRun('get', '/files/list.json')).toBe(false);
+    }
+    // Part text, part parameter: narrower than a parameter alone.
+    const wide = [...table, toRoute('any', '/files/{id}')];
+    expect(createCallPolicy(wide, { blockedMethods: ['any'] }).mayRun('get', '/files/a.json')).toBe(
+      true,
+    );
+  });
+
+  it('matches a template with a query or a final slash, and only that slash', () => {
+    const table = [toRoute('beta', '/beta?beta=true'), toRoute('slashed', '/slashed/')];
+    const policy = createCallPolicy(table, { allowedMethods: ['.'] });
+
+    expect(policy.mayRun('get', '/beta?beta=true')).toBe(true);
+    expect(policy.mayRun('get', '/slashed/')).toBe(true);
+    expect(policy.mayRun('get', '/slashed')).toBe(false);
+    expect(policy.mayRun('get', '/beta/')).toBe(false);
+  });
+
+  it.each([
+    '/users/a%2Fb',
+    '/users/a%2f..%2fwipe',
+    '/users/a%5Cb',
+    '/users/a\\b',
+    '/users/..',
+    '/users/%2e%2E',
+    '/users/./42',
+    '/users//42',
+    '//users/42',
+    '/users/%2565xport',
+    '/users/%zz',
+    '/users/a%00',
+    '/users/export;v=1',
+    '/users/42#x',
+    'users/42',
+    '',
+  ])('refuses the path %j, even when nothing is restricted', (path) => {
+    expect(createCallPolicy([retrieve], {}).mayRun('get', path)).toBe(false);
+  });
+
+  it('refuses another HTTP method of a known path once anything is restricted', () => {
+    const policy = createCallPolicy([retrieve], { allowHttpGets: true });
+
+    expect(policy.mayRun('GET', '/users/42')).toBe(true);
+    expect(policy.mayRun('head', '/users/42')).toBe(false);
+    expect(policy.mayRun('delete', '/users/42')).toBe(false);
   });
 });
 
