@@ -52,11 +52,12 @@ export class DocsWriter implements ITargetWriter {
   /**
    * {@inheritDoc ITargetWriter.inspect}
    *
-   * @returns no shape and no warning: the site renders every model the SDK targets accept, and its
-   *   reduced forms are refusal registry rows, not shapes.
+   * @returns the resource and method names no page can be served under, and no warning: the site
+   *   renders every model the SDK targets accept, and its reduced forms are refusal registry rows,
+   *   not shapes.
    */
-  inspect(): ITargetInspection {
-    return { shapes: [], warnings: [] };
+  inspect(model: ISdkModel): ITargetInspection {
+    return { shapes: this.parts.docsPageNameService.findShapes(model), warnings: [] };
   }
 
   /**

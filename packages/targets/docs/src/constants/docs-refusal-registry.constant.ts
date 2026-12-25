@@ -17,10 +17,20 @@ import {
  *   listed on its resource page, as a method.
  * - An example response that is not JSON is shown as plain text, with no tree, as Stainless shows a
  *   response's content and content type (`docs-ui/src/components/snippets.tsx:185`).
+ * - A name that cannot be part of an address is refused before anything is written, as its page could not
+ *   be served.
  * - One SDK version only (D228): Stainless's docs read only the first configured version
  *   (docs-stainless research page, `loadPluginConfig.ts`); side-by-side versions are M21.
  */
-const docsSiteRefusalRows: Readonly<Record<string, IUnwritableShapeRow>> = {
+export const docsSiteRefusalRows = {
+  pageName: {
+    kind: UnwritableShapeKind.notYetWritten,
+    userPhrase:
+      'its name cannot be part of a page address; rename it in the config, with letters, digits, `_` and `-`',
+    reason: 'a page is served under the resource and method names',
+    owner: 'F45 (M20)',
+    evidence: ShapeEvidence.unseen,
+  },
   webhookEventPage: {
     kind: UnwritableShapeKind.notYetWritten,
     userPhrase:
@@ -43,7 +53,7 @@ const docsSiteRefusalRows: Readonly<Record<string, IUnwritableShapeRow>> = {
     owner: 'F45 (M21)',
     evidence: ShapeEvidence.unseen,
   },
-};
+} as const satisfies Readonly<Record<string, IUnwritableShapeRow>>;
 
 /**
  * The docs refusal registry (M20 task 1546, design appendix E): every docs row with its stable id

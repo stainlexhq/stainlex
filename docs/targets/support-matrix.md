@@ -66,13 +66,14 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 
 ## docs: shapes not written yet
 
-3 shapes are refused, in 1 kinds. The Evidence column says whether a Stainless SDK shows the shape.
+4 shapes are refused, in 1 kinds. The Evidence column says whether a Stainless SDK shows the shape.
 
 ### `docs`: Not yet written
 
 | Row | Not supported | Evidence |
 |---|---|---|
 | `site.nonJsonExampleResponse` | an example response that is not JSON is shown as plain text, with no tree | A Stainless SDK shows this shape |
+| `site.pageName` | its name cannot be part of a page address; rename it in the config, with letters, digits, `_` and `-` | No Stainless SDK shows this shape |
 | `site.secondSdkVersion` | only one SDK version is documented; side-by-side versions are not supported yet | No Stainless SDK shows this shape |
 | `site.webhookEventPage` | webhook events get no reference page and no overview; their unwrap methods are listed as methods | A Stainless SDK shows this shape |
 

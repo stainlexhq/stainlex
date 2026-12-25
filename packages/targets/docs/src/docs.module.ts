@@ -1,4 +1,5 @@
 import type { IDocsModule } from './interfaces/i-docs-module.js';
+import { DocsPageNameService } from './services/docs-page-name.service.js';
 import { DocsRuntimeFileService } from './services/docs-runtime-file.service.js';
 import { DocsScaffoldFileService } from './services/docs-scaffold-file.service.js';
 import { DocsSiteFileService } from './services/docs-site-file.service.js';
@@ -13,6 +14,7 @@ import { DocsWriter } from './services/docs.writer.js';
 export function createDocsModule(): IDocsModule {
   return {
     docsWriter: new DocsWriter({
+      docsPageNameService: new DocsPageNameService(),
       docsRuntimeFileService: new DocsRuntimeFileService(),
       docsScaffoldFileService: new DocsScaffoldFileService(),
       docsSiteFileService: new DocsSiteFileService(),
