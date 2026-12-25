@@ -1,20 +1,26 @@
 #!/usr/bin/env bash
 
+# Packs the server and everything it needs into one signed MCPB file, from the package in `publish/`.
+
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
 bundle_name="$(node -p "require('./manifest.json').name")"
-sdk_tarball="$(npm pack ../.. --silent --pack-destination ./sdk-tarball | tail -n 1)"
-rm -rf bundle-staging
-mkdir -p bundle-staging/src
-cp -r manifest.json dist bundle-staging/
-cp src/docs-index.json bundle-staging/src/
-if [ -d src/readmes ]; then cp -r src/readmes bundle-staging/src/readmes; fi
-node scripts/pin-sdk-version.cjs pin "file:$PWD/sdk-tarball/$sdk_tarball"
-cp package.json bundle-staging/
-node scripts/pin-sdk-version.cjs restore
-(cd bundle-staging && npm install --omit=dev --ignore-scripts --no-audit --no-fund)
+rm -rf bundle-staging sdk-tarball "$bundle_name.mcpb"
+mkdir sdk-tarball
+cp -r publish bundle-staging
+cp manifest.json bundle-staging/
+
+# The SDK comes from this repository, because its version may not be on the registry yet. `package.json` keeps the plain
+# version. Deno is left out: it is large, and the one of this machine would run on no other kind.
+npm pack ../.. --pack-destination sdk-tarball
+(cd bundle-staging && npm install --no-save --omit=dev --omit=optional --ignore-scripts --no-audit --no-fund ../sdk-tarball/*.tgz)
+# npm's own record of the install, which holds the path of that tarball.
+rm bundle-staging/node_modules/.package-lock.json
+
+# mcpb leaves declarations out, and the code tool checks the types of what it runs against them.
+echo '!*.d.ts' > bundle-staging/.mcpbignore
 ./node_modules/.bin/mcpb pack bundle-staging "$bundle_name.mcpb"
 ./node_modules/.bin/mcpb sign "$bundle_name.mcpb" --self-signed
 rm -rf bundle-staging sdk-tarball

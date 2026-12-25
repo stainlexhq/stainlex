@@ -9,5 +9,8 @@ rm -rf dist
 echo "==> Compiling the server into dist"
 ./node_modules/.bin/tsc -p tsconfig.json
 
+echo "==> Filling publish/, the folder the package is published from"
+node scripts/stage-package.cjs
+
 echo "==> Packing and signing the MCPB bundle"
 bash ./scripts/pack-bundle

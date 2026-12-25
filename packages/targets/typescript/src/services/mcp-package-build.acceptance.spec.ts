@@ -108,6 +108,7 @@ beforeAll(async () => {
     },
   };
   writeFiles(sdkPath, await typeScriptWriter.write(model, context));
+  writeFileSync(join(sdkPath, 'LICENSE'), 'The licence\n');
   // The SDK's own build is not what is under test: a stub leaves its `dist`, as a real one does.
   writeFileSync(join(sdkPath, 'scripts/build'), 'mkdir -p dist && echo "" > dist/index.js\n');
   // Packing the bundle installs from the network and runs `mcpb`, so the build's last step is a stub here.
@@ -133,45 +134,90 @@ afterAll(() => {
   rmSync(scratch, { recursive: true, force: true });
 });
 
+/** What the tests read of a `package.json`. */
+interface IPackedManifest {
+  /** The version. */
+  version: string;
+  /** What it depends on, name to range. */
+  dependencies: Record<string, string>;
+}
+
+const publishPath = join(serverPath, 'publish');
+
+/** Reads a `package.json`. */
+function readManifest(directory: string): IPackedManifest {
+  return JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8')) as IPackedManifest;
+}
+
+/** Packs the folder the package is published from, and reads one file of the tarball. */
+function packAndRead(file: string): string {
+  const pack = run('npm', ['pack', '--silent', '--pack-destination', scratch], publishPath);
+  expect(pack.status, pack.output).toBe(0);
+  return run('tar', ['-xzOf', pack.output.trim(), `package/${file}`], scratch).output;
+}
+
 describe('the MCP package after scripts/build-all (F31, D197, M9 task 753)', () => {
-  it('has dist in the packed tarball', () => {
+  let sourceManifest = '';
+
+  beforeAll(() => {
+    sourceManifest = readFileSync(join(serverPath, 'package.json'), 'utf8');
     const build = run('bash', ['scripts/build-all'], sdkPath);
     expect(build.output, 'build-all').not.toContain('rror');
     expect(build.status).toBe(0);
+  }, 60_000);
 
-    const pack = run('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], serverPath);
+  it('has everything the server reads in the packed tarball, and the licence', () => {
+    const pack = run('npm', ['pack', '--dry-run', '--json'], publishPath);
     expect(pack.status, pack.output).toBe(0);
     const [{ files }] = JSON.parse(pack.output.slice(pack.output.indexOf('['))) as [
       { files: Array<{ path: string }> },
     ];
     const paths = files.map(({ path }) => path);
 
-    expect(paths).toContain('dist/index.js');
-    expect(paths).toContain('src/docs-index.json');
+    expect(paths).toEqual(
+      expect.arrayContaining(['LICENSE', 'README.md', 'dist/index.js', 'src/docs-index.json']),
+    );
+    expect(paths.filter((path) => /^(?:scripts|build$|tsconfig)/u.test(path))).toEqual([]);
   });
 
-  it('packs the SDK version in place of the link, and restores package.json', () => {
-    const before = readFileSync(join(serverPath, 'package.json'), 'utf8');
-    const pack = run(
+  // npm publishes the tarball and, as the registry's record, the `package.json` of the folder: they must say the same.
+  it('names the plain version of the SDK, in the folder and in the tarball', () => {
+    const staged = readManifest(publishPath);
+
+    expect(staged.dependencies.acme).toBe(readManifest(sdkPath).version);
+    expect(JSON.stringify(staged)).not.toMatch(/(?:link|file|workspace):/u);
+    expect(staged).not.toHaveProperty('private');
+    expect(staged).not.toHaveProperty('scripts');
+    expect(staged).not.toHaveProperty('devDependencies');
+    expect(JSON.parse(packAndRead('package.json'))).toEqual(staged);
+  });
+
+  it('never edits the source package.json, also when a pack fails', () => {
+    const failed = run('npm', ['pack', '--pack-destination', './nope'], publishPath);
+
+    expect(failed.status).not.toBe(0);
+    expect(readFileSync(join(serverPath, 'package.json'), 'utf8')).toBe(sourceManifest);
+    expect(JSON.parse(packAndRead('package.json'))).toEqual(readManifest(publishPath));
+  });
+
+  it('refuses to be published from the source folder, whose SDK is a link', () => {
+    // Port 9 of this machine: were it not refused, it could reach no registry.
+    const registry = ['--registry=http://127.0.0.1:9', '--//127.0.0.1:9/:_authToken=none'];
+    const publish = run(
       'npm',
-      ['pack', '--json', '--silent', '--pack-destination', scratch],
+      ['publish', '--tag=latest', '--fetch-retries=0', ...registry],
       serverPath,
     );
-    expect(pack.status, pack.output).toBe(0);
-    const tarball = (
-      JSON.parse(pack.output.slice(pack.output.indexOf('['))) as [{ filename: string }]
-    )[0].filename;
-    const unpacked = run('tar', ['-xzOf', tarball, 'package/package.json'], scratch);
-    const sdkVersion = (
-      JSON.parse(readFileSync(join(sdkPath, 'package.json'), 'utf8')) as { version: string }
-    ).version;
 
-    const { dependencies } = JSON.parse(unpacked.output) as {
-      dependencies: Record<string, string>;
-    };
+    expect(publish.status).not.toBe(0);
+    expect(publish.output).toContain('EPRIVATE');
+  });
 
-    expect(dependencies.acme).toBe(sdkVersion);
-    expect(Object.values(dependencies).filter((range) => /^(link|file):/u.test(range))).toEqual([]);
-    expect(readFileSync(join(serverPath, 'package.json'), 'utf8')).toBe(before);
+  it('stops with the reason when the server is not compiled', () => {
+    rmSync(join(serverPath, 'dist'), { recursive: true });
+    const stage = run('node', ['scripts/stage-package.cjs'], serverPath);
+
+    expect(stage.status).not.toBe(0);
+    expect(stage.output).toContain('dist/index.js');
   });
 });

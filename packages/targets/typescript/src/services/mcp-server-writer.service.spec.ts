@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { type ISdkModel, ModelNamingService } from '@stainlex/sdk-model';
+import { type ISdkModel, ModelNamingService, PackageManager } from '@stainlex/sdk-model';
 import type { ITargetWriterContext } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -83,7 +83,7 @@ describe('McpServerWriterService', () => {
       'packages/mcp-server/README.md',
       'packages/mcp-server/build',
       'packages/mcp-server/scripts/pack-bundle',
-      'packages/mcp-server/scripts/pin-sdk-version.cjs',
+      'packages/mcp-server/scripts/stage-package.cjs',
       'packages/mcp-server/src/api-client.ts',
       'packages/mcp-server/src/code-environment.ts',
       'packages/mcp-server/src/code-gate.ts',
@@ -149,9 +149,26 @@ describe('McpServerWriterService', () => {
       files: ['dist', 'src/docs-index.json', 'src/readmes'],
       dependencies: { acme: 'link:../..' },
       optionalDependencies: { deno: '2.9.9' },
+      // Its SDK is a link, so it is `publish/` that is published.
+      private: true,
       scripts: { build: 'bash ./build' },
       devDependencies: mcpServerDependencies.serverDevelopment,
     });
+  });
+
+  it.each([
+    [PackageManager.pnpm, 'link:../..'],
+    [PackageManager.yarn, 'link:../..'],
+    [PackageManager.npm, 'file:../..'],
+  ])('links the SDK as %s does', async (packageManager, specifier) => {
+    const files = await writerService.write(
+      { ...mcpModel, client: { ...mcpModel.client, packageManager } },
+      context,
+    );
+
+    expect(files.find(({ path }) => path.endsWith('/package.json'))?.content).toContain(
+      `"acme": "${specifier}"`,
+    );
   });
 
   it('lists only dependencies the server imports', async () => {
@@ -167,7 +184,7 @@ describe('McpServerWriterService', () => {
     const imported = declared.filter((name) => sources.includes(`'${name}`));
 
     expect(Object.keys(manifest.dependencies).sort()).toEqual(
-      [...new Set([...imported, 'typescript', '@anthropic-ai/mcpb', 'acme'])].sort(),
+      [...new Set([...imported, 'typescript', 'acme'])].sort(),
     );
     expect(manifest.dependencies['@modelcontextprotocol/sdk']).toBe(
       mcpServerDependencies.server['@modelcontextprotocol/sdk'],

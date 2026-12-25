@@ -200,13 +200,23 @@ describe('NpmRegistryPublisher (F39, task 579)', () => {
       };
     }
 
-    it('publishes . and packages/mcp-server', () => {
+    it('publishes . and the folder the MCP server is staged in', () => {
       const scriptText = readFile(withMcpServer(), scriptPath);
 
-      expect(scriptText).toContain('for PACKAGE_DIRECTORY in . packages/mcp-server; do');
+      expect(scriptText).toContain('for PACKAGE_DIRECTORY in . packages/mcp-server/publish; do');
       expect(readFile(publishing(npmRegistries), scriptPath).includes('PACKAGE_DIRECTORY')).toBe(
         false,
       );
+    });
+
+    it('installs the packages of the server too, also when only the SDK is published', () => {
+      const install = '          bash ./scripts/bootstrap\n';
+
+      expect(readFile(withMcpServer(), workflowPath)).toContain(install);
+      expect(
+        readFile(withMcpServer({ ...mcpServerPackage, registries: [] }), workflowPath),
+      ).toContain(install);
+      expect(readFile(publishing(npmRegistries), workflowPath)).not.toContain('bootstrap');
     });
 
     it('lists only the packages published to npm', () => {

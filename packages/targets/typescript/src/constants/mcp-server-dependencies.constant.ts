@@ -24,14 +24,13 @@ import { mcpDenoVersions } from './mcp-deno-version.constant.js';
  * program for, uses `DENO_PATH` or `PATH` instead (D192). The seed does not hold it: it is about 100 MB, and the
  * specs run on the Deno of `tools/seed-deno.mjs`.
  *
- * `serverDevelopment` is what only the server's own compile needs: the declarations of a runtime package that
- * ships none (M9 task 744).
+ * `serverDevelopment` is what only the server's own build needs: the bundler, and the declarations of a runtime
+ * package that ships none (M9 task 744).
  *
  * M9 task 759 adds the Cloudflare Worker group to this object.
  */
 export const mcpServerDependencies = {
   server: {
-    '@anthropic-ai/mcpb': '2.1.2',
     '@modelcontextprotocol/sdk': '^1.32.3',
     express: '5.2.1',
     'fuse.js': '7.1.0',
@@ -47,6 +46,7 @@ export const mcpServerDependencies = {
     deno: mcpDenoVersions.installed,
   },
   serverDevelopment: {
+    '@anthropic-ai/mcpb': '2.1.2',
     '@types/yargs': '17.0.35',
   },
 };

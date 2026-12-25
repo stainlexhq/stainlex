@@ -1,4 +1,4 @@
-import { mcpServerPackageDirectory } from '@stainlex/sdk-model';
+import { mcpServerPackageDirectory, PackageManager } from '@stainlex/sdk-model';
 import { initialSdkVersion, type IOutputFile, requirePackageName } from '@stainlex/writer-kit';
 
 import { mcpServerDependencies } from '../constants/mcp-server-dependencies.constant.js';
@@ -13,13 +13,18 @@ import { toJson } from './to-json.function.js';
 const mcpServerTarget = 'es2022';
 
 /**
- * The SDK's root, from the server's package. Not its `dist`, which has no `package.json` of its own
+ * The SDK's root, from the server's package, as each package manager links a folder: npm refuses `link:`, and
+ * pnpm and Yarn copy what `file:` names. Not its `dist`, which has no `package.json` of its own
  * (`sdk-build-script.constant.ts`): the root's names what the SDK exports.
  */
-const sdkLinkSpecifier = 'link:../..';
+const sdkLinkSpecifiers: Readonly<Record<PackageManager, string>> = {
+  [PackageManager.pnpm]: 'link:../..',
+  [PackageManager.yarn]: 'link:../..',
+  [PackageManager.npm]: 'file:../..',
+};
 
-/** What the package's own `build` script runs, with the compiler it declares. */
-const mcpServerBuildTools: readonly string[] = ['typescript', '@anthropic-ai/mcpb'];
+/** The compiler: the package's `build` runs it, and so does the code tool, which no import shows. */
+const compilerPackage = 'typescript';
 
 /** The package name in an import specifier: `@scope/name` or `name`, without the sub-path. */
 const importPattern = /(?:from|import)\s*\(?\s*['"]([^'".][^'"]*)['"]/gu;
@@ -34,9 +39,10 @@ const importPattern = /(?:from|import)\s*\(?\s*['"]([^'".][^'"]*)['"]/gu;
  * - `files` ships `dist` and, from `src/`, the docs index and the READMEs, because the server reads them when
  *   it starts and `tsc` does not copy them.
  * - `dependencies` are the packages the server's sources import, as `mcpServerDependencies` declares them,
- *   and the build tools; the SDK it serves is linked (`link:../..`), and `prepack` writes the SDK's version
- *   in its place for the published package (`scripts/pin-sdk-version.cjs`). A package the sources start to
- *   import joins the list with no edit here.
+ *   and the compiler; the SDK it serves is linked. A package the sources start to import joins the list
+ *   with no edit here.
+ * - The package is published from `publish/`, which `scripts/stage-package.cjs` fills with the SDK's plain version
+ *   in place of the link. This one is `private`, so npm refuses to publish the link by mistake.
  * - `deno` is an optional dependency of a server that runs code (`mcpDenoVersions`), so a user whose platform has no
  *   Deno build still installs the server (the code tool then needs `DENO_PATH`).
  * - The package declares no `@types/node`: as in the pinned servers, `tsc` finds the one the SDK declares,
@@ -57,14 +63,15 @@ export class McpPackageFilesService implements IMcpServerFileBuilder {
     const dependencies = {
       ...Object.fromEntries(
         Object.entries(mcpServerDependencies.server).filter(
-          ([name]) => importedPackages.has(name) || mcpServerBuildTools.includes(name),
+          ([name]) => importedPackages.has(name) || name === compilerPackage,
         ),
       ),
-      [sdkPackageName]: sdkLinkSpecifier,
+      [sdkPackageName]: sdkLinkSpecifiers[model.client.packageManager],
     };
     const packageJson = {
       name: mcpServer.packageName,
       version: initialSdkVersion,
+      private: true,
       description: `The MCP server for the ${model.client.className} API`,
       license: model.client.license.name,
       type: 'commonjs',
@@ -72,11 +79,7 @@ export class McpPackageFilesService implements IMcpServerFileBuilder {
       types: 'dist/index.d.ts',
       bin: { 'mcp-server': 'dist/index.js' },
       files: ['dist', 'src/docs-index.json', 'src/readmes'],
-      scripts: {
-        build: 'bash ./build',
-        prepack: 'node scripts/pin-sdk-version.cjs pin',
-        postpack: 'node scripts/pin-sdk-version.cjs restore',
-      },
+      scripts: { build: 'bash ./build' },
       dependencies,
       devDependencies: mcpServerDependencies.serverDevelopment,
       ...(mcpServer.isCodeToolEnabled

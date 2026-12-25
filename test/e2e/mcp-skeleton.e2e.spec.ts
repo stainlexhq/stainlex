@@ -119,10 +119,11 @@ describe('the generated MCP server skeleton (F31, M8 task 727)', () => {
 
     expect([...plainFiles.keys()].filter((path) => /mcp/iu.test(path))).toEqual([]);
     expect([...sdkFiles.keys()]).toEqual([...plainFiles.keys()]);
-    // The README says how to install the server, and the build script builds it (tasks 756 and 753).
+    // The README says how to install the server, the scripts install its packages and build it, and Jest
+    // stays out of it.
     expect(
       [...sdkFiles].filter(([path, text]) => plainFiles.get(path) !== text).map(([path]) => path),
-    ).toEqual(['README.md', 'scripts/build-all']);
+    ).toEqual(['README.md', 'jest.config.ts', 'scripts/bootstrap', 'scripts/build-all']);
     expect(mcpFiles.size).toBeGreaterThan(plainFiles.size);
   });
 
