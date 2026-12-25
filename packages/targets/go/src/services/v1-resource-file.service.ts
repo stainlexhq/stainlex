@@ -18,6 +18,7 @@ import {
   isDeclaredInResource,
   listRequestProperties,
   listResponseProperties,
+  hasParamsStruct,
   listV1ParamsFields,
   listWrittenMethods,
   listWrittenResources,
@@ -25,10 +26,11 @@ import {
 } from '../constants/go-written-scope.constant.js';
 import { listWrittenVariants } from '../constants/go-v1-union-scope.constant.js';
 import { findRawBody } from '../constants/go-raw-content.constant.js';
-import { listV1ParamsImports } from '../constants/go-params-struct.constant.js';
+import { listV1FieldImports, listV1ParamsImports } from '../constants/go-params-struct.constant.js';
 import { isQueryField } from '../constants/go-params-scope.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
+import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoV1ResourceFileParts } from '../interfaces/i-go-v1-resource-file-parts.js';
 import type { IGoV1MethodResponse } from '../interfaces/i-go-v1-method-response.js';
@@ -103,8 +105,8 @@ export class V1ResourceFileService {
     context: IGoSdkContext,
   ): IOutputFile {
     const models = this.listResourceModels(resource, context);
-    const paramsMethods = listWrittenMethods(resource.methods).filter(
-      (method) => listV1ParamsFields(method).length > 0,
+    const paramsMethods = listWrittenMethods(resource.methods).filter((method) =>
+      hasParamsStruct(method, GoSurface.v1),
     );
 
     const methodResponses = this.listMethodResponses(resource, context);
@@ -128,6 +130,9 @@ export class V1ResourceFileService {
             encoding: toV1ParamsEncoding(method),
             wholeBody: findWholeBody(method),
             isBesideRawBody: findRawBody(method) !== null,
+            embeddedTypeNames: this.parts.goTypeService.goComposedBodyService
+              .listEmbeddedModels(method, context)
+              .map((embedded) => embedded.typeName),
           },
           context,
         );
@@ -206,7 +211,10 @@ export class V1ResourceFileService {
     ]);
     return structs.length === 0
       ? []
-      : [`${context.modulePath}/internal/apijson`, ...this.listFieldImports(fields, false, '')];
+      : [
+          `${context.modulePath}/internal/apijson`,
+          ...listV1FieldImports(this.hasTimeField(fields), false, ''),
+        ];
   }
 
   /**
@@ -235,27 +243,18 @@ export class V1ResourceFileService {
       ...objectModels.flatMap((definition) => this.listFields(definition, context)),
       ...paramsFields,
     ];
-    const hasQuery = paramsFields.some(isQueryField);
     const { modulePath } = context;
     return [
-      ...this.listFieldImports(fields, hasQuery, modulePath),
+      ...listV1FieldImports(this.hasTimeField(fields), paramsFields.some(isQueryField), modulePath),
       ...(hasRegistration ? ['reflect', 'github.com/tidwall/gjson', `${modulePath}/shared`] : []),
       ...(hasRegistration || hasStruct || hasParams ? [`${modulePath}/internal/apijson`] : []),
       ...listV1ParamsImports(paramsMethods, hasParamForm, modulePath),
     ];
   }
 
-  /** The packages a file's fields use: `time` for a `time.Time` field, `net/url` and `apiquery` for a query params struct. */
-  private listFieldImports(
-    fields: ReadonlyArray<IParameterModel | IPropertyModel>,
-    hasQuery: boolean,
-    modulePath: string,
-  ): string[] {
-    const hasTime = fields.some(({ type }) => this.parts.v1TypeService.isTimeType(type));
-    return [
-      ...(hasTime ? ['time'] : []),
-      ...(hasQuery ? ['net/url', `${modulePath}/internal/apiquery`] : []),
-    ];
+  /** Whether any field is a `time.Time`. */
+  private hasTimeField(fields: ReadonlyArray<IParameterModel | IPropertyModel>): boolean {
+    return fields.some(({ type }) => this.parts.v1TypeService.isTimeType(type));
   }
 
   /** One declared model's declarations, by what v1 writes it as. */
@@ -314,6 +313,7 @@ export class V1ResourceFileService {
       encoding: GoParamsEncoding.json,
       wholeBody: null,
       isBesideRawBody: false,
+      embeddedTypeNames: [],
     };
     return [
       ...(hasResponseForm

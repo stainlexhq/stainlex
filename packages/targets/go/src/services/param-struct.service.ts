@@ -14,6 +14,7 @@ import { goRootPackageScope, goTarget } from '../constants/go-target.constant.js
 import {
   findWholeBody,
   findWholeBodyModelName,
+  hasParamsStruct,
   listParamsFields,
   listRequestProperties,
 } from '../constants/go-written-scope.constant.js';
@@ -41,6 +42,7 @@ import {
 } from '../constants/go-params-struct.constant.js';
 import { toGoStringLiteral } from '../constants/go-string-literal.constant.js';
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
+import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoDeclaredName } from '../interfaces/i-go-declared-name.js';
 import type { IGoParamStructParts } from '../interfaces/i-go-param-struct-parts.js';
 import type { IGoParamsField } from '../interfaces/i-go-params-field.js';
@@ -54,7 +56,8 @@ import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js'
  * declared object model's params form, `<Model>Param`. Their field types are `ParamTypeService`'s.
  *
  * @remarks
- * - **The struct** is its fields in `orderParamsFields` order (`go-params-struct.constant.ts`), then the embedded `paramObj`
+ * - **The struct** is its fields in `orderParamsFields` order (`go-params-struct.constant.ts`), then the models
+ *   its body composes, embedded (`GoComposedBodyService`, M8 task 735), then the embedded `paramObj`
  *   (H:volume.go:151-161@8dd4897), then its encoding's methods, then the inline enums it names, in
  *   field order (H:instancesnapshot.go:90-136@8dd4897).
  * - **The tags.** A JSON or multipart field is `json:"x"`; a query field is `query:"x"`, then
@@ -92,8 +95,7 @@ export class ParamStructService {
     method: IMethodModel,
     context: IGoTypeContext,
   ): IGoParamsStruct | null {
-    const fields = listParamsFields(method);
-    if (fields.length === 0) {
+    if (!hasParamsStruct(method, GoSurface.v2)) {
       return null;
     }
     const typeName = this.parts.goNamingService.toParamsTypeName(
@@ -111,7 +113,10 @@ export class ParamStructService {
         wholeBodyName === null
           ? null
           : this.parts.responseTypeService.toFieldName(wholeBodyName, context),
-      fields: toParamsStructFields(fields, findWholeBodyModelName(method)),
+      fields: toParamsStructFields(listParamsFields(method), findWholeBodyModelName(method)),
+      embeddedTypeNames: this.parts.goTypeService.goComposedBodyService
+        .listEmbeddedModels(method, context)
+        .map((embedded) => embedded.typeName),
     };
   }
 
@@ -129,6 +134,7 @@ export class ParamStructService {
         typeName: this.parts.goTypeService.toParamFormName(definition.name),
         isBesideRawBody: false,
         wholeBodyFieldName: null,
+        embeddedTypeNames: [],
       },
       definition.description,
       definition.properties,
@@ -190,6 +196,7 @@ export class ParamStructService {
         ...this.parts.goSourceService.renderStructFields(
           fields.map((field) => this.toStructField(field, struct, context)),
         ),
+        ...struct.embeddedTypeNames.map((typeName) => `\t${typeName}`),
         '\tparamObj',
         '}',
         ...(methods.length === 0 ? [] : ['', ...methods]),
@@ -314,14 +321,14 @@ export class ParamStructService {
     if (inlineObject === null) {
       throw new UnwritableSdkModelException(goTarget, `field ${field.wireName}`, 'its type');
     }
-    const { name } = inlineObject;
     const target = {
       ...struct,
-      typeName: name,
-      inlineEnumOwner: name,
+      typeName: inlineObject.name,
+      inlineEnumOwner: inlineObject.name,
       isInlineObject: true,
       isBesideRawBody: false,
       wholeBodyFieldName: null,
+      embeddedTypeNames: [],
     };
     const description = inlineObject.typePrefix === '' ? field.description : null;
     return this.buildStruct(target, description, inlineObject.type.properties, context);
@@ -371,15 +378,14 @@ export class ParamStructService {
    */
   private renderMethods(struct: IGoParamsStruct, context: IGoTypeContext): string[] {
     const { typeName } = struct;
-    const { querySettings } = context.model;
     const urlQueryLines = [
       ...this.parts.goSourceService.wrapComment(
         `URLQuery serializes [${typeName}]'s query parameters as \`url.Values\`.`,
         '',
       ),
-      ...toParamsMethodLines(typeName, GoParamsEncoding.query, querySettings),
+      ...toParamsMethodLines(typeName, GoParamsEncoding.query, context.model.querySettings),
     ];
-    return toStructMethodLines(struct, querySettings, urlQueryLines);
+    return toStructMethodLines(struct, context.model.querySettings, urlQueryLines);
   }
 
   /**

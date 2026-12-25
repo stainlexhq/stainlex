@@ -1,0 +1,646 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`a body composed with allOf on v1 (M8 task 735) > embeds each composed model in the params struct, after its own fields 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package petstore
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"slices"
+
+	"example.invalid/petstore-go/internal/apijson"
+	"example.invalid/petstore-go/internal/apiquery"
+	"example.invalid/petstore-go/internal/param"
+	"example.invalid/petstore-go/internal/requestconfig"
+	"example.invalid/petstore-go/option"
+)
+
+// PetService contains methods and other services that help with interacting with
+// the petstore API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewPetService] method instead.
+type PetService struct {
+	Options []option.RequestOption
+}
+
+// NewPetService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewPetService(opts ...option.RequestOption) (r *PetService) {
+	r = &PetService{}
+	r.Options = opts
+	return
+}
+
+func (r *PetService) New(ctx context.Context, body PetNewParams, opts ...option.RequestOption) (res *Pet, err error) {
+	opts = slices.Concat(r.Options, opts)
+	path := "pets"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, &res, opts...)
+	return res, err
+}
+
+func (r *PetService) Import(ctx context.Context, body PetImportParams, opts ...option.RequestOption) (res *Pet, err error) {
+	opts = slices.Concat(r.Options, opts)
+	path := "pets/import"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, &res, opts...)
+	return res, err
+}
+
+func (r *PetService) Nest(ctx context.Context, body PetNestParams, opts ...option.RequestOption) (res *Pet, err error) {
+	opts = slices.Concat(r.Options, opts)
+	path := "pets/nested"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, &res, opts...)
+	return res, err
+}
+
+func (r *PetService) Replace(ctx context.Context, name string, params PetReplaceParams, opts ...option.RequestOption) (res *Pet, err error) {
+	opts = slices.Concat(r.Options, opts)
+	if name == "" {
+		err = errors.New("missing required name parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("pets/%s", name)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPut, path, params, &res, opts...)
+	return res, err
+}
+
+type BaseParam struct {
+	Name param.Field[string] \`json:"name" api:"required"\`
+	Note param.Field[string] \`json:"note"\`
+}
+
+func (r BaseParam) MarshalJSON() (data []byte, err error) {
+	return apijson.MarshalRoot(r)
+}
+
+type AuditParam struct {
+	Author   param.Field[string] \`json:"author" api:"required"\`
+	Revision param.Field[int64]  \`json:"revision"\`
+}
+
+func (r AuditParam) MarshalJSON() (data []byte, err error) {
+	return apijson.MarshalRoot(r)
+}
+
+type Pet struct {
+	ID   string  \`json:"id"\`
+	JSON petJSON \`json:"-"\`
+}
+
+// petJSON contains the JSON metadata for the struct [Pet]
+type petJSON struct {
+	ID          apijson.Field
+	raw         string
+	ExtraFields map[string]apijson.Field
+}
+
+func (r *Pet) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r petJSON) RawJSON() string {
+	return r.raw
+}
+
+type PetNewParams struct {
+	Kind     param.Field[string] \`json:"kind" api:"required"\`
+	Nickname param.Field[string] \`json:"nickname"\`
+	BaseParam
+	AuditParam
+}
+
+func (r PetNewParams) MarshalJSON() (data []byte, err error) {
+	return apijson.MarshalRoot(r)
+}
+
+type PetImportParams struct {
+	BaseParam
+	AuditParam
+}
+
+func (r PetImportParams) MarshalJSON() (data []byte, err error) {
+	return apijson.MarshalRoot(r)
+}
+
+type PetNestParams struct {
+	Flag param.Field[bool] \`json:"flag" api:"required"\`
+	BaseParam
+	AuditParam
+}
+
+func (r PetNestParams) MarshalJSON() (data []byte, err error) {
+	return apijson.MarshalRoot(r)
+}
+
+type PetReplaceParams struct {
+	Nickname param.Field[string] \`json:"nickname"\`
+	Note     param.Field[string] \`query:"note"\`
+	BaseParam
+}
+
+func (r PetReplaceParams) MarshalJSON() (data []byte, err error) {
+	return apijson.MarshalRoot(r)
+}
+
+// URLQuery serializes [PetReplaceParams]'s query parameters as \`url.Values\`.
+func (r PetReplaceParams) URLQuery() (v url.Values) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatComma,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
+}
+"
+`;
+
+exports[`a body composed with allOf on v1 (M8 task 735) > sets the composed fields in the endpoint tests and the README example 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package petstore_test
+
+import (
+	"context"
+	"errors"
+	"os"
+	"testing"
+
+	"example.invalid/petstore-go"
+	"example.invalid/petstore-go/internal/testutil"
+	"example.invalid/petstore-go/option"
+)
+
+func TestPetNewWithOptionalParams(t *testing.T) {
+	baseURL := "http://localhost:4010"
+	if envURL, ok := os.LookupEnv("TEST_API_BASE_URL"); ok {
+		baseURL = envURL
+	}
+	if !testutil.CheckTestServer(t, baseURL) {
+		return
+	}
+	client := petstore.NewClient(
+		option.WithBaseURL(baseURL),
+	)
+	_, err := client.Pets.New(context.TODO(), petstore.PetNewParams{
+		Kind:     petstore.F("kind"),
+		Nickname: petstore.F("nickname"),
+		BaseParam: petstore.BaseParam{
+			Name: petstore.F("name"),
+			Note: petstore.F("note"),
+		},
+		AuditParam: petstore.AuditParam{
+			Author:   petstore.F("author"),
+			Revision: petstore.F(int64(0)),
+		},
+	})
+	if err != nil {
+		var apierr *petstore.Error
+		if errors.As(err, &apierr) {
+			t.Log(string(apierr.DumpRequest(true)))
+		}
+		t.Fatalf("err should be nil: %s", err.Error())
+	}
+}
+
+func TestPetImportWithOptionalParams(t *testing.T) {
+	baseURL := "http://localhost:4010"
+	if envURL, ok := os.LookupEnv("TEST_API_BASE_URL"); ok {
+		baseURL = envURL
+	}
+	if !testutil.CheckTestServer(t, baseURL) {
+		return
+	}
+	client := petstore.NewClient(
+		option.WithBaseURL(baseURL),
+	)
+	_, err := client.Pets.Import(context.TODO(), petstore.PetImportParams{
+		BaseParam: petstore.BaseParam{
+			Name: petstore.F("name"),
+			Note: petstore.F("note"),
+		},
+		AuditParam: petstore.AuditParam{
+			Author:   petstore.F("author"),
+			Revision: petstore.F(int64(0)),
+		},
+	})
+	if err != nil {
+		var apierr *petstore.Error
+		if errors.As(err, &apierr) {
+			t.Log(string(apierr.DumpRequest(true)))
+		}
+		t.Fatalf("err should be nil: %s", err.Error())
+	}
+}
+
+func TestPetNestWithOptionalParams(t *testing.T) {
+	baseURL := "http://localhost:4010"
+	if envURL, ok := os.LookupEnv("TEST_API_BASE_URL"); ok {
+		baseURL = envURL
+	}
+	if !testutil.CheckTestServer(t, baseURL) {
+		return
+	}
+	client := petstore.NewClient(
+		option.WithBaseURL(baseURL),
+	)
+	_, err := client.Pets.Nest(context.TODO(), petstore.PetNestParams{
+		Flag: petstore.F(true),
+		BaseParam: petstore.BaseParam{
+			Name: petstore.F("name"),
+			Note: petstore.F("note"),
+		},
+		AuditParam: petstore.AuditParam{
+			Author:   petstore.F("author"),
+			Revision: petstore.F(int64(0)),
+		},
+	})
+	if err != nil {
+		var apierr *petstore.Error
+		if errors.As(err, &apierr) {
+			t.Log(string(apierr.DumpRequest(true)))
+		}
+		t.Fatalf("err should be nil: %s", err.Error())
+	}
+}
+
+func TestPetReplaceWithOptionalParams(t *testing.T) {
+	baseURL := "http://localhost:4010"
+	if envURL, ok := os.LookupEnv("TEST_API_BASE_URL"); ok {
+		baseURL = envURL
+	}
+	if !testutil.CheckTestServer(t, baseURL) {
+		return
+	}
+	client := petstore.NewClient(
+		option.WithBaseURL(baseURL),
+	)
+	_, err := client.Pets.Replace(
+		context.TODO(),
+		"name",
+		petstore.PetReplaceParams{
+			Nickname: petstore.F("nickname"),
+			Note:     petstore.F("note"),
+			BaseParam: petstore.BaseParam{
+				Name: petstore.F("name"),
+				Note: petstore.F("note"),
+			},
+		},
+	)
+	if err != nil {
+		var apierr *petstore.Error
+		if errors.As(err, &apierr) {
+			t.Log(string(apierr.DumpRequest(true)))
+		}
+		t.Fatalf("err should be nil: %s", err.Error())
+	}
+}
+"
+`;
+
+exports[`a body composed with allOf on v2 (M8 task 735) > embeds each composed model in the params struct, after its own fields 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package petstore
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"slices"
+
+	"example.invalid/petstore-go/internal/apijson"
+	"example.invalid/petstore-go/internal/apiquery"
+	"example.invalid/petstore-go/internal/requestconfig"
+	"example.invalid/petstore-go/option"
+	"example.invalid/petstore-go/packages/param"
+	"example.invalid/petstore-go/packages/respjson"
+)
+
+// PetService contains methods and other services that help with interacting with
+// the petstore API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewPetService] method instead.
+type PetService struct {
+	Options []option.RequestOption
+}
+
+// NewPetService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewPetService(opts ...option.RequestOption) (r PetService) {
+	r = PetService{}
+	r.Options = opts
+	return
+}
+
+func (r *PetService) New(ctx context.Context, body PetNewParams, opts ...option.RequestOption) (res *Pet, err error) {
+	opts = slices.Concat(r.Options, opts)
+	path := "pets"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, &res, opts...)
+	return res, err
+}
+
+func (r *PetService) Import(ctx context.Context, body PetImportParams, opts ...option.RequestOption) (res *Pet, err error) {
+	opts = slices.Concat(r.Options, opts)
+	path := "pets/import"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, &res, opts...)
+	return res, err
+}
+
+func (r *PetService) Nest(ctx context.Context, body PetNestParams, opts ...option.RequestOption) (res *Pet, err error) {
+	opts = slices.Concat(r.Options, opts)
+	path := "pets/nested"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, &res, opts...)
+	return res, err
+}
+
+func (r *PetService) Replace(ctx context.Context, name string, params PetReplaceParams, opts ...option.RequestOption) (res *Pet, err error) {
+	opts = slices.Concat(r.Options, opts)
+	if name == "" {
+		err = errors.New("missing required name parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("pets/%s", name)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPut, path, params, &res, opts...)
+	return res, err
+}
+
+// The property Name is required.
+type BaseParam struct {
+	Name string            \`json:"name" api:"required"\`
+	Note param.Opt[string] \`json:"note,omitzero"\`
+	paramObj
+}
+
+func (r BaseParam) MarshalJSON() (data []byte, err error) {
+	type shadow BaseParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *BaseParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// The property Author is required.
+type AuditParam struct {
+	Author   string           \`json:"author" api:"required"\`
+	Revision param.Opt[int64] \`json:"revision,omitzero"\`
+	paramObj
+}
+
+func (r AuditParam) MarshalJSON() (data []byte, err error) {
+	type shadow AuditParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *AuditParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type Pet struct {
+	ID string \`json:"id"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		ID          respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+}
+
+// Returns the unmodified JSON received from the API
+func (r Pet) RawJSON() string { return r.JSON.raw }
+func (r *Pet) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type PetNewParams struct {
+	Kind     string            \`json:"kind" api:"required"\`
+	Nickname param.Opt[string] \`json:"nickname,omitzero"\`
+	BaseParam
+	AuditParam
+	paramObj
+}
+
+func (r PetNewParams) MarshalJSON() (data []byte, err error) {
+	type shadow struct {
+		*PetNewParams
+		MarshalJSON bool \`json:"-"\` // Prevent inheriting [json.Marshaler] from the embedded field
+	}
+	return param.MarshalObject(r, shadow{&r, false})
+}
+func (r *PetNewParams) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type PetImportParams struct {
+	BaseParam
+	AuditParam
+	paramObj
+}
+
+func (r PetImportParams) MarshalJSON() (data []byte, err error) {
+	type shadow struct {
+		*PetImportParams
+		MarshalJSON bool \`json:"-"\` // Prevent inheriting [json.Marshaler] from the embedded field
+	}
+	return param.MarshalObject(r, shadow{&r, false})
+}
+func (r *PetImportParams) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type PetNestParams struct {
+	Flag bool \`json:"flag" api:"required"\`
+	BaseParam
+	AuditParam
+	paramObj
+}
+
+func (r PetNestParams) MarshalJSON() (data []byte, err error) {
+	type shadow struct {
+		*PetNestParams
+		MarshalJSON bool \`json:"-"\` // Prevent inheriting [json.Marshaler] from the embedded field
+	}
+	return param.MarshalObject(r, shadow{&r, false})
+}
+func (r *PetNestParams) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type PetReplaceParams struct {
+	Nickname param.Opt[string] \`json:"nickname,omitzero"\`
+	Note     param.Opt[string] \`query:"note,omitzero" json:"-"\`
+	BaseParam
+	paramObj
+}
+
+func (r PetReplaceParams) MarshalJSON() (data []byte, err error) {
+	type shadow struct {
+		*PetReplaceParams
+		MarshalJSON bool \`json:"-"\` // Prevent inheriting [json.Marshaler] from the embedded field
+	}
+	return param.MarshalObject(r, shadow{&r, false})
+}
+func (r *PetReplaceParams) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// URLQuery serializes [PetReplaceParams]'s query parameters as \`url.Values\`.
+func (r PetReplaceParams) URLQuery() (v url.Values, err error) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatComma,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
+}
+"
+`;
+
+exports[`a body composed with allOf on v2 (M8 task 735) > sets the composed fields in the endpoint tests and the README example 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package petstore_test
+
+import (
+	"context"
+	"errors"
+	"os"
+	"testing"
+
+	"example.invalid/petstore-go"
+	"example.invalid/petstore-go/internal/testutil"
+	"example.invalid/petstore-go/option"
+)
+
+func TestPetNewWithOptionalParams(t *testing.T) {
+	baseURL := "http://localhost:4010"
+	if envURL, ok := os.LookupEnv("TEST_API_BASE_URL"); ok {
+		baseURL = envURL
+	}
+	if !testutil.CheckTestServer(t, baseURL) {
+		return
+	}
+	client := petstore.NewClient(
+		option.WithBaseURL(baseURL),
+	)
+	_, err := client.Pets.New(context.TODO(), petstore.PetNewParams{
+		Kind:     "kind",
+		Nickname: petstore.String("nickname"),
+		BaseParam: petstore.BaseParam{
+			Name: "name",
+			Note: petstore.String("note"),
+		},
+		AuditParam: petstore.AuditParam{
+			Author:   "author",
+			Revision: petstore.Int(0),
+		},
+	})
+	if err != nil {
+		var apierr *petstore.Error
+		if errors.As(err, &apierr) {
+			t.Log(string(apierr.DumpRequest(true)))
+		}
+		t.Fatalf("err should be nil: %s", err.Error())
+	}
+}
+
+func TestPetImportWithOptionalParams(t *testing.T) {
+	baseURL := "http://localhost:4010"
+	if envURL, ok := os.LookupEnv("TEST_API_BASE_URL"); ok {
+		baseURL = envURL
+	}
+	if !testutil.CheckTestServer(t, baseURL) {
+		return
+	}
+	client := petstore.NewClient(
+		option.WithBaseURL(baseURL),
+	)
+	_, err := client.Pets.Import(context.TODO(), petstore.PetImportParams{
+		BaseParam: petstore.BaseParam{
+			Name: "name",
+			Note: petstore.String("note"),
+		},
+		AuditParam: petstore.AuditParam{
+			Author:   "author",
+			Revision: petstore.Int(0),
+		},
+	})
+	if err != nil {
+		var apierr *petstore.Error
+		if errors.As(err, &apierr) {
+			t.Log(string(apierr.DumpRequest(true)))
+		}
+		t.Fatalf("err should be nil: %s", err.Error())
+	}
+}
+
+func TestPetNestWithOptionalParams(t *testing.T) {
+	baseURL := "http://localhost:4010"
+	if envURL, ok := os.LookupEnv("TEST_API_BASE_URL"); ok {
+		baseURL = envURL
+	}
+	if !testutil.CheckTestServer(t, baseURL) {
+		return
+	}
+	client := petstore.NewClient(
+		option.WithBaseURL(baseURL),
+	)
+	_, err := client.Pets.Nest(context.TODO(), petstore.PetNestParams{
+		Flag: true,
+		BaseParam: petstore.BaseParam{
+			Name: "name",
+			Note: petstore.String("note"),
+		},
+		AuditParam: petstore.AuditParam{
+			Author:   "author",
+			Revision: petstore.Int(0),
+		},
+	})
+	if err != nil {
+		var apierr *petstore.Error
+		if errors.As(err, &apierr) {
+			t.Log(string(apierr.DumpRequest(true)))
+		}
+		t.Fatalf("err should be nil: %s", err.Error())
+	}
+}
+
+func TestPetReplaceWithOptionalParams(t *testing.T) {
+	baseURL := "http://localhost:4010"
+	if envURL, ok := os.LookupEnv("TEST_API_BASE_URL"); ok {
+		baseURL = envURL
+	}
+	if !testutil.CheckTestServer(t, baseURL) {
+		return
+	}
+	client := petstore.NewClient(
+		option.WithBaseURL(baseURL),
+	)
+	_, err := client.Pets.Replace(
+		context.TODO(),
+		"name",
+		petstore.PetReplaceParams{
+			Nickname: petstore.String("nickname"),
+			Note:     petstore.String("note"),
+			BaseParam: petstore.BaseParam{
+				Name: "name",
+				Note: petstore.String("note"),
+			},
+		},
+	)
+	if err != nil {
+		var apierr *petstore.Error
+		if errors.As(err, &apierr) {
+			t.Log(string(apierr.DumpRequest(true)))
+		}
+		t.Fatalf("err should be nil: %s", err.Error())
+	}
+}
+"
+`;

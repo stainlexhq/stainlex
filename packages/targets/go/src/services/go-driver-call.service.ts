@@ -11,6 +11,7 @@ import { argumentFaultLines, toDriverStreamLines } from '../constants/go-streami
 import { goTarget } from '../constants/go-target.constant.js';
 import { findRawBody, isRawResponse } from '../constants/go-raw-content.constant.js';
 import {
+  hasParamsStruct,
   listV1ParamsFields,
   listParamsFields,
   listPathArguments,
@@ -84,14 +85,17 @@ export class GoDriverCallService {
     const positionalArguments = rawBody === null ? pathArguments : [...pathArguments, rawBody];
     const fields = this.listFields(method, context);
     const streamSwitch = method.streaming?.paramDiscriminator ?? null;
+    const composedFields = this.parts.goTypeService.goComposedBodyService
+      .listEmbeddedModels(method, context)
+      .flatMap((embedded) => embedded.fields);
     const wireNames = [
-      ...[...positionalArguments, ...fields].map(({ wireName }) => wireName),
+      ...[...positionalArguments, ...fields, ...composedFields].map(({ wireName }) => wireName),
       ...(streamSwitch === null ? [] : [streamSwitch]),
     ].map((wireName) => `, ${toGoStringLiteral(wireName)}`);
     const callArguments = [
       'ctx',
       ...positionalArguments.map((_parameter, index) => `arg${index}`),
-      ...(fields.length > 0 ? ['body'] : []),
+      ...(hasParamsStruct(method, namingContext.surface) ? ['body'] : []),
       'opts...',
     ];
     const servicePath = resource.resourcePath

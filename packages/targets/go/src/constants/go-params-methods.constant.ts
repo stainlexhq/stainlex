@@ -96,6 +96,27 @@ export const toWholeBodyMarshalMethodLines = (typeName: string, fieldName: strin
 ];
 
 /**
+ * A v2 JSON params struct's `MarshalJSON` and `UnmarshalJSON` when it embeds a params form. The shadow
+ * holds the struct by pointer beside a field named `MarshalJSON`, so it does not inherit the embedded
+ * form's method, which would send that form's fields alone (GG:fastedge/app.go:527-533@b5bb6af9).
+ *
+ * @param typeName - the struct's type name.
+ * @returns the methods' lines.
+ */
+export const toEmbeddingMarshalMethodLines = (typeName: string): string[] => [
+  `func (r ${typeName}) MarshalJSON() (data []byte, err error) {`,
+  '\ttype shadow struct {',
+  `\t\t*${typeName}`,
+  '\t\tMarshalJSON bool `json:"-"` // Prevent inheriting [json.Marshaler] from the embedded field',
+  '\t}',
+  '\treturn param.MarshalObject(r, shadow{&r, false})',
+  '}',
+  `func (r *${typeName}) UnmarshalJSON(data []byte) error {`,
+  '\treturn apijson.UnmarshalRoot(data, r)',
+  '}',
+];
+
+/**
  * A v1 JSON params struct's `MarshalJSON`: the struct itself through `apijson.MarshalRoot`
  * (L:card.go@008aeaf), or the one field that holds a list or map sent whole (`findWholeBody`),
  * marshalled as the body (WG:user.go:181-183@21c4647e; M18 tasks 1334 and 1425).
@@ -275,7 +296,8 @@ export const toParamsMethodLines = (
 
 /**
  * A v2 params struct's methods, by its encoding (moved out of `ParamStructService` in M18 task
- * 1420): a whole body's marshal methods (`toWholeBodyMarshalMethodLines`); the query string's
+ * 1420): a whole body's marshal methods (`toWholeBodyMarshalMethodLines`), or a composed body's
+ * (`toEmbeddingMarshalMethodLines`); the query string's
  * `URLQuery`, after `MarshalMultipart` when the method also takes a raw body
  * (H:volume.go:197-222@8dd4897); else its encoding's methods (`toParamsMethodLines`). Query fields
  * beside a body add `URLQuery` after the body's methods (`hasQueryBesideBody`,
@@ -302,5 +324,9 @@ export const toStructMethodLines = (
       : [];
     return [...multipartLines, ...urlQueryLines];
   }
-  return [...toParamsMethodLines(typeName, encoding, querySettings), ...queryLines];
+  const methodLines =
+    struct.embeddedTypeNames.length > 0
+      ? toEmbeddingMarshalMethodLines(typeName)
+      : toParamsMethodLines(typeName, encoding, querySettings);
+  return [...methodLines, ...queryLines];
 };

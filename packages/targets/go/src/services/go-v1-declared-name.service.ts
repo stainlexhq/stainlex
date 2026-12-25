@@ -9,11 +9,13 @@ import {
 } from '@stainlex/sdk-model';
 
 import {
+  hasParamsStruct,
   listRequestProperties,
   listResponseProperties,
   listV1ParamsFields,
 } from '../constants/go-written-scope.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
+import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoDeclaredForm } from '../interfaces/i-go-declared-form.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
@@ -121,14 +123,14 @@ export class GoV1DeclaredNameService {
     );
     const response = this.v1TypeService.v1InlineObjectService.toMethodResponse(method, context);
     return [
-      ...(fields.length === 0
-        ? []
-        : [
+      ...(hasParamsStruct(method, GoSurface.v1)
+        ? [
             {
               names: [paramsName, ...this.listInlineEnumNames(fields, paramsName, context)],
               position: ModelWireUse.request,
             },
-          ]),
+          ]
+        : []),
       ...(response === null
         ? []
         : [
