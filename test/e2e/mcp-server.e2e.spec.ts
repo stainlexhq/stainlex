@@ -193,7 +193,7 @@ describe.skipIf(isMcpInstallSkipped)(
       expect(log).toContain('matches no SDK method');
     });
 
-    it('says in one line that an allowed method still sends the request of a blocked one', async () => {
+    it('says in one line which method the block of another stops', async () => {
       const preload = join(serverDirectory, 'aliased-method.cjs');
       writeFileSync(
         preload,
@@ -207,7 +207,7 @@ describe.skipIf(isMcpInstallSkipped)(
       ]);
       expect(await session.close()).toBe(0);
 
-      expect(session.stderrText()).toMatch(/accounts\.create \(also accounts\.open\)/u);
+      expect(session.stderrText()).toMatch(/accounts\.open \(as accounts\.create\)/u);
       expect(session.stderrText().trimEnd().split('\n')).toHaveLength(1);
     });
 

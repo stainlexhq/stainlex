@@ -48,6 +48,16 @@ const toRequest = ({ httpMethod, path }: IMethodModel): string | null => {
   return isAccepted ? JSON.stringify([httpMethod, ...segments.map(decodeSegment)]) : null;
 };
 
+/** Whether a blocked pattern matches a method's name. One that is not a regular expression matches nothing here. */
+const isBlocked = (name: string, patterns: readonly string[]): boolean =>
+  patterns.some((pattern) => {
+    try {
+      return new RegExp(pattern).test(name);
+    } catch {
+      return false;
+    }
+  });
+
 /**
  * Warns of a method `mcp: false` hides whose request another, exposed method also sends (F31, R49).
  *
@@ -57,7 +67,8 @@ const toRequest = ({ httpMethod, path }: IMethodModel): string | null => {
  *
  * Two methods send the same request when their decoded templates are equal, as the server's matcher has it
  * (`runtime/mcp-server/src/request-templates.ts`, a template this package cannot import): a template that is wider, or
- * only overlaps, never reaches a hidden method, so it needs no warning. The spec holds the two to one answer.
+ * only overlaps, never reaches a hidden method, so it needs no warning. Nor does a request that the config blocks by the
+ * name of any method that sends it (R60). The spec holds the two to one answer.
  *
  * Only an SDK whose MCP server has the code tool is judged: nothing else sends requests.
  */
@@ -74,10 +85,16 @@ export class McpExposureWarningService {
    * @returns one `MCP/HiddenMethodReachable` per such hidden method, in the SDK's order, located at the method.
    */
   listWarnings(model: ISdkModel): readonly ITargetWarning[] {
-    if (model.typescriptTarget?.mcpServer?.isCodeToolEnabled !== true) {
+    const mcpServer = model.typescriptTarget?.mcpServer;
+    if (mcpServer?.isCodeToolEnabled !== true) {
       return [];
     }
     const calls = this.listRequests(model);
+    const blockedRequests = new Set(
+      calls
+        .filter(({ name }) => isBlocked(name, mcpServer.codePermissions.blockedMethodPatterns))
+        .map(({ request }) => request),
+    );
     return calls
       .filter(({ method }) => !method.mcp.isExposed)
       .flatMap((hidden) => {
@@ -85,7 +102,8 @@ export class McpExposureWarningService {
           ({ method, request }) =>
             method.mcp.isExposed && request !== null && request === hidden.request,
         );
-        return senders.length === 0 ? [] : [this.toWarning(hidden, senders)];
+        const isReachable = senders.length > 0 && !blockedRequests.has(hidden.request);
+        return !isReachable ? [] : [this.toWarning(hidden, senders)];
       });
   }
 

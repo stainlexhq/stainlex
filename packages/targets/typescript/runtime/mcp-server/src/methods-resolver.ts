@@ -37,8 +37,8 @@ export interface CallPolicy {
    * methods' templates segment by segment, both decoded. A template counts unless another that matches is narrower, which
    * is narrower in some segment and wider in none: `/users/export` is the method that has it, not `/users/{id}`. Every
    * template that counts must be allowed, because servers disagree on which of them they choose: `/users/me/delete` is
-   * both `/users/{id}/delete` and `/users/me/{action}`. Two methods with one template are one request, so refusing one
-   * does not stop it while the other is allowed.
+   * both `/users/{id}/delete` and `/users/me/{action}`. Two methods with one template are one request: a block of either
+   * stops it, but a method that is only hidden or left out does not stop it while the other is allowed.
    *
    * A request no template matches may be sent only when nothing at all is restricted: no permission is set, and every
    * method is exposed. A path with a `..` segment, or another part that servers disagree on, is always refused.
@@ -58,34 +58,28 @@ export interface CallPolicy {
  *
  * The permissions allow the GET methods, when those are allowed, and the methods an allowed pattern matches, or every
  * method when neither is set. GETs set to not allowed count as set: with no pattern beside them, no method is allowed.
- * What a blocked pattern matches is then taken away, and a method that is not exposed is refused whatever the
+ * What a blocked pattern matches is then taken away, with every method that sends the same request, and a method that is not exposed is refused whatever the
  * permissions say. So is one whose path template no request can be matched to, such as one that is not valid
  * percent-encoding.
  *
  * Patterns are not anchored: `list` matches `users.list` and `lists.create`. Write `^users\.list$` for one method.
  */
-export function createCallPolicy(
-  methods: readonly McpMethod[],
-  { allowHttpGets, allowedMethods, blockedMethods = [] }: MethodPermissions,
-): CallPolicy {
-  const isEveryMethodAllowed = allowHttpGets === undefined && allowedMethods === undefined;
-  const isNameAllowed = matchAny((allowedMethods ?? []).filter(isPattern));
+export function createCallPolicy(methods: readonly McpMethod[], permissions: MethodPermissions): CallPolicy {
+  const { allowHttpGets, allowedMethods, blockedMethods = [] } = permissions;
+  const permitted = new Set(listPermittedMethods(methods, permissions));
   const isNameBlocked = matchAny(blockedMethods);
+  const templates = groupByTemplate(methods);
   const allowed = new Set(
-    methods.filter(
-      ({ name, httpMethod, httpPath, isExposed }) =>
-        isExposed &&
-        isReadableTemplate(httpPath) &&
-        (isEveryMethodAllowed || (allowHttpGets === true && httpMethod === 'get') || isNameAllowed(name)) &&
-        !isNameBlocked(name),
-    ),
+    templates
+      .filter(({ methods: senders }) => !senders.some(({ name }) => isNameBlocked(name)))
+      .flatMap(({ methods: senders }) => senders.filter((method) => permitted.has(method))),
   );
   const isUnrestricted =
     allowHttpGets === undefined &&
     allowedMethods === undefined &&
     blockedMethods.length === 0 &&
     methods.every(({ isExposed }) => isExposed);
-  const judge = createRequestJudge(groupByTemplate(methods), (template) =>
+  const judge = createRequestJudge(templates, (template) =>
     template.methods.some((method) => allowed.has(method)),
   );
   return {
@@ -141,25 +135,45 @@ export function describeUnmatchedPatterns(
 }
 
 /**
- * Describes, in one line, each blocked method whose request an allowed method also sends; nothing when there is none.
- * The server should print it when it starts, because code can still make those requests.
+ * Describes, in one line, each method that is refused only because a blocked one sends the same request; nothing when
+ * there is none. The server should print it when it starts, as no pattern names those methods.
  */
 export function describeSharedRequests(
   methods: readonly McpMethod[],
   permissions: MethodPermissions,
 ): string[] {
-  const { allowedMethods } = createCallPolicy(methods, permissions);
-  const isBlocked = matchAny(permissions.blockedMethods ?? []);
-  const shared = groupByTemplate(methods).flatMap(({ methods: senders }) => {
-    const allowed = senders.filter((method) => allowedMethods.includes(method)).map(({ name }) => name);
-    const blocked = allowed.length === 0 ? [] : senders.filter(({ name }) => isBlocked(name));
-    return blocked.map(({ name }) => `${name} (also ${allowed.join(', ')})`);
+  const permitted = new Set(listPermittedMethods(methods, permissions));
+  const isNameBlocked = matchAny(permissions.blockedMethods ?? []);
+  const stopped = groupByTemplate(methods).flatMap(({ methods: senders }) => {
+    const blocked = senders.map(({ name }) => name).filter(isNameBlocked);
+    return blocked.length === 0 ?
+        []
+      : senders
+          .filter((method) => permitted.has(method))
+          .map(({ name }) => `${name} (as ${blocked.join(' and ')})`);
   });
-  return shared.length === 0 ?
+  return stopped.length === 0 ?
       []
     : [
-        `Code can still send the request of these blocked methods, because an allowed method sends the same one: ${shared.join(', ')}. Block that method too.`,
+        `Code cannot call these methods, because each sends the same request as a blocked one: ${stopped.join(', ')}. Add them to the blocked methods too, or change the patterns of --code-blocked-methods or of the configuration so that they match neither method.`,
       ];
+}
+
+/** Lists the methods that the permissions allow by their own names, whatever other methods send the same request. */
+function listPermittedMethods(
+  methods: readonly McpMethod[],
+  { allowHttpGets, allowedMethods, blockedMethods = [] }: MethodPermissions,
+): McpMethod[] {
+  const isEveryMethodAllowed = allowHttpGets === undefined && allowedMethods === undefined;
+  const isNameAllowed = matchAny((allowedMethods ?? []).filter(isPattern));
+  const isNameBlocked = matchAny(blockedMethods);
+  return methods.filter(
+    ({ name, httpMethod, httpPath, isExposed }) =>
+      isExposed &&
+      isReadableTemplate(httpPath) &&
+      (isEveryMethodAllowed || (allowHttpGets === true && httpMethod === 'get') || isNameAllowed(name)) &&
+      !isNameBlocked(name),
+  );
 }
 
 /** Finds the method name, or the part of one, that a pattern most likely meant. */

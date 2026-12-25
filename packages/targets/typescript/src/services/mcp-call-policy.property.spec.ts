@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util';
+
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -7,7 +9,7 @@ import {
 } from '../../runtime/mcp-server/src/methods-resolver.js';
 
 /**
- * The call policy against every server that could answer (F31, R54): whatever the templates, the permissions and the
+ * The call policy against every server that could answer (F31, R54, R60): whatever the templates, the permissions and the
  * request, it never lets a request run that some server would give to a refused method.
  *
  * The servers here are written from the rule, not from the policy's code: each turns a path into text and matches it with
@@ -129,14 +131,39 @@ const sendsSameRequest = (one: McpMethod, other: McpMethod): boolean =>
   isDecodable(one.httpPath) === isDecodable(other.httpPath) &&
   toLines(one.httpPath) === toLines(other.httpPath);
 
-const createTable = (): McpMethod[] =>
-  Array.from({ length: 2 + random(4) }, (_, index) => ({
-    callName: `client.m${String(index)}`,
-    name: `m${String(index)}`,
-    httpMethod: 'get',
-    httpPath: pickPath(templateParts, templateEnds),
-    isExposed: random(5) > 0,
-  }));
+/** Makes a table. One method in four sends the request of the one before it. */
+function createTable(): McpMethod[] {
+  let httpPath = pickPath(templateParts, templateEnds);
+  return Array.from({ length: 2 + random(4) }, (_, index) => {
+    httpPath =
+      random(4) === 0
+        ? `${httpPath.replace(/[?#].*$/u, '').replaceAll('{p}', '{q}')}${pick(['', '#g', '?r=2'])}`
+        : pickPath(templateParts, templateEnds);
+    return {
+      callName: `client.m${String(index)}`,
+      name: `m${String(index)}`,
+      httpMethod: 'get',
+      httpPath,
+      isExposed: random(5) > 0,
+    };
+  });
+}
+
+/** Whether a method may run by the rule: its own permissions, and no block of a method that sends its request. */
+function isAllowedByRule(
+  method: McpMethod,
+  methods: readonly McpMethod[],
+  { allowedMethods, blockedMethods = [] }: MethodPermissions,
+): boolean {
+  const isNamed = (patterns: readonly string[], { name }: McpMethod): boolean =>
+    patterns.some((pattern) => new RegExp(pattern, 'u').test(name));
+  return (
+    method.isExposed &&
+    isDecodable(method.httpPath) &&
+    (allowedMethods === undefined || isNamed(allowedMethods, method)) &&
+    !methods.some((other) => sendsSameRequest(other, method) && isNamed(blockedMethods, other))
+  );
+}
 
 const createPermissions = (): MethodPermissions => ({
   ...(random(4) === 0 ? { allowedMethods: [`m[0-${String(random(4))}]`] } : {}),
@@ -201,14 +228,16 @@ describe('createCallPolicy, for any templates and any request', () => {
         Object.keys(permissions).length > 0 || methods.some(({ isExposed }) => !isExposed);
       const path = createRequest(methods);
       const mayRun = policy.mayRun('GET', path);
-      const verdict = judge(path, methods, policy.allowedMethods);
+      const allowed = methods.filter((method) => isAllowedByRule(method, methods, permissions));
+      const verdict = judge(path, methods, allowed);
 
       counts[verdict] += 1;
       const mustNotRun = verdict === 'unsafe' || (verdict === 'unmatched' && isRestricted);
-      if (mayRun ? mustNotRun : verdict === 'must run') {
+      const isListed = isDeepStrictEqual(policy.allowedMethods, allowed);
+      if (!isListed || (mayRun ? mustNotRun : verdict === 'must run')) {
         const table = methods.map(({ name, httpPath }) => `${name} ${httpPath}`).join(', ');
-        const allowed = policy.allowedMethods.map(({ name }) => name).join(', ');
-        faults.push(`${path} ${mayRun ? 'runs' : 'is refused'}: ${table}; allowed: ${allowed}`);
+        const names = allowed.map(({ name }) => name).join(', ');
+        faults.push(`${path} ${mayRun ? 'runs' : 'is refused'}: ${table}; allowed: ${names}`);
       }
     }
 

@@ -104,6 +104,32 @@ describe('createCallPolicy', () => {
     expect(policy.refusedMethods).toEqual([alias]);
   });
 
+  it.each(['', '#admin', '?admin=true'])(
+    'stops a request by a block of either method that sends it, one with %j after its path',
+    (end) => {
+      const plain = { ...toMethod('jobs.run', 'post'), httpPath: '/jobs/{id}' };
+      const alias = { ...toMethod('admin.force', 'post'), httpPath: `/jobs/{job_id}${end}` };
+
+      for (const blocked of ['run', 'force']) {
+        const policy = createCallPolicy([plain, alias, create], { blockedMethods: [blocked] });
+
+        expect(policy.mayRun('post', '/jobs/1')).toBe(false);
+        expect(policy.allowedMethods).toEqual([create]);
+      }
+      // Only a block stops the other method: being left out, or hidden, does not.
+      const hidden = { ...alias, isExposed: false };
+      for (const [table, permissions] of [
+        [[plain, alias], { allowedMethods: ['run'] }],
+        [[plain, hidden], {}],
+      ] as const) {
+        expect(createCallPolicy(table, permissions).mayRun('post', '/jobs/1')).toBe(true);
+      }
+      expect(
+        createCallPolicy([plain, hidden], { blockedMethods: ['force'] }).mayRun('post', '/jobs/1'),
+      ).toBe(false);
+    },
+  );
+
   it.each<[string, McpMethod[], MethodPermissions, boolean]>([
     ['nothing is restricted', openMethods, {}, true],
     ['a method is hidden', methods, {}, false],
@@ -406,22 +432,27 @@ describe('describeSharedRequests', () => {
   const alias = { ...toMethod('users.fetch', 'get'), httpPath: list.httpPath };
   const copy = { ...toMethod('users.copy', 'post'), httpPath: `${create.httpPath}#copy` };
 
-  it('names every blocked method whose request an allowed one also sends, in one line', () => {
+  it('names each method that a block of another stops, and that other, in one line', () => {
     const [notice, ...others] = describeSharedRequests([list, alias, create, copy, remove], {
       blockedMethods: ['fetch', 'copy', 'delete'],
     });
 
     expect(others).toEqual([]);
-    expect(notice).toMatch(
-      /users\.fetch \(also users\.list\), users\.copy \(also users\.create\)/u,
-    );
+    expect(notice).toContain('users.list (as users.fetch), users.create (as users.copy)');
+    expect(notice).toMatch(/--code-blocked-methods/u);
     expect(notice).not.toMatch(/\n|accountHolders/u);
   });
 
-  it('says nothing when every method that sends the request is blocked, or none is', () => {
+  it('says nothing when a block stops no other method', () => {
     expect(describeSharedRequests([list, alias], { blockedMethods: ['users'] })).toEqual([]);
     expect(describeSharedRequests([list, alias], {})).toEqual([]);
     expect(describeSharedRequests([list, alias], { allowedMethods: ['list'] })).toEqual([]);
+    // The other method is hidden, or not allowed, on its own account.
+    const hidden = { ...alias, isExposed: false };
+    expect(describeSharedRequests([list, hidden], { blockedMethods: ['list'] })).toEqual([]);
+    expect(
+      describeSharedRequests([list, alias], { allowedMethods: ['list'], blockedMethods: ['list'] }),
+    ).toEqual([]);
   });
 });
 

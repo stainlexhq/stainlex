@@ -153,6 +153,23 @@ describe('MCP/HiddenMethodReachable', () => {
     expect(findings.length > 0).toBe(policy.mayRun(retrieve.httpMethod, request));
   });
 
+  it('says nothing when the config blocks one of the methods, which stops the request', () => {
+    const methods = [retrieve, copyAs(retrieve, 'fetch', false)];
+    const listBlocked = (pattern: string): number =>
+      listFindings(
+        { methods },
+        {
+          ...defaultMcpServer,
+          codePermissions: {
+            ...defaultMcpServer.codePermissions,
+            blockedMethodPatterns: [pattern],
+          },
+        },
+      ).length;
+
+    expect(['retrieve', 'fetch', 'create', '('].map(listBlocked)).toEqual([0, 0, 1, 1]);
+  });
+
   it('says nothing without an MCP server, or without its code tool', () => {
     const methods = [retrieve, copyAs(retrieve, 'fetch', false)];
 
