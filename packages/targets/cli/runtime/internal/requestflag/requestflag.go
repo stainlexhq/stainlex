@@ -503,7 +503,7 @@ func convertToSingle(pipedValue any, target reflect.Type) (any, error) {
 	number, isInteger := toNumber(pipedValue)
 	switch {
 	case isText:
-		if moment, err := convertToMoment(text, target); err != errNotScalar {
+		if moment, err := parseTemporal(reflect.Zero(target).Interface(), text); err != errNotScalar {
 			return moment, err
 		}
 	case number != nil && target == reflect.TypeFor[int64]():
@@ -535,32 +535,6 @@ func toNumber(pipedValue any) (*big.Float, bool) {
 		return big.NewFloat(number.Float()), false
 	}
 	return nil, false
-}
-
-// convertToMoment reads piped text for a date or time flag, in the layouts the flag accepts. Unlike the
-// flag's own Parse it keeps fractions of a second and a time's zone. It returns errNotScalar for a target
-// that is no date or time.
-func convertToMoment(text string, target reflect.Type) (any, error) {
-	switch target {
-	case reflect.TypeFor[DateValue]():
-		return parseValue[DateValue](text)
-	case reflect.TypeFor[TimeValue]():
-		if _, err := parseWithLayouts(text, []string{"15:04:05", "15:04:05Z07:00"}); err == nil {
-			return TimeValue(text), nil
-		}
-		return parseValue[TimeValue](text)
-	case reflect.TypeFor[DateTimeValue]():
-		moment, err := parseWithLayouts(text, dateTimeLayouts)
-		if err != nil {
-			return nil, fmt.Errorf("not a date-time: %w", err)
-		}
-		// Go reads a zone abbreviation it does not know, such as EST, as an offset of zero.
-		if zone, offset := moment.Zone(); offset == 0 && zone != "" && zone != "UTC" && zone != "GMT" {
-			return nil, fmt.Errorf("the time zone %s is not known; write its offset, such as -05:00", zone)
-		}
-		return DateTimeValue(moment.Format(time.RFC3339Nano)), nil
-	}
-	return nil, errNotScalar
 }
 
 // wrongTypeError says which type a flag needs and which kind of value was piped.
@@ -977,10 +951,10 @@ func isKind(valueType reflect.Type, kind reflect.Kind) bool {
 // DateValue is a date flag value, normalised to `2006-01-02`.
 type DateValue string
 
-// DateTimeValue is a date-time flag value, normalised to RFC 3339.
+// DateTimeValue is a date-time flag value, normalised to RFC 3339, with any fraction of a second.
 type DateTimeValue string
 
-// TimeValue is a time-of-day flag value, normalised to `15:04:05`.
+// TimeValue is a time-of-day flag value, normalised to `15:04:05`, with any fraction and offset it has.
 type TimeValue string
 
 // String returns the normalised date.
@@ -1004,11 +978,12 @@ var dateTimeLayouts = []string{
 // timeLayouts are the layouts a time flag accepts.
 var timeLayouts = []string{"15:04:05", "15:04:05.999999999Z07:00", "3:04:05PM", "3:04 PM", "15:04", time.Kitchen}
 
-// parseWithLayouts reads text in the first of several time layouts that accepts it. The error shows the
-// accepted layouts, which are written as example values.
+// parseWithLayouts reads text in the first of several time layouts that accepts it, the same way in every
+// time zone the machine may be in. The error shows the accepted layouts, which are written as example
+// values.
 func parseWithLayouts(text string, layouts []string) (time.Time, error) {
 	for _, layout := range layouts {
-		if parsed, err := time.Parse(layout, text); err == nil {
+		if parsed, err := time.ParseInLocation(layout, text, time.UTC); err == nil {
 			return parsed, nil
 		}
 	}
@@ -1025,18 +1000,28 @@ func (d *DateValue) Parse(text string) error {
 	return nil
 }
 
-// Parse reads a date-time in any accepted layout.
+// Parse reads a date-time in any accepted layout. A zone name other than UTC or GMT is an error, because
+// one name can stand for several offsets.
 func (d *DateTimeValue) Parse(text string) error {
 	parsed, err := parseWithLayouts(text, dateTimeLayouts)
 	if err != nil {
 		return fmt.Errorf("not a date-time: %w", err)
 	}
-	*d = DateTimeValue(parsed.Format(time.RFC3339))
+	// An offset such as -05:00 has no name here; GMT may carry its own, as in GMT+3.
+	if zone, _ := parsed.Zone(); zone != "" && zone != "UTC" && !strings.HasPrefix(zone, "GMT") {
+		return fmt.Errorf("the time zone %s is ambiguous: write its offset instead, such as "+
+			"2006-01-02T15:04:05-05:00", zone)
+	}
+	*d = DateTimeValue(parsed.Format(time.RFC3339Nano))
 	return nil
 }
 
-// Parse reads a time of day in any accepted layout.
+// Parse reads a time of day in any accepted layout. A text already in the normal form stays as it is.
 func (t *TimeValue) Parse(text string) error {
+	if _, err := parseWithLayouts(text, []string{"15:04:05", "15:04:05Z07:00"}); err == nil {
+		*t = TimeValue(text)
+		return nil
+	}
 	parsed, err := parseWithLayouts(text, timeLayouts)
 	if err != nil {
 		return fmt.Errorf("not a time of day: %w", err)

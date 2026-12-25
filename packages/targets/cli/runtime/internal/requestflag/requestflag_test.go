@@ -2,8 +2,10 @@ package requestflag
 
 import (
 	"context"
+	"io"
 	"math"
 	"testing"
+	"time"
 
 	"github.com/goccy/go-yaml"
 	"github.com/stretchr/testify/assert"
@@ -647,4 +649,63 @@ func TestAPipedValueIsValidated(t *testing.T) {
 	}}
 	assert.ErrorIs(t, pipe(t, "n: 6", flag), assert.AnError)
 	assert.False(t, flag.IsSet())
+}
+
+func TestDateTimesFollowTheSameRulesTypedAndPiped(t *testing.T) {
+	for text, want := range map[string]DateTimeValue{
+		"2006-01-02T15:04:05.123Z":      "2006-01-02T15:04:05.123Z",
+		"2006-01-02T15:04:05.5-05:00":   "2006-01-02T15:04:05.5-05:00",
+		"2006-01-02 15:04:05.25":        "2006-01-02T15:04:05.25Z",
+		"Mon, 02 Jan 2006 15:04:05 GMT": "2006-01-02T15:04:05Z",
+	} {
+		typed := &Flag[DateTimeValue]{Name: "at", QueryPath: "at"}
+		runCommand(t, []cli.Flag{typed}, "--at", text)
+		assert.Equal(t, want, typed.Get(), text)
+
+		piped := &Flag[DateTimeValue]{Name: "at", QueryPath: "at"}
+		cmd := runCommand(t, []cli.Flag{piped})
+		require.NoError(t, ApplyStdinDataToFlags(cmd, map[string]any{"at": text}))
+		assert.Equal(t, want, piped.Get(), text)
+	}
+}
+
+func TestATypedTimeKeepsItsFractionAndZone(t *testing.T) {
+	at := &Flag[TimeValue]{Name: "at"}
+	runCommand(t, []cli.Flag{at}, "--at", "15:04:05.5+02:00")
+	assert.Equal(t, TimeValue("15:04:05.5+02:00"), at.Get())
+}
+
+// useLocalZone makes one zone the machine's own for a test.
+func useLocalZone(t *testing.T, name string, offset int) {
+	t.Helper()
+	previous := time.Local
+	time.Local = time.FixedZone(name, offset)
+	t.Cleanup(func() { time.Local = previous })
+}
+
+func TestAZoneNameThatIsNotUTCIsAnErrorOnAnyMachine(t *testing.T) {
+	for _, zone := range []string{"PST", "EST"} {
+		useLocalZone(t, zone, -5*60*60)
+		text := "Mon, 02 Jan 2006 15:04:05 EST"
+
+		typed := &Flag[DateTimeValue]{Name: "at", QueryPath: "at"}
+		cmd := &cli.Command{Name: "test", Flags: []cli.Flag{typed}, Writer: io.Discard, ErrWriter: io.Discard}
+		typedErr := cmd.Run(context.Background(), []string{"test", "--at", text})
+
+		piped := &Flag[DateTimeValue]{Name: "at", QueryPath: "at"}
+		pipedErr := ApplyStdinDataToFlags(runCommand(t, []cli.Flag{piped}), map[string]any{"at": text})
+
+		for _, err := range []error{typedErr, pipedErr} {
+			for _, want := range []string{"-at", "EST", "-05:00"} {
+				assert.ErrorContains(t, err, want, "on a machine in %s", zone)
+			}
+		}
+	}
+}
+
+func TestAnOffsetIsReadOnAMachineInThatZone(t *testing.T) {
+	useLocalZone(t, "WET", 0)
+	at := &Flag[DateTimeValue]{Name: "at", QueryPath: "at"}
+	require.NoError(t, pipe(t, `at: "2006-01-02T15:04:05+00:00"`, at))
+	assert.Equal(t, DateTimeValue("2006-01-02T15:04:05Z"), at.Get())
 }
