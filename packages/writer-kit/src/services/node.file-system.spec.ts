@@ -1,9 +1,10 @@
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { FileSystemEntryKind } from '../enums/file-system-entry-kind.enum.js';
 import { NodeFileSystem } from './node.file-system.js';
 
 describe('NodeFileSystem', () => {
@@ -56,10 +57,10 @@ describe('NodeFileSystem', () => {
     await fileSystem.writeFile(join(workDirectory, 'a.ts'), 'a');
 
     expect(await fileSystem.listEntries(workDirectory)).toEqual([
-      { path: 'a.ts', isDirectory: false },
-      { path: 'src', isDirectory: true },
-      { path: 'src/core', isDirectory: true },
-      { path: 'src/core/b.ts', isDirectory: false },
+      { path: 'a.ts', isDirectory: false, isLink: false },
+      { path: 'src', isDirectory: true, isLink: false },
+      { path: 'src/core', isDirectory: true, isLink: false },
+      { path: 'src/core/b.ts', isDirectory: false, isLink: false },
     ]);
   });
 
@@ -98,5 +99,36 @@ describe('NodeFileSystem', () => {
     } finally {
       await Promise.all([first, second].map((path) => rm(path, { recursive: true, force: true })));
     }
+  });
+
+  it('tells a link, a directory and a file apart without following the link', async () => {
+    const linkPath = join(workDirectory, 'link');
+    await fileSystem.writeFile(join(workDirectory, 'file.txt'), 'x');
+    await symlink(join(workDirectory, 'missing'), linkPath, 'junction');
+
+    expect(await fileSystem.readEntryKind(linkPath)).toBe(FileSystemEntryKind.link);
+    expect(await fileSystem.readEntryKind(workDirectory)).toBe(FileSystemEntryKind.directory);
+    expect(await fileSystem.readEntryKind(join(workDirectory, 'file.txt'))).toBe(
+      FileSystemEntryKind.file,
+    );
+    expect(await fileSystem.readEntryKind(join(workDirectory, 'none', 'deep'))).toBeNull();
+    expect(await fileSystem.listEntries(workDirectory)).toContainEqual({
+      path: 'link',
+      isDirectory: false,
+      isLink: true,
+    });
+    await expect(fileSystem.resolveRealPath(linkPath)).rejects.toThrow(/ENOENT/);
+  });
+
+  it('creates a file only where nothing is, and removes a directory only when it is empty', async () => {
+    const path = join(workDirectory, 'new.txt');
+
+    expect(await fileSystem.createFile(path, 'first')).toBe(true);
+    expect(await fileSystem.createFile(path, 'second')).toBe(false);
+    expect(await readFile(path, 'utf8')).toBe('first');
+    await expect(fileSystem.removeEmptyDirectory(workDirectory)).rejects.toThrow();
+    await rm(path);
+    await fileSystem.removeEmptyDirectory(workDirectory);
+    expect(await fileSystem.exists(workDirectory)).toBe(false);
   });
 });

@@ -83,6 +83,7 @@ describe('OutputFileWriterService with owned paths', () => {
     await plant('src/stainlex/sdk.json', 'old\n');
     await plant('src/stainlex/index.ts', 'same\n');
     const writeSpy = vi.spyOn(fileSystem, 'writeFile');
+    const createSpy = vi.spyOn(fileSystem, 'createFile');
 
     await build([
       { path: 'src/stainlex/sdk.json', content: 'new\n' },
@@ -98,9 +99,10 @@ describe('OutputFileWriterService with owned paths', () => {
     const siteWrites = writeSpy.mock.calls
       .map(([path]) => path)
       .filter((path) => path.startsWith(sitePath));
-    expect(siteWrites).toEqual([
+    expect(siteWrites).toEqual([join(sitePath, 'src', 'stainlex', 'sdk.json')]);
+    expect(createSpy.mock.calls.map(([path]) => path)).toEqual([
       join(sitePath, 'src', 'stainlex', 'lib', 'routes.ts'),
-      join(sitePath, 'src', 'stainlex', 'sdk.json'),
+      join(sitePath, 'src', 'stainlex', 'stainlex-files.json'),
     ]);
   });
 
@@ -151,7 +153,9 @@ describe('OutputFileWriterService with owned paths', () => {
     const failure = build([{ path: 'src/stainlex/sdk.json', content: '{"a":1}\n' }]);
 
     await expect(failure).rejects.toBeInstanceOf(OutputPathNotOwnedException);
-    await expect(failure).rejects.toThrow(/'src\/stainlex\/mine\.ts' under the owned path/);
+    await expect(failure).rejects.toThrow(
+      /'src\/stainlex\/mine\.ts', which stainlex did not write/,
+    );
     expect(await readSite('src/stainlex/sdk.json')).toBe('{}\n');
   });
 
@@ -175,12 +179,12 @@ describe('OutputFileWriterService with owned paths', () => {
       ],
       ownedPaths,
     );
-    const original = fileSystem.writeFile.bind(fileSystem);
-    vi.spyOn(fileSystem, 'writeFile').mockImplementation(async (path, content) => {
+    const original = fileSystem.createFile.bind(fileSystem);
+    vi.spyOn(fileSystem, 'createFile').mockImplementation(async (path, content) => {
       if (path === join(sitePath, 'src', 'stainlex', 'c.ts')) {
         throw new Error('disk full');
       }
-      await original(path, content);
+      return original(path, content);
     });
 
     const failure = writer.commit(prepared);
@@ -212,6 +216,7 @@ describe('OutputFileWriterService with owned paths', () => {
       'src',
       'src/stainlex',
       'src/stainlex/sdk.json',
+      'src/stainlex/stainlex-files.json',
     ]);
     expect(await Promise.all(stagingPaths.map((path) => fileSystem.exists(path)))).toEqual([
       false,

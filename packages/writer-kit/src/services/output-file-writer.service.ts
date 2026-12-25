@@ -2,13 +2,15 @@ import { dirname, join, posix, resolve } from 'node:path';
 
 import { DomainException } from '@stainlex/diagnostics';
 
+import { compareByPath, toLfText } from '../constants/output-text.constant.js';
 import { OutputPathNotOwnedException } from '../exceptions/output-path-not-owned.exception.js';
 import { OutputWriteFailedException } from '../exceptions/output-write-failed.exception.js';
 import type { IOutputFile } from '../interfaces/i-output-file.js';
+import type { IOwnedOutputParts } from '../interfaces/i-owned-output-parts.js';
 import type { IPreparedOutput } from '../interfaces/i-prepared-output.js';
+import { createOwnedOutputParts } from '../owned-output.module.js';
 import type { IFileSystem } from '../ports/file-system.port.js';
 import type { IRandom } from '../ports/random.port.js';
-import { OwnedOutputService } from './owned-output.service.js';
 
 /** Radix and width of the random suffix that names the temporary and backup directories. */
 const suffixRadix = 36;
@@ -50,17 +52,17 @@ const gitEntryName = '.git';
  * absent (M20 D222, task 1542).
  */
 export class OutputFileWriterService {
+  private readonly ownedOutput: IOwnedOutputParts;
+
   /**
    * @param fileSystem - the file system to write through.
    * @param random - names the temporary directory. It never influences output bytes.
    */
-  private readonly ownedOutputService: OwnedOutputService;
-
   constructor(
     private readonly fileSystem: IFileSystem,
     private readonly random: IRandom,
   ) {
-    this.ownedOutputService = new OwnedOutputService(fileSystem);
+    this.ownedOutput = createOwnedOutputParts(fileSystem);
   }
 
   /**
@@ -102,7 +104,7 @@ export class OutputFileWriterService {
     const prepared =
       ownedPaths === null
         ? await this.prepareWholeOutput(outputPath, rootPath, sortedFiles)
-        : await this.ownedOutputService.prepareOwnedOutput(
+        : await this.ownedOutput.ownedOutputService.prepareOwnedOutput(
             outputPath,
             rootPath,
             sortedFiles,
@@ -157,12 +159,12 @@ export class OutputFileWriterService {
    * @remarks
    * Anything in the temporary directory that `prepare` did not write, such as a build-info file,
    * a cache or a mock server's log left by a check, is deleted before the swap. With owned paths
-   * the commit is `OwnedOutputService`'s per-file sync instead, which puts back every changed file
+   * the commit is `OwnedFileSyncService`'s per-file sync instead, which puts back every changed file
    * on failure.
    */
   async commit(prepared: IPreparedOutput): Promise<void> {
     if (prepared.ownedPaths !== null) {
-      await this.ownedOutputService.commitOwnedFiles(prepared, prepared.ownedPaths);
+      await this.ownedOutput.ownedFileSyncService.commitOwnedFiles(prepared, prepared.ownedPaths);
       return;
     }
     try {
@@ -231,7 +233,7 @@ export class OutputFileWriterService {
     if (entries.some((entry) => entry.path === gitEntryName)) {
       throw new OutputPathNotOwnedException(outputPath, `'${gitEntryName}', a Git repository`);
     }
-    const { ownedOutputService } = this;
+    const { ownedOutputService } = this.ownedOutput;
     const preparedEntryKeys = ownedOutputService.listEntryKeys(files);
     const foreignEntry = entries.find(
       (entry) => !preparedEntryKeys.has(ownedOutputService.toEntryKey(entry)),
@@ -250,7 +252,7 @@ export class OutputFileWriterService {
    * @param prepared - the prepared output.
    */
   private async removeUnpreparedEntries(prepared: IPreparedOutput): Promise<void> {
-    const { ownedOutputService } = this;
+    const { ownedOutputService } = this.ownedOutput;
     const preparedEntryKeys = ownedOutputService.listEntryKeys(prepared.files);
     const removedDirectories: string[] = [];
     for (const entry of await this.fileSystem.listEntries(prepared.temporaryPath)) {
@@ -291,13 +293,7 @@ export class OutputFileWriterService {
       };
       return safeFile;
     });
-    // Code-unit order, not `localeCompare`: the order must not depend on the machine's locale.
-    return safeFiles.sort((left, right) => {
-      if (left.path === right.path) {
-        return 0;
-      }
-      return left.path < right.path ? -1 : 1;
-    });
+    return safeFiles.sort(compareByPath);
   }
 
   /**
@@ -347,7 +343,7 @@ export class OutputFileWriterService {
    * change bytes the writer did not ask to change.
    */
   private normaliseContent(content: string): string {
-    const lfContent = content.replace(/\r\n?/g, '\n');
+    const lfContent = toLfText(content);
     if (lfContent === '' || lfContent.endsWith('\n')) {
       return lfContent;
     }

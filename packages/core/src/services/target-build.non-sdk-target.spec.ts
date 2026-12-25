@@ -141,7 +141,7 @@ describe('TargetBuildService with a target writer that has no language profile',
 
     expect(isSdkTargetWriter(stubWriter)).toBe(false);
     expect(outcome).toMatchObject({
-      writtenTargets: [{ target: 'stub', outputPath, fileCount: 1, hasCheckCommands: false }],
+      writtenTargets: [{ target: 'stub', outputPath, fileCount: 2, hasCheckCommands: false }],
       failedTargets: [],
       error: null,
     });

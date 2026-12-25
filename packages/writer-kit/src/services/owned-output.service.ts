@@ -1,41 +1,49 @@
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 
-import { DomainException } from '@stainlex/diagnostics';
-
+import { compareByPath, toLfText } from '../constants/output-text.constant.js';
 import { OutputPathNotOwnedException } from '../exceptions/output-path-not-owned.exception.js';
 import { OutputWriteFailedException } from '../exceptions/output-write-failed.exception.js';
 import type { IFileSystemEntry } from '../interfaces/i-file-system-entry.js';
 import type { IOutputFile } from '../interfaces/i-output-file.js';
-import type { IOwnedFileChange } from '../interfaces/i-owned-file-change.js';
+import type { IOutputLocation } from '../interfaces/i-output-location.js';
+import type { IOwnedCleanup } from '../interfaces/i-owned-cleanup.js';
 import type { IPreparedOutput } from '../interfaces/i-prepared-output.js';
 import type { IScaffoldRule } from '../interfaces/i-scaffold-rule.js';
 import type { IScaffoldSelection } from '../interfaces/i-scaffold-selection.js';
 import type { IFileSystem } from '../ports/file-system.port.js';
+import type { OwnedFileRecordService } from './owned-file-record.service.js';
+import type { OwnedPathGuardService } from './owned-path-guard.service.js';
 
 /** The segments a plain directory name in an owned prefix may not be. */
 const forbiddenPrefixSegments: readonly string[] = ['', '.', '..'];
 
 /**
- * Writes the part of an output path a target owns, and the scaffold files around it, into a tree
- * that is otherwise the user's (M20 D222, task 1542).
+ * Prepares the part of an output path a target owns, and the scaffold files around it, in a tree that
+ * is otherwise the user's (M20 D222, task 1542). `OwnedFileSyncService` commits it.
  *
  * @remarks
  * - Only the owned prefixes are checked for content the build does not write (ruling G41, per
  *   prefix): the rest of the output path, a `.git` at its root included, is the user's.
  * - A scaffold file is written only while neither it nor an equivalent exists, and is never
  *   overwritten or deleted.
- * - The commit is a per-file sync, never a directory rename, so a dev-server watcher on the tree
- *   never sees a rename (Windows EPERM/EBUSY): an unchanged file is not touched, a changed one is
- *   backed up and rewritten in place. Staging and backups live in the operating system's temp
- *   directory, never under the output path, and a failed sync puts every changed file back.
- * - The per-prefix refusal means a file under a prefix that this build does not write stops the
- *   build, so the sync never has a stale file to delete.
+ * - Each prefix keeps a record of the files the build wrote (ruling R38). With one, a file it lists
+ *   that is unchanged is stainlex's: replaced, or deleted when this build no longer writes it. A file
+ *   that already has the text about to be written is stainlex's too, which is what a crash leaves.
+ *   Anything else, an edited file above all, is refused. With no record, as in a site from before
+ *   it, a file this build writes is replaced and any other is refused.
+ * - Staging and backups live in the operating system's temp directory, never under the output path.
  */
 export class OwnedOutputService {
   /**
    * @param fileSystem - the file system to read and write through.
+   * @param ownedFileRecordService - builds and reads each prefix's record.
+   * @param ownedPathGuardService - refuses links and prefixes outside the output path.
    */
-  constructor(private readonly fileSystem: IFileSystem) {}
+  constructor(
+    private readonly fileSystem: IFileSystem,
+    private readonly ownedFileRecordService: OwnedFileRecordService,
+    private readonly ownedPathGuardService: OwnedPathGuardService,
+  ) {}
 
   /**
    * Checks a writer's owned prefixes and files, sets aside the scaffold files already present, and
@@ -49,8 +57,8 @@ export class OwnedOutputService {
    * @returns the prepared output, its files not yet written into the staging directory.
    * @throws {OutputWriteFailedException} when an owned path is malformed, a file is neither owned
    *   nor a scaffold file, or a temporary directory cannot be created.
-   * @throws {OutputPathNotOwnedException} when an owned prefix holds anything the build does not
-   *   write.
+   * @throws {OutputPathNotOwnedException} when an owned prefix holds a link or anything that is not
+   *   stainlex's (`planCleanup`).
    */
   async prepareOwnedOutput(
     outputPath: string,
@@ -60,8 +68,10 @@ export class OwnedOutputService {
   ): Promise<IPreparedOutput> {
     const ownedPrefixes = this.requireOwnedPrefixes(outputPath, ownedPaths);
     this.assertFilesPlaced(outputPath, sortedFiles, ownedPrefixes);
-    await this.assertPrefixesOwned(outputPath, rootPath, sortedFiles, ownedPrefixes);
-    const selection = await this.selectWrittenFiles(rootPath, sortedFiles);
+    const location: IOutputLocation = { outputPath, rootPath };
+    const files = this.addRecords(sortedFiles, ownedPrefixes);
+    await this.planCleanup(location, files, ownedPrefixes);
+    const selection = await this.selectWrittenFiles(location, files);
     const temporaryPath = await this.createTemporaryDirectory(outputPath, 'stainlex-stage-');
     const backupPath = await this.createTemporaryDirectory(outputPath, 'stainlex-backup-').catch(
       async (error: unknown) => {
@@ -109,13 +119,22 @@ export class OwnedOutputService {
    * @param outputPath - the output path, for the exception message.
    * @param files - the writer's files.
    * @param ownedPaths - the owned prefixes.
-   * @throws {OutputWriteFailedException} naming the first misplaced file: a writer fault.
+   * @throws {OutputWriteFailedException} naming the first misplaced file, or a prefix's record, which
+   *   no writer produces: a writer fault.
    */
   private assertFilesPlaced(
     outputPath: string,
     files: readonly IOutputFile[],
     ownedPaths: readonly string[],
   ): void {
+    const recordPaths = ownedPaths.map((path) => this.ownedFileRecordService.toRecordPath(path));
+    const recordFile = files.find(({ path }) => recordPaths.includes(path));
+    if (recordFile !== undefined) {
+      throw new OutputWriteFailedException(
+        outputPath,
+        `'${recordFile.path}' is the file record, which only the output writer writes`,
+      );
+    }
     const misplacedFile = files.find(
       (file) => this.isOwned(file.path, ownedPaths) === (file.scaffold !== undefined),
     );
@@ -129,45 +148,113 @@ export class OwnedOutputService {
     throw new OutputWriteFailedException(outputPath, `'${misplacedFile.path}' ${reason}`);
   }
 
-  /**
-   * Refuses an owned prefix that holds anything the build's owned files do not include (ruling
-   * G41, per owned prefix).
-   *
-   * @param outputPath - the output path, for the exception message.
-   * @param rootPath - the absolute output path.
-   * @param files - the files the build writes.
-   * @param ownedPaths - the owned prefixes.
-   * @throws {OutputPathNotOwnedException} naming the first such entry in path order, or a prefix
-   *   that exists but cannot be listed as a directory.
-   */
-  async assertPrefixesOwned(
-    outputPath: string,
-    rootPath: string,
+  /** Adds each prefix's record to the files, unless the build writes nothing under it. */
+  private addRecords(
     files: readonly IOutputFile[],
     ownedPaths: readonly string[],
-  ): Promise<void> {
-    const ownedEntryKeys = this.listEntryKeys(files.filter((file) => file.scaffold === undefined));
+  ): readonly IOutputFile[] {
+    const records = ownedPaths
+      .filter((ownedPath) => files.some(({ path }) => path.startsWith(ownedPath)))
+      .map((ownedPath) => this.ownedFileRecordService.buildRecord(ownedPath, files));
+    return [...files, ...records].sort(compareByPath);
+  }
+
+  /**
+   * Checks what the owned prefixes hold (ruling G41, per owned prefix) and finds the leftovers of an
+   * earlier build.
+   *
+   * @param location - the output path.
+   * @param files - the files the build writes, the records included.
+   * @param ownedPaths - the owned prefixes.
+   * @returns what the sync removes before it writes.
+   * @throws {OutputPathNotOwnedException} naming the first link, or else the first file that is not
+   *   stainlex's, with what to do about it; or a prefix that cannot be listed or a record that cannot
+   *   be read.
+   */
+  async planCleanup(
+    location: IOutputLocation,
+    files: readonly IOutputFile[],
+    ownedPaths: readonly string[],
+  ): Promise<IOwnedCleanup> {
+    const ownedFiles = files.filter(({ scaffold }) => scaffold === undefined);
+    const entryKeys = this.listEntryKeys(ownedFiles);
+    const filePaths: string[] = [];
+    const directoryPaths: string[] = [];
     for (const ownedPath of ownedPaths) {
-      const entries = await this.listPrefixEntries(outputPath, rootPath, ownedPath);
-      const foreignEntry = entries.find((entry) => !ownedEntryKeys.has(this.toEntryKey(entry)));
-      if (foreignEntry !== undefined) {
-        throw new OutputPathNotOwnedException(
-          outputPath,
-          `'${foreignEntry.path}' under the owned path '${ownedPath}', which this build does not write (move or delete it)`,
-        );
+      const entries = await this.listPrefixEntries(location, ownedPath);
+      const unwrittenEntries = entries.filter((entry) => !entryKeys.has(this.toEntryKey(entry)));
+      await this.assertFilesOwned(location, ownedPath, entries, ownedFiles);
+      filePaths.push(
+        ...unwrittenEntries.filter((entry) => !entry.isDirectory).map(({ path }) => path),
+      );
+      // An empty directory holds nothing of the user's, and Git does not keep one.
+      directoryPaths.push(
+        ...unwrittenEntries.filter((entry) => entry.isDirectory).map(({ path }) => path),
+      );
+    }
+    return { filePaths, directoryPaths };
+  }
+
+  /**
+   * Refuses the first file under a prefix that is not stainlex's.
+   *
+   * @param location - the output path.
+   * @param ownedPath - the owned prefix.
+   * @param entries - what the prefix holds, with no link.
+   * @param ownedFiles - the files the build writes under any prefix.
+   */
+  private async assertFilesOwned(
+    location: IOutputLocation,
+    ownedPath: string,
+    entries: readonly IFileSystemEntry[],
+    ownedFiles: readonly IOutputFile[],
+  ): Promise<void> {
+    const record = await this.ownedFileRecordService.readRecord(location, ownedPath);
+    const recordPath = this.ownedFileRecordService.toRecordPath(ownedPath);
+    const contentByPath = new Map(ownedFiles.map(({ path, content }) => [path, content]));
+    for (const { path } of entries.filter((entry) => !entry.isDirectory)) {
+      const content = contentByPath.get(path);
+      const isReplacedAsBefore = record === null && content !== undefined;
+      if (path === recordPath || isReplacedAsBefore) {
+        continue;
+      }
+      const text = await this.fileSystem.readFile(join(location.rootPath, ...path.split('/')));
+      const listedHash = record && this.ownedFileRecordService.findHash(record, path);
+      if (toLfText(text) !== content && listedHash !== this.ownedFileRecordService.hashText(text)) {
+        throw this.refuseFile(location, ownedPath, path, listedHash !== null);
       }
     }
+  }
+
+  /** Builds the refusal of a file: one the record lists was edited, any other is not stainlex's. */
+  private refuseFile(
+    location: IOutputLocation,
+    ownedPath: string,
+    path: string,
+    isListed: boolean,
+  ): OutputPathNotOwnedException {
+    return isListed
+      ? new OutputPathNotOwnedException(
+          location.outputPath,
+          `'${path}', which was edited after stainlex wrote it`,
+          `Keep your change outside '${ownedPath}', delete the file and build again. If a formatter changed it, exclude '${ownedPath}' from the formatter.`,
+        )
+      : new OutputPathNotOwnedException(
+          location.outputPath,
+          `'${path}', which stainlex did not write`,
+          `Move it out of '${ownedPath}', which stainlex owns, or delete it, then build again.`,
+        );
   }
 
   /**
    * Sets aside each scaffold file that already exists, or whose equivalent does.
    *
-   * @param rootPath - the absolute output path.
+   * @param location - the output path.
    * @param files - the validated files, in path order.
    * @returns the files to write and the scaffold paths kept, both in path order.
    */
   private async selectWrittenFiles(
-    rootPath: string,
+    location: IOutputLocation,
     files: readonly IOutputFile[],
   ): Promise<IScaffoldSelection> {
     const writtenFiles: IOutputFile[] = [];
@@ -175,7 +262,7 @@ export class OwnedOutputService {
     for (const file of files) {
       const isKept =
         file.scaffold !== undefined &&
-        (await this.isScaffoldPresent(rootPath, file.path, file.scaffold));
+        (await this.isScaffoldKept(location, file.path, file.scaffold));
       if (isKept) {
         keptScaffoldPaths.push(file.path);
       } else {
@@ -183,38 +270,6 @@ export class OwnedOutputService {
       }
     }
     return { writtenFiles, keptScaffoldPaths };
-  }
-
-  /**
-   * Syncs the prepared files into the output path, file by file, then deletes the staging and
-   * backup directories.
-   *
-   * @param prepared - what `prepare` returned, with `ownedPaths` set.
-   * @param ownedPaths - the owned prefixes.
-   * @throws {OutputPathNotOwnedException} when something this build does not write appeared under
-   *   an owned prefix since `prepare`. Nothing is changed.
-   * @throws {OutputWriteFailedException} when the file system refuses a step. Every changed file is
-   *   put back; when that fails too, the message names the backup directory, which is kept.
-   * @remarks
-   * A scaffold file that appeared since `prepare` is the user's and is left alone.
-   */
-  async commitOwnedFiles(prepared: IPreparedOutput, ownedPaths: readonly string[]): Promise<void> {
-    const changes: IOwnedFileChange[] = [];
-    try {
-      await this.assertPrefixesOwned(
-        prepared.outputPath,
-        prepared.rootPath,
-        prepared.files,
-        ownedPaths,
-      );
-      for (const file of prepared.files) {
-        await this.syncFile(prepared, file, changes);
-      }
-    } catch (error) {
-      throw await this.undoSync(prepared, changes, error);
-    }
-    await this.removeBestEffort(prepared.temporaryPath);
-    await this.removeBestEffort(prepared.backupPath);
   }
 
   /**
@@ -240,167 +295,58 @@ export class OwnedOutputService {
   }
 
   /**
-   * Writes one prepared file into the output path, unless it is unchanged or a scaffold file the
-   * user has since created.
-   *
-   * @param prepared - the prepared output.
-   * @param file - the file to sync.
-   * @param changes - the changes so far; the file's is added just before it is written.
-   */
-  private async syncFile(
-    prepared: IPreparedOutput,
-    file: IOutputFile,
-    changes: IOwnedFileChange[],
-  ): Promise<void> {
-    const segments = file.path.split('/');
-    const targetPath = join(prepared.rootPath, ...segments);
-    if (await this.isLeftAlone(prepared.rootPath, targetPath, file)) {
-      return;
-    }
-    const backupFilePath = (await this.fileSystem.exists(targetPath))
-      ? join(prepared.backupPath, ...segments)
-      : null;
-    if (backupFilePath !== null) {
-      await this.fileSystem.makeDirectory(dirname(backupFilePath));
-      await this.fileSystem.copyFile(targetPath, backupFilePath);
-    }
-    changes.push({ targetPath, backupFilePath });
-    await this.fileSystem.makeDirectory(dirname(targetPath));
-    // Written in place from the staged bytes, never renamed, so a file another process holds open
-    // (a dev server on Windows) is still replaced.
-    await this.fileSystem.writeFile(
-      targetPath,
-      await this.fileSystem.readFile(join(prepared.temporaryPath, ...segments)),
-    );
-    if (file.isExecutable === true) {
-      await this.fileSystem.makeExecutable(targetPath);
-    }
-  }
-
-  /**
-   * Tells whether the sync leaves a file as it is: a scaffold file the user has since created, or
-   * an owned file whose text is already the prepared text.
-   *
-   * @param rootPath - the absolute output path.
-   * @param targetPath - the file's absolute path in it.
-   * @param file - the prepared file.
-   * @returns whether nothing is written.
-   */
-  private async isLeftAlone(
-    rootPath: string,
-    targetPath: string,
-    file: IOutputFile,
-  ): Promise<boolean> {
-    if (file.scaffold !== undefined) {
-      return this.isScaffoldPresent(rootPath, file.path, file.scaffold);
-    }
-    return (
-      (await this.fileSystem.exists(targetPath)) &&
-      (await this.fileSystem.readFile(targetPath)) === file.content
-    );
-  }
-
-  /**
-   * Puts back every changed file after a failed sync, deletes the staging directory, and builds the
-   * exception to throw.
-   *
-   * @param prepared - the prepared output.
-   * @param changes - the files changed before the failure, in order.
-   * @param error - whatever made the sync fail.
-   * @returns a `DomainException` as it is, else an `OutputWriteFailedException` keeping the
-   *   failure's message; when a file cannot be put back, an `OutputWriteFailedException` naming the
-   *   backup directory, which is then kept.
-   */
-  private async undoSync(
-    prepared: IPreparedOutput,
-    changes: readonly IOwnedFileChange[],
-    error: unknown,
-  ): Promise<DomainException> {
-    const { outputPath, temporaryPath, backupPath } = prepared;
-    const restoreFailure = await this.restoreChanges(changes);
-    await this.removeBestEffort(temporaryPath);
-    if (restoreFailure !== null) {
-      return new OutputWriteFailedException(
-        outputPath,
-        `${this.describeError(error)}; the previous owned files could not be put back (${restoreFailure}) and are still in '${backupPath}'`,
-        [backupPath, prepared.rootPath],
-      );
-    }
-    await this.removeBestEffort(backupPath);
-    if (error instanceof DomainException) {
-      return error;
-    }
-    return new OutputWriteFailedException(outputPath, this.describeError(error), [
-      temporaryPath,
-      backupPath,
-    ]);
-  }
-
-  /**
-   * Undoes the changes, last first: a replaced file gets its backup back, a new file is deleted.
-   *
-   * @param changes - the changes to undo.
-   * @returns `null` when all were undone, otherwise why the first that failed did.
-   */
-  private async restoreChanges(changes: readonly IOwnedFileChange[]): Promise<string | null> {
-    for (const { targetPath, backupFilePath } of [...changes].reverse()) {
-      try {
-        if (backupFilePath === null) {
-          await this.fileSystem.remove(targetPath);
-        } else {
-          await this.fileSystem.copyFile(backupFilePath, targetPath);
-        }
-      } catch (restoreError) {
-        return this.describeError(restoreError);
-      }
-    }
-    return null;
-  }
-
-  /**
    * Lists an owned prefix's entries, with paths relative to the output root.
    *
-   * @param outputPath - the output path, for the exception message.
-   * @param rootPath - the absolute output path.
+   * @param location - the output path.
    * @param ownedPath - the owned prefix.
    * @returns its entries, none when it does not exist yet.
-   * @throws {OutputPathNotOwnedException} when it exists but cannot be listed as a directory.
+   * @throws {OutputPathNotOwnedException} when it holds a link, is one or is outside the output path,
+   *   or exists but cannot be listed as a directory.
    */
   private async listPrefixEntries(
-    outputPath: string,
-    rootPath: string,
+    location: IOutputLocation,
     ownedPath: string,
   ): Promise<readonly IFileSystemEntry[]> {
-    const prefixPath = join(rootPath, ...ownedPath.split('/'));
+    await this.ownedPathGuardService.assertPrefixReachable(location, ownedPath);
+    const prefixPath = join(location.rootPath, ...ownedPath.split('/'));
     if (!(await this.fileSystem.exists(prefixPath))) {
       return [];
     }
     const entries = await this.fileSystem.listEntries(prefixPath).catch((error: unknown) => {
       throw new OutputPathNotOwnedException(
-        outputPath,
+        location.outputPath,
         `'${ownedPath}', which is not a directory stainlex can list (${this.describeError(error)})`,
+        'stainlex needs a folder of its own there. Move or delete what is there, then build again.',
       );
     });
+    const linkedEntry = entries.find(({ isLink }) => isLink);
+    if (linkedEntry !== undefined) {
+      throw this.ownedPathGuardService.refuseLink(location, `${ownedPath}${linkedEntry.path}`);
+    }
     return entries.map((entry) => ({ ...entry, path: `${ownedPath}${entry.path}` }));
   }
 
   /**
-   * @param rootPath - the absolute output path.
+   * Tells whether a scaffold file is left to the user.
+   *
+   * @param location - the output path.
    * @param path - the scaffold file's path.
    * @param rule - its scaffold rule.
-   * @returns whether the file or any equivalent the rule names exists.
+   * @returns whether anything, a dangling link included, is at its path or at an equivalent's, or
+   *   whether a link would take the file outside the output path.
    */
-  private async isScaffoldPresent(
-    rootPath: string,
+  async isScaffoldKept(
+    location: IOutputLocation,
     path: string,
     rule: IScaffoldRule,
   ): Promise<boolean> {
     for (const candidate of [path, ...rule.presentWhenAnyOf]) {
-      if (await this.fileSystem.exists(join(rootPath, ...candidate.split('/')))) {
+      const candidatePath = join(location.rootPath, ...candidate.split('/'));
+      if ((await this.fileSystem.readEntryKind(candidatePath)) !== null) {
         return true;
       }
     }
-    return false;
+    return !(await this.ownedPathGuardService.isInsideOutput(location, path));
   }
 
   /**
@@ -455,8 +401,7 @@ export class OwnedOutputService {
   }
 
   /**
-   * Deletes a path and never throws: the sync has committed, so a leftover is only clutter in the
-   * temp directory.
+   * Deletes a temporary directory and never throws: a leftover is only clutter.
    *
    * @param path - what to delete.
    */
