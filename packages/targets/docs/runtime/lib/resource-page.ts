@@ -5,6 +5,7 @@ import type {
   IResourcePage,
 } from '../interfaces/i-reference-page.js';
 import type { IReferenceScope } from '../interfaces/i-reference-scope.js';
+import { isMethodAvailable } from './availability.js';
 import { buildDeclarationNodes } from './declaration-tree.js';
 import { splitEndpoint } from './method-page.js';
 import { resolveModelHref } from './page-links.js';
@@ -65,6 +66,7 @@ export function buildResourcePage(
       endpoint: splitEndpoint(method.endpoint),
       summary: method.summary === method.title ? undefined : (method.summary ?? undefined),
       isDeprecated: method.deprecated !== false,
+      isAvailable: isMethodAvailable(sdk, language, method.stainlessPath),
     })),
     subresources: listResourceEntries(resource.subresources, resourceNames, scope),
     models: Object.values(resource.models).map((model) => ({

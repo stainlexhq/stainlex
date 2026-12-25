@@ -65,6 +65,8 @@ export interface IMethodEntry {
   readonly summary: string | undefined;
   /** Whether it is deprecated. */
   readonly isDeprecated: boolean;
+  /** Whether the page's language has it. */
+  readonly isAvailable: boolean;
 }
 
 /** One model's section on a resource page. */
@@ -99,6 +101,8 @@ export interface IResourcePage {
 
 /** One language in the switcher. */
 export interface ILanguageLink {
+  /** The language's key. */
+  readonly language: string;
   /** The language's name. */
   readonly label: string;
   /** The same page in that language. */

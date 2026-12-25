@@ -13,16 +13,19 @@ import type { ISdkJson } from '@stainlex/writer-kit';
 import { buildFixtureModel } from '../../targets/python/test/fixture-model.js';
 import { createSdkJsonModule } from '../src/sdk-json.module.js';
 
+/** The languages with a declaration writer. */
+const allLanguages = ['typescript', 'python', 'go'];
+
 /**
- * Builds a fixture's SDKJSON for TypeScript, Python and Go.
+ * Builds a fixture's SDKJSON.
  *
  * @param fixtureName - the folder under `test/fixtures/`, holding `stainless.yml` and the spec.
- * @param specFileName - the spec's file name.
+ * @param languages - the SDK languages, of TypeScript, Python and Go; each needs its target in the config.
  * @returns the document.
  */
 export async function buildFixtureSdkJson(
   fixtureName: string,
-  specFileName = 'openapi.yml',
+  languages: readonly string[] = allLanguages,
 ): Promise<ISdkJson> {
   const modelNamingService = new ModelNamingService();
   const typescript = createTypescriptModule(modelNamingService);
@@ -31,18 +34,20 @@ export async function buildFixtureSdkJson(
   const directory = fileURLToPath(
     new URL(`../../../test/fixtures/${fixtureName}/`, import.meta.url),
   );
-  const model = await buildFixtureModel(directory, ['typescript', 'python', 'go'], specFileName);
+  const model = await buildFixtureModel(directory, languages);
   return createSdkJsonModule().sdkJsonService.build(
     model,
     [
       { module: typescript, writer: typescript.typeScriptWriter },
       { module: python, writer: python.pythonWriter },
       { module: go, writer: go.goWriter },
-    ].map(({ module, writer }) => ({
-      language: writer.languageProfile.snippetLanguage ?? writer.target,
-      codeSnippetService: module.codeSnippetService,
-      languageProfile: writer.languageProfile,
-    })),
+    ]
+      .filter(({ writer }) => languages.includes(writer.target))
+      .map(({ module, writer }) => ({
+        language: writer.languageProfile.snippetLanguage ?? writer.target,
+        codeSnippetService: module.codeSnippetService,
+        languageProfile: writer.languageProfile,
+      })),
     {},
   );
 }

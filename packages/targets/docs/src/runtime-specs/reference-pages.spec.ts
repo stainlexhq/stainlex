@@ -138,16 +138,19 @@ describe('listLanguageLinks (M20 task 1549)', () => {
     );
     expect(route && listLanguageLinks(route, buildScope('python'))).toEqual([
       {
+        language: 'typescript',
         label: 'TypeScript',
         href: '/docs/api/typescript/resources/pets/subresources/toys/methods/retrieve/',
         isCurrent: false,
       },
       {
+        language: 'python',
         label: 'Python',
         href: '/docs/api/python/resources/pets/subresources/toys/methods/retrieve/',
         isCurrent: true,
       },
       {
+        language: 'http',
         label: 'HTTP',
         href: '/docs/api/resources/pets/subresources/toys/methods/retrieve/',
         isCurrent: false,

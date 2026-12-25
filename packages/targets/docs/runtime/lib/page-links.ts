@@ -28,6 +28,7 @@ export function createPageLinker(
  */
 export function listLanguageLinks(route: IReferenceRoute, scope: IReferenceScope): ILanguageLink[] {
   return scope.sdk.docs.languages.map((language) => ({
+    language,
     label: resolveLanguageLabel(language),
     href: scope.toHref(
       buildRoutePath(scope.basePath, language, route.resourceNames, route.methodName),

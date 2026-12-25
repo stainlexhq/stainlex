@@ -8,9 +8,11 @@ import SectionHeading from './SectionHeading.astro';
 
 interface Props {
   readonly page: IResourcePage;
+  /** The name of the page's language. */
+  readonly languageLabel: string;
 }
 
-const { page } = Astro.props;
+const { page, languageLabel } = Astro.props;
 ---
 
 {
@@ -18,10 +20,11 @@ const { page } = Astro.props;
     <>
       <SectionHeading section={resourceSections.methods} />
       <ul role="list" class="methods">
-        {page.methods.map(({ title, href, endpoint, summary, isDeprecated }) => (
+        {page.methods.map(({ title, href, endpoint, summary, isDeprecated, isAvailable }) => (
           <li>
             <a href={href}>{title}</a>
             {isDeprecated && ' (deprecated)'}
+            {!isAvailable && ` (not available in the ${languageLabel} SDK)`}
             <br />
             <Endpoint endpoint={endpoint} />
             {summary !== undefined && <p>{summary}</p>}

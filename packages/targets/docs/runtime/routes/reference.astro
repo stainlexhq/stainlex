@@ -5,11 +5,14 @@ import options from 'virtual:stainlex-docs/options';
 
 import LanguageSwitcher from '../components/LanguageSwitcher.astro';
 import MethodPage from '../components/MethodPage.astro';
+import NotAvailable from '../components/NotAvailable.astro';
 import Overview from '../components/Overview.astro';
 import ResourceOverview from '../components/ResourceOverview.astro';
+import SearchLanguage from '../components/SearchLanguage.astro';
 import type { IPageSection } from '../interfaces/i-reference-page.js';
 import type { IReferenceRoute } from '../interfaces/i-reference-route.js';
 import type { IReferenceScope } from '../interfaces/i-reference-scope.js';
+import { isMethodAvailable } from '../lib/availability.js';
 import { resolveLanguageLabel } from '../lib/languages.js';
 import { buildMethodPage, listMethodSections } from '../lib/method-page.js';
 import { listOverviewSections } from '../lib/overview-page.js';
@@ -45,6 +48,12 @@ const scope: IReferenceScope = {
 const resource = findResource(sdk, resourceNames);
 const method = methodName === undefined ? undefined : resource?.methods[methodName];
 const methodPage = method === undefined ? undefined : buildMethodPage(method, scope);
+const languageLinks = listLanguageLinks(route, scope);
+/** The languages that have the method, when this page's language is not one of them. */
+const otherLanguageLinks =
+  method === undefined || isMethodAvailable(sdk, language, method.stainlessPath)
+    ? undefined
+    : languageLinks.filter((link) => isMethodAvailable(sdk, link.language, method.stainlessPath));
 const resourcePage =
   route.kind === 'resource' && resource !== undefined
     ? buildResourcePage(resource, resourceNames, scope)
@@ -52,10 +61,14 @@ const resourcePage =
 const sdkPackage = sdk.metadata[language];
 
 const name = method?.title ?? resource?.title ?? `${sdk.name} API reference`;
-const title = `${name} (${resolveLanguageLabel(language)})`;
+const languageLabel = resolveLanguageLabel(language);
+const title = `${name} (${languageLabel})`;
 
 /** Lists the sections of the page being shown. */
 function listSections(): IPageSection[] {
+  if (otherLanguageLinks !== undefined) {
+    return [];
+  }
   if (methodPage !== undefined) {
     return listMethodSections(methodPage);
   }
@@ -71,10 +84,25 @@ const headings = listSections().map(({ id, title: text }) => ({ depth: 2, slug: 
   frontmatter={{ title, description: method?.summary ?? undefined }}
   headings={headings}
 >
-  <LanguageSwitcher links={listLanguageLinks(route, scope)} />
-  <div data-stainlex-route={route.path}>
-    {methodPage !== undefined && <MethodPage page={methodPage} language={language} />}
-    {resourcePage !== undefined && <ResourceOverview page={resourcePage} />}
+  <LanguageSwitcher links={languageLinks} />
+  <SearchLanguage language={language} />
+  <div
+    data-stainlex-route={route.path}
+    data-pagefind-filter={`language:${language}, kind:${route.kind}`}
+  >
+    {
+      methodPage !== undefined &&
+        (otherLanguageLinks === undefined ? (
+          <MethodPage page={methodPage} language={language} />
+        ) : (
+          <NotAvailable
+            endpoint={methodPage.endpoint}
+            languageLabel={languageLabel}
+            links={otherLanguageLinks}
+          />
+        ))
+    }
+    {resourcePage !== undefined && <ResourceOverview page={resourcePage} languageLabel={languageLabel} />}
     {
       route.kind === 'overview' && (
         <Overview resources={listResourceEntries(sdk.resources, [], scope)} sdkPackage={sdkPackage} />

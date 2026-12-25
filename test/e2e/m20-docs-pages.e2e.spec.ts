@@ -1,10 +1,11 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { buildFixtureSdkJson } from '../../packages/sdk-json/test/fixture-sdk-json.ts';
+import type { IDocsSdkJson } from '../../packages/targets/docs/runtime/interfaces/i-docs-sdk-json.ts';
 import {
   addHostileResource,
   hostileMarker,
@@ -37,6 +38,42 @@ const linkAttributes = ['href', 'src', 'action', 'formAction', 'xLinkHref'];
 let siteRoot: string | undefined;
 let pages = new Map<string, string>();
 
+/** HTTP declarations of one method, its parameters grouped by place (the shape task 1572 is to write). */
+const httpDeclarations: IDocsSdkJson['decls'][string] = {
+  '(resource) accounts > (method) create': {
+    paramsChildren: ['http header', 'http body'],
+    responseChildren: ['http response'],
+  },
+  'http header': { ident: 'Header', children: ['http key'] },
+  'http key': { key: 'Idempotency-Key', typeText: 'string', optional: true },
+  'http body': { ident: 'Body', children: ['http name'] },
+  'http name': { key: 'name', typeText: 'string', optional: false },
+  'http response': { typeText: 'object', children: ['http id'] },
+  'http id': { key: 'id', typeText: 'string', optional: false },
+};
+
+/**
+ * Builds the document the pages show: every shape of a declaration, with the `x-stainless-examples` snippets and
+ * responses that the SDKJSON fixture's spec has for the same method, `accounts.retrieve`. `accounts.create` alone has
+ * HTTP declarations, which stand in for the ones task 1572 writes.
+ */
+async function buildPagesSdkJson(): Promise<IDocsSdkJson> {
+  const [declared, withExamples] = await Promise.all([
+    buildFixtureSdkJson('declarations'),
+    buildFixtureSdkJson('sdk-json', ['typescript', 'python']),
+  ]);
+  const path = '(resource) accounts > (method) retrieve';
+  const snippets: Record<string, IDocsSdkJson['snippets'][string]> = { ...declared.snippets };
+  for (const [key, byPath] of Object.entries(withExamples.snippets)) {
+    const set = byPath[path];
+    if (set !== undefined) {
+      snippets[key] = { ...snippets[key], [path]: set };
+    }
+  }
+  const decls = { ...declared.decls, http: httpDeclarations };
+  return { ...declared, snippets, snippetResponses: withExamples.snippetResponses, decls };
+}
+
 /** Reads a built page by its path under the site's base. */
 function readPage(path: string): string {
   const html = pages.get(`${path}/index.html`);
@@ -59,11 +96,11 @@ function listTexts(path: string, tag: string): string[] {
     .map(({ text }) => text.trim());
 }
 
-describe.skipIf(skipUnseeded)('the pages of the API reference (M20 task 1549)', () => {
+describe.skipIf(skipUnseeded)('the pages of the API reference (M20 tasks 1549, 1551)', () => {
   beforeAll(async () => {
     requireSeededStore();
     siteRoot = mkdtempSync(join(tmpdir(), 'stainlex-docs-pages-'));
-    await writeDocsSite(siteRoot, addHostileResource(await buildFixtureSdkJson('declarations')));
+    await writeDocsSite(siteRoot, addHostileResource(await buildPagesSdkJson()));
     await buildDocsSite(siteRoot);
     pages = readTextTree(join(siteRoot, 'dist'));
   }, 900_000);
@@ -97,6 +134,22 @@ describe.skipIf(skipUnseeded)('the pages of the API reference (M20 task 1549)', 
     const [curl, powerShell] = listTexts(path, 'pre');
     expect(curl).toContain('curl ');
     expect(powerShell).toContain('Invoke-RestMethod');
+  });
+
+  it('shows the trees on an HTTP page once SDKJSON declares the method for HTTP', () => {
+    const path = 'api/resources/accounts/methods/create';
+    expect(listTexts(path, 'h2')).toEqual(['Authentication', 'Parameters', 'Returns', 'Example']);
+    const names = listMainElements(path)
+      .filter(({ tag, attributes }) => tag === 'code' && attributes.className === 'name')
+      .map(({ text }) => text);
+    expect(names).toEqual(['Header', 'Idempotency-Key', 'Body', 'name', 'id']);
+  });
+
+  it('leaves the tree sections out of an HTTP page without declarations', () => {
+    expect(listTexts('api/resources/accounts/methods/update', 'h2')).toEqual([
+      'Authentication',
+      'Example',
+    ]);
   });
 
   it('switches language on the same stainlessPath', () => {
@@ -154,6 +207,61 @@ describe.skipIf(skipUnseeded)('the pages of the API reference (M20 task 1549)', 
     expect(broken).toEqual([]);
   });
 
+  it('tags every reference page with language and kind', () => {
+    const referencePages = [...pages].filter(
+      ([path]) => path.startsWith('api/') && path.endsWith('index.html'),
+    );
+    expect(referencePages.length).toBeGreaterThan(40);
+    for (const [path, html] of referencePages) {
+      const language =
+        languages.find((candidate) => path.startsWith(`api/${candidate}/`)) ?? 'http';
+      const kind = path.includes('/methods/')
+        ? 'method'
+        : path.includes('/resources/')
+          ? 'resource'
+          : 'overview';
+      expect(html, path).toContain(`data-pagefind-filter="language:${language}, kind:${kind}"`);
+    }
+    expect(readPage('guide')).not.toContain('data-pagefind-filter');
+  });
+
+  it('links a skipped method to the languages that have it', () => {
+    const path = 'api/python/resources/accounts/methods/import';
+    const main = listMainElements(path);
+    expect(main.some(({ text }) => text.includes('not available in the Python SDK'))).toBe(true);
+    const links = main.filter(
+      ({ tag, attributes }) => tag === 'li' && attributes.role === undefined,
+    );
+    expect(links.map(({ text }) => text.trim()).slice(-2)).toEqual(['TypeScript', 'HTTP']);
+    expect(listTexts(path, 'h2')).toEqual([]);
+    expect(listTexts('api/python/resources/accounts', 'li').join(' ')).toContain(
+      'not available in the Python SDK',
+    );
+    expect(listTexts('api/typescript/resources/accounts/methods/import', 'h2')).toContain(
+      'Example',
+    );
+  });
+
+  it('shows an x-stainless-examples request and response', () => {
+    const path = 'api/typescript/resources/accounts/methods/retrieve';
+    expect(
+      listMainElements(path)
+        .filter(({ attributes }) => attributes.role === 'tab')
+        .map(({ text }) => text.trim()),
+    ).toEqual(['Default', 'Fetch a known account']);
+    const programs = listTexts(path, 'pre');
+    expect(programs).toContain("await client.accounts.retrieve('acc_known');");
+    expect(programs.at(-1)).toContain('"id": "acc_known"');
+    expect(listTexts(path, 'h3')).toContain('Fetch a known account');
+  });
+
+  it('pre-filters search to the current language', () => {
+    expect(readPage('api/go/resources/accounts')).toMatch(
+      /<stainlex-search-language[^>]* data-language="go"/u,
+    );
+    expect(readPage('guide')).not.toContain('stainlex-search-language');
+  });
+
   it.each([
     ...languages.map((language) => (language === 'http' ? 'api' : `api/${language}`)),
     ...languages.flatMap((language) => {
@@ -174,6 +282,19 @@ describe.skipIf(skipUnseeded)('the pages of the API reference (M20 task 1549)', 
     expect(elements.filter(({ tag }) => tag === 'main')).toHaveLength(1);
     expect(elements.filter(({ tag }) => tag === 'footer').length).toBeGreaterThan(0);
   });
+
+  it('fails with Docs/RouteCollision for a guide under basePath', async () => {
+    const guides = join(siteRoot ?? '', 'src/content/docs/api');
+    mkdirSync(guides, { recursive: true });
+    writeFileSync(join(guides, 'intro.md'), '---\ntitle: Intro\n---\n');
+    try {
+      await expect(buildDocsSite(siteRoot ?? '')).rejects.toThrow(
+        /Docs\/RouteCollision: .*intro\.md/u,
+      );
+    } finally {
+      rmSync(guides, { recursive: true, force: true });
+    }
+  }, 300_000);
 
   it('ships no part of the description renderer to the browser', () => {
     const directory = join(siteRoot ?? '', 'dist');

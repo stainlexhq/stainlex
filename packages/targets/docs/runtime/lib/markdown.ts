@@ -1,5 +1,6 @@
 import type { IDocsMethod, IDocsResource, IDocsSdkJson } from '../interfaces/i-docs-sdk-json.js';
 import type { IReferenceRoute } from '../interfaces/i-reference-route.js';
+import { isMethodAvailable } from './availability.js';
 import { resolveLanguageLabel } from './languages.js';
 import {
   closeOpenFence,
@@ -56,9 +57,12 @@ function printMethod(sdk: IDocsSdkJson, route: IReferenceRoute, method: IDocsMet
       : closeOpenFence(stripControlCharacters(method.description));
   const qualified = sdk.decls[route.language]?.[method.stainlessPath]?.qualified;
   const snippets = listSnippets(sdk, route.language, method.stainlessPath);
+  const languageLabel = resolveLanguageLabel(route.language);
+  const isAvailable = isMethodAvailable(sdk, route.language, method.stainlessPath);
   return [
-    heading(1, method.title, ` (${resolveLanguageLabel(route.language)})`),
+    heading(1, method.title, ` (${languageLabel})`),
     toCodeSpan(`${httpMethod.toUpperCase()} ${pathParts.join(' ')}`),
+    ...(isAvailable ? [] : [`This method is not available in the ${languageLabel} SDK.`]),
     ...(text === null ? [] : [text]),
     ...(qualified === undefined || route.language === httpLanguage
       ? []
