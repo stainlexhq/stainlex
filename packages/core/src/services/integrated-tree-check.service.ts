@@ -16,7 +16,7 @@ import type { ISdkModel } from '@stainlex/sdk-model';
 import {
   type IToolchain,
   type IToolCommand,
-  type ITargetWriter,
+  type ISdkTargetWriter,
   TargetCheckStep,
   ToolchainKind,
 } from '@stainlex/writer-kit';
@@ -124,13 +124,13 @@ const importCascadingToolchains: readonly ToolchainKind[] = [
  */
 export class IntegratedTreeCheckService {
   /**
-   * @param writers - the registered writers, which declare each target's lint step and configs.
+   * @param writers - the registered SDK writers, which declare each target's lint step and configs.
    * @param checkCommandRunnerService - runs each command and finds installed packages.
    * @param toolchain - tells which preferred toolchain is on the machine.
    * @param pythonCheckEnvironmentService - resolves, and installs when absent, the pinned pyright.
    */
   constructor(
-    private readonly writers: readonly ITargetWriter[],
+    private readonly writers: readonly ISdkTargetWriter[],
     private readonly checkCommandRunnerService: CheckCommandRunnerService,
     private readonly toolchain: IToolchain,
     private readonly pythonCheckEnvironmentService: Pick<
@@ -205,7 +205,7 @@ export class IntegratedTreeCheckService {
   private async runCheck(
     model: ISdkModel,
     request: IIntegratedTreeCheckRequest,
-    writer: ITargetWriter,
+    writer: ISdkTargetWriter,
     { command, checkEnvironment }: IVettingCheck,
   ): Promise<IIntegratedTreeCheckOutcome> {
     const { target, treeDirectory } = request;
@@ -420,7 +420,7 @@ export class IntegratedTreeCheckService {
    * @throws Error, an internal fault, for a target with neither: every shipped target has one.
    */
   private async selectCheck(
-    writer: ITargetWriter,
+    writer: ISdkTargetWriter,
     isOffline: boolean,
     collector: DiagnosticCollector,
   ): Promise<IVettingCheck> {
