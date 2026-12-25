@@ -23,6 +23,7 @@ import { PythonCheckEnvironmentService } from './python-check-environment.servic
 import { ReadmeBlockCheckService } from './readme-block-check.service.js';
 import { TargetCheckService } from './target-check.service.js';
 import { ToolchainService } from './toolchain.service.js';
+import { refuseDependencyOutputPath } from './refuse-dependency-output-path.function.js';
 
 describe('TargetCheckService when the check toolchain is not found (H-17 (a))', () => {
   it('runs nothing, raises one Toolchain/NotFound Warning and reports the target as not checked', async () => {
@@ -74,6 +75,7 @@ describe('TargetCheckService when the check toolchain is not found (H-17 (a))', 
         readmeContent: null,
         isTestStepSkipped: false,
         isOffline: false,
+        resolveDependencyOutputPath: refuseDependencyOutputPath,
       },
       collector,
     );

@@ -262,7 +262,11 @@ describe('PythonConformanceDriver', () => {
     const webhooks = await buildFixtureModel(join(conformanceFixtures, 'webhooks'), ['python']);
     const grafted = graftWebhooks(skeleton, webhooks, 'webhooks');
     const { pythonWriter } = createTestPythonModule();
-    const written = await pythonWriter.write(grafted, { generatorVersion: '0.0.0-test' });
+    const written = await pythonWriter.write(grafted, {
+      generatorVersion: '0.0.0-test',
+      sdkJson: null,
+      dependencyReleases: new Map(),
+    });
     const resource =
       written.find(({ path }) => path === 'src/acme/resources/webhooks.py')?.content ?? '';
     const signature = resource.slice(

@@ -19,7 +19,9 @@ import type { SecuritySchemeSourceService } from './security-scheme-source.servi
 
 /**
  * Reads the extensions an operation hands to the SDK model for a later feature to act on (F8, D31):
- * snippets, examples, request and success response media types, and effective security.
+ * snippets, examples, request and success response media types, and effective security. SDKJSON
+ * acts on the snippets and examples (M8 task 721, D174): a snippet replaces the generated default,
+ * and each example adds a `custom:<name>` snippet and response.
  *
  * @remarks
  * - `x-stainless-snippets` maps a language to code. A key that is not a language, or a value that is

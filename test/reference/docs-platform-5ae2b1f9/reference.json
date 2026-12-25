@@ -1,0 +1,1037 @@
+{
+  "tests": {
+    "repository": "stainless/docs-platform",
+    "commit": "5ae2b1f9b416db2ebb18d3ad3308c95580ec51f4",
+    "cacheDirectory": "docs-platform-5ae2b1f9-source",
+    "include": [
+      "^LICENSE$",
+      "^README[.]md$",
+      "^package[.]json$",
+      "^apps/dev-docs/(src/|astro[.]config[.]ts$|package[.]json$)",
+      "^packages/(stl-starlight|docs-ui|docs-search)/(src/|package[.]json$)",
+      "^packages/stl-starlight/(plugin|stl-docs)/"
+    ],
+    "files": [
+      {
+        "path": "LICENSE",
+        "sha256": "3e40de5000c44b0b4fbbafa6ff9c24844efa38a06ac79fdb28331bdad61fb931"
+      },
+      {
+        "path": "README.md",
+        "sha256": "76abd0089368f4696f04402ebb47d53911e08bf710f0371284e70bc0f1f7de13"
+      },
+      {
+        "path": "apps/dev-docs/astro.config.ts",
+        "sha256": "5e990b0d1166e6d7167ebf0d59107fd282b7f25316c51ffbbabfc441774041f2"
+      },
+      {
+        "path": "apps/dev-docs/package.json",
+        "sha256": "2adede2a48f9416e3ea35e39de27693549be712c44ef73d56899573db2484bc5"
+      },
+      {
+        "path": "apps/dev-docs/src/assets/BBHBogle-Regular.ttf",
+        "sha256": "27f50681307564a717bb23fbaf74e3e3ed177c7ab56269d707854ecc68f1696f"
+      },
+      {
+        "path": "apps/dev-docs/src/assets/custom-og-image-black.png",
+        "sha256": "cfba317836025829d0e15d5edd1bcee991cfcf6770fb4b9a5fe671cb0fb89e91"
+      },
+      {
+        "path": "apps/dev-docs/src/assets/custom-og-image.png",
+        "sha256": "e21a9f2bb18f94768835532e343642b2f4e7157f67c5c7c7014b87542e555bbe"
+      },
+      {
+        "path": "apps/dev-docs/src/assets/getting-started/build-panel-flow.png",
+        "sha256": "1a6f144a268a4db16cb7908e73efbb6a1fce4cafe0d8fe5d2aabe01bf213285b"
+      },
+      {
+        "path": "apps/dev-docs/src/assets/getting-started/commit-flow.svg",
+        "sha256": "c4aec16b7aa562d20ac7b44d29edaff9bffd6c49c8bd52fbd46c15452c2ba3cd"
+      },
+      {
+        "path": "apps/dev-docs/src/assets/getting-started/diagnostics.png",
+        "sha256": "609e51c0920b42c01c53a398d1f7e75ff4589d196d4fed1251eaadd8c1762909"
+      },
+      {
+        "path": "apps/dev-docs/src/assets/getting-started/edit_release_version_in_pr.gif",
+        "sha256": "2c0188c2e99057f66b1c9c253162e7d7b1e5deef61b5be4bc2ae998b85ba2823"
+      },
+      {
+        "path": "apps/dev-docs/src/assets/getting-started/header.svg",
+        "sha256": "74c1a324cdb68f92cf33c6c20f189c27efd394b84f91acfc51fcb77cda1ca26e"
+      },
+      {
+        "path": "apps/dev-docs/src/assets/getting-started/initial-project-creation.png",
+        "sha256": "1927ff66f247d341ca8c9c6c8f7920cc341917c31800c4f9690af8cc80e6fdbe"
+      },
+      {
+        "path": "apps/dev-docs/src/assets/getting-started/install-authorize-select-repos.png",
+        "sha256": "63c9b29aa86141b4b590582c00f0e11acd2ae039ab82d7a138bce4525d433f72"
+      },
+      {
+        "path": "apps/dev-docs/src/assets/getting-started/project-build-staging-repo.png",
+        "sha256": "d01fc95dfab74095afaa1e33c654457ab927a0410d280ba96ba3717688c3ac51"
+      },
+      {
+        "path": "apps/dev-docs/src/assets/getting-started/studio.png",
+        "sha256": "b19a9e37b2d88312abd3b1f60aef9755bdbd38b2011eed5275a365ebadcf86c8"
+      },
+      {
+        "path": "apps/dev-docs/src/assets/logo-dark.png",
+        "sha256": "1d93362648235b699227b041bef2fab327cf684a154a8873087e796a7b6a4df4"
+      },
+      {
+        "path": "apps/dev-docs/src/assets/logo-dark.svg",
+        "sha256": "72bc209c6bb93c801fa346d2fe0112aaed9c8ce80ae360978fcf2ba8caa4695b"
+      },
+      {
+        "path": "apps/dev-docs/src/assets/logo-light.svg",
+        "sha256": "626afc33249c0026b32ccde6fc2c3c505e90c13a810911ed8f72c234d96b2b03"
+      },
+      {
+        "path": "apps/dev-docs/src/assets/og-background-gradient-test.png",
+        "sha256": "4e390874d88a31ca703912a8122bad929ab2feb5efaee8e20a7c52470cd42a4e"
+      },
+      {
+        "path": "apps/dev-docs/src/assets/og-background-logo.png",
+        "sha256": "3de39436e8dd37dcb92d09da7b5931249317bd3e83a7a0877528f6482be3c0a0"
+      },
+      {
+        "path": "apps/dev-docs/src/assets/og-logo.png",
+        "sha256": "cfc528c25384c4b187f4ab30480ca02242bd01402a92f5c119277da0ac357e34"
+      },
+      {
+        "path": "apps/dev-docs/src/components/StainlessImage.astro",
+        "sha256": "5d3525030bc328d6fc22251152d5c9652f1fbf814584eb4303e2b73e1ad32f97"
+      },
+      {
+        "path": "apps/dev-docs/src/components/StainlessStep.astro",
+        "sha256": "12f66ad13540455f2e0db9c2799cd57f026cecb35fed82c26ed360c7ceb76c4a"
+      },
+      {
+        "path": "apps/dev-docs/src/components/index.ts",
+        "sha256": "40c0d3d9b87c176dc051d65d37322b818584bf0baa58a2e9bca39e3f82ac26d0"
+      },
+      {
+        "path": "apps/dev-docs/src/content.config.ts",
+        "sha256": "31103fb1b9fe15ed1ec380762bc07f77ae831630df1f638e9ed9d92686ec29ac"
+      },
+      {
+        "path": "apps/dev-docs/src/content/docs/blog/index.mdx",
+        "sha256": "b2d2c363edbb807ed7cc352e13ad282e84d97ea66e5414062833ccdbc2c32f19"
+      },
+      {
+        "path": "apps/dev-docs/src/content/docs/blog/posts/intro.mdx",
+        "sha256": "69dde52dc43b473276a35fbca534c7217dabedaa89452bc8b11bcd6b94d9da69"
+      },
+      {
+        "path": "apps/dev-docs/src/content/docs/examples/example.mdx",
+        "sha256": "c8bb8537e5a1e99d3622d439666180b96d71b186ed9b4cc56ec15b09add8d82c"
+      },
+      {
+        "path": "apps/dev-docs/src/content/docs/getting-started/configure.mdx",
+        "sha256": "ab4fd124276704503c93eafb8f8ff5751d95e33b7179c52b8680504261be6ee9"
+      },
+      {
+        "path": "apps/dev-docs/src/content/docs/index.mdx",
+        "sha256": "f9685356701f5a2e31c21a999a70032f506843f96d52b07b7131bd3c3a6b6c16"
+      },
+      {
+        "path": "apps/dev-docs/src/content/docs/reference/config.md",
+        "sha256": "b316a773f99186a9408017aba533ae644116eb34e25c814a3cd775ba0c324fef"
+      },
+      {
+        "path": "apps/dev-docs/src/content/docs/splash.mdx",
+        "sha256": "33d89aacf271141c50bc9df774145dfabccb43d286a986c51f2e68fca07ed6b6"
+      },
+      {
+        "path": "apps/dev-docs/src/content/docs/splash_unlisted.mdx",
+        "sha256": "adc8a3453c6b9682cef022e4b139e1ea65e1ee3010666edac749f9a4c1731b43"
+      },
+      {
+        "path": "apps/dev-docs/src/content/docs/test_paginate_0.mdx",
+        "sha256": "85505ac4aec831564bfd61998579b63dd9a4a19364dca9c9ce3540f34472f26d"
+      },
+      {
+        "path": "apps/dev-docs/src/styles/global.css",
+        "sha256": "1d53f8292ff837c86ed8a89c67b944a5e93bdee57d7db21f02ce67ee002a3038"
+      },
+      {
+        "path": "package.json",
+        "sha256": "0028c2705f874fd30cc62edd0c5df61eeac3357263e6abfea30bbff51e1e5fa5"
+      },
+      {
+        "path": "packages/docs-search/package.json",
+        "sha256": "5bf2313fc0d0e53c42e003a603da4dd4b322cef75bb87ac8208dc4a87e63e8af"
+      },
+      {
+        "path": "packages/docs-search/src/context.tsx",
+        "sha256": "bfaa9bd0c8d598a93058e4d7b03d2b1ef00749ad07310792eaafae3d2af92fc9"
+      },
+      {
+        "path": "packages/docs-search/src/form.tsx",
+        "sha256": "6eba95a74703f4c8e9c8b7ebaeed4514c7635a12ac1046d2b00ffc971971a2a1"
+      },
+      {
+        "path": "packages/docs-search/src/index.tsx",
+        "sha256": "706a0b0cb767ef255e8c50b94431bb8fcd389087fcf71ef6283f853563c9d1b2"
+      },
+      {
+        "path": "packages/docs-search/src/indexer.ts",
+        "sha256": "5a61edf7ac20d419eff214fb3afe54590ee80d290667b1c8de790140fce2eab7"
+      },
+      {
+        "path": "packages/docs-search/src/mcp.ts",
+        "sha256": "f2b89b1f1b6c42f1901576fc588d8b006acba7e105effc897596c1beb733a8d6"
+      },
+      {
+        "path": "packages/docs-search/src/providers/algolia.ts",
+        "sha256": "a568a917617f325e934ed490b34721634a9c68307ddff8006732875ff0bec0b8"
+      },
+      {
+        "path": "packages/docs-search/src/providers/fuse.ts",
+        "sha256": "09454f5ea6fb915efd1a9e23e8f374ff553345e9dc174e514bb0961ac508a267"
+      },
+      {
+        "path": "packages/docs-search/src/providers/pagefind.ts",
+        "sha256": "aae327a5ad75023da8d793d15a9ed3d64cfeca7159c4d1e7e0a25f7ff6b215c5"
+      },
+      {
+        "path": "packages/docs-search/src/providers/walker.ts",
+        "sha256": "414e9b70a6419a7333e15f9e840e3f73bb351f055f1860ea9dde5e658002e542"
+      },
+      {
+        "path": "packages/docs-search/src/results.tsx",
+        "sha256": "df81f0cd369a5f208cdac25105096314854a61659cbca062d7ec576b2c4d7418"
+      },
+      {
+        "path": "packages/docs-search/src/types.ts",
+        "sha256": "baaf47eb0e386336352d9f955e10bfdcc824af429fd0178fd50dd4f6429066b1"
+      },
+      {
+        "path": "packages/docs-ui/package.json",
+        "sha256": "189f44d684daf52f0fc4ed212992a5fcad55de6300ec18713fc1c31c3df6a47b"
+      },
+      {
+        "path": "packages/docs-ui/src/components/MaskedInput.tsx",
+        "sha256": "9d2d81356511ab39c13784fa0d6bcdf13100f687ce61ecabc2c1e684ae616ee6"
+      },
+      {
+        "path": "packages/docs-ui/src/components/breadcrumbs.tsx",
+        "sha256": "f616d715ed67296f81b14b33f44764dc9b9367c2bdc4521009b4976125562d17"
+      },
+      {
+        "path": "packages/docs-ui/src/components/icons.tsx",
+        "sha256": "e89855202710983204b42c91d056af0b4809547d1252c9719fdc51c28b99b398"
+      },
+      {
+        "path": "packages/docs-ui/src/components/index.ts",
+        "sha256": "f7ae8c24637d7172580e96fb5857d33200bbea76b09035799ef016b55fcf5550"
+      },
+      {
+        "path": "packages/docs-ui/src/components/method.tsx",
+        "sha256": "99534586956377de9ef8c3e8d1665a0d89d67dbeb4a7d6982999cf746eee05e3"
+      },
+      {
+        "path": "packages/docs-ui/src/components/overview.tsx",
+        "sha256": "d148c2950e096703d1dd44799929a12432d9999b9baf168d225aa795b20dad51"
+      },
+      {
+        "path": "packages/docs-ui/src/components/primitives.tsx",
+        "sha256": "a7d17eadc0edbc78299f869963b8dc3f0eed1a1c6ac5933daee2b4ae5f43fcaa"
+      },
+      {
+        "path": "packages/docs-ui/src/components/properties.tsx",
+        "sha256": "60a693ebdc568b9a81feb5b6ac359485a461bef5002e9d5dbcd4d76b12b9f12d"
+      },
+      {
+        "path": "packages/docs-ui/src/components/sdk-sidebar.tsx",
+        "sha256": "b2d226e0325d7a64c13f5198bdea345365d787721242ea3acf74ab3a8ecb3e7f"
+      },
+      {
+        "path": "packages/docs-ui/src/components/sdk.tsx",
+        "sha256": "169d9828827e2824290774069c9967f9ff0ccd7c68346b7a1cc7aa593df05f9f"
+      },
+      {
+        "path": "packages/docs-ui/src/components/snippets.tsx",
+        "sha256": "bd19126c8ffb03ce6564d310f150169751a66149e2debd194cef24ae3c878a63"
+      },
+      {
+        "path": "packages/docs-ui/src/components/stl-sidebar.tsx",
+        "sha256": "6566e403524a9476fc60ce64dd373f535ff7e8d3e960aa58d06f6b3633903bb0"
+      },
+      {
+        "path": "packages/docs-ui/src/contexts/component-generics.tsx",
+        "sha256": "fe9f5ab7bf2ba40c850ce36f5e645dbc9717928c4da7b1a53ba14de891fe1ce3"
+      },
+      {
+        "path": "packages/docs-ui/src/contexts/component-types.tsx",
+        "sha256": "1852b3de54054a8a88e51018d50a9f05baec7dd6f51f5e13d062486661fcf66a"
+      },
+      {
+        "path": "packages/docs-ui/src/contexts/component.tsx",
+        "sha256": "592f5984dbce72adda0d80af356e49ecac92e25b9d78f7d81e0ec108855862b1"
+      },
+      {
+        "path": "packages/docs-ui/src/contexts/docs.tsx",
+        "sha256": "bfed3e7810e25c505f0fdc586a3a4f5adce3ad4f9d3aed0bfbd6e5fb2366e941"
+      },
+      {
+        "path": "packages/docs-ui/src/contexts/index.tsx",
+        "sha256": "988f58ca4aa7bd6255f65d12aa118f9c97855a00d22057d9b6ef2680d44dd05d"
+      },
+      {
+        "path": "packages/docs-ui/src/contexts/markdown.tsx",
+        "sha256": "48f7d7d0abf387da6cec4ea97d0fd49197c84054e111fb5420e0100851c8e724"
+      },
+      {
+        "path": "packages/docs-ui/src/contexts/navigation.tsx",
+        "sha256": "a71f2e21d469a305df93d1a025b56e6b701955cb4b239374fa0e8a02085faecf"
+      },
+      {
+        "path": "packages/docs-ui/src/contexts/use-components.tsx",
+        "sha256": "65497b8cc09398d3757961abce3ccb8290bcf8f72406a3748c78ff6ad1d47c59"
+      },
+      {
+        "path": "packages/docs-ui/src/hooks/use-strict-context.tsx",
+        "sha256": "e7fd5cafe5c9b1c70e2c56a1090eb46f98e48fb10ee75f2d078224f9f66e1e36"
+      },
+      {
+        "path": "packages/docs-ui/src/index.ts",
+        "sha256": "b652d9c02e759603265d6a17f8080d3f507323aeccd01773c5ff2ba33fd88bb3"
+      },
+      {
+        "path": "packages/docs-ui/src/languages/cli.tsx",
+        "sha256": "8b90093ab6fa94bf19ff80c2cd06b54a3577b7e41cae227409f4cd73c1a853e3"
+      },
+      {
+        "path": "packages/docs-ui/src/languages/csharp.tsx",
+        "sha256": "bd9bb5591ef745c73489035566c2aacd63924b3a474a66362a1bc33f84331951"
+      },
+      {
+        "path": "packages/docs-ui/src/languages/go.tsx",
+        "sha256": "37ff250cda18234dbbbc55872c62d58ac33a57cd43fa600306f0163d5f422612"
+      },
+      {
+        "path": "packages/docs-ui/src/languages/http.tsx",
+        "sha256": "7523fc41796439f87addd0a6861b25664f25335633dac20a6a34b3c77ae4567c"
+      },
+      {
+        "path": "packages/docs-ui/src/languages/index.ts",
+        "sha256": "44f78633ed0e2027695736873aade47da125d553d985660a20bac9c0d27c57bf"
+      },
+      {
+        "path": "packages/docs-ui/src/languages/java.tsx",
+        "sha256": "244c9af3875b5942e396e22d8a3103f04c09c416d55c102e627f5c8e5e6a668a"
+      },
+      {
+        "path": "packages/docs-ui/src/languages/php.tsx",
+        "sha256": "1fc1d816052d705efc7df4859d9735b8a62f8d29dde5f14f836d857fa726405e"
+      },
+      {
+        "path": "packages/docs-ui/src/languages/python.tsx",
+        "sha256": "0a5496d5b12d2b7a6915621db08fe93367d80735de5b42331d39fa69c62ba7ae"
+      },
+      {
+        "path": "packages/docs-ui/src/languages/ruby.tsx",
+        "sha256": "cb37d8abf911828c388c88c17c6615f538ff00871b345f5aea4d91ffa525f055"
+      },
+      {
+        "path": "packages/docs-ui/src/languages/terraform.tsx",
+        "sha256": "6f80843fb6c4fc2ce6320c8356a735ba326ae48e090ce0178a465e8ff4dca569"
+      },
+      {
+        "path": "packages/docs-ui/src/languages/typescript.tsx",
+        "sha256": "8119aadff6065e8b44061f3d7e4f2444014f67ce69f478fac4ac212ae17e6060"
+      },
+      {
+        "path": "packages/docs-ui/src/markdown/index.ts",
+        "sha256": "8b19e76d6199f466df47cab810cb26dd5716bc0991f5a21accd7361c06c1933e"
+      },
+      {
+        "path": "packages/docs-ui/src/markdown/md.ts",
+        "sha256": "93d70a86127587f8f07403029bf544f9eeb61ae659ca1c5d9c2e213dca8604be"
+      },
+      {
+        "path": "packages/docs-ui/src/markdown/printer.tsx",
+        "sha256": "002bfa115712986da7efda27bbf037d90c8c26f72da67acdda9c8226c24a54d2"
+      },
+      {
+        "path": "packages/docs-ui/src/markdown/utils.ts",
+        "sha256": "c1e832a095d7840f5ed629a42b725558783b98f8fbbbd937a90e52d4a2182924"
+      },
+      {
+        "path": "packages/docs-ui/src/routing.ts",
+        "sha256": "3fc9eb98846bd7cb384857986cb79fa0c84e0104ba957fce9e9b3616335f182f"
+      },
+      {
+        "path": "packages/docs-ui/src/spec.ts",
+        "sha256": "63600fcd39bd8382bfcbb87400dcebc213fe15478a9aa99b81e031210a15eaaa"
+      },
+      {
+        "path": "packages/docs-ui/src/style.ts",
+        "sha256": "c0bc162f481776aaea765f0f44dcd5494cd44d7b6464a4fa3933dde388b807e5"
+      },
+      {
+        "path": "packages/docs-ui/src/styles.css",
+        "sha256": "330914b23535dd31ba950697156608673c7f1c2972ded66ea1c8b0b94c50e5ad"
+      },
+      {
+        "path": "packages/docs-ui/src/styles/main.css",
+        "sha256": "3ff8bebcac531312f822c10dfa840942257d60e99b4b08b491628a4fe3e01861"
+      },
+      {
+        "path": "packages/docs-ui/src/styles/primitives.css",
+        "sha256": "0628cb4778e967555bcaa20e5c6c498bafe6ae204433bce448ae34a0972965b2"
+      },
+      {
+        "path": "packages/docs-ui/src/styles/resets.css",
+        "sha256": "7e21c7552aaf46a9d13cc3494222f3f25d2971dc145c2cab77fb91161fb97f6d"
+      },
+      {
+        "path": "packages/docs-ui/src/styles/search.css",
+        "sha256": "bf6aee247f8ce3377c98378001765afbaed754d19ee962a659f708b270e58461"
+      },
+      {
+        "path": "packages/docs-ui/src/styles/sidebar.css",
+        "sha256": "279b4c3f3880ff100c29aa354fa435f998174a9bc954228cf7ce6d9ca06d2212"
+      },
+      {
+        "path": "packages/docs-ui/src/styles/variables.css",
+        "sha256": "7689a7315243fd90ca556f4dc848e35b2f7faa29a4c8d4869ecf1aa460dfe2d0"
+      },
+      {
+        "path": "packages/docs-ui/src/utils.ts",
+        "sha256": "270c99ea7f518f837f24ab8a477c4325be64bead76e45f9ad0da05ea49c2654f"
+      },
+      {
+        "path": "packages/stl-starlight/package.json",
+        "sha256": "edeee404ecfac22a14ca7c0901a2acd87266f0ec72934217b54163365427f2f5"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/assets/languages/cli.svg",
+        "sha256": "2bb06420e719732b1d465da9aab7f4490299b321cc1d48b9573e3ec40d89cf9d"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/assets/languages/csharp.svg",
+        "sha256": "a6b2371decfd98e5936d481aaa3604d5603f6113cc27ac11a6b9e69045c704b5"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/assets/languages/curl.svg",
+        "sha256": "69fff4ec89c202d4bf32846a82af26ce5246ea439f10a3e3a5d2fc40d7d3ce42"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/assets/languages/go.svg",
+        "sha256": "d22fd161ea9cf6780cfc079a249ae64d5c8cd091fd2f0f47bfa516ed80792329"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/assets/languages/java.svg",
+        "sha256": "8214872e86fbf453e32d2ebf2683cca4163f8f936d04df996e1637abe6f3bfb7"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/assets/languages/kotlin.svg",
+        "sha256": "fce1ef6f2ec7abe3ff909ba89ac0e5cc598a048a8332530bbca3d2725d805a19"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/assets/languages/php.svg",
+        "sha256": "cdfb0b8361719a963f20f047e5f4e4e683b73baff30be1b74953492e2edd6ca3"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/assets/languages/powershell.svg",
+        "sha256": "46f1b949491fe988dcd494ce64be04b9cd7414d507579a52d133c7c583360c1f"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/assets/languages/python.svg",
+        "sha256": "f28a682c130f926fe2dd2781a5de96c90a1e62c2e46051d82e18d04d2d7bb53c"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/assets/languages/ruby.svg",
+        "sha256": "612e69a61a374f1cf3f8df8d3dd3c4ed33034594b78ea2d7bd1bea3350051ba9"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/assets/languages/terraform.svg",
+        "sha256": "c979bbb743e2dfc0183e7d604b1e91168c384a6538ea4ddd5ffca23f6d3533a6"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/assets/languages/typescript.svg",
+        "sha256": "c5c47d1616a0478f78b33c9c6a21e8346ac198cce780a52955a753c3b2ea1916"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/assets/stainless-logo-dark.png",
+        "sha256": "eee3912f3df626db544a50ec235204217f7f736fc6d30c5b3009bf22a069ec88"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/assets/stainless-logo.png",
+        "sha256": "4af24b0431bdf628ff63297300781d13ce3513d5cb8dda7aa24e1d92d75456a5"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/buildAlgoliaIndex.ts",
+        "sha256": "6b5c3f15ac88b1f1b277528bb6d3c6b8cc583cbbbd9956be07ad2cce52cdd98b"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/components/MethodDescription.tsx",
+        "sha256": "17dfefda77f4ef0a6424cd1398e9c55c543c964a8d28dc5962cc1b9f005d6bf0"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/components/RequestBuilder/ParamEditor.tsx",
+        "sha256": "c5b628d3207ce8bc4f72995ece8a3ac291d4e328bcc978ecb6636f37cca624b9"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/components/RequestBuilder/SnippetStainlessIsland.tsx",
+        "sha256": "3e189beee3e1e88960c3cbe25c23da4bf9a935ddac8373d02fbfac3447788b2c"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/components/RequestBuilder/index.tsx",
+        "sha256": "47781aa49cacb07b20004e779c7c483e3659586685289daebd5bfba024cb80d5"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/components/RequestBuilder/props.ts",
+        "sha256": "a94bb5eb111528489061cafd83c17f36b53bae5d100d1098bf63be03791175cd"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/components/RequestBuilder/spec-helpers.ts",
+        "sha256": "857dc2416b753076b613fbc9395c26366680ea34f92f34be9fac78d776e60c9a"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/components/RequestBuilder/styles.css",
+        "sha256": "870fa51e460378ad81218b12ba77b20eea2088d13f77bdae3fcc86563952dfda"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/components/SDKSelect.astro",
+        "sha256": "5d6eead5b235de37c95e5292c0f725cf105734504c77306fb5c4ad68ce7fae70"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/components/SnippetCode.tsx",
+        "sha256": "6e94fd35b5f1b316540da8b560bab1ad05fe805db082325cf72692df7447184b"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/components/StainlessIslands.tsx",
+        "sha256": "90239d42dd39d6b2a81809d8c37219836f139eb9b1db2f661d5f259f43afb998"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/components/search/Search.astro",
+        "sha256": "08ae536302effb03ef4e5bb0e8e87b1558235b12294ad61b28e72c2ffbfbc8c9"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/components/search/SearchAlgolia.astro",
+        "sha256": "ac94c2a8a1d9c0f8409d93915665a93eadbe77d1fa2b3a239178d5833795f09e"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/components/search/SearchIsland.tsx",
+        "sha256": "e667e1fd4963a5ecc5ef935091c21e627693fb5647ccb553a9e99c9562b9eee2"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/generateAPIReferenceLink.ts",
+        "sha256": "1408efa6aa333d4b37a6a6d4fc6a4830611f54fda5759ffc8a82401838baee13"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/globalJs/ai-dropdown-options.ts",
+        "sha256": "44c903e00220d542c3be6bfd2ca71aa2ce074a12787fbf7e9c90c734dc85a9a2"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/globalJs/code-snippets.ts",
+        "sha256": "0f406516031dffe7e5fdfe5b5fa61656f9adc146b063230cbe6a73036dc85628"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/globalJs/copy.ts",
+        "sha256": "d11793d37cc80b2b178d25046caebc29694901e1fc621c92053edba91bd9c72c"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/globalJs/method-descriptions.ts",
+        "sha256": "a0a13e985b9cdd543ea117e95e03197dce0938ac25b6c034cc4a331695451b4f"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/globalJs/navigation.ts",
+        "sha256": "5c3154cdc83fb4cd8633496ca3d50e415eec3af4adb651ec5e79e1c41c07871f"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/globalJs/summary-selection-tweak.ts",
+        "sha256": "d0df7779f8749b88a67cc637b00ab199ffe8b81c552e92f9d6d5218e40588a13"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/globalJs/tooltip.ts",
+        "sha256": "dfe95a5900605581b3b5a12d2c533ecaaeff83feb203a3922db856539a6f97e0"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/helpers/generateDocsRoutes.ts",
+        "sha256": "8752f7b2b063a50cfc496eabd7986a0ab9a12d6b0fc94819933dfb7c10a53908"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/helpers/getPageLoadEvent.ts",
+        "sha256": "c8b4d7ebc26a4dd42b09658a29fe4f9b761c8c0fb6ddb3eb80e58297ec0c7715"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/helpers/multiSpec.ts",
+        "sha256": "aa9284824a3681ac42be7506f9e385edacd45c902f6600beadf5e6a0a6c980de"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/index.ts",
+        "sha256": "8099975aa1cec64df7f0ed504dc19085f5673f2fb432073d23d72ccc9487424c"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/languages.ts",
+        "sha256": "f31dc190c86a0bb0531b0dc6ace4390f7a378b364ebcf48293e9a378bb6c14f3"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/loadPluginConfig.ts",
+        "sha256": "de19b48b7a6d20fbe232984a941d09e33344df63b088d7d55fa6408616504411"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/markdown/highlighter.ts",
+        "sha256": "db21d9856b450a0fefd2a893695e8e48a15ae0ab148a4ad82ee673ada60ae08a"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/markdown/index.ts",
+        "sha256": "7425ace17997c8c9d97cb7c98fcaf3e1dcf1f31a10bd5930fa012258f59f8592"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/middlewareBuilder/stainlessMiddleware.d.ts",
+        "sha256": "a62c41ad447ce9d6c71d49960b45230402859c8151b0186e13683e118f10a4e6"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/middlewareBuilder/stlStarlightMiddleware.ts",
+        "sha256": "e55bc09eba34e646a802aab2e3986c8429a044e5ad6015eb7273861c0a0087ff"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/react/Routing.tsx",
+        "sha256": "e27858eac0a0b617ea337d57a8f9e0212d171433a3dfc68375621097cd179399"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/referencePlaceholderUtils.ts",
+        "sha256": "f23927c3bd5b20cef78aa8c9c7d79878a47f2755ed66959ceb69b28fe70fdd53"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/replaceSidebarPlaceholderMiddleware.ts",
+        "sha256": "f1790e8107ff235fcaa040efd93681af4bdb87438bb7e16f5c3c43d20ef925a3"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/routes/Docs.astro",
+        "sha256": "5261124a41600462485cd01024eedec02ed36662283b43b4356ecb481267b7fb"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/routes/DocsStatic.astro",
+        "sha256": "f3c97493e34d2dc7c8219f210c4a8cf793a3f5360b9870d5644700085012a91f"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/routes/Overview.astro",
+        "sha256": "d573b0ecfd6239d5ec4de6c40cb876d56cf0de5bce624b4178e0e8cfba97bd40"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/routes/llms.ts",
+        "sha256": "e5bbe3540f20fca84563315a0e6522993be249fcfab56c861a34c8636a0528d6"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/routes/markdown.ts",
+        "sha256": "f2af9fcd897623be61575246809c51957b088ee38b4a4d8be92c41d9bda4d2a0"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/sidebar-utils/sidebar-builder.ts",
+        "sha256": "5456a4d58261d707c073ea11953b352cf12f49820be014c48d18334f1f1432f5"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/specs/defaultSpecLoader.ts",
+        "sha256": "79c05e33da35a3652ad3f41add17d34e07149269e186d5f476b661c16540c0b3"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/specs/fetchSpecSSR.ts",
+        "sha256": "f2989b31ddd905f0c72a0717762ba56e1c45707aa1fba09d2edf41626c5cbfc5"
+      },
+      {
+        "path": "packages/stl-starlight/plugin/specs/utils.ts",
+        "sha256": "95d9587f206ee2a2f9f69c3d8df895bb6d2f63c083611d95fa6aef4c714f5ee4"
+      },
+      {
+        "path": "packages/stl-starlight/src/content.config.ts",
+        "sha256": "b4ac35bac4a512645b444e9d85c4c00307184941fe0814c4b5fff731fe269c88"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/aiChatExamples.ts",
+        "sha256": "b31d2749307e50fb0fea149584bed85cc01d50484910ec5ce1a4b45373f9d20e"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/chat/docs-chat-handler.ts",
+        "sha256": "e418ead1adc8647ed360c14ee736e628ca8d2f969304da12eb26c61a1f0b303e"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/chat/hook.ts",
+        "sha256": "347c01917f5fb40fa963376d7cb0fb8240c461a79d230f2f73ce751d99056059"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/chat/schemas.ts",
+        "sha256": "92ec01b72ff53abfd93f1f894783795fc08cc05ad18b6cf94c04be40e6555530"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/chat/ui/AiChat.module.css",
+        "sha256": "4f7e26d4458054635f2cc8f5c36e8d99c0d8100fb383f5fb694c68e4a0ee85ec"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/chat/ui/AiChat.tsx",
+        "sha256": "a4dcb905e3645e38f1dfc8b457619aa00ba57133945912ef4ec06ab307aee441"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/chat/ui/Trigger.tsx",
+        "sha256": "1ca49303818f609e4857a14d85622280cbb8d7ffd87aeef35d3f30b2ac95a19a"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/chat/ui/components/ChatControls.tsx",
+        "sha256": "cb8703c5c0bf9d153079e527d4d8787d827a18ba880a72b980b893c741c299a5"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/chat/ui/components/ChatEmpty.tsx",
+        "sha256": "2517fcda18fadb23b8739d1eee6b4041f8afc7fa125457bf0e44f650c93d85d5"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/chat/ui/components/ChatLog.tsx",
+        "sha256": "f5cb04ad3cd0c0c47b5f86713b22ea5896f53d7b232d519a2741d04a1b0b593e"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/chat/ui/components/ChatMessage.tsx",
+        "sha256": "7c115c1d679231823579573e37edec5b15580186b4a9df819915944e33b4a92f"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/chat/ui/components/CodeBlock.tsx",
+        "sha256": "0d8beff7903be707823b5812cbb50c731bf64aa5f9e9b7f70303868edd12db37"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/chat/ui/components/MessageFeedback.tsx",
+        "sha256": "0f11775d29ee67c8772ffece196514c33682d0410afd97f131aee8ef6cb1e817"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/chat/ui/components/Table.tsx",
+        "sha256": "ad75f385e6f254350c7e544f68589aa5e25d4be8eda99ab8788a42215c624f41"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/chat/ui/components/ToolCall.tsx",
+        "sha256": "bf0797a242f528a4dcd715c069cc6ac168dc75df3c055ec3eec7b31da452b04b"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/chat/ui/components/hljs-github.css",
+        "sha256": "b308cf3fa1eba7c693fc65e8c685bb5f637281e00a2114c00a195516f7a63bc3"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/chat/ui/scroll-manager.ts",
+        "sha256": "5fcea997e853404dd911f3e9d45bbbd31399ecea758ec8aa20db43e767b2e21e"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/chat/ui/types.ts",
+        "sha256": "0f3c8ff4bca7434e125ec1d9901961de5eed882522d99db45bb70f8127a2c4ce"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/AIDropdown.tsx",
+        "sha256": "5207cd6cb852badb31a5caefce680b173f37ea6e536f74dbbd23783d9316e954"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/AiChatIsland.tsx",
+        "sha256": "5fdd898fcff40a560c8a1a1094131e6c3ac53de8564bf6f1df01d1537d1a1057"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/ContentBreadcrumbs.tsx",
+        "sha256": "bad7300a5ddf4c9ea119a6ca9789f0ed3c166f96548de0a543235c36a210f897"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/ContentPanel.astro",
+        "sha256": "2bd884ac182df02fd4240d04d5c0abd51ed819f0b32b2926dbbdc589220c937b"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/Footer.astro",
+        "sha256": "a70dc8d51599d798e133a0017ffdef5af9b1c862b05033a13d767a9b44b29645"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/Head.astro",
+        "sha256": "b0687856fa5cc6ce2e6714dc30dcfbcf0d35d178409f87f13c36cebfb28b20bd"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/Header.astro",
+        "sha256": "3bfe437095e58b06d7336ea1800db7b9cfcbd79b707b6e20c09d03cea5c4f5d3"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/PageFrame.astro",
+        "sha256": "ab8ff1f0f2e08b2fdd7574cfd127e1da5c47e3054e27af204c2226ef54b7e455"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/PageSidebar.astro",
+        "sha256": "4fe69a77c40db070c0ac23ee2ebed9a5ad68beb0a2e47e278043251e6dad0c84"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/PageTitle.astro",
+        "sha256": "893bf9aa4087c7cff2edccf0be9a433d6b5b5e4588fad5933c3b527db7ee2d73"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/StainlessLogo.svg",
+        "sha256": "5430f1d0da7cc862722234c4fceb0991b77bb4372b90f01d92323ac31b7ad24b"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/TableOfContents.astro",
+        "sha256": "dffc742b0616fd929604a2228f658ef69e54498dbfed2aeecd09c14e164ce4bd"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/ThemeProvider.astro",
+        "sha256": "f52dee31e014056dc65976c6e2365703ede514432b0f091e12260c78beddfb37"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/ThemeSelect.astro",
+        "sha256": "35f3191ccfb46af79952620178bb411482e1a196d5b49133cc11c90ef1d11a8a"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/TwoColumnContent.astro",
+        "sha256": "32a561f4e46a9e35d88e1d5215b3390f8780f29cdd0c21cae98f4a067da7fd54"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/headers/DefaultHeader.astro",
+        "sha256": "eedc4c2abe3d132526186ea60d456bde401bc380fcd5e58ba0568ee291739107"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/headers/HeaderLinks.astro",
+        "sha256": "774311adccef7c32a5685e6c255ac7ebc90670e375f01b04a263280b8dc831b8"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/headers/StackedHeader.astro",
+        "sha256": "699616f295f4128ba9e942795f5cba45296a4a36028728dacba306d26a8588ad"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/icons/chat-gpt.tsx",
+        "sha256": "4060b0cf5c3deb27d594838ad9bae9331abe3e8411180ed73c5f7a6dd4952dbb"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/icons/claude.tsx",
+        "sha256": "0415d1733ffbc58575c63e5f4e03d807e703c3849e0593d79259074c8914a3f5"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/icons/cursor.tsx",
+        "sha256": "ffcead5f5c2d0425e36fadf9b6ac47a06a94358e8912405ca2c1aec7a13dc9af"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/icons/gemini.tsx",
+        "sha256": "b96826b60ee827f12d69e355cb0afb54c1b3beeb234e113cde7080db407d02ea"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/icons/markdown.tsx",
+        "sha256": "eb4f19e98e4338047425a7035aebe0cef263a21723eed9e1b939041aa9f4f488"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/index.ts",
+        "sha256": "242d825e63000811ed2ab22b1d02a2f56d92c0ff69ec418f8c25a4eed5cbe4d2"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/mintlify-compat/Accordion.astro",
+        "sha256": "1caea3d2342172ec46a8924a5b0cd0f326b4b1f4ee5403c4781ddc90158e5bff"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/mintlify-compat/AccordionGroup.astro",
+        "sha256": "14810f138036bff37822072c419962fdb72da5dd67170d961956f6fb0019b96d"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/mintlify-compat/Card.tsx",
+        "sha256": "3e47f6a247bb948d20409089399fc73c9533c179f99ee19854cde4a0e7ceb25a"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/mintlify-compat/Columns.astro",
+        "sha256": "dfd50ccb39cf79803aa2080ef5103e99c9b43c4a286c81a55f4e863a18411a79"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/mintlify-compat/Frame.astro",
+        "sha256": "1b1e1dd76a7fe4de92837699277b63d620c380712e3d669139e59219deda2d17"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/mintlify-compat/Tab.astro",
+        "sha256": "c119d9ded9bc8ae1f1a28a76dab0f04ce6f4c1a67c0b1cc268aa9f78b2589fce"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/mintlify-compat/Tabs.astro",
+        "sha256": "5039f115118fd289b9b1a905bc84c65802324af6268e8ac59431151b8294a8dc"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/mintlify-compat/callouts/Callout.astro",
+        "sha256": "b76906f86a537a04a4529844d49bc57a53aa968dc1c0a7786018e8c78a8deb17"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/mintlify-compat/callouts/Check.astro",
+        "sha256": "00bf02013852f420cb29a005ed3cb1b638a547649a823e6d33b59e8be03ea2d1"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/mintlify-compat/callouts/Danger.astro",
+        "sha256": "e615cb9b35f6f5c80642f9ce4ad020f9aac16bdf8071089d1aff0ad2e368b3d9"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/mintlify-compat/callouts/Info.astro",
+        "sha256": "a81c30e6463165b710e2c04b6bbf24b7043c1442fb4cc6a31179d42619aaa9c4"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/mintlify-compat/callouts/Note.astro",
+        "sha256": "60b93fa08772e3617808f1d6fa12ee316f5cb85a35ea7dd3d4fe3f0209226a02"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/mintlify-compat/callouts/Tip.astro",
+        "sha256": "0e80f40ef2dbdcb64d0b7e5ad74efd93522dabfa8fb283ce5bd512265debcf6e"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/mintlify-compat/callouts/Warning.astro",
+        "sha256": "a882880bccd7fe6636541597b6ec219ba4d014fd481bd7a3fe79b197fc3c9f96"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/mintlify-compat/callouts/index.ts",
+        "sha256": "5d5c8f2ed1b05641abb60751f75558e14d60caeb807d505746901a5693d936bc"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/mintlify-compat/card.css",
+        "sha256": "42ab2dfd4954da77b68949f4dc7c1de8a3a74fe6e105b4a2faa53f3380a69632"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/mintlify-compat/index.ts",
+        "sha256": "f1df00cb8c8924af7336646d1d25ee3081e3e34b980c32c533577bd5e0fe1d5a"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/nav-tabs/NavDropdown.astro",
+        "sha256": "4d8f0787439f19548f7e20b50c758782851b11ffee4c4110f3a02702086ade03"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/nav-tabs/NavTabs.astro",
+        "sha256": "b7916792879f8780aba9ef327de8efed9b6b336fad8b038470e665b617190ee0"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/nav-tabs/SecondaryNavTabs.astro",
+        "sha256": "fd629b00b5207db4edbedfe8cabbf761dfb5d3df663e2626f34177ad9d5832ed"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/nav-tabs/buildNavLinks.ts",
+        "sha256": "5af36c73d2f42da453923a1dd12c9898924e672816d9f58dc4526bb729602461"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/pagination/HomeLink.astro",
+        "sha256": "0f61ced21a82e78d42cf152542e58bfc809a015a7cf25230d861bf0b37e1705b"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/pagination/Pagination.astro",
+        "sha256": "58f55f974aeeeedfc7e8d44176c8f2eb4a3cbad7f934fcfc071da56b8407242a"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/pagination/PaginationLinkEmphasized.astro",
+        "sha256": "413ed98a7e7b8d2db9dc50aac189c5da60714409152e26b4343ffed6b68e4042"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/pagination/PaginationLinkQuiet.astro",
+        "sha256": "1ecf8f64bcad9fe96629b98d8634250669a8a0480a9da87e59bbbcdda19e3bea"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/pagination/util.ts",
+        "sha256": "ea0a74e5e63b07b0bd42583da34f029b114f4fe23ce7bbdee3e2dbaf7ca6eeb6"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/scripts.ts",
+        "sha256": "504aae747814671f50d70d81e830f6f1f2bac43d02fb70bbe49dd8042ac58a18"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/sidebars/BaseSidebar.astro",
+        "sha256": "c44f445910ea5d65a336faeff61ad9ae25133a5ea3ab750d570ea8f93e26e949"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/sidebars/SDKSelectSidebar.astro",
+        "sha256": "30788d66df418509de794b341c5163d57fb150c19debd68934f5d67ddcafe92e"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/sidebars/SidebarWithComponents.tsx",
+        "sha256": "5c0efc661388368faa90a263039d430ed0b142f00872abe4ca259f883ca43297"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/components/sidebars/convertAstroSidebarToStl.tsx",
+        "sha256": "2453212379c2337cd5fbc5caccdb2b10d19f89414aab148f59dfbad196b7836d"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/disableCalloutSyntax.ts",
+        "sha256": "53fdc88d662b16cbfdcd5093eb336c047c2fcd77f85b4cd0328c130de19f0f6d"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/fonts.ts",
+        "sha256": "5c4d512ffe0268eb697c3cdbcac72d9a92bfb4cff75959b67d6f1d30e9ef23df"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/index.ts",
+        "sha256": "76cb53931ca4ed07e7de4297c34cea3da22f8af14cd02c96491157819173aa2b"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/loadStlDocsConfig.ts",
+        "sha256": "0159d55da165140e77f864f2d61db749c2c994e93fcab07259337bbbafe1d8fc"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/og-image/components/OpenGraphFunctionSignature.tsx",
+        "sha256": "7d37b2f9e58d1e0c4fcd45cc037bdaeb586d29e292d6576c86eda2d048959ce4"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/og-image/components/OpenGraphImage.tsx",
+        "sha256": "6b8f69d5d62071e6e0a19003cb37c8fa15ef86e6b6ec43d8324abe2d93d20840"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/og-image/config.ts",
+        "sha256": "288765b455530e0693beff3cf76cea2421f1d15deb0ae85ccc7cffee7b0162d0"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/og-image/image-gen/generate-api-reference-og-image.tsx",
+        "sha256": "f8fffa1d415f9f079bf5bdc7d4d1230bd7587430984974fb0966fcb2589990f2"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/og-image/image-gen/generate-og-image.tsx",
+        "sha256": "25b82ca0343157630cea3acbab8aff18a456fe70518a4edc7ba80b4ca580a11a"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/og-image/image-gen/get-logo-url.ts",
+        "sha256": "2e4ca08251be559599c150e864321a8cee52ea81c8026f1f2ffaf418b356507c"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/og-image/index.ts",
+        "sha256": "0059f32911cf46eecb1db059a87a6c60ea92947bba80de9107483b88f285890e"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/og-image/routes/add-og-image.ts",
+        "sha256": "3d7925a93c6e9a92c1d97ef938e0c4768f00bfa6723124cb40ecea5fc94a398f"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/og-image/routes/get-api-reference-og-image.ts",
+        "sha256": "05aa1affc1626738a1cdff6979f37eabe2607c89fc348a08e749624312bb22ca"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/og-image/routes/get-og-image.ts",
+        "sha256": "a817c535ce56696208f586d9a7307ee9e2b886952cc7eabd9141f6e164788d47"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/og-image/theme.ts",
+        "sha256": "f8ac67d04f826d9a23d605cf8d38b805432dc85d5ea104e6d7b4dfb9c464e57e"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/og-image/utils.ts",
+        "sha256": "25b68d2dd3f3c5646edab7510bb4665a7fa5da365db522a1dfbd02d12b864619"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/proseDocSync.test.ts",
+        "sha256": "7bf2926828ff4fcc31a52466745a84c2213a2b9b12ed7cb750ea0ab97e10baac"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/proseDocSync.ts",
+        "sha256": "a8ad72eaf9aaf176cd9effe015f598dc2036f22cfde75204cd51d2d76c4e32a5"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/proseMarkdown/proseMarkdownIntegration.ts",
+        "sha256": "f8adec1cbbe0c86f397030c329ae5e1ed65fcfd3ac8048a1dceb2276ab5a85ea"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/proseMarkdown/proseMarkdownMiddleware.ts",
+        "sha256": "0bbf07667f7dee9dfe78f829bcd8250f1efe3023f49af37a523b6651691f28e6"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/proseMarkdown/toMarkdown.ts",
+        "sha256": "f3e3c78ece6caa81ce4fd942198cb531305787d4c262ba40144cb6f6f5c64160"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/redirects.ts",
+        "sha256": "3789234c9db619cb45b138a68f9e517e644c6c0908ee1416e2565fabce83cb36"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/schema-extension.ts",
+        "sha256": "4015463776f407120689c69faa7750f909eadf845ae42d12f7672a9a600ad46f"
+      },
+      {
+        "path": "packages/stl-starlight/stl-docs/tabsMiddleware.ts",
+        "sha256": "4cc94e2642fbd97932d08bef582e1bdc0186df55d4486d945710558e10316afb"
+      }
+    ]
+  }
+}

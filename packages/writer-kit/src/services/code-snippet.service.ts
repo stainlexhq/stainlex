@@ -5,11 +5,13 @@ import {
   type ISdkModel,
 } from '@stainlex/sdk-model';
 
+import { listSdkJsonExampleNames } from '../constants/sdk-json-snippet-keys.constant.js';
 import type { ICodeSnippetParts } from '../interfaces/i-code-snippet-parts.js';
 import type { ICodeSnippetSet } from '../interfaces/i-code-snippet-set.js';
 import type { ILocatedResourceMethod } from '../interfaces/i-located-resource-method.js';
 import type { IMethodCall } from '../interfaces/i-method-call.js';
 import type { MethodCallSuppliedValues } from '../interfaces/i-method-call-values.js';
+import type { INamedSnippet } from '../interfaces/i-named-snippet.js';
 import type { ISnippetValueSource } from '../interfaces/i-snippet-value-source.js';
 import type { ISnippetValues } from '../interfaces/i-snippet-values.js';
 import type { TestValue } from '../interfaces/i-test-value.js';
@@ -39,7 +41,8 @@ const omissionConsequence = 'the snippet is not written';
  *   the README's streaming section calls it (UNCONFIRMED: which form Stainless's default snippet of
  *   such a method takes).
  * - **Precedence.** The method's `x-stainless-snippets` entry for the language replaces the
- *   generated default verbatim; `document: false` and a method the target does not write get none.
+ *   generated default verbatim; each `x-stainless-examples` request in the language adds a named
+ *   snippet, verbatim (D174); `document: false` and a method the target does not write get none.
  */
 export class CodeSnippetService {
   /**
@@ -62,12 +65,32 @@ export class CodeSnippetService {
     }
     const handWritten = located.method.snippets.find(({ target }) => target === language);
     if (handWritten !== undefined) {
-      return { language, defaultSnippet: handWritten.code, customSnippets: [], warnings: [] };
+      const customSnippets = this.listCustomSnippets(located.method, language);
+      return { language, defaultSnippet: handWritten.code, customSnippets, warnings: [] };
     }
     const rendered = this.renderGeneratedSnippet(model, located);
+    const customSnippets = this.listCustomSnippets(located.method, language);
     return typeof rendered === 'string'
-      ? { language, defaultSnippet: rendered, customSnippets: [], warnings: [] }
-      : { language, defaultSnippet: null, customSnippets: [], warnings: rendered };
+      ? { language, defaultSnippet: rendered, customSnippets, warnings: [] }
+      : { language, defaultSnippet: null, customSnippets, warnings: rendered };
+  }
+
+  /**
+   * Lists a method's `x-stainless-examples` requests written in the language, verbatim, each named by
+   * its example (`listSdkJsonExampleNames`: the title, else `Example <n>`, a repeat made unique;
+   * D174, U-5).
+   *
+   * @param method - the method.
+   * @param language - the snippet language.
+   * @returns the named snippets, in spec order.
+   */
+  private listCustomSnippets(method: IMethodModel, language: string): INamedSnippet[] {
+    const names = listSdkJsonExampleNames(method.examples);
+    return method.examples.flatMap(({ requests }, index) =>
+      requests
+        .filter(({ target }) => target === language)
+        .map(({ code }) => ({ name: names[index] ?? '', content: code })),
+    );
   }
 
   /**

@@ -37,7 +37,11 @@ describe('GoScriptsService (M5b task 466): scripts and the CI file', () => {
 
   beforeAll(async () => {
     const model = await buildClientCoreModel(repositoryRoot, GoSurface.v1);
-    const written = await goWriter.write(model, { generatorVersion: '0.0.0-test' });
+    const written = await goWriter.write(model, {
+      generatorVersion: '0.0.0-test',
+      sdkJson: null,
+      dependencyReleases: new Map(),
+    });
     files = new Map(
       written.filter(({ path }) => scriptPaths.includes(path)).map((file) => [file.path, file]),
     );

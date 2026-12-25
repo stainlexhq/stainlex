@@ -109,7 +109,11 @@ describe('a failed token request on a later page (M5c task 458-P, review N1)', (
       writeFileSync(join(root, 'stainless.yml'), itemsConfig);
       const model = await buildFixtureModel(root, ['go']);
       expect(goWriter.inspect(model).shapes).toEqual([]);
-      const files = await goWriter.write(model, { generatorVersion: '0.0.0-test' });
+      const files = await goWriter.write(model, {
+        generatorVersion: '0.0.0-test',
+        sdkJson: null,
+        dependencyReleases: new Map(),
+      });
       const directory = join(root, 'sdk');
       for (const file of files) {
         mkdirSync(dirname(join(directory, file.path)), { recursive: true });
