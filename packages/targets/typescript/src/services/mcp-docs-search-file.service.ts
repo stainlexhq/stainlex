@@ -27,7 +27,7 @@ export class McpDocsSearchFileService implements IMcpServerFileBuilder {
         path: `${mcpServerPackageDirectory}/src/docs-index.json`,
         content: this.docsSearchService.serializeEntries(entries),
       },
-      ...this.docsSearchService.toReadmeEntries(sdkJson).map(({ language, content }) => ({
+      ...this.docsSearchService.toReadmeEntries(sdkJson, model).map(({ language, content }) => ({
         path: `${mcpServerPackageDirectory}/src/readmes/${language}.md`,
         content,
       })),
