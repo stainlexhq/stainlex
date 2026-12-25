@@ -27,6 +27,7 @@ describe('the names of the fixed CLI runtime', () => {
       'cmdutil_unix.go',
       'cmdutil_windows.go',
       'flagoptions.go',
+      'suggest.go',
     ]);
     for (const file of files) {
       expect(reservedFileStems).toContain(file.replace('.go', ''));
