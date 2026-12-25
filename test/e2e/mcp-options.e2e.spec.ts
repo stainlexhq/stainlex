@@ -411,6 +411,20 @@ describe.skipIf(!isMcpInstallExpected)('the generated MCP server options (M9 tas
     expect(notices.join('')).not.toContain('secret-value');
   });
 
+  it.each([
+    ['--stainless-api-key:secret-value', '--stainless-api-key '],
+    ['--api_key:secret-value', '--api_key '],
+    ['-k:secret-value', '-k '],
+    ['--token/secret-value=1', '--token '],
+    [`--${'a'.repeat(200)}`, `--${'a'.repeat(40)} `],
+  ])('says only the name in %s', (flag, name) => {
+    read(flag);
+
+    expect(notices).toHaveLength(1);
+    expect(notices[0]?.startsWith(name)).toBe(true);
+    expect(notices[0]).not.toContain('secret-value');
+  });
+
   it('notes a value that belongs to no flag, without repeating it', () => {
     read('--debug=true', 'secret-value');
 

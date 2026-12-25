@@ -257,7 +257,9 @@ function readEnvironment(): Map<FlagName, GivenValues> {
 /** Notes every flag the server does not have, and values that follow none. A value may be a secret: only names are said. */
 function noteUnknownFlags(parsed: Readonly<Record<string, unknown>>, note: (text: string) => void): void {
   const known: readonly string[] = [...flagNames, ...parserNames];
-  for (const name of Object.keys(parsed).filter((candidate) => !known.includes(candidate))) {
+  for (const text of Object.keys(parsed).filter((candidate) => !known.includes(candidate))) {
+    // `--api-key:value` is one name to the parser, so only what can be a name is said.
+    const name = /^[\w-]{0,40}/.exec(text)?.[0] ?? '';
     note(describeUnknown(`${name.length === 1 ? '-' : '--'}${name}`, name));
   }
   if (Array.isArray(parsed['_']) && parsed['_'].length > 0) {
