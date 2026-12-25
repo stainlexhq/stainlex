@@ -160,6 +160,31 @@ func main() {
     "language": "go",
     "warnings": [],
   },
+  "orders.place": {
+    "customSnippets": [],
+    "defaultSnippet": "package main
+
+import (
+	"context"
+	"fmt"
+
+	"example.invalid/acme-go"
+	"example.invalid/acme-go/option"
+)
+
+func main() {
+	client := acme.NewClient(
+		option.WithAPIKey("My API Key"), // defaults to os.LookupEnv("ACME_API_KEY")
+	)
+	response, err := client.Orders.Place(context.TODO(), acme.OrderPlaceParams{})
+	if err != nil {
+		panic(err.Error())
+	}
+	fmt.Printf("%+v\\n", response)
+}",
+    "language": "go",
+    "warnings": [],
+  },
   "orders.update": {
     "customSnippets": [],
     "defaultSnippet": null,

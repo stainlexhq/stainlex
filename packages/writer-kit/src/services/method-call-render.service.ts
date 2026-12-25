@@ -102,6 +102,7 @@ export class MethodCallRenderService {
     return {
       callee,
       args: fields === null ? positionalArguments : [...positionalArguments, fields],
+      isParamsEmpty: fields !== null && fields === this.languageProfile.renderParamsObject([]),
       method,
     };
   }

@@ -119,6 +119,25 @@ paths:
             text/event-stream:
               schema:
                 $ref: '#/components/schemas/Message'
+  /orders:
+    post:
+      operationId: placeOrder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note:
+                  type: string
+      responses:
+        '200':
+          description: The order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
   /orders/{userName}:
     put:
       operationId: updateOrder

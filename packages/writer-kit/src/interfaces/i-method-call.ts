@@ -9,6 +9,11 @@ export interface IMethodCall {
   callee: string;
   /** The arguments, each as source text, in order. */
   args: readonly string[];
+  /**
+   * Whether the last argument is a params object that sets no field, which a target leaves off when
+   * its signature lets it; a positional argument that reads the same, such as an empty map, is not.
+   */
+  isParamsEmpty: boolean;
   /** The method the call invokes, so a caller can ask whether it is paginated or streamed. */
   method: IMethodModel;
 }

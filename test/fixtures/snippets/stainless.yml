@@ -34,6 +34,7 @@ resources:
     methods:
       import_all: post /orders/import
       update: put /orders/{userName}
+      place: post /orders
 readme:
   example_requests:
     default: { endpoint: 'get /accounts/{account_id}', params: { account_id: acc_123 } }
