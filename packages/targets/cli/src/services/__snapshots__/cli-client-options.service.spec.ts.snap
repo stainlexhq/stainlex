@@ -1,0 +1,37 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`CliClientOptionsService (M10 task 799) > writes the environments and options of the CLI fixture 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-spec.
+
+package cmd
+
+import (
+	"github.com/acme/acme-go/option"
+	"github.com/urfave/cli/v3"
+)
+
+// clientName starts the User-Agent header of every request.
+const clientName = "Acme"
+
+// sendsStainlessHeaders is whether each request names the command that made it, in X-Stainless headers.
+const sendsStainlessHeaders = true
+
+// listClientOptions returns the SDK options that the global flags, or their environment variables, set.
+func listClientOptions(root *cli.Command) []option.RequestOption {
+	var options []option.RequestOption
+	switch root.String("environment") {
+	case "production":
+		options = append(options, option.WithEnvironmentProduction())
+	case "sandbox":
+		options = append(options, option.WithEnvironmentSandbox())
+	}
+	if value := root.String("api-key"); value != "" {
+		options = append(options, option.WithAPIKey(value))
+	}
+	if value := root.String("webhook-secret"); value != "" {
+		options = append(options, option.WithWebhookSecret(value))
+	}
+	return options
+}
+"
+`;

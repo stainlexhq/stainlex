@@ -802,3 +802,24 @@ func TestIsPlainWord(t *testing.T) {
 		assert.False(t, isPlainWord(text), text)
 	}
 }
+
+func TestAPipedValueReplacesAConstantNobodyGave(t *testing.T) {
+	unset := &Flag[string]{Name: "version", QueryPath: "version", Default: "1", Const: true}
+	require.NoError(t, pipe(t, `version: "2"`, unset))
+	assert.Equal(t, "2", unset.Get())
+
+	typed := &Flag[string]{Name: "version", QueryPath: "version", Default: "1", Const: true}
+	cmd := runCommand(t, []cli.Flag{typed}, "--version", "3")
+	require.NoError(t, ApplyStdinDataToFlags(cmd, map[string]any{"version": "2"}))
+	assert.Equal(t, "3", typed.Get())
+}
+
+func TestIsGivenIsFalseForADefault(t *testing.T) {
+	constant := &Flag[string]{Name: "kind", Default: "fixed", Const: true}
+	runCommand(t, []cli.Flag{constant})
+	assert.True(t, constant.IsSet())
+	assert.False(t, IsGiven(constant))
+	require.NoError(t, constant.Set("kind", "x"))
+	assert.True(t, IsGiven(constant))
+	assert.False(t, IsGiven(&cli.StringFlag{Name: "plain"}))
+}

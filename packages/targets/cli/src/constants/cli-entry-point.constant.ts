@@ -68,7 +68,8 @@ export const skipFlagParsingLines: readonly string[] = [
 ];
 
 /**
- * Writes the functions that print what failed to stderr (M10 design §3.6, appendix A.1).
+ * Writes the functions that print what failed to stderr (M10 design §3.6, appendix A.1). What the API may have
+ * written goes through the runtime's `ShowText`, so it cannot control the terminal.
  *
  * @param errorBody - the Go expression of an API error's body, as its surface gives it.
  * @returns the functions' lines.
@@ -84,7 +85,7 @@ export const toErrorFunctionLines = (errorBody: string): string[] => [
   '\tcase len(usage) > 0:',
   '\t\tos.Stderr.Write(usage)',
   '\tcase err.Error() != "":',
-  '\t\tfmt.Fprintln(os.Stderr, cmd.RedactError(err))',
+  '\t\tcmd.ShowText(os.Stderr, cmd.RedactError(err))',
   '\t}',
   '}',
   '',
@@ -96,7 +97,7 @@ export const toErrorFunctionLines = (errorBody: string): string[] => [
   `\tbody := ${errorBody}`,
   '\tif !gjson.Valid(body) {',
   '\t\tif body != "" {',
-  '\t\t\tfmt.Fprintln(os.Stderr, body)',
+  '\t\t\tcmd.ShowText(os.Stderr, body)',
   '\t\t}',
   '\t\treturn',
   '\t}',

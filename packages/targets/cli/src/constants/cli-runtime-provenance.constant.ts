@@ -54,4 +54,25 @@ export const cliRuntimeProvenance: readonly IRuntimeProvenanceEntry[] = [
     citation: `C internal/requestflag/requestflag.go:1-992${courier}; S internal/requestflag/requestflag.go:57,104-106${stainlessApi} (A.9, A.21; S adds Local, and a field set by flag wins over piped data, design §3.4)`,
     clause: RuntimeAdmissionClause.a,
   },
+  {
+    path: 'pkg/cmd/cmdutil.go',
+    citation: 'M10 design §3.5 to §3.7; written from the behaviour contract alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
+    path: 'pkg/cmd/cmdutil_unix.go',
+    citation: 'M10 design §3.5 to §3.7; written from the behaviour contract alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
+    path: 'pkg/cmd/cmdutil_windows.go',
+    citation: 'M10 design §3.5 to §3.7; written from the behaviour contract alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
+    path: 'pkg/cmd/flagoptions.go',
+    citation:
+      'M10 design §3.3 and §3.4; rulings R39 and R41; written from the behaviour contract alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
+  },
 ];
