@@ -295,7 +295,9 @@ The publisher (task 820) writes `.goreleaser.yml`, the workflows and `bin/check-
   `go run` hooks under the default `-mod=readonly` with a whole `go.sum`. Task 834 proves this against a local
   `GOPROXY=file://`.
 - On a local build with no released SDK yet, the lines are absent, and checks use the `go.work` below.
-  `scripts/bootstrap` keeps `go mod tidy -e` (C `scripts/bootstrap:22`) for contributors.
+  `scripts/bootstrap` keeps `go mod tidy -e` (C `scripts/bootstrap:22`) for contributors. **Note (2026-12-26, ruling
+  R63, binding):** no `-e`. While the Go SDK is not published, `-e` deletes it from `go.mod` and still succeeds. The script
+  fails, changes nothing, and names `scripts/link`.
 - **Checks and conformance never edit `go.mod`.** `buildCheckConfigFiles` writes a check-only `go.work` in the check
   config directory, `use`-ing the CLI and the sibling Go SDK output, and runs with `GOWORK` set, `GOFLAGS=-mod=mod`
   and the seeded `GOMODCACHE` with `GOPROXY=off`. This needs the dependency's output path in `ICheckConfigContext`
