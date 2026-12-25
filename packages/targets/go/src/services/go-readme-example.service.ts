@@ -179,6 +179,9 @@ export class GoReadmeExampleService {
     const imports = [
       ...new Set(['context', ...(isPrinting ? ['fmt'] : []), ...source.call.imports]),
     ];
+    const constructionLines = this.renderClientConstruction(context);
+    // A client with no credential option is `NewClient()`, and Go refuses an import nothing uses (R-E).
+    const isOptionUsed = constructionLines.length > 1;
     return [
       'package main',
       '',
@@ -186,11 +189,11 @@ export class GoReadmeExampleService {
       ...imports.sort().map((name) => `\t"${name}"`),
       '',
       `\t"${context.modulePath}"`,
-      `\t"${context.modulePath}/option"`,
+      ...(isOptionUsed ? [`\t"${context.modulePath}/option"`] : []),
       ')',
       '',
       'func main() {',
-      ...this.renderClientConstruction(context),
+      ...constructionLines,
       ...bodyLines,
       '}',
       '',
