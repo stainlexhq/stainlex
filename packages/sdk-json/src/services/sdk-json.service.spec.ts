@@ -40,7 +40,7 @@ function listNodePaths(resources: Readonly<Record<string, ISdkJsonResource>>): s
     resource.stainlessPath,
     ...Object.values(resource.methods).map(({ stainlessPath }) => stainlessPath),
     ...Object.values(resource.models).map(({ stainlessPath }) => stainlessPath),
-    ...listNodePaths(resource.subresources ?? {}),
+    ...listNodePaths(resource.subresources),
   ]);
 }
 
@@ -107,7 +107,13 @@ describe('SdkJsonService (M8 task 718)', () => {
   });
 
   it('keeps resources in model order', () => {
-    expect(Object.keys(sdkJson.resources)).toEqual(['$client', 'accounts', '$shared']);
+    expect(Object.keys(sdkJson.resources)).toEqual([
+      '$client',
+      'accounts',
+      'internal_tools',
+      '$shared',
+    ]);
+    expect(sdkJson.resources.$client?.subresources).toEqual({});
     const accounts = sdkJson.resources.accounts;
     expect(Object.keys(accounts?.methods ?? {})).toEqual(['retrieve', 'create']);
     expect(Object.keys(accounts?.subresources ?? {})).toEqual(['cards']);
@@ -137,6 +143,14 @@ describe('SdkJsonService (M8 task 718)', () => {
     });
   });
 
+  it('writes subresources: {} on a resource whose every method is document: false', () => {
+    expect(sdkJson.resources.internal_tools).toMatchObject({
+      methods: {},
+      models: {},
+      subresources: {},
+    });
+  });
+
   it('adds $shared for shared models', () => {
     expect(sdkJson.resources.$shared).toEqual({
       kind: 'resource',
@@ -155,6 +169,7 @@ describe('SdkJsonService (M8 task 718)', () => {
           oasRef: '/components/schemas/ErrorBody',
         },
       },
+      subresources: {},
     });
   });
 

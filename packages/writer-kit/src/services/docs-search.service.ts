@@ -101,7 +101,7 @@ export class DocsSearchService {
         walk.entries.push(this.toMethodEntry(method, resourcePath, walk));
       }
     }
-    for (const subresource of Object.values(resource.subresources ?? {})) {
+    for (const subresource of Object.values(resource.subresources)) {
       const subnode = node.subresources.find(({ name }) => name === subresource.name) ?? emptyNode;
       this.addResourceEntries(subresource, subnode, [...resourcePath, subresource.name], walk);
     }

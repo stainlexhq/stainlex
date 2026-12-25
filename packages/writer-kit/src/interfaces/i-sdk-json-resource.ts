@@ -23,6 +23,9 @@ export interface ISdkJsonResource {
   methods: Readonly<Record<string, ISdkJsonMethod>>;
   /** The models it declares, keyed by name. */
   models: Readonly<Record<string, ISdkJsonModel>>;
-  /** Its sub-resources, keyed by name; absent when it has none. */
-  subresources?: Readonly<Record<string, ISdkJsonResource>>;
+  /**
+   * Its documented sub-resources, keyed by name; `{}` when it has none, never absent: docs-ui reads
+   * it unguarded (`isResourceEmpty`, docs-platform `packages/docs-ui/src/utils.ts:34-39@5ae2b1f`).
+   */
+  subresources: Readonly<Record<string, ISdkJsonResource>>;
 }

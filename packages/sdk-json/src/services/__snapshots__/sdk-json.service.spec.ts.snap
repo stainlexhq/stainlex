@@ -41,7 +41,8 @@ exports[`SdkJsonService (M8 task 718) > writes the fixture's SDKJSON 1`] = `
           ]
         }
       },
-      "models": {}
+      "models": {},
+      "subresources": {}
     },
     "accounts": {
       "kind": "resource",
@@ -127,9 +128,20 @@ exports[`SdkJsonService (M8 task 718) > writes the fixture's SDKJSON 1`] = `
               ]
             }
           },
-          "models": {}
+          "models": {},
+          "subresources": {}
         }
       }
+    },
+    "internal_tools": {
+      "kind": "resource",
+      "name": "internal_tools",
+      "title": "Internal Tools",
+      "stainlessPath": "(resource) internal_tools",
+      "configRef": "resources.internal_tools",
+      "methods": {},
+      "models": {},
+      "subresources": {}
     },
     "$shared": {
       "kind": "resource",
@@ -147,7 +159,8 @@ exports[`SdkJsonService (M8 task 718) > writes the fixture's SDKJSON 1`] = `
           "isImplicit": false,
           "oasRef": "/components/schemas/ErrorBody"
         }
-      }
+      },
+      "subresources": {}
     }
   },
   "diagnostics": {},

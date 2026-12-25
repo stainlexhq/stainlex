@@ -57,6 +57,7 @@ const sdkJson: ISdkJson = {
       configRef: 'resources.$client',
       methods: { health: toMethod('$client', 'health', 'get /health', 'Check health') },
       models: {},
+      subresources: {},
     },
     accounts: {
       kind: 'resource',
@@ -85,6 +86,7 @@ const sdkJson: ISdkJson = {
             list: toMethod('accounts.cards', 'list', 'get /accounts/{account_id}/cards', null),
           },
           models: {},
+          subresources: {},
         },
       },
     },

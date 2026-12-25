@@ -27,7 +27,7 @@ const noContent: ISdkJsonResourceContent = { methods: [], subresources: [] };
  * and models it holds, in the same order, for the maps keyed by their paths.
  *
  * @remarks
- * - **Order.** `$client` first when it has a documented method, then the resources in model order,
+ * - **Order.** `$client` first when it has a documented method or a model, then the resources in model order,
  *   each one's methods, models and sub-resources in model order, then `$shared` when a model is
  *   shared (docs-ui reads `spec.resources['$shared']`, docs-platform
  *   `packages/docs-ui/src/spec.ts:133@5ae2b1f`). Objects keep insertion order, and no name is
@@ -52,7 +52,10 @@ export class SdkJsonResourceService {
     const collected: ISdkJsonCollectedNodes = { methods: [], models: [] };
     const resources: Record<string, ISdkJsonResource> = {};
     const clientContent = { methods: model.client.methods, subresources: [] };
-    if (model.client.methods.some(({ isDocumented }) => isDocumented)) {
+    const hasClientNode =
+      model.client.methods.some(({ isDocumented }) => isDocumented) ||
+      model.models.some((definition) => this.isDeclaredAt(definition, []));
+    if (hasClientNode) {
       resources[clientResourceName] = this.buildResource(model, [], clientContent, collected);
     }
     for (const resource of model.resources) {
@@ -89,7 +92,7 @@ export class SdkJsonResourceService {
         stainlessPath: written.stainlessPath,
       });
     }
-    const resource: ISdkJsonResource = {
+    return {
       kind: 'resource',
       name,
       title: toSdkJsonTitle(name),
@@ -97,9 +100,8 @@ export class SdkJsonResourceService {
       configRef,
       methods,
       models: this.buildModels(model, resourcePath, collected),
+      subresources: this.buildSubresources(model, resourcePath, content, collected),
     };
-    const subresources = this.buildSubresources(model, resourcePath, content, collected);
-    return subresources === null ? resource : { ...resource, subresources };
   }
 
   /** Builds the models declared at exactly this resource, in model order. */
@@ -122,18 +124,16 @@ export class SdkJsonResourceService {
   /**
    * Builds a resource's documented sub-resources.
    *
-   * @returns them keyed by name, or `null` when it has none, so the key is left out.
+   * @returns them keyed by name; `{}` when it has none, as docs-ui reads the key unguarded
+   *   (`isResourceEmpty`, docs-platform `packages/docs-ui/src/utils.ts:34-39@5ae2b1f`).
    */
   private buildSubresources(
     model: ISdkModel,
     resourcePath: readonly string[],
     content: ISdkJsonResourceContent,
     collected: ISdkJsonCollectedNodes,
-  ): Record<string, ISdkJsonResource> | null {
+  ): Record<string, ISdkJsonResource> {
     const documented = content.subresources.filter(({ isDocumented }) => isDocumented);
-    if (documented.length === 0) {
-      return null;
-    }
     const subresources: Record<string, ISdkJsonResource> = {};
     for (const subresource of documented) {
       const path = [...resourcePath, subresource.name];
@@ -204,9 +204,13 @@ export class SdkJsonResourceService {
     return requirements;
   }
 
-  /** Whether a model is declared at exactly this resource. */
+  /**
+   * Whether a model is declared at exactly this resource; the client's resource (an empty path) is
+   * `$client`, as the config declares its models.
+   */
   private isDeclaredAt(definition: IModelDefinition, resourcePath: readonly string[]): boolean {
-    return definition.resourcePath.join('.') === resourcePath.join('.');
+    const names = resourcePath.length === 0 ? [clientResourceName] : resourcePath;
+    return definition.resourcePath.join('.') === names.join('.');
   }
 
   /** Writes a resource's config key path, such as `resources.accounts.subresources.cards` (U-9). */

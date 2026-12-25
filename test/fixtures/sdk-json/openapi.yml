@@ -53,6 +53,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorBody'
+  /internal/ping:
+    get:
+      operationId: pingInternal
+      responses:
+        '204':
+          description: Up.
   /accounts/internal:
     get:
       operationId: getInternal
