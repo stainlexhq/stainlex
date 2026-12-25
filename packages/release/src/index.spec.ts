@@ -13,9 +13,12 @@ describe('@stainlex/release', () => {
   it('exports the enums, the exception and the services at runtime', () => {
     expect(Object.keys(releaseModule).sort()).toEqual([
       'ChangelogWriterService',
+      'CliDependencyBumpService',
       'CommitMessageService',
       'ConventionalCommitService',
       'ExtraFilesUpdaterService',
+      'GoModuleFilesService',
+      'GoModuleSumService',
       'GoRegistryPublisher',
       'GoreleaserRegistryPublisher',
       'ImplicitVersionFilesService',
@@ -42,6 +45,8 @@ describe('@stainlex/release', () => {
       'breakingChangesHeading',
       'changelogFileName',
       'defaultReleaseFileFormat',
+      'goModulePath',
+      'goSumPath',
       'observedChangelogCommitTypes',
       'observedChangelogSections',
       'pythonProjectManifestPath',

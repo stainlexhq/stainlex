@@ -58,8 +58,9 @@ describe('the release workflow template', () => {
     const steps = workflow.jobs.release?.steps ?? [];
     const actionStep = steps.find((step) => step.uses?.endsWith('/release@<ref>') === true);
     const keys = Object.keys(actionStep?.with ?? {});
-    expect(keys.sort()).toEqual([...releaseModeInputs].sort());
+    expect(keys.sort()).toEqual(['config_path', 'github_token']);
     keys.forEach((key) => {
+      expect(releaseModeInputs).toContain(key);
       expect(honouredActionInputs.map((input) => input.name)).toContain(key);
     });
     expect(template).not.toContain('secrets.GITHUB_TOKEN');
@@ -100,6 +101,24 @@ describe('the release workflow template', () => {
         `STAINLEX_TOOLCHAIN_PYTHON=$(uv python find ${pythonGoldenInterpreterVersion})`,
       );
       expect(renderReleaseWorkflow(['go'])).toContain("go-version: '1.27.3'");
+    });
+
+    it('checks the CLI out for its Go SDK, and tells the release mode where (M10 task 833)', () => {
+      const text = renderReleaseWorkflow(['cli', 'go']);
+      const { steps = [] } = (parse(text) as IWorkflowTemplate).jobs.release ?? {};
+
+      expect(steps.filter(({ uses }) => uses === 'actions/checkout@v4').at(-1)?.with).toEqual({
+        repository: '<owner>/<cli-repository>',
+        path: '.stainlex-cli',
+        'fetch-depth': 0,
+        token: `\${{ secrets.STAINLEX_RELEASE_TOKEN }}`,
+      });
+      expect(steps.at(-1)?.with).toEqual({
+        config_path: '.stainlex-config/stainless.yml',
+        github_token: `\${{ secrets.STAINLEX_RELEASE_TOKEN }}`,
+        cli_path: '.stainlex-cli',
+      });
+      expect(renderReleaseWorkflow(['cli'])).toBe(releaseWorkflowTemplate);
     });
   });
 });

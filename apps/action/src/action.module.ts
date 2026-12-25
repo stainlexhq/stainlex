@@ -13,9 +13,12 @@ import {
 import { createDiagnosticsModule } from '@stainlex/diagnostics';
 import {
   ChangelogWriterService,
+  CliDependencyBumpService,
   CommitMessageService,
   ConventionalCommitService,
   ExtraFilesUpdaterService,
+  GoModuleFilesService,
+  GoModuleSumService,
   ImplicitVersionFilesService,
   ReleaseConfigService,
   ReleaseJsonService,
@@ -31,6 +34,7 @@ import {
   GithubGitHost,
   GitRepositoryService,
   GitTagService,
+  ProductionCloneService,
 } from '@stainlex/repo';
 import { YamlSourceService } from '@stainlex/source-positions';
 
@@ -106,6 +110,7 @@ export function createReleaseModeParts(
   const versions = new VersionRulesService();
   const extraFiles = new ExtraFilesUpdaterService(releaseJsonService, yamlSourceService);
   const gitRepositoryService = new GitRepositoryService(childProcessService, gitExecutable);
+  const goModuleFilesService = new GoModuleFilesService();
   return {
     repositoryPath,
     actionInputService,
@@ -131,6 +136,16 @@ export function createReleaseModeParts(
       implicitFiles: new ImplicitVersionFilesService(releaseJsonService, extraFiles),
       titles: new ReleaseTitleService(versions),
     },
+    productionCloneService: new ProductionCloneService(
+      gitRepositoryService,
+      new GeneratedBranchService(childProcessService, gitExecutable),
+    ),
+    goModuleFilesService,
+    cliDependencyBumpService: new CliDependencyBumpService(
+      goModuleFilesService,
+      new GoModuleSumService(new ToolchainService(new EnvService()), childProcessService),
+      versions,
+    ),
     createHost: (settings) => new GithubGitHost(settings),
   };
 }

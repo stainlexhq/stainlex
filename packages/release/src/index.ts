@@ -3,6 +3,7 @@ export {
   observedChangelogSections,
   releaseTagPrefix,
 } from './constants/changelog.constant.js';
+export { goModulePath, goSumPath } from './constants/go-module-files.constant.js';
 export { observedChangelogCommitTypes } from './constants/release-commits.constant.js';
 export { pythonProjectManifestPath } from './constants/implicit-version-files.constant.js';
 export {
@@ -57,6 +58,9 @@ export { ExtraFilesUpdaterService } from './services/extra-files-updater.service
 export { ImplicitVersionFilesService } from './services/implicit-version-files.service.js';
 export { MaturityLadderService } from './services/maturity-ladder.service.js';
 export { GoRegistryPublisher } from './services/go.registry-publisher.js';
+export { CliDependencyBumpService } from './services/cli-dependency-bump.service.js';
+export { GoModuleFilesService } from './services/go-module-files.service.js';
+export { GoModuleSumService } from './services/go-module-sum.service.js';
 export { GoreleaserRegistryPublisher } from './services/goreleaser.registry-publisher.js';
 export { NpmRegistryPublisher } from './services/npm.registry-publisher.js';
 export { PypiRegistryPublisher } from './services/pypi.registry-publisher.js';

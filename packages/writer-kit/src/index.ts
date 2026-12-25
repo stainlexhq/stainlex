@@ -7,6 +7,7 @@ export {
   singleConformanceRunVariants,
 } from './constants/conformance-variants.constant.js';
 export { initialSdkVersion } from './constants/initial-sdk-version.constant.js';
+export { toVersionedGoModulePath } from './constants/versioned-go-module-path.constant.js';
 export {
   buildSurfacePositionsFile,
   surfacePositionsFilePath,

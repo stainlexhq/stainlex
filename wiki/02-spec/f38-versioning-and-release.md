@@ -261,3 +261,10 @@ Task 644's review (finding 3) found that the action's `build` mode committed eve
 **Note, 2026-12-25 (D168).** The phase renumber moves the Studio and language server to phase 4 and gives phase 3 to the CLI, MCP, docs and code-sample features. The 1 open entry in this page's front matter that named `phase 3` now name `phase 4`. No criterion changed.
 
 **Note, 2026-12-25 (D129, D168).** The Python and Go per-acceptance matrix (D117) is owned by `phase 4`: the lumaai release and the Python preview pack stay the evidence meanwhile.
+
+## Update, 2026-12-26: a Go SDK's release raises its CLI (M10 task 833, D207 R-1, R42)
+
+- **The bump.** After the Go SDK is tagged, its release run commits `fix(deps): bump <module> to v<version>` to `next` of the CLI's repository: the version in `go.mod` and its two lines in `go.sum`, which Go itself gives (`go mod download`). The CLI's own release workflow then opens or updates the CLI's release PR, one patch higher. No PR spans two repositories.
+- **Setup.** The action's `workflows/stainlex-release-go-cli.yml` checks the CLI out and passes `cli_path`. Its token needs to write to both repositories. Without `cli_path`, or with `go_sdk_version` set, `Release/CliNotBumped` says that the CLI stays as it is.
+- **`/vN`.** The release PR moves a CLI to the module path of its version, in `go.mod`, its imports and its README. `build --integrate` reads the CLI's version from its release manifest and the Go SDK's from its `go.mod` and `go.sum`, so both write the same path and versions.
+- **Installable.** A CLI that replaces a module, or requires a Go SDK that is not released, gets no release PR (`Release/CliNotInstallable`).

@@ -7,7 +7,9 @@ import {
   type ISkippableTargetConfig,
   findTargetsNamingRepository,
   type IStainlessConfig,
+  resolveProductionRepo,
   resolveReleaseBranch,
+  resolveRepositorySlug,
 } from '@stainlex/config';
 import {
   DiagnosticCollector,
@@ -18,6 +20,7 @@ import type { GitPathHistoryService, IReleaseAsset } from '@stainlex/repo';
 
 import { releaseAssetContentType } from '../constants/release-mode.constant.js';
 import { ReleaseModeRefusedException } from '../exceptions/release-mode-refused.exception.js';
+import type { IDependentCli } from '../interfaces/i-dependent-cli.js';
 import type { IReleaseAssetSource } from '../interfaces/i-release-asset-source.js';
 import type { IReleaseTarget } from '../interfaces/i-release-target.js';
 
@@ -115,7 +118,40 @@ export class ReleaseTargetService {
       prerelease: release.prerelease ?? false,
       assets: assets.map((entry) => this.toAssetSource(entry)),
       reviewers: config.codeflow?.reviewers ?? [],
+      ...this.readCliSettings(name, config),
     };
+  }
+
+  /** What only a CLI's release and its Go SDK's read (M10 task 833). */
+  private readCliSettings(
+    name: string,
+    config: IStainlessConfig,
+  ): Pick<IReleaseTarget, 'cliModulePath' | 'dependentCli'> {
+    return {
+      cliModulePath: name === 'cli' ? this.resolveCliModulePath(config) : null,
+      dependentCli: name === 'go' ? this.findDependentCli(config) : null,
+    };
+  }
+
+  /** The CLI's module path as `build` resolves it: `go_module_path_override`, else its repository's address. */
+  private resolveCliModulePath({ organization, targets }: IStainlessConfig): string | null {
+    const override = targets?.cli?.options?.go_module_path_override;
+    const slug = resolveRepositorySlug(
+      resolveProductionRepo(targets?.cli?.production_repo, organization.github_org),
+    );
+    return override ?? (slug === null ? null : `github.com/${slug}`);
+  }
+
+  /** The CLI built on the Go SDK, or `null` when the config has none or skips it. */
+  private findDependentCli({ organization, targets }: IStainlessConfig): IDependentCli | null {
+    const cli = targets?.cli;
+    return cli === undefined || cli.skip === true
+      ? null
+      : {
+          productionRepo:
+            resolveProductionRepo(cli.production_repo, organization.github_org) ?? null,
+          pinnedSdkVersion: cli.options?.go_sdk_version ?? null,
+        };
   }
 
   /**

@@ -21,6 +21,7 @@ import type { IOutputFile } from '@stainlex/writer-kit';
 import type { IReleaseBranchFiles } from '../interfaces/i-release-branch-files.js';
 import type { IReleaseModeParts } from '../interfaces/i-release-mode-parts.js';
 import type { IReleaseRunContext } from '../interfaces/i-release-run-context.js';
+import { CliReleaseFilesService } from './cli-release-files.service.js';
 import { ReleaseBranchCheckService } from './release-branch-check.service.js';
 
 /**
@@ -53,6 +54,9 @@ export class ReleasePullRequestUpdateService {
   /** Refuses a release branch holding commits `next` does not, so a merge never undoes them. */
   private readonly checks: ReleaseBranchCheckService;
 
+  /** Moves a CLI to the module path of its version, and refuses one nobody could install. */
+  private readonly cliFiles: CliReleaseFilesService;
+
   /**
    * @param parts - git, the release rules and the config reader.
    */
@@ -61,6 +65,7 @@ export class ReleasePullRequestUpdateService {
       parts.gitBranchService,
       parts.releasePullRequestParts.titles,
     );
+    this.cliFiles = new CliReleaseFilesService(parts);
   }
 
   /**
@@ -92,7 +97,7 @@ export class ReleasePullRequestUpdateService {
       sourceCommit,
       files.config.pullRequestTitlePattern,
     );
-    if (isClean) {
+    if (isClean && (await this.cliFiles.isInstallable(context, sourceCommit))) {
       const source = await this.readSource(context, sourceCommit, files);
       await this.landAndPublish(context, source, releaseCommit);
     }
@@ -124,7 +129,7 @@ export class ReleasePullRequestUpdateService {
       sourceCommit: source.sourceCommit,
       requiredAncestor: releaseCommit,
       headBranch: plan.draft.head,
-      files: plan.files,
+      files: await this.cliFiles.listFiles(context, source.sourceCommit, plan),
       message: { text: plan.draft.title, trailers: [] },
     });
     if (outcome.isRejected) {

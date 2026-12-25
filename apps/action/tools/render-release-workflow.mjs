@@ -57,6 +57,20 @@ const goSteps = [
   '          cache: false',
 ];
 
+/** The checkout of the CLI built on a Go SDK, which the SDK's release raises to its version (M10 task 833). */
+const cliCheckoutSteps = [
+  '      # The token needs `contents: write` on the CLI repository too.',
+  '      - uses: actions/checkout@v4',
+  '        with:',
+  '          repository: <owner>/<cli-repository>',
+  '          path: .stainlex-cli',
+  '          fetch-depth: 0',
+  '          token: ${{ secrets.STAINLEX_RELEASE_TOKEN }}',
+];
+
+/** The input that names that checkout: the last line of the workflow, the release step's. */
+const cliPathInputLine = '          cli_path: .stainlex-cli\n';
+
 /** The setup steps of each target that needs a toolchain, in the fixed order they are written. */
 const toolchainStepsByTarget = new Map([
   ['python', pythonSteps],
@@ -68,7 +82,8 @@ const toolchainStepsByTarget = new Map([
  *
  * @param {readonly string[]} targetNames the config's enabled target names, in any order
  * @returns {string} the workflow: the template with the targets' toolchain steps before the
- *   release step, Python before Go; the template itself when no target needs one
+ *   release step, Python before Go; the template itself when no target needs one. A Go SDK
+ *   with a CLI also checks the CLI's repository out
  */
 export function renderReleaseWorkflow(targetNames) {
   const steps = [...toolchainStepsByTarget]
@@ -82,15 +97,18 @@ export function renderReleaseWorkflow(targetNames) {
       `templates/release-workflow.yml has no '${releaseStepLine.trim()}' step to set the toolchains up before`,
     );
   }
-  return releaseWorkflowTemplate.replace(
+  const isCliRaised = targetNames.includes('go') && targetNames.includes('cli');
+  const allSteps = isCliRaised ? [...steps, ...cliCheckoutSteps] : steps;
+  const workflow = releaseWorkflowTemplate.replace(
     releaseStepLine,
-    `${steps.join('\n')}\n${releaseStepLine}`,
+    () => `${allSteps.join('\n')}\n${releaseStepLine}`,
   );
+  return isCliRaised ? `${workflow}${cliPathInputLine}` : workflow;
 }
 
 /**
  * The release workflows `dist/workflows/` ships, by path: one for an SDK whose target needs no
- * toolchain, and one each for a Python and a Go SDK. The file names are a stainlex choice.
+ * toolchain, one each for a Python and a Go SDK, and one for a Go SDK a CLI is built on. The file names are a stainlex choice.
  *
  * @param {string} header the generated-file line
  * @returns {Array<[string, string]>} the files' paths and text
@@ -100,5 +118,6 @@ export function renderReleaseWorkflows(header) {
     ['workflows/stainlex-release.yml', `${header}\n${renderReleaseWorkflow([])}`],
     ['workflows/stainlex-release-python.yml', `${header}\n${renderReleaseWorkflow(['python'])}`],
     ['workflows/stainlex-release-go.yml', `${header}\n${renderReleaseWorkflow(['go'])}`],
+    ['workflows/stainlex-release-go-cli.yml', `${header}\n${renderReleaseWorkflow(['go', 'cli'])}`],
   ];
 }

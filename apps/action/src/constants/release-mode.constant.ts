@@ -1,9 +1,10 @@
 /**
  * The inputs release mode uses beyond `sharedModeInputs`; every other honoured input that is set
  * raises `Action/InputNotUsed` (P1). `config_path` names the `stainless.yml` the SDK repository's
- * release settings come from; `github_token` opens the release PR and creates the release.
+ * release settings come from; `github_token` opens the release PR and creates the release; `cli_path` is the checkout of
+ * the CLI a Go SDK release raises (M10 task 833).
  */
-export const releaseModeInputs: readonly string[] = ['config_path', 'github_token'];
+export const releaseModeInputs: readonly string[] = ['config_path', 'github_token', 'cli_path'];
 
 /** The variable GitHub sets to the server's web address. UNCONFIRMED: not a pinned read. */
 export const serverUrlVariable = 'GITHUB_SERVER_URL';
