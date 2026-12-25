@@ -62,6 +62,7 @@ export const uncalledWorkspaceWatchAndConformanceMethods: Pick<
   | 'runConformance'
   | 'diff'
   | 'migrate'
+  | 'describeConfigKey'
   | 'adopt'
   | 'resumeAdoption'
   | 'rollBackAdoption'
@@ -80,6 +81,7 @@ export const uncalledWorkspaceWatchAndConformanceMethods: Pick<
   runConformance: failUncalled,
   diff: failUncalled,
   migrate: failUncalled,
+  describeConfigKey: failUncalled,
   adopt: failUncalled,
   resumeAdoption: failUncalled,
   rollBackAdoption: failUncalled,
