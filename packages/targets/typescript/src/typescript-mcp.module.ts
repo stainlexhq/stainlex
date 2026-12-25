@@ -5,12 +5,24 @@ import type { IMcpModuleParts } from './interfaces/i-mcp-module-parts.js';
 import { McpBundleManifestService } from './services/mcp-bundle-manifest.service.js';
 import { McpDocsSearchFileService } from './services/mcp-docs-search-file.service.js';
 import { McpExposureWarningService } from './services/mcp-exposure-warning.service.js';
+import { McpInstallLinkService } from './services/mcp-install-link.service.js';
 import { McpMethodsFileService } from './services/mcp-methods-file.service.js';
 import { McpNamingService } from './services/mcp-naming.service.js';
 import { McpPackageFilesService } from './services/mcp-package-files.service.js';
+import { McpReadmeService } from './services/mcp-readme.service.js';
 import { McpRuntimeFilesService } from './services/mcp-runtime-files.service.js';
 import { McpServerFileService } from './services/mcp-server-file.service.js';
 import { McpServerWriterService } from './services/mcp-server-writer.service.js';
+
+/**
+ * Builds the service that writes the MCP package's README and the SDK README's MCP section (F31, D197).
+ *
+ * @returns the README service, with the naming and install-link services it reads.
+ */
+export function createMcpReadmeService(): McpReadmeService {
+  const mcpNamingService = new McpNamingService();
+  return new McpReadmeService(new McpInstallLinkService(mcpNamingService), mcpNamingService);
+}
 
 /**
  * Wires the services that write the generated MCP server package (F31, D190).
@@ -31,6 +43,7 @@ export function createMcpServerWriterService(parts: IMcpModuleParts): McpServerW
     [
       new McpPackageFilesService(sourceFiles),
       new McpBundleManifestService(mcpNamingService),
+      createMcpReadmeService(),
       ...sourceFiles,
       new McpDocsSearchFileService(new DocsSearchService()),
     ],

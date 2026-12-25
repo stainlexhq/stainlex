@@ -80,6 +80,7 @@ describe('McpServerWriterService', () => {
       'packages/mcp-server/package.json',
       'packages/mcp-server/tsconfig.json',
       'packages/mcp-server/manifest.json',
+      'packages/mcp-server/README.md',
       'packages/mcp-server/build',
       'packages/mcp-server/scripts/pack-bundle',
       'packages/mcp-server/scripts/pin-sdk-version.cjs',
