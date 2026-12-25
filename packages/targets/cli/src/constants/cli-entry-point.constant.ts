@@ -101,7 +101,7 @@ export const toErrorFunctionLines = (errorBody: string): string[] => [
   '\t\treturn',
   '\t}',
   '\tif err := cmd.ShowJSON(gjson.Parse(body), cmd.DisplayOptions{',
-  '\t\tFormat:           app.String("format-error"),',
+  '\t\tFormat:           strings.ToLower(app.String("format-error")),',
   '\t\tIsFormatExplicit: app.IsSet("format-error"),',
   '\t\tOutput:           os.Stderr,',
   '\t\tTransform:        app.String("transform-error"),',

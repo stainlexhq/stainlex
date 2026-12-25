@@ -173,9 +173,9 @@ func init() {
 	}
 }
 
-// validateFormat refuses a format that is not one of OutputFormats.
+// validateFormat refuses a format that is not one of OutputFormats, in any case.
 func validateFormat(format string) error {
-	if !slices.Contains(OutputFormats, format) {
+	if !slices.Contains(OutputFormats, strings.ToLower(format)) {
 		return fmt.Errorf("format %q is not one of: %s", format, strings.Join(OutputFormats, ", "))
 	}
 	return nil

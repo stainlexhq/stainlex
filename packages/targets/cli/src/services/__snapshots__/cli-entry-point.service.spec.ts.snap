@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strings"
 
 	"example.com/petstore-cli/pkg/cmd"
 	sdk "example.com/petstore-go"
@@ -88,7 +89,7 @@ func printAPIError(app *cli.Command, apiErr *sdk.Error) {
 		return
 	}
 	if err := cmd.ShowJSON(gjson.Parse(body), cmd.DisplayOptions{
-		Format:           app.String("format-error"),
+		Format:           strings.ToLower(app.String("format-error")),
 		IsFormatExplicit: app.IsSet("format-error"),
 		Output:           os.Stderr,
 		Transform:        app.String("transform-error"),

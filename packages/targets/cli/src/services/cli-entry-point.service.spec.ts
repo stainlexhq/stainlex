@@ -61,6 +61,12 @@ describe('CliEntryPointService (M10 task 805)', () => {
     expect(content).toContain('fmt.Fprintln(os.Stderr, cmd.RedactError(err))');
   });
 
+  it('hands the runtime the error format in lower case', () => {
+    expect(service.buildMainFile(buildCliWriteContext(model)).content).toContain(
+      'strings.ToLower(app.String("format-error")),',
+    );
+  });
+
   it('reads an API error’s body as each Go surface gives it', () => {
     const v1 = service.buildMainFile(buildCliWriteContext(model)).content;
     const v2 = service.buildMainFile(

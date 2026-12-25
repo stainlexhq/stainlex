@@ -217,6 +217,12 @@ describe('CliRootCommandService (M10 task 804)', () => {
     expect(file).toContain('\tif cmd.Bool("text") {\n');
   });
 
+  it('takes a format in any case', () => {
+    expect(writeCommandFile(petstoreModel)).toContain(
+      'if !slices.Contains(OutputFormats, strings.ToLower(format)) {',
+    );
+  });
+
   it('puts the $client commands at the root, before the groups', () => {
     const file = writeCommandFile(acmeModel);
 

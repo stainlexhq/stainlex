@@ -40,6 +40,7 @@ export class CliEntryPointService {
       '\t"fmt"',
       '\t"net/http"',
       '\t"os"',
+      '\t"strings"',
       '',
       ...toImportLines([
         { name: null, path: `${modulePath}/pkg/cmd` },

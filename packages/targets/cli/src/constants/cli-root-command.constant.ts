@@ -4,9 +4,9 @@ import type { ICliCredentialNames } from '../interfaces/i-cli-credential-names.j
 
 /** The check of `--format` and `--format-error`. */
 export const formatValidatorLines: readonly string[] = [
-  '// validateFormat refuses a format that is not one of OutputFormats.',
+  '// validateFormat refuses a format that is not one of OutputFormats, in any case.',
   'func validateFormat(format string) error {',
-  '\tif !slices.Contains(OutputFormats, format) {',
+  '\tif !slices.Contains(OutputFormats, strings.ToLower(format)) {',
   '\t\treturn fmt.Errorf("format %q is not one of: %s", format, strings.Join(OutputFormats, ", "))',
   '\t}',
   '\treturn nil',
