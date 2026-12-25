@@ -10,4 +10,9 @@ export interface IDiagnosticDefinition {
   allowedSeverities: readonly DiagnosticSeverity[];
   /** The id of the feature that raises the code, for example `F2`. */
   owner: string;
+  /**
+   * What the code means, as the wiki's catalogue row says it, Markdown kept: the Stainless page's paraphrase, or
+   * F4's "Raised when" for a stainlex-only code (M11 task 844). `stainlex explain <code>` prints it.
+   */
+  meaning: string;
 }

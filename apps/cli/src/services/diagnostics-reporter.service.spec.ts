@@ -6,6 +6,7 @@ import {
 } from '@stainlex/diagnostics';
 import { describe, expect, it, vi } from 'vitest';
 
+import { processOutputStreams } from '../constants/process-output-streams.constant.js';
 import { ExitCode } from '../enums/exit-code.enum.js';
 import { OutputFormat } from '../enums/output-format.enum.js';
 import { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
@@ -32,6 +33,7 @@ function printPretty(outcome: IBuildOutcome, isVerbose: boolean): string {
   const reporter = new DiagnosticsReporterService(
     {} as DiagnosticJsonService,
     {} as DiffReportService,
+    processOutputStreams,
   );
   const writeOut = vi.spyOn(reporter, 'writeOut').mockImplementation(() => undefined);
   reporter.reportOutcome(outcome, OutputFormat.pretty, ExitCode.success, {
