@@ -12,9 +12,12 @@ import type { ICliWriteContext } from '../interfaces/i-cli-write-context.js';
 
 /** How a flag's value becomes the text every option function of the Go SDK takes, by its flag type. */
 const valueExpressions: ReadonlyMap<string, (flagName: string) => string> = new Map([
-  ['Int64Flag', (flagName) => `strconv.FormatInt(root.Int64(${flagName}), 10)`],
-  ['Float64Flag', (flagName) => `strconv.FormatFloat(root.Float64(${flagName}), 'f', -1, 64)`],
-  ['BoolFlag', (flagName) => `strconv.FormatBool(root.Bool(${flagName}))`],
+  ['Int64Flag', (flagName): string => `strconv.FormatInt(root.Int64(${flagName}), 10)`],
+  [
+    'Float64Flag',
+    (flagName): string => `strconv.FormatFloat(root.Float64(${flagName}), 'f', -1, 64)`,
+  ],
+  ['BoolFlag', (flagName): string => `strconv.FormatBool(root.Bool(${flagName}))`],
 ]);
 
 /**

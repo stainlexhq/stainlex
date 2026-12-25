@@ -241,7 +241,8 @@ func TestATerminalNeverGetsControlCharactersFromTheAPI(t *testing.T) {
 		safe, err := formatValue(shown, options, terminal)
 		require.NoError(t, err)
 		assert.False(t, strings.ContainsFunc(safe, isControl), "%v: %q", options, safe)
-		assert.Contains(t, safe, `\u009b`, "%v", options)
+		// YAML has a shorter escape of its own.
+		assert.Regexp(t, `\\u009b|\\x9B`, safe, "%v", options)
 	}
 	// A body that is not valid JSON is still safe, or an error.
 	for _, format := range []string{"json", "jsonl", "raw", "yaml", "pretty"} {
@@ -292,6 +293,8 @@ func TestALongListContinuesInThePager(t *testing.T) {
 	err := showItems(listItems(assert.AnError, "1", "2", "3"), DisplayOptions{Output: &failed}, terminal)
 	assert.ErrorIs(t, err, assert.AnError, "the error is returned after the pager closes")
 
+	// This pager shows one byte only, so it would be noticed.
+	t.Setenv("CMDUTIL_TEST_LIMIT", "1")
 	var piped bytes.Buffer
 	require.NoError(t, ShowJSONIterator(listItems(nil, "1", "2", "3"), 0, DisplayOptions{Output: &piped}))
 	assert.Equal(t, "1\n2\n3\n", piped.String(), "no pager without a terminal")
