@@ -32,6 +32,18 @@ stainlex migrate [flags]
 
   Choices: stainless, fern, speakeasy, mintlify
 
+- `--api <name>`
+
+  the API to import, when the project holds several
+
+- `--org <name>`
+
+  the name organization.name and the read_env prefix take (default: the project's, else the spec's title)
+
+- `--target <target>`
+
+  a target to enable, with its output_path; repeatable (default: the project's, else typescript)
+
 - `--allow-dirty`
 
   copy each file the import moves, deletes or overwrites to .stainlex/backup/ first, and change it even when git cannot restore it
@@ -66,7 +78,8 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - `--repo`, `--config-repo`, `--transformed-spec` and `--build-record` require `--check-export`.
 - `--out <dir>` also writes `migration-report.md` and `migration-report.json`. It creates the directory and still prints the report to stdout.
 - `--out` files are written even when the command exits 1.
-- Without `--write` nothing is written, apart from the `--out` reports.
+- Without `--write` nothing is written, apart from the `--out` reports. The import is still checked as `init` checks it, so a preview that passes is an import that will.
+- `--api`, `--target` and `--org` mean what they do for `init`.
 - `--write` applies the import and prints the commands that undo it to stderr. It refuses, with exit 2, when git could not restore a file it would change; commit or stash first, or pass `--allow-dirty`.
 - `--allow-dirty` requires `--write`. It copies each touched file to `.stainlex/backup/` first.
 - `--from <source>` also previews a Fern, Speakeasy or Mintlify project beside an existing `stainlex.yml`. `--write` never writes such an import over it.
