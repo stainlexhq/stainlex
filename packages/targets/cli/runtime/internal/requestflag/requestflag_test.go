@@ -709,3 +709,54 @@ func TestAnOffsetIsReadOnAMachineInThatZone(t *testing.T) {
 	require.NoError(t, pipe(t, `at: "2006-01-02T15:04:05+00:00"`, at))
 	assert.Equal(t, DateTimeValue("2006-01-02T15:04:05Z"), at.Get())
 }
+
+func TestOriginSaysWhereAValueCameFrom(t *testing.T) {
+	t.Setenv("REQUESTFLAG_TEST_ORIGIN", "@env.txt")
+	unset := &Flag[string]{Name: "unset", Default: "@default.txt", Const: true, QueryPath: "unset"}
+	env := &Flag[string]{Name: "env", QueryPath: "env", Sources: cli.EnvVars("REQUESTFLAG_TEST_ORIGIN")}
+	typed := &Flag[string]{Name: "typed", QueryPath: "typed", Sources: cli.EnvVars("REQUESTFLAG_TEST_ORIGIN")}
+	piped := &Flag[string]{Name: "piped", QueryPath: "piped"}
+	cmd := runCommand(t, []cli.Flag{unset, env, typed, piped}, "--typed", "@typed.txt")
+	require.NoError(t, ApplyStdinDataToFlags(cmd, map[string]any{"typed": "@piped.txt", "piped": "@piped.txt"}))
+
+	assert.Equal(t, OriginDefault, unset.OriginOf())
+	assert.Equal(t, OriginEnvironment, env.OriginOf())
+	assert.Equal(t, OriginCommandLine, typed.OriginOf())
+	assert.Equal(t, "@typed.txt", typed.Get())
+	assert.Equal(t, OriginPiped, piped.OriginOf())
+	assert.Equal(t, "@piped.txt", piped.Get(), "a piped @ value is sent as that text")
+}
+
+func TestAPipedFileReferenceIsMarkedAsPipedAtEveryDepth(t *testing.T) {
+	untyped := &Flag[any]{Name: "untyped", QueryPath: "untyped"}
+	object := &Flag[map[string]any]{Name: "object", QueryPath: "object"}
+	list := &Flag[[]string]{Name: "list", QueryPath: "list"}
+	rows := &Flag[[]map[string]any]{Name: "rows", QueryPath: "rows"}
+	require.NoError(t, pipe(t, `
+untyped: {a: ["@x", {b: "@x"}]}
+object: {a: {b: ["@x"]}}
+list: ["x", "@x"]
+rows: [{a: "@x"}]
+`, untyped, object, list, rows))
+
+	assert.Equal(t, "@x", list.Get().([]string)[1])
+	for _, tc := range []struct {
+		flag HasOrigin
+		path []string
+	}{
+		{untyped, nil}, {untyped, []string{"a"}}, {untyped, []string{"a", "0"}}, {untyped, []string{"a", "1", "b"}},
+		{object, nil}, {object, []string{"a", "b", "0"}},
+		{list, nil}, {list, []string{"1"}},
+		{rows, nil}, {rows, []string{"0", "a"}},
+	} {
+		assert.Equal(t, OriginPiped, tc.flag.OriginOf(tc.path...), "%T %v", tc.flag, tc.path)
+	}
+}
+
+func TestATypedListOrObjectIsTypedAtEveryDepth(t *testing.T) {
+	list := &Flag[[]string]{Name: "list"}
+	untyped := &Flag[any]{Name: "untyped"}
+	runCommand(t, []cli.Flag{list, untyped}, "--list", "a", "--list", "@b", "--untyped", `{a: ["@x"]}`)
+	assert.Equal(t, OriginCommandLine, list.OriginOf("1"))
+	assert.Equal(t, OriginCommandLine, untyped.OriginOf("a", "0"))
+}

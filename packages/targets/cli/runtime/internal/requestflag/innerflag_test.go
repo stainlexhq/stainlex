@@ -329,3 +329,63 @@ func TestAnInnerFlagKeepsThePipedType(t *testing.T) {
 	assert.ErrorContains(t, pipe(t, `filter: {count: "7"}`, cmd.Flags...), "--filter.count")
 	assert.False(t, filter.IsSet())
 }
+
+func TestAMixedObjectKeepsTheOriginOfEachField(t *testing.T) {
+	for _, args := range [][]string{{"--filter.path", "@typed"}, {"--filter", `{path: "@typed"}`}} {
+		filter := &Flag[map[string]any]{Name: "filter", BodyPath: "filter"}
+		cmd := WithInnerFlags(cli.Command{Flags: []cli.Flag{filter}}, map[string][]HasOuterFlag{
+			"filter": {
+				&InnerFlag[string]{Name: "filter.path", InnerField: "path"},
+				&InnerFlag[any]{Name: "filter.extra", InnerField: "extra", DataAliases: []string{"more"}},
+			},
+		})
+		parsed := runCommand(t, cmd.Flags, args...)
+		require.NoError(t, ApplyStdinDataToFlags(parsed, map[string]any{
+			"filter": map[string]any{"path": "@piped", "more": []any{map[string]any{"note": "@piped"}}},
+		}))
+
+		assert.Equal(t, map[string]any{"path": "@typed", "extra": []any{map[string]any{"note": "@piped"}}}, filter.Get())
+		assert.Equal(t, OriginCommandLine, filter.OriginOf("path"))
+		assert.Equal(t, OriginPiped, filter.OriginOf("extra", "0", "note"))
+		assert.Equal(t, OriginPiped, filter.OriginOf(), "an object with a piped part is not typed as a whole")
+	}
+}
+
+func TestInnerFieldsOfAListShareOneOrigin(t *testing.T) {
+	build := func() (*Flag[[]map[string]any], cli.Command) {
+		items := &Flag[[]map[string]any]{Name: "item", BodyPath: "items"}
+		return items, WithInnerFlags(cli.Command{Flags: []cli.Flag{items}}, map[string][]HasOuterFlag{
+			"item": {
+				&InnerFlag[string]{Name: "item.name", InnerField: "name"},
+				&InnerFlag[string]{Name: "item.note", InnerField: "note"},
+			},
+		})
+	}
+	piped := map[string]any{"items": map[string]any{"name": "@piped", "note": "@piped"}}
+
+	items, cmd := build()
+	require.NoError(t, ApplyStdinDataToFlags(runCommand(t, cmd.Flags), piped))
+	assert.Equal(t, []map[string]any{{"name": "@piped", "note": "@piped"}}, items.Get())
+	assert.Equal(t, OriginPiped, items.OriginOf("0", "note"))
+
+	for _, args := range [][]string{{"--item.name", "@typed"}, {"--item", `{name: "@typed"}`}} {
+		items, cmd = build()
+		require.NoError(t, ApplyStdinDataToFlags(runCommand(t, cmd.Flags, args...), piped))
+		assert.Equal(t, []map[string]any{{"name": "@typed"}}, items.Get(), "a typed list wins over the piped object")
+		assert.Equal(t, OriginCommandLine, items.OriginOf("0", "name"))
+	}
+}
+
+func TestATypedOuterValueReplacesTheOriginOfItsFields(t *testing.T) {
+	filter := &Flag[map[string]any]{Name: "filter"}
+	require.NoError(t, filter.setPiped(map[string]any{"a": "@piped"}))
+	require.NoError(t, filter.Set("filter", `{a: "@typed"}`))
+	assert.Equal(t, OriginCommandLine, filter.OriginOf("a"))
+
+	filter = &Flag[map[string]any]{Name: "filter", Default: map[string]any{"a": "@default"}}
+	require.NoError(t, filter.PreParse())
+	inner := &InnerFlag[string]{Name: "filter.b", InnerField: "b", OuterFlag: filter}
+	require.NoError(t, inner.Set("filter.b", "@typed"))
+	assert.Equal(t, OriginDefault, filter.OriginOf("a"))
+	assert.Equal(t, OriginCommandLine, filter.OriginOf("b"))
+}

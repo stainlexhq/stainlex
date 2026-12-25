@@ -62,9 +62,13 @@ type Flag[T FlagValue] struct {
 	DataAliases []string
 
 	count      int       // how many times the flag was set
+	origin     Origin    // where the value came from
 	hasBeenSet bool      // whether a flag, a source or an inner flag set it
 	applied    bool      // whether PreParse has run
 	value      cli.Value // the parsed value
+
+	// fieldOrigins holds the origin of each field of an object that an inner flag set.
+	fieldOrigins map[string]Origin
 }
 
 // InRequest is a flag whose value goes into an API request.
@@ -76,6 +80,27 @@ type InRequest interface {
 	IsBodyRoot() bool
 	IsFileInput() bool
 	GetDataAliases() []string
+}
+
+// Origin says where a flag's value, or a part of it, came from.
+type Origin int
+
+const (
+	// OriginDefault is the flag's own default, or no value at all.
+	OriginDefault Origin = iota
+	// OriginEnvironment is another source of the flag, such as an environment variable.
+	OriginEnvironment
+	// OriginCommandLine is a value typed on the command line, the only one that may name a file to read.
+	OriginCommandLine
+	// OriginPiped is piped data, which must never make the CLI read a file.
+	OriginPiped
+)
+
+// HasOrigin is a flag that knows where each part of its value came from.
+type HasOrigin interface {
+	// OriginOf returns the origin of the part of the value at path: object keys and list positions, from
+	// the outside in. With no path it returns OriginPiped when any part was piped.
+	OriginOf(path ...string) Origin
 }
 
 // RequiredFlagOrStdin is a flag that must be given either on the command line or in piped data.
@@ -99,6 +124,7 @@ var (
 	_ cli.Countable                   = (*Flag[any])(nil)
 	_ cli.LocalFlag                   = (*Flag[any])(nil)
 	_ InRequest                       = (*Flag[any])(nil)
+	_ HasOrigin                       = (*Flag[any])(nil)
 )
 
 // IsLocal tells whether the flag applies to its own command only.
@@ -128,6 +154,43 @@ func (f Flag[T]) GetDataAliases() []string { return f.DataAliases }
 // valueType returns the type of the flag's value.
 func (f *Flag[T]) valueType() reflect.Type { return reflect.TypeFor[T]() }
 
+// OriginOf returns where the part of the value at path came from. Only an object's own fields can differ:
+// everything below a field, and every element of a list, came from the same place.
+func (f *Flag[T]) OriginOf(path ...string) Origin {
+	if len(path) > 0 {
+		if origin, ok := f.fieldOrigins[path[0]]; ok {
+			return origin
+		}
+		return f.origin
+	}
+	for _, origin := range f.fieldOrigins {
+		if origin == OriginPiped {
+			return OriginPiped
+		}
+	}
+	return f.origin
+}
+
+// recordOrigin notes where the whole value came from.
+func (f *Flag[T]) recordOrigin(origin Origin) {
+	f.origin, f.fieldOrigins = origin, nil
+}
+
+// recordFieldOrigin notes where an inner field came from. The elements of a list share one origin, which
+// stays piped once any of them is.
+func (f *Flag[T]) recordFieldOrigin(field string, origin Origin) {
+	if _, isObject := f.Get().(map[string]any); !isObject {
+		if f.origin != OriginPiped {
+			f.origin = origin
+		}
+		return
+	}
+	if f.fieldOrigins == nil {
+		f.fieldOrigins = map[string]Origin{}
+	}
+	f.fieldOrigins[field] = origin
+}
+
 // sendsToRequest tells whether the flag has a place in the request.
 func (f *Flag[T]) sendsToRequest() bool {
 	return f.BodyPath != "" || f.BodyRoot || f.PathParam != "" || f.QueryPath != "" || f.HeaderPath != ""
@@ -156,6 +219,7 @@ func (f *Flag[T]) PostParse() error {
 		if err := f.Set(f.Name, raw); err != nil {
 			return fmt.Errorf("flag %s: cannot use %q from %s: %w", f.Name, raw, source, err)
 		}
+		f.recordOrigin(OriginEnvironment)
 	}
 	f.hasBeenSet = true
 	return nil
@@ -184,6 +248,7 @@ func (f *Flag[T]) Set(_ string, raw string) error {
 		}
 	}
 	f.value = &next
+	f.recordOrigin(OriginCommandLine)
 	f.hasBeenSet = true
 	return nil
 }
@@ -205,6 +270,7 @@ func (f *Flag[T]) setPiped(pipedValue any) error {
 		uses = reflect.ValueOf(converted).Len()
 	}
 	f.value = &flagValue[T]{held: converted}
+	f.recordOrigin(OriginPiped)
 	f.count += uses
 	f.hasBeenSet = true
 	return nil
@@ -588,7 +654,8 @@ func findPipedValue(flag pipedFlag, data map[string]any) (any, bool) {
 
 // outerHoldsField tells whether the command line already set an inner flag's field on its outer flag,
 // through either flag. An inner flag never reports itself set, so its outer flag's value says. An outer
-// flag set to null holds every field: the user asked for no object at all.
+// flag set to null holds every field: the user asked for no object at all. So does one set to a list or
+// a scalar, unless piped data made it.
 func outerHoldsField(inner HasOuterFlag) bool {
 	outer := inner.GetOuterFlag()
 	if !outer.IsSet() {
@@ -597,6 +664,9 @@ func outerHoldsField(inner HasOuterFlag) bool {
 	outerValue := outer.Get()
 	object, isObject := outerValue.(map[string]any)
 	if outerValue == nil || (isObject && object == nil) {
+		return true
+	}
+	if origin, ok := outer.(HasOrigin); ok && !isObject && origin.OriginOf() != OriginPiped {
 		return true
 	}
 	_, held := object[inner.GetInnerField()]

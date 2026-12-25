@@ -72,7 +72,7 @@ func (f *InnerFlag[T]) Set(_ string, raw string) error {
 	if err != nil {
 		return err
 	}
-	return f.storeField(parsed)
+	return f.storeField(parsed, OriginCommandLine)
 }
 
 // setPiped sets the field to a decoded piped value. On an error the outer flag is unchanged.
@@ -81,11 +81,16 @@ func (f *InnerFlag[T]) setPiped(pipedValue any) error {
 	if err != nil {
 		return err
 	}
-	return f.storeField(converted)
+	return f.storeField(converted, OriginPiped)
 }
 
-// storeField validates a parsed value and sets it as the field of the outer flag's value.
-func (f *InnerFlag[T]) storeField(parsed T) error {
+// fieldOriginRecorder is an outer flag that notes where each of its fields came from.
+type fieldOriginRecorder interface {
+	recordFieldOrigin(field string, origin Origin)
+}
+
+// storeField validates a parsed value and sets it as the field of the outer flag's value, with its origin.
+func (f *InnerFlag[T]) storeField(parsed T, origin Origin) error {
 	outer, ok := f.OuterFlag.(SettableInnerField)
 	if !ok {
 		return fmt.Errorf("--%s cannot be used: its outer flag does not hold an object", f.Name)
@@ -99,6 +104,9 @@ func (f *InnerFlag[T]) storeField(parsed T) error {
 		seeder.SeedInnerCollection(f.OuterIsArrayOfObjects)
 	}
 	outer.SetInnerField(f.InnerField, parsed)
+	if recorder, ok := f.OuterFlag.(fieldOriginRecorder); ok {
+		recorder.recordFieldOrigin(f.InnerField, origin)
+	}
 	return nil
 }
 
