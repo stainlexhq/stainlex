@@ -1,12 +1,5 @@
 import { execFile } from 'node:child_process';
-import {
-  copyFileSync,
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -69,10 +62,9 @@ describe('the docs scaffold (M20 task 1552)', () => {
           new DiagnosticCollector(diagnosticCatalogue),
         );
         expect(outcome).toMatchObject({ failedTargets: [], error: null });
-        // The scaffold's own package.json, installed from the seed: frozen, so it must agree with it.
-        const plan = planDocsSiteSeed(repositoryRoot, sitePath);
-        writeFileSync(join(sitePath, 'pnpm-workspace.yaml'), plan.workspaceYaml);
-        copyFileSync(plan.lockfile, join(sitePath, 'pnpm-lock.yaml'));
+        // What the scaffold wrote and nothing else, installed from the seed: frozen, so the two must agree.
+        const { lockfile } = planDocsSiteSeed(repositoryRoot, sitePath);
+        copyFileSync(lockfile, join(sitePath, 'pnpm-lock.yaml'));
         const shell = process.platform === 'win32';
         await run('pnpm', ['install', '--frozen-lockfile', '--offline'], {
           cwd: sitePath,

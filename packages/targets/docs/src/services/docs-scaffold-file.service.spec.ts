@@ -61,7 +61,7 @@ describe('DocsScaffoldFileService', () => {
     expect(fileOf('package.json').content).not.toContain('@stainless');
   });
 
-  it('pins the versions and overrides of the docs site constant, with no sharp', () => {
+  it('pins the versions of the docs site constant, and uses no sharp', () => {
     const manifest: unknown = JSON.parse(fileOf('package.json').content);
 
     expect(manifest).toMatchObject({
@@ -74,9 +74,10 @@ describe('DocsScaffoldFileService', () => {
         '@astrojs/starlight': docsSiteDependencies.starlight,
         astro: docsSiteDependencies.astro,
       },
-      overrides: docsSiteDependencies.overrides,
-      resolutions: docsSiteDependencies.overrides,
+      resolutions: { '@astrojs/mdx': docsSiteDependencies.mdxRendering['@astrojs/mdx'] },
     });
+    // npm refuses an override of a direct dependency that later differs, and pnpm does not read it here.
+    expect(manifest).not.toHaveProperty('overrides');
     expect(fileOf('astro.config.mjs').content).toContain(
       'image: { service: passthroughImageService() }',
     );
@@ -84,14 +85,14 @@ describe('DocsScaffoldFileService', () => {
 
   it('installs the packages of every group of the docs site constant, whatever the groups are', () => {
     const { dependencies } = JSON.parse(fileOf('package.json').content) as IPackageDependencies;
-    const { overrides, ...installed } = docsSiteDependencies;
-    const groups = Object.values(installed).filter((group) => typeof group === 'object');
+    const groups = Object.values<string | Readonly<Record<string, string>>>({
+      ...docsSiteDependencies,
+    }).filter((group) => typeof group === 'object');
 
     expect(dependencies).toMatchObject(Object.assign({}, ...groups));
     expect(Object.keys(dependencies ?? {})).toHaveLength(
       2 + groups.flatMap((group) => Object.keys(group)).length,
     );
-    expect(dependencies).not.toMatchObject(overrides);
   });
 
   it('shows where the API reference goes in a sidebar the user writes', () => {

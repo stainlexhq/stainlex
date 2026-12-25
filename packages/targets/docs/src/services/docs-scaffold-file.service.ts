@@ -4,8 +4,8 @@ import {
   astroConfigEquivalents,
   contentConfigEquivalents,
   docsSiteNodeRange,
-  docsSiteOverrides,
   docsSitePackages,
+  docsSiteResolutions,
   homePageEquivalents,
 } from '../constants/docs-scaffold.constant.js';
 import { docsOwnedPath } from '../constants/docs-target.constant.js';
@@ -17,8 +17,8 @@ import type { DocsDependencyService } from './docs-dependency.service.js';
  *
  * @remarks
  * - Each file is written only while neither it nor an equivalent exists, and never again.
- * - Nothing here needs the network after the install: images pass through unprocessed, so `sharp` is
- *   not needed, and Astro's telemetry is turned off in the config itself, which `dev`, `build` and
+ * - Nothing here needs the network after the install: images pass through unprocessed, so the `sharp`
+ *   that Astro installs is not used, and Astro's telemetry is turned off in the config itself, which `dev`, `build` and
  *   `preview` all load before they would send anything.
  */
 export class DocsScaffoldFileService {
@@ -118,10 +118,7 @@ export default defineConfig({
 `;
   }
 
-  /**
-   * Builds the package manifest, with the pinned versions. npm reads
-   * `overrides` and Yarn reads `resolutions`; both hold the same pins.
-   */
+  /** Builds the package manifest, with the pinned versions. */
   private buildPackageManifest(organizationName: string): string {
     const manifest = {
       name: this.toPackageName(organizationName),
@@ -130,8 +127,7 @@ export default defineConfig({
       scripts: { dev: 'astro dev', build: 'astro build', preview: 'astro preview' },
       engines: { node: docsSiteNodeRange },
       dependencies: docsSitePackages,
-      overrides: docsSiteOverrides,
-      resolutions: docsSiteOverrides,
+      resolutions: docsSiteResolutions,
     };
     return `${JSON.stringify(manifest, null, 2)}\n`;
   }
