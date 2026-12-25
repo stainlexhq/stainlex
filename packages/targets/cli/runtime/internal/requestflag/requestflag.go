@@ -325,6 +325,9 @@ func (f *Flag[T]) String() string { return cli.FlagStringer(f) }
 // IsSet tells whether the flag has a value to send: one it was given, or a constant.
 func (f *Flag[T]) IsSet() bool { return f.hasBeenSet || f.Const }
 
+// isGiven tells whether the command line, another source or piped data set the flag.
+func (f *Flag[T]) isGiven() bool { return f.hasBeenSet }
+
 // Names returns the flag's name, then its aliases.
 func (f *Flag[T]) Names() []string { return cli.FlagNames(f.Name, f.Aliases) }
 
@@ -441,6 +444,15 @@ type InnerFieldSeeder interface {
 	SeedInnerCollection(isArrayOfObjects bool)
 }
 
+// IsGiven tells whether anything but its own default set a flag. A constant counts as set, but not as given
+// until something overrides it.
+func IsGiven(flag cli.Flag) bool {
+	if known, ok := flag.(interface{ isGiven() bool }); ok {
+		return known.isGiven()
+	}
+	return flag.IsSet()
+}
+
 // Ptr returns a pointer to a copy of value, for the Default of a nullable flag.
 func Ptr[T any](value T) *T {
 	return &value
@@ -521,7 +533,7 @@ func bodySupplies(body any, flag cli.Flag) bool {
 func ApplyStdinDataToFlags(cmd *cli.Command, data map[string]any) error {
 	for _, flag := range cmd.Flags {
 		target, ok := flag.(pipedFlag)
-		if !ok || target.IsSet() {
+		if !ok || IsGiven(target) {
 			continue
 		}
 		pipedValue, found := findPipedValue(target, data)
@@ -699,7 +711,7 @@ func findPipedValue(flag pipedFlag, data map[string]any) (any, bool) {
 // a scalar, unless piped data made it.
 func outerHoldsField(inner HasOuterFlag) bool {
 	outer := inner.GetOuterFlag()
-	if !outer.IsSet() {
+	if !IsGiven(outer) {
 		return false
 	}
 	outerValue := outer.Get()
@@ -992,6 +1004,9 @@ func parseStructured[T FlagValue](raw string) (any, error) {
 	if strings.HasPrefix(raw, "@") {
 		return raw, nil
 	}
+	if listType := reflect.TypeFor[T](); isSliceType(listType) && isMoment(listType.Elem()) {
+		return parseMoments(raw, listType)
+	}
 	var decoded T
 	err := yaml.Unmarshal([]byte(raw), &decoded)
 	if err == nil {
@@ -1001,6 +1016,25 @@ func parseStructured[T FlagValue](raw string) (any, error) {
 		return raw, nil
 	}
 	return nil, fmt.Errorf("not valid YAML or JSON: %w", err)
+}
+
+// isMoment tells whether a type is a date, a date-time or a time of day.
+func isMoment(valueType reflect.Type) bool {
+	_, err := parseTemporal(reflect.Zero(valueType).Interface(), "")
+	return err != errNotScalar
+}
+
+// parseMoments parses raw as a YAML list of dates or times, and checks each as a flag for one of them does.
+func parseMoments(raw string, listType reflect.Type) (any, error) {
+	var decoded any
+	if err := yaml.Unmarshal([]byte(raw), &decoded); err != nil {
+		return nil, fmt.Errorf("not valid YAML or JSON: %w", err)
+	}
+	list, err := convertToType(decoded, listType)
+	if err != nil {
+		return nil, err
+	}
+	return list.Interface(), nil
 }
 
 // plainWord matches letters, digits, `_`, `-`, `.` and `=` alone.

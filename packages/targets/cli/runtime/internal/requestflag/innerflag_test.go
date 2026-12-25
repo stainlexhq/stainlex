@@ -414,3 +414,19 @@ func TestSetInnerFieldRecordsTheOriginItIsGiven(t *testing.T) {
 		}
 	}
 }
+
+func TestATypedInnerListOfDatesIsChecked(t *testing.T) {
+	outer := &Flag[map[string]any]{Name: "filter"}
+	at := &InnerFlag[[]DateTimeValue]{Name: "filter.at", InnerField: "at", OuterFlag: outer}
+	require.NoError(t, at.Set("filter.at", `[2006-01-02 15:04:05, "2006-01-02T15:04:05.5-05:00"]`))
+	assert.Equal(t, map[string]any{
+		"at": []DateTimeValue{"2006-01-02T15:04:05Z", "2006-01-02T15:04:05.5-05:00"},
+	}, outer.Get())
+
+	assert.ErrorContains(t, at.Set("filter.at", `[2006-01-02T15:04:05Z, "Mon, 02 Jan 2006 15:04:05 EST"]`), "element 2")
+	assert.Error(t, at.Set("filter.at", "[yesterday]"))
+
+	days := &InnerFlag[[]DateValue]{Name: "filter.days", InnerField: "days", OuterFlag: outer}
+	require.NoError(t, days.Set("filter.days", "[01/02/2006]"))
+	assert.Equal(t, []DateValue{"2006-01-02"}, outer.Get().(map[string]any)["days"])
+}

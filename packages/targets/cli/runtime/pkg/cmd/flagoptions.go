@@ -165,7 +165,7 @@ func applyPipedData(cmd *cli.Command, piped any, bodyKind BodyContentType) (any,
 			return nil, errors.New("the piped data must be an object whose keys are parameters of this command; " +
 				"to run the command without piped data, redirect its input from an empty file")
 		}
-		if slices.ContainsFunc(bodyFlags, cli.Flag.IsSet) {
+		if slices.ContainsFunc(bodyFlags, requestflag.IsGiven) {
 			return nil, errors.New("body flags cannot be combined with piped data that is not an object: " +
 				"give the body one way or the other")
 		}
@@ -425,7 +425,7 @@ func (r *valueReader) mergeBody(cmd *cli.Command, pipedBody any) (any, bool, err
 			continue
 		}
 		path := flag.(requestflag.InRequest).GetBodyPath()
-		if _, isPiped := fields[path]; isPiped && originOf(flag) == requestflag.OriginDefault {
+		if _, isPiped := fields[path]; isPiped && !requestflag.IsGiven(flag) {
 			continue
 		}
 		value, err := r.read(flag)

@@ -387,7 +387,7 @@ func TestPipedDataIsOneDocumentOfYAMLOrJSON(t *testing.T) {
 		call.piped = piped
 		assert.Contains(t, call.fail(t), want, piped)
 	}
-	call.piped = "﻿{\"name\": \"1.0\", \"meta\": 1.5}"
+	call.piped = "\ufeff{\"name\": \"1.0\", \"meta\": 1.5}"
 	assert.Equal(t, `{"meta":1.5,"name":"1.0"}`, call.send(t).body, "a piped value keeps its type")
 
 	call.piped, call.ignoreStdin = "{name: a", true

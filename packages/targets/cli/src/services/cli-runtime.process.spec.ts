@@ -23,6 +23,20 @@ const readOnlyModules = { GOFLAGS: '-mod=readonly' };
 /** The scratch module the runtime is tested in; the generated CLI's module path replaces it (803). */
 const scratchModulePath = 'stainlex.invalid/cli';
 
+/** The Go SDK's module in the runtime's imports; the generated SDK's module path replaces it (803). */
+const sdkModulePath = 'stainlex.invalid/runtime';
+
+/** What stands in for the SDK's `option` package. */
+const sdkStubDirectory = fileURLToPath(new URL('../../test/sdk-stub/', import.meta.url));
+
+/** The part of the generated `cmd.go` that the runtime needs: the names of the API's credentials. */
+const commandStub = `package cmd
+
+import "${scratchModulePath}/internal/debugmiddleware"
+
+var credentials = debugmiddleware.Credentials{Headers: []string{"X-Stub-Key"}}
+`;
+
 /**
  * Renders the scratch module's `go.mod` from the CLI's requirements, at the pins' `go 1.25`
  * (courier-cli `go.mod:3`).
@@ -35,7 +49,7 @@ function renderGoMod(): string {
       ({ path, version, isIndirect }) => `\t${path} ${version}${isIndirect ? ' // indirect' : ''}`,
     )
     .join('\n');
-  return `module ${scratchModulePath}\n\ngo 1.25\n\nrequire (\n${requirements}\n)\n`;
+  return `module ${scratchModulePath}\n\ngo 1.25\n\nrequire (\n\t${sdkModulePath} v0.0.0\n${requirements}\n)\n\nreplace ${sdkModulePath} => ./sdk-stub\n`;
 }
 
 /**
@@ -53,13 +67,15 @@ function renderGoSum(): string {
     .join('');
 }
 
-describe('the CLI runtime, compiled and tested offline (M10 tasks 796 and 797)', () => {
+describe('the CLI runtime, compiled and tested offline (M10 tasks 796 to 798)', () => {
   let moduleDirectory: string;
 
   beforeAll(() => {
     requireGoModuleCache(repositoryRoot);
     moduleDirectory = mkdtempSync(join(tmpdir(), 'stainlex-cli-runtime-'));
     cpSync(runtimeDirectory, moduleDirectory, { recursive: true });
+    cpSync(sdkStubDirectory, join(moduleDirectory, 'sdk-stub'), { recursive: true });
+    writeFileSync(join(moduleDirectory, 'pkg/cmd/stub.go'), commandStub);
     writeFileSync(join(moduleDirectory, 'go.mod'), renderGoMod());
     writeFileSync(join(moduleDirectory, 'go.sum'), renderGoSum());
   });
@@ -90,14 +106,15 @@ describe('the CLI runtime, compiled and tested offline (M10 tasks 796 and 797)',
       );
 
       for (const runtimePackage of [
-        'requestflag',
-        'apiquery',
-        'apiform',
-        'binaryparam',
-        'debugmiddleware',
+        'internal/requestflag',
+        'internal/apiquery',
+        'internal/apiform',
+        'internal/binaryparam',
+        'internal/debugmiddleware',
+        'pkg/cmd',
       ]) {
         expect(output).toMatch(
-          new RegExp(`^ok\\s+${scratchModulePath}/internal/${runtimePackage}\\s`, 'mu'),
+          new RegExp(`^ok\\s+${scratchModulePath}/${runtimePackage}\\s`, 'mu'),
         );
       }
     },
