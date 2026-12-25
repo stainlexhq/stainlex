@@ -10,6 +10,7 @@ import {
   toInlineText,
   toLinkTarget,
 } from './markdown-text.js';
+import { resolveMethodHeading } from './method-page.js';
 import { buildRoutePath, findResource, hasReferencePage, httpLanguage } from './routes.js';
 import { listSnippets } from './snippets.js';
 
@@ -44,10 +45,16 @@ function link(text: string, href: string): string {
  *
  * @param sdk - the SDK document.
  * @param route - the method route.
+ * @param resource - the method's resource.
  * @param method - the method.
  * @returns the page's blocks.
  */
-function printMethod(sdk: IDocsSdkJson, route: IReferenceRoute, method: IDocsMethod): string[] {
+function printMethod(
+  sdk: IDocsSdkJson,
+  route: IReferenceRoute,
+  resource: IDocsResource,
+  method: IDocsMethod,
+): string[] {
   const [httpMethod = '', ...pathParts] = method.endpoint.split(' ');
   const text =
     method.description === null
@@ -60,7 +67,7 @@ function printMethod(sdk: IDocsSdkJson, route: IReferenceRoute, method: IDocsMet
   const languageLabel = resolveLanguageLabel(route.language);
   const isAvailable = isMethodAvailable(sdk, route.language, method.stainlessPath);
   return [
-    heading(1, method.title, ` (${languageLabel})`),
+    heading(1, resolveMethodHeading(method, resource), ` (${languageLabel})`),
     toCodeSpan(`${httpMethod.toUpperCase()} ${pathParts.join(' ')}`),
     ...(isAvailable ? [] : [`This method is not available in the ${languageLabel} SDK.`]),
     ...(text === null ? [] : [text]),
@@ -149,7 +156,7 @@ export function printReferencePage(
   }
   const method = route.methodName === undefined ? undefined : resource?.methods[route.methodName];
   if (resource !== undefined && method !== undefined) {
-    blocks = printMethod(sdk, route, method);
+    blocks = printMethod(sdk, route, resource, method);
   } else if (resource !== undefined && route.kind === 'resource') {
     blocks = printResource(route, resource, basePath, toHref);
   }

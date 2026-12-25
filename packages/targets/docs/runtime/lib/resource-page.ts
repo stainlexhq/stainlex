@@ -6,7 +6,7 @@ import type {
 } from '../interfaces/i-reference-page.js';
 import type { IReferenceScope } from '../interfaces/i-reference-scope.js';
 import { isMethodAvailable } from './availability.js';
-import { buildDeclarationNodes } from './declaration-tree.js';
+import { buildDeclarationNodes, modelDeclarationSuffix } from './declaration-tree.js';
 import { splitEndpoint } from './method-page.js';
 import { resolveModelHref } from './page-links.js';
 import { buildRoutePath, hasReferencePage } from './routes.js';
@@ -17,9 +17,6 @@ export const resourceSections = {
   subresources: { id: 'sub-resources', title: 'Sub-resources' },
   models: { id: 'models', title: 'Models' },
 } as const satisfies Record<keyof IResourcePage, IPageSection>;
-
-/** What ends the path of a model's declaration, after the model's own path. */
-const modelDeclarationSuffix = ' > (schema)';
 
 /**
  * Lists the resources of one level that have a page.
@@ -93,4 +90,14 @@ export function listResourceSections(page: IResourcePage): IPageSection[] {
     ...(page.subresources.length === 0 ? [] : [resourceSections.subresources]),
     ...(page.models.length === 0 ? [] : [resourceSections.models]),
   ];
+}
+
+/**
+ * Lists the models of a resource's page, for its table of contents.
+ *
+ * @param page - the page's content.
+ * @returns each model's section, below the `Models` one.
+ */
+export function listModelHeadings(page: IResourcePage): IPageSection[] {
+  return page.models.map(({ anchor, title }) => ({ id: anchor, title }));
 }

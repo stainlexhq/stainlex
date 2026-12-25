@@ -5,11 +5,19 @@ import { describe, expect, it } from 'vitest';
 
 import type { IDocsMethod, IDocsSdkJson } from '../../runtime/interfaces/i-docs-sdk-json.js';
 import type { IReferenceScope } from '../../runtime/interfaces/i-reference-scope.js';
-import { buildMethodPage, listMethodSections } from '../../runtime/lib/method-page.js';
+import {
+  buildMethodPage,
+  listMethodSections,
+  resolveMethodHeading,
+} from '../../runtime/lib/method-page.js';
 import { locateModels } from '../../runtime/lib/model-locations.js';
 import { listOverviewSections } from '../../runtime/lib/overview-page.js';
 import { createPageLinker, listLanguageLinks } from '../../runtime/lib/page-links.js';
-import { buildResourcePage, listResourceSections } from '../../runtime/lib/resource-page.js';
+import {
+  buildResourcePage,
+  listModelHeadings,
+  listResourceSections,
+} from '../../runtime/lib/resource-page.js';
 import { buildReferenceRoutes, findResource } from '../../runtime/lib/routes.js';
 import { buildPetstoreSdkJson } from '../test-support/docs-sdk-json.spec-support.js';
 
@@ -96,6 +104,13 @@ describe('buildMethodPage (M20 task 1549)', () => {
   });
 });
 
+describe('resolveMethodHeading (M20 task 1549)', () => {
+  it('puts the resource before a title that is only the method’s name', () => {
+    expect(resolveMethodHeading(createMethod, pets)).toBe('pets: create');
+    expect(resolveMethodHeading({ ...createMethod, title: 'Add a pet' }, pets)).toBe('Add a pet');
+  });
+});
+
 describe('buildResourcePage (M20 task 1549)', () => {
   it('lists the methods, the sub-resources and the models with their fields', () => {
     const resource = findResource(sdk, ['pets']);
@@ -118,6 +133,7 @@ describe('buildResourcePage (M20 task 1549)', () => {
       'sub-resources',
       'models',
     ]);
+    expect(page && listModelHeadings(page)).toEqual([{ id: 'model-pet', title: 'Pet' }]);
   });
 });
 

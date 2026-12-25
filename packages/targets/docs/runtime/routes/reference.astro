@@ -13,11 +13,12 @@ import type { IReferenceRoute } from '../interfaces/i-reference-route.js';
 import type { IReferenceScope } from '../interfaces/i-reference-scope.js';
 import { isMethodAvailable } from '../lib/availability.js';
 import { resolveLanguageLabel } from '../lib/languages.js';
-import { buildMethodPage, listMethodSections } from '../lib/method-page.js';
+import { buildMethodPage, listMethodSections, resolveMethodHeading } from '../lib/method-page.js';
 import { listOverviewSections } from '../lib/overview-page.js';
 import { createPageLinker, listLanguageLinks } from '../lib/page-links.js';
 import {
   buildResourcePage,
+  listModelHeadings,
   listResourceEntries,
   listResourceSections,
 } from '../lib/resource-page.js';
@@ -60,7 +61,10 @@ const resourcePage =
     : undefined;
 const sdkPackage = sdk.metadata[language];
 
-const name = method?.title ?? resource?.title ?? `${sdk.name} API reference`;
+const name =
+  resource !== undefined && method !== undefined
+    ? resolveMethodHeading(method, resource)
+    : (resource?.title ?? `${sdk.name} API reference`);
 const languageLabel = resolveLanguageLabel(language);
 const title = `${name} (${languageLabel})`;
 
@@ -77,7 +81,13 @@ function listSections(): IPageSection[] {
     : listResourceSections(resourcePage);
 }
 
-const headings = listSections().map(({ id, title: text }) => ({ depth: 2, slug: id, text }));
+const headings = [
+  ...listSections().map((section) => ({ ...section, depth: 2 })),
+  ...(resourcePage === undefined ? [] : listModelHeadings(resourcePage)).map((section) => ({
+    ...section,
+    depth: 3,
+  })),
+].map(({ depth, id, title: text }) => ({ depth, slug: id, text }));
 ---
 
 <StarlightPage
