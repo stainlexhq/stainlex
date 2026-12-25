@@ -113,6 +113,7 @@ export function buildLlmsTxt(input: ILlmsInput): string {
           [
             'These pages show the HTTP API. The same reference exists for each SDK language; start from its overview:',
             languages.join('\n'),
+            '### HTTP pages',
           ].join('\n\n'),
         ]),
     resources

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { IDocsMethod, IDocsSdkJson } from '../../runtime/interfaces/i-docs-sdk-json.js';
 import { buildLlmsTxt } from '../../runtime/lib/llms.js';
 import { printReferencePage } from '../../runtime/lib/markdown.js';
+import { toInlineText } from '../../runtime/lib/markdown-text.js';
 import { buildReferenceRoutes } from '../../runtime/lib/routes.js';
 import { buildPetstoreSdkJson } from '../test-support/docs-sdk-json.spec-support.js';
 
@@ -137,10 +138,50 @@ describe('text from the spec in llms.txt', () => {
       '# Pet store',
       '## Guides',
       '## API reference',
+      '### HTTP pages',
     ]);
     expect(text.split('\n').some((line) => line.startsWith('- [evil]'))).toBe(false);
     const targets = [...text.matchAll(/\]\(([^)]*)\)/gu)].map((match) => match[1]);
     expect(targets.every((target) => (target ?? '').startsWith('/docs/'))).toBe(true);
     expect(hasControlCharacter(text)).toBe(false);
+  });
+});
+
+describe('honest but untidy spec text', () => {
+  it('closes a code fence a description leaves open, so the signature is not swallowed', () => {
+    const base = buildPetstoreSdkJson();
+    const pets = base.resources.pets;
+    const create = pets?.methods.create;
+    if (pets === undefined || create === undefined) {
+      throw new Error('the petstore fixture has no pets.create');
+    }
+    const untidy: IDocsSdkJson = {
+      ...base,
+      resources: {
+        ...base.resources,
+        pets: {
+          ...pets,
+          methods: {
+            ...pets.methods,
+            create: { ...create, description: 'Creates a pet.\n\n```js\nclient.pets.create()' },
+          },
+        },
+      },
+    };
+    const route = buildReferenceRoutes(untidy, '/api').find(
+      (candidate) => candidate.path === '/api/python/resources/pets/methods/create',
+    );
+    if (route === undefined) {
+      throw new Error('no route');
+    }
+    const text = printReferencePage(untidy, route, '/api', toHref);
+    expect(linesOutsideFences(text).filter((line) => line.startsWith('## '))).toEqual([
+      '## Signature',
+      '## Example',
+    ]);
+  });
+
+  it('escapes the dot of a numbered title, not its digit', () => {
+    expect(toInlineText('1. Numbered')).toBe(String.raw`1\. Numbered`);
   });
 });

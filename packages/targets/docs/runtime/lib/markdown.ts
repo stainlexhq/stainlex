@@ -2,6 +2,7 @@ import type { IDocsMethod, IDocsResource, IDocsSdkJson } from '../interfaces/i-d
 import type { IReferenceRoute } from '../interfaces/i-reference-route.js';
 import { resolveLanguageLabel } from './languages.js';
 import {
+  closeOpenFence,
   stripControlCharacters,
   toCodeSpan,
   toFencedBlock,
@@ -89,7 +90,7 @@ function printMethod(sdk: IDocsSdkJson, route: IReferenceRoute, method: IDocsMet
       ? method.summary === null
         ? null
         : toInlineText(method.summary)
-      : stripControlCharacters(method.description);
+      : closeOpenFence(stripControlCharacters(method.description));
   const qualified = sdk.decls[route.language]?.[method.stainlessPath]?.qualified;
   const snippets = collectSnippets(sdk, route.language, method);
   return [

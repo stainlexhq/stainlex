@@ -201,3 +201,79 @@ describe('placing the group', () => {
     expect(hrefs.some((href) => href.endsWith('/'))).toBe(false);
   });
 });
+
+describe('a placeholder inside a user group', () => {
+  const group = buildApiSidebarGroup(sdk, '/api');
+  const config = placeApiSidebarGroup(
+    [{ label: 'Reference', items: [{ label: apiPlaceholderLabel, link: '/' }] }],
+    group,
+  );
+  /** What Starlight makes of the nested config: the user's group holding ours, with its marked language links. */
+  const routeSidebar = [
+    {
+      type: 'group',
+      label: 'Reference',
+      collapsed: false,
+      badge: undefined,
+      entries: [
+        {
+          type: 'group',
+          label: apiReferenceLabel,
+          collapsed: false,
+          badge: undefined,
+          entries: [
+            {
+              type: 'link',
+              label: 'HTTP',
+              href: '/docs/api/',
+              isCurrent: false,
+              badge: undefined,
+              attrs: { 'data-stainlex-api': '' },
+            },
+          ],
+        },
+      ],
+    },
+  ];
+
+  /** Counts the groups labelled `API reference` at any depth. */
+  function countApiGroups(entries: readonly unknown[]): number {
+    return entries.reduce<number>((sum, entry) => {
+      if (
+        typeof entry !== 'object' ||
+        entry === null ||
+        !('entries' in entry) ||
+        !Array.isArray(entry.entries)
+      ) {
+        return sum;
+      }
+      const own = 'label' in entry && entry.label === apiReferenceLabel ? 1 : 0;
+      return sum + own + countApiGroups(entry.entries);
+    }, 0);
+  }
+
+  it('is placed in the config at that depth', () => {
+    expect(config).toEqual([{ label: 'Reference', items: [group] }]);
+  });
+
+  it('shows one API reference group on a guide page, where the user put it', () => {
+    const { sidebar } = applyApiSidebar(routeSidebar, sdk, '/api', '/docs/', '/docs/intro/');
+    expect(countApiGroups(sidebar)).toBe(1);
+    expect(sidebar).toHaveLength(1);
+  });
+
+  it('swaps the current language tree into that group on a reference page', () => {
+    const { sidebar } = applyApiSidebar(
+      routeSidebar,
+      sdk,
+      '/api',
+      '/docs/',
+      '/docs/api/python/resources/store/methods/inventory/',
+    );
+    expect(countApiGroups(sidebar)).toBe(1);
+    const outer = sidebar[0];
+    const inner = typeof outer === 'object' && 'entries' in outer ? outer.entries[0] : undefined;
+    const labels = inner?.type === 'group' ? inner.entries.map((entry) => entry.label) : [];
+    expect(labels).toEqual(['Overview', 'pets', 'store']);
+  });
+});

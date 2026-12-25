@@ -17,7 +17,11 @@ export const apiReferenceLabel = 'API reference';
  */
 export const apiGroupMarkerAttribute = 'data-stainlex-api';
 
-/** The label a user's sidebar entry carries to say where the API reference group goes. */
+/**
+ * The label a user's sidebar entry carries to say where the API reference group goes. Starlight checks the config
+ * before this plugin runs and requires a `link` on a label-only entry, so the entry is written
+ * `{ label: 'stainlex:api', link: '/' }`; the link is replaced with the group.
+ */
 export const apiPlaceholderLabel = 'stainlex:api';
 
 /**
@@ -273,6 +277,40 @@ function isApiReferenceGroup(entry: unknown): boolean {
 }
 
 /**
+ * Replaces the API reference group with another entry, at any depth of the sidebar Starlight built.
+ *
+ * @param entries - the entries of one level.
+ * @param group - what takes the group's place.
+ * @returns the new entries, or `undefined` when the group is not in them or below them.
+ */
+function replaceApiGroup<TEntry>(
+  entries: readonly TEntry[],
+  group: SidebarRouteEntry,
+): (TEntry | SidebarRouteEntry)[] | undefined {
+  let found = false;
+  const replaced = entries.map((entry): TEntry | SidebarRouteEntry => {
+    if (isApiReferenceGroup(entry)) {
+      found = true;
+      return group;
+    }
+    if (
+      typeof entry === 'object' &&
+      entry !== null &&
+      'entries' in entry &&
+      Array.isArray(entry.entries)
+    ) {
+      const nested = replaceApiGroup(entry.entries, group);
+      if (nested !== undefined) {
+        found = true;
+        return { ...entry, entries: nested };
+      }
+    }
+    return entry;
+  });
+  return found ? replaced : undefined;
+}
+
+/**
  * Lists the links of a sidebar tree in reading order.
  *
  * @param entries - the entries.
@@ -308,7 +346,6 @@ export function applyApiSidebar<TEntry>(
   const trimmedBase = baseUrl.replace(/\/$/u, '');
   const pagePath = pathname.slice(trimmedBase.length).replace(/\/$/u, '');
   const language = resolveReferenceLanguage(sdk, basePath, pagePath);
-  const existing = sidebar.find(isApiReferenceGroup);
   const tree =
     language === undefined
       ? undefined
@@ -333,10 +370,10 @@ export function applyApiSidebar<TEntry>(
     badge: undefined,
     entries: tree ?? languageLinks,
   };
-  const placed: (TEntry | SidebarRouteEntry)[] =
-    existing === undefined
-      ? [group, ...sidebar]
-      : sidebar.map((entry) => (entry === existing ? group : entry));
+  const placed: (TEntry | SidebarRouteEntry)[] = replaceApiGroup(sidebar, group) ?? [
+    group,
+    ...sidebar,
+  ];
   if (tree === undefined) {
     return { sidebar: placed, pagination: undefined };
   }

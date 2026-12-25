@@ -2,7 +2,10 @@
 const controlCharacters = /[\u0000-\u0008\u000b-\u001f\u007f\u2028\u2029]/gu;
 
 /** The characters that start a heading, list item, quote or numbered item when they open a line. */
-const lineStartMarker = /^([#>+-]|\d+[.)])/u;
+const lineStartMarker = /^[#>+-]/u;
+
+/** A numbered item's opening: digits and the dot or parenthesis that makes them a list marker. */
+const numberedMarker = /^(\d+)([.)])/u;
 
 /** The characters Markdown reads as syntax in running text. */
 const inlineSyntax = /[\\`*_[\]()<>|~]/gu;
@@ -42,7 +45,30 @@ export function toInlineText(text: string): string {
   const oneLine = text.replace(controlCharacters, ' ').replace(/\s+/gu, ' ').trim();
   return oneLine
     .replace(inlineSyntax, (character) => `\\${character}`)
-    .replace(lineStartMarker, (marker) => `\\${marker}`);
+    .replace(lineStartMarker, (marker) => `\\${marker}`)
+    .replace(numberedMarker, (_match, digits: string, stop: string) => `${digits}\\${stop}`);
+}
+
+/**
+ * Closes a code fence that a Markdown text leaves open, so what follows the text is not swallowed by it.
+ *
+ * @param markdown - text from the spec that is Markdown, such as a description.
+ * @returns the text, with a closing fence appended when one is open at its end.
+ */
+export function closeOpenFence(markdown: string): string {
+  let open: string | undefined;
+  for (const line of markdown.split('\n')) {
+    const run = /^ {0,3}(`{3,}|~{3,})/u.exec(line)?.[1];
+    if (run === undefined) {
+      continue;
+    }
+    if (open === undefined) {
+      open = run;
+    } else if (run[0] === open[0] && run.length >= open.length && line.trim() === run) {
+      open = undefined;
+    }
+  }
+  return open === undefined ? markdown : `${markdown}\n${open}`;
 }
 
 /**
