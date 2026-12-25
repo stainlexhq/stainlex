@@ -1,6 +1,8 @@
 import type { IGuideEntry, ILlmsInput } from '../interfaces/i-llms.js';
 import type { IDocsResource } from '../interfaces/i-docs-sdk-json.js';
 import { createUrlResolver } from './links.js';
+import { resolveLanguageLabel } from './languages.js';
+import { toInlineText } from './markdown-text.js';
 import { buildRoutePath, hasReferencePage, httpLanguage } from './routes.js';
 
 /** The page count from which the reference lists resources only, and guides drop their descriptions. */
@@ -47,14 +49,14 @@ function listResource(
   const methods = context.detailed
     ? Object.values(resource.methods).map((method) => {
         const url = twin(buildRoutePath(context.basePath, httpLanguage, names, method.name));
-        return `${indent}  - [${method.title}](${url})${method.summary === null ? '' : `: ${method.summary}`}`;
+        return `${indent}  - [${toInlineText(method.title)}](${url})${method.summary === null ? '' : `: ${toInlineText(method.summary)}`}`;
       })
     : [];
   const subresources = Object.values(resource.subresources)
     .filter(hasReferencePage)
     .flatMap((sub) => listResource(sub, names, depth + 1, context));
   return [
-    `${indent}- [${resource.title}](${twin(buildRoutePath(context.basePath, httpLanguage, names))})`,
+    `${indent}- [${toInlineText(resource.title)}](${twin(buildRoutePath(context.basePath, httpLanguage, names))})`,
     ...methods,
     ...subresources,
   ];
@@ -75,13 +77,13 @@ function listGuides(
 ): string[] {
   return guides.map(
     (guide) =>
-      `- [${guide.title}](${toUrl(`${guide.slug}.md`)})${detailed && guide.description !== undefined ? `: ${guide.description}` : ''}`,
+      `- [${toInlineText(guide.title)}](${toUrl(`${guide.slug}.md`)})${detailed && guide.description !== undefined ? `: ${toInlineText(guide.description)}` : ''}`,
   );
 }
 
 /**
  * Builds an `llms.txt`: the site title, the guides, and the API reference, each page linking its Markdown twin.
- * It lists the language-neutral HTTP pages and says where the other languages live. From 2000 pages (resources,
+ * It lists the language-neutral HTTP pages, and links the overview of each SDK language. From 2000 pages (resources,
  * methods and guides) it lists resources only.
  *
  * @param input - the site, the SDK document and the link settings.
@@ -94,16 +96,25 @@ export function buildLlmsTxt(input: ILlmsInput): string {
   const pageCount =
     resources.reduce((sum, resource) => sum + countPages(resource), 0) + guides.length;
   const detailed = pageCount < llmsDetailThreshold;
+  const languages = sdk.docs.languages
+    .filter((language) => language !== httpLanguage)
+    .map(
+      (language) =>
+        `- [${resolveLanguageLabel(language)}](${toUrl(`${buildRoutePath(basePath, language, [])}/index.md`)})`,
+    );
   const sections = [
-    `# ${input.siteTitle}`,
+    `# ${toInlineText(input.siteTitle)}`,
     ...(site === undefined ? [`Base URL: ${baseUrl}`] : []),
     ...(input.includeGuides ? ['## Guides', listGuides(guides, detailed, toUrl).join('\n')] : []),
     '## API reference',
-    [
-      'These links go to the HTTP pages. Each SDK language has the same pages under ' +
-        `\`${basePath}/<language>/\`.`,
-      `Available languages: ${sdk.docs.languages.join(', ')}`,
-    ].join('\n\n'),
+    ...(languages.length === 0
+      ? []
+      : [
+          [
+            'These pages show the HTTP API. The same reference exists for each SDK language; start from its overview:',
+            languages.join('\n'),
+          ].join('\n\n'),
+        ]),
     resources
       .flatMap((resource) => listResource(resource, [], 0, { basePath, detailed, toUrl }))
       .join('\n'),

@@ -1,4 +1,14 @@
 /**
+ * Percent-encodes one path segment, keeping `$` (as in `$client`) readable.
+ *
+ * @param segment - a name from the config.
+ * @returns the segment as a URL carries it.
+ */
+function encodeSegment(segment: string): string {
+  return encodeURIComponent(segment).replaceAll('%24', '$');
+}
+
+/**
  * Builds the function that turns a path from the site root into the link a twin or `llms.txt` holds: prefixed with
  * `BASE_URL`, and absolute when Astro's `site` is set.
  *
@@ -12,7 +22,10 @@ export function createUrlResolver(
 ): (path: string) => string {
   const trimmedBase = baseUrl.replace(/\/$/u, '');
   return (path) => {
-    const rooted = path.startsWith('/') ? `${trimmedBase}${path}` : `${trimmedBase}/${path}`;
+    const encoded = path.split('/').map(encodeSegment).join('/');
+    const rooted = encoded.startsWith('/')
+      ? `${trimmedBase}${encoded}`
+      : `${trimmedBase}/${encoded}`;
     return site === undefined ? rooted : new URL(rooted, site).href;
   };
 }

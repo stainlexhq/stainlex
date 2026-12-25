@@ -1,6 +1,13 @@
 import type { IDocsMethod, IDocsResource, IDocsSdkJson } from '../interfaces/i-docs-sdk-json.js';
 import type { IReferenceRoute } from '../interfaces/i-reference-route.js';
 import { resolveLanguageLabel } from './languages.js';
+import {
+  stripControlCharacters,
+  toCodeSpan,
+  toFencedBlock,
+  toInlineText,
+  toLinkTarget,
+} from './markdown-text.js';
 import { buildRoutePath, hasReferencePage, httpLanguage } from './routes.js';
 
 /** Turns a page's path from the site root (no `BASE_URL`) into the link a twin holds. */
@@ -23,22 +30,12 @@ const httpFences: Readonly<Record<string, string>> = { curl: 'bash', powershell:
  * Prints a Markdown heading.
  *
  * @param level - 1 to 6.
- * @param text - the heading text.
+ * @param text - the heading text, from the spec.
+ * @param suffix - text of our own after it, written as it is.
  * @returns the line.
  */
-function heading(level: number, text: string): string {
-  return `${'#'.repeat(level)} ${text}`;
-}
-
-/**
- * Prints a fenced code block.
- *
- * @param fence - the info string, for example `python`.
- * @param content - the program.
- * @returns the block.
- */
-function fenced(fence: string, content: string): string {
-  return `\`\`\`${fence}\n${content}\n\`\`\``;
+function heading(level: number, text: string, suffix = ''): string {
+  return `${'#'.repeat(level)} ${toInlineText(text)}${suffix}`;
 }
 
 /**
@@ -49,7 +46,7 @@ function fenced(fence: string, content: string): string {
  * @returns the link.
  */
 function link(text: string, href: string): string {
-  return `[${text}](${href})`;
+  return `[${toInlineText(text)}](${toLinkTarget(href)})`;
 }
 
 /**
@@ -87,23 +84,28 @@ function collectSnippets(
  */
 function printMethod(sdk: IDocsSdkJson, route: IReferenceRoute, method: IDocsMethod): string[] {
   const [httpMethod = '', ...pathParts] = method.endpoint.split(' ');
-  const text = method.description ?? method.summary;
+  const text =
+    method.description === null
+      ? method.summary === null
+        ? null
+        : toInlineText(method.summary)
+      : stripControlCharacters(method.description);
   const qualified = sdk.decls[route.language]?.[method.stainlessPath]?.qualified;
   const snippets = collectSnippets(sdk, route.language, method);
   return [
-    heading(1, `${method.title} (${resolveLanguageLabel(route.language)})`),
-    `\`${httpMethod.toUpperCase()} ${pathParts.join(' ')}\``,
+    heading(1, method.title, ` (${resolveLanguageLabel(route.language)})`),
+    toCodeSpan(`${httpMethod.toUpperCase()} ${pathParts.join(' ')}`),
     ...(text === null ? [] : [text]),
     ...(qualified === undefined || route.language === httpLanguage
       ? []
-      : [heading(2, 'Signature'), fenced(route.language, qualified)]),
+      : [heading(2, 'Signature'), toFencedBlock(route.language, qualified)]),
     ...(snippets.length === 0
       ? []
       : [
           heading(2, 'Example'),
           ...snippets.flatMap((snippet) => [
             ...(snippets.length > 1 ? [heading(3, snippet.label)] : []),
-            fenced(snippet.fence, snippet.content),
+            toFencedBlock(snippet.fence, snippet.content),
           ]),
         ]),
   ];
@@ -126,7 +128,7 @@ function printResource(
 ): string[] {
   const methods = Object.values(resource.methods).map((method) => {
     const href = toHref(buildRoutePath(basePath, route.language, route.resourceNames, method.name));
-    return `- ${link(method.title, href)}${method.summary === null ? '' : `: ${method.summary}`}`;
+    return `- ${link(method.title, href)}${method.summary === null ? '' : `: ${toInlineText(method.summary)}`}`;
   });
   const subresources = Object.values(resource.subresources)
     .filter(hasReferencePage)
@@ -134,11 +136,11 @@ function printResource(
       (sub) =>
         `- ${link(sub.title, toHref(buildRoutePath(basePath, route.language, [...route.resourceNames, sub.name])))}`,
     );
-  const models = Object.values(resource.models).map((model) => `- ${model.title}`);
+  const models = Object.values(resource.models).map((model) => `- ${toInlineText(model.title)}`);
   const section = (title: string, items: string[]): string[] =>
     items.length === 0 ? [] : [heading(2, title), items.join('\n')];
   return [
-    heading(1, `${resource.title} (${resolveLanguageLabel(route.language)})`),
+    heading(1, resource.title, ` (${resolveLanguageLabel(route.language)})`),
     ...section('Methods', methods),
     ...section('Models', models),
     ...section('Sub-resources', subresources),
@@ -170,7 +172,7 @@ export function printReferencePage(
           `- ${link(top.title, toHref(buildRoutePath(basePath, route.language, [top.name])))}`,
       );
     blocks = [
-      heading(1, `${sdk.name} API reference (${resolveLanguageLabel(route.language)})`),
+      heading(1, `${sdk.name} API reference`, ` (${resolveLanguageLabel(route.language)})`),
       heading(2, 'Resources'),
       items.join('\n'),
     ];
