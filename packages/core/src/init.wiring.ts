@@ -151,8 +151,8 @@ function createSdkNameRules(sdkWriters: readonly ISdkTargetWriter[]): ISdkNameRu
  * @param options - the front end's options: the assist providers `init` may ask (none by default).
  * @param writers - the shipped writers; `init` enables the ones `--target` names, else `initTargets`.
  * @param pipelineParts - the modules and services `init` shares with the rest of the pipeline.
- * @param initWiring - the build service, the bootstrap module, the import service `migrate` shares
- *   the service that guesses the names nothing gives.
+ * @param initWiring - the build service, the bootstrap module, the import services `migrate` shares
+ *   and the service that guesses the names nothing gives.
  * @returns the pipeline method.
  */
 function createInitMethod(
