@@ -4,6 +4,7 @@ import type { YamlEditService } from '@stainlex/source-positions';
 
 import { annotationConfigTargets } from './constants/annotation-config-targets.constant.js';
 import { AnnotatedNodeWalkService } from './services/annotated-node-walk.service.js';
+import { AnnotationRuleKeyService } from './services/annotation-rule-key.service.js';
 import { AnnotationFragmentMergeService } from './services/annotation-fragment-merge.service.js';
 import { ReadmeSettingsConfigService } from './services/readme-settings-config.service.js';
 import { SpecAnnotationConversionService } from './services/spec-annotation-conversion.service.js';
@@ -21,11 +22,13 @@ export function createSpecAnnotationConversionService(
   configModule: IConfigModule,
   specPointerService: SpecPointerService,
 ): SpecAnnotationConversionService {
+  const keyPathService = new KeyPathService();
   return new SpecAnnotationConversionService({
+    annotationRuleKeyService: new AnnotationRuleKeyService(keyPathService, annotationConfigTargets),
     annotatedNodeWalkService: new AnnotatedNodeWalkService(specPointerService),
     annotationFragmentMergeService: new AnnotationFragmentMergeService(specPointerService),
     keyOwnershipRegistryService: configModule.keyOwnershipRegistryService,
-    keyPathService: new KeyPathService(),
+    keyPathService,
     configTargets: annotationConfigTargets,
   });
 }

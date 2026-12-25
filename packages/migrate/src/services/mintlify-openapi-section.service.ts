@@ -63,10 +63,16 @@ export class MintlifyOpenapiSectionService {
     if (!project.hasApiBlock) {
       return {};
     }
-    const transforms = await this.translateOverlays(rootDirectory, project, collector);
+    const specData = await this.loadSpec(specPath);
+    const transforms = await this.translateOverlays(
+      rootDirectory,
+      project,
+      specData ?? {},
+      collector,
+    );
     const languages = this.mapLanguages(project.exampleLanguages, collector);
-    if (specPath !== null) {
-      await this.reportSpecExtensions(specPath, collector);
+    if (specData !== null) {
+      this.reportSpecExtensions(specData, collector);
     }
     return {
       ...(transforms.length === 0 ? {} : { transforms }),
@@ -79,6 +85,7 @@ export class MintlifyOpenapiSectionService {
   private async translateOverlays(
     rootDirectory: string,
     project: IMintlifyProject,
+    spec: IJsonObject,
     collector: DiagnosticCollector,
   ): Promise<readonly IJsonObject[]> {
     const transforms: IJsonObject[] = [];
@@ -97,7 +104,7 @@ export class MintlifyOpenapiSectionService {
       const overlay = this.yamlSourceService.parse(toPosixPath(path), await readFile(path));
       transforms.push(
         ...this.overlayTransformService.translate(
-          { overlay, displayPath: toPosixPath(relative(rootDirectory, path)) },
+          { overlay, displayPath: toPosixPath(relative(rootDirectory, path)), spec },
           collector,
         ),
       );
@@ -126,15 +133,9 @@ export class MintlifyOpenapiSectionService {
     return entries.length === 0 ? null : Object.fromEntries(entries);
   }
 
-  /** Counts `x-mint` (docs-only Note) and hand-written `x-codeSamples` (`Import/PartialMapping`) on operations. */
-  private async reportSpecExtensions(
-    specPath: string,
-    collector: DiagnosticCollector,
-  ): Promise<void> {
-    if (!existsSync(specPath)) {
-      return;
-    }
-    const scan = this.scanSpec(specPath, await readFile(specPath));
+  /** Reports `x-mint` (docs-only Note) and hand-written `x-codeSamples` (`Import/PartialMapping`) on operations. */
+  private reportSpecExtensions(specData: IJsonObject, collector: DiagnosticCollector): void {
+    const scan = this.scanSpec(specData);
     if (scan.mintOperations > 0) {
       reportNotImported(
         collector,
@@ -153,11 +154,21 @@ export class MintlifyOpenapiSectionService {
     }
   }
 
+  /**
+   * The spec's data, or `null` when none was chosen or the file is missing; a spec that is not a
+   * mapping reads as empty, since the loader reports it later.
+   */
+  private async loadSpec(specPath: string | null): Promise<IJsonObject | null> {
+    if (specPath === null || !existsSync(specPath)) {
+      return null;
+    }
+    const { data } = this.yamlSourceService.parse(toPosixPath(specPath), await readFile(specPath));
+    return isJsonValue(data) && isJsonObject(data) ? data : {};
+  }
+
   /** Counts the operations carrying each extension. */
-  private scanSpec(specPath: string, bytes: Uint8Array): IMintlifySpecScan {
-    const { data } = this.yamlSourceService.parse(toPosixPath(specPath), bytes);
-    const paths =
-      isJsonValue(data) && isJsonObject(data) && isJsonObject(data.paths) ? data.paths : {};
+  private scanSpec(specData: IJsonObject): IMintlifySpecScan {
+    const paths = isJsonObject(specData.paths) ? specData.paths : {};
     const operations = Object.values(paths)
       .filter(isJsonObject)
       .flatMap((item) => verbs.map((verb) => item[verb]).filter(isJsonObject));

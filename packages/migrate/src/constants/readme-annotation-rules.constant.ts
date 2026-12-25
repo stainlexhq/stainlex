@@ -7,24 +7,34 @@ import type { IConfigFragment } from '../interfaces/i-config-fragment.js';
 import { reportNotImported, reportPartialMapping } from '../services/import-finding.js';
 import { codeSampleLanguageNames } from './code-sample-language-names.constant.js';
 
-/** The spec extension ReadMe reads its settings from, at the document root. */
-export const readmeExtensionName = 'x-readme';
+/** The spec extension ReadMe reads its settings from; at the root and on an operation. */
+const readmeExtensionName = 'x-readme';
 
-/** The `x-readme` settings stainlex maps; every other setting is docs-only. */
+/** The `x-readme` settings stainlex maps at the root; every other setting is docs-only. */
 const samplesLanguagesSetting = 'samples-languages';
-const codeSamplesSetting = 'code-samples';
 const headersSetting = 'headers';
-const mappedSettings: readonly string[] = [
-  samplesLanguagesSetting,
-  codeSamplesSetting,
-  headersSetting,
+const mappedSettings: readonly string[] = [samplesLanguagesSetting, headersSetting];
+/** The operation-level settings that change the samples of one operation, which no global key can hold. */
+const operationSampleSettings: readonly string[] = [samplesLanguagesSetting, 'code-samples'];
+
+/**
+ * ReadMe's other settings as top-level `x-<name>` spellings. The page says any setting may be
+ * written this way (https://docs.readme.com/main/docs/openapi-extensions, retrieved 2026-12-25);
+ * only `x-explorer-enabled`, `x-proxy-enabled` and `x-samples-languages` are shown as examples, so
+ * the rest follow from that rule and are UNCONFIRMED. All are docs-only.
+ */
+const legacyDocsOnlyExtensions: readonly string[] = [
+  'x-apply-endpoint-order',
+  'x-apply-tag-changes',
+  'x-explorer-enabled',
+  'x-metrics-enabled',
+  'x-oauth-options',
+  'x-parameter-ordering',
+  'x-proxy-enabled',
 ];
 
-/** The older top-level spellings of ReadMe's docs-only flags (ReadMe OpenAPI extensions page). */
-const legacyDocsOnlyExtensions: readonly string[] = ['x-explorer-enabled', 'x-proxy-enabled'];
-
 const readmeReference =
-  'https://docs.readme.com/main/docs/openapi-extensions (retrieved 2026-12-24)';
+  'https://docs.readme.com/main/docs/openapi-extensions (retrieved 2026-12-25)';
 const codeSampleKeys: readonly string[] = ['openapi.code_samples', 'openapi.code_sample_languages'];
 
 /**
@@ -66,9 +76,15 @@ function convertSamplesLanguages(
   ];
 }
 
+/** The ReadMe sample switch, which the importer sets whenever the spec carries a ReadMe setting. */
+const readmeSwitch: IConfigFragment = {
+  keyPath: ['openapi', 'code_samples'],
+  value: { readme: true },
+};
+
 /**
- * Converts the `x-readme` object: the ReadMe sample switch and languages map, hand-written samples
- * and headers are reported, and every other setting is one docs-only Note with its count.
+ * Converts the root `x-readme` object: the ReadMe sample switch and languages map; headers are
+ * reported, and every other setting is one docs-only Note with its count.
  *
  * @param value - the `x-readme` object.
  * @param _pointer - unused: the extension sits on the document root.
@@ -81,21 +97,8 @@ function convertReadmeExtension(
   collector: DiagnosticCollector,
 ): readonly IConfigFragment[] {
   const settings: IJsonObject = isJsonObject(value) ? value : {};
-  if (settings[codeSamplesSetting] !== undefined) {
-    reportPartialMapping(
-      collector,
-      'The hand-written samples in x-readme.code-samples are kept in the spec, and stainlex writes its own beside them; the merge order is not decided.',
-      'Check the published spec; whether hand-written samples feed generated snippets is an open maintainer ruling.',
-      `${readmeReference}; UNCONFIRMED merge order (m8 challenge item 5).`,
-    );
-  }
   if (settings[headersSetting] !== undefined) {
-    reportNotImported(
-      collector,
-      'x-readme.headers are not written to client_settings.default_headers: they may be docs-only headers.',
-      'If they are headers the API needs, add them to client_settings.default_headers.',
-      `${readmeReference}; the importer cannot tell API headers from docs-only ones.`,
-    );
+    reportHeaders(collector, 'x-readme.headers');
   }
   const docsOnly = Object.keys(settings).filter((name) => !mappedSettings.includes(name));
   if (docsOnly.length > 0) {
@@ -107,18 +110,85 @@ function convertReadmeExtension(
     );
   }
   return [
-    { keyPath: ['openapi', 'code_samples'], value: { readme: true } },
+    readmeSwitch,
     ...convertSamplesLanguages(settings[samplesLanguagesSetting] ?? null, collector),
   ];
 }
 
+/** The Note for ReadMe's static headers: they may be docs-only, so they are not written to the client. */
+function reportHeaders(collector: DiagnosticCollector, name: string): void {
+  reportNotImported(
+    collector,
+    `${name} is not written to client_settings.default_headers: they may be docs-only headers.`,
+    'If they are headers the API needs, add them to client_settings.default_headers.',
+    `${readmeReference}; the importer cannot tell API headers from docs-only ones.`,
+  );
+}
+
+/**
+ * Converts `x-readme` on one operation. ReadMe reads `code-samples` there only, and its sample
+ * languages per operation; neither fits a global key, so each is `Import/PartialMapping`, and every
+ * other setting is a docs-only Note.
+ *
+ * @param value - the operation's `x-readme` object.
+ * @param pointer - the operation's JSON pointer.
+ * @param collector - receives the findings.
+ * @returns nothing: the settings are reported, not mapped.
+ */
+function convertOperationReadmeExtension(
+  value: JsonValue,
+  pointer: string,
+  collector: DiagnosticCollector,
+): readonly IConfigFragment[] {
+  const names = Object.keys(isJsonObject(value) ? value : {});
+  const sampleNames = names.filter((name) => operationSampleSettings.includes(name));
+  if (sampleNames.length > 0) {
+    reportPartialMapping(
+      collector,
+      `${pointer} sets x-readme.${sampleNames.join(', x-readme.')} for one operation: the hand-written samples stay in the spec and stainlex writes its own beside them, and one operation's languages are not a global setting.`,
+      'Check the published spec; whether hand-written samples feed generated snippets is an open maintainer ruling.',
+      `${readmeReference}; UNCONFIRMED merge order (m8 challenge item 5).`,
+    );
+  }
+  const docsOnly = names.filter((name) => !operationSampleSettings.includes(name));
+  if (docsOnly.length > 0) {
+    reportNotImported(
+      collector,
+      `${pointer} sets ${String(docsOnly.length)} x-readme settings that only change the ReadMe site (${docsOnly.join(', ')}).`,
+      'Nothing to do: they stay in the spec for ReadMe.',
+      `${readmeReference}; docs-only settings.`,
+    );
+  }
+  return [];
+}
+
+/** A row that reports a top-level docs-only `x-<name>` setting and maps nothing. */
+function docsOnlyRow(extensionName: string, placement: AnnotationPlacement): IAnnotationRule {
+  return {
+    extensionName,
+    placement,
+    configKeys: [],
+    convert: (_value, _pointer, collector): readonly IConfigFragment[] => {
+      reportNotImported(
+        collector,
+        `${extensionName} only changes the ReadMe site.`,
+        'Nothing to do: it stays in the spec for ReadMe.',
+        `${readmeReference}; docs-only setting.`,
+      );
+      return [];
+    },
+  };
+}
+
 /**
  * The `x-readme` rows of the spec bootstrap (M19 design appendix §6.1): ReadMe keeps no local
- * file, so a spec that carries `x-readme` is mapped by content, with no flag and no adapter.
+ * file, so a spec that carries `x-readme`, or a top-level spelling of one of its settings, is
+ * mapped by content, with no flag and no adapter.
  *
  * @remarks
- * `openapi.code_samples.readme` is set whenever the spec carries `x-readme`, so stainlex keeps the
- * ReadMe page fed with SDK snippets (F36, which writes `x-readme.samples-languages`).
+ * `openapi.code_samples.readme` is set whenever the root carries a ReadMe sample setting, so
+ * stainlex keeps the ReadMe page fed with SDK snippets (F36, which writes `x-readme.samples-languages`).
+ * ReadMe documents `code-samples` on operations only, so that is where it is read.
  */
 export const readmeAnnotationRules: readonly IAnnotationRule[] = [
   {
@@ -127,16 +197,41 @@ export const readmeAnnotationRules: readonly IAnnotationRule[] = [
     configKeys: codeSampleKeys,
     convert: convertReadmeExtension,
   },
-  ...legacyDocsOnlyExtensions.map((extensionName): IAnnotationRule => ({
-    extensionName,
+  {
+    extensionName: 'x-samples-languages',
+    placement: AnnotationPlacement.document,
+    configKeys: codeSampleKeys,
+    convert: (value, _pointer, collector): readonly IConfigFragment[] => [
+      readmeSwitch,
+      ...convertSamplesLanguages(value, collector),
+    ],
+  },
+  {
+    extensionName: 'x-headers',
     placement: AnnotationPlacement.document,
     configKeys: [],
     convert: (_value, _pointer, collector): readonly IConfigFragment[] => {
-      reportNotImported(
+      reportHeaders(collector, 'x-headers');
+      return [];
+    },
+  },
+  ...legacyDocsOnlyExtensions.map((name) => docsOnlyRow(name, AnnotationPlacement.document)),
+  {
+    extensionName: readmeExtensionName,
+    placement: AnnotationPlacement.operation,
+    configKeys: [],
+    convert: convertOperationReadmeExtension,
+  },
+  ...['x-code-samples', 'x-samples-languages'].map((name): IAnnotationRule => ({
+    extensionName: name,
+    placement: AnnotationPlacement.operation,
+    configKeys: [],
+    convert: (_value, pointer, collector): readonly IConfigFragment[] => {
+      reportPartialMapping(
         collector,
-        `${extensionName} only changes the ReadMe site.`,
-        'Nothing to do: it stays in the spec for ReadMe.',
-        `${readmeReference}; docs-only setting.`,
+        `${pointer} sets ${name} for one operation: the hand-written samples stay in the spec and stainlex writes its own beside them.`,
+        'Check the published spec; whether hand-written samples feed generated snippets is an open maintainer ruling.',
+        `${readmeReference}; UNCONFIRMED merge order (m8 challenge item 5).`,
       );
       return [];
     },

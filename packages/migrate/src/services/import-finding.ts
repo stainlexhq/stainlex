@@ -3,6 +3,9 @@ import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnost
 import { importDiagnosticCodes } from '../constants/import-diagnostic-codes.constant.js';
 import type { IImportFindingRequest } from '../interfaces/i-import-finding-request.js';
 
+/** The feature that owns every `Import/*` code: the `owner` of their rows in the diagnostic catalogue. */
+const importFindingOwner = 'F46';
+
 /**
  * Reports an `Import/*` finding that has no source position, for a value an importer or rule sees
  * without its location.
@@ -21,7 +24,7 @@ export function reportImportFinding(
     location: { spec: null, config: null, surface: null },
     target: null,
     fix: finding.fix,
-    detail: `Owner: F46. Reason: ${finding.reason}`,
+    detail: `Owner: ${importFindingOwner}. Reason: ${finding.reason}`,
   });
 }
 

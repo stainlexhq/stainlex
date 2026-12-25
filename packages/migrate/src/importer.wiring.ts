@@ -1,3 +1,4 @@
+import { SpecPointerService, TransformTargetService } from '@stainlex/openapi';
 import { YamlEditService, type YamlSourceService } from '@stainlex/source-positions';
 
 import type { IConfigImporter } from './ports/config-importer.port.js';
@@ -15,12 +16,16 @@ import { OverlayTransformService } from './services/overlay-transform.service.js
 export function createConfigImporters(
   yamlSourceService: YamlSourceService,
 ): readonly IConfigImporter[] {
+  const specPointerService = new SpecPointerService();
   return [
     new MintlifyConfigImporter({
       mintlifyConfigReaderService: new MintlifyConfigReaderService(yamlSourceService),
       mintlifyOpenapiSectionService: new MintlifyOpenapiSectionService(
         yamlSourceService,
-        new OverlayTransformService(),
+        new OverlayTransformService(
+          new TransformTargetService(specPointerService),
+          specPointerService,
+        ),
       ),
       yamlEditService: new YamlEditService(),
     }),

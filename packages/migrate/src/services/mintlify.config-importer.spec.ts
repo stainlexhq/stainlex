@@ -10,6 +10,7 @@ import {
   DiagnosticSeverity,
   type IDiagnostic,
 } from '@stainlex/diagnostics';
+import { SpecPointerService, TransformTargetService } from '@stainlex/openapi';
 import { createSourcePositionsModule, YamlEditService } from '@stainlex/source-positions';
 import { afterAll, describe, expect, it } from 'vitest';
 
@@ -21,12 +22,13 @@ import { MintlifyOpenapiSectionService } from './mintlify-openapi-section.servic
 import { OverlayTransformService } from './overlay-transform.service.js';
 
 const { yamlSourceService } = createSourcePositionsModule();
+const specPointerService = new SpecPointerService();
 const { configLoaderService, configValidationService } = createConfigModule(yamlSourceService);
 const importer = new MintlifyConfigImporter({
   mintlifyConfigReaderService: new MintlifyConfigReaderService(yamlSourceService),
   mintlifyOpenapiSectionService: new MintlifyOpenapiSectionService(
     yamlSourceService,
-    new OverlayTransformService(),
+    new OverlayTransformService(new TransformTargetService(specPointerService), specPointerService),
   ),
   yamlEditService: new YamlEditService(),
 });
@@ -95,6 +97,37 @@ describe('MintlifyConfigImporter', () => {
       expect(findings[0]?.message).toContain('names no OpenAPI spec');
     },
   );
+
+  it('imports a docs.json with no api block as a name and a needs-a-spec finding', async () => {
+    const directory = join(temporaryRoot, 'name-only');
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(
+      join(directory, 'docs.json'),
+      JSON.stringify({
+        $schema: 'https://mintlify.com/docs.json',
+        name: 'Name Only',
+        theme: 'mint',
+      }),
+    );
+
+    const { configText, findings } = await importFrom(directory);
+
+    expect(configText).toBe(
+      [
+        'organization:',
+        '  name: Name Only',
+        'targets:',
+        '  typescript:',
+        '    package_name: name-only',
+        '',
+      ].join('\n'),
+    );
+    expect(codesOf(findings)).toEqual([
+      'Import/MissingValue',
+      'Import/Guessed',
+      'Import/NotImported',
+    ]);
+  });
 
   it('imports an api block: spec, overlay, example languages and a TypeScript default', async () => {
     const { match, configText, findings } = await importFrom(apiBlockDirectory);

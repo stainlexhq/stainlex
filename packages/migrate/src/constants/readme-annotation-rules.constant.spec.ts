@@ -53,6 +53,8 @@ describe('readmeAnnotationRules', () => {
         value: { python: true, typescript: true },
       },
     ]);
+    const declared = readmeAnnotationRules.flatMap(({ configKeys }) => configKeys);
+    expect(fragments.every(({ keyPath }) => declared.includes(keyPath.join('.')))).toBe(true);
     expect(collector.list().map(({ code }) => code)).toEqual([
       'Import/NotImported',
       'Import/NotImported',
@@ -74,30 +76,72 @@ describe('readmeAnnotationRules', () => {
     expect(
       messages.some((message) => message.includes('languages swift have no stainlex language')),
     ).toBe(true);
-    expect(messages.some((message) => message.includes('x-readme.headers are not written'))).toBe(
+    expect(messages.some((message) => message.includes('x-readme.headers is not written'))).toBe(
       true,
     );
   });
 
-  it('raises Import/PartialMapping for hand-written code-samples', () => {
-    const { collector } = convert(
-      parseSpec('openapi: 3.0.3\ninfo: { title: A, version: 1 }\nx-readme:\n  code-samples: []\n'),
-    );
-
-    expect(collector.list().map(({ code }) => code)).toEqual(['Import/PartialMapping']);
-  });
-
-  it('reads the older top-level docs-only forms', () => {
+  it('raises Import/PartialMapping for code-samples on an operation, where ReadMe reads them', () => {
     const { fragments, collector } = convert(
-      parseSpec('openapi: 3.0.3\ninfo: { title: A, version: 1 }\nx-explorer-enabled: false\n'),
+      parseSpec(
+        [
+          'openapi: 3.0.3',
+          'info: { title: A, version: 1 }',
+          'paths:',
+          '  /pets:',
+          '    get:',
+          '      x-readme:',
+          '        code-samples: [{ language: curl, code: curl }]',
+          '      responses:',
+          '        "200": { description: ok }',
+          '',
+        ].join('\n'),
+      ),
     );
 
     expect(fragments).toEqual([]);
+    expect(collector.list().map(({ code }) => code)).toEqual(['Import/PartialMapping']);
+    expect(collector.list()[0]?.message).toContain('/paths/~1pets/get');
+  });
+
+  it('maps the top-level x-samples-languages like x-readme.samples-languages', () => {
+    const { fragments, collector } = convert(
+      parseSpec(
+        'openapi: 3.0.3\ninfo: { title: A, version: 1 }\nx-samples-languages: [python, shell]\n',
+      ),
+    );
+
+    expect(fragments).toEqual([
+      { keyPath: ['openapi', 'code_samples'], value: { readme: true } },
+      { keyPath: ['openapi', 'code_sample_languages'], value: { python: true } },
+    ]);
     expect(collector.list().map(({ code }) => code)).toEqual(['Import/NotImported']);
   });
 
-  it('writes only documented config keys, and declares them', () => {
-    expect(readmeAnnotationRules.flatMap(({ configKeys }) => configKeys)).toEqual([
+  it('reads the top-level docs-only spellings', () => {
+    const { fragments, collector } = convert(
+      parseSpec(
+        'openapi: 3.0.3\ninfo: { title: A, version: 1 }\nx-explorer-enabled: false\nx-metrics-enabled: false\n',
+      ),
+    );
+
+    expect(fragments).toEqual([]);
+    expect(collector.list().map(({ code }) => code)).toEqual([
+      'Import/NotImported',
+      'Import/NotImported',
+    ]);
+  });
+
+  it('declares the code-sample keys on the rows that write them, and none on the rest', () => {
+    const writers = readmeAnnotationRules.filter(({ configKeys }) => configKeys.length > 0);
+
+    expect(writers.map(({ extensionName }) => extensionName)).toEqual([
+      'x-readme',
+      'x-samples-languages',
+    ]);
+    expect(writers.flatMap(({ configKeys }) => configKeys)).toEqual([
+      'openapi.code_samples',
+      'openapi.code_sample_languages',
       'openapi.code_samples',
       'openapi.code_sample_languages',
     ]);
