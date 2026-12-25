@@ -36,6 +36,7 @@ describe('CliPackageFilesService (M10 task 810)', () => {
     expect(files.map(({ isExecutable, path }) => `${path}${isExecutable === true ? '*' : ''}`))
       .toMatchInlineSnapshot(`
       [
+        ".gitignore",
         "go.mod",
         "go.sum",
         "scripts/bootstrap*",
@@ -74,8 +75,14 @@ describe('CliPackageFilesService (M10 task 810)', () => {
     expect(goMod).not.toContain('replace');
   });
 
-  it('runs go mod tidy in bootstrap', () => {
-    expect(readFile('scripts/bootstrap')).toContain('\ngo mod tidy -e\n');
+  it('ignores what its own scripts and commands leave in the repository', () => {
+    expect(readFile('.gitignore')).toBe('/acme\n/acme.exe\n.stdy.log\n/man\n');
+  });
+
+  it('never lets Go drop a module it cannot load, and asks for no Homebrew', () => {
+    for (const script of ['bootstrap', 'link', 'unlink']) {
+      expect(readFile(`scripts/${script}`)).not.toMatch(/tidy -e|brew/iu);
+    }
   });
 
   it('writes the lines of the Go SDK in go.sum once it is released, and none before', () => {

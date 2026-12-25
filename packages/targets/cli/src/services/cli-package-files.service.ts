@@ -1,6 +1,5 @@
 import { compareOrdinal } from '@stainlex/sdk-model';
 import {
-  brewBootstrapLines,
   buildShellScript,
   type IDependencyRelease,
   type IOutputFile,
@@ -13,10 +12,10 @@ import {
 
 import { allCliRequirements, listCliGoSumLines } from '../constants/cli-go-sum.constant.js';
 import {
-  cliBootstrapLines,
   cliFormatLines,
   cliLintLines,
   cliTestRunLines,
+  toCliBootstrapLines,
   toCliBuildLines,
   toCliLinkLines,
   toCliRunLines,
@@ -26,7 +25,7 @@ import type { ICliModuleIdentity } from '../interfaces/i-cli-module-identity.js'
 import type { ICliWriteContext } from '../interfaces/i-cli-write-context.js';
 
 /**
- * Writes a CLI repository's package files: `go.mod`, `go.sum` and `scripts/` (F30, M10 task 810; design
+ * Writes a CLI repository's package files: `.gitignore`, `go.mod`, `go.sum` and `scripts/` (F30, M10 task 810; design
  * §2 and §4.4).
  *
  * @remarks
@@ -49,6 +48,7 @@ export class CliPackageFilesService {
   ): IOutputFile[] {
     const sdkLines = dependencyReleases.get(goTarget)?.goSumLines ?? [];
     return [
+      { path: '.gitignore', content: this.renderGitignore(context.identity) },
       { path: 'go.mod', content: this.renderGoMod(context.identity) },
       { path: 'go.sum', content: this.renderGoSum(sdkLines) },
       ...this.listScripts(context),
@@ -86,12 +86,20 @@ export class CliPackageFilesService {
     return `module ${modulePath}\n\ngo ${goVersion}\n\n${requires}`;
   }
 
+  /**
+   * What the repository's own scripts and commands leave in it: the program, the mock server's log and the
+   * man pages. A regeneration merges it as any other file, so what a user adds or removes stays.
+   */
+  private renderGitignore({ binaryName }: ICliModuleIdentity): string {
+    return `/${binaryName}\n/${binaryName}.exe\n.stdy.log\n/man\n`;
+  }
+
   /** The scripts, each headed by `settings.file_header`. */
   private listScripts({ identity, model }: ICliWriteContext): IOutputFile[] {
     const { arrayFormat, nestedFormat } = model.querySettings;
     const validatorFlags = renderValidatorFlags(arrayFormat, nestedFormat);
     return [
-      buildShellScript('scripts/bootstrap', [...brewBootstrapLines, ...cliBootstrapLines]),
+      buildShellScript('scripts/bootstrap', toCliBootstrapLines(identity)),
       buildShellScript('scripts/build', toCliBuildLines(identity)),
       buildShellScript('scripts/format', cliFormatLines),
       buildShellScript('scripts/link', toCliLinkLines(identity)),

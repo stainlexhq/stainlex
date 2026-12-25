@@ -63,6 +63,35 @@ describe('CliLanguageProfile (M10 task 811)', () => {
     );
   });
 
+  it('keeps spec and config text from breaking its Markdown', () => {
+    const [example] = model.readmeExamples;
+    const value = 'one\n```\n# two';
+    const breaking = {
+      ...model,
+      docsUrl: 'https://docs.example/a_(b)<c>',
+      client: {
+        ...model.client,
+        options: model.client.options.map((option) => ({
+          ...option,
+          description: 'Your <token> | `x` [here](https://a.example) \\',
+        })),
+      },
+      readmeExamples: [
+        {
+          ...example,
+          resourcePath: ['orders'],
+          methodName: 'create',
+          params: { name: value, address: { city: 'c' } },
+        },
+      ],
+    } as ISdkModel;
+    const readme = buildReadme(breaking);
+
+    expect(readme).toContain('](<https://docs.example/a_(b)%3Cc%3E>)');
+    expect(readme).toContain('Your \\<token> \\| \\`x\\` \\[here](https://a.example) \\\\');
+    expect(readme).toMatch(/````sh\n(?:(?!````)[\s\S])*# two[^\n]*\n````\n/u);
+  });
+
   it('shows Homebrew first when the CLI is published to a tap', () => {
     if (model.cliTarget === null) {
       throw new Error('the fixture has no targets.cli');

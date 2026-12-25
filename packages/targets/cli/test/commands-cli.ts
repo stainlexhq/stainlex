@@ -114,10 +114,29 @@ async function writeTarget(
 
 /** Writes files under a directory. */
 function writeTree(directory: string, files: readonly IOutputFile[]): void {
-  for (const { content, path } of files) {
+  for (const { content, isExecutable, path } of files) {
     mkdirSync(dirname(join(directory, path)), { recursive: true });
-    writeFileSync(join(directory, path), content);
+    writeFileSync(join(directory, path), content, { mode: isExecutable === true ? 0o755 : 0o644 });
   }
+}
+
+/**
+ * Writes a model's CLI and its Go SDK.
+ *
+ * @param model - the SDK model.
+ * @param directory - the CLI's folder.
+ * @param sdkDirectory - the Go SDK's folder.
+ * @throws Error when either target refuses a shape.
+ */
+export async function writeCliSources(
+  model: ISdkModel,
+  directory: string,
+  sdkDirectory: string,
+): Promise<void> {
+  const { goWriter } = createGoModule(new ModelNamingService());
+  const { cliWriter } = createCliModule(new ModelNamingService());
+  writeTree(sdkDirectory, await writeTarget(goWriter, model));
+  writeTree(directory, await writeTarget(cliWriter, model));
 }
 
 /** Runs a compiled CLI once. */
@@ -156,12 +175,9 @@ function findTidyDifference(root: string, sdkModulePath: string): Promise<string
  */
 export async function compileCli(model: ISdkModel): Promise<ICompiledCli> {
   requireGoModuleCache(repositoryRoot);
-  const { goWriter } = createGoModule(new ModelNamingService());
-  const { cliWriter } = createCliModule(new ModelNamingService());
   const root = mkdtempSync(join(tmpdir(), 'stainlex-cli-commands-'));
   const directory = join(root, 'cli');
-  writeTree(join(root, 'sdk'), await writeTarget(goWriter, model));
-  writeTree(directory, await writeTarget(cliWriter, model));
+  await writeCliSources(model, directory, join(root, 'sdk'));
   // The Go SDK is not published, so a workspace outside the CLI gives it; the CLI's go.mod stays as written.
   const workspacePath = join(root, checkWorkspaceFileName);
   const { identity } = buildCliWriteContext(model);

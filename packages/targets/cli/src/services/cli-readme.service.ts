@@ -13,12 +13,22 @@ import type { CliModuleIdentityService } from './cli-module-identity.service.js'
 /** What a Homebrew tap's repository name starts with, which `brew` leaves out. */
 const homebrewRepositoryPrefix = 'homebrew-';
 
-/** Wraps lines in a shell code fence. */
-const fence = (lines: readonly string[]): string => ['```sh', ...lines, '```'].join('\n');
+/** Wraps lines in a shell code fence, longer than any run of backticks in them. */
+const fence = (lines: readonly string[]): string => {
+  const runs = lines.join('\n').match(/`+/gu) ?? [];
+  const marker = '`'.repeat(Math.max(3, ...runs.map(({ length }) => length + 1)));
+  return [`${marker}sh`, ...lines, marker].join('\n');
+};
 
-/** A cell of a Markdown table: one line, with no `|` that would end it. */
+/** Spec text as one line of a table or a list: shown as it is written, with no HTML, link, code or cell end. */
 const toCell = (text: string): string =>
-  toHelpText(text).trim().replace(/\s+/gu, ' ').replaceAll('|', '\\|');
+  toHelpText(text)
+    .trim()
+    .replace(/\s+/gu, ' ')
+    .replace(/[\\<[`|]/gu, '\\$&');
+
+/** A link's address in angle brackets, which only a line break or one of them would end. */
+const toLinkAddress = (url: string): string => `<${url.replace(/[<>\s]/gu, encodeURIComponent)}>`;
 
 /**
  * Writes the CLI README's sections (F30, F34, M10 task 811). The prose is stainlex's own.
@@ -65,7 +75,7 @@ export class CliReadmeService {
   /** The title and what the CLI is. */
   private buildIntroduction({ client, docsUrl }: ISdkModel): string {
     const restApi = `${client.className} REST API`;
-    return `# ${client.className} CLI\n\nThe command-line tool for the ${docsUrl === null ? restApi : `[${restApi}](${docsUrl})`}.`;
+    return `# ${client.className} CLI\n\nThe command-line tool for the ${docsUrl === null ? restApi : `[${restApi}](${toLinkAddress(docsUrl)})`}.`;
   }
 
   /** `go install`, after Homebrew when the CLI is published there. */
@@ -96,7 +106,7 @@ export class CliReadmeService {
       'The CLI has one command for each method of the API, under its resource:',
       fence([`${binaryName} [global flags] <resource> <command> [flags]`]),
       ...(usageExample === null ? [] : ['For example:', fence([usageExample])]),
-      'Add `--help` to any command to see its flags. An object or a list can be written as YAML or JSON, and the fields of an object have flags of their own, as `--<flag>.<field>`.',
+      'Add `--help` to any command to see its flags. An object can be written as YAML or JSON, and its fields have flags of their own, as `--<flag>.<field>`. Repeat the flag of a list, or of a field that is a list, once for each element.',
       'A command also reads its parameters as YAML or JSON from standard input. A flag wins over the same field of that input.',
     ].join('\n\n');
   }
