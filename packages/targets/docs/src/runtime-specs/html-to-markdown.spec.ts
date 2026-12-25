@@ -88,6 +88,8 @@ describe('the guide conversion packages', () => {
       readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
     ) as { devDependencies: Record<string, string> };
     expect(manifest.devDependencies).toEqual({
+      astro: docsSiteDependencies.astro,
+      '@astrojs/starlight': docsSiteDependencies.starlight,
       ...docsSiteDependencies.guideConversion,
       ...docsSiteDependencies.descriptionRendering,
     });

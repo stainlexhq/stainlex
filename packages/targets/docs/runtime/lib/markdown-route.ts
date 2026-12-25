@@ -1,10 +1,10 @@
 import type { APIRoute, GetStaticPaths } from 'astro';
-import options from 'virtual:stainlex-docs/options';
 
 import type { IReferenceRoute } from '../interfaces/i-reference-route.js';
 import { createUrlResolver } from './links.js';
 import { printReferencePage } from './markdown.js';
 import { buildReferenceRoutes } from './routes.js';
+import { options } from './runtime-options.js';
 import { sdk } from './sdk.js';
 
 /**
@@ -42,5 +42,11 @@ export function serveReferenceMarkdown(
   return new Response(markdown, { headers: { 'Content-Type': 'text/markdown; charset=utf-8' } });
 }
 
+/** What `getStaticPaths` gives a twin's route; `<base>.md` has none. */
+interface IMarkdownRouteProps extends Record<string, unknown> {
+  readonly route?: IReferenceRoute;
+}
+
 /** The endpoint of every Markdown twin route. */
-export const GET: APIRoute = ({ props, site }) => serveReferenceMarkdown(props.route, site);
+export const GET: APIRoute<IMarkdownRouteProps> = ({ props, site }) =>
+  serveReferenceMarkdown(props.route, site);

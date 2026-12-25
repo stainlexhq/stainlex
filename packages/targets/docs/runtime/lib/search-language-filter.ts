@@ -1,6 +1,3 @@
-/// <reference lib="dom" />
-/// <reference lib="dom.iterable" />
-
 /** Where Starlight's search renders Pagefind's form and filters. */
 const searchSelector = '#starlight__search';
 

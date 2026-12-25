@@ -1,6 +1,6 @@
 import { defineRouteMiddleware } from '@astrojs/starlight/route-data';
-import options from 'virtual:stainlex-docs/options';
 
+import { options } from './runtime-options.js';
 import { sdk } from './sdk.js';
 import { applyApiSidebar } from './sidebar.js';
 

@@ -1,7 +1,6 @@
 ---
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
 import type { GetStaticPaths } from 'astro';
-import options from 'virtual:stainlex-docs/options';
 
 import LanguageSwitcher from '../components/LanguageSwitcher.astro';
 import MethodPage from '../components/MethodPage.astro';
@@ -23,6 +22,7 @@ import {
   listResourceSections,
 } from '../lib/resource-page.js';
 import { buildReferenceRoutes, findResource } from '../lib/routes.js';
+import { options } from '../lib/runtime-options.js';
 import { modelLocations, sdk } from '../lib/sdk.js';
 
 interface Props {

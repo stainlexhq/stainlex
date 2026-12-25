@@ -20,6 +20,8 @@
     "@stainlex/writer-kit": "workspace:*"
   },
   "devDependencies": {
+    "@astrojs/starlight": "0.43.3",
+    "astro": "7.5.2",
     "rehype-parse": "9.0.1",
     "rehype-raw": "7.0.0",
     "rehype-remark": "10.0.1",

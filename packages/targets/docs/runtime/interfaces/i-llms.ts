@@ -10,6 +10,24 @@ export interface IGuideEntry {
   readonly description?: string;
 }
 
+/** One entry of Starlight's docs collection, as far as `llms.txt` reads it. */
+export interface IDocsCollectionEntry {
+  /** The page's slug. */
+  readonly id: string;
+  /** Its frontmatter. */
+  readonly data: IDocsCollectionEntryData;
+}
+
+/** The frontmatter `llms.txt` reads. */
+export interface IDocsCollectionEntryData {
+  /** The page title. */
+  readonly title: string;
+  /** The page description, when it has one. */
+  readonly description?: string;
+  /** Whether the page is a draft, which a production build leaves out. */
+  readonly draft: boolean;
+}
+
 /** What `buildLlmsTxt` needs. */
 export interface ILlmsInput {
   /** The site title, the first line. */
