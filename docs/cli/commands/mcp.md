@@ -80,19 +80,7 @@ Claude Code, for everyone who works on the repository:
 claude mcp add --transport stdio --scope project stainlex -- npx -y @stainlex/cli@0.2.0 mcp
 ```
 
-VS Code, for your user profile:
-
-```sh
-code --add-mcp '{"name":"stainlex","type":"stdio","command":"npx","args":["-y","@stainlex/cli@0.2.0","mcp"]}'
-```
-
-The same from PowerShell:
-
-```powershell
-code --add-mcp '{\"name\":\"stainlex\",\"type\":\"stdio\",\"command\":\"npx\",\"args\":[\"-y\",\"@stainlex/cli@0.2.0\",\"mcp\"]}'
-```
-
-Any client that reads `.mcp.json` in the repository:
+VS Code and any other client that reads `.mcp.json` in the repository:
 
 ```json
 {
@@ -118,6 +106,18 @@ Cursor, in `.cursor/mcp.json`:
     }
   }
 }
+```
+
+VS Code, for your user profile instead:
+
+```sh
+code --add-mcp '{"name":"stainlex","type":"stdio","command":"npx","args":["-y","@stainlex/cli@0.2.0","mcp"]}'
+```
+
+The same from PowerShell:
+
+```powershell
+code --add-mcp '{\"name\":\"stainlex\",\"type\":\"stdio\",\"command\":\"npx\",\"args\":[\"-y\",\"@stainlex/cli@0.2.0\",\"mcp\"]}'
 ```
 <!-- x-release-please-end -->
 

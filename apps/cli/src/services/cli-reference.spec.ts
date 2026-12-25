@@ -571,6 +571,19 @@ describe('the CLI reference', () => {
     }
   });
 
+  it('installs VS Code from the shared .mcp.json first, and from its user profile second', () => {
+    const block = renderBlock(mcpPagePath);
+    const shared = block.indexOf(
+      'VS Code and any other client that reads `.mcp.json` in the repository:',
+    );
+    const profile = block.indexOf('VS Code, for your user profile instead:');
+
+    expect(shared).toBeGreaterThan(block.indexOf('claude mcp add'));
+    expect(profile).toBeGreaterThan(shared);
+    expect(block.slice(shared, profile)).toContain('"mcpServers"');
+    expect(block.slice(profile)).toContain('code --add-mcp ');
+  });
+
   it('keeps --check green after release-please bumps the version', () => {
     const config = readFileSync(join(repositoryRoot, 'release-please-config.json'), 'utf8');
     const page = readFileSync(join(repositoryRoot, mcpPagePath), 'utf8');
