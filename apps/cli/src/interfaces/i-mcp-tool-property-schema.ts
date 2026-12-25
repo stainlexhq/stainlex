@@ -10,7 +10,7 @@ export interface IMcpToolPropertySchema {
   /** The values the option accepts, when the code restricts them. */
   enum?: string[];
   /** The schema of each value of an `array`. */
-  items?: IMcpToolPropertySchema;
+  items?: Pick<IMcpToolPropertySchema, 'type' | 'enum'>;
   /** What a flag means when the property is left out: `true` for a negated flag such as `--no-excerpts`. */
   default?: boolean;
 }

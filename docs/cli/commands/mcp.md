@@ -47,6 +47,14 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - The session ends when the client closes stdin. Every build still running is killed at once.
 - Only MCP messages go to stdout. Faults go to stderr.
 
+## Results
+
+- A result is the command's own `--format json` document, as text and as `structuredContent`. Its exit code is in `_meta`, under `stainlex/exitCode`.
+- A call whose command exits with anything but 0 is an error result, and still carries the document.
+- A document over 40,000 characters goes to a file in the system's temporary directory. The result names the file and the document's top-level keys.
+- Calls run one at a time, in the order they arrive. A cancelled call stops, or never starts.
+- An input the tool does not take is an error result. When a wider `--allow` would take it, the message says so, as it does for a tool that is not served.
+
 ## Examples
 
 **Serve the default tools**

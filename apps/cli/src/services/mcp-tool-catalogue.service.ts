@@ -291,7 +291,7 @@ export class McpToolCatalogueService {
     if (option.valueName === undefined) {
       return { type: 'boolean', description, default: option.negate };
     }
-    const valueSchema: IMcpToolPropertySchema = {
+    const valueSchema: Pick<IMcpToolPropertySchema, 'type' | 'enum'> = {
       type: 'string',
       ...(option.choices === undefined ? {} : { enum: [...option.choices] }),
     };

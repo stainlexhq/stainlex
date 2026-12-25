@@ -1,8 +1,17 @@
-import { McpServer, type Transport } from '@modelcontextprotocol/server';
+import {
+  type CallToolResult,
+  McpServer,
+  ProtocolError,
+  ProtocolErrorCode,
+  type ServerContext,
+  type Transport,
+} from '@modelcontextprotocol/server';
 import { serveStdio, StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 
 import { McpAccess } from '../enums/mcp-access.enum.js';
+import { McpToolNotServedException } from '../exceptions/mcp-tool-not-served.exception.js';
 import type { ICliCommandGroup } from '../interfaces/i-cli-command-group.js';
+import type { IMcpCallContext } from '../interfaces/i-mcp-call-context.js';
 import type { IMcpServeRequest } from '../interfaces/i-mcp-serve-request.js';
 import type { IMcpToolDefinition } from '../interfaces/i-mcp-tool-definition.js';
 import { McpToolCatalogueService } from './mcp-tool-catalogue.service.js';
@@ -39,19 +48,46 @@ export class McpServerService {
   }
 
   /**
-   * Creates the server of one connection.
+   * Creates the server of one connection, which lists and calls the request's tools.
    *
-   * @param version - the stainlex version it reports.
-   * @param instructions - the text the client gives its model.
+   * @param request - the version, the instructions, the tools and what answers a call.
+   * @remarks
+   * The tools are answered by handlers of their own, not through `registerTool`: that answers a tool it does not
+   * know, or an input it refuses, in its own words, and an agent needs the flag to restart the server with (D215).
    */
-  createServer(version: string, instructions: string): McpServer {
-    return new McpServer({ name: 'stainlex', version }, { instructions });
+  createServer(request: IMcpServeRequest): McpServer {
+    const { version, instructions, tools } = request;
+    const mcpServer = new McpServer(
+      { name: 'stainlex', version },
+      { instructions, capabilities: { tools: { listChanged: false } } },
+    );
+    mcpServer.server.setRequestHandler('tools/list', () => ({
+      tools: tools.map(({ name, title, description, inputSchema, annotations }) => ({
+        name,
+        title,
+        description,
+        inputSchema: {
+          ...inputSchema,
+          properties: Object.fromEntries(
+            Object.entries(inputSchema.properties).map(([property, schema]) => [
+              property,
+              { ...schema },
+            ]),
+          ),
+        },
+        annotations,
+      })),
+    }));
+    mcpServer.server.setRequestHandler('tools/call', ({ params }, context) =>
+      this.callTool(request, params.name, params.arguments ?? {}, context),
+    );
+    return mcpServer;
   }
 
   /**
    * Serves one connection until the client closes it, stdin ends or the interrupt is aborted.
    *
-   * @param request - the version, the instructions, what to do on close and the interrupt.
+   * @param request - what the server says and answers, what to do on close, and the interrupt.
    * @returns a promise that settles once the connection has ended.
    * @remarks
    * Served through `serveStdio`, which answers both the 2026-07-28 protocol and the older `initialize` handshake;
@@ -60,7 +96,7 @@ export class McpServerService {
   async serve(request: IMcpServeRequest): Promise<void> {
     const { interruptSignal } = request;
     const transport = this.createTransport();
-    const createServer = (): McpServer => this.createServer(request.version, request.instructions);
+    const createServer = (): McpServer => this.createServer(request);
     const connection = serveStdio(createServer, { transport });
     const closed = new Promise<void>((resolve) => {
       const closeServer = transport.onclose;
@@ -80,6 +116,47 @@ export class McpServerService {
     });
     await Promise.race([closed, interrupted]);
     await connection.close();
+  }
+
+  /**
+   * Answers one call, and a tool that is not served as an invalid-params error.
+   */
+  private async callTool(
+    request: IMcpServeRequest,
+    name: string,
+    input: unknown,
+    context: ServerContext,
+  ): Promise<CallToolResult> {
+    try {
+      return { ...(await request.callTool(name, input, this.toCallContext(context))) };
+    } catch (error) {
+      if (error instanceof McpToolNotServedException) {
+        throw new ProtocolError(ProtocolErrorCode.InvalidParams, error.message);
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * A call's cancel signal, and its progress channel when the client sent a progress token.
+   */
+  private toCallContext({ mcpReq }: ServerContext): IMcpCallContext {
+    const progressToken = mcpReq._meta?.progressToken;
+    return {
+      cancelSignal: mcpReq.signal,
+      progress:
+        progressToken === undefined
+          ? null
+          : (count, message): void => {
+              // A client that has gone away ends the session by its own route; a heartbeat it missed is no fault.
+              mcpReq
+                .notify({
+                  method: 'notifications/progress',
+                  params: { progressToken, progress: count, message },
+                })
+                .catch(() => undefined);
+            },
+    };
   }
 
   /**

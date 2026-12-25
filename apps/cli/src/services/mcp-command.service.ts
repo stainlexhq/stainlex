@@ -9,9 +9,11 @@ import { McpAccess } from '../enums/mcp-access.enum.js';
 import { McpCwdInvalidException } from '../exceptions/mcp-cwd-invalid.exception.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
 import type { IMcpCommandOptions } from '../interfaces/i-mcp-command-options.js';
+import type { IMcpToolSession } from '../interfaces/i-mcp-tool-session.js';
 import { CliCommandDocService } from './cli-command-doc.service.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
 import { McpServerService } from './mcp-server.service.js';
+import { McpToolCallService } from './mcp-tool-call.service.js';
 import { McpToolCatalogueService } from './mcp-tool-catalogue.service.js';
 
 /** The toolsets served when `--toolsets` is left out. */
@@ -69,20 +71,16 @@ export class McpCommandService {
       )
       .action(async (options: IMcpCommandOptions, command: Command) => {
         this.refuseGlobalFlags(program, command);
-        this.assertDirectory(resolve(commandRun.startDirectory, options.cwd ?? '.'));
-        await this.serve(program, commandRun, options);
+        await this.serve(this.createSession(program, commandRun, options));
       });
   }
 
   /**
    * Serves until the session ends; a crash meanwhile kills every live pipeline and exits `3`.
    */
-  private async serve(
-    program: Command,
-    commandRun: ICommandRun,
-    options: IMcpCommandOptions,
-  ): Promise<void> {
-    const instructions = this.renderInstructions(program, options);
+  private async serve(session: IMcpToolSession): Promise<void> {
+    const { access, commandRun, tools, toolsets } = session;
+    const mcpToolCallService = new McpToolCallService(session);
     const { hostProcess, interruptSignal, stainlexCore } = commandRun;
     const crash = new AbortController();
     const onCrash = (error: unknown): void => {
@@ -97,7 +95,9 @@ export class McpCommandService {
     try {
       await this.mcpServerService.serve({
         version: stainlexCore.version,
-        instructions,
+        instructions: this.mcpServerService.renderInstructions(toolsets, tools, access),
+        tools,
+        callTool: (name, input, context) => mcpToolCallService.call(name, input, context),
         onClosed: () => commandRun.killLiveCores(),
         interruptSignal: AbortSignal.any([interruptSignal, crash.signal]),
       });
@@ -108,20 +108,25 @@ export class McpCommandService {
   }
 
   /**
-   * The session's instructions, from the tools the flags serve.
+   * Resolves the flags into the session: the directory, the enabled toolsets and the tools they serve.
    *
+   * @throws McpCwdInvalidException when `--cwd` is not a directory.
    * @throws McpToolsetUnknownException when `--toolsets` names no toolset.
    */
-  private renderInstructions(program: Command, options: IMcpCommandOptions): string {
+  private createSession(
+    program: Command,
+    commandRun: ICommandRun,
+    options: IMcpCommandOptions,
+  ): IMcpToolSession {
+    const startDirectory = resolve(commandRun.startDirectory, options.cwd ?? '.');
+    this.assertDirectory(startDirectory);
     const slugs = options.toolsets.split(',').map((slug) => slug.trim());
     const toolsets = this.mcpToolCatalogueService.resolveToolsets(slugs, cliCommandGroups);
-    const tools = this.mcpToolCatalogueService.listTools(
-      this.cliCommandDocService.describeCommands(program),
-      this.cliCommandDocService.describeGlobalOptions(program),
-      options.allow,
-      toolsets,
-    );
-    return this.mcpServerService.renderInstructions(toolsets, tools, options.allow);
+    const commands = this.cliCommandDocService.describeCommands(program);
+    const globalOptions = this.cliCommandDocService.describeGlobalOptions(program);
+    const { allow: access } = options;
+    const tools = this.mcpToolCatalogueService.listTools(commands, globalOptions, access, toolsets);
+    return { commandRun, startDirectory, commands, globalOptions, access, toolsets, tools };
   }
 
   /**
