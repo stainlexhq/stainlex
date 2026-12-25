@@ -59,7 +59,11 @@ describe('ProjectCheckService', () => {
   /** A check that runs one pnpm command. */
   const installing: IProjectCheck = {
     check: async (context) => {
-      await context.run({ toolchain: ToolchainKind.pnpm, args: ['install'], environment: { A: '1' } });
+      await context.run({
+        toolchain: ToolchainKind.pnpm,
+        args: ['install'],
+        environment: { A: '1' },
+      });
       return { findings: [], uncheckedReason: null };
     },
   };

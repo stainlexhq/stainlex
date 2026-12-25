@@ -25,9 +25,8 @@ export class DocsPackageManagerService {
    */
   async resolve(context: IProjectCheckContext): Promise<IDocsPackageManager | null> {
     const lockfileOwner = await this.findLockfileOwner(context);
-    const namedManager = lockfileOwner ?? (await this.readPackageManagerField(context));
     const isInPnpmWorkspace = await this.isInPnpmWorkspace(context);
-    const name = namedManager ?? (isInPnpmWorkspace ? 'pnpm' : 'npm');
+    const name = lockfileOwner ?? (await this.findChosenManager(context, isInPnpmWorkspace));
     const isLockfileFrozen = lockfileOwner !== null || (isInPnpmWorkspace && name === 'pnpm');
     switch (name) {
       case 'pnpm':
@@ -39,6 +38,15 @@ export class DocsPackageManagerService {
       default:
         return this.toNpm(context, isLockfileFrozen);
     }
+  }
+
+  /** Names the package manager of a site with no lockfile of its own. */
+  private async findChosenManager(
+    context: IProjectCheckContext,
+    isInPnpmWorkspace: boolean,
+  ): Promise<string> {
+    const named = await this.readPackageManagerField(context);
+    return named ?? (isInPnpmWorkspace ? 'pnpm' : 'npm');
   }
 
   private toNpm(context: IProjectCheckContext, isLockfileFrozen: boolean): IDocsPackageManager {

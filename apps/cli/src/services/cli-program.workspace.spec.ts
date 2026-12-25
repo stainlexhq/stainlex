@@ -287,6 +287,7 @@ describe('stainlex lint --watch', () => {
       releaseStatus: unused,
       preview: unused,
       watchPreview: unused,
+      serveDocs: unused,
       monitor: uncalledWorkspaceWatchAndConformanceMethods.monitor,
       postman: uncalledWorkspaceWatchAndConformanceMethods.postman,
       watchLint: async (_request, onOutcome, onFault, signal): Promise<void> => {

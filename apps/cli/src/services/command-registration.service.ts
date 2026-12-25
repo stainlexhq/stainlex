@@ -14,6 +14,7 @@ import { resultSchema } from '../schemas/result.schema.js';
 import { AdoptCommandService } from './adopt-command.service.js';
 import { ConformanceCommandService } from './conformance-command.service.js';
 import { DiffCommandService } from './diff-command.service.js';
+import { DocsCommandService } from './docs-command.service.js';
 import { ExplainCommandService } from './explain-command.service.js';
 import { InitCommandService } from './init-command.service.js';
 import { BuildCommandRegistrationService } from './build-command-registration.service.js';
@@ -215,6 +216,7 @@ export class CommandRegistrationService {
       new DiffCommandService(this.diagnosticsReporterService, this.exitCodeService),
       new MigrateCommandService(this.diagnosticsReporterService, this.exitCodeService),
       new PreviewCommandService(this.diagnosticsReporterService, this.exitCodeService),
+      new DocsCommandService(this.diagnosticsReporterService, this.exitCodeService),
     ].forEach((commandService) => {
       commandService.register(program, commandRun, toBuildRequest);
     });

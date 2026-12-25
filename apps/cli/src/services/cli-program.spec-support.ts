@@ -69,6 +69,7 @@ export const uncalledWorkspaceWatchAndConformanceMethods: Pick<
   | 'releaseStatus'
   | 'preview'
   | 'watchPreview'
+  | 'serveDocs'
   | 'monitor'
   | 'postman'
 > = {
@@ -88,6 +89,7 @@ export const uncalledWorkspaceWatchAndConformanceMethods: Pick<
   releaseStatus: failUncalled,
   preview: failUncalled,
   watchPreview: failUncalled,
+  serveDocs: failUncalled,
   monitor: {
     checkFileSchema: {},
     runReportSchema: {},

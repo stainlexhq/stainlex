@@ -32,7 +32,7 @@ The commands below say `stainlex`. Without a global install, put the `npx` line 
 ## Commands
 
 - **Get started**: `stainlex init`, `stainlex lint`, `stainlex schema`, `stainlex spec`, `stainlex explain`
-- **Build and release**: `stainlex build`, `stainlex preview`, `stainlex diff`, `stainlex release status`
+- **Build and release**: `stainlex build`, `stainlex preview`, `stainlex diff`, `stainlex release status`, `stainlex docs`
 - **Migrate**: `stainlex migrate`, `stainlex adopt`, `stainlex workspace init`, `stainlex workspace status`
 - **Test**: `stainlex conformance`
 - **Monitor**: `stainlex monitor setup`, `stainlex monitor import runscope`, `stainlex monitor generate`, `stainlex monitor run`, `stainlex monitor daemon`, `stainlex monitor serve`, `stainlex monitor init`, `stainlex monitor bundle`, `stainlex monitor explain`, `stainlex monitor schema`, `stainlex monitor dashboard`
