@@ -54,14 +54,14 @@ export class CliProgramService {
   private readonly cliCommandDocService = new CliCommandDocService();
 
   /**
-   * @param createStainlexCore - creates the pipeline; called once per run.
+   * @param createStainlexCore - creates the pipeline for the directory stainlex was run in; called once per run.
    * @param diagnosticsReporterService - the only writer to stdout and stderr.
    * @param exitCodeService - maps outcomes and errors to exit codes.
    * @param hostProcess - where SIGINT and SIGTERM arrive and how to exit: the Node process in
    *   production.
    */
   constructor(
-    private readonly createStainlexCore: () => IStainlexCore,
+    private readonly createStainlexCore: (startDirectory: string) => IStainlexCore,
     private readonly diagnosticsReporterService: DiagnosticsReporterService,
     private readonly exitCodeService: ExitCodeService,
     private readonly hostProcess: IHostProcess,
@@ -82,7 +82,7 @@ export class CliProgramService {
   async run(argv: readonly string[], startDirectory: string): Promise<ExitCode> {
     let stainlexCore: IStainlexCore;
     try {
-      stainlexCore = this.createStainlexCore();
+      stainlexCore = this.createStainlexCore(startDirectory);
     } catch (error) {
       // No program exists yet to parse `--debug`, so the raw arguments are read for it.
       this.diagnosticsReporterService.reportError(error, argv.includes('--debug'));
@@ -130,13 +130,14 @@ export class CliProgramService {
    * created by the same factory a run uses; registering reads nothing from it.
    */
   private createRegisteredProgram(): Command {
-    const stainlexCore = this.createStainlexCore();
+    const stainlexCore = this.createStainlexCore('.');
     const program = this.createProgram(stainlexCore.version, this.diagnosticsReporterService);
     this.commandRegistrationService.register(program, {
       stainlexCore,
       startDirectory: '',
       exitCode: ExitCode.success,
       interruptSignal: new AbortController().signal,
+      hostProcess: this.hostProcess,
       runCommandLine: () => Promise.reject(new Error('A described program runs no command line.')),
       killLiveCores: () => undefined,
     });
@@ -208,6 +209,7 @@ export class CliProgramService {
       startDirectory: scope.startDirectory,
       exitCode: ExitCode.success,
       interruptSignal: scope.interruptSignal,
+      hostProcess: this.hostProcess,
       runCommandLine: (commandLine) => this.runNestedCommandLine(commandLine, scope),
       killLiveCores: () => this.killEveryCore(liveCores),
     };
@@ -274,7 +276,7 @@ export class CliProgramService {
         `A nested command line needs an absolute start directory, not ${commandLine.startDirectory}.`,
       );
     }
-    return this.createStainlexCore();
+    return this.createStainlexCore(commandLine.startDirectory);
   }
 
   /**

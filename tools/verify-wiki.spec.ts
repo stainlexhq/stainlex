@@ -71,6 +71,13 @@ describe('verify-wiki: which markdown is a wiki page', () => {
     ]);
   });
 
+  it('skips the generated agent skill, which agents install as written, and no other markdown under skills/', () => {
+    expect(classify(['skills/stainlex/SKILL.md', 'skills/stainlex/notes.md'])).toEqual([
+      'skipped',
+      'checked',
+    ]);
+  });
+
   it('checks markdown under any other dist/ or runtime/ directory: only the runtime trees and the action bundle are skipped', () => {
     expect(
       classify([
@@ -87,6 +94,7 @@ describe('verify-wiki: which markdown is a wiki page', () => {
       (path) =>
         path !== 'apps/cli/README.md' &&
         path !== 'CHANGELOG.md' &&
+        path !== 'skills/stainlex/SKILL.md' &&
         !(path.startsWith('packages/targets/') && path.split('/')[3] === 'runtime'),
     );
 

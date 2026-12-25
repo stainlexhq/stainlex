@@ -318,6 +318,7 @@ describe('GoConformanceDriver (M5 task 461, ON-11)', () => {
         { name: 'GOFLAGS', value: '-mod=mod', isAppended: true },
         { name: 'GOWORK', value: 'off' },
         { name: 'GOPROXY', value: 'off' },
+        { name: 'GONOPROXY', value: 'none' },
         { name: 'GOTOOLCHAIN', value: 'local' },
       ];
 

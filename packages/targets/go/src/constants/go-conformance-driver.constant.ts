@@ -1,5 +1,9 @@
 import { type ISdkModel, type TypeReference, TypeReferenceKind } from '@stainlex/sdk-model';
-import type { IConformanceBuildVariant, IToolEnvironmentVariable } from '@stainlex/writer-kit';
+import {
+  goNoDownloadEnvironment,
+  type IConformanceBuildVariant,
+  type IToolEnvironmentVariable,
+} from '@stainlex/writer-kit';
 
 /**
  * The Go driver's build variants (M5 design §3.0.4): every fixture is built on the v1 surface, the
@@ -48,13 +52,14 @@ export const goPackageEnvironment: readonly IToolEnvironmentVariable[] = [
 ];
 
 /**
- * What Go prints when `GOPROXY=off` stops it fetching a module the cache lacks (`go: <module>: module lookup
- * disabled by GOPROXY=off`, observed on go1.27.3): only this makes a failed cache probe a cold cache (fix round 2).
+ * The variables `conformance --offline` adds outside a checkout: Go may use only its module cache, the modules a
+ * user's `GOPRIVATE` names included. `GOTOOLCHAIN` is left to the driver, which honours one that is set.
  */
-export const goCacheMissPattern = /module lookup disabled by GOPROXY=off/u;
-
-/** What `conformance --offline` adds outside a checkout: Go may use only its module cache. */
-export const goOfflineProxy: IToolEnvironmentVariable = { name: 'GOPROXY', value: 'off' };
+export const goOfflineVariables: readonly IToolEnvironmentVariable[] = Object.entries(
+  goNoDownloadEnvironment,
+)
+  .filter(([name]) => name !== 'GOTOOLCHAIN')
+  .map(([name, value]) => ({ name, value }));
 
 /**
  * The Go toolchain the driver compiles on when none is given: `local`, the `go` on `PATH`, which

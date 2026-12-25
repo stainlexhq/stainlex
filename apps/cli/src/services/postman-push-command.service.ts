@@ -43,8 +43,11 @@ export class PostmanPushCommandService {
   register(postman: Command, commandRun: ICommandRun): void {
     postman
       .command('push')
-      .description(
+      .summary(
         "Upload the collection postman generate wrote into your Postman collection, keeping your team's edits.",
+      )
+      .description(
+        "Upload the collection file `stainlex postman generate` wrote into your Postman collection. Use it after each generate to publish the change. Push keeps what your team edited in Postman: the collection's description and scripts, each request's scripts and saved examples, and the requests stainlex did not generate. With `--create --workspace <id>` it creates the collection the first time.",
       )
       .option(
         '--out <dir>',

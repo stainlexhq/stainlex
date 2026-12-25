@@ -29,8 +29,9 @@ const diagnosticsReporterService = new DiagnosticsReporterService(
 );
 diagnosticsReporterService.ignoreClosedReader();
 const cliProgramService = new CliProgramService(
-  () =>
+  (startDirectory) =>
     createStainlexCore({
+      startDirectory,
       clock: new SystemClock(),
       random: new CryptoRandom(),
       conformanceDirectories: toCacheConformanceDirectories(

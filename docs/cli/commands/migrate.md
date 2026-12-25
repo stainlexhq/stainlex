@@ -7,9 +7,9 @@ group: Migrate
 
 # stainlex migrate
 
-Previews moving an existing Stainless, Fern, Speakeasy or Mintlify project to `stainlex.yml`: every file the import would write, move or remove, and the steps left outside the repository. It also reports how stainlex handles every config key and spec extension. With `--write` it applies the import, exactly as [`stainlex init`](init.md) does. With `--check-export` it also checks that your Stainless export is complete.
-
 <!-- generated:start -->
+Previews moving an existing Stainless, Fern, Speakeasy or Mintlify project to `stainlex.yml`: every file the import would write, move or remove, and the steps left outside the repository. Use it first when you move a project to stainlex. It also reports how stainlex handles every config key and spec extension. Without `--write` it changes nothing. With `--write` it applies the import, exactly as `stainlex init` does: it moves and removes files, only when git can restore each of them, and it prints the commands that undo it. With `--check-export` it also checks that your Stainless export is complete.
+
 **Usage**
 
 ```sh
@@ -71,6 +71,8 @@ stainlex migrate [flags]
 **Global flags**
 
 Every command also takes the [global flags](../global-flags.md): `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.
+
+**Agent access:** the `migrate` tool of [`stainlex mcp`](mcp.md), served by default.
 <!-- generated:end -->
 
 ## Rules
@@ -86,6 +88,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - With no project to import, the report says `Nothing to migrate`.
 - `--format pretty` prints the Markdown report. `--format json` prints the report as JSON.
 - A missing spec exits 2.
+- `--check-export` never fetches. In a partial clone (`git clone --filter`), needing a file that was never downloaded exits 1 and names the command that completes the clone.
 
 ## Examples
 

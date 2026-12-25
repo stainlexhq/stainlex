@@ -5,6 +5,7 @@ import type { IConfigLocation } from '../interfaces/i-config-location.js';
 import type { IDiagnostic } from '../interfaces/i-diagnostic.js';
 import type { IDiagnosticDefinition } from '../interfaces/i-diagnostic-definition.js';
 import type { ISpecLocation } from '../interfaces/i-spec-location.js';
+import { stripUrlCredentials } from './strip-url-credentials.function.js';
 
 /**
  * Gathers the diagnostics one run produces, refuses any that the catalogue does not describe, and
@@ -28,7 +29,7 @@ export class DiagnosticCollector {
   }
 
   /**
-   * Records a diagnostic.
+   * Records a diagnostic, without the credentials of any URL it quotes.
    *
    * @param diagnostic - the finding to record.
    * @throws UnknownDiagnosticCodeException when the code is not catalogued, or the severity is
@@ -46,7 +47,7 @@ export class DiagnosticCollector {
         definition.allowedSeverities,
       );
     }
-    this.diagnostics.push(diagnostic);
+    this.diagnostics.push(this.withoutUrlCredentials(diagnostic));
   }
 
   /**
@@ -70,6 +71,31 @@ export class DiagnosticCollector {
    */
   hasFatal(): boolean {
     return this.diagnostics.some((diagnostic) => diagnostic.severity === DiagnosticSeverity.fatal);
+  }
+
+  /**
+   * Removes URL credentials from a finding's texts and from the spec file it is in, which is a URL for a remote
+   * document. A finding that quotes none is recorded as it is.
+   */
+  private withoutUrlCredentials(diagnostic: IDiagnostic): IDiagnostic {
+    const { message, detail, fix, location } = diagnostic;
+    const texts = [message, detail, fix, location.spec?.file];
+    if (texts.every((text) => typeof text !== 'string' || stripUrlCredentials(text) === text)) {
+      return diagnostic;
+    }
+    return {
+      ...diagnostic,
+      message: stripUrlCredentials(message),
+      fix: fix === null ? null : stripUrlCredentials(fix),
+      ...(detail === undefined ? {} : { detail: stripUrlCredentials(detail) }),
+      location:
+        location.spec === null
+          ? location
+          : {
+              ...location,
+              spec: { ...location.spec, file: stripUrlCredentials(location.spec.file) },
+            },
+    };
   }
 
   private compareDiagnostics(left: IDiagnostic, right: IDiagnostic): number {

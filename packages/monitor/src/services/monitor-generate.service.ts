@@ -1,3 +1,5 @@
+import { resolve } from 'node:path';
+
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 
 import {
@@ -28,10 +30,12 @@ export class MonitorGenerateService {
   /**
    * @param apiModelLoader - builds the SDK model.
    * @param generateStepBuilderService - builds each resource's steps.
+   * @param startDirectory - what a relative path is resolved against; the process's directory by default.
    */
   constructor(
     private readonly apiModelLoader: IApiModelLoader,
     private readonly generateStepBuilderService: GenerateStepBuilderService,
+    private readonly startDirectory = '.',
   ) {}
 
   /**
@@ -57,7 +61,9 @@ export class MonitorGenerateService {
         isFailing: true,
       };
     }
-    const writer = new CheckFileWriterService(request.outputDirectory);
+    const writer = new CheckFileWriterService(
+      resolve(this.startDirectory, request.outputDirectory),
+    );
     const files: IPlannedFile[] = [];
     const leftOut: string[] = [];
     const checkNames = toUniqueSlugs(
