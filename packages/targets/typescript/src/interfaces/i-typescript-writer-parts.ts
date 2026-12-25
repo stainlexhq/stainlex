@@ -6,6 +6,7 @@ import type { ClientFileService } from '../services/client-file.service.js';
 import type { ClientNamespaceService } from '../services/client-namespace.service.js';
 import type { EndpointTestFileService } from '../services/endpoint-test-file.service.js';
 import type { FileHeaderService } from '../services/file-header.service.js';
+import type { McpServerWriterService } from '../services/mcp-server-writer.service.js';
 import type { MemberExclusionService } from '../services/member-exclusion.service.js';
 import type { MultipartFormatFillService } from '../services/multipart-format-fill.service.js';
 import type { NamingOverrideService } from '../services/naming-override.service.js';
@@ -65,6 +66,8 @@ export interface ITypeScriptWriterParts {
   formatter: IFormatter;
   /** Writes the package files beside the source: `package.json`, the tsconfigs, Jest and scripts. */
   typeScriptPackageFilesService: TypeScriptPackageFilesService;
+  /** Writes the MCP server package, `packages/mcp-server/**`, when `mcp_server` is set (F31). */
+  mcpServerWriterService: McpServerWriterService;
   /** Turns every generated snippet into a compile unit for the snippet check (F36, task 717). */
   snippetCheckUnitService: SnippetCheckUnitService;
   /** Lists every shape of the SDK model the writer cannot write yet (design §3C). */
@@ -81,9 +84,12 @@ export interface ITypeScriptWriterParts {
 
 /**
  * The writer's parts the module wires from its services, before it adds the formatter, the package
- * files service and the snippet check, which need the language profile and the formatter.
+ * files service, the MCP server writer and the snippet check, which need the language profile and the formatter.
  */
 export type TypeScriptBaseWriterParts = Omit<
   ITypeScriptWriterParts,
-  'formatter' | 'typeScriptPackageFilesService' | 'snippetCheckUnitService'
+  | 'formatter'
+  | 'mcpServerWriterService'
+  | 'typeScriptPackageFilesService'
+  | 'snippetCheckUnitService'
 >;

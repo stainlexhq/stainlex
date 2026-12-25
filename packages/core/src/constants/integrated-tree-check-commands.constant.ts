@@ -1,4 +1,4 @@
-import { goMergeEnvironment } from '@stainlex/repo';
+import { goMergeEnvironment, type IIntegratedTreeCheckOutcome } from '@stainlex/repo';
 import { pythonTarget } from '@stainlex/target-python';
 import { goTarget, type IToolCommand, ToolchainKind } from '@stainlex/writer-kit';
 
@@ -38,3 +38,19 @@ export const integratedTreeCheckCommands: ReadonlyMap<string, readonly IToolComm
     ],
   ],
 ]);
+
+/**
+ * The vetting outcome of a target with no language profile, such as M20's docs site: nothing is
+ * type-checked, so the tree passes with no command, output, error or flagged path (M20 task 1543).
+ * The site's own check, `astro build`, runs in `build`, not in post-merge vetting.
+ */
+export const notTypeCheckedOutcome: IIntegratedTreeCheckOutcome = {
+  isPassed: true,
+  command: '',
+  outputExcerpt: '',
+  flaggedPaths: [],
+  errors: [],
+  unresolvedModuleErrors: [],
+  isUnresolvedImportCascading: false,
+  treeModuleNames: [],
+};

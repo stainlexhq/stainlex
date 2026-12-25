@@ -165,6 +165,7 @@ export function buildAuthModel(
     pythonTarget: null,
     goTarget: null,
     cliTarget: null,
+    openapiPublication: null,
   };
 }
 

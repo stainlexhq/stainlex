@@ -1,11 +1,34 @@
-import { access, chmod, mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import {
+  access,
+  chmod,
+  copyFile,
+  lstat,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rename,
+  rm,
+  rmdir,
+  writeFile,
+} from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
 
+import { FileSystemEntryKind } from '../enums/file-system-entry-kind.enum.js';
 import type { IFileSystemEntry } from '../interfaces/i-file-system-entry.js';
 import type { IFileSystem } from '../ports/file-system.port.js';
 
 /** The mode of an executable file: read and write for the owner, read and execute for all. */
 const executableMode = 0o755;
+
+/** The error codes of a path at which nothing exists. */
+const missingPathCodes: readonly string[] = ['ENOENT', 'ENOTDIR'];
+
+/** Reads a Node file-system error's code. */
+const readErrorCode = (error: unknown): string =>
+  error instanceof Error && 'code' in error ? String(error.code) : '';
 
 /**
  * The production `IFileSystem`: a thin pass-through to `node:fs/promises`.
@@ -60,6 +83,7 @@ export class NodeFileSystem implements IFileSystem {
       .map((dirent) => ({
         path: relative(path, join(dirent.parentPath, dirent.name)).split(sep).join('/'),
         isDirectory: dirent.isDirectory(),
+        isLink: dirent.isSymbolicLink(),
       }))
       .sort((left, right) => {
         if (left.path === right.path) {
@@ -67,5 +91,52 @@ export class NodeFileSystem implements IFileSystem {
         }
         return left.path < right.path ? -1 : 1;
       });
+  }
+
+  async readFile(path: string): Promise<string> {
+    return readFile(path, 'utf8');
+  }
+
+  async copyFile(from: string, to: string): Promise<void> {
+    await copyFile(from, to);
+  }
+
+  async createTemporaryDirectory(prefix: string): Promise<string> {
+    return mkdtemp(join(tmpdir(), prefix));
+  }
+
+  async readEntryKind(path: string): Promise<FileSystemEntryKind | null> {
+    try {
+      const stats = await lstat(path);
+      if (stats.isSymbolicLink()) {
+        return FileSystemEntryKind.link;
+      }
+      return stats.isDirectory() ? FileSystemEntryKind.directory : FileSystemEntryKind.file;
+    } catch (error) {
+      if (missingPathCodes.includes(readErrorCode(error))) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  async resolveRealPath(path: string): Promise<string> {
+    return realpath(path);
+  }
+
+  async createFile(path: string, content: string): Promise<boolean> {
+    try {
+      await writeFile(path, content, { encoding: 'utf8', flag: 'wx' });
+      return true;
+    } catch (error) {
+      if (readErrorCode(error) === 'EEXIST') {
+        return false;
+      }
+      throw error;
+    }
+  }
+
+  async removeEmptyDirectory(path: string): Promise<void> {
+    await rmdir(path);
   }
 }

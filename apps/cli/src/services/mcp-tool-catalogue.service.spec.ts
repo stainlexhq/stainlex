@@ -374,7 +374,7 @@ describe('McpToolCatalogueService', () => {
   it.each([
     [McpAccess.read, 8, 10],
     [McpAccess.write, 11, 19],
-    [McpAccess.remote, 13, 26],
+    [McpAccess.remote, 13, 25],
   ])('at %s, lists %i tools at the defaults and %i with all toolsets', (access, some, every) => {
     expect([listTools(access, defaultToolsets).length, listTools(access, ['all']).length]).toEqual([
       some,

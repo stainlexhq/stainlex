@@ -13,12 +13,15 @@ import {
   type IChildProcessRequest,
   isSdkTargetWriter,
   type IToolchain,
+  type ITargetWriter,
+  TargetReleaseState,
   TargetWriterRegistryService,
   ToolchainKind,
 } from '@stainlex/writer-kit';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { externalToolchains } from '../constants/external-toolchains.constant.js';
+import { notTypeCheckedOutcome } from '../constants/integrated-tree-check-commands.constant.js';
 import {
   silentCheckEnvironmentListener,
   pyrightEntryPath,
@@ -272,6 +275,35 @@ describe('IntegratedTreeCheckService (task 570-V)', () => {
     });
 
     await expect(check).rejects.toBeInstanceOf(ToolchainNotFoundException);
+    expect(children.requests).toEqual([]);
+  });
+
+  it('passes a target with no language profile with nothing run, as build --integrate registers it (M20 task 1543)', async () => {
+    const siteWriter: ITargetWriter = {
+      target: 'site-stub',
+      releaseState: TargetReleaseState.preview,
+      checkCommands: [],
+      ownedPaths: ['src/stainlex/'],
+      isSdkJsonNeeded: () => true,
+      inspect: () => ({ shapes: [], warnings: [] }),
+      write: () => Promise.resolve([]),
+    };
+    const toolchain = toolchainWithout();
+    const service = new IntegratedTreeCheckService(
+      [...writers, siteWriter],
+      new CheckCommandRunnerService(
+        new TargetWriterRegistryService([...writers, siteWriter]),
+        children,
+        toolchain,
+        5_000,
+      ),
+      toolchain,
+      pinnedPyright('/opt/pyright/bin/pyright'),
+    );
+
+    const outcome = await service.check(model, { target: 'site-stub', treeDirectory });
+
+    expect(outcome).toEqual(notTypeCheckedOutcome);
     expect(children.requests).toEqual([]);
   });
 
