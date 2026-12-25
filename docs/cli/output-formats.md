@@ -72,6 +72,7 @@ A diagnostic's message says what is wrong in your terms and what you can do. Som
 `stainlex schema --result` prints one schema for the `--format json` result of these commands:
 
 - `init`, `lint` and `build`;
+- `explain`;
 - `diff`;
 - `preview`;
 - `migrate`;

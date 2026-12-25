@@ -15,6 +15,7 @@ order: 1
 | [`stainlex lint`](lint.md) | Load the config and spec and print diagnostics only. |
 | [`stainlex schema`](schema.md) | Print the bundled config JSON schema. |
 | [`stainlex spec`](spec.md) | Print the spec after openapi.transforms. |
+| [`stainlex explain`](explain.md) | Explain a diagnostic code or a config key. |
 
 ### Build and release
 
@@ -33,7 +34,7 @@ order: 1
 | [`stainlex migrate`](migrate.md) | Report how every key of an existing stainless.yml and every spec extension is handled. |
 | [`stainlex adopt`](adopt.md) | Adopt a Stainless-generated SDK repository: regenerate its baseline in a scratch clone, classify the drift, commit and verify the adoption, and with --push publish it (F46). |
 | [`stainlex workspace`](workspace.md) | Create or show the workspace file. |
-| [`stainlex workspace init`](workspace-init.md) | Write .stainless/workspace.json in the current directory; never overwrites. |
+| [`stainlex workspace init`](workspace-init.md) | Write .stainlex/workspace.json in the current directory; never overwrites. |
 | [`stainlex workspace status`](workspace-status.md) | Print the workspace a run here would use. |
 
 ### Test

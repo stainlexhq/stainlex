@@ -68,6 +68,7 @@ export const cliCommandGroups: readonly ICliCommandGroup[] = [
       },
       { path: 'schema', effect: CommandEffect.read, optionEffects: [classify('--result')] },
       { path: 'spec', effect: CommandEffect.read, optionEffects: [classify('--transformed')] },
+      { path: 'explain', effect: CommandEffect.read, optionEffects: [] },
     ],
   },
   {

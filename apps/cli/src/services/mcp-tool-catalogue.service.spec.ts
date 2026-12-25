@@ -249,17 +249,18 @@ describe('McpToolCatalogueService', () => {
     expect(migrateProperties).not.toHaveProperty('out');
   });
 
-  it('lists 7 tools at the defaults and 25 at remote with all toolsets', () => {
+  it('lists 8 tools at the defaults and 26 at remote with all toolsets', () => {
     expect(listTools(McpAccess.read, defaultToolsets).map((tool) => tool.name)).toEqual([
       'lint',
       'schema',
       'spec',
+      'explain',
       'diff',
       'migrate',
       'release_status',
       'workspace_status',
     ]);
-    expect(listTools(McpAccess.remote, ['all'])).toHaveLength(25);
+    expect(listTools(McpAccess.remote, ['all'])).toHaveLength(26);
   });
 
   it('leaves out a command whose required option is above the access level', () => {

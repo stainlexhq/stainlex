@@ -84,6 +84,11 @@
     ]
   },
   {
+    "path": "explain",
+    "effect": "read",
+    "optionEffects": []
+  },
+  {
     "path": "init",
     "effect": "write",
     "optionEffects": [

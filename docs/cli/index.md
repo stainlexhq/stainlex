@@ -40,6 +40,7 @@ The CLI needs Node 24.18 or later.
 | [`stainlex lint`](commands/lint.md) | Load the config and spec and print diagnostics only. |
 | [`stainlex schema`](commands/schema.md) | Print the bundled config JSON schema. |
 | [`stainlex spec`](commands/spec.md) | Print the spec after openapi.transforms. |
+| [`stainlex explain`](commands/explain.md) | Explain a diagnostic code or a config key. |
 
 ### Build and release
 
@@ -58,7 +59,7 @@ The CLI needs Node 24.18 or later.
 | [`stainlex migrate`](commands/migrate.md) | Report how every key of an existing stainless.yml and every spec extension is handled. |
 | [`stainlex adopt`](commands/adopt.md) | Adopt a Stainless-generated SDK repository: regenerate its baseline in a scratch clone, classify the drift, commit and verify the adoption, and with --push publish it (F46). |
 | [`stainlex workspace`](commands/workspace.md) | Create or show the workspace file. |
-| [`stainlex workspace init`](commands/workspace-init.md) | Write .stainless/workspace.json in the current directory; never overwrites. |
+| [`stainlex workspace init`](commands/workspace-init.md) | Write .stainlex/workspace.json in the current directory; never overwrites. |
 | [`stainlex workspace status`](commands/workspace-status.md) | Print the workspace a run here would use. |
 
 ### Test

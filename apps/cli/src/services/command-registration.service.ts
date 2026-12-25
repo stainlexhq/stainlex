@@ -14,6 +14,7 @@ import { resultSchema } from '../schemas/result.schema.js';
 import { AdoptCommandService } from './adopt-command.service.js';
 import { ConformanceCommandService } from './conformance-command.service.js';
 import { DiffCommandService } from './diff-command.service.js';
+import { ExplainCommandService } from './explain-command.service.js';
 import { InitCommandService } from './init-command.service.js';
 import { BuildCommandRegistrationService } from './build-command-registration.service.js';
 import { MigrateCommandService } from './migrate-command.service.js';
@@ -34,6 +35,7 @@ import { WorkspaceCommandService } from './workspace-command.service.js';
  *   SDK's test step only; `build --integrate [--push]` commits onto the clone's `generated` branch instead); `lint --fix` applies F4's config patches first;
  *   `lint --watch` prints one outcome per run until interrupted; `spec --transformed` prints the spec after `openapi.transforms`;
  *   `schema` prints the config schema and `schema --result` the `--format json` result schema;
+ *   `explain <subject>` explains a diagnostic code or a config key;
  *   `workspace init` writes the workspace file and `workspace status` prints the discovered
  *   workspace; `init [--org <name>]` writes a first config from the spec, never over a file, and
  *   lints it; `conformance --target <t> [--scenario <pattern>]...` runs the conformance
@@ -82,6 +84,7 @@ export class CommandRegistrationService {
         this.runLint(commandRun, command, options),
       );
     this.addSchemaAndSpecCommands(program, commandRun);
+    new ExplainCommandService(this.diagnosticsReporterService).register(program, commandRun);
     new InitCommandService(this.diagnosticsReporterService, this.exitCodeService).register(
       program,
       commandRun,
