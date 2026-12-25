@@ -97,6 +97,7 @@ export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'Migration/ExportIncomplete', allowedSeverities: [DiagnosticSeverity.warning, DiagnosticSeverity.error], owner: 'F4' },
   { code: 'Adoption/HostedReferenceInCustomCode', allowedSeverities: [DiagnosticSeverity.error], owner: 'F4' },
   { code: 'Adoption/NoRegeneratedTree', allowedSeverities: [DiagnosticSeverity.error], owner: 'F4' },
+  { code: 'Docs/OpenApiTargetMissing', allowedSeverities: [DiagnosticSeverity.note], owner: 'F32' },
   { code: 'Repo/KeepFileKept', allowedSeverities: [DiagnosticSeverity.note], owner: 'F37' },
   { code: 'Repo/SemanticMergeApplied', allowedSeverities: [DiagnosticSeverity.note], owner: 'F37' },
   { code: 'Repo/ConflictPrOpened', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F37' },

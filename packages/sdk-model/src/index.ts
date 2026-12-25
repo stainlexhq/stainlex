@@ -125,6 +125,11 @@ export type { IPythonHttpLimitsModel } from './interfaces/i-python-http-limits-m
 export type { IPythonTargetModel } from './interfaces/i-python-target-model.js';
 export type { ICliGoSdkDependencyModel } from './interfaces/i-cli-go-sdk-dependency-model.js';
 export type { ICliTargetModel } from './interfaces/i-cli-target-model.js';
+export type { IOpenApiCodeSampleLanguageModel } from './interfaces/i-openapi-code-sample-language-model.js';
+export type { IOpenApiCodeSampleModel } from './interfaces/i-openapi-code-sample-model.js';
+export type { IOpenApiPublicationModel } from './interfaces/i-openapi-publication-model.js';
+export type { IOpenApiPublishedFileModel } from './interfaces/i-openapi-published-file-model.js';
+export type { IOpenApiSourceDocumentModel } from './interfaces/i-openapi-source-document-model.js';
 export type { IMethodCliModel } from './interfaces/i-method-cli-model.js';
 export type { IMcpCodePermissionsModel } from './interfaces/i-mcp-code-permissions-model.js';
 export type { IMcpExposureModel } from './interfaces/i-mcp-exposure-model.js';

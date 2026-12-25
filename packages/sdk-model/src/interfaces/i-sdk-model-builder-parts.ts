@@ -8,6 +8,7 @@ import type { EndpointAccountingService } from '../services/endpoint-accounting.
 import type { ExtensionScanService } from '../services/extension-scan.service.js';
 import type { ModelNamingService } from '../services/model-naming.service.js';
 import type { NormalizerService } from '../services/normalizer.service.js';
+import type { OpenApiPublicationModelService } from '../services/openapi-publication-model.service.js';
 import type { PaginationSchemeService } from '../services/pagination-scheme.service.js';
 import type { PaginationService } from '../services/pagination.service.js';
 import type { ParameterSerialisationService } from '../services/parameter-serialisation.service.js';
@@ -73,6 +74,8 @@ export interface ISdkModelBuilderParts extends IModelBuilderParts {
   testSettingsService: TestSettingsService;
   /** Reads the Python and Go targets' package and options (F22, F23). */
   targetOptionModelService: TargetOptionModelService;
+  /** Reads what the OpenAPI target publishes (F32, F36). */
+  openApiPublicationModelService: OpenApiPublicationModelService;
   /** Lists the headers the client sends through an auth scheme, once per build (OD-59). */
   securitySchemeSourceService: SecuritySchemeSourceService;
 }
