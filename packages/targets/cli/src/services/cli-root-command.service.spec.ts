@@ -11,6 +11,7 @@ import {
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { buildFixtureModel } from '../../../python/test/fixture-model.js';
+import { listClientFlags } from '../constants/cli-client-flag.constant.js';
 import {
   buildCliWriteContext,
   withPetstoreCliModule,
@@ -111,6 +112,31 @@ describe('CliRootCommandService (M10 task 804)', () => {
 
     expect(file).toContain('"client-format"');
     expect(file.match(/Name: +"format",/gu)).toHaveLength(1);
+  });
+
+  it('gives each client option a flag of its own', () => {
+    const [option] = acmeModel.client.options;
+    if (option === undefined) {
+      throw new Error('the CLI fixture has no client option');
+    }
+    const names = ['debug', 'client_debug', 'apiKey', 'api_key'];
+    const clashing: ISdkModel = {
+      ...acmeModel,
+      client: { ...acmeModel.client, options: names.map((name) => ({ ...option, name })) },
+    };
+
+    expect(listClientFlags(clashing).map(({ flagName }) => flagName)).toEqual([
+      'client-debug',
+      'client-debug-2',
+      'api-key',
+      'api-key-2',
+    ]);
+    expect(writeCommandFile(clashing).match(/"(?:client-debug|api-key)(?:-2)?"/gu)).toEqual([
+      '"client-debug"',
+      '"client-debug-2"',
+      '"api-key"',
+      '"api-key-2"',
+    ]);
   });
 
   it('lists the global flags in the pins’ order', () => {

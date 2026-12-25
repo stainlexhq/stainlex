@@ -5,6 +5,7 @@ import {
   PrimitiveKind,
 } from '@stainlex/sdk-model';
 
+import type { ICliClientFlag } from '../interfaces/i-cli-client-flag.js';
 import { toCommandName } from './cli-command-name.constant.js';
 
 /**
@@ -34,16 +35,26 @@ const flagTypes: ReadonlyMap<PrimitiveKind, string> = new Map([
 ]);
 
 /**
- * Names the global flag of a client option: `api_key` is `api-key` (M10 appendix A.5). An option named
- * like a flag of the root command takes `client-` before it, since two flags of one name hide each
- * other (UNCONFIRMED: no pinned CLI has such an option).
+ * Names the global flag of each client option: `api_key` is `api-key` (M10 appendix A.5). An option named
+ * like a flag of the root command takes `client-` before it, and one whose name an earlier option has
+ * takes a number, since two flags of one name hide each other (UNCONFIRMED: no pinned CLI has either).
+ * The one list of these names: what reads an option's flag reads it here.
  *
- * @param option - the client option.
- * @returns the flag's name, without its dashes.
+ * @param model - the SDK model.
+ * @returns each option with its flag's name, in the config's order.
  */
-export const toClientFlagName = ({ name }: Pick<IClientOptionModel, 'name'>): string => {
-  const flagName = toCommandName(name);
-  return rootFlagNames.includes(flagName) ? `client-${flagName}` : flagName;
+export const listClientFlags = ({ client }: ISdkModel): ICliClientFlag[] => {
+  const usedNames = new Set(rootFlagNames);
+  return client.options.map((option) => {
+    const commandName = toCommandName(option.name);
+    const flagName = rootFlagNames.includes(commandName) ? `client-${commandName}` : commandName;
+    let candidate = flagName;
+    for (let suffix = 2; usedNames.has(candidate); suffix += 1) {
+      candidate = `${flagName}-${String(suffix)}`;
+    }
+    usedNames.add(candidate);
+    return { flagName: candidate, option };
+  });
 };
 
 /**

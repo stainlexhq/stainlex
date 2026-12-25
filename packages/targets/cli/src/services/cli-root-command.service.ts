@@ -1,11 +1,11 @@
-import { CliOutputFormat, type IClientOptionModel } from '@stainlex/sdk-model';
+import { CliOutputFormat } from '@stainlex/sdk-model';
 import { toGoStringLiteral } from '@stainlex/target-go/naming';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
 import { listCredentialNames } from '../constants/cli-credential-names.constant.js';
 import {
+  listClientFlags,
   listSelectableEnvironments,
-  toClientFlagName,
   toClientFlagType,
 } from '../constants/cli-client-flag.constant.js';
 import { alignFields, toImportLines } from '../constants/cli-go-source.constant.js';
@@ -17,6 +17,7 @@ import {
   toCredentialLines,
   toManpageFunctionLines,
 } from '../constants/cli-root-command.constant.js';
+import type { ICliClientFlag } from '../interfaces/i-cli-client-flag.js';
 import type { ICliCommandGroup } from '../interfaces/i-cli-command-group.js';
 import type { ICliWriteContext } from '../interfaces/i-cli-write-context.js';
 
@@ -137,7 +138,7 @@ export class CliRootCommandService {
       ...this.buildFlag('BoolFlag', 'raw-output', 'Print a string without its quotes', [
         'Aliases: []string{"r"},',
       ]),
-      ...model.client.options.flatMap((option) => this.buildOptionFlag(option)),
+      ...listClientFlags(model).flatMap((flag) => this.buildOptionFlag(flag)),
       ...(environmentNames.length === 0
         ? []
         : this.buildFlag(
@@ -162,11 +163,11 @@ export class CliRootCommandService {
   }
 
   /** A client option's flag, which its environment variable fills when it is not given (A.5). */
-  private buildOptionFlag(option: IClientOptionModel): string[] {
+  private buildOptionFlag({ flagName, option }: ICliClientFlag): string[] {
     const { description, environmentVariable, name } = option;
     return this.buildFlag(
       toClientFlagType(option),
-      toClientFlagName(option),
+      flagName,
       description ?? `The client option ${name}`,
       environmentVariable === null
         ? []
