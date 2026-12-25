@@ -248,6 +248,9 @@ migration.
 - **Commit:** `docs(m10): record the cli proof`. **Depends on:** 831.
 
 ### Task 833: cross-repo SDK bump (M)
+- **Note (2026-12-25, R42, binding):** the CLI's released version is an input of `CliModuleIdentityService` (795). This task
+  supplies it to `build` and to the release alike, so that one CLI version always gives one module path (`/vN` from major
+  2). A test builds and then releases the same v2 CLI, and asserts that `go.mod` is unchanged.
 - **Files.** M10 owns the cross-repo order (S8, seam reconciliation row 23), in `packages/release` and `apps/action`;
   `packages/release/src/services/cli-dependency-bump.service.ts`.
 - **Behaviour.** Design §4.4 and D207 R-1. After the Go SDK repo is tagged, open or refresh the CLI repo's release
