@@ -189,16 +189,24 @@ func takeArguments(cmd *cli.Command, names ...string) error {
 	return nil
 }
 
-// newDisplayOptions reads how to print a response from the global flags.
-func newDisplayOptions(cmd *cli.Command) DisplayOptions {
+// newDisplayOptions reads how to print a response from the global flags. defaultFormat and
+// defaultTransform are the command's own, used when the flag is not given and they are not empty.
+func newDisplayOptions(cmd *cli.Command, defaultFormat string, defaultTransform string) DisplayOptions {
 	root := cmd.Root()
-	return DisplayOptions{
+	display := DisplayOptions{
 		Format:           root.String("format"),
 		IsFormatExplicit: root.IsSet("format"),
 		Output:           os.Stdout,
 		RawOutput:        root.Bool("raw-output"),
 		Transform:        root.String("transform"),
 	}
+	if defaultFormat != "" && !display.IsFormatExplicit {
+		display.Format = defaultFormat
+	}
+	if defaultTransform != "" && !root.IsSet("transform") {
+		display.Transform = defaultTransform
+	}
+	return display
 }
 
 // generateManpages writes the CLI's man page, from its commands alone.

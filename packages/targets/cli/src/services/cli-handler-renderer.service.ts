@@ -1,4 +1,4 @@
-import { ResponseKind } from '@stainlex/sdk-model';
+import { HttpMethod, type IMethodModel, type ISdkModel, ResponseKind } from '@stainlex/sdk-model';
 import {
   findRawBody,
   goAutoPagingSuffix,
@@ -33,9 +33,6 @@ import type { ICliWriteContext } from '../interfaces/i-cli-write-context.js';
 
 /** The lines that return an error already in `err`. */
 const returnErrorLines: readonly string[] = ['\tif err != nil {', '\t\treturn err', '\t}'];
-
-/** How a handler reads its display options, once. */
-const displayExpression = 'newDisplayOptions(cmd)';
 
 /**
  * Writes the function that runs each command (F30, M10 task 806; design §3.2, appendix A.10, A.14 and A.15).
@@ -114,7 +111,7 @@ export class CliHandlerRenderer {
       case CliHandlerKind.plain:
         return method.responseKind === ResponseKind.none
           ? { lines: [`\treturn ${this.toCall(source, context)}`], imports: [] }
-          : this.renderResponse(source, context, displayExpression);
+          : this.renderResponse(source, context, this.toDisplay(method, context.model));
       case CliHandlerKind.paginated:
         return this.renderPages(source, context);
       case CliHandlerKind.binaryResponse:
@@ -159,7 +156,7 @@ export class CliHandlerRenderer {
     const { lines, imports } = this.renderResponse(source, context, 'display');
     return {
       lines: [
-        `\tdisplay := ${displayExpression}`,
+        `\tdisplay := ${this.toDisplay(source.leaf.method, context.model)}`,
         '\tif display.Format == "raw" {',
         ...lines.map((line) => `\t${line}`),
         '\t}',
@@ -178,6 +175,18 @@ export class CliHandlerRenderer {
       ],
       imports,
     };
+  }
+
+  /**
+   * How the command prints: its global flags, over the method's `cli.format` and `cli.filter`. A `GET` that
+   * answers with JSON takes `default_json_get_format` before the target's `default_format`, which is the
+   * flag's own value (design §3.5; the form is UNCONFIRMED, U-2).
+   */
+  private toDisplay({ cli, httpMethod, responseKind }: IMethodModel, model: ISdkModel): string {
+    const isJsonGet = httpMethod === HttpMethod.get && responseKind === ResponseKind.json;
+    const jsonGetFormat = isJsonGet ? model.cliTarget?.defaultJsonGetFormat : undefined;
+    const format = cli.format ?? jsonGetFormat ?? '';
+    return `newDisplayOptions(cmd, ${toGoStringLiteral(format)}, ${toGoStringLiteral(cli.filter ?? '')})`;
   }
 
   /** Writes a file response where `--output` says. */

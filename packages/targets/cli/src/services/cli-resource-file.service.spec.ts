@@ -1,6 +1,11 @@
 import { fileURLToPath } from 'node:url';
 
-import { type ISdkModel, ModelNamingService, ResponseKind } from '@stainlex/sdk-model';
+import {
+  CliOutputFormat,
+  type ISdkModel,
+  ModelNamingService,
+  ResponseKind,
+} from '@stainlex/sdk-model';
 import { GoNamingService, GoSurface } from '@stainlex/target-go/naming';
 import type { IOutputFile } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -126,5 +131,30 @@ describe('CliResourceFileService (M10 task 806)', () => {
     expect(readFile(model, 'order')).toContain(
       '\treturn client.Orders.Get(ctx, cmd.Value("order-id").(string), options...)\n}',
     );
+  });
+
+  it('passes the method’s own format and filter to the display (M10 task 808, U-2)', () => {
+    const file = readFile(commandsModel, 'order');
+
+    expect(file).toContain(
+      'ShowJSON(gjson.ParseBytes(body), newDisplayOptions(cmd, "yaml", "id"))',
+    );
+    expect(file).toContain('ShowJSON(gjson.ParseBytes(body), newDisplayOptions(cmd, "", ""))');
+  });
+
+  it('gives default_json_get_format to GET commands that answer with JSON, under cli.format', () => {
+    const { cliTarget } = commandsModel;
+    if (cliTarget === null) {
+      throw new Error('the fixture has no targets.cli');
+    }
+    const model = {
+      ...commandsModel,
+      cliTarget: { ...cliTarget, defaultJsonGetFormat: CliOutputFormat.jsonl },
+    };
+    const file = readFile(model, 'order');
+
+    expect(file.match(/newDisplayOptions\(cmd, "jsonl", ""\)/gu)).toHaveLength(2);
+    expect(file).toContain('newDisplayOptions(cmd, "yaml", "id")');
+    expect(file).toContain('newDisplayOptions(cmd, "", "")');
   });
 });

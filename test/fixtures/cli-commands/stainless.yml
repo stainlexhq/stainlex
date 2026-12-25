@@ -27,7 +27,7 @@ resources:
       list: { endpoint: get /orders, paginated: cursor_page }
       delete: delete /orders/{order_id}
       set_labels: { endpoint: 'put /orders/{order_id}/labels', body_param_name: labels }
-      totals: { endpoint: get /orders/totals, cli: { filter: open, format: yaml } }
+      totals: { endpoint: get /orders/totals, cli: { filter: id, format: yaml } }
     subresources:
       notes:
         methods:

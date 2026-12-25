@@ -72,7 +72,7 @@ func handleStoreOrdersCreate(ctx context.Context, cmd *cli.Command) error {
 	if _, err := client.Store.Orders.New(ctx, sdk.StoreOrderNewParams{}, options...); err != nil {
 		return err
 	}
-	return ShowJSON(gjson.ParseBytes(body), newDisplayOptions(cmd))
+	return ShowJSON(gjson.ParseBytes(body), newDisplayOptions(cmd, "", ""))
 }
 
 // storeOrdersRetrieve is the command petstore store:orders retrieve.
@@ -107,7 +107,7 @@ func handleStoreOrdersRetrieve(ctx context.Context, cmd *cli.Command) error {
 	if _, err := client.Store.Orders.Get(ctx, cmd.Value("order-id").(int64), options...); err != nil {
 		return err
 	}
-	return ShowJSON(gjson.ParseBytes(body), newDisplayOptions(cmd))
+	return ShowJSON(gjson.ParseBytes(body), newDisplayOptions(cmd, "", ""))
 }
 
 // storeOrdersDelete is the command petstore store:orders delete.

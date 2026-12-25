@@ -164,6 +164,17 @@ describe.each([GoSurface.v1, GoSurface.v2])(
       expect(JSON.parse(received.at(-1)?.body ?? '')).toMatchObject({ format: 'a4' });
     });
 
+    it('uses the method format when --format is not given', async () => {
+      expect((await run('orders', 'totals')).stdout).toBe('yaml false "o1"\n');
+    });
+
+    it('lets --format override cli.format, and --transform cli.filter', async () => {
+      expect((await run('orders', 'totals', '--format', 'json')).stdout).toBe('json true "o1"\n');
+      expect((await run('orders', 'totals', '--transform', 'extra')).stdout).toBe(
+        'yaml false {"kept":true}\n',
+      );
+    });
+
     it('sends a file as the whole body', async () => {
       const path = join(requireCli().directory, 'upload.bin');
       writeFileSync(path, 'raw bytes');
