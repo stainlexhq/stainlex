@@ -54,6 +54,12 @@ import { Card } from '@astrojs/starlight/components';
 
 <Card title="Heads up">Use a recent Node.</Card>
 
+| Option | Default |
+| --- | --- |
+| retries | 2 |
+
+~~old~~ text
+
 \`\`\`bash
 npm install petstore
 \`\`\`
@@ -104,6 +110,8 @@ function expectTwinsAndLlms(siteRoot: string): void {
   expect(readDist(siteRoot, 'guides/setup/index.md')).toBe(guide);
   expect(guide).toContain('## Install');
   expect(guide).toContain('npm install petstore');
+  expect(guide).toMatch(/\| retries \| 2 +\|/u);
+  expect(guide).toContain('~~old~~ text');
   expect(guide).not.toMatch(/^import |<Card|sl-anchor/mu);
   expect(existsSync(join(siteRoot, 'dist/guide.md'))).toBe(true);
   const llms = readDist(siteRoot, 'llms.txt');

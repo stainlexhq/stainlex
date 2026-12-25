@@ -52,8 +52,10 @@ function buildReferenceIntegration(options: IRuntimeDocsOptions): AstroIntegrati
           });
         }
       },
-      'astro:build:done': async ({ dir }) => {
-        await writeGuideTwins(fileURLToPath(dir), basePath, convertPageToMarkdown);
+      'astro:build:done': async ({ dir, logger }) => {
+        await writeGuideTwins(fileURLToPath(dir), basePath, convertPageToMarkdown, (message) => {
+          logger.warn(message);
+        });
       },
       'astro:config:done': ({ config }) => {
         const collision = findGuideCollision(fileURLToPath(config.srcDir), basePath);
@@ -92,6 +94,8 @@ export function stainlexDocs(options: IStainlexDocsOptions = {}): StarlightPlugi
           'node_modules/@astrojs/starlight/package.json',
           astroConfig.root,
         );
+        // Skipped when Starlight is not installed in the site's own `node_modules` (a hoisted install); the
+        // site's peer dependency range still holds the minimum.
         if (existsSync(starlightManifest)) {
           assertStarlightVersion(JSON.parse(readFileSync(starlightManifest, 'utf8')).version);
         }
@@ -108,6 +112,7 @@ export function stainlexDocs(options: IStainlexDocsOptions = {}): StarlightPlugi
         const title = config.title;
         const runtimeOptions: IRuntimeDocsOptions = {
           ...resolved,
+          trailingSlash: astroConfig.trailingSlash,
           siteTitle: typeof title === 'string' ? title : (Object.values(title)[0] ?? sdk.name),
           nonRootLocales: Object.keys(config.locales ?? {}).filter((code) => code !== 'root'),
         };

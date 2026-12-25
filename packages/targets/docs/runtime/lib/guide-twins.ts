@@ -57,11 +57,14 @@ function writeUnlessPresent(target: string, markdown: string): void {
  * @param distDirectory - the build output directory.
  * @param basePath - where the reference lives, for example `/api`.
  * @param convert - turns a page's HTML into Markdown.
+ * @param warn - told, with the page's path, about a page that could not be converted; its twin is left out and the
+ *   build goes on.
  */
 export async function writeGuideTwins(
   distDirectory: string,
   basePath: string,
   convert: PageConverter,
+  warn: (message: string) => void,
 ): Promise<void> {
   const referenceDirectory = basePath.replace(/^\//u, '');
   for (const htmlPath of listHtmlPages(distDirectory)) {
@@ -70,7 +73,15 @@ export async function writeGuideTwins(
     if (isReference || htmlPath === '404.html') {
       continue;
     }
-    const markdown = await convert(readFileSync(join(distDirectory, htmlPath), 'utf8'));
+    let markdown: string | undefined;
+    try {
+      markdown = await convert(readFileSync(join(distDirectory, htmlPath), 'utf8'));
+    } catch (error) {
+      warn(
+        `Docs: no Markdown twin for ${htmlPath}, which could not be converted: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      continue;
+    }
     if (markdown === undefined) {
       continue;
     }

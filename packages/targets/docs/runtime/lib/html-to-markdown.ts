@@ -1,21 +1,22 @@
 import rehypeParse from 'rehype-parse';
 import rehypeRemark from 'rehype-remark';
+import remarkGfm from 'remark-gfm';
 import remarkStringify from 'remark-stringify';
 import { unified } from 'unified';
 
 const htmlParser = unified().use(rehypeParse);
-const markdownConverter = unified().use(rehypeRemark).use(remarkStringify, {
-  bullet: '-',
-  fences: true,
-  rule: '-',
-});
+/** `remark-gfm` writes the tables, task lists, strikethrough and footnotes that `remark-stringify` cannot. */
+const markdownConverter = unified()
+  .use(rehypeRemark)
+  .use(remarkGfm)
+  .use(remarkStringify, { bullet: '-', emphasis: '_' });
 
 type HastRoot = ReturnType<typeof htmlParser.parse>;
 type HastNode = HastRoot['children'][number];
 type HastElement = Extract<HastNode, { type: 'element' }>;
 type HastContent = HastElement['children'][number];
 
-/** The classes of Starlight chrome inside the page body that carry no content: copy buttons, heading anchors, hidden labels. */
+/** The classes of Starlight chrome inside the page body that carry no content: copy buttons, heading anchors, hidden labels. The `footer` (previous and next links) goes too. */
 const chromeClasses = ['copy', 'sl-anchor-link', 'sr-only'];
 
 /**
@@ -118,7 +119,7 @@ function simplify(nodes: readonly HastContent[]): HastContent[] {
     if (node.type !== 'element') {
       return [node];
     }
-    if (classesOf(node).some((name) => chromeClasses.includes(name))) {
+    if (node.tagName === 'footer' || classesOf(node).some((name) => chromeClasses.includes(name))) {
       return [];
     }
     const hasCodeLines = findElement(node, (element) => classesOf(element).includes('ec-line'));
@@ -130,17 +131,14 @@ function simplify(nodes: readonly HastContent[]): HastContent[] {
 }
 
 /**
- * Converts a built Starlight page to Markdown of its main content (the element marked `data-pagefind-body`). The
+ * Converts a built Starlight page to Markdown of its main content (the page's `main` element, which a page that opts out of search still has). The
  * source is the rendered HTML, never the MDX, so no import, JSX or Markdoc tag can leak into the twin.
  *
  * @param html - the page's HTML.
  * @returns the Markdown, or `undefined` when the page has no main content.
  */
 export async function convertPageToMarkdown(html: string): Promise<string | undefined> {
-  const body = findElement(
-    htmlParser.parse(html),
-    (element) => 'dataPagefindBody' in element.properties,
-  );
+  const body = findElement(htmlParser.parse(html), (element) => element.tagName === 'main');
   if (body === undefined) {
     return undefined;
   }
