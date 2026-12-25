@@ -20,7 +20,7 @@ import {
   toFormattedAnnotation,
 } from '../constants/formatted-param.constant.js';
 import { findListParamHead } from '../constants/list-param-heads.constant.js';
-import { toModelImport } from '../constants/python-model-import.constant.js';
+import { toLibraryName, toModelImport } from '../constants/python-model-import.constant.js';
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import {
@@ -103,9 +103,7 @@ export class PythonAnnotationService {
    */
   toAnnotation(type: TypeReference, scope: IPythonTypeScope): IPythonAnnotation {
     const annotation = this.toNonNullAnnotation(type, scope);
-    return type.isNullable
-      ? this.wrap('Optional', pythonImports.optional, [annotation])
-      : annotation;
+    return type.isNullable ? this.wrap(pythonImports.optional, [annotation], scope) : annotation;
   }
 
   /**
@@ -285,13 +283,13 @@ export class PythonAnnotationService {
   private toArrayAnnotation(type: IArrayTypeReference, scope: IPythonTypeScope): IPythonAnnotation {
     const item = this.toAnnotation(type.items, scope);
     if (scope.side === PythonTypeSide.model) {
-      return this.wrap('List', pythonImports.list, [item]);
+      return this.wrap(pythonImports.list, [item], scope);
     }
     const { items } = type;
     const isFileItem =
       items.kind === TypeReferenceKind.primitive && items.primitive === PrimitiveKind.file;
     if (item.text === 'str' || isFileItem) {
-      return this.wrap('SequenceNotStr', pythonImports.sequenceNotStr, [item]);
+      return this.wrap(pythonImports.sequenceNotStr, [item], scope);
     }
     if (items.isNullable) {
       return this.refuse(scope, typeRows.nullableListItems);
@@ -301,7 +299,7 @@ export class PythonAnnotationService {
       return this.refuse(scope, typeRows.listItems, `a list param of ${items.kind} items`);
     }
     const headImport = head === 'Iterable' ? pythonImports.iterable : pythonImports.list;
-    return this.wrap(head, headImport, [item]);
+    return this.wrap(headImport, [item], scope);
   }
 
   /**
@@ -319,7 +317,7 @@ export class PythonAnnotationService {
     const hasProperties = type.properties.length > 0;
     if (!hasProperties && type.additionalProperties !== null) {
       const value = this.toAnnotation(type.additionalProperties, scope);
-      return this.wrap('Dict', pythonImports.dict, [{ text: 'str', imports: [] }, value]);
+      return this.wrap(pythonImports.dict, [{ text: 'str', imports: [] }, value], scope);
     }
     if (!hasProperties) {
       return this.refuse(scope, typeRows.emptyObject);
@@ -404,7 +402,7 @@ export class PythonAnnotationService {
     if (variants.length === 1 && onlyVariant !== undefined) {
       return onlyVariant;
     }
-    const union = this.wrap('Union', pythonImports.union, variants);
+    const union = this.wrap(pythonImports.union, variants, scope);
     if (type.discriminatorProperty === null || scope.side !== PythonTypeSide.model) {
       return union;
     }
@@ -435,15 +433,16 @@ export class PythonAnnotationService {
       : [];
   }
 
-  /** `<head>[<arguments>]`, with the head's import and the arguments'. */
+  /** `<head>[<arguments>]`, with the head's import (`toLibraryName`) and the arguments'. */
   private wrap(
-    head: string,
     headImport: IPythonImport,
     annotations: readonly IPythonAnnotation[],
+    scope: IPythonTypeScope,
   ): IPythonAnnotation {
+    const head = toLibraryName(headImport, scope);
     return {
-      text: `${head}[${annotations.map(({ text }) => text).join(', ')}]`,
-      imports: [headImport, ...annotations.flatMap(({ imports }) => imports)],
+      text: `${head.text}[${annotations.map(({ text }) => text).join(', ')}]`,
+      imports: [...head.imports, ...annotations.flatMap(({ imports }) => imports)],
     };
   }
 
