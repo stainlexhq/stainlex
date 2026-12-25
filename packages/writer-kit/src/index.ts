@@ -54,6 +54,7 @@ export { snippetUnitDirectory } from './constants/snippet-unit-directory.constan
 export { snippetNames, snippetPropertyPattern } from './constants/snippet-names.constant.js';
 export {
   sdkJsonCurlSnippetKey,
+  sdkJsonPowerShellSnippetKey,
   sdkJsonCustomSnippetPrefix,
   sdkJsonHttpLanguage,
   listSdkJsonExampleNames,

@@ -85,6 +85,7 @@ describe('SdkJsonService (M8 task 718)', () => {
       'typescript.default',
       'python.default',
       'http.curl',
+      'http.powershell',
     ]);
     expect(Object.keys(sdkJson.metadata)).toEqual(['typescript', 'python']);
     expect(sdkJson.metadata.typescript).toEqual({

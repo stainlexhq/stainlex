@@ -615,6 +615,28 @@ exports[`SdkJsonService (M8 task 718) > writes the fixture's SDKJSON 1`] = `
           "content": "curl 'https://api.acme.example/accounts/account_id/cards' \\\\\\n    -H 'Authorization: Bearer '\\"$ACME_API_KEY\\""
         }
       }
+    },
+    "http.powershell": {
+      "(resource) $client > (method) health": {
+        "default": {
+          "content": "$headers = @{\\n    'Authorization' = 'Bearer ' + $env:ACME_API_KEY\\n}\\nInvoke-RestMethod -Method Get -Uri 'https://api.acme.example/health' -Headers $headers"
+        }
+      },
+      "(resource) accounts > (method) retrieve": {
+        "default": {
+          "content": "$headers = @{\\n    'Authorization' = 'Bearer ' + $env:ACME_API_KEY\\n}\\nInvoke-RestMethod -Method Get -Uri 'https://api.acme.example/accounts/account_id' -Headers $headers"
+        }
+      },
+      "(resource) accounts > (method) create": {
+        "default": {
+          "content": "$headers = @{\\n    'Authorization' = 'Bearer ' + $env:ACME_API_KEY\\n}\\n$body = ConvertTo-Json -Depth 10 -InputObject ([ordered]@{\\n    'name' = 'name'\\n})\\nInvoke-RestMethod -Method Post -Uri 'https://api.acme.example/accounts' -Headers $headers -ContentType 'application/json; charset=utf-8' -Body $body"
+        }
+      },
+      "(resource) accounts.cards > (method) list": {
+        "default": {
+          "content": "$headers = @{\\n    'Authorization' = 'Bearer ' + $env:ACME_API_KEY\\n}\\nInvoke-RestMethod -Method Get -Uri 'https://api.acme.example/accounts/account_id/cards' -Headers $headers"
+        }
+      }
     }
   },
   "snippetResponses": {

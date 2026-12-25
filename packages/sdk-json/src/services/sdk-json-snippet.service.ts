@@ -2,12 +2,14 @@ import type { IMethodModel, ISdkModel } from '@stainlex/sdk-model';
 import {
   type HttpSnippetService,
   type ICodeSnippetSet,
+  type ILocatedResourceMethod,
   type ISdkJsonDeclaration,
   type ISdkJsonSnippetResponse,
   type ISdkJsonSnippetResponseSet,
   type ISdkJsonSnippetSet,
   sdkJsonCurlSnippetKey,
   sdkJsonCustomSnippetPrefix,
+  sdkJsonPowerShellSnippetKey,
   listSdkJsonExampleNames,
   toSdkJsonSnippetKey,
 } from '@stainlex/writer-kit';
@@ -30,7 +32,8 @@ const defaultResponseMediaType = 'application/json';
  *
  * @remarks
  * - **Snippets.** `snippets['<language>.default'][path]` from each source's `CodeSnippetService`, in
- *   source order, then `snippets['http.curl'][path]` from `HttpSnippetService` (E-17). A method a
+ *   source order, then `snippets['http.curl'][path]` and
+ *   `snippets['http.powershell'][path]` from `HttpSnippetService` (E-17). A method a
  *   language writes no default for (not written by the target, or a required value it cannot
  *   derive) has no entry in that language; the target's own `Test/ValueOmitted` says why.
  * - **Responses.** `snippetResponses.http[path]` for a method with an `x-stainless-examples`
@@ -41,7 +44,7 @@ const defaultResponseMediaType = 'application/json';
  */
 export class SdkJsonSnippetService {
   /**
-   * @param httpSnippetService - writes the target-neutral curl snippet.
+   * @param httpSnippetService - writes the target-neutral curl and PowerShell snippets.
    */
   constructor(private readonly httpSnippetService: HttpSnippetService) {}
 
@@ -69,15 +72,26 @@ export class SdkJsonSnippetService {
       }
       snippets[toSdkJsonSnippetKey(language)] = byPath;
     }
-    const curl: Record<string, ISdkJsonSnippetSet> = {};
-    for (const { located, stainlessPath } of tree.methods) {
-      const content = this.httpSnippetService.renderCurl(model, located);
-      if (content !== null) {
-        curl[stainlessPath] = { default: { content } };
-      }
-    }
-    snippets[sdkJsonCurlSnippetKey] = curl;
+    snippets[sdkJsonCurlSnippetKey] = this.toHttpSnippets(tree, (located) =>
+      this.httpSnippetService.renderCurl(model, located),
+    );
+    snippets[sdkJsonPowerShellSnippetKey] = this.toHttpSnippets(tree, (located) =>
+      this.httpSnippetService.renderPowerShell(model, located),
+    );
     return snippets;
+  }
+
+  /** Keys each method's HTTP snippet by path, in tree order; a method with none has no entry. */
+  private toHttpSnippets(
+    tree: ISdkJsonResourceTree,
+    render: (located: ILocatedResourceMethod) => string | null,
+  ): Record<string, ISdkJsonSnippetSet> {
+    return Object.fromEntries(
+      tree.methods.flatMap(({ located, stainlessPath }) => {
+        const content = render(located);
+        return content === null ? [] : [[stainlessPath, { default: { content } }]];
+      }),
+    );
   }
 
   /**
