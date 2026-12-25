@@ -50,6 +50,7 @@ export {
   noFiniteValueReason,
 } from './constants/test-value-omission-reason.constant.js';
 export { readmeUnitDirectory } from './constants/readme-unit-directory.constant.js';
+export { snippetUnitDirectory } from './constants/snippet-unit-directory.constant.js';
 export { snippetNames, snippetPropertyPattern } from './constants/snippet-names.constant.js';
 export {
   sdkJsonCurlSnippetKey,
@@ -123,17 +124,20 @@ export type { IOutputFile } from './interfaces/i-output-file.js';
 export type { ISurfacePosition } from './interfaces/i-surface-position.js';
 export type { IPackageManagerCommands } from './interfaces/i-package-manager-commands.js';
 export type { IPreparedOutput } from './interfaces/i-prepared-output.js';
+export type { IScaffoldRule } from './interfaces/i-scaffold-rule.js';
 export type { IApiMdMethodOwner } from './interfaces/i-api-md-method-owner.js';
 export type { IMethodCall } from './interfaces/i-method-call.js';
 export type { IMethodCallTarget } from './interfaces/i-method-call-target.js';
 export type {
   MethodCallSuppliedValues,
+  MethodCallValueReader,
   MethodCallValues,
 } from './interfaces/i-method-call-values.js';
 export type { INamedSnippet } from './interfaces/i-named-snippet.js';
 export type { IRenderedArgument } from './interfaces/i-rendered-argument.js';
 export type { IRuntimeProvenanceEntry } from './interfaces/i-runtime-provenance-entry.js';
 export type { IScalarComposition } from './interfaces/i-scalar-composition.js';
+export type { ISnippetCheckUnit } from './interfaces/i-snippet-check-unit.js';
 export type { ISdkJson } from './interfaces/i-sdk-json.js';
 export type { ISdkJsonDeclaration } from './interfaces/i-sdk-json-declaration.js';
 export type { ISdkJsonDiagnostic } from './interfaces/i-sdk-json-diagnostic.js';
@@ -204,6 +208,7 @@ export { PatternCharacterService } from './services/pattern-character.service.js
 export { PatternValueService } from './services/pattern-value.service.js';
 export { ScalarMatchService } from './services/scalar-match.service.js';
 export { ScalarValueService } from './services/scalar-value.service.js';
+export { SnippetCheckUnitService } from './services/snippet-check-unit.service.js';
 export { SnippetValueService } from './services/snippet-value.service.js';
 export { TestValueCandidateService } from './services/test-value-candidate.service.js';
 export { TestValueDeriverService } from './services/test-value-deriver.service.js';

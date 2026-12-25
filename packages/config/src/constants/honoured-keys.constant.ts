@@ -203,6 +203,10 @@ import { stainlexHonouredKeys } from './stainlex-honoured-keys.constant.js';
  * writer does not read, such as `retries.assign_to`, stays `Config/NotYetHonoured` (P1), as does
  * every `example_types` key: the section's text is not sourced, so it is re-owned to phase 2 (D86).
  *
+ * `targets.openapi` and its `options.files` are F32's (M20 task 1547), read into the SDK model's
+ * `openapiPublication`. `openapi.code_samples` and `openapi.code_sample_languages` are not listed:
+ * they are honoured only when the OpenAPI target is generated (`UnhonouredKeyReportService`).
+ *
  * The `openapi.transforms` keys are the F5 transform entries, applied by `SpecTransformService`.
  * `openapi.transformations` is their deprecated spelling, with the same child keys: validation
  * copies it under `transforms` when `transforms` is unset, so the same entries are applied
@@ -522,6 +526,9 @@ const stainlessHonouredKeys: readonly string[] = [
   'diagnostics.ignored.*[].reason',
   'diagnostics.ignored.*[].location',
   'diagnostics.ignored.*[].target',
+  'targets.openapi',
+  'targets.openapi.options.files.*',
+  'targets.openapi.options.files.*.with',
   'openapi.transforms',
   'openapi.transforms[].command',
   'openapi.transforms[].reason',

@@ -64,6 +64,8 @@ describe('CheckCommandRunnerService toolchains', () => {
       inspect: typeScriptWriter.inspect.bind(typeScriptWriter),
       isSdkJsonNeeded: typeScriptWriter.isSdkJsonNeeded.bind(typeScriptWriter),
       buildCheckConfigFiles: typeScriptWriter.buildCheckConfigFiles.bind(typeScriptWriter),
+      snippetCheckCommand: null,
+      buildSnippetCheckFiles: () => [],
     };
     const pythonRequest = (): ICheckCommandRequest => ({
       target: 'python-stub',
@@ -221,6 +223,8 @@ describe('CheckCommandRunnerService toolchains', () => {
       inspect: typeScriptWriter.inspect.bind(typeScriptWriter),
       isSdkJsonNeeded: typeScriptWriter.isSdkJsonNeeded.bind(typeScriptWriter),
       buildCheckConfigFiles: typeScriptWriter.buildCheckConfigFiles.bind(typeScriptWriter),
+      snippetCheckCommand: null,
+      buildSnippetCheckFiles: () => [],
       target: 'python-env-stub',
       checkCommands: [
         {
