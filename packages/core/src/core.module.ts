@@ -109,7 +109,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
       ...pipelineParts,
       buildService,
     }),
-    ...createBuildMethods(buildService),
+    ...createBuildMethods(buildService, childProcessService),
     ...createWorkspaceAndWatchMethods(
       buildService,
       configModule,
@@ -204,13 +204,18 @@ function createConformanceMethod(
  * Binds `build`, `lint` and `transformSpec` to the one build service.
  *
  * @param buildService - runs the pipeline for every command that reads a spec and a config.
+ * @param childProcessService - keeps every child of a `build --offline` off the network.
  * @returns the three pipeline methods.
  */
 function createBuildMethods(
   buildService: BuildService,
+  childProcessService: ChildProcessService,
 ): Pick<IStainlexCore, 'build' | 'lint' | 'transformSpec'> {
   return {
-    build: (request) => buildService.build(request),
+    build: (request) =>
+      request.isOffline === true
+        ? childProcessService.runOffline(() => buildService.build(request))
+        : buildService.build(request),
     lint: (request) => buildService.lint(request),
     transformSpec: (request) => buildService.transformSpec(request),
   };
