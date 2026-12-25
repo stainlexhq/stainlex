@@ -357,6 +357,28 @@ describe('McpToolCallService, through a connected client', () => {
     expect(createdCores).toBe(created + 1);
   });
 
+  it('starts no queued call once the session has ended', async () => {
+    const first = createHangingRun();
+    run = first.run;
+    await connect(['--allow', 'write']);
+    const firstCall = expect(call('lint')).rejects.toThrow();
+    await first.started;
+    const queuedCall = expect(call('workspace_init')).rejects.toThrow();
+    await client.listTools();
+    const created = createdCores;
+
+    await client.close();
+    first.release();
+    await firstCall;
+    await queuedCall;
+    expect(await finished).toBe(ExitCode.success);
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50);
+    });
+
+    expect(createdCores).toBe(created);
+  });
+
   it('sends progress to a queued call', async () => {
     const first = createHangingRun();
     run = first.run;
