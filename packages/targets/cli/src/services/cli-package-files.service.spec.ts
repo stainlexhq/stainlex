@@ -2,6 +2,7 @@ import type { ISdkModel } from '@stainlex/sdk-model';
 import { GoSurface } from '@stainlex/target-go/naming';
 import { goTarget, type IDependencyRelease } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 
 import { buildCommandsModel } from '../../test/commands-cli.js';
 import { buildCliWriteContext } from '../test-support/cli-write-context.spec-support.js';
@@ -9,6 +10,18 @@ import { CliPackageFilesService } from './cli-package-files.service.js';
 
 /** The Go SDK of the fixture. */
 const sdkModulePath = 'example.invalid/acme-go';
+
+/** The parts of the CI workflow the specs read. */
+interface ICiWorkflow {
+  permissions: Record<string, string>;
+  jobs: Record<string, { 'timeout-minutes': number; steps: ICiStep[] }>;
+}
+
+/** One step of its jobs. */
+interface ICiStep {
+  run?: string;
+  uses?: string;
+}
 
 describe('CliPackageFilesService (M10 task 810)', () => {
   let model: ISdkModel;
@@ -36,6 +49,7 @@ describe('CliPackageFilesService (M10 task 810)', () => {
     expect(files.map(({ isExecutable, path }) => `${path}${isExecutable === true ? '*' : ''}`))
       .toMatchInlineSnapshot(`
       [
+        ".github/workflows/ci.yml",
         ".gitignore",
         "go.mod",
         "go.sum",
@@ -66,6 +80,50 @@ describe('CliPackageFilesService (M10 task 810)', () => {
     ]) {
       expect(readFile(`scripts/${script}`)).toMatchSnapshot(script);
     }
+  });
+
+  it("checks what a release builds: the CI's build job repairs no go.sum", () => {
+    const { jobs } = parse(readFile('.github/workflows/ci.yml')) as ICiWorkflow;
+
+    expect(Object.keys(jobs)).toEqual(['lint', 'build', 'test']);
+    expect(jobs.build?.steps.map(({ run, uses }) => run ?? uses?.split('@')[0])).toEqual([
+      'actions/checkout',
+      'actions/setup-go',
+      'goreleaser/goreleaser-action',
+    ]);
+    // GoReleaser builds nine programs from an empty cache.
+    expect(jobs.build?.['timeout-minutes']).toBe(30);
+    for (const job of [jobs.lint, jobs.test]) {
+      expect(job?.steps.some(({ run }) => run === './scripts/bootstrap')).toBe(true);
+      expect(job?.['timeout-minutes']).toBe(10);
+    }
+    expect(readFile('.github/workflows/ci.yml')).toMatchSnapshot('ci.yml');
+  });
+
+  it('lets the CI read nothing but the repository, each action pinned by commit', () => {
+    const text = readFile('.github/workflows/ci.yml');
+    const { jobs, permissions } = parse(text) as ICiWorkflow;
+
+    expect(permissions).toEqual({ contents: 'read' });
+    expect(text).not.toContain('${{');
+    for (const { uses } of Object.values(jobs).flatMap(({ steps }) => steps)) {
+      expect(uses ?? 'a/b@'.padEnd(44, '0')).toMatch(/^[\w-]+\/[\w-]+@[0-9a-f]{40}$/u);
+    }
+  });
+
+  it('keeps its CI, without GoReleaser, under publish_packages: false', () => {
+    if (model.cliTarget === null) {
+      throw new Error('the fixture has no targets.cli');
+    }
+    const unpublished = { ...model, cliTarget: { ...model.cliTarget, publish: null } };
+    const files = new CliPackageFilesService().listFiles(
+      buildCliWriteContext(unpublished),
+      new Map(),
+    );
+    const text = files.find(({ path }) => path === '.github/workflows/ci.yml')?.content ?? '';
+
+    expect(text).toContain('run: ./scripts/build\n');
+    expect(text).not.toContain('goreleaser');
   });
 
   it('writes no replace directive', () => {

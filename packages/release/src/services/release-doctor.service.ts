@@ -68,7 +68,13 @@ export class ReleaseDoctorService {
         path: releaseDoctorWorkflowPath,
         content: this.buildWorkflow(variableNames, environments[0] ?? null),
       },
-      { path: releaseDoctorScriptPath, content: buildReleaseDoctorScript(variableNames) },
+      {
+        path: releaseDoctorScriptPath,
+        content: buildReleaseDoctorScript(
+          variableNames,
+          publishers.flatMap((publisher) => publisher.listRepositoryChecks?.(model) ?? []),
+        ),
+      },
     ];
   }
 

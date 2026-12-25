@@ -8,6 +8,7 @@ import { join } from 'node:path';
  *
  * @param script - the text of `bin/check-release-environment`.
  * @param secrets - the secrets the job would pass, by variable name.
+ * @param prepare - writes what the check reads into the repository's folder.
  * @returns the finished process and the text of every file the run left in the scratch directory
  *   other than the script and the launcher (which holds the secrets, as the job's environment does).
  * @remarks
@@ -17,15 +18,17 @@ import { join } from 'node:path';
 export function runReleaseDoctorScript(
   script: string,
   secrets: Readonly<Record<string, string>>,
+  prepare: (directory: string) => void = () => undefined,
 ): { run: SpawnSyncReturns<string>; writtenFiles: string[] } {
   const scratch = mkdtempSync(join(tmpdir(), 'stainlex-release-doctor-'));
   mkdirSync(join(scratch, 'sdk/bin'), { recursive: true });
   writeFileSync(join(scratch, 'sdk/bin/check-release-environment'), script);
+  prepare(join(scratch, 'sdk'));
   const launcherPath = join(scratch, 'launch').replaceAll('\\', '/');
   writeFileSync(
     launcherPath,
     [
-      'unset NPM_TOKEN PYPI_TOKEN MACOS_SIGN_P12 MACOS_SIGN_PASSWORD MACOS_NOTARY_KEY MACOS_NOTARY_KEY_ID MACOS_NOTARY_ISSUER_ID',
+      'unset STAINLEX_RELEASE_TOKEN NPM_TOKEN PYPI_TOKEN MACOS_SIGN_P12 MACOS_SIGN_PASSWORD MACOS_NOTARY_KEY MACOS_NOTARY_KEY_ID MACOS_NOTARY_ISSUER_ID',
       ...Object.entries(secrets).map(([name, value]) => `export ${name}='${value}'`),
       'exec bash ./bin/check-release-environment',
       '',

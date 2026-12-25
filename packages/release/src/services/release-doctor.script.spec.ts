@@ -1,3 +1,7 @@
+import { spawnSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import {
   goreleaserRegistry,
   type ISdkModel,
@@ -125,8 +129,27 @@ describe('bin/check-release-environment of a CLI (F39, M10 task 821)', () => {
     'MACOS_NOTARY_ISSUER_ID',
   ];
 
+  /** Gives the repository what a release needs: the release-please config, and `next` on its remote. */
+  function prepareRepository(directory: string): void {
+    writeFileSync(join(directory, 'release-please-config.json'), '{}');
+    prepareWithoutConfig(directory);
+  }
+
+  /** The same without the release-please config; the remote is the repository itself. */
+  function prepareWithoutConfig(directory: string): void {
+    const identity = ['-c', 'user.name=test', '-c', 'user.email=a@b.test'];
+    for (const args of [
+      ['init', '--quiet', '--initial-branch=main'],
+      [...identity, 'commit', '--quiet', '--allow-empty', '-m', 'first'],
+      ['branch', 'next'],
+      ['remote', 'add', 'origin', '.'],
+    ]) {
+      expect(spawnSync('git', args, { cwd: directory }).status).toBe(0);
+    }
+  }
+
   /** The doctor's script of a CLI, with the macOS binaries notarised or not. */
-  function buildCliScript(isMacosNotarized: boolean): string {
+  function buildCliScript(isMacosNotarized: boolean, isProductionRepoDerived = false): string {
     const model: ISdkModel = {
       ...acmeModel,
       cliTarget: {
@@ -135,7 +158,7 @@ describe('bin/check-release-environment of a CLI (F39, M10 task 821)', () => {
         binaryName: 'acme',
         isBinaryNameDerived: false,
         productionRepo: 'acme/acme-cli',
-        isProductionRepoDerived: false,
+        isProductionRepoDerived,
         repositorySlug: 'acme/acme-cli',
         homebrewTapRepo: null,
         publish: {
@@ -170,9 +193,49 @@ describe('bin/check-release-environment of a CLI (F39, M10 task 821)', () => {
   });
 
   it('passes with every macOS secret set, and without publish.macos', () => {
+    const releaseToken = { STAINLEX_RELEASE_TOKEN: 'x' };
     const secrets = Object.fromEntries(macosSecrets.map((name) => [name, 'x']));
 
-    expect(runReleaseDoctorScript(buildCliScript(true), secrets).run.status).toBe(0);
-    expect(runReleaseDoctorScript(buildCliScript(false), {}).run.status).toBe(0);
+    for (const [isMacosNotarized, given] of [
+      [true, { ...releaseToken, ...secrets }],
+      [false, releaseToken],
+    ] as const) {
+      const { run } = runReleaseDoctorScript(
+        buildCliScript(isMacosNotarized),
+        given,
+        prepareRepository,
+      );
+      expect(run.stdout).toContain('ready');
+      expect(run.status).toBe(0);
+    }
+  });
+
+  it('names everything a first release still needs, and the page that says how (I5)', () => {
+    const { run } = runReleaseDoctorScript(buildCliScript(false, true), {});
+
+    expect(run.status).toBe(1);
+    for (const missing of [
+      'release-please-config.json',
+      "'next' branch",
+      'targets.cli.production_repo',
+      'STAINLEX_RELEASE_TOKEN',
+      'docs/cli/guides/release-a-cli.md',
+    ]) {
+      expect(run.stdout).toContain(missing);
+    }
+  });
+
+  it('names only what is missing', () => {
+    const { run } = runReleaseDoctorScript(
+      buildCliScript(false),
+      { STAINLEX_RELEASE_TOKEN: 'token-bytes' },
+      prepareWithoutConfig,
+    );
+
+    expect(run.status).toBe(1);
+    expect(run.stdout.split('\n').filter((line) => line.startsWith('- '))).toEqual([
+      expect.stringContaining('release-please-config.json'),
+    ]);
+    expect(`${run.stdout}${run.stderr}`).not.toContain('token-bytes');
   });
 });

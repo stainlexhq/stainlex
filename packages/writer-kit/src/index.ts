@@ -32,9 +32,12 @@ export {
   observedSetupNodeActionReference,
   pinnedCheckoutActionReference,
   pinnedSetupNodeActionReference,
-  pinnedGoreleaserActionReference,
   pinnedSetupUvActionReference,
 } from './constants/github-action-references.constant.js';
+export {
+  renderCliJobSetupLines,
+  renderGoreleaserStepLines,
+} from './constants/cli-workflow-steps.constant.js';
 export { packageManagerCommands } from './constants/package-manager-commands.constant.js';
 export {
   brewBootstrapLines,

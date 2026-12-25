@@ -145,7 +145,7 @@ const renderPackageLines = ({
   `    description: ${toLiteralYaml(description)}`,
   `    license: ${toLiteralYaml(licenseName)}`,
   '    bindir: /usr/bin',
-  '    formats: [apk, deb, rpm, termux.deb, archlinux]',
+  '    formats: [apk, deb, rpm, archlinux]',
   '    contents:',
   ...[
     [`completions/${binaryName}.bash`, `/usr/share/bash-completion/completions/${binaryName}`],

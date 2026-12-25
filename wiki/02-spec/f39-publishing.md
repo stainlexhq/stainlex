@@ -201,10 +201,11 @@ hypeman-go-0.21.0 is now an adoption fixture ([F46](f46-stainless-migration.md) 
 
 ## Update, 2026-12-26: the CLI publishes with GoReleaser (M10 tasks 820 to 822, D207, R62)
 
-**Written.** Every CLI gets `.goreleaser.yml`, `.github/workflows/publish-release.yml`, `.github/workflows/ci.yml` and the release doctor, unless `codeflow.publish_packages: false`. The files follow GoReleaser's own documentation (https://goreleaser.com/customization/, retrieved 2026-12-26), not a generated CLI.
+**Written.** Every CLI gets `.goreleaser.yml`, `.github/workflows/publish-release.yml` and the release doctor, unless `codeflow.publish_packages: false`. The CLI writer writes `.github/workflows/ci.yml` in every case; its `build` job builds what a release builds, with no `scripts/bootstrap` before it. The files follow GoReleaser's own documentation (https://goreleaser.com/customization/, retrieved 2026-12-26), not a generated CLI.
 
 - **The release.** stainlex pushes the tag and creates the release with its notes (F38). The tag starts `publish-release.yml`, whose GoReleaser adds the archives for macOS, Linux and Windows and the Linux packages, and keeps the notes. The action uploads none of them. The job may write to the repository's contents and nothing else.
-- **Homebrew and macOS.** `publish.homebrew` adds the cask and `HOMEBREW_TAP_GITHUB_TOKEN`; `publish.macos` adds signing and notarisation and the five `MACOS_*` secrets. Without its key, nothing goes to a third party. The doctor names each secret that is missing. A `tap_repo` that is not `owner/repository` is `CLI/HomebrewTapInvalid`.
-- **`release_environment`** (`targets.cli.publish`, else `codeflow`) is the environment of the release job and of the doctor.
+- **Homebrew and macOS.** `publish.homebrew` adds the cask and `HOMEBREW_TAP_GITHUB_TOKEN`; `publish.macos` adds signing and notarisation and the five `MACOS_*` secrets. Without its key, nothing goes to a third party. Only `publish.homebrew` raises the Note `CLI/HomebrewNotSigned`, because macOS blocks a program that is not signed. The doctor names each secret that is missing. A `tap_repo` that is not `owner/repository` is `CLI/HomebrewTapInvalid`.
+- **`release_environment`** (`targets.cli.publish`, else `codeflow`) is the environment of the release job and of the doctor. The release job runs on a tag, so the environment's rules must allow `v*`.
+- **The first release.** [Release a CLI](../../docs/cli/guides/release-a-cli.md) lists what a person sets up. The CLI's doctor also checks `release-please-config.json`, the `next` branch, `production_repo` and `STAINLEX_RELEASE_TOKEN`.
 
 **Stainlex's own (UNCONFIRMED).** The list of processors; the packages' maintainer (`organization.contact`, else its name); the object form of `publish.macos`, read as `true`; the pinned GoReleaser version. The keys raise `Config/NotYetHonoured` until the CLI target ships (task 831).

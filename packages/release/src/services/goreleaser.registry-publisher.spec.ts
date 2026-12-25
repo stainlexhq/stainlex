@@ -118,6 +118,15 @@ describe('GoreleaserRegistryPublisher (F39, M10 task 820)', () => {
     expect(config.before.hooks.join('\n')).not.toContain('system');
   });
 
+  it('names only the package formats GoReleaser makes from these builds', () => {
+    const config = parse(readFile(publishing({}), configPath)) as {
+      nfpms: Array<{ formats: string[] }>;
+    };
+
+    // `termux.deb` needs a build of its own: GoReleaser 2.18.2 makes none from these and says nothing.
+    expect(config.nfpms[0]?.formats).toEqual(['apk', 'deb', 'rpm', 'archlinux']);
+  });
+
   it('names the Linux package as every package format allows', () => {
     const config = parse(readFile(publishing({}, { binaryName: 'Acme_Tool' }), configPath)) as {
       nfpms: Array<{ package_name: string }>;
@@ -128,7 +137,6 @@ describe('GoreleaserRegistryPublisher (F39, M10 task 820)', () => {
 });
 
 const workflowPath = '.github/workflows/publish-release.yml';
-const ciPath = '.github/workflows/ci.yml';
 
 /** The parts of a workflow the specs read. */
 interface IWorkflow {
@@ -152,17 +160,15 @@ const fullPublishing: Partial<ICliPublishingModel> = {
 };
 
 describe('the workflows of a CLI release (F39, M10 task 821)', () => {
-  it('lists the config, the CI and the publish workflow', () => {
+  it('lists the config and the publish workflow', () => {
     expect(publisher.listFiles(publishing({})).map(({ path }) => path)).toEqual([
-      ciPath,
       workflowPath,
       configPath,
     ]);
   });
 
-  it('writes the workflows without homebrew and macos', () => {
+  it('writes the publish workflow without homebrew and macos', () => {
     expect(readFile(publishing({}), workflowPath)).toMatchSnapshot();
-    expect(readFile(publishing({}), ciPath)).toMatchSnapshot();
   });
 
   it('writes the publish workflow with homebrew, macos and an environment', () => {
@@ -176,11 +182,16 @@ describe('the workflows of a CLI release (F39, M10 task 821)', () => {
     expect(workflow.permissions).toEqual({});
     expect(workflow.jobs.publish?.permissions).toEqual({ contents: 'write' });
     expect(workflow.jobs.publish?.environment).toBe('production: "x"');
-    const ci = parse(readFile(publishing(fullPublishing), ciPath)) as IWorkflow;
-    expect(ci.permissions).toEqual({ contents: 'read' });
   });
 
-  it('passes a secret only when its key is set, and never to the CI', () => {
+  it('says that the environment must allow version tags, when there is one', () => {
+    const note = "must allow the tags 'v*'";
+
+    expect(readFile(publishing(fullPublishing), workflowPath)).toContain(note);
+    expect(readFile(publishing({}), workflowPath)).not.toContain(note);
+  });
+
+  it('passes a secret only when its key is set', () => {
     const plain = readFile(publishing({}), workflowPath);
 
     expect(plain).not.toMatch(/HOMEBREW|MACOS_|environment:/u);
@@ -188,23 +199,21 @@ describe('the workflows of a CLI release (F39, M10 task 821)', () => {
     expect(readFile(publishing({ isMacosNotarized: true }), workflowPath)).not.toContain(
       'HOMEBREW',
     );
-    expect(readFile(publishing(fullPublishing), ciPath)).not.toContain('secrets.');
   });
 
   it('pins each action by commit, and puts no expression in a shell command', () => {
-    for (const path of [workflowPath, ciPath]) {
-      const { jobs } = parse(readFile(publishing(fullPublishing), path)) as IWorkflow;
-      for (const { run = '', uses } of Object.values(jobs).flatMap(({ steps }) => steps)) {
-        expect(run).not.toContain('${{');
-        expect(uses ?? 'a/b@'.padEnd(44, '0')).toMatch(/^[\w-]+\/[\w-]+@[0-9a-f]{40}$/u);
-      }
+    const { jobs } = parse(readFile(publishing(fullPublishing), workflowPath)) as IWorkflow;
+    for (const { run = '', uses } of Object.values(jobs).flatMap(({ steps }) => steps)) {
+      expect(run).not.toContain('${{');
+      expect(uses ?? 'a/b@'.padEnd(44, '0')).toMatch(/^[\w-]+\/[\w-]+@[0-9a-f]{40}$/u);
     }
   });
 
-  it('checks each secret the publish workflow passes, in its environment', () => {
+  it('checks each secret a release needs, in the environment of the publish workflow', () => {
     const checks = publisher.listDoctorChecks(publishing(fullPublishing));
 
     expect(checks.map(({ variableName }) => variableName)).toEqual([
+      'STAINLEX_RELEASE_TOKEN',
       'HOMEBREW_TAP_GITHUB_TOKEN',
       'MACOS_SIGN_P12',
       'MACOS_SIGN_PASSWORD',
@@ -215,7 +224,7 @@ describe('the workflows of a CLI release (F39, M10 task 821)', () => {
     expect(new Set(checks.map(({ releaseEnvironment }) => releaseEnvironment))).toEqual(
       new Set(['production: "x"']),
     );
-    expect(publisher.listDoctorChecks(publishing({}))).toEqual([]);
+    expect(publisher.listDoctorChecks(publishing({}))).toHaveLength(1);
     expect(publisher.listDoctorChecks(publishing(null))).toEqual([]);
   });
 });
