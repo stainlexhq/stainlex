@@ -4,58 +4,37 @@ import (
 	"bytes"
 	"errors"
 	"iter"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 	"unicode"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	"github.com/mattn/go-runewidth"
 	"github.com/tidwall/gjson"
 )
 
-// keyTypes are the keys that are not a character.
-var keyTypes = map[string]tea.KeyType{
-	"up": tea.KeyUp, "down": tea.KeyDown, "left": tea.KeyLeft, "right": tea.KeyRight, "enter": tea.KeyEnter,
-	"esc": tea.KeyEsc, "end": tea.KeyEnd, "home": tea.KeyHome, "pgup": tea.KeyPgUp, "pgdown": tea.KeyPgDown,
-	"ctrl+c": tea.KeyCtrlC, "backspace": tea.KeyBackspace,
-}
-
-// send gives a model a message, then what the message leads to, as the program would.
-func send(t *testing.T, model explorer, message tea.Msg) explorer {
+// press gives a copy of a model keys, one after another, and the items they ask for.
+func press(t *testing.T, model explorer, keys ...string) explorer {
 	t.Helper()
-	next, command := model.Update(message)
-	model = next.(explorer)
-	if command == nil {
-		return model
-	}
-	if _, isKey := message.(tea.KeyMsg); isKey && !model.isFetching {
-		return model
-	}
-	switch follow := command().(type) {
-	case tea.BatchMsg:
-		for _, command := range follow {
-			if items, isItems := command().(itemsMsg); isItems {
-				model = send(t, model, items)
-			}
-		}
-	case itemsMsg:
-		model = send(t, model, follow)
+	for _, key := range keys {
+		model.press(key)
+		fetchItems(&model)
 	}
 	return model
 }
 
-// press gives a model keys, one after another.
-func press(t *testing.T, model explorer, keys ...string) explorer {
-	t.Helper()
-	for _, key := range keys {
-		message := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(key)}
-		if keyType, isNamed := keyTypes[key]; isNamed {
-			message = tea.KeyMsg{Type: keyType}
-		}
-		model = send(t, model, message)
+// fetchItems fetches the items a model needs, as often as it needs some.
+func fetchItems(model *explorer) {
+	for fetch := model.nextFetch(); fetch != nil; fetch = model.nextFetch() {
+		model.addItems(fetch())
 	}
+}
+
+// resize gives a copy of a model a new size.
+func resize(model explorer, width int, height int) explorer {
+	model.resize(width, height)
 	return model
 }
 
@@ -64,7 +43,7 @@ func open(t *testing.T, raw string, width int, height int) explorer {
 	t.Helper()
 	root := newNode(nil, 0, entry{raw: raw})
 	root.isOpen = true
-	model := send(t, newExplorer(root), tea.WindowSizeMsg{Width: width, Height: height})
+	model := resize(*newExplorer(root, false), width, height)
 	t.Cleanup(model.root.close)
 	return model
 }
@@ -72,7 +51,7 @@ func open(t *testing.T, raw string, width int, height int) explorer {
 // expectRows compares the rows on the screen, without the status line and empty rows.
 func expectRows(t *testing.T, model explorer, want ...string) {
 	t.Helper()
-	lines := strings.Split(model.View(), "\n")
+	lines := strings.Split(model.view(), "\n")
 	got := strings.TrimRight(strings.Join(lines[:len(lines)-1], "\n"), "\n")
 	if got != strings.Join(want, "\n") {
 		t.Errorf("got:\n%s\nwant:\n%s", got, strings.Join(want, "\n"))
@@ -81,7 +60,7 @@ func expectRows(t *testing.T, model explorer, want ...string) {
 
 // status returns the line under the rows.
 func status(model explorer) string {
-	view := model.View()
+	view := model.view()
 	return view[strings.LastIndex(view, "\n")+1:]
 }
 
@@ -184,7 +163,7 @@ func TestRaw(t *testing.T) {
 	expectRows(t, model, `"one two\n`, `three"`)
 	expectRows(t, press(t, model, "down", "down"), `three"`)
 	expectRows(t, press(t, model, "end", "up"), `"one two\n`, `three"`)
-	expectRows(t, send(t, model, tea.WindowSizeMsg{Width: 7, Height: 4}), `"one tw`, `o\nthre`, `e"`)
+	expectRows(t, resize(model, 7, 4), `"one tw`, `o\nthre`, `e"`)
 	if model = press(t, model, "r"); model.raw != nil {
 		t.Error("r must return to the tree")
 	}
@@ -192,27 +171,14 @@ func TestRaw(t *testing.T) {
 
 func TestPrintAndQuit(t *testing.T) {
 	for _, keys := range [][]string{{"q"}, {"esc"}, {"ctrl+c"}, {"/", "ctrl+c"}, {"r", "q"}, {"p"}} {
-		model := open(t, pet, 40, 10)
-		var command tea.Cmd
-		for _, key := range keys {
-			message := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(key)}
-			if keyType, isNamed := keyTypes[key]; isNamed {
-				message = tea.KeyMsg{Type: keyType}
-			}
-			var next tea.Model
-			next, command = model.Update(message)
-			model = next.(explorer)
-		}
-		if command == nil {
-			t.Fatalf("%q must quit", keys)
-		}
-		if _, isQuit := command().(tea.QuitMsg); !isQuit {
+		if model := press(t, open(t, pet, 40, 10), keys...); !model.isDone {
 			t.Errorf("%q must quit", keys)
 		}
 	}
 
 	var output bytes.Buffer
-	if err := press(t, open(t, pet, 40, 10), "down", "down", "enter", "end", "up", "up", "p").finish(&output); err != nil {
+	picked := press(t, open(t, pet, 40, 10), "down", "down", "enter", "end", "up", "up", "p")
+	if err := picked.finish(&output); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := output.String(), "{\n  \"text\": \"Dog\"\n}\n"; got != want {
@@ -238,9 +204,10 @@ func count(count int, failure error) (iter.Seq2[gjson.Result, error], *int) {
 // openList returns the explorer of a list, its first items fetched.
 func openList(t *testing.T, items iter.Seq2[gjson.Result, error]) explorer {
 	t.Helper()
-	model := newExplorer(newList(items))
+	model := *newExplorer(newList(items), false)
 	model.width, model.height = 60, 3
-	return send(t, model, model.Init()())
+	fetchItems(&model)
+	return model
 }
 
 func TestItems(t *testing.T) {
@@ -289,12 +256,13 @@ func TestItemsEnd(t *testing.T) {
 // TestQuitWhileFetching quits while an item is on its way, whose reading cannot be ended.
 func TestQuitWhileFetching(t *testing.T) {
 	started, release := make(chan bool), make(chan bool)
-	model := newExplorer(newList(func(yield func(gjson.Result, error) bool) {
+	model := *newExplorer(newList(func(yield func(gjson.Result, error) bool) {
 		started <- true
 		<-release
-	}))
+	}), false)
+	fetch := model.nextFetch()
 	done := make(chan bool)
-	go func() { model.Init()(); done <- true }()
+	go func() { fetch(); done <- true }()
 	<-started
 	if got := status(model); !strings.HasPrefix(got, "fetching") {
 		t.Errorf("got %q", got)
@@ -312,17 +280,17 @@ func TestNothingControlsTheTerminal(t *testing.T) {
 	hostile := "\x1b]0;owned\a\x1b[2J\u009b31m\u202e\x7f\r" + `\u001b[2J\u009b\u202e\r`
 	raw := `{"` + hostile + `": {"` + hostile + `": "` + hostile + `"}, "list": ["` + hostile + `"]}`
 	model := open(t, raw, 200, 12)
-	views := []string{
-		model.View(),
-		press(t, model, "down", "enter", "down").View(),
-		press(t, model, "down", "r").View(),
-		press(t, model, "/", hostile, "enter").View(),
-		press(t, model, "/", hostile).View(),
-		RenderPretty(gjson.Parse(raw), 80, false),
-		RenderPretty(gjson.Parse(raw), 0, false),
+	typed := strings.Split(hostile, "")
+	views := []string{RenderPretty(gjson.Parse(raw), 80, false), RenderPretty(gjson.Parse(raw), 0, false)}
+	for _, keys := range [][]string{
+		{}, {"down", "enter", "down"}, {"down", "r"}, append([]string{"/"}, typed...), append(append([]string{"/"}, typed...), "enter"),
+	} {
+		shown := press(t, model, keys...)
+		views = append(views, shown.view())
 	}
 	var printed bytes.Buffer
-	if err := press(t, model, "home", "p").finish(&printed); err != nil {
+	picked := press(t, model, "home", "p")
+	if err := picked.finish(&printed); err != nil {
 		t.Fatal(err)
 	}
 	for index, view := range append(views, printed.String()) {
@@ -339,8 +307,8 @@ func TestRowsFitTheScreen(t *testing.T) {
 		strings.Repeat(`{"a":`, 40) + "1" + strings.Repeat("}", 40) + "}"
 	for _, width := range []int{1, 7, 24, 80} {
 		model := press(t, open(t, raw, width, 60), "/", "1", "enter")
-		for _, line := range strings.Split(model.View(), "\n") {
-			if got := lipgloss.Width(line); got > max(width, 8) {
+		for _, line := range strings.Split(model.view(), "\n") {
+			if got := runewidth.StringWidth(line); got > max(width, 8) {
 				t.Errorf("width %d: %q takes %d columns", width, line, got)
 			}
 		}
@@ -363,7 +331,7 @@ func TestLargeDocument(t *testing.T) {
 			for _, key := range []string{"down", "enter", "pgdown", "r", "pgdown", "end", "r", "end", "home", "enter", "enter"} {
 				start := time.Now()
 				model = press(t, model, key)
-				_ = model.View()
+				_ = model.view()
 				if took := time.Since(start); took > limit {
 					t.Errorf("%s took %v", key, took)
 				}
@@ -376,5 +344,21 @@ func TestLargeDocument(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestColours shows that colours change no text.
+func TestColours(t *testing.T) {
+	model := open(t, pet, 60, 12)
+	plain := model.view()
+	model.isColored = true
+	colored := model.view()
+	for _, want := range []string{"\x1b[7m> ▾ \x1b[0m", "\x1b[36mname: \x1b[0m\"Rex\"", "\x1b[2marrows"} {
+		if !strings.Contains(colored, want) {
+			t.Errorf("%q is not in %q", want, colored)
+		}
+	}
+	if got := regexp.MustCompile(`\x1b\[\d*m`).ReplaceAllString(colored, ""); got != plain {
+		t.Errorf("got %q, want %q", got, plain)
 	}
 }

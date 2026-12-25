@@ -1,0 +1,124 @@
+package jsonview
+
+import (
+	"errors"
+	"io"
+	"iter"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/tidwall/gjson"
+)
+
+func TestDecodeKeys(t *testing.T) {
+	tests := map[string]struct {
+		sent string
+		want []string
+		rest string
+	}{
+		"characters":          {"jé世 ", []string{"j", "é", "世", " "}, ""},
+		"arrows":              {"\x1b[A\x1b[B\x1bOC\x1bOD", []string{"up", "down", "right", "left"}, ""},
+		"other named keys":    {"\x1b[H\x1b[4~\x1b[5~\x1b[6~\r\x7f\b\x02\x06\x03", []string{"home", "end", "pgup", "pgdown", "enter", "backspace", "backspace", "ctrl+b", "ctrl+f", "ctrl+c"}, ""},
+		"unknown keys":        {"\x1b[1;5A\x1b[200~\x1bOPq\t\x01\xff", []string{"q"}, ""},
+		"escape and a key":    {"\x1bq\x1b\x1b[A", []string{"esc", "q", "esc", "up"}, ""},
+		"an escape, so far":   {"q\x1b", []string{"q"}, "\x1b"},
+		"a sequence, so far":  {"q\x1b[1;", []string{"q"}, "\x1b[1;"},
+		"a character, so far": {"q\xc3", []string{"q"}, "\xc3"},
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			if got, rest := decodeKeys(test.sent); !slices.Equal(got, test.want) || rest != test.rest {
+				t.Errorf("got %q and %q, want %q and %q", got, rest, test.want, test.rest)
+			}
+		})
+	}
+}
+
+// parts is an input that arrives in parts, and then no more of it.
+type parts chan string
+
+func (p parts) Read(buffer []byte) (int, error) {
+	part, isOpen := <-p
+	if !isOpen {
+		return 0, io.EOF
+	}
+	return copy(buffer, part), nil
+}
+
+func TestReadKeys(t *testing.T) {
+	input := make(parts)
+	keys := readKeys(input)
+	input <- "\x1b"
+	input <- "[A\xc3"
+	for _, want := range []string{"up", "é", "esc"} {
+		if want == "é" {
+			input <- "\xa9\x1b"
+		}
+		if got := <-keys; got != want {
+			t.Errorf("got %q, want %q", got, want)
+		}
+	}
+	close(input)
+	if got, isOpen := <-keys; isOpen {
+		t.Errorf("got %q after the end", got)
+	}
+}
+
+// readSize is the size of the terminal in these tests.
+func readSize() (int, int, error) { return 40, 5, nil }
+
+func TestRun(t *testing.T) {
+	root := newNode(nil, 0, entry{raw: pet})
+	root.isOpen = true
+	model := newExplorer(root, false)
+	var output strings.Builder
+	if err := model.run(strings.NewReader("\x1b[Bjp"), &output, nil, readSize); err != nil {
+		t.Fatal(err)
+	}
+	if model.picked == nil || model.picked.path() != "tags" {
+		t.Errorf("got %v", model.picked)
+	}
+	frames := strings.Split(output.String(), "\x1b[H")
+	if len(frames) != 4 || strings.Count(frames[1], "\r\n\x1b[2K") != 4 {
+		t.Errorf("got %q", frames)
+	}
+
+	items, _ := count(100, nil)
+	list := newExplorer(newList(items), false)
+	input := make(parts)
+	done := make(chan error)
+	shown := make(chan string, 100)
+	go func() { done <- list.run(input, writeTo(shown), nil, readSize) }()
+	for !strings.Contains(<-shown, `{"id":3}`) {
+	}
+	close(input)
+	if err := <-done; err != nil || !list.isDone {
+		t.Errorf("got %v at the end of the input", err)
+	}
+}
+
+// writeTo is an output that passes on what is written.
+type writeTo chan string
+
+func (w writeTo) Write(text []byte) (int, error) {
+	w <- string(text)
+	return len(text), nil
+}
+
+func TestRunEndsOnASignalOrAClosedTerminal(t *testing.T) {
+	interrupts := make(chan os.Signal, 1)
+	interrupts <- os.Interrupt
+	none := iter.Seq2[gjson.Result, error](func(func(gjson.Result, error) bool) {})
+	if err := newExplorer(newList(none), false).run(make(parts), io.Discard, interrupts, readSize); err != nil {
+		t.Error(err)
+	}
+
+	reader, writer := io.Pipe()
+	failure := errors.New("closed")
+	_ = reader.CloseWithError(failure)
+	if err := newExplorer(newList(none), false).run(make(parts), writer, nil, readSize); !errors.Is(err, failure) {
+		t.Errorf("got %v", err)
+	}
+}

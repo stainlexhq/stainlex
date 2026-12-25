@@ -3,7 +3,7 @@ package jsonview
 import (
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"github.com/mattn/go-runewidth"
 	"github.com/muesli/reflow/wordwrap"
 	"github.com/muesli/reflow/wrap"
 	"github.com/tidwall/gjson"
@@ -50,9 +50,9 @@ func (d *staticDisplay) write(value gjson.Result, indent string, depth int) {
 		d.text.WriteString(strings.ReplaceAll(d.wrap(readText(value), indent), "\n", "\n"+indent))
 		d.text.WriteByte('\n')
 	case value.Raw == "":
-		d.text.WriteString(d.color(scalarColor, "null") + "\n")
+		d.text.WriteString(colorize(d.isColored, scalarColor, "null") + "\n")
 	default:
-		d.text.WriteString(d.color(scalarColor, EscapeControls(value.Raw)) + "\n")
+		d.text.WriteString(colorize(d.isColored, scalarColor, EscapeControls(value.Raw)) + "\n")
 	}
 }
 
@@ -66,7 +66,7 @@ func (d *staticDisplay) writeProperties(object gjson.Result, indent string, dept
 		}
 		isFirst = false
 		name := strings.ReplaceAll(readText(key), "\n", `\n`) + ":"
-		d.text.WriteString(d.color(keyColor, name))
+		d.text.WriteString(colorize(d.isColored, keyColor, name))
 		if hasRows(value, depth+1) || value.Type == gjson.String && !d.fits(readText(value), indent+name+" ") {
 			d.text.WriteString("\n" + inner)
 		} else {
@@ -93,7 +93,7 @@ func (d *staticDisplay) writeElements(array gjson.Result, indent string, depth i
 
 // fits tells whether a text fits in what is left of its line.
 func (d *staticDisplay) fits(text string, before string) bool {
-	return !strings.Contains(text, "\n") && (d.width == 0 || lipgloss.Width(before+text) <= d.width)
+	return !strings.Contains(text, "\n") && (d.width == 0 || runewidth.StringWidth(before+text) <= d.width)
 }
 
 // wrap breaks the lines of a text that do not fit after the indentation, between words where it can.
@@ -105,9 +105,9 @@ func (d *staticDisplay) wrap(text string, indent string) string {
 	return wrap.String(wordwrap.String(text, limit), limit)
 }
 
-// color colours a text when the output has colours.
-func (d *staticDisplay) color(code string, text string) string {
-	if !d.isColored {
+// colorize colours a text when the output has colours.
+func colorize(isColored bool, code string, text string) string {
+	if !isColored || text == "" {
 		return text
 	}
 	return code + text + noColor
