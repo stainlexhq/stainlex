@@ -135,6 +135,11 @@ are on that page.
   **Depends on:** none.
 
 ### Task 853: in-process acceptance (M, heavy)
+- **Note (2026-12-25, M11 lane C review I-3, binding):** the egress run must be able to see every leak. So:
+  - the workspace has a Python and a Go target beside the TypeScript one, and `GOMODCACHE` starts empty;
+  - a second case runs `diff` and `release status` in a partial (blobless) clone;
+  - git and Go both receive the sentinel's address (git through `http.proxy`, Go through `GOPROXY`), and each has its own
+    positive-control request.
 - **Note (2026-12-25, task 840 spike, binding):** `vitest.config.ts` needs `test.server.deps.inline: [/@modelcontextprotocol/, 'eventsource']` before any spec imports `@modelcontextprotocol/client` (added by 841's fix round).
 - **Files.** `apps/cli/src/services/mcp.acceptance.spec.ts`: the real core, the v2 client in memory, and the 852
   workspace. It is added to `processSpecs`.

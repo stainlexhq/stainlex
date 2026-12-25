@@ -57,7 +57,7 @@ is unservable at runtime.
 
 With `--toolsets all`:
 - `--allow read`: 10;
-- `--allow write`: 20;
+- `--allow write`: 19 (corrected 2026-12-25 from 20: `monitor dashboard` requires `--history`, which is `remote`);
 - `--allow remote`: 26, every leaf command except the three unservable ones.
 
 The five groups with subcommands are not tools.
