@@ -16,6 +16,29 @@ const resultLimit = 10;
 /** The most characters of results one search returns, so that an answer fits in a model's context. */
 const characterLimit = 100_000;
 
+/** The languages a search can ask for. An SDK has examples in some of them. */
+const inputLanguages = [
+  'http',
+  'typescript',
+  'javascript',
+  'python',
+  'go',
+  'java',
+  'kotlin',
+  'ruby',
+  'php',
+  'csharp',
+  'terraform',
+  'cli',
+  'sql',
+];
+
+/** How much a search returns about each method. */
+const inputDetails = ['default', 'verbose'];
+
+/** What a code block is marked with, where that is not the language's own name. */
+const codeBlockNames: Record<string, string> = { http: 'sh', cli: 'sh' };
+
 /** An API method, as `docs-index.json` holds it. */
 interface MethodEntry {
   endpoint: string;
@@ -24,8 +47,21 @@ interface MethodEntry {
   description: string;
   /** The call in TypeScript, such as `client.accounts.create`. */
   qualified: string;
-  /** The call and an example in each language. */
-  perLanguage?: Record<string, { method?: string; example?: string }>;
+  /** The parameters, one declaration each. */
+  params?: string[];
+  /** The type of the response. */
+  response?: string;
+  perLanguage?: Record<string, LanguageEntry>;
+}
+
+/** What the index holds about a method in one language. */
+interface LanguageEntry {
+  /** The call. */
+  method?: string;
+  /** The example to show first. */
+  example?: string;
+  /** More examples, each with a name. */
+  examples?: Array<{ name: string; content: string }>;
 }
 
 /** The documentation search, ready to be offered as a tool. */
@@ -52,12 +88,7 @@ export async function createDocsSearchTool(docsDirectory?: string): Promise<Docs
     splitSections(content).map((section) => toSectionDoc(path, section)),
   );
   const index = new DocsSearchIndex([...methods.map(toMethodDoc), ...readmeDocs, ...pageDocs]);
-  const languages = [
-    ...new Set([
-      ...methods.flatMap(({ perLanguage }) => Object.keys(perLanguage ?? {})),
-      ...readmes.map(({ language }) => language),
-    ]),
-  ];
+  const exampleLanguages = [...new Set(methods.flatMap(listExampleLanguages))];
 
   return {
     definition: {
@@ -69,23 +100,37 @@ export async function createDocsSearchTool(docsDirectory?: string): Promise<Docs
           query: { type: 'string', description: 'What to look for, in plain words.' },
           language: {
             type: 'string',
-            description: `The language to show signatures and examples in: ${languages.join(', ')}.`,
+            enum: inputLanguages,
+            description: `The language of the signatures and examples. This API has examples in: ${exampleLanguages.join(', ')}.`,
+          },
+          detail: {
+            type: 'string',
+            enum: inputDetails,
+            description:
+              'How much to return: the short form of each method, or with "verbose" its parameters, response and every example too.',
           },
         },
         required: ['query', 'language'],
       },
       annotations: { readOnlyHint: true },
     },
-    call: ({ query, language }): CallToolResult => {
+    call: ({ query, language, detail = 'default' }): CallToolResult => {
       if (typeof query !== 'string' || query.trim() === '') {
         return toErrorResult('The query is missing. Say what to look for.');
       }
-      if (typeof language !== 'string' || !languages.includes(language)) {
-        const given =
-          typeof language === 'string' ? `Unknown language "${language}".` : 'The language is missing.';
-        return toErrorResult(`${given} Use one of: ${languages.join(', ')}.`);
+      if (typeof language !== 'string' || !inputLanguages.includes(language)) {
+        return toErrorResult(
+          `The language is missing or not known. Use one of: ${inputLanguages.join(', ')}.`,
+        );
       }
-      return { content: [{ type: 'text', text: renderResults(index.search(query, language), language) }] };
+      if (typeof detail !== 'string' || !inputDetails.includes(detail)) {
+        return toErrorResult(`The detail is not known. Use one of: ${inputDetails.join(', ')}.`);
+      }
+      // The TypeScript SDK is the JavaScript one too.
+      const docsLanguage = language === 'javascript' ? 'typescript' : language;
+      const results = index.search(query, docsLanguage);
+      const text = renderResults(results, docsLanguage, detail === 'verbose');
+      return { content: [{ type: 'text', text }] };
     },
   };
 }
@@ -95,11 +140,11 @@ function toErrorResult(text: string): CallToolResult {
 }
 
 /** Writes the results as Markdown, and says so when some of them are left out. */
-function renderResults(results: readonly Doc[], language: string): string {
+function renderResults(results: readonly Doc[], language: string, isVerbose: boolean): string {
   if (results.length === 0) {
     return 'Nothing in the documentation matches. Try fewer or more general words.';
   }
-  const shown = results.slice(0, resultLimit).map((doc) => doc.render(language));
+  const shown = results.slice(0, resultLimit).map((doc) => doc.render(language, isVerbose));
   const text = shown.join('\n\n');
   if (text.length > characterLimit) {
     // Cutting between the two halves of a character outside the basic plane would leave a broken one.
@@ -118,27 +163,49 @@ function toMethodDoc(method: MethodEntry): Doc {
     name: [...new Set([qualified, ...calls])].join(' '),
     path: endpoint,
     text: `${summary}\n${description}`,
-    render: (language): string => {
-      const { method: call, example } = perLanguage[language] ?? {};
+    render: (language, isVerbose): string => {
+      const { method: call, example, examples = [] } = perLanguage[language] ?? {};
       const parts = [
         `## ${call ?? qualified}`,
         `\`${httpMethod.toUpperCase()} ${endpoint}\``,
         summary,
         description === summary ? '' : description,
-        example === undefined ?
-          `There is no ${language} example for this method.`
-        : toCodeBlock(example, language === 'http' ? 'sh' : language),
+        isVerbose ? renderTypes(method) : '',
+        example === undefined ? renderMissingExample(method, language) : toCodeBlock(example, language),
+        ...(isVerbose ? examples : []).map(
+          ({ name, content }) => `### Example: ${name}\n\n${toCodeBlock(content, language)}`,
+        ),
       ];
       return parts.filter((part) => part !== '').join('\n\n');
     },
   };
 }
 
+/** Writes a method's parameters and response, as far as the index has them. */
+function renderTypes({ params = [], response }: MethodEntry): string {
+  const parts = [
+    ...(params.length === 0 ? [] : [`### Parameters\n\n${toCodeBlock(params.join('\n'), 'typescript')}`]),
+    ...(response === undefined ? [] : [`### Response\n\n${toCodeBlock(response, 'typescript')}`]),
+  ];
+  return parts.join('\n\n');
+}
+
+function renderMissingExample(method: MethodEntry, language: string): string {
+  const languages = listExampleLanguages(method);
+  return languages.length === 0 ?
+      'There is no example for this method.'
+    : `There is no ${language} example for this method. There are examples in: ${languages.join(', ')}.`;
+}
+
+function listExampleLanguages({ perLanguage = {} }: MethodEntry): string[] {
+  return Object.keys(perLanguage).filter((language) => perLanguage[language]?.example !== undefined);
+}
+
 /** Fences code with more backticks than the code itself has in a row. */
 function toCodeBlock(code: string, language: string): string {
   const longestRun = Math.max(2, ...(code.match(/`+/gu) ?? []).map((run) => run.length));
   const fence = '`'.repeat(longestRun + 1);
-  return `${fence}${language}\n${code.trimEnd()}\n${fence}`;
+  return `${fence}${codeBlockNames[language] ?? language}\n${code.trimEnd()}\n${fence}`;
 }
 
 /** A heading of a Markdown page, with what follows it up to the next one. */

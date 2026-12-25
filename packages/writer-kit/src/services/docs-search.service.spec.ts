@@ -159,6 +159,33 @@ describe('DocsSearchService (M8 task 719)', () => {
     expect(retrieve?.perLanguage?.http).toEqual({ example: 'curl retrieve' });
   });
 
+  it('keeps each named example of a language beside its default one', () => {
+    const path = '(resource) accounts > (method) retrieve';
+    const snippets = {
+      ...sdkJson.snippets,
+      'python.default': {
+        [path]: {
+          default: { content: 'py retrieve' },
+          'custom:By name': { content: 'py by name' },
+          'custom:Example 2': { content: 'py two' },
+        },
+      },
+    };
+    const [, retrieve] = docsSearchService.toMethodEntries(
+      { ...sdkJson, snippets },
+      model,
+      'typescript',
+    );
+    expect(retrieve?.perLanguage?.python).toEqual({
+      example: 'py retrieve',
+      examples: [
+        { name: 'By name', content: 'py by name' },
+        { name: 'Example 2', content: 'py two' },
+      ],
+    });
+    expect(retrieve?.perLanguage?.typescript).not.toHaveProperty('examples');
+  });
+
   it('lists one readme entry per language', () => {
     expect(docsSearchService.toReadmeEntries(sdkJson, model)).toEqual([
       { language: 'typescript', content: '# Acme TypeScript\n' },

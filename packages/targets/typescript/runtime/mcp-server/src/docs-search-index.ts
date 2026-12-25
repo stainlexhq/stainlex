@@ -11,7 +11,7 @@ export interface Doc {
   /** The one language it is about; leave it out for a doc that suits every language. */
   language?: string;
   /** Writes the doc as Markdown, for a reader who works in one language. */
-  render: (language: string) => string;
+  render: (language: string, isVerbose: boolean) => string;
 }
 
 /** A match in one of these fields counts more than a match in the text. */

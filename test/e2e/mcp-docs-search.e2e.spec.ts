@@ -34,8 +34,14 @@ function toEntry(qualified: string, endpoint: string, description: string): IDoc
     description,
     stainlessPath: qualified,
     qualified,
+    params: ['name: string', 'limit?: number'],
+    response: '{ id: string }',
     perLanguage: {
-      typescript: { method: qualified, example: `await ${qualified}();` },
+      typescript: {
+        method: qualified,
+        example: `await ${qualified}();`,
+        examples: [{ name: 'By name', content: `await ${qualified}({ name });` }],
+      },
       python: { method: `${qualified}_py`, example: `${qualified}_py()` },
       http: { example: `curl https://api.acme.test${endpoint}` },
     },
@@ -54,6 +60,23 @@ const entries = [
   ...Array.from({ length: 12 }, (_, index) =>
     toEntry(`client.widgets.step${String(index)}`, '/widgets', 'x'.repeat(12_000)),
   ),
+];
+
+/** The languages `search_docs` accepts, whichever of them the SDK has (ruling R51). */
+const inputLanguages = [
+  'http',
+  'typescript',
+  'javascript',
+  'python',
+  'go',
+  'java',
+  'kotlin',
+  'ruby',
+  'php',
+  'csharp',
+  'terraform',
+  'cli',
+  'sql',
 ];
 
 /** Searches through a server started for this one call. */
@@ -150,12 +173,76 @@ describe.skipIf(isMcpInstallSkipped)(
         });
       });
 
-      it('names the valid languages when the language is unknown or missing', async () => {
-        for (const language of ['ruby', null]) {
+      it('offers the inputs existing clients send', async () => {
+        const session = await openMcpSession(serverDirectory, ['dist/index.js']);
+        try {
+          const tool = (await session.listTools()).find(({ name }) => name === 'search_docs');
+          expect(tool?.inputSchema).toMatchObject({
+            properties: {
+              query: { type: 'string' },
+              language: { type: 'string', enum: inputLanguages },
+              detail: { type: 'string', enum: ['default', 'verbose'] },
+            },
+            required: ['query', 'language'],
+          });
+          expect(JSON.stringify(tool)).toContain('examples in: typescript, python, http');
+
+          for (const language of inputLanguages) {
+            const { isError, content } = await session.callTool('search_docs', {
+              query: 'refund',
+              language,
+            });
+            expect(isError, language).not.toBe(true);
+            expect(JSON.stringify(content), language).toContain('client.refunds.create');
+          }
+        } finally {
+          await session.close();
+        }
+      });
+
+      it('answers javascript as typescript', async () => {
+        const inTypeScript = await search({ query: 'refund', language: 'typescript' });
+        expect(await search({ query: 'refund', language: 'javascript' })).toEqual(inTypeScript);
+        expect(inTypeScript.text).toContain('```typescript\nawait client.refunds.create();\n```');
+      });
+
+      it('returns the methods without an example in a language this SDK does not have', async () => {
+        const { text, isError } = await search({ query: 'refunds create', language: 'ruby' });
+
+        expect(isError).toBe(false);
+        expect(headingsOf(text)[0]).toBe('client.refunds.create');
+        expect(text).toContain('no ruby example');
+        expect(text).toContain('examples in: typescript, python, http.');
+        expect(text).not.toContain('```');
+      });
+
+      it('returns the full entry only when detail is verbose', async () => {
+        const input = { query: 'refunds create', language: 'typescript' };
+        const short = await search(input);
+        const verbose = await search({ ...input, detail: 'verbose' });
+
+        expect(await search({ ...input, detail: 'default' })).toEqual(short);
+        for (const part of ['limit?: number', '{ id: string }', 'By name', 'create({ name });']) {
+          expect(short.text).not.toContain(part);
+          expect(verbose.text).toContain(part);
+        }
+        expect(headingsOf(verbose.text)).toEqual(headingsOf(short.text));
+        expect(verbose.text).toContain('await client.refunds.create();');
+        expect(
+          (await search({ ...input, language: 'python', detail: 'verbose' })).text,
+        ).not.toContain('By name');
+      });
+
+      it('lists the valid values when an input is wrong or missing', async () => {
+        for (const language of ['cobol', 'TypeScript', '', null]) {
           const { text, isError } = await search({ query: 'refund', language });
           expect(isError).toBe(true);
-          expect(text).toContain('Use one of: typescript, python, http.');
+          expect(text).toContain(`Use one of: ${inputLanguages.join(', ')}.`);
         }
+        const detail = await search({ query: 'refund', language: 'http', detail: 'full' });
+        expect(detail.isError).toBe(true);
+        expect(detail.text).toContain('Use one of: default, verbose.');
+        expect((await search({ query: ' ', language: 'http' })).isError).toBe(true);
       });
 
       it('returns the best ten results, and says how many there are', async () => {

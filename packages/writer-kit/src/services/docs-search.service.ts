@@ -2,6 +2,7 @@ import { clientResourceName, type ISdkModel } from '@stainlex/sdk-model';
 
 import {
   sdkJsonCurlSnippetKey,
+  sdkJsonCustomSnippetPrefix,
   sdkJsonHttpLanguage,
   toSdkJsonSnippetKey,
 } from '../constants/sdk-json-snippet-keys.constant.js';
@@ -35,7 +36,8 @@ const clientVariable = 'client';
  *   `qualified`, as docs-search reads it (docs-platform `packages/docs-search/src/indexer.ts:89@5ae2b1f`).
  *   With no declaration, `qualified` falls back to `client.` and the config names (UNCONFIRMED for a
  *   language whose names differ), and the language's `method` is left out.
- * - **Examples.** Each language's default snippet; `http` takes the curl snippet (E-9 `perLanguage.http`).
+ * - **Examples.** Each language's default snippet, then its named ones (R51); `http` takes the curl snippet
+ *   (E-9 `perLanguage.http`).
  * - **Order.** Resources, methods and sub-resources in SDKJSON order; languages in `docs.languages`
  *   order (P3).
  */
@@ -170,19 +172,40 @@ export class DocsSearchService {
   ): Record<string, IDocsSearchLanguageEntry> {
     const perLanguage: Record<string, IDocsSearchLanguageEntry> = {};
     for (const language of sdkJson.docs.languages) {
-      const snippetKey =
-        language === sdkJsonHttpLanguage ? sdkJsonCurlSnippetKey : toSdkJsonSnippetKey(language);
-      const example = sdkJson.snippets[snippetKey]?.[stainlessPath]?.default.content;
       const method = this.findQualified(sdkJson, language, stainlessPath);
       const languageEntry: IDocsSearchLanguageEntry = {
         ...(method === null ? {} : { method }),
-        ...(example === undefined ? {} : { example }),
+        ...this.buildExamples(sdkJson, language, stainlessPath),
       };
       if (Object.keys(languageEntry).length > 0) {
         perLanguage[language] = languageEntry;
       }
     }
     return perLanguage;
+  }
+
+  /** Builds a language's default example and its named ones, leaving out what it does not have. */
+  private buildExamples(
+    sdkJson: ISdkJson,
+    language: string,
+    stainlessPath: string,
+  ): Pick<IDocsSearchLanguageEntry, 'example' | 'examples'> {
+    const snippetKey =
+      language === sdkJsonHttpLanguage ? sdkJsonCurlSnippetKey : toSdkJsonSnippetKey(language);
+    const snippets = sdkJson.snippets[snippetKey]?.[stainlessPath];
+    if (snippets === undefined) {
+      return {};
+    }
+    const examples = Object.entries(snippets)
+      .filter(([name]) => name.startsWith(sdkJsonCustomSnippetPrefix))
+      .map(([name, { content }]) => ({
+        name: name.slice(sdkJsonCustomSnippetPrefix.length),
+        content,
+      }));
+    return {
+      example: snippets.default.content,
+      ...(examples.length === 0 ? {} : { examples }),
+    };
   }
 
   /** Gives the call a language's declaration names, or `null` when it has none. */

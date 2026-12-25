@@ -115,6 +115,7 @@ export type { IConformanceNameMap } from './interfaces/i-conformance-name-map.js
 export type { IConformanceNamePair } from './interfaces/i-conformance-name-pair.js';
 export type { IConformanceWebSocketEntry } from './interfaces/i-conformance-web-socket-entry.js';
 export type { IDiscriminatorSetting } from './interfaces/i-discriminator-setting.js';
+export type { IDocsSearchExample } from './interfaces/i-docs-search-example.js';
 export type { IDocsSearchLanguageEntry } from './interfaces/i-docs-search-language-entry.js';
 export type { IDocsSearchMethodEntry } from './interfaces/i-docs-search-method-entry.js';
 export type { IDocsSearchReadmeEntry } from './interfaces/i-docs-search-readme-entry.js';
