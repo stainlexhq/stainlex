@@ -99,6 +99,38 @@ describe('the CLI shape finder (M10 task 793)', () => {
     expect(listFindings(skippedForGo, 'CLI/UnsupportedCookie')).toEqual([]);
   });
 
+  it('says nothing of a webhook or WebSocket method with cli.enabled false', () => {
+    const hidden: ISdkModel = {
+      ...model,
+      resources: model.resources.map((resource) => ({
+        ...resource,
+        webhookUnwrapMethods: resource.webhookUnwrapMethods.map((method) => ({
+          ...method,
+          cli: { isEnabled: false },
+        })),
+        webSocketMethod:
+          resource.webSocketMethod === null
+            ? null
+            : { ...resource.webSocketMethod, cli: { isEnabled: false } },
+      })),
+    };
+
+    expect(listFindings(hidden, 'CLI/UnsupportedMethodType')).toEqual([]);
+  });
+
+  it('reads cli.enabled of a webhook and a WebSocket method into the SDK model', () => {
+    const methods = model.resources.flatMap(({ webhookUnwrapMethods, webSocketMethod }) => [
+      ...webhookUnwrapMethods,
+      ...(webSocketMethod === null ? [] : [webSocketMethod]),
+    ]);
+
+    expect(methods.map(({ name, cli }) => [name, cli])).toEqual([
+      ['unwrap', { isEnabled: true }],
+      ['unwrap_hidden', { isEnabled: false }],
+      ['connect', { isEnabled: true }],
+    ]);
+  });
+
   it('blocks nothing for a warning: the target is still written', () => {
     expect(cliWriter.inspect(model).shapes).toEqual([]);
   });

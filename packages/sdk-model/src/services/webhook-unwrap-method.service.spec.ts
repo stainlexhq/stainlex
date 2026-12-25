@@ -163,6 +163,7 @@ describe('WebhookUnwrapMethodService', () => {
       summary: 'Unwrap a webhook.',
       deprecation: null,
       excludedTargets: [],
+      cli: { isEnabled: true },
       configKeyPath: 'resources.webhooks.methods.unwrap',
       eventSpecPointers: ['/webhooks/cardCreated/post'],
     });

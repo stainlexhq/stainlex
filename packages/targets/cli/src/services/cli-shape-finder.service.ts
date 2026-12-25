@@ -159,7 +159,7 @@ export class CliShapeFinder {
     resourcePath: readonly string[],
   ): ICliShape[] {
     return [...webhookUnwrapMethods, ...(webSocketMethod === null ? [] : [webSocketMethod])]
-      .filter(({ excludedTargets }) => !isExcludedFromCli(excludedTargets))
+      .filter(isCommandWanted)
       .map(({ name, configKeyPath }) =>
         this.toLeftOutShape({
           kind: CliShapeKind.unsupportedMethodType,

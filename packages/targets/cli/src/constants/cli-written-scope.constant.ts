@@ -56,10 +56,13 @@ export const findUnsupportedKind = (
  * Whether the config asks for a method's command: it is not excluded and `cli.enabled` is not
  * `false` (F30 acceptance 4).
  *
- * @param method - a method.
+ * @param method - a method, of any type.
  * @returns whether a command is asked for, supported or not.
  */
-export const isCommandWanted = ({ cli, excludedTargets }: IMethodModel): boolean =>
+export const isCommandWanted = ({
+  cli,
+  excludedTargets,
+}: Pick<IMethodModel, 'cli' | 'excludedTargets'>): boolean =>
   cli.isEnabled && !isExcludedFromCli(excludedTargets);
 
 /**
