@@ -1,7 +1,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, join, sep } from 'node:path';
 import { platform } from 'node:process';
 import { pathToFileURL } from 'node:url';
 
@@ -9,6 +9,7 @@ import { vi } from 'vitest';
 
 import type { IEgressSentinel } from '../../../../test/support/interfaces/i-egress-sentinel.js';
 import { replaceOnce } from '../../../../test/support/replace-once.mjs';
+import type { IGitProgramLog } from '../interfaces/i-git-program-log.js';
 import { prepareMcpWorkspace, runGit } from './mcp-workspace.spec-support.js';
 
 /** The host Go would fetch modules from; nothing resolves it, so only the recording proxy ever sees it. */
@@ -46,6 +47,7 @@ export function prepareEveryTargetWorkspace(root: string): string {
   );
   mkdirSync(join(directory, '.stainlex'), { recursive: true });
   writeFileSync(join(directory, '.stainlex', 'workspace.json'), JSON.stringify({ targets }));
+  rmSync(join(directory, '.stainless'), { recursive: true });
   runGit(directory, ['add', '-A']);
   runGit(directory, ['commit', '-m', 'feat: add the python and go targets']);
   return directory;
@@ -117,6 +119,20 @@ export function runGitEgressControl(directory: string, blob: string): Promise<vo
 }
 
 /**
+ * Checks out another version of the filtered file, as git itself does, so every program of
+ * {@link installGitPrograms} must start: their positive control.
+ *
+ * @param directory - the repository.
+ */
+export async function runGitProgramControl(directory: string): Promise<void> {
+  await runToEnd('git', ['checkout', 'HEAD~1', '--', 'model.bin'], directory);
+  await runToEnd('git', ['checkout', 'HEAD', '--', 'model.bin'], directory);
+  writeFileSync(join(directory, 'model.bin'), 'three\n');
+  await runToEnd('git', ['add', 'model.bin'], directory);
+  await runToEnd('git', ['reset', '--hard', 'HEAD'], directory);
+}
+
+/**
  * Asks Go for a module that no cache holds, so its download must reach the sentinel: Go's positive control.
  *
  * @param directory - an empty directory, which becomes a module.
@@ -125,6 +141,56 @@ export function runGoEgressControl(directory: string): Promise<void> {
   mkdirSync(directory, { recursive: true });
   writeFileSync(join(directory, 'go.mod'), 'module example.invalid/control\n\ngo 1.21\n');
   return runToEnd('go', ['mod', 'download', 'example.invalid/missing@v1.0.0'], directory);
+}
+
+/**
+ * Makes a repository start a program from each place git can be told to: an LFS filter, a `post-index-change` hook and a
+ * `core.fsmonitor` program (M11 task 853). Any of them could reach the network where no proxy sees it, so each writes
+ * its name to a log when it starts, and an offline run must leave the log empty.
+ *
+ * @param directory - the repository; it gains a commit with a file the filter handles, changed in a second commit.
+ * @returns reads the names of the programs started since the last {@link IGitProgramLog.clear}.
+ */
+export function installGitPrograms(directory: string): IGitProgramLog {
+  commitFilteredFile(directory);
+  const besideRepository = join(directory, '..', basename(directory));
+  const log = `${besideRepository}-programs.log`;
+  const record = (name: string): string => `echo ${name} >> "${log.split(sep).join('/')}"`;
+  const hooks = join(directory, '.git', 'hooks');
+  const monitor = `${besideRepository}-fsmonitor.sh`;
+  mkdirSync(hooks, { recursive: true });
+  const executable = { mode: 0o755 };
+  writeFileSync(join(hooks, 'post-index-change'), `#!/bin/sh\n${record('hook')}\n`, executable);
+  writeFileSync(monitor, `#!/bin/sh\n${record('fsmonitor')}\nexit 1\n`, executable);
+  for (const [name, value] of [
+    ['filter.recorded.clean', `${record('clean')}; cat`],
+    ['filter.recorded.smudge', `${record('smudge')}; cat`],
+    ['filter.recorded.required', 'true'],
+    ['core.fsmonitor', monitor.split(sep).join('/')],
+  ] as const) {
+    runGit(directory, ['config', name, value]);
+  }
+  const clear = (): void => rmSync(log, { force: true });
+  clear();
+  return {
+    read: () =>
+      existsSync(log) ? [...new Set(readFileSync(log, 'utf8').trim().split(/\s+/u))].sort() : [],
+    clear,
+  };
+}
+
+/**
+ * Commits a file that a filter handles as LFS does, then a change of it, before the filter is configured. The filter has a
+ * name of its own, because a machine with git-lfs sets `filter.lfs.process` for every repository, which git would run
+ * instead of the recorded commands.
+ */
+function commitFilteredFile(directory: string): void {
+  writeFileSync(join(directory, '.gitattributes'), '*.bin filter=recorded\n');
+  for (const text of ['one\n', 'two\n']) {
+    writeFileSync(join(directory, 'model.bin'), text);
+    runGit(directory, ['add', '-A']);
+    runGit(directory, ['commit', '-m', 'chore: change the model']);
+  }
 }
 
 /** Runs git and returns what it printed. */
