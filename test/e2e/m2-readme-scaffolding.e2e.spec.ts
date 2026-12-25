@@ -94,7 +94,7 @@ describe('M2c task 134: F34 acceptance on the readme fixture (Gate M2-Q33)', () 
   let hostedChecks: ReadonlyArray<[string, IChildProcessOutcome]> = [];
 
   /**
-   * Copies the fixture, with an edit to its `stainless.yml`.
+   * Copies the fixture, with an edit to its `stainlex.yml`.
    *
    * @param name - the scenario's directory name.
    * @param edit - turns the fixture's config into the scenario's.
@@ -102,7 +102,7 @@ describe('M2c task 134: F34 acceptance on the readme fixture (Gate M2-Q33)', () 
    */
   function prepareScenario(name: string, edit: (config: string) => string): string {
     const directory = copyFixture(readmeFixtureDirectory, join(scratchRoot, name));
-    const configPath = join(directory, 'stainless.yml');
+    const configPath = join(directory, 'stainlex.yml');
     writeFileSync(configPath, edit(readFileSync(configPath, 'utf8')));
     return directory;
   }
@@ -192,7 +192,7 @@ describe('M2c task 134: F34 acceptance on the readme fixture (Gate M2-Q33)', () 
     ).toMatchObject([
       {
         severity: 'warning',
-        location: { config: { file: 'stainless.yml', keyPath: 'readme.example_requests' } },
+        location: { config: { file: 'stainlex.yml', keyPath: 'readme.example_requests' } },
       },
     ]);
     expect(mainBuild.result.diagnostics.map(({ code }) => code)).not.toContain(

@@ -115,7 +115,7 @@ function hashText(text: string): string {
  * @param options - the spec variant, the config's variations and the output path.
  */
 export function writeAcmeWorkspace(workspace: string, options: IAcmeWorkspace): void {
-  mkdirSync(join(workspace, '.stainless'), { recursive: true });
+  mkdirSync(join(workspace, '.stainlex'), { recursive: true });
   cpSync(acmeFixture, workspace, { recursive: true });
   if (options.specVariant !== '00') {
     const variantSpec = join(variantsDirectory, `openapi-${options.specVariant}.yml`);
