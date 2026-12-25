@@ -72,5 +72,19 @@ print(response)",
     "language": "python",
     "warnings": [],
   },
+  "orders.import_all": {
+    "customSnippets": [],
+    "defaultSnippet": "import os
+from acme import Acme
+
+client = Acme(
+    api_key=os.environ.get("ACME_API_KEY"),  # This is the default and can be omitted
+)
+
+response = client.orders.import_all(body=[{"id": "id"}])
+print(response)",
+    "language": "python",
+    "warnings": [],
+  },
 }
 `;

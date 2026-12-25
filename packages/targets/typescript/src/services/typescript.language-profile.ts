@@ -4,6 +4,7 @@ import {
   type IMethodModel,
   type IMethodStreamingModel,
   type IModelDefinition,
+  type IParameterModel,
   type IResourceModel,
   type ISdkModel,
   type IWebhookUnwrapMethodModel,
@@ -248,6 +249,18 @@ export class TypeScriptLanguageProfile implements ILanguageProfile {
    */
   listWrittenMethods(methods: readonly IMethodModel[]): IMethodModel[] {
     return this.resourceLayoutService.listWrittenMethods(methods);
+  }
+
+  /**
+   * {@inheritDoc ILanguageProfile.listCallParameters}
+   *
+   * @remarks
+   * TypeScript: the SDK model's own, those excluded from TypeScript left out.
+   */
+  listCallParameters(method: IMethodModel): IParameterModel[] {
+    return method.parameters.filter(
+      ({ excludedTargets }) => !excludedTargets.includes(this.target),
+    );
   }
 
   /**

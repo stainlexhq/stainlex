@@ -1,6 +1,7 @@
 import type { JsonValue } from '@stainlex/config';
 import {
   type IMethodModel,
+  type IParameterModel,
   type IResourceModel,
   type ISdkModel,
   isParamsField,
@@ -59,16 +60,15 @@ export class MethodCallRenderService {
     suppliedValues: MethodCallSuppliedValues = {},
   ): IMethodCall {
     const method = this.requireMethod(model, target);
-    const positionalArguments = method.parameters
-      .filter(isPositionalArgument)
-      .map(({ wireName }) => {
-        const value = this.renderValue(values, wireName, suppliedValues);
-        if (value === null) {
-          throw new Error(`The call to ${this.describeTarget(target)} gives no ${wireName}`);
-        }
-        return value;
-      });
-    const fields = this.buildFields(method, values, suppliedValues);
+    const parameters = this.languageProfile.listCallParameters(method);
+    const positionalArguments = parameters.filter(isPositionalArgument).map(({ wireName }) => {
+      const value = this.renderValue(values, wireName, suppliedValues);
+      if (value === null) {
+        throw new Error(`The call to ${this.describeTarget(target)} gives no ${wireName}`);
+      }
+      return value;
+    });
+    const fields = this.buildFields(method, parameters, values, suppliedValues);
     const callee = [
       model.readme.clientVariableName,
       ...[...target.resourcePath, method.name].map((name) =>
@@ -113,8 +113,9 @@ export class MethodCallRenderService {
   }
 
   /**
-   * Builds the params object literal from the method's non-positional parameters: each value read
-   * by its wire name, as `values` give it, and keyed by the name the SDK gives it. A
+   * Builds the params object literal from the target's non-positional parameters
+   * (`ILanguageProfile.listCallParameters`): each value read by its wire name, as `values` give it,
+   * and keyed by the name the target gives it. A
    * body that spreads into its variants (`IMethodModel.isBodySpread`) gives its variants' fields
    * instead of the body field (`listSpreadBodyFieldNames`), as the spread params type takes them.
    *
@@ -124,11 +125,15 @@ export class MethodCallRenderService {
    */
   private buildFields(
     method: IMethodModel,
+    parameters: readonly IParameterModel[],
     values: MethodCallValues,
     suppliedValues: MethodCallSuppliedValues,
   ): string | null {
-    const named = method.parameters
-      .filter((parameter) => isParamsField(parameter) && !isSpreadBody(method, parameter))
+    const spreadBody = method.parameters.find((parameter) => isSpreadBody(method, parameter));
+    const isSpread = ({ wireName, location }: IParameterModel): boolean =>
+      wireName === spreadBody?.wireName && location === spreadBody.location;
+    const named = parameters
+      .filter((parameter) => isParamsField(parameter) && !isSpread(parameter))
       .map(({ wireName, name }): [string, string] => [wireName, name]);
     const spread = listSpreadBodyFieldNames(method).map((name): [string, string] => [name, name]);
     const fields = [...named, ...spread].flatMap(([wireName, name]): IRenderedArgument[] => {
@@ -136,7 +141,7 @@ export class MethodCallRenderService {
       return value === null ? [] : [{ name, valueSource: value, comment: null }];
     });
     const hasParamsObject =
-      method.paramsComposedModels.length > 0 || method.parameters.some(isParamsField);
+      method.paramsComposedModels.length > 0 || parameters.some(isParamsField);
     return fields.length > 0 || hasParamsObject
       ? this.languageProfile.renderParamsObject(fields)
       : null;

@@ -73,5 +73,19 @@ for await (const event of stream) {
     "language": "typescript",
     "warnings": [],
   },
+  "orders.import_all": {
+    "customSnippets": [],
+    "defaultSnippet": "import Acme from 'acme';
+
+const client = new Acme({
+  apiKey: process.env['ACME_API_KEY'], // This is the default and can be omitted
+});
+
+const response = await client.orders.importAll([{ id: 'id' }]);
+
+console.log(response);",
+    "language": "typescript",
+    "warnings": [],
+  },
 }
 `;

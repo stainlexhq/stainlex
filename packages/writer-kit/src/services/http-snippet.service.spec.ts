@@ -10,6 +10,9 @@ import type { ILocatedResourceMethod } from '../interfaces/i-located-resource-me
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/snippets-http/', import.meta.url),
 );
+const snippetsDirectory = fileURLToPath(
+  new URL('../../../../test/fixtures/snippets/', import.meta.url),
+);
 const httpSnippetService = createHttpSnippetService();
 let model: ISdkModel;
 
@@ -134,6 +137,22 @@ describe('HttpSnippetService (M8 task 716)', () => {
     expect(renderCurl('accounts', 'retrieve', bearer)).toContain(
       `-H 'Authorization: Tok'\\''en $(id) '"$ACME_BEARER_TOKEN"`,
     );
+  });
+
+  it('sends an optional array body, as the language snippets do', async () => {
+    const snippetsModel = await buildFixtureModel(snippetsDirectory, ['typescript']);
+    const orders = snippetsModel.resources.find(({ name }) => name === 'orders');
+    const importAll = orders?.methods.find(({ name }) => name === 'import_all');
+    if (importAll === undefined) {
+      throw new Error('no method orders.import_all');
+    }
+
+    expect(
+      httpSnippetService.renderCurl(snippetsModel, {
+        resourcePath: ['orders'],
+        method: importAll,
+      }),
+    ).toMatch(/ -d '\[\s+\{\s+"id": "id"\s+\}\s+\]'$/u);
   });
 
   it('warns once for a hostile basic username', () => {

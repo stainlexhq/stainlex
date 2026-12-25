@@ -119,6 +119,23 @@ paths:
             text/event-stream:
               schema:
                 $ref: '#/components/schemas/Message'
+  /orders/import:
+    post:
+      operationId: importOrders
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/Order'
+      responses:
+        '200':
+          description: The last order imported.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
 components:
   securitySchemes:
     BearerAuth:
@@ -142,3 +159,14 @@ components:
       properties:
         id:
           type: string
+    Order:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+        photoUrls:
+          type: array
+          items:
+            type: string
