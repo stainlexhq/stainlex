@@ -49,6 +49,10 @@ M19 only through §E. After the seam reconciliation (2026-12-25), dependencies n
 - **Runtime is written fresh** (M5 standing rule). The files under `packages/targets/cli/runtime/` reproduce the
   pins' behaviour and paths, but no pin file is copied or pasted. Each runtime file carries a provenance header naming
   the appendix §A row it follows. Go tests sit beside the runtime files.
+  - **Note (2026-12-25, M10 lane B review, R37, binding):** replaces the provenance-header rule above. Shipped runtime files
+    carry no provenance header and name no pinned repository; the citations live in `cli-runtime-provenance.constant.ts`
+    (803). Whoever writes runtime Go (796–801) works from the design, the tests and the behaviour contract, with the
+    pins' Go sources closed. 798 passes the API's credential header and query names to the debug middleware.
 - **R56.** `@stainlex/target-cli` depends on `@stainlex/sdk-model`, `@stainlex/writer-kit` and
   `@stainlex/target-go/naming` only.
 - **P3.** Goldens and the determinism compare run on every lane tip. `go.sum` lines are constants. No clock.
