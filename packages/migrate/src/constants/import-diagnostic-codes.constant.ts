@@ -8,6 +8,14 @@
 export const importDiagnosticCodes = {
   /** Note: keys filled from the spec bootstrap, listed once. */
   guessed: 'Import/Guessed',
+  /** Note: docs content or a vendor setting with no effect on the SDK. */
+  notImported: 'Import/NotImported',
+  /** Error: the spec is hosted or in a registry, not in the repository. */
+  specNotLocal: 'Import/SpecNotLocal',
+  /** Error: more than one spec or API, and none picked. */
+  multipleApis: 'Import/MultipleApis',
+  /** Error: a required value the source lacks. */
+  missingValue: 'Import/MissingValue',
   /** Warning: mapped with loss. */
   partialMapping: 'Import/PartialMapping',
   /** Error: an overlay action has no transform equivalent. */

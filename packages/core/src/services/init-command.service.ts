@@ -230,7 +230,7 @@ export class InitCommandService {
     const organizationName = request.org ?? document.info.title;
     const resourceGuess = bootstrap.resourceGuessService.guess(document, positions);
     const methods = bootstrap.methodGuessService.nameMethods(resourceGuess, collector);
-    return bootstrap.initYamlEmitterService.emit({
+    const text = bootstrap.initYamlEmitterService.emit({
       organizationName,
       methods,
       models: bootstrap.modelGuessService.guessModels(document, methods),
@@ -248,6 +248,7 @@ export class InitCommandService {
       unspecifiedOperations: resourceGuess.unspecifiedOperations,
       assistProviders: this.parts.assistProviders,
     });
+    return this.parts.readmeSettingsConfigService.apply(spec, text, collector);
   }
 
   /**

@@ -24,6 +24,7 @@ import {
 import type { IClock } from '@stainlex/writer-kit';
 
 import { createAdoptionSteps } from './adoption.wiring.js';
+import { createConfigImporters } from './importer.wiring.js';
 import { honouredLocalKeys } from './constants/honoured-local-keys.constant.js';
 import { migrationRenames } from './constants/migration-renames.constant.js';
 import { paritySuites } from './constants/parity-runner.constant.js';
@@ -92,7 +93,7 @@ export function createMigrateModule(
     }),
     adoptionWorkflowScanService: new AdoptionWorkflowScanService({ gitRepositoryService }),
     adoptionWorkspaceService,
-    configImporters: [],
+    configImporters: createConfigImporters(yamlSourceService),
     ...createAdoptionSteps(
       {
         gitRepositoryService,

@@ -1,6 +1,7 @@
 import type { IAssistProvider, IBootstrapModule } from '@stainlex/bootstrap';
 import type { IConfigModule } from '@stainlex/config';
 import type { IDiagnosticsModule } from '@stainlex/diagnostics';
+import type { ReadmeSettingsConfigService } from '@stainlex/migrate';
 import type { IOpenapiModule } from '@stainlex/openapi';
 import type { ITargetWriter } from '@stainlex/writer-kit';
 
@@ -22,6 +23,8 @@ export interface IInitParts {
   diagnosticsModule: IDiagnosticsModule;
   /** Runs the diagnostic pass over the written config. */
   buildService: BuildService;
+  /** Lays the config a spec's `x-readme` settings map to over the emitted config. */
+  readmeSettingsConfigService: ReadmeSettingsConfigService;
   /** Makes the guess findings' paths relative to the start directory. */
   workspaceRelativePathService: WorkspaceRelativePathService;
   /** The registered writers: their targets are the ones `init` enables, and their profiles refuse the option names their clients use. */

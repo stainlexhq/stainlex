@@ -164,6 +164,13 @@ export { ParityRunnerService } from './services/parity-runner.service.js';
 export { AnnotationPlacement } from './enums/annotation-placement.enum.js';
 export { ImportFileChangeKind } from './enums/import-file-change-kind.enum.js';
 export { ImportSource } from './enums/import-source.enum.js';
+export { readmeAnnotationRules } from './constants/readme-annotation-rules.constant.js';
+export {
+  createReadmeSettingsConfigService,
+  createSpecAnnotationConversionService,
+} from './annotation.wiring.js';
+export type { ReadmeSettingsConfigService } from './services/readme-settings-config.service.js';
+export type { SpecAnnotationConversionService } from './services/spec-annotation-conversion.service.js';
 export type { IAnnotationRule } from './interfaces/i-annotation-rule.js';
 export type { IConfigFragment } from './interfaces/i-config-fragment.js';
 export type { IImportChecklistItem } from './interfaces/i-import-checklist-item.js';
