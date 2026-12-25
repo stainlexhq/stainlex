@@ -42,7 +42,7 @@ function aResource(
 }
 
 /**
- * The cards SDK of `test/fixtures/monitor/cards/stainless.yml`, plus an empty `webhooks` resource: `cards` with its
+ * The cards SDK of `test/fixtures/monitor/cards/stainlex.yml`, plus an empty `webhooks` resource: `cards` with its
  * methods, `accounts` holding only the sub-resource `cards`.
  */
 const cardsModel: ISdkModel = {

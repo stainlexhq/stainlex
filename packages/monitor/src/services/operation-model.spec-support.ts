@@ -24,7 +24,7 @@ export function buildCardsApiModel(): Promise<IMonitorApiModel> {
 }
 
 /**
- * Builds the SDK model and spec of a fixture directory holding `stainless.yml` and `openapi.yml` through the real
+ * Builds the SDK model and spec of a fixture directory holding `stainlex.yml` and `openapi.yml` through the real
  * pipeline.
  *
  * @param fixtureDirectory - the directory.
@@ -37,7 +37,7 @@ export async function buildApiModelFrom(fixtureDirectory: string): Promise<IMoni
   const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const configDocument = configModule.configLoaderService.load(
-    join(fixtureDirectory, 'stainless.yml'),
+    join(fixtureDirectory, 'stainlex.yml'),
     collector,
   );
   const config = configModule.configValidationService.validate(configDocument, collector);
