@@ -10,7 +10,7 @@ import {
 import { ModelNamingService } from '@stainlex/sdk-model';
 import { createTypescriptModule } from '@stainlex/target-typescript';
 import {
-  type ITargetWriter,
+  type ISdkTargetWriter,
   type IToolchain,
   TargetCheckStep,
   TargetWriterRegistryService,
@@ -49,7 +49,7 @@ describe('CheckCommandRunnerService toolchains', () => {
 
   describe('toolchains other than nodePackage', () => {
     /** A python check command, declared by a stub writer. */
-    const pythonWriter: ITargetWriter = {
+    const pythonWriter: ISdkTargetWriter = {
       ...typeScriptWriter,
       target: 'python-stub',
       checkCommands: [
@@ -62,6 +62,7 @@ describe('CheckCommandRunnerService toolchains', () => {
       ],
       write: typeScriptWriter.write.bind(typeScriptWriter),
       inspect: typeScriptWriter.inspect.bind(typeScriptWriter),
+      isSdkJsonNeeded: typeScriptWriter.isSdkJsonNeeded.bind(typeScriptWriter),
       buildCheckConfigFiles: typeScriptWriter.buildCheckConfigFiles.bind(typeScriptWriter),
     };
     const pythonRequest = (): ICheckCommandRequest => ({
@@ -132,7 +133,7 @@ describe('CheckCommandRunnerService toolchains', () => {
     });
 
     it('writes the SDK and warns when go is not found', () => {
-      const goWriter: ITargetWriter = {
+      const goWriter: ISdkTargetWriter = {
         ...pythonWriter,
         target: 'go-stub',
         checkCommands: [
@@ -184,7 +185,7 @@ describe('CheckCommandRunnerService toolchains', () => {
     });
 
     it('runs every command of a step in order and stops at the first failure', async () => {
-      const failingWriter: ITargetWriter = {
+      const failingWriter: ISdkTargetWriter = {
         ...pythonWriter,
         checkCommands: [
           {
@@ -214,10 +215,11 @@ describe('CheckCommandRunnerService toolchains', () => {
     });
   });
   describe('a check environment (M18 task 1350)', () => {
-    const environmentWriter: ITargetWriter = {
+    const environmentWriter: ISdkTargetWriter = {
       ...typeScriptWriter,
       write: typeScriptWriter.write.bind(typeScriptWriter),
       inspect: typeScriptWriter.inspect.bind(typeScriptWriter),
+      isSdkJsonNeeded: typeScriptWriter.isSdkJsonNeeded.bind(typeScriptWriter),
       buildCheckConfigFiles: typeScriptWriter.buildCheckConfigFiles.bind(typeScriptWriter),
       target: 'python-env-stub',
       checkCommands: [

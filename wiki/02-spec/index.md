@@ -1,9 +1,9 @@
 ---
-title: Specification index — all 48 features
-count: 48
+title: Specification index — all 49 features
+count: 49
 ---
 
-# Stainlex specification — all 48 features
+# Stainlex specification — all 49 features
 
 Stainlex is an open-source SDK generator with the full functionality of Stainless and native
 `stainless.yml` migration. Each feature below has its own self-contained page. Every page lists:
@@ -123,28 +123,28 @@ documented key at exactly one owning feature.
 | **F21** | [TypeScript target](f21-typescript.md) | target | 1 | in-progress |
 | **F22** | [Python target](f22-python.md) | target | 2 | built |
 | **F23** | [Go target](f23-go.md) | target | 2 | built |
-| **F24** | [Java target](f24-java.md) | target | 4 | specified |
-| **F25** | [Kotlin target](f25-kotlin.md) | target | 4 | specified |
-| **F26** | [Ruby target](f26-ruby.md) | target | 4 | specified |
-| **F27** | [PHP target](f27-php.md) | target | 4 | specified |
-| **F28** | [C# target](f28-csharp.md) | target | 4 | specified |
-| **F29** | [Terraform provider target](f29-terraform.md) | target | 5 | specified |
-| **F30** | [CLI target](f30-cli-target.md) | target | 5 | specified |
-| **F31** | [MCP server](f31-mcp-server.md) | target | 5 | specified |
-| **F32** | [OpenAPI target (decorated spec)](f32-openapi-target.md) | target | 4 | specified |
-| **F33** | [SQL target (Postgres extension)](f33-sql-target.md) | target | 5 | specified |
+| **F24** | [Java target](f24-java.md) | target | 5 | specified |
+| **F25** | [Kotlin target](f25-kotlin.md) | target | 5 | specified |
+| **F26** | [Ruby target](f26-ruby.md) | target | 5 | specified |
+| **F27** | [PHP target](f27-php.md) | target | 5 | specified |
+| **F28** | [C# target](f28-csharp.md) | target | 5 | specified |
+| **F29** | [Terraform provider target](f29-terraform.md) | target | 6 | specified |
+| **F30** | [CLI target](f30-cli-target.md) | target | 3 | specified |
+| **F31** | [MCP server](f31-mcp-server.md) | target | 3 | specified |
+| **F32** | [OpenAPI target (decorated spec)](f32-openapi-target.md) | target | 5 | specified |
+| **F33** | [SQL target (Postgres extension)](f33-sql-target.md) | target | 6 | specified |
 | **F34** | [README, `api.md` and repo scaffolding](f34-readme-and-repo-scaffolding.md) | artefact | 1 | built |
 | **F35** | [Generated tests and mock server](f35-tests-and-mock-server.md) | artefact | 1 | built |
-| **F36** | [Code samples and docs integrations](f36-code-samples.md) | artefact | 4 | specified |
+| **F36** | [Code samples and docs integrations](f36-code-samples.md) | artefact | 3 | specified |
 | **F37** | [Repo model and custom-code preservation](f37-custom-code-preservation.md) | workflow | 2 | in-progress |
 | **F38** | [Versioning, changelog and release PRs](f38-versioning-and-release.md) | workflow | 2 | in-progress |
 | **F39** | [Publishing to registries](f39-publishing.md) | workflow | 2 | in-progress |
 | **F40** | [Preview builds, config branches and CI](f40-preview-builds-and-ci.md) | workflow | 2 | in-progress |
 | **F41** | [Breaking-change detection](f41-breaking-change-detection.md) | workflow | 2 | in-progress |
 | **F42** | [`stainlex` CLI](f42-stainlex-cli.md) | platform | 1 | built |
-| **F43** | [Studio (self-hosted)](f43-studio.md) | platform | 3 | specified |
-| **F44** | [Language server](f44-language-server.md) | platform | 3 | specified |
-| **F45** | [Docs site and API reference](f45-docs-site.md) | platform | 5 | specified |
+| **F43** | [Studio (self-hosted)](f43-studio.md) | platform | 4 | specified |
+| **F44** | [Language server](f44-language-server.md) | platform | 4 | specified |
+| **F45** | [Docs site and API reference](f45-docs-site.md) | platform | 3 | specified |
 | **F46** | [Stainless migration](f46-stainless-migration.md) | platform | 2 | in-progress |
 | **F47** | [stainlex MCP server](f47-stainlex-mcp.md) | platform | 3 | specified |
 | **F48** | [stainlex monitor](f48-stainlex-monitor.md) | platform | 3 | specified |
@@ -161,6 +161,8 @@ The sequencing rationale is in [build order](../05-roadmap/build-order.md).
 F29, F33 and F45 phase 6 ([decision log — phase 3](../06-decisions/decision-log-phase-3.md)). The F-pages' `phase:`
 front-matter, the table above and the groups below change together in M8, with the generated key-ownership constant
 ([phase 3 plan](../07-implementation/phase-3-plan-v1.md)). F47 already carries phase 3. [F48](f48-stainlex-monitor.md) joins phase 3 and is built first (D132). [F49](f49-postman-collection.md), Postman collection generation and sync, joins phase 3 on 2026-12-17 (D155).
+
+**D168 note (2026-12-25).** D129 was proposed and never applied. The phase renumber now lands: phase 3 is F30, F31, F36, F45, F47, F48 and F49; phase 4 is F43 and F44; phase 5 is F24–F28 and F32; phase 6 is F29 and F33. F36 and F45 join phase 3 (F31's `depends_on` keeps F45). The feature count is 49. The table above and the groups below follow the F-pages' `phase:` front matter.
 
 **Phase 1 — Foundation and TypeScript** (23 features)
 [F1](f01-openapi-ingestion.md) [F2](f02-config-file.md) [F3](f03-editions.md) [F4](f04-diagnostics.md)
@@ -179,16 +181,19 @@ Status-note companion pages (dated notes split from the feature page, no status 
 [F38](f38-versioning-and-release.md) [F39](f39-publishing.md) [F40](f40-preview-builds-and-ci.md)
 [F41](f41-breaking-change-detection.md) [F46](f46-stainless-migration.md)
 
-**Phase 3 — Studio and language server** (2 features). **Phases 1–3 make up v1.0.**
+**Phase 3 — CLI, MCP, docs, samples and the stainlex tools** (7 features)
+[F30](f30-cli-target.md) [F31](f31-mcp-server.md) [F36](f36-code-samples.md) [F45](f45-docs-site.md)
+[F47](f47-stainlex-mcp.md) [F48](f48-stainlex-monitor.md) [F49](f49-postman-collection.md)
+
+**Phase 4 — Studio and language server** (2 features). **Phases 1–4 make up v1.0.**
 [F43](f43-studio.md) [F44](f44-language-server.md)
 
-**Phase 4 — Remaining SDK languages** (7 features)
+**Phase 5 — Remaining SDK languages** (6 features)
 [F24](f24-java.md) [F25](f25-kotlin.md) [F26](f26-ruby.md) [F27](f27-php.md) [F28](f28-csharp.md)
-[F32](f32-openapi-target.md) [F36](f36-code-samples.md)
+[F32](f32-openapi-target.md)
 
-**Phase 5 — Non-SDK targets and docs** (5 features)
-[F29](f29-terraform.md) [F30](f30-cli-target.md) [F31](f31-mcp-server.md) [F33](f33-sql-target.md)
-[F45](f45-docs-site.md)
+**Phase 6 — Terraform and SQL targets** (2 features)
+[F29](f29-terraform.md) [F33](f33-sql-target.md)
 
 ---
 

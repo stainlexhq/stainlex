@@ -8,7 +8,7 @@ depends_on: [F3, F4, F10, F11, F12, F13, F14, F15, F16, F17, F18, F19]
 stainless_keys: [targets, "targets.*.skip"]
 open_in_later_phase:
   - criterion: Acceptance 4, second half, only the stainlex-defined Go edition introduces the 60 s default
-    owner: phase 3
+    owner: phase 4
     reason: D114 (the user, 2026-12-06); no stainlex edition naming scheme exists and minting one is an F3 design (M5 design decision 5); the first half is met (M5b task 470)
 ---
 
@@ -352,3 +352,7 @@ npm package. This supersedes design 3 §9.5's "`tools/seeds/*.json` ship in the 
 **Note, 2026-12-23 (M18 task 1368).** A target writes a model's, an inline object's and a params object's fields in the SDK model's order, which follows Stainless's sort unless `settings.sort_schema_properties: false` ([F7](f07-models-and-naming.md) update of that date); no target sorts them again on its own. For TypeScript this reorders interface members and the generated tests' arguments; member order is not part of the call surface, so it is not a breaking change.
 
 **Note, 2026-12-24 (M18 net effect).** M18 (Python and Go gaps): each target keeps one refusal registry and every refusal comes from a row (task 1312), the support matrix is generated from those registries and speaks to users (1370, R57), the SDK model carries one field order (1368) and the resolved repository with its slug, so no target imports config (R56), and Python and Go conformance run from the npm package (1355). See the [M18 proof page](../07-implementation/phase-3/m18-python-go-gaps-proof-v1.md).
+
+**Note, 2026-12-25 (D168).** The phase renumber moves the Studio and language server to phase 4 and gives phase 3 to the CLI, MCP, docs and code-sample features. The 1 open entry in this page's front matter that named `phase 3` now name `phase 4`. No criterion changed.
+
+**Note, 2026-12-25 (D129, D168).** Acceptance 4, second half (a stainlex Go edition introduces the 60 s default; D114): its owner is `phase 4`, as the open-entry list says. D129's carry-over table moves it with the Studio, and D168 applies that table unchanged.

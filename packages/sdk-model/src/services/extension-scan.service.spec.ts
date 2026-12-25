@@ -601,6 +601,58 @@ describe('ExtensionScanService', () => {
   });
 });
 
+describe('ExtensionScanService: the x-stainlex- family and foreign annotations (task 1506)', () => {
+  it('warns on an unknown x-stainlex- extension', async () => {
+    const diagnostics = await scan([...accountSchema, '      x-stainlex-bogus: true']);
+
+    expect(diagnostics).toHaveLength(1);
+    expect(diagnostics[0]).toMatchObject({
+      code: 'Config/UndocumentedKey',
+      severity: DiagnosticSeverity.warning,
+      message: 'x-stainlex-bogus is not a documented stainlex extension.',
+    });
+    expect(diagnostics[0]?.location.spec?.jsonPointer).toBe(
+      '/components/schemas/Account/x-stainlex-bogus',
+    );
+  });
+
+  it('does not alias x-stainlex-skip to x-stainless-skip', async () => {
+    const diagnostics = await scan([...accountSchema, '      x-stainlex-skip: true'], {
+      honoured: ['x-stainless-skip'],
+    });
+
+    expect(diagnostics.map(({ code }) => code)).toEqual(['Config/UndocumentedKey']);
+  });
+
+  it('notes unread x-fern- annotations once with their count', async () => {
+    const diagnostics = await scan([
+      ...accountSchema,
+      '      x-fern-sdk-group-name: accounts',
+      '        ',
+      '    Other:',
+      '      type: object',
+      '      x-fern-type-name: Other',
+      '      x-speakeasy-name-override: Different',
+    ]);
+
+    expect(diagnostics.map(({ code, severity, message }) => [code, severity, message])).toEqual([
+      [
+        'Import/ForeignAnnotationsUnread',
+        DiagnosticSeverity.note,
+        '2 x-fern-* annotations are not read: stainlex converts them to config once, at import.',
+      ],
+      [
+        'Import/ForeignAnnotationsUnread',
+        DiagnosticSeverity.note,
+        '1 x-speakeasy-* annotation is not read: stainlex converts them to config once, at import.',
+      ],
+    ]);
+    expect(diagnostics[0]?.location.spec?.jsonPointer).toBe(
+      '/components/schemas/Account/x-fern-sdk-group-name',
+    );
+  });
+});
+
 describe('ExtensionScanService: skip and deprecation on referenced components (M2a task 9; F-3 to F-5)', () => {
   it('honours skip and deprecation on a component reached only by properties, union variants and lone allOf entries, and on an allOf entry with skip true (M2a task 9)', async () => {
     const diagnostics = await scan(

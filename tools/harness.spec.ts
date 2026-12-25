@@ -670,6 +670,116 @@ describe('generate-key-ownership', () => {
       "  { feature: 'F13', phase: 1, keyPatterns: ['pagination', 'pagination[].name'] },\n",
     );
   });
+
+  it('emits stainlex keys with origin stainlex', async () => {
+    const root = await createRepositoryWith('wiki/02-spec/f13-pagination.md', featurePage);
+    const stainlexPage = [
+      '---',
+      'id: F50',
+      'phase: 3',
+      'stainless_keys: []',
+      'stainlex_keys: [mcp.tools, "mcp.tools[].name", x-stainlex-tool]',
+      '---',
+      '',
+    ].join('\n');
+    await writeFile(join(root, 'wiki', '02-spec', 'f50-mcp.md'), stainlexPage);
+
+    runChecker('generate-key-ownership.mjs', root);
+
+    const constant = await readFile(join(root, ...constantPath.split('/')), 'utf8');
+    expect(constant).toContain(
+      "  { feature: 'F50', phase: 3, keyPatterns: [], stainlexKeyPatterns: ['mcp.tools', 'mcp.tools[].name'] },\n",
+    );
+    expect(constant).toContain(
+      "  { feature: 'F13', phase: 1, keyPatterns: ['pagination', 'pagination[].name'] },\n",
+    );
+  });
+
+  it('fails when a stainlex key equals a stainless key', async () => {
+    const root = await createRepositoryWith('wiki/02-spec/f13-pagination.md', featurePage);
+    await writeFile(
+      join(root, 'wiki', '02-spec', 'f50-mcp.md'),
+      ['---', 'id: F50', 'phase: 3', 'stainlex_keys: [pagination]', '---', ''].join('\n'),
+    );
+
+    const run = runChecker('generate-key-ownership.mjs', root);
+
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain('pagination');
+  });
+
+  it('fails when two pages claim the same stainlex key', async () => {
+    const root = await createRepositoryWith(
+      'wiki/02-spec/f50-mcp.md',
+      ['---', 'id: F50', 'phase: 3', 'stainlex_keys: [mcp.tools]', '---', ''].join('\n'),
+    );
+    await writeFile(
+      join(root, 'wiki', '02-spec', 'f51-cli.md'),
+      ['---', 'id: F51', 'phase: 3', 'stainlex_keys: [mcp.tools]', '---', ''].join('\n'),
+    );
+
+    const run = runChecker('generate-key-ownership.mjs', root);
+
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain('mcp.tools');
+  });
+});
+
+describe('check-stainlex-key-sets', () => {
+  const keySetPath = 'packages/config/src/constants/f50-stainlex-keys.constant.ts';
+  const featurePage = [
+    '---',
+    'id: F50',
+    'phase: 3',
+    'stainlex_keys: [mcp.tools, "mcp.tools[].name", x-stainlex-tool]',
+    '---',
+    '',
+  ].join('\n');
+  const registryPath = 'packages/config/src/constants/stainlex-key-sets.constant.ts';
+  const registrySource = 'export const stainlexKeySets = [f50StainlexKeys];';
+  const keySet = [
+    "export const f50StainlexKeys = { feature: 'F50', keys: [",
+    "  { keyPattern: 'mcp.tools', schema: {}, isHonoured: true },",
+    "  { keyPattern: 'mcp.tools[].name', schema: {}, isHonoured: true },",
+    '] };',
+    '',
+  ].join('\n');
+
+  it('passes when a feature page and its key set list the same keys', async () => {
+    const root = await createRepositoryWith('wiki/02-spec/f50-mcp.md', featurePage);
+    await mkdir(join(root, 'packages', 'config', 'src', 'constants'), { recursive: true });
+    await writeFile(join(root, ...keySetPath.split('/')), keySet);
+    await writeFile(join(root, ...registryPath.split('/')), registrySource);
+
+    expect(runChecker('check-stainlex-key-sets.mjs', root).status).toBe(0);
+  });
+
+  it('fails on a key set that is never appended to stainlexKeySets', async () => {
+    const root = await createRepositoryWith('wiki/02-spec/f50-mcp.md', featurePage);
+    await mkdir(join(root, 'packages', 'config', 'src', 'constants'), { recursive: true });
+    await writeFile(join(root, ...keySetPath.split('/')), keySet);
+    await writeFile(join(root, ...registryPath.split('/')), 'export const stainlexKeySets = [];');
+
+    const run = runChecker('check-stainlex-key-sets.mjs', root);
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain('F50: `f50StainlexKeys` is not appended to stainlexKeySets.');
+  });
+
+  it('fails on a key set that disagrees with stainlex_keys, in either direction', async () => {
+    const root = await createRepositoryWith('wiki/02-spec/f50-mcp.md', featurePage);
+    await mkdir(join(root, 'packages', 'config', 'src', 'constants'), { recursive: true });
+    await writeFile(
+      join(root, ...keySetPath.split('/')),
+      keySet.replace("'mcp.tools[].name'", "'mcp.other'"),
+    );
+
+    const run = runChecker('check-stainlex-key-sets.mjs', root);
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain('F50: `mcp.tools[].name` is in stainlex_keys but in no key set.');
+    expect(run.stdout).toContain('F50: `mcp.other` is in a key set but not in stainlex_keys.');
+  });
 });
 
 describe('generate-diagnostic-catalogue', () => {

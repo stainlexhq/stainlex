@@ -1,3 +1,5 @@
+import type { SchemaObject } from 'ajv';
+
 import type { ConfigLoaderService } from '../services/config-loader.service.js';
 import type { ConfigValidationService } from '../services/config-validation.service.js';
 import type { DiagnosticIgnoreRuleService } from '../services/diagnostic-ignore-rule.service.js';
@@ -17,6 +19,8 @@ export interface IConfigModule {
   workspaceFileWriterService: WorkspaceFileWriterService;
   /** Reads a config file and indexes its key positions. */
   configLoaderService: ConfigLoaderService;
+  /** The schema of `stainlex.yml`: the Stainless schema with every registered stainlex key composed in. */
+  stainlexConfigSchema: SchemaObject;
   /** Validates a loaded config against the bundled schema. */
   configValidationService: ConfigValidationService;
   /** Says which feature owns a key, and suggests the key a typo meant. */

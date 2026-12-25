@@ -51,4 +51,9 @@ export interface IExtensionWalk {
    * own schema (fix round 3, N1). A lookup only.
    */
   parameterContentSchemaPointers: Set<string>;
+  /**
+   * The pointer of every key beginning with a foreign vendor's prefix, by prefix, in document order:
+   * keys `build` never reads, reported once per prefix (task 1506).
+   */
+  foreignKeyPointers: Map<string, string[]>;
 }

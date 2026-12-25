@@ -5,8 +5,11 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import type { ISupportMatrixInput } from './interfaces/support-matrix.interface.ts';
-import { renderSupportMatrix } from './lib/support-matrix-render.mjs';
+import type {
+  ISupportMatrixInput,
+  ISupportMatrixWriter,
+} from './interfaces/support-matrix.interface.ts';
+import { renderSupportMatrix, toSupportMatrixTarget } from './lib/support-matrix-render.mjs';
 
 const repositoryRoot = fileURLToPath(new URL('..', import.meta.url));
 const generator = join(repositoryRoot, 'tools', 'generate-support-matrix.mjs');
@@ -83,6 +86,36 @@ describe('generate-support-matrix', () => {
     expect(page).toContain('Everything not listed on this page is written.');
     expect(page).not.toContain('F22 (M5)');
     expect(() => renderSupportMatrix(inputWith('guessed'))).toThrow('Unknown evidence status');
+  });
+
+  it('accepts a stub writer with no language profile, and lists no artefacts for it', () => {
+    const docsWriter: ISupportMatrixWriter = { target: 'docs', releaseState: 'preview' };
+    const docs = toSupportMatrixTarget(docsWriter, []);
+    const input = inputWith('seen');
+    const page = renderSupportMatrix({ ...input, targets: [...input.targets, docs] });
+
+    expect(docs).toEqual({
+      name: 'docs',
+      releaseState: 'preview',
+      writtenArtefacts: null,
+      registry: [],
+    });
+    expect(page).toContain(
+      '| `docs` | preview | not applicable: no language profile | not applicable: no language profile |',
+    );
+    expect(page).toContain('## docs: shapes not written yet');
+    expect(page).toContain('go and python write none');
+    expect(page).not.toContain('docs write');
+  });
+
+  it('reads the artefacts of a writer with a language profile', () => {
+    const goWriter: ISupportMatrixWriter = {
+      target: 'go',
+      releaseState: 'shipped',
+      languageProfile: { artefactSupport: { writtenArtefacts: ['readme'] } },
+    };
+
+    expect(toSupportMatrixTarget(goWriter, []).writtenArtefacts).toEqual(['readme']);
   });
 
   it('changes the page when a registry row changes', () => {

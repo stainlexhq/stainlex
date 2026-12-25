@@ -34,7 +34,7 @@ export class WorkspaceCommandService {
       .description('Create or show the workspace file.');
     workspace
       .command('init')
-      .description('Write .stainless/workspace.json in the current directory; never overwrites.')
+      .description('Write .stainlex/workspace.json in the current directory; never overwrites.')
       .addOption(
         new Option('--output-path <target=dir>', "a target's output directory; repeatable")
           .argParser((value: string, previous: ITargetOutputPath[]) =>
