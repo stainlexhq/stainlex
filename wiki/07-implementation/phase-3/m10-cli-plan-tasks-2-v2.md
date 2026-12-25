@@ -82,6 +82,8 @@ migration.
 - **Commit:** `feat(target-cli): check the cli offline against its sibling sdk`. **Depends on:** 816, M8 733.
 
 ### Task 816: writer assembly (M)
+- **Note (2026-12-25, M10 lane H):** this task also deletes 728's `CliSkeletonService` and moves the conformance driver to the real
+  CLI, which cannot build before the runtime of 798, 799 and 801 is in.
 - **Files.** `src/services/cli.writer.ts`; `src/services/cli.writer.spec.ts`;
   `src/services/__snapshots__/`.
 - **Behaviour.** Design §4.2. Sorted, LF output. `inspect` returns the shape finder's result.
