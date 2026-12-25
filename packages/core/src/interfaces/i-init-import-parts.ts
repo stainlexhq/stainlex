@@ -1,8 +1,9 @@
-import type { IConfigModule, StainlessFileScanService } from '@stainlex/config';
+import type { IConfigModule } from '@stainlex/config';
 import type { IDiagnosticsModule } from '@stainlex/diagnostics';
 import type { ImportPipelineService } from '@stainlex/migrate';
 
 import type { BuildService } from '../services/build.service.js';
+import type { StainlessProjectService } from '../services/stainless-project.service.js';
 import type { WorkspaceRelativePathService } from '../services/workspace-relative-path.service.js';
 
 /**
@@ -11,8 +12,8 @@ import type { WorkspaceRelativePathService } from '../services/workspace-relativ
 export interface IInitImportParts {
   /** Detects, plans, merges, guards and applies (M19 design §4.2). */
   importPipelineService: ImportPipelineService;
-  /** Tells which `--config` names a Stainless config, and the project it belongs to. */
-  stainlessFileScanService: StainlessFileScanService;
+  /** Finds the project a `--config` naming a Stainless config asks to import. */
+  stainlessProjectService: StainlessProjectService;
   /** The config loader and validation the planned config is checked with. */
   configModule: IConfigModule;
   /** The collector and the `--fail-on` policy. */

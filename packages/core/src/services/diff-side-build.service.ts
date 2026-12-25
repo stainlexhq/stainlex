@@ -2,7 +2,7 @@ import { mkdir, realpath } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
 
 import { ConfigFileNotFoundException } from '@stainlex/config';
-import { DiagnosticSeverity, FailOnThreshold } from '@stainlex/diagnostics';
+import { DiagnosticSeverity, type DomainException, FailOnThreshold } from '@stainlex/diagnostics';
 import type { GitRepositoryService } from '@stainlex/repo';
 
 import { DiffBuildFailedException } from '../exceptions/diff-build-failed.exception.js';
@@ -76,11 +76,8 @@ export class DiffSideBuildService {
     };
     const { outcome, model, suppressionRules, pathScope, targets, githubOrg } =
       await this.buildService.buildWithModel(buildRequest);
-    if (outcome.error instanceof ConfigFileNotFoundException && revision !== null) {
-      throw new RevisionConfigNotFoundException(side, revision, request.configOverride);
-    }
     if (outcome.error !== null) {
-      throw outcome.error;
+      throw this.toSideError(outcome.error, request, side);
     }
     if (outcome.isFailing || model === null) {
       throw new DiffBuildFailedException(
@@ -105,6 +102,25 @@ export class DiffSideBuildService {
       pathScope,
       diagnostics: outcome.diagnostics,
     };
+  }
+
+  /**
+   * Names the side whose revision holds no config; any other failure is passed on as it is.
+   *
+   * @param error - what ended the build.
+   * @param request - the diff's request.
+   * @param side - `base` or `head`.
+   * @returns the error to throw.
+   */
+  private toSideError(
+    error: DomainException,
+    request: IDiffRequest,
+    side: 'base' | 'head',
+  ): DomainException {
+    const revision = side === 'base' ? request.base : request.head;
+    return error instanceof ConfigFileNotFoundException && revision !== null
+      ? new RevisionConfigNotFoundException(side, revision, request.configOverride)
+      : error;
   }
 
   /**

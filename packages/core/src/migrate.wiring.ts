@@ -39,6 +39,7 @@ import { MigrateCommandService } from './services/migrate-command.service.js';
 import { EnvService } from './services/env.service.js';
 import type { InitImportService } from './services/init-import.service.js';
 import { PlannedProjectService } from './services/planned-project.service.js';
+import type { StainlessProjectService } from './services/stainless-project.service.js';
 import { ToolchainService } from './services/toolchain.service.js';
 import { createWriterCheck } from './writer-check.wiring.js';
 
@@ -52,6 +53,7 @@ type MigrateWiring = readonly [
   YamlSourceService,
   IWriterCheckWiring,
   InitImportService,
+  StainlessProjectService,
 ];
 
 /**
@@ -66,12 +68,19 @@ type MigrateWiring = readonly [
  * @param yamlSourceService - parses `adopt`'s exported transformed spec.
  * @param writerCheckWiring - the writers and the check runner, for T1's writer check (task 633).
  * @param initImportService - plans and applies `migrate`'s import, the one `init` runs (D183).
+ * @param stainlessProjectService - finds the project a `--config` of another folder names.
  * @returns the pipeline methods.
  */
 export function createMigrateMethod(
   pipelineParts: IPipelineParts,
   buildPipeline: IBuildPipeline,
-  [sdkModelModule, yamlSourceService, writerCheckWiring, initImportService]: MigrateWiring,
+  [
+    sdkModelModule,
+    yamlSourceService,
+    writerCheckWiring,
+    initImportService,
+    stainlessProjectService,
+  ]: MigrateWiring,
 ): Pick<IStainlexCore, MigrateMethodName> {
   const { childProcessService } = pipelineParts;
   const { buildService, pythonCheckEnvironmentService } = buildPipeline;
@@ -105,6 +114,7 @@ export function createMigrateMethod(
     buildService,
     migrateModule,
     initImportService,
+    stainlessProjectService,
     plannedProjectService: new PlannedProjectService(
       pipelineParts.configModule.workspaceDiscoveryService,
     ),

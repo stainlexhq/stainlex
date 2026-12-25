@@ -62,8 +62,7 @@ export class PythonTypeReaderService {
     if (variants.length > 1) {
       return { ...base, kind: GeneratedTypeKind.union, parts: this.readTypes(variants) };
     }
-    const [, writtenName, argumentText = ''] = genericPattern.exec(text) ?? [];
-    const name = writtenName?.replace(renamedTypingPattern, '$1');
+    const [, name, argumentText = ''] = genericPattern.exec(text) ?? [];
     if (name === undefined) {
       const isScalar = scalarNames.includes(text);
       const kind = isScalar ? GeneratedTypeKind.scalar : GeneratedTypeKind.reference;
@@ -78,9 +77,10 @@ export class PythonTypeReaderService {
   /** Reads a generic: `Literal`'s arguments are values, any other's are types. */
   private readGeneric(
     text: string,
-    name: string,
+    writtenName: string,
     typeArguments: readonly string[],
   ): IGeneratedType {
+    const name = writtenName.replace(renamedTypingPattern, '$1');
     const isLiteral = name === 'Literal';
     const parts = isLiteral ? typeArguments.map(readLiteral) : this.readTypes(typeArguments);
     return { kind: toGenericKind(name), text, name, literal: null, parts, members: [] };

@@ -360,7 +360,7 @@ describe('TypeScriptLanguageProfile', () => {
     expect(languageProfile.isClientNameWritable('Accounts API')).toBe(true);
     expect(languageProfile.isClientNameWritable('123 Go!')).toBe(false);
     expect(languageProfile.isClientNameWritable('日本語')).toBe(false);
-    expect(languageProfile.isClientNameWritable('Promise')).toBe(false);
+    expect(languageProfile.isClientNameWritable('Array')).toBe(false);
     expect(languageProfile.isPackageNameWritable('accounts')).toBe(true);
     expect(languageProfile.isPackageNameWritable('')).toBe(false);
     expect(languageProfile.isPackageNameWritable('events')).toBe(false);

@@ -26,6 +26,7 @@ import { EnvService } from './services/env.service.js';
 import { InitCommandService } from './services/init-command.service.js';
 import { InitImportService } from './services/init-import.service.js';
 import { InitOptionReportService } from './services/init-option-report.service.js';
+import { StainlessProjectService } from './services/stainless-project.service.js';
 
 /**
  * Binds the two setup entrances, `init` and `migrate` (with `adopt`), over one import pipeline (M19
@@ -74,9 +75,13 @@ export function createSetupMethods(
       ),
     sdkNameRules,
   });
+  const stainlessProjectService = new StainlessProjectService(
+    new StainlessFileScanService(),
+    importPipelineService,
+  );
   const initImportService = new InitImportService({
     importPipelineService,
-    stainlessFileScanService: new StainlessFileScanService(),
+    stainlessProjectService,
     configModule,
     diagnosticsModule: pipelineParts.diagnosticsModule,
     buildService,
@@ -88,12 +93,14 @@ export function createSetupMethods(
       bootstrapModule,
       initImportService,
       createImportTargetCompletionService(yamlSourceService, sdkNameRules),
+      stainlessProjectService,
     ]),
     ...createMigrateMethod(pipelineParts, buildPipeline, [
       sdkModelModule,
       yamlSourceService,
       tools,
       initImportService,
+      stainlessProjectService,
     ]),
   };
 }
@@ -126,18 +133,25 @@ function createSdkNameRules(sdkWriters: readonly ISdkTargetWriter[]): ISdkNameRu
  * @param writers - the shipped writers; `init` enables the ones `--target` names, else `initTargets`.
  * @param pipelineParts - the modules and services `init` shares with the rest of the pipeline.
  * @param initWiring - the build service, the bootstrap module, the import service `migrate` shares
- *   and the service that guesses the names nothing gives.
+ *   the service that guesses the names nothing gives, and the finder of a project in another folder.
  * @returns the pipeline method.
  */
 function createInitMethod(
   options: ICoreOptions,
   writers: readonly ITargetWriter[],
   pipelineParts: IPipelineParts,
-  [buildService, bootstrapModule, initImportService, importTargetCompletionService]: readonly [
+  [
+    buildService,
+    bootstrapModule,
+    initImportService,
+    importTargetCompletionService,
+    stainlessProjectService,
+  ]: readonly [
     BuildService,
     IBootstrapModule,
     InitImportService,
     ImportTargetCompletionService,
+    StainlessProjectService,
   ],
 ): Pick<IStainlexCore, 'init'> {
   const { configModule, openapiModule, diagnosticsModule } = pipelineParts;
@@ -156,6 +170,7 @@ function createInitMethod(
     specCodeSamplesService: new SpecCodeSamplesService(new YamlEditService()),
     bootstrapModule,
     initImportService,
+    stainlessProjectService,
     writers,
     assistProviders: options.assistProviders ?? [],
   });

@@ -126,10 +126,7 @@ export class StainlessConfigImporter implements IConfigImporter {
     if (sources === null) {
       return null;
     }
-    const workspace =
-      stainlessImportSourceService.readWorkspace(sources.workspaceFile) ??
-      stainlessImportSourceService.readStainlexWorkspace(sources.projectRoot) ??
-      this.readStartWorkspace(startDirectory, sources);
+    const workspace = stainlessImportSourceService.readProjectWorkspace(sources, startDirectory);
     const primaryPath = this.resolvePrimaryConfig(sources, workspace, collector);
     if (primaryPath === null) {
       return null;
@@ -157,23 +154,6 @@ export class StainlessConfigImporter implements IConfigImporter {
       supersededWorkspacePaths: sources.supersededWorkspacePaths,
       unnamedConfigPaths: isConfigNamed ? [] : moves.map((move) => move.destinationPath),
     };
-  }
-
-  /**
-   * Reads the start directory's own workspace file when it names a config of the project, which sits in
-   * another folder, so the pointer follows the move.
-   *
-   * @param startDirectory - the directory the import runs in, absolute.
-   * @param sources - the files found.
-   * @returns the file, or `null` when there is none or it names no config of the project.
-   */
-  private readStartWorkspace(
-    startDirectory: string,
-    sources: IStainlessImportSources,
-  ): IStainlessWorkspaceSource | null {
-    const workspace = this.parts.stainlessImportSourceService.readStainlexWorkspace(startDirectory);
-    const pointedPath = workspace?.pointedConfigPath ?? null;
-    return pointedPath !== null && sources.configPaths.includes(pointedPath) ? workspace : null;
   }
 
   /**

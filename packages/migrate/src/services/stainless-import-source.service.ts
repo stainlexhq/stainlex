@@ -94,6 +94,32 @@ export class StainlessImportSourceService {
   }
 
   /**
+   * Reads the workspace file an import follows: the Stainless one, else the project's own
+   * `.stainlex/workspace.json`, else the start directory's when it names a config of the project, so
+   * the pointer follows the move.
+   *
+   * @param sources - the files found.
+   * @param startDirectory - the directory the import runs in, absolute.
+   * @returns the file, or `null` when there is none.
+   * @throws ImportSourceUnreadableException when the file is not a JSON object.
+   */
+  readProjectWorkspace(
+    sources: IStainlessImportSources,
+    startDirectory: string,
+  ): IStainlessWorkspaceSource | null {
+    const projectWorkspace =
+      this.readWorkspace(sources.workspaceFile) ?? this.readStainlexWorkspace(sources.projectRoot);
+    if (projectWorkspace !== null) {
+      return projectWorkspace;
+    }
+    const startWorkspace = this.readStainlexWorkspace(startDirectory);
+    const pointedPath = startWorkspace?.pointedConfigPath ?? null;
+    return pointedPath !== null && sources.configPaths.includes(pointedPath)
+      ? startWorkspace
+      : null;
+  }
+
+  /**
    * Reads a Stainless workspace file.
    *
    * @param file - the file found, or `null` when the project has none.

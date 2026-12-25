@@ -198,7 +198,7 @@ export class MigrateCommandService {
   ): Promise<IImportRun | null> {
     const pipelineRequest: IImportPipelineRequest = {
       startDirectory: directory,
-      ...this.parts.initImportService.resolveNamedProject(
+      ...this.parts.stainlessProjectService.resolveNamedProject(
         directory,
         request.configOverride,
         request.from,

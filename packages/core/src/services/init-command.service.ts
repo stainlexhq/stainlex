@@ -64,20 +64,20 @@ export class InitCommandService {
    *   ImportApplyInterruptedException or ImportSourceNotFoundException from the import.
    */
   async init(request: IInitRequest): Promise<IInitOutcome> {
-    const { initImportService } = this.parts;
+    const { initImportService, stainlessProjectService } = this.parts;
     const imported = await initImportService.importProject(request);
     if (imported !== null) {
       return imported;
     }
     const directory = resolve(request.startDirectory);
-    const { projectDirectory } = initImportService.resolveNamedProject(
+    const { projectDirectory } = stainlessProjectService.resolveNamedProject(
       directory,
       request.configOverride,
       request.from,
     );
     const existingConfigPath = initImportService.findExistingConfig(directory, projectDirectory);
     if (existingConfigPath === null) {
-      await initImportService.assertNoStainlessConfigBelow(directory);
+      await stainlessProjectService.assertNoStainlessConfigBelow(directory);
       return this.bootstrap(request);
     }
     const diagnostics = this.parts.initOptionReportService.report(request, existingConfigPath);

@@ -19,8 +19,10 @@ const service = new ImportTargetCompletionService(
   createSourcePositionsModule().yamlSourceService,
   new YamlEditService(),
   {
-    isClientNameWritable: (name) => /^[^A-Za-z0-9]*[A-Za-z]/.test(name) && name !== 'Array',
-    isPackageNameWritable: (target, name) => !(refusedPackageNames[target] ?? []).includes(name),
+    isClientNameWritable: (name): boolean =>
+      /^[^A-Za-z0-9]*[A-Za-z]/.test(name) && name !== 'Array',
+    isPackageNameWritable: (target, name): boolean =>
+      !(refusedPackageNames[target] ?? []).includes(name),
   },
 );
 
