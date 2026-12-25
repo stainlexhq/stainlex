@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { lstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir, userInfo } from 'node:os';
 import { join } from 'node:path';
+import { platform } from 'node:process';
 
 /** What the folder's random name starts with, under the system's temporary directory. */
 const folderPrefix = 'stainlex-mcp-';
@@ -22,7 +23,14 @@ export class McpResultFolderService {
   private isClosed = false;
 
   /**
-   * Writes a document to its file, unless it is there already.
+   * @param ownerId - the user the folder must belong to, or `null` where files have no numeric owner (Windows).
+   */
+  constructor(
+    private readonly ownerId: number | null = platform === 'win32' ? null : userInfo().uid,
+  ) {}
+
+  /**
+   * Writes a document to its file, unless the file is there and still holds it.
    *
    * @param text - the document, or a command's error output.
    * @param extension - the file's extension.
@@ -36,7 +44,7 @@ export class McpResultFolderService {
       this.openFolder(),
       `${createHash('sha256').update(text).digest('hex')}.${extension}`,
     );
-    if (lstatSync(file, { throwIfNoEntry: false })?.isFile() !== true) {
+    if (!this.holds(file, text)) {
       rmSync(file, { force: true });
       this.create(file, text);
     }
@@ -63,13 +71,31 @@ export class McpResultFolderService {
   }
 
   /**
-   * The run's folder, made anew when there is none or a cleaner of the temporary directory removed it.
+   * The run's folder, made anew when there is none, or when what has its name is no longer this user's folder: a cleaner
+   * of the temporary directory may have removed it, and anyone could then take the name.
    */
   private openFolder(): string {
-    if (this.folder === null || !existsSync(this.folder)) {
+    if (this.folder === null || !this.isOwnFolder(this.folder)) {
       this.folder = mkdtempSync(join(tmpdir(), folderPrefix));
     }
     return this.folder;
+  }
+
+  /**
+   * Whether a path is a real directory, not a link, that belongs to this user.
+   */
+  private isOwnFolder(path: string): boolean {
+    const stats = lstatSync(path, { throwIfNoEntry: false });
+    const isOwn = this.ownerId === null || stats?.uid === this.ownerId;
+    return stats?.isDirectory() === true && isOwn;
+  }
+
+  /**
+   * Whether a path is a real file, not a link, that holds exactly a text.
+   */
+  private holds(file: string, text: string): boolean {
+    const isFile = lstatSync(file, { throwIfNoEntry: false })?.isFile() === true;
+    return isFile && readFileSync(file, 'utf8') === text;
   }
 
   /**

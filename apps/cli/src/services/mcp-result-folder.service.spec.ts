@@ -7,8 +7,10 @@ import {
   rmSync,
   statSync,
   symlinkSync,
+  utimesSync,
+  writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { tmpdir, userInfo } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { platform } from 'node:process';
 
@@ -70,6 +72,40 @@ describe('McpResultFolderService', () => {
     expect(write('{}')).toBe(file);
     expect(lstatSync(file).isFile()).toBe(true);
     expect(readdirSync(elsewhere)).toEqual([]);
+  });
+
+  it('writes a file again when its content is no longer the document', () => {
+    const file = write('{}');
+    writeFileSync(file, '{"planted":true}');
+
+    expect(write('{}')).toBe(file);
+    expect(readFileSync(file, 'utf8')).toBe('{}');
+  });
+
+  it('leaves a file whose content is still the document untouched', () => {
+    const file = write('{}');
+    utimesSync(file, 1000, 1000);
+
+    expect(write('{}')).toBe(file);
+    expect(statSync(file).mtimeMs).toBe(1_000_000);
+  });
+
+  it('makes a new folder when a link took the place of its own', () => {
+    const first = dirname(write('{}'));
+    const elsewhere = join(temporaryRoot, 'elsewhere');
+    mkdirSync(elsewhere);
+    rmSync(first, { recursive: true });
+    symlinkSync(elsewhere, first, 'junction');
+
+    expect(dirname(write('{}'))).not.toBe(first);
+    expect(readdirSync(elsewhere)).toEqual([]);
+  });
+
+  it('makes a new folder when another user owns the one at its name', () => {
+    const otherOwner = userInfo().uid + 12_345;
+    service = new McpResultFolderService(otherOwner);
+
+    expect(dirname(write('{}'))).not.toBe(dirname(write('{}')));
   });
 
   it('makes a new folder when a cleaner removed the first', () => {
