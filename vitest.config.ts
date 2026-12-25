@@ -37,6 +37,7 @@ const processSpecs = [
   'packages/core/src/services/integration.skip-unsupported.spec.ts',
   'test/support/registry-fakes.spec.ts',
   'test/support/go-publish-by-tag.spec.ts',
+  'test/support/mcp-stdio-session.spec.ts',
   'apps/action/src/services/preview-mode.service.spec.ts',
   'apps/action/src/services/artefact-pack.service.spec.ts',
   'packages/migrate/src/services/wire-recording.service.spec.ts',
