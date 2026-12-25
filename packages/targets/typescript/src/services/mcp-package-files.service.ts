@@ -17,9 +17,11 @@ const mcpServerTarget = 'es2022';
  *
  * @remarks
  * `bin` names the server `mcp-server` as every pinned Stainless server does (M9 design appendix E-35), so
- * `npx <package>` starts it. The dependencies are `mcpServerDependencies` as declared; M9 task 753 narrows
- * them to the imported ones and adds the SDK link, the two-pass build and Jest. The package declares no
- * `@types/node`: as in the pinned servers, `tsc` finds the one the SDK declares, in the `node_modules` above.
+ * `npx <package>` starts it. `files` ships the docs index and the READMEs from `src/`, because the server
+ * reads them when it starts and `tsc` does not copy them. The dependencies are `mcpServerDependencies` as
+ * declared; M9 task 753 narrows them to the imported ones and adds the SDK link, the two-pass build and Jest.
+ * The package declares no `@types/node`: as in the pinned servers, `tsc` finds the one the SDK declares, in the
+ * `node_modules` above.
  */
 export class McpPackageFilesService implements IMcpServerFileBuilder {
   /** {@inheritDoc IMcpServerFileBuilder.buildFiles} */
@@ -33,7 +35,7 @@ export class McpPackageFilesService implements IMcpServerFileBuilder {
       main: 'dist/index.js',
       types: 'dist/index.d.ts',
       bin: { 'mcp-server': 'dist/index.js' },
-      files: ['dist'],
+      files: ['dist', 'src/docs-index.json', 'src/readmes'],
       scripts: { build: 'tsc -p tsconfig.json' },
       dependencies: mcpServerDependencies.server,
     };

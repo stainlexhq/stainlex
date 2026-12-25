@@ -105,6 +105,8 @@ describe('McpServerWriterService', () => {
     expect(paths).toEqual([
       'packages/mcp-server/package.json',
       'packages/mcp-server/tsconfig.json',
+      'packages/mcp-server/src/docs-search-index.ts',
+      'packages/mcp-server/src/docs-search-tool.ts',
       'packages/mcp-server/src/index.ts',
       'packages/mcp-server/src/server.ts',
       'packages/mcp-server/src/stdio.ts',
@@ -135,12 +137,14 @@ describe('McpServerWriterService', () => {
     expect(sources).not.toMatch(/stainlex-mcp-server|0\.0\.0-stainlex/u);
   });
 
-  it('declares the bin and the one dependency list', async () => {
+  it('declares the bin, the shipped files and the one dependency list', async () => {
     const manifest: unknown = JSON.parse(await readWritten('packages/mcp-server/package.json'));
 
     expect(manifest).toMatchObject({
       name: '@acme/$&-mcp',
       bin: { 'mcp-server': 'dist/index.js' },
+      // The docs search reads its index and READMEs from `src/` at run time.
+      files: ['dist', 'src/docs-index.json', 'src/readmes'],
       dependencies: mcpServerDependencies.server,
     });
   });
