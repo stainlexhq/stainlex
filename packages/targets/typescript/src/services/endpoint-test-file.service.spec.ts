@@ -182,6 +182,8 @@ function buildMethod(
     skipTestReason: null,
     pythonSkipTestReason: null,
     docsResponseProperty: null,
+    cli: { isEnabled: true },
+    mcp: { isExposed: true, tags: [], toolName: null, description: null },
   };
 }
 
@@ -205,6 +207,7 @@ function buildThingsModel(
     isDocumented: true,
     isStandaloneApi: false,
     webhookUnwrapMethods: [],
+    mcp: { isExposed: true, tags: [] },
     defaultHeaders: [],
   };
   return { model: { ...acme, resources: [resource], models }, resource };
@@ -385,6 +388,7 @@ describe('EndpointTestFileService', () => {
           excludedTargets: [],
           deprecation: null,
           terraform: null,
+          cliDataAliases: [],
           isReadOnly: false,
           isWriteOnly: false,
           example: null,
@@ -399,6 +403,7 @@ describe('EndpointTestFileService', () => {
           excludedTargets: [],
           deprecation: null,
           terraform: null,
+          cliDataAliases: [],
           isReadOnly: false,
           isWriteOnly: false,
           example: null,
@@ -487,6 +492,7 @@ describe('EndpointTestFileService', () => {
           excludedTargets: [],
           deprecation: null,
           terraform: null,
+          cliDataAliases: [],
           isReadOnly: false,
           isWriteOnly: false,
           example: null,
@@ -501,6 +507,7 @@ describe('EndpointTestFileService', () => {
           excludedTargets: [],
           deprecation: null,
           terraform: null,
+          cliDataAliases: [],
           isReadOnly: false,
           isWriteOnly: false,
           example: null,

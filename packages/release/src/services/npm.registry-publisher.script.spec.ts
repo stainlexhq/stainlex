@@ -21,6 +21,8 @@ const model: ISdkModel = {
     {
       target: 'typescript',
       packageName: '@acme/sdk',
+      directory: '.',
+      releaseAssetPattern: null,
       registries: [
         {
           registry: npmRegistry,

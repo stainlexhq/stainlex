@@ -1,3 +1,4 @@
+import type { IMcpResourceExposureModel } from './i-mcp-resource-exposure-model.js';
 import type { IMethodModel } from './i-method-model.js';
 import type { IWebSocketMethodModel } from './i-web-socket-method-model.js';
 import type { IWebhookUnwrapMethodModel } from './i-webhook-unwrap-method-model.js';
@@ -13,4 +14,6 @@ export interface IResourceMethods {
   webSocketMethod: IWebSocketMethodModel | null;
   /** Its webhook-unwrap methods, in the config's source order; always empty for `$client`. */
   webhookUnwrapMethods: IWebhookUnwrapMethodModel[];
+  /** The resource's MCP exposure, which its methods' exposure starts from (F31, M8 task 708). */
+  mcp: IMcpResourceExposureModel;
 }

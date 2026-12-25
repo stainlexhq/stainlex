@@ -1,5 +1,6 @@
 import type { IMethodConfig } from './i-method-config.js';
 import type { IModelConfig } from './i-model-config.js';
+import type { IResourceMcpConfig } from './i-resource-mcp-config.js';
 import type { IResourceRequestOptionsConfig } from './i-resource-request-options-config.js';
 
 /**
@@ -36,4 +37,9 @@ export interface IResourceConfig {
   readonly use_namespace_in_type_names?: boolean;
   /** The request options of every method of the resource and its sub-resources (F10). */
   readonly default_request_options?: IResourceRequestOptionsConfig;
+  /**
+   * Whether MCP tools are generated for the resource (F31): `false` turns them off for it and its
+   * sub-resources; the object form adds filter tags its methods inherit.
+   */
+  readonly mcp?: boolean | IResourceMcpConfig;
 }

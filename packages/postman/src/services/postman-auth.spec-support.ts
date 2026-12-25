@@ -161,8 +161,10 @@ export function buildAuthModel(
     multipartSettings: { arrayFormat: ArrayFormat.brackets },
     streamingHandlers: [],
     testSettings: { isMockTestDisabled: false },
+    typescriptTarget: null,
     pythonTarget: null,
     goTarget: null,
+    cliTarget: null,
   };
 }
 
@@ -215,6 +217,8 @@ export function buildMethodEntry(
     skipTestReason: null,
     pythonSkipTestReason: null,
     docsResponseProperty: null,
+    cli: { isEnabled: true },
+    mcp: { isExposed: true, tags: [], toolName: null, description: null },
     requestEncoding: null,
     jsonEncodedParts: [],
     responseKind: ResponseKind.none,

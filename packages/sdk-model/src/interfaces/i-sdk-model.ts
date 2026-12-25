@@ -1,4 +1,5 @@
 import type { ICasingModel } from './i-casing-model.js';
+import type { ICliTargetModel } from './i-cli-target-model.js';
 import type { IClientModel } from './i-client-model.js';
 import type { IGoTargetModel } from './i-go-target-model.js';
 import type { IModelDefinition } from './i-model-definition.js';
@@ -13,6 +14,7 @@ import type { IResourceModel } from './i-resource-model.js';
 import type { IStreamingHandlerModel } from './i-streaming-handler-model.js';
 import type { ITargetPackageModel } from './i-target-package-model.js';
 import type { ITestSettingsModel } from './i-test-settings-model.js';
+import type { ITypeScriptTargetModel } from './i-typescript-target-model.js';
 
 /**
  * The language-neutral description of one SDK: the only input a target writer reads.
@@ -61,6 +63,11 @@ export interface ISdkModel {
    */
   targetPackages: readonly ITargetPackageModel[];
   /**
+   * The TypeScript target's options beyond its package, from `targets.typescript` (or the deprecated
+   * `targets.node`): its MCP server (F31). `null` when the target is absent or skipped.
+   */
+  typescriptTarget: ITypeScriptTargetModel | null;
+  /**
    * The Python target's package and options, from `targets.python` and `client_settings.python`
    * (F22), or `null` when `targets.python` is absent or skipped. Nothing is defaulted.
    */
@@ -70,6 +77,11 @@ export interface ISdkModel {
    * `targets.go` is absent or skipped. Nothing is defaulted.
    */
   goTarget: IGoTargetModel | null;
+  /**
+   * The CLI target, from `targets.cli` with its repository and binary name resolved (F30), or `null`
+   * when `targets.cli` is absent or skipped.
+   */
+  cliTarget: ICliTargetModel | null;
   /** The organisation's name as written in `organization.name`, such as the MIT licence's holder (F34). */
   organizationName: string;
   /** The API documentation link, from `organization.docs`, or `null` (F34). */

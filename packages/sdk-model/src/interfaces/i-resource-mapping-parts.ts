@@ -2,6 +2,7 @@ import type { KeyPathService } from '@stainlex/config';
 
 import type { AliasMethodMappingService } from '../services/alias-method-mapping.service.js';
 import type { EndpointAccountingService } from '../services/endpoint-accounting.service.js';
+import type { McpExposureService } from '../services/mcp-exposure.service.js';
 import type { MethodBindingService } from '../services/method-binding.service.js';
 import type { MethodConfigReadService } from '../services/method-config-read.service.js';
 import type { WebSocketMethodService } from '../services/web-socket-method.service.js';
@@ -29,4 +30,6 @@ export interface IResourceMappingParts {
   webSocketMethodService: WebSocketMethodService;
   /** Maps each `webhook_unwrap` method (F17). */
   webhookUnwrapMethodService: WebhookUnwrapMethodService;
+  /** Resolves each resource's and method's MCP exposure down the tree (F31, M8 task 708). */
+  mcpExposureService: McpExposureService;
 }

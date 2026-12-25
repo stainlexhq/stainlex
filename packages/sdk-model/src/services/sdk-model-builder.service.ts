@@ -182,8 +182,10 @@ export class SdkModelBuilderService {
   ): Pick<
     ISdkModel,
     | 'targetPackages'
+    | 'typescriptTarget'
     | 'pythonTarget'
     | 'goTarget'
+    | 'cliTarget'
     | 'organizationName'
     | 'docsUrl'
     | 'readmeExamples'
@@ -204,6 +206,8 @@ export class SdkModelBuilderService {
           source.config,
           'python',
         ),
+        cliEdition:
+          source.editions.byTarget.find(({ target }) => target === 'cli')?.edition ?? null,
       }),
       organizationName: context.config.organization.name,
       docsUrl: context.config.organization.docs ?? null,
