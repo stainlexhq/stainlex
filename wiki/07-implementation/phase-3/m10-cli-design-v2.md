@@ -221,6 +221,7 @@ drops them the same way.
   (C `cmd.go:556-567`). `main.go` skips flag parsing under `__complete` (C `main.go:22-24`, `:67-74`).
 - `@manpages [-o dir] [--gzip] [--text]` writes `man1/<binary>.1[.gz]` through `docs.ToManWithSection`
   (C `cmd.go:528-608`).
+  Defaults (2026-12-25, lane A review I3): `-o man`, compressed unless `--text` is given; both flags write both.
 - Determinism (F30 acceptance 5, P3): the man page carries no clock date. `cli-docs` renders from the command tree
   only. Task 813 asserts two runs are byte-identical, and pins the template if the library ever adds a date.
 - The explorer (`internal/jsonview`) is a bubbletea fold-and-search model (C `explorer.go`). Its tests drive the

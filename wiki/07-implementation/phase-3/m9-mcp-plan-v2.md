@@ -206,6 +206,9 @@ docs-index file from `context.sdkJson`, the byte-identical gate without `mcp_ser
 - **Commit:** `feat(target-typescript): MCP code worker (F31, D192)`. **Depends on:** 747.
 
 ### Task 778: the host-side gate (L)
+- **Note (2026-12-25, lane A re-review, binding):** match a request with the shared matcher beside `createCallPolicy`, where the
+  most specific path template decides. Decode the path before matching, refuse encoded slashes and dot segments, and remove
+  method-override headers (`X-HTTP-Method-Override` and its variants) before the request leaves.
 - **Note (2026-12-25, R49, binding):** a method with `mcp: false` is always refused, whatever the permission settings are. The
   pre-check in the code tool (747) and the host-side gate (778) both call the one function that answers "may this call run?".
 - **Files.** `services/mcp-code-gate-file.service.ts` (writes `src/code-gate.ts`); `services/mcp-methods-file.service.ts`
@@ -247,6 +250,8 @@ docs-index file from `context.sdkJson`, the byte-identical gate without `mcp_ser
 ## HTTP (751)
 
 ### Task 751: auth headers and the HTTP transport (L)
+- **Note (2026-12-25, lane A re-review, binding):** permissions that arrive in a client's headers go through their own narrowing
+  function, never `mergePermissions`, which is for the config and the flags. A header can only narrow access (R19, R49).
 - **Files.** `services/mcp-auth-file.service.ts`; `services/mcp-http-file.service.ts`.
 - **Behaviour.** D196 and E-2, E-25 to E-28b, E-33: `Authorization` schemes from the model, per-option headers;
   client envs filtered to the SDK's names and handed to the gate; the permissions header narrow-only;

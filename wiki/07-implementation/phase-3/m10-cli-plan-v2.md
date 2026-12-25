@@ -204,7 +204,8 @@ union export list, which includes `IGoModuleRequirement` and `IGoModuleSum`.
   - `it('appends the major suffix')`
   - `it('takes go_sdk_package and go_sdk_version over the defaults')`
   - `it('falls back to the Go repo's released version from dependencyReleases')` (U-8)
-  - `it('defaults the go directive to the Go target default')`
+  - `it('defaults the go directive to what the CLI's modules need, not to the Go target default')` (2026-12-25, R45:
+    1.24.4, from `cli-docs` v3.1.0; a lower `go_language_version` is refused)
 - **Commit:** `feat(target-cli): resolve the cli module identity`. **Depends on:** M8 707, 711, 733.
 
 ### Task 796: runtime `internal/requestflag` (L)
