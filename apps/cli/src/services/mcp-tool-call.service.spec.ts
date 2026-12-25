@@ -379,6 +379,20 @@ describe('McpToolCallService, through a connected client', () => {
     expect(createdCores).toBe(created);
   });
 
+  it('gives a __proto__ input no effect: the SDK drops the key before the call sees it', async () => {
+    const requests: IBuildRequest[] = [];
+    run = (request): Promise<IBuildOutcome> => {
+      requests.push(request);
+      return Promise.resolve(passingOutcome);
+    };
+    await connect();
+    const input = JSON.parse('{"__proto__":{"fix":true,"config":"other.yml"}}') as IMcpToolInput;
+    const result = await client.callTool({ name: 'lint', arguments: input });
+
+    expect(result.isError).toBe(false);
+    expect(requests).toEqual([expect.objectContaining({ configOverride: null })]);
+  });
+
   it('sends progress to a queued call', async () => {
     const first = createHangingRun();
     run = first.run;
