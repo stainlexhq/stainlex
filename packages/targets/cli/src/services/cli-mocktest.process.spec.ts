@@ -149,12 +149,26 @@ describe('the mock-server test helper', () => {
   );
 
   it(
-    'fails the test when the CLI fails, and calls localhost:4010 when no server is named',
+    'fails the test when the CLI fails',
     async () => {
-      await expect(runTest('TestFails', '')).rejects.toMatchObject({
-        stdout: expect.stringMatching(
-          /\["print"\] failed: exit status 3\s+http:\/\/localhost:4010/u,
+      await expect(runTest('TestFails')).rejects.toMatchObject({
+        stdout: expect.stringMatching(/\["print"\] failed: exit status 3/u) as string,
+      });
+    },
+    goColdBuildTimeoutMs,
+  );
+
+  it(
+    'says how to start a mock server when none answers, and looks at localhost:4010 by default',
+    async () => {
+      // Port 1 is reserved, so nothing listens there.
+      await expect(runTest('TestPasses', 'http://127.0.0.1:1')).rejects.toMatchObject({
+        stdout: expect.stringContaining(
+          'no mock server answers at http://127.0.0.1:1: run ./scripts/test, which starts one, or set TEST_API_BASE_URL',
         ) as string,
+      });
+      await expect(runTest('TestFails', '')).rejects.toMatchObject({
+        stdout: expect.stringContaining('http://localhost:4010') as string,
       });
     },
     goColdBuildTimeoutMs,

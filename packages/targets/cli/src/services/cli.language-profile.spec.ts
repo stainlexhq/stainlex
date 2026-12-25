@@ -74,7 +74,7 @@ describe('CliLanguageProfile (M10 task 811)', () => {
   });
 
   it('writes a contributing guide of its own, and has no api.md to miss', () => {
-    expect(languageProfile.renderContributingGuide(model)).toMatchSnapshot();
+    expect(languageProfile.renderContributingGuide?.(model)).toMatchSnapshot();
     expect(languageProfile.artefactSupport.writtenArtefacts).not.toContain(ArtefactKind.apiMd);
     expect(languageProfile.artefactSupport.inapplicableArtefacts).toEqual([ArtefactKind.apiMd]);
   });

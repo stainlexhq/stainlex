@@ -5,6 +5,7 @@ package mocktest
 import (
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -94,6 +95,10 @@ func run(t *testing.T, input *string, args []string) {
 		t.Fatalf("TEST_API_BASE_URL is not a URL: %v", err)
 	}
 
+	if err := checkServer(address); err != nil {
+		t.Fatalf("no mock server answers at %s: run ./scripts/test, which starts one, or set TEST_API_BASE_URL (%v)", baseURL, err)
+	}
+
 	proxy := refuseRequests(t)
 	command := exec.CommandContext(t.Context(), program, append([]string{"--base-url", baseURL}, args...)...)
 	command.Env = append(os.Environ(),
@@ -104,6 +109,20 @@ func run(t *testing.T, input *string, args []string) {
 	if output, err := command.CombinedOutput(); err != nil {
 		t.Errorf("%q failed: %v\n%s", args, err, output)
 	}
+}
+
+// checkServer returns an error when nothing listens at an address, so that a test run with no mock server says
+// so, rather than that a command failed.
+func checkServer(address *url.URL) error {
+	port := address.Port()
+	if port == "" {
+		port = address.Scheme // The dialer knows the ports of http and https by name.
+	}
+	connection, err := net.DialTimeout("tcp", net.JoinHostPort(address.Hostname(), port), 10*time.Second)
+	if err != nil {
+		return err
+	}
+	return connection.Close()
 }
 
 // refuseRequests starts a proxy for every host but the mock server's, and returns its address. It answers no

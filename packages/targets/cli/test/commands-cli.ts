@@ -4,35 +4,29 @@
  * outside `src/` because a target's source may not import another target's writer, the core or the tools.
  */
 import { execFile } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { type ISdkModel, ModelNamingService } from '@stainlex/sdk-model';
 import { createGoModule } from '@stainlex/target-go';
-import { GoNamingService, GoSurface } from '@stainlex/target-go/naming';
-import type { IOutputFile } from '@stainlex/writer-kit';
+import { GoSurface } from '@stainlex/target-go/naming';
+import type { IOutputFile, ISdkTargetWriter } from '@stainlex/writer-kit';
 
 import { EnvService, ToolchainService } from '../../../core/src/index.js';
 import { listUnformattedGoFiles } from '../../../../test/support/gofmt-check.mjs';
 import { requireGoModuleCache } from '../../../../tools/seed-go-modules.mjs';
 import { runGoOffline } from '../../go/test/go-process.js';
 import { buildFixtureModel } from '../../python/test/fixture-model.js';
-import { cliModuleRequirements } from '../src/constants/cli-module-requirements.constant.js';
-import type { ICliWriteContext } from '../src/interfaces/i-cli-write-context.js';
-import { CliCommandRenderer } from '../src/services/cli-command-renderer.service.js';
-import { CliEntryPointService } from '../src/services/cli-entry-point.service.js';
-import { CliFlagMapper } from '../src/services/cli-flag-mapper.service.js';
-import { CliHandlerRenderer } from '../src/services/cli-handler-renderer.service.js';
-import { CliResourceFileService } from '../src/services/cli-resource-file.service.js';
-import { CliRootCommandService } from '../src/services/cli-root-command.service.js';
-import { CliTestFileService } from '../src/services/cli-test-file.service.js';
-import { CliTestValueService } from '../src/services/cli-test-value.service.js';
+import { createCliModule } from '../src/cli.module.js';
+import {
+  checkWorkspaceFileName,
+  renderCheckWorkspace,
+} from '../src/constants/cli-check-workspace.constant.js';
 import { buildCliWriteContext } from '../src/test-support/cli-write-context.spec-support.js';
 
 const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url));
-const packageRoot = fileURLToPath(new URL('../', import.meta.url));
 const toolchain = new ToolchainService(new EnvService());
 
 /** The resources left out on each surface: those whose methods the v1 Go SDK refuses. */
@@ -89,30 +83,28 @@ export async function buildCommandsModel(surface: GoSurface): Promise<ISdkModel>
 }
 
 /**
- * Writes the CLI's Go files, less its fixed runtime.
+ * Writes a model's SDK as `build` does.
  *
- * @param context - what the CLI is written from.
- * @returns the root command, the entry point, the version, and the resource files with their tests.
+ * @param writer - the target's writer.
+ * @param model - the SDK model.
+ * @returns its files.
+ * @throws Error when the target refuses a shape.
  */
-export function writeCliFiles(context: ICliWriteContext): IOutputFile[] {
-  const modelNamingService = new ModelNamingService();
-  const entryPointService = new CliEntryPointService();
-  const cliResourceFileService = new CliResourceFileService(
-    new CliFlagMapper(modelNamingService),
-    new CliCommandRenderer(),
-    new CliHandlerRenderer(new GoNamingService(modelNamingService)),
-  );
-  return [
-    new CliRootCommandService().buildFile(context),
-    entryPointService.buildMainFile(context),
-    entryPointService.buildVersionFile(context),
-    ...cliResourceFileService.buildFiles(context),
-    ...new CliTestFileService(
-      cliResourceFileService,
-      new CliTestValueService(),
-      modelNamingService,
-    ).buildFiles(context),
-  ];
+async function writeTarget(
+  writer: ISdkTargetWriter,
+  model: ISdkModel,
+): Promise<readonly IOutputFile[]> {
+  const { shapes } = writer.inspect(model);
+  if (shapes.length > 0) {
+    throw new Error(
+      `${writer.target} refuses ${shapes.map(({ description }) => description).join('; ')}`,
+    );
+  }
+  return writer.write(model, {
+    generatorVersion: '0.0.0-spec',
+    sdkJson: null,
+    dependencyReleases: new Map(),
+  });
 }
 
 /** Writes files under a directory. */
@@ -121,46 +113,6 @@ function writeTree(directory: string, files: readonly IOutputFile[]): void {
     mkdirSync(dirname(join(directory, path)), { recursive: true });
     writeFileSync(join(directory, path), content);
   }
-}
-
-/** The CLI's `go.mod`, with the Go SDK in its sibling folder. */
-function renderGoMod({ modulePath, sdkModulePath }: ICliWriteContext['identity']): string {
-  const requirements = cliModuleRequirements.map(({ path, version }) => `\t${path} ${version}`);
-  return [
-    `module ${modulePath}`,
-    '',
-    'go 1.24.4',
-    '',
-    'require (',
-    `\t${sdkModulePath} v0.0.0`,
-    ...requirements,
-    ')',
-    '',
-    `replace ${sdkModulePath} => ../sdk`,
-    '',
-  ].join('\n');
-}
-
-/**
- * Writes a model's Go SDK as `build` does.
- *
- * @param model - the SDK model.
- * @returns its files.
- * @throws Error when the Go SDK refuses a shape.
- */
-async function writeSdkFiles(model: ISdkModel): Promise<readonly IOutputFile[]> {
-  const { goWriter } = createGoModule(new ModelNamingService());
-  const { shapes } = goWriter.inspect(model);
-  if (shapes.length > 0) {
-    throw new Error(
-      `the Go SDK refuses ${shapes.map(({ description }) => description).join('; ')}`,
-    );
-  }
-  return goWriter.write(model, {
-    generatorVersion: '0.0.0-spec',
-    sdkJson: null,
-    dependencyReleases: new Map(),
-  });
 }
 
 /** Runs a compiled CLI once. */
@@ -182,34 +134,34 @@ function runBinary(binary: string, args: readonly string[], input: string): Prom
  */
 export async function compileCli(model: ISdkModel): Promise<ICompiledCli> {
   requireGoModuleCache(repositoryRoot);
-  const sdkFiles = await writeSdkFiles(model);
-  const context = buildCliWriteContext(model);
+  const { goWriter } = createGoModule(new ModelNamingService());
+  const { cliWriter } = createCliModule(new ModelNamingService());
   const root = mkdtempSync(join(tmpdir(), 'stainlex-cli-commands-'));
   const directory = join(root, 'cli');
-  writeTree(join(root, 'sdk'), sdkFiles);
-  for (const source of ['runtime', 'test/runtime-stub']) {
-    cpSync(join(packageRoot, source), directory, { recursive: true });
-  }
-  writeTree(directory, [
-    ...writeCliFiles(context),
-    { path: 'go.mod', content: renderGoMod(context.identity) },
-  ]);
-  const unformattedFiles = listUnformattedGoFiles(toolchain, directory);
+  writeTree(join(root, 'sdk'), await writeTarget(goWriter, model));
+  writeTree(directory, await writeTarget(cliWriter, model));
+  // The Go SDK is not published, so a workspace outside the CLI gives it; the CLI's go.mod stays as written.
+  const workspacePath = join(root, checkWorkspaceFileName);
+  const { identity } = buildCliWriteContext(model);
+  writeFileSync(workspacePath, renderCheckWorkspace(identity, directory, join(root, 'sdk')));
+  const environment = { GOFLAGS: '-mod=readonly', GOWORK: workspacePath };
   const binary = join(root, 'acme.exe');
-  const moduleFlags = { GOFLAGS: '-mod=mod' };
-  await runGoOffline(directory, ['vet', './cmd/...', './pkg/...'], moduleFlags);
-  await runGoOffline(directory, ['build', '-o', binary, './cmd/acme'], moduleFlags);
+  await runGoOffline(directory, ['vet', './...'], environment);
+  await runGoOffline(
+    directory,
+    ['build', '-o', binary, `./cmd/${identity.binaryName}`],
+    environment,
+  );
   return {
     directory,
     binary,
-    unformattedFiles,
+    unformattedFiles: listUnformattedGoFiles(toolchain, directory),
     run: (args, input = ''): Promise<ICliRun> => runBinary(binary, args, input),
     runGeneratedTests: (baseUrl): Promise<string> => {
       // Its output says which test failed, which the exit code alone does not.
       return runGoOffline(directory, ['test', '-count=1', '-v', './pkg/cmd'], {
-        ...moduleFlags,
+        ...environment,
         TEST_API_BASE_URL: baseUrl,
-        TEST_CLI_BINARY: binary,
       }).catch((error: unknown) => {
         const { stdout } = error as { stdout: string };
         throw new Error(`the generated tests failed: ${stdout}`, { cause: error });

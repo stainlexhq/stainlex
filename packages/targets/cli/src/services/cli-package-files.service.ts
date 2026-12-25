@@ -50,18 +50,28 @@ export class CliPackageFilesService {
     const sdkLines = dependencyReleases.get(goTarget)?.goSumLines ?? [];
     return [
       { path: 'go.mod', content: this.renderGoMod(context.identity) },
-      { path: 'go.sum', content: `${listCliGoSumLines(sdkLines).join('\n')}\n` },
+      { path: 'go.sum', content: this.renderGoSum(sdkLines) },
       ...this.listScripts(context),
     ];
   }
 
-  /** `go.mod`: its direct requirements, then the indirect ones, as `go mod tidy` lays them out. */
-  private renderGoMod({
-    goVersion,
-    modulePath,
-    sdkModulePath,
-    sdkVersion,
-  }: ICliModuleIdentity): string {
+  /**
+   * Writes `go.sum`.
+   *
+   * @param sdkLines - the Go SDK's own lines; none before its release.
+   * @returns the file's text.
+   */
+  renderGoSum(sdkLines: readonly string[]): string {
+    return `${listCliGoSumLines(sdkLines).join('\n')}\n`;
+  }
+
+  /**
+   * Writes `go.mod`: its direct requirements, then the indirect ones, as `go mod tidy` lays them out.
+   *
+   * @param identity - the CLI's Go module and the SDK's.
+   * @returns the file's text.
+   */
+  renderGoMod({ goVersion, modulePath, sdkModulePath, sdkVersion }: ICliModuleIdentity): string {
     const requirements = [
       { path: sdkModulePath, version: sdkVersion, isIndirect: false },
       ...allCliRequirements,

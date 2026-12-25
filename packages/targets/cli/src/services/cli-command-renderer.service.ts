@@ -44,9 +44,10 @@ const ownFlagLines: ReadonlyMap<CliHandlerKind, readonly string[]> = new Map([
     CliHandlerKind.binaryResponse,
     [
       '&cli.StringFlag{',
-      `\tName:    "${outputFlagNames.long}",`,
-      `\tAliases: []string{"${outputFlagNames.short}"},`,
-      '\tUsage:   "The file to write the response to (default: standard output)",',
+      `\tName:      "${outputFlagNames.long}",`,
+      `\tAliases:   []string{"${outputFlagNames.short}"},`,
+      '\tUsage:     "The file to write the response to (default: standard output)",',
+      '\tTakesFile: true,',
       '},',
     ],
   ],

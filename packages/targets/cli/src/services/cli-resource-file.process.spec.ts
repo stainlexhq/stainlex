@@ -112,7 +112,7 @@ describe.each([GoSurface.v1, GoSurface.v2])(
       expect(requireCli().unformattedFiles).toEqual([]);
       expect(await run('orders', 'retrieve', '--order-id', 'o1')).toEqual({
         exitCode: 0,
-        stdout: 'auto false {"id":"o1","extra":{"kept":true}}\n',
+        stdout: '{\n  "id": "o1",\n  "extra": {\n    "kept": true\n  }\n}\n',
         stderr: '',
       });
       expect(received.at(-1)?.headers.authorization).toBe('Bearer secret');
@@ -195,25 +195,20 @@ describe.each([GoSurface.v1, GoSurface.v2])(
       const extra = await run('orders', 'delete', '--order-id', 'o9', 'o8');
       expect(extra).toMatchObject({ exitCode: 1, stderr: 'unexpected arguments: ["o8"]\n' });
       const missing = await run('orders', 'delete');
-      expect(missing.stderr).toContain('--order-id');
+      expect(missing.stderr).toContain('Required flag "order-id" not set');
       expect(received).toHaveLength(count);
     });
 
     it('calls AutoPaging unless the format is raw', async () => {
-      const items = await run('orders', 'list', '--status', 'open', '--status', 'paid');
-      expect(items.stdout).toBe(
-        'auto false {"id":"o1","extra":1}\nauto false {"id":"o2"}\nauto false {"id":"o3"}\n',
-      );
+      const list = ['--format', 'jsonl', 'orders', 'list'];
+      const items = await run(...list, '--status', 'open', '--status', 'paid');
+      expect(items.stdout).toBe('{"id":"o1","extra":1}\n{"id":"o2"}\n{"id":"o3"}\n');
       expect(received.at(-1)?.target).toContain('after=c2');
       expect(received.at(-1)?.target).toContain('status=open&status=paid');
 
-      expect((await run('orders', 'list', '--max-items', '1')).stdout).toBe(
-        'auto false {"id":"o1","extra":1}\n',
-      );
+      expect((await run(...list, '--max-items', '1')).stdout).toBe('{"id":"o1","extra":1}\n');
       const count = received.length;
-      expect((await run('orders', 'list', '--format', 'raw')).stdout).toBe(
-        `raw true ${pages[''] ?? ''}\n`,
-      );
+      expect((await run('orders', 'list', '--format', 'raw')).stdout).toBe(`${pages[''] ?? ''}\n`);
       expect(received).toHaveLength(count + 1);
     });
 
@@ -223,7 +218,7 @@ describe.each([GoSurface.v1, GoSurface.v2])(
         ...['--format', 'a4'],
       );
 
-      expect(output.stdout).toMatch(/^yaml true /u);
+      expect(output.stdout).toBe('id: o1\nextra:\n  kept: true\n');
       expect(JSON.parse(received.at(-1)?.body ?? '')).toMatchObject({ format: 'a4' });
     });
 
@@ -237,14 +232,12 @@ describe.each([GoSurface.v1, GoSurface.v2])(
     });
 
     it('uses the method format when --format is not given', async () => {
-      expect((await run('orders', 'totals')).stdout).toBe('yaml false "o1"\n');
+      expect((await run('orders', 'totals')).stdout).toBe('o1\n');
     });
 
     it('lets --format override cli.format, and --transform cli.filter', async () => {
-      expect((await run('orders', 'totals', '--format', 'json')).stdout).toBe('json true "o1"\n');
-      expect((await run('orders', 'totals', '--transform', 'extra')).stdout).toBe(
-        'yaml false {"kept":true}\n',
-      );
+      expect((await run('orders', 'totals', '--format', 'json')).stdout).toBe('"o1"\n');
+      expect((await run('orders', 'totals', '--transform', 'extra')).stdout).toBe('kept: true\n');
     });
 
     it('sends a file as the whole body', async () => {
@@ -292,17 +285,17 @@ describe.each([GoSurface.v1, GoSurface.v2])(
         child.stdin.end();
         const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
 
-        expect((await lines.next()).value).toBe('auto false {"delta":"one"}');
+        expect((await lines.next()).value).toBe('{"delta":"one"}');
         finishStream();
         isStreamHeld = false;
-        expect((await lines.next()).value).toBe('auto false {"delta":"two"}');
+        expect((await lines.next()).value).toBe('{"delta":"two"}');
         expect((await lines.next()).done).toBe(true);
         expect(JSON.parse(received.at(-1)?.body ?? '')).toEqual({ text: 't', stream: true });
       },
     );
 
     it.runIf(surface === GoSurface.v2)('prints a plain text event as JSON text', async () => {
-      expect((await run('messages', 'logs')).stdout).toBe('auto false "one"\nauto false "two"\n');
+      expect((await run('messages', 'logs')).stdout).toBe('"one"\n"two"\n');
     });
   },
 );

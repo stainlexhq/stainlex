@@ -3,7 +3,7 @@
 // subprocess, and writes the report to the file named by its second. The command map it follows is
 // embedded, and origin.go, written for each SDK, names the origin the CLI requests by default.
 //
-// The skeleton runs `await` calls with string arguments only; anything else is a fault, never
+// It runs `await` calls with string arguments only (M10 task 818 writes the rest); anything else is a fault, never
 // skipped silently.
 
 package main
@@ -119,19 +119,18 @@ func run(inputPath string) (*driverReport, error) {
 	return report, nil
 }
 
-// runCall runs one call through the CLI: the command the map names for its target, the base URL of
-// the scripted server, the string client options as flags, then the arguments as flags.
+// runCall runs one call through the CLI: the base URL of the scripted server and the string client
+// options as global flags, the command the map names for its target, then the arguments as flags.
 func runCall(cli string, commands commandMap, input driverInput, call driverCall) (callOutcome, error) {
 	if call.Mode != "await" {
-		return callOutcome{}, fmt.Errorf("the CLI skeleton runs await calls only, not %s", call.Mode)
+		return callOutcome{}, fmt.Errorf("the CLI driver runs await calls only, not %s", call.Mode)
 	}
 	index := slices.IndexFunc(commands.Commands, func(entry commandEntry) bool { return entry.Target == call.Target })
 	if index < 0 {
 		return callOutcome{}, fmt.Errorf("the command map has no command for %s", call.Target)
 	}
 	entry := commands.Commands[index]
-	args := slices.Clone(entry.CommandPath)
-	args = append(args, "--base-url", input.ServerOrigin, "--format", "json")
+	args := []string{"--base-url", input.ServerOrigin, "--format", "json"}
 	for _, name := range sortedKeys(input.ClientOptions) {
 		var value string
 		if err := json.Unmarshal(input.ClientOptions[name], &value); err != nil {
@@ -139,12 +138,17 @@ func runCall(cli string, commands commandMap, input driverInput, call driverCall
 		}
 		args = append(args, "--"+strings.ReplaceAll(name, "_", "-"), value)
 	}
-	for _, flag := range entry.Flags {
-		var value string
-		if err := json.Unmarshal(call.Args[flag.Argument], &value); err != nil {
-			return callOutcome{}, fmt.Errorf("argument %s is not a string", flag.Argument)
+	args = append(args, entry.CommandPath...)
+	for _, name := range sortedKeys(call.Args) {
+		index := slices.IndexFunc(entry.Flags, func(flag flagEntry) bool { return flag.Argument == name })
+		if index < 0 {
+			return callOutcome{}, fmt.Errorf("the command map has no flag for argument %s", name)
 		}
-		args = append(args, flag.Flag, value)
+		var value string
+		if err := json.Unmarshal(call.Args[name], &value); err != nil {
+			return callOutcome{}, fmt.Errorf("argument %s is not a string", name)
+		}
+		args = append(args, entry.Flags[index].Flag, value)
 	}
 	var stdout, stderr bytes.Buffer
 	command := exec.Command(cli, args...)
