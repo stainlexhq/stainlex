@@ -36,6 +36,8 @@ review focus and lanes are on the plan page. Sections are cited from the [design
   default snippet shows no response. The CLI target needs a snippet source once `target-cli` writes snippets.
 
 ### Task 1549: the page components (L)
+- **Note (2026-12-25, lane L5 review, binding):** descriptions come from the user's spec. Raw HTML in them is sanitised to a short
+  list of safe tags, with no scripts, event handlers, styles or `javascript:` links; a test renders a hostile spec.
 - **Files.** `runtime/routes/reference.astro` and `runtime/components/*.astro` (appendix C.2).
 - **What they render.** Overviews, the method page (signature, parameter and response trees from `decls`, S4),
   snippets with tabs and copy, example responses, and the language switcher.
@@ -210,6 +212,8 @@ review focus and lanes are on the plan page. Sections are cited from the [design
 - **Commit:** `docs: document the generated docs site`. **Depends on:** 1555. **Waits on:** D222–D226.
 
 ### Task 1560: from Stainless docs, and five hosting guides (S)
+- **Note (2026-12-25, R50, binding):** each hosting guide shows the redirect rule from `/api/node/*` to `/api/typescript/*`, because
+  Stainless's docs platform also accepts `node` in the address.
 - **Files.**
   - `docs/guides/docs-site/from-stainless-docs.md` (design §6): the option-by-option table of `stainlessDocs` and
     `apiReference` keys, from the research page, paraphrased; U-4 stated plainly; the decorated spec replaces
