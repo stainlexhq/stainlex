@@ -25,6 +25,7 @@ import type { IBuildPipeline } from './interfaces/i-build-pipeline.js';
 import type { IAdoptOutcome } from './interfaces/i-adopt-outcome.js';
 import type { IAdoptionWiring } from './interfaces/i-adoption-wiring.js';
 import type { IConfigKeyClassification } from './interfaces/i-config-key-classification.js';
+import type { IImportServices } from './interfaces/i-import-services.js';
 import type { IPipelineParts } from './interfaces/i-pipeline-parts.js';
 import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
 import type { IWriterCheckWiring } from './interfaces/i-writer-check-wiring.js';
@@ -37,9 +38,7 @@ import type { ChildProcessService } from './services/child-process.service.js';
 import type { PythonCheckEnvironmentService } from './services/python-check-environment.service.js';
 import { MigrateCommandService } from './services/migrate-command.service.js';
 import { EnvService } from './services/env.service.js';
-import type { InitImportService } from './services/init-import.service.js';
 import { PlannedProjectService } from './services/planned-project.service.js';
-import type { StainlessProjectService } from './services/stainless-project.service.js';
 import { ToolchainService } from './services/toolchain.service.js';
 import { createWriterCheck } from './writer-check.wiring.js';
 
@@ -52,8 +51,7 @@ type MigrateWiring = readonly [
   ISdkModelModule,
   YamlSourceService,
   IWriterCheckWiring,
-  InitImportService,
-  StainlessProjectService,
+  IImportServices,
 ];
 
 /**
@@ -67,20 +65,13 @@ type MigrateWiring = readonly [
  * @param sdkModelModule - the SDK model's services, whose extension scan lists the extensions a spec uses.
  * @param yamlSourceService - parses `adopt`'s exported transformed spec.
  * @param writerCheckWiring - the writers and the check runner, for T1's writer check (task 633).
- * @param initImportService - plans and applies `migrate`'s import, the one `init` runs (D183).
- * @param stainlessProjectService - finds the project a `--config` of another folder names.
+ * @param importServices - finds, plans and applies `migrate`'s import, the one `init` runs (D183).
  * @returns the pipeline methods.
  */
 export function createMigrateMethod(
   pipelineParts: IPipelineParts,
   buildPipeline: IBuildPipeline,
-  [
-    sdkModelModule,
-    yamlSourceService,
-    writerCheckWiring,
-    initImportService,
-    stainlessProjectService,
-  ]: MigrateWiring,
+  [sdkModelModule, yamlSourceService, writerCheckWiring, importServices]: MigrateWiring,
 ): Pick<IStainlexCore, MigrateMethodName> {
   const { childProcessService } = pipelineParts;
   const { buildService, pythonCheckEnvironmentService } = buildPipeline;
@@ -113,8 +104,7 @@ export function createMigrateMethod(
   const migrateCommandService = new MigrateCommandService({
     buildService,
     migrateModule,
-    initImportService,
-    stainlessProjectService,
+    ...importServices,
     plannedProjectService: new PlannedProjectService(
       pipelineParts.configModule.workspaceDiscoveryService,
     ),
