@@ -15,6 +15,7 @@ import type { IMigrationReportRequest } from '../interfaces/i-migration-report-r
 import type { IMigrationResult } from '../interfaces/i-migration-result.js';
 import type { IMigrationStatusCount } from '../interfaces/i-migration-status-count.js';
 import type { IMigrationSummary } from '../interfaces/i-migration-summary.js';
+import { renderImportSections } from './migration-report-import-text.js';
 
 /** The public docs page the report points a customer to for every hosted service it lists. */
 const publishingHandoverPage = `${stainlexSiteUrl}/docs/publishing-handover`;
@@ -56,7 +57,7 @@ export class MigrationReportService {
     const hostedServices = [...keys, ...extensions].filter(
       ({ status }) => status === MigrationKeyStatus.honouredLocal,
     );
-    const result = this.toResult(diagnostics, classification === null);
+    const result = this.toResult(diagnostics, this.isReportIncomplete(request));
     return {
       inputs: request.inputs,
       editions: classification?.editions ?? null,
@@ -70,6 +71,7 @@ export class MigrationReportService {
         ...this.listManualSteps(request.manualExportItems ?? []),
       ],
       result,
+      import: request.importSummary,
     };
   }
 
@@ -77,12 +79,14 @@ export class MigrationReportService {
    * Writes the report as Markdown, for people.
    *
    * @param report - the assembled report.
-   * @returns the document: a title and six `##` sections, ending in the result line and one line
-   *   feed.
+   * @returns the document: a title, the import's **Files** and **Outside the repository** sections
+   *   (or the line saying there is nothing to migrate), the six `##` sections, then the result line
+   *   and one line feed.
    */
   renderMarkdown(report: IMigrationReport): string {
     const sections = [
       '# stainlex migrate report',
+      renderImportSections(report.import),
       this.renderInputs(report),
       this.renderEditions(report),
       this.renderSummary(report),
@@ -143,6 +147,11 @@ export class MigrationReportService {
       return { file: spec.file, line: spec.line, key: null };
     }
     return { file: null, line: null, key: null };
+  }
+
+  /** Whether no config could be classified, unless the run only previews an import where none exists yet. */
+  private isReportIncomplete(request: IMigrationReportRequest): boolean {
+    return request.classification === null && !request.isPreviewWithoutConfig;
   }
 
   /** Counts the Errors, Fatals and Warnings, and fails on any Error or Fatal. */

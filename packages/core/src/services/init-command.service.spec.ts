@@ -74,7 +74,7 @@ function requestFor(directory: string): IInitRequest {
     org: null,
     from: null,
     apiName: null,
-    isForced: false,
+    isDirtyAllowed: false,
   };
 }
 

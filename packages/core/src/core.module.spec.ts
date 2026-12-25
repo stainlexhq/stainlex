@@ -801,7 +801,6 @@ describe('the package modules', () => {
       'exportCheckService',
       'migrationClassificationService',
       'migrationReportService',
-      'migrationRewriteService',
       'parityRunnerService',
     ]);
   });

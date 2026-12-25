@@ -11,8 +11,8 @@ export interface IImportApplyScope {
   rootDirectory: string;
   /** Whether the root is a git working tree, so tracked files are moved with `git mv` and `git rm`. */
   isInWorkTree: boolean;
-  /** Whether `--force` was passed, so touched files are backed up first. */
-  isForced: boolean;
+  /** Whether `--allow-dirty` was passed, so touched files are backed up first. */
+  isDirtyAllowed: boolean;
   /** The existing files the plan moves, deletes or overwrites, absolute, in plan order. */
   touchedPaths: readonly string[];
   /** The touched files git tracks, absolute; empty outside a working tree. */

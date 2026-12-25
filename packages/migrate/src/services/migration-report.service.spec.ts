@@ -76,7 +76,13 @@ function reportOver(diagnostics: readonly IDiagnostic[]): IMigrationReport {
     extensionNames: ['x-stainless-naming', 'x-stainless-made-up'],
     collector,
   });
-  return migrationReportService.build({ inputs, classification, diagnostics });
+  return migrationReportService.build({
+    inputs,
+    classification,
+    diagnostics,
+    isPreviewWithoutConfig: false,
+    importSummary: null,
+  });
 }
 
 describe('MigrationReportService', () => {
@@ -157,6 +163,8 @@ describe('MigrationReportService', () => {
   it('passes with warnings, and fails when no report could be built', () => {
     const warned = reportOver([findingAt(DiagnosticSeverity.warning)]);
     const unread = migrationReportService.build({
+      isPreviewWithoutConfig: false,
+      importSummary: null,
       inputs: null,
       classification: null,
       diagnostics: [],
@@ -181,7 +189,13 @@ describe('MigrationReportService', () => {
   });
 
   it('lists the export items no file can show as manual next steps, and none without them', () => {
-    const base = { inputs: null, classification: null, diagnostics: [] };
+    const base = {
+      inputs: null,
+      classification: null,
+      diagnostics: [],
+      isPreviewWithoutConfig: false,
+      importSummary: null,
+    };
     const withManual = migrationReportService.build({
       ...base,
       manualExportItems: [{ id: 'X4', description: 'Export each branch.' }],

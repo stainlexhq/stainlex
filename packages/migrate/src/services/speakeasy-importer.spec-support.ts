@@ -129,7 +129,7 @@ export const noChoices = (startDirectory: string): IImportContext => ({
   targets: [],
   org: null,
   specOverrides: [],
-  isForced: false,
+  isDirtyAllowed: false,
 });
 
 /** Makes a temporary project directory holding the files, each at a path relative to it. */

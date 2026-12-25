@@ -187,7 +187,7 @@ export { ImportDetectionService } from './services/import-detection.service.js';
 export {
   importBackupDirectory,
   importBackupIndexFile,
-  importForceFlag,
+  importAllowDirtyFlag,
 } from './constants/import-working-tree.constant.js';
 export { ImportBackupExistsException } from './exceptions/import-backup-exists.exception.js';
 export { ImportUnsafeFileReason } from './enums/import-unsafe-file-reason.enum.js';

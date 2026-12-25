@@ -73,7 +73,12 @@ describe('StainlessConfigImporter, with stainlex.yml present', () => {
     const treeBefore = snapshotTree(root);
 
     const { plan, collector } = await planStainlessImport(root);
-    await importPlanApplyService.apply({ startDirectory: root, plan, isForced: false, collector });
+    await importPlanApplyService.apply({
+      startDirectory: root,
+      plan,
+      isDirtyAllowed: false,
+      collector,
+    });
 
     expect(collector.list().map((finding) => `${finding.severity} ${finding.code}`)).toEqual([
       `${DiagnosticSeverity.error} Migration/LeftoverStainlessFile`,

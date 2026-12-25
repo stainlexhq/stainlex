@@ -127,7 +127,7 @@ describe('ImportPlanApplyService', () => {
     const result = await applyService.apply({
       startDirectory: root,
       plan: stainlessPlan(root),
-      isForced: false,
+      isDirtyAllowed: false,
       collector: collector(null),
     });
 
@@ -153,7 +153,7 @@ describe('ImportPlanApplyService', () => {
       const result = await applyService.apply({
         startDirectory: root,
         plan: stainlessPlan(root),
-        isForced: false,
+        isDirtyAllowed: false,
         collector: collector(severity),
       });
 
@@ -170,7 +170,7 @@ describe('ImportPlanApplyService', () => {
     const request = {
       startDirectory: root,
       plan: stainlessPlan(root),
-      isForced: false,
+      isDirtyAllowed: false,
       collector: collector(null),
     };
 
@@ -185,18 +185,18 @@ describe('ImportPlanApplyService', () => {
     expect(readFileSync(join(root, 'stainlex.yml'), 'utf8')).toBe(stainlexConfig);
   });
 
-  it('says a re-run is refused until the undo runs when a --force run stops part way', async () => {
+  it('says a re-run is refused until the undo runs when an --allow-dirty run stops part way', async () => {
     const root = createStainlessRepository();
     const crashing = new ImportPlanApplyService(guard, new CrashingMover(gitRepositoryService));
     const request = {
       startDirectory: root,
       plan: stainlessPlan(root),
-      isForced: true,
+      isDirtyAllowed: true,
       collector: collector(null),
     };
 
     await expect(crashing.apply(request)).rejects.toThrow(
-      "Until you run them, a re-run is refused: .stainlex/backup/ still holds this --force run's backup",
+      "Until you run them, a re-run is refused: .stainlex/backup/ still holds this --allow-dirty run's backup",
     );
   });
 
@@ -209,7 +209,7 @@ describe('ImportPlanApplyService', () => {
       .apply({
         startDirectory: root,
         plan: stainlessPlan(root),
-        isForced: false,
+        isDirtyAllowed: false,
         collector: collector(null),
       })
       .catch((error: unknown) => error);
@@ -244,7 +244,7 @@ describe('ImportPlanApplyService', () => {
     const { undo } = await applyService.apply({
       startDirectory: root,
       plan,
-      isForced: false,
+      isDirtyAllowed: false,
       collector: collector(null),
     });
 
@@ -261,7 +261,7 @@ describe('ImportPlanApplyService', () => {
     const { undo } = await applyService.apply({
       startDirectory: root,
       plan: stainlessPlan(root),
-      isForced: false,
+      isDirtyAllowed: false,
       collector: collector(null),
     });
     runUndo(undo);
@@ -270,7 +270,7 @@ describe('ImportPlanApplyService', () => {
     expect(git(root, 'status', '--porcelain')).toBe('');
   });
 
-  it('backs up under --force, ignored by .stainlex/.gitignore, and the undo restores a dirty tree', async () => {
+  it('backs up under --allow-dirty, ignored by .stainlex/.gitignore, and the undo restores a dirty tree', async () => {
     const root = createStainlessRepository();
     writeFiles(root, [['stainless.yml', `${stainlessConfig}# edited\n`]]);
     const treeBefore = snapshotTree(root);
@@ -278,7 +278,7 @@ describe('ImportPlanApplyService', () => {
     const { undo } = await applyService.apply({
       startDirectory: root,
       plan: stainlessPlan(root),
-      isForced: true,
+      isDirtyAllowed: true,
       collector: collector(null),
     });
 
@@ -299,7 +299,7 @@ describe('ImportPlanApplyService', () => {
       applyService.apply({
         startDirectory: root,
         plan: stainlessPlan(root),
-        isForced: false,
+        isDirtyAllowed: false,
         collector: collector(null),
       }),
     ).rejects.toMatchObject({ exitCode: 2 });

@@ -50,9 +50,9 @@ export class ImportPlanApplyService {
   /**
    * Applies a plan.
    *
-   * @param request - the plan, the start directory, `--force` and the import's findings.
+   * @param request - the plan, the start directory, `--allow-dirty` and the import's findings.
    * @returns whether the sources were retired, and the undo.
-   * @throws ImportWorkingTreeUnsafeException when the tree is not safe and `--force` was not passed;
+   * @throws ImportWorkingTreeUnsafeException when the tree is not safe and `--allow-dirty` was not passed;
    *   nothing has been changed then.
    * @throws ImportApplyInterruptedException when a write, move or removal fails after files were
    *   changed; it carries the undo of what was changed.
@@ -68,14 +68,14 @@ export class ImportPlanApplyService {
       throw new ImportApplyInterruptedException(
         reason,
         this.buildUndo(scope, created),
-        scope.isForced,
+        scope.isDirtyAllowed,
       );
     }
     return { isSourceRetired: isRetiring, undo: this.buildUndo(scope, created) };
   }
 
   /**
-   * Backs up under `--force`, writes, and retires the sources when the import may.
+   * Backs up under `--allow-dirty`, writes, and retires the sources when the import may.
    *
    * @param plan - the plan.
    * @param scope - the guarded scope.
@@ -89,7 +89,7 @@ export class ImportPlanApplyService {
     created: IImportCreatedPaths,
     isRetiring: boolean,
   ): Promise<void> {
-    if (scope.isForced && scope.touchedPaths.length > 0) {
+    if (scope.isDirtyAllowed && scope.touchedPaths.length > 0) {
       this.writeGitignore(join(scope.rootDirectory, dirname(importBackupDirectory)), created);
       created.directories.push(...(await this.importFileMoverService.backUp(scope)));
     }
@@ -207,7 +207,7 @@ export class ImportPlanApplyService {
   }
 
   /**
-   * Writes `.stainlex/.gitignore` when the folder has none, before `--force` backs files up into it.
+   * Writes `.stainlex/.gitignore` when the folder has none, before `--allow-dirty` backs files up into it.
    *
    * @param folder - the `.stainlex/` folder, absolute.
    * @param created - what the apply has created, extended here.

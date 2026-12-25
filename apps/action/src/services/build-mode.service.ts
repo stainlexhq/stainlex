@@ -154,7 +154,7 @@ export class BuildModeService implements IActionModeRunner {
       isPushing: false,
       from: null,
       apiName: null,
-      isForced: false,
+      isDirtyAllowed: false,
     });
     if (initOutcome.configPath === null) {
       notes.push(...initOutcome.diagnostics);

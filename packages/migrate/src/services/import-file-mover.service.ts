@@ -22,17 +22,17 @@ import type { IImportApplyScope } from '../interfaces/i-import-apply-scope.js';
 import type { IImportUndo } from '../interfaces/i-import-undo.js';
 
 /**
- * Moves and removes an import's files, backs them up under `--force`, and builds the undo command
+ * Moves and removes an import's files, backs them up under `--allow-dirty`, and builds the undo command
  * (M19 design §3.3).
  *
  * @remarks
  * - One interface for both kinds of file: a tracked file goes through `git mv` / `git rm`, so its
- *   history follows and git holds its bytes; any other file (untracked under `--force`, or outside
+ *   history follows and git holds its bytes; any other file (untracked under `--allow-dirty`, or outside
  *   git) is renamed or unlinked.
  * - It changes only the paths it is given, after the working-tree guard has passed them, and never
  *   commits.
  * - The undo has two forms. On a clean tracked tree it is git's (`git restore`, `git clean`), which
- *   needs no copy. Under `--force`, or outside git, it copies `.stainlex/backup/` back, puts the
+ *   needs no copy. Under `--allow-dirty`, or outside git, it copies `.stainlex/backup/` back, puts the
  *   index entries back, and deletes what the import created, its own backup files included.
  */
 export class ImportFileMoverService {
@@ -43,7 +43,7 @@ export class ImportFileMoverService {
 
   /**
    * Copies every touched file to `.stainlex/backup/<path>` under the import's root, before any is
-   * changed (`--force`), and keeps the touched tracked files' index entries in
+   * changed (`--allow-dirty`), and keeps the touched tracked files' index entries in
    * `.stainlex/backup.index`, so a staged version can be put back too.
    *
    * @param scope - the import's scope.
@@ -165,7 +165,7 @@ export class ImportFileMoverService {
    */
   buildUndo(record: IImportApplyRecord): IImportUndo {
     const { scope } = record;
-    const isGitUndo = scope.isInWorkTree && !scope.isForced;
+    const isGitUndo = scope.isInWorkTree && !scope.isDirtyAllowed;
     return {
       directory: scope.rootDirectory,
       commands: isGitUndo ? this.buildGitUndo(record) : this.buildBackupUndo(record),
@@ -207,7 +207,7 @@ export class ImportFileMoverService {
     const { scope } = record;
     const created = this.quoteAll(scope, record.createdFiles);
     const indexFile = this.quote(scope, join(scope.rootDirectory, importBackupIndexFile));
-    const hasIndexFile = scope.isForced && scope.trackedPaths.length > 0;
+    const hasIndexFile = scope.isDirtyAllowed && scope.trackedPaths.length > 0;
     const indexCommands = scope.isInWorkTree
       ? [
           ...this.unstageCreated(created),
@@ -258,7 +258,7 @@ export class ImportFileMoverService {
   }
 
   /**
-   * Where `--force` keeps a touched file's copy.
+   * Where `--allow-dirty` keeps a touched file's copy.
    *
    * @param scope - the import's scope.
    * @param path - the touched file, absolute.

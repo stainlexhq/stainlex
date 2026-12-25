@@ -65,7 +65,7 @@ function requestFor(startDirectory: string): IImportPipelineRequest {
     targets: [],
     org: null,
     specOverrides: [],
-    isForced: false,
+    isDirtyAllowed: false,
   };
 }
 
@@ -133,6 +133,23 @@ describe('ImportPipelineService', () => {
     expect(planned?.match.source).toBe(ImportSource.stainless);
     expect(planned?.plan.configText).toBe(`${configSchemaModeline}\norganization:\n  name: acme\n`);
   });
+
+  it.each(['acme.stainlex.yml', '.stainlex/workspace.json'])(
+    'ignores a foreign source beside %s, and still plans it with --from',
+    async (configFile) => {
+      const directory = createDirectory(mintlifyFixture);
+      mkdirSync(join(directory, '.stainlex'));
+      writeFileSync(join(directory, configFile), '{}\n');
+      const collector = new DiagnosticCollector(diagnosticCatalogue);
+
+      expect(await pipeline.plan(requestFor(directory), collector)).toBeNull();
+      const named = await pipeline.plan(
+        { ...requestFor(directory), from: ImportSource.mintlify },
+        collector,
+      );
+      expect(named?.match.source).toBe(ImportSource.mintlify);
+    },
+  );
 
   it('refuses a plan whose config discovery would not find', async () => {
     const directory = createDirectory(null);

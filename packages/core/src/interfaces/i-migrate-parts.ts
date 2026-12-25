@@ -3,8 +3,8 @@ import type { IOpenapiModule } from '@stainlex/openapi';
 import type { IMigrateModule } from '@stainlex/migrate';
 import type { ExtensionScanService } from '@stainlex/sdk-model';
 
-import type { MigrateWriteService } from '../services/migrate-write.service.js';
 import type { BuildService } from '../services/build.service.js';
+import type { InitImportService } from '../services/init-import.service.js';
 import type { WorkspaceRelativePathService } from '../services/workspace-relative-path.service.js';
 
 /**
@@ -22,8 +22,8 @@ export interface IMigrateParts {
   diagnosticsModule: IDiagnosticsModule;
   /** Lists the extensions the spec uses. */
   extensionScanService: ExtensionScanService;
-  /** Applies `--write`'s rewrites to the config file. */
-  migrateWriteService: MigrateWriteService;
+  /** Plans the import, and applies it under `--write`, through the pipeline `init` uses. */
+  initImportService: InitImportService;
   /** Makes the workspace's paths relative to its root. */
   workspaceRelativePathService: WorkspaceRelativePathService;
 }

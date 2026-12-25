@@ -123,8 +123,7 @@ export class DiagnosticsReporterService {
       const written = [outcome.configPath, outcome.workspaceFilePath]
         .filter((path) => path !== null)
         .map((path) => `Wrote ${path}`);
-      const imported =
-        outcome.import === null ? [] : renderImportSummaryLines(outcome.import, false);
+      const imported = outcome.import === null ? [] : renderImportSummaryLines(outcome.import);
       const lines = [
         ...imported,
         ...(outcome.diff === null ? written : [...written, outcome.diff]),

@@ -1,21 +1,21 @@
 import type { IImportFileSummary, IImportSummary } from '@stainlex/core';
 
 /**
- * The `pretty` lines of an import, which `init` prints before its diagnostic pass and `migrate`
- * prints as its preview (M19 design §3.1 step 4, §3.2): the source, the **Files** section, the
+ * The `pretty` lines of an import, which `init` prints before its diagnostic pass (M19 design §3.1
+ * step 4): the source, the **Files** section, the
  * **Outside the repository** checklist, and the undo when anything was applied.
  *
  * @remarks
  * Kept out of `DiagnosticsReporterService`, which is at the file-length cap.
  *
  * @param summary - what the import planned or did.
- * @param isPreview - whether nothing was applied (`migrate` without `--write`), which the heading says.
  * @returns the lines, in print order.
  */
-export function renderImportSummaryLines(summary: IImportSummary, isPreview: boolean): string[] {
-  const heading = isPreview
-    ? `Would import the ${summary.source} project; nothing was written (pass --write to apply).`
-    : `Imported the ${summary.source} project.`;
+export function renderImportSummaryLines(summary: IImportSummary): string[] {
+  const heading =
+    summary.fileChanges.length === 0
+      ? `Found the ${summary.source} project; the import changed no file.`
+      : `Imported the ${summary.source} project.`;
   const files = summary.fileChanges.map((change) => `  ${renderFileChange(change)}`);
   const checklist = summary.checklist.map(({ location, action }) => `  ${location}: ${action}`);
   return [
@@ -46,9 +46,9 @@ function renderFileChange(change: IImportFileSummary): string {
  * @param summary - what the import did.
  * @returns the lines; none for a preview.
  */
-function renderUndoLines(summary: IImportSummary): string[] {
+export function renderUndoLines(summary: IImportSummary): string[] {
   const { undo } = summary;
-  if (undo === null) {
+  if (undo === null || undo.commands.length === 0) {
     return [];
   }
   const kept = summary.isSourceRetired

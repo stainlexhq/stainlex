@@ -111,9 +111,8 @@ export {
   HostedServiceStatus,
   ImportFileChangeKind,
   ImportSource,
-  importForceFlag,
+  importAllowDirtyFlag,
   MigrationKeyStatus,
-  MigrationRewriteKind,
   shortHashLength,
 } from '@stainlex/migrate';
 export type {

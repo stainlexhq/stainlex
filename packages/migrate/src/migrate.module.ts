@@ -12,7 +12,7 @@ import {
   ReleaseManifestService,
 } from '@stainlex/release';
 import { extensionCatalogue, honouredExtensions } from '@stainlex/sdk-model';
-import { YamlEditService, YamlSourceService } from '@stainlex/source-positions';
+import { YamlSourceService } from '@stainlex/source-positions';
 import {
   BaselineCompileCheckService,
   GoSurfaceReader,
@@ -41,7 +41,6 @@ import { AdoptionWorkspaceService } from './services/adoption-workspace.service.
 import { ExportCheckService } from './services/export-check.service.js';
 import { MigrationClassificationService } from './services/migration-classification.service.js';
 import { MigrationReportService } from './services/migration-report.service.js';
-import { MigrationRewriteService } from './services/migration-rewrite.service.js';
 import { ParityRunnerService } from './services/parity-runner.service.js';
 import { WireComparisonService } from './services/wire-comparison.service.js';
 import { WireRecordingService } from './services/wire-recording.service.js';
@@ -116,7 +115,6 @@ export function createMigrateModule(
       { honouredLocalKeys, renames: migrationRenames, extensionCatalogue, honouredExtensions },
     ),
     migrationReportService,
-    migrationRewriteService: new MigrationRewriteService(new YamlEditService()),
     parityRunnerService,
   };
 }

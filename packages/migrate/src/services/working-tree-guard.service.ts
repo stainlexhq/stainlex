@@ -29,7 +29,7 @@ import type { IWorkingTreeGuardRequest } from '../interfaces/i-working-tree-guar
  *   new file, or one that already holds exactly the planned bytes (a resumed import), is not.
  * - Touched files must be tracked by git and unmodified, byte for byte, so the printed `git restore`
  *   puts every byte back. Otherwise, and for any touched file outside a git working tree, the import
- *   is refused (exit `2`) unless `--force`.
+ *   is refused (exit `2`) unless `--allow-dirty`.
  * - It reads files and git state only; it changes nothing.
  */
 export class WorkingTreeGuardService {
@@ -41,11 +41,11 @@ export class WorkingTreeGuardService {
   /**
    * Checks the working tree for a plan.
    *
-   * @param request - the start directory, the plan and `--force`.
+   * @param request - the start directory, the plan and `--allow-dirty`.
    * @returns the scope the plan is applied in.
    * @throws ImportWorkingTreeUnsafeException when a touched file cannot be restored by git and
-   *   `--force` was not passed.
-   * @throws ImportBackupExistsException when a forced run finds an earlier forced run's backup.
+   *   `--allow-dirty` was not passed.
+   * @throws ImportBackupExistsException when an `--allow-dirty` run finds an earlier one's backup.
    * @throws ImportWritePathIsDirectoryException when a directory is where the plan writes a file.
    */
   async check(request: IWorkingTreeGuardRequest): Promise<IImportApplyScope> {
@@ -65,10 +65,10 @@ export class WorkingTreeGuardService {
    * Checks a plan whose start directory is in no git working tree: every touched file is one git
    * cannot restore.
    *
-   * @param request - the start directory, the plan and `--force`.
+   * @param request - the start directory, the plan and `--allow-dirty`.
    * @param touchedPaths - the existing files the plan changes.
    * @returns the scope, rooted at the deepest directory holding them all.
-   * @throws ImportWorkingTreeUnsafeException when a file is touched and `--force` was not passed.
+   * @throws ImportWorkingTreeUnsafeException when a file is touched and `--allow-dirty` was not passed.
    */
   private checkOutsideWorkTree(
     request: IWorkingTreeGuardRequest,
@@ -82,11 +82,11 @@ export class WorkingTreeGuardService {
       path: toPosixPath(relative(rootDirectory, path)),
       reason: ImportUnsafeFileReason.untracked,
     }));
-    this.refuseUnlessForced(rootDirectory, false, unsafeFiles, request.isForced);
+    this.refuseUnlessDirtyAllowed(rootDirectory, false, unsafeFiles, request.isDirtyAllowed);
     return {
       rootDirectory,
       isInWorkTree: false,
-      isForced: request.isForced,
+      isDirtyAllowed: request.isDirtyAllowed,
       touchedPaths,
       trackedPaths: [],
     };
@@ -95,11 +95,11 @@ export class WorkingTreeGuardService {
   /**
    * Checks a plan inside a git working tree: every touched file must be tracked and unchanged.
    *
-   * @param request - the start directory, the plan and `--force`.
+   * @param request - the start directory, the plan and `--allow-dirty`.
    * @param touchedPaths - the existing files the plan changes.
    * @param workTreeRoot - the working tree's root, as git reports it.
    * @returns the scope.
-   * @throws ImportWorkingTreeUnsafeException when a file is unsafe and `--force` was not passed.
+   * @throws ImportWorkingTreeUnsafeException when a file is unsafe and `--allow-dirty` was not passed.
    */
   private async checkWorkTree(
     request: IWorkingTreeGuardRequest,
@@ -112,11 +112,11 @@ export class WorkingTreeGuardService {
       touchedPaths.map((path) => toPosixPath(relative(rootDirectory, path))),
     );
     const unsafeFiles = states.flatMap((state) => this.toUnsafeFile(state));
-    this.refuseUnlessForced(rootDirectory, true, unsafeFiles, request.isForced);
+    this.refuseUnlessDirtyAllowed(rootDirectory, true, unsafeFiles, request.isDirtyAllowed);
     return {
       rootDirectory,
       isInWorkTree: true,
-      isForced: request.isForced,
+      isDirtyAllowed: request.isDirtyAllowed,
       touchedPaths,
       trackedPaths: touchedPaths.filter((_path, index) => states[index]?.isTracked === true),
     };
@@ -143,7 +143,7 @@ export class WorkingTreeGuardService {
   }
 
   /**
-   * Refuses a forced run that would back files up while an earlier forced run's backup is still
+   * Refuses an `--allow-dirty` run that would back files up while an earlier one's backup is still
    * there, so the only copy of the user's bytes is never overwritten or deleted by a second undo.
    *
    * @param scope - the scope just checked.
@@ -151,7 +151,7 @@ export class WorkingTreeGuardService {
    *   exists.
    */
   private refuseEarlierBackup(scope: IImportApplyScope): void {
-    if (!scope.isForced || scope.touchedPaths.length === 0) {
+    if (!scope.isDirtyAllowed || scope.touchedPaths.length === 0) {
       return;
     }
     const backupDirectory = join(scope.rootDirectory, importBackupDirectory);
@@ -248,21 +248,21 @@ export class WorkingTreeGuardService {
   }
 
   /**
-   * Throws when files are unsafe and `--force` was not passed.
+   * Throws when files are unsafe and `--allow-dirty` was not passed.
    *
    * @param directory - the root the files are listed from.
    * @param isInWorkTree - whether it is a git working tree.
    * @param unsafeFiles - the files git cannot restore.
-   * @param isForced - whether `--force` was passed.
+   * @param isDirtyAllowed - whether `--allow-dirty` was passed.
    * @throws ImportWorkingTreeUnsafeException when there are any and it was not.
    */
-  private refuseUnlessForced(
+  private refuseUnlessDirtyAllowed(
     directory: string,
     isInWorkTree: boolean,
     unsafeFiles: readonly IImportUnsafeFile[],
-    isForced: boolean,
+    isDirtyAllowed: boolean,
   ): void {
-    if (unsafeFiles.length > 0 && !isForced) {
+    if (unsafeFiles.length > 0 && !isDirtyAllowed) {
       throw new ImportWorkingTreeUnsafeException(toPosixPath(directory), isInWorkTree, unsafeFiles);
     }
   }

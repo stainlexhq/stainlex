@@ -25,8 +25,8 @@ export interface IInitRequest extends IBuildRequest {
   /** `init --api <name>`: the API to import when the source holds several, or `null`. */
   apiName: string | null;
   /**
-   * `init --force` (the name is `importForceFlag`'s): back up and change files git cannot restore
+   * `init --allow-dirty` (the name is `importAllowDirtyFlag`'s): back up and change files git cannot restore
    * (M19 design §3.3).
    */
-  isForced: boolean;
+  isDirtyAllowed: boolean;
 }

@@ -63,7 +63,7 @@ export class InitCommandService {
           targets: options.target,
           from: null,
           apiName: null,
-          isForced: false,
+          isDirtyAllowed: false,
         });
         commandRun.exitCode = this.exitCodeService.resolveOutcomeExitCode(outcome);
         this.diagnosticsReporterService.reportInit(

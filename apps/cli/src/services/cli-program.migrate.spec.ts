@@ -1,4 +1,13 @@
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,6 +24,10 @@ import { resultSchema } from '../schemas/result.schema.js';
 import { CliProgramService } from './cli-program.service.js';
 import { CapturingReporter, FakeHostProcess } from './cli-program.spec-support.js';
 import { ExitCodeService } from './exit-code.service.js';
+
+const mintlifyFixture = fileURLToPath(
+  new URL('../../../../test/fixtures/import/mintlify/api-block/', import.meta.url),
+);
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/acme/m0/', import.meta.url),
@@ -89,7 +102,7 @@ describe('stainlex migrate', () => {
     expect(run.stderr).not.toContain('lands in phase');
     expect(run.exitCode).toBe(ExitCode.success);
     expect(run.stdout).toContain('# stainlex migrate report');
-    expect(run.stdout.match(/^## /gmu)).toHaveLength(6);
+    expect(run.stdout.match(/^## /gmu)).toHaveLength(8);
     expect(run.stdout).toContain('| `targets.typescript.package_name` | honoured | F21 |');
     expect(run.stdout).toContain('Result: PASSED');
   });
@@ -218,6 +231,7 @@ describe('stainlex migrate', () => {
     expect(report.inputs).toBeNull();
     expect(report.editions).toBeNull();
     expect(report.findings).toEqual([
+      expect.objectContaining({ code: 'Migration/LeftoverStainlessFile', severity: 'error' }),
       expect.objectContaining({ code: 'Migration/AmbiguousConfigFile', severity: 'fatal' }),
     ]);
   });
@@ -268,24 +282,125 @@ describe('stainlex migrate', () => {
     expect(report.findings.map(({ code }) => code)).toContain('Adoption/GeneratedNotIntegrated');
   });
 
-  it('names the edition --write dropped on stderr, and rewrites targets.node', async () => {
+  /** Commits a directory as a fresh git repository, so an import's moves are restorable. */
+  function commitDirectory(directory: string): string {
+    const git = (...gitArguments: string[]): string =>
+      execFileSync(
+        'git',
+        ['-c', 'user.name=stainlex', '-c', 'user.email=stainlex@example.invalid', ...gitArguments],
+        { cwd: directory, encoding: 'utf8' },
+      );
+    git('init', '-q', '-b', 'main');
+    git('config', 'core.autocrlf', 'false');
+    git('add', '.');
+    git('commit', '-q', '-m', 'Stainless project');
+    return directory;
+  }
+
+  it('previews every planned change and writes nothing', async () => {
     const directory = prepareDirectory('');
-    const configPath = join(directory, 'stainless.yml');
-    const lines = ['organization: { name: acme }', 'targets:'];
-    writeFileSync(
-      configPath,
-      [...lines, '  node:', '    package_name: acme', '    edition: node.2025-10-08', ''].join(
-        '\n',
-      ),
+
+    const run = await runCli(directory, ['migrate']);
+
+    expect(run.stdout).toContain('## Files');
+    expect(run.stdout).toContain('The stainless import would change these files.');
+    expect(run.stdout).toContain('- move `stainless.yml` to `stainlex.yml`');
+    expect(run.stdout).toContain(
+      '- move `.stainless/workspace.json` to `.stainlex/workspace.json`',
     );
+    expect(run.stdout).not.toContain('- write `stainlex.yml`');
+    expect(run.stdout).toContain('## Outside the repository');
+    expect(existsSync(join(directory, 'stainless.yml'))).toBe(true);
+    expect(existsSync(join(directory, 'stainlex.yml'))).toBe(false);
+  });
+
+  it('applies under --write exactly as init does, byte for byte', async () => {
+    const migrated = commitDirectory(prepareDirectory(''));
+    const initialised = commitDirectory(prepareDirectory(''));
+
+    const write = await runCli(migrated, ['migrate', '--write']);
+    const init = await runCli(initialised, ['init']);
+
+    expect(write.stderr).toContain('To undo, before you commit');
+    expect(init.exitCode).toBe(ExitCode.success);
+    expect(existsSync(join(migrated, 'stainless.yml'))).toBe(false);
+    for (const file of ['stainlex.yml', '.stainlex/workspace.json', '.stainlex/.gitignore']) {
+      expect(readFileSync(join(migrated, file), 'utf8')).toBe(
+        readFileSync(join(initialised, file), 'utf8'),
+      );
+    }
+  });
+
+  it('says there is nothing to migrate when stainlex.yml is the config', async () => {
+    const directory = prepareDirectory('');
+    renameSync(join(directory, 'stainless.yml'), join(directory, 'stainlex.yml'));
+    rmSync(join(directory, '.stainless'), { recursive: true });
+
+    const run = await runCli(directory, ['migrate']);
+
+    expect(run.exitCode).toBe(ExitCode.success);
+    expect(run.stdout).toContain('Nothing to migrate: `stainlex.yml` is the config.');
+    expect(run.stdout).not.toContain('## Files');
+  });
+
+  it('previews a foreign source beside stainlex.yml with --from, and never writes over it', async () => {
+    const directory = prepareDirectory('');
+    renameSync(join(directory, 'stainless.yml'), join(directory, 'stainlex.yml'));
+    rmSync(join(directory, '.stainless'), { recursive: true });
+    cpSync(mintlifyFixture, directory, { recursive: true });
+    const config = readFileSync(join(directory, 'stainlex.yml'), 'utf8');
+
+    const preview = await runCli(directory, ['migrate', '--from', 'mintlify']);
+    const write = await runCli(directory, ['migrate', '--from', 'mintlify', '--write']);
+
+    expect(preview.stdout).toContain('The mintlify import would change these files.');
+    expect(write.exitCode).toBe(ExitCode.usage);
+    expect(write.stderr).toContain('never writes a mintlify import over it');
+    expect(readFileSync(join(directory, 'stainlex.yml'), 'utf8')).toBe(config);
+  });
+
+  it('previews a foreign project that has no stainlex config yet, and passes', async () => {
+    const directory = mkdtempSync(join(temporaryRoot, 'foreign-'));
+    cpSync(mintlifyFixture, directory, { recursive: true });
+
+    const run = await runCli(directory, ['migrate']);
+
+    expect(run.stdout).toContain('The mintlify import would change these files.');
+    expect(run.stdout).toContain('- write `stainlex.yml`');
+    expect(run.stdout).toContain('Result: PASSED');
+    expect(run.exitCode).toBe(ExitCode.success);
+    expect(existsSync(join(directory, 'stainlex.yml'))).toBe(false);
+  });
+
+  it('applies when --config names the Stainless file the import moves', async () => {
+    const directory = commitDirectory(prepareDirectory(''));
+
+    const run = await runCli(directory, ['migrate', '--config', 'stainless.yml', '--write']);
+
+    expect(run.exitCode).toBe(ExitCode.success);
+    expect(run.stdout).toContain('The stainless import changed these files.');
+    expect(existsSync(join(directory, 'stainlex.yml'))).toBe(true);
+  });
+
+  it('still prints the undo when the migrated project has no spec to report on', async () => {
+    const directory = prepareDirectory('');
+    rmSync(join(directory, 'openapi.yml'));
+    rmSync(join(directory, '.stainless'), { recursive: true });
+    commitDirectory(directory);
 
     const run = await runCli(directory, ['migrate', '--write']);
 
-    expect(run.stderr).toContain(
-      'migrate --write applied: nodeTarget (dropped edition node.2025-10-08)',
-    );
-    expect(readFileSync(configPath, 'utf8')).toBe(
-      [...lines, '  typescript:', '    package_name: acme', ''].join('\n'),
-    );
+    expect(existsSync(join(directory, 'stainlex.yml'))).toBe(true);
+    expect(run.stderr).toContain('To undo, before you commit');
+    expect(run.stderr).toContain('error: ');
+    expect(run.stdout).toContain('Result: FAILED');
+    expect(run.exitCode).toBe(ExitCode.usage);
+  });
+
+  it('refuses --allow-dirty without --write, as a usage error', async () => {
+    const run = await runCli(prepareDirectory(''), ['migrate', '--allow-dirty']);
+
+    expect(run.exitCode).toBe(ExitCode.usage);
+    expect(run.stderr).toContain('--allow-dirty changes files, so it needs --write.');
   });
 });

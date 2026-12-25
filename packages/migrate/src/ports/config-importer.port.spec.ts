@@ -67,7 +67,7 @@ const context: IImportContext = {
   targets: [],
   org: 'acme',
   specOverrides: [],
-  isForced: false,
+  isDirtyAllowed: false,
 };
 
 describe('IConfigImporter', () => {

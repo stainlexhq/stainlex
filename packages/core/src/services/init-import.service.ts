@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 
 import { type IStainlessConfig, toPosixPath } from '@stainlex/config';
@@ -10,13 +11,16 @@ import {
 } from '@stainlex/diagnostics';
 import {
   type IImportFileSummary,
+  type IImportPipelinePlan,
   type IImportPipelineRequest,
   type IImportPlan,
   type IImportSummary,
   ImportFileChangeKind,
+  ImportSource,
 } from '@stainlex/migrate';
 
 import { noTargetsOutcome } from '../constants/no-targets-outcome.constant.js';
+import { ImportOverwritesConfigException } from '../exceptions/import-overwrites-config.exception.js';
 import { InitConfigInvalidException } from '../exceptions/init-config-invalid.exception.js';
 import type { IImportRun } from '../interfaces/i-import-run.js';
 import type { IInitImportParts } from '../interfaces/i-init-import-parts.js';
@@ -62,7 +66,7 @@ export class InitImportService {
         targets: request.targets ?? [],
         org: request.org,
         specOverrides: request.specOverrides.map((path) => toPosixPath(resolve(directory, path))),
-        isForced: request.isForced,
+        isDirtyAllowed: request.isDirtyAllowed,
       },
       collector,
     );
@@ -70,14 +74,30 @@ export class InitImportService {
   }
 
   /**
+   * Detects the source and plans its import, writing nothing: `migrate`'s preview.
+   *
+   * @param request - the pipeline request; the start directory is absolute.
+   * @param collector - receives the import's findings.
+   * @returns the source and the plan, or `null` when there is no source.
+   */
+  plan(
+    request: IImportPipelineRequest,
+    collector: DiagnosticCollector,
+  ): Promise<IImportPipelinePlan | null> {
+    return this.parts.importPipelineService.plan(request, collector);
+  }
+
+  /**
    * Plans, checks and applies an import.
    *
    * @param request - the pipeline request; the start directory is absolute.
    * @param collector - receives the import's findings.
-   * @returns the plan and what the apply did (`applied` is `null` when the config did not load and
-   *   the import has an Error), or `null` when there is no source.
+   * @returns the plan and what the apply did, or `null` when there is no source. When the config
+   *   did not load and the import has an Error, `applied` is `null` and the plan changes no file.
    * @throws InitConfigInvalidException when the planned config does not load and the import raised
    *   no Error.
+   * @throws ImportOverwritesConfigException when a foreign import would write over an existing
+   *   `stainlex.yml`.
    */
   async run(
     request: IImportPipelineRequest,
@@ -89,6 +109,7 @@ export class InitImportService {
       return null;
     }
     const { plan } = pipelinePlan;
+    this.assertNotOverwriting(pipelinePlan);
     const loadFindings =
       plan.configText === null ? [] : this.checkConfigLoads(plan.configPath, plan.configText);
     if (loadFindings.length > 0) {
@@ -97,15 +118,39 @@ export class InitImportService {
       ) {
         throw new InitConfigInvalidException(loadFindings);
       }
-      return { ...pipelinePlan, applied: null };
+      const unapplied: IImportPlan = {
+        ...plan,
+        configText: null,
+        workspaceFile: null,
+        workspaceFilePath: null,
+        fileChanges: [],
+      };
+      return { ...pipelinePlan, plan: unapplied, applied: null };
     }
     const applied = await importPipelineService.apply({
       startDirectory: request.startDirectory,
       plan,
-      isForced: request.isForced,
+      isDirtyAllowed: request.isDirtyAllowed,
       collector,
     });
     return { ...pipelinePlan, applied };
+  }
+
+  /**
+   * Refuses a foreign import that would write over the `stainlex.yml` already there (design §3.2):
+   * only the Stainless import, whose resume compares bytes, may finish over it.
+   *
+   * @param pipelinePlan - the source and the plan.
+   * @throws ImportOverwritesConfigException when it would.
+   */
+  private assertNotOverwriting({ match, plan }: IImportPipelinePlan): void {
+    const isOverwrite =
+      match.source !== ImportSource.stainless &&
+      plan.configText !== null &&
+      existsSync(plan.configPath);
+    if (isOverwrite) {
+      throw new ImportOverwritesConfigException(match.source, toPosixPath(plan.configPath));
+    }
   }
 
   /**
@@ -116,18 +161,19 @@ export class InitImportService {
    * @returns the summary.
    */
   summarize(directory: string, run: IImportRun): IImportSummary {
-    const { plan, match } = run;
+    const { plan, match, applied } = run;
+    const areSourcesKept = applied !== null && !applied.isSourceRetired;
     return {
       source: match.source,
-      fileChanges: this.listFileChanges(plan).map((change) => ({
+      fileChanges: this.listFileChanges(plan, areSourcesKept).map((change) => ({
         ...change,
         path: this.toRelativePath(directory, change.path),
         destination:
           change.destination === null ? null : this.toRelativePath(directory, change.destination),
       })),
       checklist: plan.checklist,
-      isSourceRetired: run.applied?.isSourceRetired ?? false,
-      undo: run.applied?.undo ?? null,
+      isSourceRetired: applied?.isSourceRetired ?? false,
+      undo: applied?.undo ?? null,
     };
   }
 
@@ -185,8 +231,8 @@ export class InitImportService {
   }
 
   /**
-   * Lints the imported config and builds `init`'s outcome; a run whose config did not load gets a
-   * failing outcome with nothing written.
+   * Lints the imported config and builds `init`'s outcome; a run that left no config (it did not
+   * load, or the source names no spec) gets a failing outcome holding the import's Errors.
    *
    * @param request - the `init` request.
    * @param directory - the start directory, absolute.
@@ -201,7 +247,7 @@ export class InitImportService {
     collector: DiagnosticCollector,
   ): Promise<IInitOutcome> {
     const summary = this.summarize(directory, run);
-    if (run.applied === null) {
+    if (run.applied === null || !existsSync(run.plan.configPath)) {
       return {
         ...noTargetsOutcome,
         diagnostics: this.toRelativeDiagnostics(directory, collector.list()),
@@ -226,38 +272,63 @@ export class InitImportService {
       isFailing:
         lintOutcome.isFailing ||
         this.parts.diagnosticsModule.failOnPolicyService.isFailing(diagnostics, request.failOn),
-      configPath: this.toRelativePath(directory, plan.configPath),
+      configPath: this.findChangedPath(summary, this.toRelativePath(directory, plan.configPath)),
       workspaceFilePath:
         plan.workspaceFilePath === null
           ? null
-          : this.toRelativePath(directory, plan.workspaceFilePath),
+          : this.findChangedPath(summary, this.toRelativePath(directory, plan.workspaceFilePath)),
       diff: null,
       import: summary,
     };
   }
 
   /**
+   * A path, when the import wrote it or moved a file onto it, so `init` never says it wrote a file it
+   * left alone.
+   *
+   * @param summary - what the import did.
+   * @param path - the path, relative to the start directory.
+   * @returns the path, or `null` when the import did not write it.
+   */
+  private findChangedPath(summary: IImportSummary, path: string): string | null {
+    const isChanged = summary.fileChanges.some(
+      (change) => (change.destination ?? change.path) === path,
+    );
+    return isChanged ? path : null;
+  }
+
+  /**
    * Every file a plan changes, in the order the apply step changes them: the config and the
-   * workspace file first, then the plan's writes, moves and removals.
+   * workspace file first, then the plan's writes, moves and removals. A file a move lands on is
+   * listed once, as the move.
    *
    * @param plan - the plan.
+   * @param areSourcesKept - whether an apply kept the sources (the import has an Error), so only the
+   *   writes happened.
    * @returns the changes, with absolute paths.
    */
-  private listFileChanges(plan: IImportPlan): readonly IImportFileSummary[] {
+  private listFileChanges(
+    plan: IImportPlan,
+    areSourcesKept: boolean,
+  ): readonly IImportFileSummary[] {
     const writes: IImportFileSummary[] = [];
     if (plan.configText !== null) {
       writes.push({ kind: ImportFileChangeKind.write, path: plan.configPath, destination: null });
     }
-    if (plan.workspaceFilePath !== null) {
+    if (plan.workspaceFile !== null && plan.workspaceFilePath !== null) {
       writes.push({
         kind: ImportFileChangeKind.write,
         path: plan.workspaceFilePath,
         destination: null,
       });
     }
+    const changes = plan.fileChanges.filter(
+      ({ kind }) => !areSourcesKept || kind === ImportFileChangeKind.write,
+    );
+    const destinations = new Set(changes.map(({ destination }) => destination));
     return [
-      ...writes,
-      ...plan.fileChanges.map(({ kind, path, destination }) => ({ kind, path, destination })),
+      ...writes.filter(({ path }) => !destinations.has(path)),
+      ...changes.map(({ kind, path, destination }) => ({ kind, path, destination })),
     ];
   }
 

@@ -123,7 +123,7 @@ export function createContext(
     targets: [],
     org: null,
     specOverrides: [],
-    isForced: false,
+    isDirtyAllowed: false,
     ...overrides,
   };
 }

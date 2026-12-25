@@ -5,7 +5,7 @@ import { DomainException } from '@stainlex/diagnostics';
  *
  * @remarks
  * Exit `2`, invalid usage (F42): found by the working-tree guard before anything is changed, and
- * `--force` does not override it, because no file can replace a directory. The user moves or renames
+ * `--allow-dirty` does not override it, because no file can replace a directory. The user moves or renames
  * the directory and runs again.
  */
 export class ImportWritePathIsDirectoryException extends DomainException {

@@ -153,7 +153,7 @@ export class GitWorkingTreeService {
    * @param path - the tracked file, as a POSIX path from the root.
    * @throws GitCommandFailedException when git refuses.
    * @remarks `-f`: the caller's guard has already proved git can restore the file, or backed it up
-   *   under `--force`, so git's own up-to-date check would only refuse the forced case.
+   *   under `--allow-dirty`, so git's own up-to-date check would only refuse that case.
    */
   remove(rootDirectory: string, path: string): Promise<void> {
     return this.commands.runSucceeding(

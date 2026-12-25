@@ -63,7 +63,7 @@ export async function planStainlessImport(startDirectory: string): Promise<IPlan
       targets: [],
       org: null,
       specOverrides: [],
-      isForced: false,
+      isDirtyAllowed: false,
     },
     collector,
   );
@@ -81,7 +81,7 @@ export async function applyStainlessImport(startDirectory: string): Promise<IPla
   await importPlanApplyService.apply({
     startDirectory,
     plan: planned.plan,
-    isForced: false,
+    isDirtyAllowed: false,
     collector: planned.collector,
   });
   return planned;

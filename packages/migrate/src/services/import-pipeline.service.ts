@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
 import {
@@ -9,6 +9,7 @@ import {
   isJsonValue,
   type JsonValue,
   stainlexConfigFileName,
+  stainlexPerProjectConfigSuffix,
   stainlexWorkspaceFileName,
   toPosixPath,
 } from '@stainlex/config';
@@ -95,10 +96,10 @@ export class ImportPipelineService {
   /**
    * Guards the working tree and applies a plan (design §4.2 step 6, §3.3).
    *
-   * @param request - the plan, the start directory, `--force` and the import's findings.
+   * @param request - the plan, the start directory, `--allow-dirty` and the import's findings.
    * @returns whether the sources were retired, and the undo.
-   * @throws ImportWorkingTreeUnsafeException when the tree is not safe and `--force` was not passed.
-   * @throws ImportBackupExistsException when an earlier `--force` backup is still there.
+   * @throws ImportWorkingTreeUnsafeException when the tree is not safe and `--allow-dirty` was not passed.
+   * @throws ImportBackupExistsException when an earlier `--allow-dirty` backup is still there.
    * @throws ImportApplyInterruptedException when the apply stops part way; it carries the undo.
    */
   apply(request: IImportPlanApplyRequest): Promise<IImportPlanApplyResult> {
@@ -106,15 +107,18 @@ export class ImportPipelineService {
   }
 
   /**
-   * Whether stainlex already has its config in the start directory: `stainlex.yml` or
-   * `.stainlex/workspace.json`. Foreign sources are then ignored (design §4.5).
+   * Whether stainlex already has its config in the start directory: `stainlex.yml`, a per-project
+   * `<name>.stainlex.yml` or `.stainlex/workspace.json`. Foreign sources are then ignored (design §4.5).
    *
    * @param startDirectory - the start directory, absolute.
-   * @returns whether either file is there.
+   * @returns whether any of them is there.
    */
   private isStainlexConfigPresent(startDirectory: string): boolean {
-    return [stainlexConfigFileName, stainlexWorkspaceFileName].some((name) =>
-      existsSync(join(startDirectory, name)),
+    return (
+      existsSync(join(startDirectory, stainlexWorkspaceFileName)) ||
+      readdirSync(startDirectory).some(
+        (name) => name === stainlexConfigFileName || name.endsWith(stainlexPerProjectConfigSuffix),
+      )
     );
   }
 

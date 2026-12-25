@@ -59,6 +59,8 @@ describe('migrate --check-export', () => {
       isVerbose: false,
       allowRemoteRefs: false,
       isWrite: false,
+      from: null,
+      isDirtyAllowed: false,
       exportCheck,
     });
   }

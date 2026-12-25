@@ -50,7 +50,7 @@ const context: IImportContext = {
   targets: [],
   org: null,
   specOverrides: [],
-  isForced: false,
+  isDirtyAllowed: false,
 };
 
 /** Detects and plans one directory. */

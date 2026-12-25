@@ -1,6 +1,7 @@
 import type { IResolvedEditions } from '@stainlex/config';
 
 import type { IClassifiedKey } from './i-classified-key.js';
+import type { IImportSummary } from './i-import-summary.js';
 import type { IMigrationFinding } from './i-migration-finding.js';
 import type { IMigrationInputs } from './i-migration-inputs.js';
 import type { IMigrationResult } from './i-migration-result.js';
@@ -34,4 +35,9 @@ export interface IMigrationReport {
   nextSteps: readonly string[];
   /** The verdict. */
   result: IMigrationResult;
+  /**
+   * The import `migrate` planned or applied (M19 design §3.2), or `null` when there is no source
+   * to import; the Markdown's **Files** and **Outside the repository** sections.
+   */
+  import: IImportSummary | null;
 }

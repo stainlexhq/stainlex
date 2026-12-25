@@ -1,9 +1,5 @@
 import { createBootstrapModule, type IBootstrapModule } from '@stainlex/bootstrap';
-import {
-  createImportPipelineService,
-  createReadmeSettingsConfigService,
-  type ImportPipelineService,
-} from '@stainlex/migrate';
+import { createImportPipelineService, createReadmeSettingsConfigService } from '@stainlex/migrate';
 import { GitRepositoryService } from '@stainlex/repo';
 import type { ISdkModelModule } from '@stainlex/sdk-model';
 import { YamlEditService, type YamlSourceService } from '@stainlex/source-positions';
@@ -62,16 +58,24 @@ export function createSetupMethods(
         languageProfile.isClientOptionNameFree(optionName, schemeNames),
       ),
   });
+  const initImportService = new InitImportService({
+    importPipelineService,
+    configModule,
+    diagnosticsModule: pipelineParts.diagnosticsModule,
+    buildService,
+    workspaceRelativePathService: pipelineParts.workspaceRelativePathService,
+  });
   return {
     ...createInitMethod(options, shippedWriters, pipelineParts, [
       buildService,
       bootstrapModule,
-      importPipelineService,
+      initImportService,
     ]),
     ...createMigrateMethod(pipelineParts, buildPipeline, [
       sdkModelModule,
       yamlSourceService,
       tools,
+      initImportService,
     ]),
   };
 }
@@ -83,21 +87,21 @@ export function createSetupMethods(
  * @param options - the front end's options: the assist providers `init` may ask (none by default).
  * @param writers - the shipped writers; `init` enables the ones `--target` names, else `initTargets`.
  * @param pipelineParts - the modules and services `init` shares with the rest of the pipeline.
- * @param initWiring - the build service, the bootstrap module and the import pipeline.
+ * @param initWiring - the build service, the bootstrap module and the import service `migrate`
+ *   shares.
  * @returns the pipeline method.
  */
 function createInitMethod(
   options: ICoreOptions,
   writers: readonly ITargetWriter[],
   pipelineParts: IPipelineParts,
-  [buildService, bootstrapModule, importPipelineService]: readonly [
+  [buildService, bootstrapModule, initImportService]: readonly [
     BuildService,
     IBootstrapModule,
-    ImportPipelineService,
+    InitImportService,
   ],
 ): Pick<IStainlexCore, 'init'> {
-  const { configModule, openapiModule, diagnosticsModule, workspaceRelativePathService } =
-    pipelineParts;
+  const { configModule, openapiModule, diagnosticsModule } = pipelineParts;
   const initCommandService = new InitCommandService({
     configModule,
     openapiModule,
@@ -109,13 +113,7 @@ function createInitMethod(
       new YamlEditService(),
     ),
     bootstrapModule,
-    initImportService: new InitImportService({
-      importPipelineService,
-      configModule,
-      diagnosticsModule,
-      buildService,
-      workspaceRelativePathService,
-    }),
+    initImportService,
     writers,
     assistProviders: options.assistProviders ?? [],
   });

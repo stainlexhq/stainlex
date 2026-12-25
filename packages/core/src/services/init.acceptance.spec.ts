@@ -126,7 +126,7 @@ function requestFor(directory: string): IInitRequest {
     org: null,
     from: null,
     apiName: null,
-    isForced: false,
+    isDirtyAllowed: false,
   };
 }
 
@@ -365,7 +365,7 @@ describe('M19 init imports (task 1522)', () => {
     expect(git(directory, 'status', '--porcelain')).toBe('');
   });
 
-  it('refuses a Stainless project outside git, and --force backs it up and imports it', async () => {
+  it('refuses a Stainless project outside git, and --allow-dirty backs it up and imports it', async () => {
     const directory = createStainlessDirectory('import-force', false);
 
     const refusal = runInit(directory);
@@ -378,7 +378,7 @@ describe('M19 init imports (task 1522)', () => {
       clock: new SystemClock(),
       random: new CryptoRandom(),
       assistProviders: [],
-    }).init({ ...requestFor(directory), isForced: true });
+    }).init({ ...requestFor(directory), isDirtyAllowed: true });
 
     expect(outcome.import?.isSourceRetired).toBe(true);
     expect(readFileSync(join(directory, '.stainlex/backup/stainless.yml'), 'utf8')).toBe(
@@ -436,6 +436,37 @@ describe('M19 init imports (task 1522)', () => {
     const text = readFileSync(join(directory, 'stainlex.yml'), 'utf8');
     expect(text).toContain('go_module_path_override: github.com/acme/acme-go');
     expect(text).toContain('resources:');
+  });
+
+  it('reports the import Errors, writing nothing, when a source names no spec', async () => {
+    const directory = createDirectory('import-no-spec');
+    mkdirSync(join(directory, '.speakeasy'));
+    cpSync(
+      join(importFixtures, 'speakeasy', 'go-gen.yaml'),
+      join(directory, '.speakeasy', 'gen.yaml'),
+    );
+
+    const outcome = await runInit(directory);
+
+    expect(outcome.diagnostics.map(({ code }) => code)).toContain('Import/MissingValue');
+    expect(outcome.isFailing).toBe(true);
+    expect(outcome.configPath).toBeNull();
+    expect(outcome.import?.fileChanges).toEqual([]);
+    expect(existsSync(join(directory, 'stainlex.yml'))).toBe(false);
+  });
+
+  it('keeps the undo when the lint of the imported config cannot find its spec', async () => {
+    const directory = createStainlessDirectory('import-lint-fails', false);
+    rmSync(join(directory, 'openapi.yml'));
+    git(directory, 'init', '-q', '-b', 'main');
+    git(directory, 'add', '.');
+    git(directory, 'commit', '-q', '-m', 'Stainless project without its spec');
+
+    const outcome = await runInit(directory);
+
+    expect(outcome.error?.code).toBe('specFileNotFound');
+    expect(outcome.isFailing).toBe(true);
+    expect(outcome.import?.undo?.commands.length).toBeGreaterThan(0);
   });
 
   it('stops with Import/AmbiguousSource when two sources are present', async () => {
