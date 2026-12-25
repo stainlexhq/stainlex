@@ -12,7 +12,8 @@ import { CliWriter } from './services/cli.writer.js';
  * @param _modelNamingService - the SDK model's namer, which M10 wraps in the Go namer
  *   (`@stainlex/target-go/naming`) so the CLI names what the Go SDK wrote; unused by the scaffold.
  * @param goToolchain - the `GOTOOLCHAIN` the conformance driver compiles on; the Go driver's default
- *   when absent.
+ *   when absent. Core passes none while the driver is unregistered; M10 passes the resolved
+ *   `GOTOOLCHAIN` (`resolveGoToolchain`) when it registers the driver, as it does for Go.
  * @param repositoryDirectory - where the conformance driver looks for its seeds; its own repository
  *   root when absent.
  * @returns the CLI writer and its conformance driver.

@@ -7,6 +7,7 @@ import { ModelNamingService, type ISdkModel } from '@stainlex/sdk-model';
 import {
   createCodeSnippetService,
   type ICodeSnippetSet,
+  UnwritableSdkModelException,
   WireNameTestValueTypeReader,
 } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -63,6 +64,20 @@ describe('the CLI snippets (M8 task 713)', () => {
   it('quotes a value a shell would split', () => {
     expect(cliWriter.languageProfile.toScalarLiteral("it's here")).toBe(`'it'\\''s here'`);
     expect(cliWriter.languageProfile.toScalarLiteral('acc_123')).toBe('acc_123');
+  });
+
+  it('refuses a snippet for a model without targets.cli rather than invent a binary name', () => {
+    const [accounts] = model.resources;
+    const [method] = accounts?.methods ?? [];
+    if (accounts === undefined || method === undefined) {
+      throw new Error('the snippet fixture has no accounts method');
+    }
+    expect(() =>
+      codeSnippetService.renderMethodSnippets(
+        { ...model, cliTarget: null },
+        { resourcePath: [accounts.name], method },
+      ),
+    ).toThrow(UnwritableSdkModelException);
   });
 
   it('writes the same snippets on a second run (P3)', () => {

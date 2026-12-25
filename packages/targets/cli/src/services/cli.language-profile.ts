@@ -27,11 +27,15 @@ const bareShellWordPattern = /^[\w./:@%+=,-]+$/u;
  * `<binary> <resource> <method> --flag value`, and nothing else yet.
  *
  * @remarks
- * - The snippet is one command line: the binary (`targets.cli.binary_name`, resolved by the SDK
- *   model), the resource path in kebab case joined with `:` (M10 design §3.1), the method in kebab
- *   case, then one `--<name> <value>` per scalar the snippet's values set, in parameter order.
- *   A value a shell would split or expand is single-quoted. Lists, objects and files are left out
- *   until M10 task 807 settles their flag forms.
+ * - The snippet is one command line: the binary (`targets.cli.binary_name`, else the name the SDK
+ *   model derives, M8 task 707), the resource path in kebab case joined with `:` (M10 design §3.1),
+ *   the method in kebab case, then one `--<name> <value>` per scalar the snippet's values set. A
+ *   value a shell would split or expand is single-quoted. A model without `targets.cli` has no
+ *   binary, so asking for its snippet is refused rather than given an invented name.
+ * - The flag rules are the scaffold's own, and M10 task 807 replaces them: names are kebab-cased by
+ *   replacing `_` alone (807 cases them through the SDK model's casing), flags come in parameter
+ *   order (807 uses `schema-property-order`, M10 appendix §C.4), a boolean is written
+ *   `--flag true` (807 fixes the bool-flag form), and lists, objects and files are left out.
  * - It writes its own call (`hasOwnSnippetCall`): a command line has no call expression or client
  *   construction for the shared renderers to build.
  * - Every artefact member is a guard: `artefactSupport` lists none, so the README and `api.md` are
@@ -71,7 +75,10 @@ export class CliLanguageProfile implements ILanguageProfile {
 
   /** {@inheritDoc ILanguageProfile.renderSnippet} */
   renderSnippet({ model, located, valueSource }: ISnippetParts): string {
-    const binaryName = model.cliTarget?.binaryName ?? cliTarget;
+    if (model.cliTarget === null) {
+      throw this.refuseRendering('a command line without targets.cli');
+    }
+    const { binaryName } = model.cliTarget;
     const flags = located.method.parameters.flatMap((parameter) =>
       this.renderFlag(parameter, valueSource),
     );
