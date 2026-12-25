@@ -1,3 +1,5 @@
+import { resolve } from 'node:path';
+
 import type { IBuildRequest } from '@stainlex/core';
 import type { Command } from 'commander';
 
@@ -84,7 +86,8 @@ export class DiffCommandService {
             base,
             head: head ?? null,
             isBreaking: options.breaking,
-            sdkRepository: options.sdkRepo ?? null,
+            sdkRepository:
+              options.sdkRepo === undefined ? null : resolve(startDirectory, options.sdkRepo),
             isOffline: options.offline,
           });
           commandRun.exitCode = this.exitCodeService.resolveDiffExitCode(outcome);

@@ -1,3 +1,5 @@
+import { resolve } from 'node:path';
+
 import { type Command, Option } from 'commander';
 
 import {
@@ -73,7 +75,10 @@ export class ConformanceCommandService {
         const report = await commandRun.stainlexCore.runConformance({
           target: options.target,
           scenarioPatterns: options.scenario.length === 0 ? null : options.scenario,
-          runtime: options.runtime ?? null,
+          runtime:
+            options.runtime === undefined
+              ? null
+              : resolve(commandRun.startDirectory, options.runtime),
           isIsolated: options.isolated,
           buildVariant: options.buildVariant ?? null,
           isOffline: options.offline,

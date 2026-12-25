@@ -1,8 +1,9 @@
 import { existsSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, resolve } from 'node:path';
 
 import { settingsFileName } from '../constants/monitor-settings.constant.js';
 
+import type { IMonitorModuleParts } from '../interfaces/i-monitor-module-parts.js';
 import type { IRunscopeImportOutcome } from '../interfaces/i-runscope-import-outcome.js';
 import type { IRunscopeImportRequest } from '../interfaces/i-runscope-import-request.js';
 import type { IRunscopeImportRun } from '../interfaces/i-runscope-import-run.js';
@@ -18,11 +19,12 @@ import type { RunscopeImportPlannerService } from './runscope-import-planner.ser
 const fallbackBucketSlug = 'runscope';
 
 /**
+ * @param startDirectory - what a relative path is resolved against.
  * @param path - an export file.
  * @returns how the report names it: its folder and its name, so the line is the same on every machine.
  */
-const toFileLabel = (path: string): string =>
-  `${basename(dirname(resolve(path)))}/${basename(path)}`;
+const toFileLabel = (startDirectory: string, path: string): string =>
+  `${basename(dirname(resolve(startDirectory, path)))}/${basename(path)}`;
 
 /**
  * `stainlex monitor import runscope` (F48 task 961, design §9, appendix F.1): reads the export files and pulls the
@@ -38,14 +40,19 @@ export class RunscopeImportService {
    * @param reader - reads the export files.
    * @param pull - pulls the bucket through the Runscope API.
    * @param planner - maps, moves secrets and renders.
-   * @param version - the stainlex version the report names.
+   * @param parts - the stainlex version the report names, and the start directory a relative path is resolved against.
    */
   constructor(
     private readonly reader: RunscopeExportReaderService,
     private readonly pull: RunscopeBucketPullService,
     private readonly planner: RunscopeImportPlannerService,
-    private readonly version: string,
+    private readonly parts: Pick<IMonitorModuleParts, 'generatorVersion' | 'startDirectory'>,
   ) {}
+
+  /** What a relative path is resolved against. */
+  private get startDirectory(): string {
+    return this.parts.startDirectory ?? '.';
+  }
 
   /**
    * Converts Runscope tests to check files.
@@ -61,10 +68,9 @@ export class RunscopeImportService {
   async importRunscope(request: IRunscopeImportRequest): Promise<IRunscopeImportOutcome> {
     const run = await this.planImport(request);
     const reportText = run.plannedFiles.at(-1)?.text ?? '';
-    const outcome = new CheckFileWriterService(request.outputDirectory).writeAll(
-      run.plannedFiles,
-      request.isDryRun,
-    );
+    const outcome = new CheckFileWriterService(
+      resolve(this.startDirectory, request.outputDirectory),
+    ).writeAll(run.plannedFiles, request.isDryRun);
     const directory = request.outputDirectory.replace(/[\\/]+$/, '');
     const withDirectory = (paths: readonly string[]): string[] =>
       paths.map((path) => `${directory}/${path}`);
@@ -91,7 +97,10 @@ export class RunscopeImportService {
       environments: [...read.environments, ...pulled.environments],
       schedules: [...read.schedules, ...pulled.schedules],
       unknownFields: [
-        ...read.unknownFields.map((field) => ({ ...field, source: toFileLabel(field.source) })),
+        ...read.unknownFields.map((field) => ({
+          ...field,
+          source: toFileLabel(this.startDirectory, field.source),
+        })),
         ...pulled.unknownFields,
       ],
     };
@@ -104,17 +113,20 @@ export class RunscopeImportService {
    */
   private resolveScope(request: IRunscopeImportRequest): IRunscopeImportScope {
     const [firstPath] = request.filePaths;
-    const folder = firstPath === undefined ? '' : basename(dirname(resolve(firstPath)));
+    const folder =
+      firstPath === undefined ? '' : basename(dirname(resolve(this.startDirectory, firstPath)));
     const sources = [
-      ...request.filePaths.map(toFileLabel),
+      ...request.filePaths.map((path) => toFileLabel(this.startDirectory, path)),
       ...(request.bucketKey === null ? [] : [`bucket ${request.bucketKey}`]),
     ];
     const slug = toSlug(request.bucketKey ?? folder);
     return {
       bucketSlug: slug === '' ? fallbackBucketSlug : slug,
       source: sources.join(', '),
-      isSettingsFilePresent: existsSync(join(request.outputDirectory, settingsFileName)),
-      version: this.version,
+      isSettingsFilePresent: existsSync(
+        resolve(this.startDirectory, request.outputDirectory, settingsFileName),
+      ),
+      version: this.parts.generatorVersion,
     };
   }
 }

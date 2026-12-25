@@ -13,7 +13,7 @@ import { ResponseSchemaService } from './services/response-schema.service.js';
  * Builds `monitor bundle` (F48, M16 design §6) over the parts it reads.
  *
  * @param parts - the YAML source service, file source and validator source the loader reads with, the SDK-model
- *   loader, the shared pointer service and the CLI version.
+ *   loader, the shared pointer service, the CLI version and the start directory.
  * @param bundleSizeService - measures the bundle before it is written; a spec passes one that reports a fixed size.
  * @returns the bundle service.
  */
@@ -26,6 +26,7 @@ export function createMonitorBundleService(
     | 'loadApiModel'
     | 'specPointerService'
     | 'generatorVersion'
+    | 'startDirectory'
   >,
   bundleSizeService: BundleSizeService = new BundleSizeService(),
 ): MonitorBundleService {
@@ -37,7 +38,10 @@ export function createMonitorBundleService(
       bundleSizeService,
       parts.generatorVersion,
     ),
-    parts.loadApiModel,
-    new MonitorBundleRefusalService(new CheckFileDiagnosticService(new KeyPathService())),
+    parts,
+    new MonitorBundleRefusalService(
+      new CheckFileDiagnosticService(new KeyPathService()),
+      parts.startDirectory,
+    ),
   );
 }
