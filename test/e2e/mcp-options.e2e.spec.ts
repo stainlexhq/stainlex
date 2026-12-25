@@ -23,6 +23,7 @@ import type {
   IMcpOptionsModule,
   IMcpServerOptions,
 } from './interfaces/i-mcp-server-modules.js';
+import { listFiles } from '../support/tree-manifest.mts';
 import { installMcpServer, isMcpInstallExpected } from './mcp-package-support.js';
 
 /**
@@ -389,14 +390,20 @@ describe.skipIf(!isMcpInstallExpected)('the generated MCP server options (M9 tas
     expect(notices).toHaveLength(3);
   });
 
-  it('never mentions STAINLESS_API_KEY', () => {
+  it('never mentions STAINLESS_API_KEY, in any file of the package', () => {
     vi.stubEnv('STAINLESS_API_KEY', 'secret-value');
     read();
 
     expect(notices).toEqual([]);
-    for (const path of ['src/options.ts', 'dist/options.js']) {
-      expect(readFileSync(join(serverDirectory, path), 'utf8')).not.toMatch(/STAINLESS_API_KEY/u);
-    }
+    const paths = ['src', 'dist'].flatMap((directory) =>
+      listFiles(join(serverDirectory, directory)).map((path) => join(directory, path)),
+    );
+    expect(paths.length).toBeGreaterThan(10);
+    expect(
+      ['package.json', 'tsconfig.json', ...paths].filter((path) =>
+        readFileSync(join(serverDirectory, path), 'utf8').includes('STAINLESS_API_KEY'),
+      ),
+    ).toEqual([]);
   });
 
   it.each([
