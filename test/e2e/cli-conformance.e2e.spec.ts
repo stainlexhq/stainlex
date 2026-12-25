@@ -15,8 +15,8 @@ import { planGoSeed, requireGoModuleCache } from '../../tools/seed-go-modules.mj
 import { repositoryRoot, testTimeoutMs } from './e2e-support.js';
 
 /**
- * M8 task 728, the CLI walking skeleton end to end (F30): `targets.cli` on the `basic` fixture writes
- * one command, `accounts retrieve`; the `cli` conformance driver builds it and the Go SDK beside it
+ * The CLI end to end (F30; M8 task 728, on the real CLI since M10 task 816): `targets.cli` on the `basic`
+ * fixture writes its CLI; the `cli` conformance driver builds it and the Go SDK beside it
  * (`dependencyTargets`, build variant `v2`), runs `harness/harness-smoke-1` through the built binary
  * against the scripted mock server, and passes. Offline: Go reads its modules from the seeded
  * `GOPROXY` (`pnpm seed:go`).
@@ -25,7 +25,7 @@ import { repositoryRoot, testTimeoutMs } from './e2e-support.js';
  * The run is not isolated: the built tree is read afterwards for `go vet` and the files the driver and
  * the writer wrote. It builds under `packages/conformance/.fixtures/cli-v2/`, which git ignores.
  */
-describe('the CLI walking skeleton passes harness/harness-smoke-1 offline (M8 task 728)', () => {
+describe('the generated CLI passes harness/harness-smoke-1 offline (M8 task 728, M10 task 816)', () => {
   const builtFixture = join(
     repositoryRoot,
     'packages',
@@ -73,24 +73,24 @@ describe('the CLI walking skeleton passes harness/harness-smoke-1 offline (M8 ta
       expect(report.isFailing).toBe(false);
       expect(
         JSON.parse(readFileSync(join(builtFixture, 'conformance', 'cli-command-map.json'), 'utf8')),
-      ).toEqual({
+      ).toMatchObject({
         binaryName: expect.any(String) as string,
-        commands: [
+        commands: expect.arrayContaining([
           {
             target: 'accounts.retrieve',
             commandPath: ['accounts', 'retrieve'],
             flags: [{ argument: 'account_id', flag: '--account-id' }],
             bodyInput: 'flags',
           },
-        ],
+        ]) as object[],
       });
       // The customer's go.mod holds no local path; only the build-only cli.go.mod replaces the SDK.
       expect(readFileSync(join(builtFixture, 'cli', 'go.mod'), 'utf8')).not.toContain('replace');
       expect(readFileSync(join(builtFixture, 'cli.go.mod'), 'utf8')).toContain('=> ../sdk-go');
       expect(existsSync(join(builtFixture, 'sdk-go', 'go.mod'))).toBe(true);
-      expect(
-        execFileSync('gofmt', ['-l', join(builtFixture, 'cli', 'main.go')], { encoding: 'utf8' }),
-      ).toBe('');
+      expect(execFileSync('gofmt', ['-l', join(builtFixture, 'cli')], { encoding: 'utf8' })).toBe(
+        '',
+      );
       expect(() =>
         execFileSync('go', ['-C', 'cli', 'vet', '-modfile=../cli.go.mod', './...'], {
           cwd: builtFixture,

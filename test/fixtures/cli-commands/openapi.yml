@@ -1,0 +1,176 @@
+openapi: 3.1.0
+info: { title: Acme CLI commands API, version: 1.0.0 }
+security:
+  - BearerAuth: []
+paths:
+  /orders:
+    post:
+      description: Creates an order.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, address]
+              properties:
+                name: { type: string, description: The order's name. }
+                address: { $ref: '#/components/schemas/Address' }
+                format: { type: string, description: 'The print format, such as "a4".' }
+                note: { type: string, description: "A note.\u001b[31m Red\u0007" }
+                quantity: { type: integer }
+                weight: { type: number }
+                gift: { type: boolean }
+                placed_at: { type: string, format: date-time }
+                tags: { type: array, items: { type: string } }
+                metadata: { type: object, additionalProperties: { type: string } }
+                labels: { type: array, items: { $ref: '#/components/schemas/Label' } }
+      responses:
+        '200': { description: The order., content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } } }
+    get:
+      description: Lists the orders.
+      parameters:
+        - { name: after, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { type: array, items: { type: string } } }
+      responses:
+        '200':
+          description: A page of orders.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, next_cursor, has_more]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Order' } }
+                  next_cursor: { type: string }
+                  has_more: { type: boolean }
+  /orders/search:
+    get:
+      description: Searches the orders.
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string } }
+        - { name: size, in: query, required: true, schema: { type: integer } }
+        - { name: states, in: query, required: true, schema: { type: array, items: { type: string } } }
+        - { name: least, in: query, schema: { type: number } }
+        - { name: sort, in: query, schema: { type: string, default: newest } }
+      responses:
+        '200': { description: The order., content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } } }
+  /orders/totals:
+    get:
+      description: Counts the orders by status.
+      responses:
+        '200': { description: The counts., content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } } }
+  /orders/{order_id}:
+    parameters: [{ $ref: '#/components/parameters/OrderId' }]
+    get:
+      description: Gets one order.
+      responses:
+        '200': { description: The order., content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } } }
+    patch:
+      parameters: [{ name: Idempotency-Key, in: header, schema: { type: string } }]
+      requestBody:
+        required: true
+        content: { application/merge-patch+json: { schema: { type: object, properties: { name: { type: string } } } } }
+      responses:
+        '200': { description: The order., content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } } }
+    delete:
+      description: Deletes an order.
+      responses: { '204': { description: Done. } }
+  /orders/{order_id}/labels:
+    put:
+      parameters: [{ $ref: '#/components/parameters/OrderId' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Label' } } } }
+      responses: { '204': { description: Done. } }
+  /orders/{order_id}/notes:
+    post:
+      parameters: [{ $ref: '#/components/parameters/OrderId' }]
+      requestBody:
+        required: true
+        content:
+          application/json: { schema: { type: object, required: [text], additionalProperties: false, properties: { text: { type: string } } } }
+      responses:
+        '200': { description: The order., content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } } }
+  /orders/{order_id}/items/{item_id}:
+    get:
+      parameters:
+        - { $ref: '#/components/parameters/OrderId' }
+        - { name: item_id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: The order., content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } } }
+  /orders/{order_id}/nicknames:
+    put:
+      parameters: [{ $ref: '#/components/parameters/OrderId' }]
+      requestBody:
+        required: true
+        content:
+          application/json: { schema: { type: object, properties: { nicknames: { type: [array, 'null'], items: { type: string } } } } }
+      responses:
+        '200': { description: The order., content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } } }
+  /files:
+    post:
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties: { file: { type: string, format: binary }, purpose: { type: string } }
+      responses:
+        '200': { description: The order., content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } } }
+  /files/raw:
+    post:
+      requestBody:
+        required: true
+        content: { application/octet-stream: { schema: { type: string, format: binary } } }
+      responses:
+        '200': { description: The order., content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } } }
+  /files/{file_id}/content:
+    get:
+      description: Downloads a file.
+      parameters: [{ name: file_id, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: The file., content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+  /files/{file_id}/summary:
+    get:
+      parameters: [{ name: file_id, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: The summary., content: { text/plain: { schema: { type: string } } } }
+  /messages:
+    post:
+      description: Sends a message.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties: { text: { type: string }, stream: { type: boolean } }
+      responses:
+        '200':
+          description: The message, or its events.
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/Message' } }
+            text/event-stream: { schema: { $ref: '#/components/schemas/MessageEvent' } }
+  /messages/watch:
+    get:
+      responses:
+        '200': { description: Events., content: { text/event-stream: { schema: { $ref: '#/components/schemas/MessageEvent' } } } }
+  /messages/logs:
+    get:
+      responses:
+        '200': { description: Log lines., content: { text/event-stream: { schema: { type: string } } } }
+components:
+  securitySchemes:
+    BearerAuth: { type: http, scheme: bearer }
+  parameters:
+    OrderId: { name: order_id, in: path, required: true, schema: { type: string } }
+  schemas:
+    Order: { type: object, required: [id], properties: { id: { type: string }, name: { type: string } } }
+    Address: { type: object, required: [city], properties: { city: { type: string }, street: { type: string, x-stainless-cli-data-alias: road }, lines: { type: array, items: { type: string } } } }
+    Label: { type: object, required: [text], properties: { text: { type: string }, color: { type: string } } }
+    Message: { type: object, required: [text], properties: { text: { type: string } } }
+    MessageEvent: { type: object, required: [delta], properties: { delta: { type: string } } }

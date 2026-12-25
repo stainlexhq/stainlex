@@ -79,6 +79,12 @@ export interface IMethodModel {
    */
   bodyModelName: string | null;
   /**
+   * Whether `additionalProperties: false` closes the object request body whose fields are
+   * {@link parameters}, on its schema or on an `allOf` entry merged into it (`IObjectTypeReference.isClosed`).
+   * `false` for a body whose schema does not say, and for any other body, whose type says.
+   */
+  isBodyClosed: boolean;
+  /**
    * What the object request body whose fields are {@link parameters} says of its properties as a
    * whole (`minProperties`, `not`, …), for the values a generated test sends; `null` for any other
    * body, or one that says nothing (T4).

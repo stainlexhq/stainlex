@@ -16,8 +16,8 @@ import type { ICliWriteContext } from '../interfaces/i-cli-write-context.js';
  * task 805; design §3.6, appendix A.1, A.2 and A.27).
  *
  * @remarks
- * `main.go` needs these names of package `cmd`'s fixed runtime (task 799): `ValidateBaseURL`, and
- * `ShowJSON` with its `DisplayOptions`.
+ * `main.go` needs these names of package `cmd`'s fixed runtime (task 799): `ValidateBaseURL`,
+ * `ShowText`, and `ShowJSON` with its `DisplayOptions`.
  */
 export class CliEntryPointService {
   /**

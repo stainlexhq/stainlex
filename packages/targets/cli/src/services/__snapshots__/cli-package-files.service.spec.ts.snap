@@ -1,0 +1,221 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`CliPackageFilesService (M10 task 810) > writes the go.mod and the scripts of the fixture > bootstrap 1`] = `
+"#!/usr/bin/env bash
+
+set -e
+
+cd "$(dirname "$0")/.."
+
+echo "==> Installing Go dependencies…"
+
+if ! go mod tidy; then
+  echo >&2
+  echo "Go could not load the modules above, so go.mod and go.sum are unchanged." >&2
+  echo 'If the Go SDK example.invalid/acme-go is not published yet, publish it first, or use a local copy of it:' >&2
+  echo "  ./scripts/link <path to the Go SDK>" >&2
+  exit 1
+fi
+"
+`;
+
+exports[`CliPackageFilesService (M10 task 810) > writes the go.mod and the scripts of the fixture > build 1`] = `
+"#!/usr/bin/env bash
+
+set -e
+
+cd "$(dirname "$0")/.."
+
+echo "==> Building ./acme"
+go build ./cmd/acme
+"
+`;
+
+exports[`CliPackageFilesService (M10 task 810) > writes the go.mod and the scripts of the fixture > format 1`] = `
+"#!/usr/bin/env bash
+
+set -e
+
+cd "$(dirname "$0")/.."
+
+echo "==> Running gofmt -s -w"
+gofmt -s -w .
+"
+`;
+
+exports[`CliPackageFilesService (M10 task 810) > writes the go.mod and the scripts of the fixture > go.mod 1`] = `
+"module example.invalid/acme-cli
+
+go 1.24.4
+
+require (
+	example.invalid/acme-go v0.1.0-alpha.1
+	github.com/charmbracelet/x/term v0.2.2
+	github.com/goccy/go-yaml v1.19.2
+	github.com/itchyny/json2yaml v0.1.4
+	github.com/mattn/go-runewidth v0.0.19
+	github.com/muesli/reflow v0.3.0
+	github.com/tidwall/gjson v1.18.0
+	github.com/tidwall/pretty v1.2.1
+	github.com/urfave/cli-docs/v3 v3.1.0
+	github.com/urfave/cli/v3 v3.6.2
+	golang.org/x/sys v0.40.0
+)
+
+require (
+	github.com/clipperhouse/stringish v0.1.1 // indirect
+	github.com/clipperhouse/uax29/v2 v2.4.0 // indirect
+	github.com/cpuguy83/go-md2man/v2 v2.0.7 // indirect
+	github.com/russross/blackfriday/v2 v2.1.0 // indirect
+	github.com/tidwall/match v1.2.0 // indirect
+	github.com/tidwall/sjson v1.2.5 // indirect
+)
+"
+`;
+
+exports[`CliPackageFilesService (M10 task 810) > writes the go.mod and the scripts of the fixture > link 1`] = `
+"#!/usr/bin/env bash
+
+set -e
+
+cd "$(dirname "$0")/.."
+
+if [ $# -eq 0 ]; then
+  echo "Usage: ./scripts/link <path-or-module@version>"
+  echo
+  echo "A folder, from the root of this repository: ./scripts/link ../go-sdk"
+  echo 'A version, a branch or a commit: ./scripts/link example.invalid/acme-go@main'
+  exit 1
+fi
+
+echo '==> Linking example.invalid/acme-go to' "$1"
+copy=$(mktemp -d)
+trap 'rm -rf "$copy"' EXIT
+cp go.mod go.sum "$copy"
+go mod edit -replace example.invalid/acme-go="$1" "$copy/go.mod"
+if ! go mod tidy -modfile="$copy/go.mod"; then
+  echo >&2
+  echo "Go could not load the modules above, so go.mod and go.sum are unchanged." >&2
+  exit 1
+fi
+cp "$copy/go.mod" "$copy/go.sum" .
+"
+`;
+
+exports[`CliPackageFilesService (M10 task 810) > writes the go.mod and the scripts of the fixture > lint 1`] = `
+"#!/usr/bin/env bash
+
+set -e
+
+cd "$(dirname "$0")/.."
+
+echo "==> Running Go build"
+go build ./...
+
+echo "==> Checking tests compile"
+go test -run=^$ ./...
+"
+`;
+
+exports[`CliPackageFilesService (M10 task 810) > writes the go.mod and the scripts of the fixture > run 1`] = `
+"#!/usr/bin/env bash
+
+set -e
+
+cd "$(dirname "$0")/.."
+
+go run ./cmd/acme "$@"
+"
+`;
+
+exports[`CliPackageFilesService (M10 task 810) > writes the go.mod and the scripts of the fixture > test 1`] = `
+"#!/usr/bin/env bash
+
+set -e
+
+cd "$(dirname "$0")/.."
+
+RED='\\033[0;31m'
+GREEN='\\033[0;32m'
+YELLOW='\\033[0;33m'
+NC='\\033[0m' # No Color
+
+MOCK_PORT="\${STAINLESS_MOCK_PORT:-4010}"
+
+function steady_is_running() {
+  curl --silent "http://127.0.0.1:$MOCK_PORT/_x-steady/health" >/dev/null 2>&1
+}
+
+kill_server_on_port() {
+  pids=$(lsof -t -i tcp:"$1" || echo "")
+  if [ "$pids" != "" ]; then
+    kill "$pids"
+    echo "Stopped $pids."
+  fi
+}
+
+function is_overriding_api_base_url() {
+  [ -n "$TEST_API_BASE_URL" ]
+}
+
+if ! is_overriding_api_base_url && ! steady_is_running ; then
+  # When this script exits, make sure the background mock server process is killed
+  trap 'kill_server_on_port "$MOCK_PORT"' EXIT
+
+  # Start the mock server
+  ./scripts/mock --daemon
+fi
+
+if is_overriding_api_base_url ; then
+  echo -e "\${GREEN}✔ Running tests against \${TEST_API_BASE_URL}\${NC}"
+  echo
+elif ! steady_is_running ; then
+  echo -e "\${RED}ERROR:\${NC} The test suite will not run without a mock Steady server"
+  echo -e "running against your OpenAPI spec."
+  echo
+  echo -e "To run the server, pass in the path or url of your OpenAPI"
+  echo -e "spec to the steady command:"
+  echo
+  echo -e "  \\$ \${YELLOW}npm exec --package=@stdy/cli@0.22.1 -- steady path/to/your.openapi.yml --host 127.0.0.1 -p $MOCK_PORT --validator-query-array-format=repeat --validator-form-array-format=repeat --validator-query-object-format=dots --validator-form-object-format=dots\${NC}"
+  echo
+
+  exit 1
+else
+  echo -e "\${GREEN}✔ Mock steady server is running with your OpenAPI spec\${NC}"
+  echo
+fi
+
+if [ -n "\${STAINLESS_MOCK_PORT:-}" ] && ! is_overriding_api_base_url ; then
+  export TEST_API_BASE_URL="http://127.0.0.1:$MOCK_PORT"
+fi
+
+echo "==> Running tests"
+go test ./... "$@"
+
+echo "==> Checking tests compile on Windows"
+GOOS=windows GOARCH=amd64 go test -c -o /dev/null ./...
+"
+`;
+
+exports[`CliPackageFilesService (M10 task 810) > writes the go.mod and the scripts of the fixture > unlink 1`] = `
+"#!/usr/bin/env bash
+
+set -e
+
+cd "$(dirname "$0")/.."
+
+echo '==> Unlinking example.invalid/acme-go'
+copy=$(mktemp -d)
+trap 'rm -rf "$copy"' EXIT
+cp go.mod go.sum "$copy"
+go mod edit -dropreplace example.invalid/acme-go "$copy/go.mod"
+if ! go mod tidy -modfile="$copy/go.mod"; then
+  echo >&2
+  echo "Go could not load the modules above, so go.mod and go.sum are unchanged." >&2
+  echo 'If the Go SDK example.invalid/acme-go is not published yet, publish it first, or use a local copy of it:' >&2
+  echo "  ./scripts/link <path to the Go SDK>" >&2
+  exit 1
+fi
+cp "$copy/go.mod" "$copy/go.sum" .
+"
+`;

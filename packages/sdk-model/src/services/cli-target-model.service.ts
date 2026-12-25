@@ -63,10 +63,16 @@ export class CliTargetModelService {
       goSdkVersion: options.go_sdk_version,
       goModulePathOverride: options.go_module_path_override,
       goLanguageVersion: options.go_language_version,
+      homebrewTapRepo: this.readHomebrewTap(cli),
       defaultFormat: this.toFormat(cli.default_format),
       defaultJsonGetFormat: this.toFormat(cli.default_json_get_format),
       defaultErrorFormat: this.toFormat(cli.default_error_format),
     };
+  }
+
+  /** The Homebrew tap the CLI is published to, or `null`. */
+  private readHomebrewTap({ publish }: ICliTargetConfig): string | null {
+    return publish?.homebrew?.tap_repo ?? null;
   }
 
   /**

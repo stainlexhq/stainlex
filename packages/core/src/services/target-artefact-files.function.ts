@@ -20,9 +20,9 @@ import type { ITargetBuildInputs } from '../interfaces/i-target-build-inputs.js'
  */
 function reportUnwrittenArtefacts(writer: ISdkTargetWriter, collector: DiagnosticCollector): void {
   const { target, languageProfile } = writer;
-  const { writtenArtefacts, owner } = languageProfile.artefactSupport;
+  const { inapplicableArtefacts = [], writtenArtefacts, owner } = languageProfile.artefactSupport;
   for (const kind of Object.values(ArtefactKind)) {
-    if (!writtenArtefacts.includes(kind)) {
+    if (!writtenArtefacts.includes(kind) && !inapplicableArtefacts.includes(kind)) {
       collector.add({
         code: 'Unsupported/BehaviourNotWritten',
         severity: DiagnosticSeverity.warning,

@@ -48,6 +48,10 @@ export {
   steadyPackage,
 } from './constants/steady-mock-scripts.constant.js';
 export { readmeBlockOmittedCode } from './constants/readme-block-omitted-code.constant.js';
+export {
+  checkConfigDirectoryToken,
+  checkedSdkPathToken,
+} from './constants/check-path-token.constant.js';
 export { testValueOmittedCode } from './constants/test-value-omitted-code.constant.js';
 export {
   describeUndeclaredRequired,
@@ -173,7 +177,7 @@ export type { ISdkJsonTypeDeclaration } from './interfaces/i-sdk-json-type-decla
 export type { ISdkJsonTypeMember } from './interfaces/i-sdk-json-type-member.js';
 export type { ISdkJsonTypeNode } from './interfaces/i-sdk-json-type-node.js';
 export type { ISnippetParts } from './interfaces/i-snippet-parts.js';
-export type { ISnippetValueSource } from './interfaces/i-snippet-value-source.js';
+export type { ISnippetValueSource, SnippetField } from './interfaces/i-snippet-value-source.js';
 export type { ITargetCheckCommand } from './interfaces/i-target-check-command.js';
 export type { ITargetInspection } from './interfaces/i-target-inspection.js';
 export type { ITargetWarning } from './interfaces/i-target-warning.js';

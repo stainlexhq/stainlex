@@ -36,6 +36,7 @@ export const toBodyFields = (properties: readonly IPropertyModel[]): IParameterM
     paginationPurpose: property.paginationPurpose,
     deprecation: property.deprecation,
     excludedTargets: property.excludedTargets,
+    cliDataAliases: property.cliDataAliases,
   }));
 
 /**
@@ -55,6 +56,7 @@ const mergeField = (own: IParameterModel, composed: IParameterModel): IParameter
   description: own.description ?? composed.description,
   example: own.example ?? composed.example,
   deprecation: own.deprecation ?? composed.deprecation,
+  cliDataAliases: [...new Set([...own.cliDataAliases, ...composed.cliDataAliases])],
 });
 
 /**

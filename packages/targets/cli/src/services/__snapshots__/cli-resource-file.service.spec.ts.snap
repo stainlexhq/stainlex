@@ -1,0 +1,143 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`CliResourceFileService (M10 task 806) > writes one file per petstore-v3 resource, in tree order 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-spec.
+
+package cmd
+
+import (
+	"context"
+
+	"example.com/petstore-cli/internal/apiquery"
+	"example.com/petstore-cli/internal/requestflag"
+	sdk "example.com/petstore-go"
+	"example.com/petstore-go/option"
+	"github.com/tidwall/gjson"
+	"github.com/urfave/cli/v3"
+)
+
+// storeOrdersCreate is the command petstore store:orders create.
+var storeOrdersCreate = cli.Command{
+	Name:            "create",
+	Usage:           "Place a new order in the store.",
+	Suggest:         true,
+	HideHelpCommand: true,
+	Action:          handleStoreOrdersCreate,
+	Flags: []cli.Flag{
+		&requestflag.Flag[int64]{
+			Name:     "id",
+			Usage:    "The body parameter id",
+			BodyPath: "id",
+		},
+		&requestflag.Flag[bool]{
+			Name:     "complete",
+			Usage:    "The body parameter complete",
+			BodyPath: "complete",
+		},
+		&requestflag.Flag[int64]{
+			Name:     "pet-id",
+			Usage:    "The body parameter petId",
+			BodyPath: "petId",
+		},
+		&requestflag.Flag[int64]{
+			Name:     "quantity",
+			Usage:    "The body parameter quantity",
+			BodyPath: "quantity",
+		},
+		&requestflag.Flag[requestflag.DateTimeValue]{
+			Name:     "ship-date",
+			Usage:    "The body parameter shipDate",
+			BodyPath: "shipDate",
+		},
+		&requestflag.Flag[string]{
+			Name:     "status",
+			Usage:    "Order Status",
+			BodyPath: "status",
+		},
+	},
+}
+
+// handleStoreOrdersCreate runs petstore store:orders create.
+func handleStoreOrdersCreate(ctx context.Context, cmd *cli.Command) error {
+	if err := takeArguments(cmd); err != nil {
+		return err
+	}
+	options, err := flagOptions(cmd, apiquery.NestedQueryFormatBrackets, apiquery.ArrayQueryFormatComma, ApplicationJSON, false)
+	if err != nil {
+		return err
+	}
+	client := sdk.NewClient(getDefaultRequestOptions(cmd)...)
+	var body []byte
+	options = append(options, option.WithResponseBodyInto(&body))
+	if _, err := client.Store.Orders.New(ctx, sdk.StoreOrderNewParams{}, options...); err != nil {
+		return err
+	}
+	return ShowJSON(gjson.ParseBytes(body), newDisplayOptions(cmd, "", ""))
+}
+
+// storeOrdersRetrieve is the command petstore store:orders retrieve.
+var storeOrdersRetrieve = cli.Command{
+	Name:            "retrieve",
+	Usage:           "For valid response try integer IDs with value <= 5 or > 10. Other values will generate exceptions.",
+	Suggest:         true,
+	HideHelpCommand: true,
+	Action:          handleStoreOrdersRetrieve,
+	Flags: []cli.Flag{
+		&requestflag.Flag[int64]{
+			Name:      "order-id",
+			Usage:     "ID of order that needs to be fetched",
+			Required:  true,
+			PathParam: "orderId",
+		},
+	},
+}
+
+// handleStoreOrdersRetrieve runs petstore store:orders retrieve.
+func handleStoreOrdersRetrieve(ctx context.Context, cmd *cli.Command) error {
+	if err := takeArguments(cmd, "order-id"); err != nil {
+		return err
+	}
+	options, err := flagOptions(cmd, apiquery.NestedQueryFormatBrackets, apiquery.ArrayQueryFormatComma, EmptyBody, false)
+	if err != nil {
+		return err
+	}
+	client := sdk.NewClient(getDefaultRequestOptions(cmd)...)
+	var body []byte
+	options = append(options, option.WithResponseBodyInto(&body))
+	if _, err := client.Store.Orders.Get(ctx, cmd.Value("order-id").(int64), options...); err != nil {
+		return err
+	}
+	return ShowJSON(gjson.ParseBytes(body), newDisplayOptions(cmd, "", ""))
+}
+
+// storeOrdersDelete is the command petstore store:orders delete.
+var storeOrdersDelete = cli.Command{
+	Name:            "delete",
+	Usage:           "For valid response try integer IDs with value < 1000. Anything above 1000 or non-integers will generate API errors.",
+	Suggest:         true,
+	HideHelpCommand: true,
+	Action:          handleStoreOrdersDelete,
+	Flags: []cli.Flag{
+		&requestflag.Flag[int64]{
+			Name:      "order-id",
+			Usage:     "ID of the order that needs to be deleted",
+			Required:  true,
+			PathParam: "orderId",
+		},
+	},
+}
+
+// handleStoreOrdersDelete runs petstore store:orders delete.
+func handleStoreOrdersDelete(ctx context.Context, cmd *cli.Command) error {
+	if err := takeArguments(cmd, "order-id"); err != nil {
+		return err
+	}
+	options, err := flagOptions(cmd, apiquery.NestedQueryFormatBrackets, apiquery.ArrayQueryFormatComma, EmptyBody, false)
+	if err != nil {
+		return err
+	}
+	client := sdk.NewClient(getDefaultRequestOptions(cmd)...)
+	return client.Store.Orders.Delete(ctx, cmd.Value("order-id").(int64), options...)
+}
+"
+`;

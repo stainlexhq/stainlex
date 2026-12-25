@@ -79,6 +79,7 @@ function buildMethod(
     responseMediaTypes: [],
     paramsComposedModels: [],
     bodyModelName: null,
+    isBodyClosed: false,
     unconfiguredEventStream: null,
     paramsObjectConstraints: null,
     pagination: null,

@@ -1,30 +1,35 @@
-import type { ISdkModel } from '@stainlex/sdk-model';
+import { compareOrdinal, type ISdkModel } from '@stainlex/sdk-model';
 import {
+  goTarget,
+  type ICheckConfigContext,
+  type ILanguageProfile,
   type IOutputFile,
   type ISdkTargetWriter,
   type ITargetCheckCommand,
   type ITargetInspection,
+  type ITargetWriterContext,
   type IToolCommand,
   TargetReleaseState,
 } from '@stainlex/writer-kit';
 
+import { cliCheckCommands } from '../constants/cli-check-commands.constant.js';
+import {
+  checkWorkspaceFileName,
+  renderCheckWorkspace,
+} from '../constants/cli-check-workspace.constant.js';
 import { cliTarget } from '../constants/cli-target.constant.js';
-import type { CliShapeFinder } from './cli-shape-finder.service.js';
-import type { CliLanguageProfile } from './cli.language-profile.js';
-import type { CliSkeletonService } from './cli-skeleton.service.js';
+import type { ICliWriterParts } from '../interfaces/i-cli-writer-parts.js';
 
 /**
- * The CLI target's writer (F30; M8 task 713): a preview scaffold registered so `targets.cli` has a
- * writer, a language profile for its snippets and a row in the support matrix.
+ * The CLI target's writer (F30, M10 task 816; design §4.2): a Go program over the Go SDK, in a repository of
+ * its own.
  *
  * @remarks
- * - `preview`: `build`, `lint` and `watch` leave the target as it was before the writer existed,
- *   one `Config/NotYetHonoured` Warning and nothing built (ruling ON-22). M10 moves it to `shipped`
- *   at its gate.
- * - It writes the walking skeleton's one command (`CliSkeletonService`, M8 task 728): M10 writes
- *   the real Go program (task 816). `CliShapeFinder` says what it cannot write (task 793).
- * - Core gives it the Go SDK's skips (M8 task 733), and the Go SDK's
- *   output path and release (`resolveDependencyOutputPath`, `dependencyReleases`).
+ * - `preview`: `build`, `lint` and `watch` raise one `Config/NotYetHonoured` Warning and write nothing (ruling
+ *   ON-22). M10 task 831 moves it to `shipped`.
+ * - `write` gives the commands with their tests, the package files and the fixed runtime. The README and the
+ *   other documents are the artefacts package's; the release files are the publisher's (M10 task 820).
+ * - Core gives it the Go SDK's skips (M8 task 733), and refuses it when the Go SDK is refused.
  */
 export class CliWriter implements ISdkTargetWriter {
   readonly target = cliTarget;
@@ -36,27 +41,25 @@ export class CliWriter implements ISdkTargetWriter {
   /** {@inheritDoc ITargetWriter.ownedPaths} `null`, as every SDK writer's. */
   readonly ownedPaths = null;
 
-  /** None yet: M10 adds `go build` and `go vet` over the CLI with its check-only `go.work`. */
-  readonly checkCommands: readonly ITargetCheckCommand[] = [];
+  readonly checkCommands: readonly ITargetCheckCommand[] = cliCheckCommands;
 
   /** None: a CLI README holds shell commands, which no compiler checks. */
   readonly readmeCheckCommand: IToolCommand | null = null;
 
   /**
-   * None: a CLI snippet is a shell command, which no compiler checks (M8 task 717, ruling below).
+   * None: a CLI snippet is a shell command, which no compiler checks (M8 task 717).
    */
   readonly snippetCheckCommand: IToolCommand | null = null;
 
   /**
-   * @param languageProfile - the CLI's language profile, which writes its snippets.
-   * @param cliShapeFinder - finds what the CLI cannot write.
-   * @param cliSkeletonService - writes the one command the skeleton has.
+   * @param parts - the services the CLI is assembled from.
    */
-  constructor(
-    readonly languageProfile: CliLanguageProfile,
-    private readonly cliShapeFinder: CliShapeFinder,
-    private readonly cliSkeletonService: CliSkeletonService,
-  ) {}
+  constructor(private readonly parts: ICliWriterParts) {}
+
+  /** {@inheritDoc ISdkTargetWriter.languageProfile} */
+  get languageProfile(): ILanguageProfile {
+    return this.parts.cliLanguageProfile;
+  }
 
   /** {@inheritDoc ITargetWriter.isSdkJsonNeeded} The CLI reads no SDKJSON. */
   isSdkJsonNeeded(): boolean {
@@ -65,20 +68,57 @@ export class CliWriter implements ISdkTargetWriter {
 
   /** {@inheritDoc ITargetWriter.inspect} Through `CliShapeFinder` (M10 task 793). */
   inspect(model: ISdkModel): ITargetInspection {
-    return this.cliShapeFinder.inspect(model);
+    return this.parts.cliShapeFinder.inspect(model);
   }
 
   /**
-   * {@inheritDoc ITargetWriter.write} The skeleton's `go.mod` and `main.go`; M10 writes the real
-   * program.
+   * {@inheritDoc ITargetWriter.write}
+   *
+   * @remarks
+   * The files are sorted by path, so their order does not follow the config's (P3).
    */
-  write(model: ISdkModel): Promise<readonly IOutputFile[]> {
-    return Promise.resolve(this.cliSkeletonService.buildFiles(model));
+  write(
+    model: ISdkModel,
+    { dependencyReleases, generatorVersion }: ITargetWriterContext,
+  ): Promise<readonly IOutputFile[]> {
+    const { parts } = this;
+    const context = parts.cliWriteContextService.buildContext(
+      model,
+      generatorVersion,
+      dependencyReleases,
+    );
+    const files = [
+      parts.cliRootCommandService.buildFile(context),
+      parts.cliEntryPointService.buildMainFile(context),
+      parts.cliEntryPointService.buildVersionFile(context),
+      ...parts.cliResourceFileService.buildFiles(context),
+      ...parts.cliTestFileService.buildFiles(context),
+      ...parts.cliPackageFilesService.listFiles(context, dependencyReleases),
+      ...parts.cliRuntimeFilesService.listFiles(context),
+    ];
+    return Promise.resolve(files.sort((first, second) => compareOrdinal(first.path, second.path)));
   }
 
-  /** {@inheritDoc ISdkTargetWriter.buildCheckConfigFiles} None until the CLI has checks. */
-  buildCheckConfigFiles(_model: ISdkModel): readonly IOutputFile[] {
-    return [];
+  /**
+   * {@inheritDoc ISdkTargetWriter.buildCheckConfigFiles}
+   *
+   * @remarks
+   * The CLI: the `go.work` that gives it the Go SDK written beside it, which may not be published yet, so
+   * the CLI's own `go.mod` holds no local path (M10 task 815).
+   */
+  buildCheckConfigFiles(model: ISdkModel, context: ICheckConfigContext): readonly IOutputFile[] {
+    // No file it writes has a header, so the generator's version is not read.
+    const { identity } = this.parts.cliWriteContextService.buildContext(model, '');
+    return [
+      {
+        path: checkWorkspaceFileName,
+        content: renderCheckWorkspace(
+          identity,
+          context.sdkPath,
+          context.resolveDependencyOutputPath(goTarget),
+        ),
+      },
+    ];
   }
 
   /**

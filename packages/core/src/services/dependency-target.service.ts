@@ -40,10 +40,9 @@ export class DependencyTargetService {
    * @param target - the target about to be inspected.
    * @param model - the SDK model it would inspect.
    * @param targetModels - the models of the targets inspected so far. A dependency missing from it
-   *   (blocked by its own refusal, or not selected, as under `--target cli`) contributes only the
-   *   exclusions the SDK model itself gives it, from config `skip` and `only`: its
-   *   `--skip-unsupported` skips are unknown. Whether such a dependent is blocked instead is M10's
-   *   call (tasks 793, 812).
+   *   (not selected, as under `--target cli`) contributes only the exclusions the SDK model itself
+   *   gives it, from config `skip` and `only`: its `--skip-unsupported` skips are unknown. One blocked
+   *   by its own refusal blocks its dependent (`reportBlockedDependency`, M10 task 812).
    * @returns the model the target inspects and writes: `model` itself for a target with no
    *   dependency.
    */

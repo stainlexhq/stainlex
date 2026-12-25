@@ -4,6 +4,7 @@
 package requestflag
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -23,10 +24,10 @@ import (
 // FlagValue lists the Go types a request flag can hold. A pointer type is a nullable value: unset
 // leaves it out of the request, the literal `null` sends JSON null, and anything else sends the value.
 type FlagValue interface {
-	[]any | []map[string]any | []DateTimeValue | []DateValue | []TimeValue | []string | []float64 |
+	[]any | []map[string]any | []DateTimeValue | []DateValue | []TimeValue | []string | []NumberValue |
 		[]int64 | []bool | any | map[string]any | DateTimeValue | DateValue | TimeValue | string |
-		float64 | int64 | bool | *string | *float64 | *int64 | *bool | *DateTimeValue | *DateValue |
-		*TimeValue
+		NumberValue | float64 | int64 | bool | *string | *NumberValue | *int64 | *bool | *DateTimeValue |
+		*DateValue | *TimeValue
 }
 
 // Flag is a urfave/cli flag whose value is placed in an API request. Exactly one of PathParam,
@@ -58,7 +59,11 @@ type Flag[T FlagValue] struct {
 	// FileInput marks a `format: binary` parameter: the value is always a file path, with no `@`.
 	FileInput bool
 
-	// DataAliases are other keys piped YAML or JSON may use for this parameter.
+	// Nullable lets a list be null: `null` as its only use, or piped. The text is then written `"null"`. A
+	// single value is nullable when T is a pointer.
+	Nullable bool
+
+	// DataAliases are other keys YAML or JSON, piped or typed, may use for this parameter.
 	DataAliases []string
 
 	count      int       // how many times the flag was set
@@ -270,7 +275,11 @@ func (f *Flag[T]) Set(_ string, raw string) error {
 	if current, ok := f.value.(*flagValue[T]); ok && !startsList {
 		next = *current
 	}
-	if err := next.Set(raw); err != nil {
+	if isSliceType(f.valueType()) && f.Nullable {
+		if err := setNullableList(&next, raw, startsList); err != nil {
+			return err
+		}
+	} else if err := next.Set(raw); err != nil {
 		return err
 	}
 	if f.Validator != nil {
@@ -288,12 +297,37 @@ func (f *Flag[T]) Set(_ string, raw string) error {
 	return nil
 }
 
+// errNullList says a list was given as null and with elements.
+var errNullList = errors.New(`null is the whole list, so it cannot be given with elements; write "null", ` +
+	"with its quotes, for the text")
+
+// setNullableList parses one use of a list flag that may be null. isFirst tells whether it is the first use.
+func setNullableList[T FlagValue](list *flagValue[T], raw string, isFirst bool) error {
+	elementType := reflect.TypeFor[T]().Elem()
+	switch {
+	case isFirst && raw == "null":
+		*list = flagValue[T]{}
+		return nil
+	case !isFirst && reflect.ValueOf(list.held).IsNil(), raw == "null" && !isKind(elementType, reflect.Interface):
+		return errNullList
+	case raw == `"null"` && isKind(elementType, reflect.String):
+		raw = "null"
+	}
+	return list.Set(raw)
+}
+
+// holdsNull tells whether the flag can hold null.
+func (f *Flag[T]) holdsNull() bool { return f.Nullable || canHoldNull(f.valueType()) }
+
 // setPiped sets the flag to a decoded piped value, counting one use for each element of a list. On an
 // error the flag is unchanged.
 func (f *Flag[T]) setPiped(pipedValue any) error {
-	converted, err := convertPiped[T](pipedValue)
-	if err != nil {
-		return err
+	var converted T
+	if pipedValue != nil || !f.holdsNull() {
+		var err error
+		if converted, err = convertPiped[T](pipedValue); err != nil {
+			return err
+		}
 	}
 	if f.Validator != nil {
 		if err := f.Validator(converted); err != nil {
@@ -301,7 +335,7 @@ func (f *Flag[T]) setPiped(pipedValue any) error {
 		}
 	}
 	uses := 1
-	if isSliceType(f.valueType()) {
+	if isSliceType(f.valueType()) && pipedValue != nil {
 		uses = reflect.ValueOf(converted).Len()
 	}
 	f.value = &flagValue[T]{held: converted}
@@ -324,6 +358,9 @@ func (f *Flag[T]) String() string { return cli.FlagStringer(f) }
 
 // IsSet tells whether the flag has a value to send: one it was given, or a constant.
 func (f *Flag[T]) IsSet() bool { return f.hasBeenSet || f.Const }
+
+// isGiven tells whether the command line, another source or piped data set the flag.
+func (f *Flag[T]) isGiven() bool { return f.hasBeenSet }
 
 // Names returns the flag's name, then its aliases.
 func (f *Flag[T]) Names() []string { return cli.FlagNames(f.Name, f.Aliases) }
@@ -365,8 +402,11 @@ func (f *Flag[T]) GetDefaultText() string { return f.DefaultText }
 // GetEnvVars returns the environment variables the flag can read its value from.
 func (f *Flag[T]) GetEnvVars() []string { return f.Sources.EnvKeys() }
 
-// IsDefaultVisible tells whether help shows the default.
-func (f *Flag[T]) IsDefaultVisible() bool { return !f.HideDefault }
+// IsDefaultVisible tells whether help shows the default. The default of a request flag is sent only when it
+// is a constant, so help shows no other.
+func (f *Flag[T]) IsDefaultVisible() bool {
+	return !f.HideDefault && (f.Const || !f.sendsToRequest())
+}
 
 // Count returns how many times Set was called.
 func (f *Flag[T]) Count() int { return f.count }
@@ -405,13 +445,30 @@ func (f *Flag[T]) SetInnerField(field string, fieldValue any, origin Origin) {
 		holder = &flagValue[T]{}
 		f.value = holder
 	}
-	holder.SetInnerField(field, fieldValue)
+	holder.setInnerField(field, fieldValue, false)
 	f.hasBeenSet = true
-	if held := reflect.ValueOf(holder.Get()); held.Kind() == reflect.Slice && held.Len() > 0 {
-		f.recordPartOrigin(origin, strconv.Itoa(held.Len()-1), field)
-	} else {
-		f.recordPartOrigin(origin, field)
+	f.recordPartOrigin(origin, holder.innerFieldPath(field)...)
+}
+
+// innerField returns a field of the flag's object, or of the last object of its list, and whether something
+// but the flag's default gave it.
+func (f *Flag[T]) innerField(field string) (any, bool) {
+	holder, ok := f.value.(*flagValue[T])
+	if !ok || !f.hasBeenSet {
+		return nil, false
 	}
+	object, _ := holder.lastObject().(map[string]any)
+	held, isHeld := object[field]
+	return held, isHeld
+}
+
+// growInnerList replaces the list a field of the flag's object, or of the last object of its list, holds with
+// one that has a further element at its end, and records the origin of that element.
+func (f *Flag[T]) growInnerList(field string, list any, origin Origin) {
+	holder := f.value.(*flagValue[T])
+	holder.setInnerField(field, list, true)
+	last := strconv.Itoa(reflect.ValueOf(list).Len() - 1)
+	f.recordPartOrigin(origin, append(holder.innerFieldPath(field), last)...)
 }
 
 // SeedInnerCollection makes an untyped flag that holds nothing ready to take inner fields, as an empty
@@ -436,9 +493,24 @@ type SettableInnerField interface {
 	SetInnerField(field string, fieldValue any, origin Origin)
 }
 
+// innerListHolder is a flag whose object value holds a list an inner flag adds elements to.
+type innerListHolder interface {
+	innerField(field string) (any, bool)
+	growInnerList(field string, list any, origin Origin)
+}
+
 // InnerFieldSeeder is a flag that can prepare an untyped value before an inner field is set on it.
 type InnerFieldSeeder interface {
 	SeedInnerCollection(isArrayOfObjects bool)
+}
+
+// IsGiven tells whether anything but its own default set a flag. A constant counts as set, but not as given
+// until something overrides it.
+func IsGiven(flag cli.Flag) bool {
+	if known, ok := flag.(interface{ isGiven() bool }); ok {
+		return known.isGiven()
+	}
+	return flag.IsSet()
 }
 
 // Ptr returns a pointer to a copy of value, for the Default of a nullable flag.
@@ -521,7 +593,7 @@ func bodySupplies(body any, flag cli.Flag) bool {
 func ApplyStdinDataToFlags(cmd *cli.Command, data map[string]any) error {
 	for _, flag := range cmd.Flags {
 		target, ok := flag.(pipedFlag)
-		if !ok || target.IsSet() {
+		if !ok || IsGiven(target) {
 			continue
 		}
 		pipedValue, found := findPipedValue(target, data)
@@ -538,7 +610,7 @@ func ApplyStdinDataToFlags(cmd *cli.Command, data map[string]any) error {
 // pipedFlag is a flag that takes a decoded piped value.
 type pipedFlag interface {
 	cli.Flag
-	valueType() reflect.Type
+	holdsNull() bool
 	setPiped(pipedValue any) error
 }
 
@@ -613,6 +685,10 @@ func convertToSingle(pipedValue any, target reflect.Type) (any, error) {
 		if moment, err := parseTemporal(reflect.Zero(target).Interface(), text); err != errNotScalar {
 			return moment, err
 		}
+	case number != nil && target == reflect.TypeFor[NumberValue]():
+		if encoded, err := json.Marshal(pipedValue); err == nil {
+			return NumberValue(encoded), nil
+		}
 	case number != nil && target == reflect.TypeFor[int64]():
 		if whole, accuracy := number.Int64(); accuracy == big.Exact {
 			return whole, nil
@@ -632,6 +708,14 @@ func convertToSingle(pipedValue any, target reflect.Type) (any, error) {
 // toNumber returns a decoded number exactly, and whether it was decoded as an integer. It returns nil for
 // any other value and for NaN.
 func toNumber(pipedValue any) (*big.Float, bool) {
+	if whole, ok := pipedValue.(json.Number); ok {
+		// Four bits hold any decimal digit, so none is lost.
+		parsed, _, err := big.ParseFloat(whole.String(), 10, uint(4*len(whole)), big.ToNearestEven)
+		if err != nil {
+			return nil, false
+		}
+		return parsed, true
+	}
 	number := reflect.ValueOf(pipedValue)
 	switch {
 	case number.CanInt():
@@ -648,7 +732,10 @@ func toNumber(pipedValue any) (*big.Float, bool) {
 func wrongTypeError(pipedValue any, target reflect.Type) error {
 	given, hint := "null", ""
 	value := reflect.ValueOf(pipedValue)
+	_, isBigNumber := pipedValue.(json.Number)
 	switch {
+	case isBigNumber:
+		given = fmt.Sprintf("int %v", pipedValue)
 	case value.Kind() == reflect.Slice:
 		given = "a list"
 	case value.Kind() == reflect.Map:
@@ -666,7 +753,7 @@ func wrongTypeError(pipedValue any, target reflect.Type) error {
 
 // findPipedValue finds a flag's value in piped data. A null the flag cannot hold is not a value.
 func findPipedValue(flag pipedFlag, data map[string]any) (any, bool) {
-	allowNull := canHoldNull(flag.valueType())
+	allowNull := flag.holdsNull()
 	if inner, ok := flag.(HasOuterFlag); ok {
 		outer, ok := inner.GetOuterFlag().(InRequest)
 		if !ok || outer.GetBodyPath() == "" || outerHoldsField(inner) {
@@ -699,7 +786,7 @@ func findPipedValue(flag pipedFlag, data map[string]any) (any, bool) {
 // a scalar, unless piped data made it.
 func outerHoldsField(inner HasOuterFlag) bool {
 	outer := inner.GetOuterFlag()
-	if !outer.IsSet() {
+	if !IsGiven(outer) {
 		return false
 	}
 	outerValue := outer.Get()
@@ -710,7 +797,7 @@ func outerHoldsField(inner HasOuterFlag) bool {
 	if origin, ok := outer.(HasOrigin); !isObject && (!ok || origin.OriginOf() != OriginPiped) {
 		return true
 	}
-	_, held := object[inner.GetInnerField()]
+	_, held := lookupFirst(object, append([]string{inner.GetInnerField()}, inner.GetDataAliases()...), true)
 	return held
 }
 
@@ -767,8 +854,8 @@ func parseElement(elementType reflect.Type, raw string) (any, error) {
 		return parseValue[string](raw)
 	case reflect.TypeFor[int64]():
 		return parseValue[int64](raw)
-	case reflect.TypeFor[float64]():
-		return parseValue[float64](raw)
+	case reflect.TypeFor[NumberValue]():
+		return parseValue[NumberValue](raw)
 	case reflect.TypeFor[bool]():
 		return parseValue[bool](raw)
 	case reflect.TypeFor[DateTimeValue]():
@@ -830,20 +917,41 @@ func renderYAMLLine(value any) (string, bool) {
 	return "", false
 }
 
-// SetInnerField sets one field of the held object, or of the last object of a held list; any other value
-// stays as it is. The object is copied first, so a flag's Default never changes.
-func (v *flagValue[T]) SetInnerField(field string, fieldValue any) {
+// lastObject returns the held value, or the last element of a held list, nil when it is empty.
+func (v *flagValue[T]) lastObject() any {
+	held := reflect.ValueOf(v.held)
+	if held.Kind() != reflect.Slice {
+		return v.held
+	}
+	if held.Len() == 0 {
+		return nil
+	}
+	return held.Index(held.Len() - 1).Interface()
+}
+
+// innerFieldPath returns the path of a field of the held object, or of the last object of a held list.
+func (v *flagValue[T]) innerFieldPath(field string) []string {
+	if held := reflect.ValueOf(v.held); held.Kind() == reflect.Slice && held.Len() > 0 {
+		return []string{strconv.Itoa(held.Len() - 1), field}
+	}
+	return []string{field}
+}
+
+// setInnerField sets one field of the held object, or of the last object of a held list; any other value
+// stays as it is. The object is copied first, so a flag's Default never changes. A field the last object
+// already has starts a new object, unless replaces is true.
+func (v *flagValue[T]) setInnerField(field string, fieldValue any, replaces bool) {
 	var updated any
 	switch held := any(v.held).(type) {
 	case map[string]any:
 		updated = withField(held, field, fieldValue)
 	case []map[string]any:
-		updated = withFieldOnLast(held, field, fieldValue)
+		updated = withFieldOnLast(held, field, fieldValue, replaces)
 	case []any:
 		if !holdsOnlyObjects(held) {
 			return
 		}
-		updated = withFieldOnLast(held, field, fieldValue)
+		updated = withFieldOnLast(held, field, fieldValue, replaces)
 	default:
 		return
 	}
@@ -861,12 +969,12 @@ func withField(object map[string]any, field string, fieldValue any) map[string]a
 }
 
 // withFieldOnLast returns a copy of a list of objects with a field set on its last object, or on a new
-// object at the end when there is no last object or it already has the field.
-func withFieldOnLast[E any](objects []E, field string, fieldValue any) []E {
+// object at the end when there is no last object, or it already has the field and replaces is false.
+func withFieldOnLast[E any](objects []E, field string, fieldValue any, replaces bool) []E {
 	copied := slices.Clone(objects)
 	if last := len(copied) - 1; last >= 0 {
 		object, _ := any(copied[last]).(map[string]any)
-		if _, taken := object[field]; object != nil && !taken {
+		if _, taken := object[field]; object != nil && (replaces || !taken) {
 			copied[last] = any(withField(object, field, fieldValue)).(E)
 			return copied
 		}
@@ -884,8 +992,8 @@ func holdsOnlyObjects(list []any) bool {
 	return true
 }
 
-// parseValue parses one command-line value as T. Numbers accept Go's prefixes (`0x`), dates and times
-// accept several layouts, and `null` is nil for a nullable or object value. Any other type is read as
+// parseValue parses one command-line value as T. Integers accept Go's prefixes (`0x`), other numbers are
+// written as in JSON, dates and times accept several layouts, and `null` is nil for a nullable or object value. Any other type is read as
 // relaxed YAML (a superset of JSON); text that is not YAML but reads as a plain word is kept as a string, and a value starting with `@` is kept for the file reader.
 func parseValue[T FlagValue](raw string) (T, error) {
 	var zero T
@@ -912,7 +1020,7 @@ func parseValue[T FlagValue](raw string) (T, error) {
 // acceptsNull tells whether `null` stands for nil in a value of this type.
 func acceptsNull(zero any) bool {
 	switch zero.(type) {
-	case *string, *int64, *float64, *bool, *DateValue, *DateTimeValue, *TimeValue, map[string]any:
+	case *string, *int64, *NumberValue, *bool, *DateValue, *DateTimeValue, *TimeValue, map[string]any:
 		return true
 	}
 	return false
@@ -939,16 +1047,48 @@ func parseScalar(zero any, raw string) (any, error) {
 		return strconv.ParseInt(raw, 0, 64)
 	case *int64:
 		return pointerTo(strconv.ParseInt(raw, 0, 64))
+	case NumberValue:
+		return parseNumber(raw)
+	case *NumberValue:
+		return pointerTo(parseNumber(raw))
 	case float64:
-		return strconv.ParseFloat(raw, 64)
-	case *float64:
-		return pointerTo(strconv.ParseFloat(raw, 64))
+		return parseFloat(raw)
 	case bool:
 		return strconv.ParseBool(raw)
 	case *bool:
 		return pointerTo(strconv.ParseBool(raw))
 	}
 	return parseTemporal(zero, raw)
+}
+
+// jsonNumber matches a number as JSON writes it.
+var jsonNumber = regexp.MustCompile(`^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?$`)
+
+// parseNumber returns the text of a JSON number as it is.
+func parseNumber(raw string) (NumberValue, error) {
+	if !jsonNumber.MatchString(raw) {
+		return "", errors.New("not a number: write it as in JSON, such as 12, -0.5 or 1e6")
+	}
+	return NumberValue(raw), nil
+}
+
+// parseFloat parses a JSON number for a parameter the SDK takes as a float64, such as a path parameter. It
+// refuses a number the float cannot hold.
+func parseFloat(raw string) (float64, error) {
+	if _, err := parseNumber(raw); err != nil {
+		return 0, err
+	}
+	float, err := strconv.ParseFloat(raw, 64)
+	if err != nil || significantDigits(raw) != significantDigits(strconv.FormatFloat(float, 'e', -1, 64)) {
+		return 0, fmt.Errorf("%s has too many digits for this parameter", raw)
+	}
+	return float, nil
+}
+
+// significantDigits returns the digits of a JSON number without its sign, exponent, and zeros at either end.
+func significantDigits(number string) string {
+	mantissa, _, _ := strings.Cut(strings.ToLower(number), "e")
+	return strings.Trim(strings.NewReplacer("-", "", ".", "").Replace(mantissa), "0")
 }
 
 // parseTemporal parses raw as the date, date-time or time type of zero, or its pointer.
@@ -993,7 +1133,7 @@ func parseStructured[T FlagValue](raw string) (any, error) {
 		return raw, nil
 	}
 	var decoded T
-	err := yaml.Unmarshal([]byte(raw), &decoded)
+	err := DecodeYAML([]byte(raw), &decoded)
 	if err == nil {
 		return any(decoded), nil
 	}
@@ -1024,6 +1164,8 @@ func describeType(valueType reflect.Type) string {
 		return "date"
 	case reflect.TypeFor[TimeValue]():
 		return "time"
+	case reflect.TypeFor[NumberValue]():
+		return "float"
 	}
 	switch valueType.Kind() {
 	case reflect.Pointer, reflect.Slice:
@@ -1055,6 +1197,9 @@ func isSliceType(valueType reflect.Type) bool {
 func isKind(valueType reflect.Type, kind reflect.Kind) bool {
 	return valueType != nil && valueType.Kind() == kind
 }
+
+// NumberValue is a number flag value: the number exactly as it was typed, sent with all its digits.
+type NumberValue = json.Number
 
 // DateValue is a date flag value, normalised to `2006-01-02`.
 type DateValue string

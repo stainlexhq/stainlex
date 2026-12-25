@@ -181,6 +181,43 @@ func validateFormat(format string) error {
 	return nil
 }
 
+// takeArguments sets the first unset flag of names to the command's argument, so an ID needs no flag,
+// and refuses any argument left over.
+func takeArguments(cmd *cli.Command, names ...string) error {
+	arguments := cmd.Args().Slice()
+	index := slices.IndexFunc(names, func(name string) bool { return !cmd.IsSet(name) })
+	if index >= 0 && len(arguments) > 0 {
+		if err := cmd.Set(names[index], arguments[0]); err != nil {
+			return fmt.Errorf("invalid value %q for --%s: %w", arguments[0], names[index], err)
+		}
+		arguments = arguments[1:]
+	}
+	if len(arguments) > 0 {
+		return fmt.Errorf("unexpected arguments: %q", arguments)
+	}
+	return nil
+}
+
+// newDisplayOptions reads how to print a response from the global flags. defaultFormat and
+// defaultTransform are the command's own, used when the flag is not given and they are not empty.
+func newDisplayOptions(cmd *cli.Command, defaultFormat string, defaultTransform string) DisplayOptions {
+	root := cmd.Root()
+	display := DisplayOptions{
+		Format:           root.String("format"),
+		IsFormatExplicit: root.IsSet("format"),
+		Output:           os.Stdout,
+		RawOutput:        root.Bool("raw-output"),
+		Transform:        root.String("transform"),
+	}
+	if defaultFormat != "" && !display.IsFormatExplicit {
+		display.Format = defaultFormat
+	}
+	if defaultTransform != "" && !root.IsSet("transform") {
+		display.Transform = defaultTransform
+	}
+	return display
+}
+
 // RedactURL returns an address without its user, its password or the value of a query parameter that
 // holds a credential; the rest stays as sent.
 func RedactURL(address *url.URL) string {

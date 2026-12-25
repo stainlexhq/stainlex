@@ -1,0 +1,185 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`CliTestFileService (M10 task 809) > writes the tests of the orders commands 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-spec.
+
+package cmd
+
+import (
+	"testing"
+
+	"example.invalid/acme-cli/internal/mocktest"
+	"example.invalid/acme-cli/internal/requestflag"
+)
+
+func TestOrdersCreate(t *testing.T) {
+	t.Run("regular flags", func(t *testing.T) {
+		mocktest.Run(
+			t,
+			"--api-key", "My API Key",
+			"orders", "create",
+			"--address", "{\\"city\\": \\"city\\", \\"lines\\": [\\"lines\\"], \\"street\\": \\"street\\"}",
+			"--name", "name",
+			"--format", "format",
+			"--gift=true",
+			"--labels", "{\\"text\\": \\"text\\", \\"color\\": \\"color\\"}",
+			"--metadata", "{}",
+			"--note", "note",
+			"--placed-at", "2024-01-01T00:00:00Z",
+			"--quantity", "0",
+			"--tags", "tags",
+			"--weight", "0",
+		)
+	})
+	t.Run("inner flags", func(t *testing.T) {
+		if err := requestflag.CheckInnerFlags(ordersCreate); err != nil {
+			t.Fatal(err)
+		}
+		mocktest.Run(
+			t,
+			"--api-key", "My API Key",
+			"orders", "create",
+			"--address.city", "city",
+			"--address.lines", "lines",
+			"--address.street", "street",
+			"--name", "name",
+			"--format", "format",
+			"--gift=true",
+			"--labels.text", "text",
+			"--labels.color", "color",
+			"--metadata", "{}",
+			"--note", "note",
+			"--placed-at", "2024-01-01T00:00:00Z",
+			"--quantity", "0",
+			"--tags", "tags",
+			"--weight", "0",
+		)
+	})
+	t.Run("piping data", func(t *testing.T) {
+		mocktest.RunWithInput(
+			t,
+			"{\\"address\\": {\\"city\\": \\"city\\", \\"lines\\": [\\"lines\\"], \\"street\\": \\"street\\"}, \\"name\\": \\"name\\", \\"format\\": \\"format\\", \\"gift\\": true, \\"labels\\": [{\\"text\\": \\"text\\", \\"color\\": \\"color\\"}], \\"metadata\\": {}, \\"note\\": \\"note\\", \\"placed_at\\": \\"2024-01-01T00:00:00Z\\", \\"quantity\\": 0, \\"tags\\": [\\"tags\\"], \\"weight\\": 0}",
+			"--api-key", "My API Key",
+			"orders", "create",
+		)
+	})
+}
+
+func TestOrdersRetrieve(t *testing.T) {
+	t.Run("regular flags", func(t *testing.T) {
+		mocktest.Run(
+			t,
+			"--api-key", "My API Key",
+			"orders", "retrieve",
+			"--order-id", "order_id",
+		)
+	})
+}
+
+func TestOrdersUpdate(t *testing.T) {
+	t.Run("regular flags", func(t *testing.T) {
+		mocktest.Run(
+			t,
+			"--api-key", "My API Key",
+			"orders", "update",
+			"--order-id", "order_id",
+			"--name", "name",
+			"--idempotency-key", "Idempotency-Key",
+		)
+	})
+	t.Run("piping data", func(t *testing.T) {
+		mocktest.RunWithInput(
+			t,
+			"{\\"name\\": \\"name\\"}",
+			"--api-key", "My API Key",
+			"orders", "update",
+			"--order-id", "order_id",
+			"--idempotency-key", "Idempotency-Key",
+		)
+	})
+}
+
+func TestOrdersList(t *testing.T) {
+	t.Run("regular flags", func(t *testing.T) {
+		mocktest.Run(
+			t,
+			"--api-key", "My API Key",
+			"orders", "list",
+			"--max-items", "10",
+			"--after", "after",
+			"--status", "status",
+		)
+	})
+}
+
+func TestOrdersDelete(t *testing.T) {
+	t.Run("regular flags", func(t *testing.T) {
+		mocktest.Run(
+			t,
+			"--api-key", "My API Key",
+			"orders", "delete",
+			"--order-id", "order_id",
+		)
+	})
+}
+
+func TestOrdersSetLabels(t *testing.T) {
+	t.Run("regular flags", func(t *testing.T) {
+		mocktest.Run(
+			t,
+			"--api-key", "My API Key",
+			"orders", "set-labels",
+			"--order-id", "order_id",
+			"--labels", "{\\"text\\": \\"text\\", \\"color\\": \\"color\\"}",
+		)
+	})
+	t.Run("inner flags", func(t *testing.T) {
+		if err := requestflag.CheckInnerFlags(ordersSetLabels); err != nil {
+			t.Fatal(err)
+		}
+		mocktest.Run(
+			t,
+			"--api-key", "My API Key",
+			"orders", "set-labels",
+			"--order-id", "order_id",
+			"--labels.text", "text",
+			"--labels.color", "color",
+		)
+	})
+	t.Run("piping data", func(t *testing.T) {
+		mocktest.RunWithInput(
+			t,
+			"[{\\"text\\": \\"text\\", \\"color\\": \\"color\\"}]",
+			"--api-key", "My API Key",
+			"orders", "set-labels",
+			"--order-id", "order_id",
+		)
+	})
+}
+
+func TestOrdersSearch(t *testing.T) {
+	t.Run("regular flags", func(t *testing.T) {
+		mocktest.Run(
+			t,
+			"--api-key", "My API Key",
+			"orders", "search",
+			"--q", "q",
+			"--size", "0",
+			"--states", "states",
+			"--least", "0",
+			"--sort", "sort",
+		)
+	})
+}
+
+func TestOrdersTotals(t *testing.T) {
+	t.Run("regular flags", func(t *testing.T) {
+		mocktest.Run(
+			t,
+			"--api-key", "My API Key",
+			"orders", "totals",
+		)
+	})
+}
+"
+`;

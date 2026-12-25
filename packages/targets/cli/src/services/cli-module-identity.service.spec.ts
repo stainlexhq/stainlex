@@ -102,6 +102,16 @@ describe('CliModuleIdentityService (M10 task 795)', () => {
     ).toBe('1.25');
   });
 
+  it('takes the Go SDK’s go directive when it is later, which Go requires', () => {
+    const withSdkVersion = (goLanguageVersion: string): ISdkModel => ({
+      ...model,
+      goTarget: model.goTarget && { ...model.goTarget, goLanguageVersion },
+    });
+
+    expect(service.resolveIdentity(withSdkVersion('1.26'), noReleases).goVersion).toBe('1.26');
+    expect(service.resolveIdentity(withSdkVersion('1.22'), noReleases).goVersion).toBe('1.24.4');
+  });
+
   it.each([
     ['github.com/acme/acme-go', 'v0.1.0-alpha.1'],
     ['github.com/acme/acme-go/v4', 'v4.0.0-alpha.1'],

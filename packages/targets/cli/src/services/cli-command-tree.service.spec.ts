@@ -1,6 +1,11 @@
 import { fileURLToPath } from 'node:url';
 
-import { type IMethodModel, type ISdkModel, ModelNamingService } from '@stainlex/sdk-model';
+import {
+  type IMethodModel,
+  type ISdkModel,
+  ModelNamingService,
+  ResponseKind,
+} from '@stainlex/sdk-model';
 import { GoNamingService, GoSurface } from '@stainlex/target-go/naming';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -180,10 +185,10 @@ describe('CliCommandTreeService (M10 task 794)', () => {
     const tree = buildTree(clashing);
 
     expect(findLeaf(tree, 'accounts', 'card-programs-list').goVariable).toBe(
-      'accountsCardProgramsList',
+      'accountsCardProgramsList2',
     );
     expect(findLeaf(tree, 'accounts:card-programs', 'list').goVariable).toBe(
-      'accountsCardProgramsList2',
+      'accountsCardProgramsList',
     );
   });
 
@@ -203,7 +208,7 @@ describe('CliCommandTreeService (M10 task 794)', () => {
       'foobar',
       'foob-ar',
     ]);
-    expect(listStems()).toEqual(['foobar', 'foobar_', 'foobar_2']);
+    expect(listStems()).toEqual(['foobar_', 'foobar', 'foobar_2']);
     expect(listStems()).toEqual(listStems());
   });
 
@@ -224,5 +229,68 @@ describe('CliCommandTreeService (M10 task 794)', () => {
 
     expect(versions).toMatchObject({ name: 'versions', fileStem: 'version_' });
     expect(flag?.leaves[0]?.goVariable).toBe('flagOptions2');
+  });
+
+  it('keeps a variable off the name of another command’s handler', () => {
+    const [files] = model.resources.filter(({ name }) => name === 'files');
+    const [upload] = files?.methods ?? [];
+    if (files === undefined || upload === undefined) {
+      throw new Error('the CLI fixture has no files.upload');
+    }
+    // `files upload` is run by handleFilesUpload, as `handle files-upload` would be named.
+    const clashing: ISdkModel = {
+      ...model,
+      resources: [
+        { ...files, methods: [upload] },
+        { ...files, name: 'handle', methods: [{ ...upload, name: 'files_upload' }] },
+      ],
+    };
+
+    expect(buildTree(clashing).groups[1]?.leaves[0]?.goVariable).toBe('handleFilesUpload2');
+  });
+
+  it('writes a text response out as it writes a file, since the Go SDK hands both over unread', () => {
+    const textual = mapMethods((method) =>
+      method.name === 'download' ? { ...method, responseKind: ResponseKind.text } : method,
+    );
+
+    expect(findLeaf(buildTree(textual), 'files', 'download').handlerKind).toBe(
+      CliHandlerKind.binaryResponse,
+    );
+  });
+
+  it('names files and variables the same whatever order the config lists the resources in', () => {
+    const [files] = model.resources.filter(({ name }) => name === 'files');
+    const [accounts] = model.resources.filter(({ name }) => name === 'accounts');
+    if (files === undefined || accounts === undefined) {
+      throw new Error('the CLI fixture has no files or accounts');
+    }
+    const [upload] = files.methods;
+    const [cards] = accounts.subresources;
+    if (upload === undefined || cards === undefined) {
+      throw new Error('the CLI fixture has no files.upload or card programs');
+    }
+    // Three resources of one file, and two commands of one variable.
+    const resources = [
+      { ...files, name: 'foo_bar', methods: [upload] },
+      { ...files, name: 'foob_ar', methods: [upload] },
+      { ...files, name: 'foobar', methods: [upload] },
+      { ...accounts, methods: [{ ...upload, name: 'card_programs_list' }] },
+    ];
+    const readNames = (source: ISdkModel): string[] =>
+      buildTree(source)
+        .groups.flatMap(({ fileStem, leaves, name }) => [
+          `${name}: ${fileStem}`,
+          ...leaves.map((leaf) => `${name} ${leaf.name}: ${leaf.goVariable}`),
+        ])
+        .sort();
+    const names = readNames({ ...model, resources });
+
+    expect(readNames({ ...model, resources: [...resources].reverse() })).toEqual(names);
+    expect(names).toEqual(
+      expect.arrayContaining(['foobar: foobar', 'foo-bar: foobar_', 'foob-ar: foobar_2']),
+    );
+    expect(names).toContain('accounts:card-programs list: accountsCardProgramsList');
+    expect(names).toContain('accounts card-programs-list: accountsCardProgramsList2');
   });
 });
