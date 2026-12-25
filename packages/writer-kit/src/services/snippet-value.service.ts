@@ -113,7 +113,9 @@ export class SnippetValueService {
   /**
    * Lists the required parameters a README example leaves out: its `file_param`, which the README
    * section supplies itself, or any other the example does not set. A spread body is set through its
-   * variants' fields, so it is never one.
+   * variants' fields, so it is never one. An optional positional argument never is either: the SDK
+   * model drops an example that leaves one out (`ReadmeExample/MissingParam`), so the snippet
+   * derives its values instead.
    *
    * @param located - the method and the resources that reach it.
    * @param example - the method's README example.

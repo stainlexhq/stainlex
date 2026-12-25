@@ -256,7 +256,8 @@ export class TypeScriptLanguageProfile implements ILanguageProfile {
    * {@inheritDoc ILanguageProfile.listCallParameters}
    *
    * @remarks
-   * TypeScript: the SDK model's own, those excluded from TypeScript left out.
+   * TypeScript: the SDK model's own, those excluded from TypeScript left out. The writer names and
+   * places them as the model does; a rule it gains for that belongs here too.
    */
   listCallParameters(method: IMethodModel): IParameterModel[] {
     return method.parameters.filter(
