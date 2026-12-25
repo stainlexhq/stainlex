@@ -1,5 +1,5 @@
 import type { ICliTargetModel, ISdkModel } from '@stainlex/sdk-model';
-import { defaultGoLanguageVersion, type ModulePathService } from '@stainlex/target-go/naming';
+import type { ModulePathService } from '@stainlex/target-go/naming';
 import {
   goTarget,
   type IDependencyRelease,
@@ -7,6 +7,7 @@ import {
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
+import { minimumCliGoVersion } from '../constants/cli-go-version.constant.js';
 import { cliTarget } from '../constants/cli-target.constant.js';
 import type { ICliModuleIdentity } from '../interfaces/i-cli-module-identity.js';
 
@@ -115,7 +116,7 @@ export class CliModuleIdentityService {
       sdkModulePath,
       sdkPackageName,
       sdkVersion: this.resolveSdkVersion(cliTargetModel, dependencyReleases),
-      goVersion: cliTargetModel.goLanguageVersion ?? defaultGoLanguageVersion,
+      goVersion: cliTargetModel.goLanguageVersion ?? minimumCliGoVersion,
     };
   }
 

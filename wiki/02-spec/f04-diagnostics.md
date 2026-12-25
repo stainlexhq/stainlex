@@ -300,11 +300,12 @@ These codes do not exist in Stainless. They are the complete set used anywhere i
 | `Import/ForeignAnnotationsUnread` | Note | raised by `build`'s extension scan, not by an import: the spec carries `x-fern-*` or `x-speakeasy-*` names that no config reflects; one Note per prefix, with the count; fix "Run `stainlex migrate --from <source>` to preview what they map to, then add the config." | [F8](f08-openapi-extensions.md) |
 | `CLI/CommandNameCollision` | Error | two commands, or two command groups, of the generated CLI have one kebab-case name; names both config paths and stops the `cli` target; fix: rename one, or set `cli.enabled: false` on the methods of one. Stainlex-only (M10 task 793, design §3.1); name provisional | [F30](f30-cli-target.md) |
 | `CLI/GoModuleUnresolved` | Error | the generated CLI has no Go module path to import the Go SDK by, or none of its own, so the `cli` target is not built; names the `production_repo` and `options.go_module_path_override` of `targets.go` or `targets.cli`. Stainlex-only (M10 task 793, design §4.2); name provisional | [F30](f30-cli-target.md) |
+| `CLI/GoVersionTooLow` | Error | `targets.cli.options.go_language_version` is lower than the Go version the generated CLI's modules declare (1.24.4, from `cli-docs` v3.1.0), so the module would not build under `-mod=readonly` and the `cli` target is not built; names the key and the lowest version. Stainlex-only (M10 ruling R45, 2026-12-25); name provisional | [F30](f30-cli-target.md) |
 | `CLI/DerivedName` | Note | the CLI's repository or binary name was derived, not set; raised on every run, because a published module path and binary name are permanent; names the derived values and the keys that pin them (`targets.cli.production_repo`, `targets.cli.binary_name`). Stainlex-only (M10 D209, task 793); name provisional | [F30](f30-cli-target.md) |
 
 2026-12-12: five serverless-runner codes added (M16, task 1003).
 
-2026-12-25 (M10, task 793): `CLI/CommandNameCollision`, `CLI/GoModuleUnresolved` and `CLI/DerivedName` added, raised by the CLI target's writer; names provisional (M8 task 731).
+2026-12-25 (M10, task 793): `CLI/CommandNameCollision`, `CLI/GoModuleUnresolved` and `CLI/DerivedName` added, raised by the CLI target's writer; names provisional (M8 task 731). `CLI/GoVersionTooLow` added the same day (R45).
 
 2026-12-12 (import hardening, the maintainer's ruling on Runscope subtests): `Monitor/UsedCheckUnknown` and `Monitor/UsedCheckCycle` added, raised by the check-file loader for the new `use` step; names provisional.
 

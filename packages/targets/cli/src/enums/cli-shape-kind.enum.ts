@@ -13,6 +13,8 @@ export enum CliShapeKind {
   commandNameCollision = 'commandNameCollision',
   /** No Go module path to import the SDK by. Stops the target. */
   goModuleUnresolved = 'goModuleUnresolved',
+  /** A Go version the CLI's modules do not build with. Stops the target. */
+  goVersionTooLow = 'goVersionTooLow',
   /** A repository or binary name that was derived, not set. A Note, on every run (D209). */
   derivedName = 'derivedName',
 }

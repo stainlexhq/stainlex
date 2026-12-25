@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 
 import { type ICliTargetModel, type ISdkModel, ModelNamingService } from '@stainlex/sdk-model';
-import { defaultGoLanguageVersion, ModulePathService } from '@stainlex/target-go/naming';
+import { ModulePathService } from '@stainlex/target-go/naming';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
@@ -95,8 +95,8 @@ describe('CliModuleIdentityService (M10 task 795)', () => {
     expect(service.resolveIdentity(model, noReleases).sdkVersion).toBe('v0.1.0-alpha.1');
   });
 
-  it('defaults the go directive to the Go target default', () => {
-    expect(service.resolveIdentity(model, noReleases).goVersion).toBe(defaultGoLanguageVersion);
+  it('defaults the go directive to what the CLI’s modules need, not to the Go target default', () => {
+    expect(service.resolveIdentity(model, noReleases).goVersion).toBe('1.24.4');
     expect(
       service.resolveIdentity(withCliTarget({ goLanguageVersion: '1.25' }), noReleases).goVersion,
     ).toBe('1.25');
@@ -130,6 +130,32 @@ describe('CliModuleIdentityService (M10 task 795)', () => {
       cliWriter.inspect(packaged).warnings.filter(({ code }) => code === 'CLI/GoModuleUnresolved'),
     ).toEqual([]);
   });
+
+  it.each(['1.22', '1.24', '1.24.3', '1.9', 'latest'])(
+    'refuses go_language_version %s, which the CLI’s modules cannot build with',
+    (goLanguageVersion) => {
+      const { shapes, warnings } = cliWriter.inspect(withCliTarget({ goLanguageVersion }));
+      const findings = warnings.filter(({ code }) => code === 'CLI/GoVersionTooLow');
+
+      expect(shapes).toHaveLength(1);
+      expect(findings).toHaveLength(1);
+      expect(findings[0]).toMatchObject({
+        severity: 'error',
+        configKeyPath: 'targets.cli.options.go_language_version',
+        description: `targets.cli.options.go_language_version is ${goLanguageVersion}, but the modules the CLI is built on need Go 1.24.4 or later; remove the key, or set 1.24.4 or later`,
+      });
+    },
+  );
+
+  it.each([undefined, '1.24.4', '1.25', '1.25rc1', '2.0'])(
+    'accepts go_language_version %s',
+    (goLanguageVersion) => {
+      const { shapes, warnings } = cliWriter.inspect(withCliTarget({ goLanguageVersion }));
+
+      expect(shapes).toEqual([]);
+      expect(warnings.map(({ code }) => code)).not.toContain('CLI/GoVersionTooLow');
+    },
+  );
 
   it('raises the CLI/DerivedName Note on every inspection (R7)', () => {
     for (const run of [1, 2]) {

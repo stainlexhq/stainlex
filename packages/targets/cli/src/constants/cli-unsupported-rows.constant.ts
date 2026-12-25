@@ -49,6 +49,11 @@ export const cliTargetRows = {
     'the Go module path is not set',
     ShapeEvidence.notApplicable,
   ),
+  goVersionTooLow: toCliRow(
+    'a `go_language_version` lower than the modules the CLI requires declare (D202, R45)',
+    'the Go version is too low for the modules the CLI is built on',
+    ShapeEvidence.notApplicable,
+  ),
 } satisfies Record<string, IUnwritableShapeRow>;
 
 /**

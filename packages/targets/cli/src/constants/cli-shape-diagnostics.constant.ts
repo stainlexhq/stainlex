@@ -28,6 +28,10 @@ export const cliShapeDiagnostics: Readonly<Record<CliShapeKind, ICliShapeDiagnos
     code: 'CLI/GoModuleUnresolved',
     severity: DiagnosticSeverity.error,
   },
+  [CliShapeKind.goVersionTooLow]: {
+    code: 'CLI/GoVersionTooLow',
+    severity: DiagnosticSeverity.error,
+  },
   [CliShapeKind.derivedName]: {
     code: 'CLI/DerivedName',
     severity: DiagnosticSeverity.note,
