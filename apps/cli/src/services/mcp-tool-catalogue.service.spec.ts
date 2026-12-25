@@ -321,6 +321,18 @@ describe('McpToolCatalogueService', () => {
     ).toThrow('two of its arguments and options are both named config');
   });
 
+  it('fails on an argument named like an option the access level hides', () => {
+    const build = requireCommand('build');
+    const clashing: ICliCommandDoc = {
+      ...build,
+      arguments: [{ name: 'push', description: 'x', required: false, variadic: false }],
+    };
+
+    expect(() =>
+      catalogue.listTools([clashing], globalOptions, McpAccess.write, cliCommandGroups),
+    ).toThrow('two of its arguments and options are both named push');
+  });
+
   it('serves neither an unclassified option nor an unclassified command', () => {
     const lint = requireCommand('lint');
     const unclassified = [
