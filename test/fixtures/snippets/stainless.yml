@@ -38,6 +38,8 @@ resources:
       amend: { endpoint: post /orders/amend, skip: [python, go] }
 readme:
   example_requests:
+    # Leaves out the optional array body on purpose: the SDK model drops it (`ReadmeExample/MissingParam`).
+    headline: { endpoint: post /orders/import, params: {} }
     default: { endpoint: 'get /accounts/{account_id}', params: { account_id: acc_123 } }
 targets:
   typescript: { package_name: acme }
