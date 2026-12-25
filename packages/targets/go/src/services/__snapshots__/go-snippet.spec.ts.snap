@@ -135,7 +135,35 @@ func main() {
     "language": "go",
     "warnings": [],
   },
-  "orders.amend": null,
+  "orders.amend": {
+    "customSnippets": [],
+    "defaultSnippet": "package main
+
+import (
+	"context"
+	"fmt"
+
+	"example.invalid/acme-go"
+	"example.invalid/acme-go/option"
+)
+
+func main() {
+	client := acme.NewClient(
+		option.WithAPIKey("My API Key"), // defaults to os.LookupEnv("ACME_API_KEY")
+	)
+	response, err := client.Orders.Amend(context.TODO(), acme.OrderAmendParams{
+		OrderParam: acme.OrderParam{
+			ID: acme.F("id"),
+		},
+	})
+	if err != nil {
+		panic(err.Error())
+	}
+	fmt.Printf("%+v\\n", response)
+}",
+    "language": "go",
+    "warnings": [],
+  },
   "orders.import_all": {
     "customSnippets": [],
     "defaultSnippet": "package main
