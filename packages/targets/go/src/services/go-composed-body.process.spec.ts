@@ -289,6 +289,21 @@ describe.each([GoSurface.v1, GoSurface.v2])(
       );
     });
 
+    it('refuses a field two composed models declare when the body declares it only for other targets', async () => {
+      const shapes = await listRefusals(surface, (spec) =>
+        spec
+          .replace('revision: { type: integer }', 'note: { type: string }')
+          .replace(
+            'nickname: { type: string }',
+            "note: { type: string, x-stainless-skip: ['go'] }",
+          ),
+      );
+
+      expect(shapes).toContain(
+        'method pets.create: a body whose composed models Base and Audit both declare note',
+      );
+    });
+
     it('writes a field both models declare once the body declares it itself', async () => {
       const shapes = await listRefusals(surface, (spec) =>
         spec

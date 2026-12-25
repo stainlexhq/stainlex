@@ -12,6 +12,7 @@ import { goTarget } from '../constants/go-target.constant.js';
 import {
   findWholeBodyModelName,
   listRequestProperties,
+  listV2BodyFields,
 } from '../constants/go-written-scope.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoEmbeddedModel } from '../interfaces/i-go-embedded-model.js';
@@ -132,13 +133,12 @@ export class GoComposedBodyService {
       );
   }
 
-  /** The wire names of the body fields a method declares itself. */
+  /**
+   * The wire names of the body fields the struct holds itself: not one the body declares for other
+   * targets only (`x-stainless-skip`), nor a stream's switch, which the struct has no field for.
+   */
   private listOwnBodyNames(method: IMethodModel): Set<string> {
-    return new Set(
-      method.parameters
-        .filter(({ location }) => location === ParameterLocation.body)
-        .map(({ wireName }) => wireName),
-    );
+    return new Set(listV2BodyFields(method).map(({ wireName }) => wireName));
   }
 
   /** Whether Go writes a composed model as an object; what else it cannot write, the model's own refusal says. */
