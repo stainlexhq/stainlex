@@ -105,6 +105,7 @@ describe('McpServerWriterService', () => {
     expect(paths).toEqual([
       'packages/mcp-server/package.json',
       'packages/mcp-server/tsconfig.json',
+      'packages/mcp-server/src/docs-folder.ts',
       'packages/mcp-server/src/docs-search-index.ts',
       'packages/mcp-server/src/docs-search-tool.ts',
       'packages/mcp-server/src/index.ts',

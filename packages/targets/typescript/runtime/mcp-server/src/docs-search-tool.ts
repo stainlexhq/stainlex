@@ -1,8 +1,10 @@
+import { existsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
-import { basename, join, sep } from 'node:path';
+import { join, parse } from 'node:path';
 
 import type { CallToolResult, Tool } from '@modelcontextprotocol/sdk/types.js';
 
+import { readDocsFolder } from './docs-folder';
 import { type Doc, DocsSearchIndex } from './docs-search-index';
 
 /** Where this server's own documentation is: `docs-index.json`, and a README per language in `readmes/`. */
@@ -40,13 +42,12 @@ export interface DocsSearchTool {
 export async function createDocsSearchTool(docsDirectory?: string): Promise<DocsSearchTool> {
   const indexText = await readFile(join(bundledDocsDirectory, 'docs-index.json'), 'utf8');
   const methods = JSON.parse(indexText) as MethodEntry[];
-  const readmes = await readMarkdownFiles(bundledDocsDirectory);
-  const pages = docsDirectory === undefined ? [] : await readMarkdownFiles(docsDirectory);
+  const readmes = await readBundledReadmes();
+  const pages = docsDirectory === undefined ? [] : await readDocsFolder(docsDirectory);
 
-  const readmeDocs = readmes.flatMap(({ path, content }) => {
-    const language = basename(path, '.md');
-    return splitSections(content).map((section) => toSectionDoc('README', section, language));
-  });
+  const readmeDocs = readmes.flatMap(({ language, content }) =>
+    splitSections(content).map((section) => toSectionDoc('README', section, language)),
+  );
   const pageDocs = pages.flatMap(({ path, content }) =>
     splitSections(content).map((section) => toSectionDoc(path, section)),
   );
@@ -54,7 +55,7 @@ export async function createDocsSearchTool(docsDirectory?: string): Promise<Docs
   const languages = [
     ...new Set([
       ...methods.flatMap(({ perLanguage }) => Object.keys(perLanguage ?? {})),
-      ...readmes.map(({ path }) => basename(path, '.md')),
+      ...readmes.map(({ language }) => language),
     ]),
   ];
 
@@ -183,13 +184,17 @@ function splitSections(markdown: string): Section[] {
     .filter(({ heading, content }) => heading !== '' || content !== '');
 }
 
-/** Reads the Markdown files of a folder and of the folders in it, in the order of their paths. */
-async function readMarkdownFiles(directory: string): Promise<Array<{ path: string; content: string }>> {
-  const paths = (await readdir(directory, { recursive: true }))
-    .filter((path) => /\.(md|markdown)$/iu.test(path) && !path.split(sep).includes('node_modules'))
-    .map((path) => path.split(sep).join('/'))
-    .sort();
+/** Reads the README written with this server for each language, in the order of their names. */
+async function readBundledReadmes(): Promise<Array<{ language: string; content: string }>> {
+  const directory = join(bundledDocsDirectory, 'readmes');
+  if (!existsSync(directory)) {
+    return [];
+  }
+  const names = (await readdir(directory)).sort();
   return Promise.all(
-    paths.map(async (path) => ({ path, content: await readFile(join(directory, path), 'utf8') })),
+    names.map(async (name) => ({
+      language: parse(name).name,
+      content: await readFile(join(directory, name), 'utf8'),
+    })),
   );
 }
