@@ -147,15 +147,90 @@ describe('the request matcher', () => {
     expect(policy.mayRun('get', '/users/42')).toBe(false);
   });
 
-  it('compares templates segment by segment, from the left', () => {
+  it('needs both when each template is narrower in another segment', () => {
     const table = [toRoute('left', '/a/{x}/{y}'), toRoute('right', '/{x}/b/c')];
 
-    expect(createCallPolicy(table, { blockedMethods: ['right'] }).mayRun('get', '/a/b/c')).toBe(
-      true,
-    );
-    expect(createCallPolicy(table, { blockedMethods: ['left'] }).mayRun('get', '/a/b/c')).toBe(
-      false,
-    );
+    expect(createCallPolicy(table, { allowedMethods: ['.'] }).mayRun('get', '/a/b/c')).toBe(true);
+    for (const blocked of ['left', 'right']) {
+      const policy = createCallPolicy(table, { blockedMethods: [blocked] });
+
+      expect(policy.mayRun('get', '/a/b/c')).toBe(false);
+    }
+  });
+
+  it.each<[string, boolean, MethodPermissions]>([
+    ['blocked', true, { blockedMethods: ['delete'] }],
+    ['hidden', false, {}],
+  ])(
+    'keeps a %s method out of reach of a template that overlaps it',
+    (_case, isExposed, permissions) => {
+      const table = [
+        toRoute('users.delete', '/users/{id}/delete', isExposed),
+        toRoute('users.act', '/users/me/{action}'),
+      ];
+
+      for (const routes of [table, table.toReversed()]) {
+        const policy = createCallPolicy(routes, permissions);
+
+        expect(policy.mayRun('get', '/users/me/delete')).toBe(false);
+        expect(policy.mayRun('get', '/users/me/rename')).toBe(true);
+      }
+    },
+  );
+
+  it('takes no template for narrower when one of its segments only overlaps the other', () => {
+    const table = [
+      toRoute('kind', '/files/list.{kind}/raw'),
+      toRoute('name', '/files/{name}.json/{part}'),
+    ];
+
+    expect(
+      createCallPolicy(table, { blockedMethods: ['name'] }).mayRun('get', '/files/list.json/raw'),
+    ).toBe(false);
+  });
+
+  it.each<[string, string, string]>([
+    ['/reports/top%20secret', '/reports/{name}', '/reports/top%20secret'],
+    ['/reports/top%20secret', '/reports/{name}', '/reports/top secret'],
+    ['/reports/top secret', '/reports/{name}', '/reports/top%20secret'],
+    ['/reports/caf%C3%A9', '/reports/{name}', '/reports/caf\u00E9'],
+    ['/users/export/', '/users/{id}', '/users/export'],
+    ['/users/export', '/users/{id}/', '/users/export/'],
+    ['/users/export#admin', '/users/{id}', '/users/export'],
+    ['/users/export?all=true#admin', '/users/{id}', '/users/export'],
+    ['/users/50%', '/users/{id}', '/users/50%25'],
+    ['/users/a%2Fexport', '/users/{id}/{action}', '/users/a/export'],
+  ])('compares %s, blocked or hidden, with %s as the request %s is read', (own, wider, request) => {
+    for (const [isExposed, permissions] of [
+      [true, { blockedMethods: ['narrow'] }],
+      [false, {}],
+    ] as const) {
+      const table = [toRoute('narrow', own, isExposed), toRoute('wide', wider)];
+
+      expect(createCallPolicy(table, permissions).mayRun('get', request)).toBe(false);
+    }
+  });
+
+  it('lets a method run whose own path has a final slash, an encoded character or a fragment', () => {
+    for (const [own, request] of [
+      ['/users/export/', '/users/export/'],
+      ['/reports/top%20secret', '/reports/top%20secret'],
+      ['/x#admin', '/x'],
+    ] as const) {
+      const table = [toRoute('own', own), toRoute('wide', '/{a}/{b}')];
+
+      expect(createCallPolicy(table, { blockedMethods: ['wide'] }).mayRun('get', request)).toBe(
+        true,
+      );
+    }
+  });
+
+  it('refuses a method whose template cannot be decoded, and lists it so', () => {
+    const broken = toRoute('broken', '/reports/%zz');
+    const policy = createCallPolicy([broken, retrieve], {});
+
+    expect(policy.refusedMethods).toEqual([broken]);
+    expect(policy.mayRun('get', '/reports/%zz')).toBe(false);
   });
 
   it('needs both when two templates are equally specific', () => {
@@ -242,6 +317,21 @@ describe('the request matcher', () => {
     ])('judges %s under %j: %s', (path, permissions, mayRun) => {
       expect(createCallPolicy(table, permissions).mayRun('get', path)).toBe(mayRun);
     });
+  });
+
+  it.each<[string, string]>([
+    ['one segment', `/files/${'-'.repeat(100_000)}`],
+    ['one segment that ends otherwise', `/files/${'a-'.repeat(50_000)}/`],
+    ['encoded slashes', `/files/${'%2F'.repeat(33_000)}`],
+    ['many segments', '/a'.repeat(50_000)],
+    ['encoded text', `/files/${'%41'.repeat(33_000)}`],
+  ])('judges a path of 100,000 characters in linear time: %s', (_case, path) => {
+    const table = [toRoute('parts', '/files/{a}-{b}-{c}-{d}.json'), toRoute('any', '/files/{id}')];
+    const policy = createCallPolicy(table, { blockedMethods: ['parts'] });
+    const start = performance.now();
+    policy.mayRun('get', path);
+
+    expect(performance.now() - start).toBeLessThan(2000);
   });
 
   it('refuses another HTTP method of a known path once anything is restricted', () => {

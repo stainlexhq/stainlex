@@ -1,3 +1,5 @@
+import { createRequestJudge, groupByTemplate, isReadableTemplate, readPath } from './request-templates.js';
+
 /** One method of the SDK. */
 export interface McpMethod {
   /** How code calls it, for example `client.users.messages.list`. */
@@ -32,15 +34,18 @@ export interface CallPolicy {
    * Whether a request may be sent.
    *
    * It judges requests, not names, because code can send one without naming a method. The path is matched to the
-   * methods' templates segment by segment, and only the narrowest template counts: `/users/export` is the method that
-   * has it, not `/users/{id}`. Two methods with one template are one request, so refusing one does not stop it while the
-   * other is allowed; two different templates of which neither is narrower must both be allowed.
+   * methods' templates segment by segment, both decoded. A template counts unless another that matches is narrower, which
+   * is narrower in some segment and wider in none: `/users/export` is the method that has it, not `/users/{id}`. Every
+   * template that counts must be allowed, because servers disagree on which of them they choose: `/users/me/delete` is
+   * both `/users/{id}/delete` and `/users/me/{action}`. Two methods with one template are one request, so refusing one
+   * does not stop it while the other is allowed.
    *
    * A request no template matches may be sent only when nothing at all is restricted: no permission is set, and every
    * method is exposed. A path with a `..` segment, or another part that servers disagree on, is always refused.
    *
-   * An encoded slash belongs to its segment, as an ID may hold one. Some servers decode it before they choose a method,
-   * so when the path read that way is another method's, that method must be allowed too.
+   * The path must match as it is sent, where an encoded slash belongs to its segment, as an ID may hold one. Some servers
+   * decode it before they choose a method, and some ignore a final slash or the case, so when the path read in one of
+   * those ways is another method's, that method must be allowed too.
    *
    * @param httpMethod the HTTP method, in any case.
    * @param path the path as it will be sent, still percent-encoded, with its query if it has one.
@@ -54,7 +59,8 @@ export interface CallPolicy {
  * The permissions allow the GET methods, when those are allowed, and the methods an allowed pattern matches, or every
  * method when neither is set. GETs set to not allowed count as set: with no pattern beside them, no method is allowed.
  * What a blocked pattern matches is then taken away, and a method that is not exposed is refused whatever the
- * permissions say.
+ * permissions say. So is one whose path template no request can be matched to, such as one that is not valid
+ * percent-encoding.
  *
  * Patterns are not anchored: `list` matches `users.list` and `lists.create`. Write `^users\.list$` for one method.
  */
@@ -67,8 +73,9 @@ export function createCallPolicy(
   const isNameBlocked = matchAny(blockedMethods);
   const allowed = new Set(
     methods.filter(
-      ({ name, httpMethod, isExposed }) =>
+      ({ name, httpMethod, httpPath, isExposed }) =>
         isExposed &&
+        isReadableTemplate(httpPath) &&
         (isEveryMethodAllowed || (allowHttpGets === true && httpMethod === 'get') || isNameAllowed(name)) &&
         !isNameBlocked(name),
     ),
@@ -78,26 +85,15 @@ export function createCallPolicy(
     allowedMethods === undefined &&
     blockedMethods.length === 0 &&
     methods.every(({ isExposed }) => isExposed);
-  const templates = groupByTemplate(methods, (method) => allowed.has(method));
+  const judge = createRequestJudge(groupByTemplate(methods), (template) =>
+    template.methods.some((method) => allowed.has(method)),
+  );
   return {
     allowedMethods: methods.filter((method) => allowed.has(method)),
     refusedMethods: methods.filter((method) => !allowed.has(method)),
     mayRun: (httpMethod, path): boolean => {
       const segments = readPath(path);
-      const candidates = templates.filter((template) => template.httpMethod === httpMethod.toLowerCase());
-      const isAllowed = (reading: readonly string[], isAllowedUnmatched: boolean): boolean =>
-        // Some servers ignore the case of a path and some do not, so the request must be allowed either way.
-        [false, true].every((isCaseIgnored) => {
-          const narrowest = findNarrowest(candidates, reading, isCaseIgnored);
-          return narrowest === undefined ? isAllowedUnmatched : (
-              narrowest.every((template) => template.isAllowed)
-            );
-        });
-      return (
-        segments !== undefined &&
-        isAllowed(segments, isUnrestricted) &&
-        listSlashReadings(segments).every((reading) => isAllowed(reading, true))
-      );
+      return segments !== undefined && (isUnrestricted || judge(httpMethod, segments) === 'allowed');
     },
   };
 }
@@ -182,122 +178,6 @@ function countEdits(from: string, to: string): number {
     previous = current;
   }
   return previous[to.length] ?? 0;
-}
-
-/** One path template, and whether a method that has it is allowed. */
-interface RequestTemplate {
-  httpMethod: string;
-  segments: readonly TemplateSegment[];
-  isAllowed: boolean;
-}
-
-/** One part of a path template, between two slashes. */
-interface TemplateSegment {
-  /** Its text with every parameter as `{}`, so that two names for one parameter are equal. */
-  shape: string;
-  /** How much it matches: 0 for text, 1 for text with a parameter in it, 2 for a parameter alone. */
-  width: number;
-}
-
-/** A path parameter in a template. */
-const parameterPattern = /\{[^}]*\}/g;
-
-/** What a decoded segment must not hold: servers disagree on where a path with one of these leads. */
-const ambiguousTextPattern = /[\\\p{Cc}]|%[0-9a-f]{2}/iu;
-
-/** Gathers the methods that send the same request, under their one template. */
-function groupByTemplate(
-  methods: readonly McpMethod[],
-  isMethodAllowed: (method: McpMethod) => boolean,
-): RequestTemplate[] {
-  const templates = new Map<string, RequestTemplate>();
-  for (const method of methods) {
-    const [path = ''] = method.httpPath.split('?');
-    const shape = path.replace(parameterPattern, '{}');
-    const key = `${method.httpMethod} ${shape}`;
-    const isAllowed = isMethodAllowed(method) || templates.get(key)?.isAllowed === true;
-    const segments = shape
-      .split('/')
-      .slice(1)
-      .map((text) => ({
-        shape: text,
-        width:
-          text === '{}' ? 2
-          : text.includes('{}') ? 1
-          : 0,
-      }));
-    templates.set(key, { httpMethod: method.httpMethod, segments, isAllowed });
-  }
-  return [...templates.values()];
-}
-
-/** Splits a path into its decoded segments, or gives nothing for a path servers could read in more than one way. */
-function readPath(path: string): string[] | undefined {
-  const [pathname = ''] = path.split('?');
-  if (!pathname.startsWith('/') || /[#;]/.test(pathname)) {
-    return undefined;
-  }
-  const encoded = pathname.split('/').slice(1);
-  try {
-    const segments = encoded.map((segment) => decodeURIComponent(segment));
-    const isClear = segments.every(
-      (segment, index) =>
-        !ambiguousTextPattern.test(segment) &&
-        !segment.split('/').some((part) => part === '.' || part === '..') &&
-        // Only a final slash may leave a segment empty.
-        (segment !== '' || index === segments.length - 1),
-    );
-    return isClear ? segments : undefined;
-  } catch {
-    // The path is not valid percent-encoding.
-    return undefined;
-  }
-}
-
-/**
- * Lists how a server that decodes slashes first may read a path: with the empty segments that leaves, and without them.
- * Nothing when no segment holds an encoded slash.
- */
-function listSlashReadings(segments: readonly string[]): string[][] {
-  if (!segments.some((segment) => segment.includes('/'))) {
-    return [];
-  }
-  const parts = segments.flatMap((segment) => segment.split('/'));
-  return [parts, parts.filter((part) => part !== '')];
-}
-
-/** Finds the templates that match and that no other match is narrower than; nothing when none matches. */
-function findNarrowest(
-  templates: readonly RequestTemplate[],
-  segments: readonly string[],
-  isCaseIgnored: boolean,
-): RequestTemplate[] | undefined {
-  const matches = templates.filter(
-    (template) =>
-      template.segments.length === segments.length &&
-      template.segments.every(({ shape }, index) =>
-        matchSegment(shape, segments[index] ?? '', isCaseIgnored),
-      ),
-  );
-  return matches.length === 0 ?
-      undefined
-    : matches.filter((match) => !matches.some((other) => isNarrower(other, match)));
-}
-
-/** Whether one matching template is narrower than another, judged by the first segment in which they differ. */
-function isNarrower(template: RequestTemplate, other: RequestTemplate): boolean {
-  const index = template.segments.findIndex(({ shape }, place) => shape !== other.segments[place]?.shape);
-  const [segment, otherSegment] = [template.segments[index], other.segments[index]];
-  return segment !== undefined && otherSegment !== undefined && segment.width < otherSegment.width;
-}
-
-/** Whether a decoded segment fits a template's: every parameter stands for at least one character. */
-function matchSegment(shape: string, segment: string, isCaseIgnored: boolean): boolean {
-  const source = shape
-    .split('{}')
-    .map((text) => text.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&'))
-    .join('.+');
-  return new RegExp(`^${source}$`, isCaseIgnored ? 'i' : '').test(segment);
 }
 
 /** Whether a pattern says anything. An empty one matches every name, which nobody who writes an allow list means. */

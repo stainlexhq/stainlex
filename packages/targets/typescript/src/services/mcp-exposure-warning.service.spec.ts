@@ -117,6 +117,16 @@ describe('MCP/HiddenMethodReachable', () => {
     ['/files/{name}.json', '/files/list.{kind}'],
     ['/files/{name}.json', '/files/{id}.json'],
     ['/users', '/accounts'],
+    ['/users#admin', '/users'],
+    ['/users', '/users?beta=true#admin'],
+    ['/reports/top%20secret', '/reports/top secret'],
+    ['/reports/top%20secret', '/reports/{name}'],
+    ['/reports/a%2Fb', '/reports/a/b'],
+    ['/reports/%7Bid%7D', '/reports/{id}'],
+    ['/users/export/', '/users/export'],
+    ['/users/{id}/delete', '/users/me/{action}'],
+    ['/reports/%zz', '/reports/%zz'],
+    ['/reports/a%5Cb', '/reports/a%5Cb'],
   ])('agrees with the server on whether %s, hidden, is reachable through %s', (hidden, exposed) => {
     const toRoute = (name: string, httpPath: string, isExposed: boolean): McpMethod => ({
       callName: `client.${name}`,
@@ -130,7 +140,9 @@ describe('MCP/HiddenMethodReachable', () => {
       {},
     );
     // `list` fills both file templates, the one pair neither of which is narrower.
-    const request = hidden.replace(/\{[^}]*\}/gu, 'list');
+    const request = hidden.replaceAll(/\{[^}]*\}|#.*$/gu, (part) =>
+      part.startsWith('#') ? '' : 'list',
+    );
     const findings = listFindings({
       methods: [
         { ...copyAs(retrieve, 'hidden', false), path: hidden },

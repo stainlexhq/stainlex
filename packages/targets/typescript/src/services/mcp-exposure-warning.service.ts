@@ -7,9 +7,46 @@ import type { ResourceLayoutService } from './resource-layout.service.js';
 /** One parameter of a path template, whatever its name. */
 const pathParameterPattern = /\{[^}]*\}/g;
 
-/** Writes a path template as the server's request matcher compares it: no query, and every parameter alike. */
-const toRequestPath = (path: string): string =>
-  (path.split('?')[0] ?? '').replace(pathParameterPattern, '{}');
+/** Stands for a parameter: no decoded path the server accepts holds a control character. */
+const parameterMark = '\0';
+
+/** What a decoded segment must not hold for the server to accept the path. */
+const ambiguousTextPattern = /[\\\p{Cc}]|%[0-9a-f]{2}/iu;
+
+/** Decodes one segment of a path; `null` when it is not valid percent-encoding. */
+const decodeSegment = (segment: string): string | null => {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return null;
+  }
+};
+
+/** Whether the server accepts a decoded segment, a parameter in it as any letter. */
+const isClearSegment = (segment: string | null, isLast: boolean): boolean =>
+  segment !== null &&
+  !ambiguousTextPattern.test(segment) &&
+  !segment.split('/').some((part) => part === '.' || part === '..') &&
+  (segment !== '' || isLast);
+
+/**
+ * Writes a method's request as the server's matcher compares it: the HTTP method and the decoded segments, without a
+ * query or a fragment, and every parameter alike. `null` for a path the server accepts no request to.
+ */
+const toRequest = ({ httpMethod, path }: IMethodModel): string | null => {
+  const [pathname = ''] = path.replace(pathParameterPattern, parameterMark).split(/[?#]/u, 1);
+  const segments = pathname.split('/').slice(1);
+  const isAccepted =
+    pathname.startsWith('/') &&
+    !pathname.includes(';') &&
+    segments.every((segment, index) =>
+      isClearSegment(
+        decodeSegment(segment.replaceAll(parameterMark, 'x')),
+        index === segments.length - 1,
+      ),
+    );
+  return isAccepted ? JSON.stringify([httpMethod, ...segments.map(decodeSegment)]) : null;
+};
 
 /**
  * Warns of a method `mcp: false` hides whose request another, exposed method also sends (F31, R49).
@@ -18,9 +55,9 @@ const toRequestPath = (path: string): string =>
  * The generated server's gate judges requests, not names, because submitted code can send one without naming a method. So
  * the hidden method's request stays allowed while the exposed method is, which the config's owner surely did not mean.
  *
- * Two methods send the same request when their templates are equal, as the server's matcher has it
- * (`createCallPolicy` in `runtime/mcp-server/src/methods-resolver.ts`, a template this package cannot import): a wider
- * template never reaches a hidden method, so it needs no warning. The spec holds the two to one answer.
+ * Two methods send the same request when their decoded templates are equal, as the server's matcher has it
+ * (`runtime/mcp-server/src/request-templates.ts`, a template this package cannot import): a template that is wider, or
+ * only overlaps, never reaches a hidden method, so it needs no warning. The spec holds the two to one answer.
  *
  * Only an SDK whose MCP server has the code tool is judged: nothing else sends requests.
  */
@@ -45,7 +82,8 @@ export class McpExposureWarningService {
       .filter(({ method }) => !method.mcp.isExposed)
       .flatMap((hidden) => {
         const senders = calls.filter(
-          ({ method, request }) => method.mcp.isExposed && request === hidden.request,
+          ({ method, request }) =>
+            method.mcp.isExposed && request !== null && request === hidden.request,
         );
         return senders.length === 0 ? [] : [this.toWarning(hidden, senders)];
       });
@@ -68,7 +106,7 @@ export class McpExposureWarningService {
     return this.resourceLayoutService.listWrittenMethods(methods).map((method) => ({
       method,
       name: [...resourceNames, method.name].join('.'),
-      request: `${method.httpMethod} ${toRequestPath(method.path)}`,
+      request: toRequest(method),
     }));
   }
 
