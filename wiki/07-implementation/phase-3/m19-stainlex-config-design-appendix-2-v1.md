@@ -7,6 +7,8 @@ milestone: M19
 
 # M19 stainlex.yml design — appendix 2
 
+> **Note (2026-12-25, user ruling N1):** the override flag of `init` and `migrate --write` is `--allow-dirty`; these pages first called it `--force`.
+
 Sections §10–§15 of the [M19 design](m19-stainlex-config-design-v1.md). §5–§9 are on the
 [appendix](m19-stainlex-config-design-appendix-v1.md).
 
@@ -41,7 +43,7 @@ every `Import/*` code has a fix sentence (§6.2); the unsafe-tree refusal names 
 | `/schema/<version>/stainlex.json` | Lets a pinned user match completion to the pinned CLI; never written by stainlex | yes |
 | `.stainlex/.gitignore` | Keeps runtime state out of git and the workspace file in it | yes |
 | `init --api` | Needed only for multi-API sources; without it the run stops with the list | yes |
-| `init --force` | The only way to proceed where git cannot undo; backs up every touched file first; never needed on a clean tracked tree | yes |
+| `init --allow-dirty` | The only way to proceed where git cannot undo; backs up every touched file first; never needed on a clean tracked tree | yes |
 | `.stainlex/migration.json` | Resume compares derived bytes and `adopt` reads git, so it earned no place | cut (challenge round, D189) |
 | A ReadMe adapter and `--from readme` | No local marker; the `x-readme` rules run on the bootstrap instead | cut (challenge round, D187) |
 | `stainlex_keys` front-matter | Features need a place to declare stainlex-only keys with one owner | yes |
@@ -103,7 +105,7 @@ and printed findings):
 
 | Source | Cases |
 |---|---|
-| Stainless | `every-key` (copied from `test/fixtures/config/every-key`): modeline replaced, every other byte equal; `node-target`: rename applied; `per-project-one` (honcho shape); `per-project-two`; `workspace-dot-stainless`; `workspace-legacy`; `stainless-folder` (tiger-data shape, workspace repointed); `stainlex-with-old-workspace` (0.3.0 `init` user); `half-done` (resume) and `half-done-diverged` (Leftover Error); `dirty` and `untracked` (refused, then `--force`: backups written, git moves); `not-git` (refused, then `--force`: backups written, plain renames and deletes); `undo` (the printed undo command restores the pre-import tree byte for byte, with and without `--force`); `pointer-warning` (`--config stainless.yml` builds with one `Migration/NotMigrated` Warning) |
+| Stainless | `every-key` (copied from `test/fixtures/config/every-key`): modeline replaced, every other byte equal; `node-target`: rename applied; `per-project-one` (honcho shape); `per-project-two`; `workspace-dot-stainless`; `workspace-legacy`; `stainless-folder` (tiger-data shape, workspace repointed); `stainlex-with-old-workspace` (0.3.0 `init` user); `half-done` (resume) and `half-done-diverged` (Leftover Error); `dirty` and `untracked` (refused, then `--allow-dirty`: backups written, git moves); `not-git` (refused, then `--allow-dirty`: backups written, plain renames and deletes); `undo` (the printed undo command restores the pre-import tree byte for byte, with and without `--allow-dirty`); `pointer-warning` (`--config stainless.yml` builds with one `Migration/NotMigrated` Warning) |
 | Fern | `private-gpt` from the pin (one Python target, `Import/Guessed` package name or `Import/MissingValue`, Notes for group and version, docs `Import/NotImported`); `annotations` (hand-written spec with `x-fern-sdk-group-name`, `x-fern-pagination`, `x-fern-ignore`, each rule cited); `fern-definition` (Fatal) |
 | Speakeasy | `mistral` from the pin (three registry sources: `Import/SpecNotLocal` ×3; style keys `Import/NoEquivalent`); `mistral-exported` (sources replaced by a local spec: three APIs, `--api` per run, overlay as one transform with `Import/PartialMapping`); `annotations` (hand-written `x-speakeasy-*` incl. `extension-rewrite`) |
 | Mintlify | `mintlify-guides` from the pin (no `api` block: `organization.name` only and a "needs a spec" finding); `api-block` (spec, overlays, examples) |

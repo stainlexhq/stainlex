@@ -7,6 +7,8 @@ milestone: M19
 
 # M19 stainlex.yml plan
 
+> **Note (2026-12-25, user ruling N1):** the override flag of `init` and `migrate --write` is `--allow-dirty`; these pages first called it `--force`.
+
 > **For agentic workers:** use superpowers:subagent-driven-development. Each task's brief is its section below or on
 > [tasks 2](m19-stainlex-config-plan-tasks-2-v1.md) (the adapters, the commands, fixtures, proof and close). Read
 > the [M19 design](m19-stainlex-config-design-v1.md) and its [appendix](m19-stainlex-config-design-appendix-v1.md)
@@ -49,7 +51,7 @@ Each failure mode is pinned by a named test; a reviewer checks it exists and fai
 1. **A Stainless config is read from the working tree.** `it('stops with Migration/NotMigrated when only stainless.yml exists')` (1501).
 2. **A leftover is silently ignored.** `it('raises Migration/LeftoverStainlessFile beside stainlex.yml')` (1501).
 3. **The migration PR's breaking check fails.** `it('builds a pre-migration base revision from stainless.yml')` (1533).
-4. **A file git cannot restore is deleted.** `it('refuses a modified stainless.yml without --force')` (1509).
+4. **A file git cannot restore is deleted.** `it('refuses a modified stainless.yml without --allow-dirty')` (1509).
 5. **Sources go despite Errors.** `it('keeps the sources when the import has an Error')` (1510).
 6. **The Stainless copy is lossy.** `it('keeps every byte but the modeline and the node rename')` (1515).
 7. **A re-run re-imports.** `it('changes nothing on a second init')` (1516, 1529).
@@ -238,15 +240,15 @@ then L11 after 1523. Wave 5 is L12. Five lanes are heavy (L5, L6, L10, L11, L12)
 
 ### Task 1509: Working-tree guard, `git mv` and `git rm` (M)
 - **Files.** `services/working-tree-guard.service.ts` (design §3.3: tracked and unmodified, via the git commands in
-  `@stainlex/repo`; not-a-work-tree; `--force`); `services/import-file-mover.service.ts` (one interface for a move
-  and a remove: `git mv` / `git rm --quiet` for tracked files, plain rename and unlink otherwise; under `--force`,
+  `@stainlex/repo`; not-a-work-tree; `--allow-dirty`); `services/import-file-mover.service.ts` (one interface for a move
+  and a remove: `git mv` / `git rm --quiet` for tracked files, plain rename and unlink otherwise; under `--allow-dirty`,
   copy every touched file to `.stainlex/backup/<path>` first); `packages/repo` git command service gains `move` and
   `remove`; `exceptions/import-working-tree-unsafe.exception.ts` (exit `2`, names files); the undo command builder
-  (git form, and the backup form under `--force`).
-- **Tests.** `it('refuses a modified stainless.yml without --force')`; untracked; staged; not a work tree;
-  `it('backs up and renames outside a git work tree with --force')`; `it('moves with git mv so history follows')`;
+  (git form, and the backup form under `--allow-dirty`).
+- **Tests.** `it('refuses a modified stainless.yml without --allow-dirty')`; untracked; staged; not a work tree;
+  `it('backs up and renames outside a git work tree with --allow-dirty')`; `it('moves with git mv so history follows')`;
   `it('the printed undo command restores the pre-import tree byte for byte')`, run on a scripted repository and on a
-  plain directory under `--force`.
+  plain directory under `--allow-dirty`.
 - **Commit:** `feat(migrate): guard the working tree before moving files`. **Depends on:** 1507.
 
 ### Task 1510: Plan apply and resume ordering (M)

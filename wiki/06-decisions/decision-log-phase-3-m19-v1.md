@@ -73,6 +73,8 @@ otherwise it refuses (exit `2`) unless `--force`. `--force` first backs up every
 including outside git. Sources are retired only with zero Errors; the printed undo is proven by a test; `init` never
 commits; nothing outside the repository changes.
 
+**Amended 2026-12-25 (user ruling N1):** the flag is named `--allow-dirty`, not `--force`. Its behaviour is unchanged.
+
 **Why.** cargo `fix` and Tailwind's upgrade tool use the same clean-tree guard; git holds every byte.
 
 **Cost if wrong.** Low.

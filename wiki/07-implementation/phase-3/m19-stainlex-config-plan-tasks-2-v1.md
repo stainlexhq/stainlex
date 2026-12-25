@@ -7,6 +7,8 @@ milestone: M19
 
 # M19 stainlex.yml plan — tasks 2
 
+> **Note (2026-12-25, user ruling N1):** the override flag of `init` and `migrate --write` is `--allow-dirty`; these pages first called it `--force`.
+
 The task briefs 1515–1533 of the [M19 plan](m19-stainlex-config-plan-v1.md), whose global constraints, review
 focus and lanes apply. Design references are to the [M19 design](m19-stainlex-config-design-v1.md), its
 [appendix](m19-stainlex-config-design-appendix-v1.md) and [appendix 2](m19-stainlex-config-design-appendix-2-v1.md).
@@ -107,7 +109,7 @@ focus and lanes apply. Design references are to the [M19 design](m19-stainlex-co
   `cli-result-schema-version.constant.ts` (7 → 8, once for the `init` and `migrate` changes, design appendix §9).
   Importers return `configText`, not fragments (2026-12-25, L9 review): the pipeline owns the text-to-text merge of
   the importer's config over the F9 bootstrap guess (design §4.2 step 3), through 1511's merge service.
-- **Tests.** `init.acceptance.spec.ts` gains one case per source; ambiguous sources Fatal; `--force`; the printed undo
+- **Tests.** `init.acceptance.spec.ts` gains one case per source; ambiguous sources Fatal; `--allow-dirty`; the printed undo
   line; JSON document validates against the v8 schema.
 - **Commit:** `feat(core): init imports a Stainless, Fern, Speakeasy or Mintlify project`. **Depends on:**
   1508, 1510, 1511, 1515.
@@ -118,16 +120,16 @@ focus and lanes apply. Design references are to the [M19 design](m19-stainlex-co
   pipeline as `init`; no source: "Nothing to migrate" and exit `0`; `--from <source>` previews a foreign source even
   with `stainlex.yml` present, never writing over it, design §3.2); `packages/migrate/src/services/migration-report.service.ts`;
   `migrate-write.service.ts` removed with its spec (its rename moved into 1515);
-  `apps/cli/src/services/migrate-command.service.ts` (`--write` and `--force` call the pipeline; help says it is the
+  `apps/cli/src/services/migrate-command.service.ts` (`--write` and `--allow-dirty` call the pipeline; help says it is the
   same as `init`); `migrate-result.schema.ts` (v8, shared with 1522).
 - **Tests.** `cli-program.migrate.spec.ts`: preview lists every planned change; `--write` applies and matches `init`'s
   result byte for byte; no source; foreign preview with `stainlex.yml` present; `--check-export` unchanged.
 - **Commit:** `feat(cli): migrate --write applies the import through init's pipeline`. **Depends on:** 1522.
 
 ### Task 1524: CLI wiring, help and reference (S)
-- **Files.** `apps/cli/src/services/init-command.service.ts` (`--from`, `--api`, `--force`; description "Set stainlex
+- **Files.** `apps/cli/src/services/init-command.service.ts` (`--from`, `--api`, `--allow-dirty`; description "Set stainlex
   up here: import an existing Stainless, Fern, Speakeasy or Mintlify project, or guess a config from the spec.");
-  `migrate` gains `--from` and `--force` beside `--write`; regenerated CLI reference (`cli-command-doc.service.ts` output) and `apps/cli/README.md` rows.
+  `migrate` gains `--from` and `--allow-dirty` beside `--write`; regenerated CLI reference (`cli-command-doc.service.ts` output) and `apps/cli/README.md` rows.
 - **Tests.** `cli-program.init.spec.ts` flag parsing; `cli-reference.spec.ts`, `cli-readme.spec.ts` regenerated.
 - **Commit:** `feat(cli): init's import flags`. **Depends on:** 1522, 1523.
 

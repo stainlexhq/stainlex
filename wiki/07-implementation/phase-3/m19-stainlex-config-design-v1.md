@@ -7,6 +7,8 @@ milestone: M19
 
 # M19 stainlex.yml design
 
+> **Note (2026-12-25, user ruling N1):** the override flag of `init` and `migrate --write` is `--allow-dirty`; these pages first called it `--force`.
+
 This page describes milestone M19 of **stainlex**, the open-source SDK generator with the full functionality of
 Stainless. M19 makes `stainlex.yml` the one config stainlex relies on, as the maintainer ruled in
 [D166](../../06-decisions/decision-log-phase-3-v2.md). Setup reads `stainless.yml` once and writes `stainlex.yml`;
@@ -47,7 +49,7 @@ the sections and tasks a row changes are named.
 | D181 | Superset rule and how a feature registers keys (§2.1, §2.6) | (a) Stainless keys verbatim; stainlex-only keys sit beside the Stainless keys of the same concern, declared in `stainlex_keys` front-matter and a per-feature key set whose schema fragments compose onto the Stainless schema; (b) stainlex-only keys under one `stainlex:` block; (c) features edit the Stainless schema files | **(a)**; a stainlex key equal to a Stainless key fails the generator; no file-format version key; Stainless-named keys (`readme.include_stainless_attribution`, `client_settings.omit_stainless_headers`, `openapi.code_samples.stainless`, `…mcp_server.host.stainless`) keep their names with no neutral alias | (b) adds a concept and splits a concern across two places; (c) mixes stainlex keys into the schema reconciled against Stainless's capture (D16). (a) keeps provenance in the ownership table, so a way back is computable | Low. Moving keys under a block later is a mechanical rewrite done by the same registry |
 | D182 | Schema URL, edition and `$schema` (§2.4, §2.5) | (a) one unversioned URL `https://stainlex.dev/schema/stainlex.json`, the same file shipped in the npm package, a SchemaStore catalog entry for `stainlex.yml` and `*.stainlex.yml`, and the YAML language-server comment as line 1; (b) versioned URLs per release; (c) no published URL, `stainlex schema` only | **(a)**, plus an immutable copy per release at `/schema/<version>/stainlex.json`, listed in SchemaStore's `versions` map (challenge round); the modeline stays unversioned. `edition` keeps its Stainless meaning and values; no new edition in M19 | The schema tightens and never closes (`additionalProperties: true`), so one URL validates every config ever written; SchemaStore is the standard way editors find a schema with no setup; the comment is Stainless's own form | Low. A versioned path can be added beside the unversioned one |
 | D183 | Which command imports (§3) | (a) `stainlex init` detects the source and imports, `--from` picks; `stainlex migrate` is the read-only preview of the same plan; (b) `stainlex migrate --write` imports, `init` only bootstraps; (c) both import | **(a)**, but `migrate --write` stays a working apply through the same pipeline (challenge round) | One command for the job "set stainlex up here", whatever the user had (Fern's `fern init --mintlify`); `migrate` previews and `migrate --write` applies, as published and as Biome's `migrate … --write` does, so no second break | Low. (b) is a rename of the entry point; the pipeline is the same |
-| D184 | Deletion: automatic, confirmed or flagged (§3.3) | (a) automatic, no prompt, when every file it moves or deletes is git-tracked and unmodified; refused (exit `2`) otherwise unless `--force`; (b) one confirmation prompt, `--yes` in CI; (c) dry run by default, `--write` to apply | **(a)**; source files go only when the import has zero Errors, by `git mv` / `git rm`, and the summary prints the undo command | Git already holds every byte, so undo is one command; a prompt or a second run is brain work with no safety gain on a clean tracked tree; the refusal covers the cases git cannot undo | Low. A prompt can be added in front of the apply step |
+| D184 | Deletion: automatic, confirmed or flagged (§3.3) | (a) automatic, no prompt, when every file it moves or deletes is git-tracked and unmodified; refused (exit `2`) otherwise unless `--allow-dirty`; (b) one confirmation prompt, `--yes` in CI; (c) dry run by default, `--write` to apply | **(a)**; source files go only when the import has zero Errors, by `git mv` / `git rm`, and the summary prints the undo command | Git already holds every byte, so undo is one command; a prompt or a second run is brain work with no safety gain on a clean tracked tree; the refusal covers the cases git cannot undo | Low. A prompt can be added in front of the apply step |
 | D185 | `.stainless/` → `.stainlex/` and the other files (§5) | (a) config-repo files move (`stainless.yml`, `*.stainless.yml`, `.stainless/workspace.json`, `stainless-workspace.json`); SDK-repo files keep their names; workflows and secrets go to a checklist; (b) also rename SDK-repo files and rewrite workflows | **(a)**; the workspace file keeps the `stainless_config` key, drops `project`; no committed record (challenge round, D189); `.stainlex/.gitignore` keeps runtime state out of git (§2.3a) | npm and PyPI trusted publishers bind workflow file names, `.stats.yml` and `X-Stainless-*` headers are read by others; the stainlex action has no published `uses:` coordinate yet; one key name everywhere beats an alias | Medium. A wrong keep is a later rename; a wrong rename breaks a release |
 | D186 | Spec extensions (§7) | (a) `x-stainless-*` read for ever as the one spelling of Stainless extensions; stainlex-only extensions are `x-stainlex-*`; foreign `x-fern-*` / `x-speakeasy-*` converted once by the importer; (b) also accept `x-stainlex-*` aliases of the 29 Stainless ones; (c) offer a rename command | **(a)**, plus one Note per unread foreign prefix found in the spec after import, naming the count and `stainlex migrate --from <source>` (challenge round) | The superset rule for keys applied to extensions: Stainless names keep their spelling. The spec is often not the user's to edit. Two spellings double the docs and need a conflict rule. The Note keeps a parallel run from drifting silently (P1) | Low. An alias normaliser is additive |
 | D187 | Importer port shape (§4) | (a) one `IConfigImporter` port (`detect`, `plan`), one adapter per source, one shared pipeline and shared translators; (b) one command per source; (c) one monolithic converter | **(a)**; four adapters: Stainless, Fern, Speakeasy, Mintlify. ReadMe has no local marker, so its `x-readme` mapping is annotation rules the spec bootstrap runs (challenge round) | One generic seam; a new source is one adapter file and one registration line | Low |
@@ -211,7 +213,7 @@ A key that is a Stainless key (a documented `stainless.yml` key a feature newly 
 
 ### 3.1 `stainlex init` — the one setup command
 
-`stainlex init [--from <source>] [--api <name>] [--target <t>]... [--org <name>] [--force]`
+`stainlex init [--from <source>] [--api <name>] [--target <t>]... [--org <name>] [--allow-dirty]`
 
 1. **Detect.** Every registered importer looks for its markers from the current directory (§4.2). None found: the
    F9 spec bootstrap, which also runs the `x-readme` annotation rules when the spec carries `x-readme` (§4.2). One
@@ -225,12 +227,12 @@ A key that is a Stainless key (a documented `stainless.yml` key a feature newly 
 `--target` and `--org` keep their F9 meaning and also feed an import whose source names no targets (Mintlify:
 TypeScript by default, as `init` today, with one `Import/Guessed` Note naming the default and `--target`; ruled
 rather than an interactive question or an empty `targets: {}` that cannot build). `--api` picks one API when the
-source holds several. `--force` is §3.3's override. With `stainlex.yml` present and no source left, `init` keeps its
+source holds several. `--allow-dirty` is §3.3's override. With `stainlex.yml` present and no source left, `init` keeps its
 published behaviour (`stainlex.init.yml` beside it).
 
 ### 3.2 `stainlex migrate` — the preview, and `--write` to apply
 
-`stainlex migrate [--from <source>] [--write] [--force] [--out <dir>] [--check-export ...]` builds the same plan as
+`stainlex migrate [--from <source>] [--write] [--allow-dirty] [--out <dir>] [--check-export ...]` builds the same plan as
 `init` through the same `ImportPipelineService`. Without `--write` it writes nothing and prints the report with two
 new sections: **Files** (each write, move and delete) and **Outside the repository** (the checklist); it exits `1`
 on any Error, so CI can gate a planned migration. With `--write` it applies exactly as `init` does (same guard, same
@@ -249,8 +251,8 @@ for a parallel run, §7); it never writes over `stainlex.yml`.
   tree before the import; after commit the undo is `git revert`.
 - **Refused** (exit `2`, `ImportWorkingTreeUnsafeException`) when a touched file is modified, staged with changes,
   or untracked, or the directory is not in a git work tree. The message names each file and says "commit or stash
-  them first", or "pass `--force`".
-- **`--force`** (the cargo `--allow-dirty` / Tailwind `--force` pattern) first copies the current bytes of every
+  them first", or "pass `--allow-dirty`".
+- **`--allow-dirty`** (the cargo `--allow-dirty` / Tailwind `--force` pattern) first copies the current bytes of every
   file the plan moves, deletes or overwrites into `.stainlex/backup/<path>` (ignored by `.stainlex/.gitignore`,
   never searched by discovery). Then it moves and removes with `git mv` / `git rm` for tracked files and plain file
   renames and deletes otherwise, including outside a git work tree. The printed undo is "copy `.stainlex/backup/`
