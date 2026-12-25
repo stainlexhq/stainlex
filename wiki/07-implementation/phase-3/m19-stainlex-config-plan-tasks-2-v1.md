@@ -105,6 +105,8 @@ focus and lanes apply. Design references are to the [M19 design](m19-stainlex-co
   `interfaces/i-init-request.ts` (`from`, `apiName`, `isForced`), `i-init-outcome.ts` (`import` member: source,
   file changes, checklist, findings, undo command); `apps/cli/src/schemas/cli-result.schema.ts` and
   `cli-result-schema-version.constant.ts` (7 → 8, once for the `init` and `migrate` changes, design appendix §9).
+  Importers return `configText`, not fragments (2026-12-25, L9 review): the pipeline owns the text-to-text merge of
+  the importer's config over the F9 bootstrap guess (design §4.2 step 3), through 1511's merge service.
 - **Tests.** `init.acceptance.spec.ts` gains one case per source; ambiguous sources Fatal; `--force`; the printed undo
   line; JSON document validates against the v8 schema.
 - **Commit:** `feat(core): init imports a Stainless, Fern, Speakeasy or Mintlify project`. **Depends on:**

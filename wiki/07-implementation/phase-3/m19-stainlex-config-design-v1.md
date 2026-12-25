@@ -294,7 +294,7 @@ Adapters are `services/<source>.config-importer.ts` (code conventions §1 suffix
 
 1. **Detect** with every adapter; apply `--from`; refuse ambiguity (§3.1).
 2. **Plan** with the adapter.
-3. **Merge** (non-Stainless sources only): `ImportedConfigMergeService` overlays the adapter's mapped keys on the F9
+3. **Merge** (non-Stainless sources only): `ImportedConfigMergeService` overlays the adapter's mapped keys on the F9 (2026-12-25: adapters return `configText`, so the pipeline, task 1522, parses it and merges it over the guess.)
    bootstrap guess for the same spec, so resources, models and auth the source never named are still filled. Each
    key the guess supplied is listed once as `Import/Guessed` (Note). The Stainless import never merges: it is a
    lossless copy.

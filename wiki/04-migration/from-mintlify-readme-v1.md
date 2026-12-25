@@ -62,7 +62,7 @@ correct, nearly empty result that tells the user stainlex needs a spec.
 | `api.openapi` (string, array, or `{source, directory, overlays}`) | One path → workspace `openapi_spec` | Overlays → `openapi.transforms`; `directory` is a docs output location, dropped with a Note | Several specs: one config each, or an Error until multi-spec is decided |
 | `api.examples.languages` | | → `openapi.code_sample_languages` (names normalised, for example `javascript` → `typescript` only when the TS SDK is meant; UNCONFIRMED language-name table) | Languages with no stainlex target: Note |
 | `api.examples.autogenerate: false` | | With `openapi.code_samples.mintlify`, stainlex's snippets become the only examples | |
-| `api.auth.method` (`bearer`, `basic`, `key`) and `api.auth.name` | | → `security_schemes` only when the spec lacks `securitySchemes`; otherwise a Note | `cobo` method: Note |
+| `api.mdx.auth.method` (`bearer`, `basic`, `key`) and `api.mdx.auth.name` (corrected 2026-12-25: Mintlify keeps auth under `api.mdx`, per https://www.mintlify.com/docs/organize/settings-api, retrieved 2026-12-25; it configures the MDX playground only, so the importer treats it as docs-only) | | | Docs-only: Note; never written to `security_schemes` |
 | `api.playground`, `api.params`, `api.mdx`, `api.url` | | | Docs-only: Note |
 | `navigation`, `tabs`, `redirects`, `theme`, `colors`, `logo`, `fonts`, `navbar`, `footer`, `seo`, integrations | | | Out of scope for SDK config; listed for F45 |
 | Mintlify Speakeasy integration (spec URL from Speakeasy's registry) | | | Note: replace the URL with the stainlex-annotated spec |
