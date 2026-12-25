@@ -16,7 +16,10 @@ import {
   snippetCheckTsconfig,
   snippetCheckTsconfigFileName,
 } from '../constants/snippet-check-tsconfig.constant.js';
-import { sdkBuildAllScript, sdkBuildScript } from '../constants/sdk-build-script.constant.js';
+import {
+  resolveSdkBuildAllScript,
+  sdkBuildScript,
+} from '../constants/sdk-build-script.constant.js';
 import {
   buildBootstrapScript,
   buildCiWorkflow,
@@ -27,7 +30,7 @@ import { sdkCompilerOptions } from '../constants/sdk-compiler-options.constant.j
 import { sdkDevDependencies } from '../constants/sdk-dev-dependencies.constant.js';
 import { sdkJestConfig, sdkJestPresetExpansion } from '../constants/sdk-jest-config.constant.js';
 import { sdkMockScript } from '../constants/sdk-mock-script.constant.js';
-import { sdkPnpmWorkspace } from '../constants/sdk-pnpm-workspace.constant.js';
+import { resolveSdkPnpmWorkspace } from '../constants/sdk-pnpm-workspace.constant.js';
 import { sdkPostprocessScript } from '../constants/sdk-postprocess-script.constant.js';
 import { sdkTestScript } from '../constants/sdk-test-script.constant.js';
 import {
@@ -119,6 +122,7 @@ export class TypeScriptPackageFilesService {
   build(model: ISdkModel, sourcePaths: readonly string[]): readonly IOutputFile[] {
     const packageName = requirePackageName(model, typescriptTarget);
     const { packageManager } = model.client;
+    const hasPackages = (model.typescriptTarget?.mcpServer ?? null) !== null;
     const files = [
       { path: '.github/workflows/ci.yml', content: buildCiWorkflow(packageManager) },
       { path: 'jest.config.ts', content: this.buildJestConfig(packageName) },
@@ -131,11 +135,11 @@ export class TypeScriptPackageFilesService {
         ),
       },
       ...(packageManager === PackageManager.pnpm
-        ? [{ path: 'pnpm-workspace.yaml', content: sdkPnpmWorkspace }]
+        ? [{ path: 'pnpm-workspace.yaml', content: resolveSdkPnpmWorkspace(hasPackages) }]
         : []),
       { path: 'scripts/bootstrap', content: buildBootstrapScript(packageManager) },
       { path: 'scripts/build', content: sdkBuildScript },
-      { path: 'scripts/build-all', content: sdkBuildAllScript },
+      { path: 'scripts/build-all', content: resolveSdkBuildAllScript(hasPackages) },
       { path: 'scripts/format', content: buildFormatScript(packageManager) },
       { path: 'scripts/lint', content: buildLintScript(packageManager) },
       { path: 'scripts/mock', content: sdkMockScript },

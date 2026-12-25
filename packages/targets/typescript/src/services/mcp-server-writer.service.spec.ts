@@ -79,6 +79,11 @@ describe('McpServerWriterService', () => {
     expect(paths).toEqual([
       'packages/mcp-server/package.json',
       'packages/mcp-server/tsconfig.json',
+      'packages/mcp-server/manifest.json',
+      'packages/mcp-server/README.md',
+      'packages/mcp-server/build',
+      'packages/mcp-server/scripts/pack-bundle',
+      'packages/mcp-server/scripts/pin-sdk-version.cjs',
       'packages/mcp-server/src/api-client.ts',
       'packages/mcp-server/src/code-environment.ts',
       'packages/mcp-server/src/code-gate.ts',
@@ -142,10 +147,32 @@ describe('McpServerWriterService', () => {
       bin: { 'mcp-server': 'dist/index.js' },
       // The docs search reads its index and READMEs from `src/` at run time.
       files: ['dist', 'src/docs-index.json', 'src/readmes'],
-      dependencies: { acme: 'link:../..', ...mcpServerDependencies.server },
+      dependencies: { acme: 'link:../..' },
       optionalDependencies: { deno: '2.9.9' },
+      scripts: { build: 'bash ./build' },
       devDependencies: mcpServerDependencies.serverDevelopment,
     });
+  });
+
+  it('lists only dependencies the server imports', async () => {
+    const files = await writerService.write(mcpModel, context);
+    const manifest = JSON.parse(await readWritten('packages/mcp-server/package.json')) as {
+      dependencies: Record<string, string>;
+    };
+    const sources = files
+      .filter(({ path }) => path.endsWith('.ts'))
+      .map(({ content }) => content)
+      .join('');
+    const declared = Object.keys(mcpServerDependencies.server);
+    const imported = declared.filter((name) => sources.includes(`'${name}`));
+
+    expect(Object.keys(manifest.dependencies).sort()).toEqual(
+      [...new Set([...imported, 'typescript', '@anthropic-ai/mcpb', 'acme'])].sort(),
+    );
+    expect(manifest.dependencies['@modelcontextprotocol/sdk']).toBe(
+      mcpServerDependencies.server['@modelcontextprotocol/sdk'],
+    );
+    expect(manifest.dependencies).not.toHaveProperty('express');
   });
 
   it('brings Deno along only for a server that runs code', async () => {

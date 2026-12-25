@@ -1,3 +1,5 @@
+import { denoPinnedVersion } from '@stainlex/writer-kit';
+
 import type { IDenoPins } from '../interfaces/i-deno-pins.js';
 
 /**
@@ -12,7 +14,7 @@ import type { IDenoPins } from '../interfaces/i-deno-pins.js';
  * result here; the CI seed key includes it, so the change re-seeds.
  */
 export const denoPins: IDenoPins = {
-  version: '2.9.8',
+  version: denoPinnedVersion,
   releaseUrl: 'https://github.com/denoland/deno/releases/download/v2.9.8',
   platforms: [
     {

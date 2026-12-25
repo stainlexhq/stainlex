@@ -48,7 +48,7 @@ import { TypeScriptApiMdLineService } from './services/typescript-api-md-line.se
 import { TypeScriptLanguageProfile } from './services/typescript.language-profile.js';
 import { TypeScriptWriter } from './services/typescript.writer.js';
 import { UnwritableShapeFinderService } from './services/unwritable-shape-finder.service.js';
-import { createMcpServerWriterService } from './typescript-mcp.module.js';
+import { createMcpReadmeService, createMcpServerWriterService } from './typescript-mcp.module.js';
 import { createDeclarationWriter } from './typescript-declaration.module.js';
 import { createResourceFileParts, createResourceServices } from './typescript-resource.module.js';
 import { createTypeScriptSnippetService } from './typescript-snippet.module.js';
@@ -91,6 +91,7 @@ export function createTypescriptModule(modelNamingService: ModelNamingService): 
       typeScriptApiMdLineService: new TypeScriptApiMdLineService(typeScriptNamingService),
       namingOverrideService: writerParts.namingOverrideService,
       declarationWriter: createDeclarationWriter(typeScriptNamingService, () => typeScriptWriter),
+      mcpReadmeService: createMcpReadmeService(),
     },
   );
   const codeSnippetService = createTypeScriptSnippetService(

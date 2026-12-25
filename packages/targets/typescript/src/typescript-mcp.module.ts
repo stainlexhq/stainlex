@@ -2,15 +2,28 @@ import { DocsSearchService } from '@stainlex/writer-kit';
 
 import { mcpServerTemplates } from './constants/mcp-server-templates.constant.js';
 import type { IMcpModuleParts } from './interfaces/i-mcp-module-parts.js';
+import { McpBundleManifestService } from './services/mcp-bundle-manifest.service.js';
 import { McpCodeToolFileService } from './services/mcp-code-tool-file.service.js';
 import { McpDocsSearchFileService } from './services/mcp-docs-search-file.service.js';
 import { McpExposureWarningService } from './services/mcp-exposure-warning.service.js';
+import { McpInstallLinkService } from './services/mcp-install-link.service.js';
 import { McpMethodsFileService } from './services/mcp-methods-file.service.js';
 import { McpNamingService } from './services/mcp-naming.service.js';
 import { McpPackageFilesService } from './services/mcp-package-files.service.js';
+import { McpReadmeService } from './services/mcp-readme.service.js';
 import { McpRuntimeFilesService } from './services/mcp-runtime-files.service.js';
 import { McpServerFileService } from './services/mcp-server-file.service.js';
 import { McpServerWriterService } from './services/mcp-server-writer.service.js';
+
+/**
+ * Builds the service that writes the MCP package's README and the SDK README's MCP section (F31, D197).
+ *
+ * @returns the README service, with the naming and install-link services it reads.
+ */
+export function createMcpReadmeService(): McpReadmeService {
+  const mcpNamingService = new McpNamingService();
+  return new McpReadmeService(new McpInstallLinkService(mcpNamingService), mcpNamingService);
+}
 
 /**
  * Wires the services that write the generated MCP server package (F31, D190).
@@ -22,13 +35,18 @@ import { McpServerWriterService } from './services/mcp-server-writer.service.js'
  */
 export function createMcpServerWriterService(parts: IMcpModuleParts): McpServerWriterService {
   const mcpNamingService = new McpNamingService();
+  const sourceFiles = [
+    new McpRuntimeFilesService(mcpServerTemplates, mcpNamingService),
+    new McpCodeToolFileService(parts.typeScriptNamingService),
+    new McpServerFileService(parts.typeScriptNamingService, mcpNamingService),
+    new McpMethodsFileService(parts.resourceLayoutService, parts.typeScriptNamingService),
+  ];
   return new McpServerWriterService(
     [
-      new McpPackageFilesService(),
-      new McpRuntimeFilesService(mcpServerTemplates, mcpNamingService),
-      new McpCodeToolFileService(parts.typeScriptNamingService),
-      new McpServerFileService(parts.typeScriptNamingService, mcpNamingService),
-      new McpMethodsFileService(parts.resourceLayoutService, parts.typeScriptNamingService),
+      new McpPackageFilesService(sourceFiles),
+      new McpBundleManifestService(mcpNamingService),
+      createMcpReadmeService(),
+      ...sourceFiles,
       new McpDocsSearchFileService(new DocsSearchService()),
     ],
     parts.fileHeaderService,

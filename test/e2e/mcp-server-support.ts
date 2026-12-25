@@ -83,8 +83,9 @@ export async function installMcpServer(serverDirectory: string): Promise<void> {
     join(serverDirectory, '../..'),
   );
   requireSuccess('tsc of the SDK', compileSdk);
-  leaveOutDeno(join(serverDirectory, 'package.json'));
-  writeFileSync(join(serverDirectory, 'pnpm-lock.yaml'), buildLockfile());
+  const manifestPath = join(serverDirectory, 'package.json');
+  leaveOutDeno(manifestPath);
+  writeFileSync(join(serverDirectory, 'pnpm-lock.yaml'), buildLockfile(manifestPath));
   const isWindows = process.platform === 'win32';
   const installArgs = ['install', '--ignore-workspace', '--frozen-lockfile', '--offline'];
   const install = await runTool(
@@ -109,13 +110,24 @@ function leaveOutDeno(manifestPath: string): void {
   writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
 }
 
-/** The seed's lockfile, with the range the package declares and its link to the SDK it is generated with. */
-function buildLockfile(): string {
+/**
+ * The seed's lockfile, with the range the package declares and its link to the SDK it is generated with, without the
+ * packages that this server does not declare.
+ */
+function buildLockfile(manifestPath: string): string {
+  const { dependencies: declared } = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
+    readonly dependencies: Readonly<Record<string, string>>;
+  };
   const seed = readFileSync(join(repositoryRoot, 'tools/seeds/mcp-server-pnpm-lock.yaml'), 'utf8');
   const ranged = replaceOnce(seed, 'specifier: 1.32.3', 'specifier: ^1.32.3');
   const dependencies = '  .:\n    dependencies:\n';
   const sdkLink = '      acme:\n        specifier: link:../..\n        version: link:../..\n';
-  return replaceOnce(ranged, dependencies, `${dependencies}${sdkLink}`);
+  const linked = replaceOnce(ranged, dependencies, `${dependencies}${sdkLink}`);
+  const [list = ''] = /^ {4}dependencies:\n(?: {6}.*\n)+/mu.exec(linked) ?? [];
+  const pruned = list.replaceAll(/^ {6}'?([^\s':]+)'?:\n(?: {8}.*\n)+/gmu, (entry, name: string) =>
+    name in declared ? entry : '',
+  );
+  return replaceOnce(linked, list, pruned);
 }
 
 function requireSuccess(

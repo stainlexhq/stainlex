@@ -114,11 +114,15 @@ describe('the generated MCP server skeleton (F31, M8 task 727)', () => {
 
   // The same build with and without the option. That an SDK without it is unchanged by this feature is proved by the
   // determinism manifests (`tools/hash-build-output.mjs`), compared before and after.
-  it('writes no mcp file and the same bytes without mcp_server', () => {
+  it('writes no mcp file without mcp_server, and changes only what names the server', () => {
     const sdkFiles = new Map([...mcpFiles].filter(([path]) => !path.startsWith(serverPrefix)));
 
     expect([...plainFiles.keys()].filter((path) => /mcp/iu.test(path))).toEqual([]);
-    expect(sdkFiles).toEqual(plainFiles);
+    expect([...sdkFiles.keys()]).toEqual([...plainFiles.keys()]);
+    // The README says how to install the server, and the build script builds it (tasks 756 and 753).
+    expect(
+      [...sdkFiles].filter(([path, text]) => plainFiles.get(path) !== text).map(([path]) => path),
+    ).toEqual(['README.md', 'scripts/build-all']);
     expect(mcpFiles.size).toBeGreaterThan(plainFiles.size);
   });
 

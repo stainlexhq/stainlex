@@ -6,6 +6,7 @@ export {
   singleConformanceBuildVariants,
   singleConformanceRunVariants,
 } from './constants/conformance-variants.constant.js';
+export { denoPinnedVersion } from './constants/deno-pinned-version.constant.js';
 export { initialSdkVersion } from './constants/initial-sdk-version.constant.js';
 export {
   buildSurfacePositionsFile,

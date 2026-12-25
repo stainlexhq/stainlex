@@ -240,6 +240,13 @@ export interface ILanguageProfile {
    */
   renderReadmeSection?(kind: ReadmeSectionKind, model: ISdkModel): string | null;
   /**
+   * Writes the README's "MCP Server" section, for a target whose SDK ships an MCP server (F31, M9 task 756).
+   *
+   * @param model - the SDK model.
+   * @returns the section, or `null` when the SDK has no MCP server. A target that leaves it out has none.
+   */
+  renderMcpServerSection?(model: ISdkModel): string | null;
+  /**
    * Writes the whole `CONTRIBUTING.md`, for a target whose guide is not the TypeScript one the
    * artefacts package writes by default (F34, F23).
    *
