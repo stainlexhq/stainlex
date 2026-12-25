@@ -2,16 +2,18 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { initialSdkVersion, type IOutputFile } from '@stainlex/writer-kit';
+import { initialSdkVersion, type IOutputFile, requirePackageName } from '@stainlex/writer-kit';
 
+import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import type { IMcpServerFileBuilder } from '../interfaces/i-mcp-server-file-builder.js';
 import type { IMcpTemplateSource } from '../interfaces/i-mcp-template-source.js';
+import type { McpNamingService } from './mcp-naming.service.js';
 import type { IMcpServerFileRequest } from '../interfaces/i-mcp-server-file-request.js';
 
 /** `runtime/`, resolved the same way from `src/services/` and from `dist/services/`. */
 const defaultRuntimeDirectory = fileURLToPath(new URL('../../runtime/', import.meta.url));
 
-/** The server name the templates carry, as a string literal, in place of the package's own. */
+/** The server name the templates carry, as a string literal, in place of the server's own. */
 const serverNamePlaceholder = "'stainlex-mcp-server'";
 
 /** The version the templates carry, as a string literal, in place of the package's own. */
@@ -30,10 +32,12 @@ const serverVersionPlaceholder = "'0.0.0-stainlex'";
 export class McpRuntimeFilesService implements IMcpServerFileBuilder {
   /**
    * @param source - the set's folder, where its files go, and the sub-folders that are another set's.
+   * @param mcpNamingService - names the server.
    * @param runtimeDirectory - the runtime tree the folder is in; this package's `runtime/` by default.
    */
   constructor(
     private readonly source: IMcpTemplateSource,
+    private readonly mcpNamingService: McpNamingService,
     private readonly runtimeDirectory: string = defaultRuntimeDirectory,
   ) {}
 
@@ -42,9 +46,12 @@ export class McpRuntimeFilesService implements IMcpServerFileBuilder {
    *
    * @remarks Sorted by path, so output order never depends on the file system (P3).
    */
-  async buildFiles({ mcpServer }: IMcpServerFileRequest): Promise<readonly IOutputFile[]> {
+  async buildFiles({ model }: IMcpServerFileRequest): Promise<readonly IOutputFile[]> {
     const { templateFolder, outputDirectory, excludedFolders } = this.source;
     const templateDirectory = join(this.runtimeDirectory, templateFolder);
+    const serverName = this.mcpNamingService.toServerName(
+      requirePackageName(model, typescriptTarget),
+    );
     const entries = await readdir(templateDirectory, { recursive: true, withFileTypes: true });
     const paths = entries
       .filter((entry) => entry.isFile())
@@ -57,7 +64,7 @@ export class McpRuntimeFilesService implements IMcpServerFileBuilder {
       paths.map(async (path) => ({
         path: `${outputDirectory}/${path}`,
         content: (await readFile(join(templateDirectory, path), 'utf8'))
-          .replaceAll(serverNamePlaceholder, () => JSON.stringify(mcpServer.packageName))
+          .replaceAll(serverNamePlaceholder, () => JSON.stringify(serverName))
           .replaceAll(serverVersionPlaceholder, () => JSON.stringify(initialSdkVersion)),
       })),
     );

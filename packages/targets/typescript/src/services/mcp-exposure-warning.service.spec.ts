@@ -1,0 +1,119 @@
+import {
+  type IMethodModel,
+  type IResourceModel,
+  type ISdkModel,
+  ModelNamingService,
+} from '@stainlex/sdk-model';
+import { beforeAll, describe, expect, it } from 'vitest';
+
+import { defaultMcpServer } from '../test-support/mcp-server.spec-support.js';
+import {
+  buildAcmeFixtureModel,
+  createTypeScriptWriter,
+} from '../test-support/sdk-pipeline.spec-support.js';
+
+/** The Warning about a hidden method whose request an exposed one also sends (F31, R49), as the writer raises it. */
+
+const code = 'MCP/HiddenMethodReachable';
+const writer = createTypeScriptWriter(new ModelNamingService());
+
+let model: ISdkModel;
+let retrieve: IMethodModel;
+let create: IMethodModel;
+
+/** Copies a method under another name, hidden from MCP or not. */
+const copyAs = (method: IMethodModel, name: string, isExposed: boolean): IMethodModel => ({
+  ...method,
+  name,
+  configKeyPath: `resources.accounts.methods.${name}`,
+  mcp: { ...method.mcp, isExposed },
+});
+
+/** Lists the writer's findings of the code for an SDK whose `accounts` resource has the given parts. */
+function listFindings(
+  accounts: Partial<IResourceModel>,
+  mcpServer: typeof defaultMcpServer | null = defaultMcpServer,
+): ReadonlyArray<readonly [string | null | undefined, string]> {
+  const resources = model.resources.map((resource) => ({ ...resource, ...accounts }));
+  const typescriptTarget = { target: 'typescript', packageName: 'acme', mcpServer };
+  return writer
+    .inspect({ ...model, resources, typescriptTarget })
+    .warnings.filter((warning) => warning.code === code)
+    .map(({ configKeyPath, description }) => [configKeyPath, description] as const);
+}
+
+beforeAll(async () => {
+  model = await buildAcmeFixtureModel();
+  const [first, second] = model.resources[0]?.methods ?? [];
+  if (first === undefined || second === undefined) {
+    throw new Error('the fixture has no two methods');
+  }
+  [retrieve, create] = [first, second];
+});
+
+describe('MCP/HiddenMethodReachable', () => {
+  it('names a hidden method and the exposed one that sends the same request', () => {
+    const hidden = copyAs(retrieve, 'fetch', false);
+
+    expect(listFindings({ methods: [retrieve, create, hidden] })).toEqual([
+      [
+        'resources.accounts.methods.fetch',
+        expect.stringMatching(
+          /^`accounts\.fetch` is hidden .*`accounts\.retrieve` sends the same request \(GET \/accounts\/\{account_id\}\)/u,
+        ),
+      ],
+    ]);
+  });
+
+  it('sees one request in two paths that differ only by their parameter names', () => {
+    const hidden = { ...copyAs(retrieve, 'fetch', false), path: '/accounts/{id}' };
+
+    expect(listFindings({ methods: [retrieve, hidden] })).toHaveLength(1);
+  });
+
+  it('names every exposed method that sends the request, in one finding', () => {
+    const [finding, ...others] = listFindings({
+      methods: [retrieve, copyAs(retrieve, 'get', true), copyAs(retrieve, 'fetch', false)],
+    });
+
+    expect(others).toEqual([]);
+    expect(finding?.[1]).toMatch(/`accounts\.retrieve`, `accounts\.get` send the same request/u);
+  });
+
+  it('finds the pair across resources', () => {
+    const [accounts] = model.resources;
+    if (accounts === undefined) {
+      throw new Error('the fixture has no resource');
+    }
+    const subresource: IResourceModel = {
+      ...accounts,
+      name: 'archive',
+      methods: [copyAs(retrieve, 'fetch', false)],
+      subresources: [],
+    };
+
+    expect(listFindings({ methods: [retrieve], subresources: [subresource] })).toEqual([
+      [expect.any(String), expect.stringContaining('`accounts.archive.fetch` is hidden')],
+    ]);
+  });
+
+  it('says nothing when the request is hidden everywhere, or differs by its verb', () => {
+    expect(
+      listFindings({ methods: [copyAs(retrieve, 'fetch', false), copyAs(retrieve, 'get', false)] }),
+    ).toEqual([]);
+    expect(
+      listFindings({
+        methods: [create, { ...copyAs(retrieve, 'list', false), path: create.path }],
+      }),
+    ).toEqual([]);
+  });
+
+  it('says nothing without an MCP server, or without its code tool', () => {
+    const methods = [retrieve, copyAs(retrieve, 'fetch', false)];
+
+    expect(listFindings({ methods }, null)).toEqual([]);
+    expect(listFindings({ methods }, { ...defaultMcpServer, isCodeToolEnabled: false })).toEqual(
+      [],
+    );
+  });
+});

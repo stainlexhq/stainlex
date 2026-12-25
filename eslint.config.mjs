@@ -379,7 +379,11 @@ export default tseslint.config(
     files: ['packages/targets/typescript/runtime/mcp-server/**/*.{ts,cts}'],
     extends: [tseslint.configs.disableTypeChecked],
     // stdout carries the MCP protocol, so the server reports on stderr, through `console.error`.
-    rules: { 'no-console': ['error', { allow: ['error'] }] },
+    // It reads its own `MCP_SERVER_` variables, as any program does; EnvService is stainlex's, not the server's.
+    rules: {
+      'no-console': ['error', { allow: ['error'] }],
+      'no-restricted-properties': ['error', ...processStreamRestrictions],
+    },
   },
 
   // The client's override hooks (`prepareOptions`, `prepareRequest`, `validateHeaders`) do nothing
