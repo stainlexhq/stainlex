@@ -17,7 +17,7 @@ paths:
                 name: { type: string, description: The order's name. }
                 address: { $ref: '#/components/schemas/Address' }
                 format: { type: string, description: 'The print format, such as "a4".' }
-                note: { type: string }
+                note: { type: string, description: "A note.\u001b[31m Red\u0007" }
                 quantity: { type: integer }
                 weight: { type: number }
                 gift: { type: boolean }
@@ -44,6 +44,16 @@ paths:
                   data: { type: array, items: { $ref: '#/components/schemas/Order' } }
                   next_cursor: { type: string }
                   has_more: { type: boolean }
+  /orders/search:
+    get:
+      description: Searches the orders.
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string } }
+        - { name: size, in: query, required: true, schema: { type: integer } }
+        - { name: states, in: query, required: true, schema: { type: array, items: { type: string } } }
+        - { name: sort, in: query, schema: { type: string, default: newest } }
+      responses:
+        '200': { description: The order., content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } } }
   /orders/totals:
     get:
       description: Counts the orders by status.
@@ -78,7 +88,7 @@ paths:
       requestBody:
         required: true
         content:
-          application/json: { schema: { type: object, required: [text], properties: { text: { type: string } } } }
+          application/json: { schema: { type: object, required: [text], additionalProperties: false, properties: { text: { type: string } } } }
       responses:
         '200': { description: The order., content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } } }
   /orders/{order_id}/items/{item_id}:
@@ -86,6 +96,15 @@ paths:
       parameters:
         - { $ref: '#/components/parameters/OrderId' }
         - { name: item_id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: The order., content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } } }
+  /orders/{order_id}/nicknames:
+    put:
+      parameters: [{ $ref: '#/components/parameters/OrderId' }]
+      requestBody:
+        required: true
+        content:
+          application/json: { schema: { type: object, properties: { nicknames: { type: [array, 'null'], items: { type: string } } } } }
       responses:
         '200': { description: The order., content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } } }
   /files:
@@ -150,7 +169,7 @@ components:
     OrderId: { name: order_id, in: path, required: true, schema: { type: string } }
   schemas:
     Order: { type: object, required: [id], properties: { id: { type: string }, name: { type: string } } }
-    Address: { type: object, required: [city], properties: { city: { type: string }, street: { type: string } } }
+    Address: { type: object, required: [city], properties: { city: { type: string }, street: { type: string, x-stainless-cli-data-alias: road } } }
     Label: { type: object, required: [text], properties: { text: { type: string }, color: { type: string } } }
     Message: { type: object, required: [text], properties: { text: { type: string } } }
     MessageEvent: { type: object, required: [delta], properties: { delta: { type: string } } }

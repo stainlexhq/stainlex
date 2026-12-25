@@ -27,6 +27,7 @@ resources:
       list: { endpoint: get /orders, paginated: cursor_page }
       delete: delete /orders/{order_id}
       set_labels: { endpoint: 'put /orders/{order_id}/labels', body_param_name: labels }
+      search: get /orders/search
       totals: { endpoint: get /orders/totals, cli: { filter: id, format: yaml } }
     subresources:
       notes:
@@ -39,6 +40,7 @@ resources:
     methods:
       retrieve: get /orders/{order_id}/items/{item_id}
       upload: post /files
+      set_nicknames: 'put /orders/{order_id}/nicknames'
       download: get /files/{file_id}/content
       summary: get /files/{file_id}/summary
   messages:

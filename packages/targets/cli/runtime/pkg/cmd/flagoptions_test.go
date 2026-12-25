@@ -555,3 +555,87 @@ func TestDebugLogsTheRequestWithoutCredentials(t *testing.T) {
 	assert.JSONEq(t, `{"debug": true}`, call.send(t).body, "a command's own --debug is not the global one")
 	assert.Empty(t, logged.String())
 }
+
+func TestSendsNullForANullableList(t *testing.T) {
+	flags := func() []cli.Flag {
+		return []cli.Flag{&requestflag.Flag[[]string]{Name: "tags", BodyPath: "tags", Nullable: true}}
+	}
+	for _, call := range []testCall{
+		{args: []string{"create", "--tags", "null"}},
+		{args: []string{"create"}, piped: `{"tags": null}`},
+		{args: []string{"create", "--tags", "null"}, piped: `{"tags": ["a"]}`},
+	} {
+		call.flags, call.kind = flags(), ApplicationJSON
+		assert.JSONEq(t, `{"tags": null}`, call.send(t).body)
+	}
+	text := testCall{flags: flags(), kind: ApplicationJSON, args: []string{"create", "--tags", `"null"`}}
+	assert.JSONEq(t, `{"tags": ["null"]}`, text.send(t).body)
+	empty := testCall{flags: flags(), kind: ApplicationJSON, args: []string{"create"}, piped: `{"tags": []}`}
+	assert.JSONEq(t, `{"tags": []}`, empty.send(t).body)
+}
+
+func TestSendsNullForANullableListOfFiles(t *testing.T) {
+	flags := []cli.Flag{&requestflag.Flag[[]string]{Name: "file", BodyPath: "files", FileInput: true, Nullable: true}}
+	sent := testCall{flags: flags, kind: ApplicationJSON, args: []string{"create", "--file", "null"}}.send(t)
+	assert.JSONEq(t, `{"files": null}`, sent.body)
+}
+
+func TestTypedObjectsTakeDataAliases(t *testing.T) {
+	for _, args := range [][]string{
+		{"--filter", "{attributePath: a}"},
+		{"--filter", "{attributePath: a}", "--filter.limit", "1"},
+	} {
+		sent := testCall{flags: itemFlags(), kind: ApplicationJSON, args: append([]string{"create"}, args...)}.send(t)
+		assert.Contains(t, sent.body, `"path":"a"`)
+		assert.NotContains(t, sent.body, "attributePath")
+	}
+	sent := testCall{
+		flags: itemFlags(), kind: ApplicationJSON,
+		args:  []string{"create", "--item", "{title: a}", "--item", "{name: b}", "--filter", "{attributePath: typed}"},
+		piped: `{"filter": {"path": "piped", "limit": 2}}`,
+	}.send(t)
+	assert.JSONEq(t, `{"items": [{"name": "a"}, {"name": "b"}], "filter": {"path": "typed", "limit": 2}}`, sent.body)
+
+	message := testCall{
+		flags: itemFlags(), kind: ApplicationJSON,
+		args: []string{"create", "--filter", "{attributePath: a}", "--filter.path", "b"},
+	}.fail(t)
+	assert.Contains(t, message, "--filter: ")
+	assert.Contains(t, message, "keep one")
+}
+
+func TestAWholeBodyTakesDataAliasesAndItsKnownFields(t *testing.T) {
+	flags := requestflag.WithInnerFlags(cli.Command{Flags: []cli.Flag{
+		&requestflag.Flag[map[string]any]{Name: "order", BodyRoot: true},
+	}}, map[string][]requestflag.HasOuterFlag{
+		"order": {&requestflag.InnerFlag[string]{Name: "order.name", InnerField: "name", DataAliases: []string{"title"}}},
+	}).Flags
+	call := testCall{
+		flags: flags, kind: ApplicationJSON, args: []string{"create"}, piped: `{"title": "a"}`,
+		metadata: map[string]any{refusesExtraFields: true},
+	}
+	assert.JSONEq(t, `{"name": "a"}`, call.send(t).body)
+	call.piped = `{"title": "a", "other": 1}`
+	assert.Contains(t, call.fail(t), `not a parameter of this command: "other" (it takes: name)`)
+}
+
+func TestSendsAWholeNumberAbove64BitsAsANumber(t *testing.T) {
+	const big = "123456789012345678901234567890"
+	typed := testCall{flags: itemFlags(), kind: ApplicationJSON, args: []string{"create", "--meta", "{a: " + big + "}"}}
+	assert.Equal(t, `{"meta":{"a":`+big+`}}`, typed.send(t).body)
+	piped := testCall{
+		flags: itemFlags(), kind: ApplicationJSON, args: []string{"create"},
+		piped: `{"meta": ` + big + `, "where": {"a": ` + big + `}, "id": ` + big + `}`,
+	}.send(t)
+	assert.Equal(t, `{"meta":`+big+`}`, piped.body)
+	assert.Equal(t, big, piped.query.Get("where[a]"))
+}
+
+func TestAQueryFlagReplacesWhatTheSDKSendsEmpty(t *testing.T) {
+	call := testCall{flags: itemFlags(), args: []string{"create"}, piped: `{"tags": []}`}
+	options, err := call.options(t)
+	require.NoError(t, err)
+	request, err := option.Describe(append([]option.RequestOption{option.WithQueryAdd("tags", "")}, options...)...)
+	require.NoError(t, err)
+	assert.Empty(t, request.Query["tags"])
+}

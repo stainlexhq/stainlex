@@ -3,6 +3,7 @@ import {
   type IMethodModel,
   type IModelTypeReference,
   type IObjectTypeReference,
+  type IParameterModel,
   type IPrimitiveTypeReference,
   type IPropertyModel,
   type ISdkModel,
@@ -52,6 +53,8 @@ const singleTypes: readonly string[] = [...textTypes, 'int64', 'float64', 'bool'
  *   and an unset flag of any type is left out of the request.
  * - **A union** is its variants' common type, text when each is a kind of text, else `any`, which YAML
  *   gives the type it is written as.
+ * - **A list of files** is a list of paths, even when a file in it may be null: a path is always text, and
+ *   null among files names nothing to send.
  * - An enum takes any value of its scalar: enums are open (F7, F19).
  */
 export class CliFlagTypeService {
@@ -63,7 +66,20 @@ export class CliFlagTypeService {
    * @returns the type argument of `requestflag.Flag`, for example `*string` or `[]map[string]any`.
    */
   toFlagType(type: TypeReference, model: ISdkModel): string {
-    return this.toGoType(type, model, []);
+    const goType = this.toGoType(type, model, []);
+    return goType.startsWith('[]') && this.isFileType(type, model) ? '[]string' : goType;
+  }
+
+  /**
+   * Whether a type is a list that may itself be null, through the models it names and as a variant of a
+   * union.
+   *
+   * @param type - the parameter's type.
+   * @param model - the SDK model.
+   * @returns whether the flag's `null` stands for no list at all.
+   */
+  isNullableList(type: TypeReference, model: ISdkModel): boolean {
+    return this.toFlagType(type, model).startsWith('[]') && this.holdsNull(type, model, []);
   }
 
   /**
@@ -141,16 +157,14 @@ export class CliFlagTypeService {
    * @returns whether a key with no flag can be sent.
    */
   allowsExtraFields(method: IMethodModel, model: ISdkModel): boolean {
-    const wholeBody = method.parameters.find(
-      ({ location, name }) =>
-        location === ParameterLocation.body && name === method.bodyParameterName,
-    );
+    const wholeBody = this.findWholeBody(method);
+    const wholeObject = wholeBody && this.resolveObject(wholeBody.type, model);
     const modelNames = [
       method.bodyModelName,
       ...method.paramsComposedModels.map(({ name }) => name),
     ];
     return (
-      (wholeBody !== undefined && this.isOpenObject(wholeBody.type, model)) ||
+      (wholeObject !== undefined && wholeObject.additionalProperties !== null) ||
       model.models.some(
         ({ additionalProperties, name }) =>
           additionalProperties !== null && modelNames.includes(name),
@@ -158,17 +172,71 @@ export class CliFlagTypeService {
     );
   }
 
-  /** Whether a type is an object with `additionalProperties`. */
-  private isOpenObject(type: TypeReference, model: ISdkModel): boolean {
-    const resolved = this.resolveAlias(type, model);
-    const holder =
-      resolved.kind === TypeReferenceKind.model
-        ? model.models.find(({ name }) => name === resolved.name)
-        : resolved;
+  /**
+   * Whether the spec says a method's body takes no field it does not name (`additionalProperties: false`):
+   * on the body, the model it is, or one it composes. A body that says nothing is not closed (ruling R52).
+   *
+   * @param method - the method.
+   * @param model - the SDK model.
+   * @returns whether a key with no flag is refused.
+   */
+  refusesExtraFields(method: IMethodModel, model: ISdkModel): boolean {
+    const wholeBody = this.findWholeBody(method);
+    const modelNames = [
+      method.bodyModelName,
+      ...method.paramsComposedModels.map(({ name }) => name),
+    ];
     return (
-      holder !== undefined &&
-      'additionalProperties' in holder &&
-      holder.additionalProperties !== null
+      method.isBodyClosed ||
+      (wholeBody !== undefined && this.resolveObject(wholeBody.type, model)?.isClosed === true) ||
+      model.models.some(({ isClosed, name }) => isClosed && modelNames.includes(name))
+    );
+  }
+
+  /** The parameter that holds a body sent whole. */
+  private findWholeBody({
+    bodyParameterName,
+    parameters,
+  }: IMethodModel): IParameterModel | undefined {
+    return parameters.find(
+      ({ location, name }) => location === ParameterLocation.body && name === bodyParameterName,
+    );
+  }
+
+  /** The object a type is, or the declared model it names; `undefined` for any other type. */
+  private resolveObject(
+    type: TypeReference,
+    model: ISdkModel,
+  ): Pick<IObjectTypeReference, 'additionalProperties' | 'isClosed'> | undefined {
+    const resolved = this.resolveAlias(type, model);
+    if (resolved.kind === TypeReferenceKind.model) {
+      return model.models.find(({ name }) => name === resolved.name);
+    }
+    return resolved.kind === TypeReferenceKind.object ? resolved : undefined;
+  }
+
+  /** Whether `null` is a value of a type, or of the model or a union variant it is. */
+  private holdsNull(
+    type: TypeReference,
+    model: ISdkModel,
+    enteredModels: readonly string[],
+  ): boolean {
+    if ('isNullable' in type && type.isNullable) {
+      return true;
+    }
+    if (type.kind === TypeReferenceKind.union) {
+      return type.variants.some((variant) => this.holdsNull(variant.type, model, enteredModels));
+    }
+    return (
+      type.kind === TypeReferenceKind.model &&
+      !enteredModels.includes(type.name) &&
+      model.models
+        .filter(({ name }) => name === type.name)
+        .some(
+          ({ nonObjectType }) =>
+            nonObjectType !== null &&
+            this.holdsNull(nonObjectType, model, [...enteredModels, type.name]),
+        )
     );
   }
 

@@ -3,6 +3,7 @@ import { toGoStringLiteral } from '@stainlex/target-go/naming';
 
 import { listGlobalFlagNames } from '../constants/cli-client-flag.constant.js';
 import { maxItemsFlagName, outputFlagNames } from '../constants/cli-flag-name.constant.js';
+import { toHelpText } from '../constants/cli-help-text.constant.js';
 import { alignFields } from '../constants/cli-go-source.constant.js';
 import {
   libraryImports,
@@ -108,7 +109,7 @@ export class CliCommandRenderer {
     { identity, model }: ICliWriteContext,
   ): string[] {
     const { description, httpMethod, path, summary } = leaf.method;
-    const usage = description ?? summary ?? `Sends ${httpMethod.toUpperCase()} ${path}`;
+    const usage = toHelpText(description ?? summary ?? `Sends ${httpMethod.toUpperCase()} ${path}`);
     const notes = [
       ...this.describeStream(leaf),
       ...this.describeHiddenFlags(flags, `${identity.binaryName} <flag> ${typedCommand}`, model),
@@ -116,15 +117,27 @@ export class CliCommandRenderer {
     return alignFields([
       `Name: ${toGoStringLiteral(leaf.name)},`,
       `Usage: ${toGoStringLiteral(usage)},`,
-      ...(notes.length === 0 ? [] : [`Description: ${toGoStringLiteral(notes.join('\n\n'))},`]),
+      ...(notes.length === 0
+        ? []
+        : [`Description: ${toGoStringLiteral(toHelpText(notes.join('\n\n')))},`]),
       'Suggest: true,',
       'HideHelpCommand: true,',
       `Action: ${toHandlerName(leaf.goVariable)},`,
-      // The runtime refuses an unknown piped key unless the body allows one (task 798).
-      ...(this.cliFlagTypeService.allowsExtraFields(leaf.method, model)
-        ? ['Metadata: map[string]any{"allowsExtraFields": true},']
-        : []),
+      ...this.listMetadataFields(leaf, model),
     ]);
+  }
+
+  /**
+   * What the spec says of a body field with no flag: refused, or taken with no note. When it says
+   * neither, the runtime sends the field and names it in a note (ruling R52).
+   */
+  private listMetadataFields({ method }: ICliCommandLeaf, model: ISdkModel): string[] {
+    if (this.cliFlagTypeService.refusesExtraFields(method, model)) {
+      return ['Metadata: map[string]any{"refusesExtraFields": true},'];
+    }
+    return this.cliFlagTypeService.allowsExtraFields(method, model)
+      ? ['Metadata: map[string]any{"allowsExtraFields": true},']
+      : [];
   }
 
   /**
@@ -177,7 +190,7 @@ export class CliCommandRenderer {
 
   /** One request flag. */
   private renderFlag(flag: ICliFlag): string[] {
-    const { constantValue, dataAliases, goType, isFileInput, isRequired, location, wireName } =
+    const { dataAliases, goType, isFileInput, isNullableList, isRequired, location, wireName } =
       flag;
     const locationField = locationFields.get(location);
     return [
@@ -187,11 +200,12 @@ export class CliCommandRenderer {
           `Name: ${toGoStringLiteral(flag.name)},`,
           `Usage: ${toGoStringLiteral(flag.usage)},`,
           ...(isRequired ? ['Required: true,'] : []),
-          ...this.listConstantFields(constantValue),
+          ...this.listConstantFields(flag.constantValue),
           locationField === undefined
             ? 'BodyRoot: true,'
             : `${locationField}: ${toGoStringLiteral(wireName)},`,
           ...(isFileInput ? ['FileInput: true,'] : []),
+          ...(isNullableList ? ['Nullable: true,'] : []),
           ...this.listAliasFields(dataAliases),
         ]),
       ),
@@ -230,7 +244,12 @@ export class CliCommandRenderer {
       return [];
     }
     const literal = typeof value === 'string' ? toGoStringLiteral(value) : String(value);
-    return [`Default: ${literal},`, 'Const: true,'];
+    const shownValue = toHelpText(String(value));
+    return [
+      `Default: ${literal},`,
+      ...(shownValue === String(value) ? [] : [`DefaultText: ${toGoStringLiteral(shownValue)},`]),
+      'Const: true,',
+    ];
   }
 
   /** The other keys piped data may use, when there are any. */

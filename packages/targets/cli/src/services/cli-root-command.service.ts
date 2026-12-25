@@ -9,6 +9,7 @@ import {
   toClientFlagType,
 } from '../constants/cli-client-flag.constant.js';
 import { commandHelperLines } from '../constants/cli-command-helper.constant.js';
+import { toHelpText } from '../constants/cli-help-text.constant.js';
 import { alignFields, toImportLines } from '../constants/cli-go-source.constant.js';
 import {
   completionCommandLines,
@@ -171,7 +172,7 @@ export class CliRootCommandService {
     return this.buildFlag(
       toClientFlagType(option),
       flagName,
-      description ?? `The client option ${name}`,
+      toHelpText(description ?? `The client option ${name}`),
       environmentVariable === null
         ? []
         : [`Sources: cli.EnvVars(${toGoStringLiteral(environmentVariable)}),`],

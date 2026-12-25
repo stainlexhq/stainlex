@@ -4,6 +4,7 @@
 package requestflag
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -58,7 +59,11 @@ type Flag[T FlagValue] struct {
 	// FileInput marks a `format: binary` parameter: the value is always a file path, with no `@`.
 	FileInput bool
 
-	// DataAliases are other keys piped YAML or JSON may use for this parameter.
+	// Nullable lets a list be null: `null` as its only use, or piped. The text is then written `"null"`. A
+	// single value is nullable when T is a pointer.
+	Nullable bool
+
+	// DataAliases are other keys YAML or JSON, piped or typed, may use for this parameter.
 	DataAliases []string
 
 	count      int       // how many times the flag was set
@@ -270,7 +275,11 @@ func (f *Flag[T]) Set(_ string, raw string) error {
 	if current, ok := f.value.(*flagValue[T]); ok && !startsList {
 		next = *current
 	}
-	if err := next.Set(raw); err != nil {
+	if isSliceType(f.valueType()) && f.Nullable {
+		if err := setNullableList(&next, raw, startsList); err != nil {
+			return err
+		}
+	} else if err := next.Set(raw); err != nil {
 		return err
 	}
 	if f.Validator != nil {
@@ -288,12 +297,37 @@ func (f *Flag[T]) Set(_ string, raw string) error {
 	return nil
 }
 
+// errNullList says a list was given as null and with elements.
+var errNullList = errors.New(`null is the whole list, so it cannot be given with elements; write "null", ` +
+	"with its quotes, for the text")
+
+// setNullableList parses one use of a list flag that may be null. isFirst tells whether it is the first use.
+func setNullableList[T FlagValue](list *flagValue[T], raw string, isFirst bool) error {
+	elementType := reflect.TypeFor[T]().Elem()
+	switch {
+	case isFirst && raw == "null":
+		*list = flagValue[T]{}
+		return nil
+	case !isFirst && reflect.ValueOf(list.held).IsNil(), raw == "null" && !isKind(elementType, reflect.Interface):
+		return errNullList
+	case raw == `"null"` && isKind(elementType, reflect.String):
+		raw = "null"
+	}
+	return list.Set(raw)
+}
+
+// holdsNull tells whether the flag can hold null.
+func (f *Flag[T]) holdsNull() bool { return f.Nullable || canHoldNull(f.valueType()) }
+
 // setPiped sets the flag to a decoded piped value, counting one use for each element of a list. On an
 // error the flag is unchanged.
 func (f *Flag[T]) setPiped(pipedValue any) error {
-	converted, err := convertPiped[T](pipedValue)
-	if err != nil {
-		return err
+	var converted T
+	if pipedValue != nil || !f.holdsNull() {
+		var err error
+		if converted, err = convertPiped[T](pipedValue); err != nil {
+			return err
+		}
 	}
 	if f.Validator != nil {
 		if err := f.Validator(converted); err != nil {
@@ -301,7 +335,7 @@ func (f *Flag[T]) setPiped(pipedValue any) error {
 		}
 	}
 	uses := 1
-	if isSliceType(f.valueType()) {
+	if isSliceType(f.valueType()) && pipedValue != nil {
 		uses = reflect.ValueOf(converted).Len()
 	}
 	f.value = &flagValue[T]{held: converted}
@@ -368,8 +402,11 @@ func (f *Flag[T]) GetDefaultText() string { return f.DefaultText }
 // GetEnvVars returns the environment variables the flag can read its value from.
 func (f *Flag[T]) GetEnvVars() []string { return f.Sources.EnvKeys() }
 
-// IsDefaultVisible tells whether help shows the default.
-func (f *Flag[T]) IsDefaultVisible() bool { return !f.HideDefault }
+// IsDefaultVisible tells whether help shows the default. The default of a request flag is sent only when it
+// is a constant, so help shows no other.
+func (f *Flag[T]) IsDefaultVisible() bool {
+	return !f.HideDefault && (f.Const || !f.sendsToRequest())
+}
 
 // Count returns how many times Set was called.
 func (f *Flag[T]) Count() int { return f.count }
@@ -550,7 +587,7 @@ func ApplyStdinDataToFlags(cmd *cli.Command, data map[string]any) error {
 // pipedFlag is a flag that takes a decoded piped value.
 type pipedFlag interface {
 	cli.Flag
-	valueType() reflect.Type
+	holdsNull() bool
 	setPiped(pipedValue any) error
 }
 
@@ -644,6 +681,14 @@ func convertToSingle(pipedValue any, target reflect.Type) (any, error) {
 // toNumber returns a decoded number exactly, and whether it was decoded as an integer. It returns nil for
 // any other value and for NaN.
 func toNumber(pipedValue any) (*big.Float, bool) {
+	if whole, ok := pipedValue.(json.Number); ok {
+		// Four bits hold any decimal digit, so none is lost.
+		parsed, _, err := big.ParseFloat(whole.String(), 10, uint(4*len(whole)), big.ToNearestEven)
+		if err != nil {
+			return nil, false
+		}
+		return parsed, true
+	}
 	number := reflect.ValueOf(pipedValue)
 	switch {
 	case number.CanInt():
@@ -660,7 +705,10 @@ func toNumber(pipedValue any) (*big.Float, bool) {
 func wrongTypeError(pipedValue any, target reflect.Type) error {
 	given, hint := "null", ""
 	value := reflect.ValueOf(pipedValue)
+	_, isBigNumber := pipedValue.(json.Number)
 	switch {
+	case isBigNumber:
+		given = fmt.Sprintf("int %v", pipedValue)
 	case value.Kind() == reflect.Slice:
 		given = "a list"
 	case value.Kind() == reflect.Map:
@@ -678,7 +726,7 @@ func wrongTypeError(pipedValue any, target reflect.Type) error {
 
 // findPipedValue finds a flag's value in piped data. A null the flag cannot hold is not a value.
 func findPipedValue(flag pipedFlag, data map[string]any) (any, bool) {
-	allowNull := canHoldNull(flag.valueType())
+	allowNull := flag.holdsNull()
 	if inner, ok := flag.(HasOuterFlag); ok {
 		outer, ok := inner.GetOuterFlag().(InRequest)
 		if !ok || outer.GetBodyPath() == "" || outerHoldsField(inner) {
@@ -722,7 +770,7 @@ func outerHoldsField(inner HasOuterFlag) bool {
 	if origin, ok := outer.(HasOrigin); !isObject && (!ok || origin.OriginOf() != OriginPiped) {
 		return true
 	}
-	_, held := object[inner.GetInnerField()]
+	_, held := lookupFirst(object, append([]string{inner.GetInnerField()}, inner.GetDataAliases()...), true)
 	return held
 }
 
@@ -1008,7 +1056,7 @@ func parseStructured[T FlagValue](raw string) (any, error) {
 		return parseMoments(raw, listType)
 	}
 	var decoded T
-	err := yaml.Unmarshal([]byte(raw), &decoded)
+	err := DecodeYAML([]byte(raw), &decoded)
 	if err == nil {
 		return any(decoded), nil
 	}
@@ -1027,7 +1075,7 @@ func isMoment(valueType reflect.Type) bool {
 // parseMoments parses raw as a YAML list of dates or times, and checks each as a flag for one of them does.
 func parseMoments(raw string, listType reflect.Type) (any, error) {
 	var decoded any
-	if err := yaml.Unmarshal([]byte(raw), &decoded); err != nil {
+	if err := DecodeYAML([]byte(raw), &decoded); err != nil {
 		return nil, fmt.Errorf("not valid YAML or JSON: %w", err)
 	}
 	list, err := convertToType(decoded, listType)

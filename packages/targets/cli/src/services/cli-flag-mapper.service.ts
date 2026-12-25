@@ -18,6 +18,7 @@ import {
   toUncasedFlagName,
 } from '../constants/cli-flag-name.constant.js';
 import { listCredentialFlagNames } from '../constants/cli-client-flag.constant.js';
+import { toHelpText } from '../constants/cli-help-text.constant.js';
 import { cliTarget } from '../constants/cli-target.constant.js';
 import { isExcludedFromCli } from '../constants/cli-written-scope.constant.js';
 import { CliFlagLocation } from '../enums/cli-flag-location.enum.js';
@@ -78,7 +79,10 @@ export class CliFlagMapper {
    * @param model - the SDK model.
    * @returns its request flags, in order, each with a name of its own.
    */
-  mapFlags({ handlerKind, method }: ICliCommandLeaf, model: ISdkModel): ICliFlag[] {
+  mapFlags(
+    { handlerKind, method }: Pick<ICliCommandLeaf, 'handlerKind' | 'method'>,
+    model: ISdkModel,
+  ): ICliFlag[] {
     const usedNames = new Set([
       ...listOwnFlagNames(handlerKind),
       ...listCredentialFlagNames(model),
@@ -178,8 +182,9 @@ export class CliFlagMapper {
       dataAliases: cliDataAliases,
       isRequired: isParameterRequiredInSignature(field),
       isFileInput: this.cliFlagTypeService.isFileType(type, model),
+      isNullableList: this.cliFlagTypeService.isNullableList(type, model),
     };
-    const usage = field.description ?? `The ${field.location} parameter ${wireName}`;
+    const usage = toHelpText(field.description ?? `The ${field.location} parameter ${wireName}`);
     if (contentMediaType !== null) {
       return { ...shared, goType: 'string', usage: `${usage} (${contentMediaType} text)` };
     }
@@ -203,7 +208,7 @@ export class CliFlagMapper {
       return {
         name: takeName(`${outerName}.${fieldName}`, usedNames),
         goType: this.cliFlagTypeService.toFlagType(fieldType, model),
-        usage: description ?? `The field ${wireName} of --${outerName}`,
+        usage: toHelpText(description ?? `The field ${wireName} of --${outerName}`),
         wireName,
         dataAliases: cliDataAliases,
       };

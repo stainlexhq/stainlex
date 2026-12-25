@@ -55,6 +55,11 @@ export const cliRuntimeProvenance: readonly IRuntimeProvenanceEntry[] = [
     clause: RuntimeAdmissionClause.a,
   },
   {
+    path: 'internal/requestflag/yaml.go',
+    citation: 'M10 design §3.3 and §3.4; written from the behaviour contract alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
     path: 'pkg/cmd/cmdutil.go',
     citation: 'M10 design §3.5 to §3.7; written from the behaviour contract alone (R37)',
     clause: RuntimeAdmissionClause.contract,

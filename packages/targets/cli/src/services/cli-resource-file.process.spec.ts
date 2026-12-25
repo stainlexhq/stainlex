@@ -144,6 +144,49 @@ describe.each([GoSurface.v1, GoSurface.v2])(
       });
     });
 
+    it('sends a required query parameter once, on each surface', async () => {
+      await run('orders', 'search', '--q', 'a b', '--size', '3', '--states', 'x', '--states', 'y');
+
+      expect(received.at(-1)?.target).toBe('GET /orders/search?q=a+b&size=3&states=x&states=y');
+    });
+
+    it('takes a data alias inside an object typed on the command line', async () => {
+      await run('orders', 'create', '--name', 'n', '--address', '{road: s, city: c}');
+
+      expect(JSON.parse(received.at(-1)?.body ?? '')).toEqual({
+        name: 'n',
+        address: { street: 's', city: 'c' },
+      });
+    });
+
+    it.runIf(surface === GoSurface.v2)(
+      'sends null for a nullable list, and the text null when it is quoted',
+      async () => {
+        await run('v2-only', 'set-nicknames', 'o1', '--nicknames', 'null');
+        expect(received.at(-1)?.body).toBe('{"nicknames":null}');
+
+        await run('v2-only', 'set-nicknames', 'o1', '--nicknames', '"null"');
+        expect(received.at(-1)?.body).toBe('{"nicknames":["null"]}');
+      },
+    );
+
+    it('refuses an extra piped field only where the spec does (R52)', async () => {
+      const piped = JSON.stringify({ text: 't', name: 'n', address: { city: 'c' }, other: 1 });
+      const refused = await requireCli().run(
+        ['--base-url', origin, 'orders:notes', 'create', 'o1'],
+        piped,
+      );
+      expect(refused.exitCode).toBe(1);
+      expect(refused.stderr).toContain('a key that is not a parameter of this command');
+    });
+
+    it('shows no control character, and no default it does not send, in help', async () => {
+      const { stdout } = await run('orders', 'create', '--help');
+      expect(stdout).toContain('A note.[31m Red');
+      expect(stdout).not.toMatch(/[^\P{Cc}\r\n\t]/u);
+      expect(stdout).not.toContain('(default');
+    });
+
     it('fills the first path parameter from a positional argument', async () => {
       await run('orders', 'delete', 'o9');
       expect(received.at(-1)?.target).toBe('DELETE /orders/o9');

@@ -24,7 +24,6 @@ import (
 	"stainlex.invalid/cli/internal/requestflag"
 	"stainlex.invalid/runtime/option"
 
-	"github.com/goccy/go-yaml"
 	"github.com/urfave/cli/v3"
 )
 
@@ -142,14 +141,13 @@ func readPipedData(input io.Reader) (any, error) {
 		return nil, errors.New("the piped data is not text; to send a file, name it with the command's file flag")
 	}
 	// Some Windows programs start their output with a byte order mark.
-	decoder := yaml.NewDecoder(bytes.NewReader(bytes.TrimPrefix(content, []byte("\ufeff"))))
 	var data any
-	if err := decoder.Decode(&data); err != nil && !errors.Is(err, io.EOF) {
-		return nil, fmt.Errorf("the piped data is not valid YAML or JSON: %w", err)
-	}
-	var next any
-	if err := decoder.Decode(&next); !errors.Is(err, io.EOF) && (err != nil || next != nil) {
+	err = requestflag.DecodeYAML(bytes.TrimPrefix(content, []byte("\ufeff")), &data)
+	if errors.Is(err, requestflag.ErrManyDocuments) {
 		return nil, errors.New("the piped data holds more than one document; run the command once for each")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("the piped data is not valid YAML or JSON: %w", err)
 	}
 	return data, nil
 }
@@ -227,10 +225,21 @@ func sortPipedFields(cmd *cli.Command, data map[string]any) (pipedFields, error)
 	fields := pipedFields{forFlags: maps.Clone(data), forBody: map[string]any{}}
 	outsideBody := map[string]bool{}
 	known := map[string]bool{}
+	rootFields := map[string]bool{}
+	var root cli.Flag
 	for _, flag := range cmd.Flags {
+		if inner, ok := flag.(requestflag.HasOuterFlag); ok && isBodyRoot(inner.GetOuterFlag()) {
+			fields.parameters = append(fields.parameters, inner.GetInnerField())
+			for _, key := range append([]string{inner.GetInnerField()}, inner.GetDataAliases()...) {
+				rootFields[key] = true
+			}
+		}
 		target, ok := flag.(requestflag.InRequest)
 		if !ok {
 			continue
+		}
+		if target.IsBodyRoot() {
+			root = flag
 		}
 		place := firstNonEmpty(target.GetPathParam(), target.GetQueryPath(), target.GetHeaderPath())
 		outsideBody[place] = true
@@ -261,8 +270,17 @@ func sortPipedFields(cmd *cli.Command, data map[string]any) (pipedFields, error)
 		if known[key] {
 			continue
 		}
-		fields.unknown = append(fields.unknown, strconv.Quote(key))
+		if !rootFields[key] {
+			fields.unknown = append(fields.unknown, strconv.Quote(key))
+		}
 		fields.forBody[key] = data[key]
+	}
+	if root != nil {
+		body, err := renameInnerFields(cmd, root, fields.forBody)
+		if err != nil {
+			return fields, err
+		}
+		fields.forBody = body.(map[string]any)
 	}
 	for name, value := range fields.forBody {
 		// A body field and a path parameter may share a name; then the field must not set the path.
@@ -292,7 +310,7 @@ func findPipedKey(flag cli.Flag, object map[string]any, keys []string) (string, 
 			continue
 		}
 		if found != "" {
-			return "", fmt.Errorf("the piped keys %q and %q both set --%s: keep one", found, key, flag.Names()[0])
+			return "", fmt.Errorf("the keys %q and %q both set --%s: keep one", found, key, flag.Names()[0])
 		}
 		found = key
 	}
@@ -309,18 +327,12 @@ func preparePipedField(cmd *cli.Command, flag cli.Flag, key string, value any) (
 		return nil, fmt.Errorf("--%s names a file to send, so it must be given on the command line: "+
 			"the piped key %q cannot set it", flag.Names()[0], key)
 	}
-	var err error
-	if list, isList := value.([]any); isList {
-		renamed := make([]any, len(list))
-		for index, element := range list {
-			if renamed[index], err = renameInnerFields(cmd, flag, element); err != nil {
-				return nil, fmt.Errorf("element %d of the piped key %q: %w", index+1, key, err)
-			}
-		}
-		return renamed, nil
+	value, err := renameFieldsOf(cmd, flag, value)
+	if err != nil {
+		return nil, fmt.Errorf("the piped key %q: %w", key, err)
 	}
-	if value, err = renameInnerFields(cmd, flag, value); err != nil {
-		return nil, err
+	if _, isList := value.([]any); isList {
+		return value, nil
 	}
 	if holds := reflect.TypeOf(flag.Get()); holds != nil && holds.Kind() == reflect.Slice {
 		return []any{value}, nil
@@ -328,7 +340,24 @@ func preparePipedField(cmd *cli.Command, flag cli.Flag, key string, value any) (
 	return value, nil
 }
 
-// renameInnerFields returns a copy of a piped object with each data alias of its inner flags replaced by
+// renameFieldsOf returns a flag's value with the data aliases in its object, or in each object of its list,
+// replaced as renameInnerFields does.
+func renameFieldsOf(cmd *cli.Command, flag cli.Flag, value any) (any, error) {
+	list, isList := value.([]any)
+	if !isList {
+		return renameInnerFields(cmd, flag, value)
+	}
+	renamed := make([]any, len(list))
+	for index, element := range list {
+		var err error
+		if renamed[index], err = renameInnerFields(cmd, flag, element); err != nil {
+			return nil, fmt.Errorf("element %d: %w", index+1, err)
+		}
+	}
+	return renamed, nil
+}
+
+// renameInnerFields returns a copy of an object with each data alias of its inner flags replaced by
 // the field's own name. Anything but an object is returned as it is.
 func renameInnerFields(cmd *cli.Command, outer cli.Flag, value any) (any, error) {
 	object, isObject := value.(map[string]any)
@@ -370,6 +399,8 @@ func (r *valueReader) buildOptions(
 			return nil, err
 		}
 		if path := target.GetQueryPath(); path != "" {
+			// The SDK sends a required parameter empty when its params hold no value, as they do here.
+			options = append(options, option.WithQueryDel(path))
 			queries[path] = value
 		}
 		if path := target.GetHeaderPath(); path != "" && value != nil {
@@ -441,6 +472,9 @@ func (r *valueReader) mergeBody(cmd *cli.Command, pipedBody any) (any, bool, err
 		value, err := r.read(flag)
 		if err != nil {
 			return nil, false, err
+		}
+		if value, err = renameFieldsOf(cmd, flag, value); err != nil {
+			return nil, false, fmt.Errorf("--%s: %w", flag.Names()[0], err)
 		}
 		if isBodyRoot(flag) {
 			whole, hasWhole = value, true
@@ -640,6 +674,9 @@ func (r *valueReader) read(flag cli.Flag) (any, error) {
 // readFileParameter reads or opens the files of a parameter whose value is always a path.
 func (r *valueReader) readFileParameter(flag cli.Flag) (any, error) {
 	paths, isList := listFilePaths(flag.Get())
+	if isList && paths == nil {
+		return nil, nil // a list flag set to null
+	}
 	if len(paths) > 0 && originOf(flag) != requestflag.OriginCommandLine {
 		return nil, errors.New("a file to send must be named on the command line")
 	}
@@ -692,6 +729,9 @@ func (r *valueReader) readPart(flag cli.Flag, part any, path []string) (any, err
 	list := reflect.ValueOf(part)
 	if list.Kind() != reflect.Slice {
 		return part, nil
+	}
+	if list.IsNil() {
+		return nil, nil // a list flag set to null
 	}
 	elements := make([]any, list.Len())
 	for index := range elements {

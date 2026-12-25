@@ -179,7 +179,7 @@ describe('CliResourceFileService (M10 task 806)', () => {
     };
     const file = readFile(model, 'order');
 
-    expect(file.match(/newDisplayOptions\(cmd, "jsonl", ""\)/gu)).toHaveLength(2);
+    expect(file.match(/newDisplayOptions\(cmd, "jsonl", ""\)/gu)).toHaveLength(3);
     expect(file).toContain('newDisplayOptions(cmd, "yaml", "id")');
     expect(file).toContain('newDisplayOptions(cmd, "", "")');
   });
@@ -246,6 +246,20 @@ describe('CliResourceFileService (M10 task 806)', () => {
     expect(
       withBody({ paramsComposedModels: [{ ...address, isEmptyObject: false }] }, openModels),
     ).toContain(marker);
+  });
+
+  it('says which list flags take null', () => {
+    const file = readFile(commandsModel, 'v2only');
+
+    expect(file).toMatch(/BodyPath: +"nicknames",\s+Nullable: +true,/u);
+    expect(readFile(commandsModel, 'order')).not.toContain('Nullable');
+  });
+
+  it('marks a command whose body the spec closes, and no command whose spec does not say (R52)', () => {
+    const marker = 'map[string]any{"refusesExtraFields": true},';
+
+    expect(readFile(commandsModel, 'ordernote')).toContain(marker);
+    expect(readFile(commandsModel, 'order')).not.toContain('refusesExtraFields');
   });
 
   it('marks a body that is a map, whose every key is an extra field', () => {

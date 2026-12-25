@@ -4,6 +4,8 @@ import {
   type IMethodModel,
   type ISdkModel,
   ModelNamingService,
+  PrimitiveKind,
+  type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { GoNamingService, SurfaceSelectionService } from '@stainlex/target-go/naming';
@@ -193,6 +195,43 @@ describe('CliFlagMapper (M10 task 807)', () => {
       goType: 'string',
       usage: 'The query parameter dry_run (application/json text)',
     });
+  });
+
+  it('names a list of files by their paths, and says whether the list may be null', () => {
+    const leaf = findLeaf('create');
+    const parameter = leaf.method.parameters.find(({ wireName }) => wireName === 'zone');
+    if (parameter === undefined) {
+      throw new Error('create has no parameter zone');
+    }
+    const file = {
+      kind: TypeReferenceKind.primitive,
+      primitive: PrimitiveKind.file,
+      format: null,
+      constraints: null,
+      isNullable: true,
+      isRecursionCut: false,
+    } as const;
+    const files = {
+      kind: TypeReferenceKind.array,
+      items: file,
+      minItems: null,
+      maxItems: null,
+      isNullable: false,
+      namingOverrides: [],
+    } as const;
+    const mapType = (type: TypeReference): ICliFlag | undefined =>
+      mapper.mapFlags(
+        { ...leaf, method: { ...leaf.method, parameters: [{ ...parameter, type }] } },
+        model,
+      )[0];
+
+    expect(mapType(files)).toMatchObject({
+      goType: '[]string',
+      isFileInput: true,
+      isNullableList: false,
+    });
+    expect(mapType({ ...files, isNullable: true })).toMatchObject({ isNullableList: true });
+    expect(mapType(file)).toMatchObject({ goType: '*string', isNullableList: false });
   });
 
   it('gives a model the body composes its own flags', () => {

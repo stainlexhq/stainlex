@@ -22,7 +22,7 @@ type InnerFlag[T FlagValue] struct {
 
 	OuterFlag   cli.Flag // the flag whose value this flag sets a field on
 	InnerField  string   // the API name of the field
-	DataAliases []string // other keys piped YAML or JSON may use for the field
+	DataAliases []string // other keys YAML or JSON, piped or typed, may use for the field
 
 	// OuterIsArrayOfObjects tells an untyped (`Flag[any]`) outer flag to start as a list of objects
 	// rather than an object. A typed outer flag ignores it.
@@ -74,6 +74,9 @@ func (f *InnerFlag[T]) Set(_ string, raw string) error {
 	}
 	return f.storeField(parsed, OriginCommandLine)
 }
+
+// holdsNull tells whether the field can hold null.
+func (f *InnerFlag[T]) holdsNull() bool { return canHoldNull(f.valueType()) }
 
 // setPiped sets the field to a decoded piped value. On an error the outer flag is unchanged.
 func (f *InnerFlag[T]) setPiped(pipedValue any) error {

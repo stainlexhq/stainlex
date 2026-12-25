@@ -156,6 +156,20 @@ func TestOrdersSetLabels(t *testing.T) {
 	})
 }
 
+func TestOrdersSearch(t *testing.T) {
+	t.Run("regular flags", func(t *testing.T) {
+		mocktest.Run(
+			t,
+			"--api-key", "My API Key",
+			"orders", "search",
+			"--q", "q",
+			"--size", "0",
+			"--states", "states",
+			"--sort", "sort",
+		)
+	})
+}
+
 func TestOrdersTotals(t *testing.T) {
 	t.Run("regular flags", func(t *testing.T) {
 		mocktest.Run(
