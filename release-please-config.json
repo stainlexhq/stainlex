@@ -10,7 +10,8 @@
       "bump-minor-pre-major": true,
       "extra-files": [
         "packages/core/src/constants/stainlex-version.constant.ts",
-        "docs/cli/commands/mcp.md"
+        "docs/cli/commands/mcp.md",
+        "skills/stainlex/SKILL.md"
       ]
     }
   }

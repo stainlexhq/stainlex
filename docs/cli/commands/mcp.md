@@ -120,6 +120,12 @@ Cursor, in `.cursor/mcp.json`:
 }
 ```
 <!-- x-release-please-end -->
+
+An agent with a shell can install the skill instead, and run the commands itself:
+
+```sh
+npx skills add stainlexhq/stainlex
+```
 <!-- generated:end -->
 
 ## Rules

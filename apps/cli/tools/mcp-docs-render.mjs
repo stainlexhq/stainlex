@@ -113,5 +113,11 @@ export function renderInstallLines(version) {
     '',
     ...renderConfig(['-y', packageName, 'mcp', '--cwd', '${workspaceFolder}']),
     versionBlockEnd,
+    '',
+    'An agent with a shell can install the skill instead, and run the commands itself:',
+    '',
+    '```sh',
+    'npx skills add stainlexhq/stainlex',
+    '```',
   ];
 }
