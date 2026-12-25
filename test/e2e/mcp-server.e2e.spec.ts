@@ -53,7 +53,7 @@ describe.skipIf(isMcpInstallSkipped)(
       rmSync(scratchRoot, { recursive: true, force: true });
       await buildMcpFixtureSdk(
         join(scratchRoot, 'both'),
-        ', options: { mcp_server: { code_exec_permissions: { blocked_methods: [create] } } }',
+        ', options: { mcp_server: { code_exec_permissions: { blocked_methods: [create] }, instructions: Amounts are in pence. } }',
       );
       await buildMcpFixtureSdk(
         join(scratchRoot, 'docs-only'),
@@ -78,6 +78,31 @@ describe.skipIf(isMcpInstallSkipped)(
       } finally {
         expect(await session.close()).toBe(0);
       }
+    });
+
+    it('gives the model its instructions, the custom ones when a file has them', async () => {
+      const readInstructions = async (
+        directory: string,
+        options: readonly string[],
+      ): Promise<string | undefined> => {
+        const session = await openMcpSession(directory, ['dist/index.js', ...options]);
+        expect(await session.close()).toBe(0);
+        return session.instructions;
+      };
+      const path = join(serverDirectory, 'custom.md');
+      writeFileSync(path, 'Only this.');
+
+      const text = await readInstructions(serverDirectory, []);
+      expect(text).toMatch(
+        /Acme API[^]*search_docs[^]*execute[^]* 30 seconds[^]* 5 minutes[^]*Amounts are in pence\.$/u,
+      );
+      expect(await readInstructions(serverDirectory, ['--tools=code'])).not.toContain(
+        'search_docs',
+      );
+      expect(await readInstructions(docsServerDirectory, [])).not.toContain('execute');
+      expect(await readInstructions(serverDirectory, [`--custom-instructions-path=${path}`])).toBe(
+        'Only this.',
+      );
     });
 
     it('returns an error result when the client cannot be built', async () => {
@@ -122,6 +147,11 @@ describe.skipIf(isMcpInstallSkipped)(
     it.each([
       ['no tool is left', ['--tools=code'], /no tool.*--tools/iu],
       ['HTTP is asked for', ['--transport=http'], /--transport=stdio/u],
+      [
+        'its instructions cannot be read',
+        ['--custom-instructions-path=gone.md'],
+        /--custom-instructions-path: cannot read "gone\.md"/u,
+      ],
     ])('does not start when %s, and says what to do', async (_, options, message) => {
       const run = await runTool(
         process.execPath,

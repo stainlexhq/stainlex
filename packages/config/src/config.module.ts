@@ -12,6 +12,7 @@ import {
 } from './constants/edition-registry.constant.js';
 import { keyOwnership } from './constants/key-ownership.constant.js';
 import { honouredKeys } from './constants/honoured-keys.constant.js';
+import { partlyHonouredKeys } from './constants/partly-honoured-keys.constant.js';
 import { publishedSpecKeys } from './constants/published-spec-keys.constant.js';
 import { stainlexKeySets } from './constants/stainlex-key-sets.constant.js';
 import { undocumentedEffectKeys } from './constants/undocumented-effect-keys.constant.js';
@@ -89,7 +90,13 @@ export function createConfigModule(yamlSourceService: YamlSourceService): IConfi
     unhonouredKeyReportService: new UnhonouredKeyReportService(
       keyOwnershipRegistryService,
       keyPathService,
-      { honouredKeys, undocumentedEffectKeys, publishedSpecKeys, documentedDefaultKeys },
+      {
+        honouredKeys,
+        partlyHonouredKeys,
+        undocumentedEffectKeys,
+        publishedSpecKeys,
+        documentedDefaultKeys,
+      },
     ),
   };
 }
