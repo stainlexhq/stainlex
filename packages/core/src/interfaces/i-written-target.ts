@@ -25,6 +25,13 @@ export interface IWrittenTarget {
    */
   uncheckedReason: string | null;
   /**
+   * The scaffold files its writer produces (M20 D222), written now or kept because they or an
+   * equivalent exist, POSIX and relative to its output path, in path order. Under `--integrate`
+   * the generated commit protects each one after its first commit (M20 task 1543). Empty for an SDK
+   * target.
+   */
+  scaffoldPaths: readonly string[];
+  /**
    * Under `--integrate`, the branch its build was committed onto: `generated`, or `codegen/<B>`
    * under `--config-branch` (569-W). Absent for a target written to its output path.
    */

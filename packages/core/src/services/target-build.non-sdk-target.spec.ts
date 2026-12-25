@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -174,5 +174,45 @@ describe('TargetBuildService with a target writer that has no language profile',
     expect(checkedPaths).toEqual([resolve(outputPath)]);
     expect(outcome).toMatchObject({ writtenTargets: [], failedTargets: ['stub'], error: null });
     expect(readFileSync(pagePath, 'utf8')).toBe('page\n');
+  });
+
+  it('names every scaffold file, written or kept, for the generated commit to protect', async () => {
+    const outputPath = join(root, 'out', 'scaffolded');
+    mkdirSync(outputPath, { recursive: true });
+    writeFileSync(join(outputPath, 'site.config.ts'), 'mine\n');
+    const scaffoldingWriter: ITargetWriter = {
+      ...stubWriter,
+      write: () =>
+        Promise.resolve([
+          { path: 'src/x/page.txt', content: 'page\n' },
+          { path: 'tsconfig.json', content: '{}\n', scaffold: { presentWhenAnyOf: [] } },
+          {
+            path: 'site.config.mjs',
+            content: 'generated\n',
+            scaffold: { presentWhenAnyOf: ['site.config.ts'] },
+          },
+        ]),
+    };
+    const acmeInputs = await buildAcmeTargetInputs();
+
+    const outcome = await createNonSdkTargetBuildService(
+      scaffoldingWriter,
+      join(root, 'cache'),
+    ).buildTargets(
+      {
+        ...acmeInputs,
+        enabledTargets: ['stub'],
+        blockedTargets: [],
+        targetModels: [],
+        targetOutputPaths: [{ target: 'stub', outputPath }],
+        isTestStepSkipped: false,
+      },
+      new DiagnosticCollector(diagnosticCatalogue),
+    );
+
+    expect(outcome.writtenTargets.map(({ scaffoldPaths }) => scaffoldPaths)).toEqual([
+      ['site.config.mjs', 'tsconfig.json'],
+    ]);
+    expect(existsSync(join(outputPath, 'site.config.mjs'))).toBe(false);
   });
 });

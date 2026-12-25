@@ -330,6 +330,10 @@ export class TargetBuildService {
       hasCheckCommands:
         writer.checkCommands.length > 0 && checkResult.outcome === TargetCheckOutcome.passed,
       uncheckedReason: checkResult.uncheckedReason,
+      scaffoldPaths: [
+        ...prepared.files.filter(({ scaffold }) => scaffold !== undefined).map(({ path }) => path),
+        ...prepared.keptScaffoldPaths,
+      ].sort(),
     };
   }
 
