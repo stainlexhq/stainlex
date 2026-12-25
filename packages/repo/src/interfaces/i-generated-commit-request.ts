@@ -13,6 +13,12 @@ export interface IGeneratedCommitRequest {
   readonly target: string;
   /** `targets.<lang>.keep_files`: repo-relative paths regeneration never deletes or overwrites. */
   readonly keepFiles: readonly string[];
+  /**
+   * The scaffold files the target writes once and never again (M20 D222), POSIX and repo-relative,
+   * as the writer names them: protected like a `keep_files` path once the branch's previous tree
+   * holds them, so the user's edits survive every later generated commit. Empty for an SDK target.
+   */
+  readonly scaffoldPaths: readonly string[];
   /** The MD5 of the spec, equal to `openapi_spec_hash` in `.stats.yml` (D24). */
   readonly specHash: string;
   /** The MD5 of the config, equal to `config_hash` in `.stats.yml` (D24). */

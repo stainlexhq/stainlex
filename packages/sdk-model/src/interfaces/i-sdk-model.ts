@@ -4,6 +4,7 @@ import type { IClientModel } from './i-client-model.js';
 import type { IGoTargetModel } from './i-go-target-model.js';
 import type { IModelDefinition } from './i-model-definition.js';
 import type { IMultipartSettingsModel } from './i-multipart-settings-model.js';
+import type { IOpenApiPublicationModel } from './i-openapi-publication-model.js';
 import type { IPackageConstantModel } from './i-package-constant-model.js';
 import type { IPaginationSchemeModel } from './i-pagination-scheme-model.js';
 import type { IPythonTargetModel } from './i-python-target-model.js';
@@ -82,6 +83,11 @@ export interface ISdkModel {
    * when `targets.cli` is absent or skipped.
    */
   cliTarget: ICliTargetModel | null;
+  /**
+   * What the OpenAPI target publishes (F32, F36), or `null` when `targets.openapi` is absent or
+   * skipped.
+   */
+  openapiPublication: IOpenApiPublicationModel | null;
   /** The organisation's name as written in `organization.name`, such as the MIT licence's holder (F34). */
   organizationName: string;
   /** The API documentation link, from `organization.docs`, or `null` (F34). */

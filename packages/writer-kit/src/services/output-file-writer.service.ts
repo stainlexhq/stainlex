@@ -2,11 +2,13 @@ import { dirname, join, posix, resolve } from 'node:path';
 
 import { DomainException } from '@stainlex/diagnostics';
 
+import { compareByPath, toLfText } from '../constants/output-text.constant.js';
 import { OutputPathNotOwnedException } from '../exceptions/output-path-not-owned.exception.js';
 import { OutputWriteFailedException } from '../exceptions/output-write-failed.exception.js';
-import type { IFileSystemEntry } from '../interfaces/i-file-system-entry.js';
 import type { IOutputFile } from '../interfaces/i-output-file.js';
+import type { IOwnedOutputParts } from '../interfaces/i-owned-output-parts.js';
 import type { IPreparedOutput } from '../interfaces/i-prepared-output.js';
+import { createOwnedOutputParts } from '../owned-output.module.js';
 import type { IFileSystem } from '../ports/file-system.port.js';
 import type { IRandom } from '../ports/random.port.js';
 
@@ -43,8 +45,15 @@ const gitEntryName = '.git';
  * line endings are enforced: every `\r\n` or lone `\r` becomes `\n` and a non-empty file ends in a
  * newline, so output bytes do not depend on the machine (P3). Files are written sequentially in code-unit path order, so even a failure part-way
  * through is reproducible.
+ *
+ * A writer with `ownedPaths` set (M20's docs site) owns only those prefixes of a tree that is
+ * otherwise the user's: `OwnedOutputService` stages its files in the operating system's temp
+ * directory and commits them as a per-file sync, and writes each scaffold file only while it is
+ * absent (M20 D222, task 1542).
  */
 export class OutputFileWriterService {
+  private readonly ownedOutput: IOwnedOutputParts;
+
   /**
    * @param fileSystem - the file system to write through.
    * @param random - names the temporary directory. It never influences output bytes.
@@ -52,7 +61,9 @@ export class OutputFileWriterService {
   constructor(
     private readonly fileSystem: IFileSystem,
     private readonly random: IRandom,
-  ) {}
+  ) {
+    this.ownedOutput = createOwnedOutputParts(fileSystem);
+  }
 
   /**
    * Writes the files to the output path, replacing whatever it held.
@@ -74,31 +85,67 @@ export class OutputFileWriterService {
    *
    * @param outputPath - the directory the files will be committed to.
    * @param files - the SDK's files, with POSIX paths relative to `outputPath`, in any order.
+   * @param ownedPaths - the writer's `ownedPaths`: `null` when it owns the whole output path, else
+   *   the POSIX prefixes it owns, each ending in `/`.
    * @returns the prepared output, whose `temporaryPath` holds the files.
    * @throws {OutputWriteFailedException} when a path is absolute, escapes the output root or repeats,
-   *   or when the file system refuses a step. No temporary directory is left behind.
-   * @throws {OutputPathNotOwnedException} when the output path holds anything these files do not
-   *   include. Nothing is written.
+   *   when a file of a writer with owned paths is neither owned nor a scaffold file, or when the
+   *   file system refuses a step. No temporary directory is left behind.
+   * @throws {OutputPathNotOwnedException} when the output path, or with owned paths an owned
+   *   prefix, holds anything these files do not include. Nothing is written.
    */
-  async prepare(outputPath: string, files: readonly IOutputFile[]): Promise<IPreparedOutput> {
+  async prepare(
+    outputPath: string,
+    files: readonly IOutputFile[],
+    ownedPaths: readonly string[] | null = null,
+  ): Promise<IPreparedOutput> {
     const sortedFiles = this.requireSafeSortedFiles(outputPath, files);
     const rootPath = resolve(outputPath);
-    await this.assertOutputPathOwned(outputPath, rootPath, sortedFiles);
-    const suffix = this.nextSuffix();
-    const prepared: IPreparedOutput = {
-      outputPath,
-      rootPath,
-      temporaryPath: `${rootPath}.stainlex-tmp-${suffix}`,
-      backupPath: `${rootPath}.stainlex-old-${suffix}`,
-      files: sortedFiles,
-    };
-    await this.createTemporaryDirectory(outputPath, prepared.temporaryPath);
+    const prepared =
+      ownedPaths === null
+        ? await this.prepareWholeOutput(outputPath, rootPath, sortedFiles)
+        : await this.ownedOutput.ownedOutputService.prepareOwnedOutput(
+            outputPath,
+            rootPath,
+            sortedFiles,
+            ownedPaths,
+          );
     try {
-      await this.writeFiles(prepared.temporaryPath, sortedFiles);
+      await this.writeFiles(prepared.temporaryPath, prepared.files);
     } catch (error) {
       throw await this.abandonTemporaryDirectory(prepared, error);
     }
     return prepared;
+  }
+
+  /**
+   * Checks a whole output path and names its sibling staging and backup directories, creating the
+   * staging one.
+   *
+   * @param outputPath - the output path, for messages.
+   * @param rootPath - the absolute output path.
+   * @param sortedFiles - the validated files.
+   * @returns the prepared output, its files not yet written.
+   */
+  private async prepareWholeOutput(
+    outputPath: string,
+    rootPath: string,
+    sortedFiles: readonly IOutputFile[],
+  ): Promise<IPreparedOutput> {
+    await this.assertOutputPathOwned(outputPath, rootPath, sortedFiles);
+    const suffix = this.nextSuffix();
+    const temporaryPath = `${rootPath}.stainlex-tmp-${suffix}`;
+    await this.createTemporaryDirectory(outputPath, temporaryPath);
+    return {
+      outputPath,
+      rootPath,
+      temporaryPath,
+      backupPath: `${rootPath}.stainlex-old-${suffix}`,
+      files: sortedFiles,
+      ownedPaths: null,
+      keptScaffoldPaths: [],
+      halfWrittenScaffoldPaths: [],
+    };
   }
 
   /**
@@ -112,9 +159,15 @@ export class OutputFileWriterService {
    *   directory is gone.
    * @remarks
    * Anything in the temporary directory that `prepare` did not write, such as a build-info file,
-   * a cache or a mock server's log left by a check, is deleted before the swap.
+   * a cache or a mock server's log left by a check, is deleted before the swap. With owned paths
+   * the commit is `OwnedFileSyncService`'s per-file sync instead, which puts back every changed file
+   * on failure.
    */
   async commit(prepared: IPreparedOutput): Promise<void> {
+    if (prepared.ownedPaths !== null) {
+      await this.ownedOutput.ownedFileSyncService.commitOwnedFiles(prepared, prepared.ownedPaths);
+      return;
+    }
     try {
       await this.assertOutputPathOwned(prepared.outputPath, prepared.rootPath, prepared.files);
       await this.removeUnpreparedEntries(prepared);
@@ -137,6 +190,9 @@ export class OutputFileWriterService {
    *   so a leftover is never silent.
    */
   async discard(prepared: IPreparedOutput): Promise<void> {
+    if (prepared.ownedPaths !== null) {
+      await this.removeBestEffort(prepared.backupPath);
+    }
     const cleanupFailure = await this.removeBestEffort(prepared.temporaryPath);
     if (cleanupFailure !== null) {
       throw new OutputWriteFailedException(
@@ -178,8 +234,11 @@ export class OutputFileWriterService {
     if (entries.some((entry) => entry.path === gitEntryName)) {
       throw new OutputPathNotOwnedException(outputPath, `'${gitEntryName}', a Git repository`);
     }
-    const preparedEntryKeys = this.listPreparedEntryKeys(files);
-    const foreignEntry = entries.find((entry) => !preparedEntryKeys.has(this.toEntryKey(entry)));
+    const { ownedOutputService } = this.ownedOutput;
+    const preparedEntryKeys = ownedOutputService.listEntryKeys(files);
+    const foreignEntry = entries.find(
+      (entry) => !preparedEntryKeys.has(ownedOutputService.toEntryKey(entry)),
+    );
     if (foreignEntry !== undefined) {
       throw new OutputPathNotOwnedException(
         outputPath,
@@ -194,10 +253,11 @@ export class OutputFileWriterService {
    * @param prepared - the prepared output.
    */
   private async removeUnpreparedEntries(prepared: IPreparedOutput): Promise<void> {
-    const preparedEntryKeys = this.listPreparedEntryKeys(prepared.files);
+    const { ownedOutputService } = this.ownedOutput;
+    const preparedEntryKeys = ownedOutputService.listEntryKeys(prepared.files);
     const removedDirectories: string[] = [];
     for (const entry of await this.fileSystem.listEntries(prepared.temporaryPath)) {
-      const isPrepared = preparedEntryKeys.has(this.toEntryKey(entry));
+      const isPrepared = preparedEntryKeys.has(ownedOutputService.toEntryKey(entry));
       const isInsideRemoved = removedDirectories.some((directory) =>
         entry.path.startsWith(`${directory}/`),
       );
@@ -206,37 +266,6 @@ export class OutputFileWriterService {
         removedDirectories.push(entry.path);
       }
     }
-  }
-
-  /**
-   * Lists what writing the files creates: each file, and each directory that holds one.
-   *
-   * @param files - the files a build writes.
-   * @returns the entry key of every file and directory, as {@link toEntryKey} spells it.
-   */
-  private listPreparedEntryKeys(files: readonly IOutputFile[]): ReadonlySet<string> {
-    const directoryKeys = files.flatMap((file) =>
-      this.listAncestorDirectories(file.path).map((directory) => `${directory}/`),
-    );
-    return new Set([...files.map((file) => file.path), ...directoryKeys]);
-  }
-
-  /**
-   * @param entry - a listed file or directory.
-   * @returns its path, with a trailing `/` for a directory, so a file and a directory of the same
-   *   name are told apart.
-   */
-  private toEntryKey(entry: IFileSystemEntry): string {
-    return entry.isDirectory ? `${entry.path}/` : entry.path;
-  }
-
-  /**
-   * @param path - a relative POSIX file path, such as `src/core/error.ts`.
-   * @returns the directories it sits in, outermost first: `src`, `src/core`.
-   */
-  private listAncestorDirectories(path: string): readonly string[] {
-    const segments = path.split('/').slice(0, -1);
-    return segments.map((_, index) => segments.slice(0, index + 1).join('/'));
   }
 
   /**
@@ -257,16 +286,15 @@ export class OutputFileWriterService {
         throw new OutputWriteFailedException(outputPath, `'${path}' is produced more than once`);
       }
       seenPaths.add(path);
-      const safeFile: IOutputFile = { path, content: this.normaliseContent(file.content) };
-      return file.isExecutable === true ? { ...safeFile, isExecutable: true } : safeFile;
+      const safeFile: IOutputFile = {
+        path,
+        content: this.normaliseContent(file.content),
+        ...(file.isExecutable === true ? { isExecutable: true } : {}),
+        ...(file.scaffold === undefined ? {} : { scaffold: file.scaffold }),
+      };
+      return safeFile;
     });
-    // Code-unit order, not `localeCompare`: the order must not depend on the machine's locale.
-    return safeFiles.sort((left, right) => {
-      if (left.path === right.path) {
-        return 0;
-      }
-      return left.path < right.path ? -1 : 1;
-    });
+    return safeFiles.sort(compareByPath);
   }
 
   /**
@@ -316,7 +344,7 @@ export class OutputFileWriterService {
    * change bytes the writer did not ask to change.
    */
   private normaliseContent(content: string): string {
-    const lfContent = content.replace(/\r\n?/g, '\n');
+    const lfContent = toLfText(content);
     if (lfContent === '' || lfContent.endsWith('\n')) {
       return lfContent;
     }
@@ -461,6 +489,10 @@ export class OutputFileWriterService {
     error: unknown,
   ): Promise<DomainException> {
     const { outputPath, temporaryPath, backupPath } = prepared;
+    if (prepared.ownedPaths !== null) {
+      // An owned output's backup directory is its own, in the temp directory, and still empty.
+      await this.removeBestEffort(backupPath);
+    }
     const cleanupFailure = await this.removeBestEffort(temporaryPath);
     if (error instanceof DomainException) {
       return error;

@@ -280,39 +280,71 @@ describe('UnhonouredKeyReportService', () => {
     ]);
   });
 
-  it('reports openapi.code_samples as a Note, not an Error', () => {
-    const generatedTargets = ['typescript', 'python', 'go'];
-    const report = (fixtureName: string): readonly IDiagnostic[] => {
-      const collector = new DiagnosticCollector(diagnosticCatalogue);
-      const document = configModule.configLoaderService.load(
-        join(fixtureDirectory, fixtureName),
-        collector,
-      );
-      configModule.unhonouredKeyReportService.report({
-        document,
-        enabledTargets: generatedTargets,
-        shippedTargets: generatedTargets,
-        collector,
-      });
-      return collector.list();
-    };
-    const noteReason = 'it changes the published OpenAPI spec, not the SDK';
+  /**
+   * Reports a fixture whose enabled targets include ones without a writer.
+   *
+   * @param fixtureName - file name under `test/fixtures/config/`.
+   * @param enabledTargets - the targets the config enables.
+   * @param targetsWithWriter - the targets with a shipped writer; all the enabled ones by default.
+   * @returns the diagnostics, in output order.
+   */
+  function reportTargets(
+    fixtureName: string,
+    enabledTargets: readonly string[],
+    targetsWithWriter: readonly string[] = enabledTargets,
+  ): readonly IDiagnostic[] {
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+    const document = configModule.configLoaderService.load(
+      join(fixtureDirectory, fixtureName),
+      collector,
+    );
+    configModule.unhonouredKeyReportService.report({
+      document,
+      enabledTargets,
+      shippedTargets: targetsWithWriter,
+      collector,
+    });
+    return collector.list();
+  }
 
-    expect(report('code-samples.yml')).toEqual([
-      expect.objectContaining({
-        code: 'Config/NotYetHonoured',
-        severity: DiagnosticSeverity.note,
-        message: `openapi.code_samples is not honoured yet; ${noteReason}.`,
-      }),
-      expect.objectContaining({
-        code: 'Config/NotYetHonoured',
-        severity: DiagnosticSeverity.note,
-        message: `openapi.code_sample_languages is not honoured yet; ${noteReason}.`,
-      }),
+  it('reports Docs/OpenApiTargetMissing with the lines to add', () => {
+    const generatedTargets = ['typescript', 'python', 'go'];
+    const report = reportTargets('code-samples.yml', generatedTargets);
+
+    expect(summarise(report)).toEqual([
+      ['Docs/OpenApiTargetMissing', DiagnosticSeverity.note, 'openapi.code_samples'],
+      ['Docs/OpenApiTargetMissing', DiagnosticSeverity.note, 'openapi.code_sample_languages'],
     ]);
-    expect(summarise(report('code-samples-map.yml'))).toEqual([
+    expect(report[0]).toMatchObject({
+      message:
+        'openapi.code_samples changes the published OpenAPI spec, which only the openapi target writes, and that target is not enabled.',
+      detail: 'Add to the config:\ntargets:\n  openapi: {}',
+    });
+    expect(summarise(reportTargets('code-samples-map.yml', generatedTargets))).toEqual([
+      ['Docs/OpenApiTargetMissing', DiagnosticSeverity.note, 'openapi.code_samples'],
+    ]);
+  });
+
+  it('honours openapi.code_samples and targets.openapi when the openapi target is generated', () => {
+    expect(reportTargets('code-samples-openapi-target.yml', ['typescript', 'openapi'])).toEqual([]);
+  });
+
+  it('keeps openapi.code_samples a Note while the openapi target has no shipped writer', () => {
+    const report = reportTargets(
+      'code-samples-openapi-target.yml',
+      ['typescript', 'openapi'],
+      ['typescript'],
+    );
+
+    expect(summarise(report)).toEqual([
+      ['Config/NotYetHonoured', DiagnosticSeverity.warning, 'targets.openapi'],
       ['Config/NotYetHonoured', DiagnosticSeverity.note, 'openapi.code_samples'],
+      ['Config/NotYetHonoured', DiagnosticSeverity.note, 'openapi.code_sample_languages'],
     ]);
+  });
+
+  it('honours targets.docs with only the generic keys', () => {
+    expect(reportTargets('docs-target.yml', ['typescript', 'docs'])).toEqual([]);
   });
 
   it('judges targets.node.options.mcp_server by the node target, not by Python', () => {
@@ -396,7 +428,7 @@ describe('UnhonouredKeyReportService', () => {
   it('raises nothing for the transform keys F5 honours, and still reports what it does not read', () => {
     expect(summarise(reportFixture('openapi-transforms.yml'))).toEqual([
       ['Config/UndocumentedKey', DiagnosticSeverity.warning, 'openapi.transforms[3].args.ref'],
-      ['Config/NotYetHonoured', DiagnosticSeverity.note, 'openapi.code_samples'],
+      ['Docs/OpenApiTargetMissing', DiagnosticSeverity.note, 'openapi.code_samples'],
     ]);
   });
 
