@@ -58,9 +58,11 @@ export class GoTestFileService {
    * Writes the endpoint test files.
    *
    * @param context - the SDK.
+   * @param examplePaths - the test files written from the README's examples, whose names no endpoint
+   *   test takes.
    * @returns one file per written resource with a tested method, in resource order.
    */
-  listFiles(context: IGoSdkContext): IOutputFile[] {
+  listFiles(context: IGoSdkContext, examplePaths: readonly string[] = []): IOutputFile[] {
     return listWrittenResources(context.model.resources).flatMap((resource) => {
       const tests = this.listTestedMethods(resource)
         .map((method) => ({ method, call: this.buildCall(resource, method, context) }))
@@ -71,6 +73,7 @@ export class GoTestFileService {
       const path = this.parts.goNamingService.goFileNameService.toTestFilePath(
         resource.resourcePath,
         context,
+        examplePaths,
       );
       return [
         {

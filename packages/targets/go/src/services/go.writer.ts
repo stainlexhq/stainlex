@@ -168,6 +168,7 @@ export class GoWriter implements ISdkTargetWriter {
       sdk.namingContext.surface === GoSurface.v1
         ? this.parts.v1ResourceFileService.listFiles(sdk)
         : this.listV2TypeFiles(sdk);
+    const exampleTestFiles = this.parts.goExampleTestService.listFiles(sdk);
     const streamSlots = this.parts.goStreamHandlerRenderer.buildSlots(model.streamingHandlers);
     return Promise.resolve([
       this.parts.goSurfacePositionService.buildFile(sdk),
@@ -189,8 +190,11 @@ export class GoWriter implements ISdkTargetWriter {
         sdk,
         new Map([...goClientFileService.buildSlots(sdk), ...streamSlots]),
       ),
-      ...this.parts.goTestFileService.listFiles(sdk),
-      ...this.parts.goExampleTestService.listFiles(sdk),
+      ...this.parts.goTestFileService.listFiles(
+        sdk,
+        exampleTestFiles.map(({ path }) => path),
+      ),
+      ...exampleTestFiles,
     ]);
   }
 

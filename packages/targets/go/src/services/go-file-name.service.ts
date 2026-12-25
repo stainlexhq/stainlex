@@ -1,10 +1,12 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
-import { resolveResourceFileStems } from '../constants/go-resource-file-stem.constant.js';
-import { goTarget } from '../constants/go-target.constant.js';
+import {
+  findFreeStem,
+  resolveResourceFileStems,
+} from '../constants/go-resource-file-stem.constant.js';
+import { goTarget, goTestFileSuffix } from '../constants/go-target.constant.js';
 import { listWrittenResources } from '../constants/go-written-scope.constant.js';
-import type { IGoResourceFileStems } from '../interfaces/i-go-resource-file-stems.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import type { GoNamingService } from './go-naming.service.js';
 
@@ -14,10 +16,7 @@ import type { GoNamingService } from './go-naming.service.js';
  */
 export class GoFileNameService {
   /** Each SDK model's file names, by resource path, resolved on first use. */
-  private readonly stemsByModel = new WeakMap<
-    ISdkModel,
-    ReadonlyMap<string, IGoResourceFileStems>
-  >();
+  private readonly stemsByModel = new WeakMap<ISdkModel, ReadonlyMap<string, string>>();
 
   /**
    * @param goNamingService - names each resource's files before any clash.
@@ -33,48 +32,62 @@ export class GoFileNameService {
    * @throws UnwritableSdkModelException for a resource the model does not write.
    */
   toSourceFilePath(resourcePath: readonly string[], context: IGoTypeContext): string {
-    return `${this.requireStems(resourcePath, context).source}.go`;
+    return `${this.requireStem(resourcePath, context)}.go`;
   }
 
   /**
-   * Names a resource's endpoint test file.
+   * Names a resource's endpoint test file: its source file's name, unless a test the SDK writes from
+   * the README's examples has it, such as `usage_test.go` beside a `usage` resource.
    *
    * @param resourcePath - the resource's snake_case config names, from the top-level resource down.
    * @param context - the SDK model and its naming.
+   * @param examplePaths - the example tests this SDK really has (`GoExampleTestService.listFiles`).
    * @returns the file's path from the SDK's root, for example `card_test.go`.
    * @throws UnwritableSdkModelException for a resource the model does not write.
    */
-  toTestFilePath(resourcePath: readonly string[], context: IGoTypeContext): string {
-    return `${this.requireStems(resourcePath, context).test}_test.go`;
-  }
-
-  /** A resource's file names. */
-  private requireStems(
+  toTestFilePath(
     resourcePath: readonly string[],
     context: IGoTypeContext,
-  ): IGoResourceFileStems {
-    const key = resourcePath.join('.');
-    const stemsByResource = this.stemsByModel.get(context.model) ?? this.resolveStems(context);
-    const stems = stemsByResource.get(key);
-    if (stems === undefined) {
-      throw new UnwritableSdkModelException(goTarget, `resource ${key}`, 'its file name');
-    }
-    return stems;
+    examplePaths: readonly string[],
+  ): string {
+    const stem = this.requireStem(resourcePath, context);
+    const resourceStems = new Set(this.resolveStems(context).values());
+    const testStem = findFreeStem(
+      stem,
+      (candidate) =>
+        examplePaths.includes(`${candidate}${goTestFileSuffix}`) ||
+        (candidate !== stem && resourceStems.has(candidate)),
+    );
+    return `${testStem}${goTestFileSuffix}`;
   }
 
-  /** Resolves and keeps the file names of every resource a model writes. */
-  private resolveStems({
-    model,
-    namingContext,
-  }: IGoTypeContext): ReadonlyMap<string, IGoResourceFileStems> {
-    const paths = listWrittenResources(model.resources).map(({ resourcePath }) => resourcePath);
+  /** A resource's file name, without `.go`. */
+  private requireStem(resourcePath: readonly string[], context: IGoTypeContext): string {
+    const path = resourcePath.join('.');
+    const stem = this.resolveStems(context).get(path);
+    if (stem === undefined) {
+      throw new UnwritableSdkModelException(goTarget, `resource ${path}`, 'its file name');
+    }
+    return stem;
+  }
+
+  /** The file names of every resource a model writes, resolved once per model. */
+  private resolveStems({ model, namingContext }: IGoTypeContext): ReadonlyMap<string, string> {
+    const known = this.stemsByModel.get(model);
+    if (known !== undefined) {
+      return known;
+    }
     const stems = resolveResourceFileStems(
-      paths.map((path) => this.goNamingService.toResourceFileStem(path, namingContext)),
+      listWrittenResources(model.resources).map(({ resourcePath }) => {
+        const stem = this.goNamingService.toResourceFileStem(resourcePath, namingContext);
+        return {
+          path: resourcePath.join('.'),
+          stem,
+          isOwnName: resourcePath.join('').toLowerCase() === stem,
+        };
+      }),
     );
-    const stemsByResource = new Map(
-      stems.map((stem, index) => [paths[index]?.join('.') ?? '', stem]),
-    );
-    this.stemsByModel.set(model, stemsByResource);
-    return stemsByResource;
+    this.stemsByModel.set(model, stems);
+    return stems;
   }
 }
