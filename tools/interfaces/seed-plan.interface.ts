@@ -54,6 +54,18 @@ export interface IPnpmLockImporter {
   readonly dependencies: Readonly<Record<string, IPnpmLockedDependency>>;
 }
 
+/** One locked package: how pnpm fetches it. */
+export interface IPnpmLockedPackage {
+  /** Where the package comes from and its integrity hash. */
+  readonly resolution: IPnpmLockResolution;
+}
+
+/** The `resolution` of a locked package. */
+export interface IPnpmLockResolution {
+  /** The tarball's integrity hash; absent for a non-registry source. */
+  readonly integrity?: string;
+}
+
 /** The part of a pnpm lockfile the MCP server seed spec reads. */
 export interface IPnpmLockfile {
   /** The importers by path; the seed's own manifest is `.`. */
@@ -61,7 +73,7 @@ export interface IPnpmLockfile {
   /** The overrides the lockfile was resolved with: package name to version; absent when there are none. */
   readonly overrides?: Readonly<Record<string, string>>;
   /** The locked packages by `name@version`. */
-  readonly packages?: Readonly<Record<string, object>>;
+  readonly packages?: Readonly<Record<string, IPnpmLockedPackage>>;
 }
 
 /** The `pnpm-workspace.yaml` settings the docs site seed renders. */

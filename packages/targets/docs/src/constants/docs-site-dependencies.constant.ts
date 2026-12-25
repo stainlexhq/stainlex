@@ -18,8 +18,13 @@ import type { IDocsSiteDependencies } from '../interfaces/i-docs-site-dependenci
  * `sharp: '-'` override removes Astro's optional `sharp` from the install, so no native image library is
  * downloaded or built.
  *
- * Bump these to the latest Starlight minor on every stainlex minor release, and rerun the docs e2e (task 1564).
- * Release runbook: task 1561.
+ * Bump these to the latest Starlight minor on every stainlex minor release, regenerate the seed lockfile, and
+ * rerun the docs e2e (task 1564). Release runbook: task 1561.
+ *
+ * Regenerate `tools/seeds/docs-site-pnpm-lock.yaml`: in an empty directory outside the checkout, write the
+ * `package.json` and `pnpm-workspace.yaml` that `renderDocsSiteManifest` and `renderDocsSiteWorkspace`
+ * (`tools/seed-docs-site-cache.mjs`) render, run `pnpm install --lockfile-only`, and copy the resulting
+ * `pnpm-lock.yaml` over the committed one. The seed spec fails while the two disagree.
  */
 export const docsSiteDependencies: IDocsSiteDependencies = {
   astro: '7.5.2',
