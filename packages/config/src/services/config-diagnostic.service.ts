@@ -26,6 +26,7 @@ export class ConfigDiagnosticService {
    * @param collector - the run's collector.
    * @param location - where the finding points, or `null` for a finding about the whole file.
    * @param message - one sentence in the user's terms.
+   * @param workspaceFile - the Stainless workspace file among them, or `null`.
    * @throws PipelineStoppedException always, carrying the diagnostic it recorded.
    */
   raiseFatal(
@@ -50,12 +51,14 @@ export class ConfigDiagnosticService {
    * @param collector - the run's collector.
    * @param stainlessFiles - the files the scan found, relative to the start directory, POSIX.
    * @param configFile - the one of them to pass to `--config`, or `null` when none is a config.
+   * @param workspaceFile - the Stainless workspace file among them, or `null`.
    * @throws PipelineStoppedException always, carrying the diagnostic it recorded.
    */
   raiseNotMigrated(
     collector: DiagnosticCollector,
     stainlessFiles: readonly string[],
     configFile: string | null,
+    workspaceFile: string | null,
   ): never {
     const diagnostic: IDiagnostic = {
       ...this.build(
@@ -64,7 +67,7 @@ export class ConfigDiagnosticService {
         null,
         `This project has Stainless files (${stainlessFiles.join(', ')}) and no stainlex.yml, so stainlex has no config to read.`,
       ),
-      fix: this.describeMigrationFix(configFile ?? 'the config your workspace file names'),
+      fix: this.describeMigrationFix(configFile, workspaceFile),
       detail: stainlessFiles.join('\n'),
     };
     collector.add(diagnostic);
@@ -77,8 +80,13 @@ export class ConfigDiagnosticService {
    *
    * @param collector - the run's collector.
    * @param configFile - the pointed-at file, relative to the start directory, POSIX.
+   * @param workspaceFile - a Stainless workspace file in the project, which is not read, or `null`.
    */
-  reportNotMigratedPointer(collector: DiagnosticCollector, configFile: string): void {
+  reportNotMigratedPointer(
+    collector: DiagnosticCollector,
+    configFile: string,
+    workspaceFile: string | null,
+  ): void {
     collector.add({
       ...this.build(
         'Migration/NotMigrated',
@@ -86,7 +94,7 @@ export class ConfigDiagnosticService {
         null,
         `${configFile} is a Stainless-named config. It is read as you asked, but stainlex.yml is the config now.`,
       ),
-      fix: this.describeMigrationFix(configFile),
+      fix: this.describeMigrationFix(configFile, workspaceFile),
     });
   }
 
@@ -348,8 +356,13 @@ export class ConfigDiagnosticService {
   }
 
   /** The one fix text of every `Migration/NotMigrated` finding: what to run, and the way to keep building. */
-  private describeMigrationFix(configFile: string): string {
-    return `Run \`stainlex init\` once in the project root: it writes stainlex.yml from your Stainless files and retires them, and git keeps the originals. To keep building until then, pass \`--config ${configFile}\` (in the GitHub Action, \`config_path: ${configFile}\`).`;
+  private describeMigrationFix(configFile: string | null, workspaceFile: string | null): string {
+    const shownConfigFile = configFile ?? '<path to your Stainless config>';
+    const workspaceHint =
+      workspaceFile === null
+        ? ''
+        : ` ${workspaceFile} is not read, so also name the spec with \`--spec\` (\`oas_path\`).`;
+    return `Run \`stainlex init\` once in the project root (\`npx @stainlex/cli init\` when stainlex is not installed): it writes stainlex.yml from your Stainless files and retires them, and git keeps the originals. To keep building until then, pass \`--config ${shownConfigFile}\` (in the GitHub Action, \`config_path: ${shownConfigFile}\`).${workspaceHint}`;
   }
 
   private build(

@@ -216,7 +216,7 @@ describe('stainlex workspace', () => {
   });
 
   it.each([
-    [['--config', 'missing.yml'], 'error: No stainlex.yml at missing.yml.'],
+    [['--config', 'missing.yml'], 'error: No config file at missing.yml.'],
     [['--spec', 'missing.yml'], 'error: No OpenAPI spec at missing.yml'],
   ])(
     'workspace init %j names the missing file relative to the current directory and exits 2',
@@ -237,7 +237,7 @@ describe('stainlex workspace', () => {
     const run = await runCli(directory, ['workspace', 'status']);
 
     expect(run.exitCode).toBe(ExitCode.usage);
-    expect(run.stderr).toContain('No stainlex.yml at ./.');
+    expect(run.stderr).toContain('No config file at ./.');
   });
 });
 

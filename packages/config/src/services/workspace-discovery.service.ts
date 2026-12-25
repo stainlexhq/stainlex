@@ -4,8 +4,14 @@ import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } fr
 
 import type { DiagnosticCollector } from '@stainlex/diagnostics';
 
-import { configFileNames, configFileSuffix } from '../constants/config-file-names.constant.js';
-import { workspaceFileNames } from '../constants/workspace-file-names.constant.js';
+import {
+  stainlessConfigFileName,
+  stainlessPerProjectConfigSuffix,
+} from '../constants/stainless-file-catalogue.constant.js';
+import {
+  stainlexConfigFileName,
+  workspaceFileNames,
+} from '../constants/workspace-file-names.constant.js';
 import { OutputPathOverlapException } from '../exceptions/output-path-overlap.exception.js';
 import type { IConfigChoice } from '../interfaces/i-config-choice.js';
 import type { IDiscoveryRequest } from '../interfaces/i-discovery-request.js';
@@ -193,11 +199,14 @@ export class WorkspaceDiscoveryService {
       ...request.specOverrides,
     ].map((path) => resolve(start, path));
     const perProjectConfigs = readdirSync(start)
-      .filter((name) => name.endsWith(configFileSuffix))
+      .filter((name) => name.endsWith(stainlessPerProjectConfigSuffix))
       .sort();
-    const fallbackFiles = [...fallbackSpecNames, ...configFileNames, ...perProjectConfigs].map(
-      (name) => join(start, name),
-    );
+    const fallbackFiles = [
+      ...fallbackSpecNames,
+      stainlexConfigFileName,
+      stainlessConfigFileName,
+      ...perProjectConfigs,
+    ].map((name) => join(start, name));
     const workspaceFileCandidates = this.workspaceFileReaderService
       .listSearchedDirectories(start)
       .flatMap((directory) => workspaceFileNames.map((name) => join(directory, name)));

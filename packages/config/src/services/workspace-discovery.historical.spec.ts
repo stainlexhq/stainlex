@@ -32,12 +32,13 @@ function createProject(files: Readonly<Record<string, string>>): string {
 function discoverIn(
   root: string,
   isHistoricalRevision: boolean,
+  configOverride: string | null = null,
 ): { workspace: IWorkspace; collector: DiagnosticCollector } {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const workspace = discovery.discover(
     {
       startDirectory: root,
-      configOverride: null,
+      configOverride,
       specOverrides: [],
       isVerbose: false,
       isHistoricalRevision,
@@ -85,6 +86,21 @@ describe('WorkspaceDiscoveryService historical revisions (M19 design §2.2)', ()
       const { workspace, collector } = discoverIn(root, true);
 
       expect(workspace.configPath.endsWith('/conf/api.stainless.yml')).toBe(true);
+      expect(collector.list()).toEqual([]);
+    },
+  );
+
+  it.each([
+    ['api/stainlex.yml', 'api/stainless.yml'],
+    ['acme.stainlex.yml', 'acme.stainless.yml'],
+  ])(
+    'reads --config %s as the %s of a pre-migration revision',
+    (configOverride, preMigrationName) => {
+      const root = createProject({ [preMigrationName]: '' });
+
+      const { workspace, collector } = discoverIn(root, true, configOverride);
+
+      expect(workspace.configPath.endsWith(`/${preMigrationName}`)).toBe(true);
       expect(collector.list()).toEqual([]);
     },
   );

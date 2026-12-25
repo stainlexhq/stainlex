@@ -30,7 +30,7 @@ export class ConfigFileNotFoundException extends DomainException {
         ? ''
         : ` Found ${perProjectConfigs.join(', ')}: name one with --config.`;
     super(
-      `No stainlex.yml${readFailure} at ${searched}. Run stainlex init to create one, or name a config with --config.${perProjectHint}`,
+      `No config file${readFailure} at ${searched}. Run stainlex init to write a stainlex.yml, or name a config with --config.${perProjectHint}`,
       [searched],
     );
   }
