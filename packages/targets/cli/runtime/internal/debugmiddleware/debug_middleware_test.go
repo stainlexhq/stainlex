@@ -1,12 +1,15 @@
 package debugmiddleware
 
 import (
+	"bufio"
 	"bytes"
 	"io"
 	"log"
 	"net/http"
+	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -53,6 +56,8 @@ func TestLogsTheRequestAndTheResponse(t *testing.T) {
 		return respondWith(http.Header{"X-Request-Id": {"r-1"}}, strings.NewReader(`{"ok":true}`))(req)
 	})
 	require.NoError(t, err)
+	received, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
 
 	for _, want := range []string{
 		"POST", "/items?limit=5", "example.com", "User-Agent: acme-cli", `{"a":1}`,
@@ -61,8 +66,6 @@ func TestLogsTheRequestAndTheResponse(t *testing.T) {
 		assert.Contains(t, logged.String(), want)
 	}
 	assert.Equal(t, `{"a":1}`, string(sentBody), "the API still receives the body")
-	received, err := io.ReadAll(resp.Body)
-	require.NoError(t, err)
 	assert.Equal(t, `{"ok":true}`, string(received), "the caller still receives the body")
 }
 
@@ -170,16 +173,19 @@ func (b *brokenBody) Close() error {
 	return nil
 }
 
-func TestAnUnreadableRequestBodyIsAnError(t *testing.T) {
-	captureLog(t)
+func TestABrokenRequestBodyReachesTheAPIAsItIs(t *testing.T) {
+	logged := captureLog(t)
 	body := &brokenBody{content: strings.NewReader("part")}
 	req := newRequest(t, http.MethodPost, "https://example.com/items", body)
-	_, err := NewRequestLogger(Credentials{}).Middleware()(req, func(*http.Request) (*http.Response, error) {
-		t.Error("the request was sent")
-		return nil, nil
+	_, err := NewRequestLogger(Credentials{}).Middleware()(req, func(req *http.Request) (*http.Response, error) {
+		sent, err := io.ReadAll(req.Body)
+		assert.Equal(t, "part", string(sent))
+		require.NoError(t, req.Body.Close())
+		return nil, err
 	})
 	assert.ErrorIs(t, err, assert.AnError)
 	assert.True(t, body.closed)
+	assert.Contains(t, logged.String(), "part")
 }
 
 func TestABrokenResponseBodyReachesTheCallerAsItArrived(t *testing.T) {
@@ -194,7 +200,7 @@ func TestABrokenResponseBodyReachesTheCallerAsItArrived(t *testing.T) {
 	received, err := io.ReadAll(resp.Body)
 	assert.ErrorIs(t, err, assert.AnError)
 	assert.Equal(t, "part", string(received))
-	assert.Contains(t, logged.String(), "part")
+	assert.Equal(t, 1, strings.Count(logged.String(), "part"), "the body is logged once")
 	require.NoError(t, resp.Body.Close())
 	assert.True(t, body.closed)
 }
@@ -212,4 +218,113 @@ func TestRedactsACredentialHoweverItIsWritten(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotContains(t, logged.String(), "secret-")
 	assert.Contains(t, logged.String(), "/items?api%5Fkey=<REDACTED>&token%5B%5D=<REDACTED>")
+}
+
+// receive answers a plain request with a response body through the middleware.
+func receive(t *testing.T, contentType string, body io.Reader) *http.Response {
+	t.Helper()
+	req := newRequest(t, http.MethodGet, "https://example.com/items", nil)
+	header := http.Header{"Content-Type": {contentType}}
+	resp, err := NewRequestLogger(Credentials{}).Middleware()(req, respondWith(header, body))
+	require.NoError(t, err)
+	return resp
+}
+
+func TestALongTextBodyIsCutInTheLogOnly(t *testing.T) {
+	logged := captureLog(t)
+	// A two-byte letter lies across the limit, so the cut must not split it.
+	text := strings.Repeat("a", bodyLogLimit-1) + "\u00e9" + "tail"
+	received, err := io.ReadAll(receive(t, "text/plain", strings.NewReader(text)).Body)
+	require.NoError(t, err)
+
+	assert.Equal(t, text, string(received))
+	assert.NotContains(t, logged.String(), "tail")
+	assert.Contains(t, logged.String(), "aaa\n[cut: this body is 65541 bytes long, and only its first 65535 are shown]")
+}
+
+func TestATextBodyOfExactlyTheLimitIsNotCut(t *testing.T) {
+	logged := captureLog(t)
+	text := strings.Repeat("a", bodyLogLimit)
+	_, err := io.ReadAll(receive(t, "text/plain", strings.NewReader(text)).Body)
+	require.NoError(t, err)
+	assert.Contains(t, logged.String(), text)
+	assert.NotContains(t, logged.String(), "[cut")
+}
+
+func TestBinaryContentIsLoggedByTypeAndSize(t *testing.T) {
+	logged := captureLog(t)
+	for _, content := range []string{"\x89PNG\r\n\x1a\n", "secret\x00bytes", "caf\xe9"} {
+		_, err := io.ReadAll(receive(t, "image/png", strings.NewReader(content)).Body)
+		require.NoError(t, err)
+	}
+	assert.Contains(t, logged.String(), "[binary content: image/png, 8 bytes]")
+	assert.Contains(t, logged.String(), "[binary content: image/png, 12 bytes]")
+	assert.Contains(t, logged.String(), "[binary content: image/png, 4 bytes]")
+	assert.NotContains(t, logged.String(), "PNG")
+	assert.NotContains(t, logged.String(), "secret")
+}
+
+func TestALargeUploadKeepsMemoryFlat(t *testing.T) {
+	const size = 256 << 20
+	logged := captureLog(t)
+	upload := io.LimitReader(endlessText{}, size)
+	req := newRequest(t, http.MethodPost, "https://example.com/files", upload)
+
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	_, err := NewRequestLogger(Credentials{}).Middleware()(req, func(req *http.Request) (*http.Response, error) {
+		sent, err := io.Copy(io.Discard, req.Body)
+		assert.EqualValues(t, size, sent)
+		assert.NoError(t, err)
+		return respondWith(http.Header{}, strings.NewReader("{}"))(req)
+	})
+	runtime.ReadMemStats(&after)
+	require.NoError(t, err)
+	assert.Less(t, after.TotalAlloc-before.TotalAlloc, uint64(4<<20), "bytes allocated for a 256 MB upload")
+	assert.Less(t, logged.Len(), 2*bodyLogLimit)
+}
+
+// endlessText reads as the letter x for ever.
+type endlessText struct{}
+
+func (endlessText) Read(buffer []byte) (int, error) {
+	for index := range buffer {
+		buffer[index] = 'x'
+	}
+	return len(buffer), nil
+}
+
+func TestAStreamArrivesLineByLine(t *testing.T) {
+	for _, contentType := range []string{"application/x-ndjson", "text/event-stream", "application/json", ""} {
+		captureLog(t)
+		server, body := io.Pipe()
+		arrived := make(chan string)
+		go func() {
+			defer close(arrived)
+			lines := bufio.NewScanner(receive(t, contentType, server).Body)
+			for lines.Scan() {
+				arrived <- lines.Text()
+			}
+		}()
+		for _, line := range []string{`{"n":1}`, `{"n":2}`} {
+			go func() { _, _ = body.Write([]byte(line + "\n")) }()
+			select {
+			case got := <-arrived:
+				assert.Equal(t, line, got, contentType)
+			case <-time.After(5 * time.Second):
+				t.Errorf("%q: %s was held back", contentType, line)
+			}
+		}
+		require.NoError(t, body.Close())
+		<-arrived
+	}
+}
+
+func TestABodyClosedEarlyIsLoggedAsFarAsItWasRead(t *testing.T) {
+	logged := captureLog(t)
+	resp := receive(t, "application/x-ndjson", io.MultiReader(strings.NewReader("first\n"), unreadable{t}))
+	_, err := io.ReadFull(resp.Body, make([]byte, 6))
+	require.NoError(t, err)
+	require.NoError(t, resp.Body.Close())
+	assert.Contains(t, logged.String(), "Response body:\nfirst")
 }
