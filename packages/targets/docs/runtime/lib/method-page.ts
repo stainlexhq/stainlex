@@ -1,0 +1,94 @@
+import type { IDocsMethod } from '../interfaces/i-docs-sdk-json.js';
+import type {
+  IAuthenticationEntry,
+  IEndpoint,
+  IMethodPage,
+  IPageSection,
+} from '../interfaces/i-reference-page.js';
+import type { IReferenceScope } from '../interfaces/i-reference-scope.js';
+import { buildDeclarationNodes } from './declaration-tree.js';
+import { resolveModelHref } from './page-links.js';
+import { httpLanguage } from './routes.js';
+import { listExampleResponses, listSnippets } from './snippets.js';
+
+/** The sections of a method's page, in page order, by the part they show. */
+export const methodSections = {
+  signature: { id: 'signature', title: 'Signature' },
+  authentication: { id: 'authentication', title: 'Authentication' },
+  parameters: { id: 'parameters', title: 'Parameters' },
+  responses: { id: 'returns', title: 'Returns' },
+  snippets: { id: 'example', title: 'Example' },
+  exampleResponses: { id: 'example-response', title: 'Example response' },
+} as const satisfies Partial<Record<keyof IMethodPage, IPageSection>>;
+
+/**
+ * Splits `post /accounts` into the HTTP method and the path.
+ *
+ * @param endpoint - the method's endpoint.
+ * @returns the parts, the HTTP method in upper case.
+ */
+export function splitEndpoint(endpoint: string): IEndpoint {
+  const [verb = '', ...pathParts] = endpoint.split(' ');
+  return { verb: verb.toUpperCase(), path: pathParts.join(' ') };
+}
+
+/**
+ * Lists how a method is authenticated.
+ *
+ * @param method - the method.
+ * @param scope - what the page is rendered with.
+ * @returns one entry per scheme.
+ */
+function listAuthentication(method: IDocsMethod, scope: IReferenceScope): IAuthenticationEntry[] {
+  return method.security.map(({ scheme: name, scopes }) => {
+    const scheme = scope.sdk.security_schemes.find((candidate) => candidate.name === name);
+    return { title: scheme?.title ?? name, header: scheme?.header ?? undefined, scopes };
+  });
+}
+
+/**
+ * Collects what a method's page shows in one language.
+ *
+ * @param method - the method.
+ * @param scope - what the page is rendered with.
+ * @returns the page's content.
+ */
+export function buildMethodPage(method: IDocsMethod, scope: IReferenceScope): IMethodPage {
+  const { language, sdk } = scope;
+  const declarations = sdk.decls[language] ?? {};
+  const declaration = declarations[method.stainlessPath];
+  const toNodes = (paths: readonly string[] = []): IMethodPage['parameters'] =>
+    buildDeclarationNodes(paths, declarations, (path) => resolveModelHref(path, scope));
+  return {
+    endpoint: splitEndpoint(method.endpoint),
+    description: method.description ?? undefined,
+    isDeprecated: method.deprecated !== false,
+    deprecationMessage: typeof method.deprecated === 'string' ? method.deprecated : undefined,
+    qualified: declaration?.qualified,
+    signature: declaration?.text ?? declaration?.qualified,
+    parameters: toNodes(declaration?.paramsChildren),
+    responses: toNodes(declaration?.responseChildren),
+    authentication: language === httpLanguage ? listAuthentication(method, scope) : [],
+    snippets: listSnippets(sdk, language, method.stainlessPath),
+    exampleResponses: listExampleResponses(sdk, method.stainlessPath),
+  };
+}
+
+/**
+ * Lists the sections a method's page has, for its table of contents.
+ *
+ * @param page - the page's content.
+ * @returns the sections that have something to show, in page order.
+ */
+export function listMethodSections(page: IMethodPage): IPageSection[] {
+  const { signature, authentication, parameters, responses, snippets, exampleResponses } =
+    methodSections;
+  return [
+    ...(page.signature === undefined ? [] : [signature]),
+    ...(page.authentication.length === 0 ? [] : [authentication]),
+    ...(page.parameters.length === 0 ? [] : [parameters]),
+    ...(page.responses.length === 0 ? [] : [responses]),
+    ...(page.snippets.length === 0 ? [] : [snippets]),
+    ...(page.exampleResponses.length === 0 ? [] : [exampleResponses]),
+  ];
+}

@@ -1,0 +1,54 @@
+---
+import type { ILanguageLink } from '../interfaces/i-reference-page.js';
+
+interface Props {
+  readonly links: readonly ILanguageLink[];
+}
+
+const { links } = Astro.props;
+---
+
+<nav aria-label="Language" class="not-content" data-pagefind-ignore>
+  <ul role="list">
+    {
+      links.map(({ label, href, isCurrent }) => (
+        <li>
+          <a href={href} aria-current={isCurrent ? 'page' : undefined}>
+            {label}
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</nav>
+
+<style>
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-bottom: 1px solid var(--sl-color-gray-5);
+  }
+
+  a {
+    display: block;
+    padding-block: 0.5rem;
+    border-bottom: 2px solid transparent;
+    color: var(--sl-color-gray-2);
+    text-decoration: none;
+  }
+
+  a:hover {
+    color: var(--sl-color-white);
+    text-decoration: underline;
+  }
+
+  a[aria-current='page'] {
+    border-bottom-color: var(--sl-color-text-accent);
+    color: var(--sl-color-white);
+    font-weight: 600;
+  }
+</style>

@@ -1,11 +1,12 @@
 import { execFile, type ExecFileOptions } from 'node:child_process';
-import { readFileSync, readdirSync } from 'node:fs';
+import { cpSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 import { EnvService } from '@stainlex/core';
 
+import type { IDocsSdkJson } from '../../packages/targets/docs/runtime/interfaces/i-docs-sdk-json.ts';
 import { planDocsSiteSeed, writeDocsSiteInstallFiles } from '../../tools/seed-docs-site-cache.mjs';
 
 /** The stainlex checkout. */
@@ -113,4 +114,60 @@ export function readTextTree(directory: string, prefix = ''): Map<string, string
     }
   }
   return files;
+}
+
+/** The docs runtime, as it ships. */
+const runtimeDirectory = join(repositoryRoot, 'packages/targets/docs/runtime');
+
+/** The spike site, whose content files the sites start from. */
+const spikeDirectory = join(repositoryRoot, 'test/fixtures/docs/spike');
+
+/** A site's Astro config: the API reference under `/docs`. */
+const astroConfig = `import starlight from '@astrojs/starlight';
+import { defineConfig, passthroughImageService } from 'astro/config';
+
+import { stainlexDocs } from './src/stainlex/index.ts';
+
+export default defineConfig({
+  base: '/docs',
+  image: { service: passthroughImageService() },
+  integrations: [starlight({ title: 'Petstore', plugins: [stainlexDocs()] })],
+});
+`;
+
+/** A site's TypeScript config, which checks the runtime with Astro's strict settings. */
+const tsconfig = `{ "extends": "astro/tsconfigs/strict", "include": [".astro/types.d.ts", "src/stainlex/**/*.ts"], "compilerOptions": { "noEmit": true } }\n`;
+
+/**
+ * Lays out a site that calls `stainlexDocs()` over an SDK document, with the runtime copied into `src/stainlex/`, and
+ * installs it offline.
+ *
+ * @param siteRoot - the site directory.
+ * @param sdk - the document.
+ */
+export async function writeDocsSite(siteRoot: string, sdk: IDocsSdkJson): Promise<void> {
+  await installSeededSite(siteRoot);
+  cpSync(join(spikeDirectory, 'src/content'), join(siteRoot, 'src/content'), { recursive: true });
+  cpSync(join(spikeDirectory, 'src/content.config.ts'), join(siteRoot, 'src/content.config.ts'));
+  cpSync(runtimeDirectory, join(siteRoot, 'src/stainlex'), { recursive: true });
+  writeFileSync(join(siteRoot, 'src/stainlex/sdk.json'), `${JSON.stringify(sdk, null, 2)}\n`);
+  writeFileSync(join(siteRoot, 'astro.config.mjs'), astroConfig);
+  writeFileSync(join(siteRoot, 'tsconfig.json'), tsconfig);
+}
+
+/**
+ * Builds a site with telemetry off.
+ *
+ * @param siteRoot - the site directory.
+ * @returns the milliseconds it took.
+ */
+export async function buildDocsSite(siteRoot: string): Promise<number> {
+  const started = Date.now();
+  await runFile('pnpm', ['exec', 'astro', 'build'], {
+    cwd: siteRoot,
+    shell: process.platform === 'win32',
+    env: { ...buildEnvironment, ASTRO_TELEMETRY_DISABLED: '1' },
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  return Date.now() - started;
 }

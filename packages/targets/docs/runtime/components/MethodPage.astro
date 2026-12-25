@@ -1,0 +1,116 @@
+---
+import { Code } from '@astrojs/starlight/components';
+
+import type { IMethodPage } from '../interfaces/i-reference-page.js';
+import { resolveFenceLanguage } from '../lib/languages.js';
+import { methodSections } from '../lib/method-page.js';
+import { httpLanguage } from '../lib/routes.js';
+import DeclarationTree from './DeclarationTree.astro';
+import Description from './Description.astro';
+import Endpoint from './Endpoint.astro';
+import ExampleResponses from './ExampleResponses.astro';
+import SectionHeading from './SectionHeading.astro';
+import Snippets from './Snippets.astro';
+
+interface Props {
+  readonly page: IMethodPage;
+  readonly language: string;
+}
+
+const { page, language } = Astro.props;
+---
+
+<p><Endpoint endpoint={page.endpoint} /></p>
+{
+  page.isDeprecated && (
+    <p>
+      <strong>Deprecated.</strong> {page.deprecationMessage}
+    </p>
+  )
+}
+{
+  page.description !== undefined && (
+    <>
+      <h2 class="sr-only">Description</h2>
+      <Description text={page.description} />
+    </>
+  )
+}
+{
+  page.signature !== undefined && (
+    <>
+      <SectionHeading section={methodSections.signature} />
+      <Code
+        code={page.signature}
+        lang={resolveFenceLanguage(language)}
+        title={page.qualified}
+        frame="code"
+        wrap
+      />
+    </>
+  )
+}
+{
+  page.authentication.length > 0 && (
+    <>
+      <SectionHeading section={methodSections.authentication} />
+      <ul>
+        {page.authentication.map(({ title, header, scopes }) => (
+          <li>
+            {title}
+            {header !== undefined && (
+              <>
+                , sent in <code>{header}</code>
+              </>
+            )}
+            {scopes.length > 0 && (
+              <>
+                , with the scopes{' '}
+                {scopes.map((scope) => (
+                  <>
+                    <code>{scope}</code>{' '}
+                  </>
+                ))}
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+{
+  page.parameters.length > 0 && (
+    <>
+      <SectionHeading section={methodSections.parameters} />
+      <DeclarationTree nodes={page.parameters} isInput />
+    </>
+  )
+}
+{
+  page.responses.length > 0 && (
+    <>
+      <SectionHeading section={methodSections.responses} />
+      <DeclarationTree nodes={page.responses} isInput={false} />
+    </>
+  )
+}
+{
+  page.snippets.length > 0 && (
+    <>
+      <SectionHeading section={methodSections.snippets} />
+      <Snippets
+        snippets={page.snippets}
+        syncKey={language === httpLanguage ? 'stainlex-http-snippet' : undefined}
+      />
+    </>
+  )
+}
+{
+  page.exampleResponses.length > 0 && (
+    <>
+      <SectionHeading section={methodSections.exampleResponses} />
+      <ExampleResponses responses={page.exampleResponses} />
+    </>
+  )
+}

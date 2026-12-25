@@ -26,3 +26,13 @@ const languageLabels: Readonly<Record<string, string>> = {
 export function resolveLanguageLabel(language: string): string {
   return languageLabels[language] ?? `${language.charAt(0).toUpperCase()}${language.slice(1)}`;
 }
+
+/**
+ * Gives the language a program is highlighted as: the language itself, but for the CLI, whose programs are shell.
+ *
+ * @param language - the language key from `docs.languages`.
+ * @returns the highlighter's language name.
+ */
+export function resolveFenceLanguage(language: string): string {
+  return language === 'cli' ? 'bash' : language;
+}

@@ -3,10 +3,24 @@ import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
 import type { GetStaticPaths } from 'astro';
 import options from 'virtual:stainlex-docs/options';
 
+import LanguageSwitcher from '../components/LanguageSwitcher.astro';
+import MethodPage from '../components/MethodPage.astro';
+import Overview from '../components/Overview.astro';
+import ResourceOverview from '../components/ResourceOverview.astro';
+import type { IPageSection } from '../interfaces/i-reference-page.js';
 import type { IReferenceRoute } from '../interfaces/i-reference-route.js';
+import type { IReferenceScope } from '../interfaces/i-reference-scope.js';
 import { resolveLanguageLabel } from '../lib/languages.js';
-import { sdk } from '../lib/sdk.js';
-import { buildReferenceRoutes } from '../lib/routes.js';
+import { buildMethodPage, listMethodSections } from '../lib/method-page.js';
+import { listOverviewSections } from '../lib/overview-page.js';
+import { createPageLinker, listLanguageLinks } from '../lib/page-links.js';
+import {
+  buildResourcePage,
+  listResourceEntries,
+  listResourceSections,
+} from '../lib/resource-page.js';
+import { buildReferenceRoutes, findResource } from '../lib/routes.js';
+import { modelLocations, sdk } from '../lib/sdk.js';
 
 interface Props {
   readonly route: IReferenceRoute;
@@ -19,9 +33,52 @@ export const getStaticPaths = (() =>
   }))) satisfies GetStaticPaths;
 
 const { route } = Astro.props;
-const title = `${route.methodName ?? route.resourceNames.at(-1) ?? sdk.name} (${resolveLanguageLabel(route.language)})`;
+const { language, resourceNames, methodName } = route;
+const scope: IReferenceScope = {
+  sdk,
+  language,
+  basePath: options.basePath,
+  modelLocations,
+  toHref: createPageLinker(import.meta.env.BASE_URL, options.trailingSlash !== 'never'),
+};
+
+const resource = findResource(sdk, resourceNames);
+const method = methodName === undefined ? undefined : resource?.methods[methodName];
+const methodPage = method === undefined ? undefined : buildMethodPage(method, scope);
+const resourcePage =
+  route.kind === 'resource' && resource !== undefined
+    ? buildResourcePage(resource, resourceNames, scope)
+    : undefined;
+const sdkPackage = sdk.metadata[language];
+
+const name = method?.title ?? resource?.title ?? `${sdk.name} API reference`;
+const title = `${name} (${resolveLanguageLabel(language)})`;
+
+/** Lists the sections of the page being shown. */
+function listSections(): IPageSection[] {
+  if (methodPage !== undefined) {
+    return listMethodSections(methodPage);
+  }
+  return resourcePage === undefined
+    ? listOverviewSections(sdkPackage)
+    : listResourceSections(resourcePage);
+}
+
+const headings = listSections().map(({ id, title: text }) => ({ depth: 2, slug: id, text }));
 ---
 
-<StarlightPage frontmatter={{ title }}>
-  <p data-stainlex-route={route.path}>{route.kind}</p>
+<StarlightPage
+  frontmatter={{ title, description: method?.summary ?? undefined }}
+  headings={headings}
+>
+  <LanguageSwitcher links={listLanguageLinks(route, scope)} />
+  <div data-stainlex-route={route.path}>
+    {methodPage !== undefined && <MethodPage page={methodPage} language={language} />}
+    {resourcePage !== undefined && <ResourceOverview page={resourcePage} />}
+    {
+      route.kind === 'overview' && (
+        <Overview resources={listResourceEntries(sdk.resources, [], scope)} sdkPackage={sdkPackage} />
+      )
+    }
+  </div>
 </StarlightPage>

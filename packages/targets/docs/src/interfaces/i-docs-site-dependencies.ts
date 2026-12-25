@@ -15,6 +15,11 @@ export interface IDocsSiteDependencies {
    * `rehype-parse`, `rehype-remark` and `remark-stringify` (M20 task 1550).
    */
   readonly guideConversion: Readonly<Record<string, string>>;
+  /**
+   * The packages the runtime renders the spec's descriptions to sanitised HTML with, name to exact version:
+   * `remark-parse`, `remark-rehype`, `rehype-raw`, `rehype-sanitize` and `rehype-stringify` (M20 task 1549).
+   */
+  readonly descriptionRendering: Readonly<Record<string, string>>;
   /** Transitive packages pinned for the whole install, name to exact version. */
   readonly overrides: Readonly<Record<string, string>>;
 }

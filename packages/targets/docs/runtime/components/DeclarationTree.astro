@@ -1,0 +1,140 @@
+---
+import type { IDeclarationNode } from '../interfaces/i-declaration-node.js';
+import Description from './Description.astro';
+
+interface Props {
+  /** The rows of this level. */
+  readonly nodes: readonly IDeclarationNode[];
+  /** Whether the rows are what a caller sends, where a required one is marked; a response marks the optional ones. */
+  readonly isInput: boolean;
+  /** Whether the rows are a union's variants, which are neither required nor optional. */
+  readonly isVariantList?: boolean;
+  /** How deep the rows are; the first level's fields are shown open. */
+  readonly depth?: number;
+}
+
+const { nodes, isInput, isVariantList = false, depth = 0 } = Astro.props;
+
+/** Says in words what a row's type does not. */
+function listFlags(node: IDeclarationNode): string[] {
+  return [
+    ...(isInput && !isVariantList && !node.isOptional ? ['required'] : []),
+    ...(node.isOptional ? ['optional'] : []),
+    ...(node.isNullable ? ['nullable'] : []),
+    ...(node.isDeprecated ? ['deprecated'] : []),
+  ];
+}
+---
+
+<ul role="list">
+  {
+    nodes.map((node) => (
+      <li>
+        <p class="row">
+          {node.name !== undefined && <code class="name">{node.name}</code>}
+          {node.typeText !== undefined &&
+            (node.typeHref === undefined ? (
+              <code class="type">{node.typeText}</code>
+            ) : (
+              <a href={node.typeHref}>
+                <code class="type">{node.typeText}</code>
+              </a>
+            ))}
+          {listFlags(node).length > 0 && <span class="flags">{listFlags(node).join(', ')}</span>}
+        </p>
+        {node.deprecationMessage !== undefined && <p>Deprecated: {node.deprecationMessage}</p>}
+        {node.description !== undefined && <Description text={node.description} />}
+        {node.constraints.length > 0 && (
+          <p class="limits">
+            Limits:{' '}
+            {node.constraints.map((constraint) => (
+              <>
+                <code>{constraint}</code>{' '}
+              </>
+            ))}
+          </p>
+        )}
+        {node.enumValues.length > 0 && (
+          <p class="limits">
+            Values:{' '}
+            {node.enumValues.map((value) => (
+              <>
+                <code>{value}</code>{' '}
+              </>
+            ))}
+          </p>
+        )}
+        {node.children.length > 0 && (
+          <details open={depth === 0}>
+            <summary>
+              {node.isUnion ? 'Variants' : 'Fields'}
+              {node.name !== undefined && (
+                <>
+                  {' '}
+                  of <code>{node.name}</code>
+                </>
+              )}
+            </summary>
+            <Astro.self
+              nodes={node.children}
+              isInput={isInput}
+              isVariantList={node.isUnion}
+              depth={depth + 1}
+            />
+          </details>
+        )}
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    margin: 0;
+    padding-block: 0.75rem;
+    border-top: 1px solid var(--sl-color-gray-6);
+  }
+
+  li:first-child {
+    border-top: 0;
+  }
+
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.75rem;
+    overflow-wrap: anywhere;
+  }
+
+  .name,
+  .type {
+    overflow-wrap: anywhere;
+  }
+
+  .name {
+    font-weight: 600;
+    color: var(--sl-color-white);
+  }
+
+  .type {
+    background: none;
+    padding: 0;
+  }
+
+  .flags,
+  .limits {
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-gray-2);
+  }
+
+  .limits {
+    overflow-wrap: anywhere;
+  }
+</style>

@@ -87,6 +87,9 @@ describe('the guide conversion packages', () => {
     const manifest = JSON.parse(
       readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
     ) as { devDependencies: Record<string, string> };
-    expect(manifest.devDependencies).toEqual(docsSiteDependencies.guideConversion);
+    expect(manifest.devDependencies).toEqual({
+      ...docsSiteDependencies.guideConversion,
+      ...docsSiteDependencies.descriptionRendering,
+    });
   });
 });

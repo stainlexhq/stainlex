@@ -1,0 +1,19 @@
+---
+import { renderDescription } from '../lib/description-html.js';
+
+interface Props {
+  /** The description, untrusted Markdown from the spec. */
+  readonly text: string;
+}
+
+const html = renderDescription(Astro.props.text);
+---
+
+{/* The one place of the runtime that writes HTML as it is. `renderDescription` sanitises it. */}
+{html !== '' && <div class="description" set:html={html} />}
+
+<style>
+  .description {
+    overflow-wrap: anywhere;
+  }
+</style>

@@ -17,6 +17,10 @@ import type { IDocsSiteDependencies } from '../interfaces/i-docs-site-dependenci
  * `guideConversion` is the stack that writes the Markdown twin of every guide page from its built HTML (the runtime's
  * `lib/guide-twins.ts`, task 1550). Each is the newest release, all older than seven days.
  *
+ * `descriptionRendering` is the stack that turns a description of the user's spec into sanitised HTML at build time
+ * (the runtime's `lib/description-html.ts`, task 1549), together with `unified` and `remark-gfm` above. Each is the
+ * newest release, all MIT and older than seven days; `remark-parse` is the version `remark-gfm` already resolves to.
+ *
  * There is no `sharp`: the scaffold sets `image.service` to `passthroughImageService()`, and the seed's
  * `sharp: '-'` override removes Astro's optional `sharp` from the install, so no native image library is
  * downloaded or built.
@@ -38,6 +42,13 @@ export const docsSiteDependencies: IDocsSiteDependencies = {
     'remark-gfm': '4.0.1',
     'remark-stringify': '11.0.0',
     unified: '11.0.5',
+  },
+  descriptionRendering: {
+    'rehype-raw': '7.0.0',
+    'rehype-sanitize': '6.0.0',
+    'rehype-stringify': '10.0.1',
+    'remark-parse': '11.0.0',
+    'remark-rehype': '11.1.2',
   },
   overrides: { '@astrojs/mdx': '8.1.6' },
 };
