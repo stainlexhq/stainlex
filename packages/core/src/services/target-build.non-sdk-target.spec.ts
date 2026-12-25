@@ -1,0 +1,144 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { ReadmeBlockUnitService } from '@stainlex/artefacts';
+import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
+import { createMockServerModule } from '@stainlex/mock-server';
+import { SpecPointerService } from '@stainlex/openapi';
+import { ReleaseDoctorService } from '@stainlex/release';
+import {
+  createWriterKitModule,
+  isSdkTargetWriter,
+  type ITargetWriter,
+  TargetReleaseState,
+} from '@stainlex/writer-kit';
+import { afterAll, describe, expect, it } from 'vitest';
+
+import { silentCheckEnvironmentListener } from '../constants/python-check-environment.constant.js';
+import { buildAcmeTargetInputs } from './acme-model.spec-support.js';
+import { CheckCommandRunnerService } from './check-command-runner.service.js';
+import { ChildProcessService } from './child-process.service.js';
+import { EnvService } from './env.service.js';
+import { PythonCheckEnvironmentService } from './python-check-environment.service.js';
+import { ReadmeBlockCheckService } from './readme-block-check.service.js';
+import { ShapeMemberService } from './shape-member.service.js';
+import { SkippedMemberCascadeService } from './skipped-member-cascade.service.js';
+import { SkippedReadmeExampleService } from './skipped-readme-example.service.js';
+import { TargetBuildService } from './target-build.service.js';
+import { TargetCheckService } from './target-check.service.js';
+import { TargetFindingMapperService } from './target-finding-mapper.service.js';
+import { ToolchainService } from './toolchain.service.js';
+import { UnsupportedSkipService } from './unsupported-skip.service.js';
+
+/**
+ * A target with no language profile, as M20's docs site and OpenAPI document are: only the
+ * `ITargetWriter` members of M8 task 734's split, and an owned prefix.
+ */
+const stubWriter: ITargetWriter = {
+  target: 'stub',
+  releaseState: TargetReleaseState.preview,
+  checkCommands: [],
+  ownedPaths: ['src/x/'],
+  isSdkJsonNeeded: () => true,
+  inspect: () => ({ shapes: [], warnings: [] }),
+  write: () => Promise.resolve([{ path: 'src/x/page.txt', content: 'page\n' }]),
+};
+
+/**
+ * Builds a target build service over one writer with no artefacts module, as
+ * `target-build.wiring.ts` registers a writer that fails `isSdkTargetWriter`.
+ *
+ * @param writer - the only registered writer.
+ * @param cacheDirectory - the check environment's cache directory.
+ * @returns the service.
+ */
+function createNonSdkTargetBuildService(
+  writer: ITargetWriter,
+  cacheDirectory: string,
+): TargetBuildService {
+  const processes = new ChildProcessService(new EnvService(), 1_000);
+  const writerKitModule = createWriterKitModule([writer], { nextFloat: () => 0.5 });
+  const toolchainService = new ToolchainService(new EnvService());
+  const checkCommandRunnerService = new CheckCommandRunnerService(
+    writerKitModule.targetWriterRegistryService,
+    processes,
+    toolchainService,
+    1_000,
+  );
+  return new TargetBuildService({
+    writerArtefacts: [{ writer, artefactsModule: null, registryPublishers: [] }],
+    outputFileWriterService: writerKitModule.outputFileWriterService,
+    targetCheckService: new TargetCheckService({
+      checkCommandRunnerService,
+      readmeBlockCheckService: new ReadmeBlockCheckService(
+        new ReadmeBlockUnitService(),
+        processes,
+        checkCommandRunnerService,
+        1_000,
+      ),
+      mockServer: createMockServerModule(processes).mockServer,
+      pythonCheckEnvironmentService: new PythonCheckEnvironmentService({
+        processRunner: processes,
+        toolchainService,
+        cacheDirectory,
+        timeoutMs: 1_000,
+        listener: silentCheckEnvironmentListener,
+      }),
+    }),
+    generatorVersion: '0.0.0-test',
+    targetFindingMapperService: new TargetFindingMapperService(new SpecPointerService()),
+    releaseDoctorService: new ReleaseDoctorService(),
+    shapeMemberService: new ShapeMemberService(),
+    unsupportedSkipService: new UnsupportedSkipService(
+      new ShapeMemberService(),
+      new SkippedMemberCascadeService(new ShapeMemberService()),
+      new SkippedReadmeExampleService(new ShapeMemberService()),
+    ),
+  });
+}
+
+/**
+ * A target writer with no language profile goes through the build stage on M8 task 734's port
+ * alone (M20 task 1544, S0): no artefact, no README, no mock spec.
+ */
+describe('TargetBuildService with a target writer that has no language profile', () => {
+  const root = mkdtempSync(join(tmpdir(), 'stainlex-non-sdk-target-'));
+
+  afterAll(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it('builds a writer with no language profile through build', async () => {
+    const outputPath = join(root, 'out', 'stub');
+    const targetBuildService = createNonSdkTargetBuildService(stubWriter, join(root, 'cache'));
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+    const acmeInputs = await buildAcmeTargetInputs();
+
+    const outcome = await targetBuildService.buildTargets(
+      {
+        ...acmeInputs,
+        enabledTargets: ['stub'],
+        blockedTargets: [],
+        targetModels: [],
+        targetOutputPaths: [{ target: 'stub', outputPath }],
+        isTestStepSkipped: false,
+      },
+      collector,
+    );
+
+    expect(isSdkTargetWriter(stubWriter)).toBe(false);
+    expect(outcome).toMatchObject({
+      writtenTargets: [{ target: 'stub', outputPath, fileCount: 1, hasCheckCommands: false }],
+      failedTargets: [],
+      error: null,
+    });
+    expect(readFileSync(join(outputPath, 'src', 'x', 'page.txt'), 'utf8')).toBe('page\n');
+    expect(
+      ['README.md', 'api.md', 'LICENSE', '.stats.yml', 'scripts/mock-spec.json'].filter((path) =>
+        existsSync(join(outputPath, path)),
+      ),
+    ).toEqual([]);
+    expect(collector.list()).toEqual([]);
+  });
+});
