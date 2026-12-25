@@ -18,7 +18,7 @@ import { McpToolCatalogueService } from './mcp-tool-catalogue.service.js';
 
 /** When an agent should reach for these tools: the first thing a client shows its model. */
 const whenToUse =
-  'Use these tools to lint, explain, migrate, diff and build a stainless.yml or stainlex.yml project with stainlex.';
+  'Use these tools to lint, explain, migrate, diff and build a stainlex.yml project with stainlex.';
 
 /** What each access level means, and the flag that widens it. */
 const accessSentences: Readonly<Record<McpAccess, string>> = {

@@ -64,7 +64,7 @@ const stainlessPreviewInputs: Readonly<Record<string, string>> = {
   INPUT_ORG: 'acme',
   INPUT_PROJECT: 'acme',
   INPUT_OAS_PATH: 'openapi.yml',
-  INPUT_CONFIG_PATH: 'stainless.yml',
+  INPUT_CONFIG_PATH: 'stainlex.yml',
   INPUT_GITHUB_TOKEN: botToken,
   INPUT_MAKE_COMMENT: 'true',
   INPUT_MULTIPLE_COMMIT_MESSAGES: 'true',

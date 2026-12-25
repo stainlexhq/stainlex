@@ -235,12 +235,12 @@ export class PreviewParityRun {
    * @param configText - the config.
    */
   private writeProject(specPath: string, configText: string): void {
-    const stainlessDirectory = join(this.projectDirectory, '.stainless');
+    const stainlessDirectory = join(this.projectDirectory, '.stainlex');
     mkdirSync(stainlessDirectory, { recursive: true });
-    writeFileSync(join(this.projectDirectory, 'stainless.yml'), configText);
+    writeFileSync(join(this.projectDirectory, 'stainlex.yml'), configText);
     const workspaceFile = {
       openapi_spec: relative(stainlessDirectory, specPath).replaceAll('\\', '/'),
-      stainless_config: '../stainless.yml',
+      stainless_config: '../stainlex.yml',
       targets: { [this.target.targetKey]: { output_path: '../out' } },
     };
     writeFileSync(join(stainlessDirectory, 'workspace.json'), `${JSON.stringify(workspaceFile)}\n`);

@@ -165,13 +165,12 @@ describe('MintlifyConfigImporter', () => {
       ].join('\n'),
     );
     expect(codesOf(findings)).toEqual([
-      'Import/PartialMapping',
       'Import/Guessed',
       'Import/NotImported',
       'Import/NotImported',
       'Import/NotImported',
     ]);
-    expect(findings[1]?.message).toContain('`--target <name>`');
+    expect(findings[0]?.message).toContain('`--target <name>`');
   });
 
   it('writes a config that loads and validates', async () => {

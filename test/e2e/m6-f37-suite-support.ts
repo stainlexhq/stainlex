@@ -109,19 +109,19 @@ function hashText(text: string): string {
 
 /**
  * Writes an acme workspace: the acme fixture, its spec replaced by a variant, its config derived
- * from the acme config (so it never drifts from it), and `.stainless/workspace.json`.
+ * from the acme config (so it never drifts from it), and `.stainlex/workspace.json`.
  *
  * @param workspace - the directory; it is created, and files already there are overwritten.
  * @param options - the spec variant, the config's variations and the output path.
  */
 export function writeAcmeWorkspace(workspace: string, options: IAcmeWorkspace): void {
-  mkdirSync(join(workspace, '.stainless'), { recursive: true });
+  mkdirSync(join(workspace, '.stainlex'), { recursive: true });
   cpSync(acmeFixture, workspace, { recursive: true });
   if (options.specVariant !== '00') {
     const variantSpec = join(variantsDirectory, `openapi-${options.specVariant}.yml`);
     cpSync(variantSpec, join(workspace, 'openapi.yml'));
   }
-  const acmeConfig = readFileSync(join(acmeFixture, 'stainless.yml'), 'utf8');
+  const acmeConfig = readFileSync(join(acmeFixture, 'stainlex.yml'), 'utf8');
   const withHealth = options.isBindingHealth
     ? replaceOnce(acmeConfig, healthAnchor, `${healthAnchor}${healthResource}`)
     : acmeConfig;
@@ -130,9 +130,9 @@ export function writeAcmeWorkspace(workspace: string, options: IAcmeWorkspace): 
     'typescript: { package_name: acme }',
     `typescript: { package_name: acme${options.typescriptKeys} }`,
   );
-  writeFileSync(join(workspace, 'stainless.yml'), config);
+  writeFileSync(join(workspace, 'stainlex.yml'), config);
   writeFileSync(
-    join(workspace, '.stainless/workspace.json'),
+    join(workspace, '.stainlex/workspace.json'),
     JSON.stringify({ targets: { typescript: { output_path: options.outputPath } } }),
   );
 }
@@ -161,7 +161,7 @@ export async function buildSpecVariant(scratchRoot: string, variant: string): Pr
   return {
     tree: join(workspace, 'out/typescript'),
     specHash: hashText(readFileSync(join(workspace, 'openapi.yml'), 'utf8')),
-    configHash: hashText(readFileSync(join(workspace, 'stainless.yml'), 'utf8')),
+    configHash: hashText(readFileSync(join(workspace, 'stainlex.yml'), 'utf8')),
   };
 }
 

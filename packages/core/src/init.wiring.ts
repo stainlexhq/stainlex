@@ -1,9 +1,11 @@
 import { createBootstrapModule, type IBootstrapModule } from '@stainlex/bootstrap';
 import {
   createImportPipelineService,
+  createImportTargetCompletionService,
   createReadmeSettingsConfigService,
   PosixUndoShell,
   PowershellUndoShell,
+  SpecCodeSamplesService,
 } from '@stainlex/migrate';
 import { GitRepositoryService } from '@stainlex/repo';
 import type { ISdkModelModule } from '@stainlex/sdk-model';
@@ -20,6 +22,7 @@ import type { BuildService } from './services/build.service.js';
 import { EnvService } from './services/env.service.js';
 import { InitCommandService } from './services/init-command.service.js';
 import { InitImportService } from './services/init-import.service.js';
+import { InitOptionReportService } from './services/init-option-report.service.js';
 
 /**
  * Binds the two setup entrances, `init` and `migrate` (with `adopt`), over one import pipeline (M19
@@ -58,6 +61,7 @@ export function createSetupMethods(
     gitRepositoryService: new GitRepositoryService(childProcessService, 'git'),
     yamlSourceService,
     specLoaderService: openapiModule.specLoaderService,
+    transformTargetService: openapiModule.transformTargetService,
     bootstrapModule,
     undoShell: new EnvService().isPosixShell() ? new PosixUndoShell() : new PowershellUndoShell(),
     isClientOptionNameFree: (optionName, schemeNames) =>
@@ -77,6 +81,7 @@ export function createSetupMethods(
       buildService,
       bootstrapModule,
       initImportService,
+      yamlSourceService,
     ]),
     ...createMigrateMethod(pipelineParts, buildPipeline, [
       sdkModelModule,
@@ -94,18 +99,19 @@ export function createSetupMethods(
  * @param options - the front end's options: the assist providers `init` may ask (none by default).
  * @param writers - the shipped writers; `init` enables the ones `--target` names, else `initTargets`.
  * @param pipelineParts - the modules and services `init` shares with the rest of the pipeline.
- * @param initWiring - the build service, the bootstrap module and the import service `migrate`
- *   shares.
+ * @param initWiring - the build service, the bootstrap module, the import service `migrate` shares
+ *   and the YAML parser.
  * @returns the pipeline method.
  */
 function createInitMethod(
   options: ICoreOptions,
   writers: readonly ITargetWriter[],
   pipelineParts: IPipelineParts,
-  [buildService, bootstrapModule, initImportService]: readonly [
+  [buildService, bootstrapModule, initImportService, yamlSourceService]: readonly [
     BuildService,
     IBootstrapModule,
     InitImportService,
+    YamlSourceService,
   ],
 ): Pick<IStainlexCore, 'init'> {
   const { configModule, openapiModule, diagnosticsModule } = pipelineParts;
@@ -119,6 +125,9 @@ function createInitMethod(
       openapiModule.specPointerService,
       new YamlEditService(),
     ),
+    importTargetCompletionService: createImportTargetCompletionService(yamlSourceService),
+    initOptionReportService: new InitOptionReportService(configModule, diagnosticsModule),
+    specCodeSamplesService: new SpecCodeSamplesService(new YamlEditService()),
     bootstrapModule,
     initImportService,
     writers,

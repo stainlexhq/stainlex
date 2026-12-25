@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,6 +13,7 @@ import {
   resolvePostmanGoldenDirectory,
 } from '../../../../test/support/determinism-fixtures.mjs';
 import type { IFixtureSource } from '../../../../test/support/interfaces/i-determinism-manifest.js';
+import { stageFixture } from '../../../../test/support/stage-fixture.mjs';
 import { OpenApiToPostmanCollectionConverter } from './openapi-to-postman.collection-converter.js';
 import { PostmanCollectionSchemaService } from './postman-collection-schema.service.js';
 import { requireSeeded } from './postman-converter.spec-support.js';
@@ -43,7 +44,7 @@ const fixedOptions: ICoreOptions = {
  */
 async function generate(fixture: IFixtureSource, scratchRoot: string): Promise<string> {
   const startDirectory = mkdtempSync(join(scratchRoot, 'fixture-'));
-  cpSync(fixture.directory, startDirectory, { recursive: true });
+  stageFixture(fixture.directory, startDirectory);
   const buildSource: IMonitorBuildSource = {
     startDirectory,
     configOverride: null,

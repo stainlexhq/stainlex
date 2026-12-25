@@ -212,8 +212,8 @@ function prepareFixture(): IBuildRequest {
 
 /** Replaces the config of a prepared copy with an edit of the fixture's own. */
 function writeConfig(request: IBuildRequest, edit: (text: string) => string): void {
-  const fixtureConfig = readFileSync(join(fixtureDirectory, 'stainless.yml'), 'utf8');
-  writeFileSync(join(request.startDirectory, 'stainless.yml'), edit(fixtureConfig));
+  const fixtureConfig = readFileSync(join(fixtureDirectory, 'stainlex.yml'), 'utf8');
+  writeFileSync(join(request.startDirectory, 'stainlex.yml'), edit(fixtureConfig));
 }
 
 /** An absolute path inside a prepared copy, POSIX-separated as the pipeline holds it. */
@@ -269,22 +269,22 @@ describe('watchLint through the composition root', () => {
     );
     expect(fileWatcher.watchedPathSets[0]).toEqual(
       expect.arrayContaining([
-        posixPathIn(request, 'stainless.yml'),
+        posixPathIn(request, 'stainlex.yml'),
         posixPathIn(request, 'openapi.yml'),
-        posixPathIn(request, '.stainless/workspace.json'),
+        posixPathIn(request, '.stainlex/workspace.json'),
       ]),
     );
     await recorder.waitForReports(1);
     await flushPromises();
     expect(recorder.outcomes[0]?.isFailing).toBe(true);
     expect(fileWatcher.watchedPathSets.at(-1)).toEqual([
-      posixPathIn(request, '.stainless/workspace.json'),
+      posixPathIn(request, '.stainlex/workspace.json'),
       posixPathIn(request, 'openapi.yml'),
-      posixPathIn(request, 'stainless.yml'),
+      posixPathIn(request, 'stainlex.yml'),
     ]);
 
     writeConfig(request, keepConfig);
-    fileWatcher.emitChange(posixPathIn(request, 'stainless.yml'));
+    fileWatcher.emitChange(posixPathIn(request, 'stainlex.yml'));
     await vi.advanceTimersByTimeAsync(watchDebounceMs - 1);
     expect(recorder.outcomes).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(1);
@@ -299,7 +299,7 @@ describe('watchLint through the composition root', () => {
     ];
     for (const [edit, gapMs] of burst) {
       writeConfig(request, edit);
-      fileWatcher.emitChange(posixPathIn(request, 'stainless.yml'));
+      fileWatcher.emitChange(posixPathIn(request, 'stainlex.yml'));
       await vi.advanceTimersByTimeAsync(gapMs);
     }
     expect(recorder.outcomes).toHaveLength(2);
@@ -320,7 +320,7 @@ describe('watchLint through the composition root', () => {
   it('lint --watch --fix fixes the config on the first run and reports the re-lint, then a change that needs no fix writes nothing', async () => {
     const fileWatcher = new FakeFileWatcher();
     const request = prepareFixture();
-    const configPath = join(request.startDirectory, 'stainless.yml');
+    const configPath = join(request.startDirectory, 'stainlex.yml');
     writeConfig(request, (text) => replaceOnce(text, readmeSection, ''));
     const { recorder, controller, watching } = startCoreWatch(
       createWatchedCore(fileWatcher),
@@ -334,7 +334,7 @@ describe('watchLint through the composition root', () => {
     const fixedText = readFileSync(configPath, 'utf8');
     expect(fixedText).toMatch(/^readme: \{\}$/m);
 
-    await editAndSettle(fileWatcher, request, 'stainless.yml');
+    await editAndSettle(fileWatcher, request, 'stainlex.yml');
     await recorder.waitForReports(2);
     expect(codesOf(recorder.outcomes[1])).toEqual(['Endpoint/NotConfigured']);
     expect(readFileSync(configPath, 'utf8')).toBe(fixedText);
@@ -375,7 +375,7 @@ describe('watchLint through the composition root', () => {
   it('a workspace file that is broken from the first run is watched, and its fix starts a run', async () => {
     const fileWatcher = new FakeFileWatcher();
     const request = prepareFixture();
-    const workspaceFilePath = join(request.startDirectory, '.stainless', 'workspace.json');
+    const workspaceFilePath = join(request.startDirectory, '.stainlex', 'workspace.json');
     const workspaceText = readFileSync(workspaceFilePath, 'utf8');
     writeFileSync(workspaceFilePath, '{');
     const { recorder, controller, watching } = startCoreWatch(
@@ -387,7 +387,7 @@ describe('watchLint through the composition root', () => {
     expect(codesOf(recorder.outcomes[0])).toEqual(['UserGeneratedFatalError']);
 
     writeFileSync(workspaceFilePath, workspaceText);
-    await editAndSettle(fileWatcher, request, '.stainless/workspace.json');
+    await editAndSettle(fileWatcher, request, '.stainlex/workspace.json');
     await recorder.waitForReports(2);
     expect(recorder.outcomes[1]).toMatchObject({ isFailing: false });
 
@@ -398,7 +398,7 @@ describe('watchLint through the composition root', () => {
 
 describe('LintWatchService', () => {
   const request = prepareFixture();
-  const candidatePaths = ['/work', '/work/.stainless/workspace.json'];
+  const candidatePaths = ['/work', '/work/.stainlex/workspace.json'];
   const passingOutcome: IBuildOutcome = {
     diagnostics: [],
     writtenTargets: [],
@@ -433,7 +433,7 @@ describe('LintWatchService', () => {
 
   /**
    * A lint whose `gatedRun`th run waits until the spec calls `finish` (none for `0`); every run
-   * reads stainless.yml.
+   * reads stainlex.yml.
    */
   function createGatedLint(gatedRun: number): IGatedLint {
     const gate: IGatedLint = {
@@ -446,7 +446,7 @@ describe('LintWatchService', () => {
             gate.finish = resolve;
           });
         }
-        return completeRun(['/work/stainless.yml']);
+        return completeRun(['/work/stainlex.yml']);
       },
     };
     return gate;
@@ -467,11 +467,11 @@ describe('LintWatchService', () => {
 
   it('--fix with a patch that never settles writes at most the bound, then reports a fault and goes quiet', async () => {
     const directory = mkdtempSync(join(temporaryRoot, 'loop-'));
-    const configPath = join(directory, 'stainless.yml');
+    const configPath = join(directory, 'stainlex.yml');
     writeFileSync(configPath, 'a: 1\n');
     const posixConfigPath = configPath.split(sep).join('/');
     const run = {
-      ...createPatchedRun(directory.split(sep).join('/'), 'stainless.yml', posixConfigPath),
+      ...createPatchedRun(directory.split(sep).join('/'), 'stainlex.yml', posixConfigPath),
       inputPaths: [posixConfigPath],
     };
     const lintFixService = new LintFixService({
@@ -509,7 +509,7 @@ describe('LintWatchService', () => {
     await recorder.waitForReports(1);
     await flushPromises();
     for (const gapMs of [25, 25, 0]) {
-      fileWatcher.emitChange('/work/stainless.yml');
+      fileWatcher.emitChange('/work/stainlex.yml');
       await vi.advanceTimersByTimeAsync(gapMs);
     }
     await vi.advanceTimersByTimeAsync(watchDebounceMs - 1);
@@ -529,11 +529,11 @@ describe('LintWatchService', () => {
     const { recorder, controller, watching } = startWatch(createService(gate.lint, fileWatcher));
     await recorder.waitForReports(1);
     await flushPromises();
-    fileWatcher.emitChange('/work/stainless.yml');
+    fileWatcher.emitChange('/work/stainlex.yml');
     await vi.advanceTimersByTimeAsync(watchDebounceMs);
     expect(gate.runCount).toBe(2);
     for (let change = 0; change < 3; change += 1) {
-      fileWatcher.emitChange('/work/stainless.yml');
+      fileWatcher.emitChange('/work/stainlex.yml');
     }
     gate.finish();
     await recorder.waitForReports(2);
@@ -555,7 +555,7 @@ describe('LintWatchService', () => {
     const { recorder, controller, watching } = startWatch(createService(gate.lint, fileWatcher));
     await flushPromises();
     expect(fileWatcher.watchedPathSets).toEqual([candidatePaths]);
-    fileWatcher.emitChange('/work/.stainless/workspace.json');
+    fileWatcher.emitChange('/work/.stainlex/workspace.json');
     gate.finish();
     await recorder.waitForReports(1);
     await vi.advanceTimersByTimeAsync(watchDebounceMs);
@@ -583,11 +583,11 @@ describe('LintWatchService', () => {
     const fileWatcher = new FakeFileWatcher();
     const fault = new Error('a stainlex bug');
     const runs: Array<() => ILintWithInputs> = [
-      (): ILintWithInputs => completeRun(['/work/stainless.yml']),
+      (): ILintWithInputs => completeRun(['/work/stainlex.yml']),
       (): ILintWithInputs => {
         throw fault;
       },
-      (): ILintWithInputs => completeRun(['/work/stainless.yml', '/work/openapi.yml']),
+      (): ILintWithInputs => completeRun(['/work/stainlex.yml', '/work/openapi.yml']),
     ];
     const lint = (): Promise<ILintWithInputs> => {
       const run = runs.shift();
@@ -598,21 +598,18 @@ describe('LintWatchService', () => {
     const { recorder, controller, watching } = startWatch(createService(lint, fileWatcher));
     await recorder.waitForReports(1);
     await flushPromises();
-    fileWatcher.emitChange('/work/stainless.yml');
+    fileWatcher.emitChange('/work/stainlex.yml');
     await vi.advanceTimersByTimeAsync(watchDebounceMs);
     await recorder.waitForReports(2);
     await flushPromises();
     expect(recorder.faults).toEqual([fault]);
-    expect(fileWatcher.watchedPathSets.at(-1)).toEqual(['/work/stainless.yml']);
-    fileWatcher.emitChange('/work/stainless.yml');
+    expect(fileWatcher.watchedPathSets.at(-1)).toEqual(['/work/stainlex.yml']);
+    fileWatcher.emitChange('/work/stainlex.yml');
     await vi.advanceTimersByTimeAsync(watchDebounceMs);
     await recorder.waitForReports(3);
     await flushPromises();
     expect(recorder.outcomes).toHaveLength(2);
-    expect(fileWatcher.watchedPathSets.at(-1)).toEqual([
-      '/work/openapi.yml',
-      '/work/stainless.yml',
-    ]);
+    expect(fileWatcher.watchedPathSets.at(-1)).toEqual(['/work/openapi.yml', '/work/stainlex.yml']);
 
     controller.abort();
     await watching;
@@ -621,31 +618,31 @@ describe('LintWatchService', () => {
   it('keeps every file it watched when a run stops before it has read them all, so the fixing edit is seen', async () => {
     const fileWatcher = new FakeFileWatcher();
     const runs: ILintWithInputs[] = [
-      completeRun(['/work/openapi.yml', '/work/parts/pet.yml', '/work/stainless.yml']),
+      completeRun(['/work/openapi.yml', '/work/parts/pet.yml', '/work/stainlex.yml']),
       {
         outcome: passingOutcome,
-        inputPaths: ['/work/stainless.yml'],
+        inputPaths: ['/work/stainlex.yml'],
         areInputPathsComplete: false,
         rootDirectory: '/',
         configPath: null,
       },
-      completeRun(['/work/openapi.yml', '/work/stainless.yml']),
+      completeRun(['/work/openapi.yml', '/work/stainlex.yml']),
     ];
     const lint = (): Promise<ILintWithInputs> => Promise.resolve(runs.shift() ?? completeRun([]));
     const { recorder, controller, watching } = startWatch(createService(lint, fileWatcher));
     for (const reportCount of [2, 3]) {
       await recorder.waitForReports(reportCount - 1);
       await flushPromises();
-      fileWatcher.emitChange('/work/stainless.yml');
+      fileWatcher.emitChange('/work/stainlex.yml');
       await vi.advanceTimersByTimeAsync(watchDebounceMs);
     }
     await recorder.waitForReports(3);
     await flushPromises();
     expect(fileWatcher.watchedPathSets).toEqual([
       candidatePaths,
-      ['/work/openapi.yml', '/work/parts/pet.yml', '/work/stainless.yml'],
-      ['/work/openapi.yml', '/work/parts/pet.yml', '/work/stainless.yml'],
-      ['/work/openapi.yml', '/work/stainless.yml'],
+      ['/work/openapi.yml', '/work/parts/pet.yml', '/work/stainlex.yml'],
+      ['/work/openapi.yml', '/work/parts/pet.yml', '/work/stainlex.yml'],
+      ['/work/openapi.yml', '/work/stainlex.yml'],
     ]);
 
     controller.abort();
@@ -710,7 +707,7 @@ describe('LintWatchService', () => {
     const watcherError = new Error('EPERM: operation not permitted, watch');
     fileWatcher.emitError(watcherError);
     expect(recorder.faults).toEqual([watcherError]);
-    fileWatcher.emitChange('/work/stainless.yml');
+    fileWatcher.emitChange('/work/stainlex.yml');
     await vi.advanceTimersByTimeAsync(watchDebounceMs);
     expect(gate.runCount).toBe(2);
 

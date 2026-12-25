@@ -93,14 +93,13 @@ describe('an offline run reaches no network', { timeout: runTimeoutMs }, () => {
     const directory = join(root, `project-${String(counter)}`);
     mkdirSync(directory);
     const workspace = prepareMcpWorkspace(directory);
-    const configPath = join(workspace.directory, 'stainless.yml');
+    const configPath = join(workspace.directory, 'stainlex.yml');
     writeFileSync(
       configPath,
       replaceOnce(readFileSync(configPath, 'utf8'), typescriptTarget, target),
     );
     const name = target.trim().split(':')[0] ?? '';
     const workspaceFile = { targets: { [name]: { output_path: `../../sdks/${name}` } } };
-    mkdirSync(join(workspace.directory, '.stainlex'));
     writeFileSync(
       join(workspace.directory, '.stainlex', 'workspace.json'),
       JSON.stringify(workspaceFile),
@@ -317,7 +316,7 @@ describe('an offline run reaches no network', { timeout: runTimeoutMs }, () => {
 
   it('says that a config kept in Git LFS was read as its pointer', async () => {
     const directory = prepareWorkspace(typescriptTarget);
-    const configPath = join(directory, 'stainless.yml');
+    const configPath = join(directory, 'stainlex.yml');
     const config = readFileSync(configPath, 'utf8');
     const pointer = `version https://git-lfs.github.com/spec/v1\noid sha256:${'0'.repeat(64)}\nsize 12\n`;
     for (const text of [pointer, config]) {
@@ -327,7 +326,7 @@ describe('an offline run reaches no network', { timeout: runTimeoutMs }, () => {
 
     const run = await runCli(directory, ['diff', '--offline', '--format=json', '--', 'HEAD~1']);
 
-    expect(run.stderr).toContain('stainless.yml is a Git LFS pointer');
+    expect(run.stderr).toContain('stainlex.yml is a Git LFS pointer');
     expect(run.stderr).toContain('git lfs pull');
   });
 });

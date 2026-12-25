@@ -397,7 +397,7 @@ function createWriterSpecRepository(
   edits: Readonly<Record<string, (text: string) => string>>,
 ): string {
   cpSync(specRepositoryFixture, directory, { recursive: true });
-  const configPath = join(directory, 'stainless.yml');
+  const configPath = join(directory, 'stainlex.yml');
   writeFileSync(
     configPath,
     replaceOnce(
@@ -458,7 +458,7 @@ function isWriterShipped(pair: IReaderTarget): boolean {
   const directory = join(scratchRoot, pair.target, 'probe');
   try {
     mkdirSync(directory, { recursive: true });
-    createWriterSpecRepository(pair, directory, { 'stainless.yml': renameModel });
+    createWriterSpecRepository(pair, directory, { 'stainlex.yml': renameModel });
     const probe = spawnSync(process.execPath, [cliPath, 'diff', 'main', '--format', 'json'], {
       cwd: directory,
       encoding: 'utf8',
@@ -615,7 +615,7 @@ describe.each(targets)('F41 on the $target pinned base and scripted head', (pair
   it.skipIf(!isShipped)(
     `the writer case: a renamed model in the spec is a breaking change on the target${isShipped ? '' : ` [skipped until ${pair.writerOwner} ships the writer]`}`,
     async () => {
-      const report = await runWriterDiff(pair, 'rename', { 'stainless.yml': renameModel });
+      const report = await runWriterDiff(pair, 'rename', { 'stainlex.yml': renameModel });
       const changes = report?.targets.find(({ target }) => target === pair.target)?.changes ?? [];
 
       expect(changes.map(({ verdict }) => verdict)).toContain(CompatibilityVerdict.breaking);

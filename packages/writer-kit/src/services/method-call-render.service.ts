@@ -7,6 +7,7 @@ import {
   isParamsField,
   isPositionalArgument,
   isSpreadBody,
+  listComposedBodyFieldNames,
   listSpreadBodyFieldNames,
   ParameterLocation,
 } from '@stainlex/sdk-model';
@@ -61,8 +62,15 @@ export class MethodCallRenderService {
     values: MethodCallValues,
     suppliedValues: MethodCallSuppliedValues = {},
   ): IMethodCall {
-    return this.buildFromReader(model, target, ({ wireName }) =>
-      this.renderValue(values, wireName, suppliedValues),
+    const composedNames = listComposedBodyFieldNames(
+      this.requireMethod(model, target),
+      model.models,
+    );
+    return this.buildFromReader(
+      model,
+      target,
+      ({ wireName }) => this.renderValue(values, wireName, suppliedValues),
+      composedNames,
     );
   }
 
@@ -145,7 +153,8 @@ export class MethodCallRenderService {
    * (`ILanguageProfile.listCallParameters`): each value as `readValue` gives it, keyed by the name
    * the target gives it. A body that spreads into its variants (`IMethodModel.isBodySpread`) gives
    * its variants' fields instead of the body field (`listSpreadBodyFieldNames`), as the spread
-   * params type takes them; the composed models' fields follow.
+   * params type takes them; the composed models' fields follow, one the params object already has a
+   * field of that name for left out.
    *
    * @returns the object literal; `{}` when the method has a params object and the values set no
    *   field, so a per-request options argument still lands in the right position; or `null` when the
@@ -163,11 +172,16 @@ export class MethodCallRenderService {
     const named = parameters
       .filter((parameter) => isParamsField(parameter) && !isSpread(parameter))
       .map(({ wireName, location, name }) => ({ wireName, location, name }));
-    const unlisted = [...listSpreadBodyFieldNames(method), ...composedNames].map((name) => ({
-      wireName: name,
-      location: ParameterLocation.body,
-      name,
-    }));
+    const unlistedComposedNames = composedNames.filter((name) =>
+      named.every(({ wireName }) => wireName !== name),
+    );
+    const unlisted = [...listSpreadBodyFieldNames(method), ...unlistedComposedNames].map(
+      (name) => ({
+        wireName: name,
+        location: ParameterLocation.body,
+        name,
+      }),
+    );
     const fields = [...named, ...unlisted].flatMap(
       ({ name, ...parameter }): IRenderedArgument[] => {
         const value = readValue(parameter);

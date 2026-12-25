@@ -70,7 +70,7 @@ describe('stainlex release status', () => {
     if (shape.sdk !== undefined) {
       mkdirSync(join(directory, 'src'));
       writeFileSync(join(directory, 'src', 'index.ts'), shape.sdk.entry);
-      const configPath = join(directory, 'stainless.yml');
+      const configPath = join(directory, 'stainlex.yml');
       writeFileSync(
         configPath,
         readFileSync(configPath, 'utf8').replace(

@@ -290,7 +290,7 @@ describe('f48-acceptance-7', () => {
         const out = join(scratchDirectory, 'generated');
         const run = await runCli(scratchDirectory, [
           '--config',
-          join(cardsFixture, 'stainless.yml'),
+          join(cardsFixture, 'stainlex.yml'),
           '--spec',
           join(cardsFixture, 'openapi.yml'),
           'monitor',

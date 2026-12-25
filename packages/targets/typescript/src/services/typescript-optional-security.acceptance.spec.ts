@@ -22,7 +22,7 @@ describe('TypeScript tests for a [scheme, {}] root security (M18 task 1430, R51)
       '  - BearerAuth: []',
       '  - BearerAuth: []\n  - {}',
     );
-    const config = readFileSync(join(fixtureDirectory, 'stainless.yml'), 'utf8').replace(
+    const config = readFileSync(join(fixtureDirectory, 'stainlex.yml'), 'utf8').replace(
       'api_key: { type: string,',
       'api_key: { type: string, nullable: true,',
     );

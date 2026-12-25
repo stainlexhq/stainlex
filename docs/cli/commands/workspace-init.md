@@ -45,9 +45,9 @@ $ stainlex workspace init --output-path typescript=sdks/ts
 ```
 
 ```text
-Wrote .stainless/workspace.json.
-Workspace file: .stainless/workspace.json
-Config: stainless.yml
+Wrote .stainlex/workspace.json.
+Workspace file: .stainlex/workspace.json
+Config: stainlex.yml
 Specs: openapi.yml
 Targets: typescript -> sdks/ts
 Generator version: not pinned
@@ -60,7 +60,7 @@ $ stainlex workspace init
 ```
 
 ```text
-error: A workspace file already exists at .stainless/workspace.json, and workspace init never overwrites one. Edit it, or delete it and run workspace init again.
+error: A workspace file already exists at .stainlex/workspace.json, and workspace init never overwrites one. Edit it, or delete it and run workspace init again.
 ```
 
 **Give a malformed output path**

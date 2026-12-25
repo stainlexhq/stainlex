@@ -50,13 +50,14 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 ## Rules
 
 - Takes no `--config`, because it writes a config and does not read one. Name the spec with `--spec`.
-- `--target <name>` is repeatable and names the targets the config enables: `typescript`, `python` or `go`. Without it, only `typescript` is enabled. Python and Go are opt-in because a config guessed from a real spec can still hit shapes their writers do not write yet; run `stainlex lint` and read what it reports. A name stainlex has no writer for exits 2 before anything is written.
+- `--target <name>` is repeatable and names the targets the config enables: `typescript`, `python` or `go`. Without it, only `typescript` is enabled. Where the spec does not name something a target needs, `init` guesses it and prints one note per guess: the Python and Go package names, the Go module path (`github.com/<org>/<org>-go`), and the server URL (`https://api.example.com`). Check each before you publish. Python and Go are opt-in because a config guessed from a real spec can still hit shapes their writers do not write yet; run `stainlex lint` and read what it reports. A name stainlex has no writer for exits 2 before anything is written.
 - Each enabled target gets an `output_path` of `sdks/<target>` in `.stainlex/workspace.json`, under `targets.<target>.output_path`. It is where `build` writes that target; edit it there. Where a config already exists, no workspace file is written, so set the paths yourself.
 - An import moves the Stainless files to their stainlex names with `git mv`, and leaves the files of the other tools in place. It never commits, and it prints the commands that undo it.
 - The undo is printed for your shell: PowerShell on Windows, and a POSIX shell everywhere else, Git Bash included.
 - An import refuses, with exit 2, when git could not restore a file it would change. Commit or stash first, or pass `--allow-dirty`, which copies each touched file to `.stainlex/backup/` first.
 - When the import has errors, the last line says what to do next. Stainless files stay until a second run finishes the import; for the other tools you fix `stainlex.yml` itself.
-- When `stainlex.yml` already exists and there is nothing left to import, it changes no file and exits 0. Naming a source with `--from` then exits 2, because an import never replaces your config.
+- **Hand-written code samples are kept.** `x-codeSamples` in the spec become `x-stainless-snippets`, set by `openapi.transforms` in `stainlex.yml`, one per operation and language. stainlex prints them as written and never type-checks them, so check that they call your new SDK. Samples in a language stainlex takes no snippet for, such as `curl`, are listed in a warning. A Stainless project is not changed this way.
+- When `stainlex.yml` already exists and there is nothing left to import, it changes no file and exits 0. An option that asked for something the config does not hold, such as `--target python`, is named in a warning. Naming a source with `--from` then exits 2, because an import never replaces your config.
 - More than one kind of project in the directory is an error that lists each with the `--from` value to pass.
 - A guess needs a spec: `--spec`, `openapi_spec` in `.stainlex/workspace.json`, or an `openapi.yml` or `openapi.json` in the working directory.
 - `--format pretty` lists what was imported and the files written, then the lint output. Any other format prints the same document as `lint`.
@@ -108,7 +109,7 @@ Next: run `stainlex build`.
 **Pass a config by mistake**
 
 ```sh
-$ stainlex init --config stainless.yml
+$ stainlex init --config stainlex.yml
 ```
 
 ```text

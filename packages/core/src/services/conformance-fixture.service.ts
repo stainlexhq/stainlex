@@ -1,10 +1,22 @@
-import { cp, lstat, mkdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import {
+  cp,
+  lstat,
+  mkdir,
+  readFile,
+  realpath,
+  rename,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
 import { dirname, join, relative } from 'node:path';
 
 import {
   isJsonObject,
   isJsonValue,
   stainlessWorkspaceFileName,
+  stainlexConfigFileName,
+  stainlexWorkspaceFileName,
   toPosixPath,
 } from '@stainlex/config';
 import { fixtureConfigName, runsDirectoryName } from '@stainlex/conformance';
@@ -235,8 +247,9 @@ export class ConformanceFixtureService {
     const stagedSource = join(fixtureRoot, stagedSourceDirectoryName);
     await rm(stagedSource, { recursive: true, force: true });
     await cp(join(directories.fixturesDirectory, fixture), stagedSource, { recursive: true });
+    await this.renameToStainlexNames(stagedSource);
     await this.redirectOutput(stagedSource, fixtureRoot, stagedDrivers);
-    const configPath = join(stagedSource, fixtureConfigName);
+    const configPath = join(stagedSource, stainlexConfigFileName);
     const config = await readFile(configPath, 'utf8');
     const overlaidConfig = stagedDrivers.reduce(
       (overlaid, staging) => this.overlayConfig(overlaid, staging, fixture),
@@ -249,6 +262,18 @@ export class ConformanceFixtureService {
   }
 
   /**
+   * Renames the staged copy's Stainless-named config and workspace file to the stainlex names, so
+   * discovery reads it without a `Migration/NotMigrated` finding while the source fixtures keep
+   * their evidence names (M19 design §2.3). The bytes are unchanged.
+   */
+  private async renameToStainlexNames(stagedSource: string): Promise<void> {
+    const at = (name: string): string => join(stagedSource, name);
+    await rename(at(fixtureConfigName), at(stainlexConfigFileName));
+    await cp(at(stainlessWorkspaceFileName), at(stainlexWorkspaceFileName));
+    await rm(dirname(at(stainlessWorkspaceFileName)), { recursive: true, force: true });
+  }
+
+  /**
    * Rewrites the staged workspace file so it names only the staged drivers' config targets, each
    * written to its driver's SDK folder under the fixture root.
    */
@@ -257,7 +282,7 @@ export class ConformanceFixtureService {
     fixtureRoot: string,
     stagedDrivers: readonly IDriverBuildStaging[],
   ): Promise<void> {
-    const workspacePath = join(stagedSource, stainlessWorkspaceFileName);
+    const workspacePath = join(stagedSource, stainlexWorkspaceFileName);
     const workspace: unknown = JSON.parse(await readFile(workspacePath, 'utf8'));
     const workspaceDocument = isJsonValue(workspace) && isJsonObject(workspace) ? workspace : {};
     const stagedTargets = Object.fromEntries(
@@ -270,7 +295,11 @@ export class ConformanceFixtureService {
         },
       ]),
     );
-    const stagedWorkspace = { ...workspaceDocument, targets: stagedTargets };
+    const stagedWorkspace = {
+      ...workspaceDocument,
+      stainless_config: `../${stainlexConfigFileName}`,
+      targets: stagedTargets,
+    };
     await writeFile(workspacePath, `${JSON.stringify(stagedWorkspace, null, 2)}\n`, 'utf8');
   }
 

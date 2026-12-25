@@ -51,7 +51,7 @@ describe('OutputFileWriterService with owned paths', () => {
   async function build(files: readonly IOutputFile[]): Promise<readonly string[]> {
     const prepared = await writer.prepare(sitePath, files, ownedPaths);
     await writer.commit(prepared);
-    return prepared.keptScaffoldPaths;
+    return prepared.keptScaffolds.map(({ file }) => file.path);
   }
 
   const astroConfig: IOutputFile = {
@@ -67,7 +67,7 @@ describe('OutputFileWriterService with owned paths', () => {
     const prepared = await writer.prepare(sitePath, [{ path: 'old.ts', content: 'new\n' }], null);
     await writer.commit(prepared);
 
-    expect(prepared).toMatchObject({ ownedPaths: null, keptScaffoldPaths: [] });
+    expect(prepared).toMatchObject({ ownedPaths: null, keptScaffolds: [] });
     expect(prepared.temporaryPath).toBe(`${prepared.rootPath}.stainlex-tmp-i0000000`);
     expect(renameSpy.mock.calls.map(([from]) => from)).toEqual([
       prepared.rootPath,

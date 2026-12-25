@@ -6,7 +6,7 @@ import {
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
-import { mergeRedeclaredFields } from '../constants/go-composed-body.constant.js';
+import { settleParamsFields } from '../constants/go-clashing-params.constant.js';
 import { noResponseResult } from '../constants/go-method-result.constant.js';
 import { orderParamsFieldsHeadersLast } from '../constants/go-params-methods.constant.js';
 import { findRawBody } from '../constants/go-raw-content.constant.js';
@@ -65,7 +65,7 @@ export class GoTestCallService {
 
   /**
    * Writes a method's call from a value source. A README or a snippet names the SDK model's own
-   * method, so a composed body's redeclared fields are merged here too (`mergeRedeclaredFields`).
+   * method, so its params fields are settled here too (`settleParamsFields`).
    *
    * @param resource - the written resource that holds the method.
    * @param modelMethod - a written method that does not only stream.
@@ -80,7 +80,7 @@ export class GoTestCallService {
     source: IGoTestValueSource,
   ): IGoTestCall {
     const { namingContext, packageName } = context;
-    const method = mergeRedeclaredFields(modelMethod, context.model.models);
+    const method = settleParamsFields(modelMethod, context, this.parts.goNamingService);
     const omissions: IGoTestOmissions = { leftOut: [], blocking: [], unfilledArguments: [] };
     const positionalArguments = this.buildPositionalArguments(method, context, source, omissions);
     const rawBody = findRawBody(method);

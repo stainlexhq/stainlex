@@ -2,7 +2,7 @@
 export const docsTarget = 'docs';
 
 /**
- * The part of the docs site stainlex owns and replaces on every build (M20 D222): the rest of the
- * site is the user's Astro project, written once as scaffold files.
+ * The part of the docs site stainlex owns and rebuilds on every build (M20 D222): the rest of the site
+ * is the user's Astro project, written once as scaffold files.
  */
-export const docsOwnedPaths: readonly string[] = ['src/stainlex/'];
+export const docsOwnedPath = 'src/stainlex/';

@@ -150,15 +150,15 @@ describe('F41 acceptance on TypeScript', () => {
 
   beforeAll(async () => {
     rmSync(scratchRoot, { recursive: true, force: true });
-    renameRun = await runDiff({ 'stainless.yml': renameModel }, 'rename');
-    renameAgainRun = await runDiff({ 'stainless.yml': renameModel }, 'a-longer-directory-name');
+    renameRun = await runDiff({ 'stainlex.yml': renameModel }, 'rename');
+    renameAgainRun = await runDiff({ 'stainlex.yml': renameModel }, 'a-longer-directory-name');
     optionalParameterRun = await runDiff({ 'openapi.yml': addOptionalParameter }, 'optional');
     acknowledgedRun = await runDiff(
-      { 'stainless.yml': (text) => `${renameModel(text)}${acknowledgeRename}` },
+      { 'stainlex.yml': (text) => `${renameModel(text)}${acknowledgeRename}` },
       'acknowledged',
     );
     methodRenameRun = await runDiff(
-      { 'stainless.yml': unbindRetrieveMethod, 'openapi.yml': renameMethodByExtension },
+      { 'stainlex.yml': unbindRetrieveMethod, 'openapi.yml': renameMethodByExtension },
       'method-rename',
     );
   }, testTimeoutMs * 5);

@@ -1,6 +1,7 @@
 // Re-exported so a target, which may import only the SDK model and the writer kit, can give a
 // finding its catalogued severity (`ITargetWarning.severity`).
 export { DiagnosticSeverity } from '@stainlex/diagnostics';
+export { toLfText } from './constants/output-text.constant.js';
 export { buildCommentBlock, buildSourceFileHeader } from './constants/comment-block.constant.js';
 export {
   singleConformanceBuildVariants,
@@ -133,7 +134,11 @@ export type { IOutputFile } from './interfaces/i-output-file.js';
 export type { ISurfacePosition } from './interfaces/i-surface-position.js';
 export type { IPackageManagerCommands } from './interfaces/i-package-manager-commands.js';
 export type { IPreparedOutput } from './interfaces/i-prepared-output.js';
+export type { IKeptScaffold } from './interfaces/i-kept-scaffold.js';
+export type { IKeptScaffoldFinding } from './interfaces/i-kept-scaffold-finding.js';
 export type { IScaffoldRule } from './interfaces/i-scaffold-rule.js';
+export { ownedFileRecordName } from './constants/owned-file-record.constant.js';
+export { toLfText } from './constants/output-text.constant.js';
 export type { IApiMdMethodOwner } from './interfaces/i-api-md-method-owner.js';
 export type { IMethodCall } from './interfaces/i-method-call.js';
 export type { IMethodCallTarget } from './interfaces/i-method-call-target.js';

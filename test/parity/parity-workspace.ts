@@ -457,15 +457,15 @@ export class ParityWorkspace {
    */
   private writeProject(projectName: string, configText: string): void {
     const projectPath = join(this.scratchDirectory, projectName);
-    mkdirSync(join(projectPath, '.stainless'), { recursive: true });
-    writeFileSync(join(projectPath, 'stainless.yml'), toTypeScriptOnlyConfig(configText));
+    mkdirSync(join(projectPath, '.stainlex'), { recursive: true });
+    writeFileSync(join(projectPath, 'stainlex.yml'), toTypeScriptOnlyConfig(configText));
     const workspaceFile = {
       openapi_spec: `../../${adaptedSpecFileName}`,
-      stainless_config: '../stainless.yml',
+      stainless_config: '../stainlex.yml',
       targets: { typescript: { output_path: '../out' } },
     };
     writeFileSync(
-      join(projectPath, '.stainless', 'workspace.json'),
+      join(projectPath, '.stainlex', 'workspace.json'),
       `${JSON.stringify(workspaceFile)}\n`,
     );
   }

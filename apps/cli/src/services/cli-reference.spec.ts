@@ -47,7 +47,7 @@ const globalFlagNames = new Set(globalOptions.map((option) => option.long));
 const flagPattern = /(?<![\w-])--[a-z][\w-]*/gu;
 const commandMentionPattern = /(?:^|`)(?:\$ )?stainlex ((?:[a-z][\w-]* ?)+)/gmu;
 /** A stainlex invocation, bare or through npx (`npx --yes @stainlex/cli@0.1.3 monitor run`): the words are its command. */
-const invocationPattern = /(?:stainlex|@stainlex\/cli(?:@[\w.-]+)?)((?: [a-z][\w-]*)+)/u;
+const invocationPattern = /(?:stainlex|@stainlex\/cli(?:@[\w.<>-]+)?)((?: [a-z][\w-]*)+)/u;
 
 /**
  * The other programs a deploy guide runs (`gcloud scheduler jobs create http --uri=...`, `wrangler d1 execute
@@ -393,6 +393,21 @@ describe('the CLI reference', () => {
     expect(
       findUnknownFlags('index.md', '```sh\nnpx --yes @stainlex/cli@0.1.3 monitor run --watch\n```'),
     ).toEqual(['--watch']);
+  });
+
+  it('has no unpinned npx @stainlex/cli in a CI snippet', () => {
+    const unpinned = listCliPages().flatMap((page) =>
+      [
+        ...readFileSync(join(cliDocsDirectory, page), 'utf8').matchAll(/^```ya?ml$([^`]*)^```$/gmu),
+      ].flatMap(([, snippet = '']) =>
+        snippet
+          .split('\n')
+          .filter((line) => /npx [^#]*@stainlex\/cli(?!@)/u.test(line))
+          .map((line) => `${page}: ${line.trim()}`),
+      ),
+    );
+
+    expect(unpinned).toEqual([]);
   });
 
   it("skips another program's command line, its continuations and a file listing", () => {

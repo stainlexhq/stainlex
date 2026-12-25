@@ -52,6 +52,7 @@ export function renderDocsSiteManifest() {
         astro: docsSiteDependencies.astro,
         ...docsSiteDependencies.guideConversion,
         ...docsSiteDependencies.descriptionRendering,
+        ...docsSiteDependencies.mdxRendering,
       }).sort(([left], [right]) => left.localeCompare(right)),
     ),
   };
@@ -63,8 +64,8 @@ export function renderDocsSiteManifest() {
  *
  * @remarks
  * The two supply-chain settings are the repository's own, read from its `pnpm-workspace.yaml`, so the site holds
- * the same release-age and trust rules. `sharp: '-'` removes Astro's optional `sharp` from the install (the
- * scaffold uses `passthroughImageService()`); the constant's `overrides` follow.
+ * the same release-age and trust rules. It has no overrides: the seed holds what a user's own install of the
+ * scaffold asks for.
  *
  * @param {string} repositoryRoot - the stainlex checkout.
  * @returns {string} the workspace file text, LF-terminated.
@@ -73,15 +74,9 @@ export function renderDocsSiteWorkspace(repositoryRoot) {
   const repositorySettings = parse(
     readFileSync(join(repositoryRoot, 'pnpm-workspace.yaml'), 'utf8'),
   );
-  const overrides = { sharp: '-', ...docsSiteDependencies.overrides };
-  const overrideLines = Object.entries(overrides).map(
-    ([name, version]) => `  '${name}': '${version}'`,
-  );
   return [
     `minimumReleaseAge: ${String(repositorySettings.minimumReleaseAge)}`,
     `trustPolicy: ${String(repositorySettings.trustPolicy)}`,
-    'overrides:',
-    ...overrideLines,
     '',
   ].join('\n');
 }

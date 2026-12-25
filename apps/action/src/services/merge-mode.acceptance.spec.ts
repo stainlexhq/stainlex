@@ -198,7 +198,7 @@ describe('the action merge mode', () => {
   function createApiRepository(): void {
     workspace = join(root, 'workspace');
     cpSync(fixtureDirectory, workspace, { recursive: true });
-    const configPath = join(workspace, 'stainless.yml');
+    const configPath = join(workspace, 'stainlex.yml');
     writeFileSync(
       configPath,
       replaceOnce(
@@ -250,13 +250,13 @@ describe('the action merge mode', () => {
 
   /** Adds a `python` target that the config skips, with an output path in the workspace file. */
   function addSkippedPythonTarget(): void {
-    const configPath = join(workspace, 'stainless.yml');
+    const configPath = join(workspace, 'stainlex.yml');
     writeFileSync(configPath, `${readFileSync(configPath, 'utf8')}  python: { skip: true }\n`);
     writeFileSync(
-      join(workspace, '.stainless', 'workspace.json'),
+      join(workspace, '.stainlex', 'workspace.json'),
       JSON.stringify({
         openapi_spec: '../openapi.yml',
-        stainless_config: '../stainless.yml',
+        stainless_config: '../stainlex.yml',
         targets: {
           typescript: { output_path: '../out/typescript' },
           python: { output_path: '../out/python' },
