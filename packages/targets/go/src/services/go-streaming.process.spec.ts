@@ -25,7 +25,7 @@ import { createGoModule } from '../go.module.js';
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
 const execFileText = promisify(execFile);
 const toolchain = new ToolchainService(new EnvService());
-const context = { generatorVersion: '0.0.0-test' };
+const context = { generatorVersion: '0.0.0-test', sdkJson: null };
 
 /** One scripted response: its media type, the chunks sent, and whether it is then held open. */
 interface IStreamScript {

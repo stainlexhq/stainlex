@@ -317,6 +317,9 @@ importers:
       '@stainlex/repo':
         specifier: workspace:*
         version: link:../repo
+      '@stainlex/sdk-json':
+        specifier: workspace:*
+        version: link:../sdk-json
       '@stainlex/sdk-model':
         specifier: workspace:*
         version: link:../sdk-model

@@ -26,6 +26,7 @@ const resourcesFixtureDirectory = fileURLToPath(
 async function writeFileOf(model: ISdkModel, path: string): Promise<string> {
   const files: readonly IOutputFile[] = await createTestPythonModule().pythonWriter.write(model, {
     generatorVersion: '0.0.0-spec',
+    sdkJson: null,
   });
   const file = files.find((candidate) => candidate.path === path);
   if (file === undefined) {

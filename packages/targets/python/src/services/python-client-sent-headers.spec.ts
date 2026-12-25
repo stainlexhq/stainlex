@@ -505,6 +505,7 @@ describe('an API key sent once beside its scheme, as O sends it (M5a task 478)',
     expect(describeShapes(oneBusAway)).toEqual([]);
     const files = await createTestPythonModule().pythonWriter.write(oneBusAway, {
       generatorVersion: stainlexVersion,
+      sdkJson: null,
     });
     const client = files.find(({ path }) => path === 'src/onebusaway/_client.py')?.content ?? '';
     const lines = client.split('\n').map((line) => line.trim());

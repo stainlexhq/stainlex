@@ -1,3 +1,5 @@
+import type { ISdkJson } from './i-sdk-json.js';
+
 /**
  * What a target writer needs besides the SDK model.
  *
@@ -8,4 +10,9 @@
 export interface ITargetWriterContext {
   /** The stainlex version that is generating the SDK, stamped into the generated files' headers. */
   generatorVersion: string;
+  /**
+   * The build's SDKJSON, for a writer whose `isSdkJsonNeeded(model)` is true (the TypeScript writer
+   * with `mcp_server`, M20's docs target); `null` for every other writer (M8 task 720, D172).
+   */
+  sdkJson: ISdkJson | null;
 }

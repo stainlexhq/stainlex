@@ -203,7 +203,10 @@ describe('a hyphenated resource and camelCase parameters, written whole (M5a tas
     const { pythonWriter } = createTestPythonModule();
 
     expect(pythonWriter.inspect(model).shapes).toEqual([]);
-    const files = await pythonWriter.write(model, { generatorVersion: '0.0.0-spec' });
+    const files = await pythonWriter.write(model, {
+      generatorVersion: '0.0.0-spec',
+      sdkJson: null,
+    });
     const byPath = new Map(files.map(({ path, content }) => [path, content]));
     const client = listTrimmedLines(byPath.get('src/acme/_client.py') ?? '');
 
@@ -226,6 +229,7 @@ describe('a hyphenated resource and camelCase parameters, written whole (M5a tas
     const model = withCardDetails(skeleton);
     const files = await createTestPythonModule().pythonWriter.write(model, {
       generatorVersion: '0.0.0-spec',
+      sdkJson: null,
     });
     const byPath = new Map(files.map(({ path, content }) => [path, content]));
     const tests = byPath.get('tests/api_resources/test_card_details.py') ?? '';

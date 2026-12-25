@@ -128,7 +128,10 @@ describe('TargetCheckService on a written Python SDK (M18 task 1350)', () => {
     const model = await buildFixtureModel(staged, ['python']);
     expect(pythonWriter.inspect(model).shapes).toEqual([]);
     const sdkPath = join(scratchRoot, `${name}-sdk`);
-    for (const file of await pythonWriter.write(model, { generatorVersion: '0.0.0-test' })) {
+    for (const file of await pythonWriter.write(model, {
+      generatorVersion: '0.0.0-test',
+      sdkJson: null,
+    })) {
       mkdirSync(dirname(join(sdkPath, file.path)), { recursive: true });
       writeFileSync(join(sdkPath, file.path), file.content);
     }

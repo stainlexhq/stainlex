@@ -59,6 +59,7 @@ describe('the params twin of a $shared model (task 1327)', () => {
     model = await buildFixtureModel(sharedParamsDirectory, ['python']);
     files = await createTestPythonModule().pythonWriter.write(model, {
       generatorVersion: '0.0.0-test',
+      sdkJson: null,
     });
   }, 120_000);
 
@@ -126,9 +127,9 @@ describe('the params twin of a $shared model (task 1327)', () => {
     expect(pythonWriter.inspect(clashing).shapes.map(({ description }) => description)).toEqual([
       'resource rules: the name Condition imported from two modules, which no pinned SDK shows',
     ]);
-    await expect(pythonWriter.write(clashing, { generatorVersion: '0.0.0-test' })).rejects.toThrow(
-      UnwritableSdkModelException,
-    );
+    await expect(
+      pythonWriter.write(clashing, { generatorVersion: '0.0.0-test', sdkJson: null }),
+    ).rejects.toThrow(UnwritableSdkModelException);
   });
 
   it('refuses a module that imports a $shared model and its twin together, which no pinned SDK shows', () => {

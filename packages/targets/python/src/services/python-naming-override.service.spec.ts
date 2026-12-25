@@ -48,7 +48,7 @@ describe('PythonNamingOverrideService and the model naming overrides (task 479)'
     ]);
 
     expect(pythonWriter.inspect(renamed).shapes).toEqual([]);
-    const files = await pythonWriter.write(renamed, { generatorVersion });
+    const files = await pythonWriter.write(renamed, { generatorVersion, sdkJson: null });
 
     expect(requireFile(files, 'src/acme/types/raw_card.py')).toContain('class RawCard(BaseModel):');
     expect(files.some(({ path }) => path === 'src/acme/types/card.py')).toBe(false);
@@ -66,8 +66,8 @@ describe('PythonNamingOverrideService and the model naming overrides (task 479)'
     ]);
 
     expect(pythonWriter.inspect(carried).shapes).toEqual([]);
-    expect(await pythonWriter.write(carried, { generatorVersion })).toEqual(
-      await pythonWriter.write(model, { generatorVersion }),
+    expect(await pythonWriter.write(carried, { generatorVersion, sdkJson: null })).toEqual(
+      await pythonWriter.write(model, { generatorVersion, sdkJson: null }),
     );
   });
 

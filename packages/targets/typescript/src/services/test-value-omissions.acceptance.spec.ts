@@ -103,7 +103,10 @@ async function writeTailsTests(
 ): Promise<IWrittenTailsTests> {
   const model = await buildTailsModel(specYaml, configYaml);
   const { typeScriptWriter } = createTypescriptModule(modelNamingService);
-  const files = await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
+  const files = await typeScriptWriter.write(model, {
+    generatorVersion: '0.0.0-test',
+    sdkJson: null,
+  });
   return {
     tests: files.find(({ path }) => path.endsWith('tails.test.ts'))?.content ?? '',
     ...typeScriptWriter.inspect(model),

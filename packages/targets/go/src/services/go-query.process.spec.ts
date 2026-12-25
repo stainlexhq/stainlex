@@ -25,7 +25,7 @@ import { createGoModule } from '../go.module.js';
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
 const execFileText = promisify(execFile);
 const toolchain = new ToolchainService(new EnvService());
-const context = { generatorVersion: '0.0.0-test' };
+const context = { generatorVersion: '0.0.0-test', sdkJson: null };
 
 /** A spec whose list method takes every query shape v1 writes, and some it refuses. */
 const itemsSpec = `openapi: 3.0.3

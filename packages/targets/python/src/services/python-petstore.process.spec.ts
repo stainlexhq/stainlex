@@ -71,7 +71,7 @@ describe('the Petstore SDK, written with Python and run offline (M18 Python lane
     requirePythonWheelhouse(repositoryRoot);
     const model = await buildPetstoreModel();
     root = mkdtempSync(join(tmpdir(), 'stainlex-python-petstore-'));
-    files = await pythonWriter.write(model, { generatorVersion: '0.0.0-spec' });
+    files = await pythonWriter.write(model, { generatorVersion: '0.0.0-spec', sdkJson: null });
     writeFiles(join(root, 'sdk'), files);
     python = await installPython(root, 2);
   }, installTimeoutMs);

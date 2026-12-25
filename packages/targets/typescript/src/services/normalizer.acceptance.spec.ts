@@ -14,7 +14,7 @@ const fixtureDirectory = new URL(
   '../../../../../test/fixtures/sdk-model/normalizer/',
   import.meta.url,
 );
-const context = { generatorVersion: '0.0.0-test' };
+const context = { generatorVersion: '0.0.0-test', sdkJson: null };
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));

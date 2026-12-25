@@ -28,7 +28,10 @@ describe('TypeScript tests for a [scheme, {}] root security (M18 task 1430, R51)
     );
     const model = await buildModel(temporaryDirectory, spec, config);
 
-    const files = await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
+    const files = await typeScriptWriter.write(model, {
+      generatorVersion: '0.0.0-test',
+      sdkJson: null,
+    });
 
     const accountsTest = files.find(({ path }) => path === 'tests/api-resources/accounts.test.ts');
     expect(accountsTest?.content).toContain("apiKey: 'My API Key',");

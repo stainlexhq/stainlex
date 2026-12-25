@@ -174,7 +174,10 @@ describe('TargetCheckService on a written Go SDK (M18 task 1351)', () => {
     }
     const mockSpecFile = artefactsModule.mockSpecFileService.build(spec);
     const sdkPath = join(scratchRoot, `${name}-sdk`);
-    for (const file of await goWriter.write(model, { generatorVersion: '0.0.0-test' })) {
+    for (const file of await goWriter.write(model, {
+      generatorVersion: '0.0.0-test',
+      sdkJson: null,
+    })) {
       mkdirSync(dirname(join(sdkPath, file.path)), { recursive: true });
       writeFileSync(join(sdkPath, file.path), file.content);
     }

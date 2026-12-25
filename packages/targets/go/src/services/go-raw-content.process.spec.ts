@@ -26,7 +26,7 @@ import { createGoModule } from '../go.module.js';
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
 const execFileText = promisify(execFile);
 const toolchain = new ToolchainService(new EnvService());
-const context = { generatorVersion: '0.0.0-test' };
+const context = { generatorVersion: '0.0.0-test', sdkJson: null };
 
 /** The shared conformance fixtures, of which the uploads ones (F15) are copied. */
 const fixturesDirectory = join(repositoryRoot, 'packages/conformance/fixtures');

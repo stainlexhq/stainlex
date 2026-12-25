@@ -126,7 +126,10 @@ describe('the README example of a method whose body spreads into its variants (F
     const [model, codes] = await buildModel('{ account_id: a1, url: https://x.example }');
     const readme = readmeFileService.build(model).content;
     const usage = /```ts\n([\s\S]*?)```/.exec(readme)?.[1] ?? '';
-    const files = await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
+    const files = await typeScriptWriter.write(model, {
+      generatorVersion: '0.0.0-test',
+      sdkJson: null,
+    });
 
     expect(codes).not.toContain('ReadmeExample/MissingParam');
     expect(codes).not.toContain('ReadmeExample/UnknownProperty');

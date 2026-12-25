@@ -19,7 +19,7 @@ import { runGoOffline } from '../../test/go-process.js';
 import { createGoModule } from '../go.module.js';
 
 const goTestsDirectory = fileURLToPath(new URL('../../test/go-tests/', import.meta.url));
-const context = { generatorVersion: '0.0.0-test' };
+const context = { generatorVersion: '0.0.0-test', sdkJson: null };
 const toolchain = new ToolchainService(new EnvService());
 const pageResponse = (item: string, cursors: string): string => `      responses:
         '200':

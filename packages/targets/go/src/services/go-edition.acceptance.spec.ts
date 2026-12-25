@@ -80,7 +80,10 @@ describe('f20-acceptance-4 (go editions)', () => {
       writeFileSync(configPath, config);
       const model = await buildFixtureModel(stagedDirectory, ['go']);
 
-      const files = await goModule.goWriter.write(model, { generatorVersion: '0.0.0-test' });
+      const files = await goModule.goWriter.write(model, {
+        generatorVersion: '0.0.0-test',
+        sdkJson: null,
+      });
       const timeoutCalls = files
         .filter(({ path }) => path.endsWith('.go'))
         .flatMap(({ path, content }) =>

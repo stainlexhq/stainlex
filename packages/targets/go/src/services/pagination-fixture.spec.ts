@@ -14,7 +14,7 @@ import { createGoModule } from '../go.module.js';
 
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
 const fixturesDirectory = join(repositoryRoot, 'packages/conformance/fixtures');
-const context = { generatorVersion: '0.0.0-test' };
+const context = { generatorVersion: '0.0.0-test', sdkJson: null };
 
 /**
  * Every shape the Go writer refuses of the shared `pagination` conformance fixture on v2, in model

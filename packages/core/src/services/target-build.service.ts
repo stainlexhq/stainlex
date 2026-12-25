@@ -10,6 +10,7 @@ import type { IRegistryPublisher } from '@stainlex/release';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import {
   type IOutputFile,
+  type ISdkJson,
   type ITargetInspection,
   type ITargetWriter,
   TargetConfigurationException,
@@ -249,11 +250,20 @@ export class TargetBuildService {
       // Sequential on purpose: each target's checks spawn a toolchain, and the mock's free port is
       // only free until the next target asks for one.
       const selectedTargets = this.selectTargets(inputs);
+      const sdkJson = this.parts.sdkJsonBuildService.buildIfNeeded(
+        inputs.model,
+        selectedTargets,
+        inputs.enabledTargets,
+      );
       for (const { writer } of this.listEnabledTargets(inputs)) {
         const selected = selectedTargets.find((candidate) => candidate.writer === writer);
-        const targetInputs = { ...inputs, model: this.resolveTargetModel(writer.target, inputs) };
         const writtenTarget = selected
-          ? await this.buildTarget(selected, targetInputs, collector)
+          ? await this.buildTarget(
+              selected,
+              { ...inputs, model: this.resolveTargetModel(writer.target, inputs) },
+              sdkJson,
+              collector,
+            )
           : null;
         if (writtenTarget === null) {
           failedTargets.push(writer.target);
@@ -302,17 +312,20 @@ export class TargetBuildService {
    * writer's, the artefacts, each of its registry publishers' and the release doctor's (F39, tasks
    * 579 and 582).
    *
+   * @param sdkJson - the build's SDKJSON, passed on only to a writer that needs it (M8 task 720).
    * @returns the written target, or `null` when its checks failed and nothing was written.
    */
   private async buildTarget(
     selectedTarget: ISelectedTarget,
     inputs: ITargetBuildInputs,
+    sdkJson: ISdkJson | null,
     collector: DiagnosticCollector,
   ): Promise<IWrittenTarget | null> {
     const { writer, outputPath, artefactsModule, registryPublishers } = selectedTarget;
-    const { outputFileWriterService } = this.parts;
+    const { outputFileWriterService, sdkJsonBuildService } = this.parts;
     const sourceFiles = await writer.write(inputs.model, {
       generatorVersion: this.parts.generatorVersion,
+      sdkJson: sdkJsonBuildService.resolveForWriter(writer, inputs.model, sdkJson),
     });
     // A writer with no language profile has no artefacts module, so no mock spec and no artefacts.
     const mockSpecFile =

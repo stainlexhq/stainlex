@@ -315,7 +315,7 @@ describe('the written authentication, run offline under both Pydantic majors (M5
     for (const [name, model] of models) {
       writeFiles(
         join(root, name),
-        await pythonWriter.write(model, { generatorVersion: '0.0.0-spec' }),
+        await pythonWriter.write(model, { generatorVersion: '0.0.0-spec', sdkJson: null }),
       );
     }
     pythons = new Map([

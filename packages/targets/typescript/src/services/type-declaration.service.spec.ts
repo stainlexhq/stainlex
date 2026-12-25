@@ -40,7 +40,7 @@ import { requireShape } from './unwritable-shape.spec-support.js';
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../../test/fixtures/sdk-model/shapes/', import.meta.url),
 );
-const context = { generatorVersion: '0.0.0-test' };
+const context = { generatorVersion: '0.0.0-test', sdkJson: null };
 const typeScriptNamingService = new TypeScriptNamingService(new ModelNamingService());
 const nestedTypeDeclarationService = new NestedTypeDeclarationService(
   new SourceFileRendererService(),

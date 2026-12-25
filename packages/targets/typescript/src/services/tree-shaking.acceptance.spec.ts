@@ -115,6 +115,7 @@ const buildTreeShakingModel = (config: string): Promise<ISdkModel> =>
 async function writeSdk(config: string): Promise<readonly IOutputFile[]> {
   return typeScriptWriter.write(await buildTreeShakingModel(config), {
     generatorVersion: '0.0.0-test',
+    sdkJson: null,
   });
 }
 

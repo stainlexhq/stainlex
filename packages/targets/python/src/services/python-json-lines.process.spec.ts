@@ -71,7 +71,7 @@ describe('the generated JSON Lines methods, tested offline with pytest (M5 task 
       const model = fixtureName === 'streaming' ? fixture : selectJsonLinesResources(fixture);
       const files = await createTestPythonModule().pythonWriter.write(
         withPythonPackage(model, packageName),
-        { generatorVersion: '0.0.0-test' },
+        { generatorVersion: '0.0.0-test', sdkJson: null },
       );
       const sdkDirectory = join(root, fixtureName);
       writeFiles(sdkDirectory, files);

@@ -372,7 +372,10 @@ describe('an object whose oneOf or anyOf lists untyped required-only entries (D2
   it('is written as its properties, and the writer refuses no shape', async () => {
     const model = await buildInlineModel(buildValueSpec(build, []), plainConfigYaml);
     const { typeScriptWriter } = createTypescriptModule(modelNamingService);
-    const files = await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
+    const files = await typeScriptWriter.write(model, {
+      generatorVersion: '0.0.0-test',
+      sdkJson: null,
+    });
     const things = files.find(({ path }) => path === 'src/resources/things.ts')?.content ?? '';
 
     expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
@@ -610,7 +613,10 @@ interface IWrittenThingsTests {
 async function writeThingsTests(specYaml: string): Promise<IWrittenThingsTests> {
   const model = await buildInlineModel(specYaml, omissionConfigYaml);
   const { typeScriptWriter } = createTypescriptModule(modelNamingService);
-  const files = await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
+  const files = await typeScriptWriter.write(model, {
+    generatorVersion: '0.0.0-test',
+    sdkJson: null,
+  });
   return {
     tests: files.find(({ path }) => path.endsWith('things.test.ts'))?.content ?? '',
     ...typeScriptWriter.inspect(model),

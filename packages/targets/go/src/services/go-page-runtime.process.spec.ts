@@ -20,7 +20,7 @@ import { createGoModule } from '../go.module.js';
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
 const goTestsDirectory = fileURLToPath(new URL('../../test/go-tests/', import.meta.url));
 const toolchain = new ToolchainService(new EnvService());
-const context = { generatorVersion: '0.0.0-test' };
+const context = { generatorVersion: '0.0.0-test', sdkJson: null };
 
 /** A conformance fixture's page run by a Go test file beside the SDK written from it. */
 interface IPageRuntimeCase {

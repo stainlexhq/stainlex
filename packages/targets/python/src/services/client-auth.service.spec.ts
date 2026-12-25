@@ -13,7 +13,7 @@ const generatorVersion = '0.0.0-spec';
 
 /** Writes the SDK of a model. */
 function writeSdk(model: ISdkModel): Promise<readonly IOutputFile[]> {
-  return createTestPythonModule().pythonWriter.write(model, { generatorVersion });
+  return createTestPythonModule().pythonWriter.write(model, { generatorVersion, sdkJson: null });
 }
 
 /** Reads one file of the written SDK. */

@@ -27,6 +27,7 @@ describe('the Spotify fixture (M18 task 1326)', () => {
   it('writes the offset_page page classes into pagination.py', async () => {
     const files = await createTestPythonModule().pythonWriter.write(model, {
       generatorVersion: '0.0.0-test',
+      sdkJson: null,
     });
     const pagination = files.find(({ path }) => path.endsWith('/pagination.py'));
 

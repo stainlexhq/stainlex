@@ -31,7 +31,7 @@ const fixtureDirectory = fileURLToPath(
 );
 /** The fixture's config, which TypeScript writes in full since M1b task 37. */
 const fixtureConfigPath = join(fixtureDirectory, 'stainless.yml');
-const context = { generatorVersion: '0.0.0-test' };
+const context = { generatorVersion: '0.0.0-test', sdkJson: null };
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));

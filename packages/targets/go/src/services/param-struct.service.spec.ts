@@ -28,7 +28,7 @@ import { ResponseTypeService } from './response-type.service.js';
 import { UnionService } from './union.service.js';
 
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
-const context = { generatorVersion: '0.0.0-test' };
+const context = { generatorVersion: '0.0.0-test', sdkJson: null };
 const toolchain = new ToolchainService(new EnvService());
 
 /**

@@ -160,7 +160,7 @@ describe('the responses that are not declared models, run offline under both Pyd
     root = mkdtempSync(join(tmpdir(), 'stainlex-python-responses-'));
     const auth = withPythonPackage(await buildConformanceFixtureModel('auth'), 'acme');
     const { pythonWriter } = createTestPythonModule();
-    const context = { generatorVersion: '0.0.0-test' };
+    const context = { generatorVersion: '0.0.0-test', sdkJson: null };
     writeFiles(join(root, 'lists'), await pythonWriter.write(auth, context));
     writeFiles(
       join(root, 'schemaless'),
