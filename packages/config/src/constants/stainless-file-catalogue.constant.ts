@@ -23,7 +23,10 @@ export const stainlessPerProjectConfigSuffix = '.stainless.yml';
  */
 export const stainlessFileCatalogue: readonly IStainlessFileCatalogueEntry[] = [
   { name: stainlessConfigFileName, searchScope: StainlessSearchScope.startDirectory },
-  { name: `stainless/${stainlessConfigFileName}`, searchScope: StainlessSearchScope.startDirectory },
+  {
+    name: `stainless/${stainlessConfigFileName}`,
+    searchScope: StainlessSearchScope.startDirectory,
+  },
   { name: `*${stainlessPerProjectConfigSuffix}`, searchScope: StainlessSearchScope.startDirectory },
   { name: '.stainless/workspace.json', searchScope: StainlessSearchScope.walkingUp },
   { name: 'stainless/workspace.json', searchScope: StainlessSearchScope.walkingUp },
