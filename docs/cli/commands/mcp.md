@@ -7,9 +7,9 @@ group: Agents
 
 # stainlex mcp
 
+<!-- generated:start -->
 Serves the stainlex commands to a coding agent as MCP tools over stdin and stdout. The tools are the commands on this reference, with the same arguments and options. By default they are read-only and use no network. An agent's client starts it for you; you do not run it by hand.
 
-<!-- generated:start -->
 **Usage**
 
 ```sh

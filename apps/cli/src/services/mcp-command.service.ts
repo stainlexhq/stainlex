@@ -49,7 +49,10 @@ export class McpCommandService {
   register(program: Command, commandRun: ICommandRun): void {
     program
       .command('mcp')
-      .description('Serve the stainlex commands to a coding agent as MCP tools over stdio.')
+      .summary('Serve the stainlex commands to a coding agent as MCP tools over stdio.')
+      .description(
+        "Serves the stainlex commands to a coding agent as MCP tools over stdin and stdout. The tools are the commands on this reference, with the same arguments and options. By default they are read-only and use no network. An agent's client starts it for you; you do not run it by hand.",
+      )
       .option('--cwd <dir>', 'the directory every tool runs in (default: the launch directory)')
       .addOption(
         new Option(

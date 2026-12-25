@@ -7,9 +7,9 @@ group: Get started
 
 # stainlex lint
 
+<!-- generated:start -->
 Loads the config and the spec, runs the diagnostic pass and prints the diagnostics. It generates nothing. Use it while you edit the config, and in CI to fail a change that adds findings.
 
-<!-- generated:start -->
 **Usage**
 
 ```sh

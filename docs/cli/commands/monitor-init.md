@@ -7,9 +7,9 @@ group: Monitor
 
 # stainlex monitor init
 
-Write the files that run your checks on a schedule: a CI workflow, or the files of a serverless runner. It never overwrites a file. It never reads or writes a secret value.
-
 <!-- generated:start -->
+Write the files that run your checks on a schedule: a CI workflow, or the files of a serverless runner. Use it once your checks pass locally. It never overwrites a file. It never reads or writes a secret value.
+
 **Usage**
 
 ```sh

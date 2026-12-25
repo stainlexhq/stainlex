@@ -7,9 +7,9 @@ group: Test
 
 # stainlex conformance
 
+<!-- generated:start -->
 Runs the conformance scenarios against the driver of one target. Without a filter it also audits that every contract row is covered. Use it to check that a generated SDK behaves as the contract says.
 
-<!-- generated:start -->
 **Usage**
 
 ```sh

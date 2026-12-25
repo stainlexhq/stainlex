@@ -7,9 +7,9 @@ group: Postman
 
 # stainlex postman setup
 
+<!-- generated:start -->
 Install the pinned Postman converter, `openapi-to-postmanv2` 6.4.6, into the stainlex cache. Do this once. Generating a collection then works offline.
 
-<!-- generated:start -->
 **Usage**
 
 ```sh

@@ -7,9 +7,9 @@ group: Migrate
 
 # stainlex workspace status
 
+<!-- generated:start -->
 Prints the workspace a run in this directory would use: the workspace file, the config, the specs, the targets and the pinned generator version. Use it to check what stainlex picks up before you build.
 
-<!-- generated:start -->
 **Usage**
 
 ```sh

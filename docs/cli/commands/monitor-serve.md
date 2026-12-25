@@ -7,9 +7,9 @@ group: Monitor
 
 # stainlex monitor serve
 
+<!-- generated:start -->
 Serve `POST /run`, which runs the due checks once per call. This is the entry point of the Cloud Run deployment. It listens until SIGINT or SIGTERM.
 
-<!-- generated:start -->
 **Usage**
 
 ```sh

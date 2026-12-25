@@ -7,9 +7,9 @@ group: Monitor
 
 # stainlex monitor setup
 
+<!-- generated:start -->
 Download the pinned Deno, check it against its SHA-256, and cache the script libraries. Do this once so that `stainlex monitor run` can run checks that have scripts, offline. Checks without scripts never need it.
 
-<!-- generated:start -->
 **Usage**
 
 ```sh

@@ -53,8 +53,11 @@ export class MigrateCommandService {
     const migrate = this.addExportOptions(
       program
         .command('migrate')
-        .description(
+        .summary(
           'Report how every key of an existing stainless.yml and every spec extension is handled.',
+        )
+        .description(
+          'Reads an existing `stainless.yml` and spec and reports how stainlex handles every config key and every spec extension: honoured, renamed, unsupported and so on. With `--check-export` it also checks that your Stainless export is complete. Use it first when you move a project from Stainless.',
         )
         .option('--out <dir>', 'also write migration-report.md and migration-report.json to <dir>')
         .option(

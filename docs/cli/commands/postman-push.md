@@ -7,9 +7,9 @@ group: Postman
 
 # stainlex postman push
 
-Upload the collection file `stainlex postman generate` wrote into your Postman collection. Push keeps what your team edited in Postman: the collection's description and scripts, each request's scripts and saved examples, and the requests stainlex did not generate. With `--create --workspace <id>` it creates the collection the first time.
-
 <!-- generated:start -->
+Upload the collection file `stainlex postman generate` wrote into your Postman collection. Use it after each generate to publish the change. Push keeps what your team edited in Postman: the collection's description and scripts, each request's scripts and saved examples, and the requests stainlex did not generate. With `--create --workspace <id>` it creates the collection the first time.
+
 **Usage**
 
 ```sh

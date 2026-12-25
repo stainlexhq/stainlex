@@ -464,4 +464,28 @@ describe('the CLI reference', () => {
       );
     }
   });
+
+  it('gives every servable command a description under 4,096 characters', () => {
+    for (const command of commands) {
+      expect(command.summary, command.path).not.toBe('');
+      expect(command.description.length, command.path).toBeGreaterThan(command.summary.length);
+      expect(command.description.length, command.path).toBeLessThan(4096);
+    }
+  });
+
+  it('renders the lead paragraph from the registration', () => {
+    for (const command of commands) {
+      const page = `commands/${toPageFileName(command.path)}`;
+      const text = readFileSync(join(cliDocsDirectory, page), 'utf8');
+      const heading = `# stainlex ${command.path}`;
+
+      expect(
+        renderCommandBlock(command, globalOptions, commandsByPath).startsWith(command.description),
+        page,
+      ).toBe(true);
+      expect(text.slice(text.indexOf(heading), text.indexOf(generatedStart)).trim(), page).toBe(
+        heading,
+      );
+    }
+  });
 });

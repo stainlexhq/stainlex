@@ -39,7 +39,10 @@ export class InitCommandService {
   ): void {
     program
       .command('init')
-      .description('Write a first config guessed from the spec, never over a file, and lint it.')
+      .summary('Write a first config guessed from the spec, never over a file, and lint it.')
+      .description(
+        'Guesses a first config from your OpenAPI spec and writes `stainlex.yml` and `.stainlex/workspace.json`, then lints the result. Use it to start a project. It never overwrites a file: a second run writes `stainlex.init.yml` beside the first and prints the difference.',
+      )
       .option(
         '--org <name>',
         "the name organization.name and the read_env prefix take (default: the spec's title)",

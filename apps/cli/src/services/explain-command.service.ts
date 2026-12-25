@@ -51,7 +51,10 @@ export class ExplainCommandService {
   register(program: Command, commandRun: ICommandRun): void {
     program
       .command('explain')
-      .description('Explain a diagnostic code or a config key.')
+      .summary('Explain a diagnostic code or a config key.')
+      .description(
+        'Explains one diagnostic code or one config key. For a code it prints the severities, the feature that raises it and what it means. For a key it prints whether stainlex honours it, what it is read as, and its part of the config schema. Use it when a diagnostic names a code you do not know, or before you add a key to the config.',
+      )
       .argument(
         '<subject>',
         'a diagnostic code, which has a slash (Config/UndocumentedKey), or a config key path (targets.typescript.package_name, resources.*.methods)',

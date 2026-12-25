@@ -101,7 +101,7 @@ function renderUsage(command) {
 }
 
 /**
- * The generated block of a command page (without the markers): usage, arguments, subcommands,
+ * The generated block of a command page (without the markers): the lead paragraph, usage, arguments, subcommands,
  * flags and the pointer to the global flags.
  *
  * @param {import('../src/interfaces/i-cli-command-doc.js').ICliCommandDoc} command
@@ -115,13 +115,15 @@ export function renderCommandBlock(command, globalOptions, commandsByPath) {
   );
   const subcommandLines = command.subcommands.map(
     (path) =>
-      `- [\`stainlex ${path}\`](${toPageFileName(path)}): ${commandsByPath.get(path)?.description ?? ''}`,
+      `- [\`stainlex ${path}\`](${toPageFileName(path)}): ${commandsByPath.get(path)?.summary ?? ''}`,
   );
   const globalNames = globalOptions
     .filter((option) => option.long !== '--version')
     .map((option) => `\`${option.long}\``)
     .join(', ');
   const lines = [
+    command.description,
+    '',
     '**Usage**',
     '',
     '```sh',
@@ -162,7 +164,7 @@ export function renderCommandMapBlock(commands, groups, linkPrefix) {
     .sort((first, second) => first.order - second.order)
     .map((group) => {
       const rows = group.commands.map(({ path }) => {
-        const text = (commandsByPath.get(path)?.description ?? '').replaceAll('|', '\\|');
+        const text = (commandsByPath.get(path)?.summary ?? '').replaceAll('|', '\\|');
         return `| [\`stainlex ${path}\`](${linkPrefix}${toPageFileName(path)}) | ${text} |`;
       });
       return [`### ${group.name}`, '', '| Command | What it does |', '|---|---|', ...rows].join(
@@ -257,7 +259,7 @@ export function planPages(commands, globalOptions, groups) {
       frontMatter: { order, group: group?.name ?? '' },
       skeleton: renderSkeleton({
         title: `stainlex ${command.path}`,
-        description: command.description,
+        description: command.summary,
         order,
         group: group?.name,
         block,

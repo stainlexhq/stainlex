@@ -7,9 +7,9 @@ group: Monitor
 
 # stainlex monitor run
 
+<!-- generated:start -->
 Run the checks once, post the result to Slack, and write the state file and an HTML report. The exit code says whether every check passed, so a CI job can act on it.
 
-<!-- generated:start -->
 **Usage**
 
 ```sh

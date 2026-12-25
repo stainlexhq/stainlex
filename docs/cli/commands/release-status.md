@@ -7,9 +7,9 @@ group: Build and release
 
 # stainlex release status
 
+<!-- generated:start -->
 Prints the next version, a changelog preview and the maturity-ladder position of the repository you run it in. It works offline. Use it before you cut a release.
 
-<!-- generated:start -->
 **Usage**
 
 ```sh

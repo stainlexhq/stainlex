@@ -47,7 +47,10 @@ export class MonitorRunCommandService {
   register(monitor: Command, commandRun: ICommandRun, inputs: IMonitorCommandInputs): void {
     monitor
       .command('run')
-      .description('Run the checks once, post to Slack and write the state file.')
+      .summary('Run the checks once, post to Slack and write the state file.')
+      .description(
+        'Run the checks once, post the result to Slack, and write the state file and an HTML report. The exit code says whether every check passed, so a CI job can act on it.',
+      )
       .argument('[names...]', 'the checks to run (default: every check)')
       .option('--dir <dir>', 'the directory of the check files', monitorDefaultCheckDirectory)
       .option(

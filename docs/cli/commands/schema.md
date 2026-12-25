@@ -7,9 +7,9 @@ group: Get started
 
 # stainlex schema
 
+<!-- generated:start -->
 Prints the bundled JSON schema of the config file. With `--result` it prints the schema of the documents that `--format json` produces. Use it to validate a config in an editor or a script.
 
-<!-- generated:start -->
 **Usage**
 
 ```sh

@@ -7,9 +7,9 @@ group: Monitor
 
 # stainlex monitor schema
 
+<!-- generated:start -->
 Print the JSON Schema of a check file. With `--report`, print the schema of the run report instead; with `--settings`, the schema of the optional settings file, `monitors/config.yml`. Use it to validate checks and settings in your editor, or the output of `monitor run --format json`.
 
-<!-- generated:start -->
 **Usage**
 
 ```sh

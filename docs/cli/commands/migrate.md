@@ -7,9 +7,9 @@ group: Migrate
 
 # stainlex migrate
 
+<!-- generated:start -->
 Reads an existing `stainless.yml` and spec and reports how stainlex handles every config key and every spec extension: honoured, renamed, unsupported and so on. With `--check-export` it also checks that your Stainless export is complete. Use it first when you move a project from Stainless.
 
-<!-- generated:start -->
 **Usage**
 
 ```sh

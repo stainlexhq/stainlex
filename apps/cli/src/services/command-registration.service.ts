@@ -74,7 +74,10 @@ export class CommandRegistrationService {
     );
     program
       .command('lint')
-      .description('Load the config and spec and print diagnostics only.')
+      .summary('Load the config and spec and print diagnostics only.')
+      .description(
+        'Loads the config and the spec, runs the diagnostic pass and prints the diagnostics. It generates nothing. Use it while you edit the config, and in CI to fail a change that adds findings.',
+      )
       .option('--watch', 'lint again after every change to the files the last run read', false)
       .option(
         '--fix',
@@ -124,7 +127,10 @@ export class CommandRegistrationService {
     const { stainlexCore } = commandRun;
     program
       .command('schema')
-      .description('Print the bundled config JSON schema.')
+      .summary('Print the bundled config JSON schema.')
+      .description(
+        'Prints the bundled JSON schema of the config file. With `--result` it prints the schema of the documents that `--format json` produces. Use it to validate a config in an editor or a script.',
+      )
       .option('--result', 'print the --format json result schema instead', false)
       .action((options: ISchemaCommandOptions) => {
         this.diagnosticsReporterService.reportSchema(
@@ -133,7 +139,10 @@ export class CommandRegistrationService {
       });
     program
       .command('spec')
-      .description('Print the spec after openapi.transforms.')
+      .summary('Print the spec after openapi.transforms.')
+      .description(
+        'Prints the OpenAPI spec after the `openapi.transforms` of the config have run. The output is YAML by default and JSON under `--format json`. Use it to see the spec the generator really reads.',
+      )
       .requiredOption(
         '--transformed',
         "print the spec after the config's openapi.transforms have run",

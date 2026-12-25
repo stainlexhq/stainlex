@@ -7,9 +7,9 @@ group: Build and release
 
 # stainlex diff
 
+<!-- generated:start -->
 Builds two revisions of the repository that holds the spec and the config, and prints what changed in the SDK's public surface and in the SDK model. `head` defaults to the working tree. Use `--breaking` to turn breaking changes into diagnostics and to compile the baseline tests against the new output.
 
-<!-- generated:start -->
 **Usage**
 
 ```sh

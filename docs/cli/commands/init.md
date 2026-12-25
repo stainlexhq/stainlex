@@ -7,9 +7,9 @@ group: Get started
 
 # stainlex init
 
-Guesses a first config from your OpenAPI spec and writes `stainlex.yml` and `.stainless/workspace.json`, then lints the result. Use it to start a project. It never overwrites a file: a second run writes `stainlex.init.yml` beside the first and prints the difference.
-
 <!-- generated:start -->
+Guesses a first config from your OpenAPI spec and writes `stainlex.yml` and `.stainlex/workspace.json`, then lints the result. Use it to start a project. It never overwrites a file: a second run writes `stainlex.init.yml` beside the first and prints the difference.
+
 **Usage**
 
 ```sh

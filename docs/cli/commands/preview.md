@@ -7,9 +7,9 @@ group: Build and release
 
 # stainlex preview
 
+<!-- generated:start -->
 Builds the base revision and the working tree offline, and shows the diagnostics your change introduced and fixed, the SDK diff and the breaking changes. Use it before you open a pull request.
 
-<!-- generated:start -->
 **Usage**
 
 ```sh

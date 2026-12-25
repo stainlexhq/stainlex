@@ -1,15 +1,15 @@
 ---
 title: stainlex workspace init
-description: "Write .stainless/workspace.json in the current directory; never overwrites."
+description: "Write .stainlex/workspace.json in the current directory; never overwrites."
 order: 4
 group: Migrate
 ---
 
 # stainlex workspace init
 
-Writes `.stainless/workspace.json` in the current directory. It never overwrites an existing file. Use it to pin the spec, the config and the output path of each target.
-
 <!-- generated:start -->
+Writes `.stainlex/workspace.json` in the current directory. It never overwrites an existing file. Use it to pin the spec, the config and the output path of each target.
+
 **Usage**
 
 ```sh

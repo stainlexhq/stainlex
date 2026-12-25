@@ -7,9 +7,9 @@ group: Migrate
 
 # stainlex adopt
 
-Takes over an SDK repository that Stainless generated. It regenerates the baseline in a scratch clone under `.stainlex/adopt/<repo-name>/`, classifies the drift, commits and verifies the adoption, and with `--push` publishes it. The repository itself is never written. Only `--push` and `--rollback` write to its remote, and never by force.
-
 <!-- generated:start -->
+Takes over an SDK repository that Stainless generated. Use it to move a published SDK to stainlex with its custom code intact. It regenerates the baseline in a scratch clone under `.stainlex/adopt/<repo-name>/`, classifies the drift, commits and verifies the adoption, and with `--push` publishes it. The repository itself is never written. Only `--push` and `--rollback` write to its remote, and never by force.
+
 **Usage**
 
 ```sh

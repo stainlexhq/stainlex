@@ -7,9 +7,9 @@ group: Build and release
 
 # stainlex release
 
+<!-- generated:start -->
 The group for release commands. It has one subcommand, `status`, which reports the release state of the repository you run it in. Running it alone prints its help.
 
-<!-- generated:start -->
 **Usage**
 
 ```sh

@@ -27,7 +27,10 @@ export class MonitorExplainCommandService {
   register(monitor: Command, commandRun: ICommandRun): void {
     monitor
       .command('explain')
-      .description('Explain each failed check of a run report and say what to run next.')
+      .summary('Explain each failed check of a run report and say what to run next.')
+      .description(
+        'Read a report from `stainlex monitor run --format json`. For each failed check, print the failure class, the evidence, and the command to run next. Use it after a run that failed. The output is meant for an agent as much as for you.',
+      )
       .argument('<report>', 'a report from monitor run --format json')
       .action((reportPath: string, _options, command: Command) => {
         const { format } = command.optsWithGlobals<ICliOptions>();

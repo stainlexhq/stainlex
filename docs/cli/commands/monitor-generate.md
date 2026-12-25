@@ -7,9 +7,9 @@ group: Monitor
 
 # stainlex monitor generate
 
-Write starter smoke checks from the SDK model. It is deterministic and uses no language model. It never overwrites a file.
-
 <!-- generated:start -->
+Write starter smoke checks from the SDK model. Use it to get a first set of checks to edit. It is deterministic and uses no language model. It never overwrites a file.
+
 **Usage**
 
 ```sh

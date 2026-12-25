@@ -7,9 +7,9 @@ group: Monitor
 
 # stainlex monitor explain
 
-Read a report from `stainlex monitor run --format json`. For each failed check, print the failure class, the evidence, and the command to run next. The output is meant for an agent as much as for you.
-
 <!-- generated:start -->
+Read a report from `stainlex monitor run --format json`. For each failed check, print the failure class, the evidence, and the command to run next. Use it after a run that failed. The output is meant for an agent as much as for you.
+
 **Usage**
 
 ```sh

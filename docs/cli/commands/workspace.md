@@ -7,9 +7,9 @@ group: Migrate
 
 # stainlex workspace
 
-The group for the workspace file, `.stainless/workspace.json`. `init` writes it and `status` shows what a run in this directory would use. Running it alone prints its help.
-
 <!-- generated:start -->
+The group for the workspace file, `.stainlex/workspace.json`. `init` writes it and `status` shows what a run in this directory would use. Running it alone prints its help.
+
 **Usage**
 
 ```sh

@@ -7,9 +7,9 @@ group: Get started
 
 # stainlex spec
 
+<!-- generated:start -->
 Prints the OpenAPI spec after the `openapi.transforms` of the config have run. The output is YAML by default and JSON under `--format json`. Use it to see the spec the generator really reads.
 
-<!-- generated:start -->
 **Usage**
 
 ```sh

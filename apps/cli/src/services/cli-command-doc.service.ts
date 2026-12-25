@@ -63,6 +63,7 @@ export class CliCommandDocService {
   private describeCommand(command: Command, path: readonly string[]): ICliCommandDoc {
     return {
       path: path.join(' '),
+      summary: command.summary(),
       description: command.description(),
       arguments: command.registeredArguments.map((argument) => this.describeArgument(argument)),
       options: command.options

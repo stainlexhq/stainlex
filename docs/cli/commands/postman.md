@@ -7,9 +7,9 @@ group: Postman
 
 # stainlex postman
 
+<!-- generated:start -->
 Generate a Postman collection from your SDK and push it to Postman. Run `stainlex postman setup` once first: it installs the pinned converter the collection is built with.
 
-<!-- generated:start -->
 **Usage**
 
 ```sh

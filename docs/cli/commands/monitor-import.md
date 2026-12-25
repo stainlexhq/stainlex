@@ -7,9 +7,9 @@ group: Monitor
 
 # stainlex monitor import
 
+<!-- generated:start -->
 Convert Runscope tests to check files. It is a group with one subcommand, `monitor import runscope`. It never overwrites a file.
 
-<!-- generated:start -->
 **Usage**
 
 ```sh

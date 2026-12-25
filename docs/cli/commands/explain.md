@@ -7,9 +7,9 @@ group: Get started
 
 # stainlex explain
 
+<!-- generated:start -->
 Explains one diagnostic code or one config key. For a code it prints the severities, the feature that raises it and what it means. For a key it prints whether stainlex honours it, what it is read as, and its part of the config schema. Use it when a diagnostic names a code you do not know, or before you add a key to the config.
 
-<!-- generated:start -->
 **Usage**
 
 ```sh

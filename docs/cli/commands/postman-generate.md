@@ -7,9 +7,9 @@ group: Postman
 
 # stainlex postman generate
 
-Write a Postman collection shaped like your SDK: one folder per resource, each request named by its method path, such as `cards.transactions.list`. Beside it, write one environment file per SDK environment. Run `stainlex postman setup` once first.
-
 <!-- generated:start -->
+Write a Postman collection shaped like your SDK: one folder per resource, each request named by its method path, such as `cards.transactions.list`. Beside it, write one environment file per SDK environment. Use it to give your API's users a collection that matches the SDK. Run `stainlex postman setup` once first.
+
 **Usage**
 
 ```sh

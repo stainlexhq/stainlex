@@ -41,7 +41,10 @@ export class ConformanceCommandService {
   register(program: Command, commandRun: ICommandRun): void {
     program
       .command('conformance')
-      .description('Run the conformance scenarios against a target.')
+      .summary('Run the conformance scenarios against a target.')
+      .description(
+        'Runs the conformance scenarios against the driver of one target. Without a filter it also audits that every contract row is covered. Use it to check that a generated SDK behaves as the contract says.',
+      )
       .requiredOption('--target <target>', 'the target whose conformance driver runs (required)')
       .addOption(
         new Option(
