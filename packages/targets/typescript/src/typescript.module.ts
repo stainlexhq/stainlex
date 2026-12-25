@@ -9,7 +9,10 @@ import { TypePosition } from './enums/type-position.enum.js';
 import type { IResourceServices } from './interfaces/i-resource-services.js';
 import type { ITypeServices } from './interfaces/i-type-services.js';
 import type { ITypescriptModule } from './interfaces/i-typescript-module.js';
-import type { ITypeScriptWriterParts } from './interfaces/i-typescript-writer-parts.js';
+import type {
+  ITypeScriptWriterParts,
+  TypeScriptBaseWriterParts,
+} from './interfaces/i-typescript-writer-parts.js';
 import type { IUnwritableShapeFinderParts } from './interfaces/i-unwritable-shape-finder-parts.js';
 import { ClientAuthHeaderService } from './services/client-auth-header.service.js';
 import { ClientBaseUrlService } from './services/client-base-url.service.js';
@@ -143,10 +146,7 @@ function createWriterParts(
   typeScriptNamingService: TypeScriptNamingService,
   sourceFileRendererService: SourceFileRendererService,
   typeServices: ITypeServices,
-): Omit<
-  ITypeScriptWriterParts,
-  'formatter' | 'typeScriptPackageFilesService' | 'snippetCheckUnitService'
-> {
+): TypeScriptBaseWriterParts {
   const {
     typeDeclarationService,
     endpointTestFileService,

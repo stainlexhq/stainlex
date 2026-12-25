@@ -26,6 +26,7 @@ import { ModelFileService } from './services/model-file.service.js';
 import { PaginationFileService } from './services/pagination-file.service.js';
 import { createPaginationSchemeService } from './python-pagination.module.js';
 import { createPythonCodeSnippetService } from './python-documentation.module.js';
+import { createSurfaceParts } from './python-surface.module.js';
 import { createUnwritableShapeFinder } from './python-shape-finder.module.js';
 import { PackageFileService } from './services/package-file.service.js';
 import { ParamsFileService } from './services/params-file.service.js';
@@ -38,7 +39,6 @@ import { PythonLanguageProfile } from './services/python.language-profile.js';
 import { PythonLayoutService } from './services/python-layout.service.js';
 import { PythonNamingOverrideService } from './services/python-naming-override.service.js';
 import { PythonNamingService } from './services/python-naming.service.js';
-import { PythonSurfacePositionService } from './services/python-surface-position.service.js';
 import { PythonScriptsService } from './services/python-scripts.service.js';
 import { PythonVersionRangeService } from './services/python-version-range.service.js';
 import { PythonWriter } from './services/python.writer.js';
@@ -93,12 +93,8 @@ export function createPythonModule(
   const clientServices = createClientServices(pythonNamingService);
   const resourceMethodService = createResourceMethodService(typesFileParts);
   const webhookServices = createWebhookServices(typesFileParts, modelFileService);
-  const pythonLanguageProfile = createLanguageProfile(
-    modelNamingService,
-    typesFileParts,
-    pythonNamingOverrideService,
-  );
-  const codeSnippetService = createPythonCodeSnippetService(pythonLanguageProfile, modelFileService);
+  const profile = createProfile(modelNamingService, typesFileParts, pythonNamingOverrideService);
+  const codeSnippetService = createPythonCodeSnippetService(profile, modelFileService);
   const pythonWriter = new PythonWriter(
     {
       pythonLayoutService,
@@ -121,13 +117,10 @@ export function createPythonModule(
       webhookFileService: webhookServices.webhookFileService,
       clientSecurityService: clientServices.clientSecurityService,
       ...createRuntimeParts(typesFileParts, modelFileService, modelNamingService),
-      pythonSurfacePositionService: new PythonSurfacePositionService(
-        pythonLayoutService,
-        pythonNamingService,
-      ),
+      ...createSurfaceParts(pythonLayoutService, pythonNamingService),
       snippetCheckUnitService: new SnippetCheckUnitService(codeSnippetService),
     },
-    pythonLanguageProfile,
+    profile,
     ruffFormatter,
   );
   return {
@@ -166,7 +159,7 @@ function createNamingOverrideService(
  *   renames.
  * @returns the language profile.
  */
-function createLanguageProfile(
+function createProfile(
   modelNamingService: ModelNamingService,
   typesFileParts: ITypesFileParts,
   pythonNamingOverrideService: PythonNamingOverrideService,

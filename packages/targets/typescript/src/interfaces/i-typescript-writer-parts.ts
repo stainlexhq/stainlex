@@ -78,3 +78,12 @@ export interface ITypeScriptWriterParts {
   /** Writes the surface-positions sidecar (F41, design 3 §10.2). */
   surfacePositionService: TypeScriptSurfacePositionService;
 }
+
+/**
+ * The writer's parts the module wires from its services, before it adds the formatter, the package
+ * files service and the snippet check, which need the language profile and the formatter.
+ */
+export type TypeScriptBaseWriterParts = Omit<
+  ITypeScriptWriterParts,
+  'formatter' | 'typeScriptPackageFilesService' | 'snippetCheckUnitService'
+>;
