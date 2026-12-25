@@ -207,7 +207,7 @@ export class ReleasePullRequestUpdateService {
     if (configText === null) {
       throw new ReleaseFileInvalidException(
         releaseConfigFileName,
-        `the file does not exist on ${target.releaseBranch}`,
+        `the file does not exist on ${target.releaseBranch}${this.cliFiles.toSetupHint(target)}`,
       );
     }
     const manifestText = await history.readFileAt(

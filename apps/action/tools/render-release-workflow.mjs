@@ -59,8 +59,11 @@ const goSteps = [
 
 /** The checkout of the CLI built on a Go SDK, which the SDK's release raises to its version (M10 task 833). */
 const cliCheckoutSteps = [
-  '      # The token needs `contents: write` on the CLI repository too.',
+  '      # The CLI built on this SDK. The token needs `contents: write` on its repository too. When this step fails, the',
+  '      # SDK is still released, and the release step says what to do for the CLI. A private SDK also needs GOPRIVATE and a',
+  '      # git login in this job. See docs/cli/guides/release-a-cli.md in the stainlex repository.',
   '      - uses: actions/checkout@v4',
+  '        continue-on-error: true',
   '        with:',
   '          repository: <owner>/<cli-repository>',
   '          path: .stainlex-cli',

@@ -1,9 +1,16 @@
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
-import { goModulePath, goSumPath, type IReleasePullRequestPlan } from '@stainlex/release';
+import {
+  goModulePath,
+  goSumPath,
+  type IReleasePullRequestPlan,
+  releaseCliGuideUrl,
+  releaseSourceBranch,
+} from '@stainlex/release';
 import { type IOutputFile, toVersionedGoModulePath } from '@stainlex/writer-kit';
 
 import type { IReleaseModeParts } from '../interfaces/i-release-mode-parts.js';
 import type { IReleaseRunContext } from '../interfaces/i-release-run-context.js';
+import type { IReleaseTarget } from '../interfaces/i-release-target.js';
 
 /** The file that tells a CLI's users how to install it. */
 const readmePath = 'README.md';
@@ -49,7 +56,7 @@ export class CliReleaseFilesService {
       message: `The CLI cannot be released yet, so its release pull request was not opened or updated: ${problem}.`,
       location: { spec: null, config: null, surface: null },
       target: context.target.name,
-      fix: "Release the Go SDK first, which raises the CLI to it; for a replaced module, run './scripts/unlink' and commit.",
+      fix: `If the Go SDK is not released yet, release it: that raises the CLI. If it is already released, run 'go mod edit -require=<Go SDK module>@<released version>' and 'go mod tidy' in the CLI's repository, and commit to ${releaseSourceBranch}. For a replaced module, run './scripts/unlink' and commit. See ${releaseCliGuideUrl}.`,
     });
     return false;
   }
@@ -87,6 +94,16 @@ export class CliReleaseFilesService {
     );
     const movedPaths = new Set(moved.map(({ path }) => path));
     return [...plan.files.filter(({ path }) => !movedPaths.has(path)), ...moved];
+  }
+
+  /**
+   * Says where to read how the first release of a CLI is set up.
+   *
+   * @param target - the repository's release settings.
+   * @returns the end of a sentence, or an empty text for every other target.
+   */
+  toSetupHint({ cliModulePath }: IReleaseTarget): string {
+    return cliModulePath === null ? '' : `; ${releaseCliGuideUrl} has one to start from`;
   }
 
   /** Every file that can name the module, as the pull request has it: the plan's own text where it has one. */

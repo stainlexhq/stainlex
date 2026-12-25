@@ -8,4 +8,6 @@ export interface ICliDependencyBumpRequest {
   readonly goSum: string;
   /** The Go SDK's module path, from its own `go.mod`, and the version just tagged. */
   readonly release: IGoRequirement;
+  /** Writes the CLI as `next` has it, every file, into an empty directory, so Go can raise and build it there. */
+  readonly copyCli: (directory: string) => Promise<void>;
 }

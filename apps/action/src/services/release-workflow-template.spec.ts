@@ -66,6 +66,13 @@ describe('the release workflow template', () => {
     expect(template).not.toContain('secrets.GITHUB_TOKEN');
   });
 
+  it('says which file a CLI copies, and what starts its publish workflow (M10 release review, M6)', () => {
+    const comments = template.replaceAll(/\n# ?/gu, ' ');
+
+    expect(comments).toContain('A CLI copies this file');
+    expect(comments).toContain("a CLI's runs on the version tag");
+  });
+
   describe("rendered for the SDK's targets", () => {
     /** The steps of the rendered workflow's job, by what each uses or runs. */
     function listSteps(text: string): string[] {
@@ -113,8 +120,10 @@ describe('the release workflow template', () => {
         'fetch-depth': 0,
         token: `\${{ secrets.STAINLEX_RELEASE_TOKEN }}`,
       });
+      // A repository that is empty, misnamed or closed to the token must not stop the SDK's own release.
+      expect(steps.filter((step) => step['continue-on-error'] === true)).toEqual([steps.at(-2)]);
       expect(steps.at(-1)?.with).toEqual({
-        config_path: '.stainlex-config/stainless.yml',
+        config_path: '.stainlex-config/stainlex.yml',
         github_token: `\${{ secrets.STAINLEX_RELEASE_TOKEN }}`,
         cli_path: '.stainlex-cli',
       });

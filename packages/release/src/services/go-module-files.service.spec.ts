@@ -35,27 +35,28 @@ describe('GoModuleFilesService (F38, M10 task 833)', () => {
     ]);
   });
 
-  it('writes the sdk go.sum lines', () => {
-    const release = { path: sdk, version: 'v1.3.0' };
-    const lines = [`${sdk} v1.3.0 h1:new=`, `${sdk} v1.3.0/go.mod h1:newmod=`];
-    const [mod, sum] = service.raiseRequirement(goMod, goSum, release, lines);
+  it('reads no line of an exclude, a retract or a tool block as a requirement', () => {
+    const others = [
+      goMod,
+      'exclude (',
+      '\tgithub.com/bad/mod v1.0.0 // broken',
+      ')',
+      'exclude github.com/bad/other v1.1.0',
+      'retract (',
+      '\tv1.0.0',
+      ')',
+      'require ( // more',
+      '\t"example.com/z" v0.1.0',
+      ')',
+      '',
+    ].join('\n');
 
-    expect(mod).toEqual({ path: 'go.mod', content: goMod.replace('v1.2.3 //', 'v1.3.0 //') });
-    expect(sum?.content).toBe(goSum.replaceAll('v1.2.3', 'v1.3.0').replaceAll('old', 'new'));
-  });
-
-  it('puts the lines in the order go mod tidy has, where there were none', () => {
-    const third = goSum.split('\n').slice(2).join('\n');
-    const release = { path: 'github.com/zed/sdk', version: 'v1.0.0' };
-    const [, last] = service.raiseRequirement(goMod, third, release, [
-      'github.com/zed/sdk v1.0.0 h1:z=',
+    expect(service.listRequirements(others).map(({ path }) => path)).toEqual([
+      sdk,
+      'github.com/tidwall/gjson',
+      'example.com/z',
     ]);
-    const [, first] = service.raiseRequirement(goMod, third, { path: sdk, version: 'v1.0.0' }, [
-      `${sdk} v1.0.0 h1:a=`,
-    ]);
-
-    expect(last?.content).toBe(`${third}github.com/zed/sdk v1.0.0 h1:z=\n`);
-    expect(first?.content).toBe(`${sdk} v1.0.0 h1:a=\n${third}`);
+    expect(service.findInstallProblem(others, `${goSum}example.com/z v0.1.0 h1:z=\n`)).toBeNull();
   });
 
   it('moves the module and its own imports only', () => {

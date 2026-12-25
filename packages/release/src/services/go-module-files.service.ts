@@ -1,13 +1,12 @@
 import type { IOutputFile } from '@stainlex/writer-kit';
 
-import { goModulePath, goSumPath } from '../constants/go-module-files.constant.js';
 import type { IGoRequirement } from '../interfaces/i-go-requirement.js';
 
 /** The line that names the module. */
 const moduleLinePattern = /^module\s+(\S+)/mu;
 
-/** A line of a `require`, alone or in its block. A `replace` line has `=>` and is none. */
-const requirementPattern = /^\s*(?:require\s+)?([^\s/]+\/\S+)\s+(v\d\S*)(?!.*=>)/u;
+/** A `require` block, or a `require` of one line, in a `go.mod` without its comments. */
+const requirePattern = /^[\t ]*require(?:\s*\(([^)]*)\)|[\t ]+([^\s(].*)$)/gmu;
 
 /** What the second line of a version in `go.sum` ends its version in. */
 const goModSuffix = '/go.mod';
@@ -16,8 +15,8 @@ const goModSuffix = '/go.mod';
 const escapePattern = (text: string): string => text.replace(/[$()*+./?[\\\]^{|}]/gu, '\\$&');
 
 /**
- * Reads and rewrites the files a generated CLI's release changes in its Go module: its own path from major version 2 on,
- * and the Go SDK's version with its hashes (F38, M10 task 833).
+ * Reads, and for the module's own path rewrites, the files a generated CLI's release changes in its Go module: its own path from major version 2 on,
+ * and what it requires (F38, M10 task 833).
  *
  * @remarks
  * It changes the lines it must and no other, so what a person added to these files stays (P5).
@@ -34,16 +33,19 @@ export class GoModuleFilesService {
   }
 
   /**
-   * Lists what a module requires.
+   * Lists what a module requires, from the `require` lines and blocks alone: an `exclude` block has lines of the same form.
    *
    * @param goMod - the text of `go.mod`.
    * @returns each required path with its version, in the file's order.
    */
   listRequirements(goMod: string): IGoRequirement[] {
-    return goMod.split('\n').flatMap((line) => {
-      const [, path, version] = requirementPattern.exec(line.replace(/\/\/.*$/u, '')) ?? [];
-      return path === undefined || version === undefined ? [] : [{ path, version }];
-    });
+    const text = goMod.replaceAll(/\/\/.*$/gmu, '').replaceAll(/["`]/gu, '');
+    return [...text.matchAll(requirePattern)]
+      .flatMap(([, block, line]) => (block ?? line ?? '').split('\n'))
+      .flatMap((line) => {
+        const [path = '', version] = line.trim().split(/\s+/u);
+        return version === undefined ? [] : [{ path, version }];
+      });
   }
 
   /**
@@ -61,31 +63,6 @@ export class GoModuleFilesService {
           line.startsWith(start),
         ),
       );
-  }
-
-  /**
-   * Raises a module's requirement to another version, with the hashes of that version.
-   *
-   * @param goMod - the text of `go.mod`, which requires the module.
-   * @param goSum - the text of `go.sum`.
-   * @param requirement - the module and its new version.
-   * @param sumLines - the new version's lines of `go.sum`.
-   * @returns both files.
-   */
-  raiseRequirement(
-    goMod: string,
-    goSum: string,
-    { path, version }: IGoRequirement,
-    sumLines: readonly string[],
-  ): IOutputFile[] {
-    const line = new RegExp(
-      `^(\\s*(?:require\\s+)?${escapePattern(path)}\\s+)v\\S+(?!.*=>)`,
-      'gmu',
-    );
-    return [
-      { path: goModulePath, content: goMod.replace(line, `$1${version}`) },
-      { path: goSumPath, content: this.replaceSumLines(goSum, path, sumLines) },
-    ];
   }
 
   /**
@@ -128,13 +105,5 @@ export class GoModuleFilesService {
     return missing === undefined
       ? null
       : `its go.sum has no line for ${missing.path} ${missing.version}, so that version is not released yet or its hash was never added`;
-  }
-
-  /** Puts a module's lines where `go mod tidy` has them: the file is sorted by path. */
-  private replaceSumLines(goSum: string, path: string, sumLines: readonly string[]): string {
-    const kept = goSum.split('\n').filter((line) => line !== '' && !line.startsWith(`${path} `));
-    const following = kept.findIndex((line) => (line.split(' ')[0] ?? '') > path);
-    const index = following === -1 ? kept.length : following;
-    return `${[...kept.slice(0, index), ...sumLines, ...kept.slice(index)].join('\n')}\n`;
   }
 }

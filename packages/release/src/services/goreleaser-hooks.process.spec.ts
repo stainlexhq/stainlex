@@ -34,7 +34,7 @@ import { createGoModule } from '../../../targets/go/src/index.js';
 import { GoSurface } from '../../../targets/go/src/naming.js';
 import { CliDependencyBumpService } from './cli-dependency-bump.service.js';
 import { GoModuleFilesService } from './go-module-files.service.js';
-import { GoModuleSumService } from './go-module-sum.service.js';
+import { GoModuleUpgradeService } from './go-module-upgrade.service.js';
 import { GoreleaserRegistryPublisher } from './goreleaser.registry-publisher.js';
 import { VersionRulesService } from './version-rules.service.js';
 
@@ -136,12 +136,24 @@ describe('the release of a generated CLI, offline', () => {
     };
     const bump = await new CliDependencyBumpService(
       moduleFiles,
-      new GoModuleSumService(toolchain, runner),
+      new GoModuleUpgradeService(
+        toolchain,
+        runner,
+        { now: (): Date => new Date(0) },
+        {
+          wait: (): Promise<void> => Promise.reject(new Error('the proxy has the tag')),
+          report: (): void => undefined,
+        },
+      ),
       new VersionRulesService(),
     ).planBump({
       goMod: readContent(written, 'go.mod'),
       goSum: readContent(written, 'go.sum'),
       release: { path: sdkPath, version: sdkTag },
+      copyCli: (directory) => {
+        writeTree(directory, written);
+        return Promise.resolve();
+      },
     });
     const bumped = replaceFiles(written, bump.files);
     return replaceFiles(bumped, moduleFiles.moveModule(bumped, ownPath, `${ownPath}/v2`));
@@ -194,7 +206,7 @@ describe('the release of a generated CLI, offline', () => {
       }
       expect(existsSync(join(cliDirectory, `man/man1/${binaryName}.1.gz`))).toBe(true);
       const { stdout } = await runGit(cliDirectory, ['status', '--porcelain']);
-      expect(stdout.trim().split('\n')).toEqual(['?? completions/', '?? man/']);
+      expect(stdout.trim().split('\n')).toEqual(['?? completions/']);
     },
     goColdBuildTimeoutMs,
   );

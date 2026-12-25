@@ -2,7 +2,7 @@
 # `.github/workflows/stainlex-release.yml` in the SDK repository.
 # A Python or Go SDK copies the action's `workflows/stainlex-release-python.yml` or
 # `workflows/stainlex-release-go.yml` instead, and a Go SDK with a CLI `workflows/stainlex-release-go-cli.yml` (rendered by `tools/render-release-workflow.mjs`),
-# which add the toolchain its surface reader needs for release mode's break detection.
+# which add the toolchain its surface reader needs for release mode's break detection. A CLI copies this file.
 #
 # - A push to `next` keeps one release PR open from `next` to the release branch, at the next version,
 #   with its changelog, manifest and `extra-files` committed on top of the PR's head branch (never
@@ -16,7 +16,7 @@
 # One owner per event in the SDK repository: this workflow owns `push` to `next` and the `edited` and
 # `closed` pull request actions. The generated `release-doctor.yml` and `detect-breaking-changes.yml`
 # run on `pull_request` with no `types:`, and the publish workflows on `release: published`, which
-# the release this workflow creates starts.
+# the release this workflow creates starts; a CLI's runs on the version tag, which this workflow pushes.
 #
 # The release mode reads the target whose `production_repo` names this repository from
 # `stainlex.yml`, which an SDK repository does not hold: the second checkout below fetches it from

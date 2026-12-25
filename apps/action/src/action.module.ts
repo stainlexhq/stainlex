@@ -1,3 +1,5 @@
+import { setTimeout as delay } from 'node:timers/promises';
+
 import { createConfigModule } from '@stainlex/config';
 import {
   ChildProcessService,
@@ -18,7 +20,7 @@ import {
   ConventionalCommitService,
   ExtraFilesUpdaterService,
   GoModuleFilesService,
-  GoModuleSumService,
+  GoModuleUpgradeService,
   ImplicitVersionFilesService,
   ReleaseConfigService,
   ReleaseJsonService,
@@ -41,6 +43,7 @@ import { YamlSourceService } from '@stainlex/source-positions';
 import type { IActionModeRunner } from './interfaces/i-action-mode-runner.js';
 import type { IReleaseModeParts } from './interfaces/i-release-mode-parts.js';
 import type { ActionInputService } from './services/action-input.service.js';
+import { ActionReporterService } from './services/action-reporter.service.js';
 import { ArtefactPackService } from './services/artefact-pack.service.js';
 import { BuildModeService } from './services/build-mode.service.js';
 import { CommitMessageBlockService } from './services/commit-message-block.service.js';
@@ -143,11 +146,35 @@ export function createReleaseModeParts(
     goModuleFilesService,
     cliDependencyBumpService: new CliDependencyBumpService(
       goModuleFilesService,
-      new GoModuleSumService(new ToolchainService(new EnvService()), childProcessService),
+      createGoModuleUpgradeService(childProcessService),
       versions,
     ),
     createHost: (settings) => new GithubGitHost(settings),
   };
+}
+
+/**
+ * Wires the service that raises a CLI to a Go SDK release (F38, M10 task 833). It says on standard error that it waits for
+ * the module proxy, since standard output holds the diagnostics.
+ *
+ * @param childProcessService - runs Go.
+ * @returns the service.
+ */
+function createGoModuleUpgradeService(
+  childProcessService: ChildProcessService,
+): GoModuleUpgradeService {
+  const reporter = new ActionReporterService(createDiagnosticsModule().diagnosticJsonService);
+  return new GoModuleUpgradeService(
+    new ToolchainService(new EnvService()),
+    childProcessService,
+    new SystemClock(),
+    {
+      wait: (milliseconds) => delay(milliseconds),
+      report: (line): void => {
+        reporter.writeErr(`${line}\n`);
+      },
+    },
+  );
 }
 
 /**
