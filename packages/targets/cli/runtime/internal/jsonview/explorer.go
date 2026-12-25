@@ -10,7 +10,6 @@ import (
 
 	"github.com/mattn/go-runewidth"
 	"github.com/tidwall/gjson"
-	"github.com/tidwall/pretty"
 )
 
 // The text under the tree.
@@ -91,11 +90,7 @@ func (m *explorer) finish(output io.Writer) error {
 		m.stop()
 	}
 	if m.picked != nil {
-		text := m.picked.raw + "\n"
-		// Each line is indented by its depth, which would make a very deep value many times as long.
-		if !isDeeper(text, maxDisplayDepth) {
-			text = string(pretty.Pretty([]byte(text)))
-		}
+		text := strings.TrimSpace(IndentJSON(m.picked.raw)) + "\n"
 		if _, err := io.WriteString(output, EscapeControls(text)); err != nil {
 			return err
 		}

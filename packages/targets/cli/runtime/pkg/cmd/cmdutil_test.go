@@ -21,6 +21,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/tidwall/gjson"
+	"github.com/tidwall/pretty"
 	"github.com/urfave/cli/v3"
 )
 
@@ -150,6 +151,23 @@ func TestEachFormat(t *testing.T) {
 	assert.Equal(t, "b:\n  - 1\n  - 2\na: null\n", show(t, value, DisplayOptions{Format: "yaml"}))
 	assert.Equal(t, "b:\n  - 1\n  - 2\na: null\n", show(t, value, DisplayOptions{Format: "pretty"}))
 	assert.ErrorContains(t, ShowJSON(gjson.Parse("1"), DisplayOptions{Format: "xml", Output: io.Discard}), `"xml"`)
+}
+
+// TestVeryDeepJSONIsPrintedAsSent has a small response that would be many times as long with each line indented.
+func TestVeryDeepJSONIsPrintedAsSent(t *testing.T) {
+	clearColorSettings(t)
+	nest := func(levels int) string { return strings.Repeat("[", levels) + strings.Repeat("]", levels) }
+	for _, value := range []string{nest(101), nest(20_000), strings.Repeat(`{"a": `, 20_000) + "1" + strings.Repeat("}", 20_000)} {
+		assert.True(t, value+"\n" == show(t, value, DisplayOptions{Format: "json"}), "%d bytes", len(value))
+		t.Setenv("FORCE_COLOR", "1")
+		colored := show(t, value, DisplayOptions{Format: "json"})
+		assert.True(t, value+"\n" == colorCode.ReplaceAllString(colored, ""), "%d bytes in colour", len(value))
+		t.Setenv("FORCE_COLOR", "")
+	}
+	// Up to the limit, and with brackets in a text, it is laid out as before.
+	for _, value := range []string{nest(100), `{"b": [1, {"c": null}],"a":"` + nest(500) + `"}`, ` [ ] `, `"x"`, "1.0"} {
+		assert.Equal(t, strings.TrimSpace(string(pretty.Pretty([]byte(value))))+"\n", show(t, value, DisplayOptions{Format: "json"}))
+	}
 }
 
 func TestTransformAndRawOutput(t *testing.T) {

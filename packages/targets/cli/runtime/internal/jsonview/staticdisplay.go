@@ -7,6 +7,7 @@ import (
 	"github.com/muesli/reflow/wordwrap"
 	"github.com/muesli/reflow/wrap"
 	"github.com/tidwall/gjson"
+	"github.com/tidwall/pretty"
 )
 
 const (
@@ -30,6 +31,15 @@ func RenderPretty(value gjson.Result, width int, isColored bool) string {
 	display := &staticDisplay{width: width, isColored: isColored}
 	display.write(value, "", 0)
 	return display.text.String()
+}
+
+// IndentJSON returns JSON with a line for each value, or as it was sent when it is deeper than maxDisplayDepth: each
+// line is indented by its depth, which would make a very deep value many times as long.
+func IndentJSON(raw string) string {
+	if isDeeper(raw, maxDisplayDepth) {
+		return raw
+	}
+	return string(pretty.Pretty([]byte(raw)))
 }
 
 // staticDisplay writes a value line by line.

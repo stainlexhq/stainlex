@@ -234,7 +234,7 @@ func formatValue(value gjson.Result, options DisplayOptions, target screen) (str
 	text := []byte(source)
 	switch format {
 	case "json":
-		text = pretty.Pretty(text)
+		text = []byte(jsonview.IndentJSON(source))
 	case "jsonl":
 		text = pretty.Ugly(text)
 	default:
