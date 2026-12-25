@@ -46,7 +46,9 @@ export class SdkJsonService {
       readme: readmes,
       decls: sdkJsonSnippetService.buildDeclarations(model, tree, sources),
       snippets: sdkJsonSnippetService.buildSnippets(model, tree, sources),
-      snippetResponses: { [sdkJsonHttpLanguage]: {} },
+      snippetResponses: {
+        [sdkJsonHttpLanguage]: sdkJsonSnippetService.buildSnippetResponses(tree),
+      },
       docs: { languages: [...sources.map(({ language }) => language), sdkJsonHttpLanguage] },
     };
   }

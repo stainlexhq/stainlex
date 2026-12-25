@@ -54,6 +54,7 @@ export {
   sdkJsonCurlSnippetKey,
   sdkJsonCustomSnippetPrefix,
   sdkJsonHttpLanguage,
+  toSdkJsonExampleName,
   toSdkJsonSnippetKey,
 } from './constants/sdk-json-snippet-keys.constant.js';
 export { listReachedHandlers } from './constants/streaming-handlers.constant.js';

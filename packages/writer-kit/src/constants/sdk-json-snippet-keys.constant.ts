@@ -20,3 +20,19 @@ export const sdkJsonCustomSnippetPrefix = 'custom:';
 export function toSdkJsonSnippetKey(language: string): string {
   return `${language}.default`;
 }
+
+/** The word a numbered example's name starts with, when it has no title (U-5). */
+const untitledExampleWord = 'Example';
+
+/**
+ * Names an `x-stainless-examples` entry, as SDKJSON keys its snippets and response:
+ * `custom:<name>` (F36, D174, U-5).
+ *
+ * @param title - the example's title, or `null`.
+ * @param index - its position among the method's examples, from 0, in spec order.
+ * @returns the title, else `Example <n>` counting from 1 (UNCONFIRMED: Stainless's name for an
+ *   untitled example).
+ */
+export function toSdkJsonExampleName(title: string | null, index: number): string {
+  return title ?? `${untitledExampleWord} ${index + 1}`;
+}

@@ -185,6 +185,9 @@ exports[`SdkJsonService (M8 task 718) > writes the fixture's SDKJSON 1`] = `
       "(resource) accounts > (method) retrieve": {
         "default": {
           "content": "const account = await client.accounts.retrieve('acc_123');"
+        },
+        "custom:Fetch a known account": {
+          "content": "await client.accounts.retrieve('acc_known');"
         }
       },
       "(resource) accounts > (method) create": {
@@ -207,6 +210,12 @@ exports[`SdkJsonService (M8 task 718) > writes the fixture's SDKJSON 1`] = `
       "(resource) accounts > (method) retrieve": {
         "default": {
           "content": "import os\\nfrom acme import Acme\\n\\nclient = Acme(\\n    api_key=os.environ.get(\\"ACME_API_KEY\\"),  # This is the default and can be omitted\\n)\\n\\nresponse = client.accounts.retrieve(\\"account_id\\")\\nprint(response)"
+        },
+        "custom:Fetch a known account": {
+          "content": "client.accounts.retrieve('acc_known')"
+        },
+        "custom:Example 2": {
+          "content": "client.accounts.retrieve('acc_other')"
         }
       },
       "(resource) accounts > (method) create": {
@@ -244,7 +253,18 @@ exports[`SdkJsonService (M8 task 718) > writes the fixture's SDKJSON 1`] = `
     }
   },
   "snippetResponses": {
-    "http": {}
+    "http": {
+      "(resource) accounts > (method) retrieve": {
+        "default": [],
+        "custom:Fetch a known account": [
+          {
+            "status": 200,
+            "content": "{\\n  \\"id\\": \\"acc_known\\",\\n  \\"name\\": \\"Known\\"\\n}",
+            "contentType": "application/json"
+          }
+        ]
+      }
+    }
   },
   "docs": {
     "languages": [

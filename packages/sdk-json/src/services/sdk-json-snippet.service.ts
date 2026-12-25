@@ -1,13 +1,25 @@
-import type { ISdkModel } from '@stainlex/sdk-model';
+import type { IMethodModel, ISdkModel } from '@stainlex/sdk-model';
 import {
   type HttpSnippetService,
   type ICodeSnippetSet,
   type ISdkJsonDeclaration,
+  type ISdkJsonSnippetResponse,
+  type ISdkJsonSnippetResponseSet,
   type ISdkJsonSnippetSet,
   sdkJsonCurlSnippetKey,
   sdkJsonCustomSnippetPrefix,
+  toSdkJsonExampleName,
   toSdkJsonSnippetKey,
 } from '@stainlex/writer-kit';
+
+/** A success status: `2XX` or a three-digit code from 200 to 299. */
+const successStatusPattern = /^2(?:\d\d|XX)$/i;
+
+/** The status a response is shown with when the method lists no numbered success status. */
+const defaultSuccessStatus = 200;
+
+/** The media type a response is shown with when the method declares none. */
+const defaultResponseMediaType = 'application/json';
 
 import type { ISdkJsonResourceTree } from '../interfaces/i-sdk-json-resource-tree.js';
 import type { ISdkJsonSnippetSource } from '../interfaces/i-sdk-json-snippet-source.js';
@@ -21,6 +33,9 @@ import type { ISdkJsonSnippetSource } from '../interfaces/i-sdk-json-snippet-sou
  *   source order, then `snippets['http.curl'][path]` from `HttpSnippetService` (E-17). A method a
  *   language writes no default for (not written by the target, or a required value it cannot
  *   derive) has no entry in that language; the target's own `Test/ValueOmitted` says why.
+ * - **Responses.** `snippetResponses.http[path]` for a method with an `x-stainless-examples`
+ *   response: `default` is empty, as the SDK model carries no spec response example, and each such
+ *   example adds `custom:<name>`, named as its snippets are (E-19, D174, U-5).
  * - **Declarations.** `decls[language]` from the profile's optional `declarationWriter`, one per
  *   method and model; `{}` when it has none (E-18). M8 ships none (M20 task 1570).
  */
@@ -66,6 +81,36 @@ export class SdkJsonSnippetService {
   }
 
   /**
+   * Builds the HTTP snippet responses.
+   *
+   * @param tree - the resource tree, whose methods are keyed.
+   * @returns the responses keyed by path, in tree order; a method whose examples show no response
+   *   has none.
+   */
+  buildSnippetResponses(tree: ISdkJsonResourceTree): Record<string, ISdkJsonSnippetResponseSet> {
+    const responses: Record<string, ISdkJsonSnippetResponseSet> = {};
+    for (const { located, stainlessPath } of tree.methods) {
+      const { method } = located;
+      const customResponses = Object.fromEntries(
+        method.examples.flatMap(({ title, response }, index) =>
+          response === null
+            ? []
+            : [
+                [
+                  `${sdkJsonCustomSnippetPrefix}${toSdkJsonExampleName(title, index)}`,
+                  [this.toSnippetResponse(method, JSON.stringify(response, null, 2))],
+                ],
+              ],
+        ),
+      );
+      if (Object.keys(customResponses).length > 0) {
+        responses[stainlessPath] = { default: [], ...customResponses };
+      }
+    }
+    return responses;
+  }
+
+  /**
    * Builds the declarations.
    *
    * @param model - the SDK model.
@@ -93,6 +138,20 @@ export class SdkJsonSnippetService {
       decls[language] = byPath;
     }
     return decls;
+  }
+
+  /**
+   * Shows a response body with the method's first numbered success status and its response media
+   * type (UNCONFIRMED: Stainless's choice of both).
+   */
+  private toSnippetResponse(method: IMethodModel, content: string): ISdkJsonSnippetResponse {
+    const status = method.responseStatuses.find((code) => successStatusPattern.test(code));
+    const parsed = status === undefined ? Number.NaN : Number(status);
+    return {
+      status: Number.isInteger(parsed) ? parsed : defaultSuccessStatus,
+      content,
+      contentType: method.responseMediaType ?? defaultResponseMediaType,
+    };
   }
 
   /**
