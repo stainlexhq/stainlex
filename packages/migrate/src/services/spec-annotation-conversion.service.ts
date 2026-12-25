@@ -41,8 +41,10 @@ const methodKeyPattern = 'resources.*.methods.*';
  *   A `skip` on such an operation is kept as its endpoint in `unspecified_endpoints` (F6), the one
  *   key that leaves an unnamed endpoint out of the SDK.
  * - Every fragment must land on a documented key (`annotationConfigTargets`): the target list is
- *   checked against the key-ownership table when the engine is built, and each fragment against the
- *   list when a rule returns it. Either failure is a stainlex bug and throws
+ *   checked against the key-ownership table when the engine is built; every rule's declared
+ *   `configKeys` against the targets at the start of `convert`, before the walk, so a bad rule fails
+ *   whatever the spec holds; and each fragment against its rule's declaration and the targets when
+ *   the rule returns it. Either failure is a stainlex bug and throws
  *   `AnnotationConfigKeyUndocumentedException` (exit `3`), so no rule invents a key.
  * - Conflicts and pagination schemes are joined by `AnnotationFragmentMergeService`; the shared
  *   field order is the guess's, applied when the fragments are laid over it (task 1511).
@@ -77,6 +79,7 @@ export class SpecAnnotationConversionService {
     request: IAnnotationConversionRequest,
     collector: DiagnosticCollector,
   ): readonly IConfigFragment[] {
+    this.parts.annotationRuleKeyService.assertDeclaredKeysDocumented(request.rules);
     const placed = this.parts.annotatedNodeWalkService
       .walk(request.document)
       .flatMap((node) => this.convertNode(node, request, collector));
@@ -111,7 +114,11 @@ export class SpecAnnotationConversionService {
     collector: DiagnosticCollector,
   ): readonly IConfigFragment[] {
     const value = node.node[rule.extensionName];
-    return value === undefined ? [] : rule.convert(value, node.pointer, collector);
+    const fragments = value === undefined ? [] : rule.convert(value, node.pointer, collector);
+    for (const fragment of fragments) {
+      this.parts.annotationRuleKeyService.assertWithinDeclaredKeys(rule, fragment, node.pointer);
+    }
+    return fragments;
   }
 
   /** An operation's fragments with its slots joined into one method fragment. */
