@@ -688,6 +688,27 @@
     ]
   },
   {
+    "path": "mcp",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--cwd",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--allow",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--toolsets",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
     "path": "(global flags)",
     "effect": null,
     "optionEffects": [

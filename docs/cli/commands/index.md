@@ -69,6 +69,12 @@ order: 1
 | [`stainlex postman setup`](postman-setup.md) | Install the pinned Postman converter into the stainlex cache, so postman generate works offline. |
 | [`stainlex postman generate`](postman-generate.md) | Write the Postman collection and its environment files from your SDK and spec, offline. |
 | [`stainlex postman push`](postman-push.md) | Upload the collection postman generate wrote into your Postman collection, keeping your team's edits. |
+
+### Agents
+
+| Command | What it does |
+|---|---|
+| [`stainlex mcp`](mcp.md) | Serve the stainlex commands to a coding agent as MCP tools over stdio. |
 <!-- generated:end -->
 
 

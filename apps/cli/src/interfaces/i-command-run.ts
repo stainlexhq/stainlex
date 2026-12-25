@@ -3,6 +3,7 @@ import type { IStainlexCore } from '@stainlex/core';
 import type { ExitCode } from '../enums/exit-code.enum.js';
 import type { ICommandLineResult } from './i-command-line-result.js';
 import type { ICommandLine } from './i-command-line.js';
+import type { IHostProcess } from './i-host-process.js';
 
 /**
  * One command line's run, as the registered commands see it: the pipeline they call, where
@@ -18,6 +19,8 @@ export interface ICommandRun {
   exitCode: ExitCode;
   /** Aborted on the first SIGINT or SIGTERM, which ends a command that runs until stopped (`lint --watch`). */
   interruptSignal: AbortSignal;
+  /** The process the run is in: `stainlex mcp` listens for its uncaught faults while it serves (D210). */
+  hostProcess: IHostProcess;
   /**
    * Runs another command line in this process, with its own program, pipeline and buffered output, as `stainlex
    * mcp` runs a tool call (M11 design v2 §2.3).

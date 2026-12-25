@@ -94,6 +94,12 @@ The CLI needs Node 24.18 or later.
 | [`stainlex postman setup`](commands/postman-setup.md) | Install the pinned Postman converter into the stainlex cache, so postman generate works offline. |
 | [`stainlex postman generate`](commands/postman-generate.md) | Write the Postman collection and its environment files from your SDK and spec, offline. |
 | [`stainlex postman push`](commands/postman-push.md) | Upload the collection postman generate wrote into your Postman collection, keeping your team's edits. |
+
+### Agents
+
+| Command | What it does |
+|---|---|
+| [`stainlex mcp`](commands/mcp.md) | Serve the stainlex commands to a coding agent as MCP tools over stdio. |
 <!-- generated:end -->
 
 ## Topics

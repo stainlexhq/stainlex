@@ -40,7 +40,7 @@ const effectSentences: Readonly<Record<CommandEffect, string>> = {
  */
 export class McpToolCatalogueService {
   /**
-   * The command groups a list of toolset slugs enables.
+   * The command groups a list of toolset slugs enables. A group with no servable command (`mcp`'s own) is no toolset.
    *
    * @param slugs - group names in kebab case (`build-and-release`), or `all`.
    * @param groups - every command group, with its effects.
@@ -51,7 +51,10 @@ export class McpToolCatalogueService {
     slugs: readonly string[],
     groups: readonly ICliCommandGroup[],
   ): readonly ICliCommandGroup[] {
-    const validSlugs = groups.map((group) => this.toToolsetSlug(group));
+    const servableGroups = groups.filter((group) =>
+      group.commands.some(({ effect }) => effect !== null && effect !== CommandEffect.unservable),
+    );
+    const validSlugs = servableGroups.map((group) => this.toToolsetSlug(group));
     const unknownSlug = slugs.find(
       (slug) => slug !== everyToolsetSlug && !validSlugs.includes(slug),
     );
@@ -59,8 +62,8 @@ export class McpToolCatalogueService {
       throw new McpToolsetUnknownException(unknownSlug, validSlugs);
     }
     return slugs.includes(everyToolsetSlug)
-      ? groups
-      : groups.filter((group) => slugs.includes(this.toToolsetSlug(group)));
+      ? servableGroups
+      : servableGroups.filter((group) => slugs.includes(this.toToolsetSlug(group)));
   }
 
   /**

@@ -137,6 +137,7 @@ export class CliProgramService {
       startDirectory: '',
       exitCode: ExitCode.success,
       interruptSignal: new AbortController().signal,
+      hostProcess: this.hostProcess,
       runCommandLine: () => Promise.reject(new Error('A described program runs no command line.')),
       killLiveCores: () => undefined,
     });
@@ -208,6 +209,7 @@ export class CliProgramService {
       startDirectory: scope.startDirectory,
       exitCode: ExitCode.success,
       interruptSignal: scope.interruptSignal,
+      hostProcess: this.hostProcess,
       runCommandLine: (commandLine) => this.runNestedCommandLine(commandLine, scope),
       killLiveCores: () => this.killEveryCore(liveCores),
     };

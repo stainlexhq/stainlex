@@ -293,4 +293,15 @@ export const cliCommandGroups: readonly ICliCommandGroup[] = [
       },
     ],
   },
+  {
+    name: 'Agents',
+    order: 7,
+    commands: [
+      {
+        path: 'mcp',
+        effect: CommandEffect.unservable,
+        optionEffects: readOptions('--cwd', '--allow', '--toolsets'),
+      },
+    ],
+  },
 ];

@@ -69,7 +69,8 @@ The first SIGINT or SIGTERM stops the pipeline cleanly, and the run ends 130 or 
 | `spec` | 0, 1, 2, 3 |
 | `postman setup`, `postman generate`, `postman push` | 0, 1, 2, 3. They do not use `--fail-on`. |
 | `workspace init`, `workspace status` | 0, 2, 3. They do not use `--fail-on`. |
-| `build`, `lint --watch`, `preview --watch` | also 130 and 143 |
+| `mcp` | 0, 2, 3 |
+| `build`, `lint --watch`, `preview --watch`, `mcp` | also 130 and 143 |
 
 Each command page lists its own codes.
 

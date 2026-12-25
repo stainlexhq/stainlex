@@ -17,6 +17,7 @@ import { DiffCommandService } from './diff-command.service.js';
 import { ExplainCommandService } from './explain-command.service.js';
 import { InitCommandService } from './init-command.service.js';
 import { BuildCommandRegistrationService } from './build-command-registration.service.js';
+import { McpCommandService } from './mcp-command.service.js';
 import { MigrateCommandService } from './migrate-command.service.js';
 import { MonitorCommandService } from './monitor-command.service.js';
 import { PostmanCommandService } from './postman-command.service.js';
@@ -35,7 +36,7 @@ import { WorkspaceCommandService } from './workspace-command.service.js';
  *   SDK's test step only; `build --integrate [--push]` commits onto the clone's `generated` branch instead); `lint --fix` applies F4's config patches first;
  *   `lint --watch` prints one outcome per run until interrupted; `spec --transformed` prints the spec after `openapi.transforms`;
  *   `schema` prints the config schema and `schema --result` the `--format json` result schema;
- *   `explain <subject>` explains a diagnostic code or a config key;
+ *   `explain <subject>` explains a diagnostic code or a config key; `mcp` serves the other commands as MCP tools;
  *   `workspace init` writes the workspace file and `workspace status` prints the discovered
  *   workspace; `init [--org <name>]` writes a first config from the spec, never over a file, and
  *   lints it; `conformance --target <t> [--scenario <pattern>]...` runs the conformance
@@ -108,6 +109,7 @@ export class CommandRegistrationService {
       program,
       commandRun,
     );
+    new McpCommandService(this.diagnosticsReporterService).register(program, commandRun);
     this.addLaterPhaseCommands(program);
   }
 
