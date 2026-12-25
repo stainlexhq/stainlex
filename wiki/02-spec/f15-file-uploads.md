@@ -8,10 +8,10 @@ depends_on: [F6, F8, F12, F19]
 stainless_keys: []
 open_in_later_phase:
   - criterion: A file inside a declared model: no source, the refusal stays
-    owner: phase 3
+    owner: phase 4
     reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
   - criterion: Go NDJSON request bodies: Go sends multipart, which is UNCONFIRMED as intended
-    owner: phase 3
+    owner: phase 4
     reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
 ---
 
@@ -332,3 +332,4 @@ which cover acceptance 1 to 5. Still owed:
 - **`multipart_settings.array_format`:** no pinned Python SDK sets it (`P _base_client.py:633` fixes `brackets`). A value other than `brackets` is passed to `extract_files(array_format=)` (`P _utils/_utils.py:41-47`, sourced) and, for the text fields, written as a `_serialize_multipartform` override in the generated `_client.py` of such an SDK only (UNCONFIRMED); the runtime keeps its observed shape.
 - **Still refused:** form-urlencoded and JSON Lines bodies, an optional NDJSON body, a multipart body with no file or a file inside an object, a multipart field named `body`, and an upload beside a stream. A multipart part sent as JSON (`encoding.<part>.contentType`, `IMethodModel.jsonEncodedParts`) is refused for now; CF-PY `workers/scripts/scripts.py` `update` at `f9186cff` shows it (`multipart_syntax="json"`).
 
+**Note, 2026-12-25 (D168).** The phase renumber moves the Studio and language server to phase 4 and gives phase 3 to the CLI, MCP, docs and code-sample features. The 2 open entries in this page's front matter that named `phase 3` now name `phase 4`. No criterion changed.

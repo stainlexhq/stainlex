@@ -33,7 +33,11 @@ function writeExecutable(directory: string, name: string): string {
 
 describe('ToolchainService', () => {
   let binDirectory = '';
-  const toolchainService = new ToolchainService(new EnvService());
+  // A checkout that holds no seeded Deno, so a machine that has seeded one never changes a result.
+  const toolchainService = new ToolchainService(
+    new EnvService(),
+    join(tmpdir(), 'stainlex-no-seed'),
+  );
 
   beforeEach(() => {
     binDirectory = mkdtempSync(join(tmpdir(), 'stainlex-toolchain-'));
@@ -145,6 +149,27 @@ describe('ToolchainService', () => {
     } finally {
       rmSync(overrideDirectory, { recursive: true, force: true });
     }
+  });
+
+  it('finds the seeded Deno with no PATH entry', () => {
+    const repositoryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-toolchain-seed-'));
+    try {
+      const seedDirectory = join(repositoryDirectory, denoCacheLayout.seedDirectory);
+      mkdirSync(seedDirectory, { recursive: true });
+      const seededDeno = writeExecutable(seedDirectory, denoCacheLayout.executableName);
+
+      const seededToolchain = new ToolchainService(new EnvService(), repositoryDirectory);
+
+      expect(seededToolchain.resolve(ToolchainKind.deno)).toBe(seededDeno);
+    } finally {
+      rmSync(repositoryDirectory, { recursive: true, force: true });
+    }
+  });
+
+  it('names the seed command when Deno is missing', () => {
+    expect(() => toolchainService.resolve(ToolchainKind.deno)).toThrow('pnpm seed:deno');
+    expect(() => toolchainService.resolve(ToolchainKind.deno)).toThrow('https://deno.com');
+    expect(() => toolchainService.resolve(ToolchainKind.deno)).toThrow('stainlex monitor setup');
   });
 
   it('resolves deno from the setup cache before PATH', () => {

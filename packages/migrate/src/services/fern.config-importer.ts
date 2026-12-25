@@ -25,6 +25,7 @@ import {
 import { ImportSource } from '../enums/import-source.enum.js';
 import type { IFernConfigImporterParts } from '../interfaces/i-fern-config-importer-parts.js';
 import type { IFernLoadedSpec } from '../interfaces/i-fern-loaded-spec.js';
+import type { IFernOverlayRequest } from '../interfaces/i-fern-overlay-request.js';
 import type { IFernPlanInputs } from '../interfaces/i-fern-plan-inputs.js';
 import type { IFernSpecLoadRequest } from '../interfaces/i-fern-spec-load-request.js';
 import type { IFernProject } from '../interfaces/i-fern-project.js';
@@ -129,7 +130,23 @@ export class FernConfigImporter implements IConfigImporter {
     collector: DiagnosticCollector,
   ): Promise<IFernLoadedSpec | null> {
     const { project, context } = request;
-    const transforms = this.readTransforms(request.specSource, request.rootDirectory, collector);
+    const overrides = this.readOverrides(request.specSource, request.rootDirectory, collector);
+    const overridden = await this.parts.importSpecGuessService.loadSpec(
+      {
+        specPath: request.specPath,
+        transforms: overrides.map((transform) => this.toTransformConfig(transform)),
+      },
+      collector,
+    );
+    if (overridden === null) {
+      return null;
+    }
+    const overlays = this.readOverlays(
+      { specSource: request.specSource, rootDirectory: request.rootDirectory },
+      overridden.bundledDocument,
+      collector,
+    );
+    const transforms = [...overrides, ...overlays];
     const loaded = await this.parts.importSpecGuessService.guess(
       {
         specPath: request.specPath,
@@ -157,16 +174,13 @@ export class FernConfigImporter implements IConfigImporter {
     };
   }
 
-  /**
-   * The spec's overrides, then its overlays, as `openapi.transforms` entries: Fern applies them in
-   * that order (https://buildwithfern.com/learn/api-definitions/openapi/overlays, retrieved 2026-12-24).
-   */
-  private readTransforms(
+  /** The spec's override files, as `merge` transforms at `$`, in the order Fern applies them. */
+  private readOverrides(
     spec: IFernSpecSource | undefined,
     rootDirectory: string,
     collector: DiagnosticCollector,
   ): readonly IJsonObject[] {
-    const overrides = (spec?.overrides ?? []).flatMap((path) => {
+    return (spec?.overrides ?? []).flatMap((path) => {
       const override = this.parseFile(path, collector);
       const displayPath = toPosixPath(relative(rootDirectory, path));
       const value = override !== null && isJsonValue(override.data) ? override.data : null;
@@ -174,16 +188,31 @@ export class FernConfigImporter implements IConfigImporter {
         ? []
         : [{ command: 'merge', reason: displayPath, args: { target: '$', value } }];
     });
-    const overlays = (spec?.overlays ?? []).flatMap((path) => {
+  }
+
+  /**
+   * The spec's overlay files, as transforms; Fern applies them after the overrides
+   * (https://buildwithfern.com/learn/api-definitions/openapi/overlays, retrieved 2026-12-24), so
+   * their targets are read against the spec with the overrides applied.
+   */
+  private readOverlays(
+    request: IFernOverlayRequest,
+    spec: IJsonObject,
+    collector: DiagnosticCollector,
+  ): readonly IJsonObject[] {
+    return (request.specSource?.overlays ?? []).flatMap((path) => {
       const overlay = this.parseFile(path, collector);
       return overlay === null
         ? []
         : this.parts.overlayTransformService.translate(
-            { overlay, displayPath: toPosixPath(relative(rootDirectory, path)) },
+            {
+              overlay,
+              displayPath: toPosixPath(relative(request.rootDirectory, path)),
+              spec,
+            },
             collector,
           );
     });
-    return [...overrides, ...overlays];
   }
 
   /** A YAML or JSON file parsed with positions, or `null` (with `Import/MissingValue`) when it is absent. */

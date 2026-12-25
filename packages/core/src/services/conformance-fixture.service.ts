@@ -13,7 +13,6 @@ import type { ISdkModel } from '@stainlex/sdk-model';
 import { YamlEditService } from '@stainlex/source-positions';
 import {
   ConformanceSeedMissingException,
-  type IConformanceBuildVariant,
   type IConformanceDriver,
   type IConformancePrepareCommand,
   ToolchainKind,
@@ -28,6 +27,7 @@ import { CheckEnvironmentUnavailableException } from '../exceptions/check-enviro
 import { ConformanceStoppedException } from '../exceptions/conformance-stopped.exception.js';
 import type { IBuildOutcome } from '../interfaces/i-build-outcome.js';
 import type { IConformanceRunnerParts } from '../interfaces/i-conformance-runner-parts.js';
+import type { IDriverBuildStaging } from '../interfaces/i-driver-build-staging.js';
 import type { IFixturePreparation } from '../interfaces/i-fixture-preparation.js';
 
 /**
@@ -56,6 +56,9 @@ const overlayPackageName = 'acme';
  *   variant's target options at `targets.<target>.options.<key>`. A config the overlay changes is
  *   re-printed by the YAML editor; one it does not change keeps its bytes, so its SDK, down to the
  *   `.stats.yml` config hash, is the one a build of the fixture itself writes.
+ * - A driver with a `buildTarget` overlays and builds that config target, not its own key; each of its
+ *   `dependencyTargets` is overlaid the same way, under its own driver's SDK folder and the build
+ *   variant named like the selected one (D177).
  * - The copy's workspace file names only the target, written to `<fixture root>/<sdk>`, where `<sdk>`
  *   is the driver's `sdkDirectoryName` (`sdk`, or Go's `sdk-go`). The fixture's own `output_path`s
  *   are never read, and the fixture under `fixtures/` is never written.
@@ -106,7 +109,7 @@ export class ConformanceFixtureService {
       isPushing: false,
       isResuming: false,
     });
-    if (preparation.isRefusalExpected && this.isRefused(outcome, driver.target)) {
+    if (preparation.isRefusalExpected && this.isRefused(outcome, this.resolveConfigTarget(driver))) {
       return true;
     }
     if (outcome.isFailing || model === null) {
@@ -221,14 +224,21 @@ export class ConformanceFixtureService {
     preparation: IFixturePreparation,
     fixtureRoot: string,
   ): Promise<string> {
-    const { driver, directories, fixture } = preparation;
+    const { directories, fixture } = preparation;
+    const stagedDrivers: IDriverBuildStaging[] = [
+      { driver: preparation.driver, buildVariant: preparation.buildVariant },
+      ...preparation.dependencies,
+    ];
     const stagedSource = join(fixtureRoot, stagedSourceDirectoryName);
     await rm(stagedSource, { recursive: true, force: true });
     await cp(join(directories.fixturesDirectory, fixture), stagedSource, { recursive: true });
-    await this.redirectOutput(stagedSource, fixtureRoot, driver);
+    await this.redirectOutput(stagedSource, fixtureRoot, stagedDrivers);
     const configPath = join(stagedSource, fixtureConfigName);
     const config = await readFile(configPath, 'utf8');
-    const overlaidConfig = this.overlayConfig(config, driver, fixture, preparation.buildVariant);
+    const overlaidConfig = stagedDrivers.reduce(
+      (overlaid, staging) => this.overlayConfig(overlaid, staging, fixture),
+      config,
+    );
     if (overlaidConfig !== config) {
       await writeFile(configPath, overlaidConfig, 'utf8');
     }
@@ -236,40 +246,41 @@ export class ConformanceFixtureService {
   }
 
   /**
-   * Rewrites the staged workspace file so it names only the driver's target, written to the driver's
-   * SDK folder under the fixture root.
+   * Rewrites the staged workspace file so it names only the staged drivers' config targets, each
+   * written to its driver's SDK folder under the fixture root.
    */
   private async redirectOutput(
     stagedSource: string,
     fixtureRoot: string,
-    driver: IConformanceDriver,
+    stagedDrivers: readonly IDriverBuildStaging[],
   ): Promise<void> {
     const workspacePath = join(stagedSource, stainlessWorkspaceFileName);
     const workspace: unknown = JSON.parse(await readFile(workspacePath, 'utf8'));
     const workspaceDocument = isJsonValue(workspace) && isJsonObject(workspace) ? workspace : {};
-    const stagedOutputPath = toPosixPath(
-      relative(dirname(workspacePath), join(fixtureRoot, driver.sdkDirectoryName)),
+    const stagedTargets = Object.fromEntries(
+      stagedDrivers.map(({ driver }) => [
+        this.resolveConfigTarget(driver),
+        {
+          output_path: toPosixPath(
+            relative(dirname(workspacePath), join(fixtureRoot, driver.sdkDirectoryName)),
+          ),
+        },
+      ]),
     );
-    const stagedWorkspace = {
-      ...workspaceDocument,
-      targets: { [driver.target]: { output_path: stagedOutputPath } },
-    };
+    const stagedWorkspace = { ...workspaceDocument, targets: stagedTargets };
     await writeFile(workspacePath, `${JSON.stringify(stagedWorkspace, null, 2)}\n`, 'utf8');
   }
 
   /**
-   * The config with the overlay: `targets.<target>.package_name: acme` when it names none, the
-   * driver's overlay default when the fixture sets none of the keys it stands in for, then each of
-   * the build variant's target options at `targets.<target>.options.<key>`, in their order.
+   * The config with one staged driver's overlay: `targets.<config target>.package_name: acme` when
+   * it names none, the driver's overlay default when the fixture sets none of the keys it stands in
+   * for, then each of the build variant's target options at `targets.<config target>.options.<key>`,
+   * in their order.
    */
-  private overlayConfig(
-    config: string,
-    driver: IConformanceDriver,
-    fixture: string,
-    buildVariant: IConformanceBuildVariant,
-  ): string {
+  private overlayConfig(config: string, staging: IDriverBuildStaging, fixture: string): string {
+    const { driver, buildVariant } = staging;
     const { yamlEditService } = this;
-    const targetSegments = ['targets', driver.target];
+    const targetSegments = ['targets', this.resolveConfigTarget(driver)];
     let overlaidConfig = yamlEditService.hasIn(config, [...targetSegments, 'package_name'])
       ? config
       : yamlEditService.setIn(config, [...targetSegments, 'package_name'], overlayPackageName);
@@ -294,6 +305,13 @@ export class ConformanceFixtureService {
       );
     }
     return overlaidConfig;
+  }
+
+  /**
+   * The config target a driver's overlay writes and builds: its `buildTarget`, else its own key.
+   */
+  private resolveConfigTarget(driver: IConformanceDriver): string {
+    return driver.buildTarget ?? driver.target;
   }
 
   /**

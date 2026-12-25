@@ -16,6 +16,8 @@ import {
   ProductionCloneService,
 } from '@stainlex/repo';
 
+import { isSdkTargetWriter } from '@stainlex/writer-kit';
+
 import { gitExecutable } from './constants/git-executable.constant.js';
 import type { IIntegrationWiring } from './interfaces/i-integration-wiring.js';
 import { EnvService } from './services/env.service.js';
@@ -78,7 +80,7 @@ export function createIntegrationService(wiring: IIntegrationWiring): Integratio
       conflictResolution,
     ),
     integratedTreeCheckService: new IntegratedTreeCheckService(
-      wiring.writers,
+      wiring.writers.filter(isSdkTargetWriter),
       wiring.checkCommandRunnerService,
       toolchain,
       wiring.pythonCheckEnvironmentService,

@@ -16,7 +16,7 @@ import {
   PipelineStoppedException,
 } from '@stainlex/diagnostics';
 import type { ISpecDocument } from '@stainlex/openapi';
-import type { ITargetWriter } from '@stainlex/writer-kit';
+import { isSdkTargetWriter, type ITargetWriter } from '@stainlex/writer-kit';
 
 import {
   initAlongsideConfigFileName,
@@ -241,9 +241,11 @@ export class InitCommandService {
         positions,
         targets: writers.map(({ target }) => target),
         isClientOptionNameFree: (optionName, schemeNames) =>
-          writers.every(({ languageProfile }) =>
-            languageProfile.isClientOptionNameFree(optionName, schemeNames),
-          ),
+          writers
+            .filter(isSdkTargetWriter)
+            .every(({ languageProfile }) =>
+              languageProfile.isClientOptionNameFree(optionName, schemeNames),
+            ),
       }),
       unspecifiedOperations: resourceGuess.unspecifiedOperations,
       assistProviders: this.parts.assistProviders,

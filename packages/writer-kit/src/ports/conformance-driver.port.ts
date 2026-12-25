@@ -21,6 +21,19 @@ export interface IConformanceDriver {
   /** The target name this driver answers to, e.g. `typescript`; the same as its writer's. */
   readonly target: string;
   /**
+   * The config target the runner's overlay writes and builds, when the driver's key is not one: the
+   * `mcp` driver is keyed `mcp` but builds `typescript` (D177). Absent for a driver whose `target`
+   * is the config target. Fixtures are still built under `.fixtures/<target>-<variant>/`.
+   */
+  readonly buildTarget?: string;
+  /**
+   * The targets written beside this driver's own SDK, such as `['go']` for the CLI driver (D177).
+   * Each is built under its own driver's `sdkDirectoryName` and `fixtureOverlayDefault`, with that
+   * driver's build variant of the same name as this driver's selected one; a driver that lacks it is
+   * `ConformanceBuildVariantUnknownException`. Absent for a driver with none.
+   */
+  readonly dependencyTargets?: readonly string[];
+  /**
    * The folder under the fixture root that the fixture's SDK is written to, such as `sdk`, which the
    * driver's files reference (M5 task 402 fix round). The runner reads it too, so the fixture's own
    * workspace file never decides where the SDK goes.

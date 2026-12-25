@@ -62,6 +62,7 @@ export {
   stainlexWorkspaceFileName,
 } from './constants/workspace-file-names.constant.js';
 export type { IWorkspaceFile } from './interfaces/i-workspace-file.js';
+export { KeyOrigin } from './enums/key-origin.enum.js';
 export type { IKeyOwnershipEntry } from './interfaces/i-key-ownership-entry.js';
 export type { IKeyPositionIndex } from './interfaces/i-key-position-index.js';
 export type { IMatchesSchemaTargetConfig } from './interfaces/i-matches-schema-target-config.js';
@@ -110,6 +111,9 @@ export type { IMultipartSettingsConfig } from './interfaces/i-multipart-settings
 export type { ICustomLicenseConfig } from './interfaces/i-custom-license-config.js';
 export type { ISettingsConfig } from './interfaces/i-settings-config.js';
 export type { IStainlessConfig } from './interfaces/i-stainless-config.js';
+export type { IStainlexConfig } from './interfaces/i-stainlex-config.js';
+export type { IStainlexKeyDefinition } from './interfaces/i-stainlex-key-definition.js';
+export type { IStainlexKeySet } from './interfaces/i-stainlex-key-set.js';
 export type { ITransformArgsConfig } from './interfaces/i-transform-args-config.js';
 export type { ITransformConfig } from './interfaces/i-transform-config.js';
 export type { ITargetEdition } from './interfaces/i-target-edition.js';
@@ -128,6 +132,9 @@ export type { IDiscoveryRequest } from './interfaces/i-discovery-request.js';
 export type { IWorkspace } from './interfaces/i-workspace.js';
 export type { IWorkspaceInitRequest } from './interfaces/i-workspace-init-request.js';
 export { paginationTypes } from './schemas/client-runtime-config.schema.js';
+export { stainlexKeySets } from './constants/stainlex-key-sets.constant.js';
+export { configSchemaUrl } from './constants/config-schema-url.constant.js';
+export { StainlexConfigSchemaService } from './services/stainlex-config-schema.service.js';
 export { stainlessConfigSchema } from './schemas/stainless-config.schema.js';
 export { ConfigFixPatchService } from './services/config-fix-patch.service.js';
 export { ConfigLoaderService } from './services/config-loader.service.js';
@@ -139,3 +146,8 @@ export { KeyPathService } from './services/key-path.service.js';
 export { UnhonouredKeyReportService } from './services/unhonoured-key-report.service.js';
 export { WorkspaceDiscoveryService } from './services/workspace-discovery.service.js';
 export { WorkspaceFileWriterService } from './services/workspace-file-writer.service.js';
+export { stainlessFileCatalogue } from './constants/stainless-file-catalogue.constant.js';
+export { StainlessSearchScope } from './enums/stainless-search-scope.enum.js';
+export type { IFoundStainlessFile } from './interfaces/i-found-stainless-file.js';
+export type { IStainlessFileCatalogueEntry } from './interfaces/i-stainless-file-catalogue-entry.js';
+export { StainlessFileScanService } from './services/stainless-file-scan.service.js';

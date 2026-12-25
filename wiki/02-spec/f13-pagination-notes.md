@@ -87,3 +87,5 @@ target only inside them, the first link whose `rel` holds the token `next` wins.
 
 **Numbered 2026-12-24.** U-38 to U-49 were added to the register from the 1420, 1424, 1425, 1389, 1382, 1385, 1387 and
 1388 notes; each sits beside its UNCONFIRMED mark in the writers and on [F23 notes](f23-go-notes.md).
+
+**Note, 2026-12-25 (D168).** The phase renumber moves the Studio and language server to phase 4 and gives phase 3 to the CLI, MCP, docs and code-sample features. The 1 open entry in the F13 page's front matter that named `phase 3` now name `phase 4`. No criterion changed.

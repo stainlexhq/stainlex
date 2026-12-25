@@ -23,6 +23,7 @@ const bootstrap = createBootstrapModule(
 const service = new ImportedConfigMergeService(
   bootstrap.initYamlEmitterService,
   new YamlEditService(),
+  createSourcePositionsModule().yamlSourceService,
   new KeyPathService(),
 );
 
@@ -125,6 +126,55 @@ describe('ImportedConfigMergeService', () => {
     expect(notes[0]?.message).not.toContain('organization');
     expect(notes[0]?.message).not.toContain('targets');
     expect(notes[0]?.location.spec?.file).toBe('/repo/openapi.yml');
+  });
+
+  it('lists a guessed resource that only lost a bound method, whole, with its rule comment', () => {
+    const { text, collector } = mergeWith(mapped);
+    const note = collector.list().find(({ code }) => code === 'Import/Guessed');
+
+    expect(note?.message).toContain('resources.pets');
+    expect(text).toMatch(/# init: [^\n]*\n {2}pets:/);
+  });
+
+  it('lists the untouched guessed keys inside a block a mapped key sits in', () => {
+    const { collector } = mergeWith([
+      { keyPath: ['resources', 'pets', 'methods', 'list_all'], value: 'get /pets' },
+    ]);
+    const note = collector.list().find(({ code }) => code === 'Import/Guessed');
+
+    expect(note?.message).toContain('resources.pets.methods.create');
+    expect(note?.message).not.toMatch(/resources\.pets(,|\.)? /);
+    expect(note?.message).not.toContain('resources.pets.methods.list,');
+  });
+
+  it('counts an endpoint the source marks unspecified as bound, so the guess does not bind it', () => {
+    const { text } = mergeWith([{ keyPath: ['unspecified_endpoints'], value: ['post /pets'] }]);
+
+    expect(text).toContain('unspecified_endpoints:\n  - post /pets\n');
+    expect(text.match(/post \/pets/g)).toHaveLength(1);
+  });
+
+  it('keeps the first of two mapped values at related keys, and reports the second', () => {
+    const { text, collector } = mergeWith([
+      { keyPath: ['organization'], value: { name: 'First' } },
+      { keyPath: ['organization', 'name'], value: 'Second' },
+      { keyPath: ['organization'], value: { name: 'First' } },
+    ]);
+    const conflicts = collector.list().filter(({ code }) => code === 'Import/PartialMapping');
+
+    expect(text).toContain('name: First');
+    expect(text).not.toContain('Second');
+    expect(conflicts).toHaveLength(1);
+    expect(conflicts[0]?.message).toContain('organization.name');
+  });
+
+  it('names a guessed endpoint a mapped key replaces without binding it', () => {
+    const { collector } = mergeWith([
+      { keyPath: ['resources', 'pets', 'methods', 'create'], value: 'post /owners' },
+    ]);
+    const note = collector.list().find(({ code }) => code === 'Import/Guessed');
+
+    expect(note?.message).toContain('leave these endpoints unbound: post /pets');
   });
 
   it('drops the rule comment of every block the source set or the guess lost', () => {

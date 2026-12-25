@@ -93,6 +93,8 @@ export { GitCommitReaderService } from './services/git-commit-reader.service.js'
 export { GitRepositoryService } from './services/git-repository.service.js';
 export { GitPathHistoryService } from './services/git-path-history.service.js';
 export { GitCloneService } from './services/git-clone.service.js';
+export { GitWorkingTreeService } from './services/git-working-tree.service.js';
+export type { IGitPathState } from './interfaces/i-git-path-state.js';
 export type { IRevisionFetch } from './interfaces/i-revision-fetch.js';
 export type { IAddedLine } from './interfaces/i-added-line.js';
 export { GeneratedBranchService } from './services/generated-branch.service.js';

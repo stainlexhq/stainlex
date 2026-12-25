@@ -17,11 +17,12 @@ import type { MigrationReportService } from '../services/migration-report.servic
 import type { MigrationRewriteService } from '../services/migration-rewrite.service.js';
 import type { ParityRunnerService } from '../services/parity-runner.service.js';
 import type { IAdoptionForgeSteps } from './i-adoption-forge-steps.js';
+import type { IImportServices } from './i-import-services.js';
 
 /**
  * The services the migrate package wires up, handed to the composition root.
  */
-export interface IMigrateModule {
+export interface IMigrateModule extends IImportServices {
   /** Finds rung 4's one config-repo commit, which `adopt` measures as the candidate without the flags. */
   adoptionDatePairingService: AdoptionDatePairingService;
   /** Pins the spec and config of a Stainless repo being adopted (`adopt` precondition 3, the ladder). */

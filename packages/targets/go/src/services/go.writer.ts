@@ -5,7 +5,7 @@ import {
   type IOutputFile,
   type ITargetCheckCommand,
   type ITargetInspection,
-  type ITargetWriter,
+  type ISdkTargetWriter,
   type ITargetWriterContext,
   type IToolCommand,
   TargetReleaseState,
@@ -54,7 +54,7 @@ import type { IGoWriterParts } from '../interfaces/i-go-writer-parts.js';
  * - It reserves no type names: no observed Go output qualifies a global inside a nested type
  *   (UNCONFIRMED), so it leaves the other targets' nested names unchanged.
  */
-export class GoWriter implements ITargetWriter {
+export class GoWriter implements ISdkTargetWriter {
   readonly target = goTarget;
 
   /**
@@ -66,6 +66,9 @@ export class GoWriter implements ITargetWriter {
 
   readonly reservedTypeNames: readonly string[] = [];
 
+  /** {@inheritDoc ITargetWriter.ownedPaths} The SDK writer owns its whole output path. */
+  readonly ownedPaths = null;
+
   readonly checkCommands: readonly ITargetCheckCommand[] = goCheckCommands;
 
   /** The skeleton writes no README, so there are no README code blocks to check. */
@@ -76,7 +79,16 @@ export class GoWriter implements ITargetWriter {
    */
   constructor(private readonly parts: IGoWriterParts) {}
 
-  /** {@inheritDoc ITargetWriter.languageProfile} */
+  /**
+   * {@inheritDoc ITargetWriter.isSdkJsonNeeded}
+   *
+   * @returns `false`: the Go SDK reads no SDKJSON.
+   */
+  isSdkJsonNeeded(): boolean {
+    return false;
+  }
+
+  /** {@inheritDoc ISdkTargetWriter.languageProfile} */
   get languageProfile(): ILanguageProfile {
     return this.parts.goLanguageProfile;
   }
@@ -219,7 +231,7 @@ export class GoWriter implements ITargetWriter {
   }
 
   /**
-   * {@inheritDoc ITargetWriter.buildCheckConfigFiles}
+   * {@inheritDoc ISdkTargetWriter.buildCheckConfigFiles}
    *
    * @remarks
    * Go: none, because the check commands run in the SDK itself.

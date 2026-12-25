@@ -430,7 +430,7 @@ ${text}`,
 
     expect(outcome.error).toBeInstanceOf(MissingOutputPathException);
     expect(outcome.error?.message).toContain(
-      'Add targets.typescript.output_path to .stainless/workspace.json',
+      'Add targets.typescript.output_path to .stainlex/workspace.json',
     );
     expect(outcome.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
       'Endpoint/NotConfigured',

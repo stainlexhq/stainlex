@@ -76,7 +76,7 @@ export const fernAnnotationSources: readonly IFernAnnotationSource[] = [
   {
     extensionName: 'x-fern-global-headers',
     placement: AnnotationPlacement.document,
-    configKeys: ['client_settings.opts.*'],
+    configKeys: ['client_settings.opts.$name'],
     docsUrl: `${extensionsPage}/global-headers`,
   },
   {
@@ -94,7 +94,7 @@ export const fernAnnotationSources: readonly IFernAnnotationSource[] = [
   {
     extensionName: 'x-fern-sdk-variables',
     placement: AnnotationPlacement.document,
-    configKeys: ['client_settings.opts.*'],
+    configKeys: ['client_settings.opts.$name'],
     docsUrl: `${extensionsPage}/sdk-variables`,
   },
   {

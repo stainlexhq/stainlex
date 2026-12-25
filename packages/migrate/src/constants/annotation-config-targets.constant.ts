@@ -42,6 +42,10 @@ export const annotationConfigTargets: readonly string[] = [
  * extensions cannot each name the whole method key. Each fills its slot, and the engine joins them
  * into `resources.<group>…methods.<name>` with the operation's endpoint. `$` cannot begin a config
  * key the bootstrap writes other than `$shared` and `$client`, so no slot shadows a key.
+ *
+ * So an operation rule's `IConfigFragment.keyPath` may start with a slot rather than a config key
+ * (the 1507 interface documents only config keys; this is the one place that widens it). Slot
+ * fragments never reach the config: the engine consumes them, then checks the joined method key.
  */
 export const operationSlots = {
   /** The resource the method sits in: one name, or the names from the top resource down. */
@@ -59,7 +63,8 @@ export const clientResourceName = '$client';
 export const paginationKey = 'pagination';
 
 /**
- * The list keys whose fragments each propose items that are appended, once each, into one list: the
- * endpoints left unspecified (F6), so two annotated operations both end up in it.
+ * The key whose fragments each propose endpoints left out of the SDK (F6): one endpoint or a list,
+ * joined into one list in walk order, each endpoint once. A skipped operation the rules give no
+ * method name lands here.
  */
-export const appendedListKeys: readonly string[] = ['unspecified_endpoints'];
+export const unspecifiedEndpointsKey = 'unspecified_endpoints';

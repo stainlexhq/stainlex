@@ -503,7 +503,7 @@ describe('CliProgramService', () => {
     const { exitCode, reporter } = await runCli(['studio']);
 
     expect(exitCode).toBe(ExitCode.usage);
-    expect(reporter.stderr).toBe('error: stainlex studio lands in phase 3 (F43).\n');
+    expect(reporter.stderr).toBe('error: stainlex studio lands in phase 4 (F43).\n');
   });
 
   it('prints the version and exits 0', async () => {

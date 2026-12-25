@@ -87,7 +87,7 @@ async function runCli(
 }
 
 describe('stainlex workspace', () => {
-  it('workspace init writes .stainless/workspace.json with ../openapi.yml and the output path', async () => {
+  it('workspace init writes .stainlex/workspace.json with ../openapi.yml and the output path', async () => {
     const directory = createDirectory({ 'openapi.yml': 'openapi: 3.1.0\n', 'stainless.yml': '' });
 
     const run = await runCli(directory, [
@@ -98,15 +98,15 @@ describe('stainlex workspace', () => {
     ]);
 
     expect(run).toMatchObject({ exitCode: ExitCode.success, stderr: '' });
-    expect(JSON.parse(readFileSync(join(directory, '.stainless/workspace.json'), 'utf8'))).toEqual({
+    expect(JSON.parse(readFileSync(join(directory, '.stainlex/workspace.json'), 'utf8'))).toEqual({
       openapi_spec: '../openapi.yml',
       stainless_config: '../stainless.yml',
       targets: { typescript: { output_path: '../sdks/typescript' } },
     });
     expect(run.stdout).toBe(
       [
-        'Wrote .stainless/workspace.json.',
-        'Workspace file: .stainless/workspace.json',
+        'Wrote .stainlex/workspace.json.',
+        'Workspace file: .stainlex/workspace.json',
         'Config: stainless.yml',
         'Specs: openapi.yml',
         'Targets: typescript -> sdks/typescript',
@@ -129,7 +129,7 @@ describe('stainlex workspace', () => {
     ]);
 
     expect(run.exitCode).toBe(ExitCode.success);
-    expect(JSON.parse(readFileSync(join(directory, '.stainless/workspace.json'), 'utf8'))).toEqual({
+    expect(JSON.parse(readFileSync(join(directory, '.stainlex/workspace.json'), 'utf8'))).toEqual({
       openapi_spec: '../api/spec.yml',
       stainless_config: '../conf/stainless.yml',
     });
@@ -165,7 +165,7 @@ describe('stainlex workspace', () => {
 
     expect(run.exitCode).toBe(ExitCode.usage);
     expect(run.stderr).not.toBe('');
-    expect(() => readFileSync(join(directory, '.stainless/workspace.json'))).toThrow();
+    expect(() => readFileSync(join(directory, '.stainlex/workspace.json'))).toThrow();
   });
 
   it('workspace status --format json lists the config, specs and targets', async () => {
@@ -227,7 +227,7 @@ describe('stainlex workspace', () => {
 
       expect(run.exitCode).toBe(ExitCode.usage);
       expect(run.stderr.startsWith(message)).toBe(true);
-      expect(() => readFileSync(join(directory, '.stainless/workspace.json'))).toThrow();
+      expect(() => readFileSync(join(directory, '.stainlex/workspace.json'))).toThrow();
     },
   );
 

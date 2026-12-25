@@ -1,0 +1,78 @@
+import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, expect, it } from 'vitest';
+
+const checker = fileURLToPath(new URL('check-file-placement.mjs', import.meta.url));
+const temporaryRoots: string[] = [];
+
+/**
+ * Writes one production source file importing a specifier into a throwaway repository, then runs the
+ * checker over that repository as the gate does, in its own process.
+ *
+ * @param path the file's repo-relative path
+ * @param specifier the module specifier it imports
+ * @returns the checker's run
+ */
+async function checkImport(path: string, specifier: string): Promise<SpawnSyncReturns<string>> {
+  const root = await mkdtemp(join(tmpdir(), 'stainlex-placement-spec-'));
+  temporaryRoots.push(root);
+  const absolutePath = join(root, ...path.split('/'));
+  await mkdir(dirname(absolutePath), { recursive: true });
+  await mkdir(join(root, 'apps'), { recursive: true });
+  await writeFile(
+    absolutePath,
+    `import { value } from '${specifier}';\n\nexport const copy = value;\n`,
+  );
+
+  return spawnSync(process.execPath, [checker, '--root', root], { encoding: 'utf8' });
+}
+
+afterEach(async () => {
+  await Promise.all(temporaryRoots.splice(0).map((root) => rm(root, { recursive: true })));
+});
+
+describe('check-file-placement', () => {
+  const cliWriterPath = 'packages/targets/cli/src/services/cli.writer.ts';
+
+  it('allows @stainlex/target-go/naming from a target', async () => {
+    const run = await checkImport(cliWriterPath, '@stainlex/target-go/naming');
+
+    expect(run.stdout).toContain('File placement and layering rules hold.');
+    expect(run.status).toBe(0);
+  });
+
+  it('refuses @stainlex/target-go from a target', async () => {
+    const run = await checkImport(cliWriterPath, '@stainlex/target-go');
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain(`${cliWriterPath}: a target may import only`);
+    expect(run.stdout).toContain("not '@stainlex/target-go'");
+  });
+
+  it('refuses a deep import of another target from a target', async () => {
+    const run = await checkImport(cliWriterPath, '@stainlex/target-go/naming/extra');
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain("not '@stainlex/target-go/naming/extra'");
+  });
+
+  it('refuses @stainlex/sdk-json from a target', async () => {
+    const run = await checkImport(cliWriterPath, '@stainlex/sdk-json');
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain("not '@stainlex/sdk-json'");
+  });
+
+  it('still refuses any target from artefacts', async () => {
+    const path = 'packages/artefacts/src/services/readme-file.service.ts';
+    const run = await checkImport(path, '@stainlex/target-go/naming');
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain(
+      `${path}: artefacts may not import a target package, not '@stainlex/target-go/naming'`,
+    );
+  });
+});

@@ -1,4 +1,4 @@
-import { type IMethodConfig, typescriptTarget } from '@stainlex/config';
+import { configSchemaUrl, type IMethodConfig, typescriptTarget } from '@stainlex/config';
 import { toPropertySnakeName } from '@stainlex/sdk-model';
 import type { IYamlComment, YamlEditService } from '@stainlex/source-positions';
 
@@ -21,6 +21,9 @@ import type { IPaginationFieldGuess } from '../interfaces/i-pagination-field-gue
 /** The purpose of the response field that holds the page's items. */
 const itemsPurpose = 'items';
 
+/** Line 1 of the file: the YAML language-server comment that points editors at the config schema (D182). */
+const schemaModeline = `# yaml-language-server: $schema=${configSchemaUrl}`;
+
 /** The models-only resource, and the resource that holds the methods on the client itself (F6, F7). */
 const sharedResourceName = '$shared';
 const clientResourceName = '$client';
@@ -36,6 +39,8 @@ const clientResourceName = '$client';
  * - Two details are stainlex's own choices (F9 note, 2026-11-11): `organization.name` is the `--org`
  *   value or `info.title`, and `targets.typescript.package_name`, which the schema requires, is that
  *   name in kebab-case. No other target gets a `package_name`.
+ * - Line 1 is the schema modeline, `# yaml-language-server: $schema=<configSchemaUrl>`, so editors validate and
+ *   complete the file with no setup (D182).
  * - Every name-keyed map is an ordered `Map`, in the order of the guesses (`$shared`, `$client`, then
  *   walk order, code-point order elsewhere), so the printed order is the documented one even for an
  *   integer-like name such as `2`.
@@ -52,7 +57,7 @@ export class InitYamlEmitterService {
    * Builds and prints the config.
    *
    * @param input - the guesses, and the assist providers to ask for extra comments.
-   * @returns the YAML text. Two runs over the same input give the same bytes, and the assist
+   * @returns the YAML text, its first line the schema modeline. Two runs over the same input give the same bytes, and the assist
    *   providers add comment lines only.
    */
   public emit(input: IInitEmitInput): string {
@@ -60,7 +65,7 @@ export class InitYamlEmitterService {
     const assistComments = input.assistProviders.flatMap((provider) =>
       provider.suggestComments(structuredClone(config)),
     );
-    return this.yamlEditService.stringify(config, [...ruleComments, ...assistComments]);
+    return `${schemaModeline}\n${this.yamlEditService.stringify(config, [...ruleComments, ...assistComments])}`;
   }
 
   /**

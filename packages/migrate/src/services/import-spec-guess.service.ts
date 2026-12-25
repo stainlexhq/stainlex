@@ -2,9 +2,12 @@ import { type DiagnosticCollector, PipelineStoppedException } from '@stainlex/di
 
 import type { ISpecDocument } from '@stainlex/openapi';
 
+import { isSdkTargetWriter } from '@stainlex/writer-kit';
+
 import type { IImportSpecGuess } from '../interfaces/i-import-spec-guess.js';
 import type { IImportSpecGuessParts } from '../interfaces/i-import-spec-guess-parts.js';
 import type { IImportSpecGuessRequest } from '../interfaces/i-import-spec-guess-request.js';
+import type { IImportSpecLoadRequest } from '../interfaces/i-import-spec-load-request.js';
 
 /**
  * Loads an import source's spec and makes the F9 bootstrap's guess for it, as `init` does, so the
@@ -37,7 +40,9 @@ export class ImportSpecGuessService {
     const organizationName = request.organizationName ?? document.info.title;
     const resourceGuess = bootstrapModule.resourceGuessService.guess(document, positions);
     const methods = bootstrapModule.methodGuessService.nameMethods(resourceGuess, collector);
-    const enabledWriters = writers.filter(({ target }) => request.targets.includes(target));
+    const enabledWriters = writers
+      .filter(isSdkTargetWriter)
+      .filter(({ target }) => request.targets.includes(target));
     return {
       spec,
       guess: {
@@ -61,8 +66,15 @@ export class ImportSpecGuessService {
     };
   }
 
-  private async loadSpec(
-    request: IImportSpecGuessRequest,
+  /**
+   * Loads the spec through the request's transforms.
+   *
+   * @param request - the spec and the transforms to apply.
+   * @param collector - receives the load's findings.
+   * @returns the spec, or `null` when it did not load.
+   */
+  public async loadSpec(
+    request: IImportSpecLoadRequest,
     collector: DiagnosticCollector,
   ): Promise<ISpecDocument | null> {
     try {

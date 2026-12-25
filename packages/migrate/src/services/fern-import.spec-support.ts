@@ -14,6 +14,7 @@ import type { IFernConfigImporterParts } from '../interfaces/i-fern-config-impor
 import type { IImportContext } from '../interfaces/i-import-context.js';
 import type { ITrackedFileLister } from '../ports/tracked-file-lister.port.js';
 import { AnnotatedNodeWalkService } from './annotated-node-walk.service.js';
+import { AnnotationRuleKeyService } from './annotation-rule-key.service.js';
 import { AnnotationFragmentMergeService } from './annotation-fragment-merge.service.js';
 import { FernAnnotationFindingService } from './fern-annotation-finding.service.js';
 import { FernAnnotationRulesService } from './fern-annotation-rules.service.js';
@@ -36,7 +37,7 @@ import { SpecAnnotationConversionService } from './spec-annotation-conversion.se
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
 const specPointerService = new SpecPointerService();
-const { specLoaderService } = createOpenapiModule(
+const { specLoaderService, transformTargetService } = createOpenapiModule(
   yamlSourceService,
   new NodeRemoteDocumentFetcher(null),
 );
@@ -55,6 +56,7 @@ const noTrackedFiles: ITrackedFileLister = { list: () => Promise.resolve([]) };
 /** The annotation engine over the Fern rules' target list. */
 export const annotationEngine = new SpecAnnotationConversionService({
   annotatedNodeWalkService: new AnnotatedNodeWalkService(specPointerService),
+  annotationRuleKeyService: new AnnotationRuleKeyService(keyPathService, annotationConfigTargets),
   annotationFragmentMergeService: new AnnotationFragmentMergeService(specPointerService),
   keyOwnershipRegistryService: configModule.keyOwnershipRegistryService,
   keyPathService,
@@ -86,7 +88,7 @@ export const fernImporterParts: IFernConfigImporterParts = {
   fernConfigFragmentService: new FernConfigFragmentService(importFindingService),
   annotationRules: fernAnnotationRulesService.rules,
   specAnnotationConversionService: annotationEngine,
-  overlayTransformService: new OverlayTransformService(),
+  overlayTransformService: new OverlayTransformService(transformTargetService, specPointerService),
   ignoreFileService: new IgnoreFileService(),
   importSpecGuessService: new ImportSpecGuessService({
     specLoaderService,
@@ -96,6 +98,7 @@ export const fernImporterParts: IFernConfigImporterParts = {
   importedConfigMergeService: new ImportedConfigMergeService(
     bootstrapModule.initYamlEmitterService,
     new YamlEditService(),
+    yamlSourceService,
     keyPathService,
   ),
   importFindingService,

@@ -6,7 +6,7 @@ import {
   type IOutputFile,
   type ITargetCheckCommand,
   type ITargetInspection,
-  type ITargetWriter,
+  type ISdkTargetWriter,
   type ITargetWriterContext,
   type IToolCommand,
   TargetReleaseState,
@@ -48,13 +48,16 @@ const pythonSourceSuffix = '.py';
  *   (`pythonCheckCommands`, M18 task 1350): a build runs them in the Python check environment core
  *   prepares when uv is found, and otherwise writes the SDK with one `Toolchain/NotFound` Warning.
  */
-export class PythonWriter implements ITargetWriter {
+export class PythonWriter implements ISdkTargetWriter {
   readonly releaseState = TargetReleaseState.shipped;
 
   readonly target = pythonTarget;
 
   /** The PascalCase keywords (`None`, `True`, `False`). */
   readonly reservedTypeNames = reservedTypeNames;
+
+  /** {@inheritDoc ITargetWriter.ownedPaths} The SDK writer owns its whole output path. */
+  readonly ownedPaths = null;
 
   readonly checkCommands: readonly ITargetCheckCommand[] = pythonCheckCommands;
 
@@ -79,6 +82,15 @@ export class PythonWriter implements ITargetWriter {
    */
   buildCheckConfigFiles(): readonly IOutputFile[] {
     return [];
+  }
+
+  /**
+   * {@inheritDoc ITargetWriter.isSdkJsonNeeded}
+   *
+   * @returns `false`: the Python SDK reads no SDKJSON.
+   */
+  isSdkJsonNeeded(): boolean {
+    return false;
   }
 
   /** {@inheritDoc ITargetWriter.inspect} */

@@ -1,0 +1,20 @@
+/**
+ * Where and how an import's files are changed, as the working-tree guard resolved it (M19 design
+ * §3.3).
+ */
+export interface IImportApplyScope {
+  /**
+   * The import's root, absolute: the git working tree's root, or outside git the deepest directory
+   * holding the start directory and every touched file. Undo commands run here and backups go under
+   * it.
+   */
+  rootDirectory: string;
+  /** Whether the root is a git working tree, so tracked files are moved with `git mv` and `git rm`. */
+  isInWorkTree: boolean;
+  /** Whether `--force` was passed, so touched files are backed up first. */
+  isForced: boolean;
+  /** The existing files the plan moves, deletes or overwrites, absolute, in plan order. */
+  touchedPaths: readonly string[];
+  /** The touched files git tracks, absolute; empty outside a working tree. */
+  trackedPaths: readonly string[];
+}
