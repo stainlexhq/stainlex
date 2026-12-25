@@ -1,9 +1,15 @@
 import { mcpServerPackageDirectory } from '@stainlex/sdk-model';
-import { initialSdkVersion, type IOutputFile } from '@stainlex/writer-kit';
+import {
+  denoPinnedVersion,
+  initialSdkVersion,
+  type IOutputFile,
+  requirePackageName,
+} from '@stainlex/writer-kit';
 
 import { mcpServerDependencies } from '../constants/mcp-server-dependencies.constant.js';
 import { sdkCompilerOptions } from '../constants/sdk-compiler-options.constant.js';
 import { tsconfigFileName } from '../constants/tsconfig-file-name.constant.js';
+import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import type { IMcpServerFileBuilder } from '../interfaces/i-mcp-server-file-builder.js';
 import type { IMcpServerFileRequest } from '../interfaces/i-mcp-server-file-request.js';
 import { toJson } from './to-json.function.js';
@@ -11,19 +17,51 @@ import { toJson } from './to-json.function.js';
 /** The ECMAScript version the pinned Stainless servers compile for (`packages/mcp-server/tsconfig.json`). */
 const mcpServerTarget = 'es2022';
 
+/** Where the SDK's build leaves its output, which the server links as its dependency on the SDK. */
+const sdkLinkSpecifier = 'link:../../dist/';
+
+/** What the package's own `build` script runs, with the compiler it declares. */
+const mcpServerBuildTools: readonly string[] = ['typescript'];
+
+/** The package name in an import specifier: `@scope/name` or `name`, without the sub-path. */
+const importPattern = /(?:from|import)\s*\(?\s*['"]([^'".][^'"]*)['"]/gu;
+
 /**
- * Writes the files that make the generated MCP server an npm package: `package.json` and `tsconfig.json`
- * (F31, D197).
+ * Writes the files that make the generated MCP server an npm package: `package.json`, `tsconfig.json` (F31,
+ * D197).
  *
  * @remarks
- * `bin` names the server `mcp-server` as every pinned Stainless server does (M9 design appendix E-35), so
- * `npx <package>` starts it. The dependencies are `mcpServerDependencies` as declared; M9 task 753 narrows
- * them to the imported ones and adds the SDK link, the two-pass build and Jest. The package declares no
- * `@types/node`: as in the pinned servers, `tsc` finds the one the SDK declares, in the `node_modules` above.
+ * - `bin` names the server `mcp-server` as every pinned Stainless server does (M9 design appendix E-35), so
+ *   `npx <package>` starts it.
+ * - `dependencies` are the packages the server's sources import, as `mcpServerDependencies` declares them,
+ *   and the build tools; the SDK it serves is linked (`link:../../dist/`), and `dist/package.json` names the
+ *   SDK's version instead (`scripts/postprocess-dist-package-json.cjs`). A package the sources start to
+ *   import joins the list with no edit here.
+ * - `deno` is an optional dependency at the version the monitor pins, so a user whose platform has no
+ *   Deno build still installs the server (the code tool then needs `DENO_PATH`).
+ * - The package declares no `@types/node`: as in the pinned servers, `tsc` finds the one the SDK declares,
+ *   in the `node_modules` above.
+ * - Jest and `tests/options.test.ts` (task 753's plan) wait for the flags they test (M9 task 744).
  */
 export class McpPackageFilesService implements IMcpServerFileBuilder {
+  /**
+   * @param sourceFiles - builds the server's shipped sources, whose imports decide the dependencies.
+   */
+  constructor(private readonly sourceFiles: IMcpServerFileBuilder) {}
+
   /** {@inheritDoc IMcpServerFileBuilder.buildFiles} */
-  buildFiles({ mcpServer, model }: IMcpServerFileRequest): Promise<readonly IOutputFile[]> {
+  async buildFiles(request: IMcpServerFileRequest): Promise<readonly IOutputFile[]> {
+    const { mcpServer, model } = request;
+    const sdkPackageName = requirePackageName(model, typescriptTarget);
+    const importedPackages = await this.listImportedPackages(request);
+    const dependencies = {
+      ...Object.fromEntries(
+        Object.entries(mcpServerDependencies.server).filter(
+          ([name]) => importedPackages.has(name) || mcpServerBuildTools.includes(name),
+        ),
+      ),
+      [sdkPackageName]: sdkLinkSpecifier,
+    };
     const packageJson = {
       name: mcpServer.packageName,
       version: initialSdkVersion,
@@ -34,8 +72,9 @@ export class McpPackageFilesService implements IMcpServerFileBuilder {
       types: 'dist/index.d.ts',
       bin: { 'mcp-server': 'dist/index.js' },
       files: ['dist'],
-      scripts: { build: 'tsc -p tsconfig.json' },
-      dependencies: mcpServerDependencies.server,
+      scripts: { build: 'bash ./build' },
+      dependencies,
+      optionalDependencies: { deno: denoPinnedVersion },
     };
     const tsconfig = {
       include: ['src'],
@@ -49,9 +88,34 @@ export class McpPackageFilesService implements IMcpServerFileBuilder {
         outDir: 'dist',
       },
     };
-    return Promise.resolve([
+    return [
       { path: `${mcpServerPackageDirectory}/package.json`, content: toJson(packageJson) },
       { path: `${mcpServerPackageDirectory}/${tsconfigFileName}`, content: toJson(tsconfig) },
-    ]);
+    ];
+  }
+
+  /**
+   * Finds the packages the server's TypeScript sources import.
+   *
+   * @param request - the server's options, the SDK model and SDKJSON.
+   * @returns the package names, such as `@modelcontextprotocol/sdk`; a relative or `node:` import is none.
+   */
+  private async listImportedPackages(request: IMcpServerFileRequest): Promise<ReadonlySet<string>> {
+    const files = await this.sourceFiles.buildFiles(request);
+    const specifiers = files
+      .filter(({ path }) => path.endsWith('.ts'))
+      .flatMap(({ content }) =>
+        [...content.matchAll(importPattern)].map(([, specifier]) => specifier ?? ''),
+      );
+    return new Set(
+      specifiers
+        .filter((specifier) => !specifier.startsWith('node:'))
+        .map((specifier) =>
+          specifier
+            .split('/')
+            .slice(0, specifier.startsWith('@') ? 2 : 1)
+            .join('/'),
+        ),
+    );
   }
 }

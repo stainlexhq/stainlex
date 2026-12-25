@@ -22,3 +22,23 @@ export const sdkPnpmWorkspace = `# pnpm settings for this SDK. pnpm 11 reads the
 allowBuilds:
 ${sdkDeclinedBuildScriptPackages.map((name) => `  '${name}': false`).join('\n')}
 `;
+
+/**
+ * The text of a pnpm SDK's `pnpm-workspace.yaml` when it has packages beside it (the MCP server): the
+ * same settings, and the SDK and `packages/*` as the workspace's members, so one install at the root
+ * installs the server's dependencies too and its `link:../../dist/` resolves (M9 task 753).
+ */
+export const sdkPnpmWorkspaceWithPackages = `${sdkPnpmWorkspace}packages:
+  - '.'
+  - 'packages/*'
+`;
+
+/**
+ * Chooses the text of `pnpm-workspace.yaml`.
+ *
+ * @param hasPackages - whether the SDK has packages beside it (`mcp_server`).
+ * @returns the workspace with `packages/*` in it, or the settings alone, byte for byte as before.
+ */
+export function resolveSdkPnpmWorkspace(hasPackages: boolean): string {
+  return hasPackages ? sdkPnpmWorkspaceWithPackages : sdkPnpmWorkspace;
+}

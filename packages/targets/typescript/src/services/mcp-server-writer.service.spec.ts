@@ -105,6 +105,9 @@ describe('McpServerWriterService', () => {
     expect(paths).toEqual([
       'packages/mcp-server/package.json',
       'packages/mcp-server/tsconfig.json',
+      'packages/mcp-server/build',
+      'packages/mcp-server/scripts/copy-bundle-files.cjs',
+      'packages/mcp-server/scripts/postprocess-dist-package-json.cjs',
       'packages/mcp-server/src/index.ts',
       'packages/mcp-server/src/server.ts',
       'packages/mcp-server/src/stdio.ts',
@@ -135,14 +138,43 @@ describe('McpServerWriterService', () => {
     expect(sources).not.toMatch(/stainlex-mcp-server|0\.0\.0-stainlex/u);
   });
 
-  it('declares the bin and the one dependency list', async () => {
+  it('declares the bin, the build and the link to the SDK', async () => {
     const manifest: unknown = JSON.parse(await readWritten('packages/mcp-server/package.json'));
 
     expect(manifest).toMatchObject({
       name: '@acme/$&-mcp',
       bin: { 'mcp-server': 'dist/index.js' },
-      dependencies: mcpServerDependencies.server,
+      files: ['dist'],
+      scripts: { build: 'bash ./build' },
+      dependencies: { acme: 'link:../../dist/' },
     });
+  });
+
+  it('lists only dependencies the server imports', async () => {
+    const files = await writerService.write(mcpModel, context);
+    const manifest = JSON.parse(await readWritten('packages/mcp-server/package.json')) as {
+      dependencies: Record<string, string>;
+    };
+    const sources = files
+      .filter(({ path }) => path.endsWith('.ts'))
+      .map(({ content }) => content)
+      .join('');
+    const declared = Object.keys(mcpServerDependencies.server);
+    const imported = declared.filter((name) => sources.includes(`'${name}`));
+
+    expect(Object.keys(manifest.dependencies).sort()).toEqual(
+      [...imported, 'typescript', 'acme'].sort(),
+    );
+    expect(manifest.dependencies['@modelcontextprotocol/sdk']).toBe(
+      mcpServerDependencies.server['@modelcontextprotocol/sdk'],
+    );
+    expect(manifest.dependencies).not.toHaveProperty('express');
+  });
+
+  it('pins deno 2.9.8 as an optional dependency', async () => {
+    const manifest: unknown = JSON.parse(await readWritten('packages/mcp-server/package.json'));
+
+    expect(manifest).toMatchObject({ optionalDependencies: { deno: '2.9.8' } });
   });
 
   it('writes a builder file at the SDK root, and formats .cts as it does .ts', async () => {

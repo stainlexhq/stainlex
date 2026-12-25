@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+cd "$(dirname "$0")"
+
+rm -rf dist
+
+echo "==> Compiling the server into dist"
+./node_modules/.bin/tsc -p tsconfig.json
+
+echo "==> Copying the docs index and the READMEs into dist"
+node scripts/copy-bundle-files.cjs
+
+echo "==> Writing dist/package.json"
+node scripts/postprocess-dist-package-json.cjs
