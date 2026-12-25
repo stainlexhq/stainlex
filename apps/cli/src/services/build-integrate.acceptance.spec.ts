@@ -111,7 +111,7 @@ describe('stainlex build --integrate', () => {
     root = mkdtempSync(join(tmpdir(), 'stainlex-build-integrate-spec-'));
     workspace = join(root, 'workspace');
     cpSync(fixtureDirectory, workspace, { recursive: true });
-    const configPath = join(workspace, 'stainless.yml');
+    const configPath = join(workspace, 'stainlex.yml');
     writeFileSync(
       configPath,
       replaceOnce(
@@ -246,7 +246,7 @@ describe('stainlex build --integrate', () => {
   });
 
   it("starts a new SDK's release branch from publish.release.branch, not main, when production_repo names no #branch (F38, M6-H)", async () => {
-    const configPath = join(workspace, 'stainless.yml');
+    const configPath = join(workspace, 'stainlex.yml');
     writeFileSync(
       configPath,
       replaceOnce(
@@ -446,7 +446,7 @@ describe('stainlex build --integrate', () => {
 
   describe('--target, with a second enabled target that has no output path (D110)', () => {
     beforeEach(() => {
-      const configPath = join(workspace, 'stainless.yml');
+      const configPath = join(workspace, 'stainlex.yml');
       writeFileSync(
         configPath,
         replaceOnce(

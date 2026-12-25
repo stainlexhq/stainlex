@@ -26,7 +26,7 @@ describe('stainlex build with a target blocked by an unwritable shape', () => {
   beforeEach(() => {
     workspace = mkdtempSync(join(tmpdir(), 'stainlex-blocked-target-spec-'));
     cpSync(fixtureDirectory, workspace, { recursive: true });
-    const configPath = join(workspace, 'stainless.yml');
+    const configPath = join(workspace, 'stainlex.yml');
     writeFileSync(
       configPath,
       replaceOnce(
@@ -79,8 +79,8 @@ describe('stainlex build with a target blocked by an unwritable shape', () => {
 
   it('exits 1 for a blocked target the workspace file gives no output path', async () => {
     writeFileSync(
-      join(workspace, '.stainless/workspace.json'),
-      '{"openapi_spec":"../openapi.yml","stainless_config":"../stainless.yml","targets":{}}',
+      join(workspace, '.stainlex/workspace.json'),
+      '{"openapi_spec":"../openapi.yml","stainless_config":"../stainlex.yml","targets":{}}',
     );
 
     expect(await runBuild()).toBe(ExitCode.failed);

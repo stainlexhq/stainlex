@@ -617,8 +617,8 @@ describe('stainlex monitor serve, Cloud Run acceptance (F48, M16 task 1043)', ()
     });
     copyFileSync(join(driftFixture, 'openapi.yml'), join(directory, 'openapi.yml'));
     writeFileSync(
-      join(directory, 'stainless.yml'),
-      readFileSync(join(driftFixture, 'stainless.yml'), 'utf8').replace(
+      join(directory, 'stainlex.yml'),
+      readFileSync(join(driftFixture, 'stainlex.yml'), 'utf8').replace(
         '__ORIGIN__',
         target.origin,
       ),
@@ -627,7 +627,7 @@ describe('stainlex monitor serve, Cloud Run acceptance (F48, M16 task 1043)', ()
     const hostProcess = new FakeHostProcess();
     const { origin, exitCode } = await startServe(core, directory, hostProcess, [
       '--config',
-      join(directory, 'stainless.yml'),
+      join(directory, 'stainlex.yml'),
       '--spec',
       join(directory, 'openapi.yml'),
     ]);
