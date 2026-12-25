@@ -1,0 +1,13 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { getEntry } from 'astro:content';
+
+const guide = await getEntry('docs', 'guide');
+---
+
+<StarlightPage frontmatter={{ title: 'Pets' }}>
+  <section data-pagefind-filter="language[data-language]" data-language="typescript">
+    <p id="base">{import.meta.env.BASE_URL}</p>
+    <pre id="guide-body">{guide?.body}</pre>
+  </section>
+</StarlightPage>

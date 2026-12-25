@@ -1,0 +1,28 @@
+import type { IDocsSiteDependencies } from '../interfaces/i-docs-site-dependencies.ts';
+
+/**
+ * The versions of Astro and Starlight a generated docs site (F45) is built with, exact, as the spike of
+ * 2026-12-25 (task 1541) proved them.
+ *
+ * @remarks
+ * Declared once here. The seed (`tools/seed-docs-site-cache.mjs`) renders its manifest from this object, CI
+ * hashes this file into the seed's cache key, and the docs writer (task 1552) writes the same versions into
+ * the scaffold's `package.json`, so a changed version re-seeds and re-generates together.
+ *
+ * Both versions are the newest that were at least seven days old on the spike date (the repository's
+ * `minimumReleaseAge`): Astro 7.5.3 and Starlight 0.43.4 came out on 2026-12-21. Starlight 0.43.3 depends on
+ * `@astrojs/mdx` `^8.0.3` and wants `@astrojs/markdown-satteri` `^0.4`, but `@astrojs/mdx` 8.2.x wants `^0.5`;
+ * `overrides` holds `@astrojs/mdx` at 8.1.6 so no peer is left unmet.
+ *
+ * There is no `sharp`: the scaffold sets `image.service` to `passthroughImageService()`, and the seed's
+ * `sharp: '-'` override removes Astro's optional `sharp` from the install, so no native image library is
+ * downloaded or built.
+ *
+ * Bump these to the latest Starlight minor on every stainlex minor release, and rerun the docs e2e (task 1564).
+ * Release runbook: task 1561.
+ */
+export const docsSiteDependencies: IDocsSiteDependencies = {
+  astro: '7.5.2',
+  starlight: '0.43.3',
+  overrides: { '@astrojs/mdx': '8.1.6' },
+};
