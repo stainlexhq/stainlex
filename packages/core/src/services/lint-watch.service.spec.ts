@@ -609,10 +609,7 @@ describe('LintWatchService', () => {
     await recorder.waitForReports(3);
     await flushPromises();
     expect(recorder.outcomes).toHaveLength(2);
-    expect(fileWatcher.watchedPathSets.at(-1)).toEqual([
-      '/work/openapi.yml',
-      '/work/stainlex.yml',
-    ]);
+    expect(fileWatcher.watchedPathSets.at(-1)).toEqual(['/work/openapi.yml', '/work/stainlex.yml']);
 
     controller.abort();
     await watching;

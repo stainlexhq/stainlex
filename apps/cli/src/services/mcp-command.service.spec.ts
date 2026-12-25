@@ -203,7 +203,7 @@ describe('stainlex mcp', () => {
     const instructions = client.getInstructions() ?? '';
 
     expect(instructions).toMatch(
-      /^Use these tools to lint, explain, migrate, diff and build a stainless\.yml or stainlex\.yml project with stainlex\.\n/u,
+      /^Use these tools to lint, explain, migrate, diff and build a stainlex\.yml project with stainlex\.\n/u,
     );
     expect(instructions).toContain('Access level: read.');
     expect(instructions).toContain('--allow write');
