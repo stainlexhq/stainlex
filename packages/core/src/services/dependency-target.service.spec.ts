@@ -77,6 +77,26 @@ describe('DependencyTargetService', () => {
     ]);
   });
 
+  it('leaves out of the CLI a $client method the Go SDK skips', () => {
+    const [accounts] = acmeModel.resources;
+    const [method] = accounts?.methods ?? [];
+    if (method === undefined) {
+      throw new Error('the acme model has no accounts method');
+    }
+    const withClientMethod = (excludedTargets: readonly string[]): ISdkModel => ({
+      ...acmeModel,
+      client: { ...acmeModel.client, methods: [{ ...method, excludedTargets }] },
+    });
+    const cliModel = service.cascadeExclusions('cli', withClientMethod([]), [
+      { target: 'go', model: withClientMethod(['go']) },
+    ]);
+    expect(cliModel.client.methods.map(({ excludedTargets }) => excludedTargets)).toEqual([
+      ['cli'],
+    ]);
+    // A resource method of the same name is another member.
+    expect(listExcludedMethods(cliModel, 'cli')).toEqual([]);
+  });
+
   it('never names the CLI twice', () => {
     const goModel: ISdkModel = {
       ...acmeModel,

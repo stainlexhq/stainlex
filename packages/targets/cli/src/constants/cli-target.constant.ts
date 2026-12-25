@@ -19,6 +19,9 @@ export const cliSdkDirectoryName = 'cli';
  */
 export const cliDriverBinaryName = process.platform === 'win32' ? 'driver.exe' : 'driver';
 
+/** The key that sets the Go SDK's version in the CLI's `go.mod`. */
+export const sdkVersionKey = `targets.${cliTarget}.options.go_sdk_version`;
+
 /**
  * The CLI program the driver's prepare command builds into `build/`, beside the driver, with
  * Windows' extension there (M8 task 728). The driver runs it by this name, whatever the product's

@@ -118,6 +118,34 @@ describe('generate-support-matrix', () => {
     expect(toSupportMatrixTarget(goWriter, []).writtenArtefacts).toEqual(['readme']);
   });
 
+  it('lists a written but unconfirmed form apart, and never counts it as refused', () => {
+    const input = inputWith('seen');
+    const [python, ...others] = input.targets;
+    if (python === undefined) {
+      throw new Error('the input has no target');
+    }
+    const page = renderSupportMatrix({
+      ...input,
+      targets: [
+        {
+          ...python,
+          unconfirmedForms: [
+            { id: 'zeta', description: 'zeta | form' },
+            { id: 'eta', description: 'eta form' },
+          ],
+        },
+        ...others,
+      ],
+    });
+    const [refusals = '', forms = ''] = page.split('## python: written in an unconfirmed form');
+
+    expect(refusals).toContain('2 shapes are refused');
+    expect(refusals).not.toContain('eta form');
+    expect(forms).toContain('These 2 forms are written.');
+    expect(forms.indexOf('eta form')).toBeLessThan(forms.indexOf('zeta \\| form'));
+    expect(renderSupportMatrix(input)).not.toContain('unconfirmed form');
+  });
+
   it('changes the page when a registry row changes', () => {
     expect(renderSupportMatrix(inputWith('seen'))).not.toBe(
       renderSupportMatrix(inputWith('unseen')),
