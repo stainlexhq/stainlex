@@ -220,6 +220,13 @@ describe.skipIf(!isMcpInstallExpected)('the generated MCP server options (M9 tas
     expect(read('--port', '4200').port).toBe(4200);
   });
 
+  it('says why the port is wrong in a Kubernetes pod beside a Service named mcp-server', () => {
+    vi.stubEnv('MCP_SERVER_PORT', 'tcp://10.0.0.1:3000');
+
+    expect(() => read()).toThrow(/MCP_SERVER_PORT.*Kubernetes.*enableServiceLinks/u);
+    expect(read('--port=3000').port).toBe(3000);
+  });
+
   it('takes lists as separate values, and tool names with commas', () => {
     expect(read('--no-tools', 'docs').tools).toEqual(['code']);
     expect(read('--tools', 'docs', 'code').tools).toEqual(['code', 'docs']);

@@ -352,7 +352,11 @@ function readPort(flags: GivenFlags): number {
   const text = readText(flags, 'port') ?? '3000';
   const port = /^\d+$/.test(text) ? Number(text) : Number.NaN;
   if (Number.isNaN(port) || port > 65535) {
-    throw new Error(`${sourceOf(flags, 'port')}: the port must be a whole number from 0 to 65535`);
+    const cause =
+      text.startsWith('tcp://') ?
+        '. Kubernetes sets this variable for a Service named mcp-server: rename the Service, set enableServiceLinks: false on the pod, or pass --port'
+      : '';
+    throw new Error(`${sourceOf(flags, 'port')}: the port must be a whole number from 0 to 65535${cause}`);
   }
   return port;
 }
