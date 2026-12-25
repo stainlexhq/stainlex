@@ -114,7 +114,7 @@ describe('MonitorGenerateService', () => {
   });
 
   it('leaves out a retrieve with neither and names it', async () => {
-    editFixture('stainlex.yml', (text) =>
+    editFixture('stainless.yml', (text) =>
       text
         .replace(/pagination:\r?\n(?: {2}.*\r?\n)+/, '')
         .replace(

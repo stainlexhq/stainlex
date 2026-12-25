@@ -10,6 +10,7 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import type { IMonitorApiModel } from '../interfaces/i-monitor-api-model.js';
 import type { IStepContext } from '../interfaces/i-step-context.js';
 import { AjvCompilingValidatorSource } from './ajv-compiling.validator-source.js';
+import { resolveFixtureConfigPath } from '../../../../test/support/fixture-config-path.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const cardsFixture = join(here, '..', '..', '..', '..', 'test', 'fixtures', 'monitor', 'cards');
@@ -37,7 +38,7 @@ export async function buildApiModelFrom(fixtureDirectory: string): Promise<IMoni
   const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const configDocument = configModule.configLoaderService.load(
-    join(fixtureDirectory, 'stainlex.yml'),
+    resolveFixtureConfigPath(fixtureDirectory),
     collector,
   );
   const config = configModule.configValidationService.validate(configDocument, collector);
