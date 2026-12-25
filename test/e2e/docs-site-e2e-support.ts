@@ -28,9 +28,10 @@ export const isCi = environment.CI !== undefined;
 
 /**
  * The variables Vitest sets in its own process (`BASE_URL` is `/`). A child build must not inherit them: Astro
- * reads `BASE_URL` before its `base` option, so a site would build under `/` instead of its `base`.
+ * reads `BASE_URL` before its `base` option, so a site would build under `/` instead of its `base`, and `NODE_ENV`
+ * (`test`) would make it a development build, without search.
  */
-const vitestVariableNames = ['BASE_URL', 'DEV', 'MODE', 'PROD', 'SSR'];
+const vitestVariableNames = ['BASE_URL', 'DEV', 'MODE', 'NODE_ENV', 'PROD', 'SSR'];
 
 /** The environment a child Astro build runs in: the process's, without Vitest's own variables. */
 export const buildEnvironment = Object.fromEntries(

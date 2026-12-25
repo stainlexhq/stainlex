@@ -260,6 +260,8 @@ describe.skipIf(skipUnseeded)('the pages of the API reference (M20 tasks 1549, 1
       /<stainlex-search-language[^>]* data-language="go"/u,
     );
     expect(readPage('guide')).not.toContain('stainlex-search-language');
+    // The filter needs the search of a production build.
+    expect(readPage('api/go/resources/accounts')).toContain('id="starlight__search"');
   });
 
   it.each([
