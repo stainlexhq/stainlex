@@ -37,8 +37,12 @@ export class DocsSiteFileService {
 Do not edit the files in this folder: \`stainlex build\` rebuilds them, and refuses to replace one that was
 changed. Commit them with the rest of the site, \`stainlex-files.json\` included.
 
+In the site's folder, \`npm install\` installs it, \`npm run dev\` serves it while you write, and \`npm run build\`
+writes it to \`dist/\`. pnpm and Yarn work too.
+
 Everything outside this folder is yours: the title, theme and sidebar in \`astro.config.mjs\`, and the guides
-in \`src/content/docs/\`.
+in \`src/content/docs/\`. A starter file you delete stays deleted: to get it back, delete its line from
+\`scaffoldFiles\` in \`stainlex-files.json\` and build again.
 `,
     };
   }

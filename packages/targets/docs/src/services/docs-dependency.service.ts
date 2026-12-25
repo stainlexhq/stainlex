@@ -1,7 +1,7 @@
 import { DiagnosticSeverity, type IKeptScaffoldFinding } from '@stainlex/writer-kit';
 
 import { docsSitePackages } from '../constants/docs-scaffold.constant.js';
-import type { IPackageDependencies } from '../interfaces/i-package-dependencies.js';
+import type { IPackageDependencies, PackageRange } from '../interfaces/i-package-dependencies.js';
 
 /** A range this service judges: an optional operator, then one to three numbers, `x` or `*` for the rest. */
 const simpleRangePattern = /^(\^|~|>=)?\s*v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:\.[x*])*(-[\w.]+)?$/;
@@ -20,7 +20,7 @@ export class DocsDependencyService {
    * Finds the packages that are missing, or that the manifest allows only in too old a version.
    *
    * @param manifestText - the user's `package.json`.
-   * @returns one `Docs/DependencyOutdated` Warning with the install command, or none. A manifest that
+   * @returns one `Docs/DependencyOutdated` Warning with the packages to add, or none. A manifest that
    *   cannot be read gives none: the package manager reports that better.
    */
   findOutdated(manifestText: string): readonly IKeptScaffoldFinding[] {
@@ -37,7 +37,7 @@ export class DocsDependencyService {
       return [];
     }
     const problems = outdated.map(
-      ([name, minimum]) => `${name} ${String(ranges[name] ?? '(missing)')} (needs ${minimum})`,
+      ([name, minimum]) => `${name} ${this.describeRange(ranges[name])} (needs ${minimum})`,
     );
     const packages = outdated.map(([name, minimum]) => `${name}@${minimum}`);
     return [
@@ -45,14 +45,18 @@ export class DocsDependencyService {
         code: 'Docs/DependencyOutdated',
         severity: DiagnosticSeverity.warning,
         message: `The docs site needs newer packages than its package.json allows: ${problems.join(', ')}`,
-        fix: `Run in the site's folder: npm install ${packages.join(' ')}`,
+        fix: `Add in the site's folder, with the package manager it uses (npm install, pnpm add or yarn add): ${packages.join(' ')}`,
       },
     ];
   }
 
+  private describeRange(range: PackageRange | undefined): string {
+    return typeof range === 'string' ? range : '(missing)';
+  }
+
   /** Tells whether every version a range allows is older than the minimum; `false` when unsure. */
-  private allowsOnlyOlder(range: string | number, minimum: string): boolean {
-    if (typeof range === 'number') {
+  private allowsOnlyOlder(range: PackageRange, minimum: string): boolean {
+    if (typeof range !== 'string') {
       return false;
     }
     const match = simpleRangePattern.exec(range.trim());

@@ -23,7 +23,7 @@ describe('DocsDependencyService', () => {
         code: 'Docs/DependencyOutdated',
         severity: DiagnosticSeverity.warning,
         message: `The docs site needs newer packages than its package.json allows: @astrojs/starlight ^0.30.1 (needs ${starlight})`,
-        fix: `Run in the site's folder: npm install @astrojs/starlight@${starlight}`,
+        fix: `Add in the site's folder, with the package manager it uses (npm install, pnpm add or yarn add): @astrojs/starlight@${starlight}`,
       },
     ]);
   });
@@ -37,7 +37,7 @@ describe('DocsDependencyService', () => {
     expect(findings[0]?.message).toContain('@astrojs/starlight (missing) (needs');
     expect(findings[0]?.message).toContain('astro 6.0.0 (needs');
     expect(findings[0]?.fix).toBe(
-      `Run in the site's folder: npm install @astrojs/starlight@${starlight} astro@${docsSitePackages.astro ?? ''}`,
+      `Add in the site's folder, with the package manager it uses (npm install, pnpm add or yarn add): @astrojs/starlight@${starlight} astro@${docsSitePackages.astro ?? ''}`,
     );
   });
 
@@ -78,8 +78,11 @@ describe('DocsDependencyService', () => {
     expect(service.findOutdated(JSON.stringify({ devDependencies: docsSitePackages }))).toEqual([]);
     expect(service.findOutdated('{ not json')).toEqual([]);
     expect(service.findOutdated('[]')).toEqual([]);
+  });
+
+  it.each([5, null, {}, [], true])('leaves the range %j to the package manager', (astro) => {
     expect(
-      service.findOutdated(JSON.stringify({ dependencies: { ...docsSitePackages, astro: 5 } })),
+      service.findOutdated(JSON.stringify({ dependencies: { ...docsSitePackages, astro } })),
     ).toEqual([]);
   });
 

@@ -44,5 +44,9 @@ describe('DocsSiteFileService', () => {
     expect(content).toContain('stainlex 1.2.3');
     expect(content).toContain('Do not edit');
     expect(content).toContain('stainlex build');
+    for (const command of ['npm install', 'npm run dev', 'npm run build']) {
+      expect(content).toContain(`\`${command}\``);
+    }
+    expect(content).toContain('`scaffoldFiles` in `stainlex-files.json`');
   });
 });
