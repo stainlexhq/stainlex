@@ -1,16 +1,18 @@
 #!/usr/bin/env node
 
-import { parseArgs } from 'node:util';
-
-import { createDocsSearchTool } from './docs-search-tool';
-import { createServer } from './server';
+import { createLogger } from './logger';
+import { readCommandLine } from './options';
+import { prepareServer } from './server';
 import { serveOverStdio } from './stdio';
 
-/** Starts the server. `--docs-dir <folder>` adds a folder of Markdown files to the documentation search. */
+/** Starts the server as its command line and environment ask. `--help` lists the options. */
 async function main(): Promise<void> {
-  const { values } = parseArgs({ options: { 'docs-dir': { type: 'string' } } });
-  const docsSearchTool = await createDocsSearchTool(values['docs-dir']);
-  await serveOverStdio(createServer(docsSearchTool));
+  const options = readCommandLine(process.argv.slice(2));
+  if (options.transport === 'http') {
+    throw new Error('This version of the server does not serve HTTP. Use --transport=stdio.');
+  }
+  const createServer = await prepareServer(options, createLogger(options));
+  await serveOverStdio(createServer());
 }
 
 main().catch((error: unknown) => {

@@ -2,10 +2,11 @@ import { existsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import { join, parse } from 'node:path';
 
-import type { CallToolResult, Tool } from '@modelcontextprotocol/sdk/types.js';
+import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 
 import { readDocsFolder } from './docs-folder';
 import { type Doc, DocsSearchIndex } from './docs-search-index';
+import { type McpTool, toErrorResult } from './mcp-tool';
 
 /** Where this server's own documentation is: `docs-index.json`, and a README per language in `readmes/`. */
 const bundledDocsDirectory = join(__dirname, '..', 'src');
@@ -64,18 +65,12 @@ interface LanguageEntry {
   examples?: Array<{ name: string; content: string }>;
 }
 
-/** The documentation search, ready to be offered as a tool. */
-export interface DocsSearchTool {
-  definition: Tool;
-  call: (input: Record<string, unknown>) => CallToolResult;
-}
-
 /**
  * Loads the documentation and creates the tool that searches it.
  *
  * @param docsDirectory - a folder whose Markdown files are searched too.
  */
-export async function createDocsSearchTool(docsDirectory?: string): Promise<DocsSearchTool> {
+export async function createDocsSearchTool(docsDirectory?: string): Promise<McpTool> {
   const indexText = await readFile(join(bundledDocsDirectory, 'docs-index.json'), 'utf8');
   const methods = JSON.parse(indexText) as MethodEntry[];
   const readmes = await readBundledReadmes();
@@ -133,10 +128,6 @@ export async function createDocsSearchTool(docsDirectory?: string): Promise<Docs
       return { content: [{ type: 'text', text }] };
     },
   };
-}
-
-function toErrorResult(text: string): CallToolResult {
-  return { isError: true, content: [{ type: 'text', text }] };
 }
 
 /** Writes the results as Markdown, and says so when some of them are left out. */

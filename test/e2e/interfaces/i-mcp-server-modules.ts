@@ -58,3 +58,20 @@ export interface IMcpLoggerModule {
     destination: { write(text: string): void },
   ): IMcpLogger;
 }
+
+/** The part of a generated SDK's client the suite reads. */
+export interface IMcpApiClient {
+  readonly logLevel: string | undefined;
+  get(path: string): Promise<object>;
+}
+
+/** `dist/api-client.js`. */
+export interface IMcpApiClientModule {
+  ApiClientSource: new (
+    logger: IMcpLogger,
+    isDebug: boolean,
+  ) => {
+    getClient(): IMcpApiClient;
+    setLogLevel(level: string): void;
+  };
+}

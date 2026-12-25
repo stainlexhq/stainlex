@@ -3,18 +3,8 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { isatty } from 'node:tty';
 
-import { ModelNamingService } from '@stainlex/sdk-model';
-import { createTypescriptModule } from '@stainlex/target-typescript';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import {
-  defaultMcpServer,
-  emptySdkJson,
-} from '../../packages/targets/typescript/src/test-support/mcp-server.spec-support.js';
-import {
-  buildAcmeFixtureModel,
-  writeFiles,
-} from '../../packages/targets/typescript/src/test-support/sdk-pipeline.spec-support.js';
 import { repositoryRoot, resolveSuiteScratchRoot, runTool, testTimeoutMs } from './e2e-support.js';
 import type {
   IMcpLoggerModule,
@@ -24,7 +14,13 @@ import type {
   IMcpServerOptions,
 } from './interfaces/i-mcp-server-modules.js';
 import { listFiles } from '../support/tree-manifest.mts';
-import { installMcpServer, isMcpInstallExpected } from './mcp-package-support.js';
+import {
+  buildMcpFixtureSdk,
+  installMcpServer,
+  isMcpInstallSkipped,
+  mcpSdkOutputPath,
+  mcpServerPath,
+} from './mcp-server-support.js';
 
 /**
  * The generated MCP server's flags, environment variables, query options and logger (F31, D193, M9 task 744), run from
@@ -32,7 +28,7 @@ import { installMcpServer, isMcpInstallExpected } from './mcp-package-support.js
  */
 
 const scratchRoot = resolveSuiteScratchRoot('mcp-options');
-const serverDirectory = join(scratchRoot, 'packages/mcp-server');
+const serverDirectory = join(scratchRoot, mcpSdkOutputPath, mcpServerPath);
 
 /** The flags of Stainless's latest generated server (M9 design appendix E-5, E-6), each with a value it accepts. */
 const stainlessFlags: ReadonlyArray<readonly [string, string, Partial<IMcpServerOptions>]> = [
@@ -53,7 +49,7 @@ const stainlessFlags: ReadonlyArray<readonly [string, string, Partial<IMcpServer
   ['client-header-overrides', 'false', { areClientHeaderOverridesAllowed: false }],
 ];
 
-describe.skipIf(!isMcpInstallExpected)('the generated MCP server options (M9 task 744)', () => {
+describe.skipIf(isMcpInstallSkipped)('the generated MCP server options (M9 task 744)', () => {
   let optionsModule: IMcpOptionsModule;
   let loggerModule: IMcpLoggerModule;
   let resolverModule: IMcpMethodsResolverModule;
@@ -64,18 +60,7 @@ describe.skipIf(!isMcpInstallExpected)('the generated MCP server options (M9 tas
 
   beforeAll(async () => {
     rmSync(scratchRoot, { recursive: true, force: true });
-    const model = await buildAcmeFixtureModel();
-    const typescriptTarget = {
-      target: 'typescript',
-      packageName: 'acme',
-      mcpServer: defaultMcpServer,
-    };
-    const { typeScriptWriter } = createTypescriptModule(new ModelNamingService());
-    const files = await typeScriptWriter.write(
-      { ...model, typescriptTarget },
-      { generatorVersion: '0.0.0-test', sdkJson: emptySdkJson, dependencyReleases: new Map() },
-    );
-    writeFiles(scratchRoot, files);
+    await buildMcpFixtureSdk(scratchRoot, ', options: { mcp_server: true }');
     await installMcpServer(serverDirectory);
     const load = createRequire(join(serverDirectory, 'dist/index.js'));
     optionsModule = load('./options.js') as IMcpOptionsModule;

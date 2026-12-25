@@ -8,6 +8,7 @@ import { McpMethodsFileService } from './services/mcp-methods-file.service.js';
 import { McpNamingService } from './services/mcp-naming.service.js';
 import { McpPackageFilesService } from './services/mcp-package-files.service.js';
 import { McpRuntimeFilesService } from './services/mcp-runtime-files.service.js';
+import { McpServerFileService } from './services/mcp-server-file.service.js';
 import { McpServerWriterService } from './services/mcp-server-writer.service.js';
 
 /**
@@ -23,6 +24,7 @@ export function createMcpServerWriterService(parts: IMcpModuleParts): McpServerW
     [
       new McpPackageFilesService(),
       new McpRuntimeFilesService(mcpServerTemplates, new McpNamingService()),
+      new McpServerFileService(parts.typeScriptNamingService),
       new McpMethodsFileService(parts.resourceLayoutService, parts.typeScriptNamingService),
       new McpDocsSearchFileService(new DocsSearchService()),
     ],

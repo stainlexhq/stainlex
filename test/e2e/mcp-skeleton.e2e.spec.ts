@@ -64,7 +64,9 @@ const toServerArguments = (preloadPath: string | null): string[] => [
 
 /** Starts the compiled server and connects to it. */
 function openSession(preloadPath: string | null = null): Promise<IMcpStdioSession> {
-  return openMcpSession(serverDirectory, toServerArguments(preloadPath));
+  return openMcpSession(serverDirectory, toServerArguments(preloadPath), {
+    ACME_API_KEY: 'test-key',
+  });
 }
 
 /**

@@ -79,15 +79,19 @@ describe('McpServerWriterService', () => {
     expect(paths).toEqual([
       'packages/mcp-server/package.json',
       'packages/mcp-server/tsconfig.json',
+      'packages/mcp-server/src/api-client.ts',
+      'packages/mcp-server/src/code-tool.ts',
       'packages/mcp-server/src/docs-folder.ts',
       'packages/mcp-server/src/docs-search-index.ts',
       'packages/mcp-server/src/docs-search-tool.ts',
       'packages/mcp-server/src/index.ts',
       'packages/mcp-server/src/logger.ts',
+      'packages/mcp-server/src/mcp-tool.ts',
       'packages/mcp-server/src/methods-resolver.ts',
       'packages/mcp-server/src/options.ts',
       'packages/mcp-server/src/server.ts',
       'packages/mcp-server/src/stdio.ts',
+      'packages/mcp-server/src/server-settings.ts',
       'packages/mcp-server/src/methods.ts',
       'packages/mcp-server/src/docs-index.json',
     ]);
@@ -124,7 +128,7 @@ describe('McpServerWriterService', () => {
       bin: { 'mcp-server': 'dist/index.js' },
       // The docs search reads its index and READMEs from `src/` at run time.
       files: ['dist', 'src/docs-index.json', 'src/readmes'],
-      dependencies: mcpServerDependencies.server,
+      dependencies: { acme: 'link:../..', ...mcpServerDependencies.server },
       devDependencies: mcpServerDependencies.serverDevelopment,
     });
   });

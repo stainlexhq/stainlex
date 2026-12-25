@@ -1,4 +1,4 @@
-import type { CallToolResult, JSONObject, Tool } from '@modelcontextprotocol/client';
+import type { CallToolResult, JSONObject, LoggingLevel, Tool } from '@modelcontextprotocol/client';
 
 /**
  * The shapes of the shared MCP stdio session (M8 task 727, design appendix 1 §E): what an end-to-end suite
@@ -40,6 +40,12 @@ export interface IMcpStdioSession {
    * @returns the result, `isError` ones included: only a protocol error rejects.
    */
   callTool(name: string, input: JSONObject): Promise<CallToolResult>;
+  /**
+   * Asks the server to log from a level on (`logging/setLevel`).
+   *
+   * @param level - the MCP log level.
+   */
+  setLogLevel(level: LoggingLevel): Promise<void>;
   /**
    * Reads what the server has written to stdout.
    *
