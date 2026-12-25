@@ -2,10 +2,14 @@ import type { IMethodModel, IResourceModel, ISdkModel } from '@stainlex/sdk-mode
 import {
   type IUnwritableShape,
   type IUnwritableShapeOrigin,
+  type IUnwritableShapeRow,
   toRowShape,
 } from '@stainlex/writer-kit';
 
-import { docsSiteRefusalRows } from '../constants/docs-refusal-registry.constant.js';
+import {
+  docsSiteRefusalRows,
+  maximumPageNameBytes,
+} from '../constants/docs-refusal-registry.constant.js';
 
 /**
  * A name that can be one part of a page's address and a folder of `dist/` on every operating system:
@@ -14,8 +18,9 @@ import { docsSiteRefusalRows } from '../constants/docs-refusal-registry.constant
 const pageNamePattern = /^[\p{L}\p{M}\p{N}$_~-]+(?:\.[\p{L}\p{M}\p{N}$_~-]+)*$/u;
 
 /**
- * Finds the resource and method names that cannot be part of a page's address, such as `a/b` or `..`
- * (M20 task 1552): the site makes one page per resource and method, under its name.
+ * Finds the resource and method names that cannot be part of a page's address, such as `a/b` or `..`,
+ * or that would share a page with a sibling, such as `Pets` and `pets` (M20 task 1552): the site makes
+ * one page per resource and method, under its name.
  *
  * @remarks
  * - Only documented resources and methods are looked at, as only they get a page.
@@ -24,7 +29,7 @@ const pageNamePattern = /^[\p{L}\p{M}\p{N}$_~-]+(?:\.[\p{L}\p{M}\p{N}$_~-]+)*$/u
  */
 export class DocsPageNameService {
   /**
-   * Lists the names that cannot be part of an address.
+   * Lists the names that cannot be part of an address, or that take a sibling's.
    *
    * @param model - the SDK model.
    * @returns one shape per name, in model order.
@@ -32,46 +37,44 @@ export class DocsPageNameService {
   findShapes(model: ISdkModel): readonly IUnwritableShape[] {
     return [
       ...this.findMethodShapes(model.client.methods, []),
-      ...model.resources.flatMap((resource) => this.findResourceShapes(resource, [])),
+      ...this.findResourceShapes(model.resources, []),
     ];
   }
 
-  /** Lists a documented resource's own bad name, then its methods' and its sub-resources'. */
+  /** Lists each documented resource's own bad name, then its methods' and its sub-resources'. */
   private findResourceShapes(
-    resource: IResourceModel,
+    resources: readonly IResourceModel[],
     ancestors: readonly string[],
   ): readonly IUnwritableShape[] {
-    if (!resource.isDocumented) {
-      return [];
-    }
-    const resourcePath = [...ancestors, resource.name];
-    const subject = resourcePath.join('.');
-    const ownShapes = this.isPageName(resource.name)
-      ? []
-      : [
-          this.toShape(resource.name, {
+    const earlierNames = new Map<string, string>();
+    return resources
+      .filter(({ isDocumented }) => isDocumented)
+      .flatMap((resource) => {
+        const resourcePath = [...ancestors, resource.name];
+        const subject = resourcePath.join('.');
+        return [
+          ...this.checkName(resource.name, earlierNames, {
             description: `resource ${subject}`,
             specPointer: null,
             configKeyPath: `resources.${resourcePath.join('.subresources.')}`,
             subject,
           }),
+          ...this.findMethodShapes(resource.methods, resourcePath),
+          ...this.findResourceShapes(resource.subresources, resourcePath),
         ];
-    return [
-      ...ownShapes,
-      ...this.findMethodShapes(resource.methods, resourcePath),
-      ...resource.subresources.flatMap((child) => this.findResourceShapes(child, resourcePath)),
-    ];
+      });
   }
 
   private findMethodShapes(
     methods: readonly IMethodModel[],
     resourcePath: readonly string[],
   ): readonly IUnwritableShape[] {
+    const earlierNames = new Map<string, string>();
     return methods
-      .filter(({ isDocumented, name }) => isDocumented && !this.isPageName(name))
-      .map(({ name, specPointer, configKeyPath }) => {
+      .filter(({ isDocumented }) => isDocumented)
+      .flatMap(({ name, specPointer, configKeyPath }) => {
         const subject = [...resourcePath, name].join('.');
-        return this.toShape(name, {
+        return this.checkName(name, earlierNames, {
           description: `method ${subject}`,
           specPointer,
           configKeyPath,
@@ -80,17 +83,46 @@ export class DocsPageNameService {
       });
   }
 
-  private isPageName(name: string): boolean {
-    return pageNamePattern.test(name);
+  /**
+   * Checks one name against the rules and against its earlier siblings.
+   *
+   * @param name - the name.
+   * @param earlierNames - the siblings before it, by the name a file system takes them for; the name is
+   *   added to it.
+   * @param origin - where the name comes from.
+   * @returns its refusal, or none.
+   */
+  private checkName(
+    name: string,
+    earlierNames: Map<string, string>,
+    origin: IUnwritableShapeOrigin,
+  ): readonly IUnwritableShape[] {
+    if (!pageNamePattern.test(name)) {
+      return [this.toShape(docsSiteRefusalRows.pageName, name, origin)];
+    }
+    if (Buffer.byteLength(name) > maximumPageNameBytes) {
+      return [this.toShape(docsSiteRefusalRows.longPageName, name, origin)];
+    }
+    const fileName = name.normalize('NFC').toLowerCase();
+    const earlierName = earlierNames.get(fileName);
+    if (earlierName !== undefined) {
+      const bothNames = `${earlierName}\` and \`${name}`;
+      return [this.toShape(docsSiteRefusalRows.collidingPageName, bothNames, origin)];
+    }
+    earlierNames.set(fileName, name);
+    return [];
   }
 
-  /** Builds the refusal of one name, which its message quotes. */
-  private toShape(name: string, origin: IUnwritableShapeOrigin): IUnwritableShape {
-    const row = docsSiteRefusalRows.pageName;
+  /** Builds the refusal of one name, whose message quotes the detail. */
+  private toShape(
+    row: IUnwritableShapeRow,
+    userDetail: string,
+    origin: IUnwritableShapeOrigin,
+  ): IUnwritableShape {
     return toRowShape(row, {
       ...origin,
       description: `${origin.description}: ${row.reason}`,
-      userDetail: name,
+      userDetail,
     });
   }
 }

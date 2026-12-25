@@ -101,12 +101,14 @@ These 3 forms are written. No Stainless SDK we have checked shows them, so a Sta
 
 ## docs: shapes not written yet
 
-4 shapes are refused, in 1 kinds. The Evidence column says whether a Stainless SDK shows the shape.
+6 shapes are refused, in 1 kinds. The Evidence column says whether a Stainless SDK shows the shape.
 
 ### `docs`: Not yet written
 
 | Row | Not supported | Evidence |
 |---|---|---|
+| `site.collidingPageName` | its page and the page of another name would be one file on Windows and macOS, as only letter case or an accent tells the names apart; rename one of the two in the config, for example `pets` to `pets_v2` | No Stainless SDK shows this shape |
+| `site.longPageName` | its name is longer than the 200 bytes a page address can hold; give it a shorter name in the config | No Stainless SDK shows this shape |
 | `site.nonJsonExampleResponse` | an example response that is not JSON is shown as plain text, with no tree | A Stainless SDK shows this shape |
 | `site.pageName` | its name cannot be part of a page address; rename it in the config, with letters, digits, `_` and `-` | No Stainless SDK shows this shape |
 | `site.secondSdkVersion` | only one SDK version is documented; side-by-side versions are not supported yet | No Stainless SDK shows this shape |

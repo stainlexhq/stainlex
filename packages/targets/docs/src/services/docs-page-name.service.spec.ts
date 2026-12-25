@@ -66,6 +66,40 @@ describe('DocsPageNameService', () => {
     ]);
   });
 
+  it.each([
+    ['Pets', 'pets'],
+    ['getURL', 'getUrl'],
+    ['caf\u00e9', 'cafe\u0301'],
+  ])('refuses %s and %s side by side, naming both', (first, second) => {
+    const methods = [method(first), method(second)];
+
+    expect(subjectsOf([resource(first), resource(second)])).toEqual([second]);
+    expect(subjectsOf([], methods)).toEqual([second]);
+    expect(subjectsOf([resource('a', { methods })])).toEqual([`a.${second}`]);
+    expect(
+      subjectsOf([resource('a', { subresources: [resource(first), resource(second)] })]),
+    ).toEqual([`a.${second}`]);
+    const model = {
+      client: { methods: [] },
+      resources: [resource(first), resource(second)],
+    } as unknown as ISdkModel;
+    expect(service.findShapes(model)[0]?.userPhrase).toContain(
+      `rename one of the two in the config, for example \`pets\` to \`pets_v2\` (\`${first}\` and \`${second}\`)`,
+    );
+  });
+
+  it('accepts one name in different places', () => {
+    const pets = resource('pets', { methods: [method('pets')], subresources: [resource('Pets')] });
+
+    expect(subjectsOf([pets], [method('pets'), method('Pets', false)])).toEqual([]);
+  });
+
+  it('refuses a name over 200 bytes of UTF-8', () => {
+    expect(subjectsOf([resource('a'.repeat(200))])).toEqual([]);
+    expect(subjectsOf([resource('a'.repeat(201))])).toHaveLength(1);
+    expect(subjectsOf([resource('\u6ce8'.repeat(67))])).toHaveLength(1);
+  });
+
   it('leaves alone what gets no page', () => {
     expect(
       subjectsOf([
