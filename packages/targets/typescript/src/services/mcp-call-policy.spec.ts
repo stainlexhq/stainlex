@@ -59,6 +59,14 @@ describe('createCallPolicy', () => {
     ).toEqual(['users.create']);
   });
 
+  it('allows nothing by an empty pattern, which would match every name, and says so', () => {
+    expect(allow({ allowedMethods: ['', ' '] })).toEqual([]);
+    expect(allow({ blockedMethods: [''] })).toEqual([]);
+    expect(describeUnmatchedPatterns(methods, { allowedMethods: [''] })).toEqual([
+      expect.stringContaining('allows nothing'),
+    ]);
+  });
+
   it('allows nothing for an empty allowed list', () => {
     expect(allow({ allowedMethods: [] })).toEqual([]);
   });
@@ -182,7 +190,10 @@ describe('the request matcher', () => {
   });
 
   it.each([
-    '/users/a%2Fb',
+    '/users/a%2F.',
+    '/users/%2e%2e%2Fwipe',
+    '/users/a%252Fb',
+    '/users/a%252fb',
     '/users/a%2f..%2fwipe',
     '/users/a%5Cb',
     '/users/a\\b',
@@ -200,6 +211,37 @@ describe('the request matcher', () => {
     '',
   ])('refuses the path %j, even when nothing is restricted', (path) => {
     expect(createCallPolicy([retrieve], {}).mayRun('get', path)).toBe(false);
+  });
+
+  describe('an encoded slash', () => {
+    const file = toRoute('files.retrieve', '/files/{path}');
+    const userExport = toRoute('users.exportOne', '/users/{id}/export');
+    const cards = toRoute('users.cards', '/users/{id}/cards');
+    const table = [file, retrieve, exportAll, userExport, cards];
+
+    it.each<[string, MethodPermissions, boolean]>([
+      // Part of an ID.
+      ['/files/a%2Fb.txt', { allowedMethods: ['files'] }, true],
+      ['/files/a%2fb.txt', { blockedMethods: ['users'] }, true],
+      ['/files/a%2Fb.txt', {}, true],
+      ['/files/a%2Fb.txt', { blockedMethods: ['files'] }, false],
+      // Read as slashes, a blocked method: some servers do, so the call is refused.
+      ['/users/7%2Fexport', { allowedMethods: ['users'], blockedMethods: ['exportOne'] }, false],
+      ['/users/7%2fEXPORT', { blockedMethods: ['exportOne'] }, false],
+      ['/users/7%2F%2Fexport', { blockedMethods: ['exportOne'] }, false],
+      ['/users/7%2Fexport%2F', { blockedMethods: ['exportOne'] }, false],
+      ['/users%2Fexport', { blockedMethods: ['users.export$'] }, false],
+      ['/files/%2Fusers', { blockedMethods: ['files'] }, false],
+      // Read as slashes, a method that is allowed too.
+      ['/users/7%2Fcards', { blockedMethods: ['exportOne'] }, true],
+      ['/users/7%2Fexport', {}, true],
+      // As it stands it must match, and an encoded slash is never one between two segments.
+      ['/users/7/cards%2F', { allowedMethods: ['.'] }, false],
+      ['/users%2F7', { allowedMethods: ['.'] }, false],
+      ['/users%2F7', {}, true],
+    ])('judges %s under %j: %s', (path, permissions, mayRun) => {
+      expect(createCallPolicy(table, permissions).mayRun('get', path)).toBe(mayRun);
+    });
   });
 
   it('refuses another HTTP method of a known path once anything is restricted', () => {
@@ -220,6 +262,20 @@ describe('mergePermissions', () => {
       ),
     ).toEqual({ allowHttpGets: false, allowedMethods: ['b'] });
     expect(mergePermissions({ allowHttpGets: true }, {})).toEqual({ allowHttpGets: true });
+  });
+
+  it('takes a key that holds undefined as not set', () => {
+    const unset = {
+      allowHttpGets: undefined,
+      allowedMethods: undefined,
+      blockedMethods: undefined,
+    };
+
+    expect(mergePermissions({ allowHttpGets: true, blockedMethods: ['a'] }, unset)).toEqual({
+      allowHttpGets: true,
+      blockedMethods: ['a'],
+    });
+    expect(allow(mergePermissions({ allowHttpGets: true }, unset))).toEqual(['users.list']);
   });
 
   it('blocks what either blocks', () => {

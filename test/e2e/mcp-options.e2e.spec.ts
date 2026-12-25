@@ -49,6 +49,101 @@ const stainlessFlags: ReadonlyArray<readonly [string, string, Partial<IMcpServer
   ['client-header-overrides', 'false', { areClientHeaderOverridesAllowed: false }],
 ];
 
+/** The tests of the server's log. The module is loaded once the package is installed, so it is asked for late. */
+function describeLog(loadModule: () => IMcpLoggerModule): void {
+  it('logs JSON lines, or readable ones, and debug lines only when asked', () => {
+    const write = (isDebug: boolean, logFormat: string): string[] => {
+      const lines: string[] = [];
+      const destination = { write: (text: string): void => void lines.push(text) };
+      const logger = loadModule().createLogger({ isDebug, logFormat }, destination);
+      logger.info({ transport: 'stdio' }, 'ready');
+      logger.debug('detail');
+      return lines;
+    };
+
+    const [json, ...none] = write(false, 'json');
+    expect(none).toEqual([]);
+    expect(JSON.parse(json ?? '')).toMatchObject({ level: 30, msg: 'ready', transport: 'stdio' });
+    const [pretty, detail] = write(true, 'pretty');
+    expect(pretty).toMatch(/^\S+Z INFO ready \{"transport":"stdio"\}\n$/u);
+    expect(detail).toMatch(/^\S+Z DEBUG detail\n$/u);
+  });
+
+  it.each(['json', 'pretty'])(
+    'never logs a credential, wherever it sits in a %s line',
+    (logFormat) => {
+      const lines: string[] = [];
+      const destination = { write: (text: string): void => void lines.push(text) };
+      const logger = loadModule().createLogger({ isDebug: true, logFormat }, destination);
+      const headers = {
+        authorization: 'Bearer secret-value',
+        cookie: 'secret-value',
+        'x-acme-api-key': 'secret-value',
+        'x-stainless-mcp-client-envs': '{"ACME_API_KEY":"secret-value"}',
+        accept: 'text/plain',
+      };
+      logger.info({ req: { headers }, clientOptions: { apiKey: 'secret-value' } }, 'request');
+      logger.child({ access_token: 'secret-value', password: ['secret-value'] }).debug('child');
+
+      expect(lines).toHaveLength(2);
+      expect(lines.join('')).not.toContain('secret-value');
+      expect(lines[0]).toContain('text/plain');
+      expect(lines[0]).toContain('[redacted]');
+    },
+  );
+
+  it.each([
+    ['a query', { url: '/mcp?api_key=secret-value&page=2' }, 'page=2'],
+    ['a user in a URL', { url: 'https://me:secret-value@api.acme.example/a' }, 'api.acme.example'],
+    [
+      'raw headers',
+      { rawHeaders: ['X-Acme-Token', 'secret-value', 'Accept', 'text/plain'] },
+      'plain',
+    ],
+    ['a JSON body', { body: '{"password": "the secret-value", "page": 2}' }, '\\"page\\":2'],
+    [
+      'a body with a nested credential',
+      { body: '{"token":{"value":"secret-value"},"page":2}' },
+      'page',
+    ],
+    ['a body cut short', { body: '{"password":"secret-value","pa' }, 'pa'],
+    ['a form body', { body: 'client_secret=secret-value&page=2' }, 'page=2'],
+    ['an authorization line', { text: 'Authorization: Bearer secret-value, page 2' }, 'page 2'],
+    ['a name of the API', { body: '{"pin":"secret-value","page":2}', pin: 'secret-value' }, 'page'],
+  ])('hides the credential in %s', (_case, fields, kept) => {
+    const lines: string[] = [];
+    const destination = { write: (text: string): void => void lines.push(text) };
+    const options = { isDebug: false, logFormat: 'json', credentialNames: ['pin'] };
+    loadModule().createLogger(options, destination).info(fields, 'request');
+
+    expect(lines.join('')).not.toContain('secret-value');
+    expect(lines.join('')).toContain(kept);
+  });
+
+  it('hides a credential an error message or a log message names', () => {
+    const lines: string[] = [];
+    const destination = { write: (text: string): void => void lines.push(text) };
+    const logger = loadModule().createLogger({ isDebug: false, logFormat: 'json' }, destination);
+    const err = new Error('GET https://api.acme.example/a?access_token=secret-value failed: 401');
+    logger.info({ err }, 'sent with api_key=secret-value');
+
+    expect(lines.join('')).not.toContain('secret-value');
+    expect(lines.join('')).toContain('failed: 401');
+  });
+
+  it('writes its log to stderr, never to stdout', async () => {
+    const path = join(serverDirectory, 'log-once.cjs');
+    writeFileSync(
+      path,
+      "require('./dist/logger.js').createLogger({ isDebug: false, logFormat: 'json' }).info('ready');",
+    );
+    const run = await runTool(process.execPath, [path], repositoryRoot);
+
+    expect(run.stdout).toBe('');
+    expect(run.stderr).toContain('"msg":"ready"');
+  });
+}
+
 describe.skipIf(isMcpInstallSkipped)('the generated MCP server options (M9 task 744)', () => {
   let optionsModule: IMcpOptionsModule;
   let loggerModule: IMcpLoggerModule;
@@ -108,6 +203,13 @@ describe.skipIf(isMcpInstallSkipped)('the generated MCP server options (M9 task 
 
     expect(read().port).toBe(4100);
     expect(read('--port', '4200').port).toBe(4200);
+  });
+
+  it('says why the port is wrong in a Kubernetes pod beside a Service named mcp-server', () => {
+    vi.stubEnv('MCP_SERVER_PORT', 'tcp://10.0.0.1:3000');
+
+    expect(() => read()).toThrow(/MCP_SERVER_PORT.*Kubernetes.*enableServiceLinks/u);
+    expect(read('--port=3000').port).toBe(3000);
   });
 
   it('takes lists as separate values, and tool names with commas', () => {
@@ -301,6 +403,20 @@ describe.skipIf(isMcpInstallSkipped)('the generated MCP server options (M9 task 
     expect(notices.join('')).not.toContain('secret-value');
   });
 
+  it.each([
+    ['--stainless-api-key:secret-value', '--stainless-api-key '],
+    ['--api_key:secret-value', '--api_key '],
+    ['-k:secret-value', '-k '],
+    ['--token/secret-value=1', '--token '],
+    [`--${'a'.repeat(200)}`, `--${'a'.repeat(40)} `],
+  ])('says only the name in %s', (flag, name) => {
+    read(flag);
+
+    expect(notices).toHaveLength(1);
+    expect(notices[0]?.startsWith(name)).toBe(true);
+    expect(notices[0]).not.toContain('secret-value');
+  });
+
   it('notes a value that belongs to no flag, without repeating it', () => {
     read('--debug=true', 'secret-value');
 
@@ -434,56 +550,5 @@ describe.skipIf(isMcpInstallSkipped)('the generated MCP server options (M9 task 
     expect(() => narrow(read(), 'tools=everything')).toThrow(/tools.*everything/iu);
   });
 
-  it('logs JSON lines, or readable ones, and debug lines only when asked', () => {
-    const write = (isDebug: boolean, logFormat: string): string[] => {
-      const lines: string[] = [];
-      const destination = { write: (text: string): void => void lines.push(text) };
-      const logger = loggerModule.createLogger({ isDebug, logFormat }, destination);
-      logger.info({ transport: 'stdio' }, 'ready');
-      logger.debug('detail');
-      return lines;
-    };
-
-    const [json, ...none] = write(false, 'json');
-    expect(none).toEqual([]);
-    expect(JSON.parse(json ?? '')).toMatchObject({ level: 30, msg: 'ready', transport: 'stdio' });
-    const [pretty, detail] = write(true, 'pretty');
-    expect(pretty).toMatch(/^\S+Z INFO ready \{"transport":"stdio"\}\n$/u);
-    expect(detail).toMatch(/^\S+Z DEBUG detail\n$/u);
-  });
-
-  it.each(['json', 'pretty'])(
-    'never logs a credential, wherever it sits in a %s line',
-    (logFormat) => {
-      const lines: string[] = [];
-      const destination = { write: (text: string): void => void lines.push(text) };
-      const logger = loggerModule.createLogger({ isDebug: true, logFormat }, destination);
-      const headers = {
-        authorization: 'Bearer secret-value',
-        cookie: 'secret-value',
-        'x-acme-api-key': 'secret-value',
-        'x-stainless-mcp-client-envs': '{"ACME_API_KEY":"secret-value"}',
-        accept: 'text/plain',
-      };
-      logger.info({ req: { headers }, clientOptions: { apiKey: 'secret-value' } }, 'request');
-      logger.child({ access_token: 'secret-value', password: ['secret-value'] }).debug('child');
-
-      expect(lines).toHaveLength(2);
-      expect(lines.join('')).not.toContain('secret-value');
-      expect(lines[0]).toContain('text/plain');
-      expect(lines[0]).toContain('[redacted]');
-    },
-  );
-
-  it('writes its log to stderr, never to stdout', async () => {
-    const path = join(serverDirectory, 'log-once.cjs');
-    writeFileSync(
-      path,
-      "require('./dist/logger.js').createLogger({ isDebug: false, logFormat: 'json' }).info('ready');",
-    );
-    const run = await runTool(process.execPath, [path], repositoryRoot);
-
-    expect(run.stdout).toBe('');
-    expect(run.stderr).toContain('"msg":"ready"');
-  });
+  describeLog(() => loggerModule);
 });

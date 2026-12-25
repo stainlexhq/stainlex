@@ -37,8 +37,10 @@ export interface CallPolicy {
    * other is allowed; two different templates of which neither is narrower must both be allowed.
    *
    * A request no template matches may be sent only when nothing at all is restricted: no permission is set, and every
-   * method is exposed. A path that servers could read in more than one way, such as one with an encoded slash or a `..`
-   * segment, is always refused.
+   * method is exposed. A path with a `..` segment, or another part that servers disagree on, is always refused.
+   *
+   * An encoded slash belongs to its segment, as an ID may hold one. Some servers decode it before they choose a method,
+   * so when the path read that way is another method's, that method must be allowed too.
    *
    * @param httpMethod the HTTP method, in any case.
    * @param path the path as it will be sent, still percent-encoded, with its query if it has one.
@@ -61,7 +63,7 @@ export function createCallPolicy(
   { allowHttpGets, allowedMethods, blockedMethods = [] }: MethodPermissions,
 ): CallPolicy {
   const isEveryMethodAllowed = allowHttpGets === undefined && allowedMethods === undefined;
-  const isNameAllowed = matchAny(allowedMethods ?? []);
+  const isNameAllowed = matchAny((allowedMethods ?? []).filter(isPattern));
   const isNameBlocked = matchAny(blockedMethods);
   const allowed = new Set(
     methods.filter(
@@ -83,13 +85,18 @@ export function createCallPolicy(
     mayRun: (httpMethod, path): boolean => {
       const segments = readPath(path);
       const candidates = templates.filter((template) => template.httpMethod === httpMethod.toLowerCase());
-      return (
-        segments !== undefined &&
+      const isAllowed = (reading: readonly string[], isAllowedUnmatched: boolean): boolean =>
         // Some servers ignore the case of a path and some do not, so the request must be allowed either way.
         [false, true].every((isCaseIgnored) => {
-          const narrowest = findNarrowest(candidates, segments, isCaseIgnored);
-          return narrowest === undefined ? isUnrestricted : narrowest.every(({ isAllowed }) => isAllowed);
-        })
+          const narrowest = findNarrowest(candidates, reading, isCaseIgnored);
+          return narrowest === undefined ? isAllowedUnmatched : (
+              narrowest.every((template) => template.isAllowed)
+            );
+        });
+      return (
+        segments !== undefined &&
+        isAllowed(segments, isUnrestricted) &&
+        listSlashReadings(segments).every((reading) => isAllowed(reading, true))
       );
     },
   };
@@ -97,13 +104,16 @@ export function createCallPolicy(
 
 /**
  * Combines the permissions the server was generated with and those it was started with. What it was started with wins,
- * but its blocked patterns are added: a restriction never undoes another.
+ * but its blocked patterns are added: a restriction never undoes another. A key that holds `undefined` is not set.
+ *
+ * Both are the operator's. Never merge in what a client asks for: an allowed pattern of its own would win too.
  */
 export function mergePermissions(configured: MethodPermissions, own: MethodPermissions): MethodPermissions {
   const blockedMethods = [...(configured.blockedMethods ?? []), ...(own.blockedMethods ?? [])];
   return {
     ...configured,
-    ...own,
+    ...(own.allowHttpGets === undefined ? {} : { allowHttpGets: own.allowHttpGets }),
+    ...(own.allowedMethods === undefined ? {} : { allowedMethods: own.allowedMethods }),
     ...(blockedMethods.length === 0 ? {} : { blockedMethods }),
   };
 }
@@ -118,7 +128,7 @@ export function describeUnmatchedPatterns(
 ): string[] {
   const describe = (patterns: readonly string[], kind: string, effect: string): string[] =>
     patterns
-      .filter((pattern) => !methods.some(({ name }) => new RegExp(pattern).test(name)))
+      .filter((pattern) => !isPattern(pattern) || !methods.some(({ name }) => new RegExp(pattern).test(name)))
       .map((pattern) => {
         const nearest = findNearestName(pattern, methods);
         return [
@@ -192,8 +202,8 @@ interface TemplateSegment {
 /** A path parameter in a template. */
 const parameterPattern = /\{[^}]*\}/g;
 
-/** What a path must not hold, encoded or not: servers disagree on where a path with one of these leads. */
-const ambiguousTextPattern = /[/\\\p{Cc}]|%[0-9a-f]{2}/iu;
+/** What a decoded segment must not hold: servers disagree on where a path with one of these leads. */
+const ambiguousTextPattern = /[\\\p{Cc}]|%[0-9a-f]{2}/iu;
 
 /** Gathers the methods that send the same request, under their one template. */
 function groupByTemplate(
@@ -233,8 +243,7 @@ function readPath(path: string): string[] | undefined {
     const isClear = segments.every(
       (segment, index) =>
         !ambiguousTextPattern.test(segment) &&
-        segment !== '.' &&
-        segment !== '..' &&
+        !segment.split('/').some((part) => part === '.' || part === '..') &&
         // Only a final slash may leave a segment empty.
         (segment !== '' || index === segments.length - 1),
     );
@@ -243,6 +252,18 @@ function readPath(path: string): string[] | undefined {
     // The path is not valid percent-encoding.
     return undefined;
   }
+}
+
+/**
+ * Lists how a server that decodes slashes first may read a path: with the empty segments that leaves, and without them.
+ * Nothing when no segment holds an encoded slash.
+ */
+function listSlashReadings(segments: readonly string[]): string[][] {
+  if (!segments.some((segment) => segment.includes('/'))) {
+    return [];
+  }
+  const parts = segments.flatMap((segment) => segment.split('/'));
+  return [parts, parts.filter((part) => part !== '')];
 }
 
 /** Finds the templates that match and that no other match is narrower than; nothing when none matches. */
@@ -277,6 +298,11 @@ function matchSegment(shape: string, segment: string, isCaseIgnored: boolean): b
     .map((text) => text.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&'))
     .join('.+');
   return new RegExp(`^${source}$`, isCaseIgnored ? 'i' : '').test(segment);
+}
+
+/** Whether a pattern says anything. An empty one matches every name, which nobody who writes an allow list means. */
+function isPattern(pattern: string): boolean {
+  return pattern.trim() !== '';
 }
 
 /** Compiles the patterns once into a test of one name. */
