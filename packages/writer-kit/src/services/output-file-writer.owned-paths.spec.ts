@@ -80,8 +80,10 @@ describe('OutputFileWriterService with owned paths', () => {
     await plant('.git/HEAD', 'ref: main\n');
     await plant('src/content/docs/guide.md', 'my guide\n');
     await plant('node_modules/astro/package.json', '{}\n');
-    await plant('src/stainlex/sdk.json', 'old\n');
-    await plant('src/stainlex/index.ts', 'same\n');
+    await build([
+      { path: 'src/stainlex/sdk.json', content: 'old\n' },
+      { path: 'src/stainlex/index.ts', content: 'same\n' },
+    ]);
     const writeSpy = vi.spyOn(fileSystem, 'writeFile');
     const createSpy = vi.spyOn(fileSystem, 'createFile');
 
@@ -99,10 +101,12 @@ describe('OutputFileWriterService with owned paths', () => {
     const siteWrites = writeSpy.mock.calls
       .map(([path]) => path)
       .filter((path) => path.startsWith(sitePath));
-    expect(siteWrites).toEqual([join(sitePath, 'src', 'stainlex', 'sdk.json')]);
+    expect(siteWrites).toEqual([
+      join(sitePath, 'src', 'stainlex', 'sdk.json'),
+      join(sitePath, 'src', 'stainlex', 'stainlex-files.json'),
+    ]);
     expect(createSpy.mock.calls.map(([path]) => path)).toEqual([
       join(sitePath, 'src', 'stainlex', 'lib', 'routes.ts'),
-      join(sitePath, 'src', 'stainlex', 'stainlex-files.json'),
     ]);
   });
 
@@ -154,7 +158,7 @@ describe('OutputFileWriterService with owned paths', () => {
 
     await expect(failure).rejects.toBeInstanceOf(OutputPathNotOwnedException);
     await expect(failure).rejects.toThrow(
-      /'src\/stainlex\/mine\.ts', which stainlex did not write/,
+      /1 file stainlex did not write: 'src\/stainlex\/mine\.ts'/,
     );
     expect(await readSite('src/stainlex/sdk.json')).toBe('{}\n');
   });
@@ -168,8 +172,10 @@ describe('OutputFileWriterService with owned paths', () => {
   });
 
   it('restores the previous owned files on a failed write', async () => {
-    await plant('src/stainlex/a.ts', 'old a\n');
-    await plant('src/stainlex/b.ts', 'old b\n');
+    await build([
+      { path: 'src/stainlex/a.ts', content: 'old a\n' },
+      { path: 'src/stainlex/b.ts', content: 'old b\n' },
+    ]);
     const prepared = await writer.prepare(
       sitePath,
       [
@@ -193,13 +199,17 @@ describe('OutputFileWriterService with owned paths', () => {
     await expect(failure).rejects.toThrow(/disk full/);
     expect(await readSite('src/stainlex/a.ts')).toBe('old a\n');
     expect(await readSite('src/stainlex/b.ts')).toBe('old b\n');
-    expect(await readdir(join(sitePath, 'src', 'stainlex'))).toEqual(['a.ts', 'b.ts']);
+    expect(await readdir(join(sitePath, 'src', 'stainlex'))).toEqual([
+      'a.ts',
+      'b.ts',
+      'stainlex-files.json',
+    ]);
     expect(await fileSystem.exists(prepared.temporaryPath)).toBe(false);
     expect(await fileSystem.exists(prepared.backupPath)).toBe(false);
   });
 
   it('leaves no staging or backup directory under the site root', async () => {
-    await plant('src/stainlex/sdk.json', 'old\n');
+    await build([{ path: 'src/stainlex/sdk.json', content: 'old\n' }]);
 
     const prepared = await writer.prepare(
       sitePath,
@@ -225,7 +235,7 @@ describe('OutputFileWriterService with owned paths', () => {
   });
 
   it('discard deletes the staging and backup directories and leaves the site alone', async () => {
-    await plant('src/stainlex/sdk.json', 'old\n');
+    await build([{ path: 'src/stainlex/sdk.json', content: 'old\n' }]);
     const prepared = await writer.prepare(
       sitePath,
       [{ path: 'src/stainlex/sdk.json', content: 'new\n' }],
@@ -240,7 +250,7 @@ describe('OutputFileWriterService with owned paths', () => {
   });
 
   it('syncs while a file under the owned prefix is held open', async () => {
-    await plant('src/stainlex/sdk.json', 'old\n');
+    await build([{ path: 'src/stainlex/sdk.json', content: 'old\n' }]);
     const handle = await open(join(sitePath, 'src', 'stainlex', 'sdk.json'), 'r');
     try {
       await build([{ path: 'src/stainlex/sdk.json', content: 'new\n' }]);

@@ -224,4 +224,48 @@ describe('TargetBuildService with a target writer that has no language profile',
     ]);
     expect(existsSync(join(outputPath, 'site.config.mjs'))).toBe(false);
   });
+
+  it('warns of a scaffold file that an interrupted build may have left half written', async () => {
+    const outputPath = join(root, 'out', 'half-written');
+    mkdirSync(outputPath, { recursive: true });
+    writeFileSync(join(outputPath, 'site.config.mjs'), 'export def');
+    const scaffoldingWriter: ITargetWriter = {
+      ...stubWriter,
+      write: () =>
+        Promise.resolve([
+          { path: 'src/x/page.txt', content: 'page\n' },
+          {
+            path: 'site.config.mjs',
+            content: 'export default {};\n',
+            scaffold: { presentWhenAnyOf: [] },
+          },
+        ]),
+    };
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+
+    await createNonSdkTargetBuildService(scaffoldingWriter, join(root, 'cache')).buildTargets(
+      {
+        ...(await buildAcmeTargetInputs()),
+        enabledTargets: ['stub'],
+        configuredTargets: ['stub'],
+        blockedTargets: [],
+        targetModels: [],
+        targetOutputPaths: [{ target: 'stub', outputPath }],
+        isTestStepSkipped: false,
+      },
+      collector,
+    );
+
+    expect(collector.list()).toEqual([
+      expect.objectContaining({
+        code: 'Docs/ScaffoldKept',
+        severity: 'warning',
+        target: 'stub',
+        message:
+          "The stub target kept 'site.config.mjs', which holds only the start of what stainlex writes there: an interrupted build may have left it half written.",
+        fix: 'If you did not write it, delete it and build again.',
+      }),
+    ]);
+    expect(readFileSync(join(outputPath, 'site.config.mjs'), 'utf8')).toBe('export def');
+  });
 });
