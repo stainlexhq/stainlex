@@ -230,6 +230,10 @@ rather than an interactive question or an empty `targets: {}` that cannot build)
 source holds several. `--allow-dirty` is §3.3's override. With `stainlex.yml` present and no source left, `init` keeps its
 published behaviour (`stainlex.init.yml` beside it).
 
+**Note (2026-12-25, R40, binding; amends §3.1 and §4.5).** With `stainlex.yml` present and no import source left, `init`
+changes nothing, says that the project is already set up, names the next command and exits 0. It no longer writes
+`stainlex.init.yml`. An explicit `--from`, or a source that is still present, keeps the refusal to overwrite.
+
 ### 3.2 `stainlex migrate` — the preview, and `--write` to apply
 
 `stainlex migrate [--from <source>] [--write] [--allow-dirty] [--out <dir>] [--check-export ...]` builds the same plan as
