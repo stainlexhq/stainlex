@@ -54,11 +54,11 @@ export function buildApiSidebarGroup(sdk: IDocsSdkJson, basePath: string): IApiS
 export function placeApiSidebarGroup<TItem>(
   userSidebar: readonly TItem[] | undefined,
   group: IApiSidebarGroup,
-): (TItem | IApiSidebarGroup)[] | undefined {
+): Array<TItem | IApiSidebarGroup> | undefined {
   if (userSidebar === undefined) {
     return undefined;
   }
-  const placed = replacePlaceholder(userSidebar, group);
+  const placed = replaceEntry(userSidebar, 'items', isPlaceholder, group);
   return placed ?? [group, ...userSidebar];
 }
 
@@ -78,37 +78,48 @@ function isPlaceholder(entry: unknown): boolean {
 }
 
 /**
- * Replaces the placeholder with the group, at any depth of the config sidebar.
+ * Says whether an entry holds a list of entries of its own.
  *
- * @param items - the entries of one level.
- * @param group - the group.
- * @returns the new entries, or `undefined` when the placeholder is not in them or below them.
+ * @param entry - a sidebar entry.
+ * @param listKey - the property the list is in.
+ * @returns `true` when it does.
  */
-function replacePlaceholder<TItem>(
-  items: readonly TItem[],
-  group: IApiSidebarGroup,
-): (TItem | IApiSidebarGroup)[] | undefined {
-  let found = false;
-  const replaced = items.map((entry): TItem | IApiSidebarGroup => {
-    if (isPlaceholder(entry)) {
-      found = true;
-      return group;
+function holdsEntries<TKey extends string>(
+  entry: unknown,
+  listKey: TKey,
+): entry is Readonly<Record<TKey, readonly unknown[]>> {
+  return (
+    typeof entry === 'object' &&
+    entry !== null &&
+    Object.entries(entry).some(([key, value]) => key === listKey && Array.isArray(value))
+  );
+}
+
+/**
+ * Replaces an entry of a sidebar, at any depth.
+ *
+ * @param entries - the entries of one level.
+ * @param listKey - where a group keeps its entries: `items` in the config, `entries` in a page's sidebar.
+ * @param isReplaced - says which entry to replace.
+ * @param replacement - what takes its place.
+ * @returns the new entries, or `undefined` when no entry is replaced at this level or below it.
+ */
+function replaceEntry<TEntry, TReplacement>(
+  entries: readonly TEntry[],
+  listKey: 'items' | 'entries',
+  isReplaced: (entry: unknown) => boolean,
+  replacement: TReplacement,
+): Array<TEntry | TReplacement> | undefined {
+  const replaced = entries.map((entry): TEntry | TReplacement => {
+    if (isReplaced(entry)) {
+      return replacement;
     }
-    if (
-      typeof entry === 'object' &&
-      entry !== null &&
-      'items' in entry &&
-      Array.isArray(entry.items)
-    ) {
-      const nested = replacePlaceholder(entry.items, group);
-      if (nested !== undefined) {
-        found = true;
-        return { ...entry, items: nested };
-      }
-    }
-    return entry;
+    const nested = holdsEntries(entry, listKey)
+      ? replaceEntry(entry[listKey], listKey, isReplaced, replacement)
+      : undefined;
+    return nested === undefined ? entry : { ...entry, [listKey]: nested };
   });
-  return found ? replaced : undefined;
+  return replaced.some((entry, index) => entry !== entries[index]) ? replaced : undefined;
 }
 
 /** What a sidebar builder needs about the page being rendered. */
@@ -277,40 +288,6 @@ function isApiReferenceGroup(entry: unknown): boolean {
 }
 
 /**
- * Replaces the API reference group with another entry, at any depth of the sidebar Starlight built.
- *
- * @param entries - the entries of one level.
- * @param group - what takes the group's place.
- * @returns the new entries, or `undefined` when the group is not in them or below them.
- */
-function replaceApiGroup<TEntry>(
-  entries: readonly TEntry[],
-  group: SidebarRouteEntry,
-): (TEntry | SidebarRouteEntry)[] | undefined {
-  let found = false;
-  const replaced = entries.map((entry): TEntry | SidebarRouteEntry => {
-    if (isApiReferenceGroup(entry)) {
-      found = true;
-      return group;
-    }
-    if (
-      typeof entry === 'object' &&
-      entry !== null &&
-      'entries' in entry &&
-      Array.isArray(entry.entries)
-    ) {
-      const nested = replaceApiGroup(entry.entries, group);
-      if (nested !== undefined) {
-        found = true;
-        return { ...entry, entries: nested };
-      }
-    }
-    return entry;
-  });
-  return found ? replaced : undefined;
-}
-
-/**
  * Lists the links of a sidebar tree in reading order.
  *
  * @param entries - the entries.
@@ -370,10 +347,12 @@ export function applyApiSidebar<TEntry>(
     badge: undefined,
     entries: tree ?? languageLinks,
   };
-  const placed: (TEntry | SidebarRouteEntry)[] = replaceApiGroup(sidebar, group) ?? [
+  const placed: Array<TEntry | SidebarRouteEntry> = replaceEntry(
+    sidebar,
+    'entries',
+    isApiReferenceGroup,
     group,
-    ...sidebar,
-  ];
+  ) ?? [group, ...sidebar];
   if (tree === undefined) {
     return { sidebar: placed, pagination: undefined };
   }

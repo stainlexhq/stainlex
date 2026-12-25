@@ -32,10 +32,15 @@ exports[`the CLI snippets (M8 task 713) > writes one command line per method: bi
     "language": "cli",
     "warnings": [],
   },
-  "orders.amend": null,
+  "orders.amend": {
+    "customSnippets": [],
+    "defaultSnippet": "acme orders amend --id id",
+    "language": "cli",
+    "warnings": [],
+  },
   "orders.import_all": {
     "customSnippets": [],
-    "defaultSnippet": "acme orders import-all",
+    "defaultSnippet": "acme orders import-all --body '{"id": "id"}'",
     "language": "cli",
     "warnings": [],
   },
@@ -47,7 +52,7 @@ exports[`the CLI snippets (M8 task 713) > writes one command line per method: bi
   },
   "orders.update": {
     "customSnippets": [],
-    "defaultSnippet": "acme orders update --userName 0",
+    "defaultSnippet": "acme orders update --user-name 0 --photo-urls photoUrls",
     "language": "cli",
     "warnings": [],
   },

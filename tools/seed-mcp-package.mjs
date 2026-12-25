@@ -61,7 +61,7 @@ export function resolvePackageCaches(environment) {
 export async function buildMcpSdk(repositoryRoot, directory, packageManager) {
   const fixturePath = join(directory, 'fixture');
   cpSync(join(repositoryRoot, 'test/fixtures/acme/m0'), fixturePath, { recursive: true });
-  const configPath = join(fixturePath, 'stainless.yml');
+  const configPath = join(fixturePath, 'stainlex.yml');
   const target = `typescript: { package_name: '@acme/sdk', options: { mcp_server: true, package_manager: ${packageManager} } }`;
   writeFileSync(
     configPath,
@@ -83,7 +83,7 @@ export async function buildMcpSdk(repositoryRoot, directory, packageManager) {
   const sdkPath = join(directory, 'sdk');
   const outputPath = join(fixturePath, 'out/typescript');
   if (!existsSync(join(outputPath, 'packages/mcp-server/package.json'))) {
-    throw new Error(`The build wrote no MCP server:\n${build.stdout}${build.stderr}`);
+    throw new Error(`The build wrote no MCP server:\n${output}`);
   }
   cpSync(outputPath, sdkPath, { recursive: true });
   return sdkPath;

@@ -89,7 +89,7 @@ function isTargetShipped(target: IC7Target): boolean {
   const directory = mkdtempSync(join(tmpdir(), 'stainlex-c7-probe-'));
   try {
     cpSync(join(repositoryRoot, 'test/fixtures/acme/m0'), directory, { recursive: true });
-    const configPath = join(directory, 'stainless.yml');
+    const configPath = join(directory, 'stainlex.yml');
     const config = readFileSync(configPath, 'utf8');
     writeFileSync(configPath, `${config}  ${target.target}: ${target.targetConfig}\n`);
     git(directory, ['init', '--quiet', '--initial-branch=main']);

@@ -1,4 +1,9 @@
-import type { IModelDefinition, IModelTypeReference, ISdkModel } from '@stainlex/sdk-model';
+import type {
+  IModelDefinition,
+  IModelTypeReference,
+  IPropertyModel,
+  ISdkModel,
+} from '@stainlex/sdk-model';
 
 import type { IScalarComposition } from '../interfaces/i-scalar-composition.js';
 import type { ITestValueTypeReader } from '../ports/test-value-type-reader.port.js';
@@ -36,7 +41,7 @@ export class WireNameTestValueTypeReader implements ITestValueTypeReader {
   }
 
   /** {@inheritDoc ITestValueTypeReader.isPropertyWritten} Every property is on the wire. */
-  isPropertyWritten(): boolean {
+  isPropertyWritten(_property: IPropertyModel): boolean {
     return true;
   }
 

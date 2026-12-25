@@ -72,7 +72,7 @@ func printError(app *cli.Command, err error, usage []byte) {
 	case len(usage) > 0:
 		os.Stderr.Write(usage)
 	case err.Error() != "":
-		fmt.Fprintln(os.Stderr, cmd.RedactError(err))
+		cmd.ShowText(os.Stderr, cmd.RedactError(err))
 	}
 }
 
@@ -84,7 +84,7 @@ func printAPIError(app *cli.Command, apiErr *sdk.Error) {
 	body := apiErr.JSON.RawJSON()
 	if !gjson.Valid(body) {
 		if body != "" {
-			fmt.Fprintln(os.Stderr, body)
+			cmd.ShowText(os.Stderr, body)
 		}
 		return
 	}

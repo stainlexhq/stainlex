@@ -54,7 +54,7 @@ export async function buildMcpFixtureSdk(
   options: string,
 ): Promise<readonly string[]> {
   copyFixture(join(repositoryRoot, 'test/fixtures/acme/m0'), directory);
-  const configPath = join(directory, 'stainless.yml');
+  const configPath = join(directory, 'stainlex.yml');
   const target = 'typescript: { package_name: acme';
   const config = replaceOnce(readFileSync(configPath, 'utf8'), target, `${target}${options}`);
   writeFileSync(configPath, config);

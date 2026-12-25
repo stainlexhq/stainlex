@@ -1,5 +1,5 @@
 /** Control characters but tab and line feed, which no page text may carry. */
-const controlCharacters = /[\u0000-\u0008\u000b-\u001f\u007f\u2028\u2029]/gu;
+const controlCharacters = /[^\P{Cc}\t\n]|[\u2028\u2029]/gu;
 
 /** The characters that start a heading, list item, quote or numbered item when they open a line. */
 const lineStartMarker = /^[#>+-]/u;
@@ -64,7 +64,7 @@ export function closeOpenFence(markdown: string): string {
     }
     if (open === undefined) {
       open = run;
-    } else if (run[0] === open[0] && run.length >= open.length && line.trim() === run) {
+    } else if (run.startsWith(open.charAt(0)) && run.length >= open.length && line.trim() === run) {
       open = undefined;
     }
   }

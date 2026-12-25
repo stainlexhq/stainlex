@@ -104,3 +104,20 @@ export function buildReferenceRoutes(sdk: IDocsSdkJson, basePath: string): IRefe
     return [overview, ...resources];
   });
 }
+
+/**
+ * Finds a resource by its names from the top.
+ *
+ * @param sdk - the SDK document.
+ * @param resourceNames - the names, for example `['accounts', 'cards']`.
+ * @returns the resource, or `undefined` when there is none, as for the overview's empty names.
+ */
+export function findResource(
+  sdk: IDocsSdkJson,
+  resourceNames: readonly string[],
+): IDocsResource | undefined {
+  return resourceNames.reduce<IDocsResource | undefined>(
+    (parent, name, index) => (index === 0 ? sdk.resources[name] : parent?.subresources[name]),
+    undefined,
+  );
+}

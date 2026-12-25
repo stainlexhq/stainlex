@@ -5,7 +5,13 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 
-import { type ISdkModel, ParameterLocation, SecuritySchemeKind } from '@stainlex/sdk-model';
+import {
+  type ISdkModel,
+  ModelNamingService,
+  ParameterLocation,
+  SecuritySchemeKind,
+} from '@stainlex/sdk-model';
+import { GoNamingService } from '@stainlex/target-go/naming';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { EnvService, ToolchainService } from '../../../../core/src/index.js';
@@ -16,6 +22,7 @@ import { runGoOffline } from '../../../go/test/go-process.js';
 import { buildFixtureModel } from '../../../python/test/fixture-model.js';
 import { listStubFiles } from '../test-support/cli-stub-module.spec-support.js';
 import { buildCliWriteContext } from '../test-support/cli-write-context.spec-support.js';
+import { CliClientOptionsService } from './cli-client-options.service.js';
 import { CliEntryPointService } from './cli-entry-point.service.js';
 import { CliRootCommandService } from './cli-root-command.service.js';
 
@@ -23,7 +30,12 @@ const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url)
 const binaryFile = process.platform === 'win32' ? 'acme-cli.exe' : 'acme-cli';
 const toolchain = new ToolchainService(new EnvService());
 /** The files under test, of everything in the built module. */
-const generatedPaths = ['cmd/acme-cli/main.go', 'pkg/cmd/cmd.go', 'pkg/cmd/version.go'];
+const generatedPaths = [
+  'cmd/acme-cli/main.go',
+  'pkg/cmd/clientoptions.go',
+  'pkg/cmd/cmd.go',
+  'pkg/cmd/version.go',
+];
 /** The command every case runs. */
 const command = ['accounts', 'retrieve'];
 
@@ -77,11 +89,15 @@ describe.each([
     requireGoModuleCache(repositoryRoot);
     const context = buildCliWriteContext(await buildModel(isV2, packageName));
     const entryPointService = new CliEntryPointService();
+    const clientOptions = new CliClientOptionsService(
+      new GoNamingService(new ModelNamingService()),
+    ).buildFile(context);
     for (const { path, content } of [
       new CliRootCommandService().buildFile(context),
       entryPointService.buildMainFile(context),
       entryPointService.buildVersionFile(context),
-      ...listStubFiles(context, isV2),
+      clientOptions,
+      ...listStubFiles(context, isV2, clientOptions.content),
     ]) {
       mkdirSync(dirname(join(root, path)), { recursive: true });
       writeFileSync(join(root, path), content);

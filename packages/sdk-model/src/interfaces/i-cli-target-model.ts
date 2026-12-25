@@ -32,6 +32,8 @@ export interface ICliTargetModel extends IConfiguredTargetModel, ICliGoSdkDepend
   isProductionRepoDerived: boolean;
   /** The repository `productionRepo` names, without its `#branch`, or `null` (R44, R56). */
   repositorySlug: string | null;
+  /** `publish.homebrew.tap_repo`, or `null` when the CLI is not published to Homebrew. */
+  homebrewTapRepo: string | null;
   /** `default_format`, or absent. */
   defaultFormat?: CliOutputFormat;
   /** `default_json_get_format`, or absent. */

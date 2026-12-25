@@ -7,6 +7,7 @@ import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { IStainlessRepoOptions } from '../../../../test/support/interfaces/i-stainless-repo-options.js';
+import { convertToStainlessLayout } from '../../../../test/support/stainless-layout-of-acme.mjs';
 import { buildStainlessRepository } from '../../../../test/support/stainless-repo-builder.mjs';
 import { createStainlexCore } from '../core.module.js';
 import type { IMigrateExportCheckRequest } from '../interfaces/i-migrate-export-check-request.js';
@@ -30,6 +31,7 @@ describe('migrate --check-export', () => {
 
   beforeAll(() => {
     cpSync(fixtureDirectory, projectDirectory, { recursive: true });
+    convertToStainlessLayout(projectDirectory);
     writeFileSync(join(projectDirectory, 'openapi.with-transforms.yml'), 'openapi: 3.1.0\n');
     writeFileSync(join(projectDirectory, 'builds.json'), '[]\n');
   });

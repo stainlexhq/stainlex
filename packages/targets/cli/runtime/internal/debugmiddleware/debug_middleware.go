@@ -97,7 +97,8 @@ func (l *RequestLogger) logResponse(resp *http.Response) {
 	if status == "" {
 		status = fmt.Sprintf("%d %s", resp.StatusCode, http.StatusText(resp.StatusCode))
 	}
-	log.Printf("Response:\nHTTP/%d.%d %s\r\n%s", resp.ProtoMajor, resp.ProtoMinor, status, l.renderHeader(resp.Header))
+	log.Printf("Response:\nHTTP/%d.%d %s\r\n%s",
+		resp.ProtoMajor, resp.ProtoMinor, hideControls(status), l.renderHeader(resp.Header))
 	resp.Body = watchBody("Response body", resp.Header, resp.Body)
 }
 
@@ -106,7 +107,18 @@ func (l *RequestLogger) renderHeader(header http.Header) string {
 	var text strings.Builder
 	// Writing to a strings.Builder cannot fail.
 	_ = l.redactHeader(header).Write(&text)
-	return text.String()
+	return hideControls(text.String())
+}
+
+// hideControls replaces the characters that could control the terminal the log is read on, such as those of an
+// escape sequence, in text a server chose. White space stays.
+func hideControls(text string) string {
+	return strings.Map(func(char rune) rune {
+		if unicode.IsControl(char) && !unicode.IsSpace(char) {
+			return unicode.ReplacementChar
+		}
+		return char
+	}, strings.ToValidUTF8(text, string(unicode.ReplacementChar)))
 }
 
 // redactHeader returns a copy of a header set with the value of each credential header redacted.

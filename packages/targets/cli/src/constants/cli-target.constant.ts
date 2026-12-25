@@ -41,3 +41,6 @@ export const cliCommandMapFileName = 'cli-command-map.json';
  * seed's `GOWORK=off` rules out a `go.work`). Written to the fixture root.
  */
 export const cliBuildModfileName = 'cli.go.mod';
+
+/** The `go.sum` Go reads beside `cliBuildModfileName`. */
+export const cliBuildSumfileName = 'cli.go.sum';

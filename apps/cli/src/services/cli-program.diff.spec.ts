@@ -98,7 +98,7 @@ describe('stainlex diff', () => {
     git(directory, ['init', '-b', 'main']);
     git(directory, ['add', '-A']);
     git(directory, ['commit', '-m', 'base']);
-    const configPath = join(directory, 'stainless.yml');
+    const configPath = join(directory, 'stainlex.yml');
     writeFileSync(configPath, editConfig(readFileSync(configPath, 'utf8')));
     return directory;
   }

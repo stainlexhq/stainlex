@@ -17,6 +17,34 @@ const parseGoVersion = (version: string): number[] | null =>
     ?.slice(1)
     .map((part: string | undefined) => Number(part ?? 0)) ?? null;
 
+/** How two Go versions compare: above 0 when the first is later. */
+const compareGoVersions = (first: readonly number[], second: readonly number[]): number =>
+  first.map((part, index) => part - (second[index] ?? 0)).find((difference) => difference !== 0) ??
+  0;
+
+/**
+ * Whether a Go version is lower than another. `1.24` is `1.24.0`.
+ *
+ * @param version - a version, as `go_language_version` writes it.
+ * @param other - the version to compare it with.
+ * @returns whether it is; `false` when either is no Go version.
+ */
+export const isGoVersionBelow = (version: string, other: string): boolean => {
+  const parts = parseGoVersion(version);
+  const otherParts = parseGoVersion(other);
+  return parts !== null && otherParts !== null && compareGoVersions(parts, otherParts) < 0;
+};
+
+/**
+ * The `go` directive of a CLI whose config names none: `minimumCliGoVersion`, or the Go SDK's when that is
+ * later, since Go refuses a module that declares a lower version than one it requires.
+ *
+ * @param sdkGoVersion - the Go SDK's `go` directive.
+ * @returns the version.
+ */
+export const toDefaultCliGoVersion = (sdkGoVersion: string): string =>
+  isGoVersionBelow(minimumCliGoVersion, sdkGoVersion) ? sdkGoVersion : minimumCliGoVersion;
+
 /**
  * Whether a CLI that declares a Go version builds: it is `minimumCliGoVersion` or later. `1.24` is
  * `1.24.0`, which is lower.
@@ -24,11 +52,5 @@ const parseGoVersion = (version: string): number[] | null =>
  * @param version - the version, as `go_language_version` writes it.
  * @returns whether it is; `false` for what is no Go version.
  */
-export const isGoVersionSupported = (version: string): boolean => {
-  const parts = parseGoVersion(version);
-  const minimum = parseGoVersion(minimumCliGoVersion) ?? [];
-  const difference = parts
-    ?.map((part, index) => part - (minimum[index] ?? 0))
-    .find((partDifference) => partDifference !== 0);
-  return parts !== null && (difference ?? 0) >= 0;
-};
+export const isGoVersionSupported = (version: string): boolean =>
+  parseGoVersion(version) !== null && !isGoVersionBelow(version, minimumCliGoVersion);

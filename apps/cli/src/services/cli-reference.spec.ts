@@ -15,6 +15,7 @@ import {
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 import { cliCommandGroups } from '../constants/cli-command-groups.constant.js';
 import { globalOptionEffects } from '../constants/global-option-effects.constant.js';
+import { CommandEffect } from '../enums/command-effect.enum.js';
 import type { ICliCommandDoc } from '../interfaces/i-cli-command-doc.js';
 import type { ICliCommandEntry } from '../interfaces/i-cli-command-entry.js';
 import type { ICliCommandGroup } from '../interfaces/i-cli-command-group.js';
@@ -46,7 +47,7 @@ const globalFlagNames = new Set(globalOptions.map((option) => option.long));
 const flagPattern = /(?<![\w-])--[a-z][\w-]*/gu;
 const commandMentionPattern = /(?:^|`)(?:\$ )?stainlex ((?:[a-z][\w-]* ?)+)/gmu;
 /** A stainlex invocation, bare or through npx (`npx --yes @stainlex/cli@0.1.3 monitor run`): the words are its command. */
-const invocationPattern = /(?:stainlex|@stainlex\/cli(?:@[\w.-]+)?)((?: [a-z][\w-]*)+)/u;
+const invocationPattern = /(?:stainlex|@stainlex\/cli(?:@[\w.<>-]+)?)((?: [a-z][\w-]*)+)/u;
 
 /**
  * The other programs a deploy guide runs (`gcloud scheduler jobs create http --uri=...`, `wrangler d1 execute
@@ -394,6 +395,21 @@ describe('the CLI reference', () => {
     ).toEqual(['--watch']);
   });
 
+  it('has no unpinned npx @stainlex/cli in a CI snippet', () => {
+    const unpinned = listCliPages().flatMap((page) =>
+      [
+        ...readFileSync(join(cliDocsDirectory, page), 'utf8').matchAll(/^```ya?ml$([^`]*)^```$/gmu),
+      ].flatMap(([, snippet = '']) =>
+        snippet
+          .split('\n')
+          .filter((line) => /npx [^#]*@stainlex\/cli(?!@)/u.test(line))
+          .map((line) => `${page}: ${line.trim()}`),
+      ),
+    );
+
+    expect(unpinned).toEqual([]);
+  });
+
   it("skips another program's command line, its continuations and a file listing", () => {
     const guide = [
       '```sh',
@@ -605,7 +621,9 @@ describe('the CLI reference', () => {
 
   it('gives a reason to every command that is never served, and to no other', () => {
     for (const entry of cliCommandGroups.flatMap((group) => group.commands)) {
-      expect(entry.unservedReason !== undefined, entry.path).toBe(entry.effect === 'unservable');
+      expect(entry.unservedReason !== undefined, entry.path).toBe(
+        entry.effect === CommandEffect.unservable,
+      );
     }
   });
 });

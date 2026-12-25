@@ -7,19 +7,25 @@ import {
 import { type GoNamingService, GoSurface, type IGoNamingContext } from '@stainlex/target-go/naming';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import { assignStableNames } from '../constants/cli-stable-name.constant.js';
 import { toCommandName, toGroupName } from '../constants/cli-command-name.constant.js';
 import { listNameCollisions } from '../constants/cli-name-collision.constant.js';
 import { reservedFileStems, reservedGoVariables } from '../constants/cli-runtime-names.constant.js';
 import { cliTarget } from '../constants/cli-target.constant.js';
+import { toHandlerName } from '../constants/cli-resource-source.constant.js';
 import { listCliResources, listCommandMethods } from '../constants/cli-written-scope.constant.js';
 import { CliBodyKind } from '../enums/cli-body-kind.enum.js';
 import { CliHandlerKind } from '../enums/cli-handler-kind.enum.js';
 import type { ICliCommandGroup } from '../interfaces/i-cli-command-group.js';
 import type { ICliCommandLeaf } from '../interfaces/i-cli-command-leaf.js';
 import type { ICliCommandTree } from '../interfaces/i-cli-command-tree.js';
+import type { ICliResourceNode } from '../interfaces/i-cli-resource-node.js';
 
 /** The word a `$client` command's variable starts with, so it never hides an import or a builtin. */
 const clientVariablePrefix = 'client';
+
+/** The responses the Go SDK hands over unread, which a command writes out as they are. */
+const rawResponseKinds: readonly ResponseKind[] = [ResponseKind.binary, ResponseKind.text];
 
 /** The body kind of each request encoding a command sends. */
 const bodyKindByEncoding: ReadonlyMap<RequestEncoding, CliBodyKind> = new Map([
@@ -66,15 +72,22 @@ export class CliCommandTreeService {
         `${firstConfigPath} and ${secondConfigPath} both give it`,
       );
     }
-    const usedVariables = new Set(reservedGoVariables);
-    const usedStems = new Set(reservedFileStems);
+    const clientMethods = listCommandMethods(model.client.methods);
+    const nodes = listCliResources(model.resources).filter(
+      ({ commandMethods }) => commandMethods.length > 0,
+    );
+    const fileStems = this.nameFiles(nodes, namingContext);
+    const goVariables = this.nameVariables(
+      [{ resourcePath: [], commandMethods: clientMethods }, ...nodes],
+      namingContext,
+    );
     const toLeaves = (
       methods: readonly IMethodModel[],
       resourcePath: readonly string[],
     ): ICliCommandLeaf[] =>
       methods.map((method) => ({
         name: toCommandName(method.name),
-        goVariable: this.takeGoVariable(method, resourcePath, namingContext, usedVariables),
+        goVariable: this.requireName(goVariables, [...resourcePath, method.name]),
         handlerKind: this.selectHandlerKind(method, namingContext.surface),
         method,
         serviceChain: resourcePath.map((name) =>
@@ -83,69 +96,85 @@ export class CliCommandTreeService {
         bodyKind: this.selectBodyKind(method),
       }));
     return {
-      clientCommands: toLeaves(listCommandMethods(model.client.methods), []),
-      groups: listCliResources(model.resources)
-        .filter(({ commandMethods }) => commandMethods.length > 0)
-        .map(({ commandMethods, resourcePath }): ICliCommandGroup => ({
-          name: toGroupName(resourcePath),
-          fileStem: this.takeFileStem(resourcePath, namingContext, usedStems),
-          resourcePath,
-          leaves: toLeaves(commandMethods, resourcePath),
-        })),
+      clientCommands: toLeaves(clientMethods, []),
+      groups: nodes.map(({ commandMethods, resourcePath }): ICliCommandGroup => ({
+        name: toGroupName(resourcePath),
+        fileStem: this.requireName(fileStems, resourcePath),
+        resourcePath,
+        leaves: toLeaves(commandMethods, resourcePath),
+      })),
     };
   }
 
   /**
-   * Names a command's variable, `<resourcePath><Method>` in camelCase (M10 appendix A.9), and takes it:
-   * a name already taken gets the first free number from 2, since a sub-resource and a method can
-   * join to one name (`accounts.cards` `list`, `accounts` `cards_list`).
+   * Names each command's variable, `<resourcePath><Method>` in camelCase (M10 appendix A.9). A sub-resource
+   * and a method can join to one name (`accounts.cards` `list`, `accounts` `cards_list`): the first by
+   * config path keeps it, the others take a number from 2. A handler's name is taken with its variable's,
+   * which a resource named `handle` could repeat.
    */
-  private takeGoVariable(
-    method: IMethodModel,
-    resourcePath: readonly string[],
+  private nameVariables(
+    nodes: ReadonlyArray<Pick<ICliResourceNode, 'commandMethods' | 'resourcePath'>>,
     namingContext: IGoNamingContext,
-    usedVariables: Set<string>,
-  ): string {
-    const path = resourcePath.length === 0 ? [clientVariablePrefix] : resourcePath;
-    const variable = this.goNamingService.toLocalName(
-      [...path, method.name].join('_'),
-      namingContext,
+  ): Map<string, string> {
+    const claims = nodes.flatMap(({ commandMethods, resourcePath }) => {
+      const path = resourcePath.length === 0 ? [clientVariablePrefix] : resourcePath;
+      return commandMethods.map(({ name }) => ({
+        configPath: [...resourcePath, name].join('.'),
+        name: this.goNamingService.toLocalName([...path, name].join('_'), namingContext),
+        isOwnName: false,
+      }));
+    });
+    return assignStableNames(
+      claims,
+      reservedGoVariables,
+      (name, attempt) => `${name}${String(attempt + 1)}`,
+      (name) => [name, toHandlerName(name)],
     );
-    let candidate = variable;
-    for (let suffix = 2; usedVariables.has(candidate); suffix += 1) {
-      candidate = `${variable}${String(suffix)}`;
-    }
-    usedVariables.add(candidate);
-    return candidate;
   }
 
   /**
-   * Names a resource's file and takes the name: the Go SDK's, in lower case, so two resources never share
-   * a file on a file system that ignores case (`foo_bar` and `foobar` are both `foobar`). A name the
-   * fixed runtime or an earlier resource has takes a trailing `_`, then `_2` and so on: no resource's
-   * Go name has a `_`, so the result is always new.
+   * Names each resource's file: the Go SDK's, in lower case, so two resources never share a file on a file
+   * system that ignores case (`foo_bar` and `foobar` are both `foobar`). The resource the config names
+   * so keeps the name, else the first by config path; the others, and one the fixed runtime has, take a
+   * trailing `_`, then `_2` and so on: no resource's Go name has a `_`, so the result is always new.
    */
-  private takeFileStem(
-    resourcePath: readonly string[],
+  private nameFiles(
+    nodes: readonly ICliResourceNode[],
     namingContext: IGoNamingContext,
-    usedStems: Set<string>,
-  ): string {
-    const stem = this.goNamingService
-      .toResourceTypePrefix(resourcePath, namingContext)
-      .toLowerCase();
-    let candidate = stem;
-    for (let suffix = 1; usedStems.has(candidate); suffix += 1) {
-      candidate = suffix === 1 ? `${stem}_` : `${stem}_${String(suffix)}`;
+  ): Map<string, string> {
+    const claims = nodes.map(({ resourcePath }) => {
+      const stem = this.goNamingService
+        .toResourceTypePrefix(resourcePath, namingContext)
+        .toLowerCase();
+      return {
+        configPath: resourcePath.join('.'),
+        name: stem,
+        isOwnName: resourcePath.join('').toLowerCase() === stem,
+      };
+    });
+    return assignStableNames(claims, reservedFileStems, (stem, attempt) =>
+      attempt === 1 ? `${stem}_` : `${stem}_${String(attempt)}`,
+    );
+  }
+
+  /** The name assigned to a resource or a command, which always has one. */
+  private requireName(names: ReadonlyMap<string, string>, path: readonly string[]): string {
+    const name = names.get(path.join('.'));
+    if (name === undefined) {
+      throw new UnwritableSdkModelException(cliTarget, path.join('.'), 'it has no Go name');
     }
-    usedStems.add(candidate);
-    return candidate;
+    return name;
   }
 
   /**
    * Picks a command's handler. A `text/event-stream` response with no `streaming` block streams on v2
    * and is a file on v1, as the Go writer writes each surface.
+   *
+   * @param method - the method the command calls.
+   * @param surface - the Go surface the SDK is written with.
+   * @returns the handler.
    */
-  private selectHandlerKind(method: IMethodModel, surface: GoSurface): CliHandlerKind {
+  selectHandlerKind(method: IMethodModel, surface: GoSurface): CliHandlerKind {
     const isStreamed =
       method.streaming !== null ||
       (surface === GoSurface.v2 && method.unconfiguredEventStream !== null);
@@ -155,7 +184,7 @@ export class CliCommandTreeService {
     if (method.pagination !== null) {
       return CliHandlerKind.paginated;
     }
-    return method.responseKind === ResponseKind.binary
+    return rawResponseKinds.includes(method.responseKind)
       ? CliHandlerKind.binaryResponse
       : CliHandlerKind.plain;
   }

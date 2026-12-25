@@ -49,6 +49,7 @@ describe('OutputFileWriterService with the owned file record', () => {
         { path: 'lib/a.ts', hash: hashOf('a\n') },
         { path: 'verify.mjs', hash: hashOf('verify\n') },
       ],
+      scaffoldFiles: ['tsconfig.json'],
     };
     expect(await site.read(recordPath)).toBe(`${JSON.stringify(expected, null, 2)}\n`);
     expect(writtenPaths.at(-1)).toBe(site.resolve(recordPath));
@@ -231,6 +232,7 @@ describe('OutputFileWriterService with the owned file record', () => {
     ['broken JSON', '<<<<<<< HEAD\n{'],
     ['another shape', '{ "files": { "index.ts": 1 } }'],
     ['an entry of another shape', '{ "files": [{ "path": 1 }] }'],
+    ['a scaffold list of another shape', '{ "files": [], "scaffoldFiles": [1] }'],
   ])('refuses a record that holds %s, saying what to do', async (_label, text) => {
     await site.build([owned('index.ts', 'index\n')]);
     await site.plant(recordPath, text);
@@ -295,6 +297,80 @@ describe('OutputFileWriterService with the owned file record', () => {
     expect(await site.read('astro.config.mjs')).toBe('export default {\n  ti');
     // A finished build has left its record, so a shorter file is the user's own choice.
     expect(rebuilt.halfWrittenScaffoldPaths).toEqual([]);
+  });
+
+  const home = {
+    path: 'index.mdx',
+    content: 'home\n',
+    scaffold: { presentWhenAnyOf: ['index.md'] },
+  };
+
+  it('never brings back a scaffold file the user deleted, and says which', async () => {
+    await site.build([home, owned('index.ts', 'index\n')]);
+    await rm(site.resolve('index.mdx'));
+
+    const rebuilt = await site.build([home, owned('index.ts', 'new\n')]);
+    const again = await site.build([home, owned('index.ts', 'new\n')]);
+
+    expect(await site.holds('index.mdx')).toBe(false);
+    for (const { keptScaffolds } of [rebuilt, again]) {
+      expect(keptScaffolds).toEqual([{ file: home, text: null, isDeletedByUser: true }]);
+    }
+  });
+
+  it('never brings back a scaffold file it left to the user before', async () => {
+    await site.plant('index.md', 'my home\n');
+    await site.build([home, owned('index.ts', 'index\n')]);
+    await rm(site.resolve('index.md'));
+
+    await site.build([home, owned('index.ts', 'index\n')]);
+
+    expect(await site.holds('index.mdx')).toBe(false);
+  });
+
+  it('writes a scaffold file that is new in this version, and one whose line was deleted', async () => {
+    const config = { path: 'site.mjs', content: 'site\n', scaffold: { presentWhenAnyOf: [] } };
+    await site.build([home, owned('index.ts', 'index\n')]);
+    await rm(site.resolve('index.mdx'));
+    await site.build([home, config, owned('index.ts', 'index\n')]);
+    expect(await site.read('site.mjs')).toBe('site\n');
+    expect(await site.holds('index.mdx')).toBe(false);
+    await rm(site.resolve('site.mjs'));
+    // The last line of the list: what is left ends in a comma, which JSON does not allow.
+    const record = await site.read(recordPath);
+    await site.plant(recordPath, record.replace(/^ *"site\.mjs"\n/m, ''));
+    expect(await site.read(recordPath)).toContain('"index.mdx",\n  ]');
+
+    await site.build([home, config, owned('index.ts', 'index\n')]);
+
+    expect(await site.read('site.mjs')).toBe('site\n');
+    expect(await site.holds('index.mdx')).toBe(false);
+  });
+
+  it('keeps a deletion through the way out of a refusal', async () => {
+    await site.build([home, owned('index.ts', 'index\n')]);
+    await rm(site.resolve('index.mdx'));
+    await site.plant('src/stainlex/index.ts', 'formatted\n');
+
+    const message = await readRefusal(site.build([home, owned('index.ts', 'index\n')]));
+    expect(message).toContain(
+      "delete everything in 'src/stainlex/' except 'stainlex-files.json' and build again",
+    );
+    await rm(site.resolve('src/stainlex/index.ts'));
+    await site.build([home, owned('index.ts', 'index\n')]);
+
+    expect(await site.read('src/stainlex/index.ts')).toBe('index\n');
+    expect(await site.holds('index.mdx')).toBe(false);
+  });
+
+  it('writes a half-written scaffold file again once the user deletes it, as its report says', async () => {
+    await site.plant('index.mdx', 'ho');
+    await site.build([home, owned('index.ts', 'index\n')]);
+    await rm(site.resolve('index.mdx'));
+
+    await site.build([home, owned('index.ts', 'index\n')]);
+
+    expect(await site.read('index.mdx')).toBe('home\n');
   });
 
   it('puts a deleted file back when a later write fails', async () => {

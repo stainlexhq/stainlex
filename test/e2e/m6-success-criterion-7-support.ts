@@ -53,9 +53,9 @@ function writeReleaseConfig(target: IC7Target): string {
 `;
 }
 
-/** Makes the target the workspace's one: its `stainless.yml` entry, and its output path in the workspace file. */
+/** Makes the target the workspace's one: its `stainlex.yml` entry, and its output path in the workspace file. */
 function writeTargetConfig(directory: string, target: IC7Target): void {
-  const configPath = join(directory, 'stainless.yml');
+  const configPath = join(directory, 'stainlex.yml');
   writeFileSync(
     configPath,
     replaceOnce(
@@ -65,10 +65,10 @@ function writeTargetConfig(directory: string, target: IC7Target): void {
     ),
   );
   writeFileSync(
-    join(directory, '.stainless', 'workspace.json'),
+    join(directory, '.stainlex', 'workspace.json'),
     JSON.stringify({
       openapi_spec: '../openapi.yml',
-      stainless_config: '../stainless.yml',
+      stainless_config: '../stainlex.yml',
       targets: { [target.target]: { output_path: `../out/${target.target}` } },
     }),
   );
@@ -138,7 +138,7 @@ export function createSdkRemote(root: string, baseSdkPath: string, target: IC7Ta
 }
 
 /**
- * Writes the `stainless.yml` the release workflow's second checkout holds: the API repository's,
+ * Writes the `stainlex.yml` the release workflow's second checkout holds: the API repository's,
  * which names the SDK repository.
  *
  * @param root - the scenario's scratch directory.
@@ -146,9 +146,9 @@ export function createSdkRemote(root: string, baseSdkPath: string, target: IC7Ta
  * @returns the config's path.
  */
 export function copyReleaseConfig(root: string, apiPath: string): string {
-  const configPath = join(root, 'config', 'stainless.yml');
+  const configPath = join(root, 'config', 'stainlex.yml');
   mkdirSync(join(root, 'config'), { recursive: true });
-  cpSync(join(apiPath, 'stainless.yml'), configPath);
+  cpSync(join(apiPath, 'stainlex.yml'), configPath);
   return configPath;
 }
 

@@ -13,7 +13,7 @@ import {
   stainlexWorkspaceFileName,
   toPosixPath,
 } from '@stainlex/config';
-import type { DiagnosticCollector } from '@stainlex/diagnostics';
+import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 
 import { ImportSource } from '../enums/import-source.enum.js';
 import { ImportConfigUndiscoverableException } from '../exceptions/import-config-undiscoverable.exception.js';
@@ -93,7 +93,8 @@ export class ImportPipelineService {
         ? await this.mergeOverGuess(planned, collector)
         : planned;
     this.assertDiscoverable(startDirectory, plan);
-    return { match, plan: this.completeTargets(match, plan, collector) };
+    const completed = this.completeTargets(match, plan, collector);
+    return { match, plan: await this.convertCodeSamples(match, completed, collector) };
   }
 
   /**
@@ -163,6 +164,44 @@ export class ImportPipelineService {
       ...plan,
       configText: importTargetCompletionService.complete(plan.configText, collector),
     };
+  }
+
+  /**
+   * Turns the hand-written `x-codeSamples` of a foreign project's spec into snippets, once (user
+   * ruling N2). A Stainless project keeps its config as it is, so it builds the same SDK as before.
+   *
+   * @param match - the source.
+   * @param plan - the completed plan.
+   * @param collector - receives what was converted and what was not.
+   * @returns the plan with a transform per converted operation; unchanged when it names no spec or
+   *   the spec does not load, which the importer already reported.
+   */
+  private async convertCodeSamples(
+    match: IImportSourceMatch,
+    plan: IImportPlan,
+    collector: DiagnosticCollector,
+  ): Promise<IImportPlan> {
+    const specPath = this.resolveSpecPath(plan);
+    if (match.source === ImportSource.stainless || plan.configText === null || specPath === null) {
+      return plan;
+    }
+    const transforms = this.readTransforms(this.parseConfig(plan.configText) ?? {});
+    const spec = await this.parts.importSpecGuessService.load(
+      specPath,
+      transforms,
+      new DiagnosticCollector(diagnosticCatalogue),
+    );
+    return spec === null
+      ? plan
+      : {
+          ...plan,
+          configText: this.parts.specCodeSamplesService.apply(
+            spec,
+            plan.configText,
+            transforms,
+            collector,
+          ),
+        };
   }
 
   /**

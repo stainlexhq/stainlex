@@ -28,8 +28,10 @@ import type { ITargetsOutcome } from '../interfaces/i-targets-outcome.js';
 import type { ITargetSkipOutcome } from '../interfaces/i-target-skip-outcome.js';
 import type { IUnwritableShapeReport } from '../interfaces/i-unwritable-shape-report.js';
 import type { IWrittenTarget } from '../interfaces/i-written-target.js';
-import { toHalfWrittenScaffoldDiagnostic } from './half-written-scaffold-diagnostic.function.js';
+import { addToShapeReport } from './add-to-shape-report.function.js';
+import { reportBlockedDependency } from './blocked-dependency.function.js';
 import { buildArtefactFiles } from './target-artefact-files.function.js';
+import { ScaffoldReportService } from './scaffold-report.service.js';
 import { TargetCommitService } from './target-commit.service.js';
 import { toWrittenTarget } from './written-target.function.js';
 
@@ -70,6 +72,8 @@ import { toWrittenTarget } from './written-target.function.js';
  */
 export class TargetBuildService {
   private readonly targetCommitService: TargetCommitService;
+
+  private readonly scaffoldReportService = new ScaffoldReportService();
 
   /**
    * @param parts - the writers, the artefacts, the output writer, the check runner and the mock.
@@ -112,24 +116,28 @@ export class TargetBuildService {
       targetModels: [],
       skippedMembers: [],
     };
-    for (const { writer } of this.parts.writerArtefacts) {
-      if (sources.enabledTargets.includes(writer.target)) {
-        // A dependent target (the CLI) first takes its dependency's skips (M8 task 733).
-        const targetModel = this.parts.dependencyTargetService.cascadeExclusions(
-          writer.target,
-          model,
-          report.targetModels,
-        );
-        const inspection = this.inspectOrReport(writer, targetModel, sources, collector);
-        const outcome =
-          inspection === null
-            ? null
-            : this.resolveOutcome(writer, targetModel, inspection, isSkippingUnsupported);
-        if (outcome !== null) {
-          this.reportInspection(writer, outcome, sources, collector);
-        }
-        this.addToReport(report, writer.target, outcome);
+    const enabledWriters = this.parts.writerArtefacts
+      .map(({ writer }) => writer)
+      .filter(({ target }) => sources.enabledTargets.includes(target));
+    for (const writer of enabledWriters) {
+      // A dependent target (the CLI) first takes its dependency's skips (M8 task 733).
+      const targetModel = this.parts.dependencyTargetService.cascadeExclusions(
+        writer.target,
+        model,
+        report.targetModels,
+      );
+      const { blockedTargets } = report;
+      const inspection = reportBlockedDependency(writer.target, blockedTargets, sources, collector)
+        ? null
+        : this.inspectOrReport(writer, targetModel, sources, collector);
+      const outcome =
+        inspection === null
+          ? null
+          : this.resolveOutcome(writer, targetModel, inspection, isSkippingUnsupported);
+      if (outcome !== null) {
+        this.reportInspection(writer, outcome, sources, collector);
       }
+      addToShapeReport(report, writer.target, outcome);
     }
     return report;
   }
@@ -148,27 +156,6 @@ export class TargetBuildService {
       return this.parts.unsupportedSkipService.skipUnsupported(writer, model, inspection);
     }
     return { writtenModel: model, inspection, skippedMembers: [], readmeFallbacks: [] };
-  }
-
-  /**
-   * Files one target in the report: blocked when its writer refused the config or still lists a
-   * shape, else with the model it writes and the members left out of it.
-   *
-   * @param report - the report so far; extended in place.
-   * @param target - the target.
-   * @param outcome - its last inspection, or `null` when its writer refused the config.
-   */
-  private addToReport(
-    report: IUnwritableShapeReport,
-    target: string,
-    outcome: ITargetSkipOutcome | null,
-  ): void {
-    if (outcome === null || outcome.inspection.shapes.length > 0) {
-      report.blockedTargets.push(target);
-      return;
-    }
-    report.targetModels.push({ target, model: outcome.writtenModel });
-    report.skippedMembers.push(...outcome.skippedMembers);
   }
 
   /**
@@ -343,9 +330,11 @@ export class TargetBuildService {
     const sourceFiles = await this.writeSourceFiles(selectedTarget, inputs.model, sdkJson);
     const preparedTarget = await this.prepareTarget(selectedTarget, inputs, sourceFiles, collector);
     const checkResult = await this.targetCommitService.checkAndCommit(preparedTarget, collector);
-    for (const path of preparedTarget.prepared.halfWrittenScaffoldPaths) {
-      collector.add(toHalfWrittenScaffoldDiagnostic(selectedTarget.writer.target, path));
-    }
+    this.scaffoldReportService.report(
+      selectedTarget.writer.target,
+      preparedTarget.prepared,
+      collector,
+    );
     if (checkResult.outcome === TargetCheckOutcome.failed) {
       return null;
     }

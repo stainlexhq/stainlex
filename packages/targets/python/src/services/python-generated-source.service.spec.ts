@@ -35,7 +35,7 @@ function createService(
   const pythonNamingService = new PythonNamingService(new ModelNamingService());
   return new PythonGeneratedSourceService(
     { model, locations: [], files: [] },
-    { declarations, methods: new Map() },
+    { declarations, importedNames: new Map(), methods: new Map() },
     new PythonLayoutService(pythonNamingService),
     pythonNamingService,
   );

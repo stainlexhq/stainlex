@@ -164,7 +164,7 @@ export class F37SdkRepository {
               treeDirectory: build.tree,
               target: 'typescript',
               keepFiles,
-              scaffoldPaths: [],
+              scaffold: null,
               specHash: build.specHash,
               configHash: build.configHash,
               generatorVersion: stainlexVersion,

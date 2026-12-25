@@ -1,8 +1,9 @@
 import {
   type IParameterModel,
   type IReadmeExampleModel,
-  isSpreadBody,
   type ISdkModel,
+  isSpreadBody,
+  listComposedBodyFieldNames,
   listSpreadBodyFieldNames,
   ParameterLocation,
 } from '@stainlex/sdk-model';
@@ -45,7 +46,7 @@ export class HttpSnippetValueService {
     const { snippetValueService } = this;
     const example = snippetValueService.findReadmeExample(model, located);
     if (example !== undefined) {
-      return this.readExampleValues(located, example);
+      return this.readExampleValues(model, located, example);
     }
     const context = snippetValueService.buildValueContext(
       model,
@@ -72,14 +73,15 @@ export class HttpSnippetValueService {
   }
 
   /**
-   * Reads a README example's values by wire name, a spread body's variant fields as its body, and
-   * the two values the README sections supply themselves: its `file_param` as the upload file, and a
+   * Reads a README example's values by wire name, a spread body's variant fields as its body, the fields
+   * of the models the body composes, and the two values the README sections supply themselves: its `file_param` as the upload file, and a
    * required stream discriminator as `true`.
    *
    * @returns the values in parameter order, or `null` when the example leaves out any other required
    *   value, which the SDK model never lets through (`ReadmeExample/MissingParam`).
    */
   private readExampleValues(
+    model: ISdkModel,
     located: ILocatedResourceMethod,
     example: IReadmeExampleModel,
   ): IHttpSnippetValue[] | null {
@@ -91,7 +93,7 @@ export class HttpSnippetValueService {
     if (!gaps.every(isSupplied)) {
       return null;
     }
-    return method.parameters.flatMap((parameter): IHttpSnippetValue[] => {
+    const values = method.parameters.flatMap((parameter): IHttpSnippetValue[] => {
       if (gaps.includes(parameter)) {
         const isFile = parameter.wireName === example.fileParam;
         return [{ parameter, value: isFile ? fileValue : streamValue }];
@@ -104,6 +106,19 @@ export class HttpSnippetValueService {
       const testValue = this.snippetValueService.toTestValue(value);
       return [{ parameter, value: this.keepEntries(testValue, wireNames) }];
     });
+    const composedValues = listComposedBodyFieldNames(method, model.models).flatMap(
+      (wireName): IHttpSnippetValue[] => {
+        const parameter = { wireName, location: ParameterLocation.body };
+        if (wireName === example.fileParam) {
+          return [{ parameter, value: fileValue }];
+        }
+        const value = example.params[wireName];
+        return value === undefined
+          ? []
+          : [{ parameter, value: this.snippetValueService.toTestValue(value) }];
+      },
+    );
+    return [...values, ...composedValues];
   }
 
   /**

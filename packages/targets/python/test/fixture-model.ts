@@ -11,6 +11,7 @@ import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics'
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
+import { resolveFixtureConfigPath } from '../../../../test/support/fixture-config-path.mjs';
 
 /**
  * Builds a fixture's SDK model through the real pipeline, so a target is tested against
@@ -32,7 +33,7 @@ export async function buildFixtureModel(
   const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const configDocument = configModule.configLoaderService.load(
-    join(directory, 'stainless.yml'),
+    resolveFixtureConfigPath(directory),
     collector,
   );
   const config = configModule.configValidationService.validate(configDocument, collector);

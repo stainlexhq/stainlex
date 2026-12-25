@@ -41,6 +41,7 @@ const accountId: IParameterModel = {
   paginationPurpose: null,
   deprecation: null,
   excludedTargets: [],
+  cliDataAliases: [],
   example: null,
 };
 

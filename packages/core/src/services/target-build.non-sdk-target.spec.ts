@@ -77,13 +77,13 @@ function createNonSdkTargetBuildService(
     outputFileWriterService: writerKitModule.outputFileWriterService,
     targetCheckService: new TargetCheckService({
       checkCommandRunnerService,
-      snippetCheckService: new SnippetCheckService(checkCommandRunnerService),
       readmeBlockCheckService: new ReadmeBlockCheckService(
         new ReadmeBlockUnitService(),
         processes,
         checkCommandRunnerService,
         1_000,
       ),
+      snippetCheckService: new SnippetCheckService(checkCommandRunnerService),
       mockServer: createMockServerModule(processes).mockServer,
       pythonCheckEnvironmentService: new PythonCheckEnvironmentService({
         processRunner: processes,
@@ -186,7 +186,7 @@ describe('TargetBuildService with a target writer that has no language profile',
     expect(readFileSync(pagePath, 'utf8')).toBe('page\n');
   });
 
-  it('names every scaffold file, written or kept, for the generated commit to protect', async () => {
+  it('names the owned paths and the scaffold files it wrote, for the generated commit', async () => {
     const outputPath = join(root, 'out', 'scaffolded');
     mkdirSync(outputPath, { recursive: true });
     writeFileSync(join(outputPath, 'site.config.ts'), 'mine\n');
@@ -221,8 +221,13 @@ describe('TargetBuildService with a target writer that has no language profile',
       new DiagnosticCollector(diagnosticCatalogue),
     );
 
-    expect(outcome.writtenTargets.map(({ scaffoldPaths }) => scaffoldPaths)).toEqual([
-      ['site.config.mjs', 'tsconfig.json'],
+    expect(outcome.writtenTargets.map(({ ownedOutput }) => ownedOutput)).toEqual([
+      {
+        ownedPaths: ['src/x/'],
+        scaffoldFiles: [
+          { path: 'tsconfig.json', content: '{}\n', scaffold: { presentWhenAnyOf: [] } },
+        ],
+      },
     ]);
     expect(existsSync(join(outputPath, 'site.config.mjs'))).toBe(false);
   });

@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 
+import { ownedFileRecordName } from '../constants/owned-file-record.constant.js';
 import { toLfText } from '../constants/output-text.constant.js';
 import { OutputPathNotOwnedException } from '../exceptions/output-path-not-owned.exception.js';
 import type { IFileSystemEntry } from '../interfaces/i-file-system-entry.js';
@@ -72,9 +73,20 @@ export class OwnedPrefixCheckService {
       throw new OutputPathNotOwnedException(
         location.outputPath,
         problems.join('; '),
-        `stainlex rebuilds '${ownedPath}' from scratch. Copy out any change you want to keep, move your own files somewhere else, delete '${ownedPath}' and build again. If a formatter changed the files, exclude '${ownedPath}' from it first.`,
+        this.describeWayOut(ownedPath, record.scaffoldPaths.length > 0),
       );
     }
+  }
+
+  /**
+   * Says what to do about a refusal. The record is kept where it lists scaffold files: without it, the
+   * ones the user deleted would come back (ruling R64).
+   */
+  private describeWayOut(ownedPath: string, isRecordKept: boolean): string {
+    const deletion = isRecordKept
+      ? `delete everything in '${ownedPath}' except '${ownedFileRecordName}'`
+      : `delete '${ownedPath}'`;
+    return `stainlex rebuilds '${ownedPath}' from scratch. Copy out any change you want to keep, move your own files somewhere else, ${deletion} and build again. If a formatter changed the files, exclude '${ownedPath}' from it first.`;
   }
 
   /** Tells whether a file has the text about to be written, or the text the record lists. */

@@ -1,10 +1,11 @@
 import {
   type IMethodModel,
   type IResourceModel,
+  type ISdkModel,
   ParameterLocation,
   RequestEncoding,
 } from '@stainlex/sdk-model';
-import { goTarget } from '@stainlex/writer-kit';
+import { goTarget, type ILocatedResourceMethod } from '@stainlex/writer-kit';
 
 import { CliShapeKind } from '../enums/cli-shape-kind.enum.js';
 import type { ICliResourceNode } from '../interfaces/i-cli-resource-node.js';
@@ -96,3 +97,16 @@ export const listCliResources = (
         ...listCliResources(resource.subresources, resourcePath),
       ];
     });
+
+/**
+ * Lists the methods that become commands, with the resources that reach each.
+ *
+ * @param model - the SDK model.
+ * @returns each resource's, in the config's order, then the `$client` ones.
+ */
+export const listLocatedMethods = ({ client, resources }: ISdkModel): ILocatedResourceMethod[] => [
+  ...listCliResources(resources).flatMap(({ commandMethods, resourcePath }) =>
+    commandMethods.map((method) => ({ method, resourcePath })),
+  ),
+  ...listCommandMethods(client.methods).map((method) => ({ method, resourcePath: [] })),
+];

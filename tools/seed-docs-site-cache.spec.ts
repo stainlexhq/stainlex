@@ -18,42 +18,41 @@ import { seedCacheKeyInputs } from './seed-sdk-store.mjs';
 const repositoryRoot = fileURLToPath(new URL('..', import.meta.url));
 const exactVersion = /^\d+\.\d+\.\d+$/u;
 
+const manifestOf = (text: string): IPackageManifest => JSON.parse(text) as IPackageManifest;
+
 describe('docsSiteDependencies', () => {
-  it('pins Astro, Starlight and each override to an exact version', () => {
+  it('pins Astro, Starlight and each other package to an exact version', () => {
     expect(docsSiteDependencies.astro).toMatch(exactVersion);
     expect(docsSiteDependencies.starlight).toMatch(exactVersion);
-    expect(Object.values(docsSiteDependencies.overrides).every((v) => exactVersion.test(v))).toBe(
-      true,
-    );
-  });
-
-  it('holds no sharp', () => {
-    expect(JSON.stringify(docsSiteDependencies)).not.toContain('sharp');
+    const versions = Object.values(manifestOf(renderDocsSiteManifest()).dependencies ?? {});
+    expect(versions.every((version) => exactVersion.test(version))).toBe(true);
   });
 });
 
 describe('the docs site seed', () => {
   const plan = planDocsSiteSeed(repositoryRoot, join(repositoryRoot, '..', 'scratch-docs-seed'));
-  const manifest = JSON.parse(renderDocsSiteManifest()) as IPackageManifest;
+  const manifest = manifestOf(renderDocsSiteManifest());
   const lockfile = parse(readFileSync(plan.lockfile, 'utf8')) as IPnpmLockfile;
 
-  it('renders a manifest from the constant with no range and no sharp', () => {
+  it('renders a manifest from the constant with no range', () => {
     expect(manifest.dependencies).toEqual({
       '@astrojs/starlight': docsSiteDependencies.starlight,
       astro: docsSiteDependencies.astro,
       ...docsSiteDependencies.guideConversion,
+      ...docsSiteDependencies.descriptionRendering,
+      ...docsSiteDependencies.mdxRendering,
     });
     expect(plan.packageJson.endsWith('}\n')).toBe(true);
   });
 
-  it('renders the repository supply-chain settings and removes sharp', () => {
+  it('renders the repository supply-chain settings, and no override a user does not have', () => {
     const workspace = parse(renderDocsSiteWorkspace(repositoryRoot)) as IDocsSiteWorkspace;
     const repository = parse(
       readFileSync(join(repositoryRoot, 'pnpm-workspace.yaml'), 'utf8'),
     ) as IDocsSiteWorkspace;
     expect(workspace.minimumReleaseAge).toBe(repository.minimumReleaseAge);
     expect(workspace.trustPolicy).toBe(repository.trustPolicy);
-    expect(workspace.overrides).toEqual({ sharp: '-', ...docsSiteDependencies.overrides });
+    expect(workspace.overrides).toBeUndefined();
   });
 
   it('installs frozen to the committed lockfile, outside the repository', () => {
@@ -61,7 +60,7 @@ describe('the docs site seed', () => {
     expect(plan.installCommand.cwd).toBe(plan.sitePath);
   });
 
-  it('commits a lockfile whose specifiers and overrides are the rendered files', () => {
+  it('commits a lockfile whose specifiers are the rendered files, with no override', () => {
     const specifiers = Object.fromEntries(
       Object.entries(lockfile.importers['.']?.dependencies ?? {}).map(([name, locked]) => [
         name,
@@ -69,13 +68,14 @@ describe('the docs site seed', () => {
       ]),
     );
     expect(specifiers).toEqual(manifest.dependencies);
-    expect(lockfile.overrides).toEqual({ sharp: '-', ...docsSiteDependencies.overrides });
+    expect(lockfile.overrides).toBeUndefined();
   });
 
-  it('locks no sharp package', () => {
-    expect(Object.keys(lockfile.packages ?? {}).filter((name) => name.includes('sharp'))).toEqual(
-      [],
-    );
+  it('locks one @astrojs/mdx, the pinned one', () => {
+    const locked = Object.keys(lockfile.packages ?? {});
+    expect(locked.filter((name) => name.startsWith('@astrojs/mdx@'))).toEqual([
+      `@astrojs/mdx@${docsSiteDependencies.mdxRendering['@astrojs/mdx'] ?? ''}`,
+    ]);
   });
 
   it('is hashed into the SDK seed cache key CI restores, and each input exists', () => {

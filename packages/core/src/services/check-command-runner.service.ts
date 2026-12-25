@@ -23,6 +23,7 @@ import type { IFullCheckCommandOutcome } from '../interfaces/i-full-check-comman
 import type { IToolInvocation } from '../interfaces/i-tool-invocation.js';
 import { toCheckStepDiagnostic } from './check-step-diagnostic.function.js';
 import type { ChildProcessService } from './child-process.service.js';
+import { fillCheckPaths } from './fill-check-paths.function.js';
 
 /**
  * How much of a failing command's output is kept at each end: the diagnostic holds the first and the
@@ -167,9 +168,13 @@ export class CheckCommandRunnerService {
    */
   private async runStepCommand(
     request: ICheckCommandRequest,
-    checkCommand: ITargetCheckCommand,
+    declaredCommand: ITargetCheckCommand,
     collector: DiagnosticCollector,
   ): Promise<boolean> {
+    const checkCommand =
+      request.checkPaths === undefined
+        ? declaredCommand
+        : fillCheckPaths(declaredCommand, request.checkPaths);
     const invocation = this.resolveInvocationOrReport(request, checkCommand, collector);
     if (invocation === null) {
       return false;
