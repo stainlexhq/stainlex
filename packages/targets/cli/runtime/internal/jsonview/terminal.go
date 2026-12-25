@@ -1,6 +1,8 @@
 package jsonview
 
 import (
+	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/signal"
@@ -33,38 +35,63 @@ func explore(model *explorer) error {
 	return model.finish(os.Stdout)
 }
 
+// terminal is what an explorer runs on.
+type terminal struct {
+	input    io.Reader
+	output   io.Writer
+	signals  <-chan os.Signal
+	readSize func() (int, int, error)
+	resume   func() error // takes the terminal back after the program was stopped
+}
+
 // runOnTerminal runs an explorer and leaves the terminal as it was. It asks the terminal nothing, because one
 // that does not answer would keep the user waiting.
 func runOnTerminal(model *explorer, input *os.File, output *os.File) error {
-	before, err := term.MakeRaw(input.Fd())
+	signals := make(chan os.Signal, 4)
+	signal.Notify(signals, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP, resumeSignal)
+	defer signal.Stop(signals)
+	outputBefore, err := term.GetState(output.Fd())
 	if err != nil {
 		return err
 	}
-	defer func() { _ = term.Restore(input.Fd(), before) }()
+	defer func() { _ = term.Restore(output.Fd(), outputBefore) }()
+	inputBefore, err := term.MakeRaw(input.Fd())
+	if err != nil {
+		return err
+	}
+	defer func() { _ = term.Restore(input.Fd(), inputBefore) }()
 	if err := enableSequences(input, output); err != nil {
 		return err
 	}
+	defer func() { _, _ = io.WriteString(output, closeScreen) }()
 	if _, err := io.WriteString(output, openScreen); err != nil {
 		return err
 	}
-	defer func() { _, _ = io.WriteString(output, closeScreen) }()
-
-	interrupts := make(chan os.Signal, 1)
-	signal.Notify(interrupts, os.Interrupt, syscall.SIGTERM)
-	defer signal.Stop(interrupts)
-	return model.run(input, output, interrupts, func() (int, int, error) { return term.GetSize(output.Fd()) })
+	return model.run(terminal{
+		input: input, output: output, signals: signals,
+		readSize: func() (int, int, error) { return term.GetSize(output.Fd()) },
+		resume: func() error {
+			// The shell had the terminal meanwhile.
+			if _, err := term.MakeRaw(input.Fd()); err != nil {
+				return err
+			}
+			_, err := io.WriteString(output, openScreen)
+			return err
+		},
+	})
 }
 
-// run draws the explorer and handles keys, items and new sizes, until the user quits.
-func (m *explorer) run(input io.Reader, output io.Writer, interrupts <-chan os.Signal, readSize func() (int, int, error)) error {
-	keys := readKeys(input)
+// run draws the explorer and handles keys, items and new sizes, until the user quits. It returns an error when
+// something else ends it.
+func (m *explorer) run(screen terminal) error {
+	keys := readKeys(screen.input)
 	results := make(chan func(), maxResults)
 	deliver := func(result func()) { results <- result }
 	ticker := time.NewTicker(resizeTime)
 	defer ticker.Stop()
 	shown, width, height := "", 0, 0
 	for !m.isDone {
-		if newWidth, newHeight, err := readSize(); err == nil && newWidth > 0 && (newWidth != width || newHeight != height) {
+		if newWidth, newHeight, err := screen.readSize(); err == nil && newWidth > 0 && (newWidth != width || newHeight != height) {
 			width, height, shown = newWidth, newHeight, ""
 			m.resize(width, height)
 		}
@@ -76,7 +103,7 @@ func (m *explorer) run(input io.Reader, output io.Writer, interrupts <-chan os.S
 		}
 		if view := m.view(); view != shown {
 			shown = view
-			if _, err := io.WriteString(output, toFrame(view)); err != nil {
+			if _, err := io.WriteString(screen.output, toFrame(view)); err != nil {
 				return err
 			}
 		}
@@ -86,19 +113,28 @@ func (m *explorer) run(input io.Reader, output io.Writer, interrupts <-chan os.S
 		}
 		select {
 		case key, isOpen := <-pressed:
-			if isOpen {
-				m.press(key)
-			} else {
-				m.isDone = true
+			if !isOpen {
+				return errors.New("the explorer's input ended")
 			}
+			m.press(key)
 		case result := <-results:
 			result()
 			// Items that came together are drawn together.
 			for range len(results) {
 				(<-results)()
 			}
-		case <-interrupts:
-			m.isDone = true
+		case received := <-screen.signals:
+			switch received {
+			case os.Interrupt:
+				m.isDone = true
+			case resumeSignal:
+				if err := screen.resume(); err != nil {
+					return err
+				}
+				shown = ""
+			default:
+				return fmt.Errorf("the explorer was ended by a signal: %v", received)
+			}
 		case <-ticker.C:
 		}
 	}

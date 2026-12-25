@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -223,5 +224,54 @@ func TestAPanicLeavesTheTerminalAsItWas(t *testing.T) {
 	_, after, isClosed := strings.Cut(running.written, "\x1b[?1049l")
 	if !isClosed || !strings.Contains(after, "panic: a broken page") {
 		t.Errorf("the terminal shows %q", running.written)
+	}
+}
+
+// TestASignalEndsTheExplorerWithAnError ends the explorer from outside.
+func TestASignalEndsTheExplorerWithAnError(t *testing.T) {
+	for _, ending := range []syscall.Signal{syscall.SIGTERM, syscall.SIGHUP} {
+		t.Run(ending.String(), func(t *testing.T) {
+			running := startOnTerminal(t, nil, "show", "explore")
+			running.waitFor("quit")
+			if err := running.command.Process.Signal(ending); err != nil {
+				t.Fatal(err)
+			}
+			var exit *exec.ExitError
+			if err := running.finish(); !errors.As(err, &exit) || exit.ExitCode() != 1 {
+				t.Errorf("got %v", err)
+			}
+			if _, after, _ := strings.Cut(running.written, "\x1b[?1049l"); !strings.Contains(after, "ended by a signal") {
+				t.Errorf("the terminal shows %q", running.written)
+			}
+		})
+	}
+}
+
+// TestTheExplorerGoesOnAfterAStop stops the explorer from outside. The shell then uses the terminal, and goes on with
+// the explorer.
+func TestTheExplorerGoesOnAfterAStop(t *testing.T) {
+	running := startOnTerminal(t, nil, "show", "explore")
+	running.waitFor("quit")
+	open := running.readModes()
+	send := func(signal syscall.Signal) {
+		t.Helper()
+		if err := running.command.Process.Signal(signal); err != nil {
+			t.Fatal(err)
+		}
+	}
+	send(syscall.SIGSTOP)
+	if err := unix.IoctlSetTermios(int(running.inner.Fd()), unix.TCSETS, &running.modes); err != nil {
+		t.Fatal(err)
+	}
+	running.written = ""
+	send(syscall.SIGCONT)
+	running.waitFor("\x1b[?1049h")
+	running.waitFor("quit")
+	if modes := running.readModes(); modes != open {
+		t.Errorf("the terminal's modes were %+v, and are %+v", open, modes)
+	}
+	running.press("q")
+	if err := running.finish(); err != nil {
+		t.Error(err)
 	}
 }

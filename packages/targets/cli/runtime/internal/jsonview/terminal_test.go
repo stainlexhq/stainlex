@@ -7,6 +7,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -75,7 +76,7 @@ func TestRun(t *testing.T) {
 	root.isOpen = true
 	model := newExplorer(root, false)
 	var output strings.Builder
-	if err := model.run(strings.NewReader("\x1b[Bjp"), &output, nil, readSize); err != nil {
+	if err := model.run(terminal{input: strings.NewReader("\x1b[Bjp"), output: &output, readSize: readSize}); err != nil {
 		t.Fatal(err)
 	}
 	if model.picked == nil || model.picked.path() != "tags" {
@@ -91,12 +92,12 @@ func TestRun(t *testing.T) {
 	input := make(parts)
 	done := make(chan error)
 	shown := make(chan string, 100)
-	go func() { done <- list.run(input, writeTo(shown), nil, readSize) }()
+	go func() { done <- list.run(terminal{input: input, output: writeTo(shown), readSize: readSize}) }()
 	for !strings.Contains(<-shown, `{"id":3}`) {
 	}
 	close(input)
-	if err := <-done; err != nil || !list.isDone {
-		t.Errorf("got %v at the end of the input", err)
+	if err := <-done; err == nil {
+		t.Error("the end of the input must be an error")
 	}
 }
 
@@ -111,7 +112,7 @@ func TestRunPassesOnAPanicOfTheItems(t *testing.T) {
 			panic("a broken page")
 		}
 	}, false)
-	t.Error(list.run(make(parts), io.Discard, nil, readSize))
+	t.Error(list.run(terminal{input: make(parts), output: io.Discard, readSize: readSize}))
 }
 
 // expectFrame waits until a text is shown.
@@ -139,7 +140,7 @@ func TestItemsAreShownWhileTheNextPageLoads(t *testing.T) {
 		<-release
 	}, false)
 	input, shown, done := make(parts), make(chan string, 100), make(chan error)
-	go func() { done <- list.run(input, writeTo(shown), nil, readSize) }()
+	go func() { done <- list.run(terminal{input: input, output: writeTo(shown), readSize: readSize}) }()
 	expectFrame(t, shown, `{"id":1}`)
 	input <- "q"
 	if err := <-done; err != nil {
@@ -159,7 +160,7 @@ func TestKeysAreAnsweredDuringASearch(t *testing.T) {
 	stopped := model.searching
 	model.waiting = func(deliver func(func())) { <-release }
 	input, shown, done := make(parts), make(chan string, 100), make(chan error)
-	go func() { done <- model.run(input, writeTo(shown), nil, readSize) }()
+	go func() { done <- model.run(terminal{input: input, output: writeTo(shown), readSize: readSize}) }()
 	expectFrame(t, shown, "searching for")
 	input <- "\x1b"
 	expectFrame(t, shown, treeHelp[:10])
@@ -180,18 +181,30 @@ func (w writeTo) Write(text []byte) (int, error) {
 	return len(text), nil
 }
 
+func TestASignalThatEndsTheExplorerIsAnError(t *testing.T) {
+	for _, ending := range []os.Signal{syscall.SIGTERM, syscall.SIGHUP} {
+		signals := make(chan os.Signal, 1)
+		signals <- ending
+		root := newNode(nil, 0, entry{raw: "1"})
+		err := newExplorer(root, false).run(terminal{input: make(parts), output: io.Discard, signals: signals, readSize: readSize})
+		if err == nil || !strings.Contains(err.Error(), ending.String()) {
+			t.Errorf("got %v", err)
+		}
+	}
+}
+
 func TestRunEndsOnASignalOrAClosedTerminal(t *testing.T) {
 	interrupts := make(chan os.Signal, 1)
 	interrupts <- os.Interrupt
 	none := iter.Seq2[gjson.Result, error](func(func(gjson.Result, error) bool) {})
-	if err := newListExplorer(none, false).run(make(parts), io.Discard, interrupts, readSize); err != nil {
+	if err := newListExplorer(none, false).run(terminal{input: make(parts), output: io.Discard, signals: interrupts, readSize: readSize}); err != nil {
 		t.Error(err)
 	}
 
 	reader, writer := io.Pipe()
 	failure := errors.New("closed")
 	_ = reader.CloseWithError(failure)
-	if err := newListExplorer(none, false).run(make(parts), writer, nil, readSize); !errors.Is(err, failure) {
+	if err := newListExplorer(none, false).run(terminal{input: make(parts), output: writer, readSize: readSize}); !errors.Is(err, failure) {
 		t.Errorf("got %v", err)
 	}
 }
