@@ -79,6 +79,7 @@ const schemaDefinition: SchemaObject = {
     'x-stainless-terraform-configurability': anyJson,
     'x-stainless-collection-type': anyJson,
     'x-stainless-terraform-always-send': anyJson,
+    'x-stainless-cli-data-alias': anyJson,
   },
 };
 

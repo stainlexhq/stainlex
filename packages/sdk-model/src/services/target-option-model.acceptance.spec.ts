@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { ArrayFormat } from '../enums/array-format.enum.js';
+import { CliOutputFormat } from '../enums/cli-output-format.enum.js';
 import { NestedFormat } from '../enums/nested-format.enum.js';
 import { buildInlineSdkModel, type IInlineBuild } from './sdk-model-build.spec-support.js';
 
@@ -301,4 +302,305 @@ describe('organization.github_org in the Python and Go repository (task 1374, F3
       expect(model.goTarget?.repositorySlug).toBeNull();
     },
   );
+});
+
+/**
+ * Builds the SDK model of a config whose `targets` block is exactly the given lines.
+ *
+ * @param targetLines - the `targets` entries, each indented two spaces.
+ * @returns the model and every finding.
+ */
+function buildTargets(targetLines: readonly string[]): Promise<IInlineBuild> {
+  const configYaml = [
+    'organization: { name: acme }',
+    'environments: { production: https://api.acme.example }',
+    'targets:',
+    ...targetLines,
+    'resources:',
+    '  cards:',
+    '    methods:',
+    '      list: get /cards',
+    '',
+  ].join('\n');
+  return buildInlineSdkModel(specYaml, configYaml);
+}
+
+/** The MCP server model of `mcp_server: true` for the `acme` package (mcp.md defaults). */
+const defaultMcpServer = {
+  packageName: 'acme-mcp',
+  isCodeToolEnabled: true,
+  isDocsToolEnabled: true,
+  isCloudflareWorkerGenerated: false,
+  instructions: null,
+  oauthResourceMetadata: null,
+  oauthAuthorizationFlow: null,
+  codePermissions: {
+    isHttpGetAllowed: null,
+    allowedMethodPatterns: null,
+    blockedMethodPatterns: [],
+  },
+  docker: null,
+};
+
+describe('the TypeScript target and its MCP server options (M8 task 706)', () => {
+  it('gives every default for mcp_server: true', async () => {
+    const { model } = await buildTargets([
+      '  typescript: { package_name: acme, options: { mcp_server: true } }',
+    ]);
+
+    expect(model.typescriptTarget).toEqual({
+      target: 'typescript',
+      packageName: 'acme',
+      mcpServer: defaultMcpServer,
+    });
+  });
+
+  it('maps every key of the object form', async () => {
+    const { model } = await buildTargets([
+      '  typescript:',
+      '    package_name: acme',
+      '    options:',
+      '      mcp_server:',
+      '        package_name: acme-tools',
+      '        enable_code_tool: false',
+      '        enable_docs_tool: false',
+      '        generate_cloudflare_worker: true',
+      '        instructions: Use the cards tools.',
+      '        oauth_resource_metadata:',
+      '          authorization_servers: [https://auth.acme.example]',
+      '          scopes_supported: [cards.read]',
+      '        oauth_authorization_flow:',
+      '          token_url: https://auth.acme.example/token',
+      '          authorization_url: https://auth.acme.example/authorize',
+      '          scopes: [cards.read, cards.write]',
+      '        code_exec_permissions:',
+      '          allow_http_gets: true',
+      "          allowed_methods: ['^cards']",
+      "          blocked_methods: ['delete$']",
+      '        publish:',
+      '          docker: { image_name: acme/acme-mcp, registry: ghcr.io, release_environment: docker }',
+    ]);
+
+    expect(model.typescriptTarget?.mcpServer).toEqual({
+      packageName: 'acme-tools',
+      isCodeToolEnabled: false,
+      isDocsToolEnabled: false,
+      isCloudflareWorkerGenerated: true,
+      instructions: 'Use the cards tools.',
+      oauthResourceMetadata: {
+        authorizationServers: ['https://auth.acme.example'],
+        scopesSupported: ['cards.read'],
+      },
+      oauthAuthorizationFlow: {
+        tokenUrl: 'https://auth.acme.example/token',
+        authorizationUrl: 'https://auth.acme.example/authorize',
+        scopes: ['cards.read', 'cards.write'],
+      },
+      codePermissions: {
+        isHttpGetAllowed: true,
+        allowedMethodPatterns: ['^cards'],
+        blockedMethodPatterns: ['delete$'],
+      },
+      docker: { imageName: 'acme/acme-mcp', registry: 'ghcr.io', releaseEnvironment: 'docker' },
+    });
+  });
+
+  it('gives null when allowed_methods is unset, and docker.io for an image named by a string', async () => {
+    const { model } = await buildTargets([
+      '  typescript:',
+      '    package_name: acme',
+      '    options:',
+      '      mcp_server:',
+      "        code_exec_permissions: { blocked_methods: ['delete$'] }",
+      '        publish: { docker: acme/acme-mcp }',
+    ]);
+
+    expect(model.typescriptTarget?.mcpServer?.codePermissions).toEqual({
+      isHttpGetAllowed: null,
+      allowedMethodPatterns: null,
+      blockedMethodPatterns: ['delete$'],
+    });
+    expect(model.typescriptTarget?.mcpServer?.docker).toEqual({
+      imageName: 'acme/acme-mcp',
+      registry: 'docker.io',
+      releaseEnvironment: null,
+    });
+  });
+
+  it.each([
+    '  typescript: { package_name: acme }',
+    '  typescript: { package_name: acme, options: { mcp_server: false } }',
+  ])('gives mcpServer: null when mcp_server is absent or false (%s)', async (typescriptLine) => {
+    const { model } = await buildTargets([typescriptLine]);
+
+    expect(model.typescriptTarget).toEqual({
+      target: 'typescript',
+      packageName: 'acme',
+      mcpServer: null,
+    });
+  });
+
+  it('models no skipped TypeScript target', async () => {
+    const { model } = await buildTargets([
+      '  typescript: { skip: true }',
+      '  python: { package_name: acme }',
+    ]);
+
+    expect(model.typescriptTarget).toBeNull();
+  });
+
+  it('reads mcp_server under targets.node', async () => {
+    const { model } = await buildTargets([
+      '  node: { package_name: acme, options: { mcp_server: true } }',
+    ]);
+
+    expect(model.typescriptTarget?.mcpServer).toEqual(defaultMcpServer);
+  });
+});
+
+/**
+ * Builds the SDK model of a config with the given `targets` entries and `cards.list` method value.
+ *
+ * @param targetLines - the `targets` entries, each indented two spaces.
+ * @param listMethod - the `list` method's value, written after `list: `.
+ * @returns the model and every finding.
+ */
+function buildCli(
+  targetLines: readonly string[],
+  listMethod = 'get /cards',
+): Promise<IInlineBuild> {
+  const configYaml = [
+    'organization: { name: acme }',
+    'environments: { production: https://api.acme.example }',
+    'targets:',
+    '  typescript: { package_name: acme }',
+    ...targetLines,
+    'resources:',
+    '  cards:',
+    '    methods:',
+    `      list: ${listMethod}`,
+    '',
+  ].join('\n');
+  return buildInlineSdkModel(specYaml, configYaml);
+}
+
+describe('the CLI target and method cli options (M8 task 707)', () => {
+  it('defaults the edition and enables every method', async () => {
+    const { model } = await buildCli([
+      '  go: { package_name: acme, production_repo: acme/acme-go }',
+      '  cli: {}',
+    ]);
+
+    expect(model.cliTarget).toEqual({
+      target: 'cli',
+      edition: 'cli.2025-10-08',
+      binaryName: 'acme-cli',
+      isBinaryNameDerived: true,
+      productionRepo: 'acme/acme-cli',
+      isProductionRepoDerived: true,
+      repositorySlug: 'acme/acme-cli',
+    });
+    expect(model.resources[0]?.methods[0]?.cli).toEqual({ isEnabled: true });
+  });
+
+  it('maps every key of targets.cli and of a method cli block', async () => {
+    const { model } = await buildCli(
+      [
+        '  go: { package_name: acme, production_repo: acme/acme-go }',
+        '  cli:',
+        '    edition: cli.2025-10-08',
+        '    binary_name: acme',
+        '    production_repo: acme/acme-tool#main',
+        '    default_format: pretty',
+        '    default_json_get_format: json',
+        '    default_error_format: raw',
+        '    options:',
+        '      go_module_path_override: example.com/acme-tool',
+        '      go_sdk_package: github.com/acme/acme-go',
+        '      go_sdk_version: v1.2.3',
+        "      go_language_version: '1.22'",
+      ],
+      '{ endpoint: get /cards, cli: { enabled: false, filter: data.#.id, format: jsonl } }',
+    );
+
+    expect(model.cliTarget).toEqual({
+      target: 'cli',
+      edition: 'cli.2025-10-08',
+      binaryName: 'acme',
+      isBinaryNameDerived: false,
+      productionRepo: 'acme/acme-tool#main',
+      isProductionRepoDerived: false,
+      repositorySlug: 'acme/acme-tool',
+      goModulePathOverride: 'example.com/acme-tool',
+      goSdkPackage: 'github.com/acme/acme-go',
+      goSdkVersion: 'v1.2.3',
+      goLanguageVersion: '1.22',
+      defaultFormat: CliOutputFormat.pretty,
+      defaultJsonGetFormat: CliOutputFormat.json,
+      defaultErrorFormat: CliOutputFormat.raw,
+    });
+    expect(model.resources[0]?.methods[0]?.cli).toEqual({
+      isEnabled: false,
+      filter: 'data.#.id',
+      format: CliOutputFormat.jsonl,
+    });
+  });
+
+  it.each(['', '  cli: { skip: true }'])(
+    'gives null when targets.cli is absent or skipped (%j)',
+    async (cliLine) => {
+      const { model } = await buildCli(cliLine === '' ? [] : [cliLine]);
+
+      expect(model.cliTarget).toBeNull();
+    },
+  );
+
+  it.each([
+    ['acme/payments-go', 'acme/payments-cli', 'payments-cli'],
+    ['acme/payments-go#main', 'acme/payments-cli', 'payments-cli'],
+    ['acme/payments', 'acme/payments-cli', 'payments-cli'],
+  ])(
+    'derives the CLI repository from the Go repository and flags it (%s)',
+    async (goRepo, cliRepo, binary) => {
+      const { model } = await buildCli([
+        `  go: { package_name: acme, production_repo: '${goRepo}' }`,
+        '  cli: {}',
+      ]);
+
+      expect(model.cliTarget).toMatchObject({
+        productionRepo: cliRepo,
+        isProductionRepoDerived: true,
+        repositorySlug: cliRepo,
+        binaryName: binary,
+        isBinaryNameDerived: true,
+      });
+    },
+  );
+
+  it('derives no repository without a Go repository, and names the binary after the Go package', async () => {
+    const { model } = await buildCli(['  go: { package_name: acmego }', '  cli: {}']);
+
+    expect(model.cliTarget).toMatchObject({
+      productionRepo: null,
+      isProductionRepoDerived: false,
+      repositorySlug: null,
+      binaryName: 'acmego-cli',
+      isBinaryNameDerived: true,
+    });
+  });
+
+  it('keeps production_repo: null as no repository, not a derived one', async () => {
+    const { model } = await buildCli([
+      '  go: { package_name: acme, production_repo: acme/acme-go }',
+      '  cli: { production_repo: null, binary_name: acme }',
+    ]);
+
+    expect(model.cliTarget).toMatchObject({
+      productionRepo: null,
+      isProductionRepoDerived: false,
+      repositorySlug: null,
+      binaryName: 'acme',
+      isBinaryNameDerived: false,
+    });
+  });
 });

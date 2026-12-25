@@ -103,6 +103,7 @@ const property = (wireName: string, type: TypeReference, isRequired: boolean): I
   deprecation: null,
   excludedTargets: [],
   terraform: null,
+  cliDataAliases: [],
 });
 
 /** An object of the properties given, a map of `additionalProperties` when there are none. */
@@ -198,6 +199,7 @@ const holding = (child: TypeReference): IObjectTypeReference => ({
       deprecation: null,
       excludedTargets: [],
       terraform: null,
+      cliDataAliases: [],
     },
   ],
   additionalProperties: null,

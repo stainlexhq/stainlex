@@ -165,4 +165,6 @@ export interface IOpenApiSchema {
   'x-stainless-collection-type'?: JsonValue;
   /** Whether a computed attribute is always sent on update (F8, F29). Plain JSON. */
   'x-stainless-terraform-always-send'?: JsonValue;
+  /** The alternate names the CLI accepts for a property in piped input (F8, F30). Plain JSON. */
+  'x-stainless-cli-data-alias'?: JsonValue;
 }

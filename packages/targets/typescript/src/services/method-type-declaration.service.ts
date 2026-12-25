@@ -312,6 +312,7 @@ export class MethodTypeDeclarationService {
       deprecation: parameter.deprecation,
       excludedTargets: parameter.excludedTargets,
       terraform: null,
+      cliDataAliases: [],
     }));
   }
 

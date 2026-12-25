@@ -60,6 +60,7 @@ const carriedNone: Pick<
   | 'deprecation'
   | 'excludedTargets'
   | 'terraform'
+  | 'cliDataAliases'
   | 'isReadOnly'
   | 'isWriteOnly'
   | 'example'
@@ -72,6 +73,7 @@ const carriedNone: Pick<
   excludedTargets: [],
   deprecation: null,
   terraform: null,
+  cliDataAliases: [],
 };
 
 /**

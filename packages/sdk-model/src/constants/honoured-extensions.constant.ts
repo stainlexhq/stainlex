@@ -47,6 +47,8 @@ import type { IHonouredExtension } from '../interfaces/i-honoured-extension.js';
  *   model, which skips the schema it composes (ruling 9-a); and to a request body's own skip (F-5).
  *   A component also used anywhere else (a response root, an array item, a request body, a path
  *   parameter, a union entry the union collapses to) stays not honoured.
+ * - M8 task 707 (F30) carries `x-stainless-cli-data-alias` into `IPropertyModel.cliDataAliases`
+ *   (D31: carried only; M10's CLI writer reads it).
  */
 export const honouredExtensions: readonly IHonouredExtension[] = [
   { name: 'x-stainless-any', scope: HonouredExtensionScope.anywhere },
@@ -88,4 +90,5 @@ export const honouredExtensions: readonly IHonouredExtension[] = [
   { name: 'x-stainless-collection-type', scope: HonouredExtensionScope.anywhere },
   { name: 'x-stainless-terraform-always-send', scope: HonouredExtensionScope.anywhere },
   { name: 'x-stainless-auth', scope: HonouredExtensionScope.anywhere },
+  { name: 'x-stainless-cli-data-alias', scope: HonouredExtensionScope.anywhere },
 ];

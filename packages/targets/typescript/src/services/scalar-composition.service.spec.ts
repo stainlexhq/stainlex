@@ -75,6 +75,7 @@ const idProperty: IPropertyModel = {
   excludedTargets: [],
   deprecation: null,
   terraform: null,
+  cliDataAliases: [],
   isReadOnly: false,
   isWriteOnly: false,
   example: null,

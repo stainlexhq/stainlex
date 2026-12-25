@@ -162,11 +162,11 @@ const accountSchema = [
 ];
 
 describe('the extension catalogue', () => {
-  it('holds F8 table rows: 29 unique extensions, each with a placement and an owner', () => {
+  it('holds F8 table rows and F30 data alias: 30 unique extensions, each with a placement and an owner', () => {
     const names = extensionCatalogue.map(({ name }) => name);
 
-    expect(extensionCatalogue).toHaveLength(29);
-    expect(new Set(names).size).toBe(29);
+    expect(extensionCatalogue).toHaveLength(30);
+    expect(new Set(names).size).toBe(30);
     expect(
       extensionCatalogue.every(({ placements, owner }) => placements.length > 0 && owner !== ''),
     ).toBe(true);
