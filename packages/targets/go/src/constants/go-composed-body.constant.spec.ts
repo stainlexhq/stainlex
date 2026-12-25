@@ -1,4 +1,4 @@
-import type { IMethodModel, ISdkModel } from '@stainlex/sdk-model';
+import type { ISdkModel } from '@stainlex/sdk-model';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { GoSurface } from '../enums/go-surface.enum.js';
@@ -48,12 +48,13 @@ describe('mergeRedeclaredFields', () => {
   });
 
   it('keeps the CLI data aliases of a field it takes from a composed model (F30)', () => {
-    const [declared] = model.resources[0]?.methods ?? [];
-    const method = mergeRedeclaredFields(declared as IMethodModel, model.models);
+    const [method] = (model.resources[0]?.methods ?? []).map((declared) =>
+      mergeRedeclaredFields(declared, model.models),
+    );
 
-    expect(method.paramsComposedModels).toEqual([]);
+    expect(method?.paramsComposedModels).toEqual([]);
     expect(
-      method.parameters.map(({ cliDataAliases, wireName }) => [wireName, cliDataAliases]),
+      method?.parameters.map(({ cliDataAliases, wireName }) => [wireName, cliDataAliases]),
     ).toEqual([
       ['name', ['title', 'label', 'caption']],
       ['tag', ['mark']],
