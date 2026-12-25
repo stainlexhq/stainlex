@@ -11,10 +11,12 @@ export { goStreamingMethodSuffix, isStreamOnly } from './constants/go-streaming.
 export { toGoStringLiteral } from './constants/go-string-literal.constant.js';
 export { defaultGoLanguageVersion, resolveGoClientName } from './constants/go-target.constant.js';
 export { GoSurface } from './enums/go-surface.enum.js';
+export { UnfilledTemplateSlotException } from './exceptions/unfilled-template-slot.exception.js';
 export type { IGoModuleRequirement } from './interfaces/i-go-module-requirement.js';
 export type { IGoModuleSum } from './interfaces/i-go-module-sum.js';
 export type { IGoNamingContext } from './interfaces/i-go-naming-context.js';
 export { GoNamingService } from './services/go-naming.service.js';
+export { GoSourceService } from './services/go-source.service.js';
 export { GoLanguageProfile } from './services/go.language-profile.js';
 export { ModulePathService } from './services/module-path.service.js';
 export { resolveGoSeedEnvironment } from './services/go-seed-environment.function.js';
