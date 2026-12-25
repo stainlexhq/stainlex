@@ -15,11 +15,8 @@ export const versionBlockEnd = '<!-- x-release-please-end -->';
  * @returns {string} the line
  */
 export function renderAgentAccessLine(access) {
-  if (access.toolName === null) {
-    const reason = access.isGroup
-      ? 'it only groups its subcommands'
-      : 'it runs until it is stopped';
-    return `**Agent access:** not served over MCP, because ${reason}.`;
+  if (access.unservedReason !== null) {
+    return `**Agent access:** not served over MCP, because ${access.unservedReason}.`;
   }
   const flags = [
     ...(access.access === 'read' ? [] : [`--allow ${access.access}`]),

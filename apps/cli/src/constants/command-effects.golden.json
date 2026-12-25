@@ -302,7 +302,7 @@
   },
   {
     "path": "monitor run",
-    "effect": "remote",
+    "effect": "unservable",
     "optionEffects": [
       {
         "long": "--dir",

@@ -137,13 +137,24 @@ export class McpToolCatalogueService {
           path,
           toolset,
           isDefaultToolset: defaultMcpToolsets.includes(toolset),
-          isGroup: group.commands.some((entry) => entry.path === path && entry.effect === null),
+          unservedReason: this.describeUnserved(
+            group.commands.find((entry) => entry.path === path),
+          ),
           toolName: lowest?.tool.name ?? null,
           access: lowest?.access ?? null,
           forcedArguments: lowest?.tool.forcedArguments ?? [],
         },
       ];
     });
+  }
+
+  /**
+   * Why no flags serve a command, or `null` when some do.
+   */
+  private describeUnserved(entry: ICliCommandEntry | undefined): string | null {
+    return entry?.effect === null
+      ? 'it only groups its subcommands'
+      : (entry?.unservedReason ?? null);
   }
 
   /**

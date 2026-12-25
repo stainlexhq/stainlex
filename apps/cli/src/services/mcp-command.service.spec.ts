@@ -190,7 +190,7 @@ describe('stainlex mcp', () => {
 
     expect(instructions.length).toBeGreaterThan(0);
     expect(instructions.length).toBeLessThan(4096);
-    for (const line of ['get-started: 5 tools', 'monitor: 9 tools', 'postman: 3 tools']) {
+    for (const line of ['get-started: 5 tools', 'monitor: 8 tools', 'postman: 3 tools']) {
       expect(instructions).toContain(`- ${line}\n`);
     }
     expect(instructions).not.toContain('agents');

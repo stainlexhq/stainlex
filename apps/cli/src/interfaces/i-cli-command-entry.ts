@@ -13,6 +13,8 @@ export interface ICliCommandEntry {
    * and never runs anything itself.
    */
   readonly effect: CommandEffect | null;
+  /** Why no agent may run the command, as the end of a sentence; set on every `unservable` command and no other. */
+  readonly unservedReason?: string;
   /** One entry for every option the command registers, in registration order; empty for a group. */
   readonly optionEffects: readonly ICliOptionEffect[];
 }

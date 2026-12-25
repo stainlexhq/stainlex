@@ -2,6 +2,7 @@ import { Command } from 'commander';
 import { describe, expect, it, vi } from 'vitest';
 
 import { cliCommandGroups } from '../constants/cli-command-groups.constant.js';
+import { globalOptionEffects } from '../constants/global-option-effects.constant.js';
 import { CommandEffect } from '../enums/command-effect.enum.js';
 import { ExitCode } from '../enums/exit-code.enum.js';
 import { McpAccess } from '../enums/mcp-access.enum.js';
@@ -35,12 +36,11 @@ const globalOptions = program.describeGlobalOptions();
 
 /** Option texts whose parser refuses anything else; every other option takes a text that starts with a dash. */
 const validTexts: Readonly<Record<string, readonly string[]>> = {
-  runnerInterval: ['15m'],
   outputPath: ['typescript=-out', 'python=--out'],
 };
 
 /** Properties the CLI refuses beside another one of the same tool; their own tests cover them. */
-const exclusiveProperties = ['noReportFile', 'settings'];
+const exclusiveProperties = ['settings'];
 
 /** The tools an access level serves for a list of toolset slugs. */
 function listTools(access: McpAccess, slugs: readonly string[]): readonly IMcpToolDefinition[] {
@@ -258,6 +258,59 @@ describe('McpToolCatalogueService', () => {
     }
   });
 
+  it('serves no command that runs a check file or a script, at any level (R47)', () => {
+    for (const access of Object.values(McpAccess)) {
+      const names = listTools(access, ['all']).map((tool) => tool.name);
+
+      expect(names, access).not.toEqual(
+        expect.arrayContaining([expect.stringMatching(/^monitor_(run|daemon|serve)$/u)]),
+      );
+    }
+    expect(listTools(McpAccess.write, ['all']).map((tool) => tool.name)).toEqual(
+      expect.arrayContaining([
+        'monitor_init',
+        'monitor_generate',
+        'monitor_import_runscope',
+        'monitor_bundle',
+        'monitor_explain',
+        'monitor_schema',
+      ]),
+    );
+  });
+
+  // Reviewed by hand. A tool or an input that is new here can reach the network: before adding it, check that an agent
+  // cannot use it to send a secret, or anything it names, to an address it chooses.
+  it('reaches the network only through these reviewed tools and inputs', () => {
+    const offlineTools = new Map(
+      listTools(McpAccess.write, ['all']).map((tool) => [tool.name, tool] as const),
+    );
+    const globalNames = globalOptions.map((option) => option.attributeName);
+    const networkInputs = listTools(McpAccess.remote, ['all']).flatMap((tool) => {
+      const offline = offlineTools.get(tool.name);
+      const offlineInputs = Object.keys(offline?.inputSchema.properties ?? {});
+      const inputs = Object.keys(tool.inputSchema.properties).filter(
+        (name) => !offlineInputs.includes(name) && !globalNames.includes(name),
+      );
+      return offline !== undefined && inputs.length === 0 ? [] : [[tool.name, inputs] as const];
+    });
+
+    expect(Object.fromEntries(networkInputs)).toEqual({
+      build: ['offline'],
+      diff: ['offline'],
+      conformance: ['offline'],
+      preview: ['base', 'skipUnsupported'],
+      adopt: ['repo', 'frozenAt', 'configRepo', 'transformedSpec', 'botIdentity', 'resume'],
+      monitor_setup: ['platform'],
+      monitor_import_runscope: ['bucket'],
+      monitor_dashboard: ['history', 'out', 'excerpts'],
+      postman_setup: [],
+      postman_push: ['out', 'collection', 'prune', 'dryRun', 'create', 'workspace'],
+    });
+    expect(globalOptionEffects.filter(({ effect }) => effect === CommandEffect.remote)).toEqual([
+      { long: '--allow-remote-refs', effect: CommandEffect.remote, omittedEffect: null },
+    ]);
+  });
+
   it('forces --offline on build and diff below remote', async () => {
     const lines = [
       { access: McpAccess.write, name: 'build', input: {} },
@@ -304,7 +357,7 @@ describe('McpToolCatalogueService', () => {
     expect(migrateProperties).not.toHaveProperty('out');
   });
 
-  it('lists 8 tools at the defaults and 26 at remote with all toolsets', () => {
+  it('lists 8 tools at the defaults and 25 at remote with all toolsets', () => {
     expect(listTools(McpAccess.read, defaultToolsets).map((tool) => tool.name)).toEqual([
       'lint',
       'schema',
@@ -315,7 +368,7 @@ describe('McpToolCatalogueService', () => {
       'release_status',
       'workspace_status',
     ]);
-    expect(listTools(McpAccess.remote, ['all'])).toHaveLength(26);
+    expect(listTools(McpAccess.remote, ['all'])).toHaveLength(25);
   });
 
   it('leaves out a command whose required option is above the access level', () => {
@@ -350,10 +403,24 @@ describe('McpToolCatalogueService', () => {
   });
 
   it('serves --no-report-file beside --report-file as its own property', async () => {
-    const run = requireTool(McpAccess.remote, 'monitor_run');
-    const parsed = await parseCommandLine(toArguments(run, { noReportFile: true }));
+    // Only `monitor run` has such a pair, and it is not served (R47), so its group is served here.
+    const servedGroups = cliCommandGroups.map((group) => ({
+      ...group,
+      commands: group.commands.map((entry) =>
+        entry.path === 'monitor run' ? { ...entry, effect: CommandEffect.remote } : entry,
+      ),
+    }));
+    const [run] = catalogue.listTools(
+      [requireCommand('monitor run')],
+      globalOptions,
+      McpAccess.remote,
+      servedGroups,
+    );
+    const parsed = await parseCommandLine(
+      run === undefined ? [] : toArguments(run, { noReportFile: true }),
+    );
 
-    expect(run.inputSchema.properties.reportFile).toMatchObject({ type: 'string' });
+    expect(run?.inputSchema.properties.reportFile).toMatchObject({ type: 'string' });
     expect(parsed.options).toMatchObject({ reportFile: false });
   });
 

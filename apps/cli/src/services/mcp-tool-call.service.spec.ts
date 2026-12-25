@@ -293,9 +293,10 @@ describe('McpToolCallService, through a connected client', () => {
           'restart the server with --toolsets get-started,build-and-release,migrate,monitor',
         ],
         [
-          'monitor_run',
+          'monitor_setup',
           'restart the server with --allow remote --toolsets get-started,build-and-release,migrate,monitor',
         ],
+        ['monitor_run', 'monitor_run is not a stainlex tool'],
         ['mcp', 'mcp is not a stainlex tool'],
         ['nope', 'nope is not a stainlex tool'],
       ];

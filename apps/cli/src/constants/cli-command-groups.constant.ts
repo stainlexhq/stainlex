@@ -28,6 +28,9 @@ function group(path: string): ICliCommandEntry {
   return { path, effect: null, optionEffects: [] };
 }
 
+/** Why a command that only ends when it is interrupted is no tool. */
+const runsUntilStopped = 'it runs until it is stopped';
+
 /** `--offline`: passing it is `read`; leaving it out lets a cold cache install toolchains, which is `remote`. */
 const offline = classify('--offline', CommandEffect.read, CommandEffect.remote);
 
@@ -44,6 +47,8 @@ const offline = classify('--offline', CommandEffect.read, CommandEffect.remote);
  *   `cli-reference.spec.ts` and is never served by `stainlex mcp`. Any network I/O is `remote` (D212). The resolved
  *   list is pinned in `command-effects.golden.json`, so a change to a classification is a reviewed diff.
  * - Raised above appendix §A by the task 842 audit, never lowered: `adopt --resume` (it continues a pushed adoption).
+ * - **Nothing served runs a check file or a script** (ruling R47): `monitor run`, `daemon` and `serve` resolve
+ *   `{{env.NAME}}` and run scripts from files an agent may have written, then call the address the file names.
  * - **Nothing served pushes to a git remote** (ruling R31): `build --push` and `--integrate`, `adopt --push`, and
  *   `adopt --rollback`, which pushes a revert, are unservable.
  * - **An agent never names an environment variable or the address its value goes to** (M11 lane D review, I-2):
@@ -197,7 +202,9 @@ export const cliCommandGroups: readonly ICliCommandGroup[] = [
       },
       {
         path: 'monitor run',
-        effect: CommandEffect.remote,
+        effect: CommandEffect.unservable,
+        unservedReason:
+          'a check file can send any environment variable to any address. Run it in a terminal or in CI',
         optionEffects: readOptions(
           '--dir',
           '--state',
@@ -217,6 +224,7 @@ export const cliCommandGroups: readonly ICliCommandGroup[] = [
       {
         path: 'monitor daemon',
         effect: CommandEffect.unservable,
+        unservedReason: runsUntilStopped,
         optionEffects: readOptions(
           '--dir',
           '--state',
@@ -231,6 +239,7 @@ export const cliCommandGroups: readonly ICliCommandGroup[] = [
       {
         path: 'monitor serve',
         effect: CommandEffect.unservable,
+        unservedReason: runsUntilStopped,
         optionEffects: readOptions(
           '--dir',
           '--state',
@@ -300,6 +309,7 @@ export const cliCommandGroups: readonly ICliCommandGroup[] = [
       {
         path: 'mcp',
         effect: CommandEffect.unservable,
+        unservedReason: runsUntilStopped,
         optionEffects: readOptions('--cwd', '--allow', '--toolsets'),
       },
     ],

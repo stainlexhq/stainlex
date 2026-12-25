@@ -51,6 +51,8 @@ To move a project from Stainless, call `migrate` first. It reports how stainlex 
   the result says so. Your user can run the command once in a terminal to fill the cache.
 - No tool pushes to a git remote, integrates a build into your SDK repository or watches files. `adopt` works in a
   scratch clone, and your user runs `stainlex adopt --push` to publish it.
+- No tool runs a check file. You can write monitors, bundle them and explain a report, but your user runs
+  `stainlex monitor run` in a terminal or in CI, because a check file can send any environment variable to any address.
 - `postman_push` and `monitor_import_runscope` read the vendor's own variable, `POSTMAN_API_KEY` or `RUNSCOPE_ACCESS_TOKEN`,
   and call the vendor's default address. For another variable or address, such as Postman's EU one, ask your user to run
   the command.

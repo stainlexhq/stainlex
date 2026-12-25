@@ -78,7 +78,7 @@ stainlex monitor run [names...] [flags]
 
 Every command also takes the [global flags](../global-flags.md): `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.
 
-**Agent access:** the `monitor_run` tool of [`stainlex mcp`](mcp.md), served with `--allow remote --toolsets monitor`.
+**Agent access:** not served over MCP, because a check file can send any environment variable to any address. Run it in a terminal or in CI.
 <!-- generated:end -->
 
 ## Rules

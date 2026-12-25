@@ -56,7 +56,6 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 | `conformance` | [`stainlex conformance`](conformance.md) | `test` | `write` |
 | `workspace_init` | [`stainlex workspace init`](workspace-init.md) | `migrate` | `write` |
 | `workspace_status` | [`stainlex workspace status`](workspace-status.md) | `migrate` | `read` |
-| `monitor_run` | [`stainlex monitor run`](monitor-run.md) | `monitor` | `remote` |
 | `monitor_init` | [`stainlex monitor init`](monitor-init.md) | `monitor` | `write` |
 | `monitor_import_runscope` | [`stainlex monitor import runscope`](monitor-import-runscope.md) | `monitor` | `write` |
 | `monitor_generate` | [`stainlex monitor generate`](monitor-generate.md) | `monitor` | `write` |
@@ -133,6 +132,7 @@ npx skills add stainlexhq/stainlex
 - `--allow read` is the default: it serves the commands and options that change nothing. `write` adds the ones that write files. `remote` adds the ones that use the network, toolchain downloads included.
 - Below `remote`, every command that can work offline is forced to: `stainlex build --offline`, `stainlex diff --offline` and `stainlex conformance --offline`.
 - Nothing that pushes to a git remote is ever served: not `stainlex build --push`, `stainlex build --integrate`, `stainlex adopt --push` or `stainlex adopt --rollback`. Neither are the commands that run until you interrupt them, `stainlex build --resume` and `stainlex build --config-branch`.
+- `stainlex monitor run` is not served, and neither are `stainlex monitor daemon` and `stainlex monitor serve`. A check file can send any environment variable to any address, and an agent can write that file. An agent can write, check and explain monitors. You run them, in a terminal or in CI.
 - An agent can never name an environment variable, the address its value is sent to, or a program to run. So `stainlex postman push` reads `POSTMAN_API_KEY` and `stainlex monitor import runscope` reads `RUNSCOPE_ACCESS_TOKEN`, and each calls its vendor's default address. To use others, such as Postman's EU address, run the command yourself.
 - `--toolsets` takes `get-started`, `build-and-release`, `migrate`, `test`, `monitor` and `postman`, separated by commas, or `all`.
 - It takes no other global flag. A tool call takes its own config, spec, failure threshold and verbosity.

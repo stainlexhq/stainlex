@@ -10,8 +10,8 @@ export interface IMcpCommandAccess {
   readonly toolset: string;
   /** Whether the toolset is served when `--toolsets` is left out. */
   readonly isDefaultToolset: boolean;
-  /** Whether the command only groups subcommands, so it can never be a tool. */
-  readonly isGroup: boolean;
+  /** Why no flags serve the command, as the end of a sentence, or `null` when some do. */
+  readonly unservedReason: string | null;
   /** The tool's name, or `null` when no flags serve the command. */
   readonly toolName: string | null;
   /** The lowest `--allow` level that serves the tool, or `null` when none does. */

@@ -529,6 +529,10 @@ describe('the CLI reference', () => {
         'the `monitor_dashboard` tool of [`stainlex mcp`](mcp.md), served with `--allow remote --toolsets monitor`.',
       ],
       ['monitor', 'not served over MCP, because it only groups its subcommands.'],
+      [
+        'monitor run',
+        'not served over MCP, because a check file can send any environment variable to any address. Run it in a terminal or in CI.',
+      ],
       ['monitor daemon', 'not served over MCP, because it runs until it is stopped.'],
       ['mcp', 'not served over MCP, because it runs until it is stopped.'],
     ];
@@ -544,7 +548,7 @@ describe('the CLI reference', () => {
       ([, name]) => name,
     );
 
-    expect(rows).toHaveLength(26);
+    expect(rows).toHaveLength(25);
     expect(rows).toContain('release_status');
     expect(rows).not.toContain('monitor_daemon');
     expect(renderBlock(mcpPagePath)).toContain(
@@ -597,5 +601,11 @@ describe('the CLI reference', () => {
     expect(replaceGeneratedBlock(bumped, renderBlock(mcpPagePath, '9.8.7'), mcpPagePath)).toBe(
       bumped,
     );
+  });
+
+  it('gives a reason to every command that is never served, and to no other', () => {
+    for (const entry of cliCommandGroups.flatMap((group) => group.commands)) {
+      expect(entry.unservedReason !== undefined, entry.path).toBe(entry.effect === 'unservable');
+    }
   });
 });
