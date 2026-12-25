@@ -16,6 +16,7 @@ import type { IImportPlan } from '../interfaces/i-import-plan.js';
 import type { IImportSourceMatch } from '../interfaces/i-import-source-match.js';
 import { createImportPipelineParts } from '../importer.wiring.js';
 import { exportCheckParts } from '../services/export-check-parts.spec-support.js';
+import { PosixUndoShell } from '../services/posix.undo-shell.js';
 import type { IConfigImporter } from './config-importer.port.js';
 
 /** A source that is found when its marker directory is the start directory, and plans one move. */
@@ -127,6 +128,7 @@ describe('IConfigImporter', () => {
         new YamlEditService(),
         new ModelNamingService(),
       ),
+      undoShell: new PosixUndoShell(),
       isClientOptionNameFree: () => true,
     });
 

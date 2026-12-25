@@ -17,4 +17,10 @@ export interface IImportApplyScope {
   touchedPaths: readonly string[];
   /** The touched files git tracks, absolute; empty outside a working tree. */
   trackedPaths: readonly string[];
+  /**
+   * The git options (`-c core.autocrlf=…`) each touched file's `git restore` needs to write exactly
+   * the bytes that were on disk, by absolute path: none for a file the user's own settings give
+   * back. Empty when the undo copies backups instead.
+   */
+  restoreOptions: ReadonlyMap<string, readonly string[]>;
 }

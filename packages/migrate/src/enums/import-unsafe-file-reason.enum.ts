@@ -6,6 +6,8 @@ export enum ImportUnsafeFileReason {
   untracked = 'untracked',
   /** The index differs from `HEAD`: staged changes, or added and never committed. */
   staged = 'staged',
-  /** The file's bytes differ from the index. */
+  /** The file differs from the index, as the user's own `git status` sees it. */
   modified = 'modified',
+  /** Git calls the file clean, but no checkout writes its line endings back: they are mixed. */
+  lineEndings = 'line endings git would not restore',
 }

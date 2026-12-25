@@ -1,9 +1,12 @@
 import type { IBuildRequest } from '@stainlex/core';
-import { type Command, Option } from 'commander';
+import type { Command } from 'commander';
 
 import {
+  createConfigTargetOption,
   createImportAllowDirtyOption,
+  createImportApiOption,
   createImportFromOption,
+  createOrganizationOption,
 } from '../constants/import-options.constant.js';
 import { ExitCode } from '../enums/exit-code.enum.js';
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
@@ -29,9 +32,9 @@ export class InitCommandService {
   /**
    * Adds `init [--from <source>] [--api <name>] [--allow-dirty] [--org <name>] [--target <target>]...`:
    * imports a detected Stainless, Fern, Speakeasy or Mintlify project (M19 design §3.1), else writes
-   * `stainlex.yml` and the workspace file with an `output_path` per enabled target, or
-   * `stainlex.init.yml` beside an existing config, then prints the diagnostic pass over it. `--target` is repeatable, as `build --target` is (H-23); none
-   * enables TypeScript only.
+   * `stainlex.yml` and the workspace file with an `output_path` per enabled target, then prints the
+   * diagnostic pass over it; a project already set up is left as it is (R40). `--target` is
+   * repeatable, as `build --target` is (H-23); none enables TypeScript only.
    *
    * @param program - the program with its global flags.
    * @param commandRun - the run the command calls the pipeline for and records its exit code on.
@@ -47,17 +50,10 @@ export class InitCommandService {
       .description(
         'Set stainlex up here: import an existing Stainless, Fern, Speakeasy or Mintlify project, or guess a config from the spec.',
       )
-      .option(
-        '--org <name>',
-        "the name organization.name and the read_env prefix take (default: the spec's title)",
-      )
-      .addOption(
-        new Option('--target <target>', 'a target to enable, with its output_path; repeatable')
-          .argParser((target: string, targets: string[]) => [...targets, target])
-          .default([], 'typescript'),
-      )
+      .addOption(createOrganizationOption())
+      .addOption(createConfigTargetOption())
       .addOption(createImportFromOption())
-      .option('--api <name>', 'the API to import, when the project holds several')
+      .addOption(createImportApiOption())
       .addOption(createImportAllowDirtyOption())
       .action(async (options: IInitCommandOptions, command: Command) => {
         const globals = command.optsWithGlobals<ICliOptions>();

@@ -1,8 +1,7 @@
-import { readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { rmSync, statSync, writeFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 
 import {
-  ConfigFileNotFoundException,
   SpecFileNotFoundException,
   TooManyWorkspaceSpecsException,
   toPosixPath,
@@ -16,17 +15,11 @@ import {
 import type { ISpecDocument } from '@stainlex/openapi';
 import { isSdkTargetWriter, type ITargetWriter } from '@stainlex/writer-kit';
 
-import {
-  initAlongsideConfigFileName,
-  initConfigFileName,
-  initOutputDirectory,
-} from '../constants/init-file-names.constant.js';
+import { initConfigFileName, initOutputDirectory } from '../constants/init-file-names.constant.js';
 import { initTargets } from '../constants/init-targets.constant.js';
-import { noTargetsOutcome } from '../constants/no-targets-outcome.constant.js';
-import { renderChangedLines } from '../constants/render-changed-lines.constant.js';
+import { unwrittenOutcome } from '../constants/init-unwritten-outcome.constant.js';
 import { InitConfigExistsException } from '../exceptions/init-config-exists.exception.js';
 import { TargetSelectionInvalidException } from '../exceptions/target-selection-invalid.exception.js';
-import type { IInitConfigTarget } from '../interfaces/i-init-config-target.js';
 import type { IInitOutcome } from '../interfaces/i-init-outcome.js';
 import type { IInitParts } from '../interfaces/i-init-parts.js';
 import type { IInitRequest } from '../interfaces/i-init-request.js';
@@ -43,15 +36,11 @@ import type { IInitRequest } from '../interfaces/i-init-request.js';
  *   runs over one spec write the same bytes (P3, D13). A registered assist provider may add comment
  *   lines only.
  * - Where the directory has no config, `init` writes `stainlex.yml` and the workspace file naming it
- *   (the spec, the config and one `sdks/<target>` output path per target). Where a config exists,
- *   it writes `stainlex.init.yml` beside it and prints what differs, and writes no workspace file,
- *   because one naming the new file would redirect discovery away from the user's config. Where that
- *   file exists too, it refuses with exit `2`.
+ *   (the spec, the config and one `sdks/<target>` output path per target). Where stainlex already has
+ *   its config and there is nothing to import, it changes nothing and says so (R40).
  * - The config is loaded and validated before it is written, so a config that does not load is
  *   never written.
  * - The workspace file is skipped, not refused, when one already exists: it is the user's.
- * - The diff uses `node:util`'s `diff`, which Node marks experimental (stability 1); the CLI requires
- *   Node 24 or newer, and a test pins the sign of its operations.
  */
 export class InitCommandService {
   /**
@@ -66,14 +55,23 @@ export class InitCommandService {
    * @returns the findings of the guess and of the pass, what was written, and whether the run failed.
    * @throws SpecFileNotFoundException when no spec is named and the directory has none.
    * @throws TooManyWorkspaceSpecsException when more than one spec is named.
-   * @throws InitConfigExistsException when a config and `stainlex.init.yml` both exist.
+   * @throws InitConfigExistsException when a `stainlex.yml` appears while `init` runs.
    * @throws InitConfigInvalidException when the proposed config does not load, which is a bug.
    * @throws ImportWorkingTreeUnsafeException, ImportBackupExistsException,
    *   ImportApplyInterruptedException or ImportSourceNotFoundException from the import.
    */
   async init(request: IInitRequest): Promise<IInitOutcome> {
-    const imported = await this.parts.initImportService.importProject(request);
-    return imported ?? this.bootstrap(request);
+    const { initImportService } = this.parts;
+    const imported = await initImportService.importProject(request);
+    if (imported !== null) {
+      return imported;
+    }
+    const existingConfigPath = initImportService.findExistingConfig(
+      resolve(request.startDirectory),
+    );
+    return existingConfigPath === null
+      ? this.bootstrap(request)
+      : { ...unwrittenOutcome, diagnostics: [], isFailing: false, existingConfigPath };
   }
 
   /**
@@ -85,7 +83,7 @@ export class InitCommandService {
   private async bootstrap(request: IInitRequest): Promise<IInitOutcome> {
     const directory = resolve(request.startDirectory);
     const specPath = this.resolveSpecPath(directory, request);
-    const target = this.resolveConfigTarget(directory);
+    const configPath = toPosixPath(resolve(directory, initConfigFileName));
     const writers = this.resolveTargetWriters(request);
     const guessCollector = this.parts.diagnosticsModule.createCollector();
     const spec = await this.loadSpec(specPath, request, guessCollector);
@@ -93,16 +91,13 @@ export class InitCommandService {
       return this.toUnwrittenOutcome(directory, guessCollector.list());
     }
     const text = this.guessConfig(spec, request, writers, guessCollector);
-    this.parts.initImportService.assertConfigLoads(target.path, text);
-    this.writeConfig(target.path, text);
-    const workspaceFilePath =
-      target.existingPath === null
-        ? this.writeWorkspaceFile(directory, specPath, target, writers)
-        : null;
+    this.parts.initImportService.assertConfigLoads(configPath, text);
+    this.writeConfig(configPath, text);
+    const workspaceFilePath = this.writeWorkspaceFile(directory, specPath, configPath, writers);
     const lintOutcome = await this.parts.buildService.lint({
       ...request,
       startDirectory: directory,
-      configOverride: target.path,
+      configOverride: configPath,
       specOverrides: [specPath],
       isTestStepSkipped: false,
     });
@@ -117,12 +112,9 @@ export class InitCommandService {
       isFailing:
         lintOutcome.isFailing ||
         this.parts.diagnosticsModule.failOnPolicyService.isFailing(diagnostics, request.failOn),
-      configPath: this.toRelativePath(directory, target.path),
+      configPath: this.toRelativePath(directory, configPath),
       workspaceFilePath,
-      diff:
-        target.existingPath === null
-          ? null
-          : this.renderDiff(directory, target.existingPath, target.path, text),
+      existingConfigPath: null,
       import: null,
     };
   }
@@ -168,32 +160,6 @@ export class InitCommandService {
       throw new SpecFileNotFoundException(namedPath, true);
     }
     return namedPath;
-  }
-
-  /**
-   * Where the config goes: `stainlex.yml` when the directory has no config, else `stainlex.init.yml`.
-   *
-   * @throws InitConfigExistsException when a config exists and so does `stainlex.init.yml`.
-   * @throws PipelineStoppedException carrying `Migration/AmbiguousConfigFile` when the directory has
-   *   several configs, since `init` cannot say which one to write beside.
-   */
-  private resolveConfigTarget(directory: string): IInitConfigTarget {
-    const { workspaceDiscoveryService } = this.parts.configModule;
-    let existingPath: string | null = null;
-    try {
-      existingPath = toPosixPath(workspaceDiscoveryService.findConfigFile(directory));
-    } catch (error) {
-      if (!(error instanceof ConfigFileNotFoundException)) {
-        throw error;
-      }
-    }
-    const path = toPosixPath(
-      resolve(directory, existingPath === null ? initConfigFileName : initAlongsideConfigFileName),
-    );
-    if (existingPath !== null && statSync(path, { throwIfNoEntry: false }) !== undefined) {
-      throw new InitConfigExistsException(path);
-    }
-    return { path, existingPath };
   }
 
   /**
@@ -295,14 +261,14 @@ export class InitCommandService {
   private writeWorkspaceFile(
     directory: string,
     specPath: string,
-    target: IInitConfigTarget,
+    configPath: string,
     writers: readonly ITargetWriter[],
   ): string | null {
     try {
       const workspace = this.parts.configModule.workspaceFileWriterService.write({
         directory,
         specPaths: [specPath],
-        configPath: target.path,
+        configPath,
         targetOutputPaths: writers.map(({ target }) => ({
           target,
           outputPath: `${initOutputDirectory}/${target}`,
@@ -315,7 +281,7 @@ export class InitCommandService {
       if (error instanceof WorkspaceFileExistsException) {
         return null;
       }
-      rmSync(target.path, { force: true });
+      rmSync(configPath, { force: true });
       throw error;
     }
   }
@@ -323,31 +289,10 @@ export class InitCommandService {
   /** The outcome when the spec could not be read: nothing was written, and the run failed. */
   private toUnwrittenOutcome(directory: string, diagnostics: readonly IDiagnostic[]): IInitOutcome {
     return {
-      ...noTargetsOutcome,
+      ...unwrittenOutcome,
       diagnostics: this.parts.initImportService.toRelativeDiagnostics(directory, diagnostics),
       isFailing: true,
-      configPath: null,
-      workspaceFilePath: null,
-      diff: null,
-      import: null,
     };
-  }
-
-  /**
-   * The changed lines between the existing config and the new one: a header, then `-` and `+` lines.
-   */
-  private renderDiff(
-    directory: string,
-    existingPath: string,
-    newPath: string,
-    newText: string,
-  ): string {
-    const changes = renderChangedLines(readFileSync(existingPath, 'utf8'), newText);
-    return [
-      `--- ${this.toRelativePath(directory, existingPath)}`,
-      `+++ ${this.toRelativePath(directory, newPath)}`,
-      ...changes,
-    ].join('\n');
   }
 
   /** A path relative to the directory `init` ran in, POSIX-separated. */

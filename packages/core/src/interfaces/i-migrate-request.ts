@@ -18,6 +18,12 @@ export interface IMigrateRequest extends Omit<IBuildSourceRequest, 'scratchOutpu
   isWrite: boolean;
   /** `--from <source>`: the source to import or preview, or `null` to detect it. */
   from: ImportSource | null;
+  /** `--api <name>`: the API to import when the source holds several, or `null`. */
+  apiName: string | null;
+  /** `--target <t>...`: the targets of a source that names none; empty for its default. */
+  targets: readonly string[];
+  /** `--org <name>`: the organization to write, or `null` to take the source's. */
+  org: string | null;
   /** `--allow-dirty` (the name is `importAllowDirtyFlag`'s): back up and change files git cannot restore. */
   isDirtyAllowed: boolean;
   /**

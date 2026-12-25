@@ -10,6 +10,11 @@ import type { IImportUndo } from './i-import-undo.js';
 export interface IImportSummary {
   /** The source imported. */
   source: ImportSource;
+  /**
+   * The `stainlex.yml` already there, relative and POSIX, which `--write` never replaces with this
+   * foreign import, so the run only shows what the source maps to; `null` when nothing is in the way.
+   */
+  existingConfigPath: string | null;
   /** Every file written, moved or removed, in the order the apply step changes them. */
   fileChanges: readonly IImportFileSummary[];
   /** The steps outside the repository the user takes by hand (**Outside the repository**). */

@@ -26,7 +26,8 @@
  * message leaves out, which the closed v6 diagnostic schema refuses.
  *
  * Version 8 (M19 tasks 1522, 1523; design appendix §9): the `build`, `lint` and `init` result gains
- * `import` (what `init` imported, `null` otherwise), and the `migrate` result gains `import` (the
+ * `import` (what `init` imported, `null` otherwise) and `existingConfig` (the config `init` found
+ * already set up, `null` otherwise), and the `migrate` result gains `import` (the
  * planned or applied import, `null` when there is no source), which the closed v7 schemas refuse.
  * One bump for both commands.
  */

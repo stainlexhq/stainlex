@@ -114,6 +114,8 @@ export {
   ImportSource,
   importAllowDirtyFlag,
   MigrationKeyStatus,
+  UndoShellKind,
+  undoShellNames,
   shortHashLength,
 } from '@stainlex/migrate';
 export type {

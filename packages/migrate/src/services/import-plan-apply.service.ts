@@ -135,12 +135,12 @@ export class ImportPlanApplyService {
 
   /**
    * Lists the files written before any source moves: the config, the workspace file and its
-   * folder's `.gitignore`, and the plan's writes.
+   * folder's `.gitignore`, and the plan's writes, without those that already hold their text.
    *
    * @param plan - the plan.
    * @returns the writes, in that order.
    */
-  private listWrites(plan: IImportPlan): readonly IPlannedFileWrite[] {
+  listWrites(plan: IImportPlan): readonly IPlannedFileWrite[] {
     const writes: IPlannedFileWrite[] = [];
     if (plan.configText !== null) {
       writes.push({ path: plan.configPath, text: plan.configText });
@@ -151,7 +151,7 @@ export class ImportPlanApplyService {
         writes.push({ path: change.path, text: change.text });
       }
     }
-    return writes;
+    return writes.filter(({ path, text }) => !this.holdsText(path, text ?? ''));
   }
 
   /**
@@ -229,7 +229,7 @@ export class ImportPlanApplyService {
    * @param created - what the apply has created, extended here.
    */
   private writeFile(path: string, text: string, created: IImportCreatedPaths): void {
-    if (existsSync(path) && readFileSync(path, 'utf8') === text) {
+    if (this.holdsText(path, text)) {
       return;
     }
     this.recordIfNew(path, created);
@@ -241,6 +241,11 @@ export class ImportPlanApplyService {
     } finally {
       rmSync(temporaryPath, { force: true });
     }
+  }
+
+  /** Whether a file is there and holds exactly the text. */
+  private holdsText(path: string, text: string): boolean {
+    return existsSync(path) && readFileSync(path, 'utf8') === text;
   }
 
   /**

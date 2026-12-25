@@ -38,6 +38,7 @@ export const cliResultSchema: JSONSchemaType<IJsonReport> = {
     'applied',
     'error',
     'import',
+    'existingConfig',
   ],
   properties: {
     schemaVersion: { type: 'integer', const: cliResultSchemaVersion },
@@ -99,5 +100,6 @@ export const cliResultSchema: JSONSchemaType<IJsonReport> = {
       ],
     },
     import: { anyOf: [nullValueSchema, importSummarySchema] },
+    existingConfig: { anyOf: [nullValueSchema, { type: 'string' }] },
   },
 };

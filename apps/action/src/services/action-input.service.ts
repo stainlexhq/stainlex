@@ -137,8 +137,8 @@ export class ActionInputService {
    *   `null` when a config already existed and `init` did not run.
    * @returns the Note.
    * @remarks
-   * Where a config exists `init` is not run: it never replaces a config (F9 acceptance 4) and would
-   * write `stainlex.init.yml` beside it. `init` drafts the TypeScript target only (F9, `initTargets`).
+   * Where a config exists `init` is not run: it leaves a project that is set up as it is (F9
+   * acceptance 4, R40). `init` drafts the TypeScript target only (F9, `initTargets`).
    * Upstream's description of the input ("update the existing Stainless config file based on the
    * OpenAPI spec") differs from F40's fallback; F40's is followed, upstream's behaviour is
    * UNCONFIRMED.
@@ -148,7 +148,7 @@ export class ActionInputService {
       return this.toNote(
         'Action/GuessConfigWithoutAssist',
         '`guess_config` is set and the assist plugin is off, but a config exists, so it is used and `stainlex init` did not run: `init` never replaces a config.',
-        'Remove `guess_config`, or run `stainlex init` to write `stainlex.init.yml` beside the config.',
+        'Remove `guess_config`: the project is already set up.',
       );
     }
     return this.toNote(

@@ -4,6 +4,7 @@ import {
   importBackupDirectory,
   importAllowDirtyFlag,
 } from '../constants/import-working-tree.constant.js';
+import { undoShellNames } from '../constants/undo-shell-names.constant.js';
 import type { IImportUndo } from '../interfaces/i-import-undo.js';
 
 /**
@@ -37,7 +38,7 @@ export class ImportApplyInterruptedException extends DomainException {
       ? `\nUntil you run them, a re-run is refused: ${importBackupDirectory}/ still holds this ${importAllowDirtyFlag} run's backup, the only copy of the bytes it changed.`
       : '';
     super(
-      `The import stopped part way: ${reason}. To put the files back, run these commands in ${undo.directory}:\n${undo.commands.join('\n')}${refusal}`,
+      `The import stopped part way: ${reason}. To put the files back, run these commands in ${undoShellNames[undo.shell]}, in ${undo.directory}:\n${undo.commands.join('\n')}${refusal}`,
       [undo.directory],
     );
   }

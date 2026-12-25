@@ -8,6 +8,7 @@ import {
 
 import { MigrationKeyStatus } from '../enums/migration-key-status.enum.js';
 import type { IClassifiedKey } from '../interfaces/i-classified-key.js';
+import type { IImportSummary } from '../interfaces/i-import-summary.js';
 import type { IManualExportItem } from '../interfaces/i-manual-export-item.js';
 import type { IMigrationFinding } from '../interfaces/i-migration-finding.js';
 import type { IMigrationReport } from '../interfaces/i-migration-report.js';
@@ -15,7 +16,7 @@ import type { IMigrationReportRequest } from '../interfaces/i-migration-report-r
 import type { IMigrationResult } from '../interfaces/i-migration-result.js';
 import type { IMigrationStatusCount } from '../interfaces/i-migration-status-count.js';
 import type { IMigrationSummary } from '../interfaces/i-migration-summary.js';
-import { renderImportSections } from './migration-report-import-text.js';
+import { listFirstSteps, renderImportSections } from './migration-report-import-text.js';
 
 /** The public docs page the report points a customer to for every hosted service it lists. */
 const publishingHandoverPage = `${stainlexSiteUrl}/docs/publishing-handover`;
@@ -57,7 +58,7 @@ export class MigrationReportService {
     const hostedServices = [...keys, ...extensions].filter(
       ({ status }) => status === MigrationKeyStatus.honouredLocal,
     );
-    const result = this.toResult(diagnostics, this.isReportIncomplete(request));
+    const result = this.toResult(diagnostics, request.isIncomplete);
     return {
       inputs: request.inputs,
       editions: classification?.editions ?? null,
@@ -67,7 +68,7 @@ export class MigrationReportService {
       findings: diagnostics.map((diagnostic) => this.toFinding(diagnostic, ownersByKey)),
       hostedServices,
       nextSteps: [
-        ...this.listNextSteps(summary, hostedServices.length, result),
+        ...this.listNextSteps(summary, hostedServices.length, result, request.importSummary),
         ...this.listManualSteps(request.manualExportItems ?? []),
       ],
       result,
@@ -149,11 +150,6 @@ export class MigrationReportService {
     return { file: null, line: null, key: null };
   }
 
-  /** Whether no config could be classified, unless the run only previews an import where none exists yet. */
-  private isReportIncomplete(request: IMigrationReportRequest): boolean {
-    return request.classification === null && !request.isPreviewWithoutConfig;
-  }
-
   /** Counts the Errors, Fatals and Warnings, and fails on any Error or Fatal. */
   toResult(diagnostics: readonly IDiagnostic[], isReportIncomplete: boolean): IMigrationResult {
     const errorSeverities = [DiagnosticSeverity.error, DiagnosticSeverity.fatal];
@@ -172,15 +168,11 @@ export class MigrationReportService {
     summary: IMigrationSummary,
     hostedServiceCount: number,
     result: IMigrationResult,
+    importSummary: IImportSummary | null,
   ): string[] {
     const undocumented = this.countStatus(summary, MigrationKeyStatus.undocumented);
     const notYetHonoured = this.countStatus(summary, MigrationKeyStatus.notYetHonoured);
-    const steps: string[] = [];
-    if (result.isFailing) {
-      steps.push(
-        'Resolve every Error and Fatal under Findings, then run `stainlex migrate` again.',
-      );
-    }
+    const steps: string[] = [...listFirstSteps(result.isFailing, importSummary)];
     if (undocumented > 0) {
       steps.push(
         `Settle ${undocumented} undocumented key(s) or extension(s): compare the stainlex output with the last build, then suppress each with a reason in \`diagnostics.ignored\`.`,

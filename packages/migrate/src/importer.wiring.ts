@@ -28,6 +28,7 @@ import { ImportFileMoverService } from './services/import-file-mover.service.js'
 import { ImportPipelineService } from './services/import-pipeline.service.js';
 import { ImportPlanApplyService } from './services/import-plan-apply.service.js';
 import { ImportSpecGuessService } from './services/import-spec-guess.service.js';
+import { ImportTargetCompletionService } from './services/import-target-completion.service.js';
 import { MigrationRewriteService } from './services/migration-rewrite.service.js';
 import { MintlifyConfigImporter } from './services/mintlify.config-importer.js';
 import { MintlifyConfigReaderService } from './services/mintlify-config-reader.service.js';
@@ -93,7 +94,11 @@ export function createImportPipelineParts(parts: IImportPipelineWiringParts): II
     importDetectionService: new ImportDetectionService(configImporters),
     importPlanApplyService: new ImportPlanApplyService(
       new WorkingTreeGuardService(gitRepositoryService),
-      new ImportFileMoverService(gitRepositoryService),
+      new ImportFileMoverService(gitRepositoryService, parts.undoShell),
+    ),
+    importTargetCompletionService: new ImportTargetCompletionService(
+      yamlSourceService,
+      new YamlEditService(),
     ),
     yamlSourceService,
   };

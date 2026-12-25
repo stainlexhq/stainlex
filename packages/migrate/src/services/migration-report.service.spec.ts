@@ -80,7 +80,7 @@ function reportOver(diagnostics: readonly IDiagnostic[]): IMigrationReport {
     inputs,
     classification,
     diagnostics,
-    isPreviewWithoutConfig: false,
+    isIncomplete: false,
     importSummary: null,
   });
 }
@@ -163,7 +163,7 @@ describe('MigrationReportService', () => {
   it('passes with warnings, and fails when no report could be built', () => {
     const warned = reportOver([findingAt(DiagnosticSeverity.warning)]);
     const unread = migrationReportService.build({
-      isPreviewWithoutConfig: false,
+      isIncomplete: true,
       importSummary: null,
       inputs: null,
       classification: null,
@@ -193,7 +193,7 @@ describe('MigrationReportService', () => {
       inputs: null,
       classification: null,
       diagnostics: [],
-      isPreviewWithoutConfig: false,
+      isIncomplete: false,
       importSummary: null,
     };
     const withManual = migrationReportService.build({

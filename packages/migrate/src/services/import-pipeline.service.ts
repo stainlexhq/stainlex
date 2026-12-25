@@ -15,6 +15,7 @@ import {
 } from '@stainlex/config';
 import type { DiagnosticCollector } from '@stainlex/diagnostics';
 
+import { ImportSource } from '../enums/import-source.enum.js';
 import { ImportConfigUndiscoverableException } from '../exceptions/import-config-undiscoverable.exception.js';
 import type { IConfigFragment } from '../interfaces/i-config-fragment.js';
 import type { IImportPipelineParts } from '../interfaces/i-import-pipeline-parts.js';
@@ -23,6 +24,8 @@ import type { IImportPipelineRequest } from '../interfaces/i-import-pipeline-req
 import type { IImportPlan } from '../interfaces/i-import-plan.js';
 import type { IImportPlanApplyRequest } from '../interfaces/i-import-plan-apply-request.js';
 import type { IImportPlanApplyResult } from '../interfaces/i-import-plan-apply-result.js';
+import type { IImportSourceMatch } from '../interfaces/i-import-source-match.js';
+import type { IPlannedFileWrite } from '../interfaces/i-planned-file-write.js';
 
 /** The config sections a method entry sits in: `resources.<r>(.subresources.<s>)*.methods.<m>`. */
 const resourcesKey = 'resources';
@@ -73,7 +76,7 @@ export class ImportPipelineService {
       {
         startDirectory,
         from: request.from,
-        isStainlexConfigPresent: this.isStainlexConfigPresent(startDirectory),
+        isStainlexConfigPresent: this.findStainlexConfig(startDirectory) !== null,
       },
       collector,
     );
@@ -90,7 +93,7 @@ export class ImportPipelineService {
         ? await this.mergeOverGuess(planned, collector)
         : planned;
     this.assertDiscoverable(startDirectory, plan);
-    return { match, plan };
+    return { match, plan: this.completeTargets(match, plan, collector) };
   }
 
   /**
@@ -107,19 +110,59 @@ export class ImportPipelineService {
   }
 
   /**
-   * Whether stainlex already has its config in the start directory: `stainlex.yml`, a per-project
-   * `<name>.stainlex.yml` or `.stainlex/workspace.json`. Foreign sources are then ignored (design §4.5).
+   * Lists the files applying a plan would write now, as the apply step would: a file that already
+   * holds its bytes is not one.
+   *
+   * @param plan - the plan.
+   * @returns the writes, in the order they are made.
+   */
+  listWrites(plan: IImportPlan): readonly IPlannedFileWrite[] {
+    return this.parts.importPlanApplyService.listWrites(plan);
+  }
+
+  /**
+   * Finds the config stainlex already has in the start directory: `stainlex.yml`, a per-project
+   * `<name>.stainlex.yml`, or the file `.stainlex/workspace.json` names. With one there, foreign
+   * sources are ignored (design §4.5), and `init` has nothing to set up (R40).
    *
    * @param startDirectory - the start directory, absolute.
-   * @returns whether any of them is there.
+   * @returns the config, absolute and POSIX, or `null` when there is none.
    */
-  private isStainlexConfigPresent(startDirectory: string): boolean {
-    return (
-      existsSync(join(startDirectory, stainlexWorkspaceFileName)) ||
-      readdirSync(startDirectory).some(
-        (name) => name === stainlexConfigFileName || name.endsWith(stainlexPerProjectConfigSuffix),
-      )
+  findStainlexConfig(startDirectory: string): string | null {
+    const names = readdirSync(startDirectory).filter(
+      (name) => name === stainlexConfigFileName || name.endsWith(stainlexPerProjectConfigSuffix),
     );
+    const name = names.includes(stainlexConfigFileName) ? stainlexConfigFileName : names.sort()[0];
+    if (name !== undefined) {
+      return toPosixPath(join(startDirectory, name));
+    }
+    const workspacePath = join(startDirectory, stainlexWorkspaceFileName);
+    const named = this.readNamedConfig(workspacePath, null);
+    const configPath = named === null ? null : resolve(dirname(workspacePath), named);
+    return configPath !== null && existsSync(configPath) ? toPosixPath(configPath) : null;
+  }
+
+  /**
+   * Settles the target values a foreign source never names; the Stainless copy stays lossless.
+   *
+   * @param match - the source.
+   * @param plan - the merged plan.
+   * @param collector - receives a finding per value guessed or missing.
+   * @returns the plan with the completed config.
+   */
+  private completeTargets(
+    match: IImportSourceMatch,
+    plan: IImportPlan,
+    collector: DiagnosticCollector,
+  ): IImportPlan {
+    if (match.source === ImportSource.stainless || plan.configText === null) {
+      return plan;
+    }
+    const { importTargetCompletionService } = this.parts;
+    return {
+      ...plan,
+      configText: importTargetCompletionService.complete(plan.configText, collector),
+    };
   }
 
   /**
@@ -261,9 +304,18 @@ export class ImportPipelineService {
   private readNamedConfig(workspacePath: string, plannedText: string | null): string | null {
     const text =
       plannedText ?? (existsSync(workspacePath) ? readFileSync(workspacePath, 'utf8') : null);
-    const workspace: unknown = text === null ? null : JSON.parse(text);
-    const named =
-      isJsonValue(workspace) && isJsonObject(workspace) ? workspace.stainless_config : null;
+    const { stainless_config: named } =
+      text === null ? { stainless_config: null } : this.parseJsonObject(text);
     return typeof named === 'string' ? named : null;
+  }
+
+  /** A JSON object's keys; none for text that is not one, which discovery reports when it reads it. */
+  private parseJsonObject(text: string): IJsonObject {
+    try {
+      const value: unknown = JSON.parse(text);
+      return isJsonValue(value) && isJsonObject(value) ? value : {};
+    } catch {
+      return {};
+    }
   }
 }

@@ -45,4 +45,6 @@ export interface IJsonReport {
   error: IJsonReportError | null;
   /** What `init` imported (M19 design appendix §9); `null` for `build` and `lint`, and for an `init` that guessed from the spec. */
   import: IImportSummary | null;
+  /** The config the project already had, when `init` found nothing to set up and changed no file; else `null`. */
+  existingConfig: string | null;
 }
