@@ -10,6 +10,9 @@ import { DomainException } from '@stainlex/diagnostics';
  * custom code is never overwritten). Adopting an existing SDK repository, with its history and
  * custom code kept, is F37, which M0 does not have. It is raised before anything is written, so
  * the output path is untouched.
+ *
+ * A target with owned paths (M20's docs site) writes into the user's own tree, so moving the output
+ * path is not the answer there: its refusals say what to do about the one path they name.
  */
 export class OutputPathNotOwnedException extends DomainException {
   readonly code = 'outputPathNotOwned';
@@ -20,13 +23,18 @@ export class OutputPathNotOwnedException extends DomainException {
    * @param outputPath - the output path, as the caller gave it.
    * @param content - what is there that the build would not write, worded for the user, for example
    *   `'.git'` or `'src/custom.ts', which this build does not write`.
+   * @param ownedPathAdvice - what to do about it, for a target with owned paths; `null`, the default,
+   *   for a target that owns its whole output path.
    */
   constructor(
     readonly outputPath: string,
     content: string,
+    ownedPathAdvice: string | null = null,
   ) {
     super(
-      `Refusing to write the SDK to ${outputPath}: it holds ${content}, and a build replaces everything there. Adopting an existing SDK repository with its history and custom code (F37) is not in M0; point the target's output_path in the workspace file at an empty or new directory instead.`,
+      ownedPathAdvice !== null
+        ? `Refusing to write to ${outputPath}: it holds ${content}. ${ownedPathAdvice}`
+        : `Refusing to write the SDK to ${outputPath}: it holds ${content}, and a build replaces everything there. Adopting an existing SDK repository with its history and custom code (F37) is not in M0; point the target's output_path in the workspace file at an empty or new directory instead.`,
       [outputPath],
     );
   }

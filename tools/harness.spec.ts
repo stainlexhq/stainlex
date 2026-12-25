@@ -161,7 +161,7 @@ describe('check-file-placement', () => {
 
     expect(run.status).toBe(1);
     expect(run.stdout).toContain(
-      "packages/targets/typescript/src/services/typescript.writer.ts: a target may import only @stainlex/sdk-model, @stainlex/writer-kit of the stainlex packages, not '@stainlex/config'",
+      "packages/targets/typescript/src/services/typescript.writer.ts: a target may import only @stainlex/sdk-model, @stainlex/writer-kit and a target's /naming subpath of the stainlex packages, not '@stainlex/config'",
     );
   });
 

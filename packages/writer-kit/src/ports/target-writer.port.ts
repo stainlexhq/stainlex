@@ -34,9 +34,10 @@ export interface ITargetWriter {
    * output path, as every SDK writer does.
    *
    * @remarks
-   * Declared here so a target that writes into a tree it shares (M20's docs site) can say so; M20
-   * task 1542 gives a non-null list its behaviour in the output file writer. Until then core treats
-   * every writer as owning its whole output path.
+   * A writer with a list, such as M20's docs site, writes into the user's own tree (M20 D222, task
+   * 1542): a build syncs only those prefixes, file by file, and refuses only what it finds under
+   * them. Each prefix ends in `/`, and every file outside them must be a scaffold file
+   * (`IOutputFile.scaffold`). Such a target is committed first and checked in its output path.
    */
   readonly ownedPaths: readonly string[] | null;
   /**
