@@ -18,7 +18,7 @@ func TestOrdersCreate(t *testing.T) {
 			t,
 			"--api-key", "My API Key",
 			"orders", "create",
-			"--address", "{\\"city\\": \\"city\\", \\"street\\": \\"street\\"}",
+			"--address", "{\\"city\\": \\"city\\", \\"lines\\": [\\"lines\\"], \\"street\\": \\"street\\"}",
 			"--name", "name",
 			"--format", "format",
 			"--gift=true",
@@ -40,6 +40,7 @@ func TestOrdersCreate(t *testing.T) {
 			"--api-key", "My API Key",
 			"orders", "create",
 			"--address.city", "city",
+			"--address.lines", "lines",
 			"--address.street", "street",
 			"--name", "name",
 			"--format", "format",
@@ -57,7 +58,7 @@ func TestOrdersCreate(t *testing.T) {
 	t.Run("piping data", func(t *testing.T) {
 		mocktest.RunWithInput(
 			t,
-			"{\\"address\\": {\\"city\\": \\"city\\", \\"street\\": \\"street\\"}, \\"name\\": \\"name\\", \\"format\\": \\"format\\", \\"gift\\": true, \\"labels\\": [{\\"text\\": \\"text\\", \\"color\\": \\"color\\"}], \\"metadata\\": {}, \\"note\\": \\"note\\", \\"placed_at\\": \\"2024-01-01T00:00:00Z\\", \\"quantity\\": 0, \\"tags\\": [\\"tags\\"], \\"weight\\": 0}",
+			"{\\"address\\": {\\"city\\": \\"city\\", \\"lines\\": [\\"lines\\"], \\"street\\": \\"street\\"}, \\"name\\": \\"name\\", \\"format\\": \\"format\\", \\"gift\\": true, \\"labels\\": [{\\"text\\": \\"text\\", \\"color\\": \\"color\\"}], \\"metadata\\": {}, \\"note\\": \\"note\\", \\"placed_at\\": \\"2024-01-01T00:00:00Z\\", \\"quantity\\": 0, \\"tags\\": [\\"tags\\"], \\"weight\\": 0}",
 			"--api-key", "My API Key",
 			"orders", "create",
 		)
@@ -165,6 +166,7 @@ func TestOrdersSearch(t *testing.T) {
 			"--q", "q",
 			"--size", "0",
 			"--states", "states",
+			"--least", "0",
 			"--sort", "sort",
 		)
 	})

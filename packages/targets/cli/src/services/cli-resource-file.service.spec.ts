@@ -218,7 +218,7 @@ describe('CliResourceFileService (M10 task 806)', () => {
   });
 
   it('marks a command whose body allows extra fields, and only that one', () => {
-    const marker = 'map[string]any{"allowsExtraFields": true},';
+    const marker = '"allowsExtraFields": true},';
     const withBody = (changes: Partial<IMethodModel>, models = commandsModel.models): string =>
       readFile(
         {

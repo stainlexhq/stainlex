@@ -6,6 +6,7 @@ import {
   isParameterRequiredInSignature,
   type ModelNamingService,
   ParameterLocation,
+  type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { isStreamSwitch } from '@stainlex/target-go/naming';
@@ -188,11 +189,22 @@ export class CliFlagMapper {
     if (contentMediaType !== null) {
       return { ...shared, goType: 'string', usage: `${usage} (${contentMediaType} text)` };
     }
-    const goType =
-      constantValue === null
-        ? this.cliFlagTypeService.toFlagType(type, model)
-        : this.cliFlagTypeService.toConstantType(constantValue);
-    return { ...shared, goType, usage };
+    return { ...shared, goType: this.toGoType(type, location, constantValue, model), usage };
+  }
+
+  /** The Go type of a flag: a constant's own, a path argument's, or the one its schema has. */
+  private toGoType(
+    type: TypeReference,
+    location: CliFlagLocation,
+    constantValue: ICliFlag['constantValue'],
+    model: ISdkModel,
+  ): string {
+    if (constantValue !== null) {
+      return this.cliFlagTypeService.toConstantType(constantValue);
+    }
+    return location === CliFlagLocation.path
+      ? this.cliFlagTypeService.toPathFlagType(type, model)
+      : this.cliFlagTypeService.toFlagType(type, model);
   }
 
   /** The flags of an object's fields, `--<outer>.<field>` (M10 appendix A.9). */
@@ -208,6 +220,7 @@ export class CliFlagMapper {
       return {
         name: takeName(`${outerName}.${fieldName}`, usedNames),
         goType: this.cliFlagTypeService.toFlagType(fieldType, model),
+        isNullableList: this.cliFlagTypeService.isNullableList(fieldType, model),
         usage: toHelpText(description ?? `The field ${wireName} of --${outerName}`),
         wireName,
         dataAliases: cliDataAliases,

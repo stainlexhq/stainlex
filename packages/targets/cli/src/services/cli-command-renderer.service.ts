@@ -1,4 +1,4 @@
-import type { ISdkModel } from '@stainlex/sdk-model';
+import { type ISdkModel, jsonMediaType, toMediaTypeEssence } from '@stainlex/sdk-model';
 import { toGoStringLiteral } from '@stainlex/target-go/naming';
 
 import { listGlobalFlagNames } from '../constants/cli-client-flag.constant.js';
@@ -10,6 +10,7 @@ import {
   toHandlerName,
   toModuleImports,
 } from '../constants/cli-resource-source.constant.js';
+import { CliBodyKind } from '../enums/cli-body-kind.enum.js';
 import { CliFlagLocation } from '../enums/cli-flag-location.enum.js';
 import { CliHandlerKind } from '../enums/cli-handler-kind.enum.js';
 import type { ICliCommandLeaf } from '../interfaces/i-cli-command-leaf.js';
@@ -129,16 +130,25 @@ export class CliCommandRenderer {
   }
 
   /**
-   * What the spec says of a body field with no flag: refused, or taken with no note. When it says
-   * neither, the runtime sends the field and names it in a note (ruling R52).
+   * What the runtime reads of the spec beside the flags.
+   *
+   * - The media type of a JSON body, when it is not `application/json`.
+   * - What a body field with no flag is: refused, or taken with no note. When the spec says neither, the
+   *   runtime sends the field and names it in a note (ruling R52).
    */
-  private listMetadataFields({ method }: ICliCommandLeaf, model: ISdkModel): string[] {
-    if (this.cliFlagTypeService.refusesExtraFields(method, model)) {
-      return ['Metadata: map[string]any{"refusesExtraFields": true},'];
-    }
-    return this.cliFlagTypeService.allowsExtraFields(method, model)
-      ? ['Metadata: map[string]any{"allowsExtraFields": true},']
-      : [];
+  private listMetadataFields({ bodyKind, method }: ICliCommandLeaf, model: ISdkModel): string[] {
+    const mediaType = method.requestMediaType ?? jsonMediaType;
+    const isOtherJson =
+      bodyKind === CliBodyKind.applicationJson && toMediaTypeEssence(mediaType) !== jsonMediaType;
+    const refusesExtraFields = this.cliFlagTypeService.refusesExtraFields(method, model);
+    const allowsExtraFields =
+      !refusesExtraFields && this.cliFlagTypeService.allowsExtraFields(method, model);
+    const entries = [
+      ...(isOtherJson ? [`"bodyMediaType": ${toGoStringLiteral(mediaType)}`] : []),
+      ...(refusesExtraFields ? ['"refusesExtraFields": true'] : []),
+      ...(allowsExtraFields ? ['"allowsExtraFields": true'] : []),
+    ];
+    return entries.length === 0 ? [] : [`Metadata: map[string]any{${entries.join(', ')}},`];
   }
 
   /**
@@ -201,7 +211,7 @@ export class CliCommandRenderer {
           `Name: ${toGoStringLiteral(flag.name)},`,
           `Usage: ${toGoStringLiteral(flag.usage)},`,
           ...(isRequired ? ['Required: true,'] : []),
-          ...this.listConstantFields(flag.constantValue),
+          ...this.listConstantFields(flag),
           locationField === undefined
             ? 'BodyRoot: true,'
             : `${locationField}: ${toGoStringLiteral(wireName)},`,
@@ -224,7 +234,14 @@ export class CliCommandRenderer {
   }
 
   /** One inner flag. */
-  private renderInnerFlag({ dataAliases, goType, name, usage, wireName }: ICliInnerFlag): string[] {
+  private renderInnerFlag({
+    dataAliases,
+    goType,
+    isNullableList,
+    name,
+    usage,
+    wireName,
+  }: ICliInnerFlag): string[] {
     return [
       `&requestflag.InnerFlag[${goType}]{`,
       ...indent(
@@ -232,6 +249,7 @@ export class CliCommandRenderer {
           `Name: ${toGoStringLiteral(name)},`,
           `Usage: ${toGoStringLiteral(usage)},`,
           `InnerField: ${toGoStringLiteral(wireName)},`,
+          ...(isNullableList ? ['Nullable: true,'] : []),
           ...this.listAliasFields(dataAliases),
         ]),
       ),
@@ -240,11 +258,16 @@ export class CliCommandRenderer {
   }
 
   /** The fields that make a flag always send a constant. */
-  private listConstantFields(value: ICliFlag['constantValue']): string[] {
+  private listConstantFields({
+    constantValue: value,
+    goType,
+  }: Pick<ICliFlag, 'constantValue' | 'goType'>): string[] {
     if (value === null) {
       return [];
     }
-    const literal = typeof value === 'string' ? toGoStringLiteral(value) : String(value);
+    // A number that is no integer is held as its text.
+    const isText = typeof value === 'string' || !['bool', 'int64'].includes(goType);
+    const literal = isText ? toGoStringLiteral(String(value)) : String(value);
     const shownValue = toHelpText(String(value));
     return [
       `Default: ${literal},`,

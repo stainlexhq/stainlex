@@ -115,7 +115,7 @@ describe('CliFlagMapper (M10 task 807)', () => {
       'ship-on': 'requestflag.DateValue',
       status: 'string',
       tags: '[]string',
-      weight: 'float64',
+      weight: 'requestflag.NumberValue',
     });
   });
 

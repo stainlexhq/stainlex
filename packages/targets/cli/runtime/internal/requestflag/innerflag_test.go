@@ -415,18 +415,73 @@ func TestSetInnerFieldRecordsTheOriginItIsGiven(t *testing.T) {
 	}
 }
 
-func TestATypedInnerListOfDatesIsChecked(t *testing.T) {
+func TestAnInnerListGainsOneElementPerUse(t *testing.T) {
 	outer := &Flag[map[string]any]{Name: "filter"}
+	tags := &InnerFlag[[]string]{Name: "filter.tags", InnerField: "tags", OuterFlag: outer}
 	at := &InnerFlag[[]DateTimeValue]{Name: "filter.at", InnerField: "at", OuterFlag: outer}
-	require.NoError(t, at.Set("filter.at", `[2006-01-02 15:04:05, "2006-01-02T15:04:05.5-05:00"]`))
+	for _, text := range []string{"a", "[b, c]", "null"} {
+		require.NoError(t, tags.Set("filter.tags", text))
+	}
+	require.NoError(t, at.Set("filter.at", "2006-01-02 15:04:05"))
+	assert.ErrorContains(t, at.Set("filter.at", "yesterday"), "not a date-time")
+	require.NoError(t, at.Set("filter.at", "2006-01-02T15:04:05.5-05:00"))
+
 	assert.Equal(t, map[string]any{
-		"at": []DateTimeValue{"2006-01-02T15:04:05Z", "2006-01-02T15:04:05.5-05:00"},
+		"tags": []string{"a", "[b, c]", "null"},
+		"at":   []DateTimeValue{"2006-01-02T15:04:05Z", "2006-01-02T15:04:05.5-05:00"},
 	}, outer.Get())
+	assert.Equal(t, OriginCommandLine, outer.OriginOf("tags", "2"))
+	assert.True(t, tags.IsMultiValueFlag())
+}
 
-	assert.ErrorContains(t, at.Set("filter.at", `[2006-01-02T15:04:05Z, "Mon, 02 Jan 2006 15:04:05 EST"]`), "element 2")
-	assert.Error(t, at.Set("filter.at", "[yesterday]"))
+func TestAnInnerListAddsToTheListItsObjectHas(t *testing.T) {
+	outer := &Flag[map[string]any]{Name: "filter"}
+	tags := &InnerFlag[[]string]{Name: "filter.tags", InnerField: "tags", OuterFlag: outer}
+	require.NoError(t, outer.Set("filter", "{tags: [a, 1], n: 2}"))
+	require.NoError(t, tags.Set("filter.tags", "b"))
+	assert.Equal(t, map[string]any{"tags": []any{"a", uint64(1), "b"}, "n": uint64(2)}, outer.Get())
 
-	days := &InnerFlag[[]DateValue]{Name: "filter.days", InnerField: "days", OuterFlag: outer}
-	require.NoError(t, days.Set("filter.days", "[01/02/2006]"))
-	assert.Equal(t, []DateValue{"2006-01-02"}, outer.Get().(map[string]any)["days"])
+	require.NoError(t, outer.Set("filter", "{tags: null}"))
+	require.NoError(t, tags.Set("filter.tags", "b"))
+	assert.Equal(t, map[string]any{"tags": []string{"b"}}, outer.Get())
+}
+
+func TestAnInnerListOfAListAddsToItsLastObject(t *testing.T) {
+	rows := &Flag[[]map[string]any]{Name: "rows"}
+	name := &InnerFlag[string]{Name: "rows.name", InnerField: "name", OuterFlag: rows}
+	tags := &InnerFlag[[]int64]{Name: "rows.tags", InnerField: "tags", OuterFlag: rows}
+	for _, use := range []func() error{
+		func() error { return name.Set("", "x") },
+		func() error { return tags.Set("", "1") },
+		func() error { return tags.Set("", "2") },
+		func() error { return name.Set("", "y") },
+		func() error { return tags.Set("", "3") },
+	} {
+		require.NoError(t, use())
+	}
+	assert.Equal(t, []map[string]any{
+		{"name": "x", "tags": []int64{1, 2}}, {"name": "y", "tags": []int64{3}},
+	}, rows.Get())
+	assert.Equal(t, OriginCommandLine, rows.OriginOf("0", "tags", "1"))
+}
+
+func TestANullableInnerListFollowsTheNullRulesOfAnOuterOne(t *testing.T) {
+	build := func() (*Flag[map[string]any], *InnerFlag[[]string]) {
+		outer := &Flag[map[string]any]{Name: "filter", BodyPath: "filter"}
+		return outer, &InnerFlag[[]string]{Name: "filter.tags", InnerField: "tags", OuterFlag: outer, Nullable: true}
+	}
+	outer, tags := build()
+	require.NoError(t, tags.Set("", "null"))
+	assert.Equal(t, map[string]any{"tags": nil}, outer.Get())
+	assert.ErrorIs(t, tags.Set("", "a"), errNullList)
+
+	outer, tags = build()
+	require.NoError(t, tags.Set("", `"null"`))
+	assert.ErrorIs(t, tags.Set("", "null"), errNullList)
+	assert.Equal(t, map[string]any{"tags": []string{"null"}}, outer.Get())
+
+	outer, tags = build()
+	require.NoError(t, ApplyStdinDataToFlags(runCommand(t, []cli.Flag{outer, tags}),
+		map[string]any{"filter": map[string]any{"tags": nil}}))
+	assert.Equal(t, map[string]any{"tags": nil}, outer.Get())
 }
