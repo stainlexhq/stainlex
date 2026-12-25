@@ -329,6 +329,9 @@ importers:
       '@stainlex/surface':
         specifier: workspace:*
         version: link:../surface
+      '@stainlex/target-docs':
+        specifier: workspace:*
+        version: link:../targets/docs
       '@stainlex/target-go':
         specifier: workspace:*
         version: link:../targets/go
@@ -628,6 +631,15 @@ importers:
       typescript:
         specifier: ^5.7.3
         version: 5.9.3
+
+  packages/targets/docs:
+    dependencies:
+      '@stainlex/sdk-model':
+        specifier: workspace:*
+        version: link:../../sdk-model
+      '@stainlex/writer-kit':
+        specifier: workspace:*
+        version: link:../../writer-kit
 
   packages/targets/go:
     dependencies:

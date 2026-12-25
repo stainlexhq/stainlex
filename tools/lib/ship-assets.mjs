@@ -28,6 +28,7 @@ export const actionWorkspacePaths = [
   'packages/conformance/scenarios',
   'packages/conformance/fixtures',
   'packages/surface/readers',
+  'packages/targets/docs/runtime',
   'packages/targets/go/runtime',
   'packages/targets/go/conformance',
   'packages/targets/python/runtime',

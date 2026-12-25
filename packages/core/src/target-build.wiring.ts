@@ -8,6 +8,7 @@ import {
   ReleaseDoctorService,
 } from '@stainlex/release';
 import type { ModelNamingService } from '@stainlex/sdk-model';
+import { createDocsModule } from '@stainlex/target-docs';
 import { createGoModule, goTarget } from '@stainlex/target-go';
 import { createPythonModule, pythonTarget } from '@stainlex/target-python';
 import { createTypescriptModule } from '@stainlex/target-typescript';
@@ -45,7 +46,8 @@ import { ToolchainService } from './services/toolchain.service.js';
  *
  * @param modelNamingService - the one model naming service, which every target cases names with.
  * @returns the writers, the shipped ones among them, and the conformance drivers, in registry order:
- *   TypeScript, then the Python (M4 task 325, shipped by 520-P) and Go (M4 task 326, shipped by 520-G) writers.
+ *   TypeScript, then the Python (M4 task 325, shipped by 520-P) and Go (M4 task 326, shipped by 520-G) writers,
+ *   then the docs site's (M20 task 1546), in preview and with no conformance driver.
  *   The Python driver runs on the runtime leg `STAINLEX_PYTHON_VERSION` and `STAINLEX_PYDANTIC_MAJOR`
  *   name (M5 task 426), 3.14 with Pydantic v2 when they are unset. The Go driver compiles on the
  *   `GOTOOLCHAIN` stainlex inherits (M5 task 461), `local` when it is unset.
@@ -66,6 +68,7 @@ export function createTargetModules(modelNamingService: ModelNamingService): ITa
     typescriptModule.typeScriptWriter,
     pythonModule.pythonWriter,
     goModule.goWriter,
+    createDocsModule().docsWriter,
   ];
   return {
     writers,
