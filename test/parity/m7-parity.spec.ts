@@ -79,8 +79,7 @@ function expectRecordedVerdict(outcome: IParityRunOutcome, expectation: IParityE
   const refusingCodes = outcome.refusal?.refusingCodes ?? [];
   expect(
     refusingCodes.map(({ code, count }) => ({ code, count })),
-    refusingCodes.flatMap(({ messages }) => messages).join('
-'),
+    refusingCodes.flatMap(({ messages }) => messages).join(' | '),
   ).toEqual(expectation.refusingCodes);
   expect(outcome.result?.checks.map(({ status }) => status) ?? []).toEqual(
     expectation.checkStatuses,
