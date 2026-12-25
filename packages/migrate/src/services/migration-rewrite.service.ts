@@ -1,9 +1,9 @@
+import { configSchemaModeline } from '@stainlex/config';
 import type { YamlEditService } from '@stainlex/source-positions';
 
 import {
   schemaModelinePattern,
   stainlessSchemaUrlPattern,
-  stainlexModeline,
 } from '../constants/stainless-import.constant.js';
 import { MigrationRewriteKind } from '../enums/migration-rewrite-kind.enum.js';
 import type { IMigrationRewrite } from '../interfaces/i-migration-rewrite.js';
@@ -61,22 +61,26 @@ export class MigrationRewriteService {
   /**
    * Points the config's schema comment at stainlex's schema (M19 design §2.4).
    *
-   * @param text - the config's text, with LF line endings.
+   * @param text - the config's text, without a byte-order mark; any line endings.
    * @returns the text with line 1 the stainlex modeline: a Stainless modeline is replaced, and one is
-   *   added when line 1 is no modeline. Every other byte is kept.
-   * @remarks A modeline naming any other schema is the user's choice and is kept, as is the stainlex
+   *   added when line 1 is no modeline. Every other byte is kept, each line ending included.
+   * @remarks
+   * - A modeline naming any other schema is the user's choice and is kept, as is the stainlex
    *   modeline itself, so a second run returns the same text.
+   * - Only line 1 is read and written, so a file with CRLF or mixed line endings keeps them; an added
+   *   line takes line 1's ending.
    */
   rewriteModeline(text: string): string {
     const lineEnd = text.indexOf('\n');
-    const firstLine = lineEnd === -1 ? text : text.slice(0, lineEnd);
+    const isCrlfLine = lineEnd > 0 && text[lineEnd - 1] === '\r';
+    const firstLine = text.slice(0, lineEnd === -1 ? text.length : lineEnd - (isCrlfLine ? 1 : 0));
     const schemaUrl = schemaModelinePattern.exec(firstLine)?.[1];
     if (schemaUrl === undefined) {
-      return `${stainlexModeline}\n${text}`;
+      return `${configSchemaModeline}${isCrlfLine ? '\r\n' : '\n'}${text}`;
     }
     if (!stainlessSchemaUrlPattern.test(schemaUrl)) {
       return text;
     }
-    return `${stainlexModeline}${text.slice(firstLine.length)}`;
+    return `${configSchemaModeline}${text.slice(firstLine.length)}`;
   }
 }

@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { MigrationRewriteService } from './migration-rewrite.service.js';
 
 const service = new MigrationRewriteService(new YamlEditService());
-const stainlexModeline = '# yaml-language-server: $schema=https://stainlex.dev/schema/stainlex.json';
+const stainlexModeline =
+  '# yaml-language-server: $schema=https://stainlex.dev/schema/stainlex.json';
 const body = '# a comment\norganization:\n  name: acme\n';
 
 describe('MigrationRewriteService.rewriteModeline', () => {
@@ -26,6 +27,15 @@ describe('MigrationRewriteService.rewriteModeline', () => {
       `${stainlexModeline}\n${body}`,
     );
     expect(service.rewriteModeline(`${otherModeline}\n${body}`)).toBe(`${otherModeline}\n${body}`);
+  });
+
+  it('keeps CRLF and mixed line endings, giving an added line the ending of line 1', () => {
+    expect(
+      service.rewriteModeline(
+        '# yaml-language-server: $schema=https://app.stainless.com/config.schema.json\r\na: 1\nb: 2\r\n',
+      ),
+    ).toBe(`${stainlexModeline}\r\na: 1\nb: 2\r\n`);
+    expect(service.rewriteModeline('a: 1\r\nb: 2\n')).toBe(`${stainlexModeline}\r\na: 1\r\nb: 2\n`);
   });
 
   it('adds the modeline to an empty file', () => {

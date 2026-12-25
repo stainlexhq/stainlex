@@ -1,4 +1,4 @@
-import { configSchemaUrl, type IMethodConfig, typescriptTarget } from '@stainlex/config';
+import { configSchemaModeline, type IMethodConfig, typescriptTarget } from '@stainlex/config';
 import { toPropertySnakeName } from '@stainlex/sdk-model';
 import type { IYamlComment, YamlEditService } from '@stainlex/source-positions';
 
@@ -19,9 +19,6 @@ import type { IPaginationFieldGuess } from '../interfaces/i-pagination-field-gue
 
 /** The purpose of the response field that holds the page's items. */
 const itemsPurpose = 'items';
-
-/** Line 1 of the file: the YAML language-server comment that points editors at the config schema (D182). */
-const schemaModeline = `# yaml-language-server: $schema=${configSchemaUrl}`;
 
 /** The models-only resource, and the resource that holds the methods on the client itself (F6, F7). */
 const sharedResourceName = '$shared';
@@ -65,7 +62,7 @@ export class InitYamlEmitterService {
     const assistComments = input.assistProviders.flatMap((provider) =>
       provider.suggestComments(structuredClone(config)),
     );
-    return `${schemaModeline}\n${this.yamlEditService.stringify(config, [...comments, ...assistComments])}`;
+    return `${configSchemaModeline}\n${this.yamlEditService.stringify(config, [...comments, ...assistComments])}`;
   }
 
   /** The config, its blocks in the order F9 lists them; `comments` receives one per block. */

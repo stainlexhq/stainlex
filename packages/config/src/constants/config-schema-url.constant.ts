@@ -7,3 +7,10 @@
  * `https://stainlex.dev/schema/<version>/stainlex.json`.
  */
 export const configSchemaUrl = 'https://stainlex.dev/schema/stainlex.json';
+
+/**
+ * Line 1 of every `stainlex.yml` stainlex writes: the YAML language server's comment pointing editors
+ * at {@link configSchemaUrl} (M19 design §2.4, D182). `init`'s bootstrap writes it, and the Stainless
+ * import puts it in place of a Stainless modeline; unversioned, so no upgrade rewrites it.
+ */
+export const configSchemaModeline = `# yaml-language-server: $schema=${configSchemaUrl}`;

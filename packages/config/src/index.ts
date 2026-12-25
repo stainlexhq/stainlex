@@ -62,6 +62,7 @@ export {
   stainlexDirectoryName,
   stainlexGitignoreText,
   stainlexPerProjectConfigSuffix,
+  stainlexWorkspaceFileName,
 } from './constants/workspace-file-names.constant.js';
 export { KeyOrigin } from './enums/key-origin.enum.js';
 export type { IKeyOwnershipEntry } from './interfaces/i-key-ownership-entry.js';
@@ -134,7 +135,7 @@ export type { IWorkspace } from './interfaces/i-workspace.js';
 export type { IWorkspaceInitRequest } from './interfaces/i-workspace-init-request.js';
 export { paginationTypes } from './schemas/client-runtime-config.schema.js';
 export { stainlexKeySets } from './constants/stainlex-key-sets.constant.js';
-export { configSchemaUrl } from './constants/config-schema-url.constant.js';
+export { configSchemaModeline, configSchemaUrl } from './constants/config-schema-url.constant.js';
 export { StainlexConfigSchemaService } from './services/stainlex-config-schema.service.js';
 export { stainlessConfigSchema } from './schemas/stainless-config.schema.js';
 export { ConfigFixPatchService } from './services/config-fix-patch.service.js';

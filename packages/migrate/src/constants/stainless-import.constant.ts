@@ -1,5 +1,3 @@
-import { configSchemaUrl } from '@stainlex/config';
-
 import type { IImportChecklistItem } from '../interfaces/i-import-checklist-item.js';
 
 /**
@@ -13,12 +11,6 @@ export const schemaModelinePattern = /^#\s*yaml-language-server:\s*\$schema=(\S+
  * the older `app.stainlessapi.com/config-internal.schema.json` (compatibility mode §2, raw 01 §1).
  */
 export const stainlessSchemaUrlPattern = /^https?:\/\/app\.stainless(?:api)?\.com\//;
-
-/**
- * The modeline the Stainless import writes as line 1 of `stainlex.yml` (M19 design §2.4, D182):
- * unversioned, so no upgrade rewrites it, and naming no Stainless host.
- */
-export const stainlexModeline = `# yaml-language-server: $schema=${configSchemaUrl}`;
 
 /**
  * The upload action a Stainless workflow uses to send its spec to the hosted service (M19 design
