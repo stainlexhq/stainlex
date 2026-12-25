@@ -17,8 +17,11 @@ import { toJson } from './to-json.function.js';
 /** The ECMAScript version the pinned Stainless servers compile for (`packages/mcp-server/tsconfig.json`). */
 const mcpServerTarget = 'es2022';
 
-/** Where the SDK's build leaves its output, which the server links as its dependency on the SDK. */
-const sdkLinkSpecifier = 'link:../../dist/';
+/**
+ * The SDK's root, from the server's package. Not its `dist`, which has no `package.json` of its own
+ * (`sdk-build-script.constant.ts`): the root's names what the SDK exports.
+ */
+const sdkLinkSpecifier = 'link:../..';
 
 /** What the package's own `build` script runs, with the compiler it declares. */
 const mcpServerBuildTools: readonly string[] = ['typescript'];
@@ -27,15 +30,17 @@ const mcpServerBuildTools: readonly string[] = ['typescript'];
 const importPattern = /(?:from|import)\s*\(?\s*['"]([^'".][^'"]*)['"]/gu;
 
 /**
- * Writes the files that make the generated MCP server an npm package: `package.json`, `tsconfig.json` (F31,
- * D197).
+ * Writes the files that make the generated MCP server an npm package: `package.json` and `tsconfig.json`
+ * (F31, D197).
  *
  * @remarks
  * - `bin` names the server `mcp-server` as every pinned Stainless server does (M9 design appendix E-35), so
  *   `npx <package>` starts it.
+ * - `files` ships `dist` and, from `src/`, the docs index and the READMEs, because the server reads them when
+ *   it starts and `tsc` does not copy them.
  * - `dependencies` are the packages the server's sources import, as `mcpServerDependencies` declares them,
- *   and the build tools; the SDK it serves is linked (`link:../../dist/`), and `dist/package.json` names the
- *   SDK's version instead (`scripts/postprocess-dist-package-json.cjs`). A package the sources start to
+ *   and the build tools; the SDK it serves is linked (`link:../..`), and `prepack` writes the SDK's version
+ *   in its place for the published package (`scripts/pin-sdk-version.cjs`). A package the sources start to
  *   import joins the list with no edit here.
  * - `deno` is an optional dependency at the version the monitor pins, so a user whose platform has no
  *   Deno build still installs the server (the code tool then needs `DENO_PATH`).
@@ -45,9 +50,9 @@ const importPattern = /(?:from|import)\s*\(?\s*['"]([^'".][^'"]*)['"]/gu;
  */
 export class McpPackageFilesService implements IMcpServerFileBuilder {
   /**
-   * @param sourceFiles - builds the server's shipped sources, whose imports decide the dependencies.
+   * @param sourceFiles - the builders of the server's shipped sources, whose imports decide the dependencies.
    */
-  constructor(private readonly sourceFiles: IMcpServerFileBuilder) {}
+  constructor(private readonly sourceFiles: readonly IMcpServerFileBuilder[]) {}
 
   /** {@inheritDoc IMcpServerFileBuilder.buildFiles} */
   async buildFiles(request: IMcpServerFileRequest): Promise<readonly IOutputFile[]> {
@@ -71,9 +76,14 @@ export class McpPackageFilesService implements IMcpServerFileBuilder {
       main: 'dist/index.js',
       types: 'dist/index.d.ts',
       bin: { 'mcp-server': 'dist/index.js' },
-      files: ['dist'],
-      scripts: { build: 'bash ./build' },
+      files: ['dist', 'src/docs-index.json', 'src/readmes'],
+      scripts: {
+        build: 'bash ./build',
+        prepack: 'node scripts/pin-sdk-version.cjs pin',
+        postpack: 'node scripts/pin-sdk-version.cjs restore',
+      },
       dependencies,
+      devDependencies: mcpServerDependencies.serverDevelopment,
       optionalDependencies: { deno: denoPinnedVersion },
     };
     const tsconfig = {
@@ -101,7 +111,9 @@ export class McpPackageFilesService implements IMcpServerFileBuilder {
    * @returns the package names, such as `@modelcontextprotocol/sdk`; a relative or `node:` import is none.
    */
   private async listImportedPackages(request: IMcpServerFileRequest): Promise<ReadonlySet<string>> {
-    const files = await this.sourceFiles.buildFiles(request);
+    const files = (
+      await Promise.all(this.sourceFiles.map((builder) => builder.buildFiles(request)))
+    ).flat();
     const specifiers = files
       .filter(({ path }) => path.endsWith('.ts'))
       .flatMap(({ content }) =>

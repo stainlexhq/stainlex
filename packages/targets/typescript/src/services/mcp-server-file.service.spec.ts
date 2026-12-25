@@ -1,0 +1,97 @@
+import {
+  type IClientModel,
+  type IClientOptionModel,
+  type ISdkModel,
+  ModelNamingService,
+} from '@stainlex/sdk-model';
+import { beforeAll, describe, expect, it } from 'vitest';
+
+import { buildMcpFileRequest, defaultMcpServer } from '../test-support/mcp-server.spec-support.js';
+import { buildAcmeFixtureModel } from '../test-support/sdk-pipeline.spec-support.js';
+import { McpServerFileService } from './mcp-server-file.service.js';
+import { TypeScriptNamingService } from './typescript-naming.service.js';
+
+const service = new McpServerFileService(new TypeScriptNamingService(new ModelNamingService()));
+
+let model: ISdkModel;
+let apiKey: IClientOptionModel;
+
+beforeAll(async () => {
+  model = await buildAcmeFixtureModel();
+  const [option] = model.client.options;
+  if (option === undefined) {
+    throw new Error('the fixture has no client option');
+  }
+  apiKey = option;
+});
+
+/** Builds the file for the fixture's client with the given parts changed, and reads one constant of it. */
+async function readConstant(name: string, client: Partial<IClientModel> = {}): Promise<unknown> {
+  const [file] = await service.buildFiles(
+    buildMcpFileRequest({ ...model, client: { ...model.client, ...client } }),
+  );
+  const [, json = ''] =
+    new RegExp(`const ${name}: [^=]* = ([^;]*);`, 'u').exec(file?.content ?? '') ?? [];
+  return JSON.parse(json);
+}
+
+describe('McpServerFileService', () => {
+  it('exports the client class of the SDK under one name', async () => {
+    const [file] = await service.buildFiles(buildMcpFileRequest(model));
+
+    expect(file?.path).toBe('packages/mcp-server/src/server-settings.ts');
+    expect(file?.content).toContain('export { Acme as ApiClient } from "acme";');
+  });
+
+  it('omits the code tool when enable_code_tool is false', async () => {
+    const request = buildMcpFileRequest(model);
+    const buildTools = async (
+      isCodeToolEnabled: boolean,
+      isDocsToolEnabled: boolean,
+    ): Promise<string | undefined> => {
+      const mcpServer = { ...defaultMcpServer, isCodeToolEnabled, isDocsToolEnabled };
+      const [file] = await service.buildFiles({ ...request, mcpServer });
+      return /const generatedTools.* = (.*);/u.exec(file?.content ?? '')?.[1];
+    };
+
+    expect(await buildTools(true, true)).toBe('["code","docs"]');
+    expect(await buildTools(false, true)).toBe('["docs"]');
+    expect(await buildTools(true, false)).toBe('["code"]');
+  });
+
+  it('drops X-Stainless-MCP when stainless headers are omitted', async () => {
+    expect(await readConstant('clientHeaders')).toEqual({ 'X-Stainless-MCP': 'true' });
+    expect(await readConstant('clientHeaders', { isStainlessHeadersOmitted: true })).toEqual({});
+  });
+
+  it('lists the variables the client reads, and those it needs', async () => {
+    const options = [
+      apiKey,
+      { ...apiKey, name: 'region', environmentVariable: 'ACME_REGION', defaultValue: 'eu' },
+      { ...apiKey, name: 'org', environmentVariable: 'ACME_ORG', isRequired: false },
+      { ...apiKey, name: 'org_id', environmentVariable: 'ACME_ORG' },
+    ];
+
+    expect(await readConstant('clientVariables', { options })).toEqual([
+      'ACME_API_KEY',
+      'ACME_REGION',
+      'ACME_ORG',
+      'ACME_BASE_URL',
+    ]);
+    expect(await readConstant('requiredVariables', { options })).toEqual([
+      'ACME_API_KEY',
+      'ACME_ORG',
+    ]);
+    expect(await readConstant('requiredVariables', { environments: [] })).toEqual([
+      'ACME_API_KEY',
+      'ACME_BASE_URL',
+    ]);
+  });
+
+  it('names a required option no variable can supply', async () => {
+    const options = [apiKey, { ...apiKey, name: 'tenant_id', environmentVariable: null }];
+
+    expect(await readConstant('unsuppliedOptions')).toEqual([]);
+    expect(await readConstant('unsuppliedOptions', { options })).toEqual(['tenantID']);
+  });
+});

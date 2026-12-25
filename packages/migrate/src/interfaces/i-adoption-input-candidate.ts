@@ -15,6 +15,11 @@ export interface IAdoptionInputCandidate {
   specMd5: string;
   /** The SHA-256 of a single-file spec's raw bytes; `null` when the spec has several files. */
   specSha256: string | null;
+  /**
+   * The config file measured, absolute; rung 2 looks for its pre-migration bytes in the git history
+   * of the working tree it is in (M19 design §4.6).
+   */
+  configPath: string;
   /** The git blob id of the config's raw bytes, compared with a config-repo commit's copy (rung 4). */
   configBlobId: string;
   /** The git blob id of a single-file spec's raw bytes; `null` when the spec has several files. */

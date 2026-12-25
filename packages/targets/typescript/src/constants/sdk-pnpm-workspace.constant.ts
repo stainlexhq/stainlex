@@ -26,7 +26,7 @@ ${sdkDeclinedBuildScriptPackages.map((name) => `  '${name}': false`).join('\n')}
 /**
  * The text of a pnpm SDK's `pnpm-workspace.yaml` when it has packages beside it (the MCP server): the
  * same settings, and the SDK and `packages/*` as the workspace's members, so one install at the root
- * installs the server's dependencies too and its `link:../../dist/` resolves (M9 task 753).
+ * installs the server's dependencies too and its `link:../..` resolves (M9 task 753).
  */
 export const sdkPnpmWorkspaceWithPackages = `${sdkPnpmWorkspace}packages:
   - '.'

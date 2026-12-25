@@ -1,0 +1,135 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { EnvService } from '@stainlex/core';
+import { expect } from 'vitest';
+
+import {
+  copyFixture,
+  offlineInstallEnvironment,
+  repositoryRoot,
+  runBin,
+  runJson,
+  runTool,
+} from './e2e-support.js';
+import { DiagnosticSeverity } from '../../packages/diagnostics/src/index.js';
+import type { IMcpStdioSession } from '../support/interfaces/i-mcp-stdio-session.ts';
+import { createMcpStdioSession } from '../support/mcp-stdio-session.mts';
+import { replaceOnce } from '../support/replace-once.mts';
+
+/** Where a build of the fixture writes the TypeScript SDK, inside the fixture's copy. */
+export const mcpSdkOutputPath = 'out/typescript';
+
+/** Where the SDK holds its MCP server. */
+export const mcpServerPath = 'packages/mcp-server';
+
+const environment = new EnvService().resolveProcessEnvironment();
+// The copy of the environment is case-sensitive, and Windows reports its variable names in any case.
+const isStoreSeeded = Object.keys(environment).some(
+  (name) => name.toLowerCase() === 'pnpm_config_store_dir',
+);
+
+/**
+ * Whether the suites that install the server skip: a local run without the seeded store does (seed it with
+ * `node tools/seed-sdk-store.mjs` and set `pnpm_config_store_dir`). In CI a missing store fails them instead.
+ */
+export const isMcpInstallSkipped = !isStoreSeeded && environment.CI === undefined;
+
+/**
+ * Builds the acme M0 fixture's TypeScript SDK with the built CLI.
+ *
+ * @param directory - the scratch directory the fixture is copied to.
+ * @param options - text added to the config's `typescript` target, such as `, options: { mcp_server: true }`.
+ * @returns the codes of the Error findings.
+ */
+export async function buildMcpFixtureSdk(
+  directory: string,
+  options: string,
+): Promise<readonly string[]> {
+  copyFixture(join(repositoryRoot, 'test/fixtures/acme/m0'), directory);
+  const configPath = join(directory, 'stainless.yml');
+  const target = 'typescript: { package_name: acme';
+  const config = replaceOnce(readFileSync(configPath, 'utf8'), target, `${target}${options}`);
+  writeFileSync(configPath, config);
+  const { result } = await runJson(directory, ['build', '--skip-tests']);
+  expect(result.writtenTargets).toMatchObject([{ target: 'typescript' }]);
+  return result.diagnostics
+    .filter(({ severity }) => severity === DiagnosticSeverity.error)
+    .map(({ code }) => code);
+}
+
+/**
+ * Compiles the SDK, installs its MCP server's packages offline from the seeded store, frozen to the seed's lockfile, and
+ * compiles the server into its `dist`.
+ *
+ * @param serverDirectory - the server's package directory, in its SDK, inside the repository's scratch directory: `tsc`
+ *   finds `@types/node` in a `node_modules` above it, as it does in an SDK, whose root declares it.
+ * @throws Error when the store is not seeded, or with the output of the step that failed.
+ */
+export async function installMcpServer(serverDirectory: string): Promise<void> {
+  if (!isStoreSeeded) {
+    throw new Error('pnpm_config_store_dir is not set: CI must restore the SDK seed (task 702).');
+  }
+  const compileSdk = await runBin(
+    'typescript/bin/tsc',
+    ['-p', 'tsconfig.build.json'],
+    join(serverDirectory, '../..'),
+  );
+  requireSuccess('tsc of the SDK', compileSdk);
+  writeFileSync(join(serverDirectory, 'pnpm-lock.yaml'), buildLockfile());
+  const isWindows = process.platform === 'win32';
+  const installArgs = ['install', '--ignore-workspace', '--frozen-lockfile', '--offline'];
+  const install = await runTool(
+    isWindows ? 'cmd.exe' : 'pnpm',
+    isWindows ? ['/d', '/s', '/c', 'pnpm', ...installArgs] : installArgs,
+    serverDirectory,
+    offlineInstallEnvironment,
+  );
+  requireSuccess('pnpm install', install);
+  const compile = await runTool(
+    process.execPath,
+    ['node_modules/typescript/bin/tsc', '-p', 'tsconfig.json'],
+    serverDirectory,
+  );
+  requireSuccess('tsc of the server', compile);
+}
+
+/** The seed's lockfile, with the range the package declares and its link to the SDK it is generated with. */
+function buildLockfile(): string {
+  const seed = readFileSync(join(repositoryRoot, 'tools/seeds/mcp-server-pnpm-lock.yaml'), 'utf8');
+  const ranged = replaceOnce(seed, 'specifier: 1.32.3', 'specifier: ^1.32.3');
+  const dependencies = '  .:\n    dependencies:\n';
+  const sdkLink = '      acme:\n        specifier: link:../..\n        version: link:../..\n';
+  return replaceOnce(ranged, dependencies, `${dependencies}${sdkLink}`);
+}
+
+function requireSuccess(
+  step: string,
+  { exitCode, stdout, stderr }: Awaited<ReturnType<typeof runTool>>,
+): void {
+  if (exitCode !== 0) {
+    throw new Error(`${step} failed: ${stdout}${stderr}`);
+  }
+}
+
+/**
+ * Starts the compiled server and connects to it.
+ *
+ * @param serverDirectory - the server's package directory.
+ * @param args - Node's arguments: `dist/index.js` and the server's options.
+ * @param env - the environment variables the server has besides the system's; none by default.
+ * @returns the connected session.
+ */
+export function openMcpSession(
+  serverDirectory: string,
+  args: readonly string[],
+  env: Readonly<Record<string, string>> = {},
+): Promise<IMcpStdioSession> {
+  return createMcpStdioSession({
+    command: process.execPath,
+    args: [...args],
+    cwd: serverDirectory,
+    env,
+    requestTimeoutMs: 60_000,
+  });
+}

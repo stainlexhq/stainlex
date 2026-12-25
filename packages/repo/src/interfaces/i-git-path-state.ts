@@ -8,6 +8,6 @@ export interface IGitPathState {
   isTracked: boolean;
   /** Whether the index differs from `HEAD` for the file: staged changes, or added but never committed. */
   isStaged: boolean;
-  /** Whether the file's bytes differ from the index, byte for byte (`core.autocrlf=false`). */
+  /** Whether the file differs from the index under the user's own line-ending settings, as `git status` says. */
   isModified: boolean;
 }

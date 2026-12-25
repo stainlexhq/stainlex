@@ -145,12 +145,18 @@ describe('the MCP package after scripts/build-all (F31, D197, M9 task 753)', () 
     const paths = files.map(({ path }) => path);
 
     expect(paths).toContain('dist/index.js');
-    expect(paths).toContain('dist/package.json');
+    expect(paths).toContain('src/docs-index.json');
   });
 
-  it('copies the docs index into dist', () => {
-    expect(readFileSync(join(serverPath, 'dist/docs-index.json'), 'utf8')).toBe(
-      readFileSync(join(serverPath, 'src/docs-index.json'), 'utf8'),
-    );
+  it('packs the SDK version in place of the link, and restores package.json', () => {
+    const before = readFileSync(join(serverPath, 'package.json'), 'utf8');
+    const pack = run('npm', ['pack', '--json', '--silent', '--pack-destination', scratch], serverPath);
+    expect(pack.status, pack.output).toBe(0);
+    const tarball = (JSON.parse(pack.output.slice(pack.output.indexOf('['))) as [{ filename: string }])[0].filename;
+    const unpacked = run('tar', ['-xzOf', tarball, 'package/package.json'], scratch);
+    const sdkVersion = (JSON.parse(readFileSync(join(sdkPath, 'package.json'), 'utf8')) as { version: string }).version;
+
+    expect((JSON.parse(unpacked.output) as { dependencies: Record<string, string> }).dependencies.acme).toBe(sdkVersion);
+    expect(readFileSync(join(serverPath, 'package.json'), 'utf8')).toBe(before);
   });
 });

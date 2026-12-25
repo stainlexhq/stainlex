@@ -3,8 +3,12 @@ import { DocsSearchService } from '@stainlex/writer-kit';
 import { mcpServerTemplates } from './constants/mcp-server-templates.constant.js';
 import type { IMcpModuleParts } from './interfaces/i-mcp-module-parts.js';
 import { McpDocsSearchFileService } from './services/mcp-docs-search-file.service.js';
+import { McpExposureWarningService } from './services/mcp-exposure-warning.service.js';
+import { McpMethodsFileService } from './services/mcp-methods-file.service.js';
+import { McpNamingService } from './services/mcp-naming.service.js';
 import { McpPackageFilesService } from './services/mcp-package-files.service.js';
 import { McpRuntimeFilesService } from './services/mcp-runtime-files.service.js';
+import { McpServerFileService } from './services/mcp-server-file.service.js';
 import { McpServerWriterService } from './services/mcp-server-writer.service.js';
 
 /**
@@ -16,14 +20,19 @@ import { McpServerWriterService } from './services/mcp-server-writer.service.js'
  * A later file service (M9) joins the list here; its place in the list is its place in the output.
  */
 export function createMcpServerWriterService(parts: IMcpModuleParts): McpServerWriterService {
-  const runtimeFiles = new McpRuntimeFilesService(mcpServerTemplates);
+  const sourceFiles = [
+    new McpRuntimeFilesService(mcpServerTemplates, new McpNamingService()),
+    new McpServerFileService(parts.typeScriptNamingService),
+    new McpMethodsFileService(parts.resourceLayoutService, parts.typeScriptNamingService),
+  ];
   return new McpServerWriterService(
     [
-      new McpPackageFilesService(runtimeFiles),
-      runtimeFiles,
+      new McpPackageFilesService(sourceFiles),
+      ...sourceFiles,
       new McpDocsSearchFileService(new DocsSearchService()),
     ],
     parts.fileHeaderService,
     parts.formatter,
+    new McpExposureWarningService(parts.resourceLayoutService),
   );
 }

@@ -1,3 +1,5 @@
+import type { IDocsSearchExample } from './i-docs-search-example.js';
+
 /**
  * One language's part of a docs-search method entry: `perLanguage[<language>]` (F31, E-9).
  *
@@ -10,4 +12,6 @@ export interface IDocsSearchLanguageEntry {
   method?: string;
   /** The language's snippet: a whole program, or the curl command for `http`; absent when none. */
   example?: string;
+  /** The language's named examples, in spec order; absent when it has none. */
+  examples?: readonly IDocsSearchExample[];
 }

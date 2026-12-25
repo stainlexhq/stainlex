@@ -1,10 +1,5 @@
 import type { IInitEmitInput } from '@stainlex/bootstrap';
-import {
-  type IJsonObject,
-  isJsonObject,
-  isJsonValue,
-  type ITransformConfig,
-} from '@stainlex/config';
+import { type IJsonObject, isJsonObject, type ITransformConfig } from '@stainlex/config';
 import { type DiagnosticCollector, PipelineStoppedException } from '@stainlex/diagnostics';
 import type { ISpecDocument } from '@stainlex/openapi';
 
@@ -96,13 +91,19 @@ export class ImportSpecGuessService {
   /** One translated overlay action as the typed transform the loader runs. */
   private toTransformConfig(transform: IJsonObject): ITransformConfig {
     const { command, reason, args } = transform;
-    const { target, value } = isJsonObject(args) ? args : { target: undefined, value: undefined };
+    const values: IJsonObject = isJsonObject(args) ? args : {};
+    const readString = (key: string): string | undefined => {
+      const value = values[key];
+      return typeof value === 'string' ? value : undefined;
+    };
     return {
       command: typeof command === 'string' ? command : undefined,
       reason: typeof reason === 'string' ? reason : undefined,
       args: {
-        target: typeof target === 'string' ? target : undefined,
-        value: isJsonValue(value) ? value : undefined,
+        target: readString('target'),
+        from: readString('from'),
+        to: readString('to'),
+        value: values.value,
       },
     };
   }
