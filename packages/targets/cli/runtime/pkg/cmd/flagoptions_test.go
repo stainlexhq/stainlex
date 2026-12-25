@@ -40,7 +40,7 @@ type testCall struct {
 	args        []string
 	piped       string // what is piped to it; empty for a pipe with nothing in it
 	kind        BodyContentType
-	allowsExtra bool
+	metadata    map[string]any
 	ignoreStdin bool
 }
 
@@ -50,7 +50,7 @@ func (c testCall) options(t *testing.T) ([]option.RequestOption, error) {
 	var options []option.RequestOption
 	var optionsErr error
 	leaf := &cli.Command{
-		Name: "create", Flags: c.flags, Metadata: map[string]any{allowsExtraFields: c.allowsExtra},
+		Name: "create", Flags: c.flags, Metadata: c.metadata,
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			options, optionsErr = flagOptions(cmd, apiquery.NestedQueryFormatBrackets,
 				apiquery.ArrayQueryFormatRepeat, c.kind, c.ignoreStdin)
@@ -182,16 +182,46 @@ func TestATypedElementWinsOverTheWholePipedList(t *testing.T) {
 }
 
 func TestAPipedKeyThatIsNoParameterIsAnError(t *testing.T) {
-	call := testCall{flags: itemFlags(), kind: ApplicationJSON, args: []string{"create"}, piped: `{nme: x, zip: 1, name: y}`}
+	call := testCall{
+		flags: itemFlags(), kind: ApplicationJSON, args: []string{"create"}, piped: `{nme: x, zip: 1, name: y}`,
+		metadata: map[string]any{refusesExtraFields: true},
+	}
 	message := call.fail(t)
 	assert.Contains(t, message, `"nme", "zip"`)
 	assert.Contains(t, message, "it takes: id, tags, where, X-Trace, name")
 
-	call.allowsExtra = true
-	assert.JSONEq(t, `{"nme": "x", "zip": 1, "name": "y"}`, call.send(t).body)
+	call.metadata = map[string]any{allowsExtraFields: true}
+	for _, kind := range []BodyContentType{EmptyBody, ApplicationOctetStream} {
+		call.kind = kind
+		assert.Contains(t, call.fail(t), `"nme"`, "a request without fields has nowhere to send it")
+	}
+}
 
-	call.kind = EmptyBody
-	assert.Contains(t, call.fail(t), `"nme"`, "a request without a body has nowhere to send it")
+func TestAPipedKeyTheSpecDoesNotNameIsSentWithANote(t *testing.T) {
+	call := testCall{
+		flags: itemFlags(), kind: ApplicationJSON, args: []string{"create"}, piped: `{"n\u001bme": x, zip: 1, name: y}`,
+	}
+	want := `{"n\u001bme": "x", "zip": 1, "name": "y"}`
+	for _, metadata := range []map[string]any{nil, {refusesExtraFields: false}} {
+		call.metadata = metadata
+		note := captureStderr(t, func() { assert.JSONEq(t, want, call.send(t).body) })
+		assert.Equal(t, 1, strings.Count(note, "\n"), "one note for all the keys")
+		assert.Contains(t, note, `"n\x1bme", "zip"`)
+		assert.NotContains(t, note, "name")
+	}
+
+	call.metadata = map[string]any{allowsExtraFields: true}
+	assert.Empty(t, captureStderr(t, func() { assert.JSONEq(t, want, call.send(t).body) }))
+
+	call.metadata, call.piped = nil, "name: y"
+	assert.Empty(t, captureStderr(t, func() { call.send(t) }), "nothing to note")
+
+	whole := testCall{
+		flags: []cli.Flag{&requestflag.Flag[any]{Name: "body", BodyRoot: true}}, kind: ApplicationJSON,
+		args: []string{"create"}, piped: "a: 1",
+	}
+	assert.Empty(t, captureStderr(t, func() { assert.JSONEq(t, `{"a": 1}`, whole.send(t).body) }),
+		"the keys of a whole body are the user's own")
 }
 
 func TestTwoPipedKeysOfOneParameterAreAnError(t *testing.T) {
@@ -298,7 +328,7 @@ func TestPipedDataNeverReadsAFile(t *testing.T) {
 	require.NoError(t, err)
 	for _, kind := range []BodyContentType{ApplicationJSON, FormURLEncoded, MultipartFormEncoded} {
 		sent := testCall{
-			flags: itemFlags(), kind: kind, allowsExtra: true, piped: string(piped),
+			flags: itemFlags(), kind: kind, metadata: map[string]any{allowsExtraFields: true}, piped: string(piped),
 			args: []string{"create", "--filter.limit", "1"},
 		}.send(t)
 		decoded, err := url.QueryUnescape(sent.body)

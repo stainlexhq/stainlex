@@ -66,6 +66,7 @@ export const reservedGoVariables: readonly string[] = [
   'preparePipedField',
   'readPipedData',
   'redactedValue',
+  'refusesExtraFields',
   'renameInnerFields',
   'renderPretty',
   'saveBody',

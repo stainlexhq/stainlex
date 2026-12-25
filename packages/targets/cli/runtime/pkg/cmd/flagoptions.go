@@ -47,9 +47,14 @@ const (
 // multipartArrayFormat is how a multipart body writes a list.
 const multipartArrayFormat = apiform.FormatRepeat
 
-// allowsExtraFields is the key in a command's Metadata that is true when the API takes body fields the
-// command has no flag for.
-const allowsExtraFields = "allowsExtraFields"
+// The keys in a command's Metadata that say what the API does with body fields the command has no flag for.
+// Without either, a piped field like that is sent, and a note on stderr names it.
+const (
+	// allowsExtraFields is true when the API says it takes them.
+	allowsExtraFields = "allowsExtraFields"
+	// refusesExtraFields is true when the API says it does not.
+	refusesExtraFields = "refusesExtraFields"
+)
 
 // flagOptions turns a command's flags, and the YAML or JSON piped to it, into the options of its API
 // request. Flags win over piped data. Only a value typed on the command line can name a file to read.
@@ -172,9 +177,19 @@ func applyPipedData(cmd *cli.Command, piped any, bodyKind BodyContentType) (any,
 		return piped, nil
 	}
 
-	fields, err := sortPipedFields(cmd, data, takesWholeBody || takesFields && cmd.Metadata[allowsExtraFields] == true)
+	fields, err := sortPipedFields(cmd, data)
 	if err != nil {
 		return nil, err
+	}
+	if len(fields.unknown) > 0 {
+		names := strings.Join(fields.unknown, ", ")
+		if !takesFields || cmd.Metadata[refusesExtraFields] == true {
+			return nil, fmt.Errorf("the piped data has a key that is not a parameter of this command: %s (it takes: %s)",
+				names, strings.Join(fields.parameters, ", "))
+		}
+		if !takesWholeBody && cmd.Metadata[allowsExtraFields] != true {
+			fmt.Fprintf(os.Stderr, "Note: the piped data has a key this command does not know, sent as it is: %s\n", names)
+		}
 	}
 	if err := requestflag.ApplyStdinDataToFlags(cmd, fields.forFlags); err != nil {
 		return nil, err
@@ -201,17 +216,17 @@ func isBodyRoot(flag cli.Flag) bool {
 
 // pipedFields are the fields of a piped object, under the API's own names.
 type pipedFields struct {
-	forFlags map[string]any // what sets path, query and header flags, and the inner flags of an object
-	forBody  map[string]any // what is sent in the body
+	forFlags   map[string]any // what sets path, query and header flags, and the inner flags of an object
+	forBody    map[string]any // what is sent in the body
+	unknown    []string       // the keys no parameter takes, quoted; their values are in forBody
+	parameters []string       // the names of the command's parameters
 }
 
-// sortPipedFields sorts a piped object's fields by where they are sent. A field no parameter takes is an
-// error, unless allowsExtra is true: then it is sent in the body.
-func sortPipedFields(cmd *cli.Command, data map[string]any, allowsExtra bool) (pipedFields, error) {
+// sortPipedFields sorts a piped object's fields by where they are sent.
+func sortPipedFields(cmd *cli.Command, data map[string]any) (pipedFields, error) {
 	fields := pipedFields{forFlags: maps.Clone(data), forBody: map[string]any{}}
 	outsideBody := map[string]bool{}
 	known := map[string]bool{}
-	var parameters []string
 	for _, flag := range cmd.Flags {
 		target, ok := flag.(requestflag.InRequest)
 		if !ok {
@@ -223,7 +238,7 @@ func sortPipedFields(cmd *cli.Command, data map[string]any, allowsExtra bool) (p
 		if name == "" {
 			continue
 		}
-		parameters = append(parameters, name)
+		fields.parameters = append(fields.parameters, name)
 		key, err := findPipedKey(flag, data, append([]string{name}, target.GetDataAliases()...))
 		if err != nil {
 			return fields, err
@@ -242,17 +257,12 @@ func sortPipedFields(cmd *cli.Command, data map[string]any, allowsExtra bool) (p
 		fields.forBody[name] = value
 	}
 
-	var unknown []string
 	for _, key := range slices.Sorted(maps.Keys(data)) {
 		if known[key] {
 			continue
 		}
-		unknown = append(unknown, strconv.Quote(key))
+		fields.unknown = append(fields.unknown, strconv.Quote(key))
 		fields.forBody[key] = data[key]
-	}
-	if len(unknown) > 0 && !allowsExtra {
-		return fields, fmt.Errorf("the piped data has a key that is not a parameter of this command: %s (it takes: %s)",
-			strings.Join(unknown, ", "), strings.Join(parameters, ", "))
 	}
 	for name, value := range fields.forBody {
 		// A body field and a path parameter may share a name; then the field must not set the path.
