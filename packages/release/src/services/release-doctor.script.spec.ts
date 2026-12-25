@@ -1,7 +1,14 @@
-import { type ISdkModel, npmRegistry, pypiRegistry, RegistryAuthMethod } from '@stainlex/sdk-model';
+import {
+  goreleaserRegistry,
+  type ISdkModel,
+  npmRegistry,
+  pypiRegistry,
+  RegistryAuthMethod,
+} from '@stainlex/sdk-model';
 import { describe, expect, it } from 'vitest';
 
 import { loadAcmeFixture } from '../../../artefacts/src/services/acme-fixture.spec-support.js';
+import { GoreleaserRegistryPublisher } from './goreleaser.registry-publisher.js';
 import { NpmRegistryPublisher } from './npm.registry-publisher.js';
 import { PypiRegistryPublisher } from './pypi.registry-publisher.js';
 import { ReleaseDoctorService } from './release-doctor.service.js';
@@ -106,5 +113,66 @@ describe('bin/check-release-environment, run under bash (F39, task 582)', () => 
       expect(run.stderr).not.toContain(sentinel);
       expect(writtenFiles.filter((content) => content.includes(sentinel))).toEqual([]);
     }
+  });
+});
+
+describe('bin/check-release-environment of a CLI (F39, M10 task 821)', () => {
+  const macosSecrets = [
+    'MACOS_SIGN_P12',
+    'MACOS_SIGN_PASSWORD',
+    'MACOS_NOTARY_KEY',
+    'MACOS_NOTARY_KEY_ID',
+    'MACOS_NOTARY_ISSUER_ID',
+  ];
+
+  /** The doctor's script of a CLI, with the macOS binaries notarised or not. */
+  function buildCliScript(isMacosNotarized: boolean): string {
+    const model: ISdkModel = {
+      ...acmeModel,
+      cliTarget: {
+        target: 'cli',
+        edition: 'cli.2025-10-08',
+        binaryName: 'acme',
+        isBinaryNameDerived: false,
+        productionRepo: 'acme/acme-cli',
+        isProductionRepoDerived: false,
+        repositorySlug: 'acme/acme-cli',
+        homebrewTapRepo: null,
+        publish: {
+          registry: goreleaserRegistry,
+          authMethod: RegistryAuthMethod.token,
+          releaseEnvironment: null,
+          homebrew: null,
+          isMacosNotarized,
+          isPrerelease: false,
+          maintainer: 'acme',
+        },
+      },
+    };
+    const publishers = [new GoreleaserRegistryPublisher()];
+    const publishFiles = publishers.flatMap((publisher) => publisher.listFiles(model));
+    return (
+      new ReleaseDoctorService()
+        .listFiles(model, publishers, publishFiles)
+        .find(({ path }) => path === 'bin/check-release-environment')?.content ?? ''
+    );
+  }
+
+  it('names each missing macOS secret', () => {
+    const { run } = runReleaseDoctorScript(buildCliScript(true), { MACOS_SIGN_P12: 'cert-bytes' });
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).not.toContain('The MACOS_SIGN_P12 secret');
+    for (const name of macosSecrets.slice(1)) {
+      expect(run.stdout).toContain(`The ${name} secret has not been set`);
+    }
+    expect(`${run.stdout}${run.stderr}`).not.toContain('cert-bytes');
+  });
+
+  it('passes with every macOS secret set, and without publish.macos', () => {
+    const secrets = Object.fromEntries(macosSecrets.map((name) => [name, 'x']));
+
+    expect(runReleaseDoctorScript(buildCliScript(true), secrets).run.status).toBe(0);
+    expect(runReleaseDoctorScript(buildCliScript(false), {}).run.status).toBe(0);
   });
 });

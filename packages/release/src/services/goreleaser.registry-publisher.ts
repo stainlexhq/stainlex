@@ -1,10 +1,18 @@
-import { goreleaserRegistry, type ISdkModel } from '@stainlex/sdk-model';
+import { goreleaserRegistry, type ICliPublishingModel, type ISdkModel } from '@stainlex/sdk-model';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
 import {
   goreleaserConfigPath,
+  homebrewTapTokenVariable,
+  macosSecretVariables,
   renderGoreleaserConfig,
 } from '../constants/goreleaser-config.constant.js';
+import {
+  cliCiWorkflowPath,
+  goreleaserPublishWorkflowPath,
+  renderCliCiWorkflow,
+  renderPublishReleaseWorkflow,
+} from '../constants/goreleaser-workflows.constant.js';
 import type { IDoctorCheck } from '../interfaces/i-doctor-check.js';
 import type { IRegistryPublisher } from '../ports/registry-publisher.port.js';
 
@@ -21,10 +29,10 @@ export class GoreleaserRegistryPublisher implements IRegistryPublisher {
   readonly registry: string = goreleaserRegistry;
 
   /**
-   * Lists the GoReleaser config.
+   * Lists the CLI's own checks, the release workflow and the GoReleaser config.
    *
    * @param model - the SDK model: its CLI target and how it is published.
-   * @returns the file; none without a CLI or when packages are not published.
+   * @returns the files, in path order; none without a CLI or when packages are not published.
    */
   listFiles(model: ISdkModel): IOutputFile[] {
     const { cliTarget, client, docsUrl } = model;
@@ -34,6 +42,14 @@ export class GoreleaserRegistryPublisher implements IRegistryPublisher {
     }
     const { binaryName, homebrewTapRepo } = cliTarget;
     return [
+      { path: cliCiWorkflowPath, content: renderCliCiWorkflow() },
+      {
+        path: goreleaserPublishWorkflowPath,
+        content: renderPublishReleaseWorkflow(
+          publish.releaseEnvironment,
+          this.listSecretVariables(publish),
+        ),
+      },
       {
         path: goreleaserConfigPath,
         content: renderGoreleaserConfig({
@@ -49,12 +65,27 @@ export class GoreleaserRegistryPublisher implements IRegistryPublisher {
   }
 
   /**
-   * Lists the secrets the release reads (M10 task 821).
+   * Lists the secrets the release workflow passes, which the release doctor checks (M10 task 821).
    *
-   * @param _model - the SDK model.
-   * @returns none yet.
+   * @param model - the SDK model.
+   * @returns the Homebrew tap's token and the macOS secrets, each only when its key asks for it.
    */
-  listDoctorChecks(_model: ISdkModel): IDoctorCheck[] {
-    return [];
+  listDoctorChecks({ cliTarget }: ISdkModel): IDoctorCheck[] {
+    const publish = cliTarget?.publish ?? null;
+    return publish === null
+      ? []
+      : this.listSecretVariables(publish).map((variableName) => ({
+          registry: this.registry,
+          variableName,
+          releaseEnvironment: publish.releaseEnvironment,
+        }));
+  }
+
+  /** The repository's secrets a release reads: none without a key that sends something to a third party. */
+  private listSecretVariables({ homebrew, isMacosNotarized }: ICliPublishingModel): string[] {
+    return [
+      ...(homebrew === null ? [] : [homebrewTapTokenVariable]),
+      ...(isMacosNotarized ? macosSecretVariables : []),
+    ];
   }
 }

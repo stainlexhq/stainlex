@@ -25,7 +25,7 @@ export function runReleaseDoctorScript(
   writeFileSync(
     launcherPath,
     [
-      'unset NPM_TOKEN PYPI_TOKEN',
+      'unset NPM_TOKEN PYPI_TOKEN MACOS_SIGN_P12 MACOS_SIGN_PASSWORD MACOS_NOTARY_KEY MACOS_NOTARY_KEY_ID MACOS_NOTARY_ISSUER_ID',
       ...Object.entries(secrets).map(([name, value]) => `export ${name}='${value}'`),
       'exec bash ./bin/check-release-environment',
       '',

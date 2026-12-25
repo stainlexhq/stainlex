@@ -126,3 +126,96 @@ describe('GoreleaserRegistryPublisher (F39, M10 task 820)', () => {
     expect(config.nfpms[0]?.package_name).toBe('acme-tool');
   });
 });
+
+const workflowPath = '.github/workflows/publish-release.yml';
+const ciPath = '.github/workflows/ci.yml';
+
+/** The parts of a workflow the specs read. */
+interface IWorkflow {
+  on: { push: { tags?: string[]; branches?: string[] }; pull_request?: null };
+  permissions: Record<string, string>;
+  jobs: Record<
+    string,
+    {
+      environment?: string;
+      permissions?: Record<string, string>;
+      steps: Array<{ run?: string; uses?: string; env?: Record<string, string>; with?: object }>;
+    }
+  >;
+}
+
+/** Every publish option on, in one environment. */
+const fullPublishing: Partial<ICliPublishingModel> = {
+  homebrew,
+  isMacosNotarized: true,
+  releaseEnvironment: 'production: "x"',
+};
+
+describe('the workflows of a CLI release (F39, M10 task 821)', () => {
+  it('lists the config, the CI and the publish workflow', () => {
+    expect(publisher.listFiles(publishing({})).map(({ path }) => path)).toEqual([
+      ciPath,
+      workflowPath,
+      configPath,
+    ]);
+  });
+
+  it('writes the workflows without homebrew and macos', () => {
+    expect(readFile(publishing({}), workflowPath)).toMatchSnapshot();
+    expect(readFile(publishing({}), ciPath)).toMatchSnapshot();
+  });
+
+  it('writes the publish workflow with homebrew, macos and an environment', () => {
+    expect(readFile(publishing(fullPublishing), workflowPath)).toMatchSnapshot();
+  });
+
+  it('runs on a version tag alone, and may write to the repository only where it uploads', () => {
+    const workflow = parse(readFile(publishing(fullPublishing), workflowPath)) as IWorkflow;
+
+    expect(workflow.on).toEqual({ push: { tags: ['v*'] } });
+    expect(workflow.permissions).toEqual({});
+    expect(workflow.jobs.publish?.permissions).toEqual({ contents: 'write' });
+    expect(workflow.jobs.publish?.environment).toBe('production: "x"');
+    const ci = parse(readFile(publishing(fullPublishing), ciPath)) as IWorkflow;
+    expect(ci.permissions).toEqual({ contents: 'read' });
+  });
+
+  it('passes a secret only when its key is set, and never to the CI', () => {
+    const plain = readFile(publishing({}), workflowPath);
+
+    expect(plain).not.toMatch(/HOMEBREW|MACOS_|environment:/u);
+    expect(readFile(publishing({ homebrew }), workflowPath)).not.toContain('MACOS_');
+    expect(readFile(publishing({ isMacosNotarized: true }), workflowPath)).not.toContain(
+      'HOMEBREW',
+    );
+    expect(readFile(publishing(fullPublishing), ciPath)).not.toContain('secrets.');
+  });
+
+  it('pins each action by commit, and puts no expression in a shell command', () => {
+    for (const path of [workflowPath, ciPath]) {
+      const { jobs } = parse(readFile(publishing(fullPublishing), path)) as IWorkflow;
+      for (const { run = '', uses } of Object.values(jobs).flatMap(({ steps }) => steps)) {
+        expect(run).not.toContain('${{');
+        expect(uses ?? 'a/b@'.padEnd(44, '0')).toMatch(/^[\w-]+\/[\w-]+@[0-9a-f]{40}$/u);
+      }
+    }
+  });
+
+  it('checks each secret the publish workflow passes, in its environment', () => {
+    const checks = publisher.listDoctorChecks(publishing(fullPublishing));
+
+    expect(checks.map(({ variableName }) => variableName)).toEqual([
+      'HOMEBREW_TAP_GITHUB_TOKEN',
+      'MACOS_SIGN_P12',
+      'MACOS_SIGN_PASSWORD',
+      'MACOS_NOTARY_KEY',
+      'MACOS_NOTARY_KEY_ID',
+      'MACOS_NOTARY_ISSUER_ID',
+    ]);
+    expect(new Set(checks.map(({ releaseEnvironment }) => releaseEnvironment))).toEqual(
+      new Set(['production: "x"']),
+    );
+    expect(publisher.listDoctorChecks(publishing({}))).toEqual([]);
+    expect(publisher.listDoctorChecks(publishing(null))).toEqual([]);
+  });
+});

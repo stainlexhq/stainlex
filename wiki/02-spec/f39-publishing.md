@@ -198,3 +198,13 @@ The front matter moves from `specified` to `in-progress`; what stays open is in 
 ## Update, 2026-12-06: success criterion 7's Go leg is the full path (task go-regens)
 
 hypeman-go-0.21.0 is now an adoption fixture ([F46](f46-stainless-migration.md) note of this date), so task 644's Go leg in `m7-releases-flow.e2e.spec.ts` runs the same flow as the npm and PyPI legs: `adopt --push`, the adoption PR's merge, the spec change (synthetic patch 01) through the `build` mode, the release PR `release: 0.22.0`, its merge, and the `release` mode's tag `v0.22.0`. Go publishes by tag, so `publishToGoProxyFake` now takes the clone at that tag. It puts the tag into M6's Go proxy directory (`addGoModuleFromTag`, served over loopback by `startFakeGoProxy`), and the real `go mod download` resolves `github.com/kernel/hypeman-go@v0.22.0`. The released tree's `internal/version.go` carries `PackageVersion = "0.22.0"`, and its `health.go` names the new path. The preview build route, the constructed tag `v0.21.1` and the stand-in labels are removed. Result: 4/4, with no egress beyond localhost.
+
+## Update, 2026-12-26: the CLI publishes with GoReleaser (M10 tasks 820 to 822, D207, R62)
+
+**Written.** Every CLI gets `.goreleaser.yml`, `.github/workflows/publish-release.yml`, `.github/workflows/ci.yml` and the release doctor, unless `codeflow.publish_packages: false`. The files follow GoReleaser's own documentation (https://goreleaser.com/customization/, retrieved 2026-12-26), not a generated CLI.
+
+- **The release.** stainlex pushes the tag and creates the release with its notes (F38). The tag starts `publish-release.yml`, whose GoReleaser adds the archives for macOS, Linux and Windows and the Linux packages, and keeps the notes. The action uploads none of them. The job may write to the repository's contents and nothing else.
+- **Homebrew and macOS.** `publish.homebrew` adds the cask and `HOMEBREW_TAP_GITHUB_TOKEN`; `publish.macos` adds signing and notarisation and the five `MACOS_*` secrets. Without its key, nothing goes to a third party. The doctor names each secret that is missing. A `tap_repo` that is not `owner/repository` is `CLI/HomebrewTapInvalid`.
+- **`release_environment`** (`targets.cli.publish`, else `codeflow`) is the environment of the release job and of the doctor.
+
+**Stainlex's own (UNCONFIRMED).** The list of processors; the packages' maintainer (`organization.contact`, else its name); the object form of `publish.macos`, read as `true`; the pinned GoReleaser version. The keys raise `Config/NotYetHonoured` until the CLI target ships (task 831).
