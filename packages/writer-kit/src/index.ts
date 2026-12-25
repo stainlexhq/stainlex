@@ -136,6 +136,7 @@ export type { IPreparedOutput } from './interfaces/i-prepared-output.js';
 export type { IKeptScaffold } from './interfaces/i-kept-scaffold.js';
 export type { IKeptScaffoldFinding } from './interfaces/i-kept-scaffold-finding.js';
 export type { IScaffoldRule } from './interfaces/i-scaffold-rule.js';
+export { ownedFileRecordName } from './constants/owned-file-record.constant.js';
 export { toLfText } from './constants/output-text.constant.js';
 export type { IApiMdMethodOwner } from './interfaces/i-api-md-method-owner.js';
 export type { IMethodCall } from './interfaces/i-method-call.js';

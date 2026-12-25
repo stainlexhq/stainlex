@@ -28,7 +28,8 @@ const forbiddenPrefixSegments: readonly string[] = ['', '.', '..'];
  * - Only the owned prefixes are checked for content the build does not write (ruling G41, per
  *   prefix): the rest of the output path, a `.git` at its root included, is the user's.
  * - A scaffold file is written only while neither it nor an equivalent exists, and is never
- *   overwritten or deleted.
+ *   overwritten or deleted. One the record lists that is gone was deleted by the user, and stays so
+ *   (ruling R64).
  * - Each prefix keeps a record of the files the build wrote (ruling R38). A file it lists that is
  *   unchanged is stainlex's: replaced, or deleted when this build no longer writes it. A file that
  *   already has the text about to be written is stainlex's too, which is what a crash leaves.
@@ -76,12 +77,20 @@ export class OwnedOutputService {
     const ownedPrefixes = this.requireOwnedPrefixes(outputPath, ownedPaths);
     this.assertFilesPlaced(outputPath, sortedFiles, ownedPrefixes);
     const location: IOutputLocation = { outputPath, rootPath };
-    const files = this.addRecords(sortedFiles, ownedPrefixes);
-    await this.planCleanup(location, files, ownedPrefixes);
-    const selection = await this.selectWrittenFiles(location, files);
+    await this.planCleanup(location, sortedFiles, ownedPrefixes);
+    const listedPaths = await this.listRecordedScaffolds(location, ownedPrefixes);
+    const selection = await this.selectWrittenFiles(location, sortedFiles, listedPaths);
     const hasRecords = await Promise.all(
       ownedPrefixes.map((path) => this.ownedFileRecordService.hasRecord(location, path)),
     );
+    const halfWrittenScaffoldPaths = hasRecords.includes(true)
+      ? []
+      : this.listHalfWritten(selection.keptScaffolds);
+    const scaffoldPaths = sortedFiles
+      .filter(
+        ({ path, scaffold }) => scaffold !== undefined && !halfWrittenScaffoldPaths.includes(path),
+      )
+      .map(({ path }) => path);
     const temporaryPath = await this.createTemporaryDirectory(outputPath, 'stainlex-stage-');
     const backupPath = await this.createTemporaryDirectory(outputPath, 'stainlex-backup-').catch(
       async (error: unknown) => {
@@ -94,12 +103,14 @@ export class OwnedOutputService {
       rootPath,
       temporaryPath,
       backupPath,
-      files: selection.writtenFiles,
+      files: this.addRecords(
+        selection.writtenFiles,
+        ownedPrefixes,
+        [...new Set([...listedPaths, ...scaffoldPaths])].sort(),
+      ),
       ownedPaths: ownedPrefixes,
       keptScaffolds: selection.keptScaffolds,
-      halfWrittenScaffoldPaths: hasRecords.includes(true)
-        ? []
-        : this.listHalfWritten(selection.keptScaffolds),
+      halfWrittenScaffoldPaths,
     };
   }
 
@@ -161,14 +172,32 @@ export class OwnedOutputService {
     throw new OutputWriteFailedException(outputPath, `'${misplacedFile.path}' ${reason}`);
   }
 
-  /** Adds each prefix's record to the files, unless the build writes nothing under it. */
+  /** Lists the scaffold files earlier builds have written or left to the user. */
+  private async listRecordedScaffolds(
+    location: IOutputLocation,
+    ownedPaths: readonly string[],
+  ): Promise<ReadonlySet<string>> {
+    const records = await Promise.all(
+      ownedPaths.map((path) => this.ownedFileRecordService.readRecord(location, path)),
+    );
+    return new Set(records.flatMap(({ scaffoldPaths }) => scaffoldPaths));
+  }
+
+  /**
+   * Adds each prefix's record to the files, unless the build writes nothing under it. The first one
+   * lists the scaffold files, so a user has one line to delete to get a file back. A half-written one
+   * is not listed: its report says to delete it, which must bring it back.
+   */
   private addRecords(
     files: readonly IOutputFile[],
     ownedPaths: readonly string[],
+    scaffoldPaths: readonly string[],
   ): readonly IOutputFile[] {
     const records = ownedPaths
       .filter((ownedPath) => files.some(({ path }) => path.startsWith(ownedPath)))
-      .map((ownedPath) => this.ownedFileRecordService.buildRecord(ownedPath, files));
+      .map((ownedPath, index) =>
+        this.ownedFileRecordService.buildRecord(ownedPath, files, index === 0 ? scaffoldPaths : []),
+      );
     return [...files, ...records].sort(compareByPath);
   }
 
@@ -208,15 +237,17 @@ export class OwnedOutputService {
   }
 
   /**
-   * Sets aside each scaffold file that already exists, or whose equivalent does.
+   * Sets aside each scaffold file that already exists, whose equivalent does, or that the user deleted.
    *
    * @param location - the output path.
    * @param files - the validated files, in path order.
+   * @param listedPaths - the scaffold files earlier builds have written or left to the user.
    * @returns the files to write and the scaffold files kept, both in path order.
    */
   private async selectWrittenFiles(
     location: IOutputLocation,
     files: readonly IOutputFile[],
+    listedPaths: ReadonlySet<string>,
   ): Promise<IScaffoldSelection> {
     const writtenFiles: IOutputFile[] = [];
     const keptScaffolds: IKeptScaffold[] = [];
@@ -224,8 +255,10 @@ export class OwnedOutputService {
       const isKept =
         file.scaffold !== undefined &&
         (await this.isScaffoldKept(location, file.path, file.scaffold));
-      if (isKept) {
-        keptScaffolds.push({ file, text: await this.readUserText(location, file.path) });
+      const isDeletedByUser = !isKept && file.scaffold !== undefined && listedPaths.has(file.path);
+      if (isKept || isDeletedByUser) {
+        const text = await this.readUserText(location, file.path);
+        keptScaffolds.push({ file, text, isDeletedByUser });
       } else {
         writtenFiles.push(file);
       }

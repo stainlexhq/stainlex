@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -112,6 +112,26 @@ describe('the docs target alone', () => {
     ]);
   });
 
+  it('names a deleted scaffold file in the Note, and how to get it back', async () => {
+    await buildDocsSite(inputs, sitePath, new DiagnosticCollector(diagnosticCatalogue));
+    writeFileSync(join(sitePath, 'astro.config.mjs'), 'my config\n');
+    rmSync(join(sitePath, 'src/content/docs/index.mdx'));
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+
+    await buildDocsSite(inputs, sitePath, collector);
+
+    expect(existsSync(join(sitePath, 'src/content/docs/index.mdx'))).toBe(false);
+    expect(collector.list()).toEqual([
+      expect.objectContaining({
+        code: 'Docs/ScaffoldKept',
+        severity: 'note',
+        message:
+          "The docs target kept your own version of 1 scaffold file: 'astro.config.mjs', and did not bring back 1 scaffold file: 'src/content/docs/index.mdx', which you deleted.",
+        fix: 'To get a deleted file back, delete its line from "scaffoldFiles" in stainlex-files.json and build again.',
+      }),
+    ]);
+  });
+
   it('says nothing on a rebuild of an unchanged scaffold, in any line endings', async () => {
     await buildDocsSite(inputs, sitePath, new DiagnosticCollector(diagnosticCatalogue));
     writeFileSync(join(sitePath, 'tsconfig.json'), read('tsconfig.json').replaceAll('\n', '\r\n'));
@@ -135,6 +155,26 @@ describe('the docs target alone', () => {
     expect(collector.list().map(({ code, severity }) => [code, severity])).toEqual([
       ['Docs/DependencyOutdated', 'warning'],
       ['Docs/ScaffoldKept', 'note'],
+    ]);
+  });
+
+  it('sees through a byte order mark in a kept file', async () => {
+    await buildDocsSite(inputs, sitePath, new DiagnosticCollector(diagnosticCatalogue));
+    writeFileSync(join(sitePath, 'tsconfig.json'), `\uFEFF${read('tsconfig.json')}`);
+    writeFileSync(
+      join(sitePath, 'package.json'),
+      `\uFEFF${read('package.json').replace(/"astro": "[^"]+"/, '"astro": "5.0.0"')}`,
+    );
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+
+    await buildDocsSite(inputs, sitePath, collector);
+
+    expect(collector.list().map(({ code, message }) => [code, message])).toEqual([
+      ['Docs/DependencyOutdated', expect.stringContaining('astro 5.0.0 (needs')],
+      [
+        'Docs/ScaffoldKept',
+        "The docs target kept your own version of 1 scaffold file: 'package.json'.",
+      ],
     ]);
   });
 

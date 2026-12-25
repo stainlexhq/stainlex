@@ -39,6 +39,7 @@ export class UserScaffoldService {
           keptFiles.map(async (file) => ({
             file,
             text: await this.git.history.readFileAt(repositoryPath, revision, file.path),
+            isDeletedByUser: false,
           })),
         );
       }

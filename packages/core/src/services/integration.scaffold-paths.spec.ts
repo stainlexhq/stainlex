@@ -38,7 +38,7 @@ describe('build --integrate with scaffold files', () => {
     vi.spyOn(UserScaffoldService.prototype, 'findKept').mockResolvedValue(
       ownedOutput.scaffoldFiles
         .filter(({ path }) => path === 'package.json')
-        .map((file) => ({ file, text: '' })),
+        .map((file) => ({ file, text: '', isDeletedByUser: false })),
     );
     vi.spyOn(ProductionCloneService.prototype, 'assertClone').mockResolvedValue();
     vi.spyOn(IntegrationChainService.prototype, 'prepareIntegratedBranch').mockResolvedValue(

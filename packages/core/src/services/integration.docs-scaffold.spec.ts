@@ -199,6 +199,22 @@ describe('build --integrate with a target that scaffolds a site', () => {
   );
 
   it(
+    'never brings back a scaffold file the user deleted, when a later version changes it too',
+    async () => {
+      await integrate([packageJson, astroConfig]);
+      commitOnNext(() => {
+        rmSync(join(clone, 'astro.config.mjs'));
+      });
+
+      const codes = await integrate([packageJson, { ...astroConfig, content: 'newer\n' }]);
+
+      expect(codes).not.toContain('Repo/ConflictPrOpened');
+      expect(filesOn('next')).not.toContain('astro.config.mjs');
+    },
+    integrateTimeoutMs,
+  );
+
+  it(
     "checks the user's version of a scaffold file on the branch it integrates onto",
     async () => {
       const inspectKept = vi.fn(() => []);
