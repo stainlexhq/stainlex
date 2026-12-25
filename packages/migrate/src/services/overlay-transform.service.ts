@@ -6,19 +6,27 @@ import {
   type JsonValue,
 } from '@stainlex/config';
 import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
+import type { SpecPointerService, TransformTargetService } from '@stainlex/openapi';
 import type { IParsedYaml, ISourcePosition } from '@stainlex/source-positions';
 
 import { importDiagnosticCodes } from '../constants/import-diagnostic-codes.constant.js';
 import {
+  overlayActionFields,
+  overlayExtensionPrefix,
   overlayFilterSelector,
   overlayRecursiveDescent,
+  overlayRootTarget,
+  supportedOverlayVersion,
   translatableOverlayTarget,
 } from '../constants/overlay-transform.constant.js';
+import { OverlayTargetKind } from '../enums/overlay-target-kind.enum.js';
 import type { IOverlayTranslationRequest } from '../interfaces/i-overlay-translation-request.js';
 
-/** The overlay document's key holding the actions, and the transform commands they become (F5). */
+/** The overlay document's keys, and the transform commands its actions become (F5). */
 const actionsKey = 'actions';
+const versionKey = 'overlay';
 const mergeCommand = 'merge';
+const appendCommand = 'append';
 const removeCommand = 'remove';
 
 /**
@@ -26,23 +34,39 @@ const removeCommand = 'remove';
  * the Fern, Speakeasy and Mintlify importers.
  *
  * @remarks
- * - `update` becomes `merge` and `remove: true` becomes `remove`, each in action order, with a
- *   `reason` naming the file and the action index (and the action's `description`, when it has one),
- *   so a later `Transform/*` finding leads back to the overlay.
- * - The spec is never edited: the overlay's effect is re-expressed as config the build applies.
- * - An action that cannot be expressed is Error `Import/UntranslatableOverlay`, naming the file,
- *   the index and why, and produces no transform (P1): a target outside the subset both JSONPath
- *   dialects read alike (U-M19-2, UNCONFIRMED), an `update` that is not an object (`merge` writes
- *   objects only; Overlay 1.0 appends a non-object to an array target), or an action with neither.
- * - UNCONFIRMED (U-M19-2): an Overlay action whose target matches nothing; a transform whose target
- *   matches nothing stops the build as `Transform/Failed`, and no source says what Overlay 1.0
- *   tools do there.
+ * - Overlay 1.0.0 §4.4.3.1 (retrieved 2026-12-25): `remove: true` deletes the target, and `update`
+ *   merges into an object target or appends one entry to an array target. So `remove` becomes F5
+ *   `remove`; an `update` becomes `merge` when its target selects objects, and `append` with the
+ *   entry wrapped in a one-item list when it selects arrays (F5's `append` spreads a list value, and
+ *   Overlay appends the value whole). The target is evaluated against the spec as loaded, before any
+ *   earlier action, through the same JSONPath-Plus the transforms use.
+ * - Each transform's `reason` names the file and the action index (and the action's `description`),
+ *   so a later `Transform/*` finding leads back to the overlay. The spec is never edited.
+ * - An action that cannot be expressed is Error `Import/UntranslatableOverlay`, naming the file, the
+ *   index and why, and produces no transform (P1): a version other than 1.0.x; an action field
+ *   Overlay 1.0 does not define; a target outside the subset both JSONPath dialects read alike
+ *   (U-M19-2, UNCONFIRMED); `remove` on the root; an `update` whose target selects nothing, a
+ *   scalar, or objects and arrays together; a non-object `update` on an object target.
+ * - UNCONFIRMED: nested arrays inside a merged object. Overlay's recursive merge does not say what
+ *   happens to them; F5 `merge` replaces them.
+ * - UNCONFIRMED (U-M19-2): an Overlay `remove` whose target matches nothing; a transform whose
+ *   target matches nothing stops the build as `Transform/Failed`, and no source says what Overlay
+ *   1.0 tools do there.
  */
 export class OverlayTransformService {
   /**
+   * @param transformTargetService - evaluates an `update` target against the spec, as F5 does.
+   * @param specPointerService - reads the nodes the target selects.
+   */
+  public constructor(
+    private readonly transformTargetService: TransformTargetService,
+    private readonly specPointerService: SpecPointerService,
+  ) {}
+
+  /**
    * Translates every action.
    *
-   * @param request - the parsed overlay and the path the reasons name.
+   * @param request - the parsed overlay, the path the reasons name, and the spec.
    * @param collector - receives one `Import/UntranslatableOverlay` per action left out.
    * @returns the transform entries, as plain config data in action order, ready to be the value of
    *   an `openapi.transforms` fragment; empty when no action translates.
@@ -52,58 +76,104 @@ export class OverlayTransformService {
     collector: DiagnosticCollector,
   ): readonly IJsonObject[] {
     const { data } = request.overlay;
-    const actions = isJsonValue(data) && isJsonObject(data) ? data[actionsKey] : undefined;
+    const document = isJsonValue(data) && isJsonObject(data) ? data : null;
+    const version = document?.[versionKey];
+    const actions = document?.[actionsKey];
+    if (typeof version !== 'string' || !supportedOverlayVersion.test(version)) {
+      this.refuse(request, [], 'its `overlay` version is not 1.0.x', collector);
+      return [];
+    }
     if (!isJsonArray(actions)) {
-      this.refuse(
-        request,
-        [],
-        'it has no `actions` list, so it is not an Overlay 1.0 document',
-        collector,
-      );
+      this.refuse(request, [], 'it has no `actions` list', collector);
       return [];
     }
     return actions.flatMap((action, index) => {
-      const transform = isJsonObject(action)
-        ? this.translateAction(action, index, request, collector)
-        : this.refuse(
-            request,
-            [actionsKey, String(index)],
-            'the action is not an object',
-            collector,
-          );
-      return transform === null ? [] : [transform];
+      const segments = [actionsKey, String(index)];
+      const outcome = isJsonObject(action)
+        ? this.translateAction(action, index, request)
+        : 'the action is not an object';
+      if (typeof outcome === 'string') {
+        this.refuse(request, segments, outcome, collector);
+        return [];
+      }
+      return [outcome];
     });
   }
 
-  /** One action as one transform, or `null` (with the finding raised) when it cannot be one. */
+  /** One action as one transform, or why it cannot be one. */
   private translateAction(
     action: IJsonObject,
     index: number,
     request: IOverlayTranslationRequest,
-    collector: DiagnosticCollector,
-  ): IJsonObject | null {
-    const segments = [actionsKey, String(index)];
-    const target = action.target;
-    if (typeof target !== 'string') {
-      return this.refuse(request, segments, 'the action has no string `target`', collector);
+  ): IJsonObject | string {
+    const { target, update } = action;
+    const problem = this.describeActionProblem(action);
+    if (problem !== null) {
+      return problem;
     }
-    const targetProblem = this.describeTargetProblem(target);
-    if (targetProblem !== null) {
-      return this.refuse(request, segments, targetProblem, collector);
+    if (typeof target !== 'string') {
+      return 'the action has no string `target`';
     }
     const reason = this.buildReason(request.displayPath, index, action.description);
     if (action.remove === true) {
-      return { command: removeCommand, reason, args: { target } };
+      return target === overlayRootTarget
+        ? 'it removes the root, which a `remove` transform never does'
+        : { command: removeCommand, reason, args: { target } };
     }
-    const update = action.update;
-    if (isJsonObject(update)) {
-      return { command: mergeCommand, reason, args: { target, value: update } };
+    if (update === undefined) {
+      return 'the action has neither `update` nor `remove: true`';
     }
-    const why =
-      update === undefined
-        ? 'the action has neither `update` nor `remove: true`'
-        : 'its `update` is not an object, and a `merge` transform writes objects only';
-    return this.refuse(request, segments, why, collector);
+    return this.translateUpdate(target, update, reason, request.spec);
+  }
+
+  /** An `update` as `merge` or `append`, by what its target selects in the spec. */
+  private translateUpdate(
+    target: string,
+    update: JsonValue,
+    reason: string,
+    spec: IJsonObject,
+  ): IJsonObject | string {
+    const kind = this.resolveTargetKind(spec, target);
+    switch (kind) {
+      case OverlayTargetKind.array:
+        return { command: appendCommand, reason, args: { target, value: [update] } };
+      case OverlayTargetKind.object:
+        return isJsonObject(update)
+          ? { command: mergeCommand, reason, args: { target, value: update } }
+          : 'its `update` is not an object, and its target is an object, which Overlay merges into';
+      case OverlayTargetKind.none:
+        return `its target \`${target}\` selects nothing in the spec, so whether it appends or merges cannot be told`;
+      case OverlayTargetKind.mixed:
+        return `its target \`${target}\` selects a value that is neither all objects nor all arrays`;
+    }
+  }
+
+  /** What the target selects in the spec. */
+  private resolveTargetKind(spec: IJsonObject, target: string): OverlayTargetKind {
+    const nodes = (this.transformTargetService.selectPointers(spec, target) ?? []).map((pointer) =>
+      this.specPointerService.readAt(spec, pointer),
+    );
+    if (nodes.length === 0) {
+      return OverlayTargetKind.none;
+    }
+    if (nodes.every((node) => isJsonArray(node))) {
+      return OverlayTargetKind.array;
+    }
+    return nodes.every((node) => isJsonObject(node))
+      ? OverlayTargetKind.object
+      : OverlayTargetKind.mixed;
+  }
+
+  /** Why an action's fields or target cannot pass to a transform, or `null` when they can. */
+  private describeActionProblem(action: IJsonObject): string | null {
+    const unknownField = Object.keys(action).find(
+      (key) => !overlayActionFields.includes(key) && !key.startsWith(overlayExtensionPrefix),
+    );
+    if (unknownField !== undefined) {
+      return `it carries \`${unknownField}\`, which Overlay 1.0 does not define for an action`;
+    }
+    const { target } = action;
+    return typeof target === 'string' ? this.describeTargetProblem(target) : null;
   }
 
   /** Why a target cannot pass to a transform unchanged, or `null` when it can (U-M19-2). */
@@ -117,7 +187,7 @@ export class OverlayTransformService {
     if (target.includes(overlayRecursiveDescent)) {
       return `its target \`${target}\` uses recursive descent, which RFC 9535 and JSONPath-Plus are not shown to read alike`;
     }
-    return `its target \`${target}\` uses a selector outside the names, wildcards and indices both JSONPath dialects read alike`;
+    return `its target \`${target}\` uses a selector or a character outside what both JSONPath dialects are shown to read alike`;
   }
 
   /** `<file> action <n>`, then the action's description when it has one. */
@@ -132,13 +202,13 @@ export class OverlayTransformService {
       : source;
   }
 
-  /** Raises `Import/UntranslatableOverlay` at a node of the overlay, and gives no transform. */
+  /** Raises `Import/UntranslatableOverlay` at a node of the overlay. */
   private refuse(
     request: IOverlayTranslationRequest,
     segments: readonly string[],
     why: string,
     collector: DiagnosticCollector,
-  ): null {
+  ): void {
     const position = this.locate(request.overlay, segments);
     const subject =
       segments.length === 0
@@ -158,7 +228,6 @@ export class OverlayTransformService {
       detail:
         'Owner: F46. Reason: OpenAPI Overlay 1.0 (https://spec.openapis.org/overlay/v1.0.0.html) to F5 transforms; U-M19-2.',
     });
-    return null;
   }
 
   /** The node's position, else the nearest parent's, else the file's first line. */

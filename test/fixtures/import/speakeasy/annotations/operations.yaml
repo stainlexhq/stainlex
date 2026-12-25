@@ -129,6 +129,17 @@ paths:
             application/json:
               schema:
                 type: object
+  /legacy:
+    get:
+      operationId: legacyStatus
+      x-speakeasy-ignore: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
   /tools:
     post:
       operationId: runTool

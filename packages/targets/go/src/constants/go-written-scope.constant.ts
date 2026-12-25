@@ -30,7 +30,7 @@ export const goShapeOwner = 'F23 (M5)';
  * The owner of what the M5 design re-owns for want of a source (§5): the six `Config/NotYetHonoured`
  * options of §3.2, among them `x-stainless-nominal` and `x-stainless-go-rename-response-model`.
  */
-export const goPhase3Owner = 'phase 3, re-check on new evidence';
+export const goPhase3Owner = 'phase 4, re-check on new evidence';
 
 /**
  * The HTTP verbs the skeleton writes, through `http.Method<Verb>` (H:image.go:53@8dd4897); the rest

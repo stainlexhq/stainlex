@@ -14,7 +14,7 @@ agents (the maintainer's preferences, process, decisions, pitfalls). Start with 
 | 1 | [`wiki/README.md`](wiki/README.md) | Map of everything |
 | 2 | [`wiki/00-orientation/what-we-are-building.md`](wiki/00-orientation/what-we-are-building.md) | The product in three minutes |
 | 3 | [`wiki/01-principles/principles.md`](wiki/01-principles/principles.md) | **P1–P10: the constraints on every feature** |
-| 4 | [`wiki/02-spec/index.md`](wiki/02-spec/index.md) | The 48 features. The index doubles as the build tracker |
+| 4 | [`wiki/02-spec/index.md`](wiki/02-spec/index.md) | The 49 features. The index doubles as the build tracker |
 | 5 | [`wiki/07-implementation/conventions/code-conventions-v1.md`](wiki/07-implementation/conventions/code-conventions-v1.md) | **Where a file goes, how big it may get, what fails if you get it wrong.** Adopted from Amethyst |
 | 6 | [`wiki/07-implementation/conventions/naming-conventions-v1.md`](wiki/07-implementation/conventions/naming-conventions-v1.md) | Plain words (SDK model, target writer), verbs, exempt abbreviations |
 | 7 | [`wiki/07-implementation/phase-2-plan-v1.md`](wiki/07-implementation/phase-2-plan-v1.md) | The current plan; §7 of [phase 1's](wiki/07-implementation/phase-1-plan-v1.md) engineering standards still applies |

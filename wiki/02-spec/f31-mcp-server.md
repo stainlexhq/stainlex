@@ -3,7 +3,7 @@ id: F31
 title: MCP server
 status: specified
 area: target
-phase: 5
+phase: 3
 depends_on: [F6, F20, F21, F34, F38, F39, F45]
 stainless_keys: [targets.typescript.options.mcp_server, targets.typescript.options.mcp_server.package_name, targets.typescript.options.mcp_server.enable_code_tool, targets.typescript.options.mcp_server.enable_docs_tool, targets.typescript.options.mcp_server.generate_cloudflare_worker, targets.typescript.options.mcp_server.instructions, targets.typescript.options.mcp_server.oauth_resource_metadata, targets.typescript.options.mcp_server.oauth_resource_metadata.authorization_servers, targets.typescript.options.mcp_server.oauth_resource_metadata.scopes_supported, targets.typescript.options.mcp_server.code_exec_permissions, targets.typescript.options.mcp_server.code_exec_permissions.allow_http_gets, targets.typescript.options.mcp_server.code_exec_permissions.allowed_methods, targets.typescript.options.mcp_server.code_exec_permissions.blocked_methods, targets.typescript.options.mcp_server.oauth_authorization_flow, targets.typescript.options.mcp_server.oauth_authorization_flow.token_url, targets.typescript.options.mcp_server.oauth_authorization_flow.authorization_url, targets.typescript.options.mcp_server.oauth_authorization_flow.scopes, "resources.*.mcp", "resources.*.mcp.tags", "resources.*.methods.*.mcp", "resources.*.methods.*.mcp.tags", "resources.*.methods.*.mcp.tool_name", "resources.*.methods.*.mcp.description", targets.typescript.options.mcp_server.enable_get_agentic_help_tool, targets.typescript.options.mcp_server.host.stainless, targets.typescript.options.mcp_server.publish.github.release_assets, targets.typescript.options.mcp_server.publish.release.branch, targets.typescript.options.mcp_server.publish.release.prerelease, targets.node.options.mcp_server]
 ---
@@ -114,6 +114,8 @@ next to the SDK at the same version.
 4. The server works over stdio and over `--transport=http`, and `/.well-known/oauth-protected-resource`
    returns the configured metadata.
 5. No generated file references `stainless.com`, `stlmcp.com` or `api.stainless.com`.
+
+**2026-12-25 (M8 task 726, D179): acceptance 5 is checked by one list.** `tools/check-no-hosted-stainless.mjs` bans `api.stainless.com`, `stlmcp.com`, `vscode.stainless.com`, `stldocs.app`, `@stainless/sdk-json` and `@stainless-api/docs`, beside its four earlier identifiers, in every `--sdk-output` scan. Bare `stainless.com` stays allowed, because a user's own homepage or schema URL may name it, so acceptance 5's `stainless.com` means the hosted hosts only.
 
 **2026-12-09 (phase 3 planning, [M9 design](../07-implementation/phase-3/m9-mcp-design-v1.md)): conflicts found.** Recorded for the user's rulings; the text above is unchanged until they rule.
 - **Deprecated keys.** This page says `enable_get_agentic_help_tool` and `host.stainless` "raise a Warning". The diagnostic catalogue allows only Note for `Config/Deprecated` (`stainless-diagnostics.constant.ts:26`) and for `Migration/HostedServiceKey` (`stainlex-diagnostics.constant.ts:24`), which the migrate key mapping already raises for `host.stainless`. M9 recommends Note for both (M9 design decision 6, pending).

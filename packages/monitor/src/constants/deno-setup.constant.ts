@@ -13,6 +13,7 @@ export const denoCacheLayout: IDenoCacheLayout = {
   toolDirectory: 'deno',
   denoDirectory: 'deno-dir',
   executableName: 'deno',
+  seedDirectory: '.cache/deno',
 };
 
 /**

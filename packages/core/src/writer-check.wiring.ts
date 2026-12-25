@@ -1,7 +1,7 @@
 import type { IParityWriterCheck } from '@stainlex/migrate';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import type { IScratchConfigBuilder, IScratchFile } from '@stainlex/surface';
-import { TargetCheckStep } from '@stainlex/writer-kit';
+import { isSdkTargetWriter, TargetCheckStep } from '@stainlex/writer-kit';
 
 import type { IWriterCheckWiring } from './interfaces/i-writer-check-wiring.js';
 
@@ -14,7 +14,8 @@ import type { IWriterCheckWiring } from './interfaces/i-writer-check-wiring.js';
  * @param target - the target.
  * @param model - the SDK model the checked tree was written from: the new SDK's, or, for `diff`'s
  *   run over the base build's own tree, the base model.
- * @returns the builder, or `null` when the target has no writer.
+ * @returns the builder, or `null` when the target has no writer or its writer has no language
+ *   profile (`isSdkTargetWriter`), so no check-only configs.
  */
 export function createConfigBuilder(
   wiring: IWriterCheckWiring,
@@ -22,7 +23,7 @@ export function createConfigBuilder(
   model: ISdkModel,
 ): IScratchConfigBuilder | null {
   const writer = wiring.writers.find((candidate) => candidate.target === target);
-  if (writer === undefined) {
+  if (writer === undefined || !isSdkTargetWriter(writer)) {
     return null;
   }
   return (sdkPath, configDirectory): readonly IScratchFile[] =>

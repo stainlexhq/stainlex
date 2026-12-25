@@ -3,7 +3,7 @@ id: F43
 title: Studio (self-hosted)
 status: specified
 area: platform
-phase: 3
+phase: 4
 depends_on: [F4, F37, F40, F41, F42, F44]
 stainless_keys: []
 ---

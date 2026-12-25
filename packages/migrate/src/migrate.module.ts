@@ -11,6 +11,7 @@ import {
   ReleaseJsonService,
   ReleaseManifestService,
 } from '@stainlex/release';
+import type { GitRepositoryService } from '@stainlex/repo';
 import { extensionCatalogue, honouredExtensions } from '@stainlex/sdk-model';
 import { YamlEditService, YamlSourceService } from '@stainlex/source-positions';
 import {
@@ -29,7 +30,9 @@ import { migrationRenames } from './constants/migration-renames.constant.js';
 import { paritySuites } from './constants/parity-runner.constant.js';
 import type { IExportCheckParts } from './interfaces/i-export-check-parts.js';
 import type { IMigrateModule } from './interfaces/i-migrate-module.js';
+import type { IImportServices } from './interfaces/i-import-services.js';
 import type { IParityModuleParts } from './interfaces/i-parity-module-parts.js';
+import type { IConfigImporter } from './ports/config-importer.port.js';
 import { AdoptionDatePairingService } from './services/adoption-date-pairing.service.js';
 import { AdoptionInputPinningService } from './services/adoption-input-pinning.service.js';
 import { AdoptionLayoutService } from './services/adoption-layout.service.js';
@@ -39,12 +42,16 @@ import { AdoptionReleasePathService } from './services/adoption-release-path.ser
 import { AdoptionWorkflowScanService } from './services/adoption-workflow-scan.service.js';
 import { AdoptionWorkspaceService } from './services/adoption-workspace.service.js';
 import { ExportCheckService } from './services/export-check.service.js';
+import { ImportDetectionService } from './services/import-detection.service.js';
+import { ImportFileMoverService } from './services/import-file-mover.service.js';
+import { ImportPlanApplyService } from './services/import-plan-apply.service.js';
 import { MigrationClassificationService } from './services/migration-classification.service.js';
 import { MigrationReportService } from './services/migration-report.service.js';
 import { MigrationRewriteService } from './services/migration-rewrite.service.js';
 import { ParityRunnerService } from './services/parity-runner.service.js';
 import { WireComparisonService } from './services/wire-comparison.service.js';
 import { WireRecordingService } from './services/wire-recording.service.js';
+import { WorkingTreeGuardService } from './services/working-tree-guard.service.js';
 
 /**
  * Wires the migrate package: constructs its services and hands them to the composition root.
@@ -92,7 +99,7 @@ export function createMigrateModule(
     }),
     adoptionWorkflowScanService: new AdoptionWorkflowScanService({ gitRepositoryService }),
     adoptionWorkspaceService,
-    configImporters: [],
+    ...createImportServices(gitRepositoryService),
     ...createAdoptionSteps(
       {
         gitRepositoryService,
@@ -196,4 +203,25 @@ function createParityRunnerService(
     limits,
     inheritedPythonPath,
   });
+}
+
+/**
+ * Wires the importer framework (M19 design §4): the registered importers, the detection over them,
+ * and the guarded apply step.
+ *
+ * @param gitRepositoryService - the git service the working-tree guard and the file mover run
+ *   through.
+ * @returns the services.
+ * @remarks A new import source is one line in the `configImporters` list.
+ */
+function createImportServices(gitRepositoryService: GitRepositoryService): IImportServices {
+  const configImporters: readonly IConfigImporter[] = [];
+  return {
+    configImporters,
+    importDetectionService: new ImportDetectionService(configImporters),
+    importPlanApplyService: new ImportPlanApplyService(
+      new WorkingTreeGuardService(gitRepositoryService),
+      new ImportFileMoverService(gitRepositoryService),
+    ),
+  };
 }

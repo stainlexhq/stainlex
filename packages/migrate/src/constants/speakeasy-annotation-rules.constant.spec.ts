@@ -150,8 +150,8 @@ describe('speakeasyAnnotationRules', () => {
     });
   });
 
-  it('x-speakeasy-ignore lists the endpoint as unspecified', () => {
-    expect(valueAt(operations, 'unspecified_endpoints')).toEqual(['get /internal']);
+  it('x-speakeasy-ignore on two operations keeps both as unspecified endpoints', () => {
+    expect(valueAt(operations, 'unspecified_endpoints')).toEqual(['get /internal', 'get /legacy']);
   });
 
   it('x-speakeasy-errors, -enums, -entity and a schema name override are reported, not carried', () => {
