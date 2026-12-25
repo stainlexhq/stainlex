@@ -10,6 +10,7 @@ import {
 
 import { toMethodConfigPath, toTypedCommand } from '../constants/cli-command-name.constant.js';
 import { isGoVersionSupported, minimumCliGoVersion } from '../constants/cli-go-version.constant.js';
+import { findHomebrewTapProblem, homebrewTapKey } from '../constants/cli-homebrew-tap.constant.js';
 import { listNameCollisions } from '../constants/cli-name-collision.constant.js';
 import { cliShapeDiagnostics } from '../constants/cli-shape-diagnostics.constant.js';
 import { cliShapeOwner, cliTarget, sdkVersionKey } from '../constants/cli-target.constant.js';
@@ -115,6 +116,7 @@ export class CliShapeFinder {
       ...this.listBinaryNameShapes(model),
       ...this.listSdkVersionShapes(model),
       ...this.listGoVersionShapes(model),
+      ...this.listHomebrewTapShapes(model),
       ...this.listDerivedNameShapes(model),
     ];
   }
@@ -312,6 +314,23 @@ export class CliShapeFinder {
         specPointer: null,
         description: `${goVersionKey} is ${version}, but the modules the CLI is built on need Go ${minimumCliGoVersion} or later; remove the key, or set ${minimumCliGoVersion} or later`,
         detail: this.toDetail(cliTargetRows.goVersionTooLow.reason, [goVersionKey]),
+      },
+    ];
+  }
+
+  /** The Error of a Homebrew cask with no repository to push it to. */
+  private listHomebrewTapShapes({ cliTarget: cliTargetModel }: ISdkModel): ICliShape[] {
+    const problem = findHomebrewTapProblem(cliTargetModel);
+    if (problem === null) {
+      return [];
+    }
+    return [
+      {
+        kind: CliShapeKind.homebrewTapInvalid,
+        configPath: homebrewTapKey,
+        specPointer: null,
+        description: `${homebrewTapKey} ${problem}, so the release has no tap to push the cask to; set it to owner/homebrew-name, or remove publish.homebrew`,
+        detail: this.toDetail(cliTargetRows.homebrewTapInvalid.reason, [homebrewTapKey]),
       },
     ];
   }

@@ -40,6 +40,10 @@ export const cliShapeDiagnostics: Readonly<Record<CliShapeKind, ICliShapeDiagnos
     code: 'CLI/GoVersionTooLow',
     severity: DiagnosticSeverity.error,
   },
+  [CliShapeKind.homebrewTapInvalid]: {
+    code: 'CLI/HomebrewTapInvalid',
+    severity: DiagnosticSeverity.error,
+  },
   [CliShapeKind.derivedName]: {
     code: 'CLI/DerivedName',
     severity: DiagnosticSeverity.note,

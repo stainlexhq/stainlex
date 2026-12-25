@@ -1,0 +1,274 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`GoreleaserRegistryPublisher (F39, M10 task 820) > writes the config with homebrew and macos 1`] = `
+"# Builds the program for macOS, Linux and Windows. See https://goreleaser.com.
+version: 2
+
+project_name: acme
+
+before:
+  hooks:
+    - mkdir -p completions
+    - sh -c "go run ./cmd/acme @completion bash > completions/acme.bash"
+    - sh -c "go run ./cmd/acme @completion zsh > completions/acme.zsh"
+    - sh -c "go run ./cmd/acme @completion fish > completions/acme.fish"
+    - sh -c "go run ./cmd/acme @completion pwsh > completions/acme.ps1"
+    - go run ./cmd/acme @manpages -o man
+
+builds:
+  - id: macos
+    main: ./cmd/acme
+    binary: acme
+    mod_timestamp: '{{ .CommitTimestamp }}'
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+    goos: [darwin]
+    goarch: ['amd64', 'arm64']
+  - id: linux
+    main: ./cmd/acme
+    binary: acme
+    mod_timestamp: '{{ .CommitTimestamp }}'
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+    goos: [linux]
+    goarch: ['386', 'amd64', 'arm', 'arm64']
+  - id: windows
+    main: ./cmd/acme
+    binary: acme
+    mod_timestamp: '{{ .CommitTimestamp }}'
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+    goos: [windows]
+    goarch: ['386', 'amd64', 'arm64']
+
+archives:
+  - id: macos
+    ids: [macos]
+    name_template: '{{ .ProjectName }}_{{ .Version }}_macos_{{ .Arch }}{{ with .Arm }}v{{ . }}{{ end }}'
+    formats: [zip]
+    files:
+      - LICENSE*
+      - README*
+      - CHANGELOG*
+      - completions/*
+      - man/*/*
+  - id: linux
+    ids: [linux]
+    name_template: '{{ .ProjectName }}_{{ .Version }}_linux_{{ .Arch }}{{ with .Arm }}v{{ . }}{{ end }}'
+    formats: [tar.gz]
+    files:
+      - LICENSE*
+      - README*
+      - CHANGELOG*
+      - completions/*
+      - man/*/*
+  - id: windows
+    ids: [windows]
+    name_template: '{{ .ProjectName }}_{{ .Version }}_windows_{{ .Arch }}{{ with .Arm }}v{{ . }}{{ end }}'
+    formats: [zip]
+    files:
+      - LICENSE*
+      - README*
+      - CHANGELOG*
+      - completions/*
+      - man/*/*
+
+snapshot:
+  version_template: '{{ .Version }}-next'
+
+# The release and its notes are written before this runs.
+changelog:
+  disable: true
+
+release:
+  mode: keep-existing
+  prerelease: 'true'
+  replace_existing_artifacts: true
+
+nfpms:
+  - id: packages
+    ids: [linux]
+    package_name: acme
+    homepage: "https://docs.acme.example"
+    maintainer: "dev@acme.example"
+    description: "The command-line tool for the Acme REST API"
+    license: "Apache-2.0"
+    bindir: /usr/bin
+    formats: [apk, deb, rpm, termux.deb, archlinux]
+    contents:
+      - src: completions/acme.bash
+        dst: /usr/share/bash-completion/completions/acme
+      - src: completions/acme.fish
+        dst: /usr/share/fish/vendor_completions.d/acme.fish
+      - src: completions/acme.zsh
+        dst: /usr/share/zsh/site-functions/_acme
+      - src: completions/acme.zsh
+        dst: /usr/share/zsh/vendor-completions/_acme
+        packager: deb
+      - src: man/man1/acme.1.gz
+        dst: /usr/share/man/man1/acme.1.gz
+
+homebrew_casks:
+  - name: acme
+    ids: [macos, linux]
+    repository:
+      owner: "acme"
+      name: "homebrew-tools"
+      token: '{{ envOrDefault "HOMEBREW_TAP_GITHUB_TOKEN" "" }}'
+    homepage: "https://docs.acme.example"
+    description: "Moves widgets."
+    binaries: [acme]
+    manpages:
+      - man/man1/acme.1.gz
+    completions:
+      bash: completions/acme.bash
+      zsh: completions/acme.zsh
+      fish: completions/acme.fish
+
+notarize:
+  macos:
+    - enabled: '{{ isEnvSet "MACOS_SIGN_P12" }}'
+      ids: [macos]
+      sign:
+        certificate: '{{ .Env.MACOS_SIGN_P12 }}'
+        password: '{{ .Env.MACOS_SIGN_PASSWORD }}'
+      notarize:
+        issuer_id: '{{ .Env.MACOS_NOTARY_ISSUER_ID }}'
+        key_id: '{{ .Env.MACOS_NOTARY_KEY_ID }}'
+        key: '{{ .Env.MACOS_NOTARY_KEY }}'
+"
+`;
+
+exports[`GoreleaserRegistryPublisher (F39, M10 task 820) > writes the config without homebrew and macos 1`] = `
+"# Builds the program for macOS, Linux and Windows. See https://goreleaser.com.
+version: 2
+
+project_name: acme
+
+before:
+  hooks:
+    - mkdir -p completions
+    - sh -c "go run ./cmd/acme @completion bash > completions/acme.bash"
+    - sh -c "go run ./cmd/acme @completion zsh > completions/acme.zsh"
+    - sh -c "go run ./cmd/acme @completion fish > completions/acme.fish"
+    - sh -c "go run ./cmd/acme @completion pwsh > completions/acme.ps1"
+    - go run ./cmd/acme @manpages -o man
+
+builds:
+  - id: macos
+    main: ./cmd/acme
+    binary: acme
+    mod_timestamp: '{{ .CommitTimestamp }}'
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+    goos: [darwin]
+    goarch: ['amd64', 'arm64']
+  - id: linux
+    main: ./cmd/acme
+    binary: acme
+    mod_timestamp: '{{ .CommitTimestamp }}'
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+    goos: [linux]
+    goarch: ['386', 'amd64', 'arm', 'arm64']
+  - id: windows
+    main: ./cmd/acme
+    binary: acme
+    mod_timestamp: '{{ .CommitTimestamp }}'
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+    goos: [windows]
+    goarch: ['386', 'amd64', 'arm64']
+
+archives:
+  - id: macos
+    ids: [macos]
+    name_template: '{{ .ProjectName }}_{{ .Version }}_macos_{{ .Arch }}{{ with .Arm }}v{{ . }}{{ end }}'
+    formats: [zip]
+    files:
+      - LICENSE*
+      - README*
+      - CHANGELOG*
+      - completions/*
+      - man/*/*
+  - id: linux
+    ids: [linux]
+    name_template: '{{ .ProjectName }}_{{ .Version }}_linux_{{ .Arch }}{{ with .Arm }}v{{ . }}{{ end }}'
+    formats: [tar.gz]
+    files:
+      - LICENSE*
+      - README*
+      - CHANGELOG*
+      - completions/*
+      - man/*/*
+  - id: windows
+    ids: [windows]
+    name_template: '{{ .ProjectName }}_{{ .Version }}_windows_{{ .Arch }}{{ with .Arm }}v{{ . }}{{ end }}'
+    formats: [zip]
+    files:
+      - LICENSE*
+      - README*
+      - CHANGELOG*
+      - completions/*
+      - man/*/*
+
+snapshot:
+  version_template: '{{ .Version }}-next'
+
+# The release and its notes are written before this runs.
+changelog:
+  disable: true
+
+release:
+  mode: keep-existing
+  prerelease: 'false'
+  replace_existing_artifacts: true
+
+nfpms:
+  - id: packages
+    ids: [linux]
+    package_name: acme
+    homepage: "https://docs.acme.example"
+    maintainer: "dev@acme.example"
+    description: "The command-line tool for the Acme REST API"
+    license: "Apache-2.0"
+    bindir: /usr/bin
+    formats: [apk, deb, rpm, termux.deb, archlinux]
+    contents:
+      - src: completions/acme.bash
+        dst: /usr/share/bash-completion/completions/acme
+      - src: completions/acme.fish
+        dst: /usr/share/fish/vendor_completions.d/acme.fish
+      - src: completions/acme.zsh
+        dst: /usr/share/zsh/site-functions/_acme
+      - src: completions/acme.zsh
+        dst: /usr/share/zsh/vendor-completions/_acme
+        packager: deb
+      - src: man/man1/acme.1.gz
+        dst: /usr/share/man/man1/acme.1.gz
+"
+`;

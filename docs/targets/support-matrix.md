@@ -62,7 +62,7 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 
 ## cli: shapes not written yet
 
-10 shapes are refused, in 3 kinds. The Evidence column says whether a Stainless SDK shows the shape.
+11 shapes are refused, in 3 kinds. The Evidence column says whether a Stainless SDK shows the shape.
 
 ### `cli`: Not yet written
 
@@ -76,6 +76,7 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 | `target.goModuleUnresolved` | the Go module path is not set | A mistake in the spec or settings, not an SDK shape |
 | `target.goSdkVersionMismatch` | the Go SDK version does not fit its module path | A mistake in the spec or settings, not an SDK shape |
 | `target.goVersionTooLow` | the Go version is too low for the modules the CLI is built on | A mistake in the spec or settings, not an SDK shape |
+| `target.homebrewTapInvalid` | the Homebrew tap is not a GitHub repository | A mistake in the spec or settings, not an SDK shape |
 
 ### `cli`: Test value
 

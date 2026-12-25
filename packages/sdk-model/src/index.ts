@@ -127,6 +127,8 @@ export type { IGoTargetModel } from './interfaces/i-go-target-model.js';
 export type { IPythonHttpLimitsModel } from './interfaces/i-python-http-limits-model.js';
 export type { IPythonTargetModel } from './interfaces/i-python-target-model.js';
 export type { ICliGoSdkDependencyModel } from './interfaces/i-cli-go-sdk-dependency-model.js';
+export type { ICliHomebrewModel } from './interfaces/i-cli-homebrew-model.js';
+export type { ICliPublishingModel } from './interfaces/i-cli-publishing-model.js';
 export type { ICliTargetModel } from './interfaces/i-cli-target-model.js';
 export type { IOpenApiCodeSampleLanguageModel } from './interfaces/i-openapi-code-sample-language-model.js';
 export type { IOpenApiCodeSampleModel } from './interfaces/i-openapi-code-sample-model.js';
@@ -173,6 +175,10 @@ export type { ISdkMethodEntry } from './interfaces/i-sdk-method-entry.js';
 export type { ISdkModelDiff } from './interfaces/i-sdk-model-diff.js';
 export { extensionCatalogue } from './constants/extension-catalogue.constant.js';
 export { honouredExtensions } from './constants/honoured-extensions.constant.js';
-export { npmRegistry, pypiRegistry } from './constants/package-registries.constant.js';
+export {
+  goreleaserRegistry,
+  npmRegistry,
+  pypiRegistry,
+} from './constants/package-registries.constant.js';
 export type { IExtensionDefinition } from './interfaces/i-extension-definition.js';
 export type { IHonouredExtension } from './interfaces/i-honoured-extension.js';

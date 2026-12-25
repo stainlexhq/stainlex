@@ -19,6 +19,8 @@ export enum CliShapeKind {
   goSdkVersionMismatch = 'goSdkVersionMismatch',
   /** A Go version the CLI's modules do not build with. Stops the target. */
   goVersionTooLow = 'goVersionTooLow',
+  /** `publish.homebrew` without a tap repository a cask can be pushed to. Stops the target. */
+  homebrewTapInvalid = 'homebrewTapInvalid',
   /** A repository or binary name that was derived, not set. A Note, on every run (D209). */
   derivedName = 'derivedName',
 }

@@ -64,4 +64,9 @@ export const cliTargetRows = {
     'the Go version is too low for the modules the CLI is built on',
     ShapeEvidence.notApplicable,
   ),
+  homebrewTapInvalid: toCliRow(
+    'the release pushes the cask to the repository `publish.homebrew.tap_repo` names (F39, D207)',
+    'the Homebrew tap is not a GitHub repository',
+    ShapeEvidence.notApplicable,
+  ),
 } satisfies Record<string, IUnwritableShapeRow>;
