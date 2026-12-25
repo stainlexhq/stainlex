@@ -390,7 +390,11 @@ export class IntegrationService {
         treeDirectory: clone.scratchPath,
         target: clone.target,
         keepFiles: clone.keepFiles,
-        scaffold: await this.parts.scaffoldCommitService.resolveScaffold(clone, ownedOutput),
+        scaffold: await this.parts.scaffoldCommitService.resolveScaffold(
+          clone,
+          ownedOutput,
+          run.collector,
+        ),
         specHash: run.inputs.model.specHash,
         configHash: run.inputs.model.configHash,
         generatorVersion: this.parts.generatorVersion,

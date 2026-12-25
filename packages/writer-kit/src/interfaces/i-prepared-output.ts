@@ -1,3 +1,4 @@
+import type { IKeptScaffold } from './i-kept-scaffold.js';
 import type { IOutputFile } from './i-output-file.js';
 
 /**
@@ -27,8 +28,8 @@ export interface IPreparedOutput {
    * path and `commit` swaps the directory.
    */
   ownedPaths: readonly string[] | null;
-  /** The scaffold files not written because they or an equivalent exist (M20 task 1554 reads it). */
-  keptScaffoldPaths: readonly string[];
+  /** The scaffold files not written because they or an equivalent exist, in path order. */
+  keptScaffolds: readonly IKeptScaffold[];
   /**
    * The kept scaffold files that an interrupted first build may have left half written: no build has
    * finished yet, and they hold only the start of what stainlex writes there.

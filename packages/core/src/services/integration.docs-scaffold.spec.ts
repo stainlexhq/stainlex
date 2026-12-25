@@ -20,13 +20,13 @@ const fixtureDirectory = fileURLToPath(
 );
 
 /** Git runs several times per build. */
-const integrateTimeoutMs = 120_000;
+const integrateTimeoutMs = 300_000;
 
 /**
  * Scaffold files under `build --integrate` across stainlex versions (M20 task 1552, from the review of
  * 1543): the rules see the user's branch, not the empty scratch folder, and a scaffold file a later
  * version drops stays the user's. Git is real; the target build is stubbed with a target that owns
- * `src/stainlex/`, under the fixture's one target name.
+ * `src/stainlex/`, under the fixture's one target name. Git makes it a `unit-process` spec.
  */
 describe('build --integrate with a target that scaffolds a site', () => {
   let workspace = '';
@@ -158,8 +158,9 @@ describe('build --integrate with a target that scaffolds a site', () => {
       await integrate([packageJson]);
       commitOnNext(() => writeFileSync(join(clone, 'astro.config.ts'), 'mine\n'));
 
-      await integrate([packageJson, astroConfig]);
+      const codes = await integrate([packageJson, astroConfig]);
 
+      expect(codes).toContain('Docs/ScaffoldKept');
       expect(filesOn('next')).not.toContain('astro.config.mjs');
       expect(filesOn('generated')).not.toContain('astro.config.mjs');
       expect(git(['show', 'next:astro.config.ts'])).toBe('mine\n');
@@ -193,6 +194,22 @@ describe('build --integrate with a target that scaffolds a site', () => {
       expect(git(['show', 'next:astro.config.mjs'])).toBe('generated\n');
       expect(filesOn('generated')).toContain('astro.config.mjs');
       expect(git(['show', 'next:src/stainlex/sdk.json'])).toBe('2\n');
+    },
+    integrateTimeoutMs,
+  );
+
+  it(
+    "checks the user's version of a scaffold file on the branch it integrates onto",
+    async () => {
+      const inspectKept = vi.fn(() => []);
+      const inspected = { ...packageJson, scaffold: { presentWhenAnyOf: [], inspectKept } };
+      expect(await integrate([inspected])).not.toContain('Docs/ScaffoldKept');
+      commitOnNext(() => writeFileSync(join(clone, 'package.json'), '{ "mine": true }\n'));
+
+      const codes = await integrate([inspected]);
+
+      expect(codes).toContain('Docs/ScaffoldKept');
+      expect(inspectKept.mock.calls).toEqual([['{ "mine": true }\n']]);
     },
     integrateTimeoutMs,
   );

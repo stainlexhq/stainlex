@@ -9,6 +9,7 @@ import {
   homePageEquivalents,
 } from '../constants/docs-scaffold.constant.js';
 import { docsOwnedPath } from '../constants/docs-target.constant.js';
+import type { DocsDependencyService } from './docs-dependency.service.js';
 
 /**
  * Writes the scaffold of a docs site: the Astro project around `src/stainlex/`, which is the user's from
@@ -21,6 +22,11 @@ import { docsOwnedPath } from '../constants/docs-target.constant.js';
  *   `preview` all load before they would send anything.
  */
 export class DocsScaffoldFileService {
+  /**
+   * @param docsDependencyService - checks the `package.json` the user made their own.
+   */
+  constructor(private readonly docsDependencyService: DocsDependencyService) {}
+
   /**
    * Lists the scaffold files.
    *
@@ -37,7 +43,14 @@ export class DocsScaffoldFileService {
         this.buildAstroConfig(organizationName),
         astroConfigEquivalents,
       ),
-      this.toScaffold('package.json', this.buildPackageManifest(organizationName)),
+      {
+        path: 'package.json',
+        content: this.buildPackageManifest(organizationName),
+        scaffold: {
+          presentWhenAnyOf: [],
+          inspectKept: (text) => this.docsDependencyService.findOutdated(text),
+        },
+      },
       this.toScaffold('src/content.config.ts', this.buildContentConfig(), contentConfigEquivalents),
       this.toScaffold(
         'src/content/docs/index.mdx',
@@ -96,6 +109,9 @@ export default defineConfig({
       title: ${JSON.stringify(organizationName)},
       // The API reference, at /api. Options: basePath (default '/api') and llmsTxt (default true).
       plugins: [stainlexDocs()],
+      // With no sidebar, every guide and the API reference are listed. To choose the order, list your
+      // own entries; the last one here stands for the API reference:
+      // sidebar: ['index', { label: 'stainlex:api', link: '/' }],
     }),
   ],
 });

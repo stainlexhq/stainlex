@@ -5,6 +5,7 @@ import { FileSystemEntryKind } from '../enums/file-system-entry-kind.enum.js';
 import { OutputPathNotOwnedException } from '../exceptions/output-path-not-owned.exception.js';
 import { OutputWriteFailedException } from '../exceptions/output-write-failed.exception.js';
 import type { IFileSystemEntry } from '../interfaces/i-file-system-entry.js';
+import type { IKeptScaffold } from '../interfaces/i-kept-scaffold.js';
 import type { IOutputFile } from '../interfaces/i-output-file.js';
 import type { IOutputLocation } from '../interfaces/i-output-location.js';
 import type { IOwnedCleanup } from '../interfaces/i-owned-cleanup.js';
@@ -95,10 +96,10 @@ export class OwnedOutputService {
       backupPath,
       files: selection.writtenFiles,
       ownedPaths: ownedPrefixes,
-      keptScaffoldPaths: selection.keptScaffoldPaths,
+      keptScaffolds: selection.keptScaffolds,
       halfWrittenScaffoldPaths: hasRecords.includes(true)
         ? []
-        : await this.listHalfWritten(location, files, selection.keptScaffoldPaths),
+        : this.listHalfWritten(selection.keptScaffolds),
     };
   }
 
@@ -211,47 +212,45 @@ export class OwnedOutputService {
    *
    * @param location - the output path.
    * @param files - the validated files, in path order.
-   * @returns the files to write and the scaffold paths kept, both in path order.
+   * @returns the files to write and the scaffold files kept, both in path order.
    */
   private async selectWrittenFiles(
     location: IOutputLocation,
     files: readonly IOutputFile[],
   ): Promise<IScaffoldSelection> {
     const writtenFiles: IOutputFile[] = [];
-    const keptScaffoldPaths: string[] = [];
+    const keptScaffolds: IKeptScaffold[] = [];
     for (const file of files) {
       const isKept =
         file.scaffold !== undefined &&
         (await this.isScaffoldKept(location, file.path, file.scaffold));
       if (isKept) {
-        keptScaffoldPaths.push(file.path);
+        keptScaffolds.push({ file, text: await this.readUserText(location, file.path) });
       } else {
         writtenFiles.push(file);
       }
     }
-    return { writtenFiles, keptScaffoldPaths };
+    return { writtenFiles, keptScaffolds };
+  }
+
+  /** Reads the user's text at a scaffold file's own path; `null` when no file is there to read. */
+  private async readUserText({ rootPath }: IOutputLocation, path: string): Promise<string | null> {
+    const targetPath = join(rootPath, ...path.split('/'));
+    const isFile = (await this.fileSystem.readEntryKind(targetPath)) === FileSystemEntryKind.file;
+    return isFile ? this.fileSystem.readFile(targetPath) : null;
   }
 
   /**
    * Lists the kept scaffold files that hold only the start of what stainlex writes there, as a write
    * cut short by a crash leaves them.
    */
-  private async listHalfWritten(
-    { rootPath }: IOutputLocation,
-    files: readonly IOutputFile[],
-    keptScaffoldPaths: readonly string[],
-  ): Promise<readonly string[]> {
-    const halfWrittenPaths: string[] = [];
-    for (const { path, content } of files.filter((file) => keptScaffoldPaths.includes(file.path))) {
-      const targetPath = join(rootPath, ...path.split('/'));
-      if ((await this.fileSystem.readEntryKind(targetPath)) === FileSystemEntryKind.file) {
-        const text = toLfText(await this.fileSystem.readFile(targetPath));
-        if (text !== content && content.startsWith(text)) {
-          halfWrittenPaths.push(path);
-        }
-      }
-    }
-    return halfWrittenPaths;
+  private listHalfWritten(keptScaffolds: readonly IKeptScaffold[]): readonly string[] {
+    return keptScaffolds
+      .filter(({ file, text }) => {
+        const userText = text === null ? null : toLfText(text);
+        return userText !== null && userText !== file.content && file.content.startsWith(userText);
+      })
+      .map(({ file }) => file.path);
   }
 
   /**

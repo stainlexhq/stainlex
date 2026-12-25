@@ -92,6 +92,52 @@ describe('the docs target alone', () => {
     expect(read('src/content/docs/guide.md')).toBe('my guide\n');
   });
 
+  it('lists the kept scaffold files in one Note', async () => {
+    await buildDocsSite(inputs, sitePath, new DiagnosticCollector(diagnosticCatalogue));
+    writeFileSync(join(sitePath, 'astro.config.mjs'), 'my config\n');
+    rmSync(join(sitePath, 'src/content/docs/index.mdx'));
+    writeFileSync(join(sitePath, 'src/content/docs/index.md'), 'my home\n');
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+
+    await buildDocsSite(inputs, sitePath, collector);
+
+    expect(collector.list()).toEqual([
+      expect.objectContaining({
+        code: 'Docs/ScaffoldKept',
+        severity: 'note',
+        target: 'docs',
+        message:
+          "The docs target kept your own version of 2 scaffold files: 'astro.config.mjs', 'src/content/docs/index.mdx'.",
+      }),
+    ]);
+  });
+
+  it('says nothing on a rebuild of an unchanged scaffold, in any line endings', async () => {
+    await buildDocsSite(inputs, sitePath, new DiagnosticCollector(diagnosticCatalogue));
+    writeFileSync(join(sitePath, 'tsconfig.json'), read('tsconfig.json').replaceAll('\n', '\r\n'));
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+
+    await buildDocsSite(inputs, sitePath, collector);
+
+    expect(collector.list()).toEqual([]);
+  });
+
+  it("warns when the user's package.json is too old for the runtime", async () => {
+    await buildDocsSite(inputs, sitePath, new DiagnosticCollector(diagnosticCatalogue));
+    writeFileSync(
+      join(sitePath, 'package.json'),
+      read('package.json').replace(/"astro": "[^"]+"/, '"astro": "^5.0.0"'),
+    );
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+
+    await buildDocsSite(inputs, sitePath, collector);
+
+    expect(collector.list().map(({ code, severity }) => [code, severity])).toEqual([
+      ['Docs/DependencyOutdated', 'warning'],
+      ['Docs/ScaffoldKept', 'note'],
+    ]);
+  });
+
   it('marks every file outside src/stainlex as scaffold', async () => {
     const { docsWriter } = createDocsModule();
     const files = await docsWriter.write(inputs.model, {

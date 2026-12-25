@@ -2,11 +2,13 @@ import type { IOutputFile } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 
 import { docsSiteDependencies } from '../constants/docs-site-dependencies.constant.js';
+import type { IPackageDependencies } from '../interfaces/i-package-dependencies.js';
+import { DocsDependencyService } from './docs-dependency.service.js';
 import { DocsScaffoldFileService } from './docs-scaffold-file.service.js';
 
 /** The files a docs site starts from, which are the user's after the first build (M20 task 1552). */
 describe('DocsScaffoldFileService', () => {
-  const service = new DocsScaffoldFileService();
+  const service = new DocsScaffoldFileService(new DocsDependencyService());
 
   /** Finds one scaffold file of a site. */
   function fileOf(path: string, organizationName = 'Acme'): IOutputFile {
@@ -62,7 +64,7 @@ describe('DocsScaffoldFileService', () => {
   it('pins the versions and overrides of the docs site constant, with no sharp', () => {
     const manifest: unknown = JSON.parse(fileOf('package.json').content);
 
-    expect(manifest).toEqual({
+    expect(manifest).toMatchObject({
       name: 'acme-docs',
       private: true,
       type: 'module',
@@ -78,6 +80,22 @@ describe('DocsScaffoldFileService', () => {
     expect(fileOf('astro.config.mjs').content).toContain(
       'image: { service: passthroughImageService() }',
     );
+  });
+
+  it('installs the packages of every group of the docs site constant, whatever the groups are', () => {
+    const { dependencies } = JSON.parse(fileOf('package.json').content) as IPackageDependencies;
+    const { overrides, ...installed } = docsSiteDependencies;
+    const groups = Object.values(installed).filter((group) => typeof group === 'object');
+
+    expect(dependencies).toMatchObject(Object.assign({}, ...groups));
+    expect(Object.keys(dependencies ?? {})).toHaveLength(
+      2 + groups.flatMap((group) => Object.keys(group)).length,
+    );
+    expect(dependencies).not.toMatchObject(overrides);
+  });
+
+  it('shows where the API reference goes in a sidebar the user writes', () => {
+    expect(fileOf('astro.config.mjs').content).toContain("{ label: 'stainlex:api', link: '/' }");
   });
 
   it('calls stainlexDocs() and turns Astro telemetry off for every command', () => {

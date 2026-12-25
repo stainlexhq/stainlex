@@ -23,6 +23,7 @@ import { EnvService } from './services/env.service.js';
 import { IntegratedTreeCheckService } from './services/integrated-tree-check.service.js';
 import { IntegrationService } from './services/integration.service.js';
 import { ScaffoldCommitService } from './services/scaffold-commit.service.js';
+import { ScaffoldReportService } from './services/scaffold-report.service.js';
 import { ToolchainService } from './services/toolchain.service.js';
 
 /**
@@ -70,7 +71,10 @@ export function createIntegrationService(wiring: IIntegrationWiring): Integratio
       gitRepositoryService,
       generatedBranchService,
     ),
-    scaffoldCommitService: new ScaffoldCommitService(new UserScaffoldService(gitRepositoryService)),
+    scaffoldCommitService: new ScaffoldCommitService(
+      new UserScaffoldService(gitRepositoryService),
+      new ScaffoldReportService(),
+    ),
     createIntegrationChainService: (reviewHost?: IReviewRequestHost) =>
       new IntegrationChainService(
         createChainParts(reviewHost ?? localReviewHost),
