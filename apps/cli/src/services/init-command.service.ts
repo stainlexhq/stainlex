@@ -1,6 +1,10 @@
 import type { IBuildRequest } from '@stainlex/core';
 import { type Command, Option } from 'commander';
 
+import {
+  createImportAllowDirtyOption,
+  createImportFromOption,
+} from '../constants/import-options.constant.js';
 import { ExitCode } from '../enums/exit-code.enum.js';
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
@@ -23,9 +27,10 @@ export class InitCommandService {
   ) {}
 
   /**
-   * Adds `init [--org <name>] [--target <target>]...`: writes `stainlex.yml` and the workspace file
-   * with an `output_path` per enabled target, or `stainlex.init.yml` beside an existing config, then
-   * prints the diagnostic pass over it. `--target` is repeatable, as `build --target` is (H-23); none
+   * Adds `init [--from <source>] [--api <name>] [--allow-dirty] [--org <name>] [--target <target>]...`:
+   * imports a detected Stainless, Fern, Speakeasy or Mintlify project (M19 design §3.1), else writes
+   * `stainlex.yml` and the workspace file with an `output_path` per enabled target, or
+   * `stainlex.init.yml` beside an existing config, then prints the diagnostic pass over it. `--target` is repeatable, as `build --target` is (H-23); none
    * enables TypeScript only.
    *
    * @param program - the program with its global flags.
@@ -39,7 +44,9 @@ export class InitCommandService {
   ): void {
     program
       .command('init')
-      .description('Write a first config guessed from the spec, never over a file, and lint it.')
+      .description(
+        'Set stainlex up here: import an existing Stainless, Fern, Speakeasy or Mintlify project, or guess a config from the spec.',
+      )
       .option(
         '--org <name>',
         "the name organization.name and the read_env prefix take (default: the spec's title)",
@@ -49,6 +56,9 @@ export class InitCommandService {
           .argParser((target: string, targets: string[]) => [...targets, target])
           .default([], 'typescript'),
       )
+      .addOption(createImportFromOption())
+      .option('--api <name>', 'the API to import, when the project holds several')
+      .addOption(createImportAllowDirtyOption())
       .action(async (options: IInitCommandOptions, command: Command) => {
         const globals = command.optsWithGlobals<ICliOptions>();
         if (globals.config !== undefined) {
@@ -61,9 +71,9 @@ export class InitCommandService {
           ...toBuildRequest(globals),
           org: options.org ?? null,
           targets: options.target,
-          from: null,
-          apiName: null,
-          isDirtyAllowed: false,
+          from: options.from ?? null,
+          apiName: options.api ?? null,
+          isDirtyAllowed: options.allowDirty,
         });
         commandRun.exitCode = this.exitCodeService.resolveOutcomeExitCode(outcome);
         this.diagnosticsReporterService.reportInit(

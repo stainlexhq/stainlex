@@ -40,7 +40,6 @@ const importedInitOutcome: IInitOutcome = {
   import: {
     source: ImportSource.stainless,
     fileChanges: [
-      { kind: ImportFileChangeKind.write, path: 'stainlex.yml', destination: null },
       { kind: ImportFileChangeKind.move, path: 'stainless.yml', destination: 'stainlex.yml' },
     ],
     checklist: [
@@ -116,7 +115,6 @@ describe('stainlex init', () => {
       [
         'Imported the stainless project.',
         'Files:',
-        '  write stainlex.yml',
         '  move stainless.yml -> stainlex.yml',
         'Outside the repository:',
         '  .github/workflows/sync.yml:13: Remove the upload-openapi-spec step.',
@@ -138,6 +136,25 @@ describe('stainlex init', () => {
     expect(validate(guessedDocument), JSON.stringify(validate.errors)).toBe(true);
     expect(importedDocument).toMatchObject({ schemaVersion: 8, import: { source: 'stainless' } });
     expect(guessedDocument).toMatchObject({ import: null });
+  });
+
+  it('passes --from, --api and --allow-dirty to init, and nothing by default', async () => {
+    const chosen = await runCli(['init', '--from', 'fern', '--api', 'plants', '--allow-dirty']);
+    const detected = await runCli(['init']);
+
+    expect(chosen.requests).toEqual([
+      expect.objectContaining({ from: ImportSource.fern, apiName: 'plants', isDirtyAllowed: true }),
+    ]);
+    expect(detected.requests).toEqual([
+      expect.objectContaining({ from: null, apiName: null, isDirtyAllowed: false }),
+    ]);
+  });
+
+  it('refuses a --from that names no import source, as a usage error', async () => {
+    const { exitCode, requests } = await runCli(['init', '--from', 'readme']);
+
+    expect(exitCode).toBe(ExitCode.usage);
+    expect(requests).toEqual([]);
   });
 
   it('passes each --target to init, and none by default', async () => {
