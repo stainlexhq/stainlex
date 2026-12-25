@@ -62,7 +62,7 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 
 ## cli: shapes not written yet
 
-13 shapes are refused, in 3 kinds. The Evidence column says whether a Stainless SDK shows the shape.
+10 shapes are refused, in 3 kinds. The Evidence column says whether a Stainless SDK shows the shape.
 
 ### `cli`: Not yet written
 
@@ -76,9 +76,6 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 | `target.goModuleUnresolved` | the Go module path is not set | A mistake in the spec or settings, not an SDK shape |
 | `target.goSdkVersionMismatch` | the Go SDK version does not fit its module path | A mistake in the spec or settings, not an SDK shape |
 | `target.goVersionTooLow` | the Go version is too low for the modules the CLI is built on | A mistake in the spec or settings, not an SDK shape |
-| `unconfirmed.clientMethodCommand` | written, in an unconfirmed form: a `$client` method is a command at the root | No Stainless SDK shows this shape |
-| `unconfirmed.formatDefaults` | written, in an unconfirmed form: the default output formats and the method `cli.format` and `cli.filter` | No Stainless SDK shows this shape |
-| `unconfirmed.streamingCommand` | written, in an unconfirmed form: a streaming method prints one event per line | No Stainless SDK shows this shape |
 
 ### `cli`: Test value
 
@@ -91,6 +88,16 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 | Row | Not supported | Evidence |
 |---|---|---|
 | `testValue.unsatisfiableComposition` | an allOf asks for values no one test value satisfies | A mistake in the spec or settings, not an SDK shape |
+
+## cli: written in an unconfirmed form
+
+These 3 forms are written. No Stainless SDK we have checked shows them, so a Stainless SDK may write them another way.
+
+| Row | Form |
+|---|---|
+| `U-1` | a `$client` method is a command at the root |
+| `U-2` | `default_format`, `default_json_get_format`, `default_error_format`, `cli.format` and `cli.filter` set defaults a flag overrides |
+| `U-3` | a streaming method prints one event per line |
 
 ## docs: shapes not written yet
 

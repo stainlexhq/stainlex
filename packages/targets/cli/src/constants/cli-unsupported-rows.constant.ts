@@ -65,25 +65,3 @@ export const cliTargetRows = {
     ShapeEvidence.notApplicable,
   ),
 } satisfies Record<string, IUnwritableShapeRow>;
-
-/**
- * What the CLI writes in a form no pinned Stainless CLI shows (M10 appendix §B, U-1 to U-3): listed in
- * the support matrix as UNCONFIRMED, never refused.
- */
-export const cliUnconfirmedRows = {
-  clientMethodCommand: toCliRow(
-    'U-1: a `$client` method as a command at the root',
-    'written, in an unconfirmed form: a `$client` method is a command at the root',
-    ShapeEvidence.unseen,
-  ),
-  formatDefaults: toCliRow(
-    'U-2: `default_format`, `default_json_get_format`, `default_error_format`, `cli.format` and `cli.filter`',
-    'written, in an unconfirmed form: the default output formats and the method `cli.format` and `cli.filter`',
-    ShapeEvidence.unseen,
-  ),
-  streamingCommand: toCliRow(
-    'U-3: a streaming method prints one event per line',
-    'written, in an unconfirmed form: a streaming method prints one event per line',
-    ShapeEvidence.unseen,
-  ),
-} satisfies Record<string, IUnwritableShapeRow>;

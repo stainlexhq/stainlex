@@ -6,6 +6,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { buildFixtureModel } from '../../../python/test/fixture-model.js';
 import { createCliModule } from '../cli.module.js';
+import { cliRefusalRegistry } from '../constants/cli-refusal-registry.constant.js';
+import { cliUnconfirmedForms } from '../constants/cli-unconfirmed-forms.constant.js';
 
 /** The CLI fixture: one method of each kind the CLI tells apart. */
 const fixtureDirectory = fileURLToPath(
@@ -240,6 +242,13 @@ describe('the CLI shape finder (M10 task 793)', () => {
       expect(description).not.toMatch(/F30|M10|design|UNCONFIRMED|D20\d/u);
       expect(detail).toMatch(/^Owner: F30 \(M10\)\. Reason: .+\. Config path: .+\.$/u);
     }
+  });
+
+  it('registers no written form as a refusal', () => {
+    expect(
+      cliRefusalRegistry.map(({ id }) => id).filter((id) => id.includes('unconfirmed')),
+    ).toEqual([]);
+    expect(cliUnconfirmedForms.map(({ id }) => id)).toEqual(['U-1', 'U-2', 'U-3']);
   });
 
   it('raises the CLI/DerivedName Note while either name is derived, and not once both are set', () => {
