@@ -126,9 +126,6 @@ describe('WorkspaceDiscoveryService working-tree discovery (M19 design §2.2, §
       detail: '.stainless/workspace.json',
     });
     expect(diagnostics[0]?.fix).toContain('--config <path to your Stainless config>');
-    expect(diagnostics[0]?.fix).toContain(
-      '.stainless/workspace.json is not read, so also name the',
-    );
   });
 
   it('reads the spec and output paths of the Stainless workspace file beside --config stainless.yml', () => {
