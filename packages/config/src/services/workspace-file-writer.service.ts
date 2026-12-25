@@ -3,6 +3,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 
 import {
   stainlexDirectoryName,
+  stainlexGitignoreText,
   stainlexWorkspaceFileName,
   workspaceFileNames,
 } from '../constants/workspace-file-names.constant.js';
@@ -34,9 +35,6 @@ const refusalCodes: readonly string[] = [
   'EROFS',
   'ENOTSUP',
 ];
-
-/** What `.stainlex/.gitignore` holds: everything ignored but itself and the workspace file. */
-const stainlexGitignoreText = '*\n!.gitignore\n!workspace.json\n';
 
 /**
  * Writes `.stainlex/workspace.json` for `workspace init` (F2, F42).

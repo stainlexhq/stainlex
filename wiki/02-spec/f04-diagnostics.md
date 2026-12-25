@@ -110,6 +110,7 @@ These codes do not exist in Stainless. They are the complete set used anywhere i
 | `Config/UndocumentedKey` | Warning; **Error** for an unknown target name ([D18](../06-decisions/decision-log.md)) | A config key or `x-stainless-*` extension appears in no documented Stainless source | [F2](f02-config-file.md), [compatibility mode](../04-migration/compatibility-mode.md) |
 | `Config/WorkspaceFileShadowed` | Warning | `.stainlex/workspace.json` and `.stainless/workspace.json` sit in the same directory, so the `.stainlex` one wins | [F2](f02-config-file.md), [compatibility mode](../04-migration/compatibility-mode.md) |
 | `Migration/AmbiguousConfigFile` | Fatal | More than one candidate config file is found | [F2](f02-config-file.md), [compatibility mode](../04-migration/compatibility-mode.md) |
+| `Migration/LeftoverStainlessFile` | Error | A Stainless config or workspace file is still beside `stainlex.yml`; the Stainless file is never read. Raised by the Stainless import when `stainlex.yml` differs from what the Stainless files import to, so nothing is written (M19 design §2.2, §4.5); discovery raises it too once task 1501 lands | [F2](f02-config-file.md) |
 | `Migration/AmbiguousPlacement` | Note | A key with an ambiguous documented placement is read at one of its candidate locations | [key mapping](../04-migration/key-mapping.md) |
 | `Migration/DeprecatedTarget` | Warning; Fatal if `targets.typescript` is also present | `targets.node` is present | [F21](f21-typescript.md), [compatibility mode](../04-migration/compatibility-mode.md) |
 | `Migration/HostedServiceKey` | Note | A key tied to a hosted Stainless service is given its local meaning; the F40 action inputs `stainless_api_key`, `org` and `project` raise it too, one Note each (M6 task 550, 2026-11-11) | [key mapping](../04-migration/key-mapping.md) |
@@ -309,6 +310,8 @@ These codes do not exist in Stainless. They are the complete set used anywhere i
 2026-12-17 and 2026-12-18 (F49, tasks 1404–1418): the `Postman/*` codes added, specified on [F49](f49-postman-collection.md) and raised by `postman setup`, `generate` and `push` (design §2.5, §3; design 2 §4–§6); every name was confirmed by the maintainer on 2026-12-17 and 2026-12-18 and applied in code (see the [names page](../07-implementation/phase-3/f49-postman-names-to-confirm-v1.md)).
 
 2026-12-18 (M17, task 1201): thirteen monitor-gap codes added, specified on F48 (M17 design appendix §E), the rows from `Monitor/HistoryUnwritable` to `Monitor/ConditionUnresolved`; names confirmed by the maintainer on 2026-12-15 (see the [names page](../07-implementation/phase-3/m17-monitor-gaps-names-to-confirm-v1.md)). The appendix's Info for `Monitor/CheckUnconverted` is the catalogue's Note.
+
+2026-12-25 (M19, task 1516): `Migration/LeftoverStainlessFile` added (Error), first raised by the Stainless import's resume check; task 1501 raises it from discovery.
 
 2026-12-25 (M19, task 1507): the eleven `Import/*` codes added, raised by the importers of `stainlex init` and `stainlex migrate` (M19 design appendix §6.2); `Import/ForeignAnnotationsUnread` is raised by `build`'s extension scan. Names to confirm on the M19 design appendix 2 §15 (`Import/*` or `Migration/Import*`).
 

@@ -7,8 +7,9 @@ import type { ImportPlanApplyService } from '../services/import-plan-apply.servi
  */
 export interface IImportServices {
   /**
-   * The registered config importers, one per import source (M19 design §4.1). Empty until the
-   * adapters land (tasks 1515–1521); a new source is one line in `createImportServices`.
+   * The registered config importers, one per import source (M19 design §4.1): Stainless today,
+   * the others as their adapters land (tasks 1517–1521); a new source is one line in
+   * `createImportServices`.
    */
   configImporters: readonly IConfigImporter[];
   /** Detects the one import source `init` and `migrate` import from (M19 design §3.1). */

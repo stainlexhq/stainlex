@@ -1,12 +1,9 @@
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
+import { stainlexDirectoryName, stainlexGitignoreText } from '@stainlex/config';
 import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
 
-import {
-  stainlexFolderGitignore,
-  stainlexFolderName,
-} from '../constants/stainlex-folder.constant.js';
 import { importBackupDirectory } from '../constants/import-working-tree.constant.js';
 import { ImportFileChangeKind } from '../enums/import-file-change-kind.enum.js';
 import { ImportApplyInterruptedException } from '../exceptions/import-apply-interrupted.exception.js';
@@ -167,9 +164,9 @@ export class ImportPlanApplyService {
     const folder = dirname(plan.workspaceFilePath);
     const gitignorePath = join(folder, '.gitignore');
     const isGitignoreMissing =
-      basename(folder) === stainlexFolderName && !existsSync(gitignorePath);
+      basename(folder) === stainlexDirectoryName && !existsSync(gitignorePath);
     return [
-      ...(isGitignoreMissing ? [{ path: gitignorePath, text: stainlexFolderGitignore }] : []),
+      ...(isGitignoreMissing ? [{ path: gitignorePath, text: stainlexGitignoreText }] : []),
       { path: plan.workspaceFilePath, text: plan.workspaceFile },
     ];
   }
@@ -214,7 +211,7 @@ export class ImportPlanApplyService {
   private writeGitignore(folder: string, created: IImportCreatedPaths): void {
     const path = join(folder, '.gitignore');
     if (!existsSync(path)) {
-      this.writeFile(path, stainlexFolderGitignore, created);
+      this.writeFile(path, stainlexGitignoreText, created);
     }
   }
 
