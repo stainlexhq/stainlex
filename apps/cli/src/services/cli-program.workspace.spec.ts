@@ -193,9 +193,9 @@ describe('stainlex workspace', () => {
   });
 
   it('workspace status prints what discovery found about the workspace file: pretty on stderr, JSON in diagnostics', async () => {
-    const workspaceText = '{"stainless_config": "../stainless.yml"}';
+    const workspaceText = '{"stainless_config": "../stainlex.yml"}';
     const directory = createDirectory({
-      'stainless.yml': '',
+      'stainlex.yml': '',
       '.stainlex/workspace.json': workspaceText,
       '.stainless/workspace.json': workspaceText,
     });
@@ -210,7 +210,7 @@ describe('stainlex workspace', () => {
     const report: unknown = JSON.parse(json.stdout);
     expect(report).toMatchObject({
       workspaceFile: '.stainlex/workspace.json',
-      diagnostics: [{ code: 'Config/WorkspaceFileShadowed', severity: 'warning' }],
+      diagnostics: [{ code: 'Migration/LeftoverStainlessFile', severity: 'error' }],
     });
     expect(new Ajv().compile(workspaceStatusSchema)(report)).toBe(true);
   });

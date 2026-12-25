@@ -152,9 +152,7 @@ below is kept as history.
   the workspace file's directory, the config, a spec, the current or home directory, or a filesystem
   root is `outputPathOverlap` (exit `2`), so `lint` raises it too (G48). See the M0 contract on
   [F42](f42-stainlex-cli.md).
-- **Built in M1a** (R14): `Config/WorkspaceFileShadowed` when `.stainlex/workspace.json` and
-  `.stainless/workspace.json` share a directory (the nearer directory wins, so no Warning across
-  directories), `Migration/HostedServiceKey` for `project`, `Config/UndocumentedKey` for a
+- **Built in M1a** (R14): `Migration/HostedServiceKey` for `project`, `Config/UndocumentedKey` for a
   `generator_version` outside `.stainlex/workspace.json`, and the `Config/DiscoveryStep` Notes under
   `--verbose`. The `targets.node` alias to `typescript` lands with [F21](f21-typescript.md) in M2,
   and the hash is settled by D24.

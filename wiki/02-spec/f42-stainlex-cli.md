@@ -133,7 +133,7 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
   repeated `--output-path` is invalid usage.
 - **`workspace status`** prints the workspace discovery finds: workspace file, config, specs,
   targets and `generator_version`, every path relative to the workspace root, and discovery's
-  findings about it (`Config/WorkspaceFileShadowed`, `Migration/HostedServiceKey`, a misplaced
+  findings about it (`Migration/LeftoverStainlessFile`, `Migration/HostedServiceKey`, a misplaced
   `generator_version`), on stderr under `pretty` (M66). No config is loaded, so
   `diagnostics.ignored` does not apply, and the findings do not change the exit code. Under
   `--format json` it is a document of its own, not the run result: `workspaceFile`, `config`,

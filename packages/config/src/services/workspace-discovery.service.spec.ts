@@ -289,7 +289,7 @@ describe('WorkspaceDiscoveryService', () => {
     });
   });
 
-  it('.stainlex and .stainless in one directory: .stainlex wins with one Config/WorkspaceFileShadowed warning', () => {
+  it('.stainlex beside .stainless in one directory: .stainlex wins and the Stainless file is one Migration/LeftoverStainlessFile', () => {
     const root = createTree({
       '.git/': '',
       '.stainlex/workspace.json': JSON.stringify({ stainless_config: 'from-stainlex.yml' }),
@@ -300,25 +300,13 @@ describe('WorkspaceDiscoveryService', () => {
     const workspace = discoverFrom(root, {}, collector);
 
     expect(workspace.configPath).toBe(`${toPosixPath(root)}/.stainlex/from-stainlex.yml`);
-    expect(workspace.rootDirectory).toBe(toPosixPath(root));
     expect(workspace.workspaceFilePath).toBe(`${toPosixPath(root)}/.stainlex/workspace.json`);
-    const shadowed = collector
-      .list()
-      .find((found) => found.code === 'Config/WorkspaceFileShadowed');
-    expect(collector.list().map((found) => found.code)).toEqual([
-      'Migration/LeftoverStainlessFile',
-      'Config/WorkspaceFileShadowed',
-    ]);
-    expect(shadowed).toMatchObject({
-      code: 'Config/WorkspaceFileShadowed',
-      severity: DiagnosticSeverity.warning,
+    expect(collector.list()).toHaveLength(1);
+    expect(collector.list()[0]).toMatchObject({
+      code: 'Migration/LeftoverStainlessFile',
+      severity: DiagnosticSeverity.error,
+      detail: '.stainless/workspace.json',
     });
-    expect(shadowed?.message).toBe(
-      '.stainlex/workspace.json and .stainless/workspace.json both exist; only .stainlex/workspace.json is read.',
-    );
-    expect(shadowed?.fix).toBe(
-      'Delete .stainless/workspace.json, or merge it into .stainlex/workspace.json.',
-    );
   });
 
   it('project: acme raises one Migration/HostedServiceKey note at the project key', () => {

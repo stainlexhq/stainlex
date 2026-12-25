@@ -12,12 +12,10 @@ import type { Ajv, ErrorObject, ValidateFunction } from 'ajv';
 import { schemaErrorMessages } from '../constants/schema-error-messages.constant.js';
 import {
   stainlessDirectoryName,
-  stainlessWorkspaceFileName,
   stainlexDirectoryName,
   stainlexWorkspaceFileName,
   workspaceFileNames,
 } from '../constants/workspace-file-names.constant.js';
-import type { IFoundWorkspaceFile } from '../interfaces/i-found-workspace-file.js';
 import type { ILoadedWorkspaceFile } from '../interfaces/i-loaded-workspace-file.js';
 import type { IWorkspaceFile } from '../interfaces/i-workspace-file.js';
 import { workspaceFileSchema } from '../schemas/workspace-file.schema.js';
@@ -71,9 +69,9 @@ export class WorkspaceFileReaderService {
    * @throws PipelineStoppedException carrying `UserGeneratedFatalError` when the file cannot be
    *   read, is not well-formed YAML or JSON, or has the wrong shape.
    * @remarks
-   * Only `.stainlex/workspace.json` is read. With a `.stainless/workspace.json` beside it,
-   * `Config/WorkspaceFileShadowed` names both. A `.stainless/workspace.json` alone is never read,
-   * so the search passes it and goes on up.
+   * Only `.stainlex/workspace.json` is read. A `.stainless/workspace.json`, alone or beside it, is
+   * never read, so the search passes it; discovery reports it as `Migration/NotMigrated` or
+   * `Migration/LeftoverStainlessFile`.
    */
   read(
     startDirectory: string,
@@ -90,24 +88,13 @@ export class WorkspaceFileReaderService {
         generatorVersionLocation: null,
       };
     }
-    const root = this.resolveProjectRoot(found.path);
-    const shownPath = toPosixPath(relative(root, found.path));
-    if (found.shadowedPath !== null) {
-      this.configDiagnosticService.reportWorkspaceFileShadowed(
-        collector,
-        shownPath,
-        toPosixPath(relative(root, found.shadowedPath)),
-      );
-    }
-    const parsed = this.parse(
-      shownPath,
-      this.readBytes(found.path, shownPath, collector),
-      collector,
-    );
+    const root = this.resolveProjectRoot(found);
+    const shownPath = toPosixPath(relative(root, found));
+    const parsed = this.parse(shownPath, this.readBytes(found, shownPath, collector), collector);
     const file = this.validate(parsed, shownPath, collector);
     const generatorVersion = this.reportSpecialKeys(file, parsed, shownPath, collector);
     return {
-      path: toPosixPath(found.path),
+      path: toPosixPath(found),
       rootDirectory: toPosixPath(root),
       file,
       generatorVersion,
@@ -138,20 +125,18 @@ export class WorkspaceFileReaderService {
   /**
    * The nearest workspace file: `.stainlex/workspace.json`, and for a past revision the Stainless
    * names too, in the documented precedence. In a working tree a `.stainless/workspace.json` is
-   * never read (M19 design §2.2): beside the stainlex file it is reported as shadowed, and alone it
-   * is the scan's `Migration/NotMigrated`.
+   * never read (M19 design §2.2).
+   *
+   * @returns the file's operating-system path, or `null` when there is none.
    */
-  private find(startDirectory: string, isHistoricalRevision: boolean): IFoundWorkspaceFile | null {
+  private find(startDirectory: string, isHistoricalRevision: boolean): string | null {
     const names = isHistoricalRevision ? workspaceFileNames : [stainlexWorkspaceFileName];
     for (const directory of this.listSearchedDirectories(startDirectory)) {
       const [winner] = names
         .map((name) => join(directory, name))
         .filter((candidate) => existsSync(candidate));
       if (winner !== undefined) {
-        const shadowedPath = join(directory, stainlessWorkspaceFileName);
-        const isShadowing =
-          winner === join(directory, stainlexWorkspaceFileName) && existsSync(shadowedPath);
-        return { path: winner, shadowedPath: isShadowing ? shadowedPath : null };
+        return winner;
       }
     }
     return null;

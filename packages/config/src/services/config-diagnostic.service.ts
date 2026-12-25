@@ -44,29 +44,6 @@ export class ConfigDiagnosticService {
   }
 
   /**
-   * Records that two workspace files sit in one directory and one of them was ignored.
-   *
-   * @param collector - the run's collector.
-   * @param winnerPath - the `.stainlex/workspace.json` that is read, as a POSIX path.
-   * @param shadowedPath - the `.stainless/workspace.json` that is not, as a POSIX path.
-   */
-  reportWorkspaceFileShadowed(
-    collector: DiagnosticCollector,
-    winnerPath: string,
-    shadowedPath: string,
-  ): void {
-    collector.add({
-      ...this.build(
-        'Config/WorkspaceFileShadowed',
-        DiagnosticSeverity.warning,
-        null,
-        `${winnerPath} and ${shadowedPath} both exist; only ${winnerPath} is read.`,
-      ),
-      fix: `Delete ${shadowedPath}, or merge it into ${winnerPath}.`,
-    });
-  }
-
-  /**
    * Records `Migration/NotMigrated` at Fatal and stops the run: a Stainless config or workspace
    * file is found and there is no `stainlex.yml` (M19 design §2.2).
    *
