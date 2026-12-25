@@ -1,0 +1,127 @@
+openapi: 3.0.3
+info:
+  title: SDKJSON API
+  version: 1.0.0
+security:
+  - BearerAuth: []
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      summary: Check health
+      responses:
+        '200':
+          description: The service is up.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+  /accounts/{account_id}:
+    get:
+      operationId: getAccount
+      summary: Retrieve an account
+      description: Retrieves one account by its ID.
+      x-stainless-snippets:
+        typescript: "const account = await client.accounts.retrieve('acc_123');"
+      x-stainless-examples:
+        - title: Fetch a known account
+          request:
+            typescript: "await client.accounts.retrieve('acc_known');"
+            python: "client.accounts.retrieve('acc_known')"
+          response: { id: acc_known, name: Known }
+        - request:
+            python: "client.accounts.retrieve('acc_other')"
+      parameters:
+        - name: account_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+        '404':
+          description: No such account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /accounts/internal:
+    get:
+      operationId: getInternal
+      responses:
+        '200':
+          description: Internal.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+  /accounts:
+    post:
+      operationId: createAccount
+      summary: Create an account
+      deprecated: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+      responses:
+        '201':
+          description: The created account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+  /accounts/{account_id}/cards:
+    get:
+      operationId: listCards
+      parameters:
+        - name: account_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The cards.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    Account:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    ErrorBody:
+      type: object
+      properties:
+        message:
+          type: string

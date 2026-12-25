@@ -1,0 +1,258 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`SdkJsonService (M8 task 718) > writes the fixture's SDKJSON 1`] = `
+"{
+  "name": "acme",
+  "kind": "spec",
+  "security_schemes": [
+    {
+      "type": "bearer",
+      "name": "BearerAuth",
+      "title": "BearerAuth",
+      "header": null,
+      "example": null
+    }
+  ],
+  "resources": {
+    "$client": {
+      "kind": "resource",
+      "name": "$client",
+      "title": "Client",
+      "stainlessPath": "(resource) $client",
+      "configRef": "resources.$client",
+      "methods": {
+        "health": {
+          "kind": "http_method",
+          "name": "health",
+          "title": "Check health",
+          "stainlessPath": "(resource) $client > (method) health",
+          "configRef": "resources.$client.methods.health",
+          "oasRef": "/paths/~1health/get",
+          "httpMethod": "get",
+          "endpoint": "get /health",
+          "summary": "Check health",
+          "description": null,
+          "deprecated": false,
+          "security": [
+            {
+              "scheme": "BearerAuth",
+              "scopes": []
+            }
+          ]
+        }
+      },
+      "models": {}
+    },
+    "accounts": {
+      "kind": "resource",
+      "name": "accounts",
+      "title": "Accounts",
+      "stainlessPath": "(resource) accounts",
+      "configRef": "resources.accounts",
+      "methods": {
+        "retrieve": {
+          "kind": "http_method",
+          "name": "retrieve",
+          "title": "Retrieve an account",
+          "stainlessPath": "(resource) accounts > (method) retrieve",
+          "configRef": "resources.accounts.methods.retrieve",
+          "oasRef": "/paths/~1accounts~1{account_id}/get",
+          "httpMethod": "get",
+          "endpoint": "get /accounts/{account_id}",
+          "summary": "Retrieve an account",
+          "description": "Retrieves one account by its ID.",
+          "deprecated": false,
+          "security": [
+            {
+              "scheme": "BearerAuth",
+              "scopes": []
+            }
+          ]
+        },
+        "create": {
+          "kind": "http_method",
+          "name": "create",
+          "title": "Create an account",
+          "stainlessPath": "(resource) accounts > (method) create",
+          "configRef": "resources.accounts.methods.create",
+          "oasRef": "/paths/~1accounts/post",
+          "httpMethod": "post",
+          "endpoint": "post /accounts",
+          "summary": "Create an account",
+          "description": null,
+          "deprecated": true,
+          "security": [
+            {
+              "scheme": "BearerAuth",
+              "scopes": []
+            }
+          ]
+        }
+      },
+      "models": {
+        "account": {
+          "kind": "model",
+          "name": "account",
+          "title": "Account",
+          "stainlessPath": "(resource) accounts > (model) account",
+          "isImplicit": false,
+          "oasRef": "/components/schemas/Account"
+        }
+      },
+      "subresources": {
+        "cards": {
+          "kind": "resource",
+          "name": "cards",
+          "title": "Cards",
+          "stainlessPath": "(resource) accounts.cards",
+          "configRef": "resources.accounts.subresources.cards",
+          "methods": {
+            "list": {
+              "kind": "http_method",
+              "name": "list",
+              "title": "list",
+              "stainlessPath": "(resource) accounts.cards > (method) list",
+              "configRef": "resources.accounts.subresources.cards.methods.list",
+              "oasRef": "/paths/~1accounts~1{account_id}~1cards/get",
+              "httpMethod": "get",
+              "endpoint": "get /accounts/{account_id}/cards",
+              "summary": null,
+              "description": null,
+              "deprecated": false,
+              "security": [
+                {
+                  "scheme": "BearerAuth",
+                  "scopes": []
+                }
+              ]
+            }
+          },
+          "models": {}
+        }
+      }
+    },
+    "$shared": {
+      "kind": "resource",
+      "name": "$shared",
+      "title": "Shared",
+      "stainlessPath": "(resource) $shared",
+      "configRef": "resources.$shared",
+      "methods": {},
+      "models": {
+        "error_body": {
+          "kind": "model",
+          "name": "error_body",
+          "title": "ErrorBody",
+          "stainlessPath": "(resource) $shared > (model) error_body",
+          "isImplicit": false,
+          "oasRef": "/components/schemas/ErrorBody"
+        }
+      }
+    }
+  },
+  "diagnostics": {},
+  "metadata": {
+    "typescript": {
+      "repo_url": null,
+      "code_url": null,
+      "package_title": "acme",
+      "version": "0.0.1",
+      "install": "npm install acme"
+    },
+    "python": {
+      "repo_url": null,
+      "code_url": null,
+      "package_title": "acme",
+      "version": "0.0.1",
+      "install": "pip install acme"
+    }
+  },
+  "readme": {
+    "typescript": "# Acme TypeScript API Library\\n",
+    "python": "# Acme Python API library\\n"
+  },
+  "decls": {
+    "typescript": {},
+    "python": {}
+  },
+  "snippets": {
+    "typescript.default": {
+      "(resource) $client > (method) health": {
+        "default": {
+          "content": "import Acme from 'acme';\\n\\nconst client = new Acme({\\n  apiKey: process.env['ACME_API_KEY'], // This is the default and can be omitted\\n});\\n\\nconst response = await client.health();\\n\\nconsole.log(response);"
+        }
+      },
+      "(resource) accounts > (method) retrieve": {
+        "default": {
+          "content": "const account = await client.accounts.retrieve('acc_123');"
+        }
+      },
+      "(resource) accounts > (method) create": {
+        "default": {
+          "content": "import Acme from 'acme';\\n\\nconst client = new Acme({\\n  apiKey: process.env['ACME_API_KEY'], // This is the default and can be omitted\\n});\\n\\nconst response = await client.accounts.create({ name: 'name' });\\n\\nconsole.log(response);"
+        }
+      },
+      "(resource) accounts.cards > (method) list": {
+        "default": {
+          "content": "import Acme from 'acme';\\n\\nconst client = new Acme({\\n  apiKey: process.env['ACME_API_KEY'], // This is the default and can be omitted\\n});\\n\\nconst response = await client.accounts.cards.list('account_id');\\n\\nconsole.log(response);"
+        }
+      }
+    },
+    "python.default": {
+      "(resource) $client > (method) health": {
+        "default": {
+          "content": "import os\\nfrom acme import Acme\\n\\nclient = Acme(\\n    api_key=os.environ.get(\\"ACME_API_KEY\\"),  # This is the default and can be omitted\\n)\\n\\nresponse = client.health()\\nprint(response)"
+        }
+      },
+      "(resource) accounts > (method) retrieve": {
+        "default": {
+          "content": "import os\\nfrom acme import Acme\\n\\nclient = Acme(\\n    api_key=os.environ.get(\\"ACME_API_KEY\\"),  # This is the default and can be omitted\\n)\\n\\nresponse = client.accounts.retrieve(\\"account_id\\")\\nprint(response)"
+        }
+      },
+      "(resource) accounts > (method) create": {
+        "default": {
+          "content": "import os\\nfrom acme import Acme\\n\\nclient = Acme(\\n    api_key=os.environ.get(\\"ACME_API_KEY\\"),  # This is the default and can be omitted\\n)\\n\\nresponse = client.accounts.create(name=\\"name\\")\\nprint(response)"
+        }
+      },
+      "(resource) accounts.cards > (method) list": {
+        "default": {
+          "content": "import os\\nfrom acme import Acme\\n\\nclient = Acme(\\n    api_key=os.environ.get(\\"ACME_API_KEY\\"),  # This is the default and can be omitted\\n)\\n\\nresponse = client.accounts.cards.list(\\"account_id\\")\\nprint(response)"
+        }
+      }
+    },
+    "http.curl": {
+      "(resource) $client > (method) health": {
+        "default": {
+          "content": "curl https://api.acme.example/health \\\\\\n    -H \\"Authorization: Bearer $ACME_API_KEY\\""
+        }
+      },
+      "(resource) accounts > (method) retrieve": {
+        "default": {
+          "content": "curl https://api.acme.example/accounts/account_id \\\\\\n    -H \\"Authorization: Bearer $ACME_API_KEY\\""
+        }
+      },
+      "(resource) accounts > (method) create": {
+        "default": {
+          "content": "curl https://api.acme.example/accounts \\\\\\n    -H \\"Authorization: Bearer $ACME_API_KEY\\" \\\\\\n    -H 'Content-Type: application/json' \\\\\\n    -d '{\\n          \\"name\\": \\"name\\"\\n        }'"
+        }
+      },
+      "(resource) accounts.cards > (method) list": {
+        "default": {
+          "content": "curl https://api.acme.example/accounts/account_id/cards \\\\\\n    -H \\"Authorization: Bearer $ACME_API_KEY\\""
+        }
+      }
+    }
+  },
+  "snippetResponses": {
+    "http": {}
+  },
+  "docs": {
+    "languages": [
+      "typescript",
+      "python",
+      "http"
+    ]
+  }
+}
+"
+`;

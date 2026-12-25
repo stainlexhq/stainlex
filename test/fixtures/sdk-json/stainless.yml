@@ -1,0 +1,29 @@
+# The SDKJSON fixture (M8 tasks 718, 721): a $client method, a resource with a sub-resource, a shared model, a
+# document: false method, a hand-written x-stainless-snippets entry and two x-stainless-examples entries, built for
+# TypeScript and Python. Not a conformance or determinism fixture.
+organization: { name: acme }
+environments:
+  production: https://api.acme.example
+client_settings:
+  opts:
+    api_key: { type: string, read_env: ACME_API_KEY, auth: { security_scheme: BearerAuth } }
+resources:
+  $client:
+    methods:
+      health: get /health
+  $shared:
+    models:
+      error_body: '#/components/schemas/ErrorBody'
+  accounts:
+    models: { account: Account }
+    methods:
+      retrieve: get /accounts/{account_id}
+      create: post /accounts
+      internal: { endpoint: get /accounts/internal, document: false }
+    subresources:
+      cards:
+        methods:
+          list: get /accounts/{account_id}/cards
+targets:
+  typescript: { package_name: acme }
+  python: { package_name: acme }

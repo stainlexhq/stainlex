@@ -580,6 +580,34 @@ importers:
         specifier: 0.27.1
         version: 0.27.1
 
+  packages/sdk-json:
+    dependencies:
+      '@stainlex/sdk-model':
+        specifier: workspace:*
+        version: link:../sdk-model
+      '@stainlex/writer-kit':
+        specifier: workspace:*
+        version: link:../writer-kit
+    devDependencies:
+      '@stainlex/config':
+        specifier: workspace:*
+        version: link:../config
+      '@stainlex/diagnostics':
+        specifier: workspace:*
+        version: link:../diagnostics
+      '@stainlex/openapi':
+        specifier: workspace:*
+        version: link:../openapi
+      '@stainlex/source-positions':
+        specifier: workspace:*
+        version: link:../source-positions
+      '@stainlex/target-python':
+        specifier: workspace:*
+        version: link:../targets/python
+      '@stainlex/target-typescript':
+        specifier: workspace:*
+        version: link:../targets/typescript
+
   packages/sdk-model:
     dependencies:
       '@stainlex/config':
