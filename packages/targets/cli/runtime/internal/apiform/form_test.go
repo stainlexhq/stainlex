@@ -169,3 +169,33 @@ func TestCommaFormatKeepsAFloat32Short(t *testing.T) {
 	parts := encodeForm(t, map[string]any{"n": []float32{0.1, 2}}, FormatComma)
 	assert.Equal(t, []string{"n=0.1,2"}, fieldsOf(parts))
 }
+
+func TestATypedNilReaderInAnInterfaceIsAnEmptyField(t *testing.T) {
+	var file *os.File
+	assert.Equal(t, []formPart{{"f", "", "", ""}}, encodeForm(t, map[string]io.Reader{"f": file}, FormatRepeat))
+}
+
+func TestAContentTypeCannotAddAHeaderLine(t *testing.T) {
+	raw := encodeRaw(t, map[string]any{"f": namedReader{strings.NewReader("x"), "a", "text/plain\r\nX-Injected: 1"}})
+	assert.NotContains(t, raw, "\r\nX-Injected")
+}
+
+// brokenReader fails after its first bytes.
+type brokenReader struct{}
+
+func (brokenReader) Read(buffer []byte) (int, error) { return copy(buffer, "part"), assert.AnError }
+
+func TestAReadErrorIsReturned(t *testing.T) {
+	writer := multipart.NewWriter(io.Discard)
+	assert.ErrorIs(t, Marshal(map[string]any{"f": brokenReader{}}, writer), assert.AnError)
+}
+
+func TestCommaFormatReadsPointersAndNamesTheField(t *testing.T) {
+	text := "x"
+	parts := encodeForm(t, map[string]any{"n": []*string{&text, nil}}, FormatComma)
+	assert.Equal(t, []string{"n=x,"}, fieldsOf(parts))
+
+	writer := multipart.NewWriter(io.Discard)
+	err := MarshalWithSettings(map[string]any{"rows": []any{[]any{1}}}, writer, FormatComma)
+	assert.ErrorContains(t, err, `"rows"`)
+}
