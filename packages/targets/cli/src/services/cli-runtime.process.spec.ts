@@ -62,7 +62,7 @@ function renderGoSum(): string {
     .join('');
 }
 
-describe('the CLI runtime, compiled and tested offline (M10 tasks 796 to 798)', () => {
+describe('the CLI runtime, compiled and tested offline (M10 tasks 796 to 801)', () => {
   let moduleDirectory: string;
 
   beforeAll(() => {
@@ -116,6 +116,7 @@ describe('the CLI runtime, compiled and tested offline (M10 tasks 796 to 798)', 
         'internal/apiform',
         'internal/binaryparam',
         'internal/debugmiddleware',
+        'internal/autocomplete',
         'pkg/cmd',
       ]) {
         expect(output).toMatch(

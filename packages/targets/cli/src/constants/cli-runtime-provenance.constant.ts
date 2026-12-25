@@ -35,6 +35,36 @@ export const cliRuntimeProvenance: readonly IRuntimeProvenanceEntry[] = [
     clause: RuntimeAdmissionClause.a,
   },
   {
+    path: 'internal/autocomplete/autocomplete.go',
+    citation:
+      'M10 design §3.8 and the docs of urfave/cli; written from the design and its tests alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
+    path: 'internal/autocomplete/shellscripts/bash_autocomplete.bash',
+    citation:
+      'M10 design §3.8 and the shell’s own manual; written from the design and its tests alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
+    path: 'internal/autocomplete/shellscripts/fish_autocomplete.fish',
+    citation:
+      'M10 design §3.8 and the shell’s own manual; written from the design and its tests alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
+    path: 'internal/autocomplete/shellscripts/pwsh_autocomplete.ps1',
+    citation:
+      'M10 design §3.8 and the shell’s own manual; written from the design and its tests alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
+    path: 'internal/autocomplete/shellscripts/zsh_autocomplete.zsh',
+    citation:
+      'M10 design §3.8 and the shell’s own manual; written from the design and its tests alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
     path: 'internal/binaryparam/binary_param.go',
     citation: `C internal/binaryparam/binary_param.go:1-30${courier}; L internal/binaryparam/binary_param.go${llamaParse} (A.11, design §3.4)`,
     clause: RuntimeAdmissionClause.a,
@@ -43,6 +73,12 @@ export const cliRuntimeProvenance: readonly IRuntimeProvenanceEntry[] = [
     path: 'internal/debugmiddleware/debug_middleware.go',
     citation: `C internal/debugmiddleware/debug_middleware.go:1-132${courier}; S pkg/cmd/flagoptions.go:330${stainlessApi} (A.4; the API's own credential names and an unread event stream are stainlex additions)`,
     clause: RuntimeAdmissionClause.a,
+  },
+  {
+    path: 'internal/mocktest/mocktest.go',
+    citation:
+      'M10 design §2 and §4.4; the interface of tasks 802 and 809; written from the design and its tests alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
   },
   {
     path: 'internal/requestflag/innerflag.go',
@@ -78,6 +114,12 @@ export const cliRuntimeProvenance: readonly IRuntimeProvenanceEntry[] = [
     path: 'pkg/cmd/flagoptions.go',
     citation:
       'M10 design §3.3 and §3.4; rulings R39 and R41; written from the behaviour contract alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
+    path: 'pkg/cmd/suggest.go',
+    citation:
+      'M10 design §3.8 and the docs of urfave/cli; written from the design and its tests alone (R37)',
     clause: RuntimeAdmissionClause.contract,
   },
 ];
