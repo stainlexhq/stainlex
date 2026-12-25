@@ -108,6 +108,8 @@ buffer is **about 21 agent hours wall clock** after M8 727 lands.
 ## Core (740–742)
 
 ### Task 740: honour the F31 keys in config and migrate (M)
+- **Note (2026-12-25, M8 727 review, binding):** lands only after 745, 747 and 750. Until then `Config/NotYetHonoured` keeps a
+  build with a stub server from exiting 0.
 - **Files.** `enable_all_resources` on `mcp_server` is registered through M19's schema tasks 1503/1504 (M19 owns
   `targets-config.schema.ts`) and gains its member in `IMcpServerConfig` (`packages/config/src/interfaces/`); here: `packages/config/src/constants/honoured-keys.constant.ts`, `deprecated-keys.constant.ts`,
   `key-ownership.constant.ts` (regenerated); `packages/config/src/services/unhonoured-key-report.service.ts`

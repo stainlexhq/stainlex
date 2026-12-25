@@ -24,6 +24,10 @@ Paths are under `packages/targets/typescript/src` unless stated.
 - **Commit:** `feat(target-typescript): MCP OAuth metadata (F31, D196)`. **Depends on:** 751.
 
 ### Task 753: package files and the build (M)
+- **Note (2026-12-25, M8 727 review, binding):** the SDK's `scripts/build-all` does not build `packages/*` today, so without
+  a change the MCP package would publish with no `dist`. This task adds that step to the generated script, written only
+  when the SDK has an MCP package, so output without `mcp_server` stays byte-identical. A test packs the MCP package
+  after `build-all` and asserts that `dist` is in the tarball.
 - **Files.** `services/mcp-package-files.service.ts`, reading `constants/mcp-server-dependencies.constant.ts`
   (`mcpServerDependencies`, written by M8 702);
   `runtime/mcp-server/{build,scripts/postprocess-dist-package-json.cjs,scripts/copy-bundle-files.cjs,
@@ -141,6 +145,9 @@ Paths are under `packages/targets/typescript/src` unless stated.
 - **Commit:** `test(target-typescript): MCP goldens for petstore-v3, Spotify, Honcho (F31)`. **Depends on:** 765, 773.
 
 ### Task 765: `build` checks the MCP package (M)
+- **Note (2026-12-25, M8 727 review, binding):** `checkCommands` is a constant of the writer and cannot see the model, so it
+  cannot tell whether an SDK has an MCP package. This task first widens the writer contract to resolve the commands from
+  the model (as `isSdkJsonNeeded(model)` does), for every writer, with no change to the existing targets' commands.
 - **Files.** `services/typescript.writer.ts` `checkCommands` (when MCP is on: `tsc --noEmit -p
   packages/mcp-server/tsconfig.json`, the package build, its jest); `buildCheckConfigFiles` for the S-7 toolchain (M8 702, 724).
 - **Tests.** `it('type-checks the MCP server in build')`; a process spec on the three fixtures (Windows and ubuntu).
