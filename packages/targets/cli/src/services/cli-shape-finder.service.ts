@@ -9,9 +9,10 @@ import {
 } from '@stainlex/writer-kit';
 
 import { toMethodConfigPath, toTypedCommand } from '../constants/cli-command-name.constant.js';
+import { isGoVersionSupported, minimumCliGoVersion } from '../constants/cli-go-version.constant.js';
 import { listNameCollisions } from '../constants/cli-name-collision.constant.js';
 import { cliShapeDiagnostics } from '../constants/cli-shape-diagnostics.constant.js';
-import { cliShapeOwner, cliTarget } from '../constants/cli-target.constant.js';
+import { cliShapeOwner, cliTarget, sdkVersionKey } from '../constants/cli-target.constant.js';
 import { cliMethodRows, cliTargetRows } from '../constants/cli-unsupported-rows.constant.js';
 import {
   findUnsupportedKind,
@@ -22,6 +23,29 @@ import { CliShapeKind } from '../enums/cli-shape-kind.enum.js';
 import type { ICliLeftOutMethod } from '../interfaces/i-cli-left-out-method.js';
 import type { ICliShape } from '../interfaces/i-cli-shape.js';
 import type { CliModuleIdentityService } from './cli-module-identity.service.js';
+
+/** The kinds that stop the target, each with a row of the target as a whole. */
+type TargetShapeKind =
+  | CliShapeKind.binaryNameNotAllowed
+  | CliShapeKind.commandNameCollision
+  | CliShapeKind.goModuleUnresolved
+  | CliShapeKind.goSdkVersionMismatch
+  | CliShapeKind.goVersionTooLow;
+
+/** Whether a kind stops the target. */
+const isTargetKind = (kind: CliShapeKind): kind is TargetShapeKind => kind in cliTargetRows;
+
+/** The key that sets the binary's name. */
+const binaryNameKey = `targets.${cliTarget}.binary_name`;
+
+/**
+ * What a binary name may hold: it is a folder of `cmd/`, which Go reads as part of an import path,
+ * and `./...` skips one that starts with `_` or `.`.
+ */
+const binaryNamePattern = /^[A-Za-z0-9](?:[\w.-]*[A-Za-z0-9])?$/u;
+
+/** The key that sets the CLI's `go` directive. */
+const goVersionKey = `targets.${cliTarget}.options.go_language_version`;
 
 /** The key that names a target's repository, which its module path is derived from. */
 const toRepositoryKey = (target: string): string => `targets.${target}.production_repo`;
@@ -35,14 +59,15 @@ const toModulePathAdvice = (target: string): string =>
   `set ${toRepositoryKey(target)} to its repository, which is all most users need, or ${toOverrideKey(target)} for a path of your own`;
 
 /**
- * Finds what the CLI cannot write, and what the user must know of what it writes, before anything is
- * written (F30, M10 task 793; design §3.9 and §4.2).
+ * Finds what the CLI cannot write, and what the user must know of what it writes, before anything
+ * is written (F30, M10 task 793; design §3.9 and §4.2).
  *
  * @remarks
  * - A method no command can call is left out with a Warning, as Stainless does, and stays in the Go
- *   SDK. A method the config leaves out of the CLI or of the Go SDK has no finding: its Go SDK's says
- *   why (seam S5).
- * - Two commands of one name, and a Go SDK or a CLI with no module path, are Errors that stop the target. Each
+ *   SDK. A method the config leaves out of the CLI or of the Go SDK has no finding: its Go SDK's
+ *   says why (seam S5).
+ * - Two commands of one name, and a Go SDK or a CLI with no module path, and a Go
+ *   version the CLI's modules do not build with, are Errors that stop the target. Each
  *   Error comes with a shape of the target as a whole, which belongs to no method, so
  *   `--skip-unsupported` never drops one of two colliding commands on a guess.
  * - A derived repository or binary name is a Note on every run (D209): the module path a published
@@ -87,6 +112,9 @@ export class CliShapeFinder {
       ...this.listResourceShapes(model.resources, []),
       ...this.listCollisionShapes(model),
       ...this.listGoModuleShapes(model),
+      ...this.listBinaryNameShapes(model),
+      ...this.listSdkVersionShapes(model),
+      ...this.listGoVersionShapes(model),
       ...this.listDerivedNameShapes(model),
     ];
   }
@@ -131,7 +159,7 @@ export class CliShapeFinder {
     resourcePath: readonly string[],
   ): ICliShape[] {
     return [...webhookUnwrapMethods, ...(webSocketMethod === null ? [] : [webSocketMethod])]
-      .filter(({ excludedTargets }) => !isExcludedFromCli(excludedTargets))
+      .filter(isCommandWanted)
       .map(({ name, configKeyPath }) =>
         this.toLeftOutShape({
           kind: CliShapeKind.unsupportedMethodType,
@@ -236,6 +264,58 @@ export class CliShapeFinder {
     return isMissing ? `the CLI has no module path; ${toModulePathAdvice(cliTarget)}` : null;
   }
 
+  /** The Error of a binary name that cannot name its folder. */
+  private listBinaryNameShapes({ cliTarget: cliTargetModel }: ISdkModel): ICliShape[] {
+    if (cliTargetModel === null || binaryNamePattern.test(cliTargetModel.binaryName)) {
+      return [];
+    }
+    return [
+      {
+        kind: CliShapeKind.binaryNameNotAllowed,
+        configPath: binaryNameKey,
+        specPointer: null,
+        description: `the binary name '${cliTargetModel.binaryName}' cannot name a Go command; set ${binaryNameKey} to letters, digits, '.', '_' and '-', starting and ending with a letter or digit`,
+        detail: this.toDetail(cliTargetRows.binaryNameNotAllowed.reason, [binaryNameKey]),
+      },
+    ];
+  }
+
+  /** The Error of a Go SDK version its module path does not allow, once that path resolves. */
+  private listSdkVersionShapes(model: ISdkModel): ICliShape[] {
+    const problem =
+      this.findSdkModuleProblem(model) === null
+        ? this.cliModuleIdentityService.findSdkVersionProblem(model, new Map())
+        : null;
+    return problem === null
+      ? []
+      : [
+          {
+            kind: CliShapeKind.goSdkVersionMismatch,
+            configPath: sdkVersionKey,
+            specPointer: null,
+            description: problem,
+            detail: this.toDetail(cliTargetRows.goSdkVersionMismatch.reason, [sdkVersionKey]),
+          },
+        ];
+  }
+
+  /** The Error of a `go_language_version` the CLI's modules do not build with (R45). */
+  private listGoVersionShapes({ cliTarget: cliTargetModel }: ISdkModel): ICliShape[] {
+    const version = cliTargetModel?.goLanguageVersion;
+    if (version === undefined || isGoVersionSupported(version)) {
+      return [];
+    }
+    return [
+      {
+        kind: CliShapeKind.goVersionTooLow,
+        configPath: goVersionKey,
+        specPointer: null,
+        description: `${goVersionKey} is ${version}, but the modules the CLI is built on need Go ${minimumCliGoVersion} or later; remove the key, or set ${minimumCliGoVersion} or later`,
+        detail: this.toDetail(cliTargetRows.goVersionTooLow.reason, [goVersionKey]),
+      },
+    ];
+  }
+
   /** The Note of a repository or binary name the config does not set. */
   private listDerivedNameShapes({ cliTarget: cliTargetModel }: ISdkModel): ICliShape[] {
     if (cliTargetModel === null) {
@@ -273,7 +353,7 @@ export class CliShapeFinder {
 
   /** The shape an Error stops the target with: of the target as a whole, so it is never skipped. */
   private toBlockingShape({ kind, description }: ICliShape): IUnwritableShape[] {
-    if (kind !== CliShapeKind.commandNameCollision && kind !== CliShapeKind.goModuleUnresolved) {
+    if (!isTargetKind(kind)) {
       return [];
     }
     return [

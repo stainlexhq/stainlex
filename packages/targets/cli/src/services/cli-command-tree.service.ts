@@ -71,6 +71,7 @@ export class CliCommandTreeService {
       );
     }
     const usedVariables = new Set(reservedGoVariables);
+    const usedStems = new Set(reservedFileStems);
     const toLeaves = (
       methods: readonly IMethodModel[],
       resourcePath: readonly string[],
@@ -91,7 +92,7 @@ export class CliCommandTreeService {
         .filter(({ commandMethods }) => commandMethods.length > 0)
         .map(({ commandMethods, resourcePath }): ICliCommandGroup => ({
           name: toGroupName(resourcePath),
-          fileStem: this.toFileStem(resourcePath, namingContext),
+          fileStem: this.takeFileStem(resourcePath, namingContext, usedStems),
           resourcePath,
           leaves: toLeaves(commandMethods, resourcePath),
         })),
@@ -127,12 +128,26 @@ export class CliCommandTreeService {
     return candidate;
   }
 
-  /** The resource's Go file name without `.go`, off the fixed runtime's (`reservedFileStems`). */
-  private toFileStem(resourcePath: readonly string[], namingContext: IGoNamingContext): string {
+  /**
+   * Names a resource's file and takes the name: the Go SDK's, in lower case, so two resources never share
+   * a file on a file system that ignores case (`foo_bar` and `foobar` are both `foobar`). A name the
+   * fixed runtime or an earlier resource has takes a trailing `_`, then `_2` and so on: no resource's
+   * Go name has a `_`, so the result is always new.
+   */
+  private takeFileStem(
+    resourcePath: readonly string[],
+    namingContext: IGoNamingContext,
+    usedStems: Set<string>,
+  ): string {
     const stem = this.goNamingService
       .toResourceTypePrefix(resourcePath, namingContext)
       .toLowerCase();
-    return reservedFileStems.includes(stem) ? `${stem}_` : stem;
+    let candidate = stem;
+    for (let suffix = 1; usedStems.has(candidate); suffix += 1) {
+      candidate = suffix === 1 ? `${stem}_` : `${stem}_${String(suffix)}`;
+    }
+    usedStems.add(candidate);
+    return candidate;
   }
 
   /**

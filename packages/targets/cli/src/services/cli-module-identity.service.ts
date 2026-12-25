@@ -1,13 +1,20 @@
 import type { ICliTargetModel, ISdkModel } from '@stainlex/sdk-model';
-import { defaultGoLanguageVersion, type ModulePathService } from '@stainlex/target-go/naming';
+import type { ModulePathService } from '@stainlex/target-go/naming';
 import {
   goTarget,
   type IDependencyRelease,
   initialSdkVersion,
+  TargetConfigurationException,
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
-import { cliTarget } from '../constants/cli-target.constant.js';
+import { minimumCliGoVersion } from '../constants/cli-go-version.constant.js';
+import {
+  describeVersionsOfPath,
+  isVersionOfPath,
+  toFirstSdkVersion,
+} from '../constants/cli-sdk-version.constant.js';
+import { cliTarget, sdkVersionKey } from '../constants/cli-target.constant.js';
 import type { ICliModuleIdentity } from '../interfaces/i-cli-module-identity.js';
 
 /** The host of a module path derived from a repository. */
@@ -82,8 +89,10 @@ export class CliModuleIdentityService {
    * @param dependencyReleases - what the Go SDK has released: empty in `build` (ruling R35), filled at
    *   release by M10 task 833.
    * @param cliVersion - the CLI's own version; the initial one in `build`.
-   * @returns the identity. The SDK's version is `go_sdk_version`, else its release, else the version
-   *   every new Go SDK starts at (UNCONFIRMED, U-8).
+   * @returns the identity. The SDK's version is `go_sdk_version`, else its release, else the first one
+   *   its module path allows (UNCONFIRMED, U-8).
+   * @throws TargetConfigurationException (`CLI/GoSdkVersionMismatch`) when that version contradicts the
+   *   SDK's module path; `CliShapeFinder` reports a set one first, so only a release reaches it.
    * @throws UnwritableSdkModelException, as an internal guard, when a target, a module path or the Go
    *   package name is missing, which `CliShapeFinder` and the Go target report first.
    */
@@ -108,14 +117,15 @@ export class CliModuleIdentityService {
         'targets.cli, its module path, the Go SDK module path and targets.go.package_name must all be set',
       );
     }
+    this.assertSdkVersion(model, dependencyReleases);
     return {
       modulePath,
       version: cliVersion,
       binaryName: cliTargetModel.binaryName,
       sdkModulePath,
       sdkPackageName,
-      sdkVersion: this.resolveSdkVersion(cliTargetModel, dependencyReleases),
-      goVersion: cliTargetModel.goLanguageVersion ?? defaultGoLanguageVersion,
+      sdkVersion: this.resolveSdkVersion(cliTargetModel, dependencyReleases, sdkModulePath),
+      goVersion: cliTargetModel.goLanguageVersion ?? minimumCliGoVersion,
     };
   }
 
@@ -127,12 +137,69 @@ export class CliModuleIdentityService {
       : `${path}/v${String(major)}`;
   }
 
+  /**
+   * Says that the Go SDK's version contradicts its module path, whose major versions Go wants the same.
+   *
+   * @param model - the SDK model.
+   * @param dependencyReleases - what the Go SDK has released: empty in `build`.
+   * @returns the sentence, naming both values and where each is set, or `null` when they agree, or when
+   *   the version is the default, which follows the path.
+   * @throws TargetConfigurationException (`Go/ModulePathConflict`) when the Go target sets two paths.
+   */
+  findSdkVersionProblem(
+    model: ISdkModel,
+    dependencyReleases: ReadonlyMap<string, IDependencyRelease>,
+  ): string | null {
+    const modulePath = this.resolveSdkModulePath(model);
+    const setVersion = model.cliTarget?.goSdkVersion;
+    const version = setVersion ?? dependencyReleases.get(goTarget)?.version;
+    if (modulePath === null || version === undefined || isVersionOfPath(version, modulePath)) {
+      return null;
+    }
+    const source = setVersion === undefined ? "the Go SDK's released version" : sdkVersionKey;
+    return `${source} is ${version}, but ${this.findSdkPathKey(model)} makes the Go SDK's module path ${modulePath}, which needs ${describeVersionsOfPath(modulePath)}; change one of the two`;
+  }
+
+  /** Refuses a Go SDK version its module path does not allow. */
+  private assertSdkVersion(
+    model: ISdkModel,
+    dependencyReleases: ReadonlyMap<string, IDependencyRelease>,
+  ): void {
+    const problem = this.findSdkVersionProblem(model, dependencyReleases);
+    if (problem !== null) {
+      throw new TargetConfigurationException(
+        cliTarget,
+        'CLI/GoSdkVersionMismatch',
+        sdkVersionKey,
+        `${problem}.`,
+      );
+    }
+  }
+
+  /** The key the Go SDK's module path comes from, in the order `resolveSdkModulePath` reads them. */
+  private findSdkPathKey({
+    cliTarget: cliTargetModel,
+    goTarget: goTargetModel,
+  }: ISdkModel): string {
+    if (cliTargetModel?.goSdkPackage !== undefined) {
+      return 'targets.cli.options.go_sdk_package';
+    }
+    if (goTargetModel?.modulePath !== undefined) {
+      return 'targets.go.module_path';
+    }
+    return goTargetModel?.goModulePathOverride === undefined
+      ? 'targets.go.production_repo'
+      : 'targets.go.options.go_module_path_override';
+  }
+
   /** The Go SDK's version as `go.mod` writes it: a manifest's has no leading `v`. */
   private resolveSdkVersion(
     { goSdkVersion }: ICliTargetModel,
     dependencyReleases: ReadonlyMap<string, IDependencyRelease>,
+    sdkModulePath: string,
   ): string {
-    const version = goSdkVersion ?? dependencyReleases.get(goTarget)?.version ?? initialSdkVersion;
+    const version =
+      goSdkVersion ?? dependencyReleases.get(goTarget)?.version ?? toFirstSdkVersion(sdkModulePath);
     return /^\d/u.test(version) ? `v${version}` : version;
   }
 }

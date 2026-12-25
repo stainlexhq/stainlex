@@ -55,6 +55,7 @@ resources:
   webhooks:
     methods:
       unwrap: { type: webhook_unwrap, discriminator: type, webhook_key_opt: webhook_secret }
+      unwrap_hidden: { type: webhook_unwrap, webhook_key_opt: null, cli: { enabled: false } }
   realtime:
     methods:
       connect:

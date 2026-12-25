@@ -1,9 +1,13 @@
+/** The file of the `$client` commands, without `.go`: no resource may have it (U-1). */
+export const clientFileStem = 'client_';
+
 /**
  * The files of the fixed runtime in `pkg/cmd`, and the two written once per CLI, without `.go` (M10
  * design §2): a resource whose Go file has one of these names takes a trailing `_`, which no Go file
  * name of a resource has, as a Go keyword does (`type_`).
  */
 export const reservedFileStems: readonly string[] = [
+  clientFileStem,
   'cmd',
   'cmdutil',
   'flagoptions',
@@ -22,6 +26,7 @@ export const reservedGoVariables: readonly string[] = [
   'getDefaultRequestOptions',
   'isInputPiped',
   'newDisplayOptions',
+  'redactedValue',
   'takeArguments',
   'validateEnvironment',
   'validateFormat',

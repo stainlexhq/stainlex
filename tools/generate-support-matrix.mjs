@@ -38,7 +38,7 @@ function loadPackage(directory) {
 /**
  * Reads what the support matrix is rendered from, off the real writers. A target is every directory
  * under `packages/targets`: its `create<Name>Module` factory gives the writer, and its one exported
- * `*RefusalRegistry` the refusals, so a new target or registry is read without a change here.
+ * `*RefusalRegistry` the refusals, with an optional `*UnconfirmedForms`, so a new target or registry is read without a change here.
  *
  * @returns {Promise<import('./interfaces/support-matrix.interface.ts').ISupportMatrixInput>} the input
  */
@@ -66,7 +66,11 @@ async function readWriters() {
     const module = exports[factoryNames[0]](new ModelNamingService());
     const writer = Object.entries(module).find(([name]) => name.endsWith('Writer'))[1];
 
-    targets.push(toSupportMatrixTarget(writer, exports[registryNames[0]]));
+    const formsName = Object.keys(exports).find((name) => name.endsWith('UnconfirmedForms'));
+
+    targets.push(
+      toSupportMatrixTarget(writer, exports[registryNames[0]], exports[formsName ?? ''] ?? []),
+    );
   }
 
   return {

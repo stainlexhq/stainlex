@@ -8,19 +8,28 @@ package cmd
 import (
 	"compress/gzip"
 	"context"
+	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 
 	"example.com/petstore-cli/internal/autocomplete"
+	"example.com/petstore-cli/internal/debugmiddleware"
 	docs "github.com/urfave/cli-docs/v3"
 	"github.com/urfave/cli/v3"
 )
 
 // Command is the root command of petstore.
 var Command *cli.Command
+
+// credentials names what the debug log and the error messages leave the values of out.
+var credentials = debugmiddleware.Credentials{
+	Headers:     []string{"api_key", "Authorization"},
+	QueryParams: []string{},
+}
 
 func init() {
 	Command = &cli.Command{
@@ -125,7 +134,7 @@ func init() {
 			},
 			{
 				Name:            "@manpages",
-				Usage:           "Write the man page to man1/ in a directory",
+				Usage:           "Write the man page, compressed unless --text is given",
 				Hidden:          true,
 				HideHelpCommand: true,
 				Action:          generateManpages,
@@ -134,15 +143,15 @@ func init() {
 						Name:    "output",
 						Aliases: []string{"o"},
 						Usage:   "The directory to write man1/ in",
-						Value:   ".",
+						Value:   "man",
 					},
 					&cli.BoolFlag{
 						Name:  "gzip",
-						Usage: "Write the page compressed, as .1.gz",
+						Usage: "Write the page compressed, as .1.gz (the default without --text)",
 					},
 					&cli.BoolFlag{
 						Name:  "text",
-						Usage: "Write the page as text, as .1 (the default without --gzip)",
+						Usage: "Write the page as text, as .1",
 					},
 				},
 			},
@@ -164,9 +173,9 @@ func init() {
 	}
 }
 
-// validateFormat refuses a format that is not one of OutputFormats.
+// validateFormat refuses a format that is not one of OutputFormats, in any case.
 func validateFormat(format string) error {
-	if !slices.Contains(OutputFormats, format) {
+	if !slices.Contains(OutputFormats, strings.ToLower(format)) {
 		return fmt.Errorf("format %q is not one of: %s", format, strings.Join(OutputFormats, ", "))
 	}
 	return nil
@@ -209,6 +218,46 @@ func newDisplayOptions(cmd *cli.Command, defaultFormat string, defaultTransform 
 	return display
 }
 
+// RedactURL returns an address without its user, its password or the value of a query parameter that
+// holds a credential; the rest stays as sent.
+func RedactURL(address *url.URL) string {
+	redacted := *address
+	if redacted.User != nil {
+		redacted.User = url.User(redactedValue)
+	}
+	parameters := strings.Split(redacted.RawQuery, "&")
+	for index, parameter := range parameters {
+		escaped, _, hasValue := strings.Cut(parameter, "=")
+		name, err := url.QueryUnescape(escaped)
+		if err != nil {
+			name = escaped
+		}
+		if hasValue && slices.Contains(credentials.QueryParams, name) {
+			parameters[index] = escaped + "=" + redactedValue
+		}
+	}
+	redacted.RawQuery = strings.Join(parameters, "&")
+	return redacted.String()
+}
+
+// RedactError returns an error's message with the address of a request that failed redacted, as
+// [RedactURL] does.
+func RedactError(err error) string {
+	message := err.Error()
+	var requestErr *url.Error
+	if !errors.As(err, &requestErr) || requestErr.URL == "" {
+		return message
+	}
+	redacted := redactedValue
+	if address, parseErr := url.Parse(requestErr.URL); parseErr == nil {
+		redacted = RedactURL(address)
+	}
+	return strings.ReplaceAll(message, requestErr.URL, redacted)
+}
+
+// redactedValue stands for a credential.
+const redactedValue = "REDACTED"
+
 // generateManpages writes the CLI's man page, from its commands alone.
 func generateManpages(_ context.Context, cmd *cli.Command) error {
 	page, err := docs.ToManWithSection(Command, 1)
@@ -220,13 +269,13 @@ func generateManpages(_ context.Context, cmd *cli.Command) error {
 		return err
 	}
 	path := filepath.Join(directory, "petstore.1")
-	if cmd.Bool("text") || !cmd.Bool("gzip") {
+	if cmd.Bool("text") {
 		if err := os.WriteFile(path, []byte(page), 0o644); err != nil {
 			return err
 		}
-	}
-	if !cmd.Bool("gzip") {
-		return nil
+		if !cmd.Bool("gzip") {
+			return nil
+		}
 	}
 	return writeCompressed(path+".gz", page)
 }

@@ -2,7 +2,7 @@ import { type ISdkModel, type ModelNamingService } from '@stainlex/sdk-model';
 import { toGoStringLiteral } from '@stainlex/target-go/naming';
 import { type IOutputFile, type TestValue, TestValueKind } from '@stainlex/writer-kit';
 
-import { toClientFlagName } from '../constants/cli-client-flag.constant.js';
+import { listClientFlags } from '../constants/cli-client-flag.constant.js';
 import { maxItemsFlagName } from '../constants/cli-flag-name.constant.js';
 import { toImportLines } from '../constants/cli-go-source.constant.js';
 import { toModuleImports } from '../constants/cli-resource-source.constant.js';
@@ -147,16 +147,16 @@ export class CliTestFileService {
   /** The credentials, then the command's words, then the cap on a paginated one, a line each. */
   private listCommandArguments(
     { leaf, typedCommand }: ICliCommandSource,
-    { casing, client }: ISdkModel,
+    model: ISdkModel,
   ): string[] {
     const toLine = (words: readonly string[]): string => words.map(toGoStringLiteral).join(', ');
     return [
-      ...client.options
-        .filter(({ securitySchemeName }) => securitySchemeName !== null)
-        .map((option) =>
+      ...listClientFlags(model)
+        .filter(({ option }) => option.securitySchemeName !== null)
+        .map(({ flagName, option }) =>
           toLine([
-            `--${toClientFlagName(option)}`,
-            `My ${this.modelNamingService.toCapitalWords(option.name, casing)}`,
+            `--${flagName}`,
+            `My ${this.modelNamingService.toCapitalWords(option.name, model.casing)}`,
           ]),
         ),
       toLine(typedCommand.split(' ')),

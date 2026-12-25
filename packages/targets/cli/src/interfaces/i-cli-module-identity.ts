@@ -12,6 +12,6 @@ export interface ICliModuleIdentity {
   sdkPackageName: string;
   /** The Go SDK's version, with its leading `v`. */
   sdkVersion: string;
-  /** The `go` directive. */
+  /** The `go` directive: `go_language_version`, else `minimumCliGoVersion`. */
   goVersion: string;
 }

@@ -54,6 +54,19 @@ describe('CliEntryPointService (M10 task 805)', () => {
     );
   });
 
+  it('prints no address and no error but redacted', () => {
+    const { content } = service.buildMainFile(buildCliWriteContext(model));
+
+    expect(content).toContain('apiErr.Request.Method, cmd.RedactURL(apiErr.Request.URL), status');
+    expect(content).toContain('fmt.Fprintln(os.Stderr, cmd.RedactError(err))');
+  });
+
+  it('hands the runtime the error format in lower case', () => {
+    expect(service.buildMainFile(buildCliWriteContext(model)).content).toContain(
+      'strings.ToLower(app.String("format-error")),',
+    );
+  });
+
   it('reads an API error’s body as each Go surface gives it', () => {
     const v1 = service.buildMainFile(buildCliWriteContext(model)).content;
     const v2 = service.buildMainFile(
@@ -76,12 +89,16 @@ describe('CliEntryPointService (M10 task 805)', () => {
     );
   });
 
-  it('imports the SDK as sdk when its package name is taken in the file', () => {
-    const { content } = service.buildMainFile(
-      buildCliWriteContext(withGoTarget({ packageName: 'cmd' })),
-    );
+  it.each(['petstore', 'app', 'err', 'usage', 'cmd', 'error', 'type', 'sdk'])(
+    'imports the SDK under one name of its own when its package is called %s',
+    (packageName) => {
+      const { content } = service.buildMainFile(
+        buildCliWriteContext(withGoTarget({ packageName })),
+      );
 
-    expect(content).toContain('\tsdk "example.com/petstore-go"\n');
-    expect(content).toContain('var apiErr *sdk.Error');
-  });
+      expect(content).toContain('\tsdk "example.com/petstore-go"\n');
+      expect(content).toContain('var apiErr *sdk.Error');
+      expect(content.match(/\*(\w+)\.Error\b/gu)).toEqual(['*sdk.Error', '*sdk.Error']);
+    },
+  );
 });

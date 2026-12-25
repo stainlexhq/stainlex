@@ -192,6 +192,26 @@ describe('CliCommandTreeService (M10 task 794)', () => {
     );
   });
 
+  it('gives each resource a file of its own when their Go names differ only in case', () => {
+    const [files] = model.resources.filter(({ name }) => name === 'files');
+    if (files === undefined) {
+      throw new Error('the CLI fixture has no files resource');
+    }
+    const clashing: ISdkModel = {
+      ...model,
+      resources: ['foo_bar', 'foobar', 'foob_ar'].map((name) => ({ ...files, name })),
+    };
+    const listStems = (): string[] => buildTree(clashing).groups.map(({ fileStem }) => fileStem);
+
+    expect(buildTree(clashing).groups.map(({ name }) => name)).toEqual([
+      'foo-bar',
+      'foobar',
+      'foob-ar',
+    ]);
+    expect(listStems()).toEqual(['foobar', 'foobar_', 'foobar_2']);
+    expect(listStems()).toEqual(listStems());
+  });
+
   it('keeps a resource file and a variable off the names of the fixed runtime', () => {
     const [files] = model.resources.filter(({ name }) => name === 'files');
     const [upload] = files?.methods ?? [];

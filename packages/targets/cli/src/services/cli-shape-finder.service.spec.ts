@@ -6,6 +6,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { buildFixtureModel } from '../../../python/test/fixture-model.js';
 import { createCliModule } from '../cli.module.js';
+import { cliRefusalRegistry } from '../constants/cli-refusal-registry.constant.js';
+import { cliUnconfirmedForms } from '../constants/cli-unconfirmed-forms.constant.js';
 
 /** The CLI fixture: one method of each kind the CLI tells apart. */
 const fixtureDirectory = fileURLToPath(
@@ -32,6 +34,14 @@ function mapMethods(change: (method: IMethodModel) => IMethodModel): ISdkModel {
       methods: resource.methods.map(change),
     })),
   };
+}
+
+/** The fixture's model with a binary name set. */
+function withBinaryName(binaryName: string): ISdkModel {
+  if (model.cliTarget === null) {
+    throw new Error('the CLI fixture has no targets.cli');
+  }
+  return { ...model, cliTarget: { ...model.cliTarget, binaryName, isBinaryNameDerived: false } };
 }
 
 describe('the CLI shape finder (M10 task 793)', () => {
@@ -89,6 +99,38 @@ describe('the CLI shape finder (M10 task 793)', () => {
 
     expect(listFindings(hidden, 'CLI/UnsupportedCookie')).toEqual([]);
     expect(listFindings(skippedForGo, 'CLI/UnsupportedCookie')).toEqual([]);
+  });
+
+  it('says nothing of a webhook or WebSocket method with cli.enabled false', () => {
+    const hidden: ISdkModel = {
+      ...model,
+      resources: model.resources.map((resource) => ({
+        ...resource,
+        webhookUnwrapMethods: resource.webhookUnwrapMethods.map((method) => ({
+          ...method,
+          cli: { isEnabled: false },
+        })),
+        webSocketMethod:
+          resource.webSocketMethod === null
+            ? null
+            : { ...resource.webSocketMethod, cli: { isEnabled: false } },
+      })),
+    };
+
+    expect(listFindings(hidden, 'CLI/UnsupportedMethodType')).toEqual([]);
+  });
+
+  it('reads cli.enabled of a webhook and a WebSocket method into the SDK model', () => {
+    const methods = model.resources.flatMap(({ webhookUnwrapMethods, webSocketMethod }) => [
+      ...webhookUnwrapMethods,
+      ...(webSocketMethod === null ? [] : [webSocketMethod]),
+    ]);
+
+    expect(methods.map(({ name, cli }) => [name, cli])).toEqual([
+      ['unwrap', { isEnabled: true }],
+      ['unwrap_hidden', { isEnabled: false }],
+      ['connect', { isEnabled: true }],
+    ]);
   });
 
   it('blocks nothing for a warning: the target is still written', () => {
@@ -170,6 +212,28 @@ describe('the CLI shape finder (M10 task 793)', () => {
     );
   });
 
+  it.each(['my tool', '../../x', 'a/b', '-x', '_x', '.x', 'x.', ''])(
+    'refuses the binary name %j, which cannot name its folder',
+    (binaryName) => {
+      const [finding, ...others] = listFindings(
+        withBinaryName(binaryName),
+        'CLI/BinaryNameNotAllowed',
+      );
+
+      expect(others).toEqual([]);
+      expect(finding?.severity).toBe(DiagnosticSeverity.error);
+      expect(finding?.configKeyPath).toBe('targets.cli.binary_name');
+      expect(finding?.description).toBe(
+        `the binary name '${binaryName}' cannot name a Go command; set targets.cli.binary_name to letters, digits, '.', '_' and '-', starting and ending with a letter or digit`,
+      );
+      expect(cliWriter.inspect(withBinaryName(binaryName)).shapes).toHaveLength(1);
+    },
+  );
+
+  it.each(['acme', 'acme-cli', 'Acme_1.2', 'x'])('accepts the binary name %s', (binaryName) => {
+    expect(cliWriter.inspect(withBinaryName(binaryName)).shapes).toEqual([]);
+  });
+
   it('puts owner and evidence in detail, not the message', () => {
     const { warnings } = cliWriter.inspect(model);
 
@@ -178,6 +242,13 @@ describe('the CLI shape finder (M10 task 793)', () => {
       expect(description).not.toMatch(/F30|M10|design|UNCONFIRMED|D20\d/u);
       expect(detail).toMatch(/^Owner: F30 \(M10\)\. Reason: .+\. Config path: .+\.$/u);
     }
+  });
+
+  it('registers no written form as a refusal', () => {
+    expect(
+      cliRefusalRegistry.map(({ id }) => id).filter((id) => id.includes('unconfirmed')),
+    ).toEqual([]);
+    expect(cliUnconfirmedForms.map(({ id }) => id)).toEqual(['U-1', 'U-2', 'U-3', 'U-12']);
   });
 
   it('raises the CLI/DerivedName Note while either name is derived, and not once both are set', () => {

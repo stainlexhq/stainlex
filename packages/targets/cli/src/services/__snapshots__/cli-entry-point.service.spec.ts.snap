@@ -12,9 +12,10 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strings"
 
 	"example.com/petstore-cli/pkg/cmd"
-	petstore "example.com/petstore-go"
+	sdk "example.com/petstore-go"
 	"github.com/tidwall/gjson"
 	"github.com/urfave/cli/v3"
 )
@@ -64,22 +65,22 @@ func skipFlagParsing(command *cli.Command) {
 // printError prints an API error's request, status and body; else the usage message the run left, or
 // the error itself.
 func printError(app *cli.Command, err error, usage []byte) {
-	var apiErr *petstore.Error
+	var apiErr *sdk.Error
 	switch {
 	case errors.As(err, &apiErr):
 		printAPIError(app, apiErr)
 	case len(usage) > 0:
 		os.Stderr.Write(usage)
 	case err.Error() != "":
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(os.Stderr, cmd.RedactError(err))
 	}
 }
 
 // printAPIError prints the body as --format-error and --transform-error ask, or as sent when it is
 // not JSON.
-func printAPIError(app *cli.Command, apiErr *petstore.Error) {
+func printAPIError(app *cli.Command, apiErr *sdk.Error) {
 	status := apiErr.StatusCode
-	fmt.Fprintf(os.Stderr, "%s %q: %d %s\\n", apiErr.Request.Method, apiErr.Request.URL, status, http.StatusText(status))
+	fmt.Fprintf(os.Stderr, "%s %q: %d %s\\n", apiErr.Request.Method, cmd.RedactURL(apiErr.Request.URL), status, http.StatusText(status))
 	body := apiErr.JSON.RawJSON()
 	if !gjson.Valid(body) {
 		if body != "" {
@@ -88,7 +89,7 @@ func printAPIError(app *cli.Command, apiErr *petstore.Error) {
 		return
 	}
 	if err := cmd.ShowJSON(gjson.Parse(body), cmd.DisplayOptions{
-		Format:           app.String("format-error"),
+		Format:           strings.ToLower(app.String("format-error")),
 		IsFormatExplicit: app.IsSet("format-error"),
 		Output:           os.Stderr,
 		Transform:        app.String("transform-error"),

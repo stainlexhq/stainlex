@@ -62,7 +62,7 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 
 ## cli: shapes not written yet
 
-11 shapes are refused, in 3 kinds. The Evidence column says whether a Stainless SDK shows the shape.
+10 shapes are refused, in 3 kinds. The Evidence column says whether a Stainless SDK shows the shape.
 
 ### `cli`: Not yet written
 
@@ -71,12 +71,11 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 | `method.unsupportedContentType` | a request body of this type is not supported | No Stainless SDK shows this shape |
 | `method.unsupportedCookie` | cookie parameters are not supported | No Stainless SDK shows this shape |
 | `method.unsupportedMethodType` | webhook and WebSocket methods have no command | No Stainless SDK shows this shape |
+| `target.binaryNameNotAllowed` | the binary name cannot name a Go command | A mistake in the spec or settings, not an SDK shape |
 | `target.commandNameCollision` | two commands have the same name | A mistake in the spec or settings, not an SDK shape |
 | `target.goModuleUnresolved` | the Go module path is not set | A mistake in the spec or settings, not an SDK shape |
-| `unconfirmed.clientMethodCommand` | written, in an unconfirmed form: a `$client` method is a command at the root | No Stainless SDK shows this shape |
-| `unconfirmed.formatDefaults` | written, in an unconfirmed form: the default output formats and the method `cli.format` and `cli.filter` | No Stainless SDK shows this shape |
-| `unconfirmed.repeatedFlagName` | written, in an unconfirmed form: a parameter whose flag name is taken has its location before its name, as `--body-id` | No Stainless SDK shows this shape |
-| `unconfirmed.streamingCommand` | written, in an unconfirmed form: a streaming method prints one event per line | No Stainless SDK shows this shape |
+| `target.goSdkVersionMismatch` | the Go SDK version does not fit its module path | A mistake in the spec or settings, not an SDK shape |
+| `target.goVersionTooLow` | the Go version is too low for the modules the CLI is built on | A mistake in the spec or settings, not an SDK shape |
 
 ### `cli`: Test value
 
@@ -89,6 +88,17 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 | Row | Not supported | Evidence |
 |---|---|---|
 | `testValue.unsatisfiableComposition` | an allOf asks for values no one test value satisfies | A mistake in the spec or settings, not an SDK shape |
+
+## cli: written in an unconfirmed form
+
+These 4 forms are written. No Stainless SDK we have checked shows them, so a Stainless SDK may write them another way.
+
+| Row | Form |
+|---|---|
+| `U-1` | a `$client` method is a command at the root |
+| `U-12` | a parameter whose flag name is taken by another parameter, a flag of the command or a credential flag has its location before its name, as `--body-id` |
+| `U-2` | `default_format`, `default_json_get_format`, `default_error_format`, `cli.format` and `cli.filter` set defaults a flag overrides |
+| `U-3` | a streaming method prints one event per line |
 
 ## docs: shapes not written yet
 

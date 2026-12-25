@@ -49,31 +49,19 @@ export const cliTargetRows = {
     'the Go module path is not set',
     ShapeEvidence.notApplicable,
   ),
-} satisfies Record<string, IUnwritableShapeRow>;
-
-/**
- * What the CLI writes in a form no pinned Stainless CLI shows (M10 appendix §B, U-1 to U-3, and U-12): listed in
- * the support matrix as UNCONFIRMED, never refused.
- */
-export const cliUnconfirmedRows = {
-  clientMethodCommand: toCliRow(
-    'U-1: a `$client` method as a command at the root',
-    'written, in an unconfirmed form: a `$client` method is a command at the root',
-    ShapeEvidence.unseen,
+  binaryNameNotAllowed: toCliRow(
+    'the binary name is the folder in `cmd/`, so an import path must allow it (go.dev/ref/mod)',
+    'the binary name cannot name a Go command',
+    ShapeEvidence.notApplicable,
   ),
-  formatDefaults: toCliRow(
-    'U-2: `default_format`, `default_json_get_format`, `default_error_format`, `cli.format` and `cli.filter`',
-    'written, in an unconfirmed form: the default output formats and the method `cli.format` and `cli.filter`',
-    ShapeEvidence.unseen,
+  goSdkVersionMismatch: toCliRow(
+    'the major version of the Go SDK differs from its module path (go.dev/ref/mod)',
+    'the Go SDK version does not fit its module path',
+    ShapeEvidence.notApplicable,
   ),
-  repeatedFlagName: toCliRow(
-    'U-12: two parameters of one command with one flag name, one named like a flag the command has itself, or one named like a credential flag (ruling R46)',
-    'written, in an unconfirmed form: a parameter whose flag name is taken has its location before its name, as `--body-id`',
-    ShapeEvidence.unseen,
-  ),
-  streamingCommand: toCliRow(
-    'U-3: a streaming method prints one event per line',
-    'written, in an unconfirmed form: a streaming method prints one event per line',
-    ShapeEvidence.unseen,
+  goVersionTooLow: toCliRow(
+    'a `go_language_version` lower than the modules the CLI requires declare (D202, R45)',
+    'the Go version is too low for the modules the CLI is built on',
+    ShapeEvidence.notApplicable,
   ),
 } satisfies Record<string, IUnwritableShapeRow>;

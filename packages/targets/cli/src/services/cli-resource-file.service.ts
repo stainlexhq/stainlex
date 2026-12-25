@@ -3,6 +3,7 @@ import type { IOutputFile } from '@stainlex/writer-kit';
 
 import { toTypedCommand } from '../constants/cli-command-name.constant.js';
 import { toImportLines } from '../constants/cli-go-source.constant.js';
+import { clientFileStem } from '../constants/cli-runtime-names.constant.js';
 import { standardImports } from '../constants/cli-resource-source.constant.js';
 import type { ICliCommandFile } from '../interfaces/i-cli-command-file.js';
 import type { ICliCommandLeaf } from '../interfaces/i-cli-command-leaf.js';
@@ -12,12 +13,6 @@ import type { ICliWriteContext } from '../interfaces/i-cli-write-context.js';
 import type { CliCommandRenderer } from './cli-command-renderer.service.js';
 import type { CliFlagMapper } from './cli-flag-mapper.service.js';
 import type { CliHandlerRenderer } from './cli-handler-renderer.service.js';
-
-/**
- * The file of the `$client` commands, without `.go`. No resource has it: a resource's file ends in `_`
- * only when the runtime has its name (`reservedFileStems`).
- */
-const clientFileStem = 'client_';
 
 /** The paths of the standard library's packages, which a file imports in a group of their own. */
 const standardPaths: readonly string[] = Object.values(standardImports).map(({ path }) => path);

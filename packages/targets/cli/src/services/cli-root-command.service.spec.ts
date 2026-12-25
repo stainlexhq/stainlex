@@ -1,9 +1,17 @@
 import { fileURLToPath } from 'node:url';
 
-import { CliOutputFormat, type IClientOptionModel, type ISdkModel } from '@stainlex/sdk-model';
+import {
+  CliOutputFormat,
+  type IClientOptionModel,
+  type ISdkModel,
+  OptionTransportLocation,
+  ParameterLocation,
+  SecuritySchemeKind,
+} from '@stainlex/sdk-model';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { buildFixtureModel } from '../../../python/test/fixture-model.js';
+import { listClientFlags } from '../constants/cli-client-flag.constant.js';
 import {
   buildCliWriteContext,
   withPetstoreCliModule,
@@ -61,7 +69,7 @@ describe('CliRootCommandService (M10 task 804)', () => {
     });
 
     expect(content).toContain(
-      '\t"github.com/urfave/cli/v3"\n\t"go.petstore.example/cli/internal/autocomplete"\n)',
+      '\t"github.com/urfave/cli/v3"\n\t"go.petstore.example/cli/internal/autocomplete"\n\t"go.petstore.example/cli/internal/debugmiddleware"\n)',
     );
   });
 
@@ -106,6 +114,31 @@ describe('CliRootCommandService (M10 task 804)', () => {
     expect(file.match(/Name: +"format",/gu)).toHaveLength(1);
   });
 
+  it('gives each client option a flag of its own', () => {
+    const [option] = acmeModel.client.options;
+    if (option === undefined) {
+      throw new Error('the CLI fixture has no client option');
+    }
+    const names = ['debug', 'client_debug', 'apiKey', 'api_key'];
+    const clashing: ISdkModel = {
+      ...acmeModel,
+      client: { ...acmeModel.client, options: names.map((name) => ({ ...option, name })) },
+    };
+
+    expect(listClientFlags(clashing).map(({ flagName }) => flagName)).toEqual([
+      'client-debug',
+      'client-debug-2',
+      'api-key',
+      'api-key-2',
+    ]);
+    expect(writeCommandFile(clashing).match(/"(?:client-debug|api-key)(?:-2)?"/gu)).toEqual([
+      '"client-debug"',
+      '"client-debug-2"',
+      '"api-key"',
+      '"api-key-2"',
+    ]);
+  });
+
   it('lists the global flags in the pins’ order', () => {
     const names = [
       ...(writeCommandFile(acmeModel).split('Commands: []*cli.Command{')[0] ?? '').matchAll(
@@ -128,6 +161,36 @@ describe('CliRootCommandService (M10 task 804)', () => {
     ]);
   });
 
+  it('names every credential once, for the debug log and the error messages alike', () => {
+    const [scheme] = acmeModel.client.securitySchemes;
+    const [option, ...others] = acmeModel.client.options;
+    if (scheme === undefined || option === undefined) {
+      throw new Error('the CLI fixture has no credential');
+    }
+    const apiKey = { ...scheme, kind: SecuritySchemeKind.apiKey };
+    const queryTransport = { location: OptionTransportLocation.query, name: 'api_key' };
+    const file = writeCommandFile({
+      ...acmeModel,
+      client: {
+        ...acmeModel.client,
+        securitySchemes: [
+          scheme,
+          { ...apiKey, apiKeyName: 'api_key', apiKeyLocation: ParameterLocation.query },
+          { ...apiKey, apiKeyName: 'X-Api-Key', apiKeyLocation: ParameterLocation.header },
+        ],
+        options: [
+          { ...option, transport: { ...queryTransport, name: 'token' } },
+          ...others.map((other) => ({ ...other, transport: queryTransport })),
+        ],
+      },
+    });
+
+    expect(file).toContain(
+      '\tHeaders:     []string{"Authorization", "X-Api-Key"},\n\tQueryParams: []string{"api_key", "token"},\n',
+    );
+    expect(file.match(/"api_key"/gu)).toHaveLength(1);
+  });
+
   it('takes the default formats from the config', () => {
     const { cliTarget } = acmeModel;
     if (cliTarget === null) {
@@ -144,6 +207,20 @@ describe('CliRootCommandService (M10 task 804)', () => {
 
     expect(file).toMatch(/Name: +"format",\n.*\n\t+Value: +"yaml",/u);
     expect(file).toMatch(/Name: +"format-error",\n.*\n\t+Value: +"pretty",/u);
+  });
+
+  it('writes the compressed man page to man/ unless told otherwise (D207)', () => {
+    const file = writeCommandFile(petstoreModel);
+
+    expect(file).toMatch(/Name: +"output",\n.*\n.*\n\t+Value: +"man",/u);
+    expect(file).toContain('filepath.Join(cmd.String("output"), "man1")');
+    expect(file).toContain('\tif cmd.Bool("text") {\n');
+  });
+
+  it('takes a format in any case', () => {
+    expect(writeCommandFile(petstoreModel)).toContain(
+      'if !slices.Contains(OutputFormats, strings.ToLower(format)) {',
+    );
   });
 
   it('puts the $client commands at the root, before the groups', () => {

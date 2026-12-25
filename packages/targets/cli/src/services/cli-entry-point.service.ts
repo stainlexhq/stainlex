@@ -3,10 +3,10 @@ import type { IOutputFile } from '@stainlex/writer-kit';
 
 import {
   errorBodyExpressions,
+  sdkImportName,
   skipFlagParsingLines,
   toErrorFunctionLines,
   toRunFunctionLines,
-  toSdkImportName,
 } from '../constants/cli-entry-point.constant.js';
 import { toImportLines } from '../constants/cli-go-source.constant.js';
 import type { ICliWriteContext } from '../interfaces/i-cli-write-context.js';
@@ -28,8 +28,7 @@ export class CliEntryPointService {
    * @returns `cmd/<binary>/main.go`.
    */
   buildMainFile({ header, identity, model, namingContext }: ICliWriteContext): IOutputFile {
-    const { binaryName, modulePath, sdkModulePath, sdkPackageName } = identity;
-    const sdkName = toSdkImportName(sdkPackageName);
+    const { binaryName, modulePath, sdkModulePath } = identity;
     const baseUrlVariable = toGoStringLiteral(`${model.client.environmentVariablePrefix}_BASE_URL`);
     const lines = [
       'package main',
@@ -41,10 +40,11 @@ export class CliEntryPointService {
       '\t"fmt"',
       '\t"net/http"',
       '\t"os"',
+      '\t"strings"',
       '',
       ...toImportLines([
         { name: null, path: `${modulePath}/pkg/cmd` },
-        { name: sdkName, path: sdkModulePath },
+        { name: sdkImportName, path: sdkModulePath },
         { name: null, path: 'github.com/tidwall/gjson' },
         { name: null, path: 'github.com/urfave/cli/v3' },
       ]),
@@ -58,7 +58,7 @@ export class CliEntryPointService {
       '',
       ...skipFlagParsingLines,
       '',
-      ...toErrorFunctionLines(sdkName, errorBodyExpressions[namingContext.surface]),
+      ...toErrorFunctionLines(errorBodyExpressions[namingContext.surface]),
     ];
     return { path: `cmd/${binaryName}/main.go`, content: `${header}${lines.join('\n')}\n` };
   }

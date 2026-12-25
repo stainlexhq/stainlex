@@ -165,6 +165,31 @@ function renderTargetRefusals(target) {
 }
 
 /**
+ * Renders what one target writes in a form no Stainless SDK shows, which is not a refusal.
+ *
+ * @param {import('../interfaces/support-matrix.interface.ts').ISupportMatrixTarget} target the target
+ * @returns {string[]} the lines, none for a target with no such form
+ */
+function renderUnconfirmedForms(target) {
+  const forms = [...(target.unconfirmedForms ?? [])].sort((left, right) =>
+    ordinal(left.id, right.id),
+  );
+
+  return forms.length === 0
+    ? []
+    : [
+        `## ${target.name}: written in an unconfirmed form`,
+        '',
+        `These ${forms.length} forms are written. No Stainless SDK we have checked shows them, so a Stainless SDK may write them another way.`,
+        '',
+        '| Row | Form |',
+        '|---|---|',
+        ...forms.map((form) => `| \`${form.id}\` | ${toCell(form.description)} |`),
+        '',
+      ];
+}
+
+/**
  * Renders the pagination rows of every target: what each refuses, from the registries.
  *
  * @param {import('../interfaces/support-matrix.interface.ts').ISupportMatrixTarget[]} targets the targets
@@ -228,15 +253,17 @@ function renderCaveats(input) {
  *
  * @param {import('../interfaces/support-matrix.interface.ts').ISupportMatrixWriter} writer the writer
  * @param {readonly import('../interfaces/support-matrix.interface.ts').ISupportMatrixEntry[]} registry its refusal registry
+ * @param {readonly import('../interfaces/support-matrix.interface.ts').ISupportMatrixForm[]} unconfirmedForms what it writes in an unconfirmed form
  * @returns {import('../interfaces/support-matrix.interface.ts').ISupportMatrixTarget} the row: a writer
  *   with no language profile (M20's docs and OpenAPI targets) writes no SDK artefacts, so `null`
  */
-export function toSupportMatrixTarget(writer, registry) {
+export function toSupportMatrixTarget(writer, registry, unconfirmedForms = []) {
   return {
     name: writer.target,
     releaseState: writer.releaseState,
     writtenArtefacts: writer.languageProfile?.artefactSupport.writtenArtefacts ?? null,
     registry,
+    ...(unconfirmedForms.length === 0 ? {} : { unconfirmedForms }),
   };
 }
 
@@ -267,7 +294,10 @@ export function renderSupportMatrix(input) {
     ...renderTargetTable({ ...input, targets }),
     ...renderCaveats({ ...input, targets }),
     ...renderPagination(targets),
-    ...targets.flatMap(renderTargetRefusals),
+    ...targets.flatMap((target) => [
+      ...renderTargetRefusals(target),
+      ...renderUnconfirmedForms(target),
+    ]),
   ]
     .join('\n')
     .replace(/\n{3,}/gu, '\n\n')
