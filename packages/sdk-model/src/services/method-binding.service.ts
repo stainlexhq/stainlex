@@ -85,7 +85,7 @@ export class MethodBindingService {
     }
     const methodParameters = methodParameterService.buildParameters(source, endpoint, context);
     const envelope = responseEnvelopeService.buildResponseType(source, endpoint, context);
-    const { responseType, responseEnvelopeProperty, isResponseEnvelopePropertyRequired } = envelope;
+    const { responseType, isResponseSchemaComponent, ...unwrapping } = envelope;
     const paramsRoot = this.claimParamsRoot(source, endpoint, methodParameters, context);
     const responseTypeName = this.nameResponseType(responseType, source, context);
     const parameters = this.nameParameters(source, methodParameters, paramsRoot, context);
@@ -108,12 +108,11 @@ export class MethodBindingService {
       ...encodings,
       responseType: methodTypeNamingService.nameNestedResponse(
         responseType,
-        { name: responseTypeName, isComponentRoot: envelope.isResponseSchemaComponent },
+        { name: responseTypeName, isComponentRoot: isResponseSchemaComponent },
         source,
         context,
       ),
-      responseEnvelopeProperty,
-      isResponseEnvelopePropertyRequired,
+      ...unwrapping,
       responseTypeName,
       responseMediaType: endpoint.successResponse?.mediaType ?? null,
       streaming,

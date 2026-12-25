@@ -152,6 +152,7 @@ function buildMethod(
     requestEncoding: null,
     jsonEncodedParts: [],
     responseType: null,
+    responseEnvelopeType: null,
     responseEnvelopeProperty: null,
     isResponseEnvelopePropertyRequired: false,
     responseTypeName: null,

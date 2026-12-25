@@ -188,6 +188,8 @@ const sortMethod = (method: IMethodModel): IMethodModel => {
       ),
     ],
     responseType: method.responseType === null ? null : sortTypeProperties(method.responseType),
+    responseEnvelopeType:
+      method.responseEnvelopeType === null ? null : sortTypeProperties(method.responseEnvelopeType),
   };
 };
 

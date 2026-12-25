@@ -1,0 +1,33 @@
+# The HTTP declaration fixture (M20 tasks 1572 and 1573): what the HTTP pages show and no SDK does. A renamed header, a
+# cookie, an unwrapped envelope, a page as the server sends it, a body sent whole, a composed body, a file, a recursive
+# model, defaults, and error responses. Built for TypeScript and
+# Python; Go refuses the envelope. Not a conformance or determinism fixture.
+organization: { name: acme }
+environments:
+  production: https://api.acme.example
+client_settings:
+  opts:
+    api_key: { type: string, read_env: ACME_API_KEY, auth: { security_scheme: BearerAuth } }
+pagination:
+  - name: cursor_page
+    type: cursor
+    request:
+      after: { type: string, x-stainless-pagination-property: { purpose: next_cursor_param } }
+    response:
+      data: { type: array, x-stainless-pagination-property: { purpose: items } }
+      next_cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }
+resources:
+  $shared:
+    models: { problem: Problem }
+  items:
+    models: { item: Item, base: Base }
+    methods:
+      list: { endpoint: get /items, paginated: cursor_page }
+      create: post /items
+      retrieve: { endpoint: 'get /items/{item_id}', unwrap_response: result }
+      replace: put /items
+      download: get /items/{item_id}/file
+      ping: get /ping
+targets:
+  typescript: { package_name: acme }
+  python: { package_name: acme }

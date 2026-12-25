@@ -131,6 +131,12 @@ export interface IMethodModel {
    */
   responseType: TypeReference | null;
   /**
+   * The type of the whole success response, when the method returns one property of it
+   * ({@link responseEnvelopeProperty}); `null` when {@link responseType} is the response as the server
+   * sends it. No SDK writes it: it is what the documentation of the HTTP API shows (F45, M20 task 1572).
+   */
+  responseEnvelopeType: TypeReference | null;
+  /**
    * The property of the success response's envelope the method returns in place of the envelope
    * (`unwrap_response`, `settings.unwrap_response_fields`), or `null` when it returns the response
    * as it is.

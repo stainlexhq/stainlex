@@ -39,24 +39,9 @@ const linkAttributes = ['href', 'src', 'action', 'formAction', 'xLinkHref'];
 let siteRoot: string | undefined;
 let pages = new Map<string, string>();
 
-/** HTTP declarations of one method, its parameters grouped by place (the shape task 1572 is to write). */
-const httpDeclarations: IDocsSdkJson['decls'][string] = {
-  '(resource) accounts > (method) create': {
-    paramsChildren: ['http header', 'http body'],
-    responseChildren: ['http response'],
-  },
-  'http header': { ident: 'Header', children: ['http key'] },
-  'http key': { key: 'Idempotency-Key', typeText: 'string', optional: true },
-  'http body': { ident: 'Body', children: ['http name'] },
-  'http name': { key: 'name', typeText: 'string', optional: false },
-  'http response': { typeText: 'object', children: ['http id'] },
-  'http id': { key: 'id', typeText: 'string', optional: false },
-};
-
 /**
  * Builds the document the pages show: every shape of a declaration, with the `x-stainless-examples` snippets and
- * responses that the SDKJSON fixture's spec has for the same method, `accounts.retrieve`. `accounts.create` alone has
- * HTTP declarations, which stand in for the ones task 1572 writes.
+ * responses that the SDKJSON fixture's spec has for the same method, `accounts.retrieve`.
  */
 async function buildPagesSdkJson(): Promise<IDocsSdkJson> {
   const [declared, withExamples] = await Promise.all([
@@ -71,8 +56,7 @@ async function buildPagesSdkJson(): Promise<IDocsSdkJson> {
       snippets[key] = { ...snippets[key], [path]: set };
     }
   }
-  const decls = { ...declared.decls, http: httpDeclarations };
-  return { ...declared, snippets, snippetResponses: withExamples.snippetResponses, decls };
+  return { ...declared, snippets, snippetResponses: withExamples.snippetResponses };
 }
 
 /** Reads a built page by its path under the site's base. */
@@ -159,20 +143,44 @@ describe.skipIf(skipUnseeded)('the pages of the API reference (M20 tasks 1549, 1
     expect(powerShell).toContain('Invoke-RestMethod');
   });
 
-  it('shows the trees on an HTTP page once SDKJSON declares the method for HTTP', () => {
+  it('shows both trees on the HTTP page, with the names on the wire', () => {
     const path = 'api/resources/accounts/methods/create';
     expect(listTexts(path, 'h2')).toEqual(['Authentication', 'Parameters', 'Returns', 'Example']);
     const names = listMainElements(path)
       .filter(({ tag, attributes }) => tag === 'code' && attributes.className === 'name')
       .map(({ text }) => text);
-    expect(names).toEqual(['Header', 'Idempotency-Key', 'Body', 'name', 'id']);
+    expect(names.slice(0, 5)).toEqual(['body', 'account_type', 'contacts', 'email', 'phone']);
+    expect(names).toEqual(expect.arrayContaining(['city', 'closed_at', 'zip_code']));
+    expect(listTexts(path, 'code')).toEqual(
+      expect.arrayContaining(['"personal"', 'map of string', 'array of object']),
+    );
   });
 
-  it('leaves the tree sections out of an HTTP page without declarations', () => {
-    expect(listTexts('api/resources/accounts/methods/update', 'h2')).toEqual([
+  it('leaves out the section of a tree that is empty', () => {
+    expect(listTexts('api/resources/accounts/methods/delete', 'h2')).toEqual([
       'Authentication',
+      'Parameters',
       'Example',
     ]);
+  });
+
+  it('shows the same rows and example responses in the Markdown twin', () => {
+    for (const path of [
+      'api/resources/accounts/methods/create',
+      'api/go/resources/accounts/methods/create',
+      'api/typescript/resources/accounts/methods/retrieve',
+    ]) {
+      const twin = readFileSync(join(siteRoot ?? '', 'dist', path, 'index.md'), 'utf8');
+      const rows = [...twin.matchAll(/^ *- \*\*`([^`]+)`\*\*/gmu)].map(([, name]) => name);
+      const names = listMainElements(path)
+        .filter(({ tag, attributes }) => tag === 'code' && attributes.className === 'name')
+        .map(({ text }) => text);
+      expect(rows, path).toEqual(names);
+      expect(
+        [...twin.matchAll(/^## (.+)$/gmu)].map(([, title]) => title),
+        path,
+      ).toEqual(listTexts(path, 'h2').filter((title) => title !== 'Authentication'));
+    }
   });
 
   it('says which resource a method belongs to, in the heading and the browser tab', () => {

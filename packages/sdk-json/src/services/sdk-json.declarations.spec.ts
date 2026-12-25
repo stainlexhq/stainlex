@@ -276,7 +276,9 @@ describe('the signatures (M20 task 1570)', () => {
     const refusing = sources
       .filter(({ language }) => language !== 'typescript')
       .map((source) => ({ ...source, targetModel }));
-    expect(sdkJsonService.build(model, refusing, {}).decls).toEqual({ python: {}, go: {} });
+    const { http, ...sdkDecls } = sdkJsonService.build(model, refusing, {}).decls;
+    expect(sdkDecls).toEqual({ python: {}, go: {} });
+    expect(http).not.toEqual({});
   });
 
   it('declares a method only in the languages that write it', () => {
@@ -319,10 +321,16 @@ describe('petstore-v3 (M20 task 1570)', () => {
       ...buildDecls(petstore),
       go: buildDecls(goPetstore).go ?? {},
     };
-    const outline = languages.map((language) =>
+    const outline = [...languages, 'http'].map((language) =>
       Object.values(petstoreDecls[language] ?? {})
         .map((declaration) => {
-          const { stainlessPath, kind, text } = declaration as ISdkJsonTypeDeclaration;
+          // An HTTP method has a name and no signature.
+          const {
+            stainlessPath,
+            kind,
+            ident,
+            text = ident,
+          } = declaration as Partial<ISdkJsonTypeDeclaration>;
           return `${stainlessPath} | ${kind} | ${text}`;
         })
         .join('\n'),

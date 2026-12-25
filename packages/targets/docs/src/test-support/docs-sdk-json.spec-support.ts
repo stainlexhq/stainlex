@@ -4,6 +4,8 @@ import type {
   IDocsSdkJson,
   IDocsSnippetSet,
 } from '../../runtime/interfaces/i-docs-sdk-json.js';
+import type { IReferenceScope } from '../../runtime/interfaces/i-reference-scope.js';
+import { locateModels } from '../../runtime/lib/model-locations.js';
 
 /** Builds one method the way `SdkJsonService` names it. */
 function buildMethod(resourcePath: string, name: string): IDocsMethod {
@@ -58,9 +60,11 @@ export function buildSdkJson(
         methodPaths.map((path) => [path, { default: { content: `// ${key}: ${path}` } }]),
       );
     }
-    decls[language] = Object.fromEntries(
-      methodPaths.map((path) => [path, { qualified: `client.call` }]),
-    );
+    // HTTP has no call: its declarations hold trees only, which the specs that need them add.
+    decls[language] =
+      language === 'http'
+        ? {}
+        : Object.fromEntries(methodPaths.map((path) => [path, { qualified: `client.call` }]));
   }
   return {
     name: 'Petstore',
@@ -83,6 +87,17 @@ export function buildPetstoreSdkJson(): IDocsSdkJson {
     ],
     ['typescript', 'python', 'http'],
   );
+}
+
+/** Builds what a Markdown twin is printed with: the reference under `/api` of a site under `/docs`. */
+export function buildTwinScope(sdk: IDocsSdkJson, language: string): IReferenceScope {
+  return {
+    sdk,
+    language,
+    basePath: '/api',
+    modelLocations: locateModels(sdk),
+    toHref: (path) => `/docs${path}/index.md`,
+  };
 }
 
 /**

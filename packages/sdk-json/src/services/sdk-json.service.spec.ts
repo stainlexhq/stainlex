@@ -198,7 +198,9 @@ describe('SdkJsonService (M8 task 718)', () => {
       languageProfile: withDeclarationWriter(python.languageProfile, undefined),
     };
     const { decls } = sdkJsonService.build(model, [declaring, bare], readmes);
-    expect(decls).toEqual({
+    const { http, ...sdkDecls } = decls;
+    expect(Object.keys(http ?? {})).toContain('(resource) accounts > (method) create');
+    expect(sdkDecls).toEqual({
       typescript: {
         '(resource) accounts': { kind: 'stub', stainlessPath: '(resource) accounts' },
       },

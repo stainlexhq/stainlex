@@ -483,5 +483,163 @@ exports[`petstore-v3 (M20 task 1570) > writes the declarations of every language
 (resource) users > (method) login > (param) query | GoDeclProperty | query UserLoginParams
 (resource) users > (method) login > (param) query > (property) Password | GoDeclProperty | Password param.Field[string]
 (resource) users > (method) login > (param) query > (property) Username | GoDeclProperty | Username param.Field[string]
-(resource) users > (method) login > (response) | GoDeclReference | string"
+(resource) users > (method) login > (response) | GoDeclReference | string
+
+(resource) pets > (method) create | HttpDeclFunction | create
+(resource) pets > (method) update | HttpDeclFunction | update
+(resource) pets > (method) retrieve | HttpDeclFunction | retrieve
+(resource) pets > (method) delete | HttpDeclFunction | delete
+(resource) pets > (method) update_with_form | HttpDeclFunction | update_with_form
+(resource) pets > (method) find_by_status | HttpDeclFunction | find_by_status
+(resource) pets > (method) find_by_tags | HttpDeclFunction | find_by_tags
+(resource) pets > (method) upload_image | HttpDeclFunction | upload_image
+(resource) store > (method) inventory | HttpDeclFunction | inventory
+(resource) store.orders > (method) create | HttpDeclFunction | create
+(resource) store.orders > (method) retrieve | HttpDeclFunction | retrieve
+(resource) store.orders > (method) delete | HttpDeclFunction | delete
+(resource) users > (method) create | HttpDeclFunction | create
+(resource) users > (method) create_with_list | HttpDeclFunction | create_with_list
+(resource) users > (method) retrieve | HttpDeclFunction | retrieve
+(resource) users > (method) update | HttpDeclFunction | update
+(resource) users > (method) delete | HttpDeclFunction | delete
+(resource) users > (method) login | HttpDeclFunction | login
+(resource) users > (method) logout | HttpDeclFunction | logout
+(resource) pets > (model) category > (schema) | HttpDeclType | Category
+(resource) pets > (model) category > (schema) > (property) id | HttpDeclProperty | id: integer
+(resource) pets > (model) category > (schema) > (property) name | HttpDeclProperty | name: string
+(resource) pets > (model) api_response > (schema) | HttpDeclType | APIResponse
+(resource) pets > (model) api_response > (schema) > (property) code | HttpDeclProperty | code: integer
+(resource) pets > (model) api_response > (schema) > (property) message | HttpDeclProperty | message: string
+(resource) pets > (model) api_response > (schema) > (property) type | HttpDeclProperty | type: string
+(resource) pets > (model) tag > (schema) | HttpDeclType | Tag
+(resource) pets > (model) tag > (schema) > (property) id | HttpDeclProperty | id: integer
+(resource) pets > (model) tag > (schema) > (property) name | HttpDeclProperty | name: string
+(resource) store.orders > (model) order > (schema) | HttpDeclType | Order
+(resource) store.orders > (model) order > (schema) > (property) id | HttpDeclProperty | id: integer
+(resource) store.orders > (model) order > (schema) > (property) complete | HttpDeclProperty | complete: boolean
+(resource) store.orders > (model) order > (schema) > (property) petId | HttpDeclProperty | petId: integer
+(resource) store.orders > (model) order > (schema) > (property) quantity | HttpDeclProperty | quantity: integer
+(resource) store.orders > (model) order > (schema) > (property) shipDate | HttpDeclProperty | shipDate: string
+(resource) store.orders > (model) order > (schema) > (property) status | HttpDeclProperty | status: string
+(resource) store.orders > (model) order > (schema) > (property) status > (member) 0 | HttpDeclReference | "placed"
+(resource) store.orders > (model) order > (schema) > (property) status > (member) 1 | HttpDeclReference | "approved"
+(resource) store.orders > (model) order > (schema) > (property) status > (member) 2 | HttpDeclReference | "delivered"
+(resource) users > (model) user > (schema) | HttpDeclType | User
+(resource) users > (model) user > (schema) > (property) id | HttpDeclProperty | id: integer
+(resource) users > (model) user > (schema) > (property) email | HttpDeclProperty | email: string
+(resource) users > (model) user > (schema) > (property) firstName | HttpDeclProperty | firstName: string
+(resource) users > (model) user > (schema) > (property) lastName | HttpDeclProperty | lastName: string
+(resource) users > (model) user > (schema) > (property) password | HttpDeclProperty | password: string
+(resource) users > (model) user > (schema) > (property) phone | HttpDeclProperty | phone: string
+(resource) users > (model) user > (schema) > (property) userStatus | HttpDeclProperty | userStatus: integer
+(resource) users > (model) user > (schema) > (property) username | HttpDeclProperty | username: string
+(resource) $shared > (model) pet > (schema) | HttpDeclType | Pet
+(resource) $shared > (model) pet > (schema) > (property) name | HttpDeclProperty | name: string
+(resource) $shared > (model) pet > (schema) > (property) photoUrls | HttpDeclProperty | photoUrls: array of string
+(resource) $shared > (model) pet > (schema) > (property) id | HttpDeclProperty | id: integer
+(resource) $shared > (model) pet > (schema) > (property) category | HttpDeclProperty | category: Category
+(resource) $shared > (model) pet > (schema) > (property) status | HttpDeclProperty | status: string
+(resource) $shared > (model) pet > (schema) > (property) status > (member) 0 | HttpDeclReference | "available"
+(resource) $shared > (model) pet > (schema) > (property) status > (member) 1 | HttpDeclReference | "pending"
+(resource) $shared > (model) pet > (schema) > (property) status > (member) 2 | HttpDeclReference | "sold"
+(resource) $shared > (model) pet > (schema) > (property) tags | HttpDeclProperty | tags: array of Tag
+(resource) pets > (method) create > (param) body | HttpDeclReference | body: object
+(resource) pets > (method) create > (param) body > (property) name | HttpDeclProperty | name: string
+(resource) pets > (method) create > (param) body > (property) photoUrls | HttpDeclProperty | photoUrls: array of string
+(resource) pets > (method) create > (param) body > (property) id | HttpDeclProperty | id: integer
+(resource) pets > (method) create > (param) body > (property) category | HttpDeclProperty | category: Category
+(resource) pets > (method) create > (param) body > (property) status | HttpDeclProperty | status: string
+(resource) pets > (method) create > (param) body > (property) status > (member) 0 | HttpDeclReference | "available"
+(resource) pets > (method) create > (param) body > (property) status > (member) 1 | HttpDeclReference | "pending"
+(resource) pets > (method) create > (param) body > (property) status > (member) 2 | HttpDeclReference | "sold"
+(resource) pets > (method) create > (param) body > (property) tags | HttpDeclProperty | tags: array of Tag
+(resource) pets > (method) create > (response) | HttpDeclReference | Pet
+(resource) pets > (method) update > (param) body | HttpDeclReference | body: object
+(resource) pets > (method) update > (param) body > (property) name | HttpDeclProperty | name: string
+(resource) pets > (method) update > (param) body > (property) photoUrls | HttpDeclProperty | photoUrls: array of string
+(resource) pets > (method) update > (param) body > (property) id | HttpDeclProperty | id: integer
+(resource) pets > (method) update > (param) body > (property) category | HttpDeclProperty | category: Category
+(resource) pets > (method) update > (param) body > (property) status | HttpDeclProperty | status: string
+(resource) pets > (method) update > (param) body > (property) status > (member) 0 | HttpDeclReference | "available"
+(resource) pets > (method) update > (param) body > (property) status > (member) 1 | HttpDeclReference | "pending"
+(resource) pets > (method) update > (param) body > (property) status > (member) 2 | HttpDeclReference | "sold"
+(resource) pets > (method) update > (param) body > (property) tags | HttpDeclProperty | tags: array of Tag
+(resource) pets > (method) update > (response) | HttpDeclReference | Pet
+(resource) pets > (method) retrieve > (param) path | HttpDeclReference | path
+(resource) pets > (method) retrieve > (param) path > (property) petId | HttpDeclProperty | petId: integer
+(resource) pets > (method) retrieve > (response) | HttpDeclReference | Pet
+(resource) pets > (method) delete > (param) path | HttpDeclReference | path
+(resource) pets > (method) delete > (param) path > (property) petId | HttpDeclProperty | petId: integer
+(resource) pets > (method) delete > (param) header | HttpDeclReference | header
+(resource) pets > (method) delete > (param) header > (property) api_key | HttpDeclProperty | api_key: string
+(resource) pets > (method) update_with_form > (param) path | HttpDeclReference | path
+(resource) pets > (method) update_with_form > (param) path > (property) petId | HttpDeclProperty | petId: integer
+(resource) pets > (method) update_with_form > (param) query | HttpDeclReference | query
+(resource) pets > (method) update_with_form > (param) query > (property) name | HttpDeclProperty | name: string
+(resource) pets > (method) update_with_form > (param) query > (property) status | HttpDeclProperty | status: string
+(resource) pets > (method) update_with_form > (response) | HttpDeclReference | Pet
+(resource) pets > (method) find_by_status > (param) query | HttpDeclReference | query
+(resource) pets > (method) find_by_status > (param) query > (property) status | HttpDeclProperty | status: string
+(resource) pets > (method) find_by_status > (param) query > (property) status > (member) 0 | HttpDeclReference | "available"
+(resource) pets > (method) find_by_status > (param) query > (property) status > (member) 1 | HttpDeclReference | "pending"
+(resource) pets > (method) find_by_status > (param) query > (property) status > (member) 2 | HttpDeclReference | "sold"
+(resource) pets > (method) find_by_status > (response) | HttpDeclReference | array of Pet
+(resource) pets > (method) find_by_tags > (param) query | HttpDeclReference | query
+(resource) pets > (method) find_by_tags > (param) query > (property) tags | HttpDeclProperty | tags: array of string
+(resource) pets > (method) find_by_tags > (response) | HttpDeclReference | array of Pet
+(resource) pets > (method) upload_image > (param) path | HttpDeclReference | path
+(resource) pets > (method) upload_image > (param) path > (property) petId | HttpDeclProperty | petId: integer
+(resource) pets > (method) upload_image > (param) query | HttpDeclReference | query
+(resource) pets > (method) upload_image > (param) query > (property) additionalMetadata | HttpDeclProperty | additionalMetadata: string
+(resource) pets > (method) upload_image > (param) body | HttpDeclReference | body: file
+(resource) pets > (method) upload_image > (response) | HttpDeclReference | APIResponse
+(resource) store > (method) inventory > (response) | HttpDeclReference | map of integer
+(resource) store.orders > (method) create > (param) body | HttpDeclReference | body: object
+(resource) store.orders > (method) create > (param) body > (property) id | HttpDeclProperty | id: integer
+(resource) store.orders > (method) create > (param) body > (property) complete | HttpDeclProperty | complete: boolean
+(resource) store.orders > (method) create > (param) body > (property) petId | HttpDeclProperty | petId: integer
+(resource) store.orders > (method) create > (param) body > (property) quantity | HttpDeclProperty | quantity: integer
+(resource) store.orders > (method) create > (param) body > (property) shipDate | HttpDeclProperty | shipDate: string
+(resource) store.orders > (method) create > (param) body > (property) status | HttpDeclProperty | status: string
+(resource) store.orders > (method) create > (param) body > (property) status > (member) 0 | HttpDeclReference | "placed"
+(resource) store.orders > (method) create > (param) body > (property) status > (member) 1 | HttpDeclReference | "approved"
+(resource) store.orders > (method) create > (param) body > (property) status > (member) 2 | HttpDeclReference | "delivered"
+(resource) store.orders > (method) create > (response) | HttpDeclReference | Order
+(resource) store.orders > (method) retrieve > (param) path | HttpDeclReference | path
+(resource) store.orders > (method) retrieve > (param) path > (property) orderId | HttpDeclProperty | orderId: integer
+(resource) store.orders > (method) retrieve > (response) | HttpDeclReference | Order
+(resource) store.orders > (method) delete > (param) path | HttpDeclReference | path
+(resource) store.orders > (method) delete > (param) path > (property) orderId | HttpDeclProperty | orderId: integer
+(resource) users > (method) create > (param) body | HttpDeclReference | body: object
+(resource) users > (method) create > (param) body > (property) id | HttpDeclProperty | id: integer
+(resource) users > (method) create > (param) body > (property) email | HttpDeclProperty | email: string
+(resource) users > (method) create > (param) body > (property) firstName | HttpDeclProperty | firstName: string
+(resource) users > (method) create > (param) body > (property) lastName | HttpDeclProperty | lastName: string
+(resource) users > (method) create > (param) body > (property) password | HttpDeclProperty | password: string
+(resource) users > (method) create > (param) body > (property) phone | HttpDeclProperty | phone: string
+(resource) users > (method) create > (param) body > (property) userStatus | HttpDeclProperty | userStatus: integer
+(resource) users > (method) create > (param) body > (property) username | HttpDeclProperty | username: string
+(resource) users > (method) create > (response) | HttpDeclReference | User
+(resource) users > (method) create_with_list > (param) body | HttpDeclReference | body: array of User
+(resource) users > (method) create_with_list > (response) | HttpDeclReference | User
+(resource) users > (method) retrieve > (param) path | HttpDeclReference | path
+(resource) users > (method) retrieve > (param) path > (property) username | HttpDeclProperty | username: string
+(resource) users > (method) retrieve > (response) | HttpDeclReference | User
+(resource) users > (method) update > (param) path | HttpDeclReference | path
+(resource) users > (method) update > (param) path > (property) username | HttpDeclProperty | username: string
+(resource) users > (method) update > (param) body | HttpDeclReference | body: object
+(resource) users > (method) update > (param) body > (property) id | HttpDeclProperty | id: integer
+(resource) users > (method) update > (param) body > (property) email | HttpDeclProperty | email: string
+(resource) users > (method) update > (param) body > (property) firstName | HttpDeclProperty | firstName: string
+(resource) users > (method) update > (param) body > (property) lastName | HttpDeclProperty | lastName: string
+(resource) users > (method) update > (param) body > (property) password | HttpDeclProperty | password: string
+(resource) users > (method) update > (param) body > (property) phone | HttpDeclProperty | phone: string
+(resource) users > (method) update > (param) body > (property) userStatus | HttpDeclProperty | userStatus: integer
+(resource) users > (method) update > (param) body > (property) username | HttpDeclProperty | username: string
+(resource) users > (method) delete > (param) path | HttpDeclReference | path
+(resource) users > (method) delete > (param) path > (property) username | HttpDeclProperty | username: string
+(resource) users > (method) login > (param) query | HttpDeclReference | query
+(resource) users > (method) login > (param) query > (property) password | HttpDeclProperty | password: string
+(resource) users > (method) login > (param) query > (property) username | HttpDeclProperty | username: string
+(resource) users > (method) login > (response) | HttpDeclReference | string"
 `;

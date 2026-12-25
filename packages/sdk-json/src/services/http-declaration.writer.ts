@@ -1,0 +1,225 @@
+import {
+  type IMethodModel,
+  type IParameterModel,
+  ParameterLocation,
+  ResponseKind,
+} from '@stainlex/sdk-model';
+import {
+  type ISdkJsonDeclaration,
+  type ISdkJsonDeclarationRequest,
+  type ISdkJsonDeclarationWriter,
+  type ISdkJsonHttpMethodDeclaration,
+  type ISdkJsonLocatedMethod,
+  sdkJsonHttpLanguage,
+  toFieldDocumentation,
+} from '@stainlex/writer-kit';
+
+import { toHttpTypeText } from '../constants/http-type-text.constant.js';
+import type { IHttpDeclarationWalk } from '../interfaces/i-http-declaration-walk.js';
+import type { IHttpResponseRow } from '../interfaces/i-http-response-row.js';
+import type { HttpTypeDeclarationService } from './http-type-declaration.service.js';
+
+/** The places a parameter is sent in, in page order; the body follows them. */
+const parameterPlaces: readonly ParameterLocation[] = [
+  ParameterLocation.path,
+  ParameterLocation.query,
+  ParameterLocation.header,
+  ParameterLocation.cookie,
+];
+
+/** What is written of a response that has no JSON type. */
+const bodyTexts: ReadonlyMap<ResponseKind, string> = new Map([
+  [ResponseKind.binary, 'file'],
+  [ResponseKind.text, 'string'],
+]);
+
+/**
+ * Writes `decls.http` in SDKJSON: every documented method and every model as the HTTP API has them (F45, R59, M20 task
+ * 1572).
+ *
+ * @remarks
+ * - **The wire, not an SDK.** Names are those on the wire, a parameter is required when the API says so, and nothing a
+ *   target skips is left out. The response is the server's: the envelope an SDK unwraps, the page an SDK iterates.
+ * - **Parameters** are grouped by place, one row for each of `path`, `query`, `header`, `cookie` and `body` that has
+ *   any. A body that is not an object is the `body` row itself.
+ * - **Order.** The methods in the request's order, then the models, parameters and responses, each before what is below
+ *   it (P3).
+ */
+export class HttpDeclarationWriter implements ISdkJsonDeclarationWriter {
+  /**
+   * @param httpTypeDeclarationService - declares the types.
+   */
+  constructor(private readonly httpTypeDeclarationService: HttpTypeDeclarationService) {}
+
+  /** {@inheritDoc ISdkJsonDeclarationWriter.writeDeclarations} */
+  writeDeclarations(request: ISdkJsonDeclarationRequest): readonly ISdkJsonDeclaration[] {
+    const { model, methods, models } = request;
+    const walk: IHttpDeclarationWalk = {
+      modelPaths: new Map(
+        models.map(({ definition, stainlessPath }) => [definition.name, stainlessPath]),
+      ),
+      definitions: new Map(model.models.map((definition) => [definition.name, definition])),
+      types: new Map(),
+      sharedChildren: new Map(),
+    };
+    for (const { definition, stainlessPath } of models) {
+      this.httpTypeDeclarationService.addModel(definition, `${stainlessPath} > (schema)`, walk);
+    }
+    const written = methods.map((method) => this.buildMethod(method, walk));
+    for (const path of walk.sharedChildren.keys()) {
+      this.shareChildren(path, walk);
+    }
+    return [...written, ...walk.types.values()];
+  }
+
+  /** Declares a method, what it takes and what the server responds with. */
+  private buildMethod(
+    { located: { method }, stainlessPath }: ISdkJsonLocatedMethod,
+    walk: IHttpDeclarationWalk,
+  ): ISdkJsonHttpMethodDeclaration {
+    return {
+      kind: 'HttpDeclFunction',
+      stainlessPath,
+      ident: method.name,
+      paramsChildren: [
+        ...parameterPlaces.flatMap((place) =>
+          this.addPlace(
+            place,
+            method.parameters.filter(({ location }) => location === place),
+            stainlessPath,
+            walk,
+          ),
+        ),
+        ...this.addBody(method, stainlessPath, walk),
+      ],
+      responseChildren: listResponses(method).map(({ typeText, type }, index) =>
+        this.httpTypeDeclarationService.addType(
+          {
+            stainlessPath: `${stainlessPath} > (response)${index === 0 ? '' : ` ${index + 1}`}`,
+            text: typeText,
+            typeText,
+          },
+          type,
+          walk,
+        ),
+      ),
+    };
+  }
+
+  /** Declares the parameters sent in one place, under a row for the place; none when it has none. */
+  private addPlace(
+    place: ParameterLocation,
+    parameters: readonly IParameterModel[],
+    methodPath: string,
+    walk: IHttpDeclarationWalk,
+  ): string[] {
+    if (parameters.length === 0) {
+      return [];
+    }
+    const path = `${methodPath} > (param) ${place}`;
+    this.httpTypeDeclarationService.addDeclaration(
+      {
+        kind: 'HttpDeclReference',
+        stainlessPath: path,
+        ident: place,
+        text: place,
+        optional: parameters.every(({ isRequired }) => !isRequired),
+        children: [],
+      },
+      walk,
+      () => ({
+        children: parameters.map((parameter) =>
+          this.httpTypeDeclarationService.addField(parameter, path, walk),
+        ),
+      }),
+    );
+    return [path];
+  }
+
+  /** Declares the request body: its fields, or its type when it is sent whole; none when there is no body. */
+  private addBody(method: IMethodModel, methodPath: string, walk: IHttpDeclarationWalk): string[] {
+    const fields = method.parameters.filter(({ location }) => location === ParameterLocation.body);
+    const whole = fields.find(({ wireName }) => wireName === method.bodyParameterName);
+    const path = `${methodPath} > (param) ${ParameterLocation.body}`;
+    if (whole !== undefined) {
+      const typeText = toHttpTypeText(whole.type);
+      this.httpTypeDeclarationService.addType(
+        {
+          stainlessPath: path,
+          ident: ParameterLocation.body,
+          text: `${ParameterLocation.body}: ${typeText}`,
+          typeText,
+          optional: !whole.isRequired,
+          ...toFieldDocumentation(whole, sdkJsonHttpLanguage),
+        },
+        whole.type,
+        walk,
+      );
+      return [path];
+    }
+    const composedModels = method.paramsComposedModels;
+    if (fields.length === 0 && composedModels.length === 0) {
+      return [];
+    }
+    const composedFields = this.httpTypeDeclarationService
+      .listFields(
+        { properties: [], composedModels, objectConstraints: method.paramsObjectConstraints },
+        walk,
+      )
+      .filter(({ wireName }) => fields.every((field) => field.wireName !== wireName));
+    this.httpTypeDeclarationService.addDeclaration(
+      {
+        kind: 'HttpDeclReference',
+        stainlessPath: path,
+        ident: ParameterLocation.body,
+        text: `${ParameterLocation.body}: object`,
+        typeText: 'object',
+        optional: !method.isRequestBodyRequired,
+        children: [],
+      },
+      walk,
+      () => ({
+        children: [...composedFields, ...fields].map((field) =>
+          this.httpTypeDeclarationService.addField(field, path, walk),
+        ),
+      }),
+    );
+    return [path];
+  }
+
+  /** Gives a declaration typed by a model that model's children, a model's alias's first. */
+  private shareChildren(path: string, walk: IHttpDeclarationWalk): void {
+    const source = walk.sharedChildren.get(path);
+    if (source === undefined) {
+      return;
+    }
+    walk.sharedChildren.delete(path);
+    this.shareChildren(source, walk);
+    const declaration = walk.types.get(path);
+    const shared = walk.types.get(source);
+    if (declaration !== undefined && shared !== undefined) {
+      const { children, childrenParentSchema } = shared;
+      walk.types.set(path, {
+        ...declaration,
+        children,
+        ...(childrenParentSchema === undefined ? {} : { childrenParentSchema }),
+      });
+    }
+  }
+}
+
+/** Lists what the server responds with: its body as it is sent, and the stream it can send instead. */
+function listResponses(method: IMethodModel): IHttpResponseRow[] {
+  const { streaming, unconfiguredEventStream, responseKind } = method;
+  const stream = streaming ?? unconfiguredEventStream;
+  const streams: IHttpResponseRow[] =
+    stream === null
+      ? []
+      : [{ typeText: `stream of ${toHttpTypeText(stream.eventType)}`, type: stream.eventType }];
+  if (stream !== null && stream.paramDiscriminator === null) {
+    return streams;
+  }
+  const type = method.responseEnvelopeType ?? method.responseType;
+  const typeText = type === null ? bodyTexts.get(responseKind) : toHttpTypeText(type);
+  return typeText === undefined ? streams : [{ typeText, type }, ...streams];
+}
