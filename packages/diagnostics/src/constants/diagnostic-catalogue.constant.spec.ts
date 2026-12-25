@@ -299,6 +299,7 @@ describe('diagnosticCatalogue', () => {
   it.each([
     ['CLI/CommandNameCollision', DiagnosticSeverity.error],
     ['CLI/GoModuleUnresolved', DiagnosticSeverity.error],
+    ['CLI/BinaryNameNotAllowed', DiagnosticSeverity.error],
     ['CLI/GoSdkVersionMismatch', DiagnosticSeverity.error],
     ['CLI/GoVersionTooLow', DiagnosticSeverity.error],
     ['CLI/DerivedName', DiagnosticSeverity.note],

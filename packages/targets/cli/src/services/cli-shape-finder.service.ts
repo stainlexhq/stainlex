@@ -26,6 +26,7 @@ import type { CliModuleIdentityService } from './cli-module-identity.service.js'
 
 /** The kinds that stop the target, each with a row of the target as a whole. */
 type TargetShapeKind =
+  | CliShapeKind.binaryNameNotAllowed
   | CliShapeKind.commandNameCollision
   | CliShapeKind.goModuleUnresolved
   | CliShapeKind.goSdkVersionMismatch
@@ -33,6 +34,15 @@ type TargetShapeKind =
 
 /** Whether a kind stops the target. */
 const isTargetKind = (kind: CliShapeKind): kind is TargetShapeKind => kind in cliTargetRows;
+
+/** The key that sets the binary's name. */
+const binaryNameKey = `targets.${cliTarget}.binary_name`;
+
+/**
+ * What a binary name may hold: it is a folder of `cmd/`, which Go reads as part of an import path, and
+ * `./...` skips one that starts with `_` or `.`.
+ */
+const binaryNamePattern = /^[A-Za-z0-9](?:[\w.-]*[A-Za-z0-9])?$/u;
 
 /** The key that sets the CLI's `go` directive. */
 const goVersionKey = `targets.${cliTarget}.options.go_language_version`;
@@ -102,6 +112,7 @@ export class CliShapeFinder {
       ...this.listResourceShapes(model.resources, []),
       ...this.listCollisionShapes(model),
       ...this.listGoModuleShapes(model),
+      ...this.listBinaryNameShapes(model),
       ...this.listSdkVersionShapes(model),
       ...this.listGoVersionShapes(model),
       ...this.listDerivedNameShapes(model),
@@ -251,6 +262,22 @@ export class CliShapeFinder {
       cliTargetModel !== null &&
       this.cliModuleIdentityService.resolveModulePath(cliTargetModel, initialSdkVersion) === null;
     return isMissing ? `the CLI has no module path; ${toModulePathAdvice(cliTarget)}` : null;
+  }
+
+  /** The Error of a binary name that cannot name its folder. */
+  private listBinaryNameShapes({ cliTarget: cliTargetModel }: ISdkModel): ICliShape[] {
+    if (cliTargetModel === null || binaryNamePattern.test(cliTargetModel.binaryName)) {
+      return [];
+    }
+    return [
+      {
+        kind: CliShapeKind.binaryNameNotAllowed,
+        configPath: binaryNameKey,
+        specPointer: null,
+        description: `the binary name '${cliTargetModel.binaryName}' cannot name a Go command; set ${binaryNameKey} to letters, digits, '.', '_' and '-', starting and ending with a letter or digit`,
+        detail: this.toDetail(cliTargetRows.binaryNameNotAllowed.reason, [binaryNameKey]),
+      },
+    ];
   }
 
   /** The Error of a Go SDK version its module path does not allow, once that path resolves. */

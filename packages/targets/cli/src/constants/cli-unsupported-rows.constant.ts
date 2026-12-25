@@ -49,6 +49,11 @@ export const cliTargetRows = {
     'the Go module path is not set',
     ShapeEvidence.notApplicable,
   ),
+  binaryNameNotAllowed: toCliRow(
+    'the binary name is the folder in `cmd/`, so an import path must allow it (go.dev/ref/mod)',
+    'the binary name cannot name a Go command',
+    ShapeEvidence.notApplicable,
+  ),
   goSdkVersionMismatch: toCliRow(
     'the major version of the Go SDK differs from its module path (go.dev/ref/mod)',
     'the Go SDK version does not fit its module path',

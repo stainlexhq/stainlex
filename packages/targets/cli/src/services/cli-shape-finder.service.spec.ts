@@ -34,6 +34,14 @@ function mapMethods(change: (method: IMethodModel) => IMethodModel): ISdkModel {
   };
 }
 
+/** The fixture's model with a binary name set. */
+function withBinaryName(binaryName: string): ISdkModel {
+  if (model.cliTarget === null) {
+    throw new Error('the CLI fixture has no targets.cli');
+  }
+  return { ...model, cliTarget: { ...model.cliTarget, binaryName, isBinaryNameDerived: false } };
+}
+
 describe('the CLI shape finder (M10 task 793)', () => {
   it('warns CLI/UnsupportedCookie and omits the method', () => {
     const [finding, ...others] = listFindings(model, 'CLI/UnsupportedCookie');
@@ -168,6 +176,28 @@ describe('the CLI shape finder (M10 task 793)', () => {
     expect(finding?.description).toContain(
       'set only one of targets.go.module_path and targets.go.options.go_module_path_override',
     );
+  });
+
+  it.each(['my tool', '../../x', 'a/b', '-x', '_x', '.x', 'x.', ''])(
+    'refuses the binary name %j, which cannot name its folder',
+    (binaryName) => {
+      const [finding, ...others] = listFindings(
+        withBinaryName(binaryName),
+        'CLI/BinaryNameNotAllowed',
+      );
+
+      expect(others).toEqual([]);
+      expect(finding?.severity).toBe(DiagnosticSeverity.error);
+      expect(finding?.configKeyPath).toBe('targets.cli.binary_name');
+      expect(finding?.description).toBe(
+        `the binary name '${binaryName}' cannot name a Go command; set targets.cli.binary_name to letters, digits, '.', '_' and '-', starting and ending with a letter or digit`,
+      );
+      expect(cliWriter.inspect(withBinaryName(binaryName)).shapes).toHaveLength(1);
+    },
+  );
+
+  it.each(['acme', 'acme-cli', 'Acme_1.2', 'x'])('accepts the binary name %s', (binaryName) => {
+    expect(cliWriter.inspect(withBinaryName(binaryName)).shapes).toEqual([]);
   });
 
   it('puts owner and evidence in detail, not the message', () => {
