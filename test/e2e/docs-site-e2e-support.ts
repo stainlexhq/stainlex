@@ -56,7 +56,7 @@ export async function runFile(
     await execFileAsync(file, args, options);
   } catch (error) {
     const output =
-      error instanceof Error && 'stdout' in error
+      error instanceof Error && 'stdout' in error && 'stderr' in error
         ? `
 ${String(error.stdout)}
 ${String(error.stderr)}`
