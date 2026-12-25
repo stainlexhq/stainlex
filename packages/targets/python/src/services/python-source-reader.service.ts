@@ -28,6 +28,9 @@ const fieldPattern = /^(\w+): (.+)$/;
 /** `def name(self, …) -> T:`, with an overload's `...` after it. */
 const methodPattern = /^def (\w+)\((.*)\) -> (.+):( \.\.\.)?$/;
 
+/** An import of names from a module of the package: the module's own name, then the names. */
+const packageImportPattern = /^from \.[\w.]*?(\w+) import (.+)$/;
+
 /** The arguments that are the request's options, which no page documents. */
 export const requestOptionArguments: readonly string[] = [
   'extra_headers',
@@ -74,7 +77,10 @@ export class PythonSourceReaderService {
       declarations.set(path, fileDeclarations);
       methods.set(path, fileMethods);
     }
-    return { declarations, methods };
+    const importedNames = new Map(
+      files.map(({ path, content }) => [path, readRenamedImports(content)]),
+    );
+    return { declarations, importedNames, methods };
   }
 
   /** Reads a class or a type alias; `null` for any other statement. */
@@ -146,6 +152,24 @@ export class PythonSourceReaderService {
     const isOptional = defaultText !== undefined;
     return { name, wireName: name, type, isOptional, text: declaration };
   }
+}
+
+/**
+ * Reads the classes a module imports from a package module under another name.
+ *
+ * @param content - the module.
+ * @returns each such name with the class it stands for, such as `StatusModel` and `status.Status`.
+ */
+function readRenamedImports(content: string): ReadonlyMap<string, string> {
+  return new Map(
+    splitPythonStatements(content).flatMap(({ text }): Array<[string, string]> => {
+      const [, moduleName = '', names = ''] = packageImportPattern.exec(text) ?? [];
+      return names.split(/[(),]/u).flatMap((entry): Array<[string, string]> => {
+        const [className = '', importedName = className] = entry.trim().split(' as ');
+        return importedName === className ? [] : [[importedName, `${moduleName}.${className}`]];
+      });
+    }),
+  );
 }
 
 /** Groups the statements of a module: each one at the margin, then the class body under it. */

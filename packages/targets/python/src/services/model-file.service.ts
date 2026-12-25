@@ -320,9 +320,13 @@ export class ModelFileService {
   private toClassBody(
     properties: readonly IPropertyModel[],
     header: IPythonClassHeader,
-    scope: IPythonTypeScope,
+    ownerScope: IPythonTypeScope,
   ): IPythonModuleBody {
-    const fields = this.parts.pythonClassService.toFields(properties, scope.side);
+    const fields = this.parts.pythonClassService.toFields(properties, ownerScope.side);
+    const scope = this.parts.pythonClassService.toModuleScope(
+      fields.map(({ type }) => type),
+      ownerScope,
+    );
     const nested = this.parts.pythonClassService.renderNestedClasses(fields, scope);
     const root = this.parts.pythonClassService.renderClass(header, fields, scope);
     return {
@@ -344,8 +348,9 @@ export class ModelFileService {
   private toAliasBody(
     nonObjectType: TypeReference,
     name: string,
-    scope: IPythonTypeScope,
+    ownerScope: IPythonTypeScope,
   ): IPythonModuleBody {
+    const scope = this.parts.pythonClassService.toModuleScope([nonObjectType], ownerScope);
     const annotation = this.parts.pythonAnnotationService.toAnnotation(nonObjectType, scope);
     const nested = this.parts.pythonClassService.renderNestedTypes([nonObjectType], scope);
     return {
