@@ -45,7 +45,7 @@ export const cliTargetRows = {
     ShapeEvidence.notApplicable,
   ),
   goModuleUnresolved: toCliRow(
-    'no Go module path to import the SDK by (design §4.2)',
+    'no Go module path for the CLI, or to import the SDK by (design §4.2, R42)',
     'the Go module path is not set',
     ShapeEvidence.notApplicable,
   ),

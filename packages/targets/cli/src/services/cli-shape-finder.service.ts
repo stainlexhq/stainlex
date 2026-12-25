@@ -1,6 +1,7 @@
-import type { IGoTargetModel, IMethodModel, IResourceModel, ISdkModel } from '@stainlex/sdk-model';
-import type { ModulePathService } from '@stainlex/target-go/naming';
+import type { ICliTargetModel, IMethodModel, IResourceModel, ISdkModel } from '@stainlex/sdk-model';
 import {
+  goTarget,
+  initialSdkVersion,
   type ITargetInspection,
   type IUnwritableShape,
   TargetConfigurationException,
@@ -20,10 +21,18 @@ import {
 import { CliShapeKind } from '../enums/cli-shape-kind.enum.js';
 import type { ICliLeftOutMethod } from '../interfaces/i-cli-left-out-method.js';
 import type { ICliShape } from '../interfaces/i-cli-shape.js';
+import type { CliModuleIdentityService } from './cli-module-identity.service.js';
 
-/** The config keys that give the Go SDK its module path, the one most users set first. */
-const goModuleKeys =
-  'targets.go.production_repo, or targets.go.options.go_module_path_override for a path of your own';
+/** The key that names a target's repository, which its module path is derived from. */
+const toRepositoryKey = (target: string): string => `targets.${target}.production_repo`;
+
+/** The key that sets a target's module path itself. */
+const toOverrideKey = (target: string): string =>
+  `targets.${target}.options.go_module_path_override`;
+
+/** What to do about a missing module path, the key most users need first (R42). */
+const toModulePathAdvice = (target: string): string =>
+  `set ${toRepositoryKey(target)} to its repository, which is all most users need, or ${toOverrideKey(target)} for a path of your own`;
 
 /**
  * Finds what the CLI cannot write, and what the user must know of what it writes, before anything is
@@ -33,7 +42,7 @@ const goModuleKeys =
  * - A method no command can call is left out with a Warning, as Stainless does, and stays in the Go
  *   SDK. A method the config leaves out of the CLI or of the Go SDK has no finding: its Go SDK's says
  *   why (seam S5).
- * - Two commands of one name, and a Go SDK with no module path, are Errors that stop the target. Each
+ * - Two commands of one name, and a Go SDK or a CLI with no module path, are Errors that stop the target. Each
  *   Error comes with a shape of the target as a whole, which belongs to no method, so
  *   `--skip-unsupported` never drops one of two colliding commands on a guess.
  * - A derived repository or binary name is a Note on every run (D209): the module path a published
@@ -41,9 +50,9 @@ const goModuleKeys =
  */
 export class CliShapeFinder {
   /**
-   * @param modulePathService - resolves the Go SDK's module path, as the Go writer does.
+   * @param cliModuleIdentityService - resolves the CLI's and the Go SDK's module paths.
    */
-  constructor(private readonly modulePathService: ModulePathService) {}
+  constructor(private readonly cliModuleIdentityService: CliModuleIdentityService) {}
 
   /**
    * Inspects the SDK model for the writer: each finding under its code, and one shape per Error.
@@ -167,20 +176,33 @@ export class CliShapeFinder {
     }));
   }
 
-  /** The Error of a Go SDK the CLI has no module path to import by. */
-  private listGoModuleShapes({ goTarget }: ISdkModel): ICliShape[] {
-    const conflict = this.findModulePathProblem(goTarget);
-    return conflict === null
+  /** The Errors of a CLI with no module path to import the Go SDK by, or none of its own. */
+  private listGoModuleShapes(model: ISdkModel): ICliShape[] {
+    return [
+      ...this.toGoModuleShape(goTarget, this.findSdkModuleProblem(model)),
+      ...this.toGoModuleShape(cliTarget, this.findOwnModuleProblem(model.cliTarget)),
+    ];
+  }
+
+  /**
+   * Words an unresolved module path.
+   *
+   * @param target - the target whose keys give the path.
+   * @param problem - what is wrong and what to do, or `null` when a path resolves.
+   */
+  private toGoModuleShape(target: string, problem: string | null): ICliShape[] {
+    const repositoryKey = toRepositoryKey(target);
+    return problem === null
       ? []
       : [
           {
             kind: CliShapeKind.goModuleUnresolved,
-            configPath: 'targets.go.production_repo',
+            configPath: repositoryKey,
             specPointer: null,
-            description: conflict,
+            description: problem,
             detail: this.toDetail(cliTargetRows.goModuleUnresolved.reason, [
-              'targets.go.production_repo',
-              'targets.go.options.go_module_path_override',
+              repositoryKey,
+              toOverrideKey(target),
             ]),
           },
         ];
@@ -190,20 +212,28 @@ export class CliShapeFinder {
    * Says why the Go SDK has no one module path. Its two keys disagreeing is the Go target's own
    * finding (`Go/ModulePathConflict`), so the CLI names its own code rather than repeat it.
    *
-   * @param goTarget - the Go target, or `null` when `targets.go` is absent or skipped.
-   * @returns the user's sentence, or `null` when a path resolves.
+   * @param model - the SDK model.
+   * @returns what is wrong and what to do, or `null` when a path resolves.
    */
-  private findModulePathProblem(goTarget: IGoTargetModel | null): string | null {
+  private findSdkModuleProblem(model: ISdkModel): string | null {
     try {
-      return this.modulePathService.resolveModulePath(goTarget) === null
-        ? `the Go SDK the CLI is built on has no module path; set ${goModuleKeys}`
+      return this.cliModuleIdentityService.resolveSdkModulePath(model) === null
+        ? `the Go SDK the CLI is built on has no module path; ${toModulePathAdvice(goTarget)}`
         : null;
     } catch (error) {
       if (!(error instanceof TargetConfigurationException)) {
         throw error;
       }
-      return `the Go SDK the CLI is built on has two module paths; ${error.message.replace(/\.$/u, '')}`;
+      return `the Go SDK the CLI is built on has two module paths; set only one of targets.go.module_path and ${toOverrideKey(goTarget)}`;
     }
+  }
+
+  /** Says that the CLI has no module path of its own, or `null` when it has, or is no target. */
+  private findOwnModuleProblem(cliTargetModel: ICliTargetModel | null): string | null {
+    const isMissing =
+      cliTargetModel !== null &&
+      this.cliModuleIdentityService.resolveModulePath(cliTargetModel, initialSdkVersion) === null;
+    return isMissing ? `the CLI has no module path; ${toModulePathAdvice(cliTarget)}` : null;
   }
 
   /** The Note of a repository or binary name the config does not set. */

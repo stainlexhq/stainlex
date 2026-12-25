@@ -160,7 +160,14 @@ describe('the CLI shape finder (M10 task 793)', () => {
           : { ...model.goTarget, modulePath: 'a.example/go', goModulePathOverride: 'b.example/go' },
     };
 
-    expect(listFindings(conflicting, 'CLI/GoModuleUnresolved')).toHaveLength(1);
+    const [finding, ...others] = listFindings(conflicting, 'CLI/GoModuleUnresolved');
+
+    expect(others).toEqual([]);
+    // A repository does not settle two keys that disagree.
+    expect(finding?.description).not.toContain('production_repo');
+    expect(finding?.description).toContain(
+      'set only one of targets.go.module_path and targets.go.options.go_module_path_override',
+    );
   });
 
   it('puts owner and evidence in detail, not the message', () => {
