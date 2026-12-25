@@ -157,8 +157,9 @@ export class InitCommandService {
     if (spec === null) {
       return this.toUnwrittenOutcome(directory, guessCollector.list());
     }
-    const text = this.guessConfig(spec, request, writers, guessCollector);
-    this.parts.initImportService.assertConfigLoads(configPath, text);
+    const guessed = this.guessConfig(spec, request, writers, guessCollector);
+    this.parts.initImportService.assertConfigLoads(configPath, guessed);
+    const text = this.completeConfig(spec, guessed, guessCollector);
     this.writeConfig(configPath, text);
     const workspaceFilePath = this.writeWorkspaceFile(directory, specPath, configPath, writers);
     const lintOutcome = await this.parts.buildService.lint({
@@ -297,12 +298,17 @@ export class InitCommandService {
       unspecifiedOperations: resourceGuess.unspecifiedOperations,
       assistProviders: this.parts.assistProviders,
     });
-    const { readmeSettingsConfigService, importTargetCompletionService, specCodeSamplesService } =
-      this.parts;
-    const completed = importTargetCompletionService.completeGuess(
-      readmeSettingsConfigService.apply(spec, text, collector),
-      collector,
-    );
+    return this.parts.readmeSettingsConfigService.apply(spec, text, collector);
+  }
+
+  /** Adds what the enabled targets need and the spec does not name, and its hand-written samples. */
+  private completeConfig(
+    spec: ISpecDocument,
+    configText: string,
+    collector: DiagnosticCollector,
+  ): string {
+    const { importTargetCompletionService, specCodeSamplesService } = this.parts;
+    const completed = importTargetCompletionService.completeGuess(configText, collector);
     return specCodeSamplesService.apply(spec, completed, [], collector);
   }
 
