@@ -1,4 +1,4 @@
-import type { ILocatedResourceMethod } from '@stainlex/writer-kit';
+import type { ILocatedResourceMethod } from './i-located-resource-method.js';
 
 /**
  * A documented method with the path SDKJSON keys it by (F45, E-16).

@@ -25,6 +25,7 @@
     "@stainlex/diagnostics": "workspace:*",
     "@stainlex/openapi": "workspace:*",
     "@stainlex/source-positions": "workspace:*",
+    "@stainlex/target-go": "workspace:*",
     "@stainlex/target-python": "workspace:*",
     "@stainlex/target-typescript": "workspace:*"
   }

@@ -36,7 +36,7 @@ export const docsSiteSeedCacheKeyInputs = [
 ];
 
 /**
- * Renders the `package.json` of the seeded site: Astro and Starlight, each at its exact version.
+ * Renders the `package.json` of the seeded site: Astro, Starlight and the guide conversion stack, each at its exact version.
  *
  * @returns the manifest text, LF-terminated.
  */
@@ -46,10 +46,13 @@ export function renderDocsSiteManifest() {
     version: '0.0.0',
     private: true,
     type: 'module',
-    dependencies: {
-      '@astrojs/starlight': docsSiteDependencies.starlight,
-      astro: docsSiteDependencies.astro,
-    },
+    dependencies: Object.fromEntries(
+      Object.entries({
+        '@astrojs/starlight': docsSiteDependencies.starlight,
+        astro: docsSiteDependencies.astro,
+        ...docsSiteDependencies.guideConversion,
+      }).sort(([left], [right]) => left.localeCompare(right)),
+    ),
   };
   return `${JSON.stringify(manifest, null, 2)}\n`;
 }

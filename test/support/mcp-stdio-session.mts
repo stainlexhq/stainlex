@@ -180,7 +180,13 @@ export async function createMcpStdioSession(
   request: IMcpStdioSessionRequest,
 ): Promise<IMcpStdioSession> {
   const transport = new RecordingStdioTransport(request);
-  const client = new Client({ name: 'stainlex-test-client', version: '0.0.0' });
+  const { pinnedProtocolVersion } = request;
+  const client = new Client(
+    { name: 'stainlex-test-client', version: '0.0.0' },
+    pinnedProtocolVersion === undefined
+      ? {}
+      : { versionNegotiation: { mode: { pin: pinnedProtocolVersion } } },
+  );
   const options = { timeout: request.requestTimeoutMs };
   try {
     await client.connect(transport, options);

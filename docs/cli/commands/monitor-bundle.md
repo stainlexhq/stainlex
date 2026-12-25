@@ -7,9 +7,9 @@ group: Monitor
 
 # stainlex monitor bundle
 
-Write a deployable bundle of your checks for a serverless runner, AWS Lambda or Cloudflare Workers. It writes into an absent or empty directory and never over a file. Cloud Run needs no bundle: its image holds the CLI.
-
 <!-- generated:start -->
+Write a deployable bundle of your checks for a serverless runner, AWS Lambda or Cloudflare Workers. Use it before you deploy to either. It writes into an absent or empty directory and never over a file. Cloud Run needs no bundle: its image holds the CLI.
+
 **Usage**
 
 ```sh
@@ -37,6 +37,8 @@ stainlex monitor bundle [flags]
 **Global flags**
 
 Every command also takes the [global flags](../global-flags.md): `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.
+
+**Agent access:** the `monitor_bundle` tool of [`stainlex mcp`](mcp.md), served with `--allow write --toolsets monitor`.
 <!-- generated:end -->
 
 ## Rules

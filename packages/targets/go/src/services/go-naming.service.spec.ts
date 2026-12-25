@@ -79,8 +79,8 @@ describe('GoNamingService exported names (M5b task 442)', () => {
     expect(goNamingService.toServiceConstructorName(['stop_ids_for_agency'], v1Context)).toBe(
       'NewStopIDsForAgencyService',
     );
-    expect(goNamingService.toResourceFilePath(['stop_ids_for_agency'], v1Context)).toBe(
-      'stopidsforagency.go',
+    expect(goNamingService.toResourceFileStem(['stop_ids_for_agency'], v1Context)).toBe(
+      'stopidsforagency',
     );
     expect(goNamingService.toListItemName('nearbyStopIds', v1Context)).toBe('NearbyStopID');
   });
@@ -124,7 +124,7 @@ describe('GoNamingService exported names (M5b task 442)', () => {
   it('names a service, its constructor and its file with no separator', () => {
     expect(goNamingService.toServiceName(['cards'], v2Context)).toBe('CardService');
     expect(goNamingService.toServiceConstructorName(['cards'], v2Context)).toBe('NewCardService');
-    expect(goNamingService.toResourceFilePath(['card_balances'], v2Context)).toBe('cardbalance.go');
+    expect(goNamingService.toResourceFileStem(['card_balances'], v2Context)).toBe('cardbalance');
   });
 });
 

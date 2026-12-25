@@ -34,7 +34,10 @@ export class MonitorDashboardCommandService {
   register(monitor: Command, commandRun: ICommandRun): void {
     monitor
       .command('dashboard')
-      .description('Write a static dashboard site from the run history.')
+      .summary('Write a static dashboard site from the run history.')
+      .description(
+        'Write a static dashboard site from the run history: an index with one row per check, and one page per check. Use it to share the history of your checks. Every page is self-contained, with its data, styles and fonts inline and no script, so it opens from a file, from a download of a private bucket, or from any static host you choose.',
+      )
       .addOption(
         new Option(
           '--history <store>',

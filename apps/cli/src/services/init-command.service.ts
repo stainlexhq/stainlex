@@ -47,8 +47,11 @@ export class InitCommandService {
   ): void {
     program
       .command('init')
-      .description(
+      .summary(
         'Set stainlex up here: import an existing Stainless, Fern, Speakeasy or Mintlify project, or guess a config from the spec.',
+      )
+      .description(
+        "Sets stainlex up in the working directory. Use it to start a project, or to finish moving one to stainlex. When it finds a Stainless, Fern, Speakeasy or Mintlify project it imports it into `stainlex.yml`; otherwise it guesses a first config from your OpenAPI spec. It then lints the result. **An import moves and removes files:** a Stainless project's files are renamed with `git mv`. It runs only when git can restore every file it changes, so commit first, and it prints the commands that undo it. It never commits, and it never overwrites a config: when the project is already set up, it changes nothing and says so. To see an import before it happens, run `stainlex migrate`.",
       )
       .addOption(createOrganizationOption())
       .addOption(createConfigTargetOption())

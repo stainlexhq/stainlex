@@ -65,8 +65,11 @@ export class MigrateCommandService {
     const migrate = this.addExportOptions(
       program
         .command('migrate')
-        .description(
+        .summary(
           'Preview moving an existing Stainless, Fern, Speakeasy or Mintlify project to stainlex.yml, and report how every key and spec extension is handled; --write applies it, the same as init.',
+        )
+        .description(
+          'Previews moving an existing Stainless, Fern, Speakeasy or Mintlify project to `stainlex.yml`: every file the import would write, move or remove, and the steps left outside the repository. Use it first when you move a project to stainlex. It also reports how stainlex handles every config key and spec extension. Without `--write` it changes nothing. With `--write` it applies the import, exactly as `stainlex init` does: it moves and removes files, only when git can restore each of them, and it prints the commands that undo it. With `--check-export` it also checks that your Stainless export is complete.',
         )
         .option('--out <dir>', 'also write migration-report.md and migration-report.json to <dir>')
         .option(

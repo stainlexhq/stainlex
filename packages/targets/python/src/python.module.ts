@@ -1,9 +1,5 @@
 import type { ModelNamingService } from '@stainlex/sdk-model';
-import {
-  createTestValueModule,
-  ModelRenameService,
-  SnippetCheckUnitService,
-} from '@stainlex/writer-kit';
+import { createTestValueModule, SnippetCheckUnitService } from '@stainlex/writer-kit';
 
 import type { IClientServices } from './interfaces/i-client-services.js';
 import type { IPythonScopeParts } from './interfaces/i-python-scope-parts.js';
@@ -25,19 +21,19 @@ import { ClientSecurityService } from './services/client-security.service.js';
 import { ModelFileService } from './services/model-file.service.js';
 import { PaginationFileService } from './services/pagination-file.service.js';
 import { createPaginationSchemeService } from './python-pagination.module.js';
-import { createPythonCodeSnippetService } from './python-documentation.module.js';
+import {
+  createPythonCodeSnippetService,
+  createPythonProfile,
+} from './python-documentation.module.js';
 import { createSurfaceParts } from './python-surface.module.js';
 import { createUnwritableShapeFinder } from './python-shape-finder.module.js';
 import { PackageFileService } from './services/package-file.service.js';
 import { ParamsFileService } from './services/params-file.service.js';
 import { PyprojectFileService } from './services/pyproject-file.service.js';
 import { PythonAnnotationService } from './services/python-annotation.service.js';
-import { PythonApiMdLineService } from './services/python-api-md-line.service.js';
 import { PythonClassService } from './services/python-class.service.js';
 import { PythonConformanceDriver } from './services/python.conformance-driver.js';
-import { PythonLanguageProfile } from './services/python.language-profile.js';
 import { PythonLayoutService } from './services/python-layout.service.js';
-import { PythonNamingOverrideService } from './services/python-naming-override.service.js';
 import { PythonNamingService } from './services/python-naming.service.js';
 import { PythonScriptsService } from './services/python-scripts.service.js';
 import { PythonVersionRangeService } from './services/python-version-range.service.js';
@@ -84,7 +80,6 @@ export function createPythonModule(
 ): IPythonModule {
   const pythonNamingService = new PythonNamingService(modelNamingService);
   const pythonLayoutService = new PythonLayoutService(pythonNamingService);
-  const pythonNamingOverrideService = createNamingOverrideService(pythonNamingService);
   const ruffFormatter = new RuffFormatter();
   const typesFileParts = createTypesFileParts(pythonLayoutService, pythonNamingService);
   const modelFileService = new ModelFileService(typesFileParts);
@@ -93,12 +88,12 @@ export function createPythonModule(
   const clientServices = createClientServices(pythonNamingService);
   const resourceMethodService = createResourceMethodService(typesFileParts);
   const webhookServices = createWebhookServices(typesFileParts, modelFileService);
-  const profile = createProfile(modelNamingService, typesFileParts, pythonNamingOverrideService);
-  const codeSnippetService = createPythonCodeSnippetService(profile, modelFileService);
-  const pythonWriter = new PythonWriter(
+  const profileParts = createPythonProfile(modelNamingService, typesFileParts, () => pythonWriter);
+  const codeSnippetService = createPythonCodeSnippetService(profileParts.profile, modelFileService);
+  const pythonWriter: PythonWriter = new PythonWriter(
     {
       pythonLayoutService,
-      pythonNamingOverrideService,
+      pythonNamingOverrideService: profileParts.pythonNamingOverrideService,
       pythonUnwritableShapeFinder: createUnwritableShapeFinder(typesFileParts, modelFileService, {
         pythonLayoutService,
         paramsFileService,
@@ -120,7 +115,7 @@ export function createPythonModule(
       ...createSurfaceParts(pythonLayoutService, pythonNamingService),
       snippetCheckUnitService: new SnippetCheckUnitService(codeSnippetService),
     },
-    profile,
+    profileParts.profile,
     ruffFormatter,
   );
   return {
@@ -134,41 +129,6 @@ export function createPythonModule(
       repositoryDirectory,
     ),
   };
-}
-
-/**
- * Wires the service that renames the models a `python` `type_name` renames.
- *
- * @param pythonNamingService - cases a `type_name`.
- * @returns the service, over the writer kit's model renamer.
- */
-function createNamingOverrideService(
-  pythonNamingService: PythonNamingService,
-): PythonNamingOverrideService {
-  return new PythonNamingOverrideService(pythonNamingService, new ModelRenameService());
-}
-
-/**
- * Wires the language profile the artefacts read, with the API reference line writer it renders
- * `api.md` lines through.
- *
- * @param modelNamingService - cases the class names.
- * @param typesFileParts - its naming and layout services name the Python types and list the written
- *   resources and methods.
- * @param pythonNamingOverrideService - the writer's own, which renames the models a `type_name`
- *   renames.
- * @returns the language profile.
- */
-function createProfile(
-  modelNamingService: ModelNamingService,
-  typesFileParts: ITypesFileParts,
-  pythonNamingOverrideService: PythonNamingOverrideService,
-): PythonLanguageProfile {
-  const { pythonNamingService, pythonLayoutService } = typesFileParts;
-  return new PythonLanguageProfile(modelNamingService, pythonNamingService, pythonLayoutService, {
-    pythonApiMdLineService: new PythonApiMdLineService(pythonLayoutService, pythonNamingService),
-    pythonNamingOverrideService,
-  });
 }
 
 /**

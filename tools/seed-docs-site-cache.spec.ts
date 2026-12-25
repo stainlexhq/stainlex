@@ -41,6 +41,7 @@ describe('the docs site seed', () => {
     expect(manifest.dependencies).toEqual({
       '@astrojs/starlight': docsSiteDependencies.starlight,
       astro: docsSiteDependencies.astro,
+      ...docsSiteDependencies.guideConversion,
     });
     expect(plan.packageJson.endsWith('}\n')).toBe(true);
   });

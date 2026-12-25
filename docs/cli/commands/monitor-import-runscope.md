@@ -7,9 +7,9 @@ group: Monitor
 
 # stainlex monitor import runscope
 
-Convert Runscope (sold today as BlazeMeter API Monitoring) export files, or a bucket pulled read-only through the Runscope API, into check files and an import report. It never overwrites a file. Secrets move to `{{env.NAME}}` references.
-
 <!-- generated:start -->
+Convert Runscope (sold today as BlazeMeter API Monitoring) export files, or a bucket pulled read-only through the Runscope API, into check files and an import report. Use it once, when you move your API checks from Runscope. It never overwrites a file. Secrets move to `{{env.NAME}}` references.
+
 **Usage**
 
 ```sh
@@ -45,6 +45,8 @@ stainlex monitor import runscope [files...] [flags]
 **Global flags**
 
 Every command also takes the [global flags](../global-flags.md): `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.
+
+**Agent access:** the `monitor_import_runscope` tool of [`stainlex mcp`](mcp.md), served with `--allow write --toolsets monitor`.
 <!-- generated:end -->
 
 ## Rules

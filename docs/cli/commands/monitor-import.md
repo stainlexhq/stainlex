@@ -7,9 +7,9 @@ group: Monitor
 
 # stainlex monitor import
 
+<!-- generated:start -->
 Convert Runscope tests to check files. It is a group with one subcommand, `monitor import runscope`. It never overwrites a file.
 
-<!-- generated:start -->
 **Usage**
 
 ```sh
@@ -23,6 +23,8 @@ stainlex monitor import <command>
 **Global flags**
 
 Every command also takes the [global flags](../global-flags.md): `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.
+
+**Agent access:** not served over MCP, because it only groups its subcommands.
 <!-- generated:end -->
 
 ## Rules

@@ -29,7 +29,10 @@ export class BuildCommandRegistrationService {
     const { stainlexCore } = commandRun;
     program
       .command('build')
-      .description('Build every enabled target and run its checks.')
+      .summary('Build every enabled target and run its checks.')
+      .description(
+        'Runs the full pipeline for every enabled target: emit, format, lint and test. Each SDK is written to its output path. Use it to generate the SDKs after you change the spec or the config. With `--integrate`, each SDK is committed onto the `generated` branch of the clone at its `output_path` instead.',
+      )
       .addOption(
         new Option(
           '--target <target>',
