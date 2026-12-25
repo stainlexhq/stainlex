@@ -1,50 +1,295 @@
+import { CommandEffect } from '../enums/command-effect.enum.js';
+import type { ICliCommandEntry } from '../interfaces/i-cli-command-entry.js';
 import type { ICliCommandGroup } from '../interfaces/i-cli-command-group.js';
+import type { ICliOptionEffect } from '../interfaces/i-cli-option-effect.js';
+
+/**
+ * One option's classification; most options only add `read` on top of their command.
+ */
+function classify(
+  long: string,
+  effect: CommandEffect = CommandEffect.read,
+  omittedEffect: CommandEffect | null = null,
+): ICliOptionEffect {
+  return { long, effect, omittedEffect };
+}
+
+/**
+ * The classifications of options that each only add `read`.
+ */
+function readOptions(...longs: readonly string[]): ICliOptionEffect[] {
+  return longs.map((long) => classify(long));
+}
+
+/**
+ * A command that only groups subcommands: it runs nothing, so it has no effect and no options.
+ */
+function group(path: string): ICliCommandEntry {
+  return { path, effect: null, optionEffects: [] };
+}
+
+/** `--offline`: passing it is `read`; leaving it out lets a cold cache install toolchains, which is `remote`. */
+const offline = classify('--offline', CommandEffect.read, CommandEffect.remote);
 
 /**
  * The groups the CLI reference sorts every registered command into, in reading order, each with its
  * commands in listing order (a command's place in its group is its `order` in the page's
- * front-matter).
+ * front-matter), and the safety class of every command and every option (M11 design v2 §4, appendix §A).
  *
  * @remarks
- * A command with no group, or a group naming a command that is not registered, fails
- * `cli-reference.spec.ts` and the generator. A parent (`release`, `workspace`, `monitor`,
- * `monitor import`, `postman`) is listed in its subcommands' group, ahead of them.
+ * - A command with no group, or a group naming a command that is not registered, fails
+ *   `cli-reference.spec.ts` and the generator. A parent (`release`, `workspace`, `monitor`,
+ *   `monitor import`, `postman`) is listed in its subcommands' group, ahead of them, with a null effect.
+ * - **Fails closed (D211).** Every option of every command is listed; an option missing here fails
+ *   `cli-reference.spec.ts` and is never served by `stainlex mcp`. Any network I/O is `remote` (D212). The resolved
+ *   list is pinned in `command-effects.golden.json`, so a change to a classification is a reviewed diff.
+ * - Raised above appendix §A by the task 842 audit, never lowered: `adopt --resume` (it continues a pushed adoption),
+ *   `conformance --runtime` (it runs any executable it is given), and `monitor import runscope --token-env` and
+ *   `--api-url` (they only steer the Runscope download `--bucket` starts).
+ * - The group names, in kebab case, are the `stainlex mcp --toolsets` slugs.
  */
 export const cliCommandGroups: readonly ICliCommandGroup[] = [
-  { name: 'Get started', order: 1, commands: ['init', 'lint', 'schema', 'spec'] },
+  {
+    name: 'Get started',
+    order: 1,
+    commands: [
+      {
+        path: 'init',
+        effect: CommandEffect.write,
+        optionEffects: [classify('--org'), classify('--target')],
+      },
+      {
+        path: 'lint',
+        effect: CommandEffect.read,
+        optionEffects: [
+          classify('--watch', CommandEffect.unservable),
+          classify('--fix', CommandEffect.write),
+        ],
+      },
+      { path: 'schema', effect: CommandEffect.read, optionEffects: [classify('--result')] },
+      { path: 'spec', effect: CommandEffect.read, optionEffects: [classify('--transformed')] },
+    ],
+  },
   {
     name: 'Build and release',
     order: 2,
-    commands: ['build', 'preview', 'diff', 'release', 'release status'],
+    commands: [
+      {
+        path: 'build',
+        effect: CommandEffect.write,
+        optionEffects: [
+          classify('--target'),
+          classify('--skip-tests'),
+          classify('--skip-unsupported'),
+          offline,
+          classify('--integrate', CommandEffect.unservable),
+          classify('--push', CommandEffect.unservable),
+          classify('--resume', CommandEffect.unservable),
+          classify('--config-branch', CommandEffect.unservable),
+        ],
+      },
+      {
+        path: 'preview',
+        effect: CommandEffect.remote,
+        optionEffects: [
+          classify('--base'),
+          classify('--watch', CommandEffect.unservable),
+          classify('--skip-unsupported'),
+        ],
+      },
+      {
+        path: 'diff',
+        effect: CommandEffect.read,
+        optionEffects: [classify('--breaking'), classify('--sdk-repo'), offline],
+      },
+      group('release'),
+      { path: 'release status', effect: CommandEffect.read, optionEffects: [] },
+    ],
   },
   {
     name: 'Migrate',
     order: 3,
-    commands: ['migrate', 'adopt', 'workspace', 'workspace init', 'workspace status'],
+    commands: [
+      {
+        path: 'migrate',
+        effect: CommandEffect.read,
+        optionEffects: [
+          classify('--out', CommandEffect.write),
+          classify('--write', CommandEffect.write),
+          classify('--check-export'),
+          classify('--repo'),
+          classify('--config-repo'),
+          classify('--transformed-spec'),
+          classify('--build-record'),
+        ],
+      },
+      {
+        path: 'adopt',
+        effect: CommandEffect.remote,
+        optionEffects: [
+          classify('--frozen-at'),
+          classify('--config-repo'),
+          classify('--transformed-spec'),
+          classify('--bot-identity'),
+          classify('--push', CommandEffect.remote),
+          classify('--resume', CommandEffect.remote),
+          classify('--rollback', CommandEffect.remote),
+        ],
+      },
+      group('workspace'),
+      {
+        path: 'workspace init',
+        effect: CommandEffect.write,
+        optionEffects: [classify('--output-path')],
+      },
+      { path: 'workspace status', effect: CommandEffect.read, optionEffects: [] },
+    ],
   },
-  { name: 'Test', order: 4, commands: ['conformance'] },
+  {
+    name: 'Test',
+    order: 4,
+    commands: [
+      {
+        path: 'conformance',
+        effect: CommandEffect.write,
+        optionEffects: [
+          classify('--target'),
+          classify('--scenario'),
+          classify('--runtime', CommandEffect.remote),
+          classify('--isolated'),
+          classify('--build-variant'),
+          offline,
+        ],
+      },
+    ],
+  },
   {
     name: 'Monitor',
     order: 5,
     commands: [
-      'monitor',
-      'monitor setup',
-      'monitor import',
-      'monitor import runscope',
-      'monitor generate',
-      'monitor run',
-      'monitor daemon',
-      'monitor serve',
-      'monitor init',
-      'monitor bundle',
-      'monitor explain',
-      'monitor schema',
-      'monitor dashboard',
+      group('monitor'),
+      {
+        path: 'monitor setup',
+        effect: CommandEffect.remote,
+        optionEffects: [classify('--platform')],
+      },
+      group('monitor import'),
+      {
+        path: 'monitor import runscope',
+        effect: CommandEffect.write,
+        optionEffects: [
+          classify('--bucket', CommandEffect.remote),
+          classify('--token-env', CommandEffect.remote),
+          classify('--api-url', CommandEffect.remote),
+          classify('--out'),
+          classify('--dry-run'),
+        ],
+      },
+      {
+        path: 'monitor generate',
+        effect: CommandEffect.write,
+        optionEffects: [classify('--out'), classify('--dry-run')],
+      },
+      {
+        path: 'monitor run',
+        effect: CommandEffect.remote,
+        optionEffects: readOptions(
+          '--dir',
+          '--state',
+          '--due',
+          '--environment',
+          '--label',
+          '--location',
+          '--history',
+          '--dashboard',
+          '--no-excerpts',
+          '--runner-interval',
+          '--no-notify',
+          '--report-file',
+          '--no-report-file',
+        ),
+      },
+      {
+        path: 'monitor daemon',
+        effect: CommandEffect.unservable,
+        optionEffects: readOptions(
+          '--dir',
+          '--state',
+          '--environment',
+          '--label',
+          '--location',
+          '--history',
+          '--dashboard',
+          '--no-excerpts',
+        ),
+      },
+      {
+        path: 'monitor serve',
+        effect: CommandEffect.unservable,
+        optionEffects: readOptions(
+          '--dir',
+          '--state',
+          '--report-prefix',
+          '--port',
+          '--label',
+          '--location',
+          '--history',
+          '--dashboard',
+          '--no-excerpts',
+        ),
+      },
+      {
+        path: 'monitor init',
+        effect: CommandEffect.write,
+        optionEffects: [classify('--target'), classify('--dir'), classify('--output')],
+      },
+      {
+        path: 'monitor bundle',
+        effect: CommandEffect.write,
+        optionEffects: [classify('--target'), classify('--dir'), classify('--out')],
+      },
+      { path: 'monitor explain', effect: CommandEffect.read, optionEffects: [] },
+      {
+        path: 'monitor schema',
+        effect: CommandEffect.read,
+        optionEffects: [classify('--report'), classify('--settings')],
+      },
+      {
+        path: 'monitor dashboard',
+        effect: CommandEffect.write,
+        optionEffects: [
+          classify('--history', CommandEffect.remote),
+          classify('--out'),
+          classify('--no-excerpts'),
+        ],
+      },
     ],
   },
   {
     name: 'Postman',
     order: 6,
-    commands: ['postman', 'postman setup', 'postman generate', 'postman push'],
+    commands: [
+      group('postman'),
+      { path: 'postman setup', effect: CommandEffect.remote, optionEffects: [] },
+      {
+        path: 'postman generate',
+        effect: CommandEffect.write,
+        optionEffects: [classify('--out'), classify('--dry-run')],
+      },
+      {
+        path: 'postman push',
+        effect: CommandEffect.remote,
+        optionEffects: readOptions(
+          '--out',
+          '--collection',
+          '--api-key-env',
+          '--api-url',
+          '--prune',
+          '--dry-run',
+          '--create',
+          '--workspace',
+        ),
+      },
+    ],
   },
 ];

@@ -13,7 +13,10 @@ import {
   toPageFileName,
 } from '../../tools/cli-reference-render.mjs';
 import { cliCommandGroups } from '../constants/cli-command-groups.constant.js';
+import { globalOptionEffects } from '../constants/global-option-effects.constant.js';
 import type { ICliCommandDoc } from '../interfaces/i-cli-command-doc.js';
+import type { ICliCommandEntry } from '../interfaces/i-cli-command-entry.js';
+import type { ICliCommandGroup } from '../interfaces/i-cli-command-group.js';
 import {
   CapturingReporter,
   createCliProgramServiceOverUncalledCore,
@@ -208,6 +211,89 @@ function isRegisteredCommandLine(words: readonly string[]): boolean {
   return command !== undefined;
 }
 
+/** The golden list of resolved effects: every command and option in registry order, with its classification. */
+const goldenEffectsPath = fileURLToPath(
+  new URL('../constants/command-effects.golden.json', import.meta.url),
+);
+
+/**
+ * Every command's entry in the groups, by path.
+ */
+function mapEntries(groups: readonly ICliCommandGroup[]): Map<string, ICliCommandEntry> {
+  return new Map(
+    groups.flatMap((group) => group.commands).map((entry) => [entry.path, entry] as const),
+  );
+}
+
+/**
+ * The registered options and global flags that have no classification, as `<path> <flag>` (a global flag as
+ * `stainlex <flag>`): each one is unservable, and the reference fails on it (D211).
+ */
+function findUnclassifiedOptions(
+  described: readonly ICliCommandDoc[],
+  groups: readonly ICliCommandGroup[],
+): string[] {
+  const entries = mapEntries(groups);
+  const classifiedGlobals = new Set(globalOptionEffects.map((optionEffect) => optionEffect.long));
+  return [
+    ...described.flatMap((command) => {
+      const classified = new Set(
+        (entries.get(command.path)?.optionEffects ?? []).map((optionEffect) => optionEffect.long),
+      );
+      return command.options
+        .filter((option) => !classified.has(option.long))
+        .map((option) => `${command.path} ${option.long}`);
+    }),
+    ...globalOptions
+      .filter((option) => !option.builtIn && !classifiedGlobals.has(option.long))
+      .map((option) => `stainlex ${option.long}`),
+  ];
+}
+
+/**
+ * The option effects that name an option their command does not register, as `<path> <flag>`.
+ */
+function findStrayOptionEffects(
+  described: readonly ICliCommandDoc[],
+  groups: readonly ICliCommandGroup[],
+): string[] {
+  const describedByPath = new Map(described.map((command) => [command.path, command]));
+  return groups
+    .flatMap((group) => group.commands)
+    .flatMap((entry) => {
+      const registered = new Set(
+        (describedByPath.get(entry.path)?.options ?? []).map((option) => option.long),
+      );
+      return entry.optionEffects
+        .filter((optionEffect) => !registered.has(optionEffect.long))
+        .map((optionEffect) => `${entry.path} ${optionEffect.long}`);
+    });
+}
+
+/** The pseudo-path the golden list files the global flags under. */
+const globalFlagsPath = '(global flags)';
+
+/**
+ * Every command in registry order with its effect and each of its options in registration order with its
+ * classification, then the global flags under {@link globalFlagsPath}: the shape of `command-effects.golden.json`.
+ */
+function resolveEffects(): ICliCommandEntry[] {
+  const entries = mapEntries(cliCommandGroups);
+  return [
+    ...commands.map((command) => {
+      const entry = entries.get(command.path);
+      return {
+        path: command.path,
+        effect: entry?.effect ?? null,
+        optionEffects: command.options.flatMap((option) =>
+          (entry?.optionEffects ?? []).filter((optionEffect) => optionEffect.long === option.long),
+        ),
+      };
+    }),
+    { path: globalFlagsPath, effect: null, optionEffects: globalOptionEffects },
+  ];
+}
+
 describe('the CLI reference', () => {
   it('has a page for every registered command', () => {
     expect(commands.length).toBeGreaterThan(0);
@@ -238,7 +324,7 @@ describe('the CLI reference', () => {
   });
 
   it('puts every registered command in exactly one group, and names no command that is not registered', () => {
-    const grouped = cliCommandGroups.flatMap((group) => group.commands);
+    const grouped = cliCommandGroups.flatMap((group) => group.commands.map((entry) => entry.path));
 
     expect(
       commands.map((command) => command.path).filter((path) => !grouped.includes(path)),
@@ -327,6 +413,55 @@ describe('the CLI reference', () => {
         const words = text.trim().split(' ');
         expect(isRegisteredCommandLine(words), `${page}: stainlex ${text.trim()}`).toBe(true);
       }
+    }
+  });
+
+  it('fails when any registered option is unclassified', () => {
+    expect(findUnclassifiedOptions(commands, cliCommandGroups)).toEqual([]);
+    const lint = commands.find((command) => command.path === 'lint');
+    const withExtraOption = commands.map((command) =>
+      command === lint
+        ? { ...command, options: [...command.options, { ...command.options[0], long: '--bogus' }] }
+        : command,
+    ) as ICliCommandDoc[];
+
+    expect(findUnclassifiedOptions(withExtraOption, cliCommandGroups)).toEqual(['lint --bogus']);
+  });
+
+  it('fails when an option effect names an option the command lacks', () => {
+    expect(findStrayOptionEffects(commands, cliCommandGroups)).toEqual([]);
+    const withStrayEffect = cliCommandGroups.map((group) => ({
+      ...group,
+      commands: group.commands.map((entry) =>
+        entry.path === 'schema'
+          ? {
+              ...entry,
+              optionEffects: [
+                ...entry.optionEffects,
+                { ...entry.optionEffects[0], long: '--watch' },
+              ],
+            }
+          : entry,
+      ),
+    })) as ICliCommandGroup[];
+
+    expect(findStrayOptionEffects(commands, withStrayEffect)).toEqual(['schema --watch']);
+  });
+
+  it('matches the golden list of resolved effects', () => {
+    const golden: unknown = JSON.parse(readFileSync(goldenEffectsPath, 'utf8'));
+
+    expect(resolveEffects()).toEqual(golden);
+  });
+
+  it('gives every group a null effect and every leaf a non-null one', () => {
+    const entries = mapEntries(cliCommandGroups);
+    for (const command of commands) {
+      const effect = entries.get(command.path)?.effect;
+
+      expect(effect, command.path).toEqual(
+        command.subcommands.length > 0 ? null : expect.any(String),
+      );
     }
   });
 });

@@ -161,7 +161,7 @@ export function renderCommandMapBlock(commands, groups, linkPrefix) {
   const tables = [...groups]
     .sort((first, second) => first.order - second.order)
     .map((group) => {
-      const rows = group.commands.map((path) => {
+      const rows = group.commands.map(({ path }) => {
         const text = (commandsByPath.get(path)?.description ?? '').replaceAll('|', '\\|');
         return `| [\`stainlex ${path}\`](${linkPrefix}${toPageFileName(path)}) | ${text} |`;
       });
@@ -182,7 +182,7 @@ export function renderCommandMapBlock(commands, groups, linkPrefix) {
  *   each path in two groups.
  */
 function assertGroupsCoverCommands(commands, groups) {
-  const grouped = groups.flatMap((group) => group.commands);
+  const grouped = groups.flatMap((group) => group.commands.map((entry) => entry.path));
   const paths = commands.map((command) => command.path);
   const problems = [
     ...paths.filter((path) => !grouped.includes(path)).map((path) => `${path} has no group`),
@@ -247,8 +247,10 @@ export function planPages(commands, globalOptions, groups) {
   const commandsByPath = new Map(commands.map((command) => [command.path, command]));
   const commandPages = commands.map((command) => {
     const block = renderCommandBlock(command, globalOptions, commandsByPath);
-    const group = groups.find((candidate) => candidate.commands.includes(command.path));
-    const order = (group?.commands.indexOf(command.path) ?? 0) + 1;
+    const group = groups.find((candidate) =>
+      candidate.commands.some((entry) => entry.path === command.path),
+    );
+    const order = (group?.commands.findIndex((entry) => entry.path === command.path) ?? 0) + 1;
     return {
       relativePath: `docs/cli/commands/${toPageFileName(command.path)}`,
       block,
