@@ -61,7 +61,7 @@ export function createCallPolicy(
   { allowHttpGets, allowedMethods, blockedMethods = [] }: MethodPermissions,
 ): CallPolicy {
   const isEveryMethodAllowed = allowHttpGets === undefined && allowedMethods === undefined;
-  const isNameAllowed = matchAny(allowedMethods ?? []);
+  const isNameAllowed = matchAny((allowedMethods ?? []).filter(isPattern));
   const isNameBlocked = matchAny(blockedMethods);
   const allowed = new Set(
     methods.filter(
@@ -121,7 +121,7 @@ export function describeUnmatchedPatterns(
 ): string[] {
   const describe = (patterns: readonly string[], kind: string, effect: string): string[] =>
     patterns
-      .filter((pattern) => !methods.some(({ name }) => new RegExp(pattern).test(name)))
+      .filter((pattern) => !isPattern(pattern) || !methods.some(({ name }) => new RegExp(pattern).test(name)))
       .map((pattern) => {
         const nearest = findNearestName(pattern, methods);
         return [
@@ -280,6 +280,11 @@ function matchSegment(shape: string, segment: string, isCaseIgnored: boolean): b
     .map((text) => text.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&'))
     .join('.+');
   return new RegExp(`^${source}$`, isCaseIgnored ? 'i' : '').test(segment);
+}
+
+/** Whether a pattern says anything. An empty one matches every name, which nobody who writes an allow list means. */
+function isPattern(pattern: string): boolean {
+  return pattern.trim() !== '';
 }
 
 /** Compiles the patterns once into a test of one name. */

@@ -59,6 +59,14 @@ describe('createCallPolicy', () => {
     ).toEqual(['users.create']);
   });
 
+  it('allows nothing by an empty pattern, which would match every name, and says so', () => {
+    expect(allow({ allowedMethods: ['', ' '] })).toEqual([]);
+    expect(allow({ blockedMethods: [''] })).toEqual([]);
+    expect(describeUnmatchedPatterns(methods, { allowedMethods: [''] })).toEqual([
+      expect.stringContaining('allows nothing'),
+    ]);
+  });
+
   it('allows nothing for an empty allowed list', () => {
     expect(allow({ allowedMethods: [] })).toEqual([]);
   });
