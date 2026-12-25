@@ -282,4 +282,41 @@ describe('the release of a Go SDK and its CLI', () => {
     expect(listCodes(await releaseSdk())).toEqual(['Release/CliNotBumped note']);
     expect(git(cliRemote, ['rev-parse', 'next'])).toBe(tip);
   });
+
+  it('uploads no asset twice for a cli release', async () => {
+    await releaseSdk();
+    await runRelease('cli', pushToNext);
+    const merge = git(cliRemote, ['rev-parse', releaseHead]);
+    git(cliRemote, ['update-ref', 'refs/heads/main', merge]);
+    const event = mergedEvent('acme/acme-cli', 'release: 1.2.4', merge);
+
+    expect(await runRelease('cli', event)).toEqual({ diagnostics: [], error: null });
+    const [release] = cliApi.listReleases('acme', 'acme-cli');
+    expect(release?.tag_name).toBe('v1.2.4');
+    expect(release?.assets).toEqual([]);
+
+    // GoReleaser, which the tag starts, uploads its archives; the action's second run leaves them.
+    const host = new GithubGitHost({
+      owner: 'acme',
+      repository: 'acme-cli',
+      tokenInput: 'token',
+      environmentToken: undefined,
+      apiBaseUrl: cliApi.origin,
+      uploadBaseUrl: cliApi.origin,
+    });
+    await host.uploadAsset(String(release?.id), {
+      name: 'acme_1.2.4_linux_amd64.tar.gz',
+      contentType: 'application/gzip',
+      bytes: Buffer.from('archive'),
+    });
+    const before = cliApi.listRecordedRequests().length;
+
+    expect((await runRelease('cli', event)).error).toBeNull();
+    const writes = cliApi
+      .listRecordedRequests()
+      .slice(before)
+      .filter(({ method }) => method !== 'GET');
+    expect(writes).toEqual([]);
+    expect(cliApi.listReleases('acme', 'acme-cli')[0]?.assets).toHaveLength(1);
+  });
 });

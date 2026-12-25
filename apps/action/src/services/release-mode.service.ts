@@ -48,7 +48,8 @@ import { ReleasePullRequestUpdateService } from './release-pull-request-update.s
  *   the branch at that version (F38 "Overrides");
  * - **a merged release PR into the release branch**: tag the merge commit and create the release
  *   with 576's `ReleasePublicationService`, its pre-release flag and assets from the config; for a
- *   Go SDK, raise its CLI to the version (M10 task 833);
+ *   Go SDK, raise its CLI to the version (M10 task 833). A CLI's programs are never its assets: the
+ *   tag starts `publish-release.yml`, whose GoReleaser uploads them to this release (task 822);
  * - **anything else** (another PR, a closed but unmerged release PR, a body-only edit, a push to
  *   another branch): nothing, with no forge write.
  *
