@@ -62,7 +62,7 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 
 ## cli: shapes not written yet
 
-10 shapes are refused, in 3 kinds. The Evidence column says whether a Stainless SDK shows the shape.
+11 shapes are refused, in 3 kinds. The Evidence column says whether a Stainless SDK shows the shape.
 
 ### `cli`: Not yet written
 
