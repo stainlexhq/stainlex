@@ -18,11 +18,11 @@ import type { CliSkeletonService } from './cli-skeleton.service.js';
  * writer, a language profile for its snippets and a row in the support matrix.
  *
  * @remarks
- * - `preview`: `build`, `lint` and `watch` leave the target as it was before the writer existed, one
- *   `Config/NotYetHonoured` Warning and nothing built (ruling ON-22). M10 moves it to `shipped` at its
- *   gate.
- * - It writes the walking skeleton's one command (`CliSkeletonService`, M8 task 728): M10 writes the
- *   real Go program (task 816). `CliShapeFinder` says what it cannot write (task 793).
+ * - `preview`: `build`, `lint` and `watch` leave the target as it was before the writer existed,
+ *   one `Config/NotYetHonoured` Warning and nothing built (ruling ON-22). M10 moves it to `shipped`
+ *   at its gate.
+ * - It writes the walking skeleton's one command (`CliSkeletonService`, M8 task 728): M10 writes
+ *   the real Go program (task 816). `CliShapeFinder` says what it cannot write (task 793).
  * - Core gives it the Go SDK's skips (M8 task 733), and the Go SDK's
  *   output path and release (`resolveDependencyOutputPath`, `dependencyReleases`).
  */
@@ -42,7 +42,9 @@ export class CliWriter implements ISdkTargetWriter {
   /** None: a CLI README holds shell commands, which no compiler checks. */
   readonly readmeCheckCommand: IToolCommand | null = null;
 
-  /** None: a CLI snippet is a shell command, which no compiler checks (M8 task 717, ruling below). */
+  /**
+   * None: a CLI snippet is a shell command, which no compiler checks (M8 task 717, ruling below).
+   */
   readonly snippetCheckCommand: IToolCommand | null = null;
 
   /**
@@ -66,7 +68,10 @@ export class CliWriter implements ISdkTargetWriter {
     return this.cliShapeFinder.inspect(model);
   }
 
-  /** {@inheritDoc ITargetWriter.write} The skeleton's `go.mod` and `main.go`; M10 writes the real program. */
+  /**
+   * {@inheritDoc ITargetWriter.write} The skeleton's `go.mod` and `main.go`; M10 writes the real
+   * program.
+   */
   write(model: ISdkModel): Promise<readonly IOutputFile[]> {
     return Promise.resolve(this.cliSkeletonService.buildFiles(model));
   }
@@ -76,7 +81,10 @@ export class CliWriter implements ISdkTargetWriter {
     return [];
   }
 
-  /** {@inheritDoc ISdkTargetWriter.buildSnippetCheckFiles} None: the CLI's snippets are not compiled. */
+  /**
+   * {@inheritDoc ISdkTargetWriter.buildSnippetCheckFiles} None: the CLI's snippets are not
+   * compiled.
+   */
   buildSnippetCheckFiles(_model: ISdkModel): readonly IOutputFile[] {
     return [];
   }

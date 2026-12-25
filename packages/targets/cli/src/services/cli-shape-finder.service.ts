@@ -39,8 +39,8 @@ const isTargetKind = (kind: CliShapeKind): kind is TargetShapeKind => kind in cl
 const binaryNameKey = `targets.${cliTarget}.binary_name`;
 
 /**
- * What a binary name may hold: it is a folder of `cmd/`, which Go reads as part of an import path, and
- * `./...` skips one that starts with `_` or `.`.
+ * What a binary name may hold: it is a folder of `cmd/`, which Go reads as part of an import path,
+ * and `./...` skips one that starts with `_` or `.`.
  */
 const binaryNamePattern = /^[A-Za-z0-9](?:[\w.-]*[A-Za-z0-9])?$/u;
 
@@ -59,13 +59,13 @@ const toModulePathAdvice = (target: string): string =>
   `set ${toRepositoryKey(target)} to its repository, which is all most users need, or ${toOverrideKey(target)} for a path of your own`;
 
 /**
- * Finds what the CLI cannot write, and what the user must know of what it writes, before anything is
- * written (F30, M10 task 793; design §3.9 and §4.2).
+ * Finds what the CLI cannot write, and what the user must know of what it writes, before anything
+ * is written (F30, M10 task 793; design §3.9 and §4.2).
  *
  * @remarks
  * - A method no command can call is left out with a Warning, as Stainless does, and stays in the Go
- *   SDK. A method the config leaves out of the CLI or of the Go SDK has no finding: its Go SDK's says
- *   why (seam S5).
+ *   SDK. A method the config leaves out of the CLI or of the Go SDK has no finding: its Go SDK's
+ *   says why (seam S5).
  * - Two commands of one name, and a Go SDK or a CLI with no module path, and a Go
  *   version the CLI's modules do not build with, are Errors that stop the target. Each
  *   Error comes with a shape of the target as a whole, which belongs to no method, so
