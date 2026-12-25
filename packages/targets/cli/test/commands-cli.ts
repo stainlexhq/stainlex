@@ -27,6 +27,8 @@ import { CliFlagMapper } from '../src/services/cli-flag-mapper.service.js';
 import { CliHandlerRenderer } from '../src/services/cli-handler-renderer.service.js';
 import { CliResourceFileService } from '../src/services/cli-resource-file.service.js';
 import { CliRootCommandService } from '../src/services/cli-root-command.service.js';
+import { CliTestFileService } from '../src/services/cli-test-file.service.js';
+import { CliTestValueService } from '../src/services/cli-test-value.service.js';
 import { buildCliWriteContext } from '../src/test-support/cli-write-context.spec-support.js';
 
 const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url));
@@ -60,6 +62,8 @@ export interface ICompiledCli {
   unformattedFiles: readonly string[];
   /** Runs it, with `input` piped, nothing by default. */
   run(args: readonly string[], input?: string): Promise<ICliRun>;
+  /** Runs its generated Go tests against a server, and returns what `go test -v` prints. */
+  runGeneratedTests(baseUrl: string): Promise<string>;
   /** Deletes it. */
   remove(): void;
 }
@@ -89,19 +93,25 @@ export async function buildCommandsModel(surface: GoSurface): Promise<ISdkModel>
  * Writes the CLI's Go files, less its fixed runtime.
  *
  * @param context - what the CLI is written from.
- * @returns the root command, the entry point, the version and the resource files.
+ * @returns the root command, the entry point, the version, and the resource files with their tests.
  */
 export function writeCliFiles(context: ICliWriteContext): IOutputFile[] {
   const modelNamingService = new ModelNamingService();
   const entryPointService = new CliEntryPointService();
+  const cliResourceFileService = new CliResourceFileService(
+    new CliFlagMapper(modelNamingService),
+    new CliCommandRenderer(),
+    new CliHandlerRenderer(new GoNamingService(modelNamingService)),
+  );
   return [
     new CliRootCommandService().buildFile(context),
     entryPointService.buildMainFile(context),
     entryPointService.buildVersionFile(context),
-    ...new CliResourceFileService(
-      new CliFlagMapper(modelNamingService),
-      new CliCommandRenderer(),
-      new CliHandlerRenderer(new GoNamingService(modelNamingService)),
+    ...cliResourceFileService.buildFiles(context),
+    ...new CliTestFileService(
+      cliResourceFileService,
+      new CliTestValueService(),
+      modelNamingService,
     ).buildFiles(context),
   ];
 }
@@ -194,6 +204,17 @@ export async function compileCli(model: ISdkModel): Promise<ICompiledCli> {
     directory,
     unformattedFiles,
     run: (args, input = ''): Promise<ICliRun> => runBinary(binary, args, input),
+    runGeneratedTests: (baseUrl): Promise<string> => {
+      // Its output says which test failed, which the exit code alone does not.
+      return runGoOffline(directory, ['test', '-count=1', '-v', './pkg/cmd'], {
+        ...moduleFlags,
+        TEST_API_BASE_URL: baseUrl,
+        TEST_CLI_BINARY: binary,
+      }).catch((error: unknown) => {
+        const { stdout } = error as { stdout: string };
+        throw new Error(`the generated tests failed: ${stdout}`, { cause: error });
+      });
+    },
     remove: (): void => {
       rmSync(root, { recursive: true, force: true });
     },

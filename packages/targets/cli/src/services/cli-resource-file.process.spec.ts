@@ -74,7 +74,9 @@ describe.each([GoSurface.v1, GoSurface.v2])(
           const { pathname, searchParams } = new URL(request.url ?? '', 'http://localhost');
           const isPage = request.method === 'GET' && pathname === '/orders';
           response.end(
-            isPage ? pages[searchParams.get('after') ?? ''] : '{"id":"o1","extra":{"kept":true}}',
+            isPage
+              ? (pages[searchParams.get('after') ?? ''] ?? pages[''])
+              : '{"id":"o1","extra":{"kept":true}}',
           );
         });
       });
@@ -162,6 +164,15 @@ describe.each([GoSurface.v1, GoSurface.v2])(
 
       expect(output.stdout).toMatch(/^yaml true /u);
       expect(JSON.parse(received.at(-1)?.body ?? '')).toMatchObject({ format: 'a4' });
+    });
+
+    it('passes its generated tests (M10 task 809)', async () => {
+      const output = await requireCli().runGeneratedTests(origin);
+
+      expect(output).toMatch(/^ok\s/mu);
+      expect(output).toContain('--- PASS: TestOrdersCreate/piping_data');
+      expect(output).toContain('--- PASS: TestOrdersCreate/inner_flags');
+      expect(output).not.toContain('SKIP');
     });
 
     it('uses the method format when --format is not given', async () => {

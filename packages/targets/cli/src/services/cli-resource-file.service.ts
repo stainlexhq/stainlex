@@ -1,9 +1,10 @@
+import type { ISdkModel } from '@stainlex/sdk-model';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
 import { toTypedCommand } from '../constants/cli-command-name.constant.js';
 import { toImportLines } from '../constants/cli-go-source.constant.js';
 import { standardImports } from '../constants/cli-resource-source.constant.js';
-import type { ICliCommandGroup } from '../interfaces/i-cli-command-group.js';
+import type { ICliCommandFile } from '../interfaces/i-cli-command-file.js';
 import type { ICliCommandLeaf } from '../interfaces/i-cli-command-leaf.js';
 import type { ICliCommandSource } from '../interfaces/i-cli-command-source.js';
 import type { ICliGoImport } from '../interfaces/i-cli-go-import.js';
@@ -44,35 +45,40 @@ export class CliResourceFileService {
    * @returns the `$client` commands' file, when there are any, then each group's, in tree order.
    */
   buildFiles(context: ICliWriteContext): IOutputFile[] {
-    const { clientCommands, groups } = context.tree;
+    return this.listFileSources(context).map((file) => this.buildFile(file, context));
+  }
+
+  /**
+   * Lists the files and the commands each holds.
+   *
+   * @param context - what the CLI is written from.
+   * @returns the files, in the order `buildFiles` writes them.
+   */
+  listFileSources({ model, tree }: ICliWriteContext): ICliCommandFile[] {
+    const { clientCommands, groups } = tree;
+    const toFile = (
+      fileStem: string,
+      leaves: readonly ICliCommandLeaf[],
+      resourcePath: readonly string[],
+    ): ICliCommandFile => ({
+      fileStem,
+      sources: leaves.map((leaf) => this.toSource(leaf, resourcePath, model)),
+    });
     return [
-      ...(clientCommands.length === 0
-        ? []
-        : [
-            this.buildFile(
-              { fileStem: clientFileStem, leaves: clientCommands, resourcePath: [] },
-              context,
-            ),
-          ]),
-      ...groups.map((group) => this.buildFile(group, context)),
+      ...(clientCommands.length === 0 ? [] : [toFile(clientFileStem, clientCommands, [])]),
+      ...groups.map(({ fileStem, leaves, resourcePath }) => toFile(fileStem, leaves, resourcePath)),
     ];
   }
 
   /** One file: its imports, then each command with its function. */
   private buildFile(
-    {
-      fileStem,
-      leaves,
-      resourcePath,
-    }: Pick<ICliCommandGroup, 'fileStem' | 'leaves' | 'resourcePath'>,
+    { fileStem, sources }: ICliCommandFile,
     context: ICliWriteContext,
   ): IOutputFile {
-    const declarations = leaves
-      .map((leaf) => this.toSource(leaf, resourcePath, context))
-      .flatMap((source) => [
-        this.cliCommandRenderer.renderCommand(source, context),
-        this.cliHandlerRenderer.renderHandler(source, context),
-      ]);
+    const declarations = sources.flatMap((source) => [
+      this.cliCommandRenderer.renderCommand(source, context),
+      this.cliHandlerRenderer.renderHandler(source, context),
+    ]);
     const lines = [
       'package cmd',
       '',
@@ -89,7 +95,7 @@ export class CliResourceFileService {
   private toSource(
     leaf: ICliCommandLeaf,
     resourcePath: readonly string[],
-    { model }: ICliWriteContext,
+    model: ISdkModel,
   ): ICliCommandSource {
     return {
       leaf,

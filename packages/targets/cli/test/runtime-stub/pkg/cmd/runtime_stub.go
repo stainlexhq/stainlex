@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"iter"
+	"maps"
 	"mime/multipart"
 	"net/http"
 	"os"
@@ -18,6 +19,7 @@ import (
 	"example.invalid/acme-cli/internal/apiquery"
 	"example.invalid/acme-cli/internal/requestflag"
 	"example.invalid/acme-go/option"
+	"github.com/goccy/go-yaml"
 	"github.com/tidwall/gjson"
 	"github.com/urfave/cli/v3"
 )
@@ -57,10 +59,20 @@ func getDefaultRequestOptions(cmd *cli.Command) []option.RequestOption {
 }
 
 func flagOptions(cmd *cli.Command, nested apiquery.NestedQueryFormat, array apiquery.ArrayQueryFormat, kind BodyContentType, _ bool) ([]option.RequestOption, error) {
-	if missing := requestflag.GetMissingRequiredFlags(cmd, nil); len(missing) > 0 {
+	piped, err := readPipedData(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if missing := requestflag.GetMissingRequiredFlags(cmd, piped); len(missing) > 0 {
 		return nil, fmt.Errorf("required flag --%s not set", missing[0].Names()[0])
 	}
 	contents := requestflag.ExtractRequestContents(cmd)
+	if fields, ok := contents.Body.(map[string]any); ok && piped != nil {
+		contents.Body = piped
+		if merged, ok := piped.(map[string]any); ok {
+			maps.Copy(merged, fields)
+		}
+	}
 	query, err := apiquery.MarshalWithSettings(contents.Queries, apiquery.QuerySettings{NestedFormat: nested, ArrayFormat: array})
 	if err != nil {
 		return nil, err
@@ -91,6 +103,21 @@ func flagOptions(cmd *cli.Command, nested apiquery.NestedQueryFormat, array apiq
 		return appendMultipart(cmd, options, contents.Body.(map[string]any))
 	}
 	return options, nil
+}
+
+func readPipedData(cmd *cli.Command) (any, error) {
+	input, err := io.ReadAll(os.Stdin)
+	if err != nil || len(input) == 0 {
+		return nil, err
+	}
+	var piped any
+	if err := yaml.Unmarshal(input, &piped); err != nil {
+		return nil, err
+	}
+	if fields, ok := piped.(map[string]any); ok {
+		return piped, requestflag.ApplyStdinDataToFlags(cmd, fields)
+	}
+	return piped, nil
 }
 
 func appendMultipart(cmd *cli.Command, options []option.RequestOption, fields map[string]any) ([]option.RequestOption, error) {

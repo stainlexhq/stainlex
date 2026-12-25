@@ -25,7 +25,7 @@ export const libraryImports = {
 
 /** The packages of the Go SDK and of the CLI itself a resource file may import. */
 export type CliModuleImports = Readonly<
-  Record<'apiquery' | 'option' | 'requestflag' | 'sdk', ICliGoImport>
+  Record<'apiquery' | 'mocktest' | 'option' | 'requestflag' | 'sdk', ICliGoImport>
 >;
 
 /**
@@ -39,6 +39,7 @@ export const toModuleImports = ({
   sdkModulePath,
 }: ICliModuleIdentity): CliModuleImports => ({
   apiquery: { name: null, path: `${modulePath}/internal/apiquery` },
+  mocktest: { name: null, path: `${modulePath}/internal/mocktest` },
   option: { name: null, path: `${sdkModulePath}/option` },
   requestflag: { name: null, path: `${modulePath}/internal/requestflag` },
   sdk: { name: sdkImportName, path: sdkModulePath },
