@@ -26,6 +26,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - Reads `release-please-config.json`. It must hold `$schema` as a string and `extra-files` as an array. If the file is missing or wrong, the command exits 2.
 - Needs `.release-please-manifest.json`, a tag `v<manifest version>` and an `origin` remote with an address. It never fetches.
 - In a partial clone (`git clone --filter`), needing a file that was never downloaded exits 1 and names the command that completes the clone.
+- It runs no program the repository's git config names: no hook, fsmonitor, external diff or textconv, nor a content filter such as Git LFS.
 - Breaking-change detection needs exactly one target whose `production_repo` names the `owner/repo` of `origin`. Otherwise it raises the warning `Breaking/DetectionNotRun` and does not bump the version for breaks.
 - Under `--format pretty`, the report goes to stdout and the diagnostics go to stderr. Under `--format json`, one document goes to stdout.
 

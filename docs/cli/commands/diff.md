@@ -49,6 +49,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - For Python, the baseline check type-checks with the pinned pyright in the same cached uv environment `build` uses; it never uses a `pyright` on `PATH`. Before checking, it imports `pytest`, `respx` and `pytest_asyncio` there, and a missing one is a `Toolchain/TestDependencyMissing` Error.
 - `--offline` uses no network, as `build --offline` does: that environment, and Go's modules and toolchain, come only from the cache. A side whose checks need something that is not cached does not build, and the error says what to install.
 - `--offline` never lets git fetch. In a partial clone (`git clone --filter`), needing a file that was never downloaded exits 1 and names the command that completes the clone.
+- It runs no program the repository's git config names: no hook, fsmonitor, external diff or textconv. Content filters such as Git LFS run online only. With `--offline`, a file kept in Git LFS is read as its pointer in an older revision, and a config or spec read that way is an error that says so.
 - A side that does not build, or a missing toolchain, exits 2.
 
 ## Examples

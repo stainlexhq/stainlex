@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -172,6 +172,8 @@ describe('an offline run reaches no network', { timeout: runTimeoutMs }, () => {
       }
       const workspace = prepareWorkspace(target);
       const online = await runCli(workspace, ['diff', '--format=json', '--', 'HEAD']);
+      // A missing seed fails both runs, each in its own words: name that cause, not the difference it makes.
+      expect(online.stderr, 'the online run needs pnpm seed:go and pnpm seed:python').toBe('');
       sentinel.clear();
 
       const offline = await runCli(workspace, offlineDiff);
@@ -262,5 +264,70 @@ describe('an offline run reaches no network', { timeout: runTimeoutMs }, () => {
 
     expect(run.requests).toEqual([]);
     expect(run.stderr).toContain('git fetch --refetch --no-filter');
+  });
+
+  /**
+   * Gives a repository a hook, an fsmonitor and a content filter that each record their name when git runs them.
+   *
+   * @param directory - the repository.
+   * @returns reads which ran, each once, sorted.
+   */
+  function recordPrograms(directory: string): () => readonly string[] {
+    const log = `${directory}-programs.log`.replaceAll('\\', '/');
+    const record = (name: string): string => `echo ${name} >> '${log}'`;
+    const hooks = join(directory, '.git', 'hooks');
+    mkdirSync(hooks, { recursive: true });
+    for (const hook of ['post-index-change', 'reference-transaction']) {
+      writeFileSync(join(hooks, hook), `#!/bin/sh\n${record(hook)}\n`, { mode: 0o755 });
+    }
+    const monitor = join(hooks, 'monitor').replaceAll('\\', '/');
+    writeFileSync(monitor, `#!/bin/sh\n${record('fsmonitor')}\n`, { mode: 0o755 });
+    runGit(directory, ['config', 'core.fsmonitor', monitor]);
+    runGit(directory, ['config', 'filter.recorded.smudge', `${record('smudge')}; cat`]);
+    runGit(directory, ['config', 'filter.recorded.clean', `${record('clean')}; cat`]);
+    runGit(directory, ['config', 'filter.recorded.required', 'true']);
+    rmSync(log, { force: true });
+    return () =>
+      existsSync(log)
+        ? [
+            ...new Set(
+              readFileSync(log, 'utf8')
+                .split(/\s+/u)
+                .filter((name) => name !== ''),
+            ),
+          ].sort()
+        : [];
+  }
+
+  it.each([
+    ['diff --offline', ['diff', '--offline', '--format=json', '--', 'HEAD~1'], []],
+    ['release status', ['release', 'status', '--format=json'], []],
+    ['an online diff, but for the filter', ['diff', '--format=json', '--', 'HEAD~1'], ['smudge']],
+  ])('%s runs no program the repository configures', async (_name, args, expectedPrograms) => {
+    const directory = prepareReleasedWorkspace();
+    runGit(directory, ['remote', 'set-url', 'origin', 'https://github.com/acme/sdk.git']);
+    writeFileSync(join(directory, '.git', 'info', 'attributes'), '* filter=recorded\n');
+    const readPrograms = recordPrograms(directory);
+
+    const run = await runCli(directory, args);
+
+    expect(run.stdout).not.toBe('');
+    expect(readPrograms()).toEqual(expectedPrograms);
+  });
+
+  it('says that a config kept in Git LFS was read as its pointer', async () => {
+    const directory = prepareWorkspace(typescriptTarget);
+    const configPath = join(directory, 'stainless.yml');
+    const config = readFileSync(configPath, 'utf8');
+    const pointer = `version https://git-lfs.github.com/spec/v1\noid sha256:${'0'.repeat(64)}\nsize 12\n`;
+    for (const text of [pointer, config]) {
+      writeFileSync(configPath, text);
+      runGit(directory, ['commit', '-am', 'chore: move the config in and out of Git LFS']);
+    }
+
+    const run = await runCli(directory, ['diff', '--offline', '--format=json', '--', 'HEAD~1']);
+
+    expect(run.stderr).toContain('stainless.yml is a Git LFS pointer');
+    expect(run.stderr).toContain('git lfs pull');
   });
 });
