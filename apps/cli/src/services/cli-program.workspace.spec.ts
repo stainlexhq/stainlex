@@ -197,7 +197,7 @@ describe('stainlex workspace', () => {
     const directory = createDirectory({
       'stainlex.yml': '',
       '.stainlex/workspace.json': workspaceText,
-      '.stainlex/workspace.json': workspaceText,
+      '.stainless/workspace.json': workspaceText,
     });
 
     const pretty = await runCli(directory, ['workspace', 'status']);
@@ -205,7 +205,7 @@ describe('stainlex workspace', () => {
 
     expect(pretty.exitCode).toBe(ExitCode.success);
     expect(pretty.stdout).toContain('Workspace file: .stainlex/workspace.json\n');
-    expect(pretty.stderr.startsWith('warning Config/WorkspaceFileShadowed\n')).toBe(true);
+    expect(pretty.stderr.startsWith('error Migration/LeftoverStainlessFile\n')).toBe(true);
     expect(json).toMatchObject({ exitCode: ExitCode.success, stderr: '' });
     const report: unknown = JSON.parse(json.stdout);
     expect(report).toMatchObject({
@@ -216,7 +216,7 @@ describe('stainlex workspace', () => {
   });
 
   it.each([
-    [['--config', 'missing.yml'], 'error: No stainless config file at missing.yml.'],
+    [['--config', 'missing.yml'], 'error: No stainlex.yml at missing.yml.'],
     [['--spec', 'missing.yml'], 'error: No OpenAPI spec at missing.yml'],
   ])(
     'workspace init %j names the missing file relative to the current directory and exits 2',
@@ -237,7 +237,7 @@ describe('stainlex workspace', () => {
     const run = await runCli(directory, ['workspace', 'status']);
 
     expect(run.exitCode).toBe(ExitCode.usage);
-    expect(run.stderr).toContain('No stainless config file at ./.');
+    expect(run.stderr).toContain('No stainlex.yml at ./.');
   });
 });
 

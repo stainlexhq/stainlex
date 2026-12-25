@@ -76,6 +76,14 @@ describe('stainlex migrate', () => {
     counter += 1;
     const directory = join(temporaryRoot, `project-${String(counter)}`);
     cpSync(fixtureDirectory, directory, { recursive: true });
+    // `migrate` previews a Stainless project, so the copy takes the Stainless names.
+    renameSync(join(directory, 'stainlex.yml'), join(directory, 'stainless.yml'));
+    renameSync(join(directory, '.stainlex'), join(directory, '.stainless'));
+    const workspacePath = join(directory, '.stainless', 'workspace.json');
+    writeFileSync(
+      workspacePath,
+      readFileSync(workspacePath, 'utf8').replace('../stainlex.yml', '../stainless.yml'),
+    );
     const configPath = join(directory, 'stainless.yml');
     const config = readFileSync(configPath, 'utf8').replace(
       '\ntargets:\n',
@@ -223,7 +231,7 @@ describe('stainlex migrate', () => {
   it('reports a run that stopped before the config was read: inputs and editions are null', async () => {
     const directory = prepareDirectory('');
     rmSync(join(directory, '.stainless'), { recursive: true, force: true });
-    cpSync(join(directory, 'stainless.yml'), join(directory, 'stainlex.yml'));
+    cpSync(join(directory, 'stainless.yml'), join(directory, 'other.stainless.yml'));
 
     const run = await runCli(directory, ['migrate', '--format', 'json']);
     const report = JSON.parse(run.stdout) as IMigrateJsonReport;
@@ -236,7 +244,6 @@ describe('stainlex migrate', () => {
     expect(report.editions).toBeNull();
     expect(report.findings).toEqual([
       expect.objectContaining({ code: 'Migration/AmbiguousConfigFile', severity: 'fatal' }),
-      expect.objectContaining({ code: 'Migration/LeftoverStainlessFile', severity: 'error' }),
     ]);
   });
 
