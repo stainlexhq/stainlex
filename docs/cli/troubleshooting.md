@@ -94,9 +94,7 @@ stainlex --config stainlex.yml lint
 stainlex init
 ```
 
-When the message names a config in another folder, run the command it gives, for example `stainlex init --config api/stainless.yml`.
-
-To keep building until then, name the old file: `stainlex --config stainless.yml build`, or `config_path: stainless.yml` in the GitHub Action. See [Upgrade to stainlex 0.4](upgrade-to-0.4.md).
+When the message names a config in another folder, run the command it gives, for example `stainlex init --config api/stainless.yml`. To keep building until then, name the old file: `stainlex --config stainless.yml build`, or `config_path: stainless.yml` in the GitHub Action. See [Upgrade to stainlex 0.4](upgrade-to-0.4.md).
 
 ### `error Migration/LeftoverStainlessFile`: a Stainless file is still beside `stainlex.yml`
 
