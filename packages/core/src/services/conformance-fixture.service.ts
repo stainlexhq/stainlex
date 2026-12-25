@@ -109,7 +109,10 @@ export class ConformanceFixtureService {
       isPushing: false,
       isResuming: false,
     });
-    if (preparation.isRefusalExpected && this.isRefused(outcome, this.resolveConfigTarget(driver))) {
+    if (
+      preparation.isRefusalExpected &&
+      this.isRefused(outcome, this.resolveConfigTarget(driver))
+    ) {
       return true;
     }
     if (outcome.isFailing || model === null) {

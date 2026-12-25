@@ -1,4 +1,12 @@
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -58,7 +66,8 @@ describe('planSeed', () => {
 
 describe('mcpServerDependencies', () => {
   it('changes the seed cache key when mcpServerDependencies changes', () => {
-    const constantPath = 'packages/targets/typescript/src/constants/mcp-server-dependencies.constant.ts';
+    const constantPath =
+      'packages/targets/typescript/src/constants/mcp-server-dependencies.constant.ts';
     expect(seedCacheKeyInputs).toContain(constantPath);
     const workflow = readFileSync(join(repositoryRoot, '.github/workflows/ci.yml'), 'utf8');
     expect(workflow).toContain(`'${constantPath}'`);
