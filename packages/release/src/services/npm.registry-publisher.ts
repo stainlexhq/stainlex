@@ -3,6 +3,8 @@ import {
   type IRegistryPublishingModel,
   type ISdkModel,
   type ITargetPackageModel,
+  mcpServerPackageDirectory,
+  mcpServerPublishDirectory,
   npmRegistry,
   RegistryAuthMethod,
 } from '@stainlex/sdk-model';
@@ -22,6 +24,9 @@ import {
 import type { IDoctorCheck } from '../interfaces/i-doctor-check.js';
 import type { IRegistryPublisher } from '../ports/registry-publisher.port.js';
 
+/** Installs the SDK's packages and those of the packages beside it (F34). */
+const sdkBootstrapCommand = 'bash ./scripts/bootstrap';
+
 /**
  * Publishes the TypeScript package, and the MCP server package beside it, to npm: `.github/workflows/publish-npm.yml` and
  * `bin/publish-npm`, from `targets.typescript.publish.npm` (F39, M6 task 579).
@@ -36,7 +41,10 @@ import type { IRegistryPublisher } from '../ports/registry-publisher.port.js';
  * Stainlex's own, UNCONFIRMED choices:
  * - `contents: read` unless a package declares a release asset, when the job holds `contents: write`
  *   for the upload (`is-ts` has `contents: write`, which its MCP upload step needs; M8 task 725);
- * - every package published to npm, in `directory` order, from its own directory (task 725);
+ * - every package published to npm, in `directory` order, from its own directory (task 725); the MCP server's
+ *   from the folder its build fills (`mcpServerPublishDirectory`);
+ * - an SDK with an MCP server installs through `scripts/bootstrap`, which installs the server's packages too:
+ *   the build the script runs compiles both;
  * - the secret is `secrets.NPM_TOKEN` alone: the observed `<ORG>_NPM_TOKEN ||` prefix has no
  *   documented derivation;
  * - pnpm is installed by the step `ci.yml` uses (`npm install --global pnpm`), not
@@ -63,13 +71,16 @@ export class NpmRegistryPublisher implements IRegistryPublisher {
       return [];
     }
     const npmPackages = this.listNpmPackages(model);
+    const hasMcpServer = model.targetPackages.some(
+      ({ directory }) => directory === mcpServerPackageDirectory,
+    );
     const commands = packageManagerCommands[model.client.packageManager];
     return [
       {
         path: npmPublishWorkflowPath,
         content: this.buildWorkflow(
           npm,
-          commands.install,
+          hasMcpServer ? sdkBootstrapCommand : commands.install,
           commands.setupSteps,
           npmPackages.some(({ releaseAssetPattern }) => releaseAssetPattern !== null),
         ),
@@ -78,7 +89,9 @@ export class NpmRegistryPublisher implements IRegistryPublisher {
         path: npmPublishScriptPath,
         content: buildNpmPublishScript(
           `${commands.runScript} build`,
-          npmPackages.map(({ directory }) => directory),
+          npmPackages.map(({ directory }) =>
+            directory === mcpServerPackageDirectory ? mcpServerPublishDirectory : directory,
+          ),
         ),
       },
     ];

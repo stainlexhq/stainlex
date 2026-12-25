@@ -8,6 +8,8 @@ export enum ReadmeSectionKind {
   introduction = 'introduction',
   /** The link to the REST API documentation and `api.md`, for a target whose README gives it a section. */
   documentation = 'documentation',
+  /** The MCP server's install buttons and a link to its package, for an SDK that ships one (F31). */
+  mcpServer = 'mcpServer',
   /** The install command. */
   installation = 'installation',
   /** The import, the client and the headline call. */

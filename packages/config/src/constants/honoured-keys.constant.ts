@@ -1,4 +1,5 @@
 import { pythonHonouredKeys } from './python-honoured-keys.constant.js';
+import { typescriptOptionHonouredKeys } from './typescript-option-honoured-keys.constant.js';
 import { stainlexHonouredKeys } from './stainlex-honoured-keys.constant.js';
 
 /**
@@ -176,6 +177,9 @@ import { stainlexHonouredKeys } from './stainlex-honoured-keys.constant.js';
  * `true` writes the base resource classes, `src/tree-shakable.ts` and the doubled generated tests; unset or
  * `false` writes what the target wrote before the option. The node key is read through its
  * `targets.typescript` twin once the node target is renamed (task 103).
+ *
+ * `targets.typescript.options.mcp_server.instructions` is F31's (M9 task 746): the generated MCP server gives its text to
+ * the model after its own. `mcp_server` itself is not honoured yet (`partlyHonouredKeys`).
  *
  * `query_settings.array_format` and `query_settings.nested_format` are F19's (M1b task 38; M2a
  * tasks 47 and 48, which supersede ruling R22): every value is honoured, carried in the SDK model's
@@ -495,14 +499,7 @@ const stainlessHonouredKeys: readonly string[] = [
   'settings.normalizer',
   'prefer_title_over_refnames',
   'settings.prefer_title_over_refnames',
-  'targets.typescript.options.package_manager',
-  'targets.typescript.options.browser',
-  'targets.typescript.options.browser.state',
-  'targets.typescript.options.browser.message',
-  'targets.typescript.options.browser.headers',
-  'targets.typescript.options.node_migration',
-  'targets.typescript.options.node_migration.previous_version',
-  'targets.typescript.options.node_migration.migrated_version',
+  ...typescriptOptionHonouredKeys,
   'targets.node.options.browser.state',
   'targets.go.package_name',
   'targets.go.module_path',

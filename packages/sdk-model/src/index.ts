@@ -52,6 +52,7 @@ export {
 export {
   findRootPackageName,
   mcpServerPackageDirectory,
+  mcpServerPublishDirectory,
   rootPackageDirectory,
 } from './constants/target-package-directory.constant.js';
 export { ArrayFormat } from './enums/array-format.enum.js';

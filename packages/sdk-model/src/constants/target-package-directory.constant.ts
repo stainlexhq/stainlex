@@ -13,6 +13,12 @@ export const rootPackageDirectory = '.';
 export const mcpServerPackageDirectory = 'packages/mcp-server';
 
 /**
+ * The folder the MCP server package is published from: its build fills it, because the package beside it links
+ * the SDK of its own repository (F31).
+ */
+export const mcpServerPublishDirectory = `${mcpServerPackageDirectory}/publish`;
+
+/**
  * Finds the package name of a target's root package in `targetPackages`: the entry whose `directory`
  * is `.`, never the TypeScript target's MCP server package that follows it (F31, M8 task 709).
  *
