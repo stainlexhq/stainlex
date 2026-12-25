@@ -88,7 +88,9 @@ const headings = listSections().map(({ id, title: text }) => ({ depth: 2, slug: 
   <SearchLanguage language={language} />
   <div
     data-stainlex-route={route.path}
-    data-pagefind-filter={`language:${language}, kind:${route.kind}`}
+    data-pagefind-filter="language[data-language], kind[data-kind]"
+    data-language={language}
+    data-kind={route.kind}
   >
     {
       methodPage !== undefined &&

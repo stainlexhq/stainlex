@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -87,6 +88,20 @@ function readPage(path: string): string {
 function listMainElements(path: string): IHtmlElement[] {
   const html = readPage(path);
   return listHtmlElements(html.slice(html.indexOf('<main'), html.indexOf('</main>') + 7));
+}
+
+/**
+ * Says whether the search index Pagefind wrote has a filter with exactly these values: a filter's file holds its name
+ * and values in gzipped CBOR, where a short text is a length byte (`0x60` and up) and its characters.
+ */
+function hasSearchFilter(name: string, values: readonly string[]): boolean {
+  const directory = join(siteRoot ?? '', 'dist/pagefind/filter');
+  return readdirSync(directory).some((file) => {
+    const index = gunzipSync(readFileSync(join(directory, file))).toString('latin1');
+    return [name, ...values].every((text) =>
+      index.includes(`${String.fromCharCode(0x60 + text.length)}${text}`),
+    );
+  });
 }
 
 /** Lists the texts of a page's elements with one tag. */
@@ -220,9 +235,16 @@ describe.skipIf(skipUnseeded)('the pages of the API reference (M20 tasks 1549, 1
         : path.includes('/resources/')
           ? 'resource'
           : 'overview';
-      expect(html, path).toContain(`data-pagefind-filter="language:${language}, kind:${kind}"`);
+      expect(html, path).toMatch(
+        new RegExp(
+          `data-pagefind-filter="[^"]+" data-language="${language}" data-kind="${kind}"`,
+          'u',
+        ),
+      );
     }
     expect(readPage('guide')).not.toContain('data-pagefind-filter');
+    expect(hasSearchFilter('kind', ['method', 'overview', 'resource'])).toBe(true);
+    expect(hasSearchFilter('language', languages)).toBe(true);
   });
 
   it('links a skipped method to the languages that have it', () => {
