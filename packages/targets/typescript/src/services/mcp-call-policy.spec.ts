@@ -222,6 +222,20 @@ describe('mergePermissions', () => {
     expect(mergePermissions({ allowHttpGets: true }, {})).toEqual({ allowHttpGets: true });
   });
 
+  it('takes a key that holds undefined as not set', () => {
+    const unset = {
+      allowHttpGets: undefined,
+      allowedMethods: undefined,
+      blockedMethods: undefined,
+    };
+
+    expect(mergePermissions({ allowHttpGets: true, blockedMethods: ['a'] }, unset)).toEqual({
+      allowHttpGets: true,
+      blockedMethods: ['a'],
+    });
+    expect(allow(mergePermissions({ allowHttpGets: true }, unset))).toEqual(['users.list']);
+  });
+
   it('blocks what either blocks', () => {
     expect(mergePermissions({ blockedMethods: ['a'] }, { blockedMethods: ['b'] })).toEqual({
       blockedMethods: ['a', 'b'],

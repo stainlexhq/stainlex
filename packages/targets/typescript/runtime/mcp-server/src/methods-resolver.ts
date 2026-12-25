@@ -97,13 +97,16 @@ export function createCallPolicy(
 
 /**
  * Combines the permissions the server was generated with and those it was started with. What it was started with wins,
- * but its blocked patterns are added: a restriction never undoes another.
+ * but its blocked patterns are added: a restriction never undoes another. A key that holds `undefined` is not set.
+ *
+ * Both are the operator's. Never merge in what a client asks for: an allowed pattern of its own would win too.
  */
 export function mergePermissions(configured: MethodPermissions, own: MethodPermissions): MethodPermissions {
   const blockedMethods = [...(configured.blockedMethods ?? []), ...(own.blockedMethods ?? [])];
   return {
     ...configured,
-    ...own,
+    ...(own.allowHttpGets === undefined ? {} : { allowHttpGets: own.allowHttpGets }),
+    ...(own.allowedMethods === undefined ? {} : { allowedMethods: own.allowedMethods }),
     ...(blockedMethods.length === 0 ? {} : { blockedMethods }),
   };
 }
