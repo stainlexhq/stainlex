@@ -3,6 +3,7 @@ package cmd
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"iter"
@@ -13,13 +14,17 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 	"unicode"
 
 	"stainlex.invalid/runtime/option"
 
+	"github.com/goccy/go-yaml"
+	"github.com/itchyny/json2yaml"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/tidwall/gjson"
+	"github.com/tidwall/pretty"
 	"github.com/urfave/cli/v3"
 )
 
@@ -38,14 +43,41 @@ func TestMain(m *testing.M) {
 			os.Exit(1)
 		}
 		os.Exit(0)
+	case "broken pager":
+		os.Exit(3)
 	case "endless":
 		if err := ShowJSONIterator(endlessItems(new(int)), 0, DisplayOptions{Output: os.Stdout, Format: "jsonl"}); err != nil {
 			os.Stderr.WriteString(err.Error())
 			os.Exit(1)
 		}
 		os.Exit(0)
+	case "stalled list":
+		playStalledList()
+	case "stalled download":
+		playStalledDownload()
 	}
 	os.Exit(m.Run())
+}
+
+// playStalledList shows a list that opens the pager and then waits for its next page.
+func playStalledList() {
+	items := func(yield func(gjson.Result, error) bool) {
+		for range pagerMargin + 2 {
+			if !yield(gjson.Parse("1"), nil) {
+				return
+			}
+		}
+		os.Stdout.WriteString("stalled\n")
+		if os.Getenv("CMDUTIL_TEST_ENDS") == "" {
+			time.Sleep(time.Minute)
+		}
+	}
+	target := screen{isTerminal: true, width: 80, height: pagerMargin + pagerMargin + 1}
+	if err := showItems(items, DisplayOptions{Output: os.Stdout}, target); err != nil {
+		os.Stderr.WriteString(err.Error())
+		os.Exit(1)
+	}
+	os.Exit(0)
 }
 
 // clearColorSettings gives a test an environment that says nothing about colour or pagers.
@@ -122,6 +154,52 @@ func TestEachFormat(t *testing.T) {
 	assert.Equal(t, "b:\n  - 1\n  - 2\na: null\n", show(t, value, DisplayOptions{Format: "yaml"}))
 	assert.Equal(t, "b:\n  - 1\n  - 2\na: null\n", show(t, value, DisplayOptions{Format: "pretty"}))
 	assert.ErrorContains(t, ShowJSON(gjson.Parse("1"), DisplayOptions{Format: "xml", Output: io.Discard}), `"xml"`)
+}
+
+// TestVeryDeepJSONIsPrintedAsSent has a small response that would be many times as long with each line indented.
+func TestVeryDeepJSONIsPrintedAsSent(t *testing.T) {
+	clearColorSettings(t)
+	nest := func(levels int) string { return strings.Repeat("[", levels) + strings.Repeat("]", levels) }
+	for _, value := range []string{nest(101), nest(20_000), strings.Repeat(`{"a": `, 20_000) + "1" + strings.Repeat("}", 20_000)} {
+		assert.True(t, value+"\n" == show(t, value, DisplayOptions{Format: "json"}), "%d bytes", len(value))
+		t.Setenv("FORCE_COLOR", "1")
+		colored := show(t, value, DisplayOptions{Format: "json"})
+		assert.True(t, value+"\n" == colorCode.ReplaceAllString(colored, ""), "%d bytes in colour", len(value))
+		t.Setenv("FORCE_COLOR", "")
+	}
+	// Up to the limit, and with brackets in a text, it is laid out as before.
+	for _, value := range []string{nest(100), `{"b": [1, {"c": null}],"a":"` + nest(500) + `"}`, ` [ ] `, `"x"`, "1.0"} {
+		assert.Equal(t, strings.TrimSpace(string(pretty.Pretty([]byte(value))))+"\n", show(t, value, DisplayOptions{Format: "json"}))
+	}
+}
+
+// TestVeryDeepYAMLIsCompactJSON has a small response that would be many times as long with each line indented.
+func TestVeryDeepYAMLIsCompactJSON(t *testing.T) {
+	clearColorSettings(t)
+	const inner = `{"text": "a: \"b - #\n \\ud83d \/ é", "face": "\ud83d\uDE00", "half": "\ud83d", "n": [1.5, true, null, {}]}`
+	nest := func(levels int, inner string) string {
+		return strings.Repeat("{\r\n\t\"a\": [", levels/2) + inner + strings.Repeat("]}", levels/2)
+	}
+	for _, levels := range []int{100, 1_000, 20_000} {
+		value := nest(levels, inner)
+		assert.Less(t, len(show(t, value, DisplayOptions{Format: "yaml"})), len(value)+100, "%d levels", levels)
+	}
+	var want, got any
+	value := nest(100, inner)
+	require.NoError(t, json.Unmarshal([]byte(value), &want))
+	require.NoError(t, yaml.Unmarshal([]byte(show(t, value, DisplayOptions{Format: "yaml"})), &got))
+	text, err := json.Marshal(got)
+	require.NoError(t, err)
+	wantText, err := json.Marshal(want)
+	require.NoError(t, err)
+	assert.JSONEq(t, string(wantText), string(text))
+
+	// Up to the limit it is written as before.
+	for _, value := range []string{nest(96, inner), inner, nest(100, "1"), "[]", `"x"`} {
+		var before strings.Builder
+		require.NoError(t, json2yaml.Convert(&before, strings.NewReader(value)))
+		assert.Equal(t, strings.TrimSuffix(before.String(), "\n")+"\n", show(t, value, DisplayOptions{Format: "yaml"}))
+	}
 }
 
 func TestTransformAndRawOutput(t *testing.T) {
@@ -222,6 +300,29 @@ func TestHonoursNOCOLORBeforeFORCECOLOR(t *testing.T) {
 	assert.False(t, wantsColor(true))
 }
 
+// TestForcedColourChangesNoTextForAFile forces colours into a file, as many CI systems do, and expects the text
+// that is there without them.
+func TestForcedColourChangesNoTextForAFile(t *testing.T) {
+	clearColorSettings(t)
+	const value = "{\r\n" + `"content":"a,b\r\nc,d\r\n"` + "\r\n}"
+	tests := map[string]struct {
+		options DisplayOptions
+		want    string
+	}{
+		"json":   {DisplayOptions{Format: "json"}, "{\n  " + `"content": "a,b\r\nc,d\r\n"` + "\n}\n"},
+		"jsonl":  {DisplayOptions{Format: "jsonl"}, `{"content":"a,b\r\nc,d\r\n"}` + "\n"},
+		"raw":    {DisplayOptions{Format: "raw"}, value + "\n"},
+		"yaml":   {DisplayOptions{Format: "yaml"}, `content: "a,b\r\nc,d\r\n"` + "\n"},
+		"a text": {DisplayOptions{Transform: "content", RawOutput: true}, "a,b\r\nc,d\r\n\n"},
+	}
+	for name, test := range tests {
+		t.Setenv("FORCE_COLOR", "")
+		assert.Equal(t, test.want, show(t, value, test.options), name)
+		t.Setenv("FORCE_COLOR", "1")
+		assert.Equal(t, test.want, colorCode.ReplaceAllString(show(t, value, test.options), ""), name)
+	}
+}
+
 // hostile holds what a terminal acts on: an escape sequence, its one-character form, a bell, a return, a delete
 // and a change of text direction.
 const hostile = "a\x1b]0;x\x07b\u009b2Jc\rd\x7fe\u202ef"
@@ -311,6 +412,21 @@ func TestLeavingThePagerEndsTheList(t *testing.T) {
 	assert.Less(t, asked, 1_000_000)
 }
 
+func TestAPagerThatFailsIsAnError(t *testing.T) {
+	clearColorSettings(t)
+	usePager(t, 0)
+	t.Setenv("CMDUTIL_TEST_ROLE", "broken pager")
+	terminal := screen{isTerminal: true, width: 80, height: pagerMargin + 1}
+	for _, failure := range []error{nil, assert.AnError} {
+		err := showItems(listItems(failure, "1", "2", "3"), DisplayOptions{Output: io.Discard}, terminal)
+		assert.ErrorContains(t, err, "the list may be cut short")
+		assert.ErrorContains(t, err, "exit status 3")
+		if failure != nil {
+			assert.ErrorIs(t, err, failure)
+		}
+	}
+}
+
 func TestPrintsOnWithoutAPager(t *testing.T) {
 	clearColorSettings(t)
 	terminal := screen{isTerminal: true, width: 80, height: pagerMargin + 1}
@@ -378,8 +494,32 @@ func TestSavesABinaryResponseWhereTheUserSays(t *testing.T) {
 	assert.Len(t, entries, 1, "the server's file name is not used")
 
 	broken := io.MultiReader(strings.NewReader("part"), failingReader{})
-	assert.ErrorContains(t, writeBinaryResponse(binaryResponse(broken), &stdout, path), "is incomplete")
+	assert.ErrorContains(t, writeBinaryResponse(binaryResponse(broken), &stdout, path), "was not saved")
+	saved, err = os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Equal(t, "\x00raw", string(saved), "the file that was there stays")
+	entries, err = os.ReadDir(folder)
+	require.NoError(t, err)
+	assert.Len(t, entries, 1, "nothing is left of the body")
 	assert.Error(t, writeBinaryResponse(binaryResponse(strings.NewReader("x")), &stdout, folder))
+}
+
+func TestOutputToADeviceIsWrittenToIt(t *testing.T) {
+	require.NoError(t, saveBody(strings.NewReader("a"), os.DevNull))
+	assert.ErrorIs(t, saveBody(failingReader{}, os.DevNull), assert.AnError)
+	assert.Error(t, saveBody(strings.NewReader("a"), filepath.Join(t.TempDir(), "missing", "x")))
+}
+
+// playStalledDownload saves a body whose end does not arrive.
+func playStalledDownload() {
+	reader, writer := io.Pipe()
+	go func() {
+		_, _ = writer.Write([]byte("part"))
+		os.Stdout.WriteString("stalled\n")
+	}()
+	if err := saveBody(reader, os.Getenv("CMDUTIL_TEST_FILE")); err != nil {
+		os.Exit(1)
+	}
 }
 
 // failingReader always fails.
@@ -400,6 +540,21 @@ func TestATerminalGetsTextButNoBinaryData(t *testing.T) {
 	var output bytes.Buffer
 	require.NoError(t, showBody(strings.NewReader(text), &output, terminal))
 	assert.Equal(t, strings.Repeat("a", 32<<10-1)+"\u00e9\\u001b[2J", output.String())
+	// So does the end of a Windows line.
+	text = strings.Repeat("a", 32<<10-1) + "\r\nb\rc\r"
+	output.Reset()
+	require.NoError(t, showBody(strings.NewReader(text), &output, terminal))
+	assert.Equal(t, strings.Repeat("a", 32<<10-1)+"\r\nb\\u000dc\\u000d", output.String())
+}
+
+// TestAGitBashWindowOnlyGetsSafeText has the output of a terminal's window that looks like a pipe to a program.
+func TestAGitBashWindowOnlyGetsSafeText(t *testing.T) {
+	window := screen{isPipedTerminal: true}
+	assert.Equal(t, "\\u001b[2J", window.protect("\x1b[2J"))
+	assert.False(t, window.canExplore(DisplayOptions{Format: "explore", Output: os.Stdout}))
+	text, err := formatValue(gjson.Parse(`"\u001b[2J"`), DisplayOptions{RawOutput: true}, window)
+	require.NoError(t, err)
+	assert.Equal(t, "\\u001b[2J\n", text)
 }
 
 func TestValidateBaseURL(t *testing.T) {

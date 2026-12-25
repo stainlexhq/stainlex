@@ -2,21 +2,15 @@
 package jsonview
 
 import (
-	"fmt"
 	"io"
 	"iter"
 	"strconv"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"github.com/mattn/go-runewidth"
 	"github.com/tidwall/gjson"
-	"github.com/tidwall/pretty"
 )
-
-// fetchTime is how long items are fetched for before those that arrived are shown.
-const fetchTime = 200 * time.Millisecond
 
 // The text under the tree.
 const (
@@ -33,14 +27,14 @@ const (
 // ExploreValue lets the user browse one value on the terminal, until they quit.
 func ExploreValue(value gjson.Result, isColored bool) error {
 	root := newNode(nil, 0, entry{raw: value.Raw})
-	root.isOpen = true
+	root.isOpen = root.isContainer
 	return explore(newExplorer(root, isColored))
 }
 
 // ExploreItems lets the user browse the items of a list on the terminal, until they quit. Items are fetched
 // when the user gets to them.
 func ExploreItems(items iter.Seq2[gjson.Result, error], isColored bool) error {
-	return explore(newExplorer(newList(items), isColored))
+	return explore(newListExplorer(items, isColored))
 }
 
 // explorer is the state of the explorer.
@@ -54,22 +48,24 @@ type explorer struct {
 	isColored bool
 	isDone    bool // whether the user quit
 
-	isSearching bool     // whether the user is typing what to search for
-	search      string   // what to search for, as typed so far
+	isSearching bool   // whether the user is typing what to search for
+	search      string // what to search for, as typed so far
+	searching   *searching
 	message     string   // what the last key found, until the next key
 	raw         *rawView // the selected value as text, while that is shown
 
+	next       func() (gjson.Result, error, bool) // fetches the next item of a list
+	stop       func()                             // ends the list
 	isFetching bool
 	failure    error // what ended the list
 	picked     *node // the value to print after the explorer closes
+
+	waiting work // the part of a search to do next
 }
 
-// fetched is what one fetch of a list brought.
-type fetched struct {
-	items []entry
-	isEnd bool
-	err   error // what ended the list
-}
+// work is done beside the explorer. It delivers what it brings as calls, which the explorer then makes, so that it
+// alone changes the tree and the screen.
+type work func(deliver func(func()))
 
 // newExplorer returns the explorer of a tree.
 func newExplorer(root *node, isColored bool) *explorer {
@@ -80,15 +76,22 @@ func newExplorer(root *node, isColored bool) *explorer {
 	return model
 }
 
-// finish prints the value the user picked, and ends every reading that is not over.
+// newListExplorer returns the explorer of a list.
+func newListExplorer(items iter.Seq2[gjson.Result, error], isColored bool) *explorer {
+	model := newExplorer(newList(), isColored)
+	model.next, model.stop = iter.Pull2(items)
+	return model
+}
+
+// finish prints the value the user picked, and ends the list.
 func (m *explorer) finish(output io.Writer) error {
 	// A fetch that still runs cannot be ended from here: it ends with the program.
-	if !m.isFetching {
-		m.root.close()
+	if m.stop != nil && !m.isFetching {
+		m.stop()
 	}
 	if m.picked != nil {
-		text := EscapeControls(string(pretty.Pretty([]byte(m.picked.raw))))
-		if _, err := io.WriteString(output, text); err != nil {
+		text := strings.TrimSpace(IndentJSON(m.picked.raw)) + "\n"
+		if _, err := io.WriteString(output, EscapeControls(text)); err != nil {
 			return err
 		}
 	}
@@ -98,7 +101,9 @@ func (m *explorer) finish(output io.Writer) error {
 // press handles a key, named as decodeKeys names it.
 func (m *explorer) press(key string) {
 	m.message = ""
+	wasSearching := m.stopSearch()
 	switch {
+	case wasSearching && key == "esc":
 	case key == "ctrl+c":
 		m.isDone = true
 	case m.isSearching:
@@ -131,40 +136,41 @@ func (m *explorer) needsItems() bool {
 	return row == nil
 }
 
-// nextFetch returns what fetches a screen of items, or fewer when they are slow, or nil when none are needed. It
-// may run beside the explorer. Nothing else may read the list until addItems has its result.
-func (m *explorer) nextFetch() func() fetched {
+// nextWork returns what to do beside the explorer, or nil when there is nothing.
+func (m *explorer) nextWork() work {
+	if next := m.waiting; next != nil {
+		m.waiting = nil
+		return next
+	}
 	if !m.needsItems() {
 		return nil
 	}
 	m.isFetching = true
-	list, count := m.root, m.height
-	return func() fetched {
-		var result fetched
-		for start := time.Now(); len(result.items) < count; {
-			item, hasMore := list.next()
-			if !hasMore || item.err != nil {
-				result.isEnd, result.err = true, item.err
-				break
+	return m.fetch(m.height)
+}
+
+// fetch returns what fetches a number of items, and delivers each as it arrives. No other fetch may run meanwhile.
+func (m *explorer) fetch(count int) work {
+	next := m.next
+	return func(deliver func(func())) {
+		for range count {
+			item, err, hasMore := next()
+			if !hasMore || err != nil {
+				deliver(func() { m.isFetching, m.root.isRead, m.failure = false, true, err })
+				return
 			}
-			result.items = append(result.items, item)
-			if time.Since(start) > fetchTime {
-				break
-			}
+			deliver(func() { m.addItem(item) })
 		}
-		return result
+		deliver(func() { m.isFetching = false })
 	}
 }
 
-// addItems adds items to the list.
-func (m *explorer) addItems(result fetched) {
-	m.isFetching = false
-	m.root.isRead, m.failure = result.isEnd, result.err
-	for _, item := range result.items {
-		m.root.children = append(m.root.children, newNode(m.root, len(m.root.children), item))
-	}
-	if m.cursor == nil && len(m.root.children) > 0 {
-		m.top, m.cursor = m.root.children[0], m.root.children[0]
+// addItem adds an item to the list.
+func (m *explorer) addItem(item gjson.Result) {
+	added := newNode(m.root, len(m.root.children), entry{raw: item.Raw})
+	m.root.children = append(m.root.children, added)
+	if m.cursor == nil {
+		m.top, m.cursor = added, added
 	}
 }
 
@@ -200,12 +206,12 @@ func (m *explorer) handleKey(key string) {
 		m.cursor = m.root.lastRow()
 		m.follow(m.height - 1)
 	case "enter", " ":
-		m.cursor.isOpen = !m.cursor.isOpen && m.cursor.isContainer()
+		m.cursor.isOpen = !m.cursor.isOpen && m.cursor.isContainer
 	case "right", "l":
 		if m.cursor.isOpen {
 			m.move((*node).following, 1, m.height-1)
 		} else {
-			m.cursor.isOpen = m.cursor.isContainer()
+			m.cursor.isOpen = m.cursor.isContainer
 		}
 	case "left", "h":
 		if !m.cursor.isOpen && m.cursor.parent != nil && !m.cursor.parent.isRemote {
@@ -297,31 +303,6 @@ func (m *explorer) follow(above int) {
 	}
 }
 
-// find goes to the next match of the search, from the start again after the last one.
-func (m *explorer) find() {
-	wanted := m.search
-	if wanted == "" || m.cursor == nil {
-		return
-	}
-	found := m.cursor.search(wanted)
-	if found == nil {
-		found = m.root.search(wanted)
-		m.message = "search went on from the start"
-	}
-	if found == nil {
-		m.message = fmt.Sprintf("%q is not here", wanted)
-		if m.root.isRemote && !m.root.isRead {
-			m.message = fmt.Sprintf("%q is not in the %d items fetched so far", wanted, len(m.root.children))
-		}
-		return
-	}
-	for parent := found.parent; parent != nil; parent = parent.parent {
-		parent.isOpen = true
-	}
-	m.cursor = found
-	m.follow(m.height / 2)
-}
-
 // view draws the screen, a line per row and the status line.
 func (m *explorer) view() string {
 	rows := make([]string, 0, m.height+1)
@@ -344,7 +325,7 @@ func (m *explorer) drawRow(row *node) string {
 	switch {
 	case row.isOpen:
 		mark = "▾ "
-	case row.isContainer():
+	case row.isContainer:
 		mark = "▸ "
 	}
 	name := ""

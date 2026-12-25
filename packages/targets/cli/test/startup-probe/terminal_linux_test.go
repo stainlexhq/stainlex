@@ -40,44 +40,112 @@ func openTerminal(t *testing.T) (*os.File, *os.File) {
 	return outer, inner
 }
 
-// runOnTerminal runs a program on a terminal that answers nothing, types keys, and returns all that was written.
-// It fails the test when the program takes longer than limit, or asks the terminal a question.
-func runOnTerminal(t *testing.T, program string, args []string, keys string, environment ...string) string {
+// session is a program running on a terminal of its own.
+type session struct {
+	t       *testing.T
+	command *exec.Cmd
+	outer   *os.File
+	inner   *os.File
+	modes   unix.Termios // those of the terminal before the start
+	chunks  chan string  // what the program writes
+	written string       // what of it was read so far
+	ended   chan error
+}
+
+// startProgram starts a program on a terminal, its output in a file when one is given, with more variables than
+// a terminal's own.
+func startProgram(t *testing.T, path string, environment []string, stdout *os.File, args ...string) *session {
 	t.Helper()
 	outer, inner := openTerminal(t)
-	command := exec.Command(program, args...)
-	command.Stdin, command.Stdout, command.Stderr = inner, inner, inner
-	command.Env = append([]string{"TERM=xterm-256color", "COLORTERM=truecolor", "PATH=" + os.Getenv("PATH")}, environment...)
-	command.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true}
-	start := time.Now()
-	if err := command.Start(); err != nil {
+	s := &session{t: t, outer: outer, inner: inner, chunks: make(chan string, 1000), ended: make(chan error, 1)}
+	s.modes = s.readModes()
+	s.command = exec.Command(path, args...)
+	s.command.Stdin, s.command.Stdout, s.command.Stderr = inner, inner, inner
+	if stdout != nil {
+		s.command.Stdout = stdout
+	}
+	s.command.Env = append([]string{"TERM=xterm-256color", "COLORTERM=truecolor", "PATH=" + os.Getenv("PATH")}, environment...)
+	s.command.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true}
+	if err := s.command.Start(); err != nil {
 		t.Fatal(err)
 	}
-	timer := time.AfterFunc(limit, func() { _ = command.Process.Kill() })
-	defer timer.Stop()
-	inner.Close()
-	if _, err := outer.WriteString(keys); err != nil {
-		t.Fatal(err)
+	t.Cleanup(func() { _ = s.command.Process.Kill() })
+	go func() { s.ended <- s.command.Wait() }()
+	go func() {
+		defer close(s.chunks)
+		buffer := make([]byte, 4096)
+		for {
+			count, err := outer.Read(buffer)
+			if err != nil {
+				return // Nothing has the terminal open any more.
+			}
+			s.chunks <- string(buffer[:count])
+		}
+	}()
+	return s
+}
+
+// readModes returns the terminal's modes, such as whether it echoes what is typed.
+func (s *session) readModes() unix.Termios {
+	s.t.Helper()
+	modes, err := unix.IoctlGetTermios(int(s.inner.Fd()), unix.TCGETS)
+	if err != nil {
+		s.t.Fatal(err)
 	}
-	var written strings.Builder
-	buffer := make([]byte, 4096)
-	for {
-		count, err := outer.Read(buffer)
-		written.Write(buffer[:count])
-		if err != nil {
-			break // The program has closed the terminal.
+	return *modes
+}
+
+// press types keys.
+func (s *session) press(keys string) {
+	s.t.Helper()
+	if _, err := s.outer.WriteString(keys); err != nil {
+		s.t.Fatal(err)
+	}
+}
+
+// waitFor reads what the program writes until a text is in it.
+func (s *session) waitFor(text string) {
+	s.t.Helper()
+	timeout := time.After(limit)
+	for !strings.Contains(s.written, text) {
+		select {
+		case chunk := <-s.chunks:
+			s.written += chunk
+		case <-timeout:
+			s.t.Fatalf("no %q in %q", text, s.written)
 		}
 	}
-	if err := command.Wait(); err != nil {
-		t.Errorf("after %v: %v", time.Since(start), err)
+}
+
+// finish waits for the program's end, expects the terminal's modes to be those from before the start, and
+// returns how the program ended.
+func (s *session) finish() error {
+	s.t.Helper()
+	var err error
+	select {
+	case err = <-s.ended:
+	case <-time.After(limit):
+		s.t.Errorf("still running after %v", limit)
+		_ = s.command.Process.Kill()
+		err = <-s.ended
 	}
-	output := written.String()
-	// Questions a program can ask: colours, the cursor's place, and what kind of terminal it is.
-	for _, question := range []string{"\x1b]", "\x1bP", "\x1b[6n", "\x1b[c", "\x1b[0c", "\x1b[>", "\x1b[?u", "$p"} {
+	if modes := s.readModes(); modes != s.modes {
+		s.t.Errorf("the terminal's modes were %+v, and are %+v", s.modes, modes)
+	}
+	s.inner.Close()
+	for chunk := range s.chunks {
+		s.written += chunk
+	}
+	return err
+}
+
+// expectNoQuestion fails the test when a program asked the terminal something: its colours, the cursor's place, or
+// what kind of terminal it is.
+func expectNoQuestion(t *testing.T, output string) {
+	t.Helper()
+	for _, question := range []string{"]", "P", "[6n", "[c", "[0c", "[>", "[?u", "$p"} {
 		if strings.Contains(output, question) {
 			t.Errorf("the terminal is asked %q in %q", question, output)
 		}
 	}
-	// The keys typed before the program reads them are echoed first.
-	return strings.TrimPrefix(output, keys)
 }

@@ -24,6 +24,7 @@ describe('the names of the fixed CLI runtime', () => {
   it('reserves every file and every unexported name of package cmd', () => {
     expect(files).toEqual([
       'cmdutil.go',
+      'cmdutil_save.go',
       'cmdutil_unix.go',
       'cmdutil_windows.go',
       'flagoptions.go',
