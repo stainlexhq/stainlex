@@ -33,6 +33,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { mcpServerDependencies } from '@stainlex/target-typescript';
 
+import { docsSiteSeedCacheKeyInputs } from './seed-docs-site-cache.mjs';
+
 /**
  * The files whose content decides what the seed holds: the lockfile (stainlex's own toolchain
  * versions) and the SDK's pinned devDependencies. CI hashes exactly these for its cache key, and the
@@ -43,6 +45,8 @@ export const seedCacheKeyInputs = [
   'packages/targets/typescript/src/constants/sdk-dev-dependencies.constant.ts',
   'packages/targets/typescript/src/constants/mcp-server-dependencies.constant.ts',
   'tools/seeds/mcp-server-pnpm-lock.yaml',
+  // The docs site seed (M20 task 1541) fills the same store, so its inputs decide the same cache entry.
+  ...docsSiteSeedCacheKeyInputs,
 ];
 
 /**
