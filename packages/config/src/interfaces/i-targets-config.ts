@@ -1,3 +1,4 @@
+import type { ICliTargetConfig } from './i-cli-target-config.js';
 import type { IGoTargetConfig } from './i-go-target-config.js';
 import type { IPythonTargetConfig } from './i-python-target-config.js';
 import type { ISkippableTargetConfig } from './i-skippable-target-config.js';
@@ -35,8 +36,8 @@ export interface ITargetsConfig {
   readonly csharp?: ISkippableTargetConfig;
   /** The Terraform target. */
   readonly terraform?: ISkippableTargetConfig;
-  /** The CLI target. */
-  readonly cli?: ISkippableTargetConfig;
+  /** The CLI target (F30). */
+  readonly cli?: ICliTargetConfig;
   /** The OpenAPI target. */
   readonly openapi?: ISkippableTargetConfig;
   /** The SQL target. */

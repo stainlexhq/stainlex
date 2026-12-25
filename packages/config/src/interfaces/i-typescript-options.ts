@@ -1,9 +1,10 @@
 import type { IBrowserConfig } from './i-browser-config.js';
+import type { IMcpServerConfig } from './i-mcp-server-config.js';
 import type { INodeMigrationConfig } from './i-node-migration-config.js';
 
 /**
  * The `targets.typescript.options` section of `stainless.yml`, as far as the edition opt-outs and
- * the browser guard read it.
+ * the browser guard and the MCP server read it.
  */
 export interface ITypeScriptOptions {
   /** The package manager the generated SDK uses. `typescript.2025-10-10` makes `pnpm` the default. */
@@ -14,4 +15,9 @@ export interface ITypeScriptOptions {
   readonly node_migration?: INodeMigrationConfig;
   /** Whether the SDK lets users import a subset of its resources, `createClient` (F21, M5c task 507). */
   readonly enable_treeshaking?: boolean;
+  /**
+   * The MCP server package (F31): `true` generates it with every default, the object form sets its
+   * options. Absent or `false` generates none.
+   */
+  readonly mcp_server?: boolean | IMcpServerConfig;
 }

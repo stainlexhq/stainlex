@@ -13,8 +13,12 @@ import {
   type IArtefactSupport,
   type ILanguageProfile,
   type IRenderedArgument,
+  type ISnippetParts,
   type IWrittenResource,
   type ReadmeSectionKind,
+  requirePackageName,
+  snippetNames,
+  snippetPropertyPattern,
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
@@ -93,6 +97,12 @@ export class PythonLanguageProfile implements ILanguageProfile {
 
   /** {@inheritDoc ILanguageProfile.nullLiteral} */
   readonly nullLiteral = 'None';
+
+  /** {@inheritDoc ILanguageProfile.snippetLanguage} */
+  readonly snippetLanguage = pythonTarget;
+
+  /** {@inheritDoc ILanguageProfile.hasOwnSnippetCall} Python: the shared README call. */
+  readonly hasOwnSnippetCall = false;
 
   /**
    * The README's sections, in the order of O's headings (`O README.md@b90fe1f`; topic 14 of
@@ -312,5 +322,44 @@ export class PythonLanguageProfile implements ILanguageProfile {
   /** {@inheritDoc PythonApiMdLineService.renderMethodLine} */
   renderApiMdMethodLine(method: IMethodModel, owner: IApiMdMethodOwner, model: ISdkModel): string {
     return this.parts.pythonApiMdLineService.renderMethodLine(method, owner, model);
+  }
+
+  /**
+   * {@inheritDoc ILanguageProfile.renderSnippet}
+   *
+   * @remarks
+   * Python: the README's usage form (`O README.md:23-43@b90fe1f`, E-10): `import os` when the client
+   * reads the environment, the import, the client, then the call with its result printed, or its
+   * items looped over when it returns a page. The skeleton writes no stream, so no snippet loops over
+   * one.
+   * @throws UnwritableSdkModelException, as an internal guard, when the shared call is missing.
+   */
+  renderSnippet({ model, call, clientConstruction, isPaginated }: ISnippetParts): string {
+    if (call === null || clientConstruction === null) {
+      throw new UnwritableSdkModelException(
+        pythonTarget,
+        `the snippet of ${model.client.className}`,
+        'a snippet without the shared call, which hasOwnSnippetCall: false always gives',
+      );
+    }
+    const args = call.args.filter((argument) => argument !== '');
+    const callSource = `${call.callee}(${args.join(', ')})`;
+    const { result, item } = snippetNames;
+    const property = call.method.docsResponseProperty;
+    const printed =
+      typeof property === 'string' && snippetPropertyPattern.test(property)
+        ? `${result}.${property}`
+        : result;
+    const useLines = isPaginated
+      ? [this.renderIteration(item, callSource), `    print(${item})`]
+      : [`${result} = ${callSource}`, `print(${printed})`];
+    return [
+      ...(clientConstruction.includes('os.environ') ? ['import os'] : []),
+      `from ${requirePackageName(model, this.target)} import ${model.client.className}`,
+      '',
+      clientConstruction,
+      '',
+      ...useLines,
+    ].join('\n');
   }
 }

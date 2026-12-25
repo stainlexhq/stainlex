@@ -73,6 +73,7 @@ const property = (wireName: string, type: TypeReference, isRequired: boolean): I
   excludedTargets: [],
   deprecation: null,
   terraform: null,
+  cliDataAliases: [],
   isReadOnly: false,
   isWriteOnly: false,
   example: null,

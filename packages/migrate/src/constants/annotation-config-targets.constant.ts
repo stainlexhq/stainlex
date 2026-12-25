@@ -28,6 +28,7 @@ export const annotationConfigTargets: readonly string[] = [
   'client_settings.default_retries',
   'client_settings.idempotency',
   'readme.example_requests',
+  'readme.example_requests.default',
   'openapi.code_samples',
   'openapi.code_sample_languages',
 ];

@@ -15,7 +15,12 @@ import {
   type IArtefactSupport,
   type ILanguageProfile,
   type IRenderedArgument,
+  type ISnippetParts,
   type ReadmeSectionKind,
+  requirePackageName,
+  UnwritableSdkModelException,
+  snippetNames,
+  snippetPropertyPattern,
 } from '@stainlex/writer-kit';
 
 import {
@@ -77,6 +82,12 @@ export class TypeScriptLanguageProfile implements ILanguageProfile {
 
   /** {@inheritDoc ILanguageProfile.codeFenceLanguage} */
   readonly codeFenceLanguage = 'ts';
+
+  /** {@inheritDoc ILanguageProfile.snippetLanguage} */
+  readonly snippetLanguage = typescriptTarget;
+
+  /** {@inheritDoc ILanguageProfile.hasOwnSnippetCall} TypeScript: the shared README call. */
+  readonly hasOwnSnippetCall = false;
 
   /** {@inheritDoc ILanguageProfile.readmeSectionPlan} TypeScript: every section, in README order. */
   readonly readmeSectionPlan: readonly ReadmeSectionKind[] = readmeSectionPlan;
@@ -408,6 +419,76 @@ export class TypeScriptLanguageProfile implements ILanguageProfile {
   /** {@inheritDoc ILanguageProfile.renderApiMdMethodLine} */
   renderApiMdMethodLine(method: IMethodModel, owner: IApiMdMethodOwner, model: ISdkModel): string {
     return this.parts.typeScriptApiMdLineService.renderMethodLine(method, owner, model);
+  }
+
+  /**
+   * {@inheritDoc ILanguageProfile.renderSnippet}
+   *
+   * @remarks
+   * TypeScript: the README's usage form (E-10) with a top-level `await`: the default import, the
+   * client, then the call with its result logged, its items looped over when it returns a page, or
+   * its events when it streams. An empty params object, which the README keeps so an options
+   * argument lands in place, is left off.
+   * @throws UnwritableSdkModelException, as an internal guard, when the shared call is missing.
+   */
+  renderSnippet({
+    model,
+    call,
+    clientConstruction,
+    isPaginated,
+    isStreamed,
+  }: ISnippetParts): string {
+    if (call === null || clientConstruction === null) {
+      throw new UnwritableSdkModelException(
+        this.target,
+        `the snippet of ${model.client.className}`,
+        'a snippet without the shared call, which hasOwnSnippetCall: false always gives',
+      );
+    }
+    const hasEmptyParams = call.args.at(-1) === this.renderParamsObject([]);
+    const args = hasEmptyParams ? call.args.slice(0, -1) : call.args;
+    const callSource = `${call.callee}(${args.join(', ')})`;
+    return [
+      `import ${model.client.className} from '${requirePackageName(model, this.target)}';`,
+      '',
+      clientConstruction,
+      '',
+      ...this.renderSnippetUse(callSource, call.method, isPaginated, isStreamed),
+    ].join('\n');
+  }
+
+  /**
+   * Writes what a snippet does with its call: loops over a page's items or a stream's events, or
+   * logs the result, its `docs.response_property` when that reads with a dot.
+   *
+   * @param callSource - the call, as source text.
+   * @param method - the method called.
+   * @param isPaginated - whether the call returns a page.
+   * @param isStreamed - whether the call streams.
+   * @returns the lines.
+   */
+  private renderSnippetUse(
+    callSource: string,
+    method: IMethodModel,
+    isPaginated: boolean,
+    isStreamed: boolean,
+  ): string[] {
+    const { result, item, stream, event } = snippetNames;
+    if (isPaginated) {
+      return [this.renderAsyncIteration(item, callSource), `  console.log(${item});`, '}'];
+    }
+    if (isStreamed) {
+      return [
+        `const ${stream} = await ${callSource};`,
+        this.renderAsyncIteration(event, stream),
+        `  console.log(${event});`,
+        '}',
+      ];
+    }
+    const property = method.docsResponseProperty;
+    const isPropertyLogged = typeof property === 'string' && snippetPropertyPattern.test(property);
+    const logged = isPropertyLogged ? `${result}.${property}` : result;
+    return [`const ${result} = await ${callSource};`, '', `console.log(${logged});`];
   }
 
   /**

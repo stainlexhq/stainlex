@@ -11,10 +11,12 @@ import {
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 
 import { npmRegistry, pypiRegistry } from '../constants/package-registries.constant.js';
+import { rootPackageDirectory } from '../constants/target-package-directory.constant.js';
 import { RegistryAuthMethod } from '../enums/registry-auth-method.enum.js';
 
 import type { IGoOptionsModel } from '../interfaces/i-go-options-model.js';
 import type { IGoTargetModel } from '../interfaces/i-go-target-model.js';
+import type { IMcpServerModel } from '../interfaces/i-mcp-server-model.js';
 import type { IModelDeclarationContext } from '../interfaces/i-model-declaration-context.js';
 import type { IPythonHttpLimitsModel } from '../interfaces/i-python-http-limits-model.js';
 import type { IPythonTargetModel } from '../interfaces/i-python-target-model.js';
@@ -22,6 +24,9 @@ import type { IRegistryPublishingModel } from '../interfaces/i-registry-publishi
 import type { ISdkModel } from '../interfaces/i-sdk-model.js';
 import type { ITargetEditionDefaults } from '../interfaces/i-target-edition-defaults.js';
 import type { ITargetPackageModel } from '../interfaces/i-target-package-model.js';
+
+import type { CliTargetModelService } from './cli-target-model.service.js';
+import type { TypeScriptTargetModelService } from './typescript-target-model.service.js';
 
 /** The targets whose `package_name` the SDK model lists in `targetPackages`. */
 const packagedTargets = ['typescript', 'python', 'go'] as const satisfies ReadonlyArray<
@@ -41,22 +46,34 @@ const nodeNpmPublishKey = 'targets.node.publish.npm';
 const pypiPublishKey = 'targets.python.publish.pypi';
 
 /**
- * Reads the Python and Go targets' package and options from the config (F22, F23, task 320).
+ * Reads the TypeScript, Python and Go targets' package and options from the config (F22, F23, task
+ * 320; F31, M8 task 706).
  *
  * @remarks
- * Every field is filled only from the config: a key the config leaves out is `undefined` on the
- * model, and no default is applied here. A default is the target writer's to apply, once the
- * task that settles it (307 for Python, 311 for Go) has cited its evidence. A target is modelled
- * whenever it is present and not skipped, so its options are kept even without a `package_name`.
+ * Every Python and Go field is filled only from the config: a key the config leaves out is
+ * `undefined` on the model, and no default is applied here. A default is the target writer's to
+ * apply, once the task that settles it (307 for Python, 311 for Go) has cited its evidence. The
+ * TypeScript target and its MCP server's cited defaults are built by `TypeScriptTargetModelService`. A target is modelled whenever it
+ * is present and not skipped, so its options are kept even without a `package_name`.
  */
 export class TargetOptionModelService {
+  /**
+   * @param typescriptTargetModelService - builds the TypeScript target model, its MCP server and the
+   *   MCP package entry (F31).
+   * @param cliTargetModelService - builds the CLI target model, which reads the Go model (F30).
+   */
+  constructor(
+    private readonly typescriptTargetModelService: TypeScriptTargetModelService,
+    private readonly cliTargetModelService: CliTargetModelService,
+  ) {}
+
   /**
    * Builds every target's package and the Python and Go target models.
    *
    * @param context - the validated config, its document and the collector.
    * @param editionDefaults - what the editions switch on for the Python and Go targets (F3).
-   * @returns `targetPackages` and the two models, each `null` when its target is absent or
-   *   skipped.
+   * @returns `targetPackages` and the TypeScript, Python, Go and CLI models, each `null` when its
+   *   target is absent or skipped.
    * @remarks
    * Raises `TypeScript/PublishingWithoutOIDC` (Warning, Stainless's own code) at
    * `targets.typescript.publish.npm` when npm publishing uses a token (F39, task 579). For PyPI
@@ -67,16 +84,27 @@ export class TargetOptionModelService {
   buildTargets(
     context: Pick<IModelDeclarationContext, 'config' | 'configDocument' | 'collector'>,
     editionDefaults: ITargetEditionDefaults,
-  ): Pick<ISdkModel, 'targetPackages' | 'pythonTarget' | 'goTarget'> {
+  ): Pick<
+    ISdkModel,
+    'targetPackages' | 'typescriptTarget' | 'pythonTarget' | 'goTarget' | 'cliTarget'
+  > {
     const { config } = context;
-    const targetPackages = this.listTargetPackages(config);
+    const typescriptTarget = this.typescriptTargetModelService.buildTypeScriptTarget(config);
+    const targetPackages = this.listTargetPackages(config, typescriptTarget?.mcpServer ?? null);
     const pythonTarget = this.buildPythonTarget(config, editionDefaults.isPythonUvDefault);
     this.reportTokenPublishing(targetPackages, context);
     this.reportPypiPublishing(targetPackages, pythonTarget, context);
+    const goTarget = this.buildGoTarget(config, editionDefaults.isNullableMapItemsDefault);
     return {
       targetPackages,
+      typescriptTarget,
       pythonTarget,
-      goTarget: this.buildGoTarget(config, editionDefaults.isNullableMapItemsDefault),
+      goTarget,
+      cliTarget: this.cliTargetModelService.buildCliTarget(
+        config,
+        goTarget,
+        editionDefaults.cliEdition,
+      ),
     };
   }
 
@@ -84,16 +112,31 @@ export class TargetOptionModelService {
    * Reads each target's `package_name`, in config order: TypeScript's (honoured since M1a) and the
    * Python and Go packages (task 320), so a target's artefacts find its package as TypeScript's do
    * (`requirePackageName`). TypeScript's registries come from `publish.npm` (task 579), Python's
-   * from `publish.pypi` (task 580).
+   * from `publish.pypi` (task 580). Each is the target's root package (`.`); the TypeScript
+   * package is followed by its MCP server package when there is one (F31, M8 task 709).
    */
-  private listTargetPackages(config: IStainlessConfig): ITargetPackageModel[] {
+  private listTargetPackages(
+    config: IStainlessConfig,
+    mcpServer: IMcpServerModel | null,
+  ): ITargetPackageModel[] {
     return Object.keys(config.targets ?? {}).flatMap((name) => {
       const target = packagedTargets.find((candidate) => candidate === name);
       const packageName = target === undefined ? undefined : config.targets?.[target]?.package_name;
       if (target === undefined || packageName === undefined) {
         return [];
       }
-      return [{ target, packageName, registries: this.readRegistries(target, config) }];
+      const targetPackage: ITargetPackageModel = {
+        target,
+        packageName,
+        directory: rootPackageDirectory,
+        registries: this.readRegistries(target, config),
+        releaseAssetPattern: null,
+      };
+      const mcpServerPackages = this.typescriptTargetModelService.listMcpServerPackages(
+        targetPackage,
+        target === 'typescript' ? mcpServer : null,
+      );
+      return [targetPackage, ...mcpServerPackages];
     });
   }
 

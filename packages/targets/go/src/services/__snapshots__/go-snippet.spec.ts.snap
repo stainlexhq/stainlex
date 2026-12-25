@@ -1,0 +1,139 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the Go snippets (M8 task 715) > writes a whole program per method: a list, a create with a body, a page and a stream 1`] = `
+{
+  "accounts.create": {
+    "customSnippets": [],
+    "defaultSnippet": "package main
+
+import (
+	"context"
+	"fmt"
+
+	"example.invalid/acme-go"
+	"example.invalid/acme-go/option"
+)
+
+func main() {
+	client := acme.NewClient(
+		option.WithAPIKey("My API Key"), // defaults to os.LookupEnv("ACME_API_KEY")
+	)
+	response, err := client.Accounts.New(context.TODO(), acme.AccountNewParams{
+		Name: acme.F("name"),
+	})
+	if err != nil {
+		panic(err.Error())
+	}
+	fmt.Printf("%+v\\n", response)
+}",
+    "language": "go",
+    "warnings": [],
+  },
+  "accounts.list": {
+    "customSnippets": [],
+    "defaultSnippet": "package main
+
+import (
+	"context"
+	"fmt"
+
+	"example.invalid/acme-go"
+	"example.invalid/acme-go/option"
+)
+
+func main() {
+	client := acme.NewClient(
+		option.WithAPIKey("My API Key"), // defaults to os.LookupEnv("ACME_API_KEY")
+	)
+	iter := client.Accounts.ListAutoPaging(context.TODO(), acme.AccountListParams{})
+	// Automatically fetches more pages as needed.
+	for iter.Next() {
+		item := iter.Current()
+		fmt.Printf("%+v\\n", item)
+	}
+	if err := iter.Err(); err != nil {
+		panic(err.Error())
+	}
+}",
+    "language": "go",
+    "warnings": [],
+  },
+  "accounts.retrieve": {
+    "customSnippets": [],
+    "defaultSnippet": "package main
+
+import (
+	"context"
+	"fmt"
+
+	"example.invalid/acme-go"
+	"example.invalid/acme-go/option"
+)
+
+func main() {
+	client := acme.NewClient(
+		option.WithAPIKey("My API Key"), // defaults to os.LookupEnv("ACME_API_KEY")
+	)
+	response, err := client.Accounts.Get(context.TODO(), "acc_123")
+	if err != nil {
+		panic(err.Error())
+	}
+	fmt.Printf("%+v\\n", response)
+}",
+    "language": "go",
+    "warnings": [],
+  },
+  "accounts.tags": {
+    "customSnippets": [],
+    "defaultSnippet": "package main
+
+import (
+	"context"
+	"fmt"
+
+	"example.invalid/acme-go"
+	"example.invalid/acme-go/option"
+)
+
+func main() {
+	client := acme.NewClient(
+		option.WithAPIKey("My API Key"), // defaults to os.LookupEnv("ACME_API_KEY")
+	)
+	response, err := client.Accounts.Tags(context.TODO(), "account_id")
+	if err != nil {
+		panic(err.Error())
+	}
+	fmt.Printf("%+v\\n", response)
+}",
+    "language": "go",
+    "warnings": [],
+  },
+  "messages.create": {
+    "customSnippets": [],
+    "defaultSnippet": "package main
+
+import (
+	"context"
+	"fmt"
+
+	"example.invalid/acme-go"
+	"example.invalid/acme-go/option"
+)
+
+func main() {
+	client := acme.NewClient(
+		option.WithAPIKey("My API Key"), // defaults to os.LookupEnv("ACME_API_KEY")
+	)
+	response, err := client.Messages.New(context.TODO(), acme.MessageNewParams{
+		Model: acme.F("model"),
+	})
+	if err != nil {
+		panic(err.Error())
+	}
+	fmt.Printf("%+v\\n", response)
+}",
+    "language": "go",
+    "warnings": [],
+  },
+}
+`;

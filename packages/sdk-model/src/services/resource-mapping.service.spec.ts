@@ -10,8 +10,10 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import type { IMethodModel } from '../interfaces/i-method-model.js';
+import type { IResourceModel } from '../interfaces/i-resource-model.js';
 import type { ISdkModel } from '../interfaces/i-sdk-model.js';
 import { createSdkModelModule } from '../sdk-model.module.js';
+import { buildInlineSdkModel } from './sdk-model-build.spec-support.js';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/acme/m0/', import.meta.url),
@@ -246,5 +248,103 @@ describe('ResourceMappingService media types', () => {
       ['shapes.batch', 'body'],
       ['shapes.lookup', 'body'],
     ]);
+  });
+});
+
+const exposureSpecYaml = [
+  'openapi: 3.0.3',
+  'info: { title: Cards, version: 1.0.0 }',
+  'paths:',
+  '  /cards:',
+  '    get:',
+  "      responses: { '204': { description: ok } }",
+  '  /cards/{id}/events:',
+  '    get:',
+  '      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]',
+  "      responses: { '204': { description: ok } }",
+  '  /cards/{id}/notes:',
+  '    get:',
+  '      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]',
+  "      responses: { '204': { description: ok } }",
+  '',
+].join('\n');
+
+const exposureConfigYaml = [
+  'organization: { name: acme }',
+  'environments: { production: https://api.acme.example }',
+  'targets:',
+  '  typescript: { package_name: acme }',
+  'resources:',
+  '  cards:',
+  '    mcp: { tags: [payments] }',
+  '    methods:',
+  '      list:',
+  '        endpoint: get /cards',
+  '        mcp: { tags: [read], tool_name: list_cards, description: Lists cards. }',
+  '    subresources:',
+  '      events:',
+  '        mcp: false',
+  '        methods:',
+  '          list: get /cards/{id}/events',
+  '      notes:',
+  '        mcp: true',
+  '        methods:',
+  '          list: get /cards/{id}/notes',
+  '',
+].join('\n');
+
+/**
+ * Finds a sub-resource of the `cards` resource of the exposure fixture.
+ *
+ * @param model - the built model.
+ * @param name - the sub-resource's name.
+ * @returns the sub-resource.
+ */
+function findCardsSubresource(model: ISdkModel, name: string): IResourceModel {
+  const subresource = model.resources[0]?.subresources.find((candidate) => candidate.name === name);
+  if (subresource === undefined) {
+    throw new Error(`cards.${name} was not built`);
+  }
+  return subresource;
+}
+
+describe('ResourceMappingService MCP exposure (M8 task 708)', () => {
+  it('carries mcp.tool_name and the resource tags to the method', async () => {
+    const { model } = await buildInlineSdkModel(exposureSpecYaml, exposureConfigYaml);
+    const cards = model.resources[0];
+
+    expect(cards?.mcp).toEqual({ isExposed: true, tags: ['payments'] });
+    expect(cards?.methods[0]?.mcp).toEqual({
+      isExposed: true,
+      tags: ['payments', 'read'],
+      toolName: 'list_cards',
+      description: 'Lists cards.',
+    });
+  });
+
+  it('inherits mcp: false from the resource', async () => {
+    const { model } = await buildInlineSdkModel(exposureSpecYaml, exposureConfigYaml);
+    const events = findCardsSubresource(model, 'events');
+
+    expect(events.mcp).toEqual({ isExposed: false, tags: ['payments'] });
+    expect(events.methods[0]?.mcp).toEqual({
+      isExposed: false,
+      tags: ['payments'],
+      toolName: null,
+      description: null,
+    });
+  });
+
+  it('keeps mcp: true resources exposed', async () => {
+    const { model } = await buildInlineSdkModel(exposureSpecYaml, exposureConfigYaml);
+    const notes = findCardsSubresource(model, 'notes');
+
+    expect(notes.mcp).toEqual({ isExposed: true, tags: ['payments'] });
+    expect(notes.methods[0]?.mcp).toEqual({
+      isExposed: true,
+      tags: ['payments'],
+      toolName: null,
+      description: null,
+    });
   });
 });

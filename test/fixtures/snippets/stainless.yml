@@ -1,0 +1,37 @@
+# The snippet fixture (M8 task 715): a list, a create with a body, a paginated list and a streamed method, built for
+# TypeScript, Python and Go, with one README example so a snippet's values come from it (accounts.retrieve) and the
+# others' are derived. Not a conformance or determinism fixture.
+organization: { name: acme }
+environments:
+  production: https://api.acme.example
+client_settings:
+  opts:
+    api_key: { type: string, read_env: ACME_API_KEY, auth: { security_scheme: BearerAuth } }
+pagination:
+  - name: cursor_page
+    type: cursor
+    request:
+      after: { type: string, x-stainless-pagination-property: { purpose: next_cursor_param } }
+    response:
+      data: { type: array, x-stainless-pagination-property: { purpose: items } }
+      next_cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }
+      has_more: { type: boolean, x-stainless-pagination-property: { purpose: has_next_page } }
+resources:
+  accounts:
+    models: { account: Account }
+    methods:
+      retrieve: get /accounts/{account_id}
+      create: post /accounts
+      list: { endpoint: get /accounts, paginated: cursor_page }
+      tags: get /accounts/{account_id}/tags
+  messages:
+    models: { message: Message }
+    methods:
+      create: { endpoint: post /messages, streaming: { param_discriminator: stream } }
+readme:
+  example_requests:
+    default: { endpoint: 'get /accounts/{account_id}', params: { account_id: acc_123 } }
+targets:
+  typescript: { package_name: acme }
+  python: { package_name: acme }
+  go: { package_name: acme, options: { go_module_path_override: example.invalid/acme-go } }

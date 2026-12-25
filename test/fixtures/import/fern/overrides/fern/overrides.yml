@@ -1,0 +1,4 @@
+# An override file is a partial OpenAPI document merged over the spec
+# (https://buildwithfern.com/learn/api-definitions/openapi/overrides, retrieved 2026-12-24).
+info:
+  description: The Plant Store API.

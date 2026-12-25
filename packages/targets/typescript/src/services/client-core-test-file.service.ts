@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
+  findRootPackageName,
   type IClientModel,
   type IClientOptionModel,
   type ISdkModel,
@@ -94,9 +95,7 @@ export class ClientCoreTestFileService {
    */
   private listSlotFills(model: ISdkModel): ReadonlyArray<IClientBaseSlotFill<ClientCoreTestSlot>> {
     const { client } = model;
-    const packageName = model.targetPackages.find(
-      ({ target }) => target === typescriptTarget,
-    )?.packageName;
+    const packageName = findRootPackageName(model, typescriptTarget);
     if (packageName === undefined) {
       throw new UnwritableSdkModelException(
         typescriptTarget,

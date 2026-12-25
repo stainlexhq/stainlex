@@ -64,10 +64,27 @@ export {
   stainlexPerProjectConfigSuffix,
   stainlexWorkspaceFileName,
 } from './constants/workspace-file-names.constant.js';
+export type { IWorkspaceFile } from './interfaces/i-workspace-file.js';
+export type { IWorkspaceTargetFile } from './interfaces/i-workspace-target-file.js';
 export { KeyOrigin } from './enums/key-origin.enum.js';
 export type { IKeyOwnershipEntry } from './interfaces/i-key-ownership-entry.js';
 export type { IKeyPositionIndex } from './interfaces/i-key-position-index.js';
 export type { IMatchesSchemaTargetConfig } from './interfaces/i-matches-schema-target-config.js';
+export type { CliOutputFormatName } from './constants/target-schema-fragments.constant.js';
+export type { ICliGoSdkOptionsConfig } from './interfaces/i-cli-go-sdk-options-config.js';
+export type { ICliHomebrewPublishConfig } from './interfaces/i-cli-homebrew-publish-config.js';
+export type { ICliPublishConfig } from './interfaces/i-cli-publish-config.js';
+export type { ICliTargetConfig } from './interfaces/i-cli-target-config.js';
+export type { IMethodCliConfig } from './interfaces/i-method-cli-config.js';
+export type { IMethodMcpConfig } from './interfaces/i-method-mcp-config.js';
+export type { IResourceMcpConfig } from './interfaces/i-resource-mcp-config.js';
+export type { IMcpCodeExecPermissionsConfig } from './interfaces/i-mcp-code-exec-permissions-config.js';
+export type { IMcpDockerPublishConfig } from './interfaces/i-mcp-docker-publish-config.js';
+export type { IMcpOAuthAuthorizationFlowConfig } from './interfaces/i-mcp-oauth-authorization-flow-config.js';
+export type { IMcpOAuthResourceMetadataConfig } from './interfaces/i-mcp-oauth-resource-metadata-config.js';
+export type { IMcpServerConfig } from './interfaces/i-mcp-server-config.js';
+export type { IMcpServerHostConfig } from './interfaces/i-mcp-server-host-config.js';
+export type { IMcpServerPublishConfig } from './interfaces/i-mcp-server-publish-config.js';
 export type { IMethodConfig } from './interfaces/i-method-config.js';
 export type { IMethodDocsConfig } from './interfaces/i-method-docs-config.js';
 export type { IMethodRequestOptionsConfig } from './interfaces/i-method-request-options-config.js';

@@ -45,8 +45,14 @@ export {
   type OptionTransportKey,
   optionTransportLocationByKey,
 } from './constants/option-transport-keys.constant.js';
+export {
+  findRootPackageName,
+  mcpServerPackageDirectory,
+  rootPackageDirectory,
+} from './constants/target-package-directory.constant.js';
 export { ArrayFormat } from './enums/array-format.enum.js';
 export { BrowserState } from './enums/browser-state.enum.js';
+export { CliOutputFormat } from './enums/cli-output-format.enum.js';
 export { RegistryAuthMethod } from './enums/registry-auth-method.enum.js';
 export { HttpMethod } from './enums/http-method.enum.js';
 export { ModelWireUse } from './enums/model-wire-use.enum.js';
@@ -117,6 +123,17 @@ export type { IGoOptionsModel } from './interfaces/i-go-options-model.js';
 export type { IGoTargetModel } from './interfaces/i-go-target-model.js';
 export type { IPythonHttpLimitsModel } from './interfaces/i-python-http-limits-model.js';
 export type { IPythonTargetModel } from './interfaces/i-python-target-model.js';
+export type { ICliGoSdkDependencyModel } from './interfaces/i-cli-go-sdk-dependency-model.js';
+export type { ICliTargetModel } from './interfaces/i-cli-target-model.js';
+export type { IMethodCliModel } from './interfaces/i-method-cli-model.js';
+export type { IMcpCodePermissionsModel } from './interfaces/i-mcp-code-permissions-model.js';
+export type { IMcpExposureModel } from './interfaces/i-mcp-exposure-model.js';
+export type { IMcpResourceExposureModel } from './interfaces/i-mcp-resource-exposure-model.js';
+export type { IMcpDockerPublishingModel } from './interfaces/i-mcp-docker-publishing-model.js';
+export type { IMcpOAuthAuthorizationFlowModel } from './interfaces/i-mcp-oauth-authorization-flow-model.js';
+export type { IMcpOAuthResourceMetadataModel } from './interfaces/i-mcp-oauth-resource-metadata-model.js';
+export type { IMcpServerModel } from './interfaces/i-mcp-server-model.js';
+export type { ITypeScriptTargetModel } from './interfaces/i-typescript-target-model.js';
 export type { ITargetQueryDefaultModel } from './interfaces/i-target-query-default-model.js';
 export type { ITargetPackageModel } from './interfaces/i-target-package-model.js';
 export type { IRegistryPublishingModel } from './interfaces/i-registry-publishing-model.js';

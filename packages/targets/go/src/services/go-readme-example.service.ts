@@ -1,5 +1,10 @@
 import { hasPaginatedMethod, type IMethodModel } from '@stainlex/sdk-model';
-import { DiagnosticSeverity, type ITargetWarning } from '@stainlex/writer-kit';
+import {
+  DiagnosticSeverity,
+  type ISnippetParts,
+  type ITargetWarning,
+  readmeBlockOmittedCode,
+} from '@stainlex/writer-kit';
 
 import { goAutoPagingSuffix } from '../constants/go-pagination.constant.js';
 import {
@@ -9,15 +14,19 @@ import {
   goReadmeExampleSections,
   todoContext,
 } from '../constants/go-readme-example.constant.js';
+import {
+  toGoSnippetOmissionWarnings,
+  toGoSnippetTarget,
+  toGoSnippetUncallableNote,
+} from '../constants/go-snippet.constant.js';
+import { isStreamOnly } from '../constants/go-streaming.constant.js';
+import { listWrittenResources } from '../constants/go-written-scope.constant.js';
 import { GoReadmeBlock, type GoReadmeOptionBlock } from '../enums/go-readme-block.enum.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoExampleTestTarget } from '../interfaces/i-go-example-test-target.js';
 import type { IGoReadmeCallSource } from '../interfaces/i-go-readme-call-source.js';
 import type { IGoReadmeExampleParts } from '../interfaces/i-go-readme-example-parts.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
-
-/** The catalogued Note for a README code block left out (stainlex-only, F34). */
-const readmeBlockOmittedCode = 'Unsupported/ReadmeBlockOmitted';
 
 /** What an example does with an error it does not handle (L README.md:60-62@0.116.0). */
 const panicLines: readonly string[] = ['\tif err != nil {', '\t\tpanic(err.Error())', '\t}'];
@@ -135,12 +144,41 @@ export class GoReadmeExampleService {
   private renderUsage(source: IGoReadmeCallSource, context: IGoSdkContext): string[] {
     const { call, target } = source;
     const resultName = this.toResultName(target, context);
-    const imports = [...new Set(['context', ...(call.hasResult ? ['fmt'] : []), ...call.imports])];
     const logged = this.parts.goExampleTestService.toResultExpression(
       resultName,
       target.example.responseProperty,
       context,
     );
+    return this.renderProgram(source, context, call.hasResult, [
+      ...this.parts.goTestCallService.renderCallLines(
+        call,
+        call.hasResult ? `${resultName}, err := ` : 'err := ',
+        todoContext,
+        '\t',
+      ),
+      ...panicLines,
+      ...(call.hasResult ? [`\tfmt.Printf("%+v\\n", ${logged})`] : []),
+    ]);
+  }
+
+  /**
+   * A whole program around a call: the package, the imports, then `main` constructing the client
+   * before the given lines (L README.md:47-72@0.116.0).
+   *
+   * @param source - the call, whose imports the program takes.
+   * @param context - the SDK.
+   * @param isPrinting - whether the lines print, so `fmt` is imported.
+   * @param bodyLines - the lines after the client's construction, indented as `main`'s.
+   */
+  private renderProgram(
+    source: IGoReadmeCallSource,
+    context: IGoSdkContext,
+    isPrinting: boolean,
+    bodyLines: readonly string[],
+  ): string[] {
+    const imports = [
+      ...new Set(['context', ...(isPrinting ? ['fmt'] : []), ...source.call.imports]),
+    ];
     return [
       'package main',
       '',
@@ -153,17 +191,50 @@ export class GoReadmeExampleService {
       '',
       'func main() {',
       ...this.renderClientConstruction(context),
-      ...this.parts.goTestCallService.renderCallLines(
-        call,
-        call.hasResult ? `${resultName}, err := ` : 'err := ',
-        todoContext,
-        '\t',
-      ),
-      ...panicLines,
-      ...(call.hasResult ? [`\tfmt.Printf("%+v\\n", ${logged})`] : []),
+      ...bodyLines,
       '}',
       '',
     ];
+  }
+
+  /**
+   * Writes a method's snippet (F36, E-10): the Usage program around its call, or around the
+   * `.ListAutoPaging()` loop when it returns a page, from the values `CodeSnippetService` resolved.
+   *
+   * @param parts - the method and its values.
+   * @param context - the SDK.
+   * @returns the snippet without its trailing line end; or, when the method is the client's own or
+   *   only streams, an `Unsupported/ReadmeBlockOmitted` Note, and when a path argument or required
+   *   value cannot be written, one `Test/ValueOmitted` each.
+   */
+  renderSnippet(parts: ISnippetParts, context: IGoSdkContext): string | ITargetWarning[] {
+    const { located, valueSource } = parts;
+    const resource = listWrittenResources(context.model.resources).find(
+      ({ resourcePath }) => resourcePath.join('.') === located.resourcePath.join('.'),
+    );
+    if (resource === undefined || isStreamOnly(located.method)) {
+      return [toGoSnippetUncallableNote(parts)];
+    }
+    const call = this.parts.goTestCallService.buildCall(
+      resource,
+      located.method,
+      context,
+      valueSource,
+    );
+    const omissions = [...call.unfilledArguments, ...call.blocking];
+    if (omissions.length > 0) {
+      return toGoSnippetOmissionWarnings(parts, omissions);
+    }
+    const source = { target: toGoSnippetTarget(parts, resource), call };
+    const lines = parts.isPaginated
+      ? this.renderProgram(
+          source,
+          context,
+          true,
+          this.renderAutoPaging(source, context).map((line) => `\t${line}`),
+        )
+      : this.renderUsage(source, context);
+    return lines.slice(0, -1).join('\n');
   }
 
   /**

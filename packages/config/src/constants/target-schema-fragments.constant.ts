@@ -6,8 +6,13 @@ import { either, flag, group, text, textList } from './schema-fragments.constant
  * The schema fragments every target in `targets` shares (F2): the common keys and the publish keys.
  */
 
-/** The output formats a CLI command can print. */
-export const outputFormats = ['auto', 'explore', 'json', 'jsonl', 'pretty', 'raw', 'yaml'];
+/**
+ * The output formats a CLI command can print: the choice of `targets.cli.default_*_format` and of a
+ * method's `cli.format`, which reuses it so `jsonl` is accepted on both (task 705, M10 U-9).
+ */
+export const outputFormats = ['auto', 'explore', 'json', 'jsonl', 'pretty', 'raw', 'yaml'] as const;
+/** One output format a CLI command can print, as `stainless.yml` spells it. */
+export type CliOutputFormatName = (typeof outputFormats)[number];
 /** The `environment` key of a publish target. */
 export const environmentKey = text('The GitHub environment the publish workflow runs in.');
 
