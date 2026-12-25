@@ -4,13 +4,10 @@ import { type IOutputFile, type TestValue, TestValueKind } from '@stainlex/write
 
 import { listClientFlags } from '../constants/cli-client-flag.constant.js';
 import { maxItemsFlagName } from '../constants/cli-flag-name.constant.js';
+import { toJsonObject, toJsonText } from '../constants/cli-flag-use.constant.js';
 import { toImportLines } from '../constants/cli-go-source.constant.js';
 import { toModuleImports } from '../constants/cli-resource-source.constant.js';
-import {
-  toFlagArguments,
-  toJsonObject,
-  toJsonText,
-} from '../constants/cli-test-argument.constant.js';
+import { toFlagArguments } from '../constants/cli-test-argument.constant.js';
 import { CliBodyKind } from '../enums/cli-body-kind.enum.js';
 import { CliFlagLocation } from '../enums/cli-flag-location.enum.js';
 import { CliHandlerKind } from '../enums/cli-handler-kind.enum.js';

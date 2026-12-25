@@ -156,7 +156,7 @@ export type { ISdkJsonSnippetResponse } from './interfaces/i-sdk-json-snippet-re
 export type { ISdkJsonSnippetResponseSet } from './interfaces/i-sdk-json-snippet-response-set.js';
 export type { ISdkJsonSnippetSet } from './interfaces/i-sdk-json-snippet-set.js';
 export type { ISnippetParts } from './interfaces/i-snippet-parts.js';
-export type { ISnippetValueSource } from './interfaces/i-snippet-value-source.js';
+export type { ISnippetValueSource, SnippetField } from './interfaces/i-snippet-value-source.js';
 export type { ITargetCheckCommand } from './interfaces/i-target-check-command.js';
 export type { ITargetInspection } from './interfaces/i-target-inspection.js';
 export type { ITargetWarning } from './interfaces/i-target-warning.js';

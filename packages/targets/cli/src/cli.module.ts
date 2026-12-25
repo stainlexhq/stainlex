@@ -6,8 +6,13 @@ import {
 } from '@stainlex/target-go/naming';
 
 import type { ICliModule } from './interfaces/i-cli-module.js';
+import { CliCommandTreeService } from './services/cli-command-tree.service.js';
 import { CliConformanceDriver } from './services/cli.conformance-driver.js';
+import { CliFlagMapper } from './services/cli-flag-mapper.service.js';
+import { CliFlagTypeService } from './services/cli-flag-type.service.js';
 import { CliModuleIdentityService } from './services/cli-module-identity.service.js';
+import { CliReadmeService } from './services/cli-readme.service.js';
+import { CliSnippetService } from './services/cli-snippet.service.js';
 import { CliLanguageProfile } from './services/cli.language-profile.js';
 import { CliShapeFinder } from './services/cli-shape-finder.service.js';
 import { CliSkeletonService } from './services/cli-skeleton.service.js';
@@ -31,15 +36,25 @@ export function createCliModule(
   repositoryDirectory?: string,
 ): ICliModule {
   const modulePathService = new ModulePathService();
+  const goNamingService = new GoNamingService(modelNamingService);
+  const surfaceSelectionService = new SurfaceSelectionService();
+  const cliModuleIdentityService = new CliModuleIdentityService(modulePathService);
+  const cliFlagTypeService = new CliFlagTypeService();
+  const cliSnippetService = new CliSnippetService(
+    new CliCommandTreeService(goNamingService),
+    new CliFlagMapper(modelNamingService, cliFlagTypeService),
+    cliFlagTypeService,
+    surfaceSelectionService,
+  );
   const cliSkeletonService = new CliSkeletonService(
-    new GoNamingService(modelNamingService),
-    new SurfaceSelectionService(),
+    goNamingService,
+    surfaceSelectionService,
     modulePathService,
   );
   return {
     cliWriter: new CliWriter(
-      new CliLanguageProfile(),
-      new CliShapeFinder(new CliModuleIdentityService(modulePathService)),
+      new CliLanguageProfile(cliSnippetService, new CliReadmeService(cliModuleIdentityService)),
+      new CliShapeFinder(cliModuleIdentityService),
       cliSkeletonService,
     ),
     cliConformanceDriver: new CliConformanceDriver(

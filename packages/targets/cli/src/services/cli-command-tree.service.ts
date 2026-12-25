@@ -169,8 +169,12 @@ export class CliCommandTreeService {
   /**
    * Picks a command's handler. A `text/event-stream` response with no `streaming` block streams on v2
    * and is a file on v1, as the Go writer writes each surface.
+   *
+   * @param method - the method the command calls.
+   * @param surface - the Go surface the SDK is written with.
+   * @returns the handler.
    */
-  private selectHandlerKind(method: IMethodModel, surface: GoSurface): CliHandlerKind {
+  selectHandlerKind(method: IMethodModel, surface: GoSurface): CliHandlerKind {
     const isStreamed =
       method.streaming !== null ||
       (surface === GoSurface.v2 && method.unconfiguredEventStream !== null);
