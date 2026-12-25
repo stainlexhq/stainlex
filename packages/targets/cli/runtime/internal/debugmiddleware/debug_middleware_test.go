@@ -150,3 +150,66 @@ func TestDoesNotHoldBackAnEventStream(t *testing.T) {
 	assert.NotNil(t, resp.Body)
 	assert.Contains(t, logged.String(), "text/event-stream")
 }
+
+// brokenBody fails after its first bytes, and records that it was closed.
+type brokenBody struct {
+	content io.Reader
+	closed  bool
+}
+
+func (b *brokenBody) Read(buffer []byte) (int, error) {
+	read, err := b.content.Read(buffer)
+	if err == io.EOF {
+		err = assert.AnError
+	}
+	return read, err
+}
+
+func (b *brokenBody) Close() error {
+	b.closed = true
+	return nil
+}
+
+func TestAnUnreadableRequestBodyIsAnError(t *testing.T) {
+	captureLog(t)
+	body := &brokenBody{content: strings.NewReader("part")}
+	req := newRequest(t, http.MethodPost, "https://example.com/items", body)
+	_, err := NewRequestLogger(Credentials{}).Middleware()(req, func(*http.Request) (*http.Response, error) {
+		t.Error("the request was sent")
+		return nil, nil
+	})
+	assert.ErrorIs(t, err, assert.AnError)
+	assert.True(t, body.closed)
+}
+
+func TestABrokenResponseBodyReachesTheCallerAsItArrived(t *testing.T) {
+	logged := captureLog(t)
+	req := newRequest(t, http.MethodGet, "https://example.com/items", nil)
+	body := &brokenBody{content: strings.NewReader("part")}
+	resp, err := NewRequestLogger(Credentials{}).Middleware()(req, func(req *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusOK, Body: body, Request: req}, nil
+	})
+	require.NoError(t, err)
+
+	received, err := io.ReadAll(resp.Body)
+	assert.ErrorIs(t, err, assert.AnError)
+	assert.Equal(t, "part", string(received))
+	assert.Contains(t, logged.String(), "part")
+	require.NoError(t, resp.Body.Close())
+	assert.True(t, body.closed)
+}
+
+func TestRedactsACredentialHoweverItIsWritten(t *testing.T) {
+	logged := captureLog(t)
+	req := newRequest(t, http.MethodGet, "https://user:secret-0@example.com/items?api%5Fkey=secret-1&token%5B%5D=secret-2", nil)
+	req.Header = http.Header{
+		"authorization": {"secret-3 secret-4"},
+		"Cookie":        {"a=secret-5; b=secret-6"},
+		"x-acme-token":  {"Bearer secret-7"},
+	}
+	logger := NewRequestLogger(Credentials{Headers: []string{"X-ACME-Token"}, QueryParams: []string{"api_key", "token[]"}})
+	_, err := logger.Middleware()(req, respondWith(http.Header{}, strings.NewReader("{}")))
+	require.NoError(t, err)
+	assert.NotContains(t, logged.String(), "secret-")
+	assert.Contains(t, logged.String(), "/items?api%5Fkey=<REDACTED>&token%5B%5D=<REDACTED>")
+}
