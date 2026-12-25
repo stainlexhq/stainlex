@@ -41,12 +41,123 @@ func openTerminal(t *testing.T) (*os.File, *os.File) {
 	return outer, inner
 }
 
+// program is the probe, built once for every test.
+var program string
+
+func TestMain(m *testing.M) {
+	folder, err := os.MkdirTemp("", "startup-probe-")
+	if err != nil {
+		panic(err)
+	}
+	program = filepath.Join(folder, "startup-probe")
+	if output, err := exec.Command("go", "build", "-o", program, ".").CombinedOutput(); err != nil {
+		panic(fmt.Sprintf("%v: %s", err, output))
+	}
+	code := m.Run()
+	_ = os.RemoveAll(folder)
+	os.Exit(code)
+}
+
+// session is the probe running on a terminal of its own.
+type session struct {
+	t       *testing.T
+	command *exec.Cmd
+	outer   *os.File
+	inner   *os.File
+	modes   unix.Termios // those of the terminal before the start
+	chunks  chan string  // what the program writes
+	written string       // what of it was read so far
+	ended   chan error
+}
+
+// startOnTerminal starts the probe on a terminal, its output in a file when one is given.
+func startOnTerminal(t *testing.T, stdout *os.File, args ...string) *session {
+	t.Helper()
+	outer, inner := openTerminal(t)
+	s := &session{t: t, outer: outer, inner: inner, chunks: make(chan string, 1000), ended: make(chan error, 1)}
+	s.modes = s.readModes()
+	s.command = exec.Command(program, args...)
+	s.command.Stdin, s.command.Stdout, s.command.Stderr = inner, inner, inner
+	if stdout != nil {
+		s.command.Stdout = stdout
+	}
+	s.command.Env = []string{"TERM=xterm-256color", "COLORTERM=truecolor", "PATH=" + os.Getenv("PATH")}
+	s.command.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true}
+	if err := s.command.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.command.Process.Kill() })
+	go func() { s.ended <- s.command.Wait() }()
+	go func() {
+		defer close(s.chunks)
+		buffer := make([]byte, 4096)
+		for {
+			count, err := outer.Read(buffer)
+			if err != nil {
+				return // Nothing has the terminal open any more.
+			}
+			s.chunks <- string(buffer[:count])
+		}
+	}()
+	return s
+}
+
+// readModes returns the terminal's modes, such as whether it echoes what is typed.
+func (s *session) readModes() unix.Termios {
+	s.t.Helper()
+	modes, err := unix.IoctlGetTermios(int(s.inner.Fd()), unix.TCGETS)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	return *modes
+}
+
+// press types keys.
+func (s *session) press(keys string) {
+	s.t.Helper()
+	if _, err := s.outer.WriteString(keys); err != nil {
+		s.t.Fatal(err)
+	}
+}
+
+// waitFor reads what the program writes until a text is in it.
+func (s *session) waitFor(text string) {
+	s.t.Helper()
+	timeout := time.After(limit)
+	for !strings.Contains(s.written, text) {
+		select {
+		case chunk := <-s.chunks:
+			s.written += chunk
+		case <-timeout:
+			s.t.Fatalf("no %q in %q", text, s.written)
+		}
+	}
+}
+
+// finish waits for the program's end, expects the terminal's modes to be those from before the start, and
+// returns how the program ended.
+func (s *session) finish() error {
+	s.t.Helper()
+	var err error
+	select {
+	case err = <-s.ended:
+	case <-time.After(limit):
+		s.t.Errorf("still running after %v", limit)
+		_ = s.command.Process.Kill()
+		err = <-s.ended
+	}
+	if modes := s.readModes(); modes != s.modes {
+		s.t.Errorf("the terminal's modes were %+v, and are %+v", s.modes, modes)
+	}
+	s.inner.Close()
+	for chunk := range s.chunks {
+		s.written += chunk
+	}
+	return err
+}
+
 // TestStartsOnATerminalThatNeverAnswers reads what the program writes and answers none of it.
 func TestStartsOnATerminalThatNeverAnswers(t *testing.T) {
-	program := filepath.Join(t.TempDir(), "startup-probe")
-	if output, err := exec.Command("go", "build", "-o", program, ".").CombinedOutput(); err != nil {
-		t.Fatalf("%v: %s", err, output)
-	}
 	tests := map[string]struct {
 		args []string
 		want string // a part of what is written after the first line, or empty when nothing is
@@ -59,36 +170,14 @@ func TestStartsOnATerminalThatNeverAnswers(t *testing.T) {
 	}
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
-			outer, inner := openTerminal(t)
-			command := exec.Command(program, test.args...)
-			command.Stdin, command.Stdout, command.Stderr = inner, inner, inner
-			command.Env = []string{"TERM=xterm-256color", "COLORTERM=truecolor", "PATH=" + os.Getenv("PATH")}
-			command.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true}
-			start := time.Now()
-			if err := command.Start(); err != nil {
-				t.Fatal(err)
-			}
-			timer := time.AfterFunc(limit, func() { _ = command.Process.Kill() })
-			defer timer.Stop()
-			inner.Close()
-			if _, err := outer.WriteString(test.keys); err != nil {
-				t.Fatal(err)
-			}
-			var written strings.Builder
-			buffer := make([]byte, 4096)
-			for {
-				count, err := outer.Read(buffer)
-				written.Write(buffer[:count])
-				if err != nil {
-					break // The program has closed the terminal.
-				}
-			}
-			if err := command.Wait(); err != nil {
-				t.Errorf("after %v: %v", time.Since(start), err)
+			running := startOnTerminal(t, nil, test.args...)
+			running.press(test.keys)
+			if err := running.finish(); err != nil {
+				t.Error(err)
 			}
 
 			// The keys typed before the program reads them are echoed first.
-			output, isWhole := strings.CutPrefix(strings.TrimPrefix(written.String(), test.keys), "main\r\n")
+			output, isWhole := strings.CutPrefix(strings.TrimPrefix(running.written, test.keys), "main\r\n")
 			if !isWhole {
 				t.Errorf("something wrote before main: %q", output)
 			}
@@ -102,5 +191,25 @@ func TestStartsOnATerminalThatNeverAnswers(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestAnErrorIsNotExploredInAFile shows an error in the explorer while the output goes to a file.
+func TestAnErrorIsNotExploredInAFile(t *testing.T) {
+	file, err := os.Create(filepath.Join(t.TempDir(), "out.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	running := startOnTerminal(t, file, "show-error", "explore")
+	if err := running.finish(); err != nil {
+		t.Error(err)
+	}
+	if !strings.Contains(running.written, "printed as JSON") || !strings.Contains(running.written, `"id"`) {
+		t.Errorf("the terminal shows %q", running.written)
+	}
+	saved, err := os.ReadFile(file.Name())
+	if err != nil || string(saved) != "main\n" {
+		t.Errorf("got %v, and %q in the file", err, saved)
 	}
 }

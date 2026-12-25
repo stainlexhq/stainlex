@@ -289,7 +289,8 @@ func (s screen) canExplore(options DisplayOptions) bool {
 	if !strings.EqualFold(options.Format, "explore") {
 		return false
 	}
-	if s.isTerminal && term.IsTerminal(os.Stdin.Fd()) {
+	// It always draws on stdout, which an error message does not go to.
+	if options.Output == io.Writer(os.Stdout) && s.isTerminal && term.IsTerminal(os.Stdin.Fd()) {
 		return true
 	}
 	if options.IsFormatExplicit {

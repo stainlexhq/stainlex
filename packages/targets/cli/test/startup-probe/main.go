@@ -1,5 +1,5 @@
-// Command startup-probe is a small CLI that links every module a generated one does. Its test starts it on a
-// terminal that never answers (ruling R55).
+// Command startup-probe is a small CLI that links every module a generated one does. Its tests start it on
+// a terminal: one that never answers (ruling R55), and one that must be left as it was.
 package main
 
 import (
@@ -18,17 +18,21 @@ import (
 func main() {
 	// What a package's init wrote to the terminal comes before this.
 	os.Stdout.WriteString("main\n")
+	show := func(output *os.File) cli.ActionFunc {
+		return func(_ context.Context, command *cli.Command) error {
+			return cmd.ShowJSON(gjson.Parse(`{"id":1}`), cmd.DisplayOptions{
+				Format: command.Args().First(), IsFormatExplicit: true, Output: output,
+			})
+		}
+	}
 	app := &cli.Command{Name: "startup-probe", Commands: []*cli.Command{
 		{Name: "__complete", Action: autocomplete.Complete},
 		{Name: "@manpages", Action: func(_ context.Context, command *cli.Command) error {
 			_, err := docs.ToManWithSection(command.Root(), 1)
 			return err
 		}},
-		{Name: "show", Action: func(_ context.Context, command *cli.Command) error {
-			return cmd.ShowJSON(gjson.Parse(`{"id":1}`), cmd.DisplayOptions{
-				Format: command.Args().First(), IsFormatExplicit: true, Output: os.Stdout,
-			})
-		}},
+		{Name: "show", Action: show(os.Stdout)},
+		{Name: "show-error", Action: show(os.Stderr)},
 	}}
 	// The input of a completion script's call has flags among its words.
 	app.Commands[0].SkipFlagParsing = true
