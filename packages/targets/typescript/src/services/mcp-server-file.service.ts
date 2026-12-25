@@ -18,6 +18,7 @@ const mcpHeaders = { 'X-Stainless-MCP': 'true' };
  * `src/server.ts`, `src/api-client.ts` and `src/index.ts`, which read it, are templates: they are the same for every SDK.
  *
  * - **Tools.** `enable_code_tool` and `enable_docs_tool`. The server's flags narrow the list and never add to it.
+ * - **Instructions.** `instructions`, which `src/instructions.ts` adds to its own text (M9 task 746).
  * - **Client.** The SDK's class, re-exported as `ApiClient`, so that no class name can clash with one the server
  *   uses. It reads its own environment variables; they are listed for the server's messages, and the required ones so
  *   that a missing one is named before the class refuses in terms of its constructor.
@@ -47,6 +48,14 @@ export { ${client.className} as ApiClient } from ${packageName};
 
 /** The tools the server was generated with. */
 export const generatedTools: readonly ToolKind[] = ${JSON.stringify(tools)};
+
+/** What the server calls the API when it tells a model about it. */
+export const apiName = ${JSON.stringify(client.className)};
+
+/** What it tells the model besides. */
+export const configuredInstructions: string | undefined = ${
+      mcpServer.instructions === null ? 'undefined' : JSON.stringify(mcpServer.instructions)
+    };
 
 /** The headers the API client adds to every request. */
 export const clientHeaders: Record<string, string> = ${JSON.stringify(headers)};

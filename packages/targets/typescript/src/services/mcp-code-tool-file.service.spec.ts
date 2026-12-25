@@ -125,14 +125,9 @@ describe('McpCodeToolFileService', () => {
     expect(await readConstant('credentialQueryNames', client)).toEqual(['key']);
   });
 
-  it('states the package, the limits and the oldest Deno', async () => {
+  it('states the package, the log variable and the oldest Deno', async () => {
     expect(await readConstant('sdkPackageName')).toBe('acme');
     expect(await readConstant('logVariable')).toBe('ACME_LOG');
     expect(await readConstant('minimumDenoVersion')).toBe('2.9');
-    expect(await readConstant('sandboxLimits')).toEqual({
-      runMilliseconds: 300_000,
-      resultCharacters: 100_000,
-      heapMegabytes: 512,
-    });
   });
 });

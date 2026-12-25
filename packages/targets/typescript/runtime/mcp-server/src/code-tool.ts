@@ -2,7 +2,8 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 
 import { ApiClientError, type ApiClientSource } from './api-client';
 import { openCodeGate } from './code-gate';
-import { credentialOptions, sandboxLimits } from './code-settings';
+import { sandboxLimits } from './code-limits';
+import { credentialOptions } from './code-settings';
 import { runSandbox, type CodeRun } from './code-tool-runner';
 import { cutText, type CodeResult } from './code-tool-types';
 import { checkDenoVersion, DenoError, findDeno } from './deno-path';

@@ -9,7 +9,6 @@ import {
 import { type IOutputFile, requirePackageName } from '@stainlex/writer-kit';
 
 import { mcpDenoVersions } from '../constants/mcp-deno-version.constant.js';
-import { mcpSandboxLimits } from '../constants/mcp-sandbox-limits.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import type { IMcpServerFileBuilder } from '../interfaces/i-mcp-server-file-builder.js';
 import type { IMcpServerFileRequest } from '../interfaces/i-mcp-server-file-request.js';
@@ -35,7 +34,7 @@ const openRoles: ReadonlySet<CredentialRole | null> = new Set([
  *   a credential when it belongs to a security scheme, when its name says so, or when nothing says what it is for
  *   (neither sent with requests nor part of the base URL): a webhook secret is such a one. The gate takes the headers
  *   and query parameters that carry them from the server's own client alone.
- * - **Limits and Deno.** `mcpSandboxLimits` and `mcpDenoVersions`.
+ * - **Deno.** The oldest version of `mcpDenoVersions`.
  */
 export class McpCodeToolFileService implements IMcpServerFileBuilder {
   /**
@@ -80,9 +79,6 @@ export const openVariables: readonly string[] = ${JSON.stringify(this.listOpenVa
 
 /** The variable that sets how much the client logs. The sandbox may read it and finds it unset. */
 export const logVariable = ${JSON.stringify(`${client.environmentVariablePrefix}_LOG`)};
-
-/** What one run of submitted code may use. */
-export const sandboxLimits = ${JSON.stringify(mcpSandboxLimits, null, 2)};
 
 /** The oldest Deno the sandbox is safe on. */
 export const minimumDenoVersion = ${JSON.stringify(mcpDenoVersions.minimum)};

@@ -6,6 +6,9 @@ export interface IMcpMethodRequest {
   method: IMethodModel;
   /** Its dotted config name, for example `accounts.cards.list`. */
   name: string;
-  /** Its HTTP method and path, with every path parameter as `{}`, so two spellings of one path are equal. */
-  request: string;
+  /**
+   * Its HTTP method and decoded path, every path parameter alike, so two spellings of one request are equal; `null` when
+   * the MCP server refuses every request to the path.
+   */
+  request: string | null;
 }

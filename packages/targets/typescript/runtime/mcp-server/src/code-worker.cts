@@ -13,7 +13,8 @@ import { join } from 'node:path';
 import { format, inspect } from 'node:util';
 import * as ts from 'typescript';
 
-import { credentialOptions, sandboxLimits } from './code-settings';
+import { requestLimitSeconds, sandboxLimits } from './code-limits';
+import { credentialOptions } from './code-settings';
 import { type CodeRequest, type CodeResult, cutText, securityHeader } from './code-tool-types';
 import { createGateFetch } from './gate-fetch';
 import { countEdits } from './methods-resolver';
@@ -262,7 +263,12 @@ function createClient({ gateUrl, heldCredentials }: CodeRequest): ApiClient {
       heldCredentials.includes(name) ? 'held-by-the-mcp-server' : null,
     ]),
   );
-  return new SandboxClient({ ...standIns, baseURL: gateUrl, fetch: createGateFetch(gateUrl) });
+  return new SandboxClient({
+    ...standIns,
+    baseURL: gateUrl,
+    timeout: requestLimitSeconds * 1000,
+    fetch: createGateFetch(gateUrl),
+  });
 }
 
 /** Writes a value as the model should read it: as JSON where that says it all. */

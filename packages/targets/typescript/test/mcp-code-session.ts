@@ -97,7 +97,7 @@ export interface ICodeToolParts {
   runSandbox: (run: ICodeRun) => Promise<ICodeResult>;
 }
 
-/** The limits of `code-settings.ts`, which a spec may lower for a while. */
+/** The limits of `code-limits.ts`, which a spec may lower for a while. */
 export interface ISandboxLimits {
   runMilliseconds: number;
   resultCharacters: number;
@@ -144,6 +144,7 @@ export function loadCodeModules(serverDirectory: string): ICodeModules {
     'methods-resolver',
     'deno-path',
     'methods',
+    'code-limits',
     'code-settings',
     'server-settings',
     'secret-mask',

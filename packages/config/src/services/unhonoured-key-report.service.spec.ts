@@ -385,6 +385,16 @@ describe('UnhonouredKeyReportService', () => {
     ]);
   });
 
+  it('honours mcp_server.instructions, and still reports the mcp_server around it (R48)', () => {
+    const service = configModule.unhonouredKeyReportService;
+    for (const target of ['typescript', 'node']) {
+      const mcpServer = `targets.${target}.options.mcp_server`;
+      expect(service.isHonouredKey(`${mcpServer}.instructions`)).toBe(true);
+      expect(service.isHonouredKey(mcpServer)).toBe(false);
+      expect(service.isHonouredKey(`${mcpServer}.package_name`)).toBe(false);
+    }
+  });
+
   it("judges the vendored Honcho config's node mcp_server by the --target selection (R41, F2)", () => {
     const report = (selectedTargets?: readonly string[]): readonly IDiagnostic[] => {
       const collector = new DiagnosticCollector(diagnosticCatalogue);

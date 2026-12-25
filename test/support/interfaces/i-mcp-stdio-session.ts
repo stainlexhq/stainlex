@@ -26,6 +26,8 @@ export interface IMcpStdioSessionRequest {
 export interface IMcpStdioSession {
   /** The protocol version the client and the server agreed on, such as `2025-11-25`. */
   readonly protocolVersion: string | undefined;
+  /** The text the server gave for the model, or `undefined` when it gave none. */
+  readonly instructions: string | undefined;
   /**
    * Lists the server's tools.
    *

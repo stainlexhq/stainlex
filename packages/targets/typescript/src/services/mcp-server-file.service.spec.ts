@@ -106,6 +106,20 @@ describe('McpServerFileService', () => {
     ]);
   });
 
+  it('states the API name and the instructions of the config', async () => {
+    const request = buildMcpFileRequest(model);
+    const buildContent = async (instructions: string | null): Promise<string | undefined> => {
+      const mcpServer = { ...defaultMcpServer, instructions };
+      return (await service.buildFiles({ ...request, mcpServer }))[0]?.content;
+    };
+
+    expect(await buildContent(null)).toContain('apiName = "Acme";');
+    expect(await buildContent(null)).toContain('string | undefined = undefined;');
+    expect(await buildContent('Say "please".')).toContain(
+      String.raw`string | undefined = "Say \"please\".";`,
+    );
+  });
+
   it('names a required option no variable can supply', async () => {
     const options = [apiKey, { ...apiKey, name: 'tenant_id', environmentVariable: null }];
 

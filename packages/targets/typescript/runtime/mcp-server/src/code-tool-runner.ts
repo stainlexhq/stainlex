@@ -2,7 +2,8 @@ import { spawn, spawnSync, type ChildProcess, type SpawnOptions } from 'node:chi
 import { existsSync, realpathSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
-import { logVariable, openVariables, sandboxLimits, sdkPackageName } from './code-settings';
+import { sandboxLimits } from './code-limits';
+import { logVariable, openVariables, sdkPackageName } from './code-settings';
 import type { CodeRequest, CodeResult } from './code-tool-types';
 import { pickSystemVariables } from './deno-path';
 

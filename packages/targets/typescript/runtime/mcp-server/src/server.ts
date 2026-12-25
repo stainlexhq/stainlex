@@ -9,13 +9,15 @@ import {
 import type { Logger } from 'pino';
 
 import { ApiClientSource } from './api-client';
+import { requestLimitSeconds, runLimitSeconds } from './code-limits';
 import { createCodeTool } from './code-tool';
 import { createDocsSearchTool } from './docs-search-tool';
+import { readInstructions } from './instructions';
 import type { McpTool } from './mcp-tool';
 import { configuredPermissions, mcpMethods } from './methods';
 import { createCallPolicy, describeUnmatchedPatterns, mergePermissions } from './methods-resolver';
 import type { ServerOptions } from './options';
-import { generatedTools } from './server-settings';
+import { apiName, configuredInstructions, generatedTools } from './server-settings';
 
 /**
  * Loads what every connection shares, such as the documentation, and gives the function that creates the server of one
@@ -40,6 +42,15 @@ export async function prepareServer(options: ServerOptions, logger: Logger): Pro
   }
   const docsSearchTool = toolKinds.includes('docs') ? await createDocsSearchTool(options.docsDir) : undefined;
 
+  const instructions = await readInstructions({
+    apiName,
+    toolKinds,
+    requestLimitSeconds,
+    runLimitSeconds,
+    configuredInstructions,
+    customInstructionsPath: options.customInstructionsPath,
+  });
+
   return () => {
     const clientSource = new ApiClientSource(logger, options.isDebug);
     return createServer(
@@ -48,6 +59,7 @@ export async function prepareServer(options: ServerOptions, logger: Logger): Pro
         ...(docsSearchTool === undefined ? [] : [docsSearchTool]),
       ],
       clientSource,
+      instructions,
     );
   };
 }
@@ -58,10 +70,14 @@ export async function prepareServer(options: ServerOptions, logger: Logger): Pro
  * It uses the MCP SDK's `Server` rather than the simpler `McpServer`, which reports an unknown tool as a tool
  * result instead of the protocol error the MCP specification asks for.
  */
-function createServer(tools: readonly McpTool[], clientSource: ApiClientSource): Server {
+function createServer(
+  tools: readonly McpTool[],
+  clientSource: ApiClientSource,
+  instructions: string,
+): Server {
   const server = new Server(
     { name: 'stainlex-mcp-server', version: '0.0.0-stainlex' },
-    { capabilities: { logging: {}, tools: {} } },
+    { capabilities: { logging: {}, tools: {} }, instructions },
   );
 
   server.setRequestHandler(ListToolsRequestSchema, () => ({
