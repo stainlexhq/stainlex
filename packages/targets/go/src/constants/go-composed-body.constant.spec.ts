@@ -1,9 +1,9 @@
-import type { ISdkModel } from '@stainlex/sdk-model';
+import type { IMethodModel, ISdkModel } from '@stainlex/sdk-model';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { GoSurface } from '../enums/go-surface.enum.js';
 import { buildShapeModel, toShapeGoTarget } from '../test-support/go-shape-sdk.spec-support.js';
-import { mergeModelRedeclaredFields } from './go-composed-body.constant.js';
+import { mergeRedeclaredFields } from './go-composed-body.constant.js';
 
 /** A body that redeclares one field of the model it composes, each declaration with aliases. */
 const spec = `openapi: 3.0.3
@@ -40,7 +40,7 @@ resources:
     methods: { create: post /pets }
 `;
 
-describe('mergeModelRedeclaredFields', () => {
+describe('mergeRedeclaredFields', () => {
   let model: ISdkModel;
 
   beforeAll(async () => {
@@ -48,11 +48,12 @@ describe('mergeModelRedeclaredFields', () => {
   });
 
   it('keeps the CLI data aliases of a field it takes from a composed model (F30)', () => {
-    const [method] = mergeModelRedeclaredFields(model).resources[0]?.methods ?? [];
+    const [declared] = model.resources[0]?.methods ?? [];
+    const method = mergeRedeclaredFields(declared as IMethodModel, model.models);
 
-    expect(method?.paramsComposedModels).toEqual([]);
+    expect(method.paramsComposedModels).toEqual([]);
     expect(
-      method?.parameters.map(({ cliDataAliases, wireName }) => [wireName, cliDataAliases]),
+      method.parameters.map(({ cliDataAliases, wireName }) => [wireName, cliDataAliases]),
     ).toEqual([
       ['name', ['title', 'label', 'caption']],
       ['tag', ['mark']],
