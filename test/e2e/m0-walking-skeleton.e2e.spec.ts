@@ -30,7 +30,7 @@ import {
 } from './e2e-support.js';
 
 /**
- * The M0 acceptance criterion (phase 1 plan §3), end to end: an unchanged `stainless.yml` and spec,
+ * The M0 acceptance criterion (phase 1 plan §3), end to end: an unchanged `stainlex.yml` and spec,
  * `stainlex build`, and a TypeScript SDK that type-checks, passes its own tests against Prism, is
  * byte-identical on rebuild, and has every unhonoured key reported.
  *
@@ -72,13 +72,13 @@ function runHostedCheck(sdkPath: string): Promise<IChildProcessOutcome> {
 }
 
 /**
- * Rewrites the scenario's `stainless.yml`.
+ * Rewrites the scenario's `stainlex.yml`.
  *
  * @param directory - the scenario directory.
  * @param edit - turns the fixture's text into the variant's.
  */
 function editConfig(directory: string, edit: (text: string) => string): void {
-  const configPath = join(directory, 'stainless.yml');
+  const configPath = join(directory, 'stainlex.yml');
   writeFileSync(configPath, edit(readFileSync(configPath, 'utf8')));
 }
 
