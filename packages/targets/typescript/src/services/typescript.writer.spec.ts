@@ -47,7 +47,7 @@ import { TypeScriptPackageFilesService } from './typescript-package-files.servic
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../../test/fixtures/acme/m0/', import.meta.url),
 );
-const context = { generatorVersion: '0.0.0-test', dependencyReleases: new Map() };
+const context = { generatorVersion: '0.0.0-test', sdkJson: null, dependencyReleases: new Map() };
 /** The 300-level fixture runs the whole spec stage on a large nested schema, which takes seconds. */
 const deepBuildTimeoutMs = 30_000;
 

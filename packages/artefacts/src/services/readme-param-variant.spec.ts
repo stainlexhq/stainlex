@@ -129,6 +129,7 @@ describe('the README example of a method whose body holds a both-sided model (F3
     const usage = /```ts\n([\s\S]*?)```/.exec(readme)?.[1] ?? '';
     const files = await typeScriptWriter.write(model, {
       generatorVersion: '0.0.0-test',
+      sdkJson: null,
       dependencyReleases: new Map(),
     });
 

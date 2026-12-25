@@ -173,6 +173,7 @@ describe('GoReadmeExampleService (M18 task 1339): the README code blocks and the
   const writeFiles = async (config: string): Promise<Map<string, IOutputFile>> => {
     const files = await goWriter.write(await buildModel(config), {
       generatorVersion: '0.0.0-test',
+      sdkJson: null,
       dependencyReleases: new Map(),
     });
     return new Map(files.map((file) => [file.path, file]));

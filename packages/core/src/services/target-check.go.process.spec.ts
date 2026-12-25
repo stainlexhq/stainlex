@@ -177,6 +177,7 @@ describe('TargetCheckService on a written Go SDK (M18 task 1351)', () => {
     const sdkPath = join(scratchRoot, `${name}-sdk`);
     for (const file of await goWriter.write(model, {
       generatorVersion: '0.0.0-test',
+      sdkJson: null,
       dependencyReleases: new Map(),
     })) {
       mkdirSync(dirname(join(sdkPath, file.path)), { recursive: true });

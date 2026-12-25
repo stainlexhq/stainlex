@@ -317,6 +317,7 @@ describe('the written authentication, run offline under both Pydantic majors (M5
         join(root, name),
         await pythonWriter.write(model, {
           generatorVersion: '0.0.0-spec',
+          sdkJson: null,
           dependencyReleases: new Map(),
         }),
       );

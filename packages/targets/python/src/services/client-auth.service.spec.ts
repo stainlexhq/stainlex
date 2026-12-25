@@ -15,6 +15,7 @@ const generatorVersion = '0.0.0-spec';
 function writeSdk(model: ISdkModel): Promise<readonly IOutputFile[]> {
   return createTestPythonModule().pythonWriter.write(model, {
     generatorVersion,
+    sdkJson: null,
     dependencyReleases: new Map(),
   });
 }

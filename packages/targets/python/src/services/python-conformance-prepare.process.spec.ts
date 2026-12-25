@@ -41,6 +41,7 @@ describe('the Python conformance driver prepares a fixture root that already has
       join(root, 'sdk'),
       await createTestPythonModule().pythonWriter.write(model, {
         generatorVersion: '0.0.0-spec',
+        sdkJson: null,
         dependencyReleases: new Map(),
       }),
     );

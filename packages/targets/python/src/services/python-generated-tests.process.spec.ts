@@ -70,6 +70,7 @@ describe('the generated Python tests, run offline with pytest against Prism (M5a
       sdkDirectory,
       await createTestPythonModule().pythonWriter.write(model, {
         generatorVersion: '0.0.0-test',
+        sdkJson: null,
         dependencyReleases: new Map(),
       }),
     );

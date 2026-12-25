@@ -1,0 +1,12 @@
+api:
+  specs:
+    - openapi: openapi.yml
+
+groups:
+  public:
+    generators:
+      - name: fernapi/fern-typescript-sdk
+        version: 0.9.0
+        output:
+          location: npm
+          package-name: "@plantstore/beta"

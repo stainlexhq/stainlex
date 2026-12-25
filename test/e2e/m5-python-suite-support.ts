@@ -85,6 +85,7 @@ export async function writePythonSuiteSdk(
     sdkDirectory,
     await createTestPythonModule().pythonWriter.write(writtenModel, {
       generatorVersion: '0.0.0-test',
+      sdkJson: null,
       dependencyReleases: new Map(),
     }),
   );

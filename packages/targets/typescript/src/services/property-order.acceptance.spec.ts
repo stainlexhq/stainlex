@@ -35,6 +35,7 @@ async function writePropertyOrder(configFile: string): Promise<readonly IOutputF
   );
   return typeScriptWriter.write(model, {
     generatorVersion: '0.0.0-test',
+    sdkJson: null,
     dependencyReleases: new Map(),
   });
 }

@@ -24,6 +24,7 @@
     { "path": "../postman/tsconfig.build.json" },
     { "path": "../release/tsconfig.build.json" },
     { "path": "../repo/tsconfig.build.json" },
+    { "path": "../sdk-json/tsconfig.build.json" },
     { "path": "../sdk-model/tsconfig.build.json" },
     { "path": "../source-positions/tsconfig.build.json" },
     { "path": "../surface/tsconfig.build.json" },

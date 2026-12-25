@@ -93,6 +93,7 @@ describe('the Go runtime, compiled and tested offline (M5 tasks 445, 446 and 453
       v2Directory,
       await goWriter.write(model, {
         generatorVersion: '0.0.0-test',
+        sdkJson: null,
         dependencyReleases: new Map(),
       }),
     );
@@ -107,6 +108,7 @@ describe('the Go runtime, compiled and tested offline (M5 tasks 445, 446 and 453
       v1Directory,
       await goWriter.write(v1Model, {
         generatorVersion: '0.0.0-test',
+        sdkJson: null,
         dependencyReleases: new Map(),
       }),
     );

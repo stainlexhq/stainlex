@@ -192,6 +192,7 @@ describe('Go per-endpoint security (M5c task 458-P fix round 1: B1 and I1; task 
       const sdkDirectory = join(directory, 'sdk');
       for (const file of await goWriter.write(model, {
         generatorVersion: '0.0.0-test',
+        sdkJson: null,
         dependencyReleases: new Map(),
       })) {
         mkdirSync(dirname(join(sdkDirectory, file.path)), { recursive: true });

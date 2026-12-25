@@ -8,6 +8,11 @@
 // (run by `pnpm harness`) fails when a committed file no longer matches the wiki. A later task that
 // adds a code adds a row to F4's table and re-runs this script.
 //
+// Each code also carries its meaning (M11 task 844): the Stainless page's "Meaning (paraphrased)" cell, or F4's
+// "Raised when" cell, with its Markdown kept. A blank meaning fails the generator, as a wrapped row does. The one
+// hosted identifier a meaning names, F4's `stainless_api_key` action input, is redacted (phase 3 plan §10 row 26),
+// because the generated constants are product source and the hosted-name guard bans it there.
+//
 // Usage: node tools/generate-diagnostic-catalogue.mjs [--check] [--root <dir>]   (default root: the repository)
 // Writes the two constants, or with --check exits 1 when either is stale.
 
@@ -36,6 +41,10 @@ const defaultOwner = 'F4';
  */
 const ingestionMiscCodes = new Set(['OpenAPISpecFatalError', 'NoHTTPMethodFound']);
 const commandErrorPattern = /CommandError$/;
+/** The hosted-Stainless identifier a meaning may name, with any backticks around it, matched in any case. */
+const hostedApiKeyPattern = /`?stainless_api_key`?/gi;
+/** What a meaning says in place of the hosted identifier. */
+const hostedApiKeyWording = 'the hosted API key';
 const featureIdPattern = /F\d+/g;
 
 /**
@@ -92,6 +101,32 @@ function readTableRows(source, heading) {
  */
 function readCode(cell) {
   return /`([^`]+)`/.exec(cell)[1];
+}
+
+/**
+ * Reads a code's meaning out of its table cell, with the hosted API key's name redacted.
+ *
+ * @param {string} code the code the row is for, named in the error a blank cell raises
+ * @param {string} cell the meaning cell's text, Markdown kept
+ * @returns {string} the meaning
+ */
+function readMeaning(code, cell) {
+  if (cell === undefined || cell.trim() === '') {
+    throw new Error(
+      `${code} has an empty meaning; every catalogue row must say what the code means.`,
+    );
+  }
+  return cell.replace(hostedApiKeyPattern, hostedApiKeyWording);
+}
+
+/**
+ * Renders a meaning as a single-quoted TypeScript string.
+ *
+ * @param {string} meaning the meaning
+ * @returns {string} the string literal
+ */
+function renderMeaning(meaning) {
+  return `'${meaning.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`;
 }
 
 /**
@@ -163,13 +198,13 @@ function readCategoryOwners(source, specPages) {
 /**
  * Renders one catalogue row on one line.
  *
- * @param {{ code: string, severities: string[], owner: string }} row the row
+ * @param {{ code: string, severities: string[], owner: string, meaning: string }} row the row
  * @returns {string} the TypeScript object literal
  */
 function renderRow(row) {
   const severities = row.severities.map((severity) => `DiagnosticSeverity.${severity}`).join(', ');
 
-  return `  { code: '${row.code}', allowedSeverities: [${severities}], owner: '${row.owner}' },`;
+  return `  { code: '${row.code}', allowedSeverities: [${severities}], owner: '${row.owner}', meaning: ${renderMeaning(row.meaning)} },`;
 }
 
 /**
@@ -245,6 +280,7 @@ const stainlessRows = readTableRows(stainlessPage, '## Every documented code').m
     code,
     severities: severityOrder.filter((severity) => allowed.includes(severity)),
     owner: resolveStainlessOwner(code, owners),
+    meaning: readMeaning(code, cells[2]),
   };
 });
 
@@ -259,6 +295,7 @@ const stainlexRows = readTableRows(await readText(stainlexPagePath), '### Stainl
     code: readCode(cells[0]),
     severities: readSeverities(cells[1]),
     owner: cells[3].match(featureIdPattern)?.[0] ?? defaultOwner,
+    meaning: readMeaning(readCode(cells[0]), cells[2]),
   }),
 );
 
@@ -269,7 +306,7 @@ const outputs = [
       constantName: 'stainlessDiagnostics',
       summary: 'Every diagnostic code Stainless documents, in the order of its catalogue.',
       remarks:
-        "Severities and owners come from the wiki's Stainless diagnostics catalogue, plus the amendments in `diagnostic-severity-amendments.constant.ts`.",
+        "Severities, owners and meanings come from the wiki's Stainless diagnostics catalogue, plus the amendments in `diagnostic-severity-amendments.constant.ts`.",
       rows: stainlessRows,
     }),
   },
@@ -278,7 +315,8 @@ const outputs = [
     text: renderFile({
       constantName: 'stainlexDiagnostics',
       summary: 'Every diagnostic code only stainlex raises, in the order of the F4 table.',
-      remarks: "Severities and owners come from the 'Stainlex-only codes' table of the F4 page.",
+      remarks:
+        "Severities, owners and meanings come from the 'Stainlex-only codes' table of the F4 page; the hosted API key's name is redacted from a meaning.",
       rows: stainlexRows,
     }),
   },

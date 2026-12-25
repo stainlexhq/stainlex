@@ -131,6 +131,7 @@ describe('a spec example with newlines, backslashes and quotes (task 138)', () =
     const model = await buildModel();
     const files = await typeScriptWriter.write(model, {
       generatorVersion: '0.0.0-test',
+      sdkJson: null,
       dependencyReleases: new Map(),
     });
     const endpointTest = files.find(({ path }) => path.startsWith('tests/api-resources/'));

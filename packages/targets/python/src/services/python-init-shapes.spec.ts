@@ -29,6 +29,7 @@ describe('the Petstore shapes init proposes (task 520-P-init)', () => {
     model = await buildFixtureModel(initShapesFixtureDirectory, ['python']);
     const files = await createTestPythonModule().pythonWriter.write(model, {
       generatorVersion: '0.0.0-spec',
+      sdkJson: null,
       dependencyReleases: new Map(),
     });
     byPath = new Map(files.map(({ path, content }) => [path, content]));

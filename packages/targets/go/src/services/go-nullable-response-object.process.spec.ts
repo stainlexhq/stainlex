@@ -20,7 +20,7 @@ import { createGoModule } from '../go.module.js';
 
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
 const toolchain = new ToolchainService(new EnvService());
-const context = { generatorVersion: '0.0.0-test', dependencyReleases: new Map() };
+const context = { generatorVersion: '0.0.0-test', sdkJson: null, dependencyReleases: new Map() };
 
 /**
  * Honcho's nullable response shapes (test/fixtures/openapi/honcho/openapi.json): a nullable `$ref`

@@ -54,6 +54,7 @@ async function writePropertyOrder(configFile: string): Promise<string> {
     const model = await buildFixtureModel(directory, ['go']);
     const files = await goWriter.write(model, {
       generatorVersion: '0.0.0-test',
+      sdkJson: null,
       dependencyReleases: new Map(),
     });
     return files

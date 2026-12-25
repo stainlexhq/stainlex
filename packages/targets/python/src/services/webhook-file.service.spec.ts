@@ -89,6 +89,7 @@ describe('the written webhooks resource and its refusals (M5a task 416)', () => 
 
     const files = await createTestPythonModule().pythonWriter.write(model, {
       generatorVersion: '0.0.0-test',
+      sdkJson: null,
       dependencyReleases: new Map(),
     });
     const read = (path: string): string => files.find((file) => file.path === path)?.content ?? '';
@@ -105,6 +106,7 @@ describe('the written webhooks resource and its refusals (M5a task 416)', () => 
 
     const files = await pythonWriter.write(uv, {
       generatorVersion: '0.0.0-test',
+      sdkJson: null,
       dependencyReleases: new Map(),
     });
     const pyproject = files.find((file) => file.path === 'pyproject.toml')?.content ?? '';
@@ -121,6 +123,7 @@ describe('the written webhooks resource and its refusals (M5a task 416)', () => 
 
     const files = await pythonWriter.write(model, {
       generatorVersion: '0.0.0-test',
+      sdkJson: null,
       dependencyReleases: new Map(),
     });
     const read = (path: string): string => files.find((file) => file.path === path)?.content ?? '';

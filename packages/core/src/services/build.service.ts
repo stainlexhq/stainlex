@@ -298,6 +298,9 @@ export class BuildService {
       config: sources.modelSource.config,
       spec: sources.modelSource.spec,
       enabledTargets: sources.enabledTargets,
+      configuredTargets: this.parts.buildSourceService.listEnabledTargets(
+        sources.modelSource.config,
+      ),
       blockedTargets,
       targetModels,
       targetOutputPaths: sources.workspace.targetOutputPaths,

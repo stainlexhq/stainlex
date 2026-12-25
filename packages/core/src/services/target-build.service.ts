@@ -10,6 +10,7 @@ import type { IRegistryPublisher } from '@stainlex/release';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import {
   type IOutputFile,
+  type ISdkJson,
   type ITargetInspection,
   type ITargetWriter,
   TargetConfigurationException,
@@ -255,11 +256,23 @@ export class TargetBuildService {
       // Sequential on purpose: each target's checks spawn a toolchain, and the mock's free port is
       // only free until the next target asks for one.
       const selectedTargets = this.selectTargets(inputs);
+      const sdkJson = this.parts.sdkJsonBuildService.buildIfNeeded({
+        model: inputs.model,
+        selectedTargets,
+        configuredTargets: this.parts.writerArtefacts.filter(({ writer }) =>
+          inputs.configuredTargets.includes(writer.target),
+        ),
+        resolveTargetModel: (target) => this.resolveTargetModel(target, inputs),
+      });
       for (const { writer } of this.listEnabledTargets(inputs)) {
         const selected = selectedTargets.find((candidate) => candidate.writer === writer);
-        const targetInputs = { ...inputs, model: this.resolveTargetModel(writer.target, inputs) };
         const writtenTarget = selected
-          ? await this.buildTarget(selected, targetInputs, collector)
+          ? await this.buildTarget(
+              selected,
+              { ...inputs, model: this.resolveTargetModel(writer.target, inputs) },
+              sdkJson,
+              collector,
+            )
           : null;
         if (writtenTarget === null) {
           failedTargets.push(writer.target);
@@ -308,20 +321,18 @@ export class TargetBuildService {
    * writer's, the artefacts, each of its registry publishers' and the release doctor's (F39, tasks
    * 579 and 582).
    *
+   * @param sdkJson - the build's SDKJSON, passed on only to a writer that needs it (M8 task 720).
    * @returns the written target, or `null` when its checks failed and nothing was written.
    */
   private async buildTarget(
     selectedTarget: ISelectedTarget,
     inputs: ITargetBuildInputs,
+    sdkJson: ISdkJson | null,
     collector: DiagnosticCollector,
   ): Promise<IWrittenTarget | null> {
     const { writer, outputPath, artefactsModule, registryPublishers } = selectedTarget;
     const { outputFileWriterService, dependencyTargetService } = this.parts;
-    const sourceFiles = await writer.write(inputs.model, {
-      generatorVersion: this.parts.generatorVersion,
-      // Empty in `build`: a dependency's output holds no release (G41); M10 task 833 fills it.
-      dependencyReleases: new Map(),
-    });
+    const sourceFiles = await this.writeSourceFiles(selectedTarget, inputs.model, sdkJson);
     // A writer with no language profile has no artefacts module, so no mock spec and no artefacts.
     const mockSpecFile =
       artefactsModule === null ? null : artefactsModule.mockSpecFileService.build(inputs.spec);
@@ -388,6 +399,27 @@ export class TargetBuildService {
     return (
       inputs.targetModels.find((candidate) => candidate.target === target)?.model ?? inputs.model
     );
+  }
+
+  /**
+   * Runs a target's writer with what the build knows besides the SDK model.
+   *
+   * @param selectedTarget - the target whose writer runs.
+   * @param model - the SDK model the target writes.
+   * @param sdkJson - the build's SDKJSON, passed on only to a writer that needs it (M8 task 720).
+   * @returns the writer's source files.
+   */
+  private async writeSourceFiles(
+    { writer }: ISelectedTarget,
+    model: ISdkModel,
+    sdkJson: ISdkJson | null,
+  ): Promise<readonly IOutputFile[]> {
+    return writer.write(model, {
+      generatorVersion: this.parts.generatorVersion,
+      sdkJson: this.parts.sdkJsonBuildService.resolveForWriter(writer, model, sdkJson),
+      // Empty in `build`: a dependency's output holds no release (G41); M10 task 833 fills it.
+      dependencyReleases: new Map(),
+    });
   }
 
   /**

@@ -123,6 +123,7 @@ describe('the Python conformance driver, on both clients (M5 task 424)', () => {
       join(root, 'sdk'),
       await pythonWriter.write(model, {
         generatorVersion: '0.0.0-spec',
+        sdkJson: null,
         dependencyReleases: new Map(),
       }),
     );

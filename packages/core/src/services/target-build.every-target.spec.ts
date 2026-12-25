@@ -20,6 +20,7 @@ import {
   type ISdkTargetWriter,
   TargetReleaseState,
 } from '@stainlex/writer-kit';
+import { createSdkJsonModule } from '@stainlex/sdk-json';
 import { afterAll, beforeAll, describe, expect, it, type MockInstance, vi } from 'vitest';
 
 import { silentCheckEnvironmentListener } from '../constants/python-check-environment.constant.js';
@@ -38,13 +39,17 @@ import { DependencyTargetService } from './dependency-target.service.js';
 import { ShapeMemberService } from './shape-member.service.js';
 import { SkippedMemberCascadeService } from './skipped-member-cascade.service.js';
 import { SkippedReadmeExampleService } from './skipped-readme-example.service.js';
+import { SdkJsonBuildService } from './sdk-json-build.service.js';
 import { TargetBuildService } from './target-build.service.js';
 import { TargetCheckService } from './target-check.service.js';
 import { TargetFindingMapperService } from './target-finding-mapper.service.js';
 import { ToolchainService } from './toolchain.service.js';
 import { UnsupportedSkipService } from './unsupported-skip.service.js';
 
-/** A second writer beside TypeScript: one source file, no checks, no README check, no package files. */
+/**
+ * A second writer beside TypeScript: one source file, no checks, no README check, no package files.
+ * It reads SDKJSON, as M20's docs target will, so the build hands it one (M8 task 720).
+ */
 const stubWriter: ISdkTargetWriter = {
   target: 'stub',
   releaseState: TargetReleaseState.shipped,
@@ -52,7 +57,7 @@ const stubWriter: ISdkTargetWriter = {
   checkCommands: [],
   readmeCheckCommand: null,
   ownedPaths: null,
-  isSdkJsonNeeded: () => false,
+  isSdkJsonNeeded: () => true,
   languageProfile: createStubLanguageProfile('stub'),
   inspect: () => ({ shapes: [], warnings: [] }),
   write: () => Promise.resolve([{ path: 'client.stub', content: 'stub\n' }]),
@@ -66,7 +71,7 @@ const stubWriter: ISdkTargetWriter = {
  */
 describe('TargetBuildService builds every target alike (M4 task 319)', () => {
   const temporaryRoot = mkdtempSync(join(tmpdir(), 'stainlex-every-target-'));
-  const { typeScriptWriter } = createTypescriptModule(new ModelNamingService());
+  const { typeScriptWriter, codeSnippetService } = createTypescriptModule(new ModelNamingService());
   const writers = [typeScriptWriter, stubWriter];
   const childProcessService = new ChildProcessService(new EnvService(), 1_000);
   const writerKitModule = createWriterKitModule(writers, { nextFloat: () => 0.5 });
@@ -98,6 +103,13 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
     outputFileWriterService: writerKitModule.outputFileWriterService,
     targetCheckService,
     generatorVersion: '0.0.0-test',
+    sdkJsonBuildService: new SdkJsonBuildService(createSdkJsonModule().sdkJsonService, [
+      {
+        language: 'typescript',
+        codeSnippetService,
+        languageProfile: typeScriptWriter.languageProfile,
+      },
+    ]),
     targetFindingMapperService: new TargetFindingMapperService(new SpecPointerService()),
     releaseDoctorService: new ReleaseDoctorService(),
     dependencyTargetService: new DependencyTargetService(targetDependencies),
@@ -117,6 +129,8 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
     })),
   });
   let check: MockInstance<TargetCheckService['check']>;
+  let typescriptWrite: MockInstance<ISdkTargetWriter['write']>;
+  let stubWrite: MockInstance<ISdkTargetWriter['write']>;
   let outcome: ITargetsOutcome;
   let buildInputs: ITargetBuildInputs;
   let buildSources: IBuildSources;
@@ -156,6 +170,7 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
         ],
       },
       enabledTargets: ['typescript', 'stub'],
+      configuredTargets: ['typescript', 'stub'],
       blockedTargets: [],
       targetModels: [],
       targetOutputPaths: writers.map(({ target }) => ({
@@ -164,6 +179,8 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
       })),
     };
     buildInputs = inputs;
+    typescriptWrite = vi.spyOn(typeScriptWriter, 'write');
+    stubWrite = vi.spyOn(stubWriter, 'write');
     check = vi
       .spyOn(targetCheckService, 'check')
       .mockResolvedValue({ outcome: TargetCheckOutcome.passed, uncheckedReason: null });
@@ -212,6 +229,13 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
       false,
     );
     expect(existsSync(join(temporaryRoot, 'stub', 'bin/publish-npm'))).toBe(false);
+  });
+
+  it('hands SDKJSON only to the writer that needs it, built from the TypeScript target', () => {
+    const stubContext = stubWrite.mock.calls[0]?.[1];
+    expect(stubContext?.sdkJson?.docs.languages).toEqual(['typescript', 'http']);
+    expect(stubContext?.sdkJson?.readme.typescript).toBe(readWritten('typescript', 'README.md'));
+    expect(typescriptWrite.mock.calls[0]?.[1].sdkJson).toBeNull();
   });
 
   it('checks both targets the same way, each with its own README', () => {

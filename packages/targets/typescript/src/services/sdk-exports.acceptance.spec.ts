@@ -99,6 +99,7 @@ async function buildFixtureSdk(fixtureName: string, packageName: string): Promis
   );
   const sdkFiles = await typeScriptWriter.write(model, {
     generatorVersion: '0.0.0-test',
+    sdkJson: null,
     dependencyReleases: new Map(),
   });
   const sdkPath = mkdtempSync(join(temporaryDirectory, 'sdk-'));

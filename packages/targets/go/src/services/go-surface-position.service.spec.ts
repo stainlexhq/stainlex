@@ -107,6 +107,7 @@ describe('GoSurfacePositionService (F41, design 3 §10.2)', () => {
     const model: ISdkModel = await buildFixtureModel(directory, ['go']);
     const files = await goWriter.write(model, {
       generatorVersion: '0.0.0-test',
+      sdkJson: null,
       dependencyReleases: new Map(),
     });
     const sidecar = files.find(({ path }) => path === surfacePositionsFilePath);

@@ -19,7 +19,7 @@ import { buildFixtureModel } from '../../test/fixture-model.js';
 import { createGoModule } from '../go.module.js';
 
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
-const context = { generatorVersion: '0.0.0-test', dependencyReleases: new Map() };
+const context = { generatorVersion: '0.0.0-test', sdkJson: null, dependencyReleases: new Map() };
 const toolchain = new ToolchainService(new EnvService());
 
 /** One resource with a model and a body field, each of a type the writer writes on both surfaces. */

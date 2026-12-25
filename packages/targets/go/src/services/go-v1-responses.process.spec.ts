@@ -20,7 +20,7 @@ import { createGoModule } from '../go.module.js';
 
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
 const toolchain = new ToolchainService(new EnvService());
-const context = { generatorVersion: '0.0.0-test', dependencyReleases: new Map() };
+const context = { generatorVersion: '0.0.0-test', sdkJson: null, dependencyReleases: new Map() };
 
 /**
  * A spec with OneBusAway's `$shared` envelope (onebusaway-c42d3d0a-openapi.yml:1385-1401): `GET

@@ -79,6 +79,7 @@ describe('each Python key stainlex honours changes the generated output (F22, M5
   async function writeSdk(model: ISdkModel): Promise<string> {
     const files = await createTestPythonModule().pythonWriter.write(model, {
       generatorVersion: '0.0.0-test',
+      sdkJson: null,
       dependencyReleases: new Map(),
     });
     return files.map(({ path, content }) => `--- ${path}\n${content}`).join('\n');

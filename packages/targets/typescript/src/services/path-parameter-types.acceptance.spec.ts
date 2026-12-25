@@ -104,6 +104,7 @@ describe('path parameters that are nullable or have no type (F10)', () => {
     const model = await buildModel('path-parameter-types');
     const files = await typeScriptWriter.write(model, {
       generatorVersion: '0.0.0-test',
+      sdkJson: null,
       dependencyReleases: new Map(),
     });
     const resource = files.find((file) => file.path === 'src/resources/things.ts')?.content;
@@ -196,6 +197,7 @@ describe('a path parameter that is an allOf of scalars (F19)', () => {
     const model = await buildModel('path-parameter-types');
     const files = await typeScriptWriter.write(model, {
       generatorVersion: '0.0.0-test',
+      sdkJson: null,
       dependencyReleases: new Map(),
     });
     const identifiers = files.find((file) => file.path === 'src/resources/identifiers.ts')?.content;
@@ -214,6 +216,7 @@ describe('a path parameter that is an allOf of scalars (F19)', () => {
     const model = await buildModel('path-parameter-types');
     const files = await typeScriptWriter.write(model, {
       generatorVersion: '0.0.0-test',
+      sdkJson: null,
       dependencyReleases: new Map(),
     });
     const resource = files.find((file) => file.path === 'src/resources/things.ts')?.content;
@@ -226,6 +229,7 @@ describe('a path parameter that is an allOf of scalars (F19)', () => {
     const model = await buildModel('path-parameter-types');
     const files = await typeScriptWriter.write(model, {
       generatorVersion: '0.0.0-test',
+      sdkJson: null,
       dependencyReleases: new Map(),
     });
     const text = (name: string): string =>
@@ -241,6 +245,7 @@ describe('a path parameter that is an allOf of scalars (F19)', () => {
     const model = await buildModel('path-parameter-types');
     const files = await typeScriptWriter.write(model, {
       generatorVersion: '0.0.0-test',
+      sdkJson: null,
       dependencyReleases: new Map(),
     });
     stubServer.reset(() => ({ body: {}, status: 204 }));

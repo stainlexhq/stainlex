@@ -75,6 +75,7 @@ describe('the Petstore v3 SDK, written with Python and run offline (M18 tasks 14
       join(root, 'sdk'),
       await pythonWriter.write(model, {
         generatorVersion: '0.0.0-spec',
+        sdkJson: null,
         dependencyReleases: new Map(),
       }),
     );

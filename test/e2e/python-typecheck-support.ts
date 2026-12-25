@@ -122,6 +122,7 @@ async function writeSdk(
     sdkDirectory,
     await pythonWriter.write(model, {
       generatorVersion: '0.0.0-test',
+      sdkJson: null,
       dependencyReleases: new Map(),
     }),
   );

@@ -131,6 +131,7 @@ describe('TargetCheckService on a written Python SDK (M18 task 1350)', () => {
     const sdkPath = join(scratchRoot, `${name}-sdk`);
     for (const file of await pythonWriter.write(model, {
       generatorVersion: '0.0.0-test',
+      sdkJson: null,
       dependencyReleases: new Map(),
     })) {
       mkdirSync(dirname(join(sdkPath, file.path)), { recursive: true });

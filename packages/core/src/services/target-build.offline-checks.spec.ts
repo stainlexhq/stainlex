@@ -17,6 +17,7 @@ import {
   type IChildProcessOutcome,
   type IProcessRunner,
 } from '@stainlex/writer-kit';
+import { createSdkJsonModule } from '@stainlex/sdk-json';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -35,6 +36,7 @@ import { DependencyTargetService } from './dependency-target.service.js';
 import { ShapeMemberService } from './shape-member.service.js';
 import { SkippedMemberCascadeService } from './skipped-member-cascade.service.js';
 import { SkippedReadmeExampleService } from './skipped-readme-example.service.js';
+import { SdkJsonBuildService } from './sdk-json-build.service.js';
 import { TargetBuildService } from './target-build.service.js';
 import { TargetCheckService } from './target-check.service.js';
 import { TargetFindingMapperService } from './target-finding-mapper.service.js';
@@ -112,6 +114,7 @@ describe('TargetBuildService with --offline and a cold Python check environment'
         }),
       }),
       generatorVersion: '0.0.0-test',
+      sdkJsonBuildService: new SdkJsonBuildService(createSdkJsonModule().sdkJsonService, []),
       targetFindingMapperService: new TargetFindingMapperService(new SpecPointerService()),
       releaseDoctorService: new ReleaseDoctorService(),
       dependencyTargetService: new DependencyTargetService(targetDependencies),
@@ -131,6 +134,7 @@ describe('TargetBuildService with --offline and a cold Python check environment'
         ...acmeInputs,
         model: await buildFixtureModel(skeletonFixtureDirectory, ['python']),
         enabledTargets: ['python'],
+        configuredTargets: ['python'],
         blockedTargets: [],
         targetOutputPaths: [{ target: 'python', outputPath }],
         isTestStepSkipped: false,

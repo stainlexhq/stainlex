@@ -233,6 +233,7 @@ describe('M5b gate 468: Go vet, build, gofmt and the 1.22 matrix', () => {
         const sdkDirectory = mkdtempSync(join(scratchRoot, `${fixture}-${buildVariant.name}-sdk-`));
         for (const file of await goWriter.write(model, {
           generatorVersion: '0.0.0-test',
+          sdkJson: null,
           dependencyReleases: new Map(),
         })) {
           mkdirSync(dirname(join(sdkDirectory, file.path)), { recursive: true });

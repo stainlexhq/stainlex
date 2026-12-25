@@ -17,6 +17,7 @@ const generatorVersion = '0.0.0-spec';
 async function writeFileOf(model: ISdkModel, path: string): Promise<string> {
   const files: readonly IOutputFile[] = await createTestPythonModule().pythonWriter.write(model, {
     generatorVersion,
+    sdkJson: null,
     dependencyReleases: new Map(),
   });
   const file = files.find((candidate) => candidate.path === path);

@@ -30,6 +30,7 @@ describe('TypeScript tests for a [scheme, {}] root security (M18 task 1430, R51)
 
     const files = await typeScriptWriter.write(model, {
       generatorVersion: '0.0.0-test',
+      sdkJson: null,
       dependencyReleases: new Map(),
     });
 

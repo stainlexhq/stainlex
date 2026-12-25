@@ -205,6 +205,7 @@ describe('a hyphenated resource and camelCase parameters, written whole (M5a tas
     expect(pythonWriter.inspect(model).shapes).toEqual([]);
     const files = await pythonWriter.write(model, {
       generatorVersion: '0.0.0-spec',
+      sdkJson: null,
       dependencyReleases: new Map(),
     });
     const byPath = new Map(files.map(({ path, content }) => [path, content]));
@@ -229,6 +230,7 @@ describe('a hyphenated resource and camelCase parameters, written whole (M5a tas
     const model = withCardDetails(skeleton);
     const files = await createTestPythonModule().pythonWriter.write(model, {
       generatorVersion: '0.0.0-spec',
+      sdkJson: null,
       dependencyReleases: new Map(),
     });
     const byPath = new Map(files.map(({ path, content }) => [path, content]));

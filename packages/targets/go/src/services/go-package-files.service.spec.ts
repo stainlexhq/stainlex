@@ -30,6 +30,7 @@ describe('GoPackageFilesService (M5b task 466, M18 task 1304): go.mod and go.sum
       const model = await buildClientCoreModel(repositoryRoot, surface);
       const files = await goWriter.write(model, {
         generatorVersion: '0.0.0-test',
+        sdkJson: null,
         dependencyReleases: new Map(),
       });
       const goMod = files.find(({ path }) => path === 'go.mod');

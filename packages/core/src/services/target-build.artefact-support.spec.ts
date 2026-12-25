@@ -18,6 +18,7 @@ import {
   type ISdkTargetWriter,
   TargetReleaseState,
 } from '@stainlex/writer-kit';
+import { createSdkJsonModule } from '@stainlex/sdk-json';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { silentCheckEnvironmentListener } from '../constants/python-check-environment.constant.js';
@@ -33,6 +34,7 @@ import { DependencyTargetService } from './dependency-target.service.js';
 import { ShapeMemberService } from './shape-member.service.js';
 import { SkippedMemberCascadeService } from './skipped-member-cascade.service.js';
 import { SkippedReadmeExampleService } from './skipped-readme-example.service.js';
+import { SdkJsonBuildService } from './sdk-json-build.service.js';
 import { TargetBuildService } from './target-build.service.js';
 import { TargetCheckService } from './target-check.service.js';
 import { TargetFindingMapperService } from './target-finding-mapper.service.js';
@@ -107,6 +109,7 @@ describe('TargetBuildService writes only the artefacts a profile provides', () =
       }),
     }),
     generatorVersion: '0.0.0-test',
+    sdkJsonBuildService: new SdkJsonBuildService(createSdkJsonModule().sdkJsonService, []),
     targetFindingMapperService: new TargetFindingMapperService(new SpecPointerService()),
     releaseDoctorService: new ReleaseDoctorService(),
     dependencyTargetService: new DependencyTargetService(targetDependencies),
@@ -138,6 +141,7 @@ describe('TargetBuildService writes only the artefacts a profile provides', () =
           ],
         },
         enabledTargets: ['neutral'],
+        configuredTargets: ['neutral'],
         blockedTargets: [],
         targetModels: [],
         targetOutputPaths: [{ target: 'neutral', outputPath: join(temporaryRoot, 'neutral') }],

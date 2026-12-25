@@ -264,6 +264,7 @@ describe('PythonConformanceDriver', () => {
     const { pythonWriter } = createTestPythonModule();
     const written = await pythonWriter.write(grafted, {
       generatorVersion: '0.0.0-test',
+      sdkJson: null,
       dependencyReleases: new Map(),
     });
     const resource =

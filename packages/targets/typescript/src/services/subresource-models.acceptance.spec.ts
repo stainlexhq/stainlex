@@ -21,7 +21,7 @@ const fixtureConfig = readFileSync(
   join(fixtureDirectory, 'stainless.subresource-models.yml'),
   'utf8',
 );
-const context = { generatorVersion: '0.0.0-test', dependencyReleases: new Map() };
+const context = { generatorVersion: '0.0.0-test', sdkJson: null, dependencyReleases: new Map() };
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));

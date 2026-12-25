@@ -374,6 +374,7 @@ describe('an object whose oneOf or anyOf lists untyped required-only entries (D2
     const { typeScriptWriter } = createTypescriptModule(modelNamingService);
     const files = await typeScriptWriter.write(model, {
       generatorVersion: '0.0.0-test',
+      sdkJson: null,
       dependencyReleases: new Map(),
     });
     const things = files.find(({ path }) => path === 'src/resources/things.ts')?.content ?? '';
@@ -615,6 +616,7 @@ async function writeThingsTests(specYaml: string): Promise<IWrittenThingsTests> 
   const { typeScriptWriter } = createTypescriptModule(modelNamingService);
   const files = await typeScriptWriter.write(model, {
     generatorVersion: '0.0.0-test',
+    sdkJson: null,
     dependencyReleases: new Map(),
   });
   return {

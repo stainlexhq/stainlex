@@ -156,6 +156,7 @@ describe('RuffFormatter', () => {
     const model = await buildFixtureModel(skeletonFixtureDirectory, ['python']);
     const files = await createTestPythonModule().pythonWriter.write(model, {
       generatorVersion,
+      sdkJson: null,
       dependencyReleases: new Map(),
     });
     const pythonFiles = files.filter(({ path }) => path.endsWith('.py'));
@@ -174,6 +175,7 @@ describe('RuffFormatter', () => {
     for (const model of await buildFixtureModels()) {
       const files = await createTestPythonModule().pythonWriter.write(model, {
         generatorVersion,
+        sdkJson: null,
         dependencyReleases: new Map(),
       });
       for (const { path, content } of files.filter((file) => file.path.endsWith('.py'))) {
@@ -189,6 +191,7 @@ describe('RuffFormatter', () => {
     const model = await buildFixtureModel(skeletonFixtureDirectory, ['python']);
     const files = await createTestPythonModule().pythonWriter.write(model, {
       generatorVersion,
+      sdkJson: null,
       dependencyReleases: new Map(),
     });
     const clientFile = files.find(({ path }) => path.endsWith('/_client.py'));

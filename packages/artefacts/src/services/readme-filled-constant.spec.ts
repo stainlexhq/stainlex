@@ -126,6 +126,7 @@ describe('the README example of a method with a filled constant (F34, F19)', () 
       const usage = /```ts\n([\s\S]*?)```/.exec(readme)?.[1] ?? '';
       const files = await typeScriptWriter.write(model, {
         generatorVersion: '0.0.0-test',
+        sdkJson: null,
         dependencyReleases: new Map(),
       });
 

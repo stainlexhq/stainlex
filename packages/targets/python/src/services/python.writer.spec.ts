@@ -56,7 +56,11 @@ describe('PythonWriter', () => {
 
   beforeAll(async () => {
     model = await buildFixtureModel(skeletonFixtureDirectory, ['python']);
-    files = await pythonWriter.write(model, { generatorVersion, dependencyReleases: new Map() });
+    files = await pythonWriter.write(model, {
+      generatorVersion,
+      sdkJson: null,
+      dependencyReleases: new Map(),
+    });
   });
 
   it('answers to the python target, with the PascalCase keywords reserved, checked by pyright, mypy and pytest', () => {
@@ -234,6 +238,7 @@ describe('PythonWriter', () => {
   it('is deterministic and snapshot-stable: two runs give the pinned bytes, LF only', async () => {
     const secondRun = await createTestPythonModule().pythonWriter.write(model, {
       generatorVersion,
+      sdkJson: null,
       dependencyReleases: new Map(),
     });
 
@@ -260,6 +265,7 @@ describe('PythonWriter', () => {
     it('writes pagination.py, headed as a generated module, for a scheme an observed page covers', async () => {
       const written = await pythonWriter.write(withSchemes('cursor_page'), {
         generatorVersion,
+        sdkJson: null,
         dependencyReleases: new Map(),
       });
       const page = requireFile(written, 'src/acme/pagination.py');
@@ -290,7 +296,11 @@ describe('PythonWriter', () => {
         ['pagination[1]', 'pagination scheme offset_page: an offset sent in the body'],
       ]);
       await expect(
-        pythonWriter.write(refused, { generatorVersion, dependencyReleases: new Map() }),
+        pythonWriter.write(refused, {
+          generatorVersion,
+          sdkJson: null,
+          dependencyReleases: new Map(),
+        }),
       ).rejects.toBeInstanceOf(UnwritableSdkModelException);
     });
   });
@@ -319,7 +329,11 @@ describe('PythonWriter', () => {
     const withoutPackage: ISdkModel = { ...model, pythonTarget: { target: 'python' } };
 
     await expect(
-      pythonWriter.write(withoutPackage, { generatorVersion, dependencyReleases: new Map() }),
+      pythonWriter.write(withoutPackage, {
+        generatorVersion,
+        sdkJson: null,
+        dependencyReleases: new Map(),
+      }),
     ).rejects.toBeInstanceOf(UnwritableSdkModelException);
   });
 });

@@ -171,6 +171,38 @@ describe('SpecAnnotationConversionService', () => {
     expect(collector.list()[0]?.message).toContain('/paths/~1a/get');
   });
 
+  it('joins two rules that set one object method setting instead of overwriting', () => {
+    const mcpRule = (name: string, key: string): IAnnotationRule =>
+      rule(name, AnnotationPlacement.operation, ['$method.mcp'], (value) => [
+        { keyPath: ['$method', 'mcp'], value: { [key]: value } },
+      ]);
+    const { fragments } = convert(
+      {
+        paths: {
+          '/a': {
+            get: operation({
+              'x-fake-name': 'read',
+              'x-fake-mcp-name': 'tool',
+              'x-fake-mcp-description': 'Reads.',
+            }),
+          },
+        },
+      },
+      [
+        ...fakeRules,
+        mcpRule('x-fake-mcp-name', 'tool_name'),
+        mcpRule('x-fake-mcp-description', 'description'),
+      ],
+    );
+
+    expect(fragments).toEqual([
+      {
+        keyPath: ['resources', '$client', 'methods', 'read'],
+        value: { endpoint: 'get /a', mcp: { tool_name: 'tool', description: 'Reads.' } },
+      },
+    ]);
+  });
+
   it('reports an operation with a group but no method name, and places nothing for it', () => {
     const { fragments, collector } = convert({
       paths: { '/a': { get: operation({ 'x-fake-group': 'pets' }) } },

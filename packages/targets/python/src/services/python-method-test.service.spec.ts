@@ -38,6 +38,7 @@ const conformanceFixtures = fileURLToPath(
 function writeSdk(model: ISdkModel): Promise<readonly IOutputFile[]> {
   return createTestPythonModule().pythonWriter.write(model, {
     generatorVersion: '0.0.0-spec',
+    sdkJson: null,
     dependencyReleases: new Map(),
   });
 }

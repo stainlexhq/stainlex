@@ -444,6 +444,7 @@ async function writeVariant(variant: IRequirementVariant): Promise<IWrittenRequi
   const build = await buildWithDiagnostics(variant);
   const files = await typeScriptWriter.write(build.model, {
     generatorVersion: '0.0.0-test',
+    sdkJson: null,
     dependencyReleases: new Map(),
   });
   return { ...build, files };

@@ -59,6 +59,7 @@ describe('the params twin of a $shared model (task 1327)', () => {
     model = await buildFixtureModel(sharedParamsDirectory, ['python']);
     files = await createTestPythonModule().pythonWriter.write(model, {
       generatorVersion: '0.0.0-test',
+      sdkJson: null,
       dependencyReleases: new Map(),
     });
   }, 120_000);
@@ -130,6 +131,7 @@ describe('the params twin of a $shared model (task 1327)', () => {
     await expect(
       pythonWriter.write(clashing, {
         generatorVersion: '0.0.0-test',
+        sdkJson: null,
         dependencyReleases: new Map(),
       }),
     ).rejects.toThrow(UnwritableSdkModelException);

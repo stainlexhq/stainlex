@@ -17,8 +17,14 @@ export interface ITargetBuildInputs {
   config: IStainlessConfig;
   /** The loaded spec, whose raw bytes become the SDK's bundled mock spec. */
   spec: ISpecDocument;
-  /** The targets the config lists without `skip: true`. */
+  /** The targets this run writes: the config's enabled targets, narrowed by `build --target`. */
   enabledTargets: readonly string[];
+  /**
+   * Every target the config lists without `skip: true`, before `build --target` narrows them, so
+   * what a target writes from every configured target (SDKJSON, M8 task 720) does not depend on
+   * which targets the run selects (P3).
+   */
+  configuredTargets: readonly string[];
   /**
    * The targets whose writer found a shape it cannot write yet, already reported as
    * `Unsupported/NotYetWritten`: none is written, and each lands in `failedTargets` (design §3C).

@@ -82,6 +82,7 @@ describe('f20-acceptance-4 (go editions)', () => {
 
       const files = await goModule.goWriter.write(model, {
         generatorVersion: '0.0.0-test',
+        sdkJson: null,
         dependencyReleases: new Map(),
       });
       const timeoutCalls = files

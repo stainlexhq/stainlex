@@ -50,6 +50,7 @@ describe('PythonNamingOverrideService and the model naming overrides (task 479)'
     expect(pythonWriter.inspect(renamed).shapes).toEqual([]);
     const files = await pythonWriter.write(renamed, {
       generatorVersion,
+      sdkJson: null,
       dependencyReleases: new Map(),
     });
 
@@ -70,8 +71,18 @@ describe('PythonNamingOverrideService and the model naming overrides (task 479)'
 
     expect(pythonWriter.inspect(carried).shapes).toEqual([]);
     expect(
-      await pythonWriter.write(carried, { generatorVersion, dependencyReleases: new Map() }),
-    ).toEqual(await pythonWriter.write(model, { generatorVersion, dependencyReleases: new Map() }));
+      await pythonWriter.write(carried, {
+        generatorVersion,
+        sdkJson: null,
+        dependencyReleases: new Map(),
+      }),
+    ).toEqual(
+      await pythonWriter.write(model, {
+        generatorVersion,
+        sdkJson: null,
+        dependencyReleases: new Map(),
+      }),
+    );
   });
 
   it('refuses a python override of another category, which no pinned SDK shows (UNCONFIRMED)', () => {

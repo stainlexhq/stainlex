@@ -202,7 +202,11 @@ async function buildFromTexts(config: string, spec: string): Promise<IGoSurfaceB
     if (refusals.length > 0) {
       return { refusals, files: null };
     }
-    const files = await goWriter.write(model, { generatorVersion, dependencyReleases: new Map() });
+    const files = await goWriter.write(model, {
+      generatorVersion,
+      sdkJson: null,
+      dependencyReleases: new Map(),
+    });
     return { refusals, files: new Map(files.map(({ path, content }) => [path, content])) };
   } finally {
     rmSync(directory, { recursive: true, force: true });

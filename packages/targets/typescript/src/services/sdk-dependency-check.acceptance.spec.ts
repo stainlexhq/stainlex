@@ -179,6 +179,7 @@ async function prepareCheck(
   const configDirectory = mkdtempSync(join(temporaryDirectory, 'check-'));
   const sdkFiles = await typeScriptWriter.write(model, {
     generatorVersion: '0.0.0-test',
+    sdkJson: null,
     dependencyReleases: new Map(),
   });
   writeFiles(sdkPath, [...sdkFiles, ...extraFiles]);

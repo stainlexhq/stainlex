@@ -52,6 +52,7 @@ import { StainlessConfigDerivationService } from './services/stainless-config-de
 import { StainlessImportChecklistService } from './services/stainless-import-checklist.service.js';
 import { StainlessImportSourceService } from './services/stainless-import-source.service.js';
 import { StainlessWorkspaceRewriteService } from './services/stainless-workspace-rewrite.service.js';
+import type { IConfigImporter } from './ports/config-importer.port.js';
 import { StainlessConfigImporter } from './services/stainless.config-importer.js';
 import { ParityRunnerService } from './services/parity-runner.service.js';
 import { WireComparisonService } from './services/wire-comparison.service.js';
@@ -226,7 +227,9 @@ function createImportServices(
 ): IImportServices {
   const configImporters: readonly IConfigImporter[] = [
     new StainlessConfigImporter({
-      stainlessImportSourceService: new StainlessImportSourceService(new StainlessFileScanService()),
+      stainlessImportSourceService: new StainlessImportSourceService(
+        new StainlessFileScanService(),
+      ),
       stainlessConfigDerivationService: new StainlessConfigDerivationService(
         new MigrationRewriteService(new YamlEditService()),
       ),

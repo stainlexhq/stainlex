@@ -130,6 +130,7 @@ describe('the Python runtime, tested offline with pytest (M5 tasks 405, 406 and 
     const model = await buildFixtureModel(skeletonFixtureDirectory, ['python']);
     const files = await createTestPythonModule().pythonWriter.write(model, {
       generatorVersion: '0.0.0-test',
+      sdkJson: null,
       dependencyReleases: new Map(),
     });
     root = mkdtempSync(join(tmpdir(), 'stainlex-python-runtime-'));

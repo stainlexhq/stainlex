@@ -173,6 +173,7 @@ async function writeSdk(): Promise<readonly IOutputFile[]> {
   expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
   return typeScriptWriter.write(model, {
     generatorVersion: '0.0.0-test',
+    sdkJson: null,
     dependencyReleases: new Map(),
   });
 }

@@ -22,7 +22,7 @@ const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url)
 
 /** The Go tests written beside the SDKs under test: support files, never shipped. */
 const goTestsDirectory = fileURLToPath(new URL('../../test/go-tests/', import.meta.url));
-const context = { generatorVersion: '0.0.0-test', dependencyReleases: new Map() };
+const context = { generatorVersion: '0.0.0-test', sdkJson: null, dependencyReleases: new Map() };
 const toolchain = new ToolchainService(new EnvService());
 
 /** The header parameter every notes method takes: an optional list of a declared open enum. */

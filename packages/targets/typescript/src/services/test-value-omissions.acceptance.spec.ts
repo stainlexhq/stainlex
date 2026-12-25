@@ -105,6 +105,7 @@ async function writeTailsTests(
   const { typeScriptWriter } = createTypescriptModule(modelNamingService);
   const files = await typeScriptWriter.write(model, {
     generatorVersion: '0.0.0-test',
+    sdkJson: null,
     dependencyReleases: new Map(),
   });
   return {

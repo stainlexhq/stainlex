@@ -32,6 +32,7 @@ describe('optional security, a [Bearer, {}] client (M18 task 1430, R51)', () => 
     const model = await buildFixtureModel(directory, ['python']);
     files = await createTestPythonModule().pythonWriter.write(model, {
       generatorVersion: '0.0.0-spec',
+      sdkJson: null,
       dependencyReleases: new Map(),
     });
   }, 120_000);

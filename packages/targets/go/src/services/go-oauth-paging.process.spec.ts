@@ -111,6 +111,7 @@ describe('a failed token request on a later page (M5c task 458-P, review N1)', (
       expect(goWriter.inspect(model).shapes).toEqual([]);
       const files = await goWriter.write(model, {
         generatorVersion: '0.0.0-test',
+        sdkJson: null,
         dependencyReleases: new Map(),
       });
       const directory = join(root, 'sdk');

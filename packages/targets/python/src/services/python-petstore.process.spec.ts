@@ -73,6 +73,7 @@ describe('the Petstore SDK, written with Python and run offline (M18 Python lane
     root = mkdtempSync(join(tmpdir(), 'stainlex-python-petstore-'));
     files = await pythonWriter.write(model, {
       generatorVersion: '0.0.0-spec',
+      sdkJson: null,
       dependencyReleases: new Map(),
     });
     writeFiles(join(root, 'sdk'), files);
