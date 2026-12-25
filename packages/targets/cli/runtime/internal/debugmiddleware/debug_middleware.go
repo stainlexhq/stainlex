@@ -3,7 +3,6 @@
 package debugmiddleware
 
 import (
-	"bytes"
 	"fmt"
 	"io"
 	"log"
@@ -11,6 +10,9 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
+	"unicode"
+	"unicode/utf8"
 )
 
 type (
@@ -41,6 +43,9 @@ func NewRequestLogger(credentials Credentials) *RequestLogger {
 // redacted stands in the log for a credential.
 const redacted = "<REDACTED>"
 
+// bodyLogLimit is the most of a text body the log shows, in bytes.
+const bodyLogLimit = 64 << 10
+
 // credentialHeaders are the headers whose values are always redacted, in lower case. True marks a header
 // whose value may start with an authentication scheme, which stays readable.
 var credentialHeaders = map[string]bool{
@@ -60,13 +65,12 @@ var authSchemes = []string{
 }
 
 // Middleware returns the middleware that logs each request and response, with credentials redacted. The
-// API and the caller still receive the originals. An event stream is logged without its body, because
-// reading it would hold the events back.
+// API and the caller still receive the originals. A body is never held back: the log notes it as it passes
+// through, and shows it once it has been read to its end or closed. It shows the start of a text body, and
+// only the type and size of any other.
 func (l *RequestLogger) Middleware() Middleware {
 	return func(req *http.Request, next MiddlewareNext) (*http.Response, error) {
-		if err := l.logRequest(req); err != nil {
-			return nil, err
-		}
+		l.logRequest(req)
 		resp, err := next(req)
 		if err != nil || resp == nil {
 			return resp, err
@@ -76,46 +80,32 @@ func (l *RequestLogger) Middleware() Middleware {
 	}
 }
 
-// logRequest logs a request and leaves its body readable again.
-func (l *RequestLogger) logRequest(req *http.Request) error {
-	content, err := peekBody(&req.Body)
-	if err != nil {
-		req.Body.Close()
-		return fmt.Errorf("cannot read the request body for the debug log: %w", err)
-	}
+// logRequest logs a request without its body, which is logged as the API receives it.
+func (l *RequestLogger) logRequest(req *http.Request) {
 	host := req.Host
 	if host == "" {
 		host = req.URL.Host
 	}
-	startLine := fmt.Sprintf("%s %s HTTP/%d.%d\r\nHost: %s",
-		req.Method, l.redactURL(req.URL), req.ProtoMajor, req.ProtoMinor, host)
-	log.Printf("Request:\n%s", l.renderMessage(startLine, req.Header, content))
-	return nil
+	log.Printf("Request:\n%s %s HTTP/%d.%d\r\nHost: %s\r\n%s",
+		req.Method, l.redactURL(req.URL), req.ProtoMajor, req.ProtoMinor, host, l.renderHeader(req.Header))
+	req.Body = watchBody("Request body", req.Header, req.Body)
 }
 
-// logResponse logs a response and leaves its body readable again. When the body breaks off, the part
-// that arrived is logged, and the caller meets the same error after that part.
+// logResponse logs a response without its body, which is logged as the caller reads it.
 func (l *RequestLogger) logResponse(resp *http.Response) {
-	var content []byte
-	if !isEventStream(resp.Header) {
-		content, _ = peekBody(&resp.Body)
-	}
 	status := resp.Status
 	if status == "" {
 		status = fmt.Sprintf("%d %s", resp.StatusCode, http.StatusText(resp.StatusCode))
 	}
-	startLine := fmt.Sprintf("HTTP/%d.%d %s", resp.ProtoMajor, resp.ProtoMinor, status)
-	log.Printf("Response:\n%s", l.renderMessage(startLine, resp.Header, content))
+	log.Printf("Response:\nHTTP/%d.%d %s\r\n%s", resp.ProtoMajor, resp.ProtoMinor, status, l.renderHeader(resp.Header))
+	resp.Body = watchBody("Response body", resp.Header, resp.Body)
 }
 
-// renderMessage writes a message as HTTP text, with credential headers redacted.
-func (l *RequestLogger) renderMessage(startLine string, header http.Header, content []byte) string {
+// renderHeader writes a header set as HTTP text, with credentials redacted.
+func (l *RequestLogger) renderHeader(header http.Header) string {
 	var text strings.Builder
-	text.WriteString(startLine + "\r\n")
 	// Writing to a strings.Builder cannot fail.
 	_ = l.redactHeader(header).Write(&text)
-	text.WriteString("\r\n")
-	text.Write(content)
 	return text.String()
 }
 
@@ -164,36 +154,92 @@ func (l *RequestLogger) isCredentialParameter(escapedName string) bool {
 	return err == nil && slices.Contains(l.credentials.QueryParams, name)
 }
 
-// isEventStream tells whether a response streams server-sent events.
-func isEventStream(header http.Header) bool {
-	mediaType, _, _ := strings.Cut(header.Get("Content-Type"), ";")
-	return strings.EqualFold(strings.TrimSpace(mediaType), "text/event-stream")
+// watchedBody passes a body through unchanged, and logs it once when it ends or is closed.
+type watchedBody struct {
+	io.ReadCloser
+	title       string // what the log calls the body
+	contentType string // the type its message declares, if any
+
+	mutex    sync.Mutex // a transport may close a body while it still reads it
+	start    []byte     // the first bytes, up to bodyLogLimit
+	size     int64      // how many bytes have passed
+	isLogged bool
 }
 
-// replayedBody reads a body again from its start and closes the original.
-type replayedBody struct {
-	io.Reader
-	io.Closer
-}
-
-// failedReader reports the error a body ended with.
-type failedReader struct{ err error }
-
-// Read returns the error.
-func (r failedReader) Read([]byte) (int, error) { return 0, r.err }
-
-// peekBody returns a body's content and replaces the body with one that reads the same: the content, then
-// the read error if there was one. A missing body stays as it is.
-func peekBody(body *io.ReadCloser) ([]byte, error) {
-	original := *body
-	if original == nil || original == http.NoBody {
-		return nil, nil
+// watchBody returns a body that is logged as it is read. A missing body stays as it is.
+func watchBody(title string, header http.Header, body io.ReadCloser) io.ReadCloser {
+	if body == nil || body == http.NoBody {
+		return body
 	}
-	content, err := io.ReadAll(original)
-	var replay io.Reader = bytes.NewReader(content)
+	return &watchedBody{ReadCloser: body, title: title, contentType: header.Get("Content-Type")}
+}
+
+// Read passes on the next bytes and notes them. The end of the body, or an error, logs it.
+func (b *watchedBody) Read(buffer []byte) (int, error) {
+	count, err := b.ReadCloser.Read(buffer)
+	b.mutex.Lock()
+	b.size += int64(count)
+	b.start = append(b.start, buffer[:min(count, bodyLogLimit-len(b.start))]...)
+	b.mutex.Unlock()
 	if err != nil {
-		replay = io.MultiReader(replay, failedReader{err})
+		b.logOnce()
 	}
-	*body = replayedBody{Reader: replay, Closer: original}
-	return content, err
+	return count, err
+}
+
+// Close closes the body, and logs what was read of it.
+func (b *watchedBody) Close() error {
+	b.logOnce()
+	return b.ReadCloser.Close()
+}
+
+// logOnce logs the body as far as it has been read, the first time it is called.
+func (b *watchedBody) logOnce() {
+	b.mutex.Lock()
+	defer b.mutex.Unlock()
+	if b.isLogged || b.size == 0 {
+		return
+	}
+	b.isLogged = true
+	log.Printf("%s:\n%s", b.title, describeBody(b.start, b.size, b.contentType))
+}
+
+// describeBody returns the start of a text body, with a note when it is cut, or the type and size of any
+// other body.
+func describeBody(start []byte, size int64, contentType string) string {
+	isCut := size > int64(len(start))
+	if isCut {
+		start = dropSplitCharacter(start)
+	}
+	if !isText(start) {
+		if contentType == "" {
+			contentType = "no declared type"
+		}
+		return fmt.Sprintf("[binary content: %s, %d bytes]", contentType, size)
+	}
+	if isCut {
+		return fmt.Sprintf("%s\n[cut: this body is %d bytes long, and only its first %d are shown]", start, size, len(start))
+	}
+	return string(start)
+}
+
+// dropSplitCharacter removes the first bytes of a character that a cut has split from the end of a text.
+func dropSplitCharacter(text []byte) []byte {
+	for index := len(text) - 1; index >= max(0, len(text)-utf8.UTFMax); index-- {
+		if utf8.RuneStart(text[index]) {
+			if !utf8.FullRune(text[index:]) {
+				return text[:index]
+			}
+			break
+		}
+	}
+	return text
+}
+
+// isText tells whether content is safe to show: valid UTF-8 with no control characters but white space.
+// The content decides, not its declared type, which may be missing or wrong.
+func isText(content []byte) bool {
+	return utf8.Valid(content) && !strings.ContainsFunc(string(content), func(char rune) bool {
+		return unicode.IsControl(char) && !unicode.IsSpace(char)
+	})
 }

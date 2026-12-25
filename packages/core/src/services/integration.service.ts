@@ -295,7 +295,7 @@ export class IntegrationService {
       const clone = this.findClone(run, written.target);
       let isHeld: boolean;
       try {
-        isHeld = await this.commitOne(clone, run);
+        isHeld = await this.commitOne(clone, written.scaffoldPaths, run);
       } catch (error) {
         if (!(error instanceof DomainException)) {
           throw error;
@@ -367,6 +367,8 @@ export class IntegrationService {
    * run's `mergedConfigBranch`, if any, into that integrated branch.
    *
    * @param clone - the target, its clone, its scratch directory and its integrated branch.
+   * @param scaffoldPaths - the target's scaffold files, which the generated commit protects after
+   *   their first commit (M20 task 1543).
    * @param run - the model's hashes, `--push`, `--resume`, the config branch to merge and the
    *   collector.
    * @returns whether the custom code held; when not, the clone's branches were reset and the
@@ -375,7 +377,11 @@ export class IntegrationService {
    *   post-merge vetting; the integrated branch keeps the integration and the copy did not land.
    * @throws ConfigBranchRefusedException when the merged config branch cannot be merged.
    */
-  private async commitOne(clone: IIntegrationClone, run: IIntegrationRun): Promise<boolean> {
+  private async commitOne(
+    clone: IIntegrationClone,
+    scaffoldPaths: readonly string[],
+    run: IIntegrationRun,
+  ): Promise<boolean> {
     const committedGenerated = await this.parts.generatedCommitService.commit(
       {
         repositoryPath: clone.outputPath,
@@ -383,6 +389,7 @@ export class IntegrationService {
         treeDirectory: clone.scratchPath,
         target: clone.target,
         keepFiles: clone.keepFiles,
+        scaffoldPaths,
         specHash: run.inputs.model.specHash,
         configHash: run.inputs.model.configHash,
         generatorVersion: this.parts.generatorVersion,

@@ -17,6 +17,7 @@ A shape a target cannot write yet stops that target's build with `Unsupported/No
 | Target | Writer | Artefacts written | Artefacts not written |
 |---|---|---|---|
 | `cli` | preview | none | `README.md`; `api.md`; `CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`; `MIGRATION.md`; `LICENSE`; `.stats.yml`; the breaking-change workflow; `scripts/mock-spec.json` |
+| `docs` | preview | not applicable: no language profile | not applicable: no language profile |
 | `go` | shipped | `CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`; `LICENSE`; `README.md`; `api.md`; `.stats.yml`; `scripts/mock-spec.json` | `MIGRATION.md`; the breaking-change workflow |
 | `python` | shipped | `CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`; `README.md`; `api.md`; `LICENSE`; `.stats.yml`; the breaking-change workflow; `scripts/mock-spec.json` | `MIGRATION.md` |
 | `typescript` | shipped | `README.md`; `api.md`; `CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`; `MIGRATION.md`; `LICENSE`; `.stats.yml`; the breaking-change workflow; `scripts/mock-spec.json` | none |
@@ -31,6 +32,8 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 ## Pagination
 
 **cli**: no pagination shape is refused.
+
+**docs**: no pagination shape is refused.
 
 **go**: refused:
 
@@ -86,6 +89,18 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 | Row | Not supported | Evidence |
 |---|---|---|
 | `testValue.unsatisfiableComposition` | an allOf asks for values no one test value satisfies | A mistake in the spec or settings, not an SDK shape |
+
+## docs: shapes not written yet
+
+3 shapes are refused, in 1 kinds. The Evidence column says whether a Stainless SDK shows the shape.
+
+### `docs`: Not yet written
+
+| Row | Not supported | Evidence |
+|---|---|---|
+| `site.nonJsonExampleResponse` | an example response that is not JSON is shown as plain text, with no tree | A Stainless SDK shows this shape |
+| `site.secondSdkVersion` | only one SDK version is documented; side-by-side versions are not supported yet | No Stainless SDK shows this shape |
+| `site.webhookEventPage` | webhook events get no reference page and no overview; their unwrap methods are listed as methods | A Stainless SDK shows this shape |
 
 ## go: shapes not written yet
 

@@ -355,9 +355,9 @@ describe('OutputFileWriterService', () => {
       await writer.commit(prepared);
 
       expect(await fileSystem.listEntries(outputPath)).toEqual([
-        { path: 'package.json', isDirectory: false },
-        { path: 'src', isDirectory: true },
-        { path: 'src/index.ts', isDirectory: false },
+        { path: 'package.json', isDirectory: false, isLink: false },
+        { path: 'src', isDirectory: true, isLink: false },
+        { path: 'src/index.ts', isDirectory: false, isLink: false },
       ]);
       expect(await listSiblings()).toEqual(['sdk']);
     });

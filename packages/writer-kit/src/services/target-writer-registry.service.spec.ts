@@ -23,6 +23,8 @@ const typescriptWriter: ISdkTargetWriter = {
     { step: TargetCheckStep.test, command: 'jest', toolchain: ToolchainKind.nodePackage, args: [] },
   ],
   readmeCheckCommand: null,
+  snippetCheckCommand: null,
+  buildSnippetCheckFiles: () => [],
   ownedPaths: null,
   isSdkJsonNeeded: () => false,
   // The registry never reads the profile: it only holds the writer.

@@ -10,11 +10,11 @@ import (
 	"math"
 	"math/big"
 	"reflect"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/goccy/go-yaml"
 	"github.com/urfave/cli/v3"
@@ -62,13 +62,12 @@ type Flag[T FlagValue] struct {
 	DataAliases []string
 
 	count      int       // how many times the flag was set
-	origin     Origin    // where the value came from
 	hasBeenSet bool      // whether a flag, a source or an inner flag set it
 	applied    bool      // whether PreParse has run
 	value      cli.Value // the parsed value
 
-	// fieldOrigins holds the origin of each field of an object that an inner flag set.
-	fieldOrigins map[string]Origin
+	// origins holds where the value came from, then the parts that came from elsewhere, oldest first.
+	origins []partOrigin
 }
 
 // InRequest is a flag whose value goes into an API request.
@@ -82,25 +81,34 @@ type InRequest interface {
 	GetDataAliases() []string
 }
 
-// Origin says where a flag's value, or a part of it, came from.
+// Origin says where a flag's value, or a part of it, came from. Only OriginCommandLine lets a value name a
+// file to read; treat every other origin, known or not, as text.
 type Origin int
 
 const (
-	// OriginDefault is the flag's own default, or no value at all.
-	OriginDefault Origin = iota
+	// OriginUnknown is a part that is not in the value, or whose origin nobody recorded.
+	OriginUnknown Origin = iota
+	// OriginDefault is the flag's own default.
+	OriginDefault
 	// OriginEnvironment is another source of the flag, such as an environment variable.
 	OriginEnvironment
-	// OriginCommandLine is a value typed on the command line, the only one that may name a file to read.
+	// OriginCommandLine is a value typed on the command line.
 	OriginCommandLine
-	// OriginPiped is piped data, which must never make the CLI read a file.
+	// OriginPiped is piped data.
 	OriginPiped
 )
 
 // HasOrigin is a flag that knows where each part of its value came from.
 type HasOrigin interface {
 	// OriginOf returns the origin of the part of the value at path: object keys and list positions, from
-	// the outside in. With no path it returns OriginPiped when any part was piped.
+	// the outside in. A part made of smaller ones is OriginCommandLine only when all of them are.
 	OriginOf(path ...string) Origin
+}
+
+// partOrigin is the origin of one part of a value, and of everything below it that has none of its own.
+type partOrigin struct {
+	path   []string
+	origin Origin
 }
 
 // RequiredFlagOrStdin is a flag that must be given either on the command line or in piped data.
@@ -154,41 +162,63 @@ func (f Flag[T]) GetDataAliases() []string { return f.DataAliases }
 // valueType returns the type of the flag's value.
 func (f *Flag[T]) valueType() reflect.Type { return reflect.TypeFor[T]() }
 
-// OriginOf returns where the part of the value at path came from. Only an object's own fields can differ:
-// everything below a field, and every element of a list, came from the same place.
+// OriginOf returns where the part of the value at path came from, as HasOrigin describes.
 func (f *Flag[T]) OriginOf(path ...string) Origin {
-	if len(path) > 0 {
-		if origin, ok := f.fieldOrigins[path[0]]; ok {
-			return origin
-		}
-		return f.origin
+	if !holdsPart(f.Get(), path) {
+		return OriginUnknown
 	}
-	for _, origin := range f.fieldOrigins {
-		if origin == OriginPiped {
-			return OriginPiped
+	origin := f.recordedOrigin(path)
+	for _, part := range f.origins {
+		isBelow := len(part.path) > len(path) && slices.Equal(part.path[:len(path)], path)
+		if isBelow && (part.origin == OriginPiped || origin == OriginCommandLine) {
+			origin = part.origin
 		}
 	}
-	return f.origin
+	return origin
+}
+
+// recordedOrigin returns the origin recorded last for a part, or for a part it is in.
+func (f *Flag[T]) recordedOrigin(path []string) Origin {
+	for _, part := range slices.Backward(f.origins) {
+		if len(part.path) <= len(path) && slices.Equal(part.path, path[:len(part.path)]) {
+			return part.origin
+		}
+	}
+	return OriginUnknown
 }
 
 // recordOrigin notes where the whole value came from.
 func (f *Flag[T]) recordOrigin(origin Origin) {
-	f.origin, f.fieldOrigins = origin, nil
+	f.origins = []partOrigin{{origin: origin}}
 }
 
-// recordFieldOrigin notes where an inner field came from. The elements of a list share one origin, which
-// stays piped once any of them is.
-func (f *Flag[T]) recordFieldOrigin(field string, origin Origin) {
-	if _, isObject := f.Get().(map[string]any); !isObject {
-		if f.origin != OriginPiped {
-			f.origin = origin
+// recordPartOrigin notes where one part of the value came from, when it differs from what it is in.
+func (f *Flag[T]) recordPartOrigin(origin Origin, path ...string) {
+	if f.recordedOrigin(path) != origin {
+		f.origins = append(f.origins, partOrigin{path: path, origin: origin})
+	}
+}
+
+// holdsPart tells whether a value has a part at path.
+func holdsPart(value any, path []string) bool {
+	for _, key := range path {
+		if object, isObject := value.(map[string]any); isObject {
+			field, ok := object[key]
+			if !ok {
+				return false
+			}
+			value = field
+			continue
 		}
-		return
+		list := reflect.ValueOf(value)
+		position, err := strconv.Atoi(key)
+		if list.Kind() != reflect.Slice || err != nil || strconv.Itoa(position) != key ||
+			position < 0 || position >= list.Len() {
+			return false
+		}
+		value = list.Index(position).Interface()
 	}
-	if f.fieldOrigins == nil {
-		f.fieldOrigins = map[string]Origin{}
-	}
-	f.fieldOrigins[field] = origin
+	return true
 }
 
 // sendsToRequest tells whether the flag has a place in the request.
@@ -199,6 +229,7 @@ func (f *Flag[T]) sendsToRequest() bool {
 // PreParse resets the value to the default and validates it; urfave/cli calls it before parsing.
 func (f *Flag[T]) PreParse() error {
 	f.value = &flagValue[T]{held: f.Default}
+	f.recordOrigin(OriginDefault)
 	f.applied = true
 	if f.Validator != nil {
 		return f.Validator(f.Default)
@@ -235,7 +266,7 @@ func (f *Flag[T]) Set(_ string, raw string) error {
 		}
 	}
 	var next flagValue[T]
-	startsList := isSliceType(reflect.TypeFor[T]()) && !f.hasBeenSet
+	startsList := isSliceType(f.valueType()) && !f.hasBeenSet
 	if current, ok := f.value.(*flagValue[T]); ok && !startsList {
 		next = *current
 	}
@@ -248,7 +279,11 @@ func (f *Flag[T]) Set(_ string, raw string) error {
 		}
 	}
 	f.value = &next
-	f.recordOrigin(OriginCommandLine)
+	if isSliceType(f.valueType()) && !startsList {
+		f.recordPartOrigin(OriginCommandLine, strconv.Itoa(reflect.ValueOf(next.held).Len()-1))
+	} else {
+		f.recordOrigin(OriginCommandLine)
+	}
 	f.hasBeenSet = true
 	return nil
 }
@@ -362,8 +397,9 @@ func (f *Flag[T]) IsBoolFlag() bool {
 }
 
 // SetInnerField sets one field of the flag's object, or of the last object of its list, and marks the
-// flag set; an inner flag calls it. A flag that was never prepared starts from an empty value.
-func (f *Flag[T]) SetInnerField(field string, fieldValue any) {
+// flag set; an inner flag calls it, with the origin of the field's value. A flag that was never prepared
+// starts from an empty value.
+func (f *Flag[T]) SetInnerField(field string, fieldValue any, origin Origin) {
 	holder, ok := f.value.(*flagValue[T])
 	if !ok {
 		holder = &flagValue[T]{}
@@ -371,6 +407,11 @@ func (f *Flag[T]) SetInnerField(field string, fieldValue any) {
 	}
 	holder.SetInnerField(field, fieldValue)
 	f.hasBeenSet = true
+	if held := reflect.ValueOf(holder.Get()); held.Kind() == reflect.Slice && held.Len() > 0 {
+		f.recordPartOrigin(origin, strconv.Itoa(held.Len()-1), field)
+	} else {
+		f.recordPartOrigin(origin, field)
+	}
 }
 
 // SeedInnerCollection makes an untyped flag that holds nothing ready to take inner fields, as an empty
@@ -392,7 +433,7 @@ func (f *Flag[T]) SeedInnerCollection(isArrayOfObjects bool) {
 
 // SettableInnerField is a flag whose object value an inner flag can set a field on.
 type SettableInnerField interface {
-	SetInnerField(string, any)
+	SetInnerField(field string, fieldValue any, origin Origin)
 }
 
 // InnerFieldSeeder is a flag that can prepare an untyped value before an inner field is set on it.
@@ -666,7 +707,7 @@ func outerHoldsField(inner HasOuterFlag) bool {
 	if outerValue == nil || (isObject && object == nil) {
 		return true
 	}
-	if origin, ok := outer.(HasOrigin); ok && !isObject && origin.OriginOf() != OriginPiped {
+	if origin, ok := outer.(HasOrigin); !isObject && (!ok || origin.OriginOf() != OriginPiped) {
 		return true
 	}
 	_, held := object[inner.GetInnerField()]
@@ -962,15 +1003,12 @@ func parseStructured[T FlagValue](raw string) (any, error) {
 	return nil, fmt.Errorf("not valid YAML or JSON: %w", err)
 }
 
-// isPlainWord tells whether text that is not YAML is still plainly one word, so it is kept as a string:
-// it holds only letters, digits, `_`, `-`, `.` and `=`.
+// plainWord matches letters, digits, `_`, `-`, `.` and `=` alone.
+var plainWord = regexp.MustCompile(`^[\p{L}\p{Nd}_.=-]+$`)
+
+// isPlainWord tells whether text that is not YAML is still plainly one word, so it is kept as a string.
 func isPlainWord(text string) bool {
-	for _, char := range text {
-		if !unicode.IsLetter(char) && !unicode.IsDigit(char) && !strings.ContainsRune("_-.=", char) {
-			return false
-		}
-	}
-	return true
+	return plainWord.MatchString(text)
 }
 
 // describeType names a value type in help, as TypeName documents. A nullable type is named after the

@@ -1,0 +1,28 @@
+import { DocsSearchService } from '@stainlex/writer-kit';
+
+import { mcpServerTemplates } from './constants/mcp-server-templates.constant.js';
+import type { IMcpModuleParts } from './interfaces/i-mcp-module-parts.js';
+import { McpDocsSearchFileService } from './services/mcp-docs-search-file.service.js';
+import { McpPackageFilesService } from './services/mcp-package-files.service.js';
+import { McpRuntimeFilesService } from './services/mcp-runtime-files.service.js';
+import { McpServerWriterService } from './services/mcp-server-writer.service.js';
+
+/**
+ * Wires the services that write the generated MCP server package (F31, D190).
+ *
+ * @param parts - the SDK's own header service, formatter and naming service, so both packages share them.
+ * @returns the writer of the server's files, for the TypeScript writer to append.
+ * @remarks
+ * A later file service (M9) joins the list here; its place in the list is its place in the output.
+ */
+export function createMcpServerWriterService(parts: IMcpModuleParts): McpServerWriterService {
+  return new McpServerWriterService(
+    [
+      new McpPackageFilesService(),
+      new McpRuntimeFilesService(mcpServerTemplates),
+      new McpDocsSearchFileService(new DocsSearchService()),
+    ],
+    parts.fileHeaderService,
+    parts.formatter,
+  );
+}

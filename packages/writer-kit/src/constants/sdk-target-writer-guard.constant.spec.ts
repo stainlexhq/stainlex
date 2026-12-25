@@ -26,6 +26,8 @@ const sdkWriter: ISdkTargetWriter = {
   languageProfile: createStubLanguageProfile('acme'),
   reservedTypeNames: [],
   readmeCheckCommand: null,
+  snippetCheckCommand: null,
+  buildSnippetCheckFiles: () => [],
   buildCheckConfigFiles: () => [],
 };
 

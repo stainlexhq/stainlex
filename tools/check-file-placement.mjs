@@ -146,6 +146,12 @@ const targetAllowedPackages = ['@stainlex/sdk-model', '@stainlex/writer-kit'];
  */
 const targetNamingSubpathPattern = /^@stainlex\/target-[a-z]+\/naming$/u;
 
+/**
+ * The target packages with no language profile (M20 R56): they render from the SDK model and SDKJSON
+ * alone, so they may not import even another target's naming subpath.
+ */
+const nonLanguageTargetPackagePaths = ['packages/targets/docs'];
+
 /** The scope every stainlex package is published under. */
 const generatorPackageScope = '@stainlex/';
 
@@ -214,6 +220,12 @@ function findTargetImportViolation(specifier, importingPath, targetPackagePath) 
   }
 
   const packageName = specifier.split('/').slice(0, 2).join('/');
+
+  if (nonLanguageTargetPackagePaths.includes(targetPackagePath)) {
+    return targetAllowedPackages.includes(packageName)
+      ? null
+      : `a target with no language profile may import only ${targetAllowedPackages.join(', ')} of the stainlex packages, not '${specifier}' (R56)`;
+  }
 
   return targetAllowedPackages.includes(packageName) || targetNamingSubpathPattern.test(specifier)
     ? null
