@@ -48,6 +48,9 @@ import { hostedLocation } from '../constants/speakeasy-workflow-keys.constant.js
 export class SpeakeasyConfigImporter implements IConfigImporter {
   readonly source = ImportSource.speakeasy;
 
+  /** The plan merges its keys over the shared guess itself. */
+  readonly isConfigComplete = true;
+
   /**
    * @param parts - the reader, mappings, translators, guess and merge.
    */

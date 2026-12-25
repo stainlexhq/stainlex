@@ -1,12 +1,11 @@
 import { DomainException } from '@stainlex/diagnostics';
 
 /**
- * Raised when `init` has nowhere to write: a config already exists and so does the file `init` writes
- * beside it.
+ * Raised when a `stainlex.yml` appears between `init`'s check that there is none and its write.
  *
  * @remarks
  * Exit `2`, invalid usage: `init` never overwrites (F9), so the existing file is left byte for byte
- * as it was. It is also raised when the file appears between the check and the write.
+ * as it was.
  */
 export class InitConfigExistsException extends DomainException {
   readonly code = 'initConfigExists';
@@ -18,7 +17,7 @@ export class InitConfigExistsException extends DomainException {
    */
   constructor(readonly existingPath: string) {
     super(
-      `${existingPath} already exists, and init never overwrites a file. Review it, or delete it and run init again.`,
+      `${existingPath} already exists, and init never overwrites a file. Run init again to use it.`,
       [existingPath],
     );
   }

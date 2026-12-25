@@ -11,7 +11,7 @@ export const stainlexDirectoryName = '.stainlex';
 
 /**
  * What `.stainlex/.gitignore` holds: everything ignored but itself and the workspace file (M19
- * design §2.3a), so runtime state and `--force`'s backups stay out of git.
+ * design §2.3a), so runtime state and `--allow-dirty`'s backups stay out of git.
  *
  * @remarks
  * Written by `workspace init` and by the import, each only when the folder has no `.gitignore`; the

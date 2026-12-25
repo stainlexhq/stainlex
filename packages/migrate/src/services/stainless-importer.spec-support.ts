@@ -13,6 +13,7 @@ import { StainlessImportChecklistService } from './stainless-import-checklist.se
 import { StainlessImportSourceService } from './stainless-import-source.service.js';
 import { StainlessWorkspaceRewriteService } from './stainless-workspace-rewrite.service.js';
 import { StainlessConfigImporter } from './stainless.config-importer.js';
+import { PosixUndoShell } from './posix.undo-shell.js';
 import { WorkingTreeGuardService } from './working-tree-guard.service.js';
 
 /** The git service the specs' importer and apply step run through, with the real git. */
@@ -34,7 +35,7 @@ export const stainlessImporter = new StainlessConfigImporter({
 /** The guarded apply step, as `migrate.module.ts` wires it. */
 export const importPlanApplyService = new ImportPlanApplyService(
   new WorkingTreeGuardService(specGitRepositoryService),
-  new ImportFileMoverService(specGitRepositoryService),
+  new ImportFileMoverService(specGitRepositoryService, new PosixUndoShell()),
 );
 
 /** One import's plan and the findings it raised. */
@@ -63,7 +64,7 @@ export async function planStainlessImport(startDirectory: string): Promise<IPlan
       targets: [],
       org: null,
       specOverrides: [],
-      isForced: false,
+      isDirtyAllowed: false,
     },
     collector,
   );
@@ -81,7 +82,7 @@ export async function applyStainlessImport(startDirectory: string): Promise<IPla
   await importPlanApplyService.apply({
     startDirectory,
     plan: planned.plan,
-    isForced: false,
+    isDirtyAllowed: false,
     collector: planned.collector,
   });
   return planned;

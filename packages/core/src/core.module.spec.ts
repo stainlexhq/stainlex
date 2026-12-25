@@ -794,9 +794,6 @@ describe('the package modules', () => {
       'adoptionReleaseStateService',
       'adoptionWorkflowScanService',
       'adoptionWorkspaceService',
-      'configImporters',
-      'importDetectionService',
-      'importPlanApplyService',
       'adoptionDriftService',
       'adoptionInvariantService',
       'adoptionReportService',
@@ -804,7 +801,6 @@ describe('the package modules', () => {
       'exportCheckService',
       'migrationClassificationService',
       'migrationReportService',
-      'migrationRewriteService',
       'parityRunnerService',
     ]);
   });
