@@ -12,8 +12,8 @@ stainless_keys: [".stainless/workspace.json", stainless-workspace.json, organiza
 
 **Area: core · Phase 1 · Stainless parity: full**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature finds, loads and validates the config file and the workspace file. It also
+Stainlex is an open-source SDK generator that rebuilds Stainless. Its config, `stainlex.yml`, has the format
+of a `stainless.yml`. This feature finds, loads and validates the config file and the workspace file. It also
 publishes a JSON schema, so that editors validate and autocomplete the config with no stainlex-specific
 plugin. Every other feature reads its keys through the validated config object this feature produces.
 
@@ -22,27 +22,31 @@ belongs to [F13](f13-pagination.md). The full key → feature table is the
 [key mapping](../04-migration/key-mapping.md). F2 owns only the file, its discovery and its validation.
 
 **Must do**
-- **Accept both filenames.** `stainlex.yml` and `stainless.yml`, plus any `*.stainless.yml`, are read
-  identically ([D5](../06-decisions/decision-log.md)).
-  - If both `stainlex.yml` and `stainless.yml` exist in the same directory, that is Fatal
-    (`Migration/AmbiguousConfigFile`, naming both). Neither is picked silently (P6).
+- **One config file: `stainlex.yml`** (D166, D180; it replaces "accept both filenames", D5).
+  - Its format is `stainless.yml`'s, plus stainlex's own keys. A valid `stainless.yml` is a valid `stainlex.yml`.
+  - Stainless files with no `stainlex.yml` stop the run: Fatal `Migration/NotMigrated`, whose fix is `stainlex init`.
+  - A Stainless file beside `stainlex.yml` is the Error `Migration/LeftoverStainlessFile`. It is never read.
+  - A path the user names (`--config`, `stainless_config`) is read whatever its name. A Stainless name raises
+    `Migration/NotMigrated` at Warning.
   - YAML and JSON are both accepted.
 - **Discovery order** (first match wins). Each step is reported at Note level in verbose output:
   1. An explicit `--config` path.
   2. The workspace file's `stainless_config` entry.
-  3. `stainlex.yml`, `stainless.yml` or `*.stainless.yml` in the current directory.
+  3. `stainlex.yml` in the current directory.
 - **Workspace file.**
-  - Read `.stainless/workspace.json`, and also the legacy name `stainless-workspace.json`. Search
-    upward from the current directory.
+  - Read `.stainlex/workspace.json`. Search upward from the current directory. `stainlex init` moves
+    `.stainless/workspace.json` and the legacy `stainless-workspace.json` there.
   - Honour its keys `project`, `openapi_spec`, `stainless_config` and `targets.<name>.output_path`.
   - Resolve every path relative to the workspace file, not to the current directory.
   - `project` names a Stainless cloud project. Stainlex has no projects (P8), so it parses the key and
     ignores it with a Note.
-  - **Stainlex addition** (not Stainless behaviour): stainlex also accepts `.stainlex/workspace.json`.
-    When both directories exist, the stainlex one wins and a Warning says so. Only the stainlex
-    file may carry `generator_version` ([F3](f03-editions.md)).
-  - Without any workspace file, fall back to `openapi.yml` or `openapi.json`, and to `stainlex.yml`,
-    `stainless.yml` or `*.stainless.yml`, in the current directory, as Stainless did.
+  - **Stainlex addition** (not Stainless behaviour): the file may carry `generator_version`
+    ([F3](f03-editions.md)).
+  - Without any workspace file, fall back to `openapi.yml` or `openapi.json`, and to `stainlex.yml`, in the
+    current directory.
+- **A past revision may still be Stainless's.** The base side of `diff` and `preview` is read with the
+  Stainless names as a fallback and no finding, because a revision from before the move holds nothing else. A
+  `--config` that names `stainlex.yml` finds the `stainless.yml` of that base.
 - **Validate the config against a published JSON schema**, and do it before any generation work starts.
   - The schema covers every documented `stainless.yml` key, plus stainlex additions marked as such.
   - Every violation is a `Config/*` diagnostic with the YAML line and column and the key path.
@@ -120,7 +124,7 @@ belongs to [F13](f13-pagination.md). The full key → feature table is the
 1. A real customer `stainless.yml`, unchanged and with its Stainless `$schema` modeline, passes schema
    validation with zero Errors. Every documented key it contains is either honoured or reported by
    `Config/NotYetHonoured` naming its feature.
-2. `stainlex build` run from a subdirectory finds `.stainless/workspace.json` two levels up and resolves
+2. `stainlex build` run from a subdirectory finds `.stainlex/workspace.json` two levels up and resolves
    `openapi_spec: ../api/openapi.yml` relative to the workspace file.
 3. A misspelled `client_setings:` produces one `Config/UndocumentedKey` Warning at its line, suggesting
    `client_settings`.
@@ -180,3 +184,11 @@ that is not generated. Without `--target` every verdict is unchanged. The select
 verdicts: the targets that drive output (media types, README example fit, naming overrides) stay every
 enabled and shipped target, so a selected target's output is byte for byte a full build's (D110).
 Tested: `unhonoured-key-report.service.spec.ts`, `core.module.spec.ts`.
+
+**Note, 2026-12-25 (M19 tasks 1501, 1533; D166, D180): only `stainlex.yml` is discovered.** The Must do above is
+rewritten; before 0.4.0, `stainless.yml`, `*.stainless.yml` and the Stainless workspace files were read as they
+were, and two configs side by side were Fatal `Migration/AmbiguousConfigFile`. That code is now raised only where
+stainlex must choose between Stainless files: `init`, `workspace init` and a past revision.
+`Config/WorkspaceFileShadowed` is retired, because `Migration/LeftoverStainlessFile` covers it. A leftover above the
+folder that holds `.stainlex/` is not reported: it belongs to another project. The user's side is
+[Upgrade to stainlex 0.4](../../docs/cli/upgrade-to-0.4.md).

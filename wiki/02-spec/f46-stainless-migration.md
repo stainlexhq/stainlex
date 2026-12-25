@@ -22,8 +22,8 @@ open_in_later_phase:
 
 **Area: platform · Phase 2 · The headline feature**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature moves a **Stainless customer onto stainlex without a breaking change for their
+Stainlex is an open-source SDK generator that rebuilds Stainless and turns a `stainless.yml` into its own
+`stainlex.yml` once, key for key. This feature moves a **Stainless customer onto stainlex without a breaking change for their
 users**. It ties together three steps: `stainlex migrate` reads the existing config and spec and reports
 how every key is handled; `stainlex adopt` takes over each production SDK repository with its custom code
 and release state intact; and the parity check proves the regenerated public surface matches the last
@@ -45,8 +45,11 @@ this page specifies the feature and its acceptance.
     the key and its owning feature, never a silent drop ([P1](../01-principles/principles.md)).
   - Resolves editions exactly as Stainless did: a missing edition means the oldest, top-level and target
     editions do not cascade ([F3](f03-editions.md)).
-  - Writes a migration report (Markdown and JSON) and changes no file unless `--write` is given; the
-    config itself never needs editing to build.
+  - Writes a migration report (Markdown and JSON) and previews the import. It changes no file unless `--write` is
+    given.
+- **`stainlex init`** (config): applies the import. It renames `stainless.yml` to `stainlex.yml` and moves the
+  workspace file, only when git can restore both, and prints the commands that undo it. Fern, Speakeasy and Mintlify
+  projects import through the same steps.
 - **`stainlex adopt <repo>`** (repositories):
   - Detects the Stainless layout: branches, `.stats.yml`, release-please files, generated workflows
     ([repo adoption](../04-migration/repo-adoption.md)).
@@ -240,3 +243,8 @@ Until 628-W lands, the runbook's step 15 append keeps its UNCONFIRMED text.
 **Note, 2026-12-25 (D129, D168).** The 73 check 2 rows of hypeman-ts (D124) and acceptance 3 on the Go fixtures and tier B baselines (D108, D111, D112, D120) are owned by `phase 4`. Where the entries above say "check 3 row phase 3", read phase 4.
 
 **Note, 2026-12-25 (D129, D168).** The merge vet's G2 rule, under which a parent that fails only on environment errors stays "already failing" (D125), and CI's archived-spec fetch for parity with the two-OS byte check (D126) are owned by `phase 4`.
+
+**Note, 2026-12-25 (M19): the new flow.** The move is now `migrate` (preview), `init` (import), then `lint`, `build`
+and `adopt`. After the import only `stainlex.yml` is read ([F2](f02-config-file.md), D180), and the Must do above says
+so. The import keeps every key, so a project builds the same SDK before and after it, and `diff --breaking` across the
+commit that moves the files reports nothing (`test/import-build-compare.spec.ts`, task 1529).

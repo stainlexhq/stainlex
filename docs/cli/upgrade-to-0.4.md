@@ -1,0 +1,58 @@
+---
+title: Upgrade to stainlex 0.4
+description: "What changed in stainlex 0.4.0: only stainlex.yml is read. Run stainlex init once to move your stainless.yml, or pass --config to keep building."
+order: 8
+group: Reference
+---
+
+# Upgrade to stainlex 0.4
+
+Stainlex builds SDKs from an OpenAPI spec and one config file. Up to 0.3 that file could be called `stainless.yml`, the
+name the Stainless SDK generator uses. From 0.4.0 it is always `stainlex.yml`.
+
+**One command fixes an upgrade.** In the directory that holds your `stainless.yml`, on a clean git checkout:
+
+```sh
+npx @stainlex/cli@latest init
+```
+
+It renames the files with `git mv`, checks the result, and prints the commands that undo it. Review the change and commit
+it. The format is the same, so the SDKs you build stay the same.
+
+## What breaks
+
+| Before 0.4 | From 0.4.0 | What to do |
+|---|---|---|
+| `stainless.yml` and `*.stainless.yml` were read. | A run that finds only these stops with `Migration/NotMigrated`. | Run `stainlex init`. |
+| `.stainless/workspace.json` and `stainless-workspace.json` were read. | Only `.stainlex/workspace.json` is. | Run `stainlex init`: it moves the file and corrects its paths. |
+| `stainless.yml` beside `stainlex.yml` was refused as ambiguous. | `stainlex.yml` is read, and the leftover is the error `Migration/LeftoverStainlessFile`. | Move any change you still need into `stainlex.yml`, then `git rm` the leftover. |
+| `init` wrote `stainlex.init.yml` beside an existing config. | It never does. In a project that is set up it changes nothing. | Delete a `stainlex.init.yml` you no longer need. |
+| `--format json` printed `schemaVersion: 7`. | It prints `schemaVersion: 8`. | Update scripts that check the number. `stainlex schema --result` prints the new schema. |
+
+## In CI
+
+- **A step that names the file.** Change `--config stainless.yml` to `--config stainlex.yml` in the same commit as the
+  move. In the stainlex GitHub Action, change `config_path` the same way.
+- **An SDK repository that fetches your config.** Its release workflow names the file with `config_path`. Change that too.
+- **Breaking-change checks need no change.** `stainlex diff` and the action's preview still read `stainless.yml` in a
+  revision from before the move, so the pull request that moves the files is checked as usual.
+- **Cache only what stainlex writes.** Commit `.stainlex/workspace.json`. Cache `.stainlex/cache` and
+  `.stainlex/monitor-state.json`, never the whole `.stainlex/` directory: a restored cache would put back an old
+  workspace file.
+
+## If you cannot move yet
+
+Name the old file, and it is read as before, with one warning:
+
+```sh
+stainlex --config stainless.yml build
+```
+
+In the action, set `config_path: stainless.yml`. `.stainless/workspace.json` is not read, so also name the spec with
+`--spec` (`oas_path` in the action) when that file named it.
+
+## See also
+
+- [Move from Stainless](quickstarts/migrate-from-stainless.md): the whole move, for someone new to stainlex
+- [`stainlex init`](commands/init.md) and [`stainlex migrate`](commands/migrate.md), which previews what `init` does
+- [Troubleshooting](troubleshooting.md)
