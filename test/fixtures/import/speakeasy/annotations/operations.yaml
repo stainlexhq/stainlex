@@ -50,6 +50,7 @@ paths:
       operationId: listEvents
       x-speakeasy-group: events
       x-speakeasy-name-override: list
+      x-speakeasy-usage-example: true
       x-speakeasy-pagination:
         type: cursor
         inputs:
@@ -157,10 +158,21 @@ paths:
               schema:
                 type: object
 components:
+  parameters:
+    Trace:
+      name: trace
+      in: header
+      schema:
+        type: string
+      x-speakeasy-ignore: true
   schemas:
+    Hidden:
+      type: object
+      x-speakeasy-ignore: true
     Color:
       type: string
       enum: [red, blue]
       x-speakeasy-enums: [Red, Blue]
+      x-speakeasy-enum-descriptions: [The red one, The blue one]
       x-speakeasy-name-override: Colour
       x-speakeasy-entity: Colour

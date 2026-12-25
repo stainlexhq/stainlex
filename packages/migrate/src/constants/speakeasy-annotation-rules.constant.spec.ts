@@ -30,7 +30,7 @@ describe('speakeasyAnnotationRules', () => {
     document = await convertAnnotationFixture('document.yaml');
   });
 
-  it('names only documented keys in every rule', () => {
+  it('names only documented keys in every non-slot declaration', () => {
     const keys = speakeasyAnnotationRules
       .flatMap(({ configKeys }) => configKeys)
       .filter((key) => !key.startsWith('$'))
@@ -153,6 +153,29 @@ describe('speakeasyAnnotationRules', () => {
 
   it('x-speakeasy-ignore on two operations keeps both as unspecified endpoints', () => {
     expect(valueAt(operations, 'unspecified_endpoints')).toEqual(['get /internal', 'get /legacy']);
+  });
+
+  it('x-speakeasy-ignore on a schema or parameter, and enum descriptions, are reported', () => {
+    const messages = messagesOf(operations, 'Import/NoEquivalent');
+
+    expect(messages).toContainEqual(
+      expect.stringContaining('x-speakeasy-ignore at /components/schemas/Hidden'),
+    );
+    expect(messages).toContainEqual(
+      expect.stringContaining('x-speakeasy-ignore at /components/parameters/Trace'),
+    );
+    expect(messages).toContainEqual(
+      expect.stringContaining('x-speakeasy-enum-descriptions at /components/schemas/Color'),
+    );
+  });
+
+  it('x-speakeasy-usage-example on two operations keeps the first and reports the second', () => {
+    expect(valueAt(operations, 'readme', 'example_requests')).toEqual(
+      expect.objectContaining({ default: { type: 'request', endpoint: 'get /users' } }),
+    );
+    expect(messagesOf(operations, 'Import/PartialMapping')).toContainEqual(
+      expect.stringContaining('/paths/~1events/get'),
+    );
   });
 
   it('x-speakeasy-errors, -enums, -entity and a schema name override are reported, not carried', () => {

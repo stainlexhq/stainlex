@@ -3,7 +3,6 @@ import type { DiagnosticCollector } from '@stainlex/diagnostics';
 import { AnnotationPlacement } from '../enums/annotation-placement.enum.js';
 import type { IAnnotationRule } from '../interfaces/i-annotation-rule.js';
 import type { IConfigFragment } from '../interfaces/i-config-fragment.js';
-// from '../interfaces/i-annotation-rule.js';
 import {
   convertDeprecationMessage,
   convertDocumentRetries,
@@ -124,6 +123,21 @@ export const speakeasyAnnotationRules: readonly IAnnotationRule[] = [
     configKeys: ['unspecified_endpoints'],
     convert: convertIgnore,
   },
+  reportingRule(
+    'x-speakeasy-ignore',
+    AnnotationPlacement.schema,
+    'an ignored schema has no config key; remove it with an `openapi.transforms` entry if the SDK must not have it',
+  ),
+  reportingRule(
+    'x-speakeasy-ignore',
+    AnnotationPlacement.parameter,
+    'an ignored parameter has no config key; remove it with an `openapi.transforms` entry if the SDK must not have it',
+  ),
+  reportingRule(
+    'x-speakeasy-enum-descriptions',
+    AnnotationPlacement.schema,
+    'enum member descriptions have no config key',
+  ),
   {
     extensionName: 'x-speakeasy-deprecation-message',
     placement: AnnotationPlacement.operation,
