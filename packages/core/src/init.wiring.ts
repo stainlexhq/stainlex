@@ -58,6 +58,7 @@ export function createSetupMethods(
     gitRepositoryService: new GitRepositoryService(childProcessService, 'git'),
     yamlSourceService,
     specLoaderService: openapiModule.specLoaderService,
+    transformTargetService: openapiModule.transformTargetService,
     bootstrapModule,
     undoShell: new EnvService().isPosixShell() ? new PosixUndoShell() : new PowershellUndoShell(),
     isClientOptionNameFree: (optionName, schemeNames) =>

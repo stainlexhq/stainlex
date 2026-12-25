@@ -34,6 +34,7 @@ const pipelineParts = createImportPipelineParts({
   gitRepositoryService: new GitRepositoryService(new SpawnProcessRunner(), gitExecutable),
   yamlSourceService,
   specLoaderService: openapiModule.specLoaderService,
+  transformTargetService: openapiModule.transformTargetService,
   bootstrapModule: createBootstrapModule(
     openapiModule.specPointerService,
     configModule.editionService,

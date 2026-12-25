@@ -1,5 +1,5 @@
 import { KeyPathService, StainlessFileScanService } from '@stainlex/config';
-import { SpecPointerService, TransformTargetService } from '@stainlex/openapi';
+import { specPointerService } from '@stainlex/openapi';
 import { ReleaseJsonService, ReleaseManifestService } from '@stainlex/release';
 import { YamlEditService } from '@stainlex/source-positions';
 
@@ -116,9 +116,8 @@ export function createConfigImporters(
   parts: IImportPipelineWiringParts,
   shared: IImportGuessServices,
 ): readonly IConfigImporter[] {
-  const specPointerService = new SpecPointerService();
   const overlayTransformService = new OverlayTransformService(
-    new TransformTargetService(specPointerService),
+    parts.transformTargetService,
     specPointerService,
     new RootMergeTransformService(),
   );
@@ -181,7 +180,7 @@ function createFernImporter(
     annotationRules: rulesService.rules,
     specAnnotationConversionService: createSpecAnnotationConversionService(
       parts.configModule,
-      new SpecPointerService(),
+      specPointerService,
     ),
     fernSpecTransformService: new FernSpecTransformService(
       yamlSourceService,
@@ -226,7 +225,7 @@ function createSpeakeasyImporter(
     ignoreFileService: new IgnoreFileService(),
     specAnnotationConversionService: createSpecAnnotationConversionService(
       parts.configModule,
-      new SpecPointerService(),
+      specPointerService,
     ),
     speakeasySpecPrepareService: new SpeakeasySpecPrepareService(),
     speakeasyImportFilesService: new SpeakeasyImportFilesService(
