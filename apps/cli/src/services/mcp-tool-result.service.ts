@@ -13,6 +13,9 @@ import type { McpResultFolderService } from './mcp-result-folder.service.js';
 /** Where a result's exit code is. */
 const exitCodeKey = 'stainlex/exitCode';
 
+/** What a result says once the session's files are gone; no client is left to read it. */
+const sessionEndedText = 'The session has ended.';
+
 /**
  * Turns what a command line printed into a tool result (M11 design v2 §5.1, D215).
  */
@@ -39,9 +42,11 @@ export class McpToolResultService {
     const isError = exitCode !== ExitCode.success;
     const document = this.parseDocument(stdout);
     const isTooLong = stdout.length > resultCharacterLimit;
+    const shownDocument = isTooLong ? this.describeSpill(stdout, document) : stdout;
+    const isErrorOutputTooLong = shownDocument.length + stderr.length > resultCharacterLimit;
     const texts = [
-      isTooLong ? this.describeSpill(stdout, document) : stdout,
-      stderr,
+      shownDocument,
+      isErrorOutputTooLong ? this.describeErrorOutputSpill(stderr) : stderr,
       isError ? this.describeForcedArguments(tool, access) : '',
     ];
     return {
@@ -85,11 +90,21 @@ export class McpToolResultService {
   private describeSpill(stdout: string, document: IJsonObject | null): string {
     const file = this.mcpResultFolderService.write(stdout);
     if (file === null) {
-      return 'The session has ended.';
+      return sessionEndedText;
     }
     const keys =
       document === null ? '' : ` Its top-level keys are ${Object.keys(document).join(', ')}.`;
     return `The result is ${String(stdout.length)} characters long, so it is in ${file} while this server runs.${keys} Read the part you need, or make a narrower call, such as explain with one key.`;
+  }
+
+  /**
+   * Writes error output that does not fit beside the document to its file and says where it is.
+   */
+  private describeErrorOutputSpill(stderr: string): string {
+    const file = this.mcpResultFolderService.write(stderr, 'txt');
+    return file === null
+      ? sessionEndedText
+      : `The command's error output is ${String(stderr.length)} characters long, so it is in ${file} while this server runs.`;
   }
 
   /**

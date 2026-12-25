@@ -24,14 +24,18 @@ export class McpResultFolderService {
   /**
    * Writes a document to its file, unless it is there already.
    *
-   * @param text - the document.
+   * @param text - the document, or a command's error output.
+   * @param extension - the file's extension.
    * @returns the file's absolute path, or `null` once the run has closed the folder: nobody is left to read it.
    */
-  write(text: string): string | null {
+  write(text: string, extension: 'json' | 'txt' = 'json'): string | null {
     if (this.isClosed) {
       return null;
     }
-    const file = join(this.openFolder(), `${createHash('sha256').update(text).digest('hex')}.json`);
+    const file = join(
+      this.openFolder(),
+      `${createHash('sha256').update(text).digest('hex')}.${extension}`,
+    );
     if (lstatSync(file, { throwIfNoEntry: false })?.isFile() !== true) {
       rmSync(file, { force: true });
       this.create(file, text);
