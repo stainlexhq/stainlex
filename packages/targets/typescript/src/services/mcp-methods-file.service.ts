@@ -7,7 +7,7 @@ import {
 import type { IOutputFile } from '@stainlex/writer-kit';
 
 import type { IMcpMethodPermissions } from '../interfaces/i-mcp-method-permissions.js';
-import type { IMcpSdkMethod } from '../interfaces/i-mcp-sdk-method.js';
+import type { IMcpMethodEntry } from '../interfaces/i-mcp-method-entry.js';
 import type { IMcpServerFileBuilder } from '../interfaces/i-mcp-server-file-builder.js';
 import type { IMcpServerFileRequest } from '../interfaces/i-mcp-server-file-request.js';
 import type { ResourceLayoutService } from './resource-layout.service.js';
@@ -23,9 +23,8 @@ const clientVariable = 'client';
  * @remarks
  * - **Which.** Every method the SDK has, less those `mcp: false` hides, on the method or on a resource above it
  *   (`IMethodModel.mcp.isExposed`, D198).
- * - **Names.** As the SDK spells them, because a pattern's match is looked for in submitted code (E-11). That a
- *   config's patterns match this spelling, not the config's own snake_case, is UNCONFIRMED: Stainless documents
- *   only "dotted SDK method names, such as `users.messages.list`", which is the same in both.
+ * - **Names.** As the SDK spells them, `accountHolders.list`, which is what permission patterns match. The pinned
+ *   Stainless servers match the same spelling (coingecko-typescript `packages/mcp-server/src/methods.ts@463588d`).
  * - **Permissions.** `code_exec_permissions` as written, for the server's flags to override (`mcp.md`). What they
  *   resolve to is `methods-resolver.ts`'s, a template.
  */
@@ -41,10 +40,10 @@ export class McpMethodsFileService implements IMcpServerFileBuilder {
 
   /** {@inheritDoc IMcpServerFileBuilder.buildFiles} */
   buildFiles({ mcpServer, model }: IMcpServerFileRequest): Promise<readonly IOutputFile[]> {
-    const content = `import type { MethodPermissions, SdkMethod } from './methods-resolver';
+    const content = `import type { MethodPermissions, McpMethod } from './methods-resolver';
 
 /** Every SDK method the code tool knows, in the order the SDK declares them. */
-export const sdkMethods: readonly SdkMethod[] = ${JSON.stringify(this.listMethods(model), null, 2)};
+export const mcpMethods: readonly McpMethod[] = ${JSON.stringify(this.listMethods(model), null, 2)};
 
 /** What the server allows unless its flags say otherwise. */
 export const configuredPermissions: MethodPermissions = ${JSON.stringify(
@@ -57,23 +56,23 @@ export const configuredPermissions: MethodPermissions = ${JSON.stringify(
   }
 
   /** Lists the client's own exposed methods, then each resource's, depth first in declaration order. */
-  private listMethods(model: ISdkModel): IMcpSdkMethod[] {
+  private listMethods(model: ISdkModel): IMcpMethodEntry[] {
     return [
-      ...this.toSdkMethods(model.client.methods, [], model),
+      ...this.toMethodEntries(model.client.methods, [], model),
       ...this.resourceLayoutService
         .listWrittenResources(model)
         .flatMap(({ resource, propertyPath }) =>
-          this.toSdkMethods(resource.methods, propertyPath, model),
+          this.toMethodEntries(resource.methods, propertyPath, model),
         ),
     ];
   }
 
   /** Describes one resource's exposed methods. */
-  private toSdkMethods(
+  private toMethodEntries(
     methods: readonly IMethodModel[],
     propertyPath: readonly string[],
     model: ISdkModel,
-  ): IMcpSdkMethod[] {
+  ): IMcpMethodEntry[] {
     return this.resourceLayoutService
       .listWrittenMethods(methods)
       .filter(({ mcp }) => mcp.isExposed)

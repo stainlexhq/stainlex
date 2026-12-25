@@ -1,5 +1,5 @@
 /** One SDK method that code run by the code tool may call. */
-export interface SdkMethod {
+export interface McpMethod {
   /** How code calls it, for example `client.users.messages.list`. */
   callName: string;
   /** Its dotted name, which permission patterns match, for example `users.messages.list`. */
@@ -26,10 +26,10 @@ export interface MethodPermissions {
  *
  * Patterns are not anchored: `list` matches `users.list` and `lists.create`. Write `^users\.list$` for one method.
  */
-export function allowedMethodsForCodeTool(
-  methods: readonly SdkMethod[],
+export function resolveAllowedMethods(
+  methods: readonly McpMethod[],
   { allowHttpGets = false, allowedMethods, blockedMethods = [] }: MethodPermissions,
-): SdkMethod[] {
+): McpMethod[] {
   const isEveryMethodAllowed = !allowHttpGets && allowedMethods === undefined;
   const isAllowed = matchAny(allowedMethods ?? []);
   const isBlocked = matchAny(blockedMethods);
@@ -41,11 +41,11 @@ export function allowedMethodsForCodeTool(
 }
 
 /** Lists the methods the permissions do not allow, in the same order. */
-export function blockedMethodsForCodeTool(
-  methods: readonly SdkMethod[],
+export function resolveRefusedMethods(
+  methods: readonly McpMethod[],
   permissions: MethodPermissions,
-): SdkMethod[] {
-  const allowed = new Set(allowedMethodsForCodeTool(methods, permissions));
+): McpMethod[] {
+  const allowed = new Set(resolveAllowedMethods(methods, permissions));
   return methods.filter((method) => !allowed.has(method));
 }
 

@@ -6,10 +6,10 @@ import { ModelNamingService } from '@stainlex/sdk-model';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
-  allowedMethodsForCodeTool,
-  blockedMethodsForCodeTool,
+  resolveAllowedMethods,
+  resolveRefusedMethods,
   type MethodPermissions,
-  type SdkMethod,
+  type McpMethod,
 } from '../../runtime/mcp-server/src/methods-resolver.js';
 import { buildMcpFileRequest, defaultMcpServer } from '../test-support/mcp-server.spec-support.js';
 import { buildModel } from '../test-support/sdk-pipeline.spec-support.js';
@@ -86,15 +86,15 @@ targets:
 }
 
 /** Reads the exported method table out of the file's text. */
-function readMethods(content: string): SdkMethod[] {
-  const table = /export const sdkMethods: readonly SdkMethod\[\] = (\[[^]*?\n\]);/u.exec(content);
-  return JSON.parse(table?.[1] ?? '[]') as SdkMethod[];
+function readMethods(content: string): McpMethod[] {
+  const table = /export const mcpMethods: readonly McpMethod\[\] = (\[[^]*?\n\]);/u.exec(content);
+  return JSON.parse(table?.[1] ?? '[]') as McpMethod[];
 }
 
-const namesOf = (methods: readonly SdkMethod[]): string[] => methods.map(({ name }) => name);
+const namesOf = (methods: readonly McpMethod[]): string[] => methods.map(({ name }) => name);
 
 describe('McpMethodsFileService (F31, M9 task 743)', () => {
-  let methods: SdkMethod[] = [];
+  let methods: McpMethod[] = [];
   let content = '';
 
   beforeAll(async () => {
@@ -155,12 +155,12 @@ describe('McpMethodsFileService (F31, M9 task 743)', () => {
 
   describe('the permission resolver', () => {
     const allow = (permissions: MethodPermissions): string[] =>
-      namesOf(allowedMethodsForCodeTool(methods, permissions));
+      namesOf(resolveAllowedMethods(methods, permissions));
 
     it('allows every method when no allow setting is given', () => {
       expect(allow({})).toEqual(namesOf(methods));
       expect(allow({ allowHttpGets: false })).toEqual(namesOf(methods));
-      expect(blockedMethodsForCodeTool(methods, {})).toEqual([]);
+      expect(resolveRefusedMethods(methods, {})).toEqual([]);
     });
 
     it('resolves GET-only plus allowed minus blocked', () => {
@@ -176,7 +176,7 @@ describe('McpMethodsFileService (F31, M9 task 743)', () => {
         'accountHolders.create',
         'accountHolders.cards.listAll',
       ]);
-      expect(namesOf(blockedMethodsForCodeTool(methods, permissions))).toEqual([
+      expect(namesOf(resolveRefusedMethods(methods, permissions))).toEqual([
         'secrets.list',
         'accountHolders.delete',
       ]);
