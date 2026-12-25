@@ -25,7 +25,7 @@ order: 2
 
 - `--config <path>`
 
-  the config file to read instead of the workspace file's or the stainlex.yml or stainless.yml in the working directory
+  the config file to read instead of the workspace file's or the stainlex.yml in the working directory
 
 - `--format <format>`
 

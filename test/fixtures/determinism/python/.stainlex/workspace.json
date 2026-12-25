@@ -1,1 +1,1 @@
-{"openapi_spec":"../openapi.yml","stainless_config":"../stainless.yml","targets":{"python":{"output_path":"../sdks/python"}}}
+{"openapi_spec":"../openapi.yml","stainless_config":"../stainlex.yml","targets":{"python":{"output_path":"../sdks/python"}}}

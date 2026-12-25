@@ -37,7 +37,7 @@ const everyTarget = [
  */
 export function prepareEveryTargetWorkspace(root: string): string {
   const { directory } = prepareMcpWorkspace(root);
-  const configPath = join(directory, 'stainless.yml');
+  const configPath = join(directory, 'stainlex.yml');
   writeFileSync(
     configPath,
     replaceOnce(readFileSync(configPath, 'utf8'), fixtureTarget, everyTarget),
@@ -45,9 +45,7 @@ export function prepareEveryTargetWorkspace(root: string): string {
   const targets = Object.fromEntries(
     ['typescript', 'python', 'go'].map((name) => [name, { output_path: `../../sdks/${name}` }]),
   );
-  mkdirSync(join(directory, '.stainlex'), { recursive: true });
   writeFileSync(join(directory, '.stainlex', 'workspace.json'), JSON.stringify({ targets }));
-  rmSync(join(directory, '.stainless'), { recursive: true });
   runGit(directory, ['add', '-A']);
   runGit(directory, ['commit', '-m', 'feat: add the python and go targets']);
   return directory;
