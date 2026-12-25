@@ -180,9 +180,11 @@ export class ConfigChoiceService {
    * Stops on a `--config` that names a Stainless config `init` has moved: the usual CI step nobody
    * updated.
    *
+   * @param path - the config, absolute.
+   * @param configOverride - the `--config` value as the user typed it.
    * @throws ConfigFileMovedException with the option to pass, in the folder the user typed.
    */
-  private assertOverrideNotMoved(path: string, configOverride: string): void {
+  assertOverrideNotMoved(path: string, configOverride: string): void {
     const movedPath = existsSync(path) ? null : this.stainlessFileScanService.findMovedConfig(path);
     if (movedPath !== null) {
       const typedPath = toPosixPath(configOverride);
