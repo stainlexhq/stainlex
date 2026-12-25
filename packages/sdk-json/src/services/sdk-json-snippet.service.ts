@@ -36,8 +36,8 @@ const defaultResponseMediaType = 'application/json';
  * - **Responses.** `snippetResponses.http[path]` for a method with an `x-stainless-examples`
  *   response: `default` is empty, as the SDK model carries no spec response example, and each such
  *   example adds `custom:<name>`, named as its snippets are (E-19, D174, U-5).
- * - **Declarations.** `decls[language]` from the profile's optional `declarationWriter`, one per
- *   method and model; `{}` when it has none (E-18). M8 ships none (M20 task 1570).
+ * - **Declarations.** `decls[language]` from the profile's optional `declarationWriter`, for the
+ *   model the target writes; `{}` when it has none or cannot write the model (E-18, M20 task 1570).
  */
 export class SdkJsonSnippetService {
   /**
@@ -117,7 +117,7 @@ export class SdkJsonSnippetService {
    * @param model - the SDK model.
    * @param tree - the resource tree, whose methods and models are keyed.
    * @param sources - the configured targets' snippet sources, in config order.
-   * @returns the declarations keyed by language, then by path: methods, then models, in tree order.
+   * @returns the declarations keyed by language, then by path, in the writer's order.
    */
   buildDeclarations(
     model: ISdkModel,
@@ -125,18 +125,16 @@ export class SdkJsonSnippetService {
     sources: readonly ISdkJsonSnippetSource[],
   ): Record<string, Record<string, ISdkJsonDeclaration>> {
     const decls: Record<string, Record<string, ISdkJsonDeclaration>> = {};
-    for (const { language, languageProfile } of sources) {
-      const writer = languageProfile.declarationWriter;
-      const byPath: Record<string, ISdkJsonDeclaration> = {};
-      if (writer !== undefined) {
-        for (const { located, stainlessPath } of tree.methods) {
-          byPath[stainlessPath] = writer.writeMethodDeclaration(model, located, stainlessPath);
-        }
-        for (const { definition, stainlessPath } of tree.models) {
-          byPath[stainlessPath] = writer.writeModelDeclaration(model, definition, stainlessPath);
-        }
-      }
-      decls[language] = byPath;
+    for (const { language, languageProfile, targetModel } of sources) {
+      const declarations =
+        languageProfile.declarationWriter?.writeDeclarations({
+          model: targetModel ?? model,
+          methods: tree.methods,
+          models: tree.models,
+        }) ?? [];
+      decls[language] = Object.fromEntries(
+        declarations.map((declaration) => [declaration.stainlessPath, declaration]),
+      );
     }
     return decls;
   }

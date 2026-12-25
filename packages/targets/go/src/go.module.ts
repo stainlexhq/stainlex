@@ -21,7 +21,11 @@ import { ModulePathService } from './services/module-path.service.js';
 import { SurfaceSelectionService } from './services/surface-selection.service.js';
 import { GoTypeService } from './services/go-type.service.js';
 import { createConformanceDriver } from './go-conformance.module.js';
-import { createGoCodeSnippetService, createGoLanguageProfile } from './go-documentation.module.js';
+import {
+  createGoCodeSnippetService,
+  createGoDeclarationWriter,
+  createGoLanguageProfile,
+} from './go-documentation.module.js';
 import { createUnwritableShapeFinder } from './go-shape-finder.module.js';
 import { createGoTestServices } from './go-test.module.js';
 import { GoWriter } from './services/go.writer.js';
@@ -72,7 +76,7 @@ export function createGoModule(
   const modulePathService = new ModulePathService();
   const surfaceSelectionService = new SurfaceSelectionService();
   const testServices = createGoTestServices(shared);
-  const goWriter = new GoWriter({
+  const goWriter: GoWriter = new GoWriter({
     goUnwritableShapeFinder: createUnwritableShapeFinder(shared, {
       sharedFileService,
       nameCollisionService,
@@ -94,12 +98,12 @@ export function createGoModule(
         shared.goTypeService,
       ),
     }),
-    goLanguageProfile: createGoLanguageProfile(
-      shared,
-      modulePathService,
-      surfaceSelectionService,
-      testServices.goReadmeExampleService,
-    ),
+    goLanguageProfile: createGoLanguageProfile(shared, modulePathService, surfaceSelectionService, {
+      goReadmeExampleService: testServices.goReadmeExampleService,
+      declarationWriter: createGoDeclarationWriter(shared.goNamingService, (model) =>
+        goWriter.buildDeclarationSource(model),
+      ),
+    }),
     ...testServices,
   });
   return {

@@ -37,10 +37,13 @@ import { MultipartFormatFillService } from './services/multipart-format-fill.ser
 import { StreamingHandlerFillService } from './services/streaming-handler-fill.service.js';
 import { SecuritySchemeShapeService } from './services/security-scheme-shape.service.js';
 import { SourceFileRendererService } from './services/source-file-renderer.service.js';
+import { TypeScriptDeclarationWriter } from './services/typescript-declaration.writer.js';
 import { TypeScriptExportsMapService } from './services/typescript-exports-map.service.js';
 import { TypeScriptNamingService } from './services/typescript-naming.service.js';
 import { TypeScriptPackageFilesService } from './services/typescript-package-files.service.js';
 import type { TypeShapeService } from './services/type-shape.service.js';
+import { TypeScriptSourceReaderService } from './services/typescript-source-reader.service.js';
+import { TypeScriptTypeReaderService } from './services/typescript-type-reader.service.js';
 import { TypeScriptConformanceDriver } from './services/typescript.conformance-driver.js';
 import { TypeScriptApiMdLineService } from './services/typescript-api-md-line.service.js';
 import { TypeScriptLanguageProfile } from './services/typescript.language-profile.js';
@@ -86,9 +89,14 @@ export function createTypescriptModule(modelNamingService: ModelNamingService): 
       literalTypeService: new LiteralTypeService(),
       typeScriptApiMdLineService: new TypeScriptApiMdLineService(typeScriptNamingService),
       namingOverrideService: writerParts.namingOverrideService,
+      declarationWriter: new TypeScriptDeclarationWriter(
+        (model) => typeScriptWriter.buildDeclarationSource(model),
+        new TypeScriptSourceReaderService(new TypeScriptTypeReaderService()),
+        typeScriptNamingService,
+      ),
     },
   );
-  const typeScriptWriter = new TypeScriptWriter(
+  const typeScriptWriter: TypeScriptWriter = new TypeScriptWriter(
     {
       ...writerParts,
       formatter: prettierFormatter,
@@ -99,17 +107,16 @@ export function createTypescriptModule(modelNamingService: ModelNamingService): 
     },
     typeScriptLanguageProfile,
   );
-  const typeScriptConformanceDriver = new TypeScriptConformanceDriver(
-    typeScriptNamingService,
-    writerParts.resourceLayoutService,
-    writerParts.memberExclusionService,
-  );
   const { typePositionService, composedTypeService } = typeServices;
   return {
     typeScriptWriter,
     prettierFormatter,
     typeScriptNamingService,
-    typeScriptConformanceDriver,
+    typeScriptConformanceDriver: new TypeScriptConformanceDriver(
+      typeScriptNamingService,
+      writerParts.resourceLayoutService,
+      writerParts.memberExclusionService,
+    ),
     codeSnippetService: createCodeSnippetService(
       typeScriptLanguageProfile,
       (model) =>

@@ -14,6 +14,7 @@ import {
   type IApiMdMethodOwner,
   type IArtefactSupport,
   type ILanguageProfile,
+  type ISdkJsonDeclarationWriter,
   type IRenderedArgument,
   type ISnippetParts,
   type ReadmeSectionKind,
@@ -105,6 +106,11 @@ export class TypeScriptLanguageProfile implements ILanguageProfile {
     private readonly resourceLayoutService: ResourceLayoutService,
     private readonly parts: ITypeScriptLanguageProfileParts,
   ) {}
+
+  /** {@inheritDoc ILanguageProfile.declarationWriter} */
+  get declarationWriter(): ISdkJsonDeclarationWriter {
+    return this.parts.declarationWriter;
+  }
 
   /**
    * {@inheritDoc ILanguageProfile.toMemberName}

@@ -1,0 +1,487 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`petstore-v3 (M20 task 1570) > writes the declarations of every language 1`] = `
+"(resource) pets > (method) create | TSDeclFunction | create(body: PetCreateParams, options?: RequestOptions): APIPromise<Pet>
+(resource) pets > (method) update | TSDeclFunction | update(body: PetUpdateParams, options?: RequestOptions): APIPromise<Pet>
+(resource) pets > (method) retrieve | TSDeclFunction | retrieve(petID: number, options?: RequestOptions): APIPromise<Pet>
+(resource) pets > (method) delete | TSDeclFunction | delete(petID: number, params: PetDeleteParams | null | undefined = {}, options?: RequestOptions): APIPromise<void>
+(resource) pets > (method) update_with_form | TSDeclFunction | updateWithForm(petID: number, query: PetUpdateWithFormParams | null | undefined = {}, options?: RequestOptions): APIPromise<Pet>
+(resource) pets > (method) find_by_status | TSDeclFunction | findByStatus(query: PetFindByStatusParams, options?: RequestOptions): APIPromise<PetFindByStatusResponse>
+(resource) pets > (method) find_by_tags | TSDeclFunction | findByTags(query: PetFindByTagsParams, options?: RequestOptions): APIPromise<PetFindByTagsResponse>
+(resource) pets > (method) upload_image | TSDeclFunction | uploadImage(petID: number, image: Uploadable, query: PetUploadImageParams | null | undefined = {}, options?: RequestOptions): APIPromise<APIResponse>
+(resource) store > (method) inventory | TSDeclFunction | inventory(options?: RequestOptions): APIPromise<StoreInventoryResponse>
+(resource) store.orders > (method) create | TSDeclFunction | create(body: OrderCreateParams | null | undefined = {}, options?: RequestOptions): APIPromise<Order>
+(resource) store.orders > (method) retrieve | TSDeclFunction | retrieve(orderID: number, options?: RequestOptions): APIPromise<Order>
+(resource) store.orders > (method) delete | TSDeclFunction | delete(orderID: number, options?: RequestOptions): APIPromise<void>
+(resource) users > (method) create | TSDeclFunction | create(body: UserCreateParams | null | undefined = {}, options?: RequestOptions): APIPromise<User>
+(resource) users > (method) create_with_list | TSDeclFunction | createWithList(users?: Array<UserParam>, options?: RequestOptions): APIPromise<User>
+(resource) users > (method) retrieve | TSDeclFunction | retrieve(username: string, options?: RequestOptions): APIPromise<User>
+(resource) users > (method) update | TSDeclFunction | update(username: string, body: UserUpdateParams | null | undefined = {}, options?: RequestOptions): APIPromise<void>
+(resource) users > (method) delete | TSDeclFunction | delete(username: string, options?: RequestOptions): APIPromise<void>
+(resource) users > (method) login | TSDeclFunction | login(query: UserLoginParams | null | undefined = {}, options?: RequestOptions): APIPromise<UserLoginResponse>
+(resource) users > (method) logout | TSDeclFunction | logout(options?: RequestOptions): APIPromise<void>
+(resource) pets > (model) category > (schema) | TSDeclInterface | interface Category
+(resource) pets > (model) category > (schema) > (property) id | TSDeclProperty | id?: number
+(resource) pets > (model) category > (schema) > (property) name | TSDeclProperty | name?: string
+(resource) pets > (model) category > (params) | TSDeclInterface | interface CategoryParam
+(resource) pets > (model) category > (params) > (property) id | TSDeclProperty | id?: number
+(resource) pets > (model) category > (params) > (property) name | TSDeclProperty | name?: string
+(resource) pets > (model) api_response > (schema) | TSDeclInterface | interface APIResponse
+(resource) pets > (model) api_response > (schema) > (property) code | TSDeclProperty | code?: number
+(resource) pets > (model) api_response > (schema) > (property) message | TSDeclProperty | message?: string
+(resource) pets > (model) api_response > (schema) > (property) type | TSDeclProperty | type?: string
+(resource) pets > (model) tag > (schema) | TSDeclInterface | interface Tag
+(resource) pets > (model) tag > (schema) > (property) id | TSDeclProperty | id?: number
+(resource) pets > (model) tag > (schema) > (property) name | TSDeclProperty | name?: string
+(resource) pets > (model) tag > (params) | TSDeclInterface | interface TagParam
+(resource) pets > (model) tag > (params) > (property) id | TSDeclProperty | id?: number
+(resource) pets > (model) tag > (params) > (property) name | TSDeclProperty | name?: string
+(resource) store.orders > (model) order > (schema) | TSDeclInterface | interface Order
+(resource) store.orders > (model) order > (schema) > (property) id | TSDeclProperty | id?: number
+(resource) store.orders > (model) order > (schema) > (property) complete | TSDeclProperty | complete?: boolean
+(resource) store.orders > (model) order > (schema) > (property) petId | TSDeclProperty | petId?: number
+(resource) store.orders > (model) order > (schema) > (property) quantity | TSDeclProperty | quantity?: number
+(resource) store.orders > (model) order > (schema) > (property) shipDate | TSDeclProperty | shipDate?: string
+(resource) store.orders > (model) order > (schema) > (property) status | TSDeclProperty | status?: 'placed' | 'approved' | 'delivered'
+(resource) store.orders > (model) order > (schema) > (property) status > (member) 0 | TSDeclReference | 'placed'
+(resource) store.orders > (model) order > (schema) > (property) status > (member) 1 | TSDeclReference | 'approved'
+(resource) store.orders > (model) order > (schema) > (property) status > (member) 2 | TSDeclReference | 'delivered'
+(resource) users > (model) user > (schema) | TSDeclInterface | interface User
+(resource) users > (model) user > (schema) > (property) id | TSDeclProperty | id?: number
+(resource) users > (model) user > (schema) > (property) email | TSDeclProperty | email?: string
+(resource) users > (model) user > (schema) > (property) firstName | TSDeclProperty | firstName?: string
+(resource) users > (model) user > (schema) > (property) lastName | TSDeclProperty | lastName?: string
+(resource) users > (model) user > (schema) > (property) password | TSDeclProperty | password?: string
+(resource) users > (model) user > (schema) > (property) phone | TSDeclProperty | phone?: string
+(resource) users > (model) user > (schema) > (property) userStatus | TSDeclProperty | userStatus?: number
+(resource) users > (model) user > (schema) > (property) username | TSDeclProperty | username?: string
+(resource) users > (model) user > (params) | TSDeclInterface | interface UserParam
+(resource) users > (model) user > (params) > (property) id | TSDeclProperty | id?: number
+(resource) users > (model) user > (params) > (property) email | TSDeclProperty | email?: string
+(resource) users > (model) user > (params) > (property) firstName | TSDeclProperty | firstName?: string
+(resource) users > (model) user > (params) > (property) lastName | TSDeclProperty | lastName?: string
+(resource) users > (model) user > (params) > (property) password | TSDeclProperty | password?: string
+(resource) users > (model) user > (params) > (property) phone | TSDeclProperty | phone?: string
+(resource) users > (model) user > (params) > (property) userStatus | TSDeclProperty | userStatus?: number
+(resource) users > (model) user > (params) > (property) username | TSDeclProperty | username?: string
+(resource) $shared > (model) pet > (schema) | TSDeclInterface | interface Pet
+(resource) $shared > (model) pet > (schema) > (property) name | TSDeclProperty | name: string
+(resource) $shared > (model) pet > (schema) > (property) photoUrls | TSDeclProperty | photoUrls: Array<string>
+(resource) $shared > (model) pet > (schema) > (property) id | TSDeclProperty | id?: number
+(resource) $shared > (model) pet > (schema) > (property) category | TSDeclProperty | category?: Category
+(resource) $shared > (model) pet > (schema) > (property) status | TSDeclProperty | status?: 'available' | 'pending' | 'sold'
+(resource) $shared > (model) pet > (schema) > (property) status > (member) 0 | TSDeclReference | 'available'
+(resource) $shared > (model) pet > (schema) > (property) status > (member) 1 | TSDeclReference | 'pending'
+(resource) $shared > (model) pet > (schema) > (property) status > (member) 2 | TSDeclReference | 'sold'
+(resource) $shared > (model) pet > (schema) > (property) tags | TSDeclProperty | tags?: Array<Tag>
+(resource) pets > (method) create > (param) body | TSDeclProperty | body: PetCreateParams
+(resource) pets > (method) create > (param) body > (property) name | TSDeclProperty | name: string
+(resource) pets > (method) create > (param) body > (property) photoUrls | TSDeclProperty | photoUrls: Array<string>
+(resource) pets > (method) create > (param) body > (property) id | TSDeclProperty | id?: number
+(resource) pets > (method) create > (param) body > (property) category | TSDeclProperty | category?: CategoryParam
+(resource) pets > (method) create > (param) body > (property) status | TSDeclProperty | status?: 'available' | 'pending' | 'sold'
+(resource) pets > (method) create > (param) body > (property) status > (member) 0 | TSDeclReference | 'available'
+(resource) pets > (method) create > (param) body > (property) status > (member) 1 | TSDeclReference | 'pending'
+(resource) pets > (method) create > (param) body > (property) status > (member) 2 | TSDeclReference | 'sold'
+(resource) pets > (method) create > (param) body > (property) tags | TSDeclProperty | tags?: Array<TagParam>
+(resource) pets > (method) create > (response) | TSDeclReference | Pet
+(resource) pets > (method) update > (param) body | TSDeclProperty | body: PetUpdateParams
+(resource) pets > (method) update > (param) body > (property) name | TSDeclProperty | name: string
+(resource) pets > (method) update > (param) body > (property) photoUrls | TSDeclProperty | photoUrls: Array<string>
+(resource) pets > (method) update > (param) body > (property) id | TSDeclProperty | id?: number
+(resource) pets > (method) update > (param) body > (property) category | TSDeclProperty | category?: CategoryParam
+(resource) pets > (method) update > (param) body > (property) status | TSDeclProperty | status?: 'available' | 'pending' | 'sold'
+(resource) pets > (method) update > (param) body > (property) status > (member) 0 | TSDeclReference | 'available'
+(resource) pets > (method) update > (param) body > (property) status > (member) 1 | TSDeclReference | 'pending'
+(resource) pets > (method) update > (param) body > (property) status > (member) 2 | TSDeclReference | 'sold'
+(resource) pets > (method) update > (param) body > (property) tags | TSDeclProperty | tags?: Array<TagParam>
+(resource) pets > (method) update > (response) | TSDeclReference | Pet
+(resource) pets > (method) retrieve > (param) petID | TSDeclProperty | petID: number
+(resource) pets > (method) retrieve > (response) | TSDeclReference | Pet
+(resource) pets > (method) delete > (param) petID | TSDeclProperty | petID: number
+(resource) pets > (method) delete > (param) params | TSDeclProperty | params: PetDeleteParams | null | undefined
+(resource) pets > (method) delete > (param) params > (property) api_key | TSDeclProperty | api_key?: string
+(resource) pets > (method) update_with_form > (param) petID | TSDeclProperty | petID: number
+(resource) pets > (method) update_with_form > (param) query | TSDeclProperty | query: PetUpdateWithFormParams | null | undefined
+(resource) pets > (method) update_with_form > (param) query > (property) name | TSDeclProperty | name?: string
+(resource) pets > (method) update_with_form > (param) query > (property) status | TSDeclProperty | status?: string
+(resource) pets > (method) update_with_form > (response) | TSDeclReference | Pet
+(resource) pets > (method) find_by_status > (param) query | TSDeclProperty | query: PetFindByStatusParams
+(resource) pets > (method) find_by_status > (param) query > (property) status | TSDeclProperty | status: 'available' | 'pending' | 'sold'
+(resource) pets > (method) find_by_status > (param) query > (property) status > (member) 0 | TSDeclReference | 'available'
+(resource) pets > (method) find_by_status > (param) query > (property) status > (member) 1 | TSDeclReference | 'pending'
+(resource) pets > (method) find_by_status > (param) query > (property) status > (member) 2 | TSDeclReference | 'sold'
+(resource) pets > (method) find_by_status > (response) | TSDeclTypeAlias | type PetFindByStatusResponse = Array<Pet>
+(resource) pets > (method) find_by_tags > (param) query | TSDeclProperty | query: PetFindByTagsParams
+(resource) pets > (method) find_by_tags > (param) query > (property) tags | TSDeclProperty | tags: Array<string>
+(resource) pets > (method) find_by_tags > (response) | TSDeclTypeAlias | type PetFindByTagsResponse = Array<Pet>
+(resource) pets > (method) upload_image > (param) petID | TSDeclProperty | petID: number
+(resource) pets > (method) upload_image > (param) image | TSDeclProperty | image: Uploadable
+(resource) pets > (method) upload_image > (param) query | TSDeclProperty | query: PetUploadImageParams | null | undefined
+(resource) pets > (method) upload_image > (param) query > (property) additionalMetadata | TSDeclProperty | additionalMetadata?: string
+(resource) pets > (method) upload_image > (response) | TSDeclReference | APIResponse
+(resource) store > (method) inventory > (response) | TSDeclTypeAlias | type StoreInventoryResponse = Record<string, number>
+(resource) store.orders > (method) create > (param) body | TSDeclProperty | body: OrderCreateParams | null | undefined
+(resource) store.orders > (method) create > (param) body > (property) id | TSDeclProperty | id?: number
+(resource) store.orders > (method) create > (param) body > (property) complete | TSDeclProperty | complete?: boolean
+(resource) store.orders > (method) create > (param) body > (property) petId | TSDeclProperty | petId?: number
+(resource) store.orders > (method) create > (param) body > (property) quantity | TSDeclProperty | quantity?: number
+(resource) store.orders > (method) create > (param) body > (property) shipDate | TSDeclProperty | shipDate?: string
+(resource) store.orders > (method) create > (param) body > (property) status | TSDeclProperty | status?: 'placed' | 'approved' | 'delivered'
+(resource) store.orders > (method) create > (param) body > (property) status > (member) 0 | TSDeclReference | 'placed'
+(resource) store.orders > (method) create > (param) body > (property) status > (member) 1 | TSDeclReference | 'approved'
+(resource) store.orders > (method) create > (param) body > (property) status > (member) 2 | TSDeclReference | 'delivered'
+(resource) store.orders > (method) create > (response) | TSDeclReference | Order
+(resource) store.orders > (method) retrieve > (param) orderID | TSDeclProperty | orderID: number
+(resource) store.orders > (method) retrieve > (response) | TSDeclReference | Order
+(resource) store.orders > (method) delete > (param) orderID | TSDeclProperty | orderID: number
+(resource) users > (method) create > (param) body | TSDeclProperty | body: UserCreateParams | null | undefined
+(resource) users > (method) create > (param) body > (property) id | TSDeclProperty | id?: number
+(resource) users > (method) create > (param) body > (property) email | TSDeclProperty | email?: string
+(resource) users > (method) create > (param) body > (property) firstName | TSDeclProperty | firstName?: string
+(resource) users > (method) create > (param) body > (property) lastName | TSDeclProperty | lastName?: string
+(resource) users > (method) create > (param) body > (property) password | TSDeclProperty | password?: string
+(resource) users > (method) create > (param) body > (property) phone | TSDeclProperty | phone?: string
+(resource) users > (method) create > (param) body > (property) userStatus | TSDeclProperty | userStatus?: number
+(resource) users > (method) create > (param) body > (property) username | TSDeclProperty | username?: string
+(resource) users > (method) create > (response) | TSDeclReference | User
+(resource) users > (method) create_with_list > (param) users | TSDeclProperty | users?: Array<UserParam>
+(resource) users > (method) create_with_list > (response) | TSDeclReference | User
+(resource) users > (method) retrieve > (param) username | TSDeclProperty | username: string
+(resource) users > (method) retrieve > (response) | TSDeclReference | User
+(resource) users > (method) update > (param) username | TSDeclProperty | username: string
+(resource) users > (method) update > (param) body | TSDeclProperty | body: UserUpdateParams | null | undefined
+(resource) users > (method) update > (param) body > (property) username | TSDeclProperty | username?: string
+(resource) users > (method) update > (param) body > (property) id | TSDeclProperty | id?: number
+(resource) users > (method) update > (param) body > (property) email | TSDeclProperty | email?: string
+(resource) users > (method) update > (param) body > (property) firstName | TSDeclProperty | firstName?: string
+(resource) users > (method) update > (param) body > (property) lastName | TSDeclProperty | lastName?: string
+(resource) users > (method) update > (param) body > (property) password | TSDeclProperty | password?: string
+(resource) users > (method) update > (param) body > (property) phone | TSDeclProperty | phone?: string
+(resource) users > (method) update > (param) body > (property) userStatus | TSDeclProperty | userStatus?: number
+(resource) users > (method) delete > (param) username | TSDeclProperty | username: string
+(resource) users > (method) login > (param) query | TSDeclProperty | query: UserLoginParams | null | undefined
+(resource) users > (method) login > (param) query > (property) password | TSDeclProperty | password?: string
+(resource) users > (method) login > (param) query > (property) username | TSDeclProperty | username?: string
+(resource) users > (method) login > (response) | TSDeclTypeAlias | type UserLoginResponse = string
+
+(resource) pets > (method) create | PythonDeclFunction | def create(self, *, name: str, photo_urls: SequenceNotStr[str], category: CategoryParam | Omit = omit, id: int | Omit = omit, status: Literal["available", "pending", "sold"] | Omit = omit, tags: Iterable[TagParam] | Omit = omit, extra_headers: Headers | None = None, extra_query: Query | None = None, extra_body: Body | None = None, timeout: float | httpx.Timeout | None | NotGiven = not_given) -> Pet
+(resource) pets > (method) update | PythonDeclFunction | def update(self, *, name: str, photo_urls: SequenceNotStr[str], category: CategoryParam | Omit = omit, id: int | Omit = omit, status: Literal["available", "pending", "sold"] | Omit = omit, tags: Iterable[TagParam] | Omit = omit, extra_headers: Headers | None = None, extra_query: Query | None = None, extra_body: Body | None = None, timeout: float | httpx.Timeout | None | NotGiven = not_given) -> Pet
+(resource) pets > (method) retrieve | PythonDeclFunction | def retrieve(self, pet_id: int, *, extra_headers: Headers | None = None, extra_query: Query | None = None, extra_body: Body | None = None, timeout: float | httpx.Timeout | None | NotGiven = not_given) -> Pet
+(resource) pets > (method) delete | PythonDeclFunction | def delete(self, pet_id: int, *, api_key: str | Omit = omit, extra_headers: Headers | None = None, extra_query: Query | None = None, extra_body: Body | None = None, timeout: float | httpx.Timeout | None | NotGiven = not_given) -> None
+(resource) pets > (method) update_with_form | PythonDeclFunction | def update_with_form(self, pet_id: int, *, name: str | Omit = omit, status: str | Omit = omit, extra_headers: Headers | None = None, extra_query: Query | None = None, extra_body: Body | None = None, timeout: float | httpx.Timeout | None | NotGiven = not_given) -> Pet
+(resource) pets > (method) find_by_status | PythonDeclFunction | def find_by_status(self, *, status: Literal["available", "pending", "sold"], extra_headers: Headers | None = None, extra_query: Query | None = None, extra_body: Body | None = None, timeout: float | httpx.Timeout | None | NotGiven = not_given) -> PetFindByStatusResponse
+(resource) pets > (method) find_by_tags | PythonDeclFunction | def find_by_tags(self, *, tags: SequenceNotStr[str], extra_headers: Headers | None = None, extra_query: Query | None = None, extra_body: Body | None = None, timeout: float | httpx.Timeout | None | NotGiven = not_given) -> PetFindByTagsResponse
+(resource) pets > (method) upload_image | PythonDeclFunction | def upload_image(self, pet_id: int, image: FileContent, *, additional_metadata: str | Omit = omit, extra_headers: Headers | None = None, extra_query: Query | None = None, extra_body: Body | None = None, timeout: float | httpx.Timeout | None | NotGiven = not_given) -> APIResponse
+(resource) store > (method) inventory | PythonDeclFunction | def inventory(self, *, extra_headers: Headers | None = None, extra_query: Query | None = None, extra_body: Body | None = None, timeout: float | httpx.Timeout | None | NotGiven = not_given) -> StoreInventoryResponse
+(resource) store.orders > (method) create | PythonDeclFunction | def create(self, *, complete: bool | Omit = omit, id: int | Omit = omit, pet_id: int | Omit = omit, quantity: int | Omit = omit, ship_date: Union[str, datetime] | Omit = omit, status: Literal["placed", "approved", "delivered"] | Omit = omit, extra_headers: Headers | None = None, extra_query: Query | None = None, extra_body: Body | None = None, timeout: float | httpx.Timeout | None | NotGiven = not_given) -> Order
+(resource) store.orders > (method) retrieve | PythonDeclFunction | def retrieve(self, order_id: int, *, extra_headers: Headers | None = None, extra_query: Query | None = None, extra_body: Body | None = None, timeout: float | httpx.Timeout | None | NotGiven = not_given) -> Order
+(resource) store.orders > (method) delete | PythonDeclFunction | def delete(self, order_id: int, *, extra_headers: Headers | None = None, extra_query: Query | None = None, extra_body: Body | None = None, timeout: float | httpx.Timeout | None | NotGiven = not_given) -> None
+(resource) users > (method) create | PythonDeclFunction | def create(self, *, email: str | Omit = omit, first_name: str | Omit = omit, id: int | Omit = omit, last_name: str | Omit = omit, password: str | Omit = omit, phone: str | Omit = omit, user_status: int | Omit = omit, username: str | Omit = omit, extra_headers: Headers | None = None, extra_query: Query | None = None, extra_body: Body | None = None, timeout: float | httpx.Timeout | None | NotGiven = not_given) -> User
+(resource) users > (method) create_with_list | PythonDeclFunction | def create_with_list(self, *, users: Iterable[UserParam] | Omit = omit, extra_headers: Headers | None = None, extra_query: Query | None = None, extra_body: Body | None = None, timeout: float | httpx.Timeout | None | NotGiven = not_given) -> User
+(resource) users > (method) retrieve | PythonDeclFunction | def retrieve(self, username: str, *, extra_headers: Headers | None = None, extra_query: Query | None = None, extra_body: Body | None = None, timeout: float | httpx.Timeout | None | NotGiven = not_given) -> User
+(resource) users > (method) update | PythonDeclFunction | def update(self, path_username: str, *, body_username: str | Omit = omit, email: str | Omit = omit, first_name: str | Omit = omit, id: int | Omit = omit, last_name: str | Omit = omit, password: str | Omit = omit, phone: str | Omit = omit, user_status: int | Omit = omit, extra_headers: Headers | None = None, extra_query: Query | None = None, extra_body: Body | None = None, timeout: float | httpx.Timeout | None | NotGiven = not_given) -> None
+(resource) users > (method) delete | PythonDeclFunction | def delete(self, username: str, *, extra_headers: Headers | None = None, extra_query: Query | None = None, extra_body: Body | None = None, timeout: float | httpx.Timeout | None | NotGiven = not_given) -> None
+(resource) users > (method) login | PythonDeclFunction | def login(self, *, password: str | Omit = omit, username: str | Omit = omit, extra_headers: Headers | None = None, extra_query: Query | None = None, extra_body: Body | None = None, timeout: float | httpx.Timeout | None | NotGiven = not_given) -> str
+(resource) users > (method) logout | PythonDeclFunction | def logout(self, *, extra_headers: Headers | None = None, extra_query: Query | None = None, extra_body: Body | None = None, timeout: float | httpx.Timeout | None | NotGiven = not_given) -> None
+(resource) pets > (model) category > (schema) | PythonDeclClass | class Category(BaseModel)
+(resource) pets > (model) category > (schema) > (property) id | PythonDeclProperty | id: Optional[int]
+(resource) pets > (model) category > (schema) > (property) name | PythonDeclProperty | name: Optional[str]
+(resource) pets > (model) category > (params) | PythonDeclClass | class CategoryParam(TypedDict, total=False)
+(resource) pets > (model) category > (params) > (property) id | PythonDeclProperty | id: int
+(resource) pets > (model) category > (params) > (property) name | PythonDeclProperty | name: str
+(resource) pets > (model) api_response > (schema) | PythonDeclClass | class APIResponse(BaseModel)
+(resource) pets > (model) api_response > (schema) > (property) code | PythonDeclProperty | code: Optional[int]
+(resource) pets > (model) api_response > (schema) > (property) message | PythonDeclProperty | message: Optional[str]
+(resource) pets > (model) api_response > (schema) > (property) type | PythonDeclProperty | type: Optional[str]
+(resource) pets > (model) tag > (schema) | PythonDeclClass | class Tag(BaseModel)
+(resource) pets > (model) tag > (schema) > (property) id | PythonDeclProperty | id: Optional[int]
+(resource) pets > (model) tag > (schema) > (property) name | PythonDeclProperty | name: Optional[str]
+(resource) pets > (model) tag > (params) | PythonDeclClass | class TagParam(TypedDict, total=False)
+(resource) pets > (model) tag > (params) > (property) id | PythonDeclProperty | id: int
+(resource) pets > (model) tag > (params) > (property) name | PythonDeclProperty | name: str
+(resource) store.orders > (model) order > (schema) | PythonDeclClass | class Order(BaseModel)
+(resource) store.orders > (model) order > (schema) > (property) id | PythonDeclProperty | id: Optional[int]
+(resource) store.orders > (model) order > (schema) > (property) complete | PythonDeclProperty | complete: Optional[bool]
+(resource) store.orders > (model) order > (schema) > (property) pet_id | PythonDeclProperty | pet_id: Optional[int]
+(resource) store.orders > (model) order > (schema) > (property) quantity | PythonDeclProperty | quantity: Optional[int]
+(resource) store.orders > (model) order > (schema) > (property) ship_date | PythonDeclProperty | ship_date: Optional[datetime]
+(resource) store.orders > (model) order > (schema) > (property) status | PythonDeclProperty | status: Optional[Literal["placed", "approved", "delivered"]]
+(resource) store.orders > (model) order > (schema) > (property) status > (member) 0 | PythonDeclReference | "placed"
+(resource) store.orders > (model) order > (schema) > (property) status > (member) 1 | PythonDeclReference | "approved"
+(resource) store.orders > (model) order > (schema) > (property) status > (member) 2 | PythonDeclReference | "delivered"
+(resource) users > (model) user > (schema) | PythonDeclClass | class User(BaseModel)
+(resource) users > (model) user > (schema) > (property) id | PythonDeclProperty | id: Optional[int]
+(resource) users > (model) user > (schema) > (property) email | PythonDeclProperty | email: Optional[str]
+(resource) users > (model) user > (schema) > (property) first_name | PythonDeclProperty | first_name: Optional[str]
+(resource) users > (model) user > (schema) > (property) last_name | PythonDeclProperty | last_name: Optional[str]
+(resource) users > (model) user > (schema) > (property) password | PythonDeclProperty | password: Optional[str]
+(resource) users > (model) user > (schema) > (property) phone | PythonDeclProperty | phone: Optional[str]
+(resource) users > (model) user > (schema) > (property) user_status | PythonDeclProperty | user_status: Optional[int]
+(resource) users > (model) user > (schema) > (property) username | PythonDeclProperty | username: Optional[str]
+(resource) users > (model) user > (params) | PythonDeclClass | class UserParam(TypedDict, total=False)
+(resource) users > (model) user > (params) > (property) id | PythonDeclProperty | id: int
+(resource) users > (model) user > (params) > (property) email | PythonDeclProperty | email: str
+(resource) users > (model) user > (params) > (property) first_name | PythonDeclProperty | first_name: Annotated[str, PropertyInfo(alias="firstName")]
+(resource) users > (model) user > (params) > (property) last_name | PythonDeclProperty | last_name: Annotated[str, PropertyInfo(alias="lastName")]
+(resource) users > (model) user > (params) > (property) password | PythonDeclProperty | password: str
+(resource) users > (model) user > (params) > (property) phone | PythonDeclProperty | phone: str
+(resource) users > (model) user > (params) > (property) user_status | PythonDeclProperty | user_status: Annotated[int, PropertyInfo(alias="userStatus")]
+(resource) users > (model) user > (params) > (property) username | PythonDeclProperty | username: str
+(resource) $shared > (model) pet > (schema) | PythonDeclClass | class Pet(BaseModel)
+(resource) $shared > (model) pet > (schema) > (property) name | PythonDeclProperty | name: str
+(resource) $shared > (model) pet > (schema) > (property) photo_urls | PythonDeclProperty | photo_urls: List[str]
+(resource) $shared > (model) pet > (schema) > (property) id | PythonDeclProperty | id: Optional[int]
+(resource) $shared > (model) pet > (schema) > (property) category | PythonDeclProperty | category: Optional[Category]
+(resource) $shared > (model) pet > (schema) > (property) status | PythonDeclProperty | status: Optional[Literal["available", "pending", "sold"]]
+(resource) $shared > (model) pet > (schema) > (property) status > (member) 0 | PythonDeclReference | "available"
+(resource) $shared > (model) pet > (schema) > (property) status > (member) 1 | PythonDeclReference | "pending"
+(resource) $shared > (model) pet > (schema) > (property) status > (member) 2 | PythonDeclReference | "sold"
+(resource) $shared > (model) pet > (schema) > (property) tags | PythonDeclProperty | tags: Optional[List[Tag]]
+(resource) pets > (method) create > (param) name | PythonDeclProperty | name: str
+(resource) pets > (method) create > (param) photo_urls | PythonDeclProperty | photo_urls: SequenceNotStr[str]
+(resource) pets > (method) create > (param) category | PythonDeclProperty | category: CategoryParam | Omit
+(resource) pets > (method) create > (param) id | PythonDeclProperty | id: int | Omit
+(resource) pets > (method) create > (param) status | PythonDeclProperty | status: Literal["available", "pending", "sold"] | Omit
+(resource) pets > (method) create > (param) status > (member) 0 | PythonDeclReference | "available"
+(resource) pets > (method) create > (param) status > (member) 1 | PythonDeclReference | "pending"
+(resource) pets > (method) create > (param) status > (member) 2 | PythonDeclReference | "sold"
+(resource) pets > (method) create > (param) tags | PythonDeclProperty | tags: Iterable[TagParam] | Omit
+(resource) pets > (method) create > (response) | PythonDeclReference | Pet
+(resource) pets > (method) update > (param) name | PythonDeclProperty | name: str
+(resource) pets > (method) update > (param) photo_urls | PythonDeclProperty | photo_urls: SequenceNotStr[str]
+(resource) pets > (method) update > (param) category | PythonDeclProperty | category: CategoryParam | Omit
+(resource) pets > (method) update > (param) id | PythonDeclProperty | id: int | Omit
+(resource) pets > (method) update > (param) status | PythonDeclProperty | status: Literal["available", "pending", "sold"] | Omit
+(resource) pets > (method) update > (param) status > (member) 0 | PythonDeclReference | "available"
+(resource) pets > (method) update > (param) status > (member) 1 | PythonDeclReference | "pending"
+(resource) pets > (method) update > (param) status > (member) 2 | PythonDeclReference | "sold"
+(resource) pets > (method) update > (param) tags | PythonDeclProperty | tags: Iterable[TagParam] | Omit
+(resource) pets > (method) update > (response) | PythonDeclReference | Pet
+(resource) pets > (method) retrieve > (param) pet_id | PythonDeclProperty | pet_id: int
+(resource) pets > (method) retrieve > (response) | PythonDeclReference | Pet
+(resource) pets > (method) delete > (param) pet_id | PythonDeclProperty | pet_id: int
+(resource) pets > (method) delete > (param) api_key | PythonDeclProperty | api_key: str | Omit
+(resource) pets > (method) update_with_form > (param) pet_id | PythonDeclProperty | pet_id: int
+(resource) pets > (method) update_with_form > (param) name | PythonDeclProperty | name: str | Omit
+(resource) pets > (method) update_with_form > (param) status | PythonDeclProperty | status: str | Omit
+(resource) pets > (method) update_with_form > (response) | PythonDeclReference | Pet
+(resource) pets > (method) find_by_status > (param) status | PythonDeclProperty | status: Literal["available", "pending", "sold"]
+(resource) pets > (method) find_by_status > (param) status > (member) 0 | PythonDeclReference | "available"
+(resource) pets > (method) find_by_status > (param) status > (member) 1 | PythonDeclReference | "pending"
+(resource) pets > (method) find_by_status > (param) status > (member) 2 | PythonDeclReference | "sold"
+(resource) pets > (method) find_by_status > (response) | PythonDeclType | PetFindByStatusResponse: TypeAlias = List[Pet]
+(resource) pets > (method) find_by_tags > (param) tags | PythonDeclProperty | tags: SequenceNotStr[str]
+(resource) pets > (method) find_by_tags > (response) | PythonDeclType | PetFindByTagsResponse: TypeAlias = List[Pet]
+(resource) pets > (method) upload_image > (param) pet_id | PythonDeclProperty | pet_id: int
+(resource) pets > (method) upload_image > (param) image | PythonDeclProperty | image: FileContent
+(resource) pets > (method) upload_image > (param) additional_metadata | PythonDeclProperty | additional_metadata: str | Omit
+(resource) pets > (method) upload_image > (response) | PythonDeclReference | APIResponse
+(resource) store > (method) inventory > (response) | PythonDeclType | StoreInventoryResponse: TypeAlias = Dict[str, int]
+(resource) store.orders > (method) create > (param) complete | PythonDeclProperty | complete: bool | Omit
+(resource) store.orders > (method) create > (param) id | PythonDeclProperty | id: int | Omit
+(resource) store.orders > (method) create > (param) pet_id | PythonDeclProperty | pet_id: int | Omit
+(resource) store.orders > (method) create > (param) quantity | PythonDeclProperty | quantity: int | Omit
+(resource) store.orders > (method) create > (param) ship_date | PythonDeclProperty | ship_date: Union[str, datetime] | Omit
+(resource) store.orders > (method) create > (param) ship_date > (variant) 0 | PythonDeclReference | str
+(resource) store.orders > (method) create > (param) ship_date > (variant) 1 | PythonDeclReference | datetime
+(resource) store.orders > (method) create > (param) status | PythonDeclProperty | status: Literal["placed", "approved", "delivered"] | Omit
+(resource) store.orders > (method) create > (param) status > (member) 0 | PythonDeclReference | "placed"
+(resource) store.orders > (method) create > (param) status > (member) 1 | PythonDeclReference | "approved"
+(resource) store.orders > (method) create > (param) status > (member) 2 | PythonDeclReference | "delivered"
+(resource) store.orders > (method) create > (response) | PythonDeclReference | Order
+(resource) store.orders > (method) retrieve > (param) order_id | PythonDeclProperty | order_id: int
+(resource) store.orders > (method) retrieve > (response) | PythonDeclReference | Order
+(resource) store.orders > (method) delete > (param) order_id | PythonDeclProperty | order_id: int
+(resource) users > (method) create > (param) email | PythonDeclProperty | email: str | Omit
+(resource) users > (method) create > (param) first_name | PythonDeclProperty | first_name: str | Omit
+(resource) users > (method) create > (param) id | PythonDeclProperty | id: int | Omit
+(resource) users > (method) create > (param) last_name | PythonDeclProperty | last_name: str | Omit
+(resource) users > (method) create > (param) password | PythonDeclProperty | password: str | Omit
+(resource) users > (method) create > (param) phone | PythonDeclProperty | phone: str | Omit
+(resource) users > (method) create > (param) user_status | PythonDeclProperty | user_status: int | Omit
+(resource) users > (method) create > (param) username | PythonDeclProperty | username: str | Omit
+(resource) users > (method) create > (response) | PythonDeclReference | User
+(resource) users > (method) create_with_list > (param) users | PythonDeclProperty | users: Iterable[UserParam] | Omit
+(resource) users > (method) create_with_list > (response) | PythonDeclReference | User
+(resource) users > (method) retrieve > (param) username | PythonDeclProperty | username: str
+(resource) users > (method) retrieve > (response) | PythonDeclReference | User
+(resource) users > (method) update > (param) path_username | PythonDeclProperty | path_username: str
+(resource) users > (method) update > (param) body_username | PythonDeclProperty | body_username: str | Omit
+(resource) users > (method) update > (param) email | PythonDeclProperty | email: str | Omit
+(resource) users > (method) update > (param) first_name | PythonDeclProperty | first_name: str | Omit
+(resource) users > (method) update > (param) id | PythonDeclProperty | id: int | Omit
+(resource) users > (method) update > (param) last_name | PythonDeclProperty | last_name: str | Omit
+(resource) users > (method) update > (param) password | PythonDeclProperty | password: str | Omit
+(resource) users > (method) update > (param) phone | PythonDeclProperty | phone: str | Omit
+(resource) users > (method) update > (param) user_status | PythonDeclProperty | user_status: int | Omit
+(resource) users > (method) delete > (param) username | PythonDeclProperty | username: str
+(resource) users > (method) login > (param) password | PythonDeclProperty | password: str | Omit
+(resource) users > (method) login > (param) username | PythonDeclProperty | username: str | Omit
+(resource) users > (method) login > (response) | PythonDeclReference | str
+
+(resource) pets > (method) create | GoDeclFunction | func (r *PetService) New(ctx context.Context, body PetNewParams, opts ...option.RequestOption) (res *Pet, err error)
+(resource) pets > (method) update | GoDeclFunction | func (r *PetService) Update(ctx context.Context, body PetUpdateParams, opts ...option.RequestOption) (res *Pet, err error)
+(resource) pets > (method) retrieve | GoDeclFunction | func (r *PetService) Get(ctx context.Context, petID int64, opts ...option.RequestOption) (res *Pet, err error)
+(resource) pets > (method) delete | GoDeclFunction | func (r *PetService) Delete(ctx context.Context, petID int64, body PetDeleteParams, opts ...option.RequestOption) (err error)
+(resource) pets > (method) update_with_form | GoDeclFunction | func (r *PetService) UpdateWithForm(ctx context.Context, petID int64, query PetUpdateWithFormParams, opts ...option.RequestOption) (res *Pet, err error)
+(resource) pets > (method) find_by_status | GoDeclFunction | func (r *PetService) FindByStatus(ctx context.Context, query PetFindByStatusParams, opts ...option.RequestOption) (res *[]Pet, err error)
+(resource) pets > (method) find_by_tags | GoDeclFunction | func (r *PetService) FindByTags(ctx context.Context, query PetFindByTagsParams, opts ...option.RequestOption) (res *[]Pet, err error)
+(resource) pets > (method) upload_image | GoDeclFunction | func (r *PetService) UploadImage(ctx context.Context, petID int64, body io.Reader, params PetUploadImageParams, opts ...option.RequestOption) (res *APIResponse, err error)
+(resource) store > (method) inventory | GoDeclFunction | func (r *StoreService) Inventory(ctx context.Context, opts ...option.RequestOption) (res *StoreInventoryResponse, err error)
+(resource) store.orders > (method) create | GoDeclFunction | func (r *StoreOrderService) New(ctx context.Context, body StoreOrderNewParams, opts ...option.RequestOption) (res *Order, err error)
+(resource) store.orders > (method) retrieve | GoDeclFunction | func (r *StoreOrderService) Get(ctx context.Context, orderID int64, opts ...option.RequestOption) (res *Order, err error)
+(resource) store.orders > (method) delete | GoDeclFunction | func (r *StoreOrderService) Delete(ctx context.Context, orderID int64, opts ...option.RequestOption) (err error)
+(resource) users > (method) create | GoDeclFunction | func (r *UserService) New(ctx context.Context, body UserNewParams, opts ...option.RequestOption) (res *User, err error)
+(resource) users > (method) create_with_list | GoDeclFunction | func (r *UserService) NewWithList(ctx context.Context, body UserNewWithListParams, opts ...option.RequestOption) (res *User, err error)
+(resource) users > (method) retrieve | GoDeclFunction | func (r *UserService) Get(ctx context.Context, username string, opts ...option.RequestOption) (res *User, err error)
+(resource) users > (method) update | GoDeclFunction | func (r *UserService) Update(ctx context.Context, username string, body UserUpdateParams, opts ...option.RequestOption) (err error)
+(resource) users > (method) delete | GoDeclFunction | func (r *UserService) Delete(ctx context.Context, username string, opts ...option.RequestOption) (err error)
+(resource) users > (method) login | GoDeclFunction | func (r *UserService) Login(ctx context.Context, query UserLoginParams, opts ...option.RequestOption) (res *string, err error)
+(resource) users > (method) logout | GoDeclFunction | func (r *UserService) Logout(ctx context.Context, opts ...option.RequestOption) (err error)
+(resource) pets > (model) pet > (schema) | GoDeclType | type Pet struct
+(resource) pets > (model) pet > (schema) > (property) Name | GoDeclProperty | Name string
+(resource) pets > (model) pet > (schema) > (property) PhotoUrls | GoDeclProperty | PhotoUrls []string
+(resource) pets > (model) pet > (schema) > (property) ID | GoDeclProperty | ID int64
+(resource) pets > (model) pet > (schema) > (property) Category | GoDeclProperty | Category Category
+(resource) pets > (model) pet > (schema) > (property) Status | GoDeclProperty | Status PetStatus
+(resource) pets > (model) pet > (schema) > (property) Status > (member) 0 | GoDeclConst | PetStatusAvailable PetStatus = "available"
+(resource) pets > (model) pet > (schema) > (property) Status > (member) 1 | GoDeclConst | PetStatusPending PetStatus = "pending"
+(resource) pets > (model) pet > (schema) > (property) Status > (member) 2 | GoDeclConst | PetStatusSold PetStatus = "sold"
+(resource) pets > (model) pet > (schema) > (property) Tags | GoDeclProperty | Tags []Tag
+(resource) pets > (model) category > (schema) | GoDeclType | type Category struct
+(resource) pets > (model) category > (schema) > (property) ID | GoDeclProperty | ID int64
+(resource) pets > (model) category > (schema) > (property) Name | GoDeclProperty | Name string
+(resource) pets > (model) category > (params) | GoDeclType | type CategoryParam struct
+(resource) pets > (model) category > (params) > (property) ID | GoDeclProperty | ID param.Field[int64]
+(resource) pets > (model) category > (params) > (property) Name | GoDeclProperty | Name param.Field[string]
+(resource) pets > (model) api_response > (schema) | GoDeclType | type APIResponse struct
+(resource) pets > (model) api_response > (schema) > (property) Code | GoDeclProperty | Code int64
+(resource) pets > (model) api_response > (schema) > (property) Message | GoDeclProperty | Message string
+(resource) pets > (model) api_response > (schema) > (property) Type | GoDeclProperty | Type string
+(resource) pets > (model) tag > (schema) | GoDeclType | type Tag struct
+(resource) pets > (model) tag > (schema) > (property) ID | GoDeclProperty | ID int64
+(resource) pets > (model) tag > (schema) > (property) Name | GoDeclProperty | Name string
+(resource) pets > (model) tag > (params) | GoDeclType | type TagParam struct
+(resource) pets > (model) tag > (params) > (property) ID | GoDeclProperty | ID param.Field[int64]
+(resource) pets > (model) tag > (params) > (property) Name | GoDeclProperty | Name param.Field[string]
+(resource) pets > (model) order > (schema) | GoDeclType | type Order struct
+(resource) pets > (model) order > (schema) > (property) ID | GoDeclProperty | ID int64
+(resource) pets > (model) order > (schema) > (property) Complete | GoDeclProperty | Complete bool
+(resource) pets > (model) order > (schema) > (property) PetID | GoDeclProperty | PetID int64
+(resource) pets > (model) order > (schema) > (property) Quantity | GoDeclProperty | Quantity int64
+(resource) pets > (model) order > (schema) > (property) ShipDate | GoDeclProperty | ShipDate time.Time
+(resource) pets > (model) order > (schema) > (property) Status | GoDeclProperty | Status OrderStatus
+(resource) pets > (model) order > (schema) > (property) Status > (member) 0 | GoDeclConst | OrderStatusPlaced OrderStatus = "placed"
+(resource) pets > (model) order > (schema) > (property) Status > (member) 1 | GoDeclConst | OrderStatusApproved OrderStatus = "approved"
+(resource) pets > (model) order > (schema) > (property) Status > (member) 2 | GoDeclConst | OrderStatusDelivered OrderStatus = "delivered"
+(resource) pets > (model) user > (schema) | GoDeclType | type User struct
+(resource) pets > (model) user > (schema) > (property) ID | GoDeclProperty | ID int64
+(resource) pets > (model) user > (schema) > (property) Email | GoDeclProperty | Email string
+(resource) pets > (model) user > (schema) > (property) FirstName | GoDeclProperty | FirstName string
+(resource) pets > (model) user > (schema) > (property) LastName | GoDeclProperty | LastName string
+(resource) pets > (model) user > (schema) > (property) Password | GoDeclProperty | Password string
+(resource) pets > (model) user > (schema) > (property) Phone | GoDeclProperty | Phone string
+(resource) pets > (model) user > (schema) > (property) UserStatus | GoDeclProperty | UserStatus int64
+(resource) pets > (model) user > (schema) > (property) Username | GoDeclProperty | Username string
+(resource) pets > (model) user > (params) | GoDeclType | type UserParam struct
+(resource) pets > (model) user > (params) > (property) ID | GoDeclProperty | ID param.Field[int64]
+(resource) pets > (model) user > (params) > (property) Email | GoDeclProperty | Email param.Field[string]
+(resource) pets > (model) user > (params) > (property) FirstName | GoDeclProperty | FirstName param.Field[string]
+(resource) pets > (model) user > (params) > (property) LastName | GoDeclProperty | LastName param.Field[string]
+(resource) pets > (model) user > (params) > (property) Password | GoDeclProperty | Password param.Field[string]
+(resource) pets > (model) user > (params) > (property) Phone | GoDeclProperty | Phone param.Field[string]
+(resource) pets > (model) user > (params) > (property) UserStatus | GoDeclProperty | UserStatus param.Field[int64]
+(resource) pets > (model) user > (params) > (property) Username | GoDeclProperty | Username param.Field[string]
+(resource) pets > (method) create > (param) body | GoDeclProperty | body PetNewParams
+(resource) pets > (method) create > (param) body > (property) Name | GoDeclProperty | Name param.Field[string]
+(resource) pets > (method) create > (param) body > (property) PhotoUrls | GoDeclProperty | PhotoUrls param.Field[[]string]
+(resource) pets > (method) create > (param) body > (property) ID | GoDeclProperty | ID param.Field[int64]
+(resource) pets > (method) create > (param) body > (property) Category | GoDeclProperty | Category param.Field[CategoryParam]
+(resource) pets > (method) create > (param) body > (property) Status | GoDeclProperty | Status param.Field[PetNewParamsStatus]
+(resource) pets > (method) create > (param) body > (property) Status > (member) 0 | GoDeclConst | PetNewParamsStatusAvailable PetNewParamsStatus = "available"
+(resource) pets > (method) create > (param) body > (property) Status > (member) 1 | GoDeclConst | PetNewParamsStatusPending PetNewParamsStatus = "pending"
+(resource) pets > (method) create > (param) body > (property) Status > (member) 2 | GoDeclConst | PetNewParamsStatusSold PetNewParamsStatus = "sold"
+(resource) pets > (method) create > (param) body > (property) Tags | GoDeclProperty | Tags param.Field[[]TagParam]
+(resource) pets > (method) create > (response) | GoDeclReference | Pet
+(resource) pets > (method) update > (param) body | GoDeclProperty | body PetUpdateParams
+(resource) pets > (method) update > (param) body > (property) Name | GoDeclProperty | Name param.Field[string]
+(resource) pets > (method) update > (param) body > (property) PhotoUrls | GoDeclProperty | PhotoUrls param.Field[[]string]
+(resource) pets > (method) update > (param) body > (property) ID | GoDeclProperty | ID param.Field[int64]
+(resource) pets > (method) update > (param) body > (property) Category | GoDeclProperty | Category param.Field[CategoryParam]
+(resource) pets > (method) update > (param) body > (property) Status | GoDeclProperty | Status param.Field[PetUpdateParamsStatus]
+(resource) pets > (method) update > (param) body > (property) Status > (member) 0 | GoDeclConst | PetUpdateParamsStatusAvailable PetUpdateParamsStatus = "available"
+(resource) pets > (method) update > (param) body > (property) Status > (member) 1 | GoDeclConst | PetUpdateParamsStatusPending PetUpdateParamsStatus = "pending"
+(resource) pets > (method) update > (param) body > (property) Status > (member) 2 | GoDeclConst | PetUpdateParamsStatusSold PetUpdateParamsStatus = "sold"
+(resource) pets > (method) update > (param) body > (property) Tags | GoDeclProperty | Tags param.Field[[]TagParam]
+(resource) pets > (method) update > (response) | GoDeclReference | Pet
+(resource) pets > (method) retrieve > (param) petID | GoDeclProperty | petID int64
+(resource) pets > (method) retrieve > (response) | GoDeclReference | Pet
+(resource) pets > (method) delete > (param) petID | GoDeclProperty | petID int64
+(resource) pets > (method) delete > (param) body | GoDeclProperty | body PetDeleteParams
+(resource) pets > (method) delete > (param) body > (property) APIKey | GoDeclProperty | APIKey param.Field[string]
+(resource) pets > (method) update_with_form > (param) petID | GoDeclProperty | petID int64
+(resource) pets > (method) update_with_form > (param) query | GoDeclProperty | query PetUpdateWithFormParams
+(resource) pets > (method) update_with_form > (param) query > (property) Name | GoDeclProperty | Name param.Field[string]
+(resource) pets > (method) update_with_form > (param) query > (property) Status | GoDeclProperty | Status param.Field[string]
+(resource) pets > (method) update_with_form > (response) | GoDeclReference | Pet
+(resource) pets > (method) find_by_status > (param) query | GoDeclProperty | query PetFindByStatusParams
+(resource) pets > (method) find_by_status > (param) query > (property) Status | GoDeclProperty | Status param.Field[PetFindByStatusParamsStatus]
+(resource) pets > (method) find_by_status > (param) query > (property) Status > (member) 0 | GoDeclConst | PetFindByStatusParamsStatusAvailable PetFindByStatusParamsStatus = "available"
+(resource) pets > (method) find_by_status > (param) query > (property) Status > (member) 1 | GoDeclConst | PetFindByStatusParamsStatusPending PetFindByStatusParamsStatus = "pending"
+(resource) pets > (method) find_by_status > (param) query > (property) Status > (member) 2 | GoDeclConst | PetFindByStatusParamsStatusSold PetFindByStatusParamsStatus = "sold"
+(resource) pets > (method) find_by_status > (response) | GoDeclReference | []Pet
+(resource) pets > (method) find_by_tags > (param) query | GoDeclProperty | query PetFindByTagsParams
+(resource) pets > (method) find_by_tags > (param) query > (property) Tags | GoDeclProperty | Tags param.Field[[]string]
+(resource) pets > (method) find_by_tags > (response) | GoDeclReference | []Pet
+(resource) pets > (method) upload_image > (param) petID | GoDeclProperty | petID int64
+(resource) pets > (method) upload_image > (param) body | GoDeclProperty | body io.Reader
+(resource) pets > (method) upload_image > (param) params | GoDeclProperty | params PetUploadImageParams
+(resource) pets > (method) upload_image > (param) params > (property) AdditionalMetadata | GoDeclProperty | AdditionalMetadata param.Field[string]
+(resource) pets > (method) upload_image > (response) | GoDeclReference | APIResponse
+(resource) store > (method) inventory > (response) | GoDeclTypeAlias | type StoreInventoryResponse map[string]int64
+(resource) store.orders > (method) create > (param) body | GoDeclProperty | body StoreOrderNewParams
+(resource) store.orders > (method) create > (param) body > (property) ID | GoDeclProperty | ID param.Field[int64]
+(resource) store.orders > (method) create > (param) body > (property) Complete | GoDeclProperty | Complete param.Field[bool]
+(resource) store.orders > (method) create > (param) body > (property) PetID | GoDeclProperty | PetID param.Field[int64]
+(resource) store.orders > (method) create > (param) body > (property) Quantity | GoDeclProperty | Quantity param.Field[int64]
+(resource) store.orders > (method) create > (param) body > (property) ShipDate | GoDeclProperty | ShipDate param.Field[time.Time]
+(resource) store.orders > (method) create > (param) body > (property) Status | GoDeclProperty | Status param.Field[StoreOrderNewParamsStatus]
+(resource) store.orders > (method) create > (param) body > (property) Status > (member) 0 | GoDeclConst | StoreOrderNewParamsStatusPlaced StoreOrderNewParamsStatus = "placed"
+(resource) store.orders > (method) create > (param) body > (property) Status > (member) 1 | GoDeclConst | StoreOrderNewParamsStatusApproved StoreOrderNewParamsStatus = "approved"
+(resource) store.orders > (method) create > (param) body > (property) Status > (member) 2 | GoDeclConst | StoreOrderNewParamsStatusDelivered StoreOrderNewParamsStatus = "delivered"
+(resource) store.orders > (method) create > (response) | GoDeclReference | Order
+(resource) store.orders > (method) retrieve > (param) orderID | GoDeclProperty | orderID int64
+(resource) store.orders > (method) retrieve > (response) | GoDeclReference | Order
+(resource) store.orders > (method) delete > (param) orderID | GoDeclProperty | orderID int64
+(resource) users > (method) create > (param) body | GoDeclProperty | body UserNewParams
+(resource) users > (method) create > (param) body > (property) ID | GoDeclProperty | ID param.Field[int64]
+(resource) users > (method) create > (param) body > (property) Email | GoDeclProperty | Email param.Field[string]
+(resource) users > (method) create > (param) body > (property) FirstName | GoDeclProperty | FirstName param.Field[string]
+(resource) users > (method) create > (param) body > (property) LastName | GoDeclProperty | LastName param.Field[string]
+(resource) users > (method) create > (param) body > (property) Password | GoDeclProperty | Password param.Field[string]
+(resource) users > (method) create > (param) body > (property) Phone | GoDeclProperty | Phone param.Field[string]
+(resource) users > (method) create > (param) body > (property) UserStatus | GoDeclProperty | UserStatus param.Field[int64]
+(resource) users > (method) create > (param) body > (property) Username | GoDeclProperty | Username param.Field[string]
+(resource) users > (method) create > (response) | GoDeclReference | User
+(resource) users > (method) create_with_list > (param) body | GoDeclProperty | body UserNewWithListParams
+(resource) users > (method) create_with_list > (param) body > (property) Users | GoDeclProperty | Users []UserParam
+(resource) users > (method) create_with_list > (response) | GoDeclReference | User
+(resource) users > (method) retrieve > (param) username | GoDeclProperty | username string
+(resource) users > (method) retrieve > (response) | GoDeclReference | User
+(resource) users > (method) update > (param) username | GoDeclProperty | username string
+(resource) users > (method) update > (param) body | GoDeclProperty | body UserUpdateParams
+(resource) users > (method) update > (param) body > (property) Username | GoDeclProperty | Username param.Field[string]
+(resource) users > (method) update > (param) body > (property) ID | GoDeclProperty | ID param.Field[int64]
+(resource) users > (method) update > (param) body > (property) Email | GoDeclProperty | Email param.Field[string]
+(resource) users > (method) update > (param) body > (property) FirstName | GoDeclProperty | FirstName param.Field[string]
+(resource) users > (method) update > (param) body > (property) LastName | GoDeclProperty | LastName param.Field[string]
+(resource) users > (method) update > (param) body > (property) Password | GoDeclProperty | Password param.Field[string]
+(resource) users > (method) update > (param) body > (property) Phone | GoDeclProperty | Phone param.Field[string]
+(resource) users > (method) update > (param) body > (property) UserStatus | GoDeclProperty | UserStatus param.Field[int64]
+(resource) users > (method) delete > (param) username | GoDeclProperty | username string
+(resource) users > (method) login > (param) query | GoDeclProperty | query UserLoginParams
+(resource) users > (method) login > (param) query > (property) Password | GoDeclProperty | Password param.Field[string]
+(resource) users > (method) login > (param) query > (property) Username | GoDeclProperty | Username param.Field[string]
+(resource) users > (method) login > (response) | GoDeclReference | string"
+`;

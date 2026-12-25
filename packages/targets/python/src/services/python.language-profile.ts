@@ -12,6 +12,7 @@ import {
   type IApiMdMethodOwner,
   type IArtefactSupport,
   type ILanguageProfile,
+  type ISdkJsonDeclarationWriter,
   type IRenderedArgument,
   type ISnippetParts,
   type IWrittenResource,
@@ -125,6 +126,11 @@ export class PythonLanguageProfile implements ILanguageProfile {
     private readonly pythonLayoutService: PythonLayoutService,
     private readonly parts: IPythonLanguageProfileParts,
   ) {}
+
+  /** {@inheritDoc ILanguageProfile.declarationWriter} */
+  get declarationWriter(): ISdkJsonDeclarationWriter {
+    return this.parts.declarationWriter;
+  }
 
   /** {@inheritDoc ILanguageProfile.renderContributingGuide} */
   renderContributingGuide(model: ISdkModel): string {
