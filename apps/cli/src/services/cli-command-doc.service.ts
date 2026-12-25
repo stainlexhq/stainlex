@@ -93,6 +93,8 @@ export class CliCommandDocService {
       flags: option.flags,
       ...(option.short === undefined ? {} : { short: option.short }),
       long,
+      attributeName: option.attributeName(),
+      negate: option.negate,
       ...this.describeValue(option),
       description: option.description,
       mandatory: option.mandatory,
