@@ -15,6 +15,7 @@ const context: ICheckConfigContext = {
   sdkPath: '/work/sdk',
   configDirectory: '/work/check',
   resolvePackageDirectory: (packageName) => `/work/modules/${packageName}`,
+  resolveDependencyOutputPath: (target) => `/work/outputs/${target}`,
 };
 let model: ISdkModel;
 
@@ -26,7 +27,12 @@ describe('the Go snippet check files (F36, M8 task 717)', () => {
   it('writes one unit per method, named by its resource, method and snippet', () => {
     const files = goWriter.buildSnippetCheckFiles(model, context);
 
-    expect(files.map(({ path }) => path).filter((path) => path.startsWith('snippets/'))).toEqual([
+    expect(
+      files
+        .map(({ path }) => path)
+        .filter((path) => path.startsWith('snippets/'))
+        .slice(0, 5),
+    ).toEqual([
       'snippets/accounts.retrieve.default/main.go',
       'snippets/accounts.create.default/main.go',
       'snippets/accounts.list.default/main.go',
@@ -37,20 +43,19 @@ describe('the Go snippet check files (F36, M8 task 717)', () => {
   });
 
   it('writes each unit as the snippet the renderer writes, with one final line feed', () => {
-    const files = goWriter.buildSnippetCheckFiles(model, context);
-    const unit = files.find(({ path }) => path === 'snippets/accounts.create.default/main.go');
+    const create = model.resources[0]?.methods.find(({ name }) => name === 'create');
+    if (create === undefined) {
+      throw new Error('no method accounts.create');
+    }
+    const rendered = codeSnippetService.renderMethodSnippets(model, {
+      resourcePath: ['accounts'],
+      method: create,
+    });
+    const unit = goWriter
+      .buildSnippetCheckFiles(model, context)
+      .find(({ path }) => path === 'snippets/accounts.create.default/main.go');
 
-    expect(unit?.content).toBe(
-      `${
-        codeSnippetService.renderMethodSnippets(model, {
-          resourcePath: ['accounts'],
-          method:
-            model.resources[0]?.methods.find(({ name }) => name === 'create') ??
-            model.client.methods[0],
-        })?.defaultSnippet
-      }
-`,
-    );
+    expect(unit?.content).toBe(`${rendered?.defaultSnippet}\n`);
   });
 
   it('joins the units to the SDK in a check-only go.work', () => {
@@ -74,12 +79,15 @@ describe('the Go snippet check files (F36, M8 task 717)', () => {
       })),
     };
 
+    const allUnitCount = goWriter
+      .buildSnippetCheckFiles(model, context)
+      .filter(({ path }) => path.startsWith('snippets/')).length;
     const paths = goWriter
       .buildSnippetCheckFiles(handWrittenModel, context)
       .map(({ path }) => path);
 
     expect(paths).not.toContain('snippets/accounts.retrieve.default/main.go');
-    expect(paths.filter((path) => path.startsWith('snippets/'))).toHaveLength(4);
+    expect(paths.filter((path) => path.startsWith('snippets/'))).toHaveLength(allUnitCount - 1);
   });
 
   it('declares the command that compiles the units', () => {

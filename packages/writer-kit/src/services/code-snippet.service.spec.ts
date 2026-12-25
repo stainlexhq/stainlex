@@ -71,6 +71,16 @@ function withMethod(
   return { ...model, resources: model.resources.map(replace) };
 }
 
+/** A type no value satisfies. */
+const emptyUnion: TypeReference = {
+  kind: TypeReferenceKind.union,
+  variants: [],
+  discriminatorProperty: null,
+  isExclusive: true,
+  isNullable: false,
+  namingOverrides: [],
+};
+
 describe('CodeSnippetService', () => {
   it('uses the README example values when the method has one', () => {
     const snippets = codeSnippetService.renderMethodSnippets(
@@ -94,6 +104,53 @@ describe('CodeSnippetService', () => {
 
     expect(snippets?.defaultSnippet).toBe('client = Acme\nclient.accounts.create(name)');
     expect(snippets?.warnings).toEqual([]);
+  });
+
+  it('derives an optional body sent as a positional argument, which the call cannot leave out', () => {
+    const snippets = codeSnippetService.renderMethodSnippets(
+      snippetsModel,
+      locate(snippetsModel, 'orders', 'import_all'),
+    );
+
+    expect(snippets?.defaultSnippet).toBe('client = Acme\nclient.orders.import_all([{ id: id }])');
+    expect(snippets?.warnings).toEqual([]);
+  });
+
+  it("keeps a path parameter's value out of the optional body field of the same wire name", () => {
+    const snippets = codeSnippetService.renderMethodSnippets(
+      snippetsModel,
+      locate(snippetsModel, 'orders', 'update'),
+    );
+
+    expect(snippets?.defaultSnippet).toContain('client.orders.update(0, [photoUrls])');
+  });
+
+  it('sends the required fields of a model the body composes', () => {
+    const snippets = codeSnippetService.renderMethodSnippets(
+      snippetsModel,
+      locate(snippetsModel, 'orders', 'amend'),
+    );
+
+    expect(snippets?.defaultSnippet).toContain('client.orders.amend(id)');
+  });
+
+  it('warns, never throws, when that optional positional body cannot be derived', () => {
+    const located = locate(snippetsModel, 'orders', 'import_all');
+    const method = {
+      ...located.method,
+      parameters: located.method.parameters.map((parameter) => ({
+        ...parameter,
+        type: emptyUnion,
+        example: null,
+      })),
+    };
+    const snippets = codeSnippetService.renderMethodSnippets(
+      withMethod(snippetsModel, located, method),
+      { ...located, method },
+    );
+
+    expect(snippets?.defaultSnippet).toBeNull();
+    expect(snippets?.warnings.map(({ code }) => code)).toEqual([testValueOmittedCode]);
   });
 
   it('writes nothing for document: false', () => {
@@ -123,14 +180,6 @@ describe('CodeSnippetService', () => {
 
   it('raises Test/ValueOmitted with detail when a required value cannot be derived', () => {
     const located = locate(snippetsModel, 'accounts', 'create');
-    const emptyUnion: TypeReference = {
-      kind: TypeReferenceKind.union,
-      variants: [],
-      discriminatorProperty: null,
-      isExclusive: true,
-      isNullable: false,
-      namingOverrides: [],
-    };
     const method = {
       ...located.method,
       parameters: located.method.parameters.map((parameter) =>

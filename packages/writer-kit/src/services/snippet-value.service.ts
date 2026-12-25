@@ -94,7 +94,9 @@ export class SnippetValueService {
   }
 
   /**
-   * Lists the parameters the signature requires, in parameter order.
+   * Lists the parameters a call must give, in parameter order: the ones the signature requires, and
+   * every positional one, optional or not (Petstore v3's array body `users`), because a call cannot
+   * skip an argument in the middle and a snippet without its body shows nothing.
    *
    * @param method - the method.
    * @param target - a target whose excluded parameters are left out, or `null` for none (curl).
@@ -102,8 +104,8 @@ export class SnippetValueService {
   listRequiredParameters(method: IMethodModel, target: string | null): IParameterModel[] {
     return method.parameters.filter(
       (parameter) =>
-        (isPositionalArgument(parameter) || isParamsField(parameter)) &&
-        isParameterRequiredInSignature(parameter) &&
+        (isPositionalArgument(parameter) ||
+          (isParamsField(parameter) && isParameterRequiredInSignature(parameter))) &&
         (target === null || !parameter.excludedTargets.includes(target)),
     );
   }
@@ -139,6 +141,24 @@ export class SnippetValueService {
   toUnsentValue(wireName: string, isFile: boolean, context: ITestValueContext): ITestOmittedValue {
     const reason = isFile ? fileValueReason : exampleGapReason;
     return this.testValueFindingService.toOmittedValue(wireName, reason, context);
+  }
+
+  /**
+   * Derives the required fields of the declared models a body composes
+   * (`IMethodModel.paramsComposedModels`), which the params object holds beside its own fields and
+   * no parameter lists.
+   *
+   * @param method - the method.
+   * @param context - the method's context (`buildValueContext`).
+   * @returns one entry per field, in composition order, without those a body parameter already sets.
+   */
+  deriveComposedEntries(method: IMethodModel, context: ITestValueContext): ITestValueEntry[] {
+    const ownNames = method.parameters
+      .filter(({ location }) => location === ParameterLocation.body)
+      .map(({ wireName }) => wireName);
+    return this.testValueDeriverService
+      .collectComposedEntries(method.paramsComposedModels, context)
+      .filter(({ wireName }) => !ownNames.includes(wireName));
   }
 
   /**

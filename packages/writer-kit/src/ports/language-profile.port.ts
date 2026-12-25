@@ -3,6 +3,7 @@ import type {
   IMethodModel,
   IMethodStreamingModel,
   IModelDefinition,
+  IParameterModel,
   IResourceModel,
   ISdkModel,
   IWebhookUnwrapMethodModel,
@@ -148,6 +149,14 @@ export interface ILanguageProfile {
    * @returns those not excluded from the target, in order.
    */
   listWrittenMethods(methods: readonly IMethodModel[]): IMethodModel[];
+  /**
+   * Lists the parameters a method's signature takes, each named, and placed as a positional or a
+   * keyword argument, as the target writes it, for a call the shared renderer writes (F34, F36).
+   *
+   * @param method - a method the target writes.
+   * @returns the parameters in the method's order, without those excluded from the target.
+   */
+  listCallParameters(method: IMethodModel): IParameterModel[];
   /**
    * Lists the webhook-unwrap methods the target writes for one resource (F17).
    *

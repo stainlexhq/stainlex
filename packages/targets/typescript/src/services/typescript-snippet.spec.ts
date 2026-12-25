@@ -34,6 +34,12 @@ describe('the TypeScript snippets (M8 task 715)', () => {
     expect(renderEveryMethod()).toMatchSnapshot();
   });
 
+  it('passes {} for a required body whose fields are all optional, as the signature takes it', () => {
+    expect(renderEveryMethod()['orders.place']?.defaultSnippet).toContain(
+      'client.orders.place({})',
+    );
+  });
+
   it('writes the same snippets on a second run (P3)', () => {
     expect(renderEveryMethod()).toEqual(renderEveryMethod());
   });

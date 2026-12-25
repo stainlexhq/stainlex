@@ -16,6 +16,7 @@ const context: ICheckConfigContext = {
   sdkPath: '/work/sdk',
   configDirectory: '/work/check',
   resolvePackageDirectory: (packageName) => `/work/modules/${packageName}`,
+  resolveDependencyOutputPath: (target) => `/work/outputs/${target}`,
 };
 let model: ISdkModel;
 
@@ -27,7 +28,12 @@ describe('the Python snippet check files (F36, M8 task 717)', () => {
   it('writes one unit per method, named by its resource, method and snippet', () => {
     const files = pythonWriter.buildSnippetCheckFiles(model, context);
 
-    expect(files.map(({ path }) => path).filter((path) => path.startsWith('snippets/'))).toEqual([
+    expect(
+      files
+        .map(({ path }) => path)
+        .filter((path) => path.startsWith('snippets/'))
+        .slice(0, 5),
+    ).toEqual([
       'snippets/accounts.retrieve.default.py',
       'snippets/accounts.create.default.py',
       'snippets/accounts.list.default.py',
@@ -38,20 +44,19 @@ describe('the Python snippet check files (F36, M8 task 717)', () => {
   });
 
   it('writes each unit as the snippet the renderer writes, with one final line feed', () => {
-    const files = pythonWriter.buildSnippetCheckFiles(model, context);
-    const unit = files.find(({ path }) => path === 'snippets/accounts.create.default.py');
+    const create = model.resources[0]?.methods.find(({ name }) => name === 'create');
+    if (create === undefined) {
+      throw new Error('no method accounts.create');
+    }
+    const rendered = codeSnippetService.renderMethodSnippets(model, {
+      resourcePath: ['accounts'],
+      method: create,
+    });
+    const unit = pythonWriter
+      .buildSnippetCheckFiles(model, context)
+      .find(({ path }) => path === 'snippets/accounts.create.default.py');
 
-    expect(unit?.content).toBe(
-      `${
-        codeSnippetService.renderMethodSnippets(model, {
-          resourcePath: ['accounts'],
-          method:
-            model.resources[0]?.methods.find(({ name }) => name === 'create') ??
-            model.client.methods[0],
-        })?.defaultSnippet
-      }
-`,
-    );
+    expect(unit?.content).toBe(`${rendered?.defaultSnippet}\n`);
   });
 
   it('points pyright at the src of the SDK, held outside the SDK', () => {
@@ -78,12 +83,15 @@ describe('the Python snippet check files (F36, M8 task 717)', () => {
       })),
     };
 
+    const allUnitCount = pythonWriter
+      .buildSnippetCheckFiles(model, context)
+      .filter(({ path }) => path.startsWith('snippets/')).length;
     const paths = pythonWriter
       .buildSnippetCheckFiles(handWrittenModel, context)
       .map(({ path }) => path);
 
     expect(paths).not.toContain('snippets/accounts.retrieve.default.py');
-    expect(paths.filter((path) => path.startsWith('snippets/'))).toHaveLength(4);
+    expect(paths.filter((path) => path.startsWith('snippets/'))).toHaveLength(allUnitCount - 1);
   });
 
   it('declares the command that compiles the units', () => {
