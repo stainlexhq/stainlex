@@ -16,6 +16,10 @@ export const importDiagnosticCodes = {
   multipleApis: 'Import/MultipleApis',
   /** Error: a required value the source lacks. */
   missingValue: 'Import/MissingValue',
+  /** Warning: an import-source setting with no stainlex meaning. */
+  noEquivalent: 'Import/NoEquivalent',
+  /** Fatal: the source's API is not OpenAPI. */
+  unsupportedSourceFormat: 'Import/UnsupportedSourceFormat',
   /** Warning: mapped with loss. */
   partialMapping: 'Import/PartialMapping',
   /** Error: an overlay action has no transform equivalent. */
