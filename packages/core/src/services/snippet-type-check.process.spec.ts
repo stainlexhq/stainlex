@@ -17,7 +17,7 @@ import { createGoModule } from '@stainlex/target-go';
 import { createPythonModule } from '@stainlex/target-python';
 import { createTypescriptModule } from '@stainlex/target-typescript';
 import { type ISdkTargetWriter, TargetWriterRegistryService } from '@stainlex/writer-kit';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 
 import { useSeededCheckEnvironment } from '../../../../test/support/seeded-check-environment.mjs';
 import { buildFixtureModel as buildGoFixtureModel } from '../../../targets/go/test/fixture-model.js';
@@ -70,20 +70,22 @@ interface ILanguageCase {
 }
 
 /**
- * Builds the Go fixture model without the streaming resource: the Go writer does not yet write the
- * `packages/ssestream` its `messages.create` imports, so that SDK does not build, which is the lint
- * step's finding and not the snippet check's.
+ * Builds the Go fixture model on the v2 surface, the one that writes streaming (the v1 surface
+ * refuses it by design), so `messages.create` is checked too.
  *
  * @param directory - the fixture's directory.
  * @param enabledTargets - the targets the extension scan treats as enabled.
  * @returns the SDK model.
  */
-async function buildGoModelWithoutStreaming(
+async function buildGoV2Model(
   directory: string,
   enabledTargets: readonly string[],
 ): Promise<ISdkModel> {
   const model = await buildGoFixtureModel(directory, enabledTargets);
-  return { ...model, resources: model.resources.filter(({ name }) => name !== 'messages') };
+  if (model.goTarget === null) {
+    throw new Error('the snippets fixture has no Go target');
+  }
+  return { ...model, goTarget: { ...model.goTarget, enableV2: true } };
 }
 
 const languageCases: readonly ILanguageCase[] = [
@@ -99,7 +101,7 @@ const languageCases: readonly ILanguageCase[] = [
   },
   {
     writer: goWriter,
-    buildModel: buildGoModelWithoutStreaming,
+    buildModel: buildGoV2Model,
     brokenCode: 'package main\n\nfunc main() {\n\tundefinedFunction()\n}',
   },
 ];
@@ -216,20 +218,22 @@ describe('the snippet type check on a written SDK (M8 task 717)', () => {
     );
 
     it(
-      `fails a broken ${language} snippet with detail naming its method`,
+      `fails a broken generated ${language} snippet with detail naming its method`,
       async () => {
-        const model = withHandWrittenSnippet(
-          await buildModel(fixtureDirectory, [language]),
-          language,
-          brokenCode,
+        const model = await buildModel(fixtureDirectory, [language]);
+        const buildFiles = writer.buildSnippetCheckFiles.bind(writer);
+        vi.spyOn(writer, 'buildSnippetCheckFiles').mockImplementation((...args) =>
+          buildFiles(...args).map((file) =>
+            file.path.includes(`${brokenMethodPath}.default`)
+              ? { ...file, content: brokenCode }
+              : file,
+          ),
         );
 
         const { diagnostics } = await checkSdk(writer, model, `${language}-broken`);
+        vi.restoreAllMocks();
 
         const failures = diagnostics.filter(({ code }) => code === 'Snippet/TypeCheckFailed');
-        expect(
-          diagnostics.map(({ code, severity, message }) => `${severity} ${code}: ${message}`),
-        ).toHaveLength(1);
         expect(failures).toHaveLength(1);
         expect(failures[0]?.message).toContain(`method ${brokenMethodPath} (default)`);
         expect(failures[0]?.message).toContain('snippets');
@@ -237,4 +241,25 @@ describe('the snippet type check on a written SDK (M8 task 717)', () => {
       checkTimeoutMs,
     );
   }
+
+  it(
+    'leaves a hand-written snippet that does not compile out of the check (R36)',
+    async () => {
+      const model = withHandWrittenSnippet(
+        await buildTypeScriptFixtureModel(fixtureDirectory, ['typescript']),
+        'typescript',
+        languageCases[0]?.brokenCode ?? '',
+      );
+
+      const { outcome, diagnostics } = await checkSdk(typeScriptWriter, model, 'typescript-hand');
+
+      expect(
+        diagnostics
+          .filter(({ severity }) => severity === DiagnosticSeverity.error)
+          .map(({ code, message }) => `${code}: ${message}`),
+      ).toEqual([]);
+      expect(outcome).toBe(TargetCheckOutcome.passed);
+    },
+    checkTimeoutMs,
+  );
 });

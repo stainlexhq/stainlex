@@ -55,8 +55,29 @@ describe('the TypeScript snippet check files (F36, M8 task 717)', () => {
     );
   });
 
+  it('writes no unit for a hand-written snippet, which is the text of the customer and never fails a build (R36)', () => {
+    const handWrittenModel: ISdkModel = {
+      ...model,
+      resources: model.resources.map((resource) => ({
+        ...resource,
+        methods: resource.methods.map((method) =>
+          method.name === 'retrieve'
+            ? { ...method, snippets: [{ target: 'typescript', code: 'this does not compile' }] }
+            : method,
+        ),
+      })),
+    };
+
+    const paths = typeScriptWriter
+      .buildSnippetCheckFiles(handWrittenModel, context)
+      .map(({ path }) => path);
+
+    expect(paths).not.toContain('snippets/accounts.retrieve.default.ts');
+    expect(paths.filter((path) => path.startsWith('snippets/'))).toHaveLength(4);
+  });
+
   it('declares the command that compiles the units', () => {
-    expect(typeScriptWriter.snippetCheckCommand?.args).toEqual([
+    expect(typeScriptWriter.snippetCheckCommand.args).toEqual([
       '--noEmit',
       '--pretty',
       'false',

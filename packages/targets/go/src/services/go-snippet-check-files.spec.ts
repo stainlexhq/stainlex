@@ -61,6 +61,27 @@ describe('the Go snippet check files (F36, M8 task 717)', () => {
     expect(goWork?.content).toMatch(/^go [\d.]+\n\nuse \(\n\t"\/work\/sdk"\n\t\.\n\)\n$/);
   });
 
+  it('writes no unit for a hand-written snippet, which is the text of the customer and never fails a build (R36)', () => {
+    const handWrittenModel: ISdkModel = {
+      ...model,
+      resources: model.resources.map((resource) => ({
+        ...resource,
+        methods: resource.methods.map((method) =>
+          method.name === 'retrieve'
+            ? { ...method, snippets: [{ target: 'go', code: 'this does not compile' }] }
+            : method,
+        ),
+      })),
+    };
+
+    const paths = goWriter
+      .buildSnippetCheckFiles(handWrittenModel, context)
+      .map(({ path }) => path);
+
+    expect(paths).not.toContain('snippets/accounts.retrieve.default/main.go');
+    expect(paths.filter((path) => path.startsWith('snippets/'))).toHaveLength(4);
+  });
+
   it('declares the command that compiles the units', () => {
     expect(goWriter.snippetCheckCommand?.args).toEqual(['vet', './snippets/...']);
     expect(goWriter.snippetCheckCommand?.env).toContainEqual({ name: 'GOWORK', value: '' });

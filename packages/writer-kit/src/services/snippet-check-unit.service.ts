@@ -4,7 +4,7 @@ import type { ILocatedResourceMethod } from '../interfaces/i-located-resource-me
 import type { ISnippetCheckUnit } from '../interfaces/i-snippet-check-unit.js';
 import type { CodeSnippetService } from './code-snippet.service.js';
 
-/** The name of a method's generated (or hand-written) default snippet in a unit's stem. */
+/** The name of a method's generated default snippet in a unit's stem. */
 const defaultSnippetName = 'default';
 
 /**
@@ -15,8 +15,11 @@ const defaultSnippetName = 'default';
  * - Methods are visited in model order: the client's own methods, then each resource's methods
  *   and subresources, depth first. A method the profile writes no snippet for, or whose values no
  *   snippet can be written with, has no unit: its omission is already a `Test/ValueOmitted`.
- * - A hand-written `x-stainless-snippets` entry is a unit too, so a broken one fails the check with
- *   the method it belongs to.
+ * - Only snippets stainlex generates are units (ruling R36). A hand-written `x-stainless-snippets`
+ *   entry, which replaces the generated default verbatim, and the custom snippets of
+ *   `x-stainless-examples` are the customer's text: often a fragment that assumes an existing
+ *   `client`, never a whole program, so compiling it could fail a customer's build for text stainlex
+ *   keeps verbatim (F36 acceptance 4 and 5).
  */
 export class SnippetCheckUnitService {
   /**
@@ -28,7 +31,7 @@ export class SnippetCheckUnitService {
    * Builds the units of every snippet in a model.
    *
    * @param model - the SDK model.
-   * @returns the units, in model order, default snippet before custom ones.
+   * @returns the units of the generated default snippets, in model order.
    */
   buildUnits(model: ISdkModel): readonly ISnippetCheckUnit[] {
     return this.listMethods(model).flatMap((located) => {
@@ -36,16 +39,14 @@ export class SnippetCheckUnitService {
       if (snippets === null) {
         return [];
       }
+      const isHandWritten = located.method.snippets.some(
+        ({ target }) => target === snippets.language,
+      );
+      if (isHandWritten || snippets.defaultSnippet === null) {
+        return [];
+      }
       const methodPath = [...located.resourcePath, located.method.name].join('.');
-      const defaultUnits =
-        snippets.defaultSnippet === null
-          ? []
-          : [{ stem: `${methodPath}.${defaultSnippetName}`, content: snippets.defaultSnippet }];
-      const customUnits = snippets.customSnippets.map(({ content }, index) => ({
-        stem: `${methodPath}.custom-${index + 1}`,
-        content,
-      }));
-      return [...defaultUnits, ...customUnits];
+      return [{ stem: `${methodPath}.${defaultSnippetName}`, content: snippets.defaultSnippet }];
     });
   }
 

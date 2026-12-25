@@ -78,7 +78,7 @@ endpoint page without writing them.
 2. `code_samples: readme` writes `x-readme.samples-languages` instead.
 3. `code_sample_languages: {curl: true}` adds a curl sample; without it there is none.
 4. An operation carrying a hand-written `x-stainless-snippets.python` keeps that text verbatim.
-5. Every generated snippet type-checks against its SDK.
+5. Every generated snippet type-checks against its SDK. A hand-written `x-stainless-snippets` entry is the customer's text, kept verbatim and never compiled (ruling R36).
 
 ---
 

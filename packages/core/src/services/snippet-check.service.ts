@@ -27,15 +27,18 @@ const unitLinePattern = new RegExp(
 /** How many lines of one snippet's errors its finding names; the rest are counted. */
 const shownLinesPerSnippet = 3;
 
+/** How tsc indents the lines that continue an error's message. */
+const continuationIndent = '  ';
+
 /** How much of unreadable output an internal fault quotes. */
 const faultOutputChars = 2000;
 
 /** The fix every `Snippet/TypeCheckFailed` suggests. */
 const typeCheckFailedFix =
-  'Correct the method, its readme.example_requests values or its x-stainless-snippets entry, or the SDK, so the snippet compiles.';
+  'Correct the method or its readme.example_requests values, or the SDK, so the generated snippet compiles; if none of them is at fault, report the snippet to stainlex.';
 
 /**
- * Type-checks every generated snippet of an SDK writer against its SDK: one unit per snippet in the
+ * Type-checks every snippet stainlex generates for an SDK writer (never a hand-written one, ruling R36) against its SDK: one unit per snippet in the
  * check-only directory, one run of the writer's `snippetCheckCommand` over them all, and one
  * `Snippet/TypeCheckFailed` per failing snippet, naming its method (F36, M8 task 717).
  *
@@ -95,7 +98,7 @@ export class SnippetCheckService {
     if (outcome.succeeded) {
       return;
     }
-    this.reportFailures(target, outcome, collector);
+    this.reportFailures(target, outcome, configDirectory, collector);
   }
 
   /**
@@ -103,15 +106,17 @@ export class SnippetCheckService {
    *
    * @param target - the target whose snippets were checked.
    * @param outcome - how the run ended and what it printed.
+   * @param configDirectory - the check-only directory, which the compiler's paths start with.
    * @param collector - receives the findings.
    * @throws SnippetCheckOutputException when the output names no snippet unit.
    */
   private reportFailures(
     target: string,
     outcome: IFullCheckCommandOutcome,
+    configDirectory: string,
     collector: DiagnosticCollector,
   ): void {
-    const errors = this.parseErrors(outcome.output);
+    const errors = this.parseErrors(outcome.output, configDirectory);
     if (errors.length === 0) {
       throw new SnippetCheckOutputException(
         `${outcome.summary}: ${outcome.output.slice(0, faultOutputChars)}`,
@@ -145,13 +150,33 @@ export class SnippetCheckService {
    * Reads the lines of a failed run that name a snippet unit.
    *
    * @param output - what the command printed, LF only.
+   * @param configDirectory - the check-only directory, cut out of each line before it is read.
    * @returns each such line with its unit, in the order printed.
    */
-  private parseErrors(output: string): readonly ISnippetError[] {
-    return output.split('\n').flatMap((text) => {
-      const match = unitLinePattern.exec(text);
-      return match === null ? [] : [{ stem: match[2] ?? '', line: (match[1] ?? '').trim() }];
-    });
+  private parseErrors(output: string, configDirectory: string): readonly ISnippetError[] {
+    const errors: ISnippetError[] = [];
+    for (const text of output.split('\n')) {
+      const match = unitLinePattern.exec(this.stripDirectory(text, configDirectory));
+      const previous = errors.at(-1);
+      if (match !== null) {
+        errors.push({ stem: match[2] ?? '', line: (match[1] ?? '').trim() });
+      } else if (text.startsWith(continuationIndent) && previous !== undefined) {
+        previous.line = `${previous.line} ${text.trim()}`;
+      }
+    }
+    return errors;
+  }
+
+  /**
+   * Cuts the check-only directory out of a compiler line, so only what follows it is matched: a
+   * directory that itself sits under a folder named `snippets` cannot be read as the unit's.
+   *
+   * @param text - one output line.
+   * @param configDirectory - the check-only directory, as the compiler may print it.
+   */
+  private stripDirectory(text: string, configDirectory: string): string {
+    const forwardSlashes = configDirectory.replaceAll('\\', '/');
+    return text.replaceAll(configDirectory, '').replaceAll(forwardSlashes, '');
   }
 
   /**

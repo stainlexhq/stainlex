@@ -178,4 +178,22 @@ describe('SnippetCheckService (F36, M8 task 717)', () => {
 
     await expect(check()).rejects.toThrow(SnippetCheckOutputException);
   });
+
+  it('joins the continuation lines of an error and cuts the check directory off the path', async () => {
+    fakeCompiler(
+      compilerOutcome(
+        2,
+        [
+          `${configDirectory}/snippets/accounts.list.default.ts(3,1): error TS2345: Argument of type 'string' is not assignable.`,
+          "  Type 'string' is not assignable to type 'number'.",
+        ].join('\n'),
+      ),
+    );
+
+    await check();
+
+    expect(collector.list()[0]?.message).toBe(
+      "The typescript snippet for method accounts.list (default) does not type-check: snippets/accounts.list.default.ts(3,1): error TS2345: Argument of type 'string' is not assignable. Type 'string' is not assignable to type 'number'.",
+    );
+  });
 });
