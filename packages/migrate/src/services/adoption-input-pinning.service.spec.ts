@@ -299,6 +299,20 @@ describe('AdoptionInputPinningService', () => {
     },
   );
 
+  it('pins rung 2 through git when the migrated config is checked out with CRLF', async () => {
+    const [configPath, migrated] = migrateConfigRepository('migrated-crlf', true);
+    const checkedOut = Buffer.from(migrated.toString('utf8').replaceAll('\n', '\r\n'));
+    writeFileSync(configPath, checkedOut);
+    const run = await pin({
+      repositoryPath: isaacusRepository,
+      candidate: measure(checkedOut, isaacusSpec, 5, configPath),
+      configRepositoryPath: null,
+    });
+
+    expect(run.pinning.isPinned).toBe(true);
+    expect(codesOf(run)).toEqual([]);
+  });
+
   it('does not pin through git a candidate edited after the migration', async () => {
     const [configPath, migrated] = migrateConfigRepository('migrated-edited', true);
     const edited = Buffer.concat([migrated, Buffer.from('# edited after init\n')]);

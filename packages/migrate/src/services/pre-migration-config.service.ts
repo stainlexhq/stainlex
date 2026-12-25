@@ -16,8 +16,9 @@ import type { StainlessConfigDerivationService } from './stainless-config-deriva
  * @remarks
  * - Before the migration is committed the bytes are at `HEAD` under the old name; after, at the
  *   parent of the commit that renamed the file.
- * - They are used only when the Stainless import derives the migrated file from them byte for byte,
- *   so a config edited after the migration never pins.
+ * - They are used only when the Stainless import derives the migrated file from them exactly, line
+ *   endings aside, so a config edited after the migration never pins. Git may have checked the
+ *   migrated file out with CRLF, while the bytes it holds have the endings that were committed.
  * - Read-only: it reads the working tree the config is in and git's object store, and writes nothing.
  */
 export class PreMigrationConfigService {
@@ -63,7 +64,7 @@ export class PreMigrationConfigService {
   }
 
   /**
-   * Whether the Stainless import turns the old bytes into the migrated file exactly.
+   * Whether the Stainless import turns the old bytes into the migrated file, line endings aside.
    *
    * @param configPath - the migrated config, absolute.
    * @param sourcePath - the old name, for the findings the derivation raises and this drops.
@@ -76,6 +77,7 @@ export class PreMigrationConfigService {
       sourceBytes.toString('utf8'),
       new DiagnosticCollector(diagnosticCatalogue),
     );
-    return Buffer.from(derived).equals(readFileSync(configPath));
+    const toLf = (text: string): string => text.replaceAll('\r\n', '\n');
+    return toLf(derived) === toLf(readFileSync(configPath, 'utf8'));
   }
 }
