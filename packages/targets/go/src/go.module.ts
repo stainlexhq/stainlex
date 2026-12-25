@@ -22,7 +22,11 @@ import { ModulePathService } from './services/module-path.service.js';
 import { SurfaceSelectionService } from './services/surface-selection.service.js';
 import { GoTypeService } from './services/go-type.service.js';
 import { createConformanceDriver } from './go-conformance.module.js';
-import { createGoCodeSnippetService, createGoLanguageProfile } from './go-documentation.module.js';
+import {
+  createGoCodeSnippetService,
+  createGoDeclarationWriter,
+  createGoLanguageProfile,
+} from './go-documentation.module.js';
 import { createUnwritableShapeFinder } from './go-shape-finder.module.js';
 import { createGoTestServices } from './go-test.module.js';
 import { GoWriter } from './services/go.writer.js';
@@ -77,10 +81,13 @@ export function createGoModule(
     shared,
     modulePathService,
     surfaceSelectionService,
-    testServices.goReadmeExampleService,
+    {
+      goReadmeExampleService: testServices.goReadmeExampleService,
+      declarationWriter: createGoDeclarationWriter(shared.goNamingService, () => goWriter),
+    },
   );
   const codeSnippetService = createGoCodeSnippetService(goLanguageProfile);
-  const goWriter = new GoWriter({
+  const goWriter: GoWriter = new GoWriter({
     goUnwritableShapeFinder: createUnwritableShapeFinder(shared, {
       sharedFileService,
       nameCollisionService,
@@ -94,14 +101,7 @@ export function createGoModule(
     sharedFileService,
     goStreamHandlerRenderer: new GoStreamHandlerRenderer(),
     modelWireUseService: new ModelWireUseService(),
-    goSurfacePositionService: new GoSurfacePositionService({
-      ...shared,
-      goV1DeclaredNameService: new GoV1DeclaredNameService(
-        shared.v1TypeService,
-        shared.goNamingService,
-        shared.goTypeService,
-      ),
-    }),
+    goSurfacePositionService: createSurfacePositionService(shared),
     goLanguageProfile,
     snippetCheckUnitService: new SnippetCheckUnitService(codeSnippetService),
     ...testServices,
@@ -116,6 +116,23 @@ export function createGoModule(
       repositoryDirectory,
     ),
   };
+}
+
+/**
+ * Builds the writer of the surface-positions sidecar, which names v1's types as v1 declares them.
+ *
+ * @param shared - the shared services.
+ * @returns the writer.
+ */
+function createSurfacePositionService(shared: IGoSharedServices): GoSurfacePositionService {
+  return new GoSurfacePositionService({
+    ...shared,
+    goV1DeclaredNameService: new GoV1DeclaredNameService(
+      shared.v1TypeService,
+      shared.goNamingService,
+      shared.goTypeService,
+    ),
+  });
 }
 
 /**

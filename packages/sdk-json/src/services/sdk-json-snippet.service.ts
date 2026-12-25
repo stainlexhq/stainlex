@@ -2,12 +2,14 @@ import type { IMethodModel, ISdkModel } from '@stainlex/sdk-model';
 import {
   type HttpSnippetService,
   type ICodeSnippetSet,
+  type ILocatedResourceMethod,
   type ISdkJsonDeclaration,
   type ISdkJsonSnippetResponse,
   type ISdkJsonSnippetResponseSet,
   type ISdkJsonSnippetSet,
   sdkJsonCurlSnippetKey,
   sdkJsonCustomSnippetPrefix,
+  sdkJsonPowerShellSnippetKey,
   listSdkJsonExampleNames,
   toSdkJsonSnippetKey,
 } from '@stainlex/writer-kit';
@@ -30,18 +32,19 @@ const defaultResponseMediaType = 'application/json';
  *
  * @remarks
  * - **Snippets.** `snippets['<language>.default'][path]` from each source's `CodeSnippetService`, in
- *   source order, then `snippets['http.curl'][path]` from `HttpSnippetService` (E-17). A method a
+ *   source order, then `snippets['http.curl'][path]` and
+ *   `snippets['http.powershell'][path]` from `HttpSnippetService` (E-17). A method a
  *   language writes no default for (not written by the target, or a required value it cannot
  *   derive) has no entry in that language; the target's own `Test/ValueOmitted` says why.
  * - **Responses.** `snippetResponses.http[path]` for a method with an `x-stainless-examples`
  *   response: `default` is empty, as the SDK model carries no spec response example, and each such
  *   example adds `custom:<name>`, named as its snippets are (E-19, D174, U-5).
- * - **Declarations.** `decls[language]` from the profile's optional `declarationWriter`, one per
- *   method and model; `{}` when it has none (E-18). M8 ships none (M20 task 1570).
+ * - **Declarations.** `decls[language]` from the profile's optional `declarationWriter`, for the
+ *   model the target writes; `{}` when it has none or cannot write the model (E-18, M20 task 1570).
  */
 export class SdkJsonSnippetService {
   /**
-   * @param httpSnippetService - writes the target-neutral curl snippet.
+   * @param httpSnippetService - writes the target-neutral curl and PowerShell snippets.
    */
   constructor(private readonly httpSnippetService: HttpSnippetService) {}
 
@@ -69,15 +72,26 @@ export class SdkJsonSnippetService {
       }
       snippets[toSdkJsonSnippetKey(language)] = byPath;
     }
-    const curl: Record<string, ISdkJsonSnippetSet> = {};
-    for (const { located, stainlessPath } of tree.methods) {
-      const content = this.httpSnippetService.renderCurl(model, located);
-      if (content !== null) {
-        curl[stainlessPath] = { default: { content } };
-      }
-    }
-    snippets[sdkJsonCurlSnippetKey] = curl;
+    snippets[sdkJsonCurlSnippetKey] = this.toHttpSnippets(tree, (located) =>
+      this.httpSnippetService.renderCurl(model, located),
+    );
+    snippets[sdkJsonPowerShellSnippetKey] = this.toHttpSnippets(tree, (located) =>
+      this.httpSnippetService.renderPowerShell(model, located),
+    );
     return snippets;
+  }
+
+  /** Keys each method's HTTP snippet by path, in tree order; a method with none has no entry. */
+  private toHttpSnippets(
+    tree: ISdkJsonResourceTree,
+    render: (located: ILocatedResourceMethod) => string | null,
+  ): Record<string, ISdkJsonSnippetSet> {
+    return Object.fromEntries(
+      tree.methods.flatMap(({ located, stainlessPath }) => {
+        const content = render(located);
+        return content === null ? [] : [[stainlessPath, { default: { content } }]];
+      }),
+    );
   }
 
   /**
@@ -117,7 +131,7 @@ export class SdkJsonSnippetService {
    * @param model - the SDK model.
    * @param tree - the resource tree, whose methods and models are keyed.
    * @param sources - the configured targets' snippet sources, in config order.
-   * @returns the declarations keyed by language, then by path: methods, then models, in tree order.
+   * @returns the declarations keyed by language, then by path, in the writer's order.
    */
   buildDeclarations(
     model: ISdkModel,
@@ -125,18 +139,16 @@ export class SdkJsonSnippetService {
     sources: readonly ISdkJsonSnippetSource[],
   ): Record<string, Record<string, ISdkJsonDeclaration>> {
     const decls: Record<string, Record<string, ISdkJsonDeclaration>> = {};
-    for (const { language, languageProfile } of sources) {
-      const writer = languageProfile.declarationWriter;
-      const byPath: Record<string, ISdkJsonDeclaration> = {};
-      if (writer !== undefined) {
-        for (const { located, stainlessPath } of tree.methods) {
-          byPath[stainlessPath] = writer.writeMethodDeclaration(model, located, stainlessPath);
-        }
-        for (const { definition, stainlessPath } of tree.models) {
-          byPath[stainlessPath] = writer.writeModelDeclaration(model, definition, stainlessPath);
-        }
-      }
-      decls[language] = byPath;
+    for (const { language, languageProfile, targetModel } of sources) {
+      const declarations =
+        languageProfile.declarationWriter?.writeDeclarations({
+          model: targetModel ?? model,
+          methods: tree.methods,
+          models: tree.models,
+        }) ?? [];
+      decls[language] = Object.fromEntries(
+        declarations.map((declaration) => [declaration.stainlessPath, declaration]),
+      );
     }
     return decls;
   }

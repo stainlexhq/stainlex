@@ -1,41 +1,23 @@
-import type { IModelDefinition, ISdkModel } from '@stainlex/sdk-model';
-
-import type { ILocatedResourceMethod } from '../interfaces/i-located-resource-method.js';
 import type { ISdkJsonDeclaration } from '../interfaces/i-sdk-json-declaration.js';
+import type { ISdkJsonDeclarationRequest } from '../interfaces/i-sdk-json-declaration-request.js';
 
 /**
- * Writes one language's SDKJSON declarations, `decls[<language>][<stainlessPath>]` (F45, D172, E-18).
+ * Writes one language's SDKJSON declarations, `decls[<language>]` (F45, D172, D221, E-18).
  *
  * @remarks
- * Reached as the optional `ILanguageProfile.declarationWriter`. M8 ships no implementation, so every
- * language's `decls` is `{}`; M20 task 1570 writes the TypeScript, Python and Go ones from the same
- * profile and naming services that write the SDK, so the docs page matches the code.
+ * Reached as the optional `ILanguageProfile.declarationWriter`. One call for the whole SDK, because
+ * a declaration names others by path: a method's arguments and responses, a type's fields, and the
+ * models either is typed by. The TypeScript, Python and Go writers (M20 task 1570) read their
+ * declarations back from the source their SDK writer writes, so the docs cannot say what the SDK
+ * does not.
  */
 export interface ISdkJsonDeclarationWriter {
   /**
-   * Writes a method's declaration.
+   * Writes the declarations.
    *
-   * @param model - the SDK model.
-   * @param located - the method and the resources that reach it.
-   * @param stainlessPath - the path the declaration is keyed by.
-   * @returns the declaration.
+   * @param request - the model the target writes, and the methods and models SDKJSON holds.
+   * @returns each declaration once, with the path it is keyed by; none for a target that cannot
+   *   write the model.
    */
-  writeMethodDeclaration(
-    model: ISdkModel,
-    located: ILocatedResourceMethod,
-    stainlessPath: string,
-  ): ISdkJsonDeclaration;
-  /**
-   * Writes a model's declaration.
-   *
-   * @param model - the SDK model.
-   * @param definition - the model.
-   * @param stainlessPath - the path the declaration is keyed by.
-   * @returns the declaration.
-   */
-  writeModelDeclaration(
-    model: ISdkModel,
-    definition: IModelDefinition,
-    stainlessPath: string,
-  ): ISdkJsonDeclaration;
+  writeDeclarations(request: ISdkJsonDeclarationRequest): readonly ISdkJsonDeclaration[];
 }
