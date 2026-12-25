@@ -3,9 +3,7 @@
     "repository": "mintlify/guides",
     "commit": "b72514292f6772f9d766e1b446aa473d77eb5275",
     "cacheDirectory": "mintlify-guides-b7251429-source",
-    "include": [
-      "^docs[.]json$"
-    ],
+    "include": ["^docs[.]json$"],
     "files": [
       {
         "path": "docs.json",

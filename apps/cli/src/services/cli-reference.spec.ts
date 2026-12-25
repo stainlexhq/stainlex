@@ -15,6 +15,7 @@ import {
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 import { cliCommandGroups } from '../constants/cli-command-groups.constant.js';
 import { globalOptionEffects } from '../constants/global-option-effects.constant.js';
+import { CommandEffect } from '../enums/command-effect.enum.js';
 import type { ICliCommandDoc } from '../interfaces/i-cli-command-doc.js';
 import type { ICliCommandEntry } from '../interfaces/i-cli-command-entry.js';
 import type { ICliCommandGroup } from '../interfaces/i-cli-command-group.js';
@@ -620,7 +621,9 @@ describe('the CLI reference', () => {
 
   it('gives a reason to every command that is never served, and to no other', () => {
     for (const entry of cliCommandGroups.flatMap((group) => group.commands)) {
-      expect(entry.unservedReason !== undefined, entry.path).toBe(entry.effect === 'unservable');
+      expect(entry.unservedReason !== undefined, entry.path).toBe(
+        entry.effect === CommandEffect.unservable,
+      );
     }
   });
 });

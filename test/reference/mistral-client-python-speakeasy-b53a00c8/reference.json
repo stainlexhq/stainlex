@@ -3,9 +3,7 @@
     "repository": "mistralai/client-python",
     "commit": "b53a00c8156b802392f86d12474ba4d1b4a78f38",
     "cacheDirectory": "mistral-client-python-speakeasy-b53a00c8-source",
-    "include": [
-      "^[.]speakeasy/[^/]+$"
-    ],
+    "include": ["^[.]speakeasy/[^/]+$"],
     "files": [
       {
         "path": ".speakeasy/gen.lock",
