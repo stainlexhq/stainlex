@@ -14,20 +14,26 @@ import {
 } from '@stainlex/diagnostics';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import {
+  isSdkTargetWriter,
   type IToolchain,
   type IToolCommand,
   type ISdkTargetWriter,
+  type ITargetWriter,
   TargetCheckStep,
   ToolchainKind,
 } from '@stainlex/writer-kit';
 
-import { integratedTreeCheckCommands } from '../constants/integrated-tree-check-commands.constant.js';
+import {
+  integratedTreeCheckCommands,
+  notTypeCheckedOutcome,
+} from '../constants/integrated-tree-check-commands.constant.js';
 import type { IVettingCheck } from '../interfaces/i-vetting-check.js';
 import { CheckEnvironmentUnavailableException } from '../exceptions/check-environment-unavailable.exception.js';
 import { MissingTargetWriterException } from '../exceptions/missing-target-writer.exception.js';
 import { ToolchainNotFoundException } from '../exceptions/toolchain-not-found.exception.js';
 import type { ITreeErrorLine } from '../interfaces/i-tree-error-line.js';
 import type { CheckCommandRunnerService } from './check-command-runner.service.js';
+import { readGoImportPath } from './go-import-path.function.js';
 import type { PythonCheckEnvironmentService } from './python-check-environment.service.js';
 import { refuseDependencyOutputPath } from './refuse-dependency-output-path.function.js';
 
@@ -69,15 +75,6 @@ const notErrorMessagePattern = /^(?:warning|note|information|hint)\b/iu;
  */
 const unresolvedModulePattern =
   /error TS(?:2307|7016)\b|reportMissingImports|reportMissingModuleSource|\[import(?:-not-found|-untyped)?\]|cannot find package|no required module provides package|cannot find module providing package|missing go\.sum entry for (?:module providing package|go\.mod file)|could not import \S+ \((?:no required module|cannot find|no Go files)/u;
-
-/** The import path a go missing-package message names: what follows `providing package` or `provides package`. */
-const goMissingPackagePattern = /\bprovid(?:es|ing) package ([^\s:;]+)/u;
-
-/** go's missing `go.mod` hash, which names a required module, not the package that needed it. */
-const goModFileSumMessage = 'missing go.sum entry for go.mod file';
-
-/** The import path a Go import spec's line quotes, with or without a name before it. */
-const goImportSpecPattern = /^\s*(?:import\s+)?(?:[\w.]+\s+)?"([^"]+)"/u;
 
 /** The module path a `go.mod` declares, with or without quotes. */
 const goModulePathPattern = /^module\s+"?([^\s"]+)"?/mu;
@@ -122,16 +119,19 @@ const importCascadingToolchains: readonly ToolchainKind[] = [
  *   repeats kept, and split into unresolved-module errors and the rest (G2): vetting compares the
  *   rest between a merged tree and its parent.
  * - The config directory is removed on every path; the tree is only read.
+ * - A target with no language profile (M20's docs site and OpenAPI document) has no type check:
+ *   its tree passes as it is, with nothing run (M20 task 1543).
  */
 export class IntegratedTreeCheckService {
   /**
-   * @param writers - the registered SDK writers, which declare each target's lint step and configs.
+   * @param writers - the registered writers; an SDK writer declares its target's lint step and
+   *   configs.
    * @param checkCommandRunnerService - runs each command and finds installed packages.
    * @param toolchain - tells which preferred toolchain is on the machine.
    * @param pythonCheckEnvironmentService - resolves, and installs when absent, the pinned pyright.
    */
   constructor(
-    private readonly writers: readonly ISdkTargetWriter[],
+    private readonly writers: readonly ITargetWriter[],
     private readonly checkCommandRunnerService: CheckCommandRunnerService,
     private readonly toolchain: IToolchain,
     private readonly pythonCheckEnvironmentService: Pick<
@@ -161,6 +161,9 @@ export class IntegratedTreeCheckService {
         const writer = this.writers.find((candidate) => candidate.target === request.target);
         if (writer === undefined) {
           throw new MissingTargetWriterException(request.target);
+        }
+        if (!isSdkTargetWriter(writer)) {
+          return notTypeCheckedOutcome;
         }
         const vettingCheck =
           checksByTarget.get(writer.target) ?? this.selectCheck(writer, isOffline, collector);
@@ -280,7 +283,7 @@ export class IntegratedTreeCheckService {
       modulePath !== '' && (importPath === modulePath || importPath.startsWith(`${modulePath}/`));
     const errorLines = this.listErrorLines(output, workingDirectory, treeDirectory);
     const importPaths = await Promise.all(
-      errorLines.map((error) => this.readImportPath(error, treeDirectory)),
+      errorLines.map((error) => readGoImportPath(error, treeDirectory)),
     );
     const isUnresolved = errorLines.map(
       ({ text }, index) => unresolvedModulePattern.test(text) && !isLocal(importPaths[index] ?? ''),
@@ -288,26 +291,6 @@ export class IntegratedTreeCheckService {
     const listTexts = (isWanted: boolean): string[] =>
       errorLines.filter((_, index) => isUnresolved[index] === isWanted).map(({ text }) => text);
     return { errors: listTexts(false), unresolvedModuleErrors: listTexts(true) };
-  }
-
-  /**
-   * Reads the import path a go missing-package error is about: the package it names, else, for a
-   * missing `go.mod` hash, which names a required module instead, the import spec on the line go
-   * stopped at (G2), so a missing package of the tree's own module stays the code's error.
-   *
-   * @param error - the error, with its file and line.
-   * @param treeDirectory - the tree the file is in.
-   * @returns the import path, or `''` when the error names none and its line quotes none.
-   */
-  private async readImportPath(error: ITreeErrorLine, treeDirectory: string): Promise<string> {
-    const [, namedPath] = goMissingPackagePattern.exec(error.text) ?? [];
-    if (namedPath !== undefined || !error.text.includes(goModFileSumMessage)) {
-      return namedPath ?? '';
-    }
-    const source = await readFile(join(treeDirectory, error.treePath), 'utf8').catch(() => '');
-    const sourceLine = source.split('\n')[error.line - 1] ?? '';
-    const [, importPath = ''] = goImportSpecPattern.exec(sourceLine) ?? [];
-    return importPath;
   }
 
   /**
