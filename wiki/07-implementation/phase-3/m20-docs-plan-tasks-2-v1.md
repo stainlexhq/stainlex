@@ -1,5 +1,5 @@
 ---
-title: M20 docs site plan (v1), tasks 2 — runtime, writer, check, command, OpenAPI target, user docs, proof, seam implementations (1548–1572)
+title: M20 docs site plan (v1), tasks 2 — runtime, writer, check, command, OpenAPI target, user docs, proof, seam implementations (1548–1573)
 version: 1
 status: draft 2026-12-24
 milestone: M20
@@ -7,7 +7,7 @@ milestone: M20
 
 # M20 docs site plan, tasks 2
 
-These are the task briefs 1548–1572 of the [M20 plan](m20-docs-plan-v1.md) for **stainlex**, the open-source SDK
+These are the task briefs 1548–1573 of the [M20 plan](m20-docs-plan-v1.md) for **stainlex**, the open-source SDK
 generator with the full functionality of Stainless and native `stainless.yml` migration. The global constraints,
 review focus and lanes are on the plan page. Sections are cited from the [design](m20-docs-design-v1.md) and its
 [appendix](m20-docs-design-appendix-v1.md).
@@ -381,4 +381,13 @@ review focus and lanes are on the plan page. Sections are cited from the [design
   - `it('writes the raw response of a paged and of an unwrapped method')`;
   - a recursive model ends;
   - the SDKJSON golden on petstore-v3, and one site build whose HTTP page shows both trees.
+- **Note (2026-12-26).** The Markdown twins show the same trees and example responses as the page.
 - **Commit:** `feat(sdk-json): write HTTP declarations`. **Depends on:** 1549, 1570.
+
+### Task 1573: defaults and error responses (S)
+- **Added 2026-12-26 (ruling R68)**, from the review of 1549: neither reached `sdk.json`, so no page could show them.
+- **Behaviour.** SDKJSON carries the `default` of a parameter or property among its constraints, and each method's declared error responses
+  (status, description, schema), as additive fields. The page and its Markdown twin show both. For an SDK language, each
+  status names the exception class that the SDK raises.
+- **Tests.** The petstore-v3 golden; a page test for a default, a 404 with a model, and a method with no declared error.
+- **Commit:** `feat(sdk-json): write defaults and error responses`. **Depends on:** 1572.
