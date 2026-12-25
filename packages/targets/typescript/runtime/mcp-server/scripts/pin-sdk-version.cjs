@@ -1,6 +1,7 @@
 // Run by `prepack` and `postpack`: the package links the SDK it serves (`link:../..`), which only resolves
 // inside the repository. `pin` writes the SDK's own version in its place for the packed package, and
-// `restore` puts `package.json` back as it was.
+// `restore` puts `package.json` back as it was. `pin` takes the specifier to write in place of the link, and
+// the SDK's version when it is given none.
 const { copyFileSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 
@@ -15,7 +16,7 @@ if (mode === 'pin') {
   copyFileSync(manifestPath, backupPath);
   for (const [name, range] of Object.entries(manifest.dependencies)) {
     if (range.startsWith('link:')) {
-      manifest.dependencies[name] = sdkVersion;
+      manifest.dependencies[name] = process.argv[3] ?? sdkVersion;
     }
   }
   writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);

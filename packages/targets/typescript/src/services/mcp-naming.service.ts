@@ -1,5 +1,6 @@
 import type { IClientModel, IClientOptionModel } from '@stainlex/sdk-model';
 
+import type { ICredentialOption } from '../interfaces/i-credential-option.js';
 import { mcpBundleExtension, mcpServerNameSuffix } from '../constants/mcp-name-suffix.constant.js';
 
 /** What separates the words of an npm package name: its scope's `@` and `/`, and any punctuation. */
@@ -56,10 +57,22 @@ export class McpNamingService {
    *   order, each once.
    */
   listCredentialVariables(client: IClientModel): readonly string[] {
-    const variables = client.options.flatMap(({ credentialRole, environmentVariable }) =>
-      credentialRole === null || environmentVariable === null ? [] : [environmentVariable],
+    return [...new Set(this.listCredentialOptions(client).map(({ environmentVariable }) => environmentVariable))];
+  }
+
+  /**
+   * Lists the client options that supply part of a credential, which the bundle asks for and the README's header
+   * table names.
+   *
+   * @param client - the client model.
+   * @returns each such option with the variable it is read from, in client-option order.
+   */
+  listCredentialOptions(client: IClientModel): readonly ICredentialOption[] {
+    return client.options.flatMap((option) =>
+      option.credentialRole === null || option.environmentVariable === null
+        ? []
+        : [{ ...option, environmentVariable: option.environmentVariable }],
     );
-    return [...new Set(variables)];
   }
 
   /**

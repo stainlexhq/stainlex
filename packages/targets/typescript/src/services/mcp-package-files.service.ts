@@ -24,7 +24,7 @@ const mcpServerTarget = 'es2022';
 const sdkLinkSpecifier = 'link:../..';
 
 /** What the package's own `build` script runs, with the compiler it declares. */
-const mcpServerBuildTools: readonly string[] = ['typescript'];
+const mcpServerBuildTools: readonly string[] = ['typescript', '@anthropic-ai/mcpb'];
 
 /** The package name in an import specifier: `@scope/name` or `name`, without the sub-path. */
 const importPattern = /(?:from|import)\s*\(?\s*['"]([^'".][^'"]*)['"]/gu;

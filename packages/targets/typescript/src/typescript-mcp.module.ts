@@ -2,6 +2,7 @@ import { DocsSearchService } from '@stainlex/writer-kit';
 
 import { mcpServerTemplates } from './constants/mcp-server-templates.constant.js';
 import type { IMcpModuleParts } from './interfaces/i-mcp-module-parts.js';
+import { McpBundleManifestService } from './services/mcp-bundle-manifest.service.js';
 import { McpDocsSearchFileService } from './services/mcp-docs-search-file.service.js';
 import { McpExposureWarningService } from './services/mcp-exposure-warning.service.js';
 import { McpMethodsFileService } from './services/mcp-methods-file.service.js';
@@ -20,14 +21,16 @@ import { McpServerWriterService } from './services/mcp-server-writer.service.js'
  * A later file service (M9) joins the list here; its place in the list is its place in the output.
  */
 export function createMcpServerWriterService(parts: IMcpModuleParts): McpServerWriterService {
+  const mcpNamingService = new McpNamingService();
   const sourceFiles = [
-    new McpRuntimeFilesService(mcpServerTemplates, new McpNamingService()),
+    new McpRuntimeFilesService(mcpServerTemplates, mcpNamingService),
     new McpServerFileService(parts.typeScriptNamingService),
     new McpMethodsFileService(parts.resourceLayoutService, parts.typeScriptNamingService),
   ];
   return new McpServerWriterService(
     [
       new McpPackageFilesService(sourceFiles),
+      new McpBundleManifestService(mcpNamingService),
       ...sourceFiles,
       new McpDocsSearchFileService(new DocsSearchService()),
     ],

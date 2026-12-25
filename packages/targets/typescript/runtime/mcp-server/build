@@ -8,3 +8,6 @@ rm -rf dist
 
 echo "==> Compiling the server into dist"
 ./node_modules/.bin/tsc -p tsconfig.json
+
+echo "==> Packing and signing the MCPB bundle"
+bash ./scripts/pack-bundle

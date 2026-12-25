@@ -110,6 +110,8 @@ beforeAll(async () => {
   writeFiles(sdkPath, await typeScriptWriter.write(model, context));
   // The SDK's own build is not what is under test: a stub leaves its `dist`, as a real one does.
   writeFileSync(join(sdkPath, 'scripts/build'), 'mkdir -p dist && echo "" > dist/index.js\n');
+  // Packing the bundle installs from the network and runs `mcpb`, so the build's last step is a stub here.
+  writeFileSync(join(serverPath, 'scripts/pack-bundle'), 'echo packing-stubbed\n');
   const binDirectory = join(sdkPath, 'node_modules/.bin');
   mkdirSync(binDirectory, { recursive: true });
   writeFileSync(join(binDirectory, 'tsc.cjs'), fakeCompiler);
@@ -156,7 +158,10 @@ describe('the MCP package after scripts/build-all (F31, D197, M9 task 753)', () 
     const unpacked = run('tar', ['-xzOf', tarball, 'package/package.json'], scratch);
     const sdkVersion = (JSON.parse(readFileSync(join(sdkPath, 'package.json'), 'utf8')) as { version: string }).version;
 
-    expect((JSON.parse(unpacked.output) as { dependencies: Record<string, string> }).dependencies.acme).toBe(sdkVersion);
+    const { dependencies } = JSON.parse(unpacked.output) as { dependencies: Record<string, string> };
+
+    expect(dependencies.acme).toBe(sdkVersion);
+    expect(Object.values(dependencies).filter((range) => /^(link|file):/u.test(range))).toEqual([]);
     expect(readFileSync(join(serverPath, 'package.json'), 'utf8')).toBe(before);
   });
 });

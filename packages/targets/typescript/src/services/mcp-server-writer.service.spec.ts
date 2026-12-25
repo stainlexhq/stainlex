@@ -79,7 +79,9 @@ describe('McpServerWriterService', () => {
     expect(paths).toEqual([
       'packages/mcp-server/package.json',
       'packages/mcp-server/tsconfig.json',
+      'packages/mcp-server/manifest.json',
       'packages/mcp-server/build',
+      'packages/mcp-server/scripts/pack-bundle',
       'packages/mcp-server/scripts/pin-sdk-version.cjs',
       'packages/mcp-server/src/api-client.ts',
       'packages/mcp-server/src/code-tool.ts',
@@ -150,7 +152,7 @@ describe('McpServerWriterService', () => {
     const imported = declared.filter((name) => sources.includes(`'${name}`));
 
     expect(Object.keys(manifest.dependencies).sort()).toEqual(
-      [...new Set([...imported, 'typescript', 'acme'])].sort(),
+      [...new Set([...imported, 'typescript', '@anthropic-ai/mcpb', 'acme'])].sort(),
     );
     expect(manifest.dependencies['@modelcontextprotocol/sdk']).toBe(
       mcpServerDependencies.server['@modelcontextprotocol/sdk'],

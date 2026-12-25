@@ -1,4 +1,10 @@
-import type { IMcpServerModel, ISdkModel } from '@stainlex/sdk-model';
+import {
+  CredentialRole,
+  type IClientOptionModel,
+  type IMcpServerModel,
+  type ISdkModel,
+  PrimitiveKind,
+} from '@stainlex/sdk-model';
 import type { ISdkJson } from '@stainlex/writer-kit';
 
 import type { IMcpServerFileRequest } from '../interfaces/i-mcp-server-file-request.js';
@@ -43,4 +49,36 @@ export const defaultMcpServer: IMcpServerModel = {
  */
 export function buildMcpFileRequest(model: ISdkModel): IMcpServerFileRequest {
   return { mcpServer: defaultMcpServer, model, sdkJson: emptySdkJson };
+}
+
+/** A credential option as a spec writes it: its name, the variable it is read from and its description. */
+export type CredentialOptionEntry = readonly [string, string, string | null];
+
+/**
+ * Builds a model whose client has one credential option per entry, so a spec can give them hostile names.
+ *
+ * @param model - the model to start from.
+ * @param entries - each option's name, environment variable and description.
+ * @returns the model with those options in place of the client's own.
+ */
+export function withCredentialOptions(
+  model: ISdkModel,
+  entries: readonly CredentialOptionEntry[],
+): ISdkModel {
+  const options = entries.map(([name, environmentVariable, description]): IClientOptionModel => ({
+    name,
+    type: PrimitiveKind.string,
+    environmentVariable,
+    securitySchemeName: 'Auth',
+    credentialRole: CredentialRole.value,
+    isRequired: true,
+    isRequiredInTests: false,
+    isSetInTestClient: false,
+    description,
+    example: null,
+    serverVariable: null,
+    defaultValue: null,
+    transport: null,
+  }));
+  return { ...model, client: { ...model.client, options } };
 }
