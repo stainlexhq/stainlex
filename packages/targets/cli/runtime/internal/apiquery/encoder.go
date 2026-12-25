@@ -84,9 +84,20 @@ func (e encoder) encodeList(key string, value reflect.Value) ([]pair, error) {
 	return pairs, nil
 }
 
-// encodeCommaList writes a list under one key, its elements joined by commas.
+// encodeCommaList writes a list under one key, its elements' values joined by commas. An element that
+// encodes to several values, such as an object, adds each of them.
 func (e encoder) encodeCommaList(key string, value reflect.Value) ([]pair, error) {
-	panic("not implemented")
+	var texts []string
+	for index := range value.Len() {
+		encoded, err := e.encode(key, value.Index(index))
+		if err != nil {
+			return nil, err
+		}
+		for _, element := range encoded {
+			texts = append(texts, element.value)
+		}
+	}
+	return []pair{{key, strings.Join(texts, ",")}}, nil
 }
 
 // elementKey keys one element of a list written as repeated, indexed or bracketed keys.

@@ -3,7 +3,10 @@
 // each API's settings say.
 package apiquery
 
-import "net/url"
+import (
+	"net/url"
+	"reflect"
+)
 
 // NestedQueryFormat says how an object nested in a query value is keyed.
 type NestedQueryFormat int
@@ -40,9 +43,27 @@ type Queryer interface {
 	URLQuery() (url.Values, error)
 }
 
-// MarshalWithSettings encodes a map of parameter names to values as query values.
+// MarshalWithSettings encodes a map of parameter names to values as query values, in the settings'
+// formats. A nil value encodes to nil.
 func MarshalWithSettings(value any, settings QuerySettings) (url.Values, error) {
-	panic("not implemented")
+	root := reflect.ValueOf(value)
+	switch root.Kind() {
+	case reflect.Invalid:
+		return nil, nil
+	case reflect.Map, reflect.Pointer, reflect.Slice:
+		if root.IsNil() {
+			return nil, nil
+		}
+	}
+	pairs, err := encoder{settings: settings}.encode("", root)
+	if err != nil {
+		return nil, err
+	}
+	values := url.Values{}
+	for _, encoded := range pairs {
+		values.Add(encoded.key, encoded.value)
+	}
+	return values, nil
 }
 
 // Marshal encodes a value with the default settings: brackets for objects, commas for lists.

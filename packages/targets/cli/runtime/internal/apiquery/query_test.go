@@ -85,3 +85,23 @@ func TestUnknownArrayFormatIsAnError(t *testing.T) {
 	_, err := MarshalWithSettings(map[string]any{"q": []int{1}}, QuerySettings{ArrayFormat: 99})
 	assert.Error(t, err)
 }
+
+func TestCommaListsFlattenTheirElements(t *testing.T) {
+	list := []any{nil, map[string]any{"b": 2, "a": 1}, []any{"x", "y"}}
+	assert.Equal(t, "query=,1,2,x,y", encodeQuery(t, list, QuerySettings{}))
+}
+
+func TestRepeatedKeysKeepTheirOrder(t *testing.T) {
+	values, err := MarshalWithSettings(map[string]any{"q": []string{"b", "a"}},
+		QuerySettings{ArrayFormat: ArrayQueryFormatRepeat})
+	require.NoError(t, err)
+	assert.Equal(t, url.Values{"q": {"b", "a"}}, values)
+}
+
+func TestTypedNilValuesEncodeNothing(t *testing.T) {
+	for _, value := range []any{map[string]any(nil), (*map[string]any)(nil)} {
+		values, err := Marshal(value)
+		require.NoError(t, err)
+		assert.Nil(t, values)
+	}
+}
