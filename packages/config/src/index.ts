@@ -152,7 +152,6 @@ export type { IBrowserConfig } from './interfaces/i-browser-config.js';
 export type { INodeMigrationConfig } from './interfaces/i-node-migration-config.js';
 export type { IDiscoveryRequest } from './interfaces/i-discovery-request.js';
 export type { IWorkspace } from './interfaces/i-workspace.js';
-export type { IWorkspaceFile } from './interfaces/i-workspace-file.js';
 export type { IWorkspaceInitRequest } from './interfaces/i-workspace-init-request.js';
 export { paginationTypes } from './schemas/client-runtime-config.schema.js';
 export { stainlexKeySets } from './constants/stainlex-key-sets.constant.js';
