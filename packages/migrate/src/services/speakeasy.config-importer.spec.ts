@@ -284,6 +284,44 @@ describe('SpeakeasyConfigImporter', () => {
     expect(plan.fileChanges[0]?.text).toBe('{\n  ".": "0.2.0"\n}\n');
   });
 
+  it('maps a Go packageName to the documented module path override', async () => {
+    const root = projectOf(
+      new Map([
+        ['.speakeasy/gen.yaml', fixture('go-gen.yaml')],
+        ['petstore.yaml', fixture('petstore.yaml')],
+      ]),
+    );
+    const { plan } = await planFor(root, { specOverrides: [join(root, 'petstore.yaml')] });
+    const text = plan.configText ?? '';
+
+    expect(text).toContain('go_module_path_override: github.com/acme/acme-go');
+    expect(text).not.toContain('module_path: github.com');
+    expect(text).not.toMatch(/^ {4}package_name: github/m);
+    expect(text).toContain('production_repo: acme/acme-go');
+  });
+
+  it('both test switches write settings.disable_mock_tests, and neither default writes it', async () => {
+    const off = projectOf(
+      new Map([
+        ['.speakeasy/gen.yaml', fixture('go-gen.yaml')],
+        ['petstore.yaml', fixture('petstore.yaml')],
+      ]),
+    );
+    const on = projectOf(
+      new Map([
+        ['.speakeasy/gen.yaml', fixture('switches-on-gen.yaml')],
+        ['petstore.yaml', fixture('petstore.yaml')],
+      ]),
+    );
+    const disabled = await planFor(off, { specOverrides: [join(off, 'petstore.yaml')] });
+    const enabled = await planFor(on, { specOverrides: [join(on, 'petstore.yaml')] });
+
+    expect(disabled.plan.configText).toContain('disable_mock_tests: true');
+    expect(disabled.plan.configText).not.toContain('disable_tests');
+    expect(enabled.plan.configText).not.toContain('disable_mock_tests');
+    expect(enabled.plan.configText).not.toContain('disable_tests');
+  });
+
   it('carries .genignore into keep_files, rebased to the target directory', async () => {
     const root = projectOf(
       mistralExported(new Map([['packages/azure/.genignore', 'src/custom.py\n']])),

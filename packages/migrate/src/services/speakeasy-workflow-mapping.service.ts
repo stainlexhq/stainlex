@@ -200,13 +200,10 @@ export class SpeakeasyWorkflowMappingService {
       );
       return [];
     }
-    this.speakeasyFindingService.notImported(
+    this.speakeasyFindingService.partialMapping(
       workflow.file,
       segments,
-      {
-        why: `token publishing is mapped to \`publish.${registry}: true\``,
-        fix: 'Register a trusted publisher and set `auth_method: oidc`, so no token is stored.',
-      },
+      `Token publishing is mapped to \`publish.${registry}: true\`, and the token is not carried. Register a trusted publisher and set \`auth_method: oidc\`.`,
       collector,
     );
     return [{ keyPath: ['targets', choice.kind, 'publish', registry], value: true }];

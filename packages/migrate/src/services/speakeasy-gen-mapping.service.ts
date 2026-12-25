@@ -209,10 +209,11 @@ export class SpeakeasyGenMappingService {
     const url = typeof value === 'string' ? value : key.lockRepoUrl;
     const match = url === null ? null : githubRepository.exec(url);
     if (match === null) {
+      const isFromLock = typeof value !== 'string';
       this.speakeasyFindingService.partialMapping(
-        key.file,
-        key.segments,
-        `The repository URL is not a GitHub URL, so targets.${key.targetKind}.production_repo is not set.`,
+        isFromLock ? null : key.file,
+        isFromLock ? [] : key.segments,
+        `The repository URL${isFromLock ? ' (gen.lock management.repoURL)' : ''} is not a GitHub URL, so targets.${key.targetKind}.production_repo is not set.`,
         key.collector,
       );
       return [];
@@ -241,8 +242,13 @@ export class SpeakeasyGenMappingService {
     if (key.targetKind === 'cli') {
       return this.set(['targets', 'cli', 'options', 'go_module_path_override'], value);
     }
-    const name = key.targetKind === 'go' ? 'module_path' : 'package_name';
-    return this.set(['targets', key.targetKind, name], value);
+    if (key.targetKind === 'go') {
+      // Speakeasy's Go packageName is a module path. `targets.go.module_path` is shown only on
+      // Stainless's Go docs page and is not defined (config-reference-targets.md:224), so the
+      // documented override is used, as for the CLI (config-reference-targets.md:119).
+      return this.set(['targets', 'go', 'options', 'go_module_path_override'], value);
+    }
+    return this.set(['targets', key.targetKind, 'package_name'], value);
   }
 
   /** `cli.generateRelease`: release files are always written, so there is nothing to set. */
