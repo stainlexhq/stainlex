@@ -1,6 +1,5 @@
 import { existsSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 import { type DomainException, DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 import { docsTarget } from '@stainlex/target-docs';
@@ -164,13 +163,17 @@ export class DocsServeService {
     });
   }
 
-  /** Finds the site's Astro as Node would, so also in the folder of a workspace the site is in. */
+  /**
+   * Finds the Astro installed for the site: in its own `node_modules/`, or in that of a folder above it, as
+   * in a workspace. `NODE_PATH` and the global folders are not searched, as Node's own lookup would: pnpm's
+   * launcher puts stainlex's packages there.
+   */
   private findAstro(sitePath: string): string | null {
-    const directories = createRequire(join(sitePath, 'package.json')).resolve.paths('astro') ?? [];
-    return (
-      directories
-        .map((directory) => join(directory, ...astroScriptPath.split('/')))
-        .find((candidate) => existsSync(candidate)) ?? null
-    );
+    const candidate = join(sitePath, 'node_modules', ...astroScriptPath.split('/'));
+    if (existsSync(candidate)) {
+      return candidate;
+    }
+    const parentPath = dirname(sitePath);
+    return parentPath === sitePath ? null : this.findAstro(parentPath);
   }
 }

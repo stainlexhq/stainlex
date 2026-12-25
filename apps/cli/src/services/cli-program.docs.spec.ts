@@ -90,12 +90,12 @@ describe('stainlex docs', () => {
     workspace = join(mkdtempSync(join(tmpdir(), 'stainlex docs ')), 'my api');
     cpSync(fixtureDirectory, workspace, { recursive: true });
     sitePath = join(workspace, 'docs site');
-    edit('stainless.yml', (text) => replaceOnce(text, 'targets:\n', 'targets:\n  docs: {}\n'));
+    edit('stainlex.yml', (text) => replaceOnce(text, 'targets:\n', 'targets:\n  docs: {}\n'));
     writeFileSync(
-      join(workspace, '.stainless/workspace.json'),
+      join(workspace, '.stainlex/workspace.json'),
       JSON.stringify({
         openapi_spec: '../openapi.yml',
-        stainless_config: '../stainless.yml',
+        stainless_config: '../stainlex.yml',
         targets: { docs: { output_path: '../docs site' } },
       }),
     );
@@ -122,7 +122,7 @@ describe('stainlex docs', () => {
       writeFileSync(guide, 'my guide\n');
       writeFileSync(home, 'my home\n');
 
-      edit('stainless.yml', (text) =>
+      edit('stainlex.yml', (text) =>
         replaceOnce(text, '      create: post /accounts', '      open: post /accounts'),
       );
       await vi.waitUntil(
@@ -145,7 +145,7 @@ describe('stainlex docs', () => {
   );
 
   it('exits 2 with the line to add when targets.docs is absent', async () => {
-    edit('stainless.yml', (text) => replaceOnce(text, '  docs: {}\n', ''));
+    edit('stainlex.yml', (text) => replaceOnce(text, '  docs: {}\n', ''));
 
     expect(await runDocs()).toBe(ExitCode.usage);
     expect(reporter.stderr).toContain('run `stainlex docs` again:\n  docs: {}');
