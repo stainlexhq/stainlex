@@ -14,6 +14,9 @@ import type { IDocsSiteDependencies } from '../interfaces/i-docs-site-dependenci
  * `@astrojs/mdx` `^8.0.3` and wants `@astrojs/markdown-satteri` `^0.4`, but `@astrojs/mdx` 8.2.x wants `^0.5`;
  * `overrides` holds `@astrojs/mdx` at 8.1.6 so no peer is left unmet.
  *
+ * `guideConversion` is the stack that writes the Markdown twin of every guide page from its built HTML (the runtime's
+ * `lib/guide-twins.ts`, task 1550). Each is the newest release, all older than seven days.
+ *
  * There is no `sharp`: the scaffold sets `image.service` to `passthroughImageService()`, and the seed's
  * `sharp: '-'` override removes Astro's optional `sharp` from the install, so no native image library is
  * downloaded or built.
@@ -29,5 +32,12 @@ import type { IDocsSiteDependencies } from '../interfaces/i-docs-site-dependenci
 export const docsSiteDependencies: IDocsSiteDependencies = {
   astro: '7.5.2',
   starlight: '0.43.3',
+  guideConversion: {
+    'rehype-parse': '9.0.1',
+    'rehype-remark': '10.0.1',
+    'remark-gfm': '4.0.1',
+    'remark-stringify': '11.0.0',
+    unified: '11.0.5',
+  },
   overrides: { '@astrojs/mdx': '8.1.6' },
 };
