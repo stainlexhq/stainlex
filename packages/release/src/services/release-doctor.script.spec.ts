@@ -17,11 +17,15 @@ function buildScript(npmAuth: RegistryAuthMethod): string {
       {
         target: 'typescript',
         packageName: 'acme',
+        directory: '.',
+        releaseAssetPattern: null,
         registries: [{ registry: npmRegistry, authMethod: npmAuth, releaseEnvironment: null }],
       },
       {
         target: 'python',
         packageName: 'acme',
+        directory: '.',
+        releaseAssetPattern: null,
         registries: [
           {
             registry: pypiRegistry,

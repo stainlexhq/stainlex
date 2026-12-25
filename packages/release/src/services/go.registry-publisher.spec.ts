@@ -8,7 +8,15 @@ const { model: acmeModel } = await loadAcmeFixture();
 const goRegistryPublisher = new GoRegistryPublisher();
 const goModel: ISdkModel = {
   ...acmeModel,
-  targetPackages: [{ target: 'go', packageName: 'acme', registries: [] }],
+  targetPackages: [
+    {
+      target: 'go',
+      packageName: 'acme',
+      directory: '.',
+      releaseAssetPattern: null,
+      registries: [],
+    },
+  ],
 };
 
 describe('GoRegistryPublisher (F39, task 581)', () => {

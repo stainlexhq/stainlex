@@ -40,8 +40,8 @@ import { ResourceTreeService } from './services/resource-tree.service.js';
 import { SecurityRequirementService } from './services/security-requirement.service.js';
 import { CliTargetModelService } from './services/cli-target-model.service.js';
 import { McpExposureService } from './services/mcp-exposure.service.js';
-import { McpServerModelService } from './services/mcp-server-model.service.js';
 import { TargetOptionModelService } from './services/target-option-model.service.js';
+import { TypeScriptTargetModelService } from './services/typescript-target-model.service.js';
 import { TestSettingsService } from './services/test-settings.service.js';
 import { SecurityRoleCheckService } from './services/security-role-check.service.js';
 import { SecuritySchemeAuthService } from './services/security-scheme-auth.service.js';
@@ -120,7 +120,7 @@ export function createSdkModelModule(
     streamingHandlerService: shared.streamingHandlerService,
     testSettingsService: new TestSettingsService(keyPathService),
     targetOptionModelService: new TargetOptionModelService(
-      new McpServerModelService(),
+      new TypeScriptTargetModelService(),
       new CliTargetModelService(),
     ),
   });

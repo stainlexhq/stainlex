@@ -21,6 +21,8 @@ const model: ISdkModel = {
     {
       target: 'python',
       packageName: 'acme',
+      directory: '.',
+      releaseAssetPattern: null,
       registries: [
         { registry: pypiRegistry, authMethod: RegistryAuthMethod.oidc, releaseEnvironment: null },
       ],

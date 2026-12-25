@@ -4,13 +4,17 @@ import type {
   IMcpOAuthResourceMetadataConfig,
   IMcpServerConfig,
   IMcpServerPublishConfig,
+  IStainlessConfig,
 } from '@stainlex/config';
 
+import { mcpServerPackageDirectory } from '../constants/target-package-directory.constant.js';
 import type { IMcpCodePermissionsModel } from '../interfaces/i-mcp-code-permissions-model.js';
 import type { IMcpDockerPublishingModel } from '../interfaces/i-mcp-docker-publishing-model.js';
 import type { IMcpOAuthAuthorizationFlowModel } from '../interfaces/i-mcp-oauth-authorization-flow-model.js';
 import type { IMcpOAuthResourceMetadataModel } from '../interfaces/i-mcp-oauth-resource-metadata-model.js';
 import type { IMcpServerModel } from '../interfaces/i-mcp-server-model.js';
+import type { ITargetPackageModel } from '../interfaces/i-target-package-model.js';
+import type { ITypeScriptTargetModel } from '../interfaces/i-typescript-target-model.js';
 
 /** The suffix the MCP package name takes after the TypeScript package's when none is set (mcp.md). */
 const mcpPackageNameSuffix = '-mcp';
@@ -19,14 +23,36 @@ const mcpPackageNameSuffix = '-mcp';
 const defaultDockerRegistry = 'docker.io';
 
 /**
- * Builds the MCP server model from `targets.typescript.options.mcp_server` (F31, M8 task 706).
+ * Builds the TypeScript target model, whose MCP server comes from
+ * `targets.typescript.options.mcp_server` (F31, M8 tasks 706 and 709), and the MCP server's package
+ * entry.
  *
  * @remarks
  * The defaults are the cited ones (`wiki/03-stainless-reference/targets/mcp.md`): both tools on, no
  * Worker, no instructions, every permission unset. `mcp_server: true` is the object form with every
  * key absent. Nothing here reads the spec; the TypeScript writer reads only the result (R56).
  */
-export class McpServerModelService {
+export class TypeScriptTargetModelService {
+  /**
+   * Builds the TypeScript target model.
+   *
+   * @param config - the validated config, in which validation has already renamed a deprecated
+   *   `targets.node` to `targets.typescript` (F21), so `targets.node.options.mcp_server` is read here.
+   * @returns the model from `targets.typescript`, or `null` when it is absent or skipped.
+   */
+  buildTypeScriptTarget(config: IStainlessConfig): ITypeScriptTargetModel | null {
+    const typescript = config.targets?.typescript;
+    if (typescript === undefined || typescript.skip === true) {
+      return null;
+    }
+    return {
+      target: 'typescript',
+      packageName: typescript.package_name,
+      // The schema requires package_name of an enabled target, so the fallback is never read.
+      mcpServer: this.buildMcpServer(typescript.options?.mcp_server, typescript.package_name ?? ''),
+    };
+  }
+
   /**
    * Builds the MCP server model.
    *
@@ -35,7 +61,7 @@ export class McpServerModelService {
    *   extends.
    * @returns the model, or `null` when `mcp_server` is absent or `false`.
    */
-  buildMcpServer(
+  private buildMcpServer(
     mcpServer: boolean | IMcpServerConfig | undefined,
     typescriptPackageName: string,
   ): IMcpServerModel | null {
@@ -52,6 +78,34 @@ export class McpServerModelService {
       codePermissions: this.toCodePermissions(options.code_exec_permissions ?? {}),
       docker: this.toDocker(options.publish),
     };
+  }
+
+  /**
+   * Lists the MCP server's package, which ships beside the TypeScript package it wraps: same target,
+   * the MCP package name, `packages/mcp-server`, and the TypeScript package's registries (the
+   * server is published with the same version as the SDK, mcp.md). M9 task 757 sets its release
+   * asset.
+   *
+   * @param typescriptPackage - the TypeScript target's root package.
+   * @param mcpServer - the MCP server model, or `null`.
+   * @returns the one entry, or none when there is no MCP server.
+   */
+  listMcpServerPackages(
+    typescriptPackage: ITargetPackageModel,
+    mcpServer: IMcpServerModel | null,
+  ): ITargetPackageModel[] {
+    if (mcpServer === null) {
+      return [];
+    }
+    return [
+      {
+        target: typescriptPackage.target,
+        packageName: mcpServer.packageName,
+        directory: mcpServerPackageDirectory,
+        registries: typescriptPackage.registries,
+        releaseAssetPattern: null,
+      },
+    ];
   }
 
   /**

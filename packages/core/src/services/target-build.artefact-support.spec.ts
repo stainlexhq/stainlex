@@ -122,7 +122,15 @@ describe('TargetBuildService writes only the artefacts a profile provides', () =
         ...acmeInputs,
         model: {
           ...acmeInputs.model,
-          targetPackages: [{ target: 'neutral', packageName: 'acme-neutral', registries: [] }],
+          targetPackages: [
+            {
+              target: 'neutral',
+              packageName: 'acme-neutral',
+              directory: '.',
+              releaseAssetPattern: null,
+              registries: [],
+            },
+          ],
         },
         enabledTargets: ['neutral'],
         blockedTargets: [],

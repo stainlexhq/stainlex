@@ -70,10 +70,18 @@ describe('createTargetBuildWiring binds the PyPI publisher to the Python target 
       model: {
         ...acmeInputs.model,
         targetPackages: [
-          { target: 'typescript', packageName: 'acme', registries: [] },
+          {
+            target: 'typescript',
+            packageName: 'acme',
+            directory: '.',
+            releaseAssetPattern: null,
+            registries: [],
+          },
           {
             target: 'python',
             packageName: 'acme',
+            directory: '.',
+            releaseAssetPattern: null,
             registries: [
               {
                 registry: pypiRegistry,

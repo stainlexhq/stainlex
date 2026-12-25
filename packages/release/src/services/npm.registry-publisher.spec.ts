@@ -29,7 +29,15 @@ function publishing(
   return {
     ...acmeModel,
     client: { ...acmeModel.client, packageManager },
-    targetPackages: [{ target: 'typescript', packageName: 'acme', registries }],
+    targetPackages: [
+      {
+        target: 'typescript',
+        packageName: 'acme',
+        directory: '.',
+        releaseAssetPattern: null,
+        registries,
+      },
+    ],
   };
 }
 

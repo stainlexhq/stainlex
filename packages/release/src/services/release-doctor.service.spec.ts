@@ -41,8 +41,20 @@ function buildPublishingModel(
   return {
     ...acmeModel,
     targetPackages: [
-      { target: 'typescript', packageName: 'acme', registries: npm },
-      { target: 'python', packageName: 'acme', registries: pypi },
+      {
+        target: 'typescript',
+        packageName: 'acme',
+        directory: '.',
+        releaseAssetPattern: null,
+        registries: npm,
+      },
+      {
+        target: 'python',
+        packageName: 'acme',
+        directory: '.',
+        releaseAssetPattern: null,
+        registries: pypi,
+      },
     ],
   };
 }
