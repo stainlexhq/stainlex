@@ -273,7 +273,7 @@ export const cliCommandGroups: readonly ICliCommandGroup[] = [
         effect: CommandEffect.write,
         optionEffects: [
           classify('--history', CommandEffect.remote),
-          classify('--out'),
+          classify('--out', CommandEffect.remote),
           classify('--no-excerpts'),
         ],
       },

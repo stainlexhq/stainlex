@@ -50,6 +50,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - `--sdk-repo` names the repository whose baseline tests the compile check uses. The default is the base build's own tests.
 - For Python, the baseline check type-checks with the pinned pyright in the same cached uv environment `build` uses; it never uses a `pyright` on `PATH`. Before checking, it imports `pytest`, `respx` and `pytest_asyncio` there, and a missing one is a `Toolchain/TestDependencyMissing` Error.
 - `--offline` uses no network, as `build --offline` does: that environment, and Go's modules and toolchain, come only from the cache. A side whose checks need something that is not cached does not build, and the error says what to install.
+- `--offline` never lets git fetch. In a partial clone (`git clone --filter`), needing a file that was never downloaded exits 1 and names the command that completes the clone.
 - A side that does not build, or a missing toolchain, exits 2.
 
 ## Examples

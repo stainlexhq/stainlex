@@ -371,6 +371,17 @@ describe('McpToolCatalogueService', () => {
     expect(listTools(McpAccess.remote, ['all'])).toHaveLength(25);
   });
 
+  it.each([
+    [McpAccess.read, 8, 10],
+    [McpAccess.write, 11, 19],
+    [McpAccess.remote, 13, 26],
+  ])('at %s, lists %i tools at the defaults and %i with all toolsets', (access, some, every) => {
+    expect([listTools(access, defaultToolsets).length, listTools(access, ['all']).length]).toEqual([
+      some,
+      every,
+    ]);
+  });
+
   it('leaves out a command whose required option is above the access level', () => {
     const names = listTools(McpAccess.write, ['all']).map((tool) => tool.name);
 
@@ -441,6 +452,18 @@ describe('McpToolCatalogueService', () => {
     expect(() =>
       catalogue.listTools([clashing], globalOptions, McpAccess.read, cliCommandGroups),
     ).toThrow('two of its arguments and options are both named config');
+  });
+
+  it('fails on an argument named like an option the access level hides', () => {
+    const build = requireCommand('build');
+    const clashing: ICliCommandDoc = {
+      ...build,
+      arguments: [{ name: 'push', description: 'x', required: false, variadic: false }],
+    };
+
+    expect(() =>
+      catalogue.listTools([clashing], globalOptions, McpAccess.write, cliCommandGroups),
+    ).toThrow('two of its arguments and options are both named push');
   });
 
   it('serves neither an unclassified option nor an unclassified command', () => {

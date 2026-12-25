@@ -30,6 +30,8 @@ export interface IMcpServeRequest {
    * before it returns: Claude Code on Windows ends the process tree 300 ms after closing stdin (D217).
    */
   readonly onClosed: () => void;
+  /** Called with what the connection could not read or write; the session goes on. */
+  readonly onError: (error: Error) => void;
   /** Aborted to end the session from this side, as Ctrl+C does. */
   readonly interruptSignal: AbortSignal;
 }

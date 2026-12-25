@@ -107,12 +107,16 @@ export class ExplainCommandService {
   }
 
   /**
-   * A key's classification with its schema, or `null` when neither the classification nor the schema knows it.
+   * A key's classification with its schema, or `null` when neither the classification nor the schema knows it. A blank
+   * subject is no key, though the config itself is what an empty path names.
    */
   private explainConfigKey(
     stainlexCore: IStainlexCore,
     keyPath: string,
   ): IConfigKeyExplanation | null {
+    if (keyPath.trim() === '') {
+      return null;
+    }
     const classification = stainlexCore.describeConfigKey(keyPath);
     const { configSchema } = stainlexCore;
     const schema = this.configSchemaPathService.resolveSubtree(configSchema, keyPath);

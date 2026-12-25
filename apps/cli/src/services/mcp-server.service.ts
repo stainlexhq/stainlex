@@ -87,7 +87,7 @@ export class McpServerService {
   /**
    * Serves one connection until the client closes it, stdin ends or the interrupt is aborted.
    *
-   * @param request - what the server says and answers, what to do on close, and the interrupt.
+   * @param request - what the server says and answers, what to do on close and on an error, and the interrupt.
    * @returns a promise that settles once the connection has ended.
    * @remarks
    * Served through `serveStdio`, which answers both the 2026-07-28 protocol and the older `initialize` handshake;
@@ -97,7 +97,7 @@ export class McpServerService {
     const { interruptSignal } = request;
     const transport = this.createTransport();
     const createServer = (): McpServer => this.createServer(request);
-    const connection = serveStdio(createServer, { transport });
+    const connection = serveStdio(createServer, { transport, onerror: request.onError });
     const closed = new Promise<void>((resolve) => {
       const closeServer = transport.onclose;
       transport.onclose = (): void => {

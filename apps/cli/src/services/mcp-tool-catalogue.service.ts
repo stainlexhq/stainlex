@@ -97,9 +97,11 @@ export class McpToolCatalogueService {
     const servedGlobals = this.serveOptions(globalOptions, globalOptionEffects, accessEffect);
     return commands.flatMap((command) => {
       const entry = entries.get(command.path);
-      return entry === undefined
-        ? []
-        : this.toServedTools(command, entry, servedGlobals, accessEffect);
+      if (entry === undefined) {
+        return [];
+      }
+      this.assertDistinctNames(command, globalOptions);
+      return this.toServedTools(command, entry, servedGlobals, accessEffect);
     });
   }
 
@@ -295,15 +297,19 @@ export class McpToolCatalogueService {
   }
 
   /**
-   * The closed input schema: positional arguments first, then the served options and global flags.
+   * Refuses a command two of whose arguments, options and global flags share a property name. Options the access level
+   * hides count too: a call's input names a property, so an argument named like a hidden option would set it.
+   *
+   * @throws Error, an internal fault, naming the shared name.
    */
-  private toInputSchema(
+  private assertDistinctNames(
     command: ICliCommandDoc,
-    options: readonly ICliOptionDoc[],
-  ): IMcpToolInputSchema {
+    globalOptions: readonly ICliOptionDoc[],
+  ): void {
     const names = [
       ...command.arguments.map((argument) => argument.name),
-      ...options.map((option) => option.attributeName),
+      ...this.namePairedNegations(command.options).map((option) => option.attributeName),
+      ...globalOptions.map((option) => option.attributeName),
     ];
     const sharedName = names.find((name, index) => names.indexOf(name) !== index);
     if (sharedName !== undefined) {
@@ -311,6 +317,15 @@ export class McpToolCatalogueService {
         `stainlex ${command.path}: two of its arguments and options are both named ${sharedName}, so its tool cannot tell them apart.`,
       );
     }
+  }
+
+  /**
+   * The closed input schema: positional arguments first, then the served options and global flags.
+   */
+  private toInputSchema(
+    command: ICliCommandDoc,
+    options: readonly ICliOptionDoc[],
+  ): IMcpToolInputSchema {
     return {
       type: 'object',
       properties: Object.fromEntries([
