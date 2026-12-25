@@ -33,6 +33,7 @@ import {
   listWrittenResources,
 } from '../constants/go-written-scope.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
+import type { IGoDeclarationSource } from '../interfaces/i-go-declaration-source.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoWriterParts } from '../interfaces/i-go-writer-parts.js';
 
@@ -196,6 +197,28 @@ export class GoWriter implements ISdkTargetWriter {
       ),
       ...exampleTestFiles,
     ]);
+  }
+
+  /**
+   * Writes the source the SDK's methods and types are declared in, for its SDKJSON declarations to be
+   * read back from (M20 task 1570), exactly as `write` writes it.
+   *
+   * @param model - the SDK model, as `write` takes it.
+   * @returns the resource files and `shared/shared.go`, and what they are written from; `null` for a
+   *   model with a shape `inspect` lists, which is not written.
+   */
+  buildDeclarationSource(model: ISdkModel): IGoDeclarationSource | null {
+    const writtenModel = this.toWrittenModel(model);
+    if (this.parts.goUnwritableShapeFinder.inspect(writtenModel).shapes.length > 0) {
+      return null;
+    }
+    const context = this.buildSdkContext(writtenModel, '');
+    const typeFiles =
+      context.namingContext.surface === GoSurface.v1
+        ? this.parts.v1ResourceFileService.listFiles(context)
+        : this.listV2TypeFiles(context);
+    const sharedFile = this.parts.sharedFileService.buildFile(context);
+    return { context, files: [...typeFiles, ...(sharedFile === null ? [] : [sharedFile])] };
   }
 
   /**

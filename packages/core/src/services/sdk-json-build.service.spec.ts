@@ -12,18 +12,20 @@ import { createTypescriptModule } from '@stainlex/target-typescript';
 import {
   type ISdkTargetWriter,
   type ITargetWriter,
+  TargetConfigurationException,
   TargetReleaseState,
+  UnwritableShapeKind,
 } from '@stainlex/writer-kit';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { buildFixtureModel } from '../../../writer-kit/test/fixture-model.js';
 import type { ISdkJsonBuildRequest } from '../interfaces/i-sdk-json-build-request.js';
 import type { IWriterArtefacts } from '../interfaces/i-writer-artefacts.js';
 import { SdkJsonBuildService } from './sdk-json-build.service.js';
 
-/** The SDKJSON fixture, built as it is (no `mcp_server`) and with `mcp_server` added. */
+/** The declaration fixture, which both targets write, as it is (no `mcp_server`) and with it added. */
 const fixtureDirectory = fileURLToPath(
-  new URL('../../../../test/fixtures/sdk-json/', import.meta.url),
+  new URL('../../../../test/fixtures/declarations/', import.meta.url),
 );
 const temporaryRoot = mkdtempSync(join(tmpdir(), 'stainlex-sdk-json-build-'));
 const modelNamingService = new ModelNamingService();
@@ -149,7 +151,52 @@ describe('SdkJsonBuildService (M8 task 720)', () => {
     );
     expect(sdkJson?.docs.languages).toEqual(['typescript', 'python', 'http']);
     expect(Object.keys(sdkJson?.readme ?? {})).toEqual(['typescript', 'python']);
-    expect(resolvedTargets).toEqual(['typescript', 'python']);
+    expect(new Set(resolvedTargets)).toEqual(new Set(['typescript', 'python']));
+  });
+
+  it('leaves out a configured target that cannot write its model', () => {
+    const [typescriptTarget] = configuredTargets;
+    const selected = typescriptTarget === undefined ? [] : [typescriptTarget];
+    const refuse = vi.spyOn(pythonModule.pythonWriter, 'inspect');
+    refuse.mockReturnValue({
+      shapes: [
+        {
+          kind: UnwritableShapeKind.httpMethod,
+          specPointer: null,
+          configKeyPath: null,
+          owner: 'F22',
+          description: 'a shape',
+        },
+      ],
+      warnings: [],
+    });
+    const sdkJson = sdkJsonBuildService.buildIfNeeded(buildRequest(mcpModel, selected));
+    expect(sdkJson?.docs.languages).toEqual(['typescript', 'http']);
+    expect(Object.keys(sdkJson?.readme ?? {})).toEqual(['typescript']);
+    refuse.mockImplementation(() => {
+      throw new TargetConfigurationException('python', 'Go/ModulePathConflict', 'targets', 'no');
+    });
+    const misconfigured = sdkJsonBuildService.buildIfNeeded(buildRequest(mcpModel, selected));
+    expect(misconfigured?.docs.languages).toEqual(['typescript', 'http']);
+    refuse.mockRestore();
+  });
+
+  it('reads each target’s declarations from the model it writes', () => {
+    const [typescriptTarget] = configuredTargets;
+    const request = buildRequest(
+      mcpModel,
+      typescriptTarget === undefined ? [] : [typescriptTarget],
+    );
+    const sdkJson = sdkJsonBuildService.buildIfNeeded({
+      ...request,
+      resolveTargetModel: (target) =>
+        target === 'typescript'
+          ? { ...mcpModel, resources: mcpModel.resources.filter(({ name }) => name !== 'pets') }
+          : mcpModel,
+    });
+    const paths = Object.keys(sdkJson?.decls.typescript ?? {});
+    expect(paths).toContain('(resource) accounts > (method) retrieve');
+    expect(paths).not.toContain('(resource) pets > (method) retrieve');
   });
 
   it('passes null to writers that do not need it', () => {

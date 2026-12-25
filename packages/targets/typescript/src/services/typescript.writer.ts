@@ -32,6 +32,7 @@ import {
 import { hasWrittenWebSocketMethod } from '../constants/web-socket-method.constant.js';
 import type { IClientNamespaceSource } from '../interfaces/i-client-namespace-source.js';
 import type { IResourceLocation } from '../interfaces/i-resource-location.js';
+import type { ITypeScriptDeclarationSource } from '../interfaces/i-typescript-declaration-source.js';
 import type { ITypeScriptSourceFile } from '../interfaces/i-typescript-source-file.js';
 import type { ITypeScriptWriterParts } from '../interfaces/i-typescript-writer-parts.js';
 
@@ -165,6 +166,34 @@ export class TypeScriptWriter implements ISdkTargetWriter {
       new Set(locations.map(({ className }) => className)),
     );
     return locations;
+  }
+
+  /**
+   * Writes the source the SDK's methods and types are declared in, for its SDKJSON declarations to be
+   * read back from (M20 task 1570): what `write` writes, before formatting and without the runtime.
+   *
+   * @param sdkModel - the SDK model, as `write` takes it.
+   * @returns the files, the written resources and the model they are written from; `null` for a
+   *   model with a shape `findUnwritableShapes` lists, which is not written.
+   */
+  buildDeclarationSource(sdkModel: ISdkModel): ITypeScriptDeclarationSource | null {
+    if (this.findUnwritableShapes(sdkModel).length > 0) {
+      return null;
+    }
+    const { clientFileService, resourceFileService, sourceFileRendererService } = this.parts;
+    const model = this.toWrittenModel(sdkModel);
+    const locations = this.listWrittenResources(model);
+    const pagesFile = this.parts.paginationFileService.buildPagesFile(model);
+    const files = [
+      clientFileService.buildClientClassFile(model),
+      ...locations.map((location) =>
+        resourceFileService.buildResourceFile(location, locations, model),
+      ),
+      ...resourceFileService.buildModelOnlyFiles(model),
+      resourceFileService.buildTopLevelFile(model),
+      ...(pagesFile === null ? [] : [pagesFile]),
+    ].map((sourceFile) => sourceFileRendererService.render(sourceFile));
+    return { model, locations, files };
   }
 
   /**

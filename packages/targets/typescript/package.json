@@ -18,7 +18,8 @@
   "dependencies": {
     "@stainlex/sdk-model": "workspace:*",
     "@stainlex/writer-kit": "workspace:*",
-    "prettier": "3.9.10"
+    "prettier": "3.9.10",
+    "typescript": "^5.7.3"
   },
   "devDependencies": {
     "@stainlex/config": "workspace:*",

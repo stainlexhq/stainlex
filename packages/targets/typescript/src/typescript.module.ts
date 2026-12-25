@@ -49,6 +49,7 @@ import { TypeScriptLanguageProfile } from './services/typescript.language-profil
 import { TypeScriptWriter } from './services/typescript.writer.js';
 import { UnwritableShapeFinderService } from './services/unwritable-shape-finder.service.js';
 import { createMcpServerWriterService } from './typescript-mcp.module.js';
+import { createDeclarationWriter } from './typescript-declaration.module.js';
 import { createResourceFileParts, createResourceServices } from './typescript-resource.module.js';
 import { createTypeScriptSnippetService } from './typescript-snippet.module.js';
 import { createTypeServices } from './typescript-type.module.js';
@@ -89,13 +90,14 @@ export function createTypescriptModule(modelNamingService: ModelNamingService): 
       literalTypeService: new LiteralTypeService(),
       typeScriptApiMdLineService: new TypeScriptApiMdLineService(typeScriptNamingService),
       namingOverrideService: writerParts.namingOverrideService,
+      declarationWriter: createDeclarationWriter(typeScriptNamingService, () => typeScriptWriter),
     },
   );
   const codeSnippetService = createTypeScriptSnippetService(
     typeScriptLanguageProfile,
     typeServices,
   );
-  const typeScriptWriter = new TypeScriptWriter(
+  const typeScriptWriter: TypeScriptWriter = new TypeScriptWriter(
     {
       ...writerParts,
       snippetCheckUnitService: new SnippetCheckUnitService(codeSnippetService),
@@ -112,16 +114,15 @@ export function createTypescriptModule(modelNamingService: ModelNamingService): 
     },
     typeScriptLanguageProfile,
   );
-  const typeScriptConformanceDriver = new TypeScriptConformanceDriver(
-    typeScriptNamingService,
-    writerParts.resourceLayoutService,
-    writerParts.memberExclusionService,
-  );
   return {
     typeScriptWriter,
     prettierFormatter,
     typeScriptNamingService,
-    typeScriptConformanceDriver,
+    typeScriptConformanceDriver: new TypeScriptConformanceDriver(
+      typeScriptNamingService,
+      writerParts.resourceLayoutService,
+      writerParts.memberExclusionService,
+    ),
     codeSnippetService,
   };
 }

@@ -622,6 +622,9 @@ importers:
       '@stainlex/source-positions':
         specifier: workspace:*
         version: link:../source-positions
+      '@stainlex/target-go':
+        specifier: workspace:*
+        version: link:../targets/go
       '@stainlex/target-python':
         specifier: workspace:*
         version: link:../targets/python
@@ -764,6 +767,9 @@ importers:
       prettier:
         specifier: 3.9.10
         version: 3.9.10
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
     devDependencies:
       '@stainlex/config':
         specifier: workspace:*

@@ -14,6 +14,7 @@ import {
   type IApiMdMethodOwner,
   type IArtefactSupport,
   type ILanguageProfile,
+  type ISdkJsonDeclarationWriter,
   type IRenderedArgument,
   type ISnippetParts,
   type ITargetWarning,
@@ -34,10 +35,9 @@ import {
 } from '../constants/go-written-scope.constant.js';
 import { toGoStringLiteral } from '../constants/go-string-literal.constant.js';
 import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
+import type { IGoLanguageProfileParts } from '../interfaces/i-go-language-profile-parts.js';
 import type { IGoNamingContext } from '../interfaces/i-go-naming-context.js';
-import type { GoApiMdService } from './go-api-md.service.js';
 import type { GoNamingService } from './go-naming.service.js';
-import type { GoReadmeService } from './go-readme.service.js';
 import type { SurfaceSelectionService } from './surface-selection.service.js';
 
 /** A field name a Go composite literal writes unquoted. */
@@ -149,9 +149,13 @@ export class GoLanguageProfile implements ILanguageProfile {
   constructor(
     private readonly goNamingService: GoNamingService,
     private readonly surfaceSelectionService: SurfaceSelectionService,
-    private readonly goReadmeService: GoReadmeService,
-    private readonly goApiMdService: GoApiMdService,
+    private readonly parts: IGoLanguageProfileParts,
   ) {}
+
+  /** {@inheritDoc ILanguageProfile.declarationWriter} */
+  get declarationWriter(): ISdkJsonDeclarationWriter {
+    return this.parts.declarationWriter;
+  }
 
   /**
    * Resolves the naming context of a profile call that is given only a casing, not the model: the
@@ -417,7 +421,7 @@ export class GoLanguageProfile implements ILanguageProfile {
    * Go: `GoReadmeService`'s, because the text names the module and holds the surface's own forms.
    */
   renderReadmeSection(kind: ReadmeSectionKind, model: ISdkModel): string | null {
-    return this.goReadmeService.renderSection(kind, model);
+    return this.parts.goReadmeService.renderSection(kind, model);
   }
 
   /**
@@ -428,7 +432,7 @@ export class GoLanguageProfile implements ILanguageProfile {
    * needs the module's names and the surface's forms, which the shared renderers do not write.
    */
   renderSnippet(parts: ISnippetParts): string | readonly ITargetWarning[] {
-    return this.goReadmeService.renderSnippet(parts);
+    return this.parts.goReadmeService.renderSnippet(parts);
   }
 
   /** {@inheritDoc ILanguageProfile.renderContributingGuide} */
@@ -445,7 +449,7 @@ export class GoLanguageProfile implements ILanguageProfile {
    */
   renderApiMdTypes(filePath: string, _typeNames: readonly string[], model: ISdkModel): string[] {
     const location = this.requireWrittenResource(filePath, model);
-    return this.goApiMdService.renderTypes(
+    return this.parts.goApiMdService.renderTypes(
       location,
       this.listWrittenModels(location.names, model),
       model,
@@ -454,7 +458,7 @@ export class GoLanguageProfile implements ILanguageProfile {
 
   /** {@inheritDoc ILanguageProfile.renderApiMdMethodLine} */
   renderApiMdMethodLine(method: IMethodModel, owner: IApiMdMethodOwner, model: ISdkModel): string {
-    return this.goApiMdService.renderMethodLine(
+    return this.parts.goApiMdService.renderMethodLine(
       method,
       this.requireWrittenResource(owner.filePath, model),
       owner.clientPath,

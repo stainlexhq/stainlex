@@ -1,3 +1,4 @@
+import type { ISdkModel } from '@stainlex/sdk-model';
 import type { CodeSnippetService, ILanguageProfile } from '@stainlex/writer-kit';
 
 /**
@@ -14,4 +15,9 @@ export interface ISdkJsonSnippetSource {
   codeSnippetService: CodeSnippetService;
   /** The target's profile: its target name and its optional declaration writer. */
   languageProfile: ILanguageProfile;
+  /**
+   * The model the target writes, which its declarations are read from: its `--skip-unsupported`
+   * copy. Absent when it writes the SDK model itself.
+   */
+  targetModel?: ISdkModel;
 }

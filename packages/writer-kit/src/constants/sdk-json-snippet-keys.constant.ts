@@ -9,6 +9,9 @@ export const sdkJsonHttpLanguage = 'http';
 /** The snippet key of a method's curl snippet (E-17). */
 export const sdkJsonCurlSnippetKey = 'http.curl';
 
+/** The key of the PowerShell snippets, after curl's (docs-ui `sdk.tsx:91-92@5ae2b1f`; M20 task 1571). */
+export const sdkJsonPowerShellSnippetKey = 'http.powershell';
+
 /** The prefix of a named snippet's or response's key, `custom:<name>` (E-17, U-5). */
 export const sdkJsonCustomSnippetPrefix = 'custom:';
 

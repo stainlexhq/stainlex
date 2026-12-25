@@ -383,8 +383,8 @@ export interface ILanguageProfile {
    * profile that writes none, whose `decls` entry is `{}`.
    *
    * @remarks
-   * Optional so every shipped profile compiles unchanged: M8 ships none, M20 task 1570 adds the
-   * TypeScript, Python and Go writers.
+   * Optional, because a target with no SDK source (the CLI until M10) has none to read back. The
+   * TypeScript, Python and Go profiles have one (M20 task 1570).
    */
   readonly declarationWriter?: ISdkJsonDeclarationWriter;
 }

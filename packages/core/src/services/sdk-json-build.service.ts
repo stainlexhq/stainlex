@@ -5,6 +5,7 @@ import {
   type ISdkJson,
   isSdkTargetWriter,
   type ITargetWriter,
+  TargetConfigurationException,
 } from '@stainlex/writer-kit';
 
 import type { ISdkJsonBuildRequest } from '../interfaces/i-sdk-json-build-request.js';
@@ -22,6 +23,7 @@ import type { ISdkJsonBuildRequest } from '../interfaces/i-sdk-json-build-reques
  *   selects, so `build --target typescript` carries Python and Go, and `build --target docs` every
  *   SDK language (P3). Only core holds every target's snippet renderer, so the builder runs here,
  *   never in a target (R56).
+ *   A target that cannot write its model is left out, so its refusal stops no other target's build.
  * - **Who gets it.** A writer that needs it gets it in `ITargetWriterContext.sdkJson`; every other
  *   writer gets `null`.
  */
@@ -42,15 +44,25 @@ export class SdkJsonBuildService {
    * @returns the SDKJSON, or `null` when no selected writer needs it.
    */
   buildIfNeeded(request: ISdkJsonBuildRequest): ISdkJson | null {
-    const { model, selectedTargets, configuredTargets } = request;
+    const { model, selectedTargets } = request;
     if (!selectedTargets.some(({ writer }) => writer.isSdkJsonNeeded(model))) {
       return null;
     }
-    const configured = configuredTargets.map(({ writer }) => writer.target);
-    const sources = this.snippetSources.filter(({ languageProfile }) =>
-      configured.includes(languageProfile.target),
+    const writtenTargets = request.configuredTargets.filter(({ writer }) =>
+      this.isWritten(writer, request.resolveTargetModel(writer.target)),
     );
-    return this.sdkJsonService.build(model, sources, this.collectReadmes(request));
+    const written = writtenTargets.map(({ writer }) => writer.target);
+    const sources = this.snippetSources
+      .filter(({ languageProfile }) => written.includes(languageProfile.target))
+      .map((source) => ({
+        ...source,
+        targetModel: request.resolveTargetModel(source.languageProfile.target),
+      }));
+    return this.sdkJsonService.build(
+      model,
+      sources,
+      this.collectReadmes({ ...request, configuredTargets: writtenTargets }),
+    );
   }
 
   /**
@@ -67,6 +79,21 @@ export class SdkJsonBuildService {
     sdkJson: ISdkJson | null,
   ): ISdkJson | null {
     return writer.isSdkJsonNeeded(model) ? sdkJson : null;
+  }
+
+  /**
+   * Whether a target can write its model. One that cannot has no SDK to describe, and its refusal is
+   * reported by its own build, never by another target's.
+   */
+  private isWritten(writer: ITargetWriter, model: ISdkModel): boolean {
+    try {
+      return writer.inspect(model).shapes.length === 0;
+    } catch (error) {
+      if (error instanceof TargetConfigurationException) {
+        return false;
+      }
+      throw error;
+    }
   }
 
   /**
