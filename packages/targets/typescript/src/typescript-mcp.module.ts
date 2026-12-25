@@ -20,11 +20,12 @@ import { McpServerWriterService } from './services/mcp-server-writer.service.js'
  * A later file service (M9) joins the list here; its place in the list is its place in the output.
  */
 export function createMcpServerWriterService(parts: IMcpModuleParts): McpServerWriterService {
+  const mcpNamingService = new McpNamingService();
   return new McpServerWriterService(
     [
       new McpPackageFilesService(),
-      new McpRuntimeFilesService(mcpServerTemplates, new McpNamingService()),
-      new McpServerFileService(parts.typeScriptNamingService),
+      new McpRuntimeFilesService(mcpServerTemplates, mcpNamingService),
+      new McpServerFileService(parts.typeScriptNamingService, mcpNamingService),
       new McpMethodsFileService(parts.resourceLayoutService, parts.typeScriptNamingService),
       new McpDocsSearchFileService(new DocsSearchService()),
     ],

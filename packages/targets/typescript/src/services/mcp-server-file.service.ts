@@ -4,6 +4,7 @@ import { type IOutputFile, requirePackageName } from '@stainlex/writer-kit';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import type { IMcpServerFileBuilder } from '../interfaces/i-mcp-server-file-builder.js';
 import type { IMcpServerFileRequest } from '../interfaces/i-mcp-server-file-request.js';
+import type { McpNamingService } from './mcp-naming.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
 /** Tells the API that a request came through the MCP server. */
@@ -24,8 +25,12 @@ const mcpHeaders = { 'X-Stainless-MCP': 'true' };
 export class McpServerFileService implements IMcpServerFileBuilder {
   /**
    * @param typeScriptNamingService - cases the option names.
+   * @param mcpNamingService - lists the variables that hold a credential.
    */
-  constructor(private readonly typeScriptNamingService: TypeScriptNamingService) {}
+  constructor(
+    private readonly typeScriptNamingService: TypeScriptNamingService,
+    private readonly mcpNamingService: McpNamingService,
+  ) {}
 
   /** {@inheritDoc IMcpServerFileBuilder.buildFiles} */
   buildFiles({ mcpServer, model }: IMcpServerFileRequest): Promise<readonly IOutputFile[]> {
@@ -54,6 +59,9 @@ export const requiredVariables: readonly string[] = ${JSON.stringify(this.listRe
 
 /** The options it cannot be created without that no environment variable gives. */
 export const unsuppliedOptions: readonly string[] = ${JSON.stringify(this.listUnsuppliedOptions(model))};
+
+/** What the API's credentials are called, for the log to take their values out. */
+export const credentialNames: readonly string[] = ${JSON.stringify(this.listCredentialNames(model))};
 `;
     return Promise.resolve([
       { path: `${mcpServerPackageDirectory}/src/server-settings.ts`, content },
@@ -87,6 +95,20 @@ export const unsuppliedOptions: readonly string[] = ${JSON.stringify(this.listUn
           isRequired && defaultValue === null && environmentVariable === null,
       )
       .map((option) => this.typeScriptNamingService.toOptionName(option, casing));
+  }
+
+  /** Lists each credential option's name and variable, then the name each API key is sent under. */
+  private listCredentialNames({ client, casing }: ISdkModel): string[] {
+    const optionNames = client.options
+      .filter(({ credentialRole }) => credentialRole !== null)
+      .map((option) => this.typeScriptNamingService.toOptionName(option, casing));
+    return [
+      ...new Set([
+        ...optionNames,
+        ...this.mcpNamingService.listCredentialVariables(client),
+        ...client.securitySchemes.flatMap(({ apiKeyName }) => apiKeyName ?? []),
+      ]),
+    ];
   }
 
   /** Names the variable the SDK's client reads its base URL from (`ClientClassService`). */

@@ -3,6 +3,7 @@
 import { createLogger } from './logger';
 import { readCommandLine } from './options';
 import { prepareServer } from './server';
+import { credentialNames } from './server-settings';
 import { serveOverStdio } from './stdio';
 
 /** Starts the server as its command line and environment ask. `--help` lists the options. */
@@ -11,7 +12,7 @@ async function main(): Promise<void> {
   if (options.transport === 'http') {
     throw new Error('This version of the server does not serve HTTP. Use --transport=stdio.');
   }
-  const createServer = await prepareServer(options, createLogger(options));
+  const createServer = await prepareServer(options, createLogger({ ...options, credentialNames }));
   await serveOverStdio(createServer());
 }
 

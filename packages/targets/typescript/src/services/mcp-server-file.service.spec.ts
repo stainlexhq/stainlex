@@ -8,10 +8,14 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { buildMcpFileRequest, defaultMcpServer } from '../test-support/mcp-server.spec-support.js';
 import { buildAcmeFixtureModel } from '../test-support/sdk-pipeline.spec-support.js';
+import { McpNamingService } from './mcp-naming.service.js';
 import { McpServerFileService } from './mcp-server-file.service.js';
 import { TypeScriptNamingService } from './typescript-naming.service.js';
 
-const service = new McpServerFileService(new TypeScriptNamingService(new ModelNamingService()));
+const service = new McpServerFileService(
+  new TypeScriptNamingService(new ModelNamingService()),
+  new McpNamingService(),
+);
 
 let model: ISdkModel;
 let apiKey: IClientOptionModel;
@@ -85,6 +89,20 @@ describe('McpServerFileService', () => {
     expect(await readConstant('requiredVariables', { environments: [] })).toEqual([
       'ACME_API_KEY',
       'ACME_BASE_URL',
+    ]);
+  });
+
+  it("names the API's credentials as the log may show them", async () => {
+    const securitySchemes = model.client.securitySchemes.map((scheme) => ({
+      ...scheme,
+      apiKeyName: 'X-Acme-Pin',
+    }));
+    const options = [apiKey, { ...apiKey, name: 'region', credentialRole: null }];
+
+    expect(await readConstant('credentialNames', { options, securitySchemes })).toEqual([
+      'apiKey',
+      'ACME_API_KEY',
+      'X-Acme-Pin',
     ]);
   });
 
