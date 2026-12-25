@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"syscall"
+	"time"
 )
 
 // enableColor tells whether a terminal shows colours; every Unix terminal is taken to.
@@ -24,6 +25,8 @@ func newFileMode() os.FileMode {
 func endBy(received os.Signal) error {
 	if number, isNumber := received.(syscall.Signal); isNumber {
 		_ = syscall.Kill(os.Getpid(), number)
+		// Another thread may get it, a moment later.
+		time.Sleep(time.Second)
 	}
 	return fmt.Errorf("ended by a signal: %v", received)
 }

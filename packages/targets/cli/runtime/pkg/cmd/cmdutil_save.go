@@ -58,7 +58,8 @@ func saveBody(body io.Reader, path string) error {
 
 // overwrite writes a body straight to what is at a path, such as a device or a named pipe.
 func overwrite(body io.Reader, path string) error {
-	file, err := os.Create(path)
+	// Opened for writing only, a named pipe waits for its reader.
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o666)
 	if err != nil {
 		return err
 	}

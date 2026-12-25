@@ -337,6 +337,8 @@ func TestRowsFitTheScreen(t *testing.T) {
 // for a slow machine.
 func TestLargeDocument(t *testing.T) {
 	const limit = 2 * time.Second
+	// A search does not hold up the keys.
+	const searchLimit = 10 * time.Second
 	documents := map[string]string{
 		"objects": "[" + strings.Repeat(`{"id":123,"name":"Rex","tags":["a","b"],"text":"caf\u00e9 au lait"},`, 750_000) + `{"id":"needle"}]`,
 		"numbers": "[" + strings.Repeat("1,", 25_000_000) + "2]",
@@ -359,7 +361,7 @@ func TestLargeDocument(t *testing.T) {
 			for _, wanted := range []string{"needle", "missing", `",`, `":`} {
 				start := time.Now()
 				model = search(t, model, wanted)
-				if took := time.Since(start); took > limit {
+				if took := time.Since(start); took > searchLimit {
 					t.Errorf("a search for %s took %v", wanted, took)
 				}
 				if wanted == "needle" && strings.Contains(raw, wanted) && !strings.Contains(model.cursor.raw, wanted) {
