@@ -438,7 +438,7 @@ ${text}`,
     const request = prepareFixture('stainlex.yml', (text) =>
       replaceOnce(text, 'typescript: { package_name: acme }', 'typescript: { package_name: 5 }'),
     );
-    rmSync(join(request.startDirectory, '.stainless'), { recursive: true });
+    rmSync(join(request.startDirectory, '.stainlex'), { recursive: true });
     rmSync(join(request.startDirectory, 'openapi.yml'));
 
     const outcome = await core.lint(request);
