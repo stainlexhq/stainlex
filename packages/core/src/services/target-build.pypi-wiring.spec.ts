@@ -29,6 +29,8 @@ const stubWriters: readonly ISdkTargetWriter[] = ['typescript', 'python'].map((t
   reservedTypeNames: [],
   checkCommands: [],
   readmeCheckCommand: null,
+  snippetCheckCommand: null,
+  buildSnippetCheckFiles: () => [],
   ownedPaths: null,
   isSdkJsonNeeded: () => false,
   languageProfile: createStubLanguageProfile(target),

@@ -1,5 +1,9 @@
 import type { ModelNamingService } from '@stainlex/sdk-model';
-import { createCodeSnippetService, ModelRenameService } from '@stainlex/writer-kit';
+import {
+  createCodeSnippetService,
+  ModelRenameService,
+  SnippetCheckUnitService,
+} from '@stainlex/writer-kit';
 
 import { TypePosition } from './enums/type-position.enum.js';
 import type { IResourceServices } from './interfaces/i-resource-services.js';
@@ -88,9 +92,20 @@ export function createTypescriptModule(modelNamingService: ModelNamingService): 
       namingOverrideService: writerParts.namingOverrideService,
     },
   );
+  const { typePositionService, composedTypeService } = typeServices;
+  const codeSnippetService = createCodeSnippetService(
+    typeScriptLanguageProfile,
+    (model) =>
+      new TypeScriptTestValueTypeReader(
+        typePositionService,
+        composedTypeService,
+        typePositionService.buildScope(TypePosition.request, model.models),
+      ),
+  );
   const typeScriptWriter = new TypeScriptWriter(
     {
       ...writerParts,
+      snippetCheckUnitService: new SnippetCheckUnitService(codeSnippetService),
       formatter: prettierFormatter,
       typeScriptPackageFilesService: new TypeScriptPackageFilesService(
         writerParts.fileHeaderService,
@@ -104,21 +119,12 @@ export function createTypescriptModule(modelNamingService: ModelNamingService): 
     writerParts.resourceLayoutService,
     writerParts.memberExclusionService,
   );
-  const { typePositionService, composedTypeService } = typeServices;
   return {
     typeScriptWriter,
     prettierFormatter,
     typeScriptNamingService,
     typeScriptConformanceDriver,
-    codeSnippetService: createCodeSnippetService(
-      typeScriptLanguageProfile,
-      (model) =>
-        new TypeScriptTestValueTypeReader(
-          typePositionService,
-          composedTypeService,
-          typePositionService.buildScope(TypePosition.request, model.models),
-        ),
-    ),
+    codeSnippetService,
   };
 }
 
@@ -137,7 +143,10 @@ function createWriterParts(
   typeScriptNamingService: TypeScriptNamingService,
   sourceFileRendererService: SourceFileRendererService,
   typeServices: ITypeServices,
-): Omit<ITypeScriptWriterParts, 'formatter' | 'typeScriptPackageFilesService'> {
+): Omit<
+  ITypeScriptWriterParts,
+  'formatter' | 'typeScriptPackageFilesService' | 'snippetCheckUnitService'
+> {
   const {
     typeDeclarationService,
     endpointTestFileService,

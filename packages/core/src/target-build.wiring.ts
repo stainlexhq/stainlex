@@ -31,6 +31,7 @@ import type { ChildProcessService } from './services/child-process.service.js';
 import { EnvService } from './services/env.service.js';
 import { PythonCheckEnvironmentService } from './services/python-check-environment.service.js';
 import { ReadmeBlockCheckService } from './services/readme-block-check.service.js';
+import { SnippetCheckService } from './services/snippet-check.service.js';
 import { TargetBuildService } from './services/target-build.service.js';
 import { TargetCheckService } from './services/target-check.service.js';
 import { ShapeMemberService } from './services/shape-member.service.js';
@@ -179,6 +180,7 @@ function createTargetBuildService(
         checkCommandRunnerService,
         checkCommandTimeoutMs,
       ),
+      snippetCheckService: new SnippetCheckService(checkCommandRunnerService),
       mockServer: createMockServerModule(childProcessService, resolveToolchainModulesDirectory)
         .mockServer,
       pythonCheckEnvironmentService,

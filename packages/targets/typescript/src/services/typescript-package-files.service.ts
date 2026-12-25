@@ -12,6 +12,10 @@ import {
   readmeCheckTsconfig,
   readmeCheckTsconfigFileName,
 } from '../constants/readme-check-tsconfig.constant.js';
+import {
+  snippetCheckTsconfig,
+  snippetCheckTsconfigFileName,
+} from '../constants/snippet-check-tsconfig.constant.js';
 import { sdkBuildAllScript, sdkBuildScript } from '../constants/sdk-build-script.constant.js';
 import {
   buildBootstrapScript,
@@ -262,6 +266,16 @@ export class TypeScriptPackageFilesService {
       { path: tsconfigFileName, content: toJson(checkTsconfig) },
       { path: readmeCheckTsconfigFileName, content: toJson(readmeCheckTsconfig) },
     ];
+  }
+
+  /**
+   * Builds the config that type-checks the generated snippets against the SDK.
+   *
+   * @returns `tsconfig.snippets.json`, relative to the check-only directory, where it extends the
+   *   `tsconfig.json` `buildCheckConfigFiles` writes.
+   */
+  buildSnippetCheckConfigFile(): IOutputFile {
+    return { path: snippetCheckTsconfigFileName, content: toJson(snippetCheckTsconfig) };
   }
 
   /**

@@ -50,6 +50,7 @@ export {
   noFiniteValueReason,
 } from './constants/test-value-omission-reason.constant.js';
 export { readmeUnitDirectory } from './constants/readme-unit-directory.constant.js';
+export { snippetUnitDirectory } from './constants/snippet-unit-directory.constant.js';
 export { snippetNames, snippetPropertyPattern } from './constants/snippet-names.constant.js';
 export { listReachedHandlers } from './constants/streaming-handlers.constant.js';
 export { isSdkTargetWriter } from './constants/sdk-target-writer-guard.constant.js';
@@ -122,6 +123,7 @@ export type { INamedSnippet } from './interfaces/i-named-snippet.js';
 export type { IRenderedArgument } from './interfaces/i-rendered-argument.js';
 export type { IRuntimeProvenanceEntry } from './interfaces/i-runtime-provenance-entry.js';
 export type { IScalarComposition } from './interfaces/i-scalar-composition.js';
+export type { ISnippetCheckUnit } from './interfaces/i-snippet-check-unit.js';
 export type { ISnippetParts } from './interfaces/i-snippet-parts.js';
 export type { ISnippetValueSource } from './interfaces/i-snippet-value-source.js';
 export type { ITargetCheckCommand } from './interfaces/i-target-check-command.js';
@@ -176,6 +178,7 @@ export { PatternCharacterService } from './services/pattern-character.service.js
 export { PatternValueService } from './services/pattern-value.service.js';
 export { ScalarMatchService } from './services/scalar-match.service.js';
 export { ScalarValueService } from './services/scalar-value.service.js';
+export { SnippetCheckUnitService } from './services/snippet-check-unit.service.js';
 export { SnippetValueService } from './services/snippet-value.service.js';
 export { TestValueCandidateService } from './services/test-value-candidate.service.js';
 export { TestValueDeriverService } from './services/test-value-deriver.service.js';

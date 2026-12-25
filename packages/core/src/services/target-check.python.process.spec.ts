@@ -28,6 +28,7 @@ import { ChildProcessService } from './child-process.service.js';
 import { EnvService } from './env.service.js';
 import { PythonCheckEnvironmentService } from './python-check-environment.service.js';
 import { ReadmeBlockCheckService } from './readme-block-check.service.js';
+import { SnippetCheckService } from './snippet-check.service.js';
 import { TargetCheckService } from './target-check.service.js';
 import { ToolchainService } from './toolchain.service.js';
 
@@ -141,6 +142,7 @@ describe('TargetCheckService on a written Python SDK (M18 task 1350)', () => {
         runner,
         checkTimeoutMs,
       ),
+      snippetCheckService: new SnippetCheckService(runner),
       mockServer: createMockServerModule(processes).mockServer,
       pythonCheckEnvironmentService: new PythonCheckEnvironmentService({
         processRunner: processes,

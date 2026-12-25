@@ -1,4 +1,5 @@
 import { type ModelNamingService, ModelWireUseService } from '@stainlex/sdk-model';
+import { SnippetCheckUnitService } from '@stainlex/writer-kit';
 
 import { defaultGoToolchain } from './constants/go-conformance-driver.constant.js';
 import type { IGoModule } from './interfaces/i-go-module.js';
@@ -72,6 +73,13 @@ export function createGoModule(
   const modulePathService = new ModulePathService();
   const surfaceSelectionService = new SurfaceSelectionService();
   const testServices = createGoTestServices(shared);
+  const goLanguageProfile = createGoLanguageProfile(
+    shared,
+    modulePathService,
+    surfaceSelectionService,
+    testServices.goReadmeExampleService,
+  );
+  const codeSnippetService = createGoCodeSnippetService(goLanguageProfile);
   const goWriter = new GoWriter({
     goUnwritableShapeFinder: createUnwritableShapeFinder(shared, {
       sharedFileService,
@@ -94,17 +102,13 @@ export function createGoModule(
         shared.goTypeService,
       ),
     }),
-    goLanguageProfile: createGoLanguageProfile(
-      shared,
-      modulePathService,
-      surfaceSelectionService,
-      testServices.goReadmeExampleService,
-    ),
+    goLanguageProfile,
+    snippetCheckUnitService: new SnippetCheckUnitService(codeSnippetService),
     ...testServices,
   });
   return {
     goWriter,
-    codeSnippetService: createGoCodeSnippetService(goWriter.languageProfile),
+    codeSnippetService,
     goConformanceDriver: createConformanceDriver(
       { ...shared, surfaceSelectionService, goWriter },
       modulePathService,

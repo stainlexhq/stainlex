@@ -1,5 +1,9 @@
 import type { ModelNamingService } from '@stainlex/sdk-model';
-import { createTestValueModule, ModelRenameService } from '@stainlex/writer-kit';
+import {
+  createTestValueModule,
+  ModelRenameService,
+  SnippetCheckUnitService,
+} from '@stainlex/writer-kit';
 
 import type { IClientServices } from './interfaces/i-client-services.js';
 import type { IPythonScopeParts } from './interfaces/i-python-scope-parts.js';
@@ -89,6 +93,12 @@ export function createPythonModule(
   const clientServices = createClientServices(pythonNamingService);
   const resourceMethodService = createResourceMethodService(typesFileParts);
   const webhookServices = createWebhookServices(typesFileParts, modelFileService);
+  const pythonLanguageProfile = createLanguageProfile(
+    modelNamingService,
+    typesFileParts,
+    pythonNamingOverrideService,
+  );
+  const codeSnippetService = createPythonCodeSnippetService(pythonLanguageProfile, modelFileService);
   const pythonWriter = new PythonWriter(
     {
       pythonLayoutService,
@@ -115,14 +125,15 @@ export function createPythonModule(
         pythonLayoutService,
         pythonNamingService,
       ),
+      snippetCheckUnitService: new SnippetCheckUnitService(codeSnippetService),
     },
-    createLanguageProfile(modelNamingService, typesFileParts, pythonNamingOverrideService),
+    pythonLanguageProfile,
     ruffFormatter,
   );
   return {
     pythonWriter,
     ruffFormatter,
-    codeSnippetService: createPythonCodeSnippetService(pythonWriter, modelFileService),
+    codeSnippetService,
     pythonConformanceDriver: new PythonConformanceDriver(
       pythonLayoutService,
       clientServices.clientEnvironmentService,

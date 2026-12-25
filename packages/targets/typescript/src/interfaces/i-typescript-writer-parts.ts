@@ -1,4 +1,4 @@
-import type { IFormatter } from '@stainlex/writer-kit';
+import type { IFormatter, SnippetCheckUnitService } from '@stainlex/writer-kit';
 
 import type { ClientBaseTemplateService } from '../services/client-base-template.service.js';
 import type { ClientCoreTestFileService } from '../services/client-core-test-file.service.js';
@@ -65,6 +65,8 @@ export interface ITypeScriptWriterParts {
   formatter: IFormatter;
   /** Writes the package files beside the source: `package.json`, the tsconfigs, Jest and scripts. */
   typeScriptPackageFilesService: TypeScriptPackageFilesService;
+  /** Turns every generated snippet into a compile unit for the snippet check (F36, task 717). */
+  snippetCheckUnitService: SnippetCheckUnitService;
   /** Lists every shape of the SDK model the writer cannot write yet (design §3C). */
   unwritableShapeFinderService: UnwritableShapeFinderService;
   /** Renames the declared models a TypeScript `type_name` renames, before anything is written. */

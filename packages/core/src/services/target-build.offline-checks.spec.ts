@@ -30,6 +30,7 @@ import { ChildProcessService } from './child-process.service.js';
 import { EnvService } from './env.service.js';
 import { PythonCheckEnvironmentService } from './python-check-environment.service.js';
 import { ReadmeBlockCheckService } from './readme-block-check.service.js';
+import { SnippetCheckService } from './snippet-check.service.js';
 import { ShapeMemberService } from './shape-member.service.js';
 import { SkippedMemberCascadeService } from './skipped-member-cascade.service.js';
 import { SkippedReadmeExampleService } from './skipped-readme-example.service.js';
@@ -100,6 +101,7 @@ describe('TargetBuildService with --offline and a cold Python check environment'
           checkCommandRunnerService,
           1_000,
         ),
+        snippetCheckService: new SnippetCheckService(checkCommandRunnerService),
         mockServer: createMockServerModule(processes).mockServer,
         pythonCheckEnvironmentService: new PythonCheckEnvironmentService({
           processRunner: new RefusingProcessRunner(),

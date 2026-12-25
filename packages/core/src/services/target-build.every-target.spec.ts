@@ -27,6 +27,7 @@ import { ChildProcessService } from './child-process.service.js';
 import { EnvService } from './env.service.js';
 import { PythonCheckEnvironmentService } from './python-check-environment.service.js';
 import { ReadmeBlockCheckService } from './readme-block-check.service.js';
+import { SnippetCheckService } from './snippet-check.service.js';
 import { ShapeMemberService } from './shape-member.service.js';
 import { SkippedMemberCascadeService } from './skipped-member-cascade.service.js';
 import { SkippedReadmeExampleService } from './skipped-readme-example.service.js';
@@ -43,6 +44,8 @@ const stubWriter: ISdkTargetWriter = {
   reservedTypeNames: [],
   checkCommands: [],
   readmeCheckCommand: null,
+  snippetCheckCommand: null,
+  buildSnippetCheckFiles: () => [],
   ownedPaths: null,
   isSdkJsonNeeded: () => false,
   languageProfile: createStubLanguageProfile('stub'),
@@ -76,6 +79,7 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
       checkCommandRunnerService,
       1_000,
     ),
+    snippetCheckService: new SnippetCheckService(checkCommandRunnerService),
     mockServer: createMockServerModule(childProcessService).mockServer,
     pythonCheckEnvironmentService: new PythonCheckEnvironmentService({
       processRunner: childProcessService,
