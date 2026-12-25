@@ -18,6 +18,7 @@ import { createSourcePositionsModule, YamlEditService } from '@stainlex/source-p
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { OverlayTransformService } from './overlay-transform.service.js';
+import { RootMergeTransformService } from './root-merge-transform.service.js';
 
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
@@ -25,7 +26,11 @@ const { specLoaderService, transformTargetService } = createOpenapiModule(
   yamlSourceService,
   new NodeRemoteDocumentFetcher(null),
 );
-const service = new OverlayTransformService(transformTargetService, specPointerService);
+const service = new OverlayTransformService(
+  transformTargetService,
+  specPointerService,
+  new RootMergeTransformService(),
+);
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-overlay-transform-'));
 const specPath = fileURLToPath(
   new URL('../../../../test/fixtures/openapi/transforms.yaml', import.meta.url),
@@ -181,6 +186,24 @@ describe('OverlayTransformService', () => {
         'action 2 cannot become a transform: its target `$.tags` selects nothing',
       ),
       expect.stringContaining('action 3 cannot become a transform: the action has neither'),
+    ]);
+  });
+
+  it('translates an update of the root into one entry per root key, as no transform targets the root', () => {
+    const { transforms, collector } = translate(
+      overlayOf(
+        '  - target: $',
+        '    update:',
+        '      info: { description: All of it }',
+        '      x-owner: { team: garden }',
+      ),
+    );
+
+    expect(collector.list()).toEqual([]);
+    expect(transforms.map(({ command, args }) => [command, args])).toEqual([
+      ['merge', { target: '$.info', value: { description: 'All of it' } }],
+      ['copy', { from: '$.info', to: "$['x-owner']" }],
+      ['update', { target: "$['x-owner']", value: { team: 'garden' } }],
     ]);
   });
 

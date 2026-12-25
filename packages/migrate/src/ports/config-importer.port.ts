@@ -21,6 +21,14 @@ export interface IConfigImporter {
   readonly source: ImportSource;
 
   /**
+   * Whether the planned `configText` is the whole config, so the pipeline lays no bootstrap guess
+   * under it (M19 design §4.2 step 3): `true` for the Stainless copy, which is lossless, and for an
+   * adapter that merges over the shared guess itself; `false` when the text holds only the keys the
+   * source maps.
+   */
+  readonly isConfigComplete: boolean;
+
+  /**
    * Looks for the source's markers.
    *
    * @param request - where to look from.

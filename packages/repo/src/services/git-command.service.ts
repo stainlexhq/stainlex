@@ -421,8 +421,7 @@ export class GitCommandService {
       command: this.gitExecutable,
       args: [
         ...lineEndingOverride,
-        '-c',
-        `safe.directory=${resolve(repositoryPath).replaceAll('\\', '/')}`,
+        ...this.toSafeDirectoryOption(repositoryPath),
         ...userStateOverrides,
         ...this.withoutPrograms(gitArguments),
       ],
@@ -438,6 +437,35 @@ export class GitCommandService {
       outputLimitChars: gitOutputLimitChars,
       isEnvironmentIsolated: true,
     };
+  }
+
+  /**
+   * Runs one read-only git command as the user's own git would: their environment, so their system
+   * and global config are read, and no `core.autocrlf` pin.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param gitArguments - the subcommand and its arguments. Only for reading the user's settings:
+   *   every other command must give the same result on every machine.
+   * @returns how the command ended.
+   */
+  runGitAsUser(
+    repositoryPath: string,
+    gitArguments: readonly string[],
+  ): Promise<IChildProcessOutcome> {
+    return this.runner.run({
+      command: this.gitExecutable,
+      args: [...this.toSafeDirectoryOption(repositoryPath), ...gitArguments],
+      cwd: repositoryPath,
+      environment: stableLocaleEnvironment,
+      timeoutMs: gitCommandTimeoutMs,
+      outputLimitChars: gitOutputLimitChars,
+      isEnvironmentIsolated: false,
+    });
+  }
+
+  /** `-c safe.directory=<the repository>`, which trusts that one repository only. */
+  private toSafeDirectoryOption(repositoryPath: string): readonly string[] {
+    return ['-c', `safe.directory=${resolve(repositoryPath).replaceAll('\\', '/')}`];
   }
 
   /**

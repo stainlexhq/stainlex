@@ -18,12 +18,11 @@ import {
 } from '@stainlex/source-positions';
 import { createWriterKitModule } from '@stainlex/writer-kit';
 
-import { createInitMethod } from './init.wiring.js';
+import { createSetupMethods } from './init.wiring.js';
 import { createBuildPipeline, createConformanceBuildServices } from './build-pipeline.wiring.js';
 import { createTargetModules } from './target-build.wiring.js';
 import { createNodeFileWatcher } from './file-watcher.wiring.js';
 import { createDiffAndPreviewMethods } from './preview.wiring.js';
-import { createMigrateMethod } from './migrate.wiring.js';
 import { createReleaseStatusMethod } from './release.wiring.js';
 import { createMonitorMethods } from './monitor.wiring.js';
 import { createPostmanMethods } from './postman.wiring.js';
@@ -106,10 +105,12 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
   return {
     version: stainlexVersion,
     configSchema: configModule.stainlexConfigSchema,
-    ...createInitMethod(options, shippedWriters, modelNamingService, {
-      ...pipelineParts,
-      buildService,
-    }),
+    ...createSetupMethods(options, pipelineParts, buildPipeline, [
+      sdkModelModule,
+      yamlSourceService,
+      { writers, checkCommandRunnerService },
+      shippedWriters,
+    ]),
     ...createBuildMethods(buildService, childProcessService),
     ...createWorkspaceAndWatchMethods(
       buildService,
@@ -127,11 +128,6 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
       directories: options.conformanceDirectories ?? defaultConformanceDirectories,
     }),
     ...createDiffAndPreviewMethods(pipelineParts, buildPipeline, writers),
-    ...createMigrateMethod(pipelineParts, buildPipeline, [
-      sdkModelModule,
-      yamlSourceService,
-      { writers, checkCommandRunnerService },
-    ]),
     ...createReleaseStatusMethod(pipelineParts, buildService, yamlSourceService, options.clock),
     ...createExternalServiceMethods(pipelineParts, buildService, yamlSourceService, options),
     ...createProcessControls(childProcessService),

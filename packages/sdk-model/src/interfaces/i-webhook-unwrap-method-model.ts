@@ -1,4 +1,5 @@
 import type { IDeprecationModel } from './i-deprecation-model.js';
+import type { IMethodCliModel } from './i-method-cli-model.js';
 import type { TypeReference } from './i-type-reference.js';
 import type { IWebhookKeyModel } from './i-webhook-key-model.js';
 
@@ -40,6 +41,11 @@ export interface IWebhookUnwrapMethodModel {
    * config reference's language order, `node` read as `typescript`.
    */
   excludedTargets: readonly string[];
+  /**
+   * How its `cli` block asks for it as a command (F30): only `enabled` matters, since no command can call
+   * it and the CLI says so unless it is off (M10 lane A review M3).
+   */
+  cli: IMethodCliModel;
   /**
    * The method's config key path, for example `resources.webhooks.methods.unwrap`, which locates a
    * writer's findings about it (it has no spec node of its own).

@@ -194,7 +194,7 @@ function commitFilteredFile(directory: string): void {
 }
 
 /** Runs git and returns what it printed. */
-function readGit(directory: string, args: readonly string[]): string {
+export function readGit(directory: string, args: readonly string[]): string {
   const result = spawnSync('git', [...args], { cwd: directory, encoding: 'utf8' });
   if (result.status !== 0) {
     throw new Error(`git ${args.join(' ')} failed: ${result.stderr}`);
@@ -213,4 +213,20 @@ async function runToEnd(
 ): Promise<void> {
   const child = spawn(command, [...args], { cwd: directory, stdio: 'ignore' });
   await once(child, 'close');
+}
+
+/**
+ * Runs printed commands in the shell they were printed for: PowerShell on Windows, a POSIX shell elsewhere.
+ *
+ * @param directory - where they run.
+ * @param commands - the commands, in order.
+ */
+export function runShellCommands(directory: string, commands: readonly string[]): void {
+  const script = commands.join('\n');
+  const [shell, flags] =
+    platform === 'win32' ? ['powershell', ['-NoProfile', '-Command']] : ['sh', ['-ec']];
+  const result = spawnSync(shell, [...flags, script], { cwd: directory, encoding: 'utf8' });
+  if (commands.length === 0 || result.status !== 0) {
+    throw new Error(`the ${String(commands.length)} commands failed: ${result.stderr}`);
+  }
 }

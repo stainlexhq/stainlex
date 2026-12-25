@@ -24,7 +24,7 @@ export class ExitCodeService {
    * @returns the exit code of the outcome's `error` when there is one; else `1` when the run failed
    *   (a diagnostic at or above `--fail-on`, a Fatal, or a failed step), else `0`.
    */
-  resolveOutcomeExitCode(outcome: IBuildOutcome): ExitCode {
+  resolveOutcomeExitCode(outcome: Pick<IBuildOutcome, 'error' | 'isFailing'>): ExitCode {
     if (outcome.error !== null) {
       return this.resolveErrorExitCode(outcome.error);
     }
@@ -62,10 +62,11 @@ export class ExitCodeService {
    * @param outcome - the run's outcome.
    * @returns `1` on any unsuppressed Error or Fatal, or when no config or spec could be read (the
    *   outcome's `isFailing`), else `0`: a Warning or a Note does not fail the command. A missing
-   *   spec throws instead, and exits through {@link resolveErrorExitCode}.
+   *   spec throws instead, or is the outcome's `error` once `--write` has changed files; both exit
+   *   through {@link resolveErrorExitCode}.
    */
   resolveMigrateExitCode(outcome: IMigrateOutcome): ExitCode {
-    return outcome.isFailing ? ExitCode.failed : ExitCode.success;
+    return this.resolveOutcomeExitCode(outcome);
   }
 
   /**

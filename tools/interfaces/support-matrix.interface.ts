@@ -15,6 +15,14 @@ export interface ISupportMatrixEntry {
   };
 }
 
+/** Something a target writes in a form no Stainless SDK shows (`IUnconfirmedForm`). */
+export interface ISupportMatrixForm {
+  /** Its id. */
+  id: string;
+  /** What is written, in the user's words. */
+  description: string;
+}
+
 /** One target with a writer, as the support matrix reads it. */
 export interface ISupportMatrixTarget {
   /** The target's name, such as `python`. */
@@ -28,6 +36,8 @@ export interface ISupportMatrixTarget {
   writtenArtefacts: readonly string[] | null;
   /** The target's refusal registry. */
   registry: readonly ISupportMatrixEntry[];
+  /** What it writes in an unconfirmed form; absent for none. */
+  unconfirmedForms?: readonly ISupportMatrixForm[];
 }
 
 /** What a language profile declares about its artefacts, as the support matrix reads it. */

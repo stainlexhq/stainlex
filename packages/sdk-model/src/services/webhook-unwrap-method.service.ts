@@ -113,6 +113,7 @@ export class WebhookUnwrapMethodService {
       summary: declaration.summary ?? null,
       deprecation: attributes.deprecation,
       excludedTargets: attributes.excludedTargets,
+      cli: attributes.cli,
       configKeyPath: this.parts.keyPathService.format(methodTokens),
       eventSpecPointers: events.operationPointers,
     };

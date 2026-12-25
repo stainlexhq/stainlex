@@ -47,6 +47,8 @@ const offline = classify('--offline', CommandEffect.read, CommandEffect.remote);
  *   `cli-reference.spec.ts` and is never served by `stainlex mcp`. Any network I/O is `remote` (D212). The resolved
  *   list is pinned in `command-effects.golden.json`, so a change to a classification is a reviewed diff.
  * - Raised above appendix §A by the task 842 audit, never lowered: `adopt --resume` (it continues a pushed adoption).
+ * - **An agent changes a file only when git can restore it:** `init` and `migrate --write` refuse any other, and
+ *   `--allow-dirty`, which lifts that guard, is unservable.
  * - **Nothing served runs a check file or a script** (ruling R47): `monitor run`, `daemon` and `serve` resolve
  *   `{{env.NAME}}` and run scripts from files an agent may have written, then call the address the file names.
  * - **Nothing served pushes to a git remote** (ruling R31): `build --push` and `--integrate`, `adopt --push`, and
@@ -65,7 +67,10 @@ export const cliCommandGroups: readonly ICliCommandGroup[] = [
       {
         path: 'init',
         effect: CommandEffect.write,
-        optionEffects: [classify('--org'), classify('--target')],
+        optionEffects: [
+          ...readOptions('--org', '--target', '--from', '--api'),
+          classify('--allow-dirty', CommandEffect.unservable),
+        ],
       },
       {
         path: 'lint',
@@ -126,6 +131,8 @@ export const cliCommandGroups: readonly ICliCommandGroup[] = [
         optionEffects: [
           classify('--out', CommandEffect.write),
           classify('--write', CommandEffect.write),
+          ...readOptions('--from', '--api', '--org', '--target'),
+          classify('--allow-dirty', CommandEffect.unservable),
           classify('--check-export'),
           classify('--repo'),
           classify('--config-repo'),

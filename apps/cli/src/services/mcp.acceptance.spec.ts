@@ -1,10 +1,12 @@
 import {
   appendFileSync,
   copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
+  writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -21,6 +23,7 @@ import {
 import type { IEgressSentinel } from '../../../../test/support/interfaces/i-egress-sentinel.js';
 import { hashTree } from '../../../../test/support/tree-manifest.mts';
 import { ExitCode } from '../enums/exit-code.enum.js';
+import type { IMigrateJsonReport } from '../interfaces/i-migrate-json-report.js';
 import { resultSchema } from '../schemas/result.schema.js';
 import {
   gitRemoteHost,
@@ -28,10 +31,12 @@ import {
   installGitPrograms,
   prepareEveryTargetWorkspace,
   preparePartialClone,
+  readGit,
   routeToolsThroughSentinel,
   runGitEgressControl,
   runGitProgramControl,
   runGoEgressControl,
+  runShellCommands,
 } from './mcp-acceptance.spec-support.js';
 import {
   addMonitorFiles,
@@ -230,6 +235,45 @@ describe('stainlex mcp, F47 acceptance', { timeout: runTimeoutMs }, () => {
     await session.close();
   });
 
+  it('init moves files at write only when git can restore them, and its undo restores them', async () => {
+    const directory = prepareWorkspace();
+    const session = await startAcceptanceSession(directory, ['--allow', 'write']);
+    const tool = (await session.client.listTools()).tools.find(({ name }) => name === 'init');
+    expect(tool?.description).toContain('An import moves and removes files');
+    expect(tool?.description).toContain('prints the commands that undo it');
+    expect(tool?.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true });
+
+    const configPath = join(directory, 'stainless.yml');
+    const committed = readFileSync(configPath, 'utf8');
+    appendFileSync(configPath, '# not committed\n');
+    const treeBefore = hashTree(directory);
+    for (const call of [
+      { name: 'init', input: {} },
+      { name: 'migrate', input: { write: true } },
+    ]) {
+      const refused = await session.call(call.name, call.input);
+
+      expect(readExitCode(refused), call.name).toBe(ExitCode.usage);
+      expect(hashTree(directory), call.name).toBe(treeBefore);
+      expect(readTexts(await session.call(call.name, { allowDirty: true }))[0]).toContain(
+        `${call.name} has no input named allowDirty`,
+      );
+    }
+
+    writeFileSync(configPath, committed);
+    const statusBefore = readGit(directory, ['status', '--porcelain']);
+    const imported = await session.call('init');
+    expect(existsSync(configPath)).toBe(false);
+    expect(existsSync(join(directory, 'stainlex.yml'))).toBe(true);
+    const { undo } =
+      (imported.structuredContent as Pick<IMigrateJsonReport, 'import'>).import ?? {};
+    runShellCommands(undo?.directory ?? '', undo?.commands ?? []);
+
+    expect(readFileSync(configPath, 'utf8')).toBe(committed);
+    expect(readGit(directory, ['status', '--porcelain'])).toBe(statusBefore);
+    await session.close();
+  });
+
   it('returns identical bytes for two runs of every read tool', async () => {
     const session = await startAcceptanceSession(prepareWorkspace(), ['--toolsets', 'all']);
     for (const { name } of (await session.client.listTools()).tools) {
@@ -423,6 +467,10 @@ describe('stainlex mcp, F47 acceptance', { timeout: runTimeoutMs }, () => {
       ]);
       const started: string[] = [];
       for (const { name } of (await session.client.listTools()).tools) {
+        // An import moves files with git, and git runs the user's hooks when it writes, as it does at a shell.
+        if (name === 'init') {
+          continue;
+        }
         programs.clear();
         await session.call(name);
         started.push(...programs.read().map((program) => `${name}: ${program}`));

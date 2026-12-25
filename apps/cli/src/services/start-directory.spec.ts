@@ -1,4 +1,5 @@
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -8,7 +9,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { chdir, cwd } from 'node:process';
 import { fileURLToPath } from 'node:url';
 
@@ -21,10 +22,12 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ICommandLineResult } from '../interfaces/i-command-line-result.js';
+import type { IMigrateJsonReport } from '../interfaces/i-migrate-json-report.js';
 import { CliProgramService } from './cli-program.service.js';
 import { CapturingReporter, FakeHostProcess } from './cli-program.spec-support.js';
 import { CommandRegistrationService } from './command-registration.service.js';
 import { ExitCodeService } from './exit-code.service.js';
+import { runGit } from './mcp-workspace.spec-support.js';
 
 const runtime = vi.hoisted(() => ({ directory: '' }));
 
@@ -37,6 +40,11 @@ vi.mock('@stainlex/monitor-runners', async (importOriginal) => ({
 
 const runscopeTests = fileURLToPath(
   new URL('../../../../test/fixtures/runscope/auth-chain-bucket/tests.json', import.meta.url),
+);
+
+/** A project as Stainless lays it out: a config, a spec and its workspace file. */
+const stainlessProject = fileURLToPath(
+  new URL('../../../../test/fixtures/acme/m0/', import.meta.url),
 );
 
 const checkFile = [
@@ -259,5 +267,68 @@ describe('a nested run with a start directory other than the launch directory', 
 
     expect(diffRequests.map(({ sdkRepository }) => sdkRepository)).toEqual([join(root, 'sdk')]);
     expect(conformanceRequests.map(({ runtime: path }) => path)).toEqual([join(start, 'bin/node')]);
+  });
+
+  /** The acme project, as Stainless lays one out, committed. */
+  function writeStainlessProject(): void {
+    cpSync(stainlessProject, start, { recursive: true });
+    runGit(start, ['init', '-b', 'main']);
+    runGit(start, ['add', '-A']);
+    runGit(start, ['commit', '-m', 'chore: base']);
+  }
+
+  it('init reads its spec and writes a guessed project there', async () => {
+    writeStart('specs/api.yml', readFileSync(join(stainlessProject, 'openapi.yml'), 'utf8'));
+
+    const result = await runNested(['init', '--spec', 'specs/api.yml', '--format=json']);
+
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(listStart('.')).toContain('stainlex.yml');
+    expect(listStart('.stainlex')).toEqual(['.gitignore', 'workspace.json']);
+    expect(readdirSync(launch)).toEqual([]);
+  });
+
+  it.each([
+    ['init', ['init']],
+    ['migrate --write', ['migrate', '--write', '--out', 'reports']],
+  ])('%s imports a project there, and its undo runs there', async (_name, args) => {
+    writeStainlessProject();
+
+    const result = await runNested([...args, '--format=json']);
+
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(listStart('.')).toContain('stainlex.yml');
+    expect(listStart('.')).not.toContain('stainless.yml');
+    expect(listStart('.stainlex')).toEqual(['.gitignore', 'workspace.json']);
+    expect(listStart('reports').length).toBe(args.includes('--out') ? 2 : 0);
+    const { import: summary } = JSON.parse(result.stdout) as Pick<IMigrateJsonReport, 'import'>;
+    expect(resolve(summary?.undo?.directory ?? '')).toBe(start);
+    expect(readdirSync(launch)).toEqual([]);
+  });
+
+  it('migrate previews the import there and changes nothing', async () => {
+    writeStainlessProject();
+    const before = listStart('.');
+
+    const result = await runNested(['migrate', '--format=json']);
+
+    expect(result.stdout).toContain('"stainlex.yml"');
+    expect(listStart('.')).toEqual(before);
+    expect(readdirSync(launch)).toEqual([]);
+  });
+
+  it.each([
+    ['init', ['init', '--allow-dirty']],
+    ['migrate --write', ['migrate', '--write', '--allow-dirty']],
+  ])('%s --allow-dirty keeps its backup there', async (_name, args) => {
+    writeStainlessProject();
+    const text = `${readFileSync(join(start, 'stainless.yml'), 'utf8')}# not committed\n`;
+    writeStart('stainless.yml', text);
+
+    const result = await runNested(args);
+
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(readFileSync(join(start, '.stainlex/backup/stainless.yml'), 'utf8')).toBe(text);
+    expect(readdirSync(launch)).toEqual([]);
   });
 });

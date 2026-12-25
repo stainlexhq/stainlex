@@ -14,4 +14,5 @@ export type IBuildSourceRequest = Pick<
   | 'allowRemoteRefs'
   | 'scratchOutputRoot'
   | 'selectedTargets'
+  | 'plannedProject'
 >;

@@ -101,6 +101,21 @@
         "long": "--target",
         "effect": "read",
         "omittedEffect": null
+      },
+      {
+        "long": "--from",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--api",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--allow-dirty",
+        "effect": "unservable",
+        "omittedEffect": null
       }
     ]
   },
@@ -137,6 +152,31 @@
       {
         "long": "--write",
         "effect": "write",
+        "omittedEffect": null
+      },
+      {
+        "long": "--from",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--api",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--org",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--target",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--allow-dirty",
+        "effect": "unservable",
         "omittedEffect": null
       },
       {

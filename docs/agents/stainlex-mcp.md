@@ -40,7 +40,10 @@ around it.
 5. Call `diff` with a base revision to see what the change does to the SDK's public surface.
 6. With `--allow write`, call `build` to write the SDKs.
 
-To move a project from Stainless, call `migrate` first. It reports how stainlex handles every key and changes nothing.
+To move a project from Stainless, Fern, Speakeasy or Mintlify, call `migrate` first. It shows every file the import would
+move, write or remove, and changes nothing. With `--allow write`, `init` then does the import. **It moves and removes files**, so
+make sure your user has committed their work: it refuses when git could not restore a file. The result holds the commands
+that undo it. Tell your user what moved, and give them those commands.
 
 ## 4. Know the limits
 

@@ -2,7 +2,7 @@ import { DomainException } from '@stainlex/diagnostics';
 
 import {
   importBackupDirectory,
-  importForceFlag,
+  importAllowDirtyFlag,
 } from '../constants/import-working-tree.constant.js';
 import type { IImportUnsafeFile } from '../interfaces/i-import-unsafe-file.js';
 
@@ -13,7 +13,7 @@ import type { IImportUnsafeFile } from '../interfaces/i-import-unsafe-file.js';
  *
  * @remarks
  * Exit `2`, invalid usage (F42): nothing has been changed. The user commits or stashes the files, or
- * passes `--force` to back them up first. The message names every file.
+ * passes `--allow-dirty` to back them up first. The message names every file.
  */
 export class ImportWorkingTreeUnsafeException extends DomainException {
   readonly code = 'importWorkingTreeUnsafe';
@@ -32,7 +32,7 @@ export class ImportWorkingTreeUnsafeException extends DomainException {
     readonly isInWorkTree: boolean,
     readonly unsafeFiles: readonly IImportUnsafeFile[],
   ) {
-    const forceHint = `or pass ${importForceFlag} to copy them to ${importBackupDirectory}/ first and change them anyway`;
+    const forceHint = `or pass ${importAllowDirtyFlag} to copy them to ${importBackupDirectory}/ first and change them anyway`;
     const listed = unsafeFiles.map((file) => `${file.path} (${file.reason})`).join(', ');
     super(
       isInWorkTree

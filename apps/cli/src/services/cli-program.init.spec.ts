@@ -1,8 +1,18 @@
-import type { IBuildRequest, IInitOutcome, IInitRequest, IStainlexCore } from '@stainlex/core';
+import {
+  type IBuildRequest,
+  type IInitOutcome,
+  type IInitRequest,
+  ImportFileChangeKind,
+  ImportSource,
+  type IStainlexCore,
+  UndoShellKind,
+} from '@stainlex/core';
+import { Ajv } from 'ajv';
 import { describe, expect, it } from 'vitest';
 
 import { laterPhaseCommands } from '../constants/later-phase-commands.constant.js';
 import { ExitCode } from '../enums/exit-code.enum.js';
+import { cliResultSchema } from '../schemas/cli-result.schema.js';
 import { CliProgramService } from './cli-program.service.js';
 import {
   CapturingReporter,
@@ -20,7 +30,32 @@ const passingInitOutcome: IInitOutcome = {
   isFailing: false,
   configPath: 'stainlex.yml',
   workspaceFilePath: '.stainlex/workspace.json',
-  diff: null,
+  existingConfigPath: null,
+  import: null,
+};
+
+/** What the fake pipeline answers an `init` that imported a Stainless project with. */
+const importedInitOutcome: IInitOutcome = {
+  ...passingInitOutcome,
+  workspaceFilePath: null,
+  import: {
+    source: ImportSource.stainless,
+    existingConfigPath: null,
+    fileChanges: [
+      { kind: ImportFileChangeKind.move, path: 'stainless.yml', destination: 'stainlex.yml' },
+    ],
+    checklist: [
+      { location: '.github/workflows/sync.yml:13', action: 'Remove the upload-openapi-spec step.' },
+    ],
+    isSourceRetired: true,
+    undo: {
+      directory: '/work',
+      shell: UndoShellKind.posix,
+      commands: [
+        "git --literal-pathspecs restore --source=HEAD --staged --worktree -- 'stainless.yml'",
+      ],
+    },
+  },
 };
 
 /** What `runCli` returns: the exit code, what was printed and the requests `init` received. */
@@ -76,6 +111,55 @@ describe('stainlex init', () => {
     expect(reporter.stdout).toContain('Wrote stainlex.yml\nWrote .stainlex/workspace.json\n');
   });
 
+  it('prints the import: the files, the steps outside the repository and the undo', async () => {
+    const { reporter } = await runCli(['init'], importedInitOutcome);
+
+    expect(reporter.stdout).toContain(
+      [
+        'Imported the stainless project.',
+        'Files:',
+        '  move stainless.yml -> stainlex.yml',
+        'Outside the repository:',
+        '  .github/workflows/sync.yml:13: Remove the upload-openapi-spec step.',
+        'To undo, before you commit (after it, use git revert), run in a POSIX shell, in /work:',
+        "  git --literal-pathspecs restore --source=HEAD --staged --worktree -- 'stainless.yml'",
+      ].join('\n'),
+    );
+  });
+
+  it('prints a JSON document that validates against the v8 result schema, with import', async () => {
+    const imported = await runCli(['init', '--format', 'json'], importedInitOutcome);
+    const guessed = await runCli(['init', '--format', 'json']);
+    const validate = new Ajv({ allErrors: true }).compile(cliResultSchema);
+
+    const importedDocument: unknown = JSON.parse(imported.reporter.stdout);
+    const guessedDocument: unknown = JSON.parse(guessed.reporter.stdout);
+
+    expect(validate(importedDocument), JSON.stringify(validate.errors)).toBe(true);
+    expect(validate(guessedDocument), JSON.stringify(validate.errors)).toBe(true);
+    expect(importedDocument).toMatchObject({ schemaVersion: 8, import: { source: 'stainless' } });
+    expect(guessedDocument).toMatchObject({ import: null });
+  });
+
+  it('passes --from, --api and --allow-dirty to init, and nothing by default', async () => {
+    const chosen = await runCli(['init', '--from', 'fern', '--api', 'plants', '--allow-dirty']);
+    const detected = await runCli(['init']);
+
+    expect(chosen.requests).toEqual([
+      expect.objectContaining({ from: ImportSource.fern, apiName: 'plants', isDirtyAllowed: true }),
+    ]);
+    expect(detected.requests).toEqual([
+      expect.objectContaining({ from: null, apiName: null, isDirtyAllowed: false }),
+    ]);
+  });
+
+  it('refuses a --from that names no import source, as a usage error', async () => {
+    const { exitCode, requests } = await runCli(['init', '--from', 'readme']);
+
+    expect(exitCode).toBe(ExitCode.usage);
+    expect(requests).toEqual([]);
+  });
+
   it('passes each --target to init, and none by default', async () => {
     const chosen = await runCli(['init', '--target', 'python', '--target', 'go']);
     const unchosen = await runCli(['init']);
@@ -84,17 +168,54 @@ describe('stainlex init', () => {
     expect(unchosen.requests[0]?.targets).toEqual([]);
   });
 
-  it('prints the diff after the files it wrote', async () => {
-    const { reporter } = await runCli(['init'], {
+  it('says the project is already set up, names the next command and exits 0', async () => {
+    const outcome = {
       ...passingInitOutcome,
-      configPath: 'stainlex.init.yml',
+      configPath: null,
       workspaceFilePath: null,
-      diff: '--- stainless.yml\n+++ stainlex.init.yml\n+ edition: 2026-05-06',
-    });
+      existingConfigPath: 'stainlex.yml',
+    };
+    const pretty = await runCli(['init'], outcome);
+    const json = await runCli(['init', '--format', 'json'], outcome);
 
-    expect(reporter.stdout).toContain(
-      'Wrote stainlex.init.yml\n--- stainless.yml\n+++ stainlex.init.yml\n+ edition: 2026-05-06\n',
+    expect(pretty.exitCode).toBe(ExitCode.success);
+    expect(pretty.reporter.stdout).toBe(
+      'stainlex.yml is already the config, so there is nothing to set up. No file was changed.\nNext: run `stainlex build`.\n',
     );
+    expect(JSON.parse(json.reporter.stdout)).toMatchObject({ existingConfig: 'stainlex.yml' });
+  });
+
+  it('ends with the next step that is true for the source', async () => {
+    const importedSummary = importedInitOutcome.import;
+    if (importedSummary === null) {
+      throw new Error('the fixture imports');
+    }
+    const failing = (source: ImportSource, configPath: string | null): IInitOutcome => ({
+      ...importedInitOutcome,
+      configPath,
+      isFailing: true,
+      import: { ...importedSummary, source, isSourceRetired: false },
+    });
+    const lastLineOf = async (outcome: IInitOutcome): Promise<string> =>
+      (await runCli(['init'], outcome)).reporter.stdout.trimEnd().split('\n').at(-1) ?? '';
+
+    expect(await lastLineOf(importedInitOutcome)).toBe(
+      'Next: review and commit these changes, then run `stainlex build`.',
+    );
+    expect(await lastLineOf(passingInitOutcome)).toBe(
+      'Next: review and commit these changes, then run `stainlex build`.',
+    );
+    expect(await lastLineOf(failing(ImportSource.stainless, 'stainlex.yml'))).toBe(
+      'Next: fix the Errors above, then run `stainlex init` again to finish; the source files were kept.',
+    );
+    for (const source of [ImportSource.fern, ImportSource.speakeasy, ImportSource.mintlify]) {
+      expect(await lastLineOf(failing(source, 'stainlex.yml'))).toBe(
+        'Next: fix the Errors in stainlex.yml, then run `stainlex lint`.',
+      );
+      expect(await lastLineOf(failing(source, null))).toBe(
+        'Next: fix the Errors above, then run `stainlex init` again.',
+      );
+    }
   });
 
   it('exits 2 and calls nothing when --config is given, because init writes a config', async () => {

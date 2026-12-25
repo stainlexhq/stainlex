@@ -39,7 +39,7 @@ $ stainlex workspace status --format json
 
 ```text
 {
-  "schemaVersion": 7,
+  "schemaVersion": 8,
   "workspaceFile": ".stainless/workspace.json",
   "config": "stainless.yml",
   "specs": [ "openapi.yml" ],
