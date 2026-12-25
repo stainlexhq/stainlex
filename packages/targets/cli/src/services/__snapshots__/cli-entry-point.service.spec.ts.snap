@@ -14,7 +14,7 @@ import (
 	"os"
 
 	"example.com/petstore-cli/pkg/cmd"
-	petstore "example.com/petstore-go"
+	sdk "example.com/petstore-go"
 	"github.com/tidwall/gjson"
 	"github.com/urfave/cli/v3"
 )
@@ -64,7 +64,7 @@ func skipFlagParsing(command *cli.Command) {
 // printError prints an API error's request, status and body; else the usage message the run left, or
 // the error itself.
 func printError(app *cli.Command, err error, usage []byte) {
-	var apiErr *petstore.Error
+	var apiErr *sdk.Error
 	switch {
 	case errors.As(err, &apiErr):
 		printAPIError(app, apiErr)
@@ -77,7 +77,7 @@ func printError(app *cli.Command, err error, usage []byte) {
 
 // printAPIError prints the body as --format-error and --transform-error ask, or as sent when it is
 // not JSON.
-func printAPIError(app *cli.Command, apiErr *petstore.Error) {
+func printAPIError(app *cli.Command, apiErr *sdk.Error) {
 	status := apiErr.StatusCode
 	fmt.Fprintf(os.Stderr, "%s %q: %d %s\\n", apiErr.Request.Method, cmd.RedactURL(apiErr.Request.URL), status, http.StatusText(status))
 	body := apiErr.JSON.RawJSON()

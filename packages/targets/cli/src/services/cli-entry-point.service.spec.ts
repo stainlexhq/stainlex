@@ -83,12 +83,16 @@ describe('CliEntryPointService (M10 task 805)', () => {
     );
   });
 
-  it('imports the SDK as sdk when its package name is taken in the file', () => {
-    const { content } = service.buildMainFile(
-      buildCliWriteContext(withGoTarget({ packageName: 'cmd' })),
-    );
+  it.each(['petstore', 'app', 'err', 'usage', 'cmd', 'error', 'type', 'sdk'])(
+    'imports the SDK under one name of its own when its package is called %s',
+    (packageName) => {
+      const { content } = service.buildMainFile(
+        buildCliWriteContext(withGoTarget({ packageName })),
+      );
 
-    expect(content).toContain('\tsdk "example.com/petstore-go"\n');
-    expect(content).toContain('var apiErr *sdk.Error');
-  });
+      expect(content).toContain('\tsdk "example.com/petstore-go"\n');
+      expect(content).toContain('var apiErr *sdk.Error');
+      expect(content.match(/\*(\w+)\.Error\b/gu)).toEqual(['*sdk.Error', '*sdk.Error']);
+    },
+  );
 });

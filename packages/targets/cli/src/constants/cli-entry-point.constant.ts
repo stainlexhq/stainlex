@@ -1,34 +1,10 @@
 import { GoSurface } from '@stainlex/target-go/naming';
 
-/** The name the SDK is imported by when its package's name is taken in `main.go`. */
-const fallbackSdkImportName = 'sdk';
-
-/** The package-level and imported names of `main.go`, which the SDK's import must not repeat. */
-const mainFileNames: readonly string[] = [
-  'bytes',
-  'cli',
-  'cmd',
-  'context',
-  'errors',
-  'fmt',
-  'gjson',
-  'http',
-  'main',
-  'os',
-  'printAPIError',
-  'printError',
-  'run',
-  'skipFlagParsing',
-];
-
 /**
- * Picks the name `main.go` imports the Go SDK by.
- *
- * @param sdkPackageName - the SDK's package name.
- * @returns it, or `sdk` when the file already uses it.
+ * The name `main.go` imports the Go SDK by, whatever its package is called: a package can be named like
+ * anything the file declares or uses (`app`, `err`, `error`), so its own name is never written.
  */
-export const toSdkImportName = (sdkPackageName: string): string =>
-  mainFileNames.includes(sdkPackageName) ? fallbackSdkImportName : sdkPackageName;
+export const sdkImportName = 'sdk';
 
 /**
  * How each Go surface gives an API error's body as sent: v2's error has `RawJSON`, and v1's has it on
@@ -94,15 +70,14 @@ export const skipFlagParsingLines: readonly string[] = [
 /**
  * Writes the functions that print what failed to stderr (M10 design §3.6, appendix A.1).
  *
- * @param sdkName - the name `main.go` imports the SDK by.
  * @param errorBody - the Go expression of an API error's body, as its surface gives it.
  * @returns the functions' lines.
  */
-export const toErrorFunctionLines = (sdkName: string, errorBody: string): string[] => [
+export const toErrorFunctionLines = (errorBody: string): string[] => [
   "// printError prints an API error's request, status and body; else the usage message the run left, or",
   '// the error itself.',
   'func printError(app *cli.Command, err error, usage []byte) {',
-  `\tvar apiErr *${sdkName}.Error`,
+  `\tvar apiErr *${sdkImportName}.Error`,
   '\tswitch {',
   '\tcase errors.As(err, &apiErr):',
   '\t\tprintAPIError(app, apiErr)',
@@ -115,7 +90,7 @@ export const toErrorFunctionLines = (sdkName: string, errorBody: string): string
   '',
   '// printAPIError prints the body as --format-error and --transform-error ask, or as sent when it is',
   '// not JSON.',
-  `func printAPIError(app *cli.Command, apiErr *${sdkName}.Error) {`,
+  `func printAPIError(app *cli.Command, apiErr *${sdkImportName}.Error) {`,
   '\tstatus := apiErr.StatusCode',
   '\tfmt.Fprintf(os.Stderr, "%s %q: %d %s\\n", apiErr.Request.Method, cmd.RedactURL(apiErr.Request.URL), status, http.StatusText(status))',
   `\tbody := ${errorBody}`,
