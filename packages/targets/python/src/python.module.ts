@@ -21,6 +21,8 @@ import { ClientSecurityService } from './services/client-security.service.js';
 import { ModelFileService } from './services/model-file.service.js';
 import { PaginationFileService } from './services/pagination-file.service.js';
 import { createPaginationSchemeService } from './python-pagination.module.js';
+import { createPythonCodeSnippetService } from './python-documentation.module.js';
+import { createUnwritableShapeFinder } from './python-shape-finder.module.js';
 import { PackageFileService } from './services/package-file.service.js';
 import { ParamsFileService } from './services/params-file.service.js';
 import { PyprojectFileService } from './services/pyproject-file.service.js';
@@ -34,8 +36,6 @@ import { PythonNamingOverrideService } from './services/python-naming-override.s
 import { PythonNamingService } from './services/python-naming.service.js';
 import { PythonSurfacePositionService } from './services/python-surface-position.service.js';
 import { PythonScriptsService } from './services/python-scripts.service.js';
-import { PythonModelShapeFinder } from './services/python-model-shape-finder.service.js';
-import { PythonUnwritableShapeFinder } from './services/python-unwritable-shape-finder.service.js';
 import { PythonVersionRangeService } from './services/python-version-range.service.js';
 import { PythonWriter } from './services/python.writer.js';
 import { RepositoryToolingFileService } from './services/repository-tooling-file.service.js';
@@ -93,16 +93,13 @@ export function createPythonModule(
     {
       pythonLayoutService,
       pythonNamingOverrideService,
-      pythonUnwritableShapeFinder: new PythonUnwritableShapeFinder({
+      pythonUnwritableShapeFinder: createUnwritableShapeFinder(typesFileParts, modelFileService, {
         pythonLayoutService,
-        modelFileService,
-        pythonModelShapeFinder: new PythonModelShapeFinder(modelFileService, typesFileParts),
         paramsFileService,
         resourceMethodService,
         paginationSchemeService,
         clientAuthService: clientServices.clientAuthService,
         webhookScopeService: webhookServices.webhookScopeService,
-        typesModuleService: typesFileParts.typesModuleService,
       }),
       clientFileService: createClientFileService(typesFileParts, clientServices),
       ...createPyprojectFileParts(pythonLayoutService),
@@ -125,6 +122,7 @@ export function createPythonModule(
   return {
     pythonWriter,
     ruffFormatter,
+    codeSnippetService: createPythonCodeSnippetService(pythonWriter, modelFileService),
     pythonConformanceDriver: new PythonConformanceDriver(
       pythonLayoutService,
       clientServices.clientEnvironmentService,

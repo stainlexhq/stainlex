@@ -1,5 +1,10 @@
 import { hasPaginatedMethod } from '@stainlex/sdk-model';
-import { type ILanguageProfile, ReadmeSectionKind } from '@stainlex/writer-kit';
+import {
+  type ClientConstructionRenderService,
+  type ILanguageProfile,
+  type MethodCallRenderService,
+  ReadmeSectionKind,
+} from '@stainlex/writer-kit';
 
 import { defaultItemName, defaultResultName } from '../constants/readme-example-names.constant.js';
 import { stainlexSiteUrl } from '../constants/stainlex-site-url.constant.js';
@@ -8,7 +13,6 @@ import {
   type IReadmeSectionSource,
   type ReadmeSectionBuilders,
 } from '../interfaces/i-readme-section-builders.js';
-import type { ReadmeExampleCallService } from './readme-example-call.service.js';
 import type { ReadmeSnippetService } from './readme-snippet.service.js';
 
 /** A property name that reads as `.name`; any other reads as `['name']`. */
@@ -33,12 +37,14 @@ const titleSuffix = 'API Library';
 export class ReadmeSectionService implements IReadmeSectionSource {
   /**
    * @param readmeSnippetService - builds the code, client construction and calls the sections hold.
-   * @param readmeExampleCallService - renders a config value as a TypeScript literal.
+   * @param methodCallRenderService - renders a config value as a TypeScript literal.
+   * @param clientConstructionRenderService - writes the client's construction.
    * @param languageProfile - the target profile, which writes the heads of the loops.
    */
   constructor(
     private readonly readmeSnippetService: ReadmeSnippetService,
-    private readonly readmeExampleCallService: ReadmeExampleCallService,
+    private readonly methodCallRenderService: MethodCallRenderService,
+    private readonly clientConstructionRenderService: ClientConstructionRenderService,
     private readonly languageProfile: ILanguageProfile,
   ) {}
 
@@ -116,7 +122,7 @@ export class ReadmeSectionService implements IReadmeSectionSource {
     const code = [
       `import ${model.client.className} from '${packageName}';`,
       '',
-      this.readmeSnippetService.buildClientConstruction(model, []),
+      this.clientConstructionRenderService.build(model, []),
     ];
     const slotCall =
       this.readmeSnippetService.findSlotCall(context, 'headline') ??
@@ -161,7 +167,7 @@ export class ReadmeSectionService implements IReadmeSectionSource {
         exampleProperties === null
           ? []
           : [
-              `    console.log(err.error); // ${this.readmeExampleCallService.toLiteral(exampleProperties)}`,
+              `    console.log(err.error); // ${this.methodCallRenderService.toLiteral(exampleProperties)}`,
             ];
       lines.push(
         this.readmeSnippetService.fence([
