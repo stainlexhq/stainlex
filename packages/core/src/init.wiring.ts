@@ -22,6 +22,7 @@ import type { BuildService } from './services/build.service.js';
 import { EnvService } from './services/env.service.js';
 import { InitCommandService } from './services/init-command.service.js';
 import { InitImportService } from './services/init-import.service.js';
+import { InitOptionReportService } from './services/init-option-report.service.js';
 
 /**
  * Binds the two setup entrances, `init` and `migrate` (with `adopt`), over one import pipeline (M19
@@ -124,6 +125,7 @@ function createInitMethod(
       new YamlEditService(),
     ),
     importTargetCompletionService: createImportTargetCompletionService(yamlSourceService),
+    initOptionReportService: new InitOptionReportService(configModule, diagnosticsModule),
     specCodeSamplesService: new SpecCodeSamplesService(new YamlEditService()),
     bootstrapModule,
     initImportService,
