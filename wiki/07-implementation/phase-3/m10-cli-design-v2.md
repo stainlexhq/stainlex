@@ -170,6 +170,9 @@ Task 806 proves both with a v1 and a v2 fixture.
 - `@path` embeds a file in body, header and query values. A text file is sent as a string and a binary file as
   base64, decided by `isUTF8TextFile` (C `flagoptions.go:296`). `@file://` forces text and `@data://` forces base64
   (C `:189-205`). `\@` escapes a literal `@` (C `:183`).
+- **Note (2026-12-25, R39 and R41, binding):** `@path` is honoured only in a value typed on the command line. In piped data
+  a string that starts with `@` is sent as text, at any depth. Piped values keep the type they were decoded with, so a
+  quoted `"1.0"` stays text.
 - Multipart and octet-stream bodies stream the file instead (`EmbedIOReader`, C `:46-50`). `-` reads a file
   parameter from stdin, once.
 
