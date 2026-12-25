@@ -19,7 +19,14 @@ const literalNoLocksEnvironment: Readonly<Record<string, string>> = {
   GIT_OPTIONAL_LOCKS: '0',
 };
 
-/** `git grep` exits `1` when no line matched, which is an answer, not a failure. */
+/** The config keys that decide a checkout's line endings, as `git config --get-regexp` takes them. */
+const lineEndingKeys = '^core\\.(autocrlf|eol)$';
+
+/** The options that check a text file out with LF, and with CRLF. */
+const restoreAsLf: readonly string[] = ['-c', 'core.autocrlf=false', '-c', 'core.eol=lf'];
+const restoreAsCrlf: readonly string[] = ['-c', 'core.autocrlf=true'];
+
+/** `git grep` and `git config` exit `1` when nothing matched, which is an answer, not a failure. */
 const noMatchExitCode = 1;
 
 /** The two status letters of an untracked entry in `git status --porcelain`. */
@@ -32,8 +39,8 @@ const untrackedStatus = '??';
  *
  * @remarks
  * - Every command runs through {@link GitCommandService}, so line endings are pinned
- *   (`core.autocrlf=false`): a file is unmodified only when its bytes equal the index's, which is
- *   what makes `git restore` an exact undo.
+ *   (`core.autocrlf=false`), except where the answer must be the one the user's git gives: the status
+ *   read, and which options make `git restore` an exact undo.
  * - It never commits, stages anything but the moves and removals it is asked for, or touches a path
  *   it was not given.
  */
@@ -66,7 +73,8 @@ export class GitWorkingTreeService {
   }
 
   /**
-   * Reads whether each file is tracked, staged or modified.
+   * Reads whether each file is tracked, staged or modified, as the user's own `git status` would say:
+   * their `core.autocrlf` and `core.eol` apply, so a CRLF checkout of an LF file is clean.
    *
    * @param rootDirectory - the working tree's root.
    * @param paths - the files, as POSIX paths from the root.
@@ -85,6 +93,7 @@ export class GitWorkingTreeService {
     );
     const statuses = this.toStatusByPath(
       await this.listNulSeparated(rootDirectory, [
+        ...(await this.readLineEndingOptions(rootDirectory)),
         'status',
         '--porcelain=v1',
         '-z',
@@ -103,6 +112,81 @@ export class GitWorkingTreeService {
         isModified: !isUntracked && status[1] !== ' ',
       };
     });
+  }
+
+  /**
+   * Finds the git options that make `git restore` write a clean file's bytes exactly as they are on
+   * disk.
+   *
+   * @param rootDirectory - the working tree's root.
+   * @param path - the tracked, unmodified file, as a POSIX path from the root.
+   * @param text - its text on disk.
+   * @returns the options, as `-c <key>=<value>` arguments: none when the user's own settings already give
+   *   the text back; or `null` when no setting does (its line endings are mixed).
+   * @throws GitCommandFailedException when git cannot run.
+   * @remarks A clean file differs from `HEAD` in line endings only, so the settings tried are the
+   *   user's, then LF, then CRLF.
+   */
+  async findRestoreOptions(
+    rootDirectory: string,
+    path: string,
+    text: string,
+  ): Promise<readonly string[] | null> {
+    const userOptions = await this.readLineEndingOptions(rootDirectory);
+    if ((await this.readCheckoutText(rootDirectory, path, userOptions)) === text) {
+      return [];
+    }
+    for (const options of [restoreAsLf, restoreAsCrlf]) {
+      if ((await this.readCheckoutText(rootDirectory, path, options)) === text) {
+        return options;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Reads what a checkout under some options would write for a file at `HEAD`.
+   *
+   * @param rootDirectory - the working tree's root.
+   * @param path - the file, as a POSIX path from the root.
+   * @param options - the `-c` arguments.
+   * @returns the text.
+   * @throws GitCommandFailedException when git cannot run.
+   */
+  private async readCheckoutText(
+    rootDirectory: string,
+    path: string,
+    options: readonly string[],
+  ): Promise<string> {
+    const gitArguments = [...options, 'cat-file', '--filters', `HEAD:${path}`];
+    const outcome = await this.commands.readFile(
+      rootDirectory,
+      gitArguments,
+      literalNoLocksEnvironment,
+    );
+    this.commands.assertSucceeded(rootDirectory, gitArguments, outcome);
+    return outcome.stdout;
+  }
+
+  /**
+   * Reads the user's effective `core.autocrlf` and `core.eol`, from their system, global and
+   * repository config, as options for a command that is otherwise isolated from them.
+   *
+   * @param rootDirectory - the working tree's root.
+   * @returns the `-c` arguments, the setting that wins last; none when neither is set.
+   * @throws GitCommandFailedException when git cannot run.
+   */
+  private async readLineEndingOptions(rootDirectory: string): Promise<readonly string[]> {
+    const gitArguments = ['config', '--null', '--get-regexp', lineEndingKeys];
+    const outcome = await this.commands.runGitAsUser(rootDirectory, gitArguments);
+    if (outcome.spawnError === null && outcome.exitCode === noMatchExitCode) {
+      return [];
+    }
+    this.commands.assertSucceeded(rootDirectory, gitArguments, outcome);
+    return outcome.stdout
+      .split('\0')
+      .filter((entry) => entry !== '')
+      .flatMap((entry) => ['-c', entry.replace('\n', '=')]);
   }
 
   /**
