@@ -78,7 +78,7 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 
 ## go: shapes not written yet
 
-57 shapes are refused, in 3 kinds. The Evidence column says whether a Stainless SDK shows the shape.
+58 shapes are refused, in 3 kinds. The Evidence column says whether a Stainless SDK shows the shape.
 
 ### `go`: Not yet written
 
@@ -112,6 +112,7 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 | `client.v1Streaming` | streaming methods are not supported with the v1 Go surface | No Stainless SDK shows this shape |
 | `client.webSocketMethod` | WebSocket methods are not supported | No Stainless SDK shows this shape |
 | `client.webhookMethods` | webhook-unwrap methods are not supported | No Stainless SDK shows this shape |
+| `method.bodyComposition` | a request body whose allOf models share a field, are not all objects, or are not sent as JSON is not supported | No Stainless SDK shows this shape |
 | `method.enumListParameter` | lists of this enum are not supported here | No Stainless SDK shows this shape |
 | `method.headerParameter` | header parameters of this kind are not supported | No Stainless SDK shows this shape |
 | `method.httpVerb` | this HTTP method is not supported | No Stainless SDK checked yet |
