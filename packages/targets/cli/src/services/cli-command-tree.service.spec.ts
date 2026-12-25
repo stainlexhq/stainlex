@@ -1,0 +1,208 @@
+import { fileURLToPath } from 'node:url';
+
+import { type IMethodModel, type ISdkModel, ModelNamingService } from '@stainlex/sdk-model';
+import { GoNamingService, GoSurface } from '@stainlex/target-go/naming';
+import { UnwritableSdkModelException } from '@stainlex/writer-kit';
+import { beforeAll, describe, expect, it } from 'vitest';
+
+import { buildFixtureModel } from '../../../python/test/fixture-model.js';
+import { CliBodyKind } from '../enums/cli-body-kind.enum.js';
+import { CliHandlerKind } from '../enums/cli-handler-kind.enum.js';
+import type { ICliCommandLeaf } from '../interfaces/i-cli-command-leaf.js';
+import type { ICliCommandTree } from '../interfaces/i-cli-command-tree.js';
+import { CliCommandTreeService } from './cli-command-tree.service.js';
+
+/** The CLI fixture: one method of each kind the CLI tells apart. */
+const fixtureDirectory = fileURLToPath(
+  new URL('../../../../../test/fixtures/cli/', import.meta.url),
+);
+const service = new CliCommandTreeService(new GoNamingService(new ModelNamingService()));
+let model: ISdkModel;
+
+beforeAll(async () => {
+  model = await buildFixtureModel(fixtureDirectory, ['go', 'cli']);
+});
+
+/** Builds the tree on one Go surface, v2 by default. */
+function buildTree(source: ISdkModel = model, surface: GoSurface = GoSurface.v2): ICliCommandTree {
+  return service.buildTree(source, { casing: source.casing, surface });
+}
+
+/** Finds a command by its group and name. */
+function findLeaf(tree: ICliCommandTree, groupName: string, name: string): ICliCommandLeaf {
+  const leaf = tree.groups
+    .find((group) => group.name === groupName)
+    ?.leaves.find((candidate) => candidate.name === name);
+  if (leaf === undefined) {
+    throw new Error(`the tree has no command ${groupName} ${name}`);
+  }
+  return leaf;
+}
+
+/** Changes each method of the top-level resources. */
+function mapMethods(change: (method: IMethodModel) => IMethodModel): ISdkModel {
+  return {
+    ...model,
+    resources: model.resources.map((resource) => ({
+      ...resource,
+      methods: resource.methods.map(change),
+    })),
+  };
+}
+
+describe('CliCommandTreeService (M10 task 794)', () => {
+  it('joins sub-resources with a colon', () => {
+    const [accounts, cardPrograms] = buildTree().groups;
+
+    expect(accounts).toMatchObject({ name: 'accounts', fileStem: 'account' });
+    expect(cardPrograms).toMatchObject({
+      name: 'accounts:card-programs',
+      fileStem: 'accountcardprogram',
+      resourcePath: ['accounts', 'card_programs'],
+    });
+  });
+
+  it('keeps declaration order', () => {
+    const { groups } = buildTree();
+
+    expect(groups.map(({ name }) => name)).toEqual([
+      'accounts',
+      'accounts:card-programs',
+      'files',
+      'messages',
+    ]);
+    expect(groups[0]?.leaves.map(({ name }) => name)).toEqual([
+      'retrieve',
+      'create',
+      'list-members',
+    ]);
+  });
+
+  it('drops a method with cli.enabled false and an empty group', () => {
+    const { groups } = buildTree();
+
+    expect(groups[0]?.leaves.map(({ method }) => method.name)).not.toContain('sync');
+    expect(groups.map(({ name }) => name)).not.toContain('admin');
+  });
+
+  it('drops the methods the shape finder warns about, and the groups they leave empty', () => {
+    const names = buildTree().groups.map(({ name }) => name);
+
+    for (const name of ['sessions', 'notes', 'webhooks', 'realtime']) {
+      expect(names).not.toContain(name);
+    }
+  });
+
+  it('puts $client methods at the root', () => {
+    expect(buildTree().clientCommands).toMatchObject([
+      { name: 'health', goVariable: 'clientHealth', serviceChain: [] },
+    ]);
+  });
+
+  it('reports a collision instead of overwriting', () => {
+    const colliding = mapMethods((method) =>
+      method.name === 'create' && method.specPointer === '/paths/~1accounts/post'
+        ? {
+            ...method,
+            name: 'list-members',
+            configKeyPath: 'resources.accounts.methods.list-members',
+          }
+        : method,
+    );
+
+    expect(() => buildTree(colliding)).toThrow(UnwritableSdkModelException);
+    expect(() => buildTree(colliding)).toThrow(
+      /resources\.accounts\.methods\.list-members.*resources\.accounts\.methods\.list_members/u,
+    );
+  });
+
+  it('excludes methods excluded for go', () => {
+    const accounts = buildTree().groups[0];
+
+    expect(accounts?.leaves.map(({ method }) => method.name)).not.toContain('archive');
+    const withoutHealth: ISdkModel = {
+      ...model,
+      client: {
+        ...model.client,
+        methods: model.client.methods.map((method) => ({ ...method, excludedTargets: ['go'] })),
+      },
+    };
+    expect(buildTree(withoutHealth).clientCommands).toEqual([]);
+  });
+
+  it('names the services as the Go SDK names them', () => {
+    expect(findLeaf(buildTree(), 'accounts:card-programs', 'list').serviceChain).toEqual([
+      'Accounts',
+      'CardPrograms',
+    ]);
+  });
+
+  it.each([
+    ['accounts', 'create', CliHandlerKind.plain, CliBodyKind.applicationJson],
+    ['accounts', 'retrieve', CliHandlerKind.plain, CliBodyKind.emptyBody],
+    ['accounts:card-programs', 'list', CliHandlerKind.paginated, CliBodyKind.emptyBody],
+    ['files', 'upload', CliHandlerKind.plain, CliBodyKind.multipartFormEncoded],
+    ['files', 'upload-raw', CliHandlerKind.plain, CliBodyKind.applicationOctetStream],
+    ['files', 'download', CliHandlerKind.binaryResponse, CliBodyKind.emptyBody],
+    ['messages', 'create', CliHandlerKind.streaming, CliBodyKind.applicationJson],
+  ])('gives %s %s the handler %s and the body %s', (groupName, name, handlerKind, bodyKind) => {
+    expect(findLeaf(buildTree(), groupName, name)).toMatchObject({ handlerKind, bodyKind });
+  });
+
+  it('streams an event-stream response with no streaming block on v2 only, as the Go SDK does', () => {
+    const { streaming } = findLeaf(buildTree(), 'messages', 'create').method;
+    const unconfigured = mapMethods((method) =>
+      method.name === 'download' ? { ...method, unconfiguredEventStream: streaming } : method,
+    );
+
+    expect(findLeaf(buildTree(unconfigured), 'files', 'download').handlerKind).toBe(
+      CliHandlerKind.streaming,
+    );
+    expect(findLeaf(buildTree(unconfigured, GoSurface.v1), 'files', 'download').handlerKind).toBe(
+      CliHandlerKind.binaryResponse,
+    );
+  });
+
+  it('gives each command a Go variable of its own', () => {
+    const [accounts, ...others] = model.resources;
+    const [create] = accounts?.methods.filter(({ name }) => name === 'create') ?? [];
+    if (accounts === undefined || create === undefined) {
+      throw new Error('the CLI fixture has no accounts.create');
+    }
+    // `accounts card-programs-list` and `accounts:card-programs list` are both accountsCardProgramsList.
+    const clashing: ISdkModel = {
+      ...model,
+      resources: [
+        { ...accounts, methods: [...accounts.methods, { ...create, name: 'card_programs_list' }] },
+        ...others,
+      ],
+    };
+    const tree = buildTree(clashing);
+
+    expect(findLeaf(tree, 'accounts', 'card-programs-list').goVariable).toBe(
+      'accountsCardProgramsList',
+    );
+    expect(findLeaf(tree, 'accounts:card-programs', 'list').goVariable).toBe(
+      'accountsCardProgramsList2',
+    );
+  });
+
+  it('keeps a resource file and a variable off the names of the fixed runtime', () => {
+    const [files] = model.resources.filter(({ name }) => name === 'files');
+    const [upload] = files?.methods ?? [];
+    if (files === undefined || upload === undefined) {
+      throw new Error('the CLI fixture has no files.upload');
+    }
+    const reserved: ISdkModel = {
+      ...model,
+      resources: [
+        { ...files, name: 'versions' },
+        { ...files, name: 'flag', methods: [{ ...upload, name: 'options' }] },
+      ],
+    };
+    const [versions, flag] = buildTree(reserved).groups;
+
+    expect(versions).toMatchObject({ name: 'versions', fileStem: 'version_' });
+    expect(flag?.leaves[0]?.goVariable).toBe('flagOptions2');
+  });
+});
