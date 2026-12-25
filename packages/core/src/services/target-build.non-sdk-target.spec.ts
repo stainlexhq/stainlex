@@ -3,10 +3,12 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 import { ReadmeBlockUnitService } from '@stainlex/artefacts';
+import { targetDependencies } from '@stainlex/config';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 import { createMockServerModule } from '@stainlex/mock-server';
 import { SpecPointerService } from '@stainlex/openapi';
 import { ReleaseDoctorService } from '@stainlex/release';
+import { createSdkJsonModule } from '@stainlex/sdk-json';
 import {
   createWriterKitModule,
   isSdkTargetWriter,
@@ -20,9 +22,11 @@ import { silentCheckEnvironmentListener } from '../constants/python-check-enviro
 import { buildAcmeTargetInputs } from './acme-model.spec-support.js';
 import { CheckCommandRunnerService } from './check-command-runner.service.js';
 import { ChildProcessService } from './child-process.service.js';
+import { DependencyTargetService } from './dependency-target.service.js';
 import { EnvService } from './env.service.js';
 import { PythonCheckEnvironmentService } from './python-check-environment.service.js';
 import { ReadmeBlockCheckService } from './readme-block-check.service.js';
+import { SdkJsonBuildService } from './sdk-json-build.service.js';
 import { ShapeMemberService } from './shape-member.service.js';
 import { SkippedMemberCascadeService } from './skipped-member-cascade.service.js';
 import { SkippedReadmeExampleService } from './skipped-readme-example.service.js';
@@ -88,6 +92,8 @@ function createNonSdkTargetBuildService(
       }),
     }),
     generatorVersion: '0.0.0-test',
+    sdkJsonBuildService: new SdkJsonBuildService(createSdkJsonModule().sdkJsonService, []),
+    dependencyTargetService: new DependencyTargetService(targetDependencies),
     targetFindingMapperService: new TargetFindingMapperService(new SpecPointerService()),
     releaseDoctorService: new ReleaseDoctorService(),
     shapeMemberService: new ShapeMemberService(),
@@ -124,6 +130,7 @@ describe('TargetBuildService with a target writer that has no language profile',
       {
         ...acmeInputs,
         enabledTargets: ['stub'],
+        configuredTargets: ['stub'],
         blockedTargets: [],
         targetModels: [],
         targetOutputPaths: [{ target: 'stub', outputPath }],
@@ -163,6 +170,7 @@ describe('TargetBuildService with a target writer that has no language profile',
       {
         ...acmeInputs,
         enabledTargets: ['stub'],
+        configuredTargets: ['stub'],
         blockedTargets: [],
         targetModels: [],
         targetOutputPaths: [{ target: 'stub', outputPath }],
@@ -202,6 +210,7 @@ describe('TargetBuildService with a target writer that has no language profile',
       {
         ...acmeInputs,
         enabledTargets: ['stub'],
+        configuredTargets: ['stub'],
         blockedTargets: [],
         targetModels: [],
         targetOutputPaths: [{ target: 'stub', outputPath }],

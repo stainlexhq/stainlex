@@ -102,7 +102,11 @@ async function buildModel(directory: string): Promise<ISdkModel> {
 describe('path parameters that are nullable or have no type (F10)', () => {
   it('writes a nullable enum path parameter without null, and an untyped one as its text, and compiles', async () => {
     const model = await buildModel('path-parameter-types');
-    const files = await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
+    const files = await typeScriptWriter.write(model, {
+      generatorVersion: '0.0.0-test',
+      sdkJson: null,
+      dependencyReleases: new Map(),
+    });
     const resource = files.find((file) => file.path === 'src/resources/things.ts')?.content;
 
     expect(resource).toContain("retrieve(kind: 'alpha' | 'beta',");
@@ -191,7 +195,11 @@ describe('path parameters that are an array or an object (F19)', () => {
 describe('a path parameter that is an allOf of scalars (F19)', () => {
   it('writes a scalar allOf path parameter, encoded with encodeURIComponent(identifier), and compiles', async () => {
     const model = await buildModel('path-parameter-types');
-    const files = await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
+    const files = await typeScriptWriter.write(model, {
+      generatorVersion: '0.0.0-test',
+      sdkJson: null,
+      dependencyReleases: new Map(),
+    });
     const identifiers = files.find((file) => file.path === 'src/resources/identifiers.ts')?.content;
     const uuids = files.find((file) => file.path === 'src/resources/uuids.ts')?.content;
 
@@ -206,7 +214,11 @@ describe('a path parameter that is an allOf of scalars (F19)', () => {
 
   it('a declared model that is a scalar allOf is a scalar path parameter', async () => {
     const model = await buildModel('path-parameter-types');
-    const files = await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
+    const files = await typeScriptWriter.write(model, {
+      generatorVersion: '0.0.0-test',
+      sdkJson: null,
+      dependencyReleases: new Map(),
+    });
     const resource = files.find((file) => file.path === 'src/resources/things.ts')?.content;
 
     expect(resource).toContain('retrieveHandle(handle: Handle,');
@@ -215,7 +227,11 @@ describe('a path parameter that is an allOf of scalars (F19)', () => {
 
   it('writes the scalar allOf as an intersection of its parts in the signature', async () => {
     const model = await buildModel('path-parameter-types');
-    const files = await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
+    const files = await typeScriptWriter.write(model, {
+      generatorVersion: '0.0.0-test',
+      sdkJson: null,
+      dependencyReleases: new Map(),
+    });
     const text = (name: string): string =>
       files.find((file) => file.path === `src/resources/${name}.ts`)?.content ?? '';
 
@@ -227,7 +243,11 @@ describe('a path parameter that is an allOf of scalars (F19)', () => {
 
   it('identifiers.retrieve sends GET /identifiers/<value> to the stub server', async () => {
     const model = await buildModel('path-parameter-types');
-    const files = await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
+    const files = await typeScriptWriter.write(model, {
+      generatorVersion: '0.0.0-test',
+      sdkJson: null,
+      dependencyReleases: new Map(),
+    });
     stubServer.reset(() => ({ body: {}, status: 204 }));
     const generated = await importGeneratedClient<IGeneratedClientModule>(
       files,

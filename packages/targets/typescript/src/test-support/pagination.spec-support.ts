@@ -25,7 +25,11 @@ import {
 } from '../services/stub-server.spec-support.js';
 import { compileStrictly } from './typescript-compile.spec-support.js';
 
-export const context = { generatorVersion: '0.0.0-test' };
+export const context = {
+  generatorVersion: '0.0.0-test',
+  sdkJson: null,
+  dependencyReleases: new Map(),
+};
 export const { yamlSourceService } = createSourcePositionsModule();
 export const configModule = createConfigModule(yamlSourceService);
 export const openapiModule = createOpenapiModule(

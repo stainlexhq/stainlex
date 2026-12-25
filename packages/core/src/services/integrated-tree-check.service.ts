@@ -35,6 +35,7 @@ import type { ITreeErrorLine } from '../interfaces/i-tree-error-line.js';
 import type { CheckCommandRunnerService } from './check-command-runner.service.js';
 import { readGoImportPath } from './go-import-path.function.js';
 import type { PythonCheckEnvironmentService } from './python-check-environment.service.js';
+import { refuseDependencyOutputPath } from './refuse-dependency-output-path.function.js';
 
 /** The name prefix of the directory a vetting check's check-only configs are written to. */
 const configDirectoryPrefix = 'stainlex-vet-config-';
@@ -219,6 +220,7 @@ export class IntegratedTreeCheckService {
         configDirectory,
         resolvePackageDirectory: (packageName) =>
           this.checkCommandRunnerService.resolveInstalledPath(target, packageName),
+        resolveDependencyOutputPath: refuseDependencyOutputPath,
       });
       for (const file of configFiles) {
         await writeFile(join(configDirectory, file.path), file.content, 'utf8');

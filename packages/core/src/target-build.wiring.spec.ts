@@ -14,7 +14,13 @@ describe('createTargetModules', () => {
   it('registers the docs target as preview', () => {
     const docsWriter = writers.find(({ target }) => target === 'docs');
 
-    expect(writers.map(({ target }) => target)).toEqual(['typescript', 'python', 'go', 'docs']);
+    expect(writers.map(({ target }) => target)).toEqual([
+      'typescript',
+      'python',
+      'go',
+      'cli',
+      'docs',
+    ]);
     expect(docsWriter).toMatchObject({
       releaseState: TargetReleaseState.preview,
       ownedPaths: ['src/stainlex/'],

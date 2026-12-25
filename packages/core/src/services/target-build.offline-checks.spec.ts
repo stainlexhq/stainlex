@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { createArtefactsModule, ReadmeBlockUnitService } from '@stainlex/artefacts';
+import { targetDependencies } from '@stainlex/config';
 import {
   DiagnosticCollector,
   DiagnosticSeverity,
@@ -16,6 +17,7 @@ import {
   type IChildProcessOutcome,
   type IProcessRunner,
 } from '@stainlex/writer-kit';
+import { createSdkJsonModule } from '@stainlex/sdk-json';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -30,9 +32,11 @@ import { ChildProcessService } from './child-process.service.js';
 import { EnvService } from './env.service.js';
 import { PythonCheckEnvironmentService } from './python-check-environment.service.js';
 import { ReadmeBlockCheckService } from './readme-block-check.service.js';
+import { DependencyTargetService } from './dependency-target.service.js';
 import { ShapeMemberService } from './shape-member.service.js';
 import { SkippedMemberCascadeService } from './skipped-member-cascade.service.js';
 import { SkippedReadmeExampleService } from './skipped-readme-example.service.js';
+import { SdkJsonBuildService } from './sdk-json-build.service.js';
 import { TargetBuildService } from './target-build.service.js';
 import { TargetCheckService } from './target-check.service.js';
 import { TargetFindingMapperService } from './target-finding-mapper.service.js';
@@ -110,8 +114,10 @@ describe('TargetBuildService with --offline and a cold Python check environment'
         }),
       }),
       generatorVersion: '0.0.0-test',
+      sdkJsonBuildService: new SdkJsonBuildService(createSdkJsonModule().sdkJsonService, []),
       targetFindingMapperService: new TargetFindingMapperService(new SpecPointerService()),
       releaseDoctorService: new ReleaseDoctorService(),
+      dependencyTargetService: new DependencyTargetService(targetDependencies),
       shapeMemberService: new ShapeMemberService(),
       unsupportedSkipService: new UnsupportedSkipService(
         new ShapeMemberService(),
@@ -128,6 +134,7 @@ describe('TargetBuildService with --offline and a cold Python check environment'
         ...acmeInputs,
         model: await buildFixtureModel(skeletonFixtureDirectory, ['python']),
         enabledTargets: ['python'],
+        configuredTargets: ['python'],
         blockedTargets: [],
         targetOutputPaths: [{ target: 'python', outputPath }],
         isTestStepSkipped: false,

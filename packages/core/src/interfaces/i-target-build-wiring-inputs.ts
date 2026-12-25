@@ -1,4 +1,5 @@
 import type { SpecPointerService } from '@stainlex/openapi';
+import type { ISdkJsonSnippetSource } from '@stainlex/sdk-json';
 
 import type { ICheckEnvironmentListener } from './i-check-environment-listener.js';
 
@@ -13,4 +14,6 @@ export interface ITargetBuildWiringInputs {
   specPointerService: SpecPointerService;
   /** Hears a Python check environment's wait for another build's lock (M18 task 1350). */
   checkEnvironmentListener: ICheckEnvironmentListener;
+  /** Every target's snippet source, in registry order, for SDKJSON (M8 task 720). */
+  snippetSources: readonly ISdkJsonSnippetSource[];
 }

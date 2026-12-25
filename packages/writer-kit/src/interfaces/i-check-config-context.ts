@@ -19,4 +19,13 @@ export interface ICheckConfigContext {
    * @returns its directory, an absolute operating-system path.
    */
   resolvePackageDirectory(packageName: string): string;
+  /**
+   * Finds the output path of a target this one is built on, so a dependent's check-only configs can
+   * point at its dependency's written SDK: the CLI's check-only `go.work` (M8 task 733, M10 seam S4).
+   *
+   * @param target - the dependency's target, for example `go`.
+   * @returns its output path, an absolute operating-system path.
+   * @throws MissingOutputPathException (core) when the dependency has no output path.
+   */
+  resolveDependencyOutputPath(target: string): string;
 }

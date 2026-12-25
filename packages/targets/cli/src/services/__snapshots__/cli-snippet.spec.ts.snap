@@ -1,0 +1,36 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the CLI snippets (M8 task 713) > writes one command line per method: binary, resource, method, then a flag per scalar 1`] = `
+{
+  "accounts.create": {
+    "customSnippets": [],
+    "defaultSnippet": "acme accounts create --name name",
+    "language": "cli",
+    "warnings": [],
+  },
+  "accounts.list": {
+    "customSnippets": [],
+    "defaultSnippet": "acme accounts list",
+    "language": "cli",
+    "warnings": [],
+  },
+  "accounts.retrieve": {
+    "customSnippets": [],
+    "defaultSnippet": "acme accounts retrieve --account-id acc_123",
+    "language": "cli",
+    "warnings": [],
+  },
+  "accounts.tags": {
+    "customSnippets": [],
+    "defaultSnippet": "acme accounts tags --account-id account_id",
+    "language": "cli",
+    "warnings": [],
+  },
+  "messages.create": {
+    "customSnippets": [],
+    "defaultSnippet": "acme messages create --model model",
+    "language": "cli",
+    "warnings": [],
+  },
+}
+`;

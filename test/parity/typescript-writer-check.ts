@@ -309,6 +309,7 @@ export async function createTypescriptWriterCheck(
           sdkPath,
           configDirectory,
           resolvePackageDirectory: (name) => resolveInstalledPackage(name, baselineModules),
+          resolveDependencyOutputPath: (target) => join(sdkPath, '..', target),
         })
         .map(({ path, content }) => ({ path, bytes: Buffer.from(content, 'utf8') }));
       return baselineModules === null
