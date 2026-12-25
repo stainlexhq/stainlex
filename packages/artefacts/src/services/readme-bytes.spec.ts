@@ -14,14 +14,17 @@ import {
   createTestPythonModule,
 } from '../../../targets/python/src/test-support/readme-pipeline.spec-support.js';
 import { createTypeScriptWriter } from '../../../targets/typescript/src/test-support/sdk-pipeline.spec-support.js';
+import { resolveFixtureConfigPath } from '../../../../test/support/fixture-config-path.mjs';
 import { createArtefactsModule } from '../artefacts.module.js';
 
 const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url));
 
-/** Whether a directory holds a fixture this spec builds: a `stainless.yml` and an `openapi.yml`. */
+/** Whether a directory holds a fixture this spec builds: a config and an `openapi.yml`. */
 function isFixtureDirectory(directory: string): boolean {
-  return ['stainless.yml', 'openapi.yml'].every((file) =>
-    existsSync(join(repositoryRoot, directory, file)),
+  const fixtureRoot = join(repositoryRoot, directory);
+  return (
+    existsSync(resolveFixtureConfigPath(fixtureRoot)) &&
+    existsSync(join(fixtureRoot, 'openapi.yml'))
   );
 }
 

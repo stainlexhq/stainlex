@@ -234,6 +234,66 @@ describe('the CLI shape finder (M10 task 793)', () => {
     expect(cliWriter.inspect(withBinaryName(binaryName)).shapes).toEqual([]);
   });
 
+  it.each([
+    'https://github.com/acme/acme-cli',
+    'x$(touch pwned)y',
+    'github.com/acme/acme cli',
+    'github.com/acme/',
+    'github.com//acme',
+    'GitHub.com/acme/cli',
+    'acme-cli',
+    'github.com/acme/.cli',
+    'github.com/acme/con.x',
+    'github.com/acme/cli/v1',
+    '',
+  ])("refuses the module path %j, the CLI's own and the Go SDK's", (path) => {
+    if (model.cliTarget === null) {
+      throw new Error('the CLI fixture has no targets.cli');
+    }
+    const cliTarget = { ...model.cliTarget, goModulePathOverride: path, goSdkPackage: path };
+    const broken = { ...model, cliTarget };
+    const findings = listFindings(broken, 'CLI/GoModulePathNotAllowed');
+
+    expect(findings.map(({ configKeyPath }) => configKeyPath)).toEqual([
+      'targets.cli.options.go_sdk_package',
+      'targets.cli.options.go_module_path_override',
+    ]);
+    expect(findings[0]?.description).toContain('github.com/acme/acme-go');
+    expect(findings[1]?.description).toBe(
+      `targets.cli.options.go_module_path_override makes the CLI's Go module path '${path}', which Go does not allow; it must give a path such as github.com/acme/acme-cli, with no https:// before it`,
+    );
+    expect(findings[0]?.severity).toBe(DiagnosticSeverity.error);
+    expect(cliWriter.inspect(broken).shapes).toHaveLength(2);
+  });
+
+  it.each(['github.com/acme/acme-cli', 'go.acme.dev/Cli_1.2~x', 'gopkg.in/acme.v3', 'a.dev/x/v2'])(
+    'accepts the module path %s',
+    (goModulePathOverride) => {
+      if (model.cliTarget === null) {
+        throw new Error('the CLI fixture has no targets.cli');
+      }
+      const cliTarget = { ...model.cliTarget, goModulePathOverride };
+      expect(listFindings({ ...model, cliTarget }, 'CLI/GoModulePathNotAllowed')).toEqual([]);
+    },
+  );
+
+  it('refuses a Go version below the one the Go SDK declares, and names both', () => {
+    if (model.cliTarget === null || model.goTarget === null) {
+      throw new Error('the CLI fixture has no targets.cli or targets.go');
+    }
+    const goTarget = { ...model.goTarget, goLanguageVersion: '1.26' };
+    const withVersion = (goLanguageVersion: string): ISdkModel => ({
+      ...model,
+      goTarget,
+      cliTarget: model.cliTarget && { ...model.cliTarget, goLanguageVersion },
+    });
+
+    expect(listFindings(withVersion('1.25.0'), 'CLI/GoVersionTooLow')[0]?.description).toBe(
+      'targets.cli.options.go_language_version is 1.25.0, but the Go SDK the CLI is built on needs Go 1.26 or later; remove the key, or set 1.26 or later',
+    );
+    expect(listFindings(withVersion('1.26'), 'CLI/GoVersionTooLow')).toEqual([]);
+  });
+
   it('puts owner and evidence in detail, not the message', () => {
     const { warnings } = cliWriter.inspect(model);
 

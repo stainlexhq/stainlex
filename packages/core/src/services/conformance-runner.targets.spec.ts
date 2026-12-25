@@ -28,9 +28,9 @@ import {
 
 /** The staged config and workspace file a build started from. */
 interface IStagedBuildInput {
-  /** The staged `stainless.yml`. */
+  /** The staged `stainlex.yml`. */
   config: string;
-  /** The staged `.stainless/workspace.json`. */
+  /** The staged `.stainlex/workspace.json`. */
   workspace: string;
 }
 
@@ -97,8 +97,8 @@ describe('ConformanceRunnerService, build and dependency targets (F20, D177)', (
     const parts: IConformanceRunnerParts = {
       buildWithModel: ({ startDirectory }) => {
         staged.push({
-          config: readFileSync(join(startDirectory, 'stainless.yml'), 'utf8'),
-          workspace: readFileSync(join(startDirectory, '.stainless', 'workspace.json'), 'utf8'),
+          config: readFileSync(join(startDirectory, 'stainlex.yml'), 'utf8'),
+          workspace: readFileSync(join(startDirectory, '.stainlex', 'workspace.json'), 'utf8'),
         });
         return Promise.resolve({ outcome: passingOutcome, model });
       },

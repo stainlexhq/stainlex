@@ -15,20 +15,26 @@ import (
 	"github.com/tidwall/gjson"
 )
 
-// press gives a copy of a model keys, one after another, and the items they ask for.
+// press gives a copy of a model keys, one after another, and does the work they ask for.
 func press(t *testing.T, model explorer, keys ...string) explorer {
 	t.Helper()
 	for _, key := range keys {
 		model.press(key)
-		fetchItems(&model)
+		settle(&model)
 	}
 	return model
 }
 
-// fetchItems fetches the items a model needs, as often as it needs some.
-func fetchItems(model *explorer) {
-	for fetch := model.nextFetch(); fetch != nil; fetch = model.nextFetch() {
-		model.addItems(fetch())
+// search gives a copy of a model a text to search for.
+func search(t *testing.T, model explorer, wanted string) explorer {
+	t.Helper()
+	return press(t, press(t, press(t, model, "/"), strings.Split(wanted, "")...), "enter")
+}
+
+// settle does all the work a model has beside it.
+func settle(model *explorer) {
+	for next := model.nextWork(); next != nil; next = model.nextWork() {
+		next(func(result func()) { result() })
 	}
 }
 
@@ -43,9 +49,7 @@ func open(t *testing.T, raw string, width int, height int) explorer {
 	t.Helper()
 	root := newNode(nil, 0, entry{raw: raw})
 	root.isOpen = true
-	model := resize(*newExplorer(root, false), width, height)
-	t.Cleanup(model.root.close)
-	return model
+	return resize(*newExplorer(root, false), width, height)
 }
 
 // expectRows compares the rows on the screen, without the status line and empty rows.
@@ -169,6 +173,11 @@ func TestRaw(t *testing.T) {
 	}
 }
 
+func TestRawWithWindowsLines(t *testing.T) {
+	model := press(t, open(t, "{\r\n\"a\": 12345,\r\n\r\n\"b\": 1\r\n}", 10, 8), "r")
+	expectRows(t, model, "{", `"a": 12345`, ",", "", `"b": 1`, "}")
+}
+
 func TestPrintAndQuit(t *testing.T) {
 	for _, keys := range [][]string{{"q"}, {"esc"}, {"ctrl+c"}, {"/", "ctrl+c"}, {"r", "q"}, {"p"}} {
 		if model := press(t, open(t, pet, 40, 10), keys...); !model.isDone {
@@ -183,6 +192,15 @@ func TestPrintAndQuit(t *testing.T) {
 	}
 	if got, want := output.String(), "{\n  \"text\": \"Dog\"\n}\n"; got != want {
 		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestPrintADeepValue(t *testing.T) {
+	raw := strings.Repeat("[", 10_000) + strings.Repeat("]", 10_000)
+	var output bytes.Buffer
+	picked := press(t, open(t, raw, 40, 10), "p")
+	if err := picked.finish(&output); err != nil || output.String() != raw+"\n" {
+		t.Errorf("got %v and %d bytes", err, output.Len())
 	}
 }
 
@@ -204,9 +222,9 @@ func count(count int, failure error) (iter.Seq2[gjson.Result, error], *int) {
 // openList returns the explorer of a list, its first items fetched.
 func openList(t *testing.T, items iter.Seq2[gjson.Result, error]) explorer {
 	t.Helper()
-	model := *newExplorer(newList(items), false)
+	model := *newListExplorer(items, false)
 	model.width, model.height = 60, 3
-	fetchItems(&model)
+	settle(&model)
 	return model
 }
 
@@ -256,13 +274,13 @@ func TestItemsEnd(t *testing.T) {
 // TestQuitWhileFetching quits while an item is on its way, whose reading cannot be ended.
 func TestQuitWhileFetching(t *testing.T) {
 	started, release := make(chan bool), make(chan bool)
-	model := *newExplorer(newList(func(yield func(gjson.Result, error) bool) {
+	model := *newListExplorer(func(yield func(gjson.Result, error) bool) {
 		started <- true
 		<-release
-	}), false)
-	fetch := model.nextFetch()
+	}, false)
+	fetch := model.nextWork()
 	done := make(chan bool)
-	go func() { fetch(); done <- true }()
+	go func() { fetch(func(func()) {}); done <- true }()
 	<-started
 	if got := status(model); !strings.HasPrefix(got, "fetching") {
 		t.Errorf("got %q", got)
@@ -319,11 +337,14 @@ func TestRowsFitTheScreen(t *testing.T) {
 // for a slow machine.
 func TestLargeDocument(t *testing.T) {
 	const limit = 2 * time.Second
+	// A search does not hold up the keys.
+	const searchLimit = 10 * time.Second
 	documents := map[string]string{
 		"objects": "[" + strings.Repeat(`{"id":123,"name":"Rex","tags":["a","b"],"text":"caf\u00e9 au lait"},`, 750_000) + `{"id":"needle"}]`,
 		"numbers": "[" + strings.Repeat("1,", 25_000_000) + "2]",
 		"a text":  `{"text":"` + strings.Repeat("word \\n", 7_000_000) + `","last":"needle"}`,
 		"nested":  strings.Repeat("[", 25_000_000) + strings.Repeat("]", 25_000_000),
+		"levels":  strings.Repeat(`{"a":`, 900) + "[" + strings.Repeat(`"word",`, 6_000_000) + `"needle"]` + strings.Repeat("}", 900),
 	}
 	for name, raw := range documents {
 		t.Run(name, func(t *testing.T) {
@@ -336,11 +357,15 @@ func TestLargeDocument(t *testing.T) {
 					t.Errorf("%s took %v", key, took)
 				}
 			}
-			if name == "objects" || name == "a text" {
+			// The last is in the text of the first two, and matches nothing.
+			for _, wanted := range []string{"needle", "missing", `",`, `":`} {
 				start := time.Now()
-				model = press(t, model, "/", "needle", "enter")
-				if took := time.Since(start); took > limit || !strings.Contains(model.cursor.raw, "needle") {
-					t.Errorf("a search took %v and found %q", took, fitLine(model.cursor.raw, 40))
+				model = search(t, model, wanted)
+				if took := time.Since(start); took > searchLimit {
+					t.Errorf("a search for %s took %v", wanted, took)
+				}
+				if wanted == "needle" && strings.Contains(raw, wanted) && !strings.Contains(model.cursor.raw, wanted) {
+					t.Errorf("found %q", fitLine(model.cursor.raw, 40))
 				}
 			}
 		})

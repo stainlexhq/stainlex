@@ -8,7 +8,9 @@ import { buildFixtureModel } from '../../../python/test/fixture-model.js';
 import { buildCliWriteContext } from '../test-support/cli-write-context.spec-support.js';
 import { CliClientOptionsService } from './cli-client-options.service.js';
 
-const fixtureDirectory = fileURLToPath(new URL('../../../../../test/fixtures/cli/', import.meta.url));
+const fixtureDirectory = fileURLToPath(
+  new URL('../../../../../test/fixtures/cli/', import.meta.url),
+);
 const service = new CliClientOptionsService(new GoNamingService(new ModelNamingService()));
 let model: ISdkModel;
 

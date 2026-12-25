@@ -7,6 +7,8 @@ export interface ICliInnerFlag {
   name: string;
   /** The type argument of its Go flag: `string`, `*int64`, `requestflag.DateValue`, `[]string`. */
   goType: string;
+  /** Whether `null` is a value of its list itself; a nullable single value has a pointer type instead. */
+  isNullableList: boolean;
   /** Its help text. */
   usage: string;
   /** The name its value is sent as: a parameter's, or the field's of the outer object. */

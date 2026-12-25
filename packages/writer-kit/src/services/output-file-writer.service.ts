@@ -143,7 +143,7 @@ export class OutputFileWriterService {
       backupPath: `${rootPath}.stainlex-old-${suffix}`,
       files: sortedFiles,
       ownedPaths: null,
-      keptScaffoldPaths: [],
+      keptScaffolds: [],
       halfWrittenScaffoldPaths: [],
     };
   }

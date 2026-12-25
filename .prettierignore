@@ -1,6 +1,7 @@
 dist
 coverage
 pnpm-lock.yaml
+*-pnpm-lock.yaml
 node_modules
 
 # Prose is hand-wrapped and hand-aligned. Prettier's markdown printer rewrites tables,

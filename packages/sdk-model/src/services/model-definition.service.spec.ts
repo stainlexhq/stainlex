@@ -110,7 +110,7 @@ async function resolveModels(
   otherResourceLines = '',
   isReferenceNamed = false,
 ): Promise<IResolveOutcome> {
-  const configPath = join(temporaryDirectory, 'stainless.yml');
+  const configPath = join(temporaryDirectory, 'stainlex.yml');
   writeFileSync(
     configPath,
     `organization: { name: acme }\nenvironments: {}\nreadme: {}\nresources:\n  accounts:\n    models:\n${modelLines}${otherResourceLines}`,

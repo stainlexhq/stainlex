@@ -24,12 +24,12 @@ const acmeFixture = await loadAcmeFixture();
 describe('StatsFileService', () => {
   const { directory, model } = acmeFixture;
 
-  it('.stats.yml is exactly "configured_endpoints: 2\\nopenapi_spec_hash: <md5 of fixture openapi.yml>\\nconfig_hash: <md5 of fixture stainless.yml>\\n"', () => {
+  it('.stats.yml is exactly "configured_endpoints: 2\\nopenapi_spec_hash: <md5 of fixture openapi.yml>\\nconfig_hash: <md5 of fixture stainlex.yml>\\n"', () => {
     const file = new StatsFileService().build(model);
 
     expect(file.path).toBe('.stats.yml');
     expect(file.content).toBe(
-      `configured_endpoints: 2\nopenapi_spec_hash: ${md5OfFixtureFile(directory, 'openapi.yml')}\nconfig_hash: ${md5OfFixtureFile(directory, 'stainless.yml')}\n`,
+      `configured_endpoints: 2\nopenapi_spec_hash: ${md5OfFixtureFile(directory, 'openapi.yml')}\nconfig_hash: ${md5OfFixtureFile(directory, 'stainlex.yml')}\n`,
     );
   });
 

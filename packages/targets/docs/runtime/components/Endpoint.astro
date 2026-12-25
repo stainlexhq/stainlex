@@ -1,0 +1,17 @@
+---
+import type { IEndpoint } from '../interfaces/i-reference-page.js';
+
+interface Props {
+  readonly endpoint: IEndpoint;
+}
+
+const { endpoint } = Astro.props;
+---
+
+<code class="endpoint"><strong>{endpoint.verb}</strong> {endpoint.path}</code>
+
+<style>
+  .endpoint {
+    overflow-wrap: anywhere;
+  }
+</style>

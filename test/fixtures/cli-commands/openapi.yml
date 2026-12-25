@@ -51,6 +51,7 @@ paths:
         - { name: q, in: query, required: true, schema: { type: string } }
         - { name: size, in: query, required: true, schema: { type: integer } }
         - { name: states, in: query, required: true, schema: { type: array, items: { type: string } } }
+        - { name: least, in: query, schema: { type: number } }
         - { name: sort, in: query, schema: { type: string, default: newest } }
       responses:
         '200': { description: The order., content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } } }
@@ -69,7 +70,7 @@ paths:
       parameters: [{ name: Idempotency-Key, in: header, schema: { type: string } }]
       requestBody:
         required: true
-        content: { application/json: { schema: { type: object, properties: { name: { type: string } } } } }
+        content: { application/merge-patch+json: { schema: { type: object, properties: { name: { type: string } } } } }
       responses:
         '200': { description: The order., content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } } }
     delete:
@@ -169,7 +170,7 @@ components:
     OrderId: { name: order_id, in: path, required: true, schema: { type: string } }
   schemas:
     Order: { type: object, required: [id], properties: { id: { type: string }, name: { type: string } } }
-    Address: { type: object, required: [city], properties: { city: { type: string }, street: { type: string, x-stainless-cli-data-alias: road } } }
+    Address: { type: object, required: [city], properties: { city: { type: string }, street: { type: string, x-stainless-cli-data-alias: road }, lines: { type: array, items: { type: string } } } }
     Label: { type: object, required: [text], properties: { text: { type: string }, color: { type: string } } }
     Message: { type: object, required: [text], properties: { text: { type: string } } }
     MessageEvent: { type: object, required: [delta], properties: { delta: { type: string } } }

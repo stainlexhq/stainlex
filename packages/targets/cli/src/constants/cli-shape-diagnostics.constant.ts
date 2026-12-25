@@ -2,6 +2,7 @@ import { DiagnosticSeverity } from '@stainlex/writer-kit';
 
 import { CliShapeKind } from '../enums/cli-shape-kind.enum.js';
 import type { ICliShapeDiagnostic } from '../interfaces/i-cli-shape-diagnostic.js';
+import { cliShapeOwner } from './cli-target.constant.js';
 
 /**
  * The diagnostic each kind of CLI shape is raised as (M10 design §3.9, §4.2, D209): the three
@@ -28,6 +29,10 @@ export const cliShapeDiagnostics: Readonly<Record<CliShapeKind, ICliShapeDiagnos
     code: 'CLI/GoModuleUnresolved',
     severity: DiagnosticSeverity.error,
   },
+  [CliShapeKind.goModulePathNotAllowed]: {
+    code: 'CLI/GoModulePathNotAllowed',
+    severity: DiagnosticSeverity.error,
+  },
   [CliShapeKind.binaryNameNotAllowed]: {
     code: 'CLI/BinaryNameNotAllowed',
     severity: DiagnosticSeverity.error,
@@ -45,3 +50,13 @@ export const cliShapeDiagnostics: Readonly<Record<CliShapeKind, ICliShapeDiagnos
     severity: DiagnosticSeverity.note,
   },
 };
+
+/**
+ * A finding's maintainer text (M18 H-9).
+ *
+ * @param reason - why it is one, with its evidence.
+ * @param configPaths - the config keys it is about.
+ * @returns the text.
+ */
+export const toShapeDetail = (reason: string, configPaths: readonly string[]): string =>
+  `Owner: ${cliShapeOwner}. Reason: ${reason}. Config path: ${configPaths.join(', ')}.`;

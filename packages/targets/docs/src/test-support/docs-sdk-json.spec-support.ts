@@ -15,6 +15,8 @@ function buildMethod(resourcePath: string, name: string): IDocsMethod {
     endpoint: `get /${resourcePath.replaceAll('.', '/')}`,
     summary: `${name} summary`,
     description: null,
+    deprecated: false,
+    security: [],
   };
 }
 
@@ -62,6 +64,9 @@ export function buildSdkJson(
   }
   return {
     name: 'Petstore',
+    security_schemes: [],
+    metadata: {},
+    snippetResponses: { http: {} },
     resources: Object.fromEntries(resources.map((resource) => [resource.name, resource])),
     snippets,
     decls,

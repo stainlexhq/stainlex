@@ -130,7 +130,7 @@ const cases: readonly IBreakingParityCase[] = [
     name: '10b2',
     baseEdits: { 'openapi.yml': addVaccinationsEndpoint },
     headEdits: {
-      'stainless.yml': (text) =>
+      'stainlex.yml': (text) =>
         replaceOnce(
           text,
           '      retrieve: get /pets/{petId}\n',
@@ -174,7 +174,7 @@ const cases: readonly IBreakingParityCase[] = [
     name: '10e2',
     baseEdits: {},
     headEdits: {
-      'stainless.yml': (text) =>
+      'stainlex.yml': (text) =>
         replaceOnce(text, '      retrieve: get /pets/{petId}\n', '      get: get /pets/{petId}\n'),
     },
     isBreaking: true,
@@ -240,7 +240,7 @@ const cases: readonly IBreakingParityCase[] = [
   },
   {
     name: '10i3',
-    baseEdits: { 'stainless.yml': removeGoTarget },
+    baseEdits: { 'stainlex.yml': removeGoTarget },
     headEdits: {
       'openapi.yml': (text) =>
         replaceOnce(
@@ -442,7 +442,7 @@ describe('U-18: diff --breaking on a Go SDK', () => {
         throw new Error('the 10c case is missing');
       }
       const { exitCode, report } = await runCase(
-        { ...removedAge, name: '10c-go', baseEdits: { 'stainless.yml': onlyGo } },
+        { ...removedAge, name: '10c-go', baseEdits: { 'stainlex.yml': onlyGo } },
         ['--breaking'],
       );
 

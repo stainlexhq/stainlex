@@ -112,10 +112,10 @@ describe('build --skip-unsupported', () => {
     const directory = join(temporaryRoot, `petstore-${String(counter)}`);
     cpSync(petstoreDirectory, directory, { recursive: true });
     cpSync(join(petstoreDirectory, 'openapi3.yaml'), join(directory, 'openapi.yml'));
-    const config = readFileSync(join(directory, 'stainless.yml'), 'utf8')
+    const config = readFileSync(join(directory, 'stainlex.yml'), 'utf8')
       .replace(/^(\s{4}api_key:.*\n)/mu, `$1${petstoreOAuthOption}`)
       .replace(/^ {2}typescript: .*\n/mu, petstoreTargets);
-    writeFileSync(join(directory, 'stainless.yml'), config);
+    writeFileSync(join(directory, 'stainlex.yml'), config);
     return createAcmeBuildRequest(directory);
   }
 
@@ -136,7 +136,7 @@ describe('build --skip-unsupported', () => {
         '    Note:\n      type: object\n      properties:\n        text:\n          type: string\n  securitySchemes:',
       ),
     );
-    const configPath = join(directory, 'stainless.yml');
+    const configPath = join(directory, 'stainlex.yml');
     writeFileSync(
       configPath,
       readFileSync(configPath, 'utf8').replace(
@@ -349,7 +349,7 @@ describe('build --skip-unsupported', () => {
     });
 
     await core.fixLint(request);
-    const config = readFileSync(join(request.startDirectory, 'stainless.yml'), 'utf8');
+    const config = readFileSync(join(request.startDirectory, 'stainlex.yml'), 'utf8');
     const { inputs, diagnostics } = await buildStubbed(request);
 
     expect(config).toContain('models: { pet: Pet, category: Category, tag: Tag }');
@@ -366,7 +366,7 @@ describe('build --skip-unsupported', () => {
     const request = stagePetstore();
 
     const outcome = await core.fixLint(request);
-    const config = readFileSync(join(request.startDirectory, 'stainless.yml'), 'utf8');
+    const config = readFileSync(join(request.startDirectory, 'stainlex.yml'), 'utf8');
 
     // The same run's `Config/DefaultApplied` patch is a `set`, which prints the document back, so
     // its flow sequences gain inner spaces; the skip patches alone keep the file's own spacing.
@@ -382,7 +382,7 @@ describe('build --skip-unsupported', () => {
   it('writes no README call to a skipped method: Petstore falls back to a written one, with one finding', async () => {
     const request = stagePetstore();
     appendFileSync(
-      join(request.startDirectory, 'stainless.yml'),
+      join(request.startDirectory, 'stainlex.yml'),
       [
         '',
         'readme:',
@@ -421,7 +421,7 @@ describe('build --skip-unsupported', () => {
 
   it('keeps ReadmeExample/EndpointNotConfigured (Error) and writes no call for a config skip', async () => {
     const request = stagePetstore();
-    const configPath = join(request.startDirectory, 'stainless.yml');
+    const configPath = join(request.startDirectory, 'stainlex.yml');
     writeFileSync(
       configPath,
       `${readFileSync(configPath, 'utf8').trimEnd().replace('retrieve: get /pet/{petId}', 'retrieve: { endpoint: "get /pet/{petId}", skip: [python, go] }')}

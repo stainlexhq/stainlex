@@ -90,3 +90,8 @@ endpoint page without writing them.
 [F23](f23-go.md), [F24](f24-java.md), [F25](f25-kotlin.md), [F26](f26-ruby.md), [F27](f27-php.md),
 [F28](f28-csharp.md), [F34](f34-readme-and-repo-scaffolding.md)
 **Applies:** [P1, P3, P8](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**Note, 2026-12-25 (M19, user ruling N2): `x-codeSamples` is read once, at import.** A hand-written `x-codeSamples` in
+the spec has no effect on a build. When `init` guesses a config, or imports a Fern, Speakeasy or Mintlify project, it
+turns each sample into an `x-stainless-snippets` entry through `openapi.transforms`, so the snippet override above is
+the only way a hand-written snippet reaches the output ([F9](f09-config-bootstrap.md)).

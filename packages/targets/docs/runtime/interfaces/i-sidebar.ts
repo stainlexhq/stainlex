@@ -26,10 +26,17 @@ export interface ISidebarGroupEntry {
 /** One entry of the sidebar a page renders. */
 export type SidebarRouteEntry = ISidebarLinkEntry | ISidebarGroupEntry;
 
+/** One language's link in the API reference group, as Starlight's config takes it. */
+export interface IApiSidebarLink {
+  label: string;
+  link: string;
+  attrs: Record<string, string>;
+}
+
 /** The API reference group as Starlight's config takes it: one link per language. */
 export interface IApiSidebarGroup {
   label: string;
-  items: { label: string; link: string; attrs: Record<string, string> }[];
+  items: IApiSidebarLink[];
 }
 
 /** The previous and next links of a page. */
@@ -45,7 +52,7 @@ export interface ISidebarPagination {
  */
 export interface IApiSidebarOutcome<TEntry> {
   /** The sidebar to render. */
-  readonly sidebar: (TEntry | SidebarRouteEntry)[];
+  readonly sidebar: Array<TEntry | SidebarRouteEntry>;
   /** The previous and next links within the reference; `undefined` outside it, where Starlight's stand. */
   readonly pagination: ISidebarPagination | undefined;
 }

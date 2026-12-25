@@ -1,6 +1,8 @@
 package jsonview
 
 import (
+	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/signal"
@@ -13,6 +15,9 @@ import (
 
 // resizeTime is how often the size of the terminal is looked at. Not every system tells when it changes.
 const resizeTime = 250 * time.Millisecond
+
+// maxResults is how many results of the work beside the explorer may wait for it.
+const maxResults = 64
 
 const (
 	// openScreen shows a screen of its own, without a cursor, that cuts long lines.
@@ -30,65 +35,118 @@ func explore(model *explorer) error {
 	return model.finish(os.Stdout)
 }
 
+// terminal is what an explorer runs on.
+type terminal struct {
+	input    io.Reader
+	output   io.Writer
+	signals  <-chan os.Signal
+	readSize func() (int, int, error)
+	resume   func() error // takes the terminal back after the program was stopped
+}
+
 // runOnTerminal runs an explorer and leaves the terminal as it was. It asks the terminal nothing, because one
 // that does not answer would keep the user waiting.
 func runOnTerminal(model *explorer, input *os.File, output *os.File) error {
-	before, err := term.MakeRaw(input.Fd())
+	signals := make(chan os.Signal, 4)
+	signal.Notify(signals, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP, resumeSignal)
+	defer signal.Stop(signals)
+	outputBefore, err := term.GetState(output.Fd())
 	if err != nil {
 		return err
 	}
-	defer func() { _ = term.Restore(input.Fd(), before) }()
+	defer func() { _ = term.Restore(output.Fd(), outputBefore) }()
+	inputBefore, err := term.MakeRaw(input.Fd())
+	if err != nil {
+		return err
+	}
+	defer func() { _ = term.Restore(input.Fd(), inputBefore) }()
 	if err := enableSequences(input, output); err != nil {
 		return err
 	}
+	defer func() { _, _ = io.WriteString(output, closeScreen) }()
 	if _, err := io.WriteString(output, openScreen); err != nil {
 		return err
 	}
-	defer func() { _, _ = io.WriteString(output, closeScreen) }()
-
-	interrupts := make(chan os.Signal, 1)
-	signal.Notify(interrupts, os.Interrupt, syscall.SIGTERM)
-	defer signal.Stop(interrupts)
-	return model.run(input, output, interrupts, func() (int, int, error) { return term.GetSize(output.Fd()) })
+	return model.run(terminal{
+		input: input, output: output, signals: signals,
+		readSize: func() (int, int, error) { return term.GetSize(output.Fd()) },
+		resume: func() error {
+			// The shell had the terminal meanwhile.
+			if _, err := term.MakeRaw(input.Fd()); err != nil {
+				return err
+			}
+			_, err := io.WriteString(output, openScreen)
+			return err
+		},
+	})
 }
 
-// run draws the explorer and handles keys, items and new sizes, until the user quits.
-func (m *explorer) run(input io.Reader, output io.Writer, interrupts <-chan os.Signal, readSize func() (int, int, error)) error {
-	keys := readKeys(input)
-	// It has room for the one fetch that may still run when the user quits.
-	fetches := make(chan fetched, 1)
+// run draws the explorer and handles keys, items and new sizes, until the user quits. It returns an error when
+// something else ends it.
+func (m *explorer) run(screen terminal) error {
+	keys := readKeys(screen.input)
+	results := make(chan func(), maxResults)
+	deliver := func(result func()) { results <- result }
 	ticker := time.NewTicker(resizeTime)
 	defer ticker.Stop()
 	shown, width, height := "", 0, 0
 	for !m.isDone {
-		if newWidth, newHeight, err := readSize(); err == nil && newWidth > 0 && (newWidth != width || newHeight != height) {
+		if newWidth, newHeight, err := screen.readSize(); err == nil && newWidth > 0 && (newWidth != width || newHeight != height) {
 			width, height, shown = newWidth, newHeight, ""
 			m.resize(width, height)
 		}
-		if fetch := m.nextFetch(); fetch != nil {
-			go func() { fetches <- fetch() }()
+		for next := m.nextWork(); next != nil; next = m.nextWork() {
+			go func() {
+				defer deliverPanic(deliver)
+				next(deliver)
+			}()
 		}
 		if view := m.view(); view != shown {
 			shown = view
-			if _, err := io.WriteString(output, toFrame(view)); err != nil {
+			if _, err := io.WriteString(screen.output, toFrame(view)); err != nil {
 				return err
 			}
 		}
+		pressed := keys
+		if m.searching != nil && time.Since(m.searching.start) < searchHold {
+			pressed = nil
+		}
 		select {
-		case key, isOpen := <-keys:
-			if isOpen {
-				m.press(key)
-			} else {
-				m.isDone = true
+		case key, isOpen := <-pressed:
+			if !isOpen {
+				return errors.New("the explorer's input ended")
 			}
-		case result := <-fetches:
-			m.addItems(result)
-		case <-interrupts:
-			m.isDone = true
+			m.press(key)
+		case result := <-results:
+			result()
+			// Items that came together are drawn together.
+			for range len(results) {
+				(<-results)()
+			}
+		case received := <-screen.signals:
+			switch received {
+			case os.Interrupt:
+				m.isDone = true
+			case resumeSignal:
+				if err := screen.resume(); err != nil {
+					return err
+				}
+				shown = ""
+			default:
+				return fmt.Errorf("the explorer was ended by a signal: %v", received)
+			}
 		case <-ticker.C:
 		}
 	}
 	return nil
+}
+
+// deliverPanic delivers a panic of the work beside the explorer, if there is one. In a goroutine it would end the
+// program with the terminal as the explorer has it; in the explorer it reaches the calls that restore it.
+func deliverPanic(deliver func(func())) {
+	if value := recover(); value != nil {
+		deliver(func() { panic(value) })
+	}
 }
 
 // toFrame returns what draws a view over the one before it.

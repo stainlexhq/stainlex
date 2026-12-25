@@ -1,0 +1,192 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+import { describe, expect, it } from 'vitest';
+
+import type { IDocsMethod, IDocsSdkJson } from '../../runtime/interfaces/i-docs-sdk-json.js';
+import type { IReferenceScope } from '../../runtime/interfaces/i-reference-scope.js';
+import {
+  buildMethodPage,
+  listMethodSections,
+  resolveMethodHeading,
+} from '../../runtime/lib/method-page.js';
+import { locateModels } from '../../runtime/lib/model-locations.js';
+import { listOverviewSections } from '../../runtime/lib/overview-page.js';
+import { createPageLinker, listLanguageLinks } from '../../runtime/lib/page-links.js';
+import {
+  buildResourcePage,
+  listModelHeadings,
+  listResourceSections,
+} from '../../runtime/lib/resource-page.js';
+import { buildReferenceRoutes, findResource } from '../../runtime/lib/routes.js';
+import { buildPetstoreSdkJson } from '../test-support/docs-sdk-json.spec-support.js';
+
+const createPath = '(resource) pets > (method) create';
+const petPath = '(resource) pets > (model) pet';
+const petstore = buildPetstoreSdkJson();
+const pets = petstore.resources.pets;
+const createMethod: IDocsMethod | undefined = pets?.methods.create && {
+  ...pets.methods.create,
+  endpoint: 'post /pets',
+  description: 'Adds a pet.',
+  deprecated: 'Use adopt.',
+  security: [
+    { scheme: 'ApiKey', scopes: [] },
+    { scheme: 'Unknown', scopes: ['write'] },
+  ],
+};
+if (pets === undefined || createMethod === undefined) {
+  throw new Error('the petstore fixture has no pets.create');
+}
+const sdk: IDocsSdkJson = {
+  ...petstore,
+  security_schemes: [{ name: 'ApiKey', title: 'API key', header: 'X-Api-Key' }],
+  resources: {
+    ...petstore.resources,
+    pets: {
+      ...pets,
+      methods: { ...pets.methods, create: createMethod },
+      models: { pet: { name: 'pet', title: 'Pet', stainlessPath: petPath } },
+    },
+  },
+  decls: {
+    ...petstore.decls,
+    typescript: {
+      [createPath]: {
+        qualified: 'client.pets.create',
+        text: 'create(body: PetCreateParams): APIPromise<Pet>',
+        paramsChildren: ['body'],
+        responseChildren: ['response'],
+      },
+      body: { ident: 'body', typeText: 'PetCreateParams', children: ['name'] },
+      name: { key: 'name', typeText: 'string' },
+      response: { typeText: 'Pet', modelPath: petPath, children: ['name'] },
+      [`${petPath} > (schema)`]: { ident: 'Pet', children: ['name'] },
+    },
+  },
+};
+
+const buildScope = (language: string): IReferenceScope => ({
+  sdk,
+  language,
+  basePath: '/api',
+  modelLocations: locateModels(sdk),
+  toHref: createPageLinker('/docs/', true),
+});
+
+describe('buildMethodPage (M20 task 1549)', () => {
+  it('shows the signature and both trees on a language page, and no authentication', () => {
+    const page = buildMethodPage(createMethod, buildScope('typescript'));
+    expect(page).toMatchObject({
+      endpoint: { verb: 'POST', path: '/pets' },
+      isDeprecated: true,
+      deprecationMessage: 'Use adopt.',
+      signature: 'create(body: PetCreateParams): APIPromise<Pet>',
+      authentication: [],
+    });
+    expect(page.parameters[0]?.children.map(({ name }) => name)).toEqual(['name']);
+    expect(page.responses[0]?.typeHref).toBe('/docs/api/typescript/resources/pets/#model-pet');
+    expect(listMethodSections(page).map(({ title }) => title)).toEqual([
+      'Signature',
+      'Parameters',
+      'Returns',
+      'Example',
+    ]);
+  });
+
+  it('shows the authentication on the HTTP page, a scheme it does not know by its name', () => {
+    const page = buildMethodPage(createMethod, buildScope('http'));
+    expect(page.authentication).toEqual([
+      { title: 'API key', header: 'X-Api-Key', scopes: [] },
+      { title: 'Unknown', header: undefined, scopes: ['write'] },
+    ]);
+    expect(page.snippets.map(({ label }) => label)).toEqual(['curl', 'PowerShell']);
+  });
+});
+
+describe('resolveMethodHeading (M20 task 1549)', () => {
+  it('puts the resource before a title that is only the method’s name', () => {
+    expect(resolveMethodHeading(createMethod, pets)).toBe('pets: create');
+    expect(resolveMethodHeading({ ...createMethod, title: 'Add a pet' }, pets)).toBe('Add a pet');
+  });
+});
+
+describe('buildResourcePage (M20 task 1549)', () => {
+  it('lists the methods, the sub-resources and the models with their fields', () => {
+    const resource = findResource(sdk, ['pets']);
+    const page = resource && buildResourcePage(resource, ['pets'], buildScope('typescript'));
+    expect(page?.methods.map(({ href }) => href)).toEqual([
+      '/docs/api/typescript/resources/pets/methods/create/',
+      '/docs/api/typescript/resources/pets/methods/list/',
+    ]);
+    expect(page?.subresources).toEqual([
+      {
+        title: 'toys',
+        href: '/docs/api/typescript/resources/pets/subresources/toys/',
+        methodCount: 1,
+      },
+    ]);
+    expect(page?.models[0]).toMatchObject({ title: 'Pet', anchor: 'model-pet' });
+    expect(page?.models[0]?.declaration?.children.map(({ name }) => name)).toEqual(['name']);
+    expect(page && listResourceSections(page).map(({ id }) => id)).toEqual([
+      'methods',
+      'sub-resources',
+      'models',
+    ]);
+    expect(page && listModelHeadings(page)).toEqual([{ id: 'model-pet', title: 'Pet' }]);
+  });
+});
+
+describe('listOverviewSections (M20 task 1549)', () => {
+  it('has an installation section only for a language with an install command', () => {
+    const install = { package_title: 'petstore', install: 'npm install petstore' };
+    const titles = [install, { ...install, install: '' }, undefined].map((sdkPackage) =>
+      listOverviewSections(sdkPackage).map(({ title }) => title),
+    );
+    expect(titles).toEqual([['Installation', 'Resources'], ['Resources'], ['Resources']]);
+  });
+});
+
+describe('listLanguageLinks (M20 task 1549)', () => {
+  it('switches language on the same stainlessPath', () => {
+    const route = buildReferenceRoutes(sdk, '/api').find(
+      ({ path }) => path === '/api/python/resources/pets/subresources/toys/methods/retrieve',
+    );
+    expect(route && listLanguageLinks(route, buildScope('python'))).toEqual([
+      {
+        language: 'typescript',
+        label: 'TypeScript',
+        href: '/docs/api/typescript/resources/pets/subresources/toys/methods/retrieve/',
+        isCurrent: false,
+      },
+      {
+        language: 'python',
+        label: 'Python',
+        href: '/docs/api/python/resources/pets/subresources/toys/methods/retrieve/',
+        isCurrent: true,
+      },
+      {
+        language: 'http',
+        label: 'HTTP',
+        href: '/docs/api/resources/pets/subresources/toys/methods/retrieve/',
+        isCurrent: false,
+      },
+    ]);
+  });
+});
+
+describe('the page components (M20 task 1549)', () => {
+  it('put raw HTML into a page in one place only, after the sanitiser', () => {
+    const directory = fileURLToPath(new URL('../../runtime/', import.meta.url));
+    const files = ['components', 'routes'].flatMap((folder) =>
+      readdirSync(`${directory}${folder}`).map((name) => `${folder}/${name}`),
+    );
+    const withRawHtml = files.filter((path) =>
+      /set:html|innerHTML|is:raw/u.test(readFileSync(`${directory}${path}`, 'utf8')),
+    );
+    expect(withRawHtml).toEqual(['components/Description.astro']);
+    expect(readFileSync(`${directory}components/Description.astro`, 'utf8')).toContain(
+      'renderDescription(',
+    );
+  });
+});

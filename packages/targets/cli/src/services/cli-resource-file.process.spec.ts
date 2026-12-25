@@ -150,6 +150,7 @@ describe.each([GoSurface.v1, GoSurface.v2])(
       await run('orders', 'update', 'o1', '--idempotency-key', 'k', '--name', 'n');
       expect(received.at(-1)).toMatchObject({ target: 'PATCH /orders/o1', body: '{"name":"n"}' });
       expect(received.at(-1)?.headers['idempotency-key']).toBe('k');
+      expect(received.at(-1)?.headers['content-type']).toBe('application/merge-patch+json');
 
       await run('orders', 'set-labels', 'o1', '--labels.text', 'a', '--labels.text', 'b');
       expect(received.at(-1)).toMatchObject({
@@ -162,6 +163,33 @@ describe.each([GoSurface.v1, GoSurface.v2])(
       await run('orders', 'search', '--q', 'a b', '--size', '3', '--states', 'x', '--states', 'y');
 
       expect(received.at(-1)?.target).toBe('GET /orders/search?q=a+b&size=3&states=x&states=y');
+    });
+
+    it('adds one element to a list inside an object for each use of its flag', async () => {
+      const lines = ['--address.lines', 'a', '--address.lines', '[b, c]'];
+      await run('orders', 'create', '--name', 'n', '--address.city', 'c', ...lines);
+
+      expect(JSON.parse(received.at(-1)?.body ?? '')).toEqual({
+        name: 'n',
+        address: { city: 'c', lines: ['a', '[b, c]'] },
+      });
+    });
+
+    it('sends a number exactly as it is typed, and refuses text that is none', async () => {
+      const amount = '123456789012345678.10';
+      const search = ['orders', 'search', '--q', 'a', '--size', '3', '--states', 'x'];
+      await run(...search, '--least', amount);
+      expect(received.at(-1)?.target).toContain(`least=${amount}`);
+
+      const create = ['orders', 'create', '--name', 'n', '--address.city', 'c', '--weight'];
+      await run(...create, amount);
+      expect(received.at(-1)?.body).toContain(`"weight":${amount}`);
+
+      const count = received.length;
+      const refused = await run(...create, 'heavy');
+      expect(refused.exitCode).toBe(1);
+      expect(refused.stderr).toContain('not a number');
+      expect(received).toHaveLength(count);
     });
 
     it('takes a data alias inside an object typed on the command line', async () => {
@@ -261,6 +289,9 @@ describe.each([GoSurface.v1, GoSurface.v2])(
 
       expect(received.at(-1)).toMatchObject({ target: 'POST /files/raw', body: 'raw bytes' });
       expect(received.at(-1)?.headers['content-type']).toBe('application/octet-stream');
+
+      expect((await run('files', 'upload-raw', '--body', `@${path}`)).exitCode).toBe(0);
+      expect(received.at(-1)?.body).toBe('raw bytes');
     });
 
     it.runIf(surface === GoSurface.v2)('adds --output to binary responses', async () => {

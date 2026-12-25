@@ -1,5 +1,4 @@
-import type { ISdkJsonLocatedMethod } from './i-sdk-json-located-method.js';
-import type { ISdkJsonLocatedModel } from './i-sdk-json-located-model.js';
+import type { ISdkJsonLocatedMethod, ISdkJsonLocatedModel } from '@stainlex/writer-kit';
 
 /**
  * The methods and models met while the resource tree is built, appended in the order they are met

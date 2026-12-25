@@ -7,7 +7,9 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/tidwall/gjson"
 )
@@ -74,7 +76,7 @@ func TestRun(t *testing.T) {
 	root.isOpen = true
 	model := newExplorer(root, false)
 	var output strings.Builder
-	if err := model.run(strings.NewReader("\x1b[Bjp"), &output, nil, readSize); err != nil {
+	if err := model.run(terminal{input: strings.NewReader("\x1b[Bjp"), output: &output, readSize: readSize}); err != nil {
 		t.Fatal(err)
 	}
 	if model.picked == nil || model.picked.path() != "tags" {
@@ -86,16 +88,88 @@ func TestRun(t *testing.T) {
 	}
 
 	items, _ := count(100, nil)
-	list := newExplorer(newList(items), false)
+	list := newListExplorer(items, false)
 	input := make(parts)
 	done := make(chan error)
 	shown := make(chan string, 100)
-	go func() { done <- list.run(input, writeTo(shown), nil, readSize) }()
+	go func() { done <- list.run(terminal{input: input, output: writeTo(shown), readSize: readSize}) }()
 	for !strings.Contains(<-shown, `{"id":3}`) {
 	}
 	close(input)
-	if err := <-done; err != nil || !list.isDone {
-		t.Errorf("got %v at the end of the input", err)
+	if err := <-done; err == nil {
+		t.Error("the end of the input must be an error")
+	}
+}
+
+func TestRunPassesOnAPanicOfTheItems(t *testing.T) {
+	defer func() {
+		if got := recover(); got != "a broken page" {
+			t.Errorf("got %v", got)
+		}
+	}()
+	list := newListExplorer(func(yield func(gjson.Result, error) bool) {
+		if yield(gjson.Parse("1"), nil) {
+			panic("a broken page")
+		}
+	}, false)
+	t.Error(list.run(terminal{input: make(parts), output: io.Discard, readSize: readSize}))
+}
+
+// expectFrame waits until a text is shown.
+func expectFrame(t *testing.T, shown <-chan string, want string) {
+	t.Helper()
+	timeout := time.After(5 * time.Second)
+	for {
+		select {
+		case frame := <-shown:
+			if strings.Contains(frame, want) {
+				return
+			}
+		case <-timeout:
+			t.Fatalf("%q is not shown", want)
+		}
+	}
+}
+
+// TestItemsAreShownWhileTheNextPageLoads has a list whose second page never comes.
+func TestItemsAreShownWhileTheNextPageLoads(t *testing.T) {
+	release := make(chan bool)
+	defer close(release)
+	list := newListExplorer(func(yield func(gjson.Result, error) bool) {
+		_ = yield(gjson.Parse(`{"id":0}`), nil) && yield(gjson.Parse(`{"id":1}`), nil)
+		<-release
+	}, false)
+	input, shown, done := make(parts), make(chan string, 100), make(chan error)
+	go func() { done <- list.run(terminal{input: input, output: writeTo(shown), readSize: readSize}) }()
+	expectFrame(t, shown, `{"id":1}`)
+	input <- "q"
+	if err := <-done; err != nil {
+		t.Error(err)
+	}
+}
+
+// TestKeysAreAnsweredDuringASearch has a search that does not end.
+func TestKeysAreAnsweredDuringASearch(t *testing.T) {
+	root := newNode(nil, 0, entry{raw: pet})
+	root.isOpen = true
+	model := newExplorer(root, false)
+	release := make(chan bool)
+	defer close(release)
+	model.search = "dog"
+	model.find()
+	stopped := model.searching
+	model.waiting = func(deliver func(func())) { <-release }
+	input, shown, done := make(parts), make(chan string, 100), make(chan error)
+	go func() { done <- model.run(terminal{input: input, output: writeTo(shown), readSize: readSize}) }()
+	expectFrame(t, shown, "searching for")
+	input <- "\x1b"
+	expectFrame(t, shown, treeHelp[:10])
+	if !stopped.isStopped.Load() {
+		t.Error("esc must stop the search")
+	}
+	input <- "q"
+	if err := <-done; err != nil {
+		t.Error(err)
 	}
 }
 
@@ -107,18 +181,30 @@ func (w writeTo) Write(text []byte) (int, error) {
 	return len(text), nil
 }
 
+func TestASignalThatEndsTheExplorerIsAnError(t *testing.T) {
+	for _, ending := range []os.Signal{syscall.SIGTERM, syscall.SIGHUP} {
+		signals := make(chan os.Signal, 1)
+		signals <- ending
+		root := newNode(nil, 0, entry{raw: "1"})
+		err := newExplorer(root, false).run(terminal{input: make(parts), output: io.Discard, signals: signals, readSize: readSize})
+		if err == nil || !strings.Contains(err.Error(), ending.String()) {
+			t.Errorf("got %v", err)
+		}
+	}
+}
+
 func TestRunEndsOnASignalOrAClosedTerminal(t *testing.T) {
 	interrupts := make(chan os.Signal, 1)
 	interrupts <- os.Interrupt
 	none := iter.Seq2[gjson.Result, error](func(func(gjson.Result, error) bool) {})
-	if err := newExplorer(newList(none), false).run(make(parts), io.Discard, interrupts, readSize); err != nil {
+	if err := newListExplorer(none, false).run(terminal{input: make(parts), output: io.Discard, signals: interrupts, readSize: readSize}); err != nil {
 		t.Error(err)
 	}
 
 	reader, writer := io.Pipe()
 	failure := errors.New("closed")
 	_ = reader.CloseWithError(failure)
-	if err := newExplorer(newList(none), false).run(make(parts), writer, nil, readSize); !errors.Is(err, failure) {
+	if err := newListExplorer(none, false).run(terminal{input: make(parts), output: writer, readSize: readSize}); !errors.Is(err, failure) {
 		t.Errorf("got %v", err)
 	}
 }

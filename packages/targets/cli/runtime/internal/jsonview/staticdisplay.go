@@ -7,6 +7,7 @@ import (
 	"github.com/muesli/reflow/wordwrap"
 	"github.com/muesli/reflow/wrap"
 	"github.com/tidwall/gjson"
+	"github.com/tidwall/pretty"
 )
 
 const (
@@ -30,6 +31,18 @@ func RenderPretty(value gjson.Result, width int, isColored bool) string {
 	display := &staticDisplay{width: width, isColored: isColored}
 	display.write(value, "", 0)
 	return display.text.String()
+}
+
+// IsTooDeep tells whether JSON is deeper than maxDisplayDepth. A format that indents each line by its depth would make
+// it many times as long.
+func IsTooDeep(raw string) bool { return isDeeper(raw, maxDisplayDepth) }
+
+// IndentJSON returns JSON with a line for each value, or as it was sent when it is too deep.
+func IndentJSON(raw string) string {
+	if IsTooDeep(raw) {
+		return raw
+	}
+	return string(pretty.Pretty([]byte(raw)))
 }
 
 // staticDisplay writes a value line by line.
@@ -56,6 +69,9 @@ func (d *staticDisplay) write(value gjson.Result, indent string, depth int) {
 	}
 }
 
+// lineEnds writes the line ends of a key as its JSON does.
+var lineEnds = strings.NewReplacer("\r\n", `\r\n`, "\n", `\n`)
+
 // writeProperties writes an object, a property a line. A value of several lines starts under its key.
 func (d *staticDisplay) writeProperties(object gjson.Result, indent string, depth int) {
 	inner := indent + "  "
@@ -65,7 +81,7 @@ func (d *staticDisplay) writeProperties(object gjson.Result, indent string, dept
 			d.text.WriteString(indent)
 		}
 		isFirst = false
-		name := strings.ReplaceAll(readText(key), "\n", `\n`) + ":"
+		name := lineEnds.Replace(readText(key)) + ":"
 		d.text.WriteString(colorize(d.isColored, keyColor, name))
 		if hasRows(value, depth+1) || value.Type == gjson.String && !d.fits(readText(value), indent+name+" ") {
 			d.text.WriteString("\n" + inner)

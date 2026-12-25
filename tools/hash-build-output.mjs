@@ -24,12 +24,13 @@
 //          in this repository; a relative path is resolved from the current directory)
 
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { listDeterminismFixtures } from '../test/support/determinism-fixtures.mts';
+import { stageFixture } from '../test/support/stage-fixture.mts';
 import {
   requireExpectedFixtures,
   requireWrittenOutputPath,
@@ -95,7 +96,7 @@ function buildFixture(fixture, scratchRoot) {
   const workingDirectory = join(scratchRoot, slug, 'fixtures', slug);
   mkdirSync(workingDirectory, { recursive: true });
   if (fixture.initSpecFileName === null) {
-    cpSync(fixture.directory, workingDirectory, { recursive: true });
+    stageFixture(fixture.directory, workingDirectory);
   } else {
     // The `init` fixture is the spec alone: `stainlex init` writes the config and the workspace file.
     copyFileSync(

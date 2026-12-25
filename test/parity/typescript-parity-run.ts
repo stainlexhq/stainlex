@@ -267,17 +267,17 @@ export class TypescriptParityRun {
    * @returns the project's config path.
    */
   private writeProject(specPath: string): string {
-    const stainlessDirectory = join(this.projectDirectory, '.stainless');
+    const stainlessDirectory = join(this.projectDirectory, '.stainlex');
     mkdirSync(stainlessDirectory, { recursive: true });
     const configText = readFileSync(join(repositoryRoot, this.input.configPath), 'utf8');
-    const configPath = join(this.projectDirectory, 'stainless.yml');
+    const configPath = join(this.projectDirectory, 'stainlex.yml');
     writeFileSync(
       configPath,
       this.input.isDerivedConfig ? toTypeScriptOnlyConfig(configText) : configText,
     );
     const workspaceFile = {
       openapi_spec: relative(stainlessDirectory, specPath).replaceAll('\\', '/'),
-      stainless_config: '../stainless.yml',
+      stainless_config: '../stainlex.yml',
       targets: { typescript: { output_path: '../out' } },
     };
     writeFileSync(join(stainlessDirectory, 'workspace.json'), `${JSON.stringify(workspaceFile)}\n`);

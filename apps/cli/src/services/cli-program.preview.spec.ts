@@ -96,7 +96,7 @@ describe('stainlex preview', () => {
     git(['update-ref', 'refs/remotes/origin/main', mainCommit]);
     git(['symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main']);
     git(['switch', '-c', 'feature']);
-    const configPath = join(repositoryDirectory, 'stainless.yml');
+    const configPath = join(repositoryDirectory, 'stainlex.yml');
     writeFileSync(configPath, renameCreateMethod(readFileSync(configPath, 'utf8')));
     mergeBaseRun = await runCli(['preview', '--format', 'json']);
     namedBaseRun = await runCli(['preview', '--base', 'main', '--fail-on', 'never']);

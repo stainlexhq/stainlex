@@ -57,6 +57,10 @@ const transportSubcommands: readonly string[] = ['clone', 'fetch', 'ls-remote', 
  * The subcommands that change the repository because the user asked for it, so the programs its owner set up run:
  * hooks, and on `add` the filters a commit needs. Every other subcommand only reads (or fills an index or a directory
  * of stainlex's own), and {@link noProgramOverrides} applies to it.
+ *
+ * @remarks
+ * `mv` and `rm` are left out on purpose, though they write: only an import runs them, they start no safety check
+ * (`pre-commit`, `pre-push`), and an agent can start an import by calling `init` (M11).
  */
 const writingSubcommands: readonly string[] = [
   'add',

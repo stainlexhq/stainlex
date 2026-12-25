@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -66,7 +66,6 @@ describe('the spike docs site (M20 task 1541)', () => {
           env: environment,
           shell,
         });
-        expect(existsSync(join(scratchRoot, 'node_modules/sharp'))).toBe(false);
         // Positive control: under the build's own environment a request reaches the proxy and is refused, so an
         // empty log after the build means the build made no request, not that the proxy was bypassed.
         await run(

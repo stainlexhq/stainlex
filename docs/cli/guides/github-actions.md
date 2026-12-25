@@ -21,8 +21,8 @@ GitHub Actions schedule (cron '3-59/5 * * * *', UTC, default branch only)
         ▼
 job "monitor" on ubuntu-latest
   1. restore .stainlex/monitor-state.json and .stainlex/cache from the Actions cache
-  2. npx --yes @stainlex/cli monitor setup           (Deno for checks with scripts)
-  3. npx --yes @stainlex/cli monitor run --due ...   (only the checks that are due)
+  2. npx --yes @stainlex/cli@<version> monitor setup           (Deno for checks with scripts)
+  3. npx --yes @stainlex/cli@<version> monitor run --due ...   (only the checks that are due)
         ├── your API: the requests in monitors/*.monitor.yml
         ├── Slack: one message when a check fails
         └── .stainlex/monitor-report.html → uploaded as the artifact "stainlex-monitor-report"
@@ -77,7 +77,7 @@ None of the example checks runs more often than every 5 minutes, so `init` print
 
 ## Step 2: read the generated workflow
 
-`.github/workflows/stainlex-monitor.yml` as `init` wrote it, without its 16-line header comment, which repeats the GitHub notes in this guide:
+`.github/workflows/stainlex-monitor.yml` as `init` wrote it, without its 16-line header comment, which repeats the GitHub notes in this guide. In your file, `<version>` is the version of the CLI that ran `init`, so CI runs that one until you change it:
 
 ```yaml
 name: stainlex monitor
@@ -115,9 +115,9 @@ jobs:
       # Scripted checks (Runscope scripts) need Deno and its library cache; stainlex never downloads either at run
       # time. `monitor setup` installs both once, before the monitors run; delete this step if no check has a script.
       - name: Set up Deno for scripted checks
-        run: npx --yes @stainlex/cli monitor setup
+        run: npx --yes @stainlex/cli@<version> monitor setup
       - name: Run the due monitors
-        run: npx --yes @stainlex/cli monitor run --due --runner-interval 5m --state .stainlex/monitor-state.json
+        run: npx --yes @stainlex/cli@<version> monitor run --due --runner-interval 5m --state .stainlex/monitor-state.json
         env:
           BOOKER_PASSWORD: ${{ secrets.BOOKER_PASSWORD }}
           BOOKER_USERNAME: ${{ secrets.BOOKER_USERNAME }}
@@ -192,7 +192,7 @@ gh run list --workflow stainlex-monitor.yml
 The "Run the due monitors" step prints one line per check. This is the same command run in a `node:24-slim` container, with the state cache empty:
 
 ```sh
-$ npx --yes @stainlex/cli monitor run --due --runner-interval 5m --state .stainlex/monitor-state.json
+$ npx --yes @stainlex/cli@<version> monitor run --due --runner-interval 5m --state .stainlex/monitor-state.json
 PASS booking-lifecycle (18036 ms)
 PASS httpbin-features (16759 ms)
 PASS posts-contract (12516 ms)
@@ -204,7 +204,7 @@ Three checks ran, because each has a schedule and none had run before. `booker-a
 The same command a few minutes later, with the state restored from the cache, runs nothing:
 
 ```sh
-$ npx --yes @stainlex/cli monitor run --due --runner-interval 5m --state .stainlex/monitor-state.json
+$ npx --yes @stainlex/cli@<version> monitor run --due --runner-interval 5m --state .stainlex/monitor-state.json
 0 of 0 checks passed, 0 failed, 0 skipped; Slack: 0 sent, 0 failed
 ```
 

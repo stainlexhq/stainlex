@@ -18,6 +18,7 @@ import type { IOutputFile } from '@stainlex/writer-kit';
 
 import type { TypeScriptWriter } from '../services/typescript.writer.js';
 import { createTypescriptModule } from '../typescript.module.js';
+import { resolveFixtureConfigPath } from '../../../../../test/support/fixture-config-path.mjs';
 
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
@@ -67,7 +68,7 @@ export async function buildModel(
 ): Promise<ISdkModel> {
   const directory = mkdtempSync(join(parentDirectory, 'input-'));
   writeFileSync(join(directory, 'openapi.yml'), specYaml);
-  writeFileSync(join(directory, 'stainless.yml'), configYaml);
+  writeFileSync(join(directory, 'stainlex.yml'), configYaml);
   return loadModel(directory, {
     extensionScanTargets: { enabledTargets: ['typescript'], generatedTargets: ['typescript'] },
     reservedTypeNames: ['Array', 'Record'],
@@ -78,7 +79,7 @@ export async function buildModel(
  * Builds a fixture directory's SDK model through the real pipeline, with the TypeScript target's
  * extensions scanned and no reserved type names.
  *
- * @param directory - the fixture's directory, holding `openapi.yml` and `stainless.yml`.
+ * @param directory - the fixture's directory, holding `openapi.yml` and `stainlex.yml`.
  * @param enabledTargets - the targets whose extensions are scanned.
  * @returns the SDK model.
  * @throws Error when the fixture does not load.
@@ -111,7 +112,7 @@ export function buildAcmeFixtureModel(): Promise<ISdkModel> {
 }
 
 /**
- * Loads `openapi.yml` and `stainless.yml` from a directory and builds their SDK model.
+ * Loads `openapi.yml` and `stainlex.yml` from a directory and builds their SDK model.
  *
  * @param directory - the directory holding both files.
  * @param scope - the targets whose extensions are scanned and the type names reserved.
@@ -124,7 +125,7 @@ async function loadModel(
 ): Promise<ISdkModel> {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const configDocument = configModule.configLoaderService.load(
-    join(directory, 'stainless.yml'),
+    resolveFixtureConfigPath(directory),
     collector,
   );
   const config = configModule.configValidationService.validate(configDocument, collector);

@@ -20,7 +20,7 @@ import {
 import { DiagnosticSeverity } from '../../packages/diagnostics/src/index.js';
 
 /**
- * M1b, end to end (proof plan task 48): the acme M1 fixture's own `stainless.yml`, with no
+ * M1b, end to end (proof plan task 48): the acme M1 fixture's own `stainlex.yml`, with no
  * stand-in config, builds with no Error, its SDK compiles for both consumer flag sets (ruling R35),
  * its generated tests pass against Prism, `lint` and `build --format json` report the same
  * findings bar the check-command codes, and two builds are byte-identical.
@@ -39,7 +39,7 @@ const outputRelativePath = 'out/typescript';
 /** The severities that fail a build. */
 const failingSeverities: readonly string[] = [DiagnosticSeverity.error, DiagnosticSeverity.fatal];
 
-describe('M1b: the acme M1 stainless.yml builds and its SDK works', () => {
+describe('M1b: the acme M1 stainlex.yml builds and its SDK works', () => {
   let directory = '';
   let outputPath = '';
   let lint: ICliRun;

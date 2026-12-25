@@ -580,7 +580,7 @@ describe('ConformanceRunnerService, an isolated run (OD-68(b))', () => {
     const parts: IConformanceRunnerParts = {
       buildWithModel: (request) => {
         recorded.builds.push(request);
-        expect(existsSync(join(request.startDirectory, 'stainless.yml'))).toBe(true);
+        expect(existsSync(join(request.startDirectory, 'stainlex.yml'))).toBe(true);
         return Promise.resolve({
           outcome: { ...passingOutcome, isFailing: isBuildFailing },
           model,

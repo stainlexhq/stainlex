@@ -30,8 +30,8 @@ import type { IUnwritableShapeReport } from '../interfaces/i-unwritable-shape-re
 import type { IWrittenTarget } from '../interfaces/i-written-target.js';
 import { addToShapeReport } from './add-to-shape-report.function.js';
 import { reportBlockedDependency } from './blocked-dependency.function.js';
-import { toHalfWrittenScaffoldDiagnostic } from './half-written-scaffold-diagnostic.function.js';
 import { buildArtefactFiles } from './target-artefact-files.function.js';
+import { ScaffoldReportService } from './scaffold-report.service.js';
 import { TargetCommitService } from './target-commit.service.js';
 import { toWrittenTarget } from './written-target.function.js';
 
@@ -72,6 +72,8 @@ import { toWrittenTarget } from './written-target.function.js';
  */
 export class TargetBuildService {
   private readonly targetCommitService: TargetCommitService;
+
+  private readonly scaffoldReportService = new ScaffoldReportService();
 
   /**
    * @param parts - the writers, the artefacts, the output writer, the check runner and the mock.
@@ -328,9 +330,11 @@ export class TargetBuildService {
     const sourceFiles = await this.writeSourceFiles(selectedTarget, inputs.model, sdkJson);
     const preparedTarget = await this.prepareTarget(selectedTarget, inputs, sourceFiles, collector);
     const checkResult = await this.targetCommitService.checkAndCommit(preparedTarget, collector);
-    for (const path of preparedTarget.prepared.halfWrittenScaffoldPaths) {
-      collector.add(toHalfWrittenScaffoldDiagnostic(selectedTarget.writer.target, path));
-    }
+    this.scaffoldReportService.report(
+      selectedTarget.writer.target,
+      preparedTarget.prepared,
+      collector,
+    );
     if (checkResult.outcome === TargetCheckOutcome.failed) {
       return null;
     }

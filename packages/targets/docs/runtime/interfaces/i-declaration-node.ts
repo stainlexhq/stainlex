@@ -1,0 +1,30 @@
+/**
+ * One row of a parameter or response tree, as a page shows it: a declaration with its children resolved. Every text
+ * comes from the user's spec or the generated SDK, and a component escapes it.
+ */
+export interface IDeclarationNode {
+  /** Its name; `undefined` for a bare type, such as a response. */
+  readonly name: string | undefined;
+  /** Its type as the language writes it. */
+  readonly typeText: string | undefined;
+  /** The link to the model it is typed by, when that model has a section on a page. */
+  readonly typeHref: string | undefined;
+  /** Whether it may be left out. */
+  readonly isOptional: boolean;
+  /** Whether it may be null. */
+  readonly isNullable: boolean;
+  /** Whether it is deprecated. */
+  readonly isDeprecated: boolean;
+  /** Why it is deprecated, when the spec says. */
+  readonly deprecationMessage: string | undefined;
+  /** Its description, Markdown from the spec. */
+  readonly description: string | undefined;
+  /** What the spec limits it to, for example `minimum: 1`. */
+  readonly constraints: readonly string[];
+  /** An enum's values, as the language writes them; empty for anything else. */
+  readonly enumValues: readonly string[];
+  /** Whether `children` are the variants of a union; they are fields otherwise. */
+  readonly isUnion: boolean;
+  /** Its fields or variants; empty when it links to a model instead. */
+  readonly children: readonly IDeclarationNode[];
+}

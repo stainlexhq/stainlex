@@ -91,7 +91,7 @@ describe('ConformanceRunnerService, driver port v2 (M5 task 402)', () => {
     const parts: IConformanceRunnerParts = {
       buildWithModel: (request) => {
         recorded.builds.push(request);
-        recorded.configs.push(readFileSync(join(request.startDirectory, 'stainless.yml'), 'utf8'));
+        recorded.configs.push(readFileSync(join(request.startDirectory, 'stainlex.yml'), 'utf8'));
         return Promise.resolve({ outcome: passingOutcome, model });
       },
       loadScenarios: () => Promise.resolve(scenarios),
@@ -313,10 +313,10 @@ describe('ConformanceRunnerService, driver port v2 (M5 task 402)', () => {
     const stagedSource = recorded.builds[0]?.startDirectory ?? '';
     expect(recorded.configs).toEqual([config]);
     expect(
-      JSON.parse(readFileSync(join(stagedSource, '.stainless', 'workspace.json'), 'utf8')),
+      JSON.parse(readFileSync(join(stagedSource, '.stainlex', 'workspace.json'), 'utf8')),
     ).toEqual({
       openapi_spec: '../openapi.yml',
-      stainless_config: '../stainless.yml',
+      stainless_config: '../stainlex.yml',
       targets: { fake: { output_path: '../../sdk-fake' } },
     });
     expect(readFileSync(join(fixtureDirectory, 'stainless.yml'), 'utf8')).toBe(config);
@@ -330,10 +330,10 @@ describe('ConformanceRunnerService, driver port v2 (M5 task 402)', () => {
 
     const stagedSource = recorded.builds[0]?.startDirectory ?? '';
     const stagedWorkspace: unknown = JSON.parse(
-      readFileSync(join(stagedSource, '.stainless', 'workspace.json'), 'utf8'),
+      readFileSync(join(stagedSource, '.stainlex', 'workspace.json'), 'utf8'),
     );
     expect(stagedWorkspace).toEqual({
-      stainless_config: '../stainless.yml',
+      stainless_config: '../stainlex.yml',
       targets: { fake: { output_path: '../../sdk-fake' } },
     });
   });

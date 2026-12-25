@@ -1,7 +1,8 @@
-import type { ISdkJsonResource } from '@stainlex/writer-kit';
-
-import type { ISdkJsonLocatedMethod } from './i-sdk-json-located-method.js';
-import type { ISdkJsonLocatedModel } from './i-sdk-json-located-model.js';
+import type {
+  ISdkJsonLocatedMethod,
+  ISdkJsonLocatedModel,
+  ISdkJsonResource,
+} from '@stainlex/writer-kit';
 
 /**
  * SDKJSON's resources, and the methods and models they hold in the same order, flat, for the

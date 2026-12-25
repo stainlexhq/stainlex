@@ -203,7 +203,7 @@ describe('stainlex mcp', () => {
     const instructions = client.getInstructions() ?? '';
 
     expect(instructions).toMatch(
-      /^Use these tools to lint, explain, migrate, diff and build a stainless\.yml or stainlex\.yml project with stainlex\.\n/u,
+      /^Use these tools to lint, explain, migrate, diff and build a stainlex\.yml project with stainlex\.\n/u,
     );
     expect(instructions).toContain('Access level: read.');
     expect(instructions).toContain('--allow write');
@@ -231,7 +231,12 @@ describe('stainlex mcp', () => {
 
   it('kills every live nested core when stdin ends mid-call', async () => {
     const nested = createChildCore();
-    const { stdin, finished, commandRun } = startOverStreams(nested.stainlexCore);
+    const { stdin, finished, commandRun, hostProcess } = startOverStreams(nested.stainlexCore);
+    const killsAtExit: number[] = [];
+    vi.spyOn(hostProcess, 'exit').mockImplementation((code) => {
+      hostProcess.exitCodes.push(code);
+      killsAtExit.push(nested.kills.length);
+    });
     const call = runNestedLint(commandRun);
     await nested.started;
     expect(nested.kills).toEqual([]);
@@ -240,6 +245,9 @@ describe('stainlex mcp', () => {
 
     expect(await finished).toBe(ExitCode.success);
     expect(nested.kills).toEqual(['kill']);
+    // At once and after the kill: the interrupted pipeline would go on in this process, and could start another child.
+    expect(hostProcess.exitCodes).toEqual([ExitCode.success]);
+    expect(killsAtExit).toEqual([1]);
     await call;
     expect(nested.readChild()?.signalCode).toBe('SIGKILL');
   });

@@ -129,7 +129,7 @@ describe('OutputFileWriterService with owned paths and links', () => {
 
     const prepared = await site.build([astroConfig]);
 
-    expect(prepared.keptScaffoldPaths).toEqual(['astro.config.mjs']);
+    expect(prepared.keptScaffolds.map(({ file }) => file.path)).toEqual(['astro.config.mjs']);
     expect((await lstat(site.resolve('astro.config.mjs'))).isSymbolicLink()).toBe(true);
     await expect(lstat(missingPath)).rejects.toThrow(/ENOENT/);
   });
@@ -157,7 +157,9 @@ describe('OutputFileWriterService with owned paths and links', () => {
       },
     ]);
 
-    expect(prepared.keptScaffoldPaths).toEqual(['src/content/docs/index.mdx']);
+    expect(prepared.keptScaffolds.map(({ file }) => file.path)).toEqual([
+      'src/content/docs/index.mdx',
+    ]);
     expect(await readdir(site.outsidePath)).toEqual(['sdk.json']);
   });
 });

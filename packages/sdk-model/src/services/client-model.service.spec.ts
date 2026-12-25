@@ -128,7 +128,7 @@ async function withSecuritySchemes(
  * @returns the client model.
  */
 async function buildClient(
-  configPath = join(fixtureDirectory, 'stainless.yml'),
+  configPath = join(fixtureDirectory, 'stainlex.yml'),
   spec: ISpecDocument | null = null,
   findings = new DiagnosticCollector(diagnosticCatalogue),
   isPnpmDefault = false,
@@ -139,7 +139,7 @@ async function buildClient(
     new DiagnosticCollector(diagnosticCatalogue),
   );
   if (config === null) {
-    throw new Error('stainless.yml did not validate');
+    throw new Error('stainlex.yml did not validate');
   }
   return clientModelService.buildClient(
     {
@@ -206,7 +206,7 @@ async function reportClientFindings(
   edit: (text: string) => string,
 ): Promise<readonly IDiagnostic[]> {
   const configPath = join(temporaryDirectory, 'edited.yml');
-  writeFileSync(configPath, edit(readFileSync(join(fixtureDirectory, 'stainless.yml'), 'utf8')));
+  writeFileSync(configPath, edit(readFileSync(join(fixtureDirectory, 'stainlex.yml'), 'utf8')));
   const findings = new DiagnosticCollector(diagnosticCatalogue);
   await buildClient(configPath, await loadSpec(), findings);
   return findings.list();

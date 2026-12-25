@@ -11,6 +11,8 @@ Install Go, clone the repository, then run the bootstrap script from its root:
 ./scripts/bootstrap
 \`\`\`
 
+Until the Go SDK is published, run \`./scripts/link <path to the Go SDK>\` instead.
+
 ## Scripts
 
 Run these from the repository root:
@@ -51,9 +53,17 @@ Go puts the program in the \`bin\` folder of \`go env GOPATH\`, which must be in
 
 ### Running locally
 
-After you clone this repository, run the CLI from its root:
+After you clone this repository, download its modules and run the CLI, from its root:
 
 \`\`\`sh
+./scripts/bootstrap
+./scripts/run --help
+\`\`\`
+
+Until the Go SDK \`example.invalid/acme-go\` is published, the first script fails. Build with your local copy of the SDK instead:
+
+\`\`\`sh
+./scripts/link ../go-sdk
 ./scripts/run --help
 \`\`\`
 
@@ -71,7 +81,7 @@ For example:
 acme orders create --address '{"city": "city"}' --name name
 \`\`\`
 
-Add \`--help\` to any command to see its flags. An object or a list can be written as YAML or JSON, and the fields of an object have flags of their own, as \`--<flag>.<field>\`.
+Add \`--help\` to any command to see its flags. An object can be written as YAML or JSON, and its fields have flags of their own, as \`--<flag>.<field>\`. Repeat the flag of a list, or of a field that is a list, once for each element.
 
 A command also reads its parameters as YAML or JSON from standard input. A flag wins over the same field of that input.
 
@@ -101,7 +111,7 @@ Write these before the resource, since a command can have a flag of the same nam
 
 ## Passing files
 
-A parameter that is a file takes a path:
+A parameter that is a file takes a path, which needs no \`@\` before it:
 
 \`\`\`sh
 acme <resource> <command> --file path/to/file
