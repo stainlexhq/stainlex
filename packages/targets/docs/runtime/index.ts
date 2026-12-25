@@ -8,6 +8,9 @@ import type {
   IRuntimeDocsOptions,
   IStainlexDocsOptions,
 } from './interfaces/i-stainlex-docs-options.js';
+import { writeGuideTwins } from './lib/guide-twins.js';
+import { convertPageToMarkdown } from './lib/html-to-markdown.js';
+import { listInjectedRoutes } from './lib/injected-routes.js';
 import { resolveDocsOptions } from './lib/options.js';
 import { assertStarlightVersion, findGuideCollision } from './lib/preconditions.js';
 import { sdk } from './lib/sdk.js';
@@ -21,11 +24,12 @@ const optionsModuleId = 'virtual:stainlex-docs/options';
 /**
  * Builds the Astro integration that injects the reference routes and carries the options to them.
  *
- * @param basePath - where the reference lives.
- * @param optionsSource - the module text of `virtual:stainlex-docs/options`.
+ * @param options - the options, which the routes read through `virtual:stainlex-docs/options`.
  * @returns the integration.
  */
-function buildReferenceIntegration(basePath: string, optionsSource: string): AstroIntegration {
+function buildReferenceIntegration(options: IRuntimeDocsOptions): AstroIntegration {
+  const { basePath } = options;
+  const optionsSource = `export default ${JSON.stringify(options)};`;
   return {
     name: 'stainlex-docs-routes',
     hooks: {
@@ -41,10 +45,15 @@ function buildReferenceIntegration(basePath: string, optionsSource: string): Ast
             ],
           },
         });
-        injectRoute({
-          pattern: `${basePath}/[...slug]`,
-          entrypoint: fileURLToPath(new URL('./routes/reference.astro', import.meta.url)),
-        });
+        for (const route of listInjectedRoutes(basePath, options.llmsTxt)) {
+          injectRoute({
+            pattern: route.pattern,
+            entrypoint: fileURLToPath(new URL(`./${route.entrypoint}`, import.meta.url)),
+          });
+        }
+      },
+      'astro:build:done': async ({ dir }) => {
+        await writeGuideTwins(fileURLToPath(dir), basePath, convertPageToMarkdown);
       },
       'astro:config:done': ({ config }) => {
         const collision = findGuideCollision(fileURLToPath(config.srcDir), basePath);
@@ -102,12 +111,7 @@ export function stainlexDocs(options: IStainlexDocsOptions = {}): StarlightPlugi
           siteTitle: typeof title === 'string' ? title : (Object.values(title)[0] ?? sdk.name),
           nonRootLocales: Object.keys(config.locales ?? {}).filter((code) => code !== 'root'),
         };
-        addIntegration(
-          buildReferenceIntegration(
-            resolved.basePath,
-            `export default ${JSON.stringify(runtimeOptions)};`,
-          ),
-        );
+        addIntegration(buildReferenceIntegration(runtimeOptions));
       },
     },
   };

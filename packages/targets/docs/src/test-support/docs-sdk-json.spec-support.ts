@@ -49,9 +49,13 @@ export function buildSdkJson(
   const snippets: Record<string, Record<string, IDocsSnippetSet>> = {};
   const decls: Record<string, Record<string, { qualified: string }>> = {};
   for (const language of languages) {
-    snippets[`${language}.default`] = Object.fromEntries(
-      methodPaths.map((path) => [path, { default: { content: `// ${language}: ${path}` } }]),
-    );
+    const snippetKeys =
+      language === 'http' ? ['http.curl', 'http.powershell'] : [`${language}.default`];
+    for (const key of snippetKeys) {
+      snippets[key] = Object.fromEntries(
+        methodPaths.map((path) => [path, { default: { content: `// ${key}: ${path}` } }]),
+      );
+    }
     decls[language] = Object.fromEntries(
       methodPaths.map((path) => [path, { qualified: `client.call` }]),
     );

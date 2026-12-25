@@ -193,6 +193,23 @@ function resolveReferenceLanguage(
 }
 
 /**
+ * Says whether a sidebar entry is the API reference group.
+ *
+ * @param entry - an entry of Starlight's sidebar.
+ * @returns `true` for the group labelled `API reference`.
+ */
+function isApiReferenceGroup(entry: unknown): boolean {
+  return (
+    typeof entry === 'object' &&
+    entry !== null &&
+    'type' in entry &&
+    entry.type === 'group' &&
+    'label' in entry &&
+    entry.label === apiReferenceLabel
+  );
+}
+
+/**
  * Lists the links of a sidebar tree in reading order.
  *
  * @param entries - the entries.
@@ -216,19 +233,17 @@ function flattenLinks(entries: readonly SidebarRouteEntry[]): ISidebarLinkEntry[
  * @param pathname - the page's pathname as rendered, with `baseUrl`.
  * @returns the sidebar and, inside the reference, the pagination.
  */
-export function applyApiSidebar(
-  sidebar: readonly SidebarRouteEntry[],
+export function applyApiSidebar<TEntry>(
+  sidebar: readonly TEntry[],
   sdk: IDocsSdkJson,
   basePath: string,
   baseUrl: string,
   pathname: string,
-): IApiSidebarOutcome {
+): IApiSidebarOutcome<TEntry> {
   const trimmedBase = baseUrl.replace(/\/$/u, '');
   const pagePath = pathname.slice(trimmedBase.length).replace(/\/$/u, '');
   const language = resolveReferenceLanguage(sdk, basePath, pagePath);
-  const existing = sidebar.find(
-    (entry) => entry.type === 'group' && entry.label === apiReferenceLabel,
-  );
+  const existing = sidebar.find(isApiReferenceGroup);
   const tree =
     language === undefined
       ? undefined
@@ -247,7 +262,7 @@ export function applyApiSidebar(
     badge: undefined,
     entries: tree ?? languageLinks,
   };
-  const placed =
+  const placed: (TEntry | SidebarRouteEntry)[] =
     existing === undefined
       ? [group, ...sidebar]
       : sidebar.map((entry) => (entry === existing ? group : entry));

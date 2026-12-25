@@ -4,24 +4,14 @@
  * assigns them to Starlight's own types, which `tsc` checks in a real site.
  */
 
-/** A badge on a sidebar entry. The runtime never sets one; it passes along those the user's sidebar has. */
-export interface ISidebarBadge {
-  readonly text: string;
-  readonly variant: string;
-  readonly class?: string | undefined;
-}
-
-/** The HTML attributes of a link. */
-export type SidebarLinkAttributes = Readonly<Record<string, string | number | boolean | undefined>>;
-
 /** One link of the sidebar a page renders. */
 export interface ISidebarLinkEntry {
   readonly type: 'link';
   readonly label: string;
   readonly href: string;
   readonly isCurrent: boolean;
-  readonly badge: ISidebarBadge | undefined;
-  readonly attrs: SidebarLinkAttributes;
+  readonly badge: undefined;
+  readonly attrs: Readonly<Record<string, never>>;
 }
 
 /** One group of the sidebar a page renders. */
@@ -30,7 +20,7 @@ export interface ISidebarGroupEntry {
   readonly label: string;
   entries: SidebarRouteEntry[];
   readonly collapsed: boolean;
-  readonly badge: ISidebarBadge | undefined;
+  readonly badge: undefined;
 }
 
 /** One entry of the sidebar a page renders. */
@@ -48,10 +38,14 @@ export interface ISidebarPagination {
   readonly next: ISidebarLinkEntry | undefined;
 }
 
-/** What `applyApiSidebar` decides for a page. */
-export interface IApiSidebarOutcome {
+/**
+ * What `applyApiSidebar` decides for a page.
+ *
+ * @typeParam TEntry - the entries Starlight built, which are passed along untouched.
+ */
+export interface IApiSidebarOutcome<TEntry> {
   /** The sidebar to render. */
-  readonly sidebar: SidebarRouteEntry[];
+  readonly sidebar: (TEntry | SidebarRouteEntry)[];
   /** The previous and next links within the reference; `undefined` outside it, where Starlight's stand. */
   readonly pagination: ISidebarPagination | undefined;
 }

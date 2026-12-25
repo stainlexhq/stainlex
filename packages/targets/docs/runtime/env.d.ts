@@ -2,9 +2,7 @@
 /// <reference types="@astrojs/starlight" />
 
 declare module 'virtual:stainlex-docs/options' {
-  import type { IRuntimeDocsOptions } from './interfaces/i-stainlex-docs-options.js';
-
   /** The options `stainlexDocs()` resolved, for the routes and the sidebar middleware. */
-  const options: IRuntimeDocsOptions;
+  const options: import('./interfaces/i-stainlex-docs-options.js').IRuntimeDocsOptions;
   export default options;
 }

@@ -1,4 +1,12 @@
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -35,6 +43,22 @@ export default defineConfig({
 });
 `;
 
+const mdxGuide = `---
+title: Setup
+description: Install the SDK
+---
+
+import { Card } from '@astrojs/starlight/components';
+
+## Install
+
+<Card title="Heads up">Use a recent Node.</Card>
+
+\`\`\`bash
+npm install petstore
+\`\`\`
+`;
+
 const tsconfig = `{ "extends": "astro/tsconfigs/strict", "include": [".astro/types.d.ts", "src/stainlex/**/*.ts"], "compilerOptions": { "noEmit": true } }\n`;
 
 /** Lays out a site that calls `stainlexDocs()` over an SDK document, with the runtime copied into `src/stainlex/`. */
@@ -44,6 +68,8 @@ async function writeSite(siteRoot: string, sdk: IDocsSdkJson): Promise<void> {
   cpSync(join(spikeDirectory, 'src/content.config.ts'), join(siteRoot, 'src/content.config.ts'));
   cpSync(runtimeDirectory, join(siteRoot, 'src/stainlex'), { recursive: true });
   writeFileSync(join(siteRoot, 'src/stainlex/sdk.json'), `${JSON.stringify(sdk, null, 2)}\n`);
+  mkdirSync(join(siteRoot, 'src/content/docs/guides'), { recursive: true });
+  writeFileSync(join(siteRoot, 'src/content/docs/guides/setup.mdx'), mdxGuide);
   writeFileSync(join(siteRoot, 'astro.config.mjs'), astroConfig);
   writeFileSync(join(siteRoot, 'tsconfig.json'), tsconfig);
 }
@@ -58,6 +84,37 @@ async function buildSite(siteRoot: string): Promise<number> {
     maxBuffer: 64 * 1024 * 1024,
   });
   return Date.now() - started;
+}
+
+/** Reads a file the build wrote under `dist/`. */
+function readDist(siteRoot: string, path: string): string {
+  return readFileSync(join(siteRoot, 'dist', path), 'utf8');
+}
+
+/** Checks the Markdown twins of the reference and the guides, and both `llms.txt` files. */
+function expectTwinsAndLlms(siteRoot: string): void {
+  for (const twin of ['api.md', 'api/index.md', 'api/typescript.md', 'api/typescript/index.md']) {
+    expect(existsSync(join(siteRoot, 'dist', twin))).toBe(true);
+  }
+  const method = readDist(siteRoot, 'api/resources/pets/methods/create/index.md');
+  expect(method).toContain('# create (HTTP)');
+  expect(method).toContain('```bash');
+  expect(readDist(siteRoot, 'api/resources/pets/methods/create.md')).toBe(method);
+  const guide = readDist(siteRoot, 'guides/setup.md');
+  expect(readDist(siteRoot, 'guides/setup/index.md')).toBe(guide);
+  expect(guide).toContain('## Install');
+  expect(guide).toContain('npm install petstore');
+  expect(guide).not.toMatch(/^import |<Card|sl-anchor/mu);
+  expect(existsSync(join(siteRoot, 'dist/guide.md'))).toBe(true);
+  const llms = readDist(siteRoot, 'llms.txt');
+  expect(llms).toContain('# Petstore');
+  expect(llms).toContain('- [Setup](/docs/guides/setup.md): Install the SDK');
+  expect(llms).toContain(
+    '- [create](/docs/api/resources/pets/methods/create/index.md): create summary',
+  );
+  const referenceOnly = readDist(siteRoot, 'api/llms.txt');
+  expect(referenceOnly).toContain('## API reference');
+  expect(referenceOnly).not.toContain('## Guides');
 }
 
 const skipUnseeded = storeDirectory === undefined && !isCi;
@@ -91,6 +148,7 @@ describe('the stainlexDocs() runtime (M20 task 1548)', () => {
           /<summary[^>]*><span class="group-label"[^>]*><span class="large"[^>]*>API reference/u,
         );
         expect(site.get('guide/index.html')).toContain('href="/docs/api/typescript/"');
+        expectTwinsAndLlms(siteRoot);
       } finally {
         rmSync(siteRoot, { recursive: true, force: true });
       }
