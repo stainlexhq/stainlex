@@ -4,6 +4,7 @@
 // import a `@stainlex/target-<name>/naming` subpath and no other part of another target.
 export { goAutoPagingSuffix } from './constants/go-pagination.constant.js';
 export { goStreamingMethodSuffix, isStreamOnly } from './constants/go-streaming.constant.js';
+export { toGoStringLiteral } from './constants/go-string-literal.constant.js';
 export { defaultGoLanguageVersion } from './constants/go-target.constant.js';
 export { GoSurface } from './enums/go-surface.enum.js';
 export type { IGoModuleRequirement } from './interfaces/i-go-module-requirement.js';

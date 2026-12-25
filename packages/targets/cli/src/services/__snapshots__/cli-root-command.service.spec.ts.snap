@@ -1,0 +1,214 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`CliRootCommandService (M10 task 804) > writes the petstore-v3 root command 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-spec.
+
+package cmd
+
+import (
+	"compress/gzip"
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"example.com/petstore-cli/internal/autocomplete"
+	docs "github.com/urfave/cli-docs/v3"
+	"github.com/urfave/cli/v3"
+)
+
+// Command is the root command of petstore.
+var Command *cli.Command
+
+func init() {
+	Command = &cli.Command{
+		Name:            "petstore",
+		Usage:           "CLI for the Petstore API",
+		Version:         Version,
+		Suggest:         true,
+		HideHelpCommand: true,
+		Flags: []cli.Flag{
+			&cli.BoolFlag{
+				Name:  "debug",
+				Usage: "Log each request and response, without credentials",
+			},
+			&cli.StringFlag{
+				Name:      "base-url",
+				Usage:     "The base URL to send requests to",
+				Validator: func(value string) error { return ValidateBaseURL(value, "--base-url") },
+			},
+			&cli.StringFlag{
+				Name:      "format",
+				Usage:     "How to print a response (one of: " + strings.Join(OutputFormats, ", ") + ")",
+				Value:     "auto",
+				Validator: validateFormat,
+			},
+			&cli.StringFlag{
+				Name:      "format-error",
+				Usage:     "How to print an error (one of: " + strings.Join(OutputFormats, ", ") + ")",
+				Value:     "auto",
+				Validator: validateFormat,
+			},
+			&cli.StringFlag{
+				Name:  "transform",
+				Usage: "A GJSON path to apply to a response",
+			},
+			&cli.StringFlag{
+				Name:  "transform-error",
+				Usage: "A GJSON path to apply to an error",
+			},
+			&cli.BoolFlag{
+				Name:    "raw-output",
+				Usage:   "Print a string without its quotes",
+				Aliases: []string{"r"},
+			},
+			&cli.StringFlag{
+				Name:    "api-key",
+				Usage:   "The client option api_key",
+				Sources: cli.EnvVars("PETSTORE_API_KEY"),
+			},
+			&cli.StringFlag{
+				Name:    "petstore-auth-value",
+				Usage:   "The client option petstore_auth_value",
+				Sources: cli.EnvVars("PETSTORE_OAUTH_TOKEN"),
+			},
+		},
+		Commands: []*cli.Command{
+			{
+				Name:     "pets",
+				Category: "API RESOURCE",
+				Suggest:  true,
+				Commands: []*cli.Command{
+					&petsCreate,
+					&petsUpdate,
+					&petsRetrieve,
+					&petsDelete,
+					&petsUpdateWithForm,
+					&petsFindByStatus,
+					&petsFindByTags,
+					&petsUploadImage,
+				},
+			},
+			{
+				Name:     "store",
+				Category: "API RESOURCE",
+				Suggest:  true,
+				Commands: []*cli.Command{
+					&storeInventory,
+				},
+			},
+			{
+				Name:     "store:orders",
+				Category: "API RESOURCE",
+				Suggest:  true,
+				Commands: []*cli.Command{
+					&storeOrdersCreate,
+					&storeOrdersRetrieve,
+					&storeOrdersDelete,
+				},
+			},
+			{
+				Name:     "users",
+				Category: "API RESOURCE",
+				Suggest:  true,
+				Commands: []*cli.Command{
+					&usersCreate,
+					&usersCreateWithList,
+					&usersRetrieve,
+					&usersUpdate,
+					&usersDelete,
+					&usersLogin,
+					&usersLogout,
+				},
+			},
+			{
+				Name:            "@manpages",
+				Usage:           "Write the man page to man1/ in a directory",
+				Hidden:          true,
+				HideHelpCommand: true,
+				Action:          generateManpages,
+				Flags: []cli.Flag{
+					&cli.StringFlag{
+						Name:    "output",
+						Aliases: []string{"o"},
+						Usage:   "The directory to write man1/ in",
+						Value:   ".",
+					},
+					&cli.BoolFlag{
+						Name:  "gzip",
+						Usage: "Write the page compressed, as .1.gz",
+					},
+					&cli.BoolFlag{
+						Name:  "text",
+						Usage: "Write the page as text, as .1 (the default without --gzip)",
+					},
+				},
+			},
+			{
+				Name:            "__complete",
+				Hidden:          true,
+				HideHelpCommand: true,
+				Action:          autocomplete.Complete,
+			},
+			{
+				Name:            "@completion",
+				Usage:           "Print the completion script of a shell: bash, zsh, fish or pwsh",
+				ArgsUsage:       "<shell>",
+				Hidden:          true,
+				HideHelpCommand: true,
+				Action:          autocomplete.PrintScript,
+			},
+		},
+	}
+}
+
+// validateFormat refuses a format that is not one of OutputFormats.
+func validateFormat(format string) error {
+	if !slices.Contains(OutputFormats, format) {
+		return fmt.Errorf("format %q is not one of: %s", format, strings.Join(OutputFormats, ", "))
+	}
+	return nil
+}
+
+// generateManpages writes the CLI's man page, from its commands alone.
+func generateManpages(_ context.Context, cmd *cli.Command) error {
+	page, err := docs.ToManWithSection(Command, 1)
+	if err != nil {
+		return err
+	}
+	directory := filepath.Join(cmd.String("output"), "man1")
+	if err := os.MkdirAll(directory, 0o755); err != nil {
+		return err
+	}
+	path := filepath.Join(directory, "petstore.1")
+	if cmd.Bool("text") || !cmd.Bool("gzip") {
+		if err := os.WriteFile(path, []byte(page), 0o644); err != nil {
+			return err
+		}
+	}
+	if !cmd.Bool("gzip") {
+		return nil
+	}
+	return writeCompressed(path+".gz", page)
+}
+
+// writeCompressed writes text to a gzip file, with no time in it.
+func writeCompressed(path string, text string) error {
+	file, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	writer := gzip.NewWriter(file)
+	if _, err := writer.Write([]byte(text)); err != nil {
+		return err
+	}
+	if err := writer.Close(); err != nil {
+		return err
+	}
+	return file.Close()
+}
+"
+`;
