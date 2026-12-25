@@ -185,7 +185,359 @@ exports[`SdkJsonService (M8 task 718) > writes the fixture's SDKJSON 1`] = `
     "python": "# Acme Python API library\\n"
   },
   "decls": {
-    "typescript": {},
+    "typescript": {
+      "(resource) $client > (method) health": {
+        "kind": "TSDeclFunction",
+        "stainlessPath": "(resource) $client > (method) health",
+        "ident": "health",
+        "qualified": "client.health",
+        "signature": {
+          "parameters": [
+            {
+              "ident": "options",
+              "optional": true,
+              "type": {
+                "kind": "TSTypeReference",
+                "ident": "RequestOptions"
+              }
+            }
+          ],
+          "returns": {
+            "kind": "TSTypeReference",
+            "ident": "APIPromise",
+            "typeParameters": [
+              {
+                "kind": "TSTypeReference",
+                "ident": "HealthResponse"
+              }
+            ]
+          }
+        },
+        "text": "health(options?: RequestOptions): APIPromise<HealthResponse>",
+        "paramsChildren": [],
+        "responseChildren": [
+          "(resource) $client > (method) health > (response)"
+        ]
+      },
+      "(resource) accounts > (method) retrieve": {
+        "kind": "TSDeclFunction",
+        "stainlessPath": "(resource) accounts > (method) retrieve",
+        "ident": "retrieve",
+        "qualified": "client.accounts.retrieve",
+        "signature": {
+          "parameters": [
+            {
+              "ident": "accountID",
+              "optional": false,
+              "type": {
+                "kind": "TSTypeString"
+              }
+            },
+            {
+              "ident": "options",
+              "optional": true,
+              "type": {
+                "kind": "TSTypeReference",
+                "ident": "RequestOptions"
+              }
+            }
+          ],
+          "returns": {
+            "kind": "TSTypeReference",
+            "ident": "APIPromise",
+            "typeParameters": [
+              {
+                "kind": "TSTypeReference",
+                "ident": "Account",
+                "$ref": "(resource) accounts > (model) account > (schema)"
+              }
+            ]
+          }
+        },
+        "text": "retrieve(accountID: string, options?: RequestOptions): APIPromise<Account>",
+        "paramsChildren": [
+          "(resource) accounts > (method) retrieve > (param) accountID"
+        ],
+        "responseChildren": [
+          "(resource) accounts > (method) retrieve > (response)"
+        ]
+      },
+      "(resource) accounts > (method) create": {
+        "kind": "TSDeclFunction",
+        "stainlessPath": "(resource) accounts > (method) create",
+        "ident": "create",
+        "qualified": "client.accounts.create",
+        "signature": {
+          "parameters": [
+            {
+              "ident": "body",
+              "optional": false,
+              "type": {
+                "kind": "TSTypeReference",
+                "ident": "AccountCreateParams"
+              }
+            },
+            {
+              "ident": "options",
+              "optional": true,
+              "type": {
+                "kind": "TSTypeReference",
+                "ident": "RequestOptions"
+              }
+            }
+          ],
+          "returns": {
+            "kind": "TSTypeReference",
+            "ident": "APIPromise",
+            "typeParameters": [
+              {
+                "kind": "TSTypeReference",
+                "ident": "Account",
+                "$ref": "(resource) accounts > (model) account > (schema)"
+              }
+            ]
+          }
+        },
+        "text": "create(body: AccountCreateParams, options?: RequestOptions): APIPromise<Account>",
+        "paramsChildren": [
+          "(resource) accounts > (method) create > (param) body"
+        ],
+        "responseChildren": [
+          "(resource) accounts > (method) create > (response)"
+        ]
+      },
+      "(resource) accounts.cards > (method) list": {
+        "kind": "TSDeclFunction",
+        "stainlessPath": "(resource) accounts.cards > (method) list",
+        "ident": "list",
+        "qualified": "client.accounts.cards.list",
+        "signature": {
+          "parameters": [
+            {
+              "ident": "accountID",
+              "optional": false,
+              "type": {
+                "kind": "TSTypeString"
+              }
+            },
+            {
+              "ident": "options",
+              "optional": true,
+              "type": {
+                "kind": "TSTypeReference",
+                "ident": "RequestOptions"
+              }
+            }
+          ],
+          "returns": {
+            "kind": "TSTypeReference",
+            "ident": "APIPromise",
+            "typeParameters": [
+              {
+                "kind": "TSTypeReference",
+                "ident": "CardListResponse"
+              }
+            ]
+          }
+        },
+        "text": "list(accountID: string, options?: RequestOptions): APIPromise<CardListResponse>",
+        "paramsChildren": [
+          "(resource) accounts.cards > (method) list > (param) accountID"
+        ],
+        "responseChildren": [
+          "(resource) accounts.cards > (method) list > (response)"
+        ]
+      },
+      "(resource) accounts > (model) account > (schema)": {
+        "kind": "TSDeclInterface",
+        "stainlessPath": "(resource) accounts > (model) account > (schema)",
+        "ident": "Account",
+        "text": "interface Account",
+        "oasRef": "/components/schemas/Account",
+        "children": [
+          "(resource) accounts > (model) account > (schema) > (property) id",
+          "(resource) accounts > (model) account > (schema) > (property) name"
+        ]
+      },
+      "(resource) accounts > (model) account > (schema) > (property) id": {
+        "kind": "TSDeclProperty",
+        "stainlessPath": "(resource) accounts > (model) account > (schema) > (property) id",
+        "key": "id",
+        "text": "id: string",
+        "type": {
+          "kind": "TSTypeString"
+        },
+        "typeText": "string",
+        "optional": false,
+        "nullable": false,
+        "oasRef": "/components/schemas/Account/properties/id",
+        "children": []
+      },
+      "(resource) accounts > (model) account > (schema) > (property) name": {
+        "kind": "TSDeclProperty",
+        "stainlessPath": "(resource) accounts > (model) account > (schema) > (property) name",
+        "key": "name",
+        "text": "name: string",
+        "type": {
+          "kind": "TSTypeString"
+        },
+        "typeText": "string",
+        "optional": false,
+        "nullable": false,
+        "oasRef": "/components/schemas/Account/properties/name",
+        "children": []
+      },
+      "(resource) $shared > (model) error_body > (schema)": {
+        "kind": "TSDeclInterface",
+        "stainlessPath": "(resource) $shared > (model) error_body > (schema)",
+        "ident": "ErrorBody",
+        "text": "interface ErrorBody",
+        "oasRef": "/components/schemas/ErrorBody",
+        "children": [
+          "(resource) $shared > (model) error_body > (schema) > (property) message"
+        ]
+      },
+      "(resource) $shared > (model) error_body > (schema) > (property) message": {
+        "kind": "TSDeclProperty",
+        "stainlessPath": "(resource) $shared > (model) error_body > (schema) > (property) message",
+        "key": "message",
+        "text": "message?: string",
+        "type": {
+          "kind": "TSTypeString"
+        },
+        "typeText": "string",
+        "optional": true,
+        "nullable": false,
+        "oasRef": "/components/schemas/ErrorBody/properties/message",
+        "children": []
+      },
+      "(resource) $client > (method) health > (response)": {
+        "kind": "TSDeclInterface",
+        "stainlessPath": "(resource) $client > (method) health > (response)",
+        "ident": "HealthResponse",
+        "text": "interface HealthResponse",
+        "children": [
+          "(resource) $client > (method) health > (response) > (property) status"
+        ]
+      },
+      "(resource) $client > (method) health > (response) > (property) status": {
+        "kind": "TSDeclProperty",
+        "stainlessPath": "(resource) $client > (method) health > (response) > (property) status",
+        "key": "status",
+        "text": "status?: string",
+        "type": {
+          "kind": "TSTypeString"
+        },
+        "typeText": "string",
+        "optional": true,
+        "nullable": false,
+        "oasRef": "/paths/~1health/get/responses/200/content/application~1json/schema/properties/status",
+        "children": []
+      },
+      "(resource) accounts > (method) retrieve > (param) accountID": {
+        "kind": "TSDeclProperty",
+        "stainlessPath": "(resource) accounts > (method) retrieve > (param) accountID",
+        "key": "accountID",
+        "text": "accountID: string",
+        "type": {
+          "kind": "TSTypeString"
+        },
+        "typeText": "string",
+        "optional": false,
+        "nullable": false,
+        "oasRef": "/paths/~1accounts~1{account_id}/get/parameters/0",
+        "children": []
+      },
+      "(resource) accounts > (method) retrieve > (response)": {
+        "kind": "TSDeclReference",
+        "stainlessPath": "(resource) accounts > (method) retrieve > (response)",
+        "text": "Account",
+        "type": {
+          "kind": "TSTypeReference",
+          "ident": "Account",
+          "$ref": "(resource) accounts > (model) account > (schema)"
+        },
+        "typeText": "Account",
+        "children": [
+          "(resource) accounts > (model) account > (schema) > (property) id",
+          "(resource) accounts > (model) account > (schema) > (property) name"
+        ],
+        "modelPath": "(resource) accounts > (model) account"
+      },
+      "(resource) accounts > (method) create > (param) body": {
+        "kind": "TSDeclProperty",
+        "stainlessPath": "(resource) accounts > (method) create > (param) body",
+        "key": "body",
+        "text": "body: AccountCreateParams",
+        "type": {
+          "kind": "TSTypeReference",
+          "ident": "AccountCreateParams"
+        },
+        "typeText": "AccountCreateParams",
+        "optional": false,
+        "children": [
+          "(resource) accounts > (method) create > (param) body > (property) name"
+        ]
+      },
+      "(resource) accounts > (method) create > (param) body > (property) name": {
+        "kind": "TSDeclProperty",
+        "stainlessPath": "(resource) accounts > (method) create > (param) body > (property) name",
+        "key": "name",
+        "text": "name: string",
+        "type": {
+          "kind": "TSTypeString"
+        },
+        "typeText": "string",
+        "optional": false,
+        "nullable": false,
+        "oasRef": "/paths/~1accounts/post/requestBody/content/application~1json/schema/properties/name",
+        "children": []
+      },
+      "(resource) accounts > (method) create > (response)": {
+        "kind": "TSDeclReference",
+        "stainlessPath": "(resource) accounts > (method) create > (response)",
+        "text": "Account",
+        "type": {
+          "kind": "TSTypeReference",
+          "ident": "Account",
+          "$ref": "(resource) accounts > (model) account > (schema)"
+        },
+        "typeText": "Account",
+        "children": [
+          "(resource) accounts > (model) account > (schema) > (property) id",
+          "(resource) accounts > (model) account > (schema) > (property) name"
+        ],
+        "modelPath": "(resource) accounts > (model) account"
+      },
+      "(resource) accounts.cards > (method) list > (param) accountID": {
+        "kind": "TSDeclProperty",
+        "stainlessPath": "(resource) accounts.cards > (method) list > (param) accountID",
+        "key": "accountID",
+        "text": "accountID: string",
+        "type": {
+          "kind": "TSTypeString"
+        },
+        "typeText": "string",
+        "optional": false,
+        "nullable": false,
+        "oasRef": "/paths/~1accounts~1{account_id}~1cards/get/parameters/0",
+        "children": []
+      },
+      "(resource) accounts.cards > (method) list > (response)": {
+        "kind": "TSDeclTypeAlias",
+        "stainlessPath": "(resource) accounts.cards > (method) list > (response)",
+        "ident": "CardListResponse",
+        "text": "type CardListResponse = Array<string>",
+        "type": {
+          "kind": "TSTypeArray",
+          "elementType": {
+            "kind": "TSTypeString"
+          }
+        },
+        "typeText": "Array<string>",
+        "children": []
+      }
+    },
     "python": {}
   },
   "snippets": {
@@ -261,6 +613,28 @@ exports[`SdkJsonService (M8 task 718) > writes the fixture's SDKJSON 1`] = `
       "(resource) accounts.cards > (method) list": {
         "default": {
           "content": "curl 'https://api.acme.example/accounts/account_id/cards' \\\\\\n    -H 'Authorization: Bearer '\\"$ACME_API_KEY\\""
+        }
+      }
+    },
+    "http.powershell": {
+      "(resource) $client > (method) health": {
+        "default": {
+          "content": "$headers = @{\\n    'Authorization' = 'Bearer ' + $env:ACME_API_KEY\\n}\\nInvoke-RestMethod -Method Get -Uri 'https://api.acme.example/health' -Headers $headers"
+        }
+      },
+      "(resource) accounts > (method) retrieve": {
+        "default": {
+          "content": "$headers = @{\\n    'Authorization' = 'Bearer ' + $env:ACME_API_KEY\\n}\\nInvoke-RestMethod -Method Get -Uri 'https://api.acme.example/accounts/account_id' -Headers $headers"
+        }
+      },
+      "(resource) accounts > (method) create": {
+        "default": {
+          "content": "$headers = @{\\n    'Authorization' = 'Bearer ' + $env:ACME_API_KEY\\n}\\n$body = ConvertTo-Json -Depth 10 -InputObject ([ordered]@{\\n    'name' = 'name'\\n})\\nInvoke-RestMethod -Method Post -Uri 'https://api.acme.example/accounts' -Headers $headers -ContentType 'application/json; charset=utf-8' -Body $body"
+        }
+      },
+      "(resource) accounts.cards > (method) list": {
+        "default": {
+          "content": "$headers = @{\\n    'Authorization' = 'Bearer ' + $env:ACME_API_KEY\\n}\\nInvoke-RestMethod -Method Get -Uri 'https://api.acme.example/accounts/account_id/cards' -Headers $headers"
         }
       }
     }

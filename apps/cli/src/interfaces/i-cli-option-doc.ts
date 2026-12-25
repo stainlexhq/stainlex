@@ -8,6 +8,10 @@ export interface ICliOptionDoc {
   short?: string;
   /** The long flag (`--out`). */
   long: string;
+  /** Where commander stores the value: the long flag in camel case, without `no-` for a negated flag (`excerpts`). */
+  attributeName: string;
+  /** Whether the flag turns a default-true value off, as `--no-excerpts` does. */
+  negate: boolean;
   /** The value's placeholder (`dir`), when the option takes a value. */
   valueName?: string;
   /** The option's help text. */

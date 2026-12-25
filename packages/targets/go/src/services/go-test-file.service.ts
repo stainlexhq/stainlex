@@ -19,12 +19,9 @@ import {
   testNotWrittenCode,
 } from '../constants/go-test-text.constant.js';
 import {
-  listParamsFields,
-  listV1ParamsFields,
   listWrittenMethods,
   listWrittenResources,
 } from '../constants/go-written-scope.constant.js';
-import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoTestCall } from '../interfaces/i-go-test-call.js';
 import type { IGoTestFileParts } from '../interfaces/i-go-test-file-parts.js';
@@ -61,9 +58,11 @@ export class GoTestFileService {
    * Writes the endpoint test files.
    *
    * @param context - the SDK.
+   * @param examplePaths - the test files written from the README's examples, whose names no endpoint
+   *   test takes.
    * @returns one file per written resource with a tested method, in resource order.
    */
-  listFiles(context: IGoSdkContext): IOutputFile[] {
+  listFiles(context: IGoSdkContext, examplePaths: readonly string[] = []): IOutputFile[] {
     return listWrittenResources(context.model.resources).flatMap((resource) => {
       const tests = this.listTestedMethods(resource)
         .map((method) => ({ method, call: this.buildCall(resource, method, context) }))
@@ -71,9 +70,11 @@ export class GoTestFileService {
       if (tests.length === 0) {
         return [];
       }
-      const path = this.parts.goNamingService
-        .toResourceFilePath(resource.resourcePath, context.namingContext)
-        .replace(/\.go$/u, '_test.go');
+      const path = this.parts.goNamingService.goFileNameService.toTestFilePath(
+        resource.resourcePath,
+        context,
+        examplePaths,
+      );
       return [
         {
           path,
@@ -176,17 +177,12 @@ export class GoTestFileService {
       resource,
       method,
       context,
-      this.toDerivedSource(this.hasOptionalParams(method, context), context, findings),
+      this.toDerivedSource(
+        this.parts.goTestCallService.hasOptionalParams(method, context),
+        context,
+        findings,
+      ),
     );
-  }
-
-  /** Whether a method's params struct has an optional field, which names its test. */
-  private hasOptionalParams(method: IMethodModel, context: IGoSdkContext): boolean {
-    const fields =
-      context.namingContext.surface === GoSurface.v1
-        ? listV1ParamsFields(method)
-        : listParamsFields(method);
-    return fields.some(({ isRequired }) => !isRequired);
   }
 
   /**
@@ -234,7 +230,7 @@ export class GoTestFileService {
       'Test',
       goNamingService.toResourceTypePrefix(resource.resourcePath, namingContext),
       goNamingService.toMethodName(method.name, namingContext),
-      this.hasOptionalParams(method, context) ? optionalParamsSuffix : '',
+      goTestCallService.hasOptionalParams(method, context) ? optionalParamsSuffix : '',
     ].join('');
     return [
       `func ${name}(t *testing.T) {`,

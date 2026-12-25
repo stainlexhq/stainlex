@@ -32,6 +32,7 @@ import {
 import { hasWrittenWebSocketMethod } from '../constants/web-socket-method.constant.js';
 import type { IClientNamespaceSource } from '../interfaces/i-client-namespace-source.js';
 import type { IResourceLocation } from '../interfaces/i-resource-location.js';
+import type { ITypeScriptDeclarationSource } from '../interfaces/i-typescript-declaration-source.js';
 import type { ITypeScriptSourceFile } from '../interfaces/i-typescript-source-file.js';
 import type { ITypeScriptWriterParts } from '../interfaces/i-typescript-writer-parts.js';
 
@@ -168,31 +169,54 @@ export class TypeScriptWriter implements ISdkTargetWriter {
   }
 
   /**
+   * Writes the source the SDK's methods and types are declared in, for its SDKJSON declarations to be
+   * read back from (M20 task 1570): what `write` writes, before formatting and without the runtime.
+   *
+   * @param sdkModel - the SDK model, as `write` takes it.
+   * @returns the files, the written resources and the model they are written from; `null` for a
+   *   model with a shape `findUnwritableShapes` lists, which is not written.
+   */
+  buildDeclarationSource(sdkModel: ISdkModel): ITypeScriptDeclarationSource | null {
+    if (this.findUnwritableShapes(sdkModel).length > 0) {
+      return null;
+    }
+    const { clientFileService, resourceFileService, sourceFileRendererService } = this.parts;
+    const model = this.toWrittenModel(sdkModel);
+    const locations = this.listWrittenResources(model);
+    const pagesFile = this.parts.paginationFileService.buildPagesFile(model);
+    const files = [
+      clientFileService.buildClientClassFile(model),
+      ...locations.map((location) =>
+        resourceFileService.buildResourceFile(location, locations, model),
+      ),
+      ...resourceFileService.buildModelOnlyFiles(model),
+      resourceFileService.buildTopLevelFile(model),
+      ...(pagesFile === null ? [] : [pagesFile]),
+    ].map((sourceFile) => sourceFileRendererService.render(sourceFile));
+    return { model, locations, files };
+  }
+
+  /**
    * Writes the SDK's source files.
    *
    * @param sdkModel - the SDK model, with no shape `findUnwritableShapes` lists; the writer writes
    *   it with the declared models a TypeScript `type_name` renames renamed and the members excluded
    *   from TypeScript omitted.
-   * @param context - the generator version, stamped into every file's header.
+   * @param context - the generator version, stamped into every file's header, and the SDKJSON the MCP
+   *   server's docs index is projected from.
    * @returns the generated and runtime files, formatted, then the package files (`package.json`,
    *   the tsconfigs, Jest, the scripts and the CI workflow) as their service writes them: not
    *   formatted, with `settings.file_header` but no generated-file line, and an `exports` map
    *   built from the paths of the files above. The package files are built from `sdkModel` as
-   *   given, not the model the source is written from.
+   *   given, not the model the source is written from. The MCP server's files come last, only when
+   *   the config sets `mcp_server` (F31).
    * @throws UnwritableSdkModelException, as an internal guard, for a model with a shape
    *   `findUnwritableShapes` lists, which core never writes: a shape is refused, never written as
    *   code that compiles and cannot work (P1).
    */
   async write(sdkModel: ISdkModel, context: ITargetWriterContext): Promise<readonly IOutputFile[]> {
-    const [unwritableShape] = this.findUnwritableShapes(sdkModel);
+    this.refuseUnwritableModel(sdkModel);
     const model = this.toWrittenModel(sdkModel);
-    if (unwritableShape !== undefined) {
-      throw new UnwritableSdkModelException(
-        typescriptTarget,
-        unwritableShape.description,
-        `listed by findUnwritableShapes (${unwritableShape.owner}); core does not write such a model`,
-      );
-    }
     const {
       clientFileService,
       resourceFileService,
@@ -241,7 +265,24 @@ export class TypeScriptWriter implements ISdkTargetWriter {
         sourceFiles.map(({ path }) => path),
       ),
       this.parts.surfacePositionService.buildFile(model),
+      ...(await this.parts.mcpServerWriterService.write(model, context)),
     ];
+  }
+
+  /**
+   * Refuses a model with a shape `findUnwritableShapes` lists.
+   *
+   * @throws UnwritableSdkModelException for the first such shape.
+   */
+  private refuseUnwritableModel(sdkModel: ISdkModel): void {
+    const [unwritableShape] = this.findUnwritableShapes(sdkModel);
+    if (unwritableShape !== undefined) {
+      throw new UnwritableSdkModelException(
+        typescriptTarget,
+        unwritableShape.description,
+        `listed by findUnwritableShapes (${unwritableShape.owner}); core does not write such a model`,
+      );
+    }
   }
 
   /**

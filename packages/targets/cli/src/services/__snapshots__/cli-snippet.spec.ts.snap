@@ -32,5 +32,24 @@ exports[`the CLI snippets (M8 task 713) > writes one command line per method: bi
     "language": "cli",
     "warnings": [],
   },
+  "orders.amend": null,
+  "orders.import_all": {
+    "customSnippets": [],
+    "defaultSnippet": "acme orders import-all",
+    "language": "cli",
+    "warnings": [],
+  },
+  "orders.place": {
+    "customSnippets": [],
+    "defaultSnippet": "acme orders place",
+    "language": "cli",
+    "warnings": [],
+  },
+  "orders.update": {
+    "customSnippets": [],
+    "defaultSnippet": "acme orders update --userName 0",
+    "language": "cli",
+    "warnings": [],
+  },
 }
 `;

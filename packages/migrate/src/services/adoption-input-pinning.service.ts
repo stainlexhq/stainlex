@@ -13,6 +13,7 @@ import type { IAdoptionInputPinningParts } from '../interfaces/i-adoption-input-
 import type { IAdoptionInputPinningRequest } from '../interfaces/i-adoption-input-pinning-request.js';
 import type { IAdoptionStatsFile } from '../interfaces/i-adoption-stats-file.js';
 import type { IHashComparison } from '../interfaces/i-hash-comparison.js';
+import type { IPreMigrationConfig } from '../interfaces/i-pre-migration-config.js';
 import type { IRungResult } from '../interfaces/i-rung-result.js';
 
 /**
@@ -28,6 +29,9 @@ import type { IRungResult } from '../interfaces/i-rung-result.js';
  *   against stainlex's count; 4, for a hash-less repo with `--config-repo`, the one config-repo
  *   commit between the generated commit before G0 and G0, date-paired; 5, the exported transformed
  *   spec against stainlex's.
+ * - A config `init` migrated no longer has the bytes Stainless hashed. When its MD5 misses, rung 2
+ *   hashes the pre-migration bytes git holds instead, only when the Stainless import derives the
+ *   candidate from them, line endings aside, and its line says so (M19 design §4.6).
  * - Anything short of a rung 2 pin with rung 3 passed and no failed rung raises `Adoption/InputsUnpinned` (Error),
  *   unless a mismatch was already raised. That covers no candidate, a date-paired rung 4, and a
  *   hash-less repo where only rungs 1 and 3 pass. Suppressing it needs a reasoned
@@ -45,7 +49,7 @@ import type { IRungResult } from '../interfaces/i-rung-result.js';
  */
 export class AdoptionInputPinningService {
   /**
-   * @param parts - the rung 4 service, the one rung that reads git.
+   * @param parts - the rung 4 service, and the pre-migration lookup of rung 2: the two that read git.
    */
   constructor(private readonly parts: IAdoptionInputPinningParts) {}
 
@@ -60,9 +64,10 @@ export class AdoptionInputPinningService {
     const { candidate, layout } = request;
     const { stats } = layout;
     const countRung = this.checkEndpointCount(stats, candidate);
+    const preMigrationConfig = await this.findPreMigrationConfig(stats, candidate);
     const rungs: readonly IRungResult[] = [
       this.describeCandidate(candidate),
-      this.checkHashes(stats, candidate),
+      this.checkHashes(stats, candidate, preMigrationConfig),
       countRung,
       await this.parts.adoptionDatePairingService.pairByDate(
         request,
@@ -100,11 +105,14 @@ export class AdoptionInputPinningService {
    *
    * @param stats - G0's `.stats.yml`, or `null`.
    * @param candidate - the measured candidate, or `null`.
+   * @param preMigrationConfig - the bytes `init` migrated the candidate from, whose MD5 then stands
+   *   for the config's; `null` to compare the candidate's own.
    * @returns the trace line; `failed` names each mismatch.
    */
   private checkHashes(
     stats: IAdoptionStatsFile | null,
     candidate: IAdoptionInputCandidate | null,
+    preMigrationConfig: IPreMigrationConfig | null,
   ): IRungResult {
     if (stats === null || (stats.configHash === null && stats.openapiSpecHash === null)) {
       return this.skip(2, "G0's .stats.yml has no config_hash or openapi_spec_hash");
@@ -112,16 +120,7 @@ export class AdoptionInputPinningService {
     if (candidate === null) {
       return this.skip(2, 'no candidate to hash');
     }
-    const allComparisons: readonly IHashComparison[] = [
-      { key: 'config_hash', expected: stats.configHash, actual: candidate.configMd5, of: 'config' },
-      {
-        key: 'openapi_spec_hash',
-        expected: stats.openapiSpecHash,
-        actual: candidate.specMd5,
-        of: 'spec',
-      },
-    ];
-    const comparisons = allComparisons.filter(({ expected }) => expected !== null);
+    const comparisons = this.listComparisons(stats, candidate, preMigrationConfig);
     const mismatches = comparisons
       .filter(({ expected, actual }) => expected !== actual)
       .map(
@@ -140,8 +139,69 @@ export class AdoptionInputPinningService {
     return {
       rung: 2,
       outcome: comparisons.length === 2 ? AdoptionRungOutcome.pinned : AdoptionRungOutcome.passed,
-      detail: `${keys} equal the raw-byte MD5s. ${urlLine}`,
+      detail: `${keys} equal the raw-byte MD5s.${this.describeMigration(preMigrationConfig)} ${urlLine}`,
     };
+  }
+
+  /**
+   * Looks for the bytes a migrated candidate was derived from, when its own MD5 misses G0's.
+   *
+   * @param stats - G0's `.stats.yml`, or `null`.
+   * @param candidate - the measured candidate, or `null`.
+   * @returns the bytes' MD5 and where git holds them, or `null` to compare the candidate's own MD5.
+   * @throws GitCommandFailedException when git cannot read the renaming commit.
+   */
+  private async findPreMigrationConfig(
+    stats: IAdoptionStatsFile | null,
+    candidate: IAdoptionInputCandidate | null,
+  ): Promise<IPreMigrationConfig | null> {
+    const configHash = stats?.configHash ?? null;
+    if (configHash === null || candidate === null || candidate.configMd5 === configHash) {
+      return null;
+    }
+    return this.parts.preMigrationConfigService.find(candidate.configPath);
+  }
+
+  /**
+   * Pairs each hash G0 carries with the candidate's.
+   *
+   * @param stats - G0's `.stats.yml`.
+   * @param candidate - the measured candidate.
+   * @param preMigrationConfig - the bytes whose MD5 stands for the config's, or `null`.
+   * @returns one comparison per hash present, the config's first.
+   */
+  private listComparisons(
+    stats: IAdoptionStatsFile,
+    candidate: IAdoptionInputCandidate,
+    preMigrationConfig: IPreMigrationConfig | null,
+  ): readonly IHashComparison[] {
+    const comparisons: readonly IHashComparison[] = [
+      {
+        key: 'config_hash',
+        expected: stats.configHash,
+        actual: preMigrationConfig?.md5 ?? candidate.configMd5,
+        of: 'config',
+      },
+      {
+        key: 'openapi_spec_hash',
+        expected: stats.openapiSpecHash,
+        actual: candidate.specMd5,
+        of: 'spec',
+      },
+    ];
+    return comparisons.filter(({ expected }) => expected !== null);
+  }
+
+  /**
+   * Says that rung 2 compared the pre-migration config.
+   *
+   * @param preMigrationConfig - the bytes compared, or `null`.
+   * @returns one sentence after a space; empty when the candidate's own MD5 was compared.
+   */
+  private describeMigration(preMigrationConfig: IPreMigrationConfig | null): string {
+    return preMigrationConfig === null
+      ? ''
+      : ` config_hash is the pre-migration config's, ${preMigrationConfig.source}, from which the Stainless import derives the candidate.`;
   }
 
   /**

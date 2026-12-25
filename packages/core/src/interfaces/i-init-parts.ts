@@ -6,7 +6,7 @@ import type { IOpenapiModule } from '@stainlex/openapi';
 import type { ITargetWriter } from '@stainlex/writer-kit';
 
 import type { BuildService } from '../services/build.service.js';
-import type { WorkspaceRelativePathService } from '../services/workspace-relative-path.service.js';
+import type { InitImportService } from '../services/init-import.service.js';
 
 /**
  * The collaborators of `InitCommandService`, grouped so the constructor stays within the parameter
@@ -25,8 +25,8 @@ export interface IInitParts {
   buildService: BuildService;
   /** Lays the config a spec's `x-readme` settings map to over the emitted config. */
   readmeSettingsConfigService: ReadmeSettingsConfigService;
-  /** Makes the guess findings' paths relative to the start directory. */
-  workspaceRelativePathService: WorkspaceRelativePathService;
+  /** Imports a detected source, and holds the config check and the findings merge (M19 design §3.1). */
+  initImportService: InitImportService;
   /** The registered writers: their targets are the ones `init` enables, and their profiles refuse the option names their clients use. */
   writers: readonly ITargetWriter[];
   /** The registered assist providers; none unless the front end registers one (D13). */

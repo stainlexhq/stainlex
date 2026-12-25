@@ -1,5 +1,10 @@
 import type { ITargetOutputPath } from '@stainlex/config';
-import type { IMethodModel, IResourceModel, ISdkModel } from '@stainlex/sdk-model';
+import {
+  clientResourceName,
+  type IMethodModel,
+  type IResourceModel,
+  type ISdkModel,
+} from '@stainlex/sdk-model';
 
 import { MissingOutputPathException } from '../exceptions/missing-output-path.exception.js';
 import type { IExcludedMembers } from '../interfaces/i-excluded-members.js';
@@ -13,7 +18,7 @@ import type { ITargetModel } from '../interfaces/i-target-model.js';
  * @remarks
  * - The dependencies come from `targetDependencies` (`cli → go`). A target with none is untouched:
  *   its model is returned as given, and it gets no dependency release.
- * - The skips cascade at member level: each resource, method and declared model the dependency's
+ * - The skips cascade at member level: each resource, method (`$client`'s included) and declared model the dependency's
  *   model excludes for the dependency (from config `skip`/`only`, or left out under
  *   `--skip-unsupported`) also excludes the dependent, written as a config `skip` is.
  * - Dependencies are written and skipped first because the registry lists them first (`go` before
@@ -83,16 +88,19 @@ export class DependencyTargetService {
   private listExcludedMembers(model: ISdkModel, target: string): IExcludedMembers {
     const resourcePaths = new Set<string>();
     const methodPaths = new Set<string>();
+    const visitMethods = (methods: readonly IMethodModel[], resourcePath: string): void =>
+      methods
+        .filter(({ excludedTargets }) => excludedTargets.includes(target))
+        .forEach(({ name }) => methodPaths.add(`${resourcePath}.${name}`));
     const visit = (resource: IResourceModel, parentPath: string | null): void => {
       const resourcePath = parentPath === null ? resource.name : `${parentPath}.${resource.name}`;
       if (resource.excludedTargets.includes(target)) {
         resourcePaths.add(resourcePath);
       }
-      resource.methods
-        .filter(({ excludedTargets }) => excludedTargets.includes(target))
-        .forEach(({ name }) => methodPaths.add(`${resourcePath}.${name}`));
+      visitMethods(resource.methods, resourcePath);
       resource.subresources.forEach((child) => visit(child, resourcePath));
     };
+    visitMethods(model.client.methods, clientResourceName);
     model.resources.forEach((resource) => visit(resource, null));
     const modelNames = new Set(
       model.models
@@ -126,6 +134,10 @@ export class DependencyTargetService {
     };
     return {
       ...model,
+      client: {
+        ...model.client,
+        methods: model.client.methods.map((method) => toMethod(method, clientResourceName)),
+      },
       resources: model.resources.map((resource) => toResource(resource, null)),
       models: model.models.map((definition) =>
         excluded.modelNames.has(definition.name)

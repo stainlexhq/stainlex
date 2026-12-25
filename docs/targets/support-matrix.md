@@ -62,7 +62,42 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 
 ## cli: shapes not written yet
 
-0 shapes are refused, in 0 kinds. The Evidence column says whether a Stainless SDK shows the shape.
+10 shapes are refused, in 3 kinds. The Evidence column says whether a Stainless SDK shows the shape.
+
+### `cli`: Not yet written
+
+| Row | Not supported | Evidence |
+|---|---|---|
+| `method.unsupportedContentType` | a request body of this type is not supported | No Stainless SDK shows this shape |
+| `method.unsupportedCookie` | cookie parameters are not supported | No Stainless SDK shows this shape |
+| `method.unsupportedMethodType` | webhook and WebSocket methods have no command | No Stainless SDK shows this shape |
+| `target.binaryNameNotAllowed` | the binary name cannot name a Go command | A mistake in the spec or settings, not an SDK shape |
+| `target.commandNameCollision` | two commands have the same name | A mistake in the spec or settings, not an SDK shape |
+| `target.goModuleUnresolved` | the Go module path is not set | A mistake in the spec or settings, not an SDK shape |
+| `target.goSdkVersionMismatch` | the Go SDK version does not fit its module path | A mistake in the spec or settings, not an SDK shape |
+| `target.goVersionTooLow` | the Go version is too low for the modules the CLI is built on | A mistake in the spec or settings, not an SDK shape |
+
+### `cli`: Test value
+
+| Row | Not supported | Evidence |
+|---|---|---|
+| `testValue.testValue` | the spec allows no test value for a field | A mistake in the spec or settings, not an SDK shape |
+
+### `cli`: Unsatisfiable composition
+
+| Row | Not supported | Evidence |
+|---|---|---|
+| `testValue.unsatisfiableComposition` | an allOf asks for values no one test value satisfies | A mistake in the spec or settings, not an SDK shape |
+
+## cli: written in an unconfirmed form
+
+These 3 forms are written. No Stainless SDK we have checked shows them, so a Stainless SDK may write them another way.
+
+| Row | Form |
+|---|---|
+| `U-1` | a `$client` method is a command at the root |
+| `U-2` | `default_format`, `default_json_get_format`, `default_error_format`, `cli.format` and `cli.filter` set defaults a flag overrides |
+| `U-3` | a streaming method prints one event per line |
 
 ## docs: shapes not written yet
 
@@ -79,7 +114,7 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 
 ## go: shapes not written yet
 
-57 shapes are refused, in 3 kinds. The Evidence column says whether a Stainless SDK shows the shape.
+58 shapes are refused, in 3 kinds. The Evidence column says whether a Stainless SDK shows the shape.
 
 ### `go`: Not yet written
 
@@ -113,6 +148,7 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 | `client.v1Streaming` | streaming methods are not supported with the v1 Go surface | No Stainless SDK shows this shape |
 | `client.webSocketMethod` | WebSocket methods are not supported | No Stainless SDK shows this shape |
 | `client.webhookMethods` | webhook-unwrap methods are not supported | No Stainless SDK shows this shape |
+| `method.bodyComposition` | a request body composed with allOf is not supported when two parts declare one field differently, two models share a field, a field takes the name of a composed model type, a composed model is not an object, or the body is not JSON | No Stainless SDK shows this shape |
 | `method.enumListParameter` | lists of this enum are not supported here | No Stainless SDK shows this shape |
 | `method.headerParameter` | header parameters of this kind are not supported | No Stainless SDK shows this shape |
 | `method.httpVerb` | this HTTP method is not supported | No Stainless SDK checked yet |

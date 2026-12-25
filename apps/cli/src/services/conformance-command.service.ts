@@ -1,3 +1,5 @@
+import { resolve } from 'node:path';
+
 import { type Command, Option } from 'commander';
 
 import {
@@ -41,7 +43,10 @@ export class ConformanceCommandService {
   register(program: Command, commandRun: ICommandRun): void {
     program
       .command('conformance')
-      .description('Run the conformance scenarios against a target.')
+      .summary('Run the conformance scenarios against a target.')
+      .description(
+        'Runs the conformance scenarios against the driver of one target. Without a filter it also audits that every contract row is covered. Use it to check that a generated SDK behaves as the contract says.',
+      )
       .requiredOption('--target <target>', 'the target whose conformance driver runs (required)')
       .addOption(
         new Option(
@@ -70,7 +75,10 @@ export class ConformanceCommandService {
         const report = await commandRun.stainlexCore.runConformance({
           target: options.target,
           scenarioPatterns: options.scenario.length === 0 ? null : options.scenario,
-          runtime: options.runtime ?? null,
+          runtime:
+            options.runtime === undefined
+              ? null
+              : resolve(commandRun.startDirectory, options.runtime),
           isIsolated: options.isolated,
           buildVariant: options.buildVariant ?? null,
           isOffline: options.offline,

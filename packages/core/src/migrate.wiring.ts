@@ -33,16 +33,26 @@ import { AdoptionInputService } from './services/adoption-input.service.js';
 import { AdoptionResumeService } from './services/adoption-resume.service.js';
 import { AdoptionService } from './services/adoption.service.js';
 import { AdoptionStepsService } from './services/adoption-steps.service.js';
+import type { ChildProcessService } from './services/child-process.service.js';
 import type { PythonCheckEnvironmentService } from './services/python-check-environment.service.js';
 import { MigrateCommandService } from './services/migrate-command.service.js';
 import { EnvService } from './services/env.service.js';
-import { MigrateWriteService } from './services/migrate-write.service.js';
+import type { InitImportService } from './services/init-import.service.js';
+import { PlannedProjectService } from './services/planned-project.service.js';
 import { ToolchainService } from './services/toolchain.service.js';
 import { createWriterCheck } from './writer-check.wiring.js';
 
 /** The pipeline methods {@link createMigrateMethod} binds. */
 type MigrateMethodName =
   'adopt' | 'migrate' | 'describeConfigKey' | 'resumeAdoption' | 'rollBackAdoption';
+
+/** What {@link createMigrateMethod} needs beside the pipeline: each is built once by the caller. */
+type MigrateWiring = readonly [
+  ISdkModelModule,
+  YamlSourceService,
+  IWriterCheckWiring,
+  InitImportService,
+];
 
 /**
  * Binds `migrate` to `MigrateCommandService`, `describeConfigKey` to the migrate classification, and
@@ -55,16 +65,13 @@ type MigrateMethodName =
  * @param sdkModelModule - the SDK model's services, whose extension scan lists the extensions a spec uses.
  * @param yamlSourceService - parses `adopt`'s exported transformed spec.
  * @param writerCheckWiring - the writers and the check runner, for T1's writer check (task 633).
+ * @param initImportService - plans and applies `migrate`'s import, the one `init` runs (D183).
  * @returns the pipeline methods.
  */
 export function createMigrateMethod(
   pipelineParts: IPipelineParts,
   buildPipeline: IBuildPipeline,
-  [sdkModelModule, yamlSourceService, writerCheckWiring]: readonly [
-    ISdkModelModule,
-    YamlSourceService,
-    IWriterCheckWiring,
-  ],
+  [sdkModelModule, yamlSourceService, writerCheckWiring, initImportService]: MigrateWiring,
 ): Pick<IStainlexCore, MigrateMethodName> {
   const { childProcessService } = pipelineParts;
   const { buildService, pythonCheckEnvironmentService } = buildPipeline;
@@ -97,14 +104,17 @@ export function createMigrateMethod(
   const migrateCommandService = new MigrateCommandService({
     buildService,
     migrateModule,
-    migrateWriteService: new MigrateWriteService(migrateModule.migrationRewriteService),
+    initImportService,
+    plannedProjectService: new PlannedProjectService(
+      pipelineParts.configModule.workspaceDiscoveryService,
+    ),
     openapiModule: pipelineParts.openapiModule,
     diagnosticsModule: pipelineParts.diagnosticsModule,
     extensionScanService: sdkModelModule.extensionScanService,
     workspaceRelativePathService: pipelineParts.workspaceRelativePathService,
   });
   return {
-    migrate: (request) => migrateCommandService.migrate(request),
+    migrate: bindOfflineMigrate(childProcessService, migrateCommandService),
     describeConfigKey: (keyPath) => describeConfigKey(pipelineParts, migrateModule, keyPath),
     ...createAdoptionMethods({
       pipelineParts,
@@ -116,6 +126,20 @@ export function createMigrateMethod(
       writerCheckWiring,
     }),
   };
+}
+
+/**
+ * Binds `migrate` to run with no network: it only reads files and repositories, and has no `--offline` to say so.
+ *
+ * @param childProcessService - keeps every child of the run, git above all, off the network.
+ * @param migrateCommandService - writes the report.
+ * @returns the pipeline method.
+ */
+function bindOfflineMigrate(
+  childProcessService: ChildProcessService,
+  migrateCommandService: MigrateCommandService,
+): IStainlexCore['migrate'] {
+  return (request) => childProcessService.runOffline(() => migrateCommandService.migrate(request));
 }
 
 /**

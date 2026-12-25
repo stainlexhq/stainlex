@@ -28,10 +28,10 @@ pnpm and yarn ignore a shrinkwrap file and resolve the dependency ranges in `pac
 
 | Command | What it does |
 |---|---|
-| `stainlex init` | Writes a first config for your spec. |
+| `stainlex init` | Sets stainlex up: imports an existing Stainless, Fern, Speakeasy or Mintlify project, or guesses a first config from your spec. |
 | `stainlex lint` | Checks your spec and config and reports diagnostics. |
 | `stainlex build` | Builds every enabled target and runs its checks. |
-| `stainlex migrate` | Migrates a Stainless config to a stainlex one. |
+| `stainlex migrate` | Previews the import `init` would run and reports how every key is handled; `--write` applies it. |
 | `stainlex adopt` | Adopts an existing Stainless-generated SDK repository, keeping its custom code. |
 | `stainlex postman` | Generates a Postman collection from your SDK and pushes it to Postman. |
 

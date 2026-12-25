@@ -30,6 +30,7 @@ export { GitFileTooLongException } from './exceptions/git-file-too-long.exceptio
 export { ForgeRequestFailedException } from './exceptions/forge-request-failed.exception.js';
 export { ForgeReviewerNotFoundException } from './exceptions/forge-reviewer-not-found.exception.js';
 export { ForgeTokenMissingException } from './exceptions/forge-token-missing.exception.js';
+export { PartialCloneOfflineException } from './exceptions/partial-clone-offline.exception.js';
 export { PushRejectedException } from './exceptions/push-rejected.exception.js';
 export { SpecBranchMovedException } from './exceptions/spec-branch-moved.exception.js';
 export { RemoteBranchRewoundException } from './exceptions/remote-branch-rewound.exception.js';

@@ -22,6 +22,9 @@ import type { ISourcePosition } from '../interfaces/i-source-position.js';
 /** The parser appends its own location to a message's first line; the exception already leads with it. */
 const parserLocationSuffix = / at line \d+, column \d+:?$/;
 
+/** How every Git LFS pointer file starts (the Git LFS pointer specification, v1). */
+const lfsPointerStart = 'version https://git-lfs.github.com/spec/';
+
 /**
  * Parses YAML or JSON bytes into plain data plus the source position of every key and sequence item.
  *
@@ -32,13 +35,30 @@ const parserLocationSuffix = / at line \d+, column \d+:?$/;
  */
 export class YamlSourceService {
   /**
+   * Refuses a Git LFS pointer, which is well-formed YAML (one line of text) and would otherwise be reported as a file
+   * of the wrong shape.
+   *
+   * @param file - the file's name.
+   * @param text - its text.
+   * @throws YamlSyntaxException at the file's start, saying how to get the file itself.
+   */
+  private refuseLfsPointer(file: string, text: string): void {
+    if (text.startsWith(lfsPointerStart)) {
+      throw new YamlSyntaxException(
+        { file, line: 1, column: 1 },
+        `${file} is a Git LFS pointer, not the file itself; run "git lfs pull" to download it. An offline run reads an older revision without Git LFS, so there leave out --offline`,
+      );
+    }
+  }
+
+  /**
    * Parses one file.
    *
    * @param path - the file's name, copied into every position this parse reports.
    * @param rawBytes - the file exactly as read. It is decoded here and never modified, so a caller
    *   can still hash the bytes on disk, BOM included.
    * @returns the data, positions, repeated keys and source-ordered entries.
-   * @throws YamlSyntaxException when the text is not a single well-formed YAML document, or when its
+   * @throws YamlSyntaxException when the file is a Git LFS pointer, when the text is not a single well-formed YAML document, or when its
    *   aliases expand past the parser's limit (an alias bomb), located at its first alias.
    * @remarks
    * - `TextDecoder` drops a leading UTF-8 BOM, so the first character is column 1.
@@ -51,7 +71,9 @@ export class YamlSourceService {
    */
   parse(path: string, rawBytes: Uint8Array): IParsedYaml {
     const lineCounter = new LineCounter();
-    const document = parseDocument(new TextDecoder().decode(rawBytes), {
+    const text = new TextDecoder().decode(rawBytes);
+    this.refuseLfsPointer(path, text);
+    const document = parseDocument(text, {
       lineCounter,
       uniqueKeys: false,
     });

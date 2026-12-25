@@ -2,6 +2,7 @@ import type { ISdkModel } from '@stainlex/sdk-model';
 import type {
   ILanguageProfile,
   ISdkJson,
+  ISdkJsonDeclarationRequest,
   ISdkJsonDeclarationWriter,
   ISdkJsonResource,
 } from '@stainlex/writer-kit';
@@ -47,7 +48,7 @@ function listNodePaths(resources: Readonly<Record<string, ISdkJsonResource>>): s
 /** Gives a profile that answers as the given one, with a declaration writer added. */
 function withDeclarationWriter(
   profile: ILanguageProfile,
-  declarationWriter: ISdkJsonDeclarationWriter,
+  declarationWriter: ISdkJsonDeclarationWriter | undefined,
 ): ILanguageProfile {
   return new Proxy(profile, {
     get: (target, property, receiver): unknown =>
@@ -84,6 +85,7 @@ describe('SdkJsonService (M8 task 718)', () => {
       'typescript.default',
       'python.default',
       'http.curl',
+      'http.powershell',
     ]);
     expect(Object.keys(sdkJson.metadata)).toEqual(['typescript', 'python']);
     expect(sdkJson.metadata.typescript).toEqual({
@@ -174,32 +176,43 @@ describe('SdkJsonService (M8 task 718)', () => {
   });
 
   it('writes decls only for a profile with a declaration writer', () => {
-    expect(sdkJson.decls).toEqual({ typescript: {}, python: {} });
+    const requests: ISdkJsonDeclarationRequest[] = [];
     const declarationWriter: ISdkJsonDeclarationWriter = {
-      writeMethodDeclaration: (_model, _located, stainlessPath) => ({
-        kind: 'http_method',
-        stainlessPath,
-      }),
-      writeModelDeclaration: (_model, _definition, stainlessPath) => ({
-        kind: 'model',
-        stainlessPath,
-      }),
+      writeDeclarations: (request) => {
+        requests.push(request);
+        return [{ kind: 'stub', stainlessPath: '(resource) accounts' }];
+      },
     };
     const [typescript, python] = sources;
     if (typescript === undefined || python === undefined) {
       throw new Error('the fixture has two sources');
     }
+    const targetModel = { ...model, organizationName: 'copy' };
     const declaring = {
       ...typescript,
       languageProfile: withDeclarationWriter(typescript.languageProfile, declarationWriter),
+      targetModel,
     };
-    const { decls } = sdkJsonService.build(model, [declaring, python], readmes);
-    expect(decls.python).toEqual({});
-    expect(Object.keys(decls.typescript ?? {})).toEqual([
+    const bare = {
+      ...python,
+      languageProfile: withDeclarationWriter(python.languageProfile, undefined),
+    };
+    const { decls } = sdkJsonService.build(model, [declaring, bare], readmes);
+    expect(decls).toEqual({
+      typescript: {
+        '(resource) accounts': { kind: 'stub', stainlessPath: '(resource) accounts' },
+      },
+      python: {},
+    });
+    const [request] = requests;
+    expect(request?.model).toBe(targetModel);
+    expect(request?.methods.map(({ stainlessPath }) => stainlessPath)).toEqual([
       '(resource) $client > (method) health',
       '(resource) accounts > (method) retrieve',
       '(resource) accounts > (method) create',
       '(resource) accounts.cards > (method) list',
+    ]);
+    expect(request?.models.map(({ stainlessPath }) => stainlessPath)).toEqual([
       '(resource) accounts > (model) account',
       '(resource) $shared > (model) error_body',
     ]);

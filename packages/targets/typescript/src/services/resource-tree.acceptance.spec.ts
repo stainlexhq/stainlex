@@ -501,6 +501,7 @@ describe('the resource tree in TypeScript (F6)', () => {
       summary: null,
       deprecation: null,
       excludedTargets: [],
+      cli: { isEnabled: true },
       configKeyPath: 'resources.accounts.methods.unwrap',
       eventSpecPointers: [],
     };

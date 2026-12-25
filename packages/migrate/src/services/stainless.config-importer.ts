@@ -42,6 +42,9 @@ import type { IConfigImporter } from '../ports/config-importer.port.js';
 export class StainlessConfigImporter implements IConfigImporter {
   readonly source = ImportSource.stainless;
 
+  /** A lossless copy: the pipeline merges nothing under it (design §4.3). */
+  readonly isConfigComplete = true;
+
   /**
    * @param parts - the source finder, the config derivation, the workspace planner and the
    *   checklist.

@@ -28,6 +28,6 @@ describe('createTargetModules', () => {
     });
     expect(docsWriter !== undefined && isSdkTargetWriter(docsWriter)).toBe(false);
     expect(shippedWriters.map(({ target }) => target)).not.toContain('docs');
-    expect(drivers).toHaveLength(3);
+    expect(drivers).toHaveLength(4);
   });
 });

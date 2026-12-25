@@ -10,6 +10,11 @@ export interface IDocsSiteDependencies {
   readonly astro: string;
   /** The `@astrojs/starlight` version, exact. */
   readonly starlight: string;
+  /**
+   * The packages the runtime converts guide pages to Markdown with, name to exact version: `unified`,
+   * `rehype-parse`, `rehype-remark` and `remark-stringify` (M20 task 1550).
+   */
+  readonly guideConversion: Readonly<Record<string, string>>;
   /** Transitive packages pinned for the whole install, name to exact version. */
   readonly overrides: Readonly<Record<string, string>>;
 }

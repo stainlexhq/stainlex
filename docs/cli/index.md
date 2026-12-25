@@ -36,10 +36,11 @@ The CLI needs Node 24.18 or later.
 
 | Command | What it does |
 |---|---|
-| [`stainlex init`](commands/init.md) | Write a first config guessed from the spec, never over a file, and lint it. |
+| [`stainlex init`](commands/init.md) | Set stainlex up here: import an existing Stainless, Fern, Speakeasy or Mintlify project, or guess a config from the spec. |
 | [`stainlex lint`](commands/lint.md) | Load the config and spec and print diagnostics only. |
 | [`stainlex schema`](commands/schema.md) | Print the bundled config JSON schema. |
 | [`stainlex spec`](commands/spec.md) | Print the spec after openapi.transforms. |
+| [`stainlex explain`](commands/explain.md) | Explain a diagnostic code or a config key. |
 
 ### Build and release
 
@@ -55,10 +56,10 @@ The CLI needs Node 24.18 or later.
 
 | Command | What it does |
 |---|---|
-| [`stainlex migrate`](commands/migrate.md) | Report how every key of an existing stainless.yml and every spec extension is handled. |
+| [`stainlex migrate`](commands/migrate.md) | Preview moving an existing Stainless, Fern, Speakeasy or Mintlify project to stainlex.yml, and report how every key and spec extension is handled; --write applies it, the same as init. |
 | [`stainlex adopt`](commands/adopt.md) | Adopt a Stainless-generated SDK repository: regenerate its baseline in a scratch clone, classify the drift, commit and verify the adoption, and with --push publish it (F46). |
 | [`stainlex workspace`](commands/workspace.md) | Create or show the workspace file. |
-| [`stainlex workspace init`](commands/workspace-init.md) | Write .stainless/workspace.json in the current directory; never overwrites. |
+| [`stainlex workspace init`](commands/workspace-init.md) | Write .stainlex/workspace.json in the current directory; never overwrites. |
 | [`stainlex workspace status`](commands/workspace-status.md) | Print the workspace a run here would use. |
 
 ### Test
@@ -93,6 +94,12 @@ The CLI needs Node 24.18 or later.
 | [`stainlex postman setup`](commands/postman-setup.md) | Install the pinned Postman converter into the stainlex cache, so postman generate works offline. |
 | [`stainlex postman generate`](commands/postman-generate.md) | Write the Postman collection and its environment files from your SDK and spec, offline. |
 | [`stainlex postman push`](commands/postman-push.md) | Upload the collection postman generate wrote into your Postman collection, keeping your team's edits. |
+
+### Agents
+
+| Command | What it does |
+|---|---|
+| [`stainlex mcp`](commands/mcp.md) | Serve the stainlex commands to a coding agent as MCP tools over stdio. |
 <!-- generated:end -->
 
 ## Topics

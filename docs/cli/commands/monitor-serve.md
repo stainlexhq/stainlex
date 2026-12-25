@@ -7,9 +7,9 @@ group: Monitor
 
 # stainlex monitor serve
 
+<!-- generated:start -->
 Serve `POST /run`, which runs the due checks once per call. This is the entry point of the Cloud Run deployment. It listens until SIGINT or SIGTERM.
 
-<!-- generated:start -->
 **Usage**
 
 ```sh
@@ -57,6 +57,8 @@ stainlex monitor serve [flags]
 **Global flags**
 
 Every command also takes the [global flags](../global-flags.md): `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.
+
+**Agent access:** not served over MCP, because it runs until it is stopped.
 <!-- generated:end -->
 
 ## Rules

@@ -84,6 +84,7 @@ const connectMethod: IWebSocketMethodModel = {
   description: null,
   summary: null,
   excludedTargets: [],
+  cli: { isEnabled: true },
   configKeyPath: 'resources.realtime.methods.connect',
   securityAlternatives: [],
 };
@@ -98,6 +99,7 @@ const unwrapMethod: IWebhookUnwrapMethodModel = {
   summary: null,
   deprecation: null,
   excludedTargets: [],
+  cli: { isEnabled: true },
   configKeyPath: 'resources.webhooks.methods.unwrap',
   eventSpecPointers: ['/webhooks/cardCreated/post'],
 };

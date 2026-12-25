@@ -22,6 +22,7 @@ const processSpecs = [
   'apps/cli/src/services/cli-program.acceptance.spec.ts',
   'apps/cli/src/services/cli-program.diff.spec.ts',
   'apps/cli/src/services/cli-program.release.spec.ts',
+  'apps/cli/src/services/offline-run.process.spec.ts',
   'apps/cli/src/services/release-shrinkwrap.install.spec.ts',
   'apps/cli/src/services/cli-program.adopt-push.spec.ts',
   'apps/cli/src/services/build-integrate.acceptance.spec.ts',
@@ -38,6 +39,7 @@ const processSpecs = [
   'packages/core/src/services/integration.skip-unsupported.spec.ts',
   'test/support/registry-fakes.spec.ts',
   'test/support/go-publish-by-tag.spec.ts',
+  'test/support/mcp-stdio-session.spec.ts',
   'apps/action/src/services/preview-mode.service.spec.ts',
   'apps/action/src/services/artefact-pack.service.spec.ts',
   'packages/migrate/src/services/wire-recording.service.spec.ts',
@@ -51,6 +53,7 @@ const processSpecs = [
   'packages/monitor/src/services/deno.script-sandbox.lock.spec.ts',
   'packages/monitor/src/services/step-executor.script.spec.ts',
   'apps/cli/src/services/aws-lambda.deno.acceptance.spec.ts',
+  'apps/cli/src/services/mcp.acceptance.spec.ts',
   'packages/postman/src/services/openapi-to-postman.collection-converter.process.spec.ts',
 ];
 

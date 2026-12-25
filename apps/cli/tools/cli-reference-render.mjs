@@ -10,6 +10,8 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
+import { renderAgentAccessLine, renderInstallLines, renderToolTable } from './mcp-docs-render.mjs';
+
 /** Opens the generated block of a page. */
 export const generatedStart = '<!-- generated:start -->';
 /** Closes the generated block of a page. */
@@ -101,7 +103,7 @@ function renderUsage(command) {
 }
 
 /**
- * The generated block of a command page (without the markers): usage, arguments, subcommands,
+ * The generated block of a command page (without the markers): the lead paragraph, usage, arguments, subcommands,
  * flags and the pointer to the global flags.
  *
  * @param {import('../src/interfaces/i-cli-command-doc.js').ICliCommandDoc} command
@@ -115,13 +117,15 @@ export function renderCommandBlock(command, globalOptions, commandsByPath) {
   );
   const subcommandLines = command.subcommands.map(
     (path) =>
-      `- [\`stainlex ${path}\`](${toPageFileName(path)}): ${commandsByPath.get(path)?.description ?? ''}`,
+      `- [\`stainlex ${path}\`](${toPageFileName(path)}): ${commandsByPath.get(path)?.summary ?? ''}`,
   );
   const globalNames = globalOptions
     .filter((option) => option.long !== '--version')
     .map((option) => `\`${option.long}\``)
     .join(', ');
   const lines = [
+    command.description,
+    '',
     '**Usage**',
     '',
     '```sh',
@@ -161,8 +165,8 @@ export function renderCommandMapBlock(commands, groups, linkPrefix) {
   const tables = [...groups]
     .sort((first, second) => first.order - second.order)
     .map((group) => {
-      const rows = group.commands.map((path) => {
-        const text = (commandsByPath.get(path)?.description ?? '').replaceAll('|', '\\|');
+      const rows = group.commands.map(({ path }) => {
+        const text = (commandsByPath.get(path)?.summary ?? '').replaceAll('|', '\\|');
         return `| [\`stainlex ${path}\`](${linkPrefix}${toPageFileName(path)}) | ${text} |`;
       });
       return [`### ${group.name}`, '', '| Command | What it does |', '|---|---|', ...rows].join(
@@ -182,7 +186,7 @@ export function renderCommandMapBlock(commands, groups, linkPrefix) {
  *   each path in two groups.
  */
 function assertGroupsCoverCommands(commands, groups) {
-  const grouped = groups.flatMap((group) => group.commands);
+  const grouped = groups.flatMap((group) => group.commands.map((entry) => entry.path));
   const paths = commands.map((command) => command.path);
   const problems = [
     ...paths.filter((path) => !grouped.includes(path)).map((path) => `${path} has no group`),
@@ -234,28 +238,56 @@ function renderCommandBody() {
 }
 
 /**
+ * What a command page says about `stainlex mcp`: the command's agent access and, on the `mcp` page, the tools and the
+ * install lines.
+ *
+ * @param {string} path the command's full path
+ * @param {import('../src/interfaces/i-cli-mcp-docs.js').ICliMcpDocs} mcpDocs
+ * @returns {string} the text after the command's own block, ending in a newline
+ * @throws {Error} when the command has no access record.
+ */
+function renderMcpBlock(path, mcpDocs) {
+  const access = mcpDocs.accesses.find((candidate) => candidate.path === path);
+  if (access === undefined) {
+    throw new Error(`${path} has no agent access record.`);
+  }
+  const mcpPageLines = [
+    '',
+    ...renderToolTable(mcpDocs.accesses, toPageFileName),
+    '',
+    ...renderInstallLines(mcpDocs.version),
+  ];
+  return ['', renderAgentAccessLine(access), ...(path === 'mcp' ? mcpPageLines : []), ''].join(
+    '\n',
+  );
+}
+
+/**
  * Every page the generator owns a block of, with the block and a skeleton for a missing page.
  *
  * @param {readonly import('../src/interfaces/i-cli-command-doc.js').ICliCommandDoc[]} commands
  * @param {readonly import('../src/interfaces/i-cli-option-doc.js').ICliOptionDoc[]} globalOptions
  * @param {readonly import('../src/interfaces/i-cli-command-group.js').ICliCommandGroup[]} groups
+ * @param {import('../src/interfaces/i-cli-mcp-docs.js').ICliMcpDocs} mcpDocs what the pages say about `stainlex mcp`
  * @returns {{ relativePath: string, block: string, skeleton: string, frontMatter?: Record<string, string | number> }[]} the pages, POSIX paths under the repository; a command page also carries the front-matter keys the generator owns
  * @throws {Error} when a command has no group or a group names no command.
  */
-export function planPages(commands, globalOptions, groups) {
+export function planPages(commands, globalOptions, groups, mcpDocs) {
   assertGroupsCoverCommands(commands, groups);
   const commandsByPath = new Map(commands.map((command) => [command.path, command]));
   const commandPages = commands.map((command) => {
-    const block = renderCommandBlock(command, globalOptions, commandsByPath);
-    const group = groups.find((candidate) => candidate.commands.includes(command.path));
-    const order = (group?.commands.indexOf(command.path) ?? 0) + 1;
+    const block = `${renderCommandBlock(command, globalOptions, commandsByPath)}${renderMcpBlock(command.path, mcpDocs)}`;
+    const group = groups.find((candidate) =>
+      candidate.commands.some((entry) => entry.path === command.path),
+    );
+    const order = (group?.commands.findIndex((entry) => entry.path === command.path) ?? 0) + 1;
     return {
       relativePath: `docs/cli/commands/${toPageFileName(command.path)}`,
       block,
       frontMatter: { order, group: group?.name ?? '' },
       skeleton: renderSkeleton({
         title: `stainlex ${command.path}`,
-        description: command.description,
+        description: command.summary,
         order,
         group: group?.name,
         block,

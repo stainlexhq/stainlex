@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 import type { IMonitorRunReport } from '@stainlex/monitor';
 import { Ajv, type SchemaObject } from 'ajv';
@@ -27,12 +28,19 @@ export class MonitorExplainCommandService {
   register(monitor: Command, commandRun: ICommandRun): void {
     monitor
       .command('explain')
-      .description('Explain each failed check of a run report and say what to run next.')
+      .summary('Explain each failed check of a run report and say what to run next.')
+      .description(
+        'Read a report from `stainlex monitor run --format json`. For each failed check, print the failure class, the evidence, and the command to run next. Use it after a run that failed. The output is meant for an agent as much as for you.',
+      )
       .argument('<report>', 'a report from monitor run --format json')
       .action((reportPath: string, _options, command: Command) => {
         const { format } = command.optsWithGlobals<ICliOptions>();
         const { monitor: monitorCore } = commandRun.stainlexCore;
-        const report = this.readReport(reportPath, monitorCore.runReportSchema);
+        const report = this.readReport(
+          reportPath,
+          commandRun.startDirectory,
+          monitorCore.runReportSchema,
+        );
         this.monitorReporterService.reportExplanation(monitorCore.explain(report), format);
       });
   }
@@ -40,16 +48,21 @@ export class MonitorExplainCommandService {
   /**
    * Reads and checks a run report file.
    *
-   * @param path - the file.
+   * @param path - the file, as typed.
+   * @param startDirectory - where stainlex was run, which a relative path is resolved against.
    * @param schema - the run report's JSON schema.
    * @returns the report.
    * @throws MonitorReportFileInvalidException, a usage error (exit `2`), when the file cannot be read, is not JSON
    *   or does not match the schema.
    */
-  private readReport(path: string, schema: SchemaObject): IMonitorRunReport {
+  private readReport(
+    path: string,
+    startDirectory: string,
+    schema: SchemaObject,
+  ): IMonitorRunReport {
     let document: unknown;
     try {
-      document = JSON.parse(readFileSync(path, 'utf8'));
+      document = JSON.parse(readFileSync(resolve(startDirectory, path), 'utf8'));
     } catch (error) {
       throw new MonitorReportFileInvalidException(
         path,
