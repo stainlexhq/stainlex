@@ -1,0 +1,77 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the TypeScript snippets (M8 task 715) > writes a whole program per method: a list, a create with a body, a page and a stream 1`] = `
+{
+  "accounts.create": {
+    "customSnippets": [],
+    "defaultSnippet": "import Acme from 'acme';
+
+const client = new Acme({
+  apiKey: process.env['ACME_API_KEY'], // This is the default and can be omitted
+});
+
+const response = await client.accounts.create({ name: 'name' });
+
+console.log(response);",
+    "language": "typescript",
+    "warnings": [],
+  },
+  "accounts.list": {
+    "customSnippets": [],
+    "defaultSnippet": "import Acme from 'acme';
+
+const client = new Acme({
+  apiKey: process.env['ACME_API_KEY'], // This is the default and can be omitted
+});
+
+for await (const item of client.accounts.list()) {
+  console.log(item);
+}",
+    "language": "typescript",
+    "warnings": [],
+  },
+  "accounts.retrieve": {
+    "customSnippets": [],
+    "defaultSnippet": "import Acme from 'acme';
+
+const client = new Acme({
+  apiKey: process.env['ACME_API_KEY'], // This is the default and can be omitted
+});
+
+const response = await client.accounts.retrieve('acc_123');
+
+console.log(response);",
+    "language": "typescript",
+    "warnings": [],
+  },
+  "accounts.tags": {
+    "customSnippets": [],
+    "defaultSnippet": "import Acme from 'acme';
+
+const client = new Acme({
+  apiKey: process.env['ACME_API_KEY'], // This is the default and can be omitted
+});
+
+const response = await client.accounts.tags('account_id');
+
+console.log(response);",
+    "language": "typescript",
+    "warnings": [],
+  },
+  "messages.create": {
+    "customSnippets": [],
+    "defaultSnippet": "import Acme from 'acme';
+
+const client = new Acme({
+  apiKey: process.env['ACME_API_KEY'], // This is the default and can be omitted
+});
+
+const stream = await client.messages.create({ model: 'model', stream: true });
+for await (const event of stream) {
+  console.log(event);
+}",
+    "language": "typescript",
+    "warnings": [],
+  },
+}
+`;

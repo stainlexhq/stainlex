@@ -1,0 +1,160 @@
+openapi: 3.0.3
+info:
+  title: Curl Snippets API
+  version: 1.0.0
+paths:
+  /accounts/{account_id}:
+    get:
+      operationId: getAccount
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: account_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+    put:
+      operationId: updateAccount
+      security:
+        - HeaderKey: []
+      parameters:
+        - name: account_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - limits
+              properties:
+                name:
+                  type: string
+                limits:
+                  type: object
+                  required:
+                    - daily
+                  properties:
+                    daily:
+                      type: integer
+      responses:
+        '200':
+          description: The account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+  /accounts:
+    post:
+      operationId: createAccount
+      security:
+        - BasicAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+      responses:
+        '200':
+          description: The created account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+  /accounts/search:
+    get:
+      operationId: searchAccounts
+      security:
+        - QueryKey: []
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: tags
+          in: query
+          schema:
+            type: array
+            items:
+              type: string
+      responses:
+        '200':
+          description: The matching account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+  /files:
+    post:
+      operationId: uploadFile
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+                - purpose
+              properties:
+                file:
+                  type: string
+                  format: binary
+                purpose:
+                  type: string
+      responses:
+        '200':
+          description: The upload.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+    BasicAuth:
+      type: http
+      scheme: basic
+    HeaderKey:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+    QueryKey:
+      type: apiKey
+      in: query
+      name: api_key
+  schemas:
+    Account:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string

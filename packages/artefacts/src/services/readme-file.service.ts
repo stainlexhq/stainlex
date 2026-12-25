@@ -1,5 +1,10 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
-import { type ILanguageProfile, type IOutputFile, requirePackageName } from '@stainlex/writer-kit';
+import {
+  type ILanguageProfile,
+  type IOutputFile,
+  type MethodCallRenderService,
+  requirePackageName,
+} from '@stainlex/writer-kit';
 
 import { readmeFilePath } from '../constants/readme-check.constant.js';
 import type { IReadmeSlotCall } from '../interfaces/i-readme-slot-call.js';
@@ -8,7 +13,6 @@ import type {
   IReadmeSectionSource,
   ReadmeSectionBuilders,
 } from '../interfaces/i-readme-section-builders.js';
-import type { ReadmeExampleCallService } from './readme-example-call.service.js';
 
 /**
  * Writes the SDK's `README.md`: what it is, how to install and call it, and how it behaves when a
@@ -23,13 +27,13 @@ import type { ReadmeExampleCallService } from './readme-example-call.service.js'
  */
 export class ReadmeFileService {
   /**
-   * @param readmeExampleCallService - renders the model's README examples as calls.
+   * @param methodCallRenderService - renders the model's README examples as calls.
    * @param readmeSectionSources - the services that write the sections of the profile's target.
    * @param languageProfile - the writer's profile, whose target names the package the README
    *   installs.
    */
   constructor(
-    private readonly readmeExampleCallService: ReadmeExampleCallService,
+    private readonly methodCallRenderService: MethodCallRenderService,
     private readonly readmeSectionSources: readonly IReadmeSectionSource[],
     private readonly languageProfile: ILanguageProfile,
   ) {}
@@ -72,7 +76,7 @@ export class ReadmeFileService {
     }
     return model.readmeExamples.map((example) => ({
       example,
-      call: this.readmeExampleCallService.build(model, example),
+      call: this.methodCallRenderService.build(model, example, example.params),
     }));
   }
 

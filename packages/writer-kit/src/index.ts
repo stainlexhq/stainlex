@@ -43,12 +43,14 @@ export {
   steadyCommand,
   steadyPackage,
 } from './constants/steady-mock-scripts.constant.js';
+export { readmeBlockOmittedCode } from './constants/readme-block-omitted-code.constant.js';
 export { testValueOmittedCode } from './constants/test-value-omitted-code.constant.js';
 export {
   describeUndeclaredRequired,
   noFiniteValueReason,
 } from './constants/test-value-omission-reason.constant.js';
 export { readmeUnitDirectory } from './constants/readme-unit-directory.constant.js';
+export { snippetNames, snippetPropertyPattern } from './constants/snippet-names.constant.js';
 export { listReachedHandlers } from './constants/streaming-handlers.constant.js';
 export { isSdkTargetWriter } from './constants/sdk-target-writer-guard.constant.js';
 export { requirePackageName } from './constants/target-package.constant.js';
@@ -82,6 +84,9 @@ export { TargetConfigurationException } from './exceptions/target-configuration.
 export { UnresolvableToolchainException } from './exceptions/unresolvable-toolchain.exception.js';
 export { UnwritableSdkModelException } from './exceptions/unwritable-sdk-model.exception.js';
 export type { ICheckConfigContext } from './interfaces/i-check-config-context.js';
+export type { ICodeSnippetParts } from './interfaces/i-code-snippet-parts.js';
+export type { ICodeSnippetSet } from './interfaces/i-code-snippet-set.js';
+export type { ICurlSnippetOutcome } from './interfaces/i-curl-snippet-outcome.js';
 export type { IChildProcessOutcome } from './interfaces/i-child-process-outcome.js';
 export type { IChildProcessRequest } from './interfaces/i-child-process-request.js';
 export type { IComposedTypeSource } from './interfaces/i-composed-type-source.js';
@@ -101,14 +106,24 @@ export type { IConformanceNamePair } from './interfaces/i-conformance-name-pair.
 export type { IConformanceWebSocketEntry } from './interfaces/i-conformance-web-socket-entry.js';
 export type { IDiscriminatorSetting } from './interfaces/i-discriminator-setting.js';
 export type { IFileSystemEntry } from './interfaces/i-file-system-entry.js';
+export type { ILocatedResourceMethod } from './interfaces/i-located-resource-method.js';
 export type { IOutputFile } from './interfaces/i-output-file.js';
 export type { ISurfacePosition } from './interfaces/i-surface-position.js';
 export type { IPackageManagerCommands } from './interfaces/i-package-manager-commands.js';
 export type { IPreparedOutput } from './interfaces/i-prepared-output.js';
 export type { IApiMdMethodOwner } from './interfaces/i-api-md-method-owner.js';
+export type { IMethodCall } from './interfaces/i-method-call.js';
+export type { IMethodCallTarget } from './interfaces/i-method-call-target.js';
+export type {
+  MethodCallSuppliedValues,
+  MethodCallValues,
+} from './interfaces/i-method-call-values.js';
+export type { INamedSnippet } from './interfaces/i-named-snippet.js';
 export type { IRenderedArgument } from './interfaces/i-rendered-argument.js';
 export type { IRuntimeProvenanceEntry } from './interfaces/i-runtime-provenance-entry.js';
 export type { IScalarComposition } from './interfaces/i-scalar-composition.js';
+export type { ISnippetParts } from './interfaces/i-snippet-parts.js';
+export type { ISnippetValueSource } from './interfaces/i-snippet-value-source.js';
 export type { ITargetCheckCommand } from './interfaces/i-target-check-command.js';
 export type { ITargetInspection } from './interfaces/i-target-inspection.js';
 export type { ITargetWarning } from './interfaces/i-target-warning.js';
@@ -150,23 +165,31 @@ export type { ITargetWriter } from './ports/target-writer.port.js';
 export type { ITestValueTypeReader } from './ports/test-value-type-reader.port.js';
 export type { IToolchain } from './ports/toolchain.port.js';
 export { NodeFileSystem } from './services/node.file-system.js';
+export { ClientConstructionRenderService } from './services/client-construction-render.service.js';
+export { CodeSnippetService } from './services/code-snippet.service.js';
+export { MethodCallRenderService } from './services/method-call-render.service.js';
 export { FieldSelectionService } from './services/field-selection.service.js';
+export { HttpSnippetService } from './services/http-snippet.service.js';
 export { ModelRenameService } from './services/model-rename.service.js';
 export { ObjectVariantService } from './services/object-variant.service.js';
 export { PatternCharacterService } from './services/pattern-character.service.js';
 export { PatternValueService } from './services/pattern-value.service.js';
 export { ScalarMatchService } from './services/scalar-match.service.js';
 export { ScalarValueService } from './services/scalar-value.service.js';
+export { SnippetValueService } from './services/snippet-value.service.js';
 export { TestValueCandidateService } from './services/test-value-candidate.service.js';
 export { TestValueDeriverService } from './services/test-value-deriver.service.js';
 export { TestValueEntryService } from './services/test-value-entry.service.js';
 export { TestValueFindingService } from './services/test-value-finding.service.js';
+export { TestValueLiteralService } from './services/test-value-literal.service.js';
 export { TestValueListService } from './services/test-value-list.service.js';
 export { TestValueMatchService } from './services/test-value-match.service.js';
 export { TestValueOmissionService } from './services/test-value-omission.service.js';
 export { TestValueObjectService } from './services/test-value-object.service.js';
 export { TestValueVariantService } from './services/test-value-variant.service.js';
+export { WireNameTestValueTypeReader } from './services/wire-name.test-value-type-reader.js';
 export { OutputFileWriterService } from './services/output-file-writer.service.js';
 export { TargetWriterRegistryService } from './services/target-writer-registry.service.js';
 export { createTestValueModule } from './test-value.module.js';
+export { createCodeSnippetService, createHttpSnippetService } from './code-snippet.module.js';
 export { createWriterKitModule } from './writer-kit.module.js';

@@ -55,5 +55,11 @@ export function createStubLanguageProfile(target: string): ILanguageProfile {
       `await each ${itemName} in ${iterableSource}`,
     renderApiMdTypes: (_filePath, typeNames) => [...typeNames],
     renderApiMdMethodLine: ({ name }, { clientPath }) => `${clientPath}.${name}`,
+    snippetLanguage: target,
+    hasOwnSnippetCall: false,
+    renderSnippet: ({ call, clientConstruction }) =>
+      call === null || clientConstruction === null
+        ? []
+        : [clientConstruction, `${call.callee}(${call.args.join(', ')})`].join('\n'),
   };
 }
