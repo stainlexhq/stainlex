@@ -151,10 +151,8 @@ describe('ImportPipelineService', () => {
 
       const text = planned?.plan.configText ?? '';
       expect(planned?.match.source).toBe(source);
-      expect(text).toContain('target: $.paths
-');
-      expect(text).toMatch(/^ +get:
- +x-stainless-snippets:/mu);
+      expect(text).toContain('target: $.paths\n');
+      expect(text).toMatch(/^ +get:\n +x-stainless-snippets:/mu);
       expect(text).toContain('python: client.first()');
       expect(
         collector.list().filter(({ message }) => message.includes('hand-written x-codeSamples (')),

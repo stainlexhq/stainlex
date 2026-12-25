@@ -71,7 +71,7 @@ describe('ImportTargetCompletionService names (review I6, M4)', () => {
     ['Internal', 'package_name: internalsdk'],
     ['Internal', 'go_module_path_override: github.com/internal-sdk/internal-sdk-go'],
     ['Accounts', 'go_module_path_override: github.com/accounts/accounts-go'],
-    ['日本語', 'package_name: sdk\n'],
+    ['日本語', 'python: { package_name: sdk }'],
     ['日本語', 'go_module_path_override: github.com/sdk/sdk-go'],
   ])('guesses names the targets take for %s: %s', (organization, expected) => {
     const text = service.completeGuess(
