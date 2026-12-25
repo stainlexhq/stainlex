@@ -92,7 +92,7 @@ describe('createStainlexCore', () => {
   });
 
   it('lint reports the findings and writes nothing', async () => {
-    const request = prepareFixture('stainless.yml', (text) => text);
+    const request = prepareFixture('stainlex.yml', (text) => text);
 
     const outcome = await core.lint(request);
 
@@ -104,7 +104,7 @@ describe('createStainlexCore', () => {
   });
 
   it('lint under edition 2026-05-06 raises no Config/NotYetHonoured, every switch being honoured, and the V2 normalizer as Config/NormalizerV2Unverified', async () => {
-    const request = prepareFixture('stainless.yml', (text) => `edition: 2026-05-06\n${text}`);
+    const request = prepareFixture('stainlex.yml', (text) => `edition: 2026-05-06\n${text}`);
     const switchCodes = ['Config/NotYetHonoured', 'Config/NormalizerV2Unverified'];
 
     const outcome = await core.lint(request);
@@ -121,19 +121,13 @@ describe('createStainlexCore', () => {
     expect(outcome.isFailing).toBe(false);
   });
 
-  /**
-   * Moves the fixture's workspace file to `.stainlex/workspace.json`, the only place a
-   * `generator_version` is read from, and pins it.
-   */
+  /** Pins a `generator_version` in the fixture's `.stainlex/workspace.json`, the only place it is read from. */
   function pinGeneratorVersion(request: IBuildRequest, version: string): void {
-    const stainlessDirectory = join(request.startDirectory, '.stainless');
-    const workspaceText = readFileSync(join(stainlessDirectory, 'workspace.json'), 'utf8');
-    rmSync(stainlessDirectory, { recursive: true });
-    mkdirSync(join(request.startDirectory, '.stainlex'));
+    const workspacePath = join(request.startDirectory, '.stainlex/workspace.json');
     writeFileSync(
-      join(request.startDirectory, '.stainlex/workspace.json'),
+      workspacePath,
       replaceOnce(
-        workspaceText,
+        readFileSync(workspacePath, 'utf8'),
         '{"openapi_spec"',
         `{"generator_version":"${version}","openapi_spec"`,
       ),
@@ -141,7 +135,7 @@ describe('createStainlexCore', () => {
   }
 
   it('f3-acceptance-4: a workspace pinned to 0.0.0-other stops build before any file is written', async () => {
-    const request = prepareFixture('stainless.yml', (text) => text);
+    const request = prepareFixture('stainlex.yml', (text) => text);
     pinGeneratorVersion(request, '0.0.0-other');
 
     const outcome = await core.build({ ...request, failOn: FailOnThreshold.never });
@@ -163,7 +157,7 @@ describe('createStainlexCore', () => {
   });
 
   it('a workspace pinned to the running version raises nothing', async () => {
-    const request = prepareFixture('stainless.yml', (text) => text);
+    const request = prepareFixture('stainlex.yml', (text) => text);
     pinGeneratorVersion(request, core.version);
 
     const outcome = await core.lint(request);
@@ -175,7 +169,7 @@ describe('createStainlexCore', () => {
 
   it('with isVerbose, Config/EditionsResolved names 2026-01-30 and perEndpointSecurity', async () => {
     const request = prepareFixture(
-      'stainless.yml',
+      'stainlex.yml',
       (text) => `edition: 2026-01-30
 ${text}`,
     );
@@ -196,7 +190,7 @@ ${text}`,
   // Every edition switch is honoured since task 107 (typescriptPnpm), so a skipped target's edition
   // raises nothing; the Note downgrade for an unhonoured switch is covered in edition.service.spec.ts.
   it('lint raises no Config/NotYetHonoured for a skipped target edition, and passes (skip itself is honoured)', async () => {
-    const request = prepareFixture('stainless.yml', (text) =>
+    const request = prepareFixture('stainlex.yml', (text) =>
       replaceOnce(
         text,
         'typescript: { package_name: acme }',
@@ -217,7 +211,7 @@ ${text}`,
   /** Appends a `diagnostics.ignored` section, given as the YAML lines under `ignored:`. */
   function withIgnored(ignoredYaml: string, failOn?: FailOnThreshold): IBuildRequest {
     return prepareFixture(
-      'stainless.yml',
+      'stainlex.yml',
       (text) => `${text}diagnostics:\n  ignored:\n${ignoredYaml}`,
       failOn,
     );
@@ -258,7 +252,7 @@ ${text}`,
 
   it('f4-acceptance-5: ignoring OpenAPISpecFatalError is Config/FatalNotSuppressible, and the Fatal still stops the run', async () => {
     const request = prepareFixture('openapi.yml', () => 'openapi: [unclosed\n');
-    const configPath = join(request.startDirectory, 'stainless.yml');
+    const configPath = join(request.startDirectory, 'stainlex.yml');
     writeFileSync(
       configPath,
       `${readFileSync(configPath, 'utf8')}diagnostics:\n  ignored:\n    OpenAPISpecFatalError: true\n`,
@@ -294,7 +288,7 @@ ${text}`,
 
   it('reports no stale ignore when the config is invalid', async () => {
     const request = prepareFixture(
-      'stainless.yml',
+      'stainlex.yml',
       (text) =>
         `${replaceOnce(text, 'typescript: { package_name: acme }', 'typescript: { package_name: 5 }')}diagnostics:\n  ignored:\n    Model/Recommended: true\n`,
     );
@@ -307,7 +301,7 @@ ${text}`,
   });
 
   it('stops before the SDK model on an invalid config: failing, nothing written', async () => {
-    const request = prepareFixture('stainless.yml', (text) =>
+    const request = prepareFixture('stainlex.yml', (text) =>
       replaceOnce(text, 'typescript: { package_name: acme }', 'typescript: { package_name: 5 }'),
     );
 
@@ -322,7 +316,7 @@ ${text}`,
 
   it('fails a build that stops on an invalid config even with --fail-on never, as nothing was written', async () => {
     const request = prepareFixture(
-      'stainless.yml',
+      'stainlex.yml',
       (text) =>
         replaceOnce(text, 'typescript: { package_name: acme }', 'typescript: { package_name: 5 }'),
       FailOnThreshold.never,
@@ -349,7 +343,7 @@ ${text}`,
 
   it('leaves the exit of lint to --fail-on when it stops on an invalid config', async () => {
     const request = prepareFixture(
-      'stainless.yml',
+      'stainlex.yml',
       (text) =>
         replaceOnce(text, 'typescript: { package_name: acme }', 'typescript: { package_name: 5 }'),
       FailOnThreshold.never,
@@ -365,7 +359,7 @@ ${text}`,
 
   it('transformSpec gives no document and fails, even with --fail-on never, on an invalid config or a Fatal', async () => {
     const invalidConfig = prepareFixture(
-      'stainless.yml',
+      'stainlex.yml',
       (text) =>
         replaceOnce(text, 'typescript: { package_name: acme }', 'typescript: { package_name: 5 }'),
       FailOnThreshold.never,
@@ -389,7 +383,7 @@ ${text}`,
 
   it('transformSpec reports no ignore of an SDK-model code as unused', async () => {
     const request = prepareFixture(
-      'stainless.yml',
+      'stainlex.yml',
       (text) => `${text}diagnostics:\n  ignored:\n    Endpoint/NotConfigured: true\n`,
     );
 
@@ -422,8 +416,8 @@ ${text}`,
   });
 
   it('refuses to build a target with no output path, and keeps the findings beside the error', async () => {
-    const request = prepareFixture('.stainless/workspace.json', () =>
-      JSON.stringify({ openapi_spec: '../openapi.yml', stainless_config: '../stainless.yml' }),
+    const request = prepareFixture('.stainlex/workspace.json', () =>
+      JSON.stringify({ openapi_spec: '../openapi.yml', stainless_config: '../stainlex.yml' }),
     );
 
     const outcome = await core.build(request);
@@ -441,7 +435,7 @@ ${text}`,
 
   it("returns a missing spec as the outcome's error, with the config findings kept", async () => {
     // A finding of stage 3 (validation), which runs before the spec is looked for in stage 5.
-    const request = prepareFixture('stainless.yml', (text) =>
+    const request = prepareFixture('stainlex.yml', (text) =>
       replaceOnce(text, 'typescript: { package_name: acme }', 'typescript: { package_name: 5 }'),
     );
     rmSync(join(request.startDirectory, '.stainless'), { recursive: true });
@@ -457,8 +451,8 @@ ${text}`,
   });
 
   it.each([
-    ['build', 'a workspace file with a trailing comma', '.stainless/workspace.json', 3],
-    ['lint', 'a workspace file with a trailing comma', '.stainless/workspace.json', 3],
+    ['build', 'a workspace file with a trailing comma', '.stainlex/workspace.json', 3],
+    ['lint', 'a workspace file with a trailing comma', '.stainlex/workspace.json', 3],
   ] as const)(
     '%s ends with the located UserGeneratedFatalError for %s, failing and writing nothing',
     async (command, _label, file, line) => {
@@ -483,7 +477,7 @@ ${text}`,
   );
 
   it('ends with a located UserGeneratedFatalError for an unclosed flow map in the config', async () => {
-    const request = prepareFixture('stainless.yml', () => 'organization: {name: acme\nname: x\n');
+    const request = prepareFixture('stainlex.yml', () => 'organization: {name: acme\nname: x\n');
 
     const outcome = await core.build(request);
 
@@ -497,7 +491,7 @@ ${text}`,
   });
 
   it('writes nothing for a target with skip: true', async () => {
-    const request = prepareFixture('stainless.yml', (text) =>
+    const request = prepareFixture('stainlex.yml', (text) =>
       replaceOnce(text, 'typescript: { package_name: acme }', 'typescript: { skip: true }'),
     );
 
@@ -516,7 +510,7 @@ ${text}`,
   });
 
   it('stops a build on duplicate operations across --spec roots: every duplicate reported, nothing written', async () => {
-    const request = prepareFixture('stainless.yml', (text) => text);
+    const request = prepareFixture('stainlex.yml', (text) => text);
     copyFileSync(
       join(request.startDirectory, 'openapi.yml'),
       join(request.startDirectory, 'second.yml'),
@@ -560,7 +554,7 @@ describe('createStainlexCore().build --target (D110)', () => {
     counter += 1;
     const directory = join(temporaryRoot, `run-${counter}`);
     cpSync(fixtureDirectory, directory, { recursive: true });
-    const configPath = join(directory, 'stainless.yml');
+    const configPath = join(directory, 'stainlex.yml');
     writeFileSync(
       configPath,
       replaceOnce(
@@ -571,8 +565,8 @@ describe('createStainlexCore().build --target (D110)', () => {
     );
     if (!isMapped) {
       writeFileSync(
-        join(directory, '.stainless/workspace.json'),
-        '{"openapi_spec":"../openapi.yml","stainless_config":"../stainless.yml"}\n',
+        join(directory, '.stainlex/workspace.json'),
+        '{"openapi_spec":"../openapi.yml","stainless_config":"../stainlex.yml"}\n',
       );
     }
     return {

@@ -119,7 +119,7 @@ describe('createMonitorMethods (F48, task 912)', () => {
     const parts = buildMonitorParts(fixedOptions);
     const source: IMonitorBuildSource = {
       startDirectory: acmeDirectory,
-      configOverride: 'stainless.yml',
+      configOverride: 'stainlex.yml',
       specOverrides: ['openapi.yml'],
       isVerbose: true,
       allowRemoteRefs: false,
@@ -127,7 +127,7 @@ describe('createMonitorMethods (F48, task 912)', () => {
     const apiModel = await parts.loadApiModel.load(source);
     expect(inspectModel).toHaveBeenCalledWith({
       startDirectory: acmeDirectory,
-      configOverride: 'stainless.yml',
+      configOverride: 'stainlex.yml',
       specOverrides: ['openapi.yml'],
       isVerbose: true,
       allowRemoteRefs: false,

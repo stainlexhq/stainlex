@@ -52,7 +52,7 @@ describe('TargetBuildService writes the registry publishers’ files (F39, task 
   }> {
     const directory = mkdtempSync(join(temporaryRoot, 'run-'));
     cpSync(fixtureDirectory, directory, { recursive: true });
-    const configPath = join(directory, 'stainless.yml');
+    const configPath = join(directory, 'stainlex.yml');
     const withPublish = replaceOnce(
       readFileSync(configPath, 'utf8'),
       'typescript: { package_name: acme }',

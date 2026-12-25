@@ -39,6 +39,7 @@ import { ReadmeBlockCheckService } from './readme-block-check.service.js';
 import { TargetCheckService } from './target-check.service.js';
 import { ToolchainService } from './toolchain.service.js';
 import { refuseDependencyOutputPath } from './refuse-dependency-output-path.function.js';
+import { resolveFixtureConfigPath } from '../../../../test/support/fixture-config-path.mjs';
 
 /** The repository root, where the seeded Go module cache lives. */
 const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url));
@@ -149,7 +150,7 @@ describe('TargetCheckService on a written Go SDK (M18 task 1351)', () => {
     const staged = join(scratchRoot, `${name}-source`);
     cpSync(fixtureDirectory, staged, { recursive: true });
     cpSync(join(fixtureDirectory, specFile), join(staged, 'openapi.yml'));
-    const configPath = join(staged, 'stainless.yml');
+    const configPath = resolveFixtureConfigPath(staged);
     const config = readFileSync(configPath, 'utf8');
     if (!config.includes('  go:')) {
       writeFileSync(configPath, stagePetstoreConfig(config));

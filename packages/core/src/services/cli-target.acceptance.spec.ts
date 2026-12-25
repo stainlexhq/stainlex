@@ -51,7 +51,7 @@ describe('the cli target while preview (M8 task 713)', () => {
     counter += 1;
     const directory = join(temporaryRoot, `acme-${String(counter)}`);
     cpSync(acmeDirectory, directory, { recursive: true });
-    const configPath = join(directory, 'stainless.yml');
+    const configPath = join(directory, 'stainlex.yml');
     writeFileSync(configPath, `${readFileSync(configPath, 'utf8')}${targetLines}`);
     stubTargetWrites();
     return (await core.build(createAcmeBuildRequest(directory))).diagnostics;
