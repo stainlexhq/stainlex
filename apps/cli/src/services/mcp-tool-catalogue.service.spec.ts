@@ -221,6 +221,43 @@ describe('McpToolCatalogueService', () => {
     );
   });
 
+  it('serves no command or option that pushes to a git remote, at any level (R31)', () => {
+    const everyOption = commands.flatMap((command) =>
+      command.options.map((option) => ({ command, option })),
+    );
+    const pushing = everyOption.filter(({ option }) =>
+      /push|integrat|roll back/iu.test(`${option.long} ${option.description}`),
+    );
+    // Found by their own help text, so a new option that pushes is caught here before it is served.
+    expect(pushing.map(({ command, option }) => `${command.path} ${option.long}`)).toEqual(
+      expect.arrayContaining([
+        'build --push',
+        'build --integrate',
+        'adopt --push',
+        'adopt --rollback',
+      ]),
+    );
+
+    for (const access of Object.values(McpAccess)) {
+      const tools = listTools(access, ['all']);
+      const served = pushing.filter(({ command, option }) => {
+        const tool = tools.find((candidate) => candidate.commandPath === command.path);
+        const isProperty = tool?.inputSchema.properties[option.attributeName] !== undefined;
+        const isOwnBuildTarget = command.path === 'build' && option.long === '--target';
+        return isProperty && !isOwnBuildTarget;
+      });
+
+      expect(
+        served.map(({ command, option }) => `${command.path} ${option.long}`),
+        access,
+      ).toEqual([]);
+      expect(
+        tools.flatMap((tool) => tool.forcedArguments),
+        access,
+      ).not.toContain('--push');
+    }
+  });
+
   it('forces --offline on build and diff below remote', async () => {
     const lines = [
       { access: McpAccess.write, name: 'build', input: {} },

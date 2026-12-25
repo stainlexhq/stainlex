@@ -44,6 +44,8 @@ const offline = classify('--offline', CommandEffect.read, CommandEffect.remote);
  *   `cli-reference.spec.ts` and is never served by `stainlex mcp`. Any network I/O is `remote` (D212). The resolved
  *   list is pinned in `command-effects.golden.json`, so a change to a classification is a reviewed diff.
  * - Raised above appendix §A by the task 842 audit, never lowered: `adopt --resume` (it continues a pushed adoption).
+ * - **Nothing served pushes to a git remote** (ruling R31): `build --push` and `--integrate`, `adopt --push`, and
+ *   `adopt --rollback`, which pushes a revert, are unservable.
  * - **An agent never names an environment variable or the address its value goes to** (M11 lane D review, I-2):
  *   `--token-env`, `--api-key-env` and `--api-url` are unservable, so a call uses the vendor's own variable and
  *   address. Together they would send any secret of the user's anywhere. `conformance --runtime` is unservable too,
@@ -134,9 +136,9 @@ export const cliCommandGroups: readonly ICliCommandGroup[] = [
           classify('--config-repo'),
           classify('--transformed-spec'),
           classify('--bot-identity'),
-          classify('--push', CommandEffect.remote),
+          classify('--push', CommandEffect.unservable),
           classify('--resume', CommandEffect.remote),
-          classify('--rollback', CommandEffect.remote),
+          classify('--rollback', CommandEffect.unservable),
         ],
       },
       group('workspace'),

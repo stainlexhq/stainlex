@@ -213,7 +213,7 @@
       },
       {
         "long": "--push",
-        "effect": "remote",
+        "effect": "unservable",
         "omittedEffect": null
       },
       {
@@ -223,7 +223,7 @@
       },
       {
         "long": "--rollback",
-        "effect": "remote",
+        "effect": "unservable",
         "omittedEffect": null
       }
     ]

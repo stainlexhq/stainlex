@@ -49,7 +49,8 @@ To move a project from Stainless, call `migrate` first. It reports how stainlex 
   `spec` in the call.
 - Below `--allow remote`, `build`, `diff` and `conformance` use only toolchains that are already cached. If one is missing,
   the result says so. Your user can run the command once in a terminal to fill the cache.
-- No tool commits onto the `generated` branch, pushes a build or watches files.
+- No tool pushes to a git remote, integrates a build into your SDK repository or watches files. `adopt` works in a
+  scratch clone, and your user runs `stainlex adopt --push` to publish it.
 - `postman_push` and `monitor_import_runscope` read the vendor's own variable, `POSTMAN_API_KEY` or `RUNSCOPE_ACCESS_TOKEN`,
   and call the vendor's default address. For another variable or address, such as Postman's EU one, ask your user to run
   the command.

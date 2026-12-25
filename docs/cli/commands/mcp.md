@@ -132,7 +132,7 @@ npx skills add stainlexhq/stainlex
 
 - `--allow read` is the default: it serves the commands and options that change nothing. `write` adds the ones that write files. `remote` adds the ones that use the network, toolchain downloads included.
 - Below `remote`, every command that can work offline is forced to: `stainlex build --offline`, `stainlex diff --offline` and `stainlex conformance --offline`.
-- Some commands and options are never served: the ones that run until you interrupt them, and `stainlex build --integrate`, `stainlex build --push`, `stainlex build --resume` and `stainlex build --config-branch`.
+- Nothing that pushes to a git remote is ever served: not `stainlex build --push`, `stainlex build --integrate`, `stainlex adopt --push` or `stainlex adopt --rollback`. Neither are the commands that run until you interrupt them, `stainlex build --resume` and `stainlex build --config-branch`.
 - An agent can never name an environment variable, the address its value is sent to, or a program to run. So `stainlex postman push` reads `POSTMAN_API_KEY` and `stainlex monitor import runscope` reads `RUNSCOPE_ACCESS_TOKEN`, and each calls its vendor's default address. To use others, such as Postman's EU address, run the command yourself.
 - `--toolsets` takes `get-started`, `build-and-release`, `migrate`, `test`, `monitor` and `postman`, separated by commas, or `all`.
 - It takes no other global flag. A tool call takes its own config, spec, failure threshold and verbosity.
