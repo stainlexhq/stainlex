@@ -1,4 +1,4 @@
-import { mcpServerPackageDirectory } from '@stainlex/sdk-model';
+import { type IMcpServerModel, type ISdkModel, mcpServerPackageDirectory } from '@stainlex/sdk-model';
 import { type IOutputFile } from '@stainlex/writer-kit';
 
 import {
@@ -50,6 +50,22 @@ export class McpReadmeService implements IMcpServerFileBuilder {
       .filter((section): section is string => section !== null);
     const content = `${[...head, ...sections].join('\n\n')}\n`;
     return Promise.resolve([{ path: `${mcpServerPackageDirectory}/README.md`, content }]);
+  }
+
+  /**
+   * Writes the SDK README's "MCP Server" section: the two install buttons and a link to the package (task 756).
+   *
+   * @param mcpServer - the server's options.
+   * @param model - the SDK model.
+   * @returns the section's Markdown.
+   */
+  buildSdkReadmeSection(mcpServer: IMcpServerModel, model: ISdkModel): string {
+    const packageLink = `https://www.npmjs.com/package/${encodeURIComponent(mcpServer.packageName).replaceAll('(', '%28').replaceAll(')', '%29')}`;
+    return [
+      '## MCP Server',
+      `Use the ${toMarkdownText(model.client.className)} API from an AI assistant with [\`${mcpServer.packageName.replaceAll('`', '')}\`](${packageLink}), its MCP server. One click installs it:`,
+      this.mcpInstallLinkService.buildInstallButtons(mcpServer, model),
+    ].join('\n\n');
   }
 
   /** Writes one section; `null` for a slot with no text yet. */

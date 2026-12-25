@@ -30,6 +30,7 @@ describe('TypeScriptLanguageProfile rendering members', () => {
   it('plans the README sections in the order the README has them today', () => {
     expect(languageProfile.readmeSectionPlan).toEqual([
       ReadmeSectionKind.introduction,
+      ReadmeSectionKind.mcpServer,
       ReadmeSectionKind.installation,
       ReadmeSectionKind.usage,
       ReadmeSectionKind.streaming,
