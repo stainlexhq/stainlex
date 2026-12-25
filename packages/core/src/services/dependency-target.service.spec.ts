@@ -1,11 +1,9 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { targetDependencies } from '@stainlex/config';
-import { ReleaseJsonService, ReleaseManifestService } from '@stainlex/release';
 import type { ISdkModel } from '@stainlex/sdk-model';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 import { MissingOutputPathException } from '../exceptions/missing-output-path.exception.js';
 import { buildAcmeSdkModel } from './acme-model.spec-support.js';
@@ -16,19 +14,12 @@ import { DependencyTargetService } from './dependency-target.service.js';
  * the Go SDK it wraps.
  */
 describe('DependencyTargetService', () => {
-  const service = new DependencyTargetService(
-    targetDependencies,
-    new ReleaseManifestService(new ReleaseJsonService()),
-  );
-  const temporaryRoot = mkdtempSync(join(tmpdir(), 'stainlex-dependency-target-'));
+  const service = new DependencyTargetService(targetDependencies);
+  const outputRoot = join(tmpdir(), 'stainlex-dependency-target');
   let acmeModel: ISdkModel;
 
   beforeAll(async () => {
     acmeModel = await buildAcmeSdkModel();
-  });
-
-  afterAll(() => {
-    rmSync(temporaryRoot, { recursive: true, force: true });
   });
 
   /** The acme model with `accounts.create` and the `Account` model excluded for Go. */
@@ -69,7 +60,24 @@ describe('DependencyTargetService', () => {
     expect(listExcludedMethods(cliModel, 'cli')).toEqual(['accounts.create']);
   });
 
-  it('cascades a resource the Go SDK leaves out, and never names the CLI twice', () => {
+  it('cascades a resource and a nested sub-resource the Go SDK leaves out', () => {
+    const [accounts] = acmeModel.resources;
+    if (accounts === undefined) {
+      throw new Error('the acme model has no accounts resource');
+    }
+    const cards = { ...accounts, name: 'cards', excludedTargets: ['go'], subresources: [] };
+    const goModel: ISdkModel = {
+      ...acmeModel,
+      resources: [{ ...accounts, excludedTargets: ['go'], subresources: [cards] }],
+    };
+    const [cliAccounts] = service.cascadeExclusions('cli', goModel, []).resources;
+    expect(cliAccounts?.excludedTargets).toEqual(['go', 'cli']);
+    expect(cliAccounts?.subresources.map(({ excludedTargets }) => excludedTargets)).toEqual([
+      ['go', 'cli'],
+    ]);
+  });
+
+  it('never names the CLI twice', () => {
     const goModel: ISdkModel = {
       ...acmeModel,
       resources: acmeModel.resources.map((resource) => ({
@@ -83,43 +91,21 @@ describe('DependencyTargetService', () => {
     ]);
   });
 
-  it('leaves a target without dependencies untouched', async () => {
+  it('leaves a target without dependencies untouched', () => {
     const goModel = buildGoSkippedModel();
     expect(service.cascadeExclusions('python', acmeModel, [{ target: 'go', model: goModel }])).toBe(
       acmeModel,
     );
-    expect(
-      await service.readDependencyReleases('typescript', [
-        { target: 'go', outputPath: temporaryRoot },
-      ]),
-    ).toEqual(new Map());
   });
 
   it('resolves the Go output path for the CLI check', () => {
-    const goOutputPath = join(temporaryRoot, 'sdk-go');
+    const goOutputPath = join(outputRoot, 'sdk-go');
     expect(
       service.resolveDependencyOutputPath('go', [
-        { target: 'cli', outputPath: join(temporaryRoot, 'cli') },
+        { target: 'cli', outputPath: join(outputRoot, 'cli') },
         { target: 'go', outputPath: goOutputPath },
       ]),
     ).toBe(goOutputPath);
-    expect(() => service.resolveDependencyOutputPath('go', [])).toThrow(
-      MissingOutputPathException,
-    );
-  });
-
-  it('gives the CLI the released Go SDK version', async () => {
-    const goOutputPath = mkdtempSync(join(temporaryRoot, 'go-'));
-    writeFileSync(join(goOutputPath, '.release-please-manifest.json'), '{\n  ".": "1.4.0"\n}\n');
-    expect(
-      await service.readDependencyReleases('cli', [{ target: 'go', outputPath: goOutputPath }]),
-    ).toEqual(new Map([['go', { version: '1.4.0', goSumLines: [] }]]));
-  });
-
-  it('gives the CLI no Go release when the Go output has no manifest yet', async () => {
-    const goOutputPath = mkdtempSync(join(temporaryRoot, 'go-new-'));
-    expect(
-      await service.readDependencyReleases('cli', [{ target: 'go', outputPath: goOutputPath }]),
-    ).toEqual(new Map());
+    expect(() => service.resolveDependencyOutputPath('go', [])).toThrow(MissingOutputPathException);
   });
 });

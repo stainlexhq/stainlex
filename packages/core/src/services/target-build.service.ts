@@ -317,7 +317,11 @@ export class TargetBuildService {
   ): Promise<IWrittenTarget | null> {
     const { writer, outputPath, artefactsModule, registryPublishers } = selectedTarget;
     const { outputFileWriterService, dependencyTargetService } = this.parts;
-    const sourceFiles = await this.writeSourceFiles(writer, inputs);
+    const sourceFiles = await writer.write(inputs.model, {
+      generatorVersion: this.parts.generatorVersion,
+      // Empty in `build`: a dependency's output holds no release (G41); M10 task 833 fills it.
+      dependencyReleases: new Map(),
+    });
     // A writer with no language profile has no artefacts module, so no mock spec and no artefacts.
     const mockSpecFile =
       artefactsModule === null ? null : artefactsModule.mockSpecFileService.build(inputs.spec);
@@ -369,27 +373,6 @@ export class TargetBuildService {
         writer.checkCommands.length > 0 && checkResult.outcome === TargetCheckOutcome.passed,
       uncheckedReason: checkResult.uncheckedReason,
     };
-  }
-
-  /**
-   * Writes a target's own files, telling its writer what each target it is built on has released
-   * (M8 task 733).
-   *
-   * @param writer - the target's writer.
-   * @param inputs - the stage's inputs, with the target's model.
-   * @returns the writer's files.
-   */
-  private async writeSourceFiles(
-    writer: ITargetWriter,
-    inputs: ITargetBuildInputs,
-  ): Promise<readonly IOutputFile[]> {
-    return writer.write(inputs.model, {
-      generatorVersion: this.parts.generatorVersion,
-      dependencyReleases: await this.parts.dependencyTargetService.readDependencyReleases(
-        writer.target,
-        inputs.targetOutputPaths,
-      ),
-    });
   }
 
   /**

@@ -3,15 +3,15 @@
  * M10 seam S6): the CLI's view of the Go SDK it wraps.
  *
  * @remarks
- * Read from the dependency's own output, never from the dependent's config: the two are separate
- * repositories (M10 D200), so the dependency's release manifest is the one source of its version.
+ * Filled only in action release mode, by M10 task 833, from the dependency's own tag: the two are
+ * separate repositories (M10 D200). In `build` there is no release to read, since a dependency's
+ * output path holds only generated files (ruling G41), so `ITargetWriterContext.dependencyReleases`
+ * is empty and the CLI writer takes the version from `go_sdk_version`, else the U-8 default (M10
+ * task 795).
  */
 export interface IDependencyRelease {
-  /** The dependency's released version: its root package's entry in its release manifest. */
+  /** The dependency's released version, from its tag (M10 task 833). */
   version: string;
-  /**
-   * The dependency's `go.sum` lines the dependent's own `go.sum` must carry. Empty in `build`; M10
-   * task 833 fills them in action release mode.
-   */
+  /** The dependency's `go.sum` lines the dependent's own `go.sum` must carry (M10 task 833). */
   goSumLines: readonly string[];
 }

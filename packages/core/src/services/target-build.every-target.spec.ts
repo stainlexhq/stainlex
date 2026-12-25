@@ -7,13 +7,13 @@ import { targetDependencies } from '@stainlex/config';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 import { createMockServerModule } from '@stainlex/mock-server';
 import { SpecPointerService } from '@stainlex/openapi';
+import { NpmRegistryPublisher, ReleaseDoctorService } from '@stainlex/release';
 import {
-  NpmRegistryPublisher,
-  ReleaseDoctorService,
-  ReleaseJsonService,
-  ReleaseManifestService,
-} from '@stainlex/release';
-import { ModelNamingService, npmRegistry, RegistryAuthMethod } from '@stainlex/sdk-model';
+  type ISdkModel,
+  ModelNamingService,
+  npmRegistry,
+  RegistryAuthMethod,
+} from '@stainlex/sdk-model';
 import { createTypescriptModule } from '@stainlex/target-typescript';
 import {
   createWriterKitModule,
@@ -25,6 +25,7 @@ import { afterAll, beforeAll, describe, expect, it, type MockInstance, vi } from
 import { silentCheckEnvironmentListener } from '../constants/python-check-environment.constant.js';
 import { createStubLanguageProfile } from '../../../writer-kit/src/services/language-profile.spec-support.js';
 import { TargetCheckOutcome } from '../enums/target-check-outcome.enum.js';
+import type { IBuildSources } from '../interfaces/i-build-sources.js';
 import type { ITargetBuildInputs } from '../interfaces/i-target-build-inputs.js';
 import type { ITargetsOutcome } from '../interfaces/i-targets-outcome.js';
 import { buildAcmeTargetInputs } from './acme-model.spec-support.js';
@@ -92,34 +93,44 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
       listener: silentCheckEnvironmentListener,
     }),
   });
-  const targetBuildService = new TargetBuildService({
-    writerArtefacts: writers.map((writer) => ({
-      writer,
-      artefactsModule: createArtefactsModule(writer.languageProfile, new SpecPointerService()),
-      registryPublishers: writer === typeScriptWriter ? [new NpmRegistryPublisher()] : [],
-    })),
+  /** Every part but the writers, shared with the dependent-target build below. */
+  const dependentBuildParts = {
     outputFileWriterService: writerKitModule.outputFileWriterService,
     targetCheckService,
     generatorVersion: '0.0.0-test',
     targetFindingMapperService: new TargetFindingMapperService(new SpecPointerService()),
     releaseDoctorService: new ReleaseDoctorService(),
-    dependencyTargetService: new DependencyTargetService(
-      targetDependencies,
-      new ReleaseManifestService(new ReleaseJsonService()),
-    ),
+    dependencyTargetService: new DependencyTargetService(targetDependencies),
     shapeMemberService: new ShapeMemberService(),
     unsupportedSkipService: new UnsupportedSkipService(
       new ShapeMemberService(),
       new SkippedMemberCascadeService(new ShapeMemberService()),
       new SkippedReadmeExampleService(new ShapeMemberService()),
     ),
+  };
+  const targetBuildService = new TargetBuildService({
+    ...dependentBuildParts,
+    writerArtefacts: writers.map((writer) => ({
+      writer,
+      artefactsModule: createArtefactsModule(writer.languageProfile, new SpecPointerService()),
+      registryPublishers: writer === typeScriptWriter ? [new NpmRegistryPublisher()] : [],
+    })),
   });
   let check: MockInstance<TargetCheckService['check']>;
   let outcome: ITargetsOutcome;
   let buildInputs: ITargetBuildInputs;
+  let buildSources: IBuildSources;
 
   beforeAll(async () => {
+    // Calls through: only records the sources the acme build's SDK-model stage passes.
+    const reportUnwritableShapes = vi.spyOn(TargetBuildService.prototype, 'reportUnwritableShapes');
     const acmeInputs = await buildAcmeTargetInputs();
+    const [, recordedSources] = reportUnwritableShapes.mock.calls[0] ?? [];
+    if (recordedSources === undefined) {
+      throw new Error('the acme build did not reach its SDK-model stage');
+    }
+    buildSources = recordedSources;
+    reportUnwritableShapes.mockRestore();
     const inputs: ITargetBuildInputs = {
       ...acmeInputs,
       model: {
@@ -255,5 +266,69 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
       false,
     ]);
     expect(unchecked.writtenTargets[0]?.uncheckedReason).toBe('Go was not found');
+  });
+
+  it('gives a dependent target its dependency’s skips before it inspects, and its releases when it writes (M8 task 733)', async () => {
+    // An earlier test restores the check spy; this one runs no toolchain either.
+    vi.spyOn(targetCheckService, 'check').mockResolvedValue({
+      outcome: TargetCheckOutcome.passed,
+      uncheckedReason: null,
+    });
+    const goStub: ISdkTargetWriter = { ...stubWriter, target: 'go' };
+    const cliInspect = vi.fn<ISdkTargetWriter['inspect']>(() => ({ shapes: [], warnings: [] }));
+    const cliWrite = vi.fn<ISdkTargetWriter['write']>(() => Promise.resolve([]));
+    const cliStub: ISdkTargetWriter = {
+      ...stubWriter,
+      target: 'cli',
+      inspect: cliInspect,
+      write: cliWrite,
+    };
+    const dependentBuildService = new TargetBuildService({
+      ...dependentBuildParts,
+      writerArtefacts: [goStub, cliStub].map((writer) => ({
+        writer,
+        artefactsModule: null,
+        registryPublishers: [],
+      })),
+    });
+    const goSkippedModel = {
+      ...buildInputs.model,
+      resources: buildInputs.model.resources.map((resource) => ({
+        ...resource,
+        methods: resource.methods.map((method) =>
+          method.name === 'create' ? { ...method, excludedTargets: ['go'] } : method,
+        ),
+      })),
+    };
+    const isCliExcluded = (model: ISdkModel | undefined): boolean[] =>
+      (model?.resources ?? []).flatMap(({ methods }) =>
+        methods.map(({ excludedTargets }) => excludedTargets.includes('cli')),
+      );
+
+    const report = dependentBuildService.reportUnwritableShapes(
+      goSkippedModel,
+      { ...buildSources, enabledTargets: ['go', 'cli'] },
+      new DiagnosticCollector(diagnosticCatalogue),
+      false,
+    );
+    const cliModel = report.targetModels.find(({ target }) => target === 'cli')?.model;
+    expect(isCliExcluded(cliInspect.mock.calls[0]?.[0])).toEqual([false, true]);
+    expect(isCliExcluded(cliModel)).toEqual([false, true]);
+
+    await dependentBuildService.buildTargets(
+      {
+        ...buildInputs,
+        model: goSkippedModel,
+        enabledTargets: ['go', 'cli'],
+        targetModels: report.targetModels,
+        targetOutputPaths: ['go', 'cli'].map((target) => ({
+          target,
+          outputPath: join(temporaryRoot, `dependent-${target}`),
+        })),
+      },
+      new DiagnosticCollector(diagnosticCatalogue),
+    );
+    expect(isCliExcluded(cliWrite.mock.calls[0]?.[0])).toEqual([false, true]);
+    expect(cliWrite.mock.calls[0]?.[1].dependencyReleases).toEqual(new Map());
   });
 });

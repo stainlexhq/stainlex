@@ -11,11 +11,7 @@ import {
 } from '@stainlex/diagnostics';
 import { createMockServerModule } from '@stainlex/mock-server';
 import { SpecPointerService } from '@stainlex/openapi';
-import {
-  ReleaseDoctorService,
-  ReleaseJsonService,
-  ReleaseManifestService,
-} from '@stainlex/release';
+import { ReleaseDoctorService } from '@stainlex/release';
 import {
   createWriterKitModule,
   type IChildProcessOutcome,
@@ -118,10 +114,7 @@ describe('TargetBuildService with --offline and a cold Python check environment'
       generatorVersion: '0.0.0-test',
       targetFindingMapperService: new TargetFindingMapperService(new SpecPointerService()),
       releaseDoctorService: new ReleaseDoctorService(),
-      dependencyTargetService: new DependencyTargetService(
-        targetDependencies,
-        new ReleaseManifestService(new ReleaseJsonService()),
-      ),
+      dependencyTargetService: new DependencyTargetService(targetDependencies),
       shapeMemberService: new ShapeMemberService(),
       unsupportedSkipService: new UnsupportedSkipService(
         new ShapeMemberService(),

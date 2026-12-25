@@ -6,8 +6,6 @@ import {
   NpmRegistryPublisher,
   PypiRegistryPublisher,
   ReleaseDoctorService,
-  ReleaseJsonService,
-  ReleaseManifestService,
 } from '@stainlex/release';
 import type { ModelNamingService } from '@stainlex/sdk-model';
 import { createCliModule } from '@stainlex/target-cli';
@@ -168,10 +166,7 @@ function createTargetBuildService(
     generatorVersion: targetParts.generatorVersion,
     targetFindingMapperService: new TargetFindingMapperService(targetParts.specPointerService),
     releaseDoctorService: new ReleaseDoctorService(),
-    dependencyTargetService: new DependencyTargetService(
-      targetDependencies,
-      new ReleaseManifestService(new ReleaseJsonService()),
-    ),
+    dependencyTargetService: new DependencyTargetService(targetDependencies),
     writerArtefacts: writers.map((writer) => ({
       writer,
       artefactsModule: isSdkTargetWriter(writer)

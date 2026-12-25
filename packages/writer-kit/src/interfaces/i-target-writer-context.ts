@@ -12,9 +12,8 @@ export interface ITargetWriterContext {
   generatorVersion: string;
   /**
    * What each target this one is built on has released, keyed by that dependency's target name
-   * (`go` for the CLI): its version from its output's release manifest (M8 task 733, M10 seam S6).
-   * Empty for a target with no dependency, and without an entry for a dependency whose output has
-   * no release manifest yet.
+   * (`go` for the CLI; M8 task 733, M10 seam S6). Empty in `build`, where no release exists (G41);
+   * M10 task 833 fills it in action release mode.
    */
   dependencyReleases: ReadonlyMap<string, IDependencyRelease>;
 }
