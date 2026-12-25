@@ -99,6 +99,20 @@ func TestRun(t *testing.T) {
 	}
 }
 
+func TestRunPassesOnAPanicOfTheItems(t *testing.T) {
+	defer func() {
+		if got := recover(); got != "a broken page" {
+			t.Errorf("got %v", got)
+		}
+	}()
+	list := newExplorer(newList(func(yield func(gjson.Result, error) bool) {
+		if yield(gjson.Parse("1"), nil) {
+			panic("a broken page")
+		}
+	}), false)
+	t.Error(list.run(make(parts), io.Discard, nil, readSize))
+}
+
 // writeTo is an output that passes on what is written.
 type writeTo chan string
 

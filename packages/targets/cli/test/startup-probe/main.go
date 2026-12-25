@@ -15,6 +15,13 @@ import (
 	"github.com/urfave/cli/v3"
 )
 
+// listThenPanic is a list whose second page has a bug in its reading.
+func listThenPanic(yield func(gjson.Result, error) bool) {
+	if yield(gjson.Parse(`{"id":1}`), nil) {
+		panic("a broken page")
+	}
+}
+
 func main() {
 	// What a package's init wrote to the terminal comes before this.
 	os.Stdout.WriteString("main\n")
@@ -33,6 +40,10 @@ func main() {
 		}},
 		{Name: "show", Action: show(os.Stdout)},
 		{Name: "show-error", Action: show(os.Stderr)},
+		{Name: "list", Action: func(_ context.Context, command *cli.Command) error {
+			options := cmd.DisplayOptions{Format: "explore", IsFormatExplicit: true, Output: os.Stdout}
+			return cmd.ShowJSONIterator(listThenPanic, 0, options)
+		}},
 	}}
 	// The input of a completion script's call has flags among its words.
 	app.Commands[0].SkipFlagParsing = true

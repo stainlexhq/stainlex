@@ -66,7 +66,7 @@ func (m *explorer) run(input io.Reader, output io.Writer, interrupts <-chan os.S
 			m.resize(width, height)
 		}
 		if fetch := m.nextFetch(); fetch != nil {
-			go func() { fetches <- fetch() }()
+			go func() { fetches <- catchPanic(fetch) }()
 		}
 		if view := m.view(); view != shown {
 			shown = view
@@ -82,6 +82,10 @@ func (m *explorer) run(input io.Reader, output io.Writer, interrupts <-chan os.S
 				m.isDone = true
 			}
 		case result := <-fetches:
+			if result.panic != nil {
+				// Here it reaches the calls that restore the terminal.
+				panic(result.panic)
+			}
 			m.addItems(result)
 		case <-interrupts:
 			m.isDone = true
@@ -89,6 +93,17 @@ func (m *explorer) run(input io.Reader, output io.Writer, interrupts <-chan os.S
 		}
 	}
 	return nil
+}
+
+// catchPanic runs a fetch. A panic in a goroutine would end the program with the terminal as the explorer has
+// it, so it becomes part of the result.
+func catchPanic(fetch func() fetched) (result fetched) {
+	defer func() {
+		if value := recover(); value != nil {
+			result = fetched{panic: value}
+		}
+	}()
+	return fetch()
 }
 
 // toFrame returns what draws a view over the one before it.

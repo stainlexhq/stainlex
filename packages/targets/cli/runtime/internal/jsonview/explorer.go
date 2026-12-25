@@ -69,6 +69,7 @@ type fetched struct {
 	items []entry
 	isEnd bool
 	err   error // what ended the list
+	panic any   // what the fetch panicked with, if it did
 }
 
 // newExplorer returns the explorer of a tree.

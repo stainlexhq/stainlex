@@ -213,3 +213,15 @@ func TestAnErrorIsNotExploredInAFile(t *testing.T) {
 		t.Errorf("got %v, and %q in the file", err, saved)
 	}
 }
+
+// TestAPanicLeavesTheTerminalAsItWas has the reading of a list panic while the explorer is open.
+func TestAPanicLeavesTheTerminalAsItWas(t *testing.T) {
+	running := startOnTerminal(t, nil, "list")
+	if err := running.finish(); err == nil {
+		t.Error("a panic must end the program with an error")
+	}
+	_, after, isClosed := strings.Cut(running.written, "\x1b[?1049l")
+	if !isClosed || !strings.Contains(after, "panic: a broken page") {
+		t.Errorf("the terminal shows %q", running.written)
+	}
+}
