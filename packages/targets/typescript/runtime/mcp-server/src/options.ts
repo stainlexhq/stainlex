@@ -163,13 +163,21 @@ export function readCommandLine(
   };
 }
 
+/** How each of those filters is written in a query. */
+const retiredQueryFilters = retiredFilters.map((name) => name.replaceAll('-', '_'));
+
 /**
  * Applies an HTTP request's `tools` and `no_tools` query parameters to the server's options. A query can only take
- * tools away: one the operator turned off stays off.
+ * tools away: one the operator turned off stays off. A filter of an older server is refused rather than ignored,
+ * because the client would then reach more than it asked for.
  *
  * @throws Error naming the parameter whose value cannot be used.
  */
 export function applyQueryOptions(options: ServerOptions, query: URLSearchParams): ServerOptions {
+  const filter = retiredQueryFilters.find((name) => query.has(name));
+  if (filter !== undefined) {
+    throw new Error(`${filter}: this server cannot filter by it; use tools or no_tools`);
+  }
   const requested =
     query.has('tools') ? readToolKinds({ source: 'tools', values: query.getAll('tools') }) : toolKinds;
   const leftOut = readToolKinds({ source: 'no_tools', values: query.getAll('no_tools') });

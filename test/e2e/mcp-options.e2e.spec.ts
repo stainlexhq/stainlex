@@ -372,6 +372,17 @@ describe.skipIf(!isMcpInstallExpected)('the generated MCP server options (M9 tas
     expect(() => read(...args)).toThrow(message);
   });
 
+  it.each(['operation', 'resource', 'tag', 'tool'].flatMap((name) => [name, `no_${name}`]))(
+    'refuses the 2025 filter %s in a query, which would leave the client less restricted than it asked',
+    (name) => {
+      const apply = (): IMcpServerOptions =>
+        optionsModule.applyQueryOptions(read(), new URLSearchParams({ [name]: 'read' }));
+
+      expect(apply).toThrow(new RegExp(`^${name}: .*tools`, 'u'));
+      expect(apply).not.toThrow(/"read"/u);
+    },
+  );
+
   it('lets a query narrow the tools, never add one the operator turned off', () => {
     const narrow = (options: IMcpServerOptions, query: string): readonly string[] =>
       optionsModule.applyQueryOptions(options, new URLSearchParams(query)).tools;
