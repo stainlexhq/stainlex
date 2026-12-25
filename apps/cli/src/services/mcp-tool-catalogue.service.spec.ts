@@ -263,6 +263,17 @@ describe('McpToolCatalogueService', () => {
     expect(listTools(McpAccess.remote, ['all'])).toHaveLength(26);
   });
 
+  it.each([
+    [McpAccess.read, 8, 10],
+    [McpAccess.write, 11, 19],
+    [McpAccess.remote, 13, 26],
+  ])('at %s, lists %i tools at the defaults and %i with all toolsets', (access, some, every) => {
+    expect([listTools(access, defaultToolsets).length, listTools(access, ['all']).length]).toEqual([
+      some,
+      every,
+    ]);
+  });
+
   it('leaves out a command whose required option is above the access level', () => {
     const names = listTools(McpAccess.write, ['all']).map((tool) => tool.name);
 
