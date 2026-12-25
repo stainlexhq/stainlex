@@ -10,6 +10,9 @@ import {
 import type { IDeprecatedKey } from '../interfaces/i-deprecated-key.js';
 import type { ConfigDiscoveryStep } from '../enums/config-discovery-step.enum.js';
 
+/** The command that moves a Stainless project it finds in the current directory. */
+const plainInitCommand = 'stainlex init';
+
 /**
  * Builds and records the diagnostics F2 raises while it finds and reads the config and the
  * workspace file, so each code is declared with its severity in one place.
@@ -62,9 +65,9 @@ export class ConfigDiagnosticService {
         'Migration/NotMigrated',
         DiagnosticSeverity.fatal,
         null,
-        `This project has Stainless files (${stainlessFiles.join(', ')}) and no stainlex.yml, so stainlex has no config to read.`,
+        `This project has Stainless files (${stainlessFiles.join(', ')}) and no stainlex.yml. Run \`stainlex init\` once to move them.`,
       ),
-      fix: this.describeMigrationFix(configFile),
+      fix: this.describeMigrationFix(plainInitCommand, configFile),
       detail: stainlessFiles.join('\n'),
     };
     collector.add(diagnostic);
@@ -77,16 +80,25 @@ export class ConfigDiagnosticService {
    *
    * @param collector - the run's collector.
    * @param configFile - the pointed-at file, relative to the start directory, POSIX.
+   * @param isImportedFromStart - whether a plain `init` finds the file; one in another folder has to
+   *   be named, or `init` would set up a new project instead.
    */
-  reportNotMigratedPointer(collector: DiagnosticCollector, configFile: string): void {
+  reportNotMigratedPointer(
+    collector: DiagnosticCollector,
+    configFile: string,
+    isImportedFromStart: boolean,
+  ): void {
+    const command = isImportedFromStart
+      ? plainInitCommand
+      : `${plainInitCommand} --config ${configFile}`;
     collector.add({
       ...this.build(
         'Migration/NotMigrated',
         DiagnosticSeverity.warning,
         null,
-        `${configFile} is a Stainless-named config. It is read as you asked, but stainlex.yml is the config now.`,
+        `${configFile} is a Stainless-named config. It is read as you asked. Run \`${command}\` once to move it to its stainlex name.`,
       ),
-      fix: this.describeMigrationFix(configFile),
+      fix: this.describeMigrationFix(command, configFile),
     });
   }
 
@@ -348,9 +360,9 @@ export class ConfigDiagnosticService {
   }
 
   /** The one fix text of every `Migration/NotMigrated` finding: what to run, and the way to keep building. */
-  private describeMigrationFix(configFile: string | null): string {
+  private describeMigrationFix(command: string, configFile: string | null): string {
     const shownConfigFile = configFile ?? '<path to your Stainless config>';
-    return `Run \`stainlex init\` once in the project root (\`npx @stainlex/cli init\` when stainlex is not installed): it writes stainlex.yml from your Stainless files and retires them, and git keeps the originals. To keep building until then, pass \`--config ${shownConfigFile}\` (in the GitHub Action, \`config_path: ${shownConfigFile}\`).`;
+    return `Run \`${command}\` once (\`${command.replace('stainlex', 'npx @stainlex/cli')}\` when stainlex is not installed): it writes stainlex.yml from your Stainless files and retires them, and git keeps the originals. To keep building until then, pass \`--config ${shownConfigFile}\` (in the GitHub Action, \`config_path: ${shownConfigFile}\`).`;
   }
 
   private build(

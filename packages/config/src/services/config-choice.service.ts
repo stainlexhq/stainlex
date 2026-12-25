@@ -1,5 +1,5 @@
 import { existsSync, readdirSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 
 import {
   type DiagnosticCollector,
@@ -14,9 +14,11 @@ import {
 } from '../constants/stainless-file-catalogue.constant.js';
 import {
   stainlexConfigFileName,
+  stainlexDirectoryName,
   stainlexPerProjectConfigSuffix,
 } from '../constants/workspace-file-names.constant.js';
 import { ConfigDiscoveryStep } from '../enums/config-discovery-step.enum.js';
+import { ConfigFileMovedException } from '../exceptions/config-file-moved.exception.js';
 import { ConfigFileNotFoundException } from '../exceptions/config-file-not-found.exception.js';
 import type { IConfigChoice } from '../interfaces/i-config-choice.js';
 import type { IDiscoveryRequest } from '../interfaces/i-discovery-request.js';
@@ -80,7 +82,14 @@ export class ConfigChoiceService {
     const start = resolve(request.startDirectory);
     if (request.configOverride !== null) {
       const path = resolve(start, request.configOverride);
-      this.warnOnStainlessPointer(path, start, collector);
+      this.assertOverrideNotMoved(path, request.configOverride);
+      const pointer = workspaceFile?.stainless_config;
+      const isStainlessWorkspace = basename(workspaceDirectory) !== stainlexDirectoryName;
+      const stainlessPointer =
+        pointer === undefined || !isStainlessWorkspace
+          ? null
+          : resolve(workspaceDirectory, pointer);
+      this.warnOnStainlessPointer(path, start, stainlessPointer, collector);
       return { path, step: ConfigDiscoveryStep.configFlag };
     }
     const choice = this.resolveImplicitConfig(start, workspaceDirectory, workspaceFile, collector);
@@ -122,25 +131,86 @@ export class ConfigChoiceService {
     if (existsSync(stainlexYmlPath)) {
       return { path: stainlexYmlPath, step: ConfigDiscoveryStep.currentDirectoryStainlexYml };
     }
-    return {
-      path: this.findConfigFile(start),
-      step: ConfigDiscoveryStep.historicalStainlessConfig,
-    };
+    const path = this.findOnlyStainlessConfig(start);
+    if (path === null) {
+      throw new ConfigFileNotFoundException(toPosixPath(start));
+    }
+    return { path, step: ConfigDiscoveryStep.historicalStainlessConfig };
+  }
+
+  /**
+   * The one Stainless config a directory holds, by the catalogue the importer reads, so a revision
+   * from before the migration is read in every layout `init` moves.
+   *
+   * @returns the config, or `null` when there is none.
+   * @throws PipelineStoppedException carrying `Migration/AmbiguousConfigFile` when there are several.
+   */
+  private findOnlyStainlessConfig(directory: string): string | null {
+    const configs = this.stainlessFileScanService.findStainlessConfigs(directory);
+    if (configs.length > 1) {
+      this.stopOnAmbiguousConfig(
+        directory,
+        configs.map((path) => toPosixPath(relative(directory, path))),
+      );
+    }
+    return configs[0] ?? null;
   }
 
   /**
    * The `--config` of a past revision. One override names the config on both sides of a diff, so
    * `api/stainlex.yml` on the head is `api/stainless.yml` on a base from before the migration, and
-   * `acme.stainlex.yml` is `acme.stainless.yml`.
+   * `acme.stainlex.yml` is `acme.stainless.yml`. A lone `openapi.stainless.yml` becomes
+   * `stainlex.yml` too, so with no counterpart that name means the one Stainless config there.
    *
-   * @returns the Stainless-named counterpart when only that exists, else the override itself.
+   * @returns the Stainless config the override was before the migration, else the override itself.
    */
   private resolveHistoricalOverride(path: string): string {
     if (!path.endsWith(stainlexConfigFileName) || existsSync(path)) {
       return path;
     }
     const stainlessPath = `${path.slice(0, -stainlexConfigFileName.length)}${stainlessConfigFileName}`;
-    return existsSync(stainlessPath) ? stainlessPath : path;
+    if (existsSync(stainlessPath)) {
+      return stainlessPath;
+    }
+    const isPlainName = basename(path) === stainlexConfigFileName;
+    return (isPlainName ? this.findOnlyStainlessConfig(dirname(path)) : null) ?? path;
+  }
+
+  /**
+   * Stops on a `--config` that names a Stainless config `init` has moved: the usual CI step nobody
+   * updated.
+   *
+   * @throws ConfigFileMovedException with the option to pass, in the folder the user typed.
+   */
+  private assertOverrideNotMoved(path: string, configOverride: string): void {
+    const movedPath = existsSync(path) ? null : this.stainlessFileScanService.findMovedConfig(path);
+    if (movedPath !== null) {
+      const typedPath = toPosixPath(configOverride);
+      const typedFolder = typedPath.slice(0, typedPath.lastIndexOf('/') + 1);
+      const option = `${typedFolder}${basename(movedPath)}`;
+      throw new ConfigFileMovedException(
+        typedPath,
+        option,
+        `Pass \`--config ${option}\` (in the GitHub Action, \`config_path: ${option}\`).`,
+      );
+    }
+  }
+
+  /**
+   * Stops on a workspace file whose `stainless_config` names a Stainless config that was moved.
+   *
+   * @throws ConfigFileMovedException with the value to write.
+   */
+  private assertPointerNotMoved(path: string, workspaceDirectory: string): void {
+    const movedPath = existsSync(path) ? null : this.stainlessFileScanService.findMovedConfig(path);
+    if (movedPath !== null) {
+      const show = (target: string): string => toPosixPath(relative(workspaceDirectory, target));
+      throw new ConfigFileMovedException(
+        show(path),
+        show(movedPath),
+        `Set \`stainless_config\` to \`${show(movedPath)}\` in .stainlex/workspace.json.`,
+      );
+    }
   }
 
   /** Rules 2 and 3: the workspace file's `stainless_config`, else `stainlex.yml` here, else a stop. */
@@ -153,7 +223,8 @@ export class ConfigChoiceService {
     const configFromWorkspace = workspaceFile?.stainless_config;
     if (configFromWorkspace !== undefined) {
       const path = resolve(workspaceDirectory, configFromWorkspace);
-      this.warnOnStainlessPointer(path, start, collector);
+      this.assertPointerNotMoved(path, workspaceDirectory);
+      this.warnOnStainlessPointer(path, start, null, collector);
       return { path, step: ConfigDiscoveryStep.workspaceStainlessConfig };
     }
     const stainlexYmlPath = join(start, stainlexConfigFileName);
@@ -163,18 +234,32 @@ export class ConfigChoiceService {
     return this.stopWithoutStainlexConfig(start, collector);
   }
 
-  /** Warns when an explicit pointer names a Stainless-named file; the file is still read. */
+  /**
+   * Warns when an explicit pointer names a Stainless-named file; the file is still read. A file that
+   * is not there gets no warning, only the not-found error that follows.
+   *
+   * @param stainlessPointer - the config the Stainless workspace file names, absolute, which a plain
+   *   `init` imports wherever it sits; `null` when nothing names one.
+   */
   private warnOnStainlessPointer(
     path: string,
     start: string,
+    stainlessPointer: string | null,
     collector: DiagnosticCollector,
   ): void {
-    if (this.stainlessFileScanService.isStainlessFileName(path)) {
-      this.configDiagnosticService.reportNotMigratedPointer(
-        collector,
-        toPosixPath(relative(start, path)),
-      );
+    if (!this.stainlessFileScanService.isStainlessFileName(path) || !existsSync(path)) {
+      return;
     }
+    const isImportedFromStart =
+      path === stainlessPointer ||
+      this.stainlessFileScanService
+        .findStainlessConfigs(start)
+        .some((config) => resolve(config) === path);
+    this.configDiagnosticService.reportNotMigratedPointer(
+      collector,
+      toPosixPath(relative(start, path)),
+      isImportedFromStart,
+    );
   }
 
   /** The Stainless files visible from the start directory, relative to it, POSIX, sorted. */

@@ -1,10 +1,12 @@
 import { mkdir, realpath } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
 
+import { ConfigFileNotFoundException } from '@stainlex/config';
 import { DiagnosticSeverity, FailOnThreshold } from '@stainlex/diagnostics';
 import type { GitRepositoryService } from '@stainlex/repo';
 
 import { DiffBuildFailedException } from '../exceptions/diff-build-failed.exception.js';
+import { RevisionConfigNotFoundException } from '../exceptions/revision-config-not-found.exception.js';
 import type { IBuildRequest } from '../interfaces/i-build-request.js';
 import type { IDiffRequest } from '../interfaces/i-diff-request.js';
 import type { IDiffSide } from '../interfaces/i-diff-side.js';
@@ -48,6 +50,7 @@ export class DiffSideBuildService {
    * @param scratchRoot - the diff's scratch directory.
    * @returns the side's model, targets, ignore rules and path scope.
    * @throws DiffBuildFailedException when the side does not build into an SDK.
+   * @throws RevisionConfigNotFoundException when a revision holds no config.
    * @throws DomainException the build raised deliberately, such as a missing spec; passed through.
    */
   async build(
@@ -73,6 +76,9 @@ export class DiffSideBuildService {
     };
     const { outcome, model, suppressionRules, pathScope, targets, githubOrg } =
       await this.buildService.buildWithModel(buildRequest);
+    if (outcome.error instanceof ConfigFileNotFoundException && revision !== null) {
+      throw new RevisionConfigNotFoundException(side, revision, request.configOverride);
+    }
     if (outcome.error !== null) {
       throw outcome.error;
     }

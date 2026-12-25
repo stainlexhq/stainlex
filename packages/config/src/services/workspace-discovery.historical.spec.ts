@@ -2,7 +2,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
+import {
+  DiagnosticCollector,
+  diagnosticCatalogue,
+  PipelineStoppedException,
+} from '@stainlex/diagnostics';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -93,6 +97,9 @@ describe('WorkspaceDiscoveryService historical revisions (M19 design §2.2)', ()
   it.each([
     ['api/stainlex.yml', 'api/stainless.yml'],
     ['acme.stainlex.yml', 'acme.stainless.yml'],
+    ['stainlex.yml', 'openapi.stainless.yml'],
+    ['api/stainlex.yml', 'api/openapi.stainless.yml'],
+    ['stainless/stainlex.yml', 'stainless/stainless.yml'],
   ])(
     'reads --config %s as the %s of a pre-migration revision',
     (configOverride, preMigrationName) => {
@@ -104,6 +111,24 @@ describe('WorkspaceDiscoveryService historical revisions (M19 design §2.2)', ()
       expect(collector.list()).toEqual([]);
     },
   );
+
+  it('finds the config of a pre-migration stainless/ folder', () => {
+    const root = createProject({
+      'stainless/stainless.yml': '',
+      'stainless/workspace.json': '{"openapi_spec":"../openapi.yml"}',
+    });
+
+    const { workspace, collector } = discoverIn(root, true);
+
+    expect(workspace.configPath.endsWith('/stainless/stainless.yml')).toBe(true);
+    expect(collector.list()).toEqual([]);
+  });
+
+  it('never picks one of several configs for a --config that names none of them', () => {
+    const root = createProject({ 'alpha.stainless.yml': '', 'beta.stainless.yml': '' });
+
+    expect(() => discoverIn(root, true, 'stainlex.yml')).toThrow(PipelineStoppedException);
+  });
 
   it('takes stainlex.yml when the revision is after the migration, with no leftover finding', () => {
     const root = createProject({ 'stainlex.yml': '', 'stainless.yml': '' });

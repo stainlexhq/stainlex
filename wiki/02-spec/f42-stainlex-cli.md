@@ -220,7 +220,8 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
   a Fatal prints no document and exits `1` whatever `--fail-on` says. `spec` without `--transformed`
   is invalid usage (exit `2`). A deliberate failure (no config, no spec) is printed on stderr and
   exits with its own code.
-- **Codes `error` can hold:** `configFileNotFound` (`2`), `specFileNotFound` (`2`),
+- **Codes `error` can hold:** `configFileNotFound` (`2`), `configFileMoved` (`2`), `revisionConfigNotFound` (`2`),
+  `specFileNotFound` (`2`),
   `missingOutputPath` (`2`), `outputPathOverlap` (`2`), `outputPathNotOwned` (`2`),
   `missingPackageName` (`1`), `unwritableSdkModel` (`1`, an internal guard since M1a: an unwritable
   shape is the diagnostic `Unsupported/NotYetWritten`),
