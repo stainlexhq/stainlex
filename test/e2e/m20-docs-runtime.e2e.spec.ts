@@ -43,6 +43,42 @@ export default defineConfig({
 });
 `;
 
+/** A guide with the components most docs sites use, to prove they build offline from the seeded store. */
+const componentsGuide = `---
+title: Components
+---
+
+import { Aside, Card, Steps, TabItem, Tabs } from '@astrojs/starlight/components';
+
+<Tabs>
+  <TabItem label="npm">Run npm install petstore.</TabItem>
+  <TabItem label="pnpm">Run pnpm add petstore.</TabItem>
+</Tabs>
+
+<Steps>
+
+1. First step
+2. Second step
+
+</Steps>
+
+<Aside type="tip">Tip text</Aside>
+
+<Card title="Card title">Card body</Card>
+
+\`\`\`ts
+const answer = 42;
+\`\`\`
+
+![A pixel](../../../assets/pixel.png)
+`;
+
+/** A 1 by 1 PNG. */
+const pixelPng = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+  'base64',
+);
+
 const mdxGuide = `---
 title: Setup
 description: Install the SDK
@@ -76,6 +112,9 @@ async function writeSite(siteRoot: string, sdk: IDocsSdkJson): Promise<void> {
   writeFileSync(join(siteRoot, 'src/stainlex/sdk.json'), `${JSON.stringify(sdk, null, 2)}\n`);
   mkdirSync(join(siteRoot, 'src/content/docs/guides'), { recursive: true });
   writeFileSync(join(siteRoot, 'src/content/docs/guides/setup.mdx'), mdxGuide);
+  writeFileSync(join(siteRoot, 'src/content/docs/guides/components.mdx'), componentsGuide);
+  mkdirSync(join(siteRoot, 'src/assets'), { recursive: true });
+  writeFileSync(join(siteRoot, 'src/assets/pixel.png'), pixelPng);
   writeFileSync(join(siteRoot, 'astro.config.mjs'), astroConfig);
   writeFileSync(join(siteRoot, 'tsconfig.json'), tsconfig);
 }
@@ -114,6 +153,20 @@ function expectTwinsAndLlms(siteRoot: string): void {
   expect(guide).toContain('~~old~~ text');
   expect(guide).not.toMatch(/^import |<Card|sl-anchor/mu);
   expect(existsSync(join(siteRoot, 'dist/guide.md'))).toBe(true);
+  expect(readDist(siteRoot, 'guides/components/index.html')).toContain('Card body');
+  const components = readDist(siteRoot, 'guides/components.md');
+  for (const text of [
+    'npm install petstore',
+    'pnpm add petstore',
+    'First step',
+    'Tip text',
+    'Card body',
+    'const answer = 42;',
+  ]) {
+    expect(components).toContain(text);
+  }
+  expect(components).toContain('![A pixel]');
+  expect(components).not.toMatch(/^import |<Tabs|<Steps/mu);
   const llms = readDist(siteRoot, 'llms.txt');
   expect(llms).toContain('# Petstore');
   expect(llms).toContain('- [Setup](/docs/guides/setup.md): Install the SDK');
