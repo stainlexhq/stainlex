@@ -81,7 +81,7 @@ describe('PreviewBaseService', () => {
     const directory = join(temporaryRoot, `repository-${String(counter)}`);
     cpSync(fixtureDirectory, directory, { recursive: true });
     if (releaseBranch !== null) {
-      const configPath = join(directory, 'stainless.yml');
+      const configPath = join(directory, 'stainlex.yml');
       writeFileSync(
         configPath,
         replaceOnce(
@@ -187,7 +187,7 @@ describe('PreviewBaseService', () => {
 
   it('reads targets.go.publish.release.branch too, after typescript and python (M6-H)', async () => {
     const { directory } = prepareRepository(null);
-    const configPath = join(directory, 'stainless.yml');
+    const configPath = join(directory, 'stainlex.yml');
     writeFileSync(
       configPath,
       replaceOnce(

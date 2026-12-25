@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { listDeterminismFixtures } from '../test/support/determinism-fixtures.mts';
+import { resolveFixtureConfigPath } from '../test/support/fixture-config-path.mts';
 import { replaceOnce } from '../test/support/replace-once.mjs';
 import type { IPackageManifest } from './interfaces/package-manifest.interface.ts';
 
@@ -979,7 +980,7 @@ describe('the determinism fixture list', () => {
     const petstore = fixtures.find(({ name }) => name === 'postman/petstore-swagger2');
 
     expect(petstore?.postmanSpecFileName).toBe('openapi3.yaml');
-    expect(existsSync(join(petstore?.directory ?? '', 'stainless.yml'))).toBe(true);
+    expect(existsSync(join(petstore?.directory ?? '', 'stainlex.yml'))).toBe(true);
     expect(fixtures.filter(({ postmanSpecFileName }) => postmanSpecFileName !== null)).toHaveLength(
       1,
     );
@@ -989,8 +990,8 @@ describe('the determinism fixture list', () => {
     const others = fixtures.filter(({ name }) => name !== 'init/petstore-swagger2');
 
     expect(others.filter(({ initSpecFileName }) => initSpecFileName !== null)).toEqual([]);
-    expect(others.filter(({ directory }) => !existsSync(join(directory, 'stainless.yml')))).toEqual(
-      [],
-    );
+    expect(
+      others.filter(({ directory }) => !existsSync(resolveFixtureConfigPath(directory))),
+    ).toEqual([]);
   });
 });

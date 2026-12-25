@@ -25,7 +25,7 @@ stainlex generates for an API ([F30](f30-cli-target.md)).
 
 | Command | What it does | Feature |
 |---|---|---|
-| `stainlex init` | Bootstrap a config from a spec and write a workspace file | [F9](f09-config-bootstrap.md) |
+| `stainlex init` | Import an existing project, or bootstrap a config from a spec, and write a workspace file | [F9](f09-config-bootstrap.md) |
 | `stainlex lint [--watch] [--fix]` | Ingest, transform and normalise; print diagnostics only | [F4](f04-diagnostics.md) |
 | `stainlex build [--target <t>...]` | Full pipeline: emit, format, lint, test; write each target to its output path | [F20](f20-target-contract.md)–[F35](f35-tests-and-mock-server.md) |
 | `stainlex build --integrate [--target <t>...] [--push] [--resume]` | Also commit to `generated` and run the merge chain onto the integrated branch; `--target` integrates only the named targets (D110); `--push` pushes `generated` fast-forward only; `--resume` continues after the conflict review merges | [F37](f37-custom-code-preservation.md) |
@@ -110,9 +110,7 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
 **Status** (M0 2026-10-29, M1a 2026-11-01, then `in-progress`; `built` since M5c task 502, 2026-11-11, see the last note on this page; the bullets below read as of M1a to M3). Rulings G*n* are in
 `.superpowers/sdd/m0-generation-plan-v1/progress.md`, R*n* in
 `.superpowers/sdd/m0-foundations-plan-v1/progress.md`.
-- **Built:** `build` and `lint`; in M5c also `lint --fix` and `--watch --format jsonl`; in M1a also `schema [--result]`, `spec --transformed`,
-  `workspace init|status` and `lint --watch` (below). Every other command in the table prints "lands in phase N" and exits `2`. Flags: `--spec`
-  (repeatable), `--allow-remote-refs`, `--config`, `--format pretty|json`, `--fail-on`, `--verbose`,
+- **Built:** `build` and `lint`; in M5c also `lint --fix` and `--watch --format jsonl`; in M1a also `schema [--result]`, `spec --transformed`, `workspace init|status` and `lint --watch` (below). Every other command in the table prints "lands in phase N" and exits `2`. Flags: `--spec` (repeatable), `--allow-remote-refs`, `--config`, `--format pretty|json`, `--fail-on`, `--verbose`,
   `--debug`, `--version`. `--verbose` turns each discovery step and the resolved editions into Notes.
   `yaml` is refused as invalid usage, and `jsonl` outside `lint --watch`.
 - **`workspace init [--spec <p>] [--config <p>] [--output-path <target>=<dir>]…`** writes
@@ -133,7 +131,7 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
   repeated `--output-path` is invalid usage.
 - **`workspace status`** prints the workspace discovery finds: workspace file, config, specs,
   targets and `generator_version`, every path relative to the workspace root, and discovery's
-  findings about it (`Config/WorkspaceFileShadowed`, `Migration/HostedServiceKey`, a misplaced
+  findings about it (`Migration/LeftoverStainlessFile`, `Migration/HostedServiceKey`, a misplaced
   `generator_version`), on stderr under `pretty` (M66). No config is loaded, so
   `diagnostics.ignored` does not apply, and the findings do not change the exit code. Under
   `--format json` it is a document of its own, not the run result: `workspaceFile`, `config`,
@@ -397,3 +395,5 @@ Acceptance 1 is **already amended** to keep D36: the note of 2026-11-10 (task 50
 **Note, 2026-12-23 (M18 task 1314, C8): a blocked target always exits `1`.** Cause, traced by reproducing SG `08` (exit `2`) and `09` (exit `1`): both runs had Python and Go blocked by `Unsupported/NotYetWritten`; they differed only in the workspace file. `08` mapped no `output_path` for Python, and `TargetBuildService.selectTargets` resolved a path for every enabled target, blocked or not, so it threw `missingOutputPath` (exit `2`) for a target that would never have been written. `09` mapped every target, so the same refusal exited `1`. A blocked target now needs no output path, so the refusal exits `1` in both. An enabled target that will be written and has no path still exits `2`, before anything is written.
 
 **Note, 2026-12-23 (M18 task 1365): `lint --fix` says what it changed.** Each patch the fix applied prints one line before the diagnostics, ``added `readme: {}` (Config/DefaultApplied)``, for every operation kind; `--format json` lists them under `applied` (result schema stays version 7). See [F4 dated notes](f04-diagnostics-notes.md).
+
+**Note, 2026-12-25 (M19 tasks 1501, 1522 to 1524): one config name, importing `init`, result schema v8.** `--config` reads any file, and without it only `stainlex.yml` is found ([F2](f02-config-file.md)). `init` takes `--from`, `--api` and `--allow-dirty`, imports a Stainless, Fern, Speakeasy or Mintlify project, and prints the commands that undo it. `migrate` previews that import, and `migrate --write` applies it. The `init` and `migrate` documents gain `import` and `existingConfig`, so `cliResultSchemaVersion` is `8` (0.3.0 printed `7`).

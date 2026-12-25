@@ -1,38 +1,61 @@
 ---
 title: Stainless SDK migration guide with the CLI
-description: "Stainless SDK migration guide: lint your stainless.yml, adopt the SDK repo and check for breaking changes with the stainlex CLI, step by step."
+description: "Stainless SDK migration guide: move your stainless.yml to stainlex.yml with one command, build, adopt the SDK repo and check for breaking changes."
 order: 5
 group: Quickstarts
 ---
 
 # Stainless SDK migration guide: move to stainlex with the CLI
 
-This Stainless SDK migration guide has four steps. Stainlex reads an unchanged `stainless.yml`. You check it, build the SDK, then adopt the repository you already
-publish from. You need Node 24 or later. Run each command with `npx @stainlex/cli`. The output below is from a small
-sample project.
+Stainlex is an open-source SDK generator that reads Stainless's config format. Its config file is `stainlex.yml`. This
+guide moves a Stainless project over in five steps: preview, import, lint, build, then adopt the SDK repository you already
+publish from.
 
-No `stainless.yml` yet? `stainlex init --org <name>` writes a first config from your spec.
+You need Node 24 or later, git, and the repository that holds your `stainless.yml`. Run each command there with
+`npx @stainlex/cli`. The output below is from a small sample project.
 
-## 1. Start the Stainless SDK migration
+No `stainless.yml`? `stainlex init --org <name>` writes a first config from your spec, and imports a Fern, Speakeasy or
+Mintlify project it finds.
+
+## 1. Preview the move
 
 ```sh
 $ npx @stainlex/cli migrate
 # stainlex migrate report
-## Inputs
-- Config: `stainless.yml` (found by: the workspace file's stainless_config)
-- Specs: `openapi.yml`
-…
-## Next steps
-1. Settle 1 undocumented key(s) or extension(s): …
-2. Run `stainlex build` to generate the SDKs.
+## Files
+The stainless import would change these files.
+- move `stainless.yml` to `stainlex.yml`
+- move `.stainless/workspace.json` to `.stainlex/workspace.json`
+## Outside the repository
 …
 Result: PASSED (0 errors, 0 warnings)
 ```
 
-The report says how each key is handled. It changed nothing. Add `--write` to rename `targets.node` to
-`targets.typescript`.
+It changes nothing. The report also says how stainlex handles each config key, and lists what you do outside the
+repository, such as editing a workflow that names the old file.
 
-## 2. Lint
+## 2. Import the project
+
+Commit or stash your changes first, then:
+
+```sh
+$ npx @stainlex/cli init
+Imported the stainless project.
+Files:
+  move stainless.yml -> stainlex.yml
+  move .stainless/workspace.json -> .stainlex/workspace.json
+Outside the repository:
+  (nothing to do)
+To undo, before you commit (after it, use git revert), run in a POSIX shell, in /work/acme:
+  …
+```
+
+Your keys are kept as they are. Only the first-line schema comment changes, and `targets.node` becomes
+`targets.typescript`. Review the change and commit it. From now on stainlex reads only `stainlex.yml`.
+
+Not ready to move? `npx @stainlex/cli --config stainless.yml build` still reads the old file, with a warning.
+
+## 3. Lint
 
 ```sh
 $ npx @stainlex/cli lint
@@ -43,7 +66,7 @@ note Endpoint/NotConfigured openapi.yml:46:5 /paths/~1internal~1health/get
 
 One note, no errors. The command exits 1 only for a diagnostic at or above `--fail-on`, which is `error` by default.
 
-## 3. Build
+## 4. Build
 
 ```sh
 $ npx @stainlex/cli build --skip-tests
@@ -56,7 +79,7 @@ Wrote typescript to out/typescript (68 files); lint and tests passed.
 
 It wrote the TypeScript SDK to `out/typescript`. Drop `--skip-tests` to run the SDK's own tests too.
 
-## 4. Adopt the existing repository
+## 5. Adopt the existing repository
 
 ```sh
 $ npx @stainlex/cli adopt sdk
@@ -72,4 +95,5 @@ A fresh adoption needs the time you froze Stainless. Run it again with `--frozen
 - [Migration runbook](../../../wiki/04-migration/runbook.md): the whole move, step by step, with a check for each.
 - [Repo adoption](../../../wiki/04-migration/repo-adoption.md): what adopt checks and why.
 - [`diff`](../commands/diff.md): check the SDK's public surface for breaking changes between two revisions.
-- [`migrate`](../commands/migrate.md), [`lint`](../commands/lint.md), [`build`](../commands/build.md) and [`adopt`](../commands/adopt.md).
+- [`init`](../commands/init.md), [`migrate`](../commands/migrate.md), [`lint`](../commands/lint.md), [`build`](../commands/build.md) and [`adopt`](../commands/adopt.md).
+- [Upgrade to stainlex 0.4](../upgrade-to-0.4.md): for a project that already builds with an earlier stainlex.

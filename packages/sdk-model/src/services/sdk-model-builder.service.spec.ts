@@ -43,11 +43,11 @@ interface IBuildOutcome {
 /**
  * Loads, validates and resolves the acme M0 fixture, failing the test if any of that reports.
  *
- * @param configPath - the config to load; the fixture's own `stainless.yml` by default.
+ * @param configPath - the config to load; the fixture's own `stainlex.yml` by default.
  * @returns everything the SDK model is built from.
  */
 async function loadSource(
-  configPath = join(fixtureDirectory, 'stainless.yml'),
+  configPath = join(fixtureDirectory, 'stainlex.yml'),
 ): Promise<ISdkModelSource> {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const configDocument = configModule.configLoaderService.load(configPath, collector);
@@ -88,10 +88,10 @@ async function buildFixture(): Promise<IBuildOutcome> {
 }
 
 describe('the acme M0 fixture', () => {
-  it('stainless.yml raises no Config/NotYetHonoured and no Config/UndocumentedKey', () => {
+  it('stainlex.yml raises no Config/NotYetHonoured and no Config/UndocumentedKey', () => {
     const collector = new DiagnosticCollector(diagnosticCatalogue);
     const document = configModule.configLoaderService.load(
-      join(fixtureDirectory, 'stainless.yml'),
+      join(fixtureDirectory, 'stainlex.yml'),
       collector,
     );
 
@@ -307,10 +307,10 @@ describe('SdkModelBuilderService', () => {
     ],
   ])('client.isPerEndpointSecurity under %s is %s', async (_label, configHead, expected) => {
     const directory = mkdtempSync(join(tmpdir(), 'stainlex-builder-edition-'));
-    const configPath = join(directory, 'stainless.yml');
+    const configPath = join(directory, 'stainlex.yml');
     writeFileSync(
       configPath,
-      `${configHead}${readFileSync(join(fixtureDirectory, 'stainless.yml'), 'utf8')}`,
+      `${configHead}${readFileSync(join(fixtureDirectory, 'stainlex.yml'), 'utf8')}`,
     );
 
     const model = sdkModelBuilderService.build(
@@ -341,7 +341,7 @@ describe('SdkModelBuilderService', () => {
       inputHashService.md5Hex(readFileSync(join(fixtureDirectory, 'openapi.yml'))),
     );
     expect(model.configHash).toBe(
-      inputHashService.md5Hex(readFileSync(join(fixtureDirectory, 'stainless.yml'))),
+      inputHashService.md5Hex(readFileSync(join(fixtureDirectory, 'stainlex.yml'))),
     );
   });
 

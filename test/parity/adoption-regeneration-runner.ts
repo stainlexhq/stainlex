@@ -167,15 +167,15 @@ export class AdoptionRegenerationRunner {
    * @param inputs - the spec and config.
    */
   private writeWorkspace(workspace: string, inputs: IAdoptionInputs): void {
-    mkdirSync(join(workspace, '.stainless'), { recursive: true });
+    mkdirSync(join(workspace, '.stainlex'), { recursive: true });
     writeFileSync(join(workspace, 'openapi.yml'), inputs.specText);
-    writeFileSync(join(workspace, 'stainless.yml'), inputs.configText);
+    writeFileSync(join(workspace, 'stainlex.yml'), inputs.configText);
     writeFileSync(
-      join(workspace, '.stainless', 'workspace.json'),
+      join(workspace, '.stainlex', 'workspace.json'),
       `${JSON.stringify(
         {
           openapi_spec: '../openapi.yml',
-          stainless_config: '../stainless.yml',
+          stainless_config: '../stainlex.yml',
           targets: {
             [this.layout.fixture.target]: {
               output_path: this.layout.workingPath.replaceAll('\\', '/'),

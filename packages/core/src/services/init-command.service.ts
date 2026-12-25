@@ -69,9 +69,19 @@ export class InitCommandService {
     const existingConfigPath = initImportService.findExistingConfig(
       resolve(request.startDirectory),
     );
-    return existingConfigPath === null
-      ? this.bootstrap(request)
-      : { ...unwrittenOutcome, diagnostics: [], isFailing: false, existingConfigPath };
+    if (existingConfigPath === null) {
+      return this.bootstrap(request);
+    }
+    const diagnostics = this.parts.initOptionReportService.report(request, existingConfigPath);
+    return {
+      ...unwrittenOutcome,
+      diagnostics,
+      isFailing: this.parts.diagnosticsModule.failOnPolicyService.isFailing(
+        diagnostics,
+        request.failOn,
+      ),
+      existingConfigPath,
+    };
   }
 
   /**
@@ -90,9 +100,7 @@ export class InitCommandService {
     if (spec === null) {
       return this.toUnwrittenOutcome(directory, guessCollector.list());
     }
-    const text = this.guessConfig(spec, request, writers, guessCollector);
-    this.parts.initImportService.assertConfigLoads(configPath, text);
-    this.writeConfig(configPath, text);
+    this.writeConfig(configPath, this.guessConfig(spec, request, writers, guessCollector));
     const workspaceFilePath = this.writeWorkspaceFile(directory, specPath, configPath, writers);
     const lintOutcome = await this.parts.buildService.lint({
       ...request,
@@ -197,7 +205,10 @@ export class InitCommandService {
 
   /**
    * Guesses the resources, methods, models, pagination, auth, environments and editions, and emits
-   * the config. `Name/Collision` warnings go to the collector.
+   * the config, checked to load and completed with what its targets need. The findings go to the
+   * collector.
+   *
+   * @throws InitConfigInvalidException when the emitted config does not load, which is a bug.
    */
   private guessConfig(
     spec: ISpecDocument,
@@ -230,7 +241,23 @@ export class InitCommandService {
       unspecifiedOperations: resourceGuess.unspecifiedOperations,
       assistProviders: this.parts.assistProviders,
     });
-    return this.parts.readmeSettingsConfigService.apply(spec, text, collector);
+    const guessed = this.parts.readmeSettingsConfigService.apply(spec, text, collector);
+    this.parts.initImportService.assertConfigLoads(
+      toPosixPath(resolve(request.startDirectory, initConfigFileName)),
+      guessed,
+    );
+    return this.completeConfig(spec, guessed, collector);
+  }
+
+  /** Adds what the enabled targets need and the spec does not name, and its hand-written samples. */
+  private completeConfig(
+    spec: ISpecDocument,
+    configText: string,
+    collector: DiagnosticCollector,
+  ): string {
+    const { importTargetCompletionService, specCodeSamplesService } = this.parts;
+    const completed = importTargetCompletionService.completeGuess(configText, collector);
+    return specCodeSamplesService.apply(spec, completed, [], collector);
   }
 
   /**

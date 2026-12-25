@@ -15,6 +15,7 @@ import {
   listDeterminismFixtures,
   resolvePostmanGoldenDirectory,
 } from '../test/support/determinism-fixtures.mts';
+import { stageFixture } from '../test/support/stage-fixture.mts';
 import { generatePostmanFixture } from './lib/postman-fixture-generation.mjs';
 
 const repositoryRoot = fileURLToPath(new URL('..', import.meta.url));
@@ -27,7 +28,7 @@ try {
   );
   for (const fixture of fixtures) {
     const workingDirectory = join(scratchRoot, fixture.name.replaceAll('/', '-'));
-    cpSync(fixture.directory, workingDirectory, { recursive: true });
+    stageFixture(fixture.directory, workingDirectory);
     const generated = generatePostmanFixture(cliPath, fixture, workingDirectory);
     const expected = resolvePostmanGoldenDirectory(repositoryRoot, fixture);
     rmSync(expected, { recursive: true, force: true });

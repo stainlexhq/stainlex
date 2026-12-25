@@ -16,14 +16,21 @@ export class ConfigFileNotFoundException extends DomainException {
   /**
    * @param searched - the file that does not exist, or the directory searched without a match.
    * @param reason - why the file at `searched` cannot be read, or `null` when there is none.
+   * @param perProjectConfigs - the `*.stainlex.yml` files in the searched directory, which
+   *   discovery never picks by itself but `--config` can name.
    */
   constructor(
     readonly searched: string,
     reason: string | null = null,
+    perProjectConfigs: readonly string[] = [],
   ) {
     const readFailure = reason === null ? '' : ` that can be read (${reason})`;
+    const perProjectHint =
+      perProjectConfigs.length === 0
+        ? ''
+        : ` Found ${perProjectConfigs.join(', ')}: name one with --config.`;
     super(
-      `No stainless config file${readFailure} at ${searched}. Name one with --config, or add stainless.yml, stainlex.yml or *.stainless.yml.`,
+      `No config file${readFailure} at ${searched}. Run stainlex init to write a stainlex.yml, or name a config with --config.${perProjectHint}`,
       [searched],
     );
   }

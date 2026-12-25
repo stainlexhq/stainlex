@@ -58,8 +58,10 @@ F9 owns no config key. It *writes* keys that other features own.
   - Every guessed block carries a YAML comment saying which rule produced it.
   - `init` then runs a full diagnostic pass and prints the result, so the user starts from a known list
     of things to refine.
-- **Never overwrite.** If a config already exists, `init` writes `stainlex.init.yml` alongside it and
-  prints a diff. It never replaces the existing file.
+- **Import before guessing.** A Stainless, Fern, Speakeasy or Mintlify project in the directory is imported
+  into `stainlex.yml` ([F46](f46-stainless-migration.md)). Only a directory with none of them is guessed from the spec.
+- **Never overwrite.** In a project that already has its `stainlex.yml`, `init` changes nothing and says so. A
+  `--target` or `--org` it did not apply is named in a Warning.
 - **Workspace.** `init` also writes the stainlex workspace file ([F2](f02-config-file.md)), with the spec
   path, the config path and one `output_path` per target.
 
@@ -92,7 +94,8 @@ F9 owns no config key. It *writes* keys that other features own.
    `accounts.methods.{list, retrieve, create}` and an `accounts.models.account` model.
 3. A cursor-paginated list response with `data` and `next_cursor` produces a `cursor` scheme with the
    `items` and `next_cursor_field` purposes.
-4. Running `init` where `stainless.yml` exists leaves it untouched and writes `stainlex.init.yml`.
+4. Running `init` where `stainless.yml` exists imports it: the file is renamed to `stainlex.yml`, and the printed
+   undo restores it.
 
 **Note (2026-11-10, M7 task 601, ON-13 item 5).** A name collision during `init` raises `Name/Collision` at Stainless's Warning severity, not Error. The acceptance criteria above are unchanged.
 
@@ -131,3 +134,19 @@ F9 owns no config key. It *writes* keys that other features own.
 **Note (2026-12-24, M18 task 1430, maintainer ruling M2).** The generated test client sets a credential for a root security `[scheme, {}]` on every target, not Python alone (R51): every Stainless-generated test sets one, so the TypeScript and Go tests changing with it is intended. Pinned for TypeScript by `typescript-optional-security.acceptance.spec.ts`.
 
 **Note, 2026-12-24 (M18 net effect).** M18 (Python and Go gaps): `init` takes `--target` (task 1362), resolves a relative server URL (1363) and writes no model that `Name/Collision` would rename (1366). The Petstore v3 keeps `$shared` closed by `lint --fix` on a copy, not by the generator (R50), and `lint --fix` reports what it changed (1365). See the [M18 proof page](../07-implementation/phase-3/m18-python-go-gaps-proof-v1.md).
+
+**Note, 2026-12-25 (M19): `init` imports, and `stainlex.init.yml` is gone.** The Must do and acceptance 4 above are
+rewritten (D183, R40).
+
+**Note, 2026-12-25 (M8 task 738): a guessed config builds for every target `--target` can name.** Python and Go need
+keys TypeScript does not: a package name, for Go a module path, and a first environment. `init` guesses each and
+raises one `Import/Guessed` Note per guess: the package name from the organization, the Go module as
+`github.com/<org>/<org>-go` (`options.go_module_path_override`, so no repository is named that may not exist), and,
+where the spec names no server, `https://api.example.com`, a host reserved for examples.
+
+**Note, 2026-12-25 (M19, user ruling N2): hand-written `x-codeSamples` become snippets once.** Where `init` guesses,
+or imports a Fern, Speakeasy or Mintlify project, each operation's `x-codeSamples` (or `x-code-samples`) is written
+as one `openapi.transforms` entry that sets `x-stainless-snippets` ([F36](f36-code-samples.md)). The first sample of a
+language wins. A sample in a language with no snippet key, such as `curl`, is counted in one `Import/PartialMapping`
+Warning. Converted snippets are printed as written and never type-checked (R36). A Stainless import converts nothing,
+because it must build the same SDK as before.

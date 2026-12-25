@@ -75,10 +75,10 @@ describe('stainlex postman generate and push, against a fake Postman API (F49, t
     converterEnvironment = { STAINLEX_POSTMAN_CONVERTER_DIR: requireSeeded() };
     apiUrl = await api.start();
     copyFixture(fixtureDirectory, projectDirectory);
-    mkdirSync(join(projectDirectory, '.stainless'), { recursive: true });
+    mkdirSync(join(projectDirectory, '.stainlex'), { recursive: true });
     writeFileSync(
-      join(projectDirectory, '.stainless/workspace.json'),
-      '{"openapi_spec":"../openapi3.yaml","stainless_config":"../stainless.yml","targets":{"typescript":{"output_path":"../out/typescript"}}}\n',
+      join(projectDirectory, '.stainlex/workspace.json'),
+      '{"openapi_spec":"../openapi3.yaml","stainless_config":"../stainlex.yml","targets":{"typescript":{"output_path":"../out/typescript"}}}\n',
     );
     const generated = await runCli(
       projectDirectory,

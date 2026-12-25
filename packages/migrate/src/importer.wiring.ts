@@ -1,7 +1,7 @@
 import { KeyPathService, StainlessFileScanService } from '@stainlex/config';
 import { specPointerService } from '@stainlex/openapi';
 import { ReleaseJsonService, ReleaseManifestService } from '@stainlex/release';
-import { YamlEditService } from '@stainlex/source-positions';
+import { YamlEditService, type YamlSourceService } from '@stainlex/source-positions';
 
 import { createSpecAnnotationConversionService } from './annotation.wiring.js';
 import { speakeasyAnnotationRules } from './constants/speakeasy-annotation-rules.constant.js';
@@ -45,6 +45,7 @@ import { SpeakeasySpecPrepareService } from './services/speakeasy-spec-prepare.s
 import { SpeakeasyTargetSelectionService } from './services/speakeasy-target-selection.service.js';
 import { SpeakeasyWorkflowMappingService } from './services/speakeasy-workflow-mapping.service.js';
 import { SpeakeasyConfigImporter } from './services/speakeasy.config-importer.js';
+import { SpecCodeSamplesService } from './services/spec-code-samples.service.js';
 import { StainlessConfigDerivationService } from './services/stainless-config-derivation.service.js';
 import { StainlessImportChecklistService } from './services/stainless-import-checklist.service.js';
 import { StainlessImportSourceService } from './services/stainless-import-source.service.js';
@@ -96,12 +97,23 @@ export function createImportPipelineParts(parts: IImportPipelineWiringParts): II
       new WorkingTreeGuardService(gitRepositoryService),
       new ImportFileMoverService(gitRepositoryService, parts.undoShell),
     ),
-    importTargetCompletionService: new ImportTargetCompletionService(
-      yamlSourceService,
-      new YamlEditService(),
-    ),
+    specCodeSamplesService: new SpecCodeSamplesService(new YamlEditService()),
+    importTargetCompletionService: createImportTargetCompletionService(yamlSourceService),
     yamlSourceService,
   };
+}
+
+/**
+ * Wires the service that settles the keys a target needs, for the import pipeline and the config
+ * `init` guesses.
+ *
+ * @param yamlSourceService - reads the config text.
+ * @returns the service.
+ */
+export function createImportTargetCompletionService(
+  yamlSourceService: YamlSourceService,
+): ImportTargetCompletionService {
+  return new ImportTargetCompletionService(yamlSourceService, new YamlEditService());
 }
 
 /**
