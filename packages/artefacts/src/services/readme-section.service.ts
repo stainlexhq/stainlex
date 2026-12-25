@@ -52,6 +52,8 @@ export class ReadmeSectionService implements IReadmeSectionSource {
   listBuilders(): ReadmeSectionBuilders {
     return {
       [ReadmeSectionKind.introduction]: (context) => this.buildIntroduction(context),
+      [ReadmeSectionKind.mcpServer]: ({ model }) =>
+        this.languageProfile.renderMcpServerSection?.(model) ?? null,
       [ReadmeSectionKind.installation]: (context) => this.buildInstallation(context),
       [ReadmeSectionKind.usage]: (context) => this.buildUsage(context),
       [ReadmeSectionKind.errors]: (context) => this.buildErrors(context),

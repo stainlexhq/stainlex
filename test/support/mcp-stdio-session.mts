@@ -198,8 +198,12 @@ export async function createMcpStdioSession(
   }
   return {
     protocolVersion: client.getNegotiatedProtocolVersion(),
+    instructions: client.getInstructions(),
     listTools: async () => (await client.listTools(undefined, options)).tools,
     callTool: (name, input) => client.callTool({ name, arguments: input }, options),
+    setLogLevel: async (level): Promise<void> => {
+      await client.setLoggingLevel(level, options);
+    },
     stdoutLines: () => [...transport.stdoutLines],
     stderrText: () => transport.stderrText,
     close: () => transport.closeAndReadExitCode(),

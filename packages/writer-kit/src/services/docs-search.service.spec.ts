@@ -159,11 +159,81 @@ describe('DocsSearchService (M8 task 719)', () => {
     expect(retrieve?.perLanguage?.http).toEqual({ example: 'curl retrieve' });
   });
 
+  it('keeps each named example of a language beside its default one', () => {
+    const path = '(resource) accounts > (method) retrieve';
+    const snippets = {
+      ...sdkJson.snippets,
+      'python.default': {
+        [path]: {
+          default: { content: 'py retrieve' },
+          'custom:By name': { content: 'py by name' },
+          'custom:Example 2': { content: 'py two' },
+        },
+      },
+    };
+    const [, retrieve] = docsSearchService.toMethodEntries(
+      { ...sdkJson, snippets },
+      model,
+      'typescript',
+    );
+    expect(retrieve?.perLanguage?.python).toEqual({
+      example: 'py retrieve',
+      examples: [
+        { name: 'By name', content: 'py by name' },
+        { name: 'Example 2', content: 'py two' },
+      ],
+    });
+    expect(retrieve?.perLanguage?.typescript).not.toHaveProperty('examples');
+  });
+
   it('lists one readme entry per language', () => {
-    expect(docsSearchService.toReadmeEntries(sdkJson)).toEqual([
+    expect(docsSearchService.toReadmeEntries(sdkJson, model)).toEqual([
       { language: 'typescript', content: '# Acme TypeScript\n' },
       { language: 'python', content: '# Acme Python\n' },
     ]);
+  });
+
+  /** Projects one README, with `accounts.create` hidden by `mcp: false`. */
+  function toReadme(language: string, content: string, snippet = ''): string | undefined {
+    const snippets = {
+      [`${language}.default`]: {
+        '(resource) accounts > (method) create': { default: { content: snippet } },
+      },
+    };
+    const [entry] = docsSearchService.toReadmeEntries(
+      { ...sdkJson, readme: { [language]: content }, snippets },
+      model,
+    );
+    return entry?.content;
+  }
+
+  it('leaves out a README section whose example calls a method with mcp: false', () => {
+    const intro = '# Acme\n\nThe intro.\n\n';
+    const create =
+      '## Create\n\n```ts\n# not a heading\nawait client.accounts.create({});\n```\n\n';
+    const retrieve = '## Retrieve\n\n```ts\nawait client.accounts.retrieve(id);\n```\n';
+    expect(toReadme('typescript', `${intro}${create}${retrieve}`)).toBe(`${intro}${retrieve}`);
+  });
+
+  it('keeps a section that names a longer call, or is prose about creating accounts', () => {
+    const readme = '# Acme\n\n`client.accounts.createMany()` helps to create accounts.\n';
+    expect(toReadme('typescript', readme)).toBe(readme);
+  });
+
+  it.each([
+    ['go', 'account, err := client.Accounts.New(ctx, acme.AccountNewParams{})', undefined],
+    ['java', 'Account account = client.accounts().create(params);', undefined],
+    ['php', '$account = $client->accounts->create(name: "x");', undefined],
+    ['python', 'client.accounts.with_raw_response.create(name="x")', 'client.accounts.create()'],
+    ['typescript', 'await client.accounts.create().withResponse();', ''],
+    ['typescript', 'await client\n  .accounts\n  .create({});', ''],
+  ])('knows a hidden call as %s writes it: %s', (language, call, snippet = call) => {
+    expect(toReadme(language, `# Acme\n\n## Use\n\n${call}\n`, snippet)).toBe('# Acme\n\n');
+  });
+
+  it('leaves a README with no hidden call byte for byte as it is', () => {
+    const readme = '# Acme\r\n\r\nText\r\n## \r\n~~~\n# x\n~~~';
+    expect(toReadme('typescript', readme)).toBe(readme);
   });
 
   it('serializes the entries as a JSON array with a trailing LF, the same on two runs', () => {

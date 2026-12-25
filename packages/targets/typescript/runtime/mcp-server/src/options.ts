@@ -1,0 +1,463 @@
+import { isatty } from 'node:tty';
+
+import yargs from 'yargs';
+
+import type { MethodPermissions } from './methods-resolver';
+
+/** The two kinds of tool the server has: running code, and searching the documentation. */
+export type ToolKind = 'code' | 'docs';
+
+/** How the server was asked to run. */
+export interface ServerOptions {
+  /** The tools to offer, in the order they are listed; empty when every one is turned off. */
+  tools: readonly ToolKind[];
+  /** How clients reach the server. */
+  transport: 'stdio' | 'http';
+  /** The port the HTTP transport listens on. */
+  port: number;
+  /** The Unix socket the HTTP transport listens on, in place of the port. */
+  socket: string | undefined;
+  /** Which SDK methods submitted code may call. A permission no flag sets is left out. */
+  permissions: MethodPermissions;
+  /** A directory of further documentation to search. */
+  docsDir: string | undefined;
+  /** A file whose text replaces the server's instructions. */
+  customInstructionsPath: string | undefined;
+  /** Whether an HTTP client's headers may set environment values and narrow the permissions. */
+  areClientHeaderOverridesAllowed: boolean;
+  /** Whether debug messages are logged. */
+  isDebug: boolean;
+  /** How log lines are written. */
+  logFormat: 'json' | 'pretty';
+}
+
+/** The file descriptor of stderr, where the log is written. */
+const standardError = 2;
+
+const toolKinds: readonly ToolKind[] = ['code', 'docs'];
+
+/** The value `--tools` once took to load tools on demand, which the two tools made unnecessary. */
+const dynamicTools = 'dynamic';
+
+/** The start of the environment variable every flag has: `--docs-dir` is `MCP_SERVER_DOCS_DIR`. */
+const variablePrefix = 'MCP_SERVER_';
+
+/** How a flag's value is read: `switch` is true or false, and `list` is one or more values. */
+interface FlagDefinition {
+  kind: 'switch' | 'text' | 'list';
+  /** A second name for the flag and its variable. */
+  alias?: string;
+  /** The flag's line in `--help`. A flag without one is of an older server: accepted, noted and not shown. */
+  describe?: string;
+}
+
+const flagDefinitions = {
+  tools: { kind: 'list', describe: 'The tools to offer: code, docs. Both by default.' },
+  'no-tools': { kind: 'list', describe: 'The tools to leave out: code, docs' },
+  transport: { kind: 'text', describe: 'How clients reach the server: stdio (default) or http' },
+  port: { kind: 'text', describe: 'The port to listen on, with the http transport. 3000 by default.' },
+  socket: {
+    kind: 'text',
+    describe: 'The Unix socket to listen on instead of a port, with the http transport',
+  },
+  'code-allow-http-gets': {
+    kind: 'switch',
+    alias: 'allow-http-gets',
+    describe: 'Let code call every SDK method that sends a GET; false leaves only the allowed methods',
+  },
+  'code-allowed-methods': {
+    kind: 'list',
+    alias: 'allowed-methods',
+    describe:
+      'Regular expressions of the SDK methods code may call, such as ^users\\.list$, besides every GET when those are allowed, here or in the configuration this server was generated with. Add --code-allow-http-gets=false to allow these methods alone.',
+  },
+  'code-blocked-methods': {
+    kind: 'list',
+    alias: 'blocked-methods',
+    describe: 'Regular expressions of further SDK methods code may never call',
+  },
+  'code-execution-mode': { kind: 'text', describe: 'Where code runs: local' },
+  'docs-search-mode': { kind: 'text', describe: 'Where documentation is searched: local' },
+  'docs-dir': {
+    kind: 'text',
+    describe:
+      'A directory of further documentation to search. Folders named node_modules or starting with a dot are left out.',
+  },
+  'custom-instructions-path': {
+    kind: 'text',
+    describe: "A file whose text replaces the server's instructions",
+  },
+  'client-header-overrides': {
+    kind: 'switch',
+    describe: "Let an HTTP client's headers set environment values and narrow the permissions",
+  },
+  'no-client-header-overrides': {
+    kind: 'switch',
+    describe: 'Ignore those headers. Use it for a server the public can reach.',
+  },
+  debug: { kind: 'switch', describe: 'Log debug messages' },
+  'log-format': {
+    kind: 'text',
+    describe: 'How log lines are written: json (default) or pretty (default in a terminal)',
+  },
+  'stainless-api-key': { kind: 'text' },
+  client: { kind: 'text' },
+  capability: { kind: 'list' },
+} as const satisfies Record<string, FlagDefinition>;
+
+type FlagName = keyof typeof flagDefinitions;
+
+const flagNames = Object.keys(flagDefinitions) as FlagName[];
+
+/** The flags yargs adds, and the names it keeps for itself. */
+const parserNames = ['help', 'version', '_', '$0'];
+
+/** The flags older servers filtered their tools by. Ignored in silence, they would leave a server open. */
+const retiredFilters = ['operation', 'resource', 'tag', 'tool'].flatMap((name) => [name, `no-${name}`]);
+
+/** The values one flag was given in one place, and what to call that place in a message. */
+interface GivenValues {
+  source: string;
+  values: readonly string[];
+}
+
+/** The flags that were given, each on the command line, in the environment, or both. */
+interface GivenFlags {
+  commandLine: ReadonlyMap<FlagName, GivenValues>;
+  environment: ReadonlyMap<FlagName, GivenValues>;
+}
+
+/**
+ * Reads the server's options from its command line and from the environment, where every flag has a variable:
+ * `--docs-dir` is `MCP_SERVER_DOCS_DIR`. A flag wins over its variable, but what either blocks or leaves out stays so.
+ * An empty variable is one that is not set.
+ *
+ * Flags and values of older servers are accepted, so an existing client configuration still starts the server; one
+ * that no longer has an effect is noted.
+ *
+ * @param args the arguments after the script's name.
+ * @param note receives one line for each argument that has no effect. It must not write to stdout.
+ * @throws Error naming the flag or variable whose value cannot be used.
+ */
+export function readCommandLine(
+  args: readonly string[],
+  note: (text: string) => void = (text) => console.error(text),
+): ServerOptions {
+  const flags: GivenFlags = { commandLine: readArguments(args, note), environment: readEnvironment() };
+  noteUnknownVariables(note);
+  noteRetiredFlags(flags, note);
+  noteLocalOnly(flags, 'code-execution-mode', 'stainless-sandbox', 'Code runs locally.', note);
+  noteLocalOnly(flags, 'docs-search-mode', 'stainless-api', 'Docs are searched locally.', note);
+  return {
+    tools: selectToolKinds(
+      readRequestedTools(flags, note),
+      readEverywhere(flags, 'no-tools').flatMap(readToolKinds),
+    ),
+    transport: readChoice(flags, 'transport', ['stdio', 'http']) ?? 'stdio',
+    port: readPort(flags),
+    socket: readText(flags, 'socket'),
+    permissions: readPermissions(flags),
+    docsDir: readText(flags, 'docs-dir'),
+    customInstructionsPath: readText(flags, 'custom-instructions-path'),
+    areClientHeaderOverridesAllowed:
+      (readSwitch(flags, 'client-header-overrides') ?? true) &&
+      !(readSwitch(flags, 'no-client-header-overrides') ?? false),
+    isDebug: readSwitch(flags, 'debug') ?? false,
+    logFormat:
+      readChoice(flags, 'log-format', ['json', 'pretty']) ?? (isatty(standardError) ? 'pretty' : 'json'),
+  };
+}
+
+/** How each of those filters is written in a query. */
+const retiredQueryFilters = retiredFilters.map((name) => name.replaceAll('-', '_'));
+
+/**
+ * Applies an HTTP request's `tools` and `no_tools` query parameters to the server's options. A query can only take
+ * tools away: one the operator turned off stays off. A filter of an older server is refused rather than ignored,
+ * because the client would then reach more than it asked for.
+ *
+ * @throws Error naming the parameter whose value cannot be used.
+ */
+export function applyQueryOptions(options: ServerOptions, query: URLSearchParams): ServerOptions {
+  const filter = retiredQueryFilters.find((name) => query.has(name));
+  if (filter !== undefined) {
+    throw new Error(`${filter}: this server cannot filter by it; use tools or no_tools`);
+  }
+  const readParameter = (source: string): ToolKind[] =>
+    readToolKinds({ source, values: requireValues(source, query.getAll(source)) });
+  const requested = query.has('tools') ? readParameter('tools') : toolKinds;
+  const leftOut = query.has('no_tools') ? readParameter('no_tools') : [];
+  const selected = selectToolKinds(requested, leftOut);
+  return { ...options, tools: options.tools.filter((kind) => selected.includes(kind)) };
+}
+
+/** Parses the command line, noting what it does not know and leaving every value as the text it was given as. */
+function readArguments(args: readonly string[], note: (text: string) => void): Map<FlagName, GivenValues> {
+  const parser = yargs([...args]).parserConfiguration({
+    // `--no-tools` takes values of its own, so yargs must not read `--no-x` as "x is false".
+    'boolean-negation': false,
+    'camel-case-expansion': false,
+    'dot-notation': false,
+    'short-option-groups': false,
+    'strip-aliased': true,
+  });
+  for (const name of flagNames) {
+    const { kind, alias, describe }: FlagDefinition = flagDefinitions[name];
+    parser.option(name, {
+      type: 'string',
+      array: kind === 'list',
+      alias: alias ?? [],
+      describe,
+      hidden: describe === undefined,
+    });
+  }
+  const parsed = parser
+    .fail((message, error) => {
+      throw error ?? new Error(message);
+    })
+    .parseSync() as Record<string, unknown>;
+  noteUnknownFlags(parsed, note);
+  const given = new Map<FlagName, GivenValues>();
+  for (const name of flagNames) {
+    const value = parsed[name];
+    if (value !== undefined) {
+      const values = (Array.isArray(value) ? value : [value]).map(String);
+      const source = `--${name}`;
+      const { kind, describe }: FlagDefinition = flagDefinitions[name];
+      // A switch alone, `--debug`, turns it on.
+      const isSwitchAlone =
+        kind === 'switch' && !hasEmptyValue(args, name) && values.every((text) => text === '');
+      // A flag of an older server has no effect, with a value or without.
+      const isRetired = describe === undefined;
+      // Two answers to one question are refused where the answer is read.
+      const isRepeated = kind !== 'list' && values.length > 1;
+      const checked =
+        isRetired || isRepeated ? values
+        : isSwitchAlone ? ['true']
+        : requireValues(source, values);
+      given.set(name, { source, values: checked });
+    }
+  }
+  return given;
+}
+
+/** Reads each flag's variable. One that is empty or blank is not set, as `${NAME:-}` leaves it in a Compose file. */
+function readEnvironment(): Map<FlagName, GivenValues> {
+  const given = new Map<FlagName, GivenValues>();
+  for (const name of flagNames) {
+    const set = toVariableNames(name).flatMap((source) => {
+      const value = process.env[source];
+      return value === undefined || value.trim() === '' ? [] : [{ source, value }];
+    });
+    if (set.length > 0) {
+      given.set(name, {
+        source: set.map(({ source }) => source).join(' and '),
+        values: set.map(({ value }) => value),
+      });
+    }
+  }
+  return given;
+}
+
+/** Notes every flag the server does not have, and values that follow none. A value may be a secret: only names are said. */
+function noteUnknownFlags(parsed: Readonly<Record<string, unknown>>, note: (text: string) => void): void {
+  const known: readonly string[] = [...flagNames, ...parserNames];
+  for (const text of Object.keys(parsed).filter((candidate) => !known.includes(candidate))) {
+    // `--api-key:value` is one name to the parser, so only what can be a name is said.
+    const name = /^[\w-]{0,40}/.exec(text)?.[0] ?? '';
+    note(describeUnknown(`${name.length === 1 ? '-' : '--'}${name}`, name));
+  }
+  if (Array.isArray(parsed['_']) && parsed['_'].length > 0) {
+    note('The command line has a value that belongs to no flag; it has no effect.');
+  }
+}
+
+/** Notes every variable that looks like one of the server's and is not. */
+function noteUnknownVariables(note: (text: string) => void): void {
+  const known = flagNames.flatMap(toVariableNames);
+  for (const variable of Object.keys(process.env).sort()) {
+    if (variable.startsWith(variablePrefix) && !known.includes(variable)) {
+      const flag = variable.slice(variablePrefix.length).toLowerCase().replaceAll('_', '-');
+      note(describeUnknown(variable, flag));
+    }
+  }
+}
+
+function describeUnknown(source: string, flag: string): string {
+  return retiredFilters.includes(flag) ?
+      `${source} has no effect: this server does not filter by it, so it restricts nothing. Limit what code may call with --code-allow-http-gets, --code-allowed-methods and --code-blocked-methods.`
+    : `${source} has no effect: the server has no such option.`;
+}
+
+/** Lists a flag's variables: that of its name, and that of its second name. */
+function toVariableNames(flag: FlagName): string[] {
+  const { alias }: FlagDefinition = flagDefinitions[flag];
+  return [flag, ...(alias === undefined ? [] : [alias])].map(toVariableName);
+}
+
+function toVariableName(flag: string): string {
+  return `${variablePrefix}${flag.toUpperCase().replaceAll('-', '_')}`;
+}
+
+/** Refuses values that came out empty: what was meant, perhaps a restriction, cannot be known. */
+function requireValues(source: string, values: readonly string[]): readonly string[] {
+  if (values.length === 0 || values.some((value) => value.trim() === '')) {
+    throw new Error(`${source}: the option needs a value`);
+  }
+  return values;
+}
+
+/** Whether a flag was written with `=` and nothing after it, which yargs reads as the flag alone. */
+function hasEmptyValue(args: readonly string[], name: FlagName): boolean {
+  const { alias }: FlagDefinition = flagDefinitions[name];
+  return args.some((arg) => arg.trimEnd() === `--${name}=` || arg.trimEnd() === `--${alias ?? name}=`);
+}
+
+/** Gives a flag's values from the command line, or else from its variable. */
+function readFirst({ commandLine, environment }: GivenFlags, name: FlagName): GivenValues | undefined {
+  return commandLine.get(name) ?? environment.get(name);
+}
+
+/** Gives a restricting flag's values from both places, so that neither undoes the other. */
+function readEverywhere({ commandLine, environment }: GivenFlags, name: FlagName): GivenValues[] {
+  return [environment.get(name), commandLine.get(name)].filter((given) => given !== undefined);
+}
+
+function readText(flags: GivenFlags, name: FlagName): string | undefined {
+  const given = readFirst(flags, name);
+  if (given !== undefined && given.values.length > 1) {
+    throw new Error(`${given.source}: it takes one value`);
+  }
+  return given?.values[0];
+}
+
+/** Reads a switch. Any other word is refused: guessing could turn a restriction off. */
+function readSwitch(flags: GivenFlags, name: FlagName): boolean | undefined {
+  const text = readText(flags, name)?.trim().toLowerCase();
+  if (text === undefined || text === 'true' || text === 'false') {
+    return text === undefined ? undefined : text === 'true';
+  }
+  throw new Error(`${sourceOf(flags, name)}: use true or false`);
+}
+
+function readChoice<Choice extends string>(
+  flags: GivenFlags,
+  name: FlagName,
+  choices: readonly Choice[],
+): Choice | undefined {
+  const text = readText(flags, name);
+  const choice = choices.find((candidate) => candidate === text);
+  if (text !== undefined && choice === undefined) {
+    throw new Error(`${sourceOf(flags, name)}: use ${choices.join(' or ')}`);
+  }
+  return choice;
+}
+
+function readPort(flags: GivenFlags): number {
+  const text = readText(flags, 'port') ?? '3000';
+  const port = /^\d+$/.test(text) ? Number(text) : Number.NaN;
+  if (Number.isNaN(port) || port > 65535) {
+    const cause =
+      text.startsWith('tcp://') ?
+        '. Kubernetes sets this variable for a Service named mcp-server: rename the Service, set enableServiceLinks: false on the pod, or pass --port'
+      : '';
+    throw new Error(`${sourceOf(flags, 'port')}: the port must be a whole number from 0 to 65535${cause}`);
+  }
+  return port;
+}
+
+function sourceOf(flags: GivenFlags, name: FlagName): string {
+  return readFirst(flags, name)?.source ?? `--${name}`;
+}
+
+/** Reads what submitted code may call, each permission left out when nothing sets it. */
+function readPermissions(flags: GivenFlags): MethodPermissions {
+  const allowHttpGets = readSwitch(flags, 'code-allow-http-gets');
+  const allowed = readFirst(flags, 'code-allowed-methods');
+  const blocked = readEverywhere(flags, 'code-blocked-methods').flatMap(readPatterns);
+  return {
+    ...(allowHttpGets === undefined ? {} : { allowHttpGets }),
+    ...(allowed === undefined ? {} : { allowedMethods: readPatterns(allowed) }),
+    ...(blocked.length === 0 ? {} : { blockedMethods: blocked }),
+  };
+}
+
+/** Reads a list of method patterns, checking each now rather than at the first tool call. */
+function readPatterns({ source, values }: GivenValues): readonly string[] {
+  for (const [index, pattern] of values.entries()) {
+    try {
+      new RegExp(pattern);
+    } catch {
+      throw new Error(`${source}: value ${index + 1} is not a regular expression`);
+    }
+  }
+  return values;
+}
+
+/** Notes the flags of older servers that no longer do anything, never repeating a value: one of them is a secret. */
+function noteRetiredFlags(flags: GivenFlags, note: (text: string) => void): void {
+  for (const [name, reason] of [
+    ['stainless-api-key', 'the server uses no hosted service.'],
+    ['client', 'the tools are the same for every client.'],
+    ['capability', 'the tools are the same for every client.'],
+  ] as const) {
+    if (readFirst(flags, name) !== undefined) {
+      note(`${sourceOf(flags, name)} has no effect: ${reason}`);
+    }
+  }
+}
+
+/** Notes the one hosted value a mode flag once took, and refuses any other but `local`. */
+function noteLocalOnly(
+  flags: GivenFlags,
+  name: FlagName,
+  hostedMode: string,
+  localBehaviour: string,
+  note: (text: string) => void,
+): void {
+  const mode = readText(flags, name) ?? 'local';
+  if (mode === hostedMode) {
+    note(
+      `${sourceOf(flags, name)}=${hostedMode} has no effect: the hosted service is not used. ${localBehaviour}`,
+    );
+  } else if (mode !== 'local') {
+    throw new Error(`${sourceOf(flags, name)}: use local`);
+  }
+}
+
+/** Reads the tools asked for, noting the retired `dynamic`; both tools when nothing else is asked for. */
+function readRequestedTools(flags: GivenFlags, note: (text: string) => void): readonly ToolKind[] {
+  const given = readFirst(flags, 'tools');
+  if (given === undefined) {
+    return toolKinds;
+  }
+  const names = splitNames(given.values);
+  if (names.includes(dynamicTools)) {
+    note(`${given.source}=${dynamicTools} has no effect: the code tool reaches every method.`);
+  }
+  const requested = names.filter((name) => name !== dynamicTools);
+  return requested.length === 0 ? toolKinds : readToolKinds({ source: given.source, values: requested });
+}
+
+/** Reads tool names, separate or joined with commas. */
+function readToolKinds({ source, values }: GivenValues): ToolKind[] {
+  return splitNames(values).map((name) => {
+    const kind = toolKinds.find((candidate) => candidate === name);
+    if (kind === undefined) {
+      throw new Error(`${source}: use ${toolKinds.join(' or ')}`);
+    }
+    return kind;
+  });
+}
+
+function splitNames(values: readonly string[]): string[] {
+  return values
+    .flatMap((value) => value.split(','))
+    .map((name) => name.trim())
+    .filter((name) => name !== '');
+}
+
+/** Keeps the requested tools that are not left out, in one order whatever order they were asked for in. */
+function selectToolKinds(requested: readonly ToolKind[], leftOut: readonly ToolKind[]): readonly ToolKind[] {
+  return toolKinds.filter((kind) => requested.includes(kind) && !leftOut.includes(kind));
+}

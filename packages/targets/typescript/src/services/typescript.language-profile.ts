@@ -428,6 +428,19 @@ export class TypeScriptLanguageProfile implements ILanguageProfile {
   }
 
   /**
+   * {@inheritDoc ILanguageProfile.renderMcpServerSection}
+   *
+   * @remarks
+   * TypeScript: the section of an SDK whose config sets `mcp_server`, `null` for any other.
+   */
+  renderMcpServerSection(model: ISdkModel): string | null {
+    const mcpServer = model.typescriptTarget?.mcpServer ?? null;
+    return mcpServer === null
+      ? null
+      : this.parts.mcpReadmeService.buildSdkReadmeSection(mcpServer, model);
+  }
+
+  /**
    * {@inheritDoc ILanguageProfile.renderApiMdTypes}
    *
    * @remarks
