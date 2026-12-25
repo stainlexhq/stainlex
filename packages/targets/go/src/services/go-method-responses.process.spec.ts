@@ -20,7 +20,7 @@ import { createGoModule } from '../go.module.js';
 
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
 const toolchain = new ToolchainService(new EnvService());
-const context = { generatorVersion: '0.0.0-test' };
+const context = { generatorVersion: '0.0.0-test', dependencyReleases: new Map() };
 
 /**
  * A spec with H's and A's per-method response shapes (task 636 B3): `GET /health` answers with a

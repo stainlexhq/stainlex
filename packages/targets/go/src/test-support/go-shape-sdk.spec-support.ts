@@ -22,7 +22,7 @@ import type { GoWriter } from '../services/go.writer.js';
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
 
 /** The generator version stamped into the written files' headers. */
-const context = { generatorVersion: '0.0.0-test' };
+const context = { generatorVersion: '0.0.0-test', dependencyReleases: new Map() };
 
 /**
  * The Go writer of a shape spec (M18 Go lane A), built once per spec file through the real pipeline.

@@ -27,7 +27,7 @@ const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url)
 
 /** The Go tests written beside the SDKs under test: support files, never shipped. */
 const goTestsDirectory = fileURLToPath(new URL('../../test/go-tests/', import.meta.url));
-const context = { generatorVersion: '0.0.0-test' };
+const context = { generatorVersion: '0.0.0-test', dependencyReleases: new Map() };
 const toolchain = new ToolchainService(new EnvService());
 
 /** A notes spec with a bearer scheme and one method. */

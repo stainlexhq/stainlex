@@ -39,7 +39,10 @@ describe('the Python conformance driver prepares a fixture root that already has
     const model = await buildFixtureModel(skeletonFixtureDirectory, ['python']);
     writeFiles(
       join(root, 'sdk'),
-      await createTestPythonModule().pythonWriter.write(model, { generatorVersion: '0.0.0-spec' }),
+      await createTestPythonModule().pythonWriter.write(model, {
+        generatorVersion: '0.0.0-spec',
+        dependencyReleases: new Map(),
+      }),
     );
   });
 

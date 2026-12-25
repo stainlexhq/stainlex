@@ -3,10 +3,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { createArtefactsModule, ReadmeBlockUnitService } from '@stainlex/artefacts';
+import { targetDependencies } from '@stainlex/config';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 import { createMockServerModule } from '@stainlex/mock-server';
 import { SpecPointerService } from '@stainlex/openapi';
-import { NpmRegistryPublisher, ReleaseDoctorService } from '@stainlex/release';
+import {
+  NpmRegistryPublisher,
+  ReleaseDoctorService,
+  ReleaseJsonService,
+  ReleaseManifestService,
+} from '@stainlex/release';
 import { ModelNamingService, npmRegistry, RegistryAuthMethod } from '@stainlex/sdk-model';
 import { createTypescriptModule } from '@stainlex/target-typescript';
 import {
@@ -27,6 +33,7 @@ import { ChildProcessService } from './child-process.service.js';
 import { EnvService } from './env.service.js';
 import { PythonCheckEnvironmentService } from './python-check-environment.service.js';
 import { ReadmeBlockCheckService } from './readme-block-check.service.js';
+import { DependencyTargetService } from './dependency-target.service.js';
 import { ShapeMemberService } from './shape-member.service.js';
 import { SkippedMemberCascadeService } from './skipped-member-cascade.service.js';
 import { SkippedReadmeExampleService } from './skipped-readme-example.service.js';
@@ -96,6 +103,10 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
     generatorVersion: '0.0.0-test',
     targetFindingMapperService: new TargetFindingMapperService(new SpecPointerService()),
     releaseDoctorService: new ReleaseDoctorService(),
+    dependencyTargetService: new DependencyTargetService(
+      targetDependencies,
+      new ReleaseManifestService(new ReleaseJsonService()),
+    ),
     shapeMemberService: new ShapeMemberService(),
     unsupportedSkipService: new UnsupportedSkipService(
       new ShapeMemberService(),

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { createArtefactsModule, ReadmeBlockUnitService } from '@stainlex/artefacts';
+import { targetDependencies } from '@stainlex/config';
 import {
   DiagnosticCollector,
   DiagnosticSeverity,
@@ -10,7 +11,11 @@ import {
 } from '@stainlex/diagnostics';
 import { createMockServerModule } from '@stainlex/mock-server';
 import { SpecPointerService } from '@stainlex/openapi';
-import { ReleaseDoctorService } from '@stainlex/release';
+import {
+  ReleaseDoctorService,
+  ReleaseJsonService,
+  ReleaseManifestService,
+} from '@stainlex/release';
 import {
   createWriterKitModule,
   type IChildProcessOutcome,
@@ -30,6 +35,7 @@ import { ChildProcessService } from './child-process.service.js';
 import { EnvService } from './env.service.js';
 import { PythonCheckEnvironmentService } from './python-check-environment.service.js';
 import { ReadmeBlockCheckService } from './readme-block-check.service.js';
+import { DependencyTargetService } from './dependency-target.service.js';
 import { ShapeMemberService } from './shape-member.service.js';
 import { SkippedMemberCascadeService } from './skipped-member-cascade.service.js';
 import { SkippedReadmeExampleService } from './skipped-readme-example.service.js';
@@ -112,6 +118,10 @@ describe('TargetBuildService with --offline and a cold Python check environment'
       generatorVersion: '0.0.0-test',
       targetFindingMapperService: new TargetFindingMapperService(new SpecPointerService()),
       releaseDoctorService: new ReleaseDoctorService(),
+      dependencyTargetService: new DependencyTargetService(
+        targetDependencies,
+        new ReleaseManifestService(new ReleaseJsonService()),
+      ),
       shapeMemberService: new ShapeMemberService(),
       unsupportedSkipService: new UnsupportedSkipService(
         new ShapeMemberService(),

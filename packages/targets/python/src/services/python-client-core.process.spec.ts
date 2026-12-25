@@ -119,6 +119,7 @@ describe('the client options, default headers and method timeout, run offline un
     );
     const files = await createTestPythonModule().pythonWriter.write(model, {
       generatorVersion: '0.0.0-test',
+      dependencyReleases: new Map(),
     });
     writeFiles(join(root, 'sdk'), files);
     pythons = new Map([

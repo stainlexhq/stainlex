@@ -102,11 +102,17 @@ export class TargetBuildService {
     };
     for (const { writer } of this.parts.writerArtefacts) {
       if (sources.enabledTargets.includes(writer.target)) {
-        const inspection = this.inspectOrReport(writer, model, sources, collector);
+        // A dependent target (the CLI) first takes its dependency's skips (M8 task 733).
+        const targetModel = this.parts.dependencyTargetService.cascadeExclusions(
+          writer.target,
+          model,
+          report.targetModels,
+        );
+        const inspection = this.inspectOrReport(writer, targetModel, sources, collector);
         const outcome =
           inspection === null
             ? null
-            : this.resolveOutcome(writer, model, inspection, isSkippingUnsupported);
+            : this.resolveOutcome(writer, targetModel, inspection, isSkippingUnsupported);
         if (outcome !== null) {
           this.reportInspection(writer, outcome, sources, collector);
         }
@@ -310,10 +316,8 @@ export class TargetBuildService {
     collector: DiagnosticCollector,
   ): Promise<IWrittenTarget | null> {
     const { writer, outputPath, artefactsModule, registryPublishers } = selectedTarget;
-    const { outputFileWriterService } = this.parts;
-    const sourceFiles = await writer.write(inputs.model, {
-      generatorVersion: this.parts.generatorVersion,
-    });
+    const { outputFileWriterService, dependencyTargetService } = this.parts;
+    const sourceFiles = await this.writeSourceFiles(writer, inputs);
     // A writer with no language profile has no artefacts module, so no mock spec and no artefacts.
     const mockSpecFile =
       artefactsModule === null ? null : artefactsModule.mockSpecFileService.build(inputs.spec);
@@ -335,6 +339,11 @@ export class TargetBuildService {
           readmeContent: artefactFiles.find(({ path }) => path === readmeFilePath)?.content ?? null,
           isTestStepSkipped: inputs.isTestStepSkipped,
           isOffline: inputs.isOffline,
+          resolveDependencyOutputPath: (dependency) =>
+            dependencyTargetService.resolveDependencyOutputPath(
+              dependency,
+              inputs.targetOutputPaths,
+            ),
         },
         collector,
       )
@@ -360,6 +369,27 @@ export class TargetBuildService {
         writer.checkCommands.length > 0 && checkResult.outcome === TargetCheckOutcome.passed,
       uncheckedReason: checkResult.uncheckedReason,
     };
+  }
+
+  /**
+   * Writes a target's own files, telling its writer what each target it is built on has released
+   * (M8 task 733).
+   *
+   * @param writer - the target's writer.
+   * @param inputs - the stage's inputs, with the target's model.
+   * @returns the writer's files.
+   */
+  private async writeSourceFiles(
+    writer: ITargetWriter,
+    inputs: ITargetBuildInputs,
+  ): Promise<readonly IOutputFile[]> {
+    return writer.write(inputs.model, {
+      generatorVersion: this.parts.generatorVersion,
+      dependencyReleases: await this.parts.dependencyTargetService.readDependencyReleases(
+        writer.target,
+        inputs.targetOutputPaths,
+      ),
+    });
   }
 
   /**

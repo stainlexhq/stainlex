@@ -48,7 +48,10 @@ async function writeSdkAtEdition(
     readFileSync(join(fixtureDirectory, 'openapi.yml'), 'utf8'),
     config,
   );
-  return typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
+  return typeScriptWriter.write(model, {
+    generatorVersion: '0.0.0-test',
+    dependencyReleases: new Map(),
+  });
 }
 
 /** Finds one written file's contents, failing the test when it is missing. */

@@ -30,7 +30,7 @@ import { requireShape } from './unwritable-shape.spec-support.js';
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../../test/fixtures/sdk-model/resource-tree/', import.meta.url),
 );
-const context = { generatorVersion: '0.0.0-test' };
+const context = { generatorVersion: '0.0.0-test', dependencyReleases: new Map() };
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));

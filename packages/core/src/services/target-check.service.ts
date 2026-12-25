@@ -126,6 +126,7 @@ export class TargetCheckService {
             configDirectory,
             resolvePackageDirectory: (packageName) =>
               this.parts.checkCommandRunnerService.resolveInstalledPath(writer.target, packageName),
+            resolveDependencyOutputPath: (target) => request.resolveDependencyOutputPath(target),
           })
         : [];
       for (const file of configFiles) {

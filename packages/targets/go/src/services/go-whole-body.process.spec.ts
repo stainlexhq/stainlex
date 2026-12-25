@@ -20,7 +20,7 @@ import { createGoModule } from '../go.module.js';
 
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
 const toolchain = new ToolchainService(new EnvService());
-const context = { generatorVersion: '0.0.0-test' };
+const context = { generatorVersion: '0.0.0-test', dependencyReleases: new Map() };
 
 /**
  * A JSON body that is a `$ref` to a model the config declares, as hypeman's

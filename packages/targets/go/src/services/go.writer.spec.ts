@@ -25,7 +25,7 @@ import { createGoModule } from '../go.module.js';
 import { goColdBuildTimeoutMs } from '../../../../../test/support/go-build-limit.mjs';
 
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
-const context = { generatorVersion: '0.0.0-test' };
+const context = { generatorVersion: '0.0.0-test', dependencyReleases: new Map() };
 const toolchain = new ToolchainService(new EnvService());
 
 /** A spec with fields, options and descriptions of very different lengths, to test alignment. */

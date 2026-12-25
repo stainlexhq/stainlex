@@ -23,7 +23,7 @@ import { createGoModule } from '../go.module.js';
 
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
 const execFileText = promisify(execFile);
-const context = { generatorVersion: '0.0.0-test' };
+const context = { generatorVersion: '0.0.0-test', dependencyReleases: new Map() };
 
 /** The config's `idempotency` block, which gives the SDK an idempotency header. */
 const idempotencyConfigBlock = '  idempotency:\n    header: Idempotency-Key\n';

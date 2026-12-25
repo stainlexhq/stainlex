@@ -166,6 +166,7 @@ describe('GoTestFileService (M5b task 466): the generated tests', () => {
   const writeFiles = async (config: string): Promise<Map<string, IOutputFile>> => {
     const files = await goWriter.write(await buildModel(config), {
       generatorVersion: '0.0.0-test',
+      dependencyReleases: new Map(),
     });
     return new Map(files.map((file) => [file.path, file]));
   };
@@ -295,7 +296,10 @@ describe('GoTestFileService (M5b task 466): the generated tests', () => {
         '      operationId: createCard\n      parameters:\n        - { name: Idempotency-Key, in: header, schema: { type: string } }\n',
       );
       const model = await buildModel(cardsConfig(options, readmeExamples), headerSpec);
-      const files = await goWriter.write(model, { generatorVersion: '0.0.0-test' });
+      const files = await goWriter.write(model, {
+        generatorVersion: '0.0.0-test',
+        dependencyReleases: new Map(),
+      });
       const cardTests = files.find(({ path }) => path === 'card_test.go');
 
       expect(headerSpec).not.toBe(cardsSpec);
@@ -306,10 +310,12 @@ describe('GoTestFileService (M5b task 466): the generated tests', () => {
   it('leaves out an optional value it cannot write, and skips a test whose required value it cannot write, warning of each', async () => {
     const model = await buildModel(cardsConfig('', readmeExamples));
     const files = new Map(
-      (await goWriter.write(model, { generatorVersion: '0.0.0-test' })).map((file) => [
-        file.path,
-        file,
-      ]),
+      (
+        await goWriter.write(model, {
+          generatorVersion: '0.0.0-test',
+          dependencyReleases: new Map(),
+        })
+      ).map((file) => [file.path, file]),
     );
     const freeze = findTest(files.get('card_test.go'), 'TestCardFreeze');
 
@@ -380,9 +386,9 @@ describe('GoTestFileService (M5b task 466): the generated tests', () => {
 
   it('writes a fresh client_test.go calling the default example, with the client name and the default retries', async () => {
     const model = await buildModel(cardsConfig('', readmeExamples));
-    const clientTests = (await goWriter.write(model, { generatorVersion: '0.0.0-test' })).find(
-      ({ path }) => path === 'client_test.go',
-    );
+    const clientTests = (
+      await goWriter.write(model, { generatorVersion: '0.0.0-test', dependencyReleases: new Map() })
+    ).find(({ path }) => path === 'client_test.go');
 
     expect(
       [...(clientTests?.content ?? '').matchAll(/^func (Test\w+)\(/gmu)].map(([, name]) => name),
@@ -410,9 +416,9 @@ describe('GoTestFileService (M5b task 466): the generated tests', () => {
 
   it('writes no client_test.go or usage_test.go without the default or headline example, with a Note for each', async () => {
     const model = await buildModel(cardsConfig('', ''));
-    const paths = (await goWriter.write(model, { generatorVersion: '0.0.0-test' })).map(
-      ({ path }) => path,
-    );
+    const paths = (
+      await goWriter.write(model, { generatorVersion: '0.0.0-test', dependencyReleases: new Map() })
+    ).map(({ path }) => path);
 
     expect(paths).toContain('card_test.go');
     expect(paths).not.toContain('client_test.go');
@@ -446,9 +452,9 @@ describe('GoTestFileService (M5b task 466): the generated tests', () => {
     const model = await buildModel(
       cardsConfig('', readmeExamples.replace('card_id: card_1', 'card_id: 123')),
     );
-    const clientTests = (await goWriter.write(model, { generatorVersion: '0.0.0-test' })).find(
-      ({ path }) => path === 'client_test.go',
-    );
+    const clientTests = (
+      await goWriter.write(model, { generatorVersion: '0.0.0-test', dependencyReleases: new Map() })
+    ).find(({ path }) => path === 'client_test.go');
 
     expect(clientTests?.content).toContain(
       '\t_, _ = client.Cards.Get(context.Background(), "123")\n',
@@ -463,9 +469,9 @@ describe('GoTestFileService (M5b task 466): the generated tests', () => {
     const model = await buildModel(
       cardsConfig('', readmeExamples.replace('card_id: card_1', 'card_id: [card_1]')),
     );
-    const paths = (await goWriter.write(model, { generatorVersion: '0.0.0-test' })).map(
-      ({ path }) => path,
-    );
+    const paths = (
+      await goWriter.write(model, { generatorVersion: '0.0.0-test', dependencyReleases: new Map() })
+    ).map(({ path }) => path);
 
     expect(paths).not.toContain('client_test.go');
     expect(paths).toContain('usage_test.go');

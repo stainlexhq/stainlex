@@ -52,7 +52,10 @@ async function writePropertyOrder(configFile: string): Promise<string> {
     );
     copyFileSync(join(fixtureDirectory, configFile), join(directory, 'stainless.yml'));
     const model = await buildFixtureModel(directory, ['go']);
-    const files = await goWriter.write(model, { generatorVersion: '0.0.0-test' });
+    const files = await goWriter.write(model, {
+      generatorVersion: '0.0.0-test',
+      dependencyReleases: new Map(),
+    });
     return files
       .filter(({ path }) => path.endsWith('.go'))
       .map(({ content }) => content)

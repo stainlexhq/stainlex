@@ -33,7 +33,10 @@ async function writePropertyOrder(configFile: string): Promise<readonly IOutputF
     readFileSync(join(fixtureDirectory, 'openapi.yml'), 'utf8'),
     readFileSync(join(fixtureDirectory, configFile), 'utf8'),
   );
-  return typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
+  return typeScriptWriter.write(model, {
+    generatorVersion: '0.0.0-test',
+    dependencyReleases: new Map(),
+  });
 }
 
 /**

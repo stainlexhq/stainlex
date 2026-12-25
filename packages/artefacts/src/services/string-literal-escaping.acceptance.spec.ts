@@ -129,7 +129,10 @@ function readCertificateLiteral(source: string): string {
 describe('a spec example with newlines, backslashes and quotes (task 138)', () => {
   it('writes the endpoint test and the README example as strings that compile and round-trip', async () => {
     const model = await buildModel();
-    const files = await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
+    const files = await typeScriptWriter.write(model, {
+      generatorVersion: '0.0.0-test',
+      dependencyReleases: new Map(),
+    });
     const endpointTest = files.find(({ path }) => path.startsWith('tests/api-resources/'));
     const readme = readmeFileService.build(model).content;
     const usage = /```ts\n([\s\S]*?)```/.exec(readme)?.[1] ?? '';

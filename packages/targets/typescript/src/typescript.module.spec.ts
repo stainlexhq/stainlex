@@ -70,7 +70,10 @@ describe('createTypescriptModule', () => {
     );
     const { typeScriptWriter } = createTypescriptModule(new StubModelNamingService());
 
-    const files = await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
+    const files = await typeScriptWriter.write(model, {
+      generatorVersion: '0.0.0-test',
+      dependencyReleases: new Map(),
+    });
 
     expect(files.some((file) => file.content.includes(stubSuffix))).toBe(true);
   });

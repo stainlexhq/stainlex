@@ -121,7 +121,10 @@ describe('the Python conformance driver, on both clients (M5 task 424)', () => {
     const model = await buildFixtureModel(skeletonFixtureDirectory, ['python']);
     writeFiles(
       join(root, 'sdk'),
-      await pythonWriter.write(model, { generatorVersion: '0.0.0-spec' }),
+      await pythonWriter.write(model, {
+        generatorVersion: '0.0.0-spec',
+        dependencyReleases: new Map(),
+      }),
     );
     writeFiles(root, pythonConformanceDriver.files(model));
     python = await installPython(root, 2);

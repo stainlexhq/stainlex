@@ -1,11 +1,13 @@
 import { createArtefactsModule, ReadmeBlockUnitService } from '@stainlex/artefacts';
-import { typescriptTarget } from '@stainlex/config';
+import { targetDependencies, typescriptTarget } from '@stainlex/config';
 import { createMockServerModule } from '@stainlex/mock-server';
 import {
   GoRegistryPublisher,
   NpmRegistryPublisher,
   PypiRegistryPublisher,
   ReleaseDoctorService,
+  ReleaseJsonService,
+  ReleaseManifestService,
 } from '@stainlex/release';
 import type { ModelNamingService } from '@stainlex/sdk-model';
 import { createGoModule, goTarget } from '@stainlex/target-go';
@@ -28,6 +30,7 @@ import type { ITargetModules } from './interfaces/i-target-modules.js';
 import type { ITargetRegistryPublisher } from './interfaces/i-target-registry-publisher.js';
 import { CheckCommandRunnerService } from './services/check-command-runner.service.js';
 import type { ChildProcessService } from './services/child-process.service.js';
+import { DependencyTargetService } from './services/dependency-target.service.js';
 import { EnvService } from './services/env.service.js';
 import { PythonCheckEnvironmentService } from './services/python-check-environment.service.js';
 import { ReadmeBlockCheckService } from './services/readme-block-check.service.js';
@@ -161,6 +164,10 @@ function createTargetBuildService(
     generatorVersion: targetParts.generatorVersion,
     targetFindingMapperService: new TargetFindingMapperService(targetParts.specPointerService),
     releaseDoctorService: new ReleaseDoctorService(),
+    dependencyTargetService: new DependencyTargetService(
+      targetDependencies,
+      new ReleaseManifestService(new ReleaseJsonService()),
+    ),
     writerArtefacts: writers.map((writer) => ({
       writer,
       artefactsModule: isSdkTargetWriter(writer)

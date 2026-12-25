@@ -177,7 +177,10 @@ async function prepareCheck(
 ): Promise<ICheckDirectories> {
   const sdkPath = mkdtempSync(join(temporaryDirectory, 'sdk-'));
   const configDirectory = mkdtempSync(join(temporaryDirectory, 'check-'));
-  const sdkFiles = await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
+  const sdkFiles = await typeScriptWriter.write(model, {
+    generatorVersion: '0.0.0-test',
+    dependencyReleases: new Map(),
+  });
   writeFiles(sdkPath, [...sdkFiles, ...extraFiles]);
   writeFiles(
     configDirectory,
@@ -185,6 +188,7 @@ async function prepareCheck(
       sdkPath,
       configDirectory,
       resolvePackageDirectory: resolveToolchainPackage,
+      resolveDependencyOutputPath: (target) => join(tmpdir(), target),
     }),
   );
   return { sdkPath, configDirectory };

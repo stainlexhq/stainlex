@@ -124,7 +124,10 @@ describe('the README example of a method with a filled constant (F34, F19)', () 
       const model = await buildModel(params, isPathConstant);
       const readme = readmeFileService.build(model).content;
       const usage = /```ts\n([\s\S]*?)```/.exec(readme)?.[1] ?? '';
-      const files = await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
+      const files = await typeScriptWriter.write(model, {
+        generatorVersion: '0.0.0-test',
+        dependencyReleases: new Map(),
+      });
 
       expect(usage).toContain("client.tokens.create({ name: 'Jane' })");
       expect(

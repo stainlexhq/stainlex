@@ -84,6 +84,7 @@ export { TargetConfigurationException } from './exceptions/target-configuration.
 export { UnresolvableToolchainException } from './exceptions/unresolvable-toolchain.exception.js';
 export { UnwritableSdkModelException } from './exceptions/unwritable-sdk-model.exception.js';
 export type { ICheckConfigContext } from './interfaces/i-check-config-context.js';
+export type { IDependencyRelease } from './interfaces/i-dependency-release.js';
 export type { ICodeSnippetParts } from './interfaces/i-code-snippet-parts.js';
 export type { ICodeSnippetSet } from './interfaces/i-code-snippet-set.js';
 export type { ICurlSnippetOutcome } from './interfaces/i-curl-snippet-outcome.js';

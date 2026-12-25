@@ -68,7 +68,10 @@ describe('the generated Python tests, run offline with pytest against Prism (M5a
     const model = await buildFixtureModel(fixtureDirectory, ['python']);
     writeFiles(
       sdkDirectory,
-      await createTestPythonModule().pythonWriter.write(model, { generatorVersion: '0.0.0-test' }),
+      await createTestPythonModule().pythonWriter.write(model, {
+        generatorVersion: '0.0.0-test',
+        dependencyReleases: new Map(),
+      }),
     );
     prism = await startPrism(join(fixtureDirectory, 'openapi.yml'));
     pythons = new Map([

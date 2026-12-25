@@ -70,6 +70,7 @@ describe('the written resource module, run offline under both Pydantic majors (M
     const model = await buildFixtureModel(resourcesFixtureDirectory, ['python']);
     const files = await createTestPythonModule().pythonWriter.write(model, {
       generatorVersion: '0.0.0-spec',
+      dependencyReleases: new Map(),
     });
     root = mkdtempSync(join(tmpdir(), 'stainlex-python-resources-'));
     for (const file of files) {

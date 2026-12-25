@@ -21,7 +21,7 @@ import { createGoModule } from '../go.module.js';
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
 const fixturesDirectory = join(repositoryRoot, 'packages/conformance/fixtures');
 const toolchain = new ToolchainService(new EnvService());
-const context = { generatorVersion: '0.0.0-test' };
+const context = { generatorVersion: '0.0.0-test', dependencyReleases: new Map() };
 
 /** One page form: what it is, the fixture it edits and the edits, each a `[from, to]` pair. */
 interface IPageFormCase {

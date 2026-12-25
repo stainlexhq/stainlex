@@ -20,7 +20,7 @@ import { createGoModule } from '../go.module.js';
 
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
 const goTestsDirectory = fileURLToPath(new URL('../../test/go-tests/', import.meta.url));
-const context = { generatorVersion: '0.0.0-test' };
+const context = { generatorVersion: '0.0.0-test', dependencyReleases: new Map() };
 const toolchain = new ToolchainService(new EnvService());
 
 /** A `200` response of one object schema. */

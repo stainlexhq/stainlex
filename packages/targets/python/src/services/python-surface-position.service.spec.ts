@@ -85,6 +85,7 @@ describe('PythonSurfacePositionService (F41, design 3 §10.2)', () => {
     const model = await buildFixtureModel(directory, ['python']);
     const files = await createTestPythonModule().pythonWriter.write(model, {
       generatorVersion: '0.0.0-spec',
+      dependencyReleases: new Map(),
     });
     const sidecar = files.find(({ path }) => path === surfacePositionsFilePath);
 

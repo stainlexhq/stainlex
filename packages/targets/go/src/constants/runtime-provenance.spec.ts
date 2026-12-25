@@ -157,6 +157,7 @@ describe('the optional runtime files (M5c task 458-P, review N2)', () => {
       );
       const files = await createGoModule(modelNamingService).goWriter.write(model, {
         generatorVersion: '0.0.0-test',
+        dependencyReleases: new Map(),
       });
       const written = new Set(files.map(({ path }) => path));
 

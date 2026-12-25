@@ -89,6 +89,7 @@ describe('the written webhooks resource and its refusals (M5a task 416)', () => 
 
     const files = await createTestPythonModule().pythonWriter.write(model, {
       generatorVersion: '0.0.0-test',
+      dependencyReleases: new Map(),
     });
     const read = (path: string): string => files.find((file) => file.path === path)?.content ?? '';
 
@@ -102,7 +103,10 @@ describe('the written webhooks resource and its refusals (M5a task 416)', () => 
     const uv = { ...rye, pythonTarget: rye.pythonTarget && { ...rye.pythonTarget, useUv: true } };
     const { pythonWriter } = createTestPythonModule();
 
-    const files = await pythonWriter.write(uv, { generatorVersion: '0.0.0-test' });
+    const files = await pythonWriter.write(uv, {
+      generatorVersion: '0.0.0-test',
+      dependencyReleases: new Map(),
+    });
     const pyproject = files.find((file) => file.path === 'pyproject.toml')?.content ?? '';
 
     expect(pyproject).toContain('[tool.uv]');
@@ -115,7 +119,10 @@ describe('the written webhooks resource and its refusals (M5a task 416)', () => 
 
     expect(pythonWriter.inspect(model).shapes).toEqual([]);
 
-    const files = await pythonWriter.write(model, { generatorVersion: '0.0.0-test' });
+    const files = await pythonWriter.write(model, {
+      generatorVersion: '0.0.0-test',
+      dependencyReleases: new Map(),
+    });
     const read = (path: string): string => files.find((file) => file.path === path)?.content ?? '';
 
     expect(read('pyproject.toml')).toContain('webhooks = ["standardwebhooks >= 1.0.1, < 2"]');

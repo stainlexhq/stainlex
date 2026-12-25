@@ -442,7 +442,10 @@ interface IWrittenRequirementBuild extends IRequirementBuild {
  */
 async function writeVariant(variant: IRequirementVariant): Promise<IWrittenRequirementBuild> {
   const build = await buildWithDiagnostics(variant);
-  const files = await typeScriptWriter.write(build.model, { generatorVersion: '0.0.0-test' });
+  const files = await typeScriptWriter.write(build.model, {
+    generatorVersion: '0.0.0-test',
+    dependencyReleases: new Map(),
+  });
   return { ...build, files };
 }
 

@@ -1,6 +1,7 @@
 import type { ReleaseDoctorService } from '@stainlex/release';
 import type { OutputFileWriterService } from '@stainlex/writer-kit';
 
+import type { DependencyTargetService } from '../services/dependency-target.service.js';
 import type { ShapeMemberService } from '../services/shape-member.service.js';
 import type { TargetCheckService } from '../services/target-check.service.js';
 import type { TargetFindingMapperService } from '../services/target-finding-mapper.service.js';
@@ -31,4 +32,9 @@ export interface ITargetBuildParts {
   shapeMemberService: ShapeMemberService;
   /** Leaves out what a target cannot write yet under `build --skip-unsupported` (task 1313). */
   unsupportedSkipService: UnsupportedSkipService;
+  /**
+   * Makes a dependent target (the CLI) follow the target it is built on: its skips, its output path
+   * and its release (M8 task 733).
+   */
+  dependencyTargetService: DependencyTargetService;
 }

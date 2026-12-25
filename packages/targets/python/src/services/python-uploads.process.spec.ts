@@ -53,6 +53,7 @@ describe('the generated uploads and request bodies, tested offline with pytest (
         graftUploads(skeleton, fixture),
         {
           generatorVersion: '0.0.0-test',
+          dependencyReleases: new Map(),
         },
       );
       const sdkDirectory = join(root, fixtureName);

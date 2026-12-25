@@ -28,7 +28,10 @@ describe('GoPackageFilesService (M5b task 466, M18 task 1304): go.mod and go.sum
     'writes go.mod as task 443 does, with its module, directive and requirements, and go.sum from the constant (%s)',
     async (surface) => {
       const model = await buildClientCoreModel(repositoryRoot, surface);
-      const files = await goWriter.write(model, { generatorVersion: '0.0.0-test' });
+      const files = await goWriter.write(model, {
+        generatorVersion: '0.0.0-test',
+        dependencyReleases: new Map(),
+      });
       const goMod = files.find(({ path }) => path === 'go.mod');
       const goSum = files.find(({ path }) => path === 'go.sum');
       const requires = [false, true]
