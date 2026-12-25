@@ -25,6 +25,7 @@ func playRole(t *testing.T, role string, settings ...string) (*exec.Cmd, *bufio.
 	command := exec.Command(binary)
 	command.Env = append(append(os.Environ(), "CMDUTIL_TEST_ROLE="+role), settings...)
 	command.Stderr = os.Stderr
+	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	output, err := command.StdoutPipe()
 	require.NoError(t, err)
 	require.NoError(t, command.Start())
@@ -66,6 +67,15 @@ func TestCtrlCEndsAListOnceItsPagerIsGone(t *testing.T) {
 	}()
 	expectDeathBy(t, command, syscall.SIGINT)
 	<-isOver
+}
+
+// TestLeavingThePagerWithCtrlCIsNoFailure presses Ctrl+C in a pager that ends by it, after the whole list has come.
+func TestLeavingThePagerWithCtrlCIsNoFailure(t *testing.T) {
+	command, output := playRole(t, "stalled list", "PAGER=sleep 20", "TERM=", "CMDUTIL_TEST_ENDS=1")
+	waitForStall(t, output)
+	// The terminal sends Ctrl+C to the command and its pager.
+	require.NoError(t, syscall.Kill(-command.Process.Pid, syscall.SIGINT))
+	assert.NoError(t, command.Wait())
 }
 
 // expectFile compares a file's text and mode, and expects no other files beside it than those named.

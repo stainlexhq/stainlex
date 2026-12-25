@@ -13,6 +13,7 @@ import (
 	"os/signal"
 	"regexp"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"stainlex.invalid/cli/internal/jsonview"
@@ -190,7 +191,9 @@ func showItems(items iter.Seq2[gjson.Result, error], options DisplayOptions, tar
 			break
 		}
 	}
-	writer.finish()
+	if err := writer.finish(); err != nil {
+		return errors.Join(failure, err)
+	}
 	return failure
 }
 
@@ -357,11 +360,12 @@ func (w *pagedWriter) write(text string) error {
 	return writeText(w.output, text)
 }
 
-// finish waits until the user leaves the pager.
-func (w *pagedWriter) finish() {
-	if w.pager != nil {
-		w.pager.wait()
+// finish waits until the user leaves the pager, and returns an error when the pager failed.
+func (w *pagedWriter) finish() error {
+	if w.pager == nil {
+		return nil
 	}
+	return w.pager.wait()
 }
 
 // colorCode matches a code that sets a colour, which takes no room on the screen.
@@ -381,8 +385,9 @@ func countRows(text string, width int) int {
 
 // pager is a running pager.
 type pager struct {
-	input io.WriteCloser
-	ended chan struct{} // closed when the pager has ended
+	input   io.WriteCloser
+	ended   chan struct{} // closed when the pager has ended
+	failure error         // why the pager failed, once it has ended
 }
 
 // startPager starts the pager PAGER names, `less` by default. It returns nil when PAGER is empty or the pager
@@ -420,18 +425,34 @@ func startPager(output io.Writer) *pager {
 	started := &pager{input: input, ended: make(chan struct{})}
 	go func() {
 		defer close(started.ended)
-		// How the pager ends says nothing about the command.
-		_ = command.Wait()
+		err := command.Wait()
+		if err != nil && !isInterrupted(interrupts) {
+			started.failure = fmt.Errorf("the pager %q failed, so the list may be cut short: %w", setting, err)
+		}
 		// The user may leave it while the next items are on their way: from now on, Ctrl+C ends the command.
 		signal.Stop(interrupts)
 	}()
 	return started
 }
 
-// wait ends the pager's input and waits until the user closes it.
-func (p *pager) wait() {
+// interruptTime is how much later than the pager's end the Ctrl+C that ended it may arrive here.
+const interruptTime = 100 * time.Millisecond
+
+// isInterrupted tells whether the user has pressed Ctrl+C, which some pagers end by.
+func isInterrupted(interrupts <-chan os.Signal) bool {
+	select {
+	case <-interrupts:
+		return true
+	case <-time.After(interruptTime):
+		return false
+	}
+}
+
+// wait ends the pager's input and waits until the user closes it. It returns an error when the pager failed.
+func (p *pager) wait() error {
 	_ = p.input.Close()
 	<-p.ended
+	return p.failure
 }
 
 // writeBinaryResponse writes a response's body to the file at path, or to stdout when path is `-`. Without a

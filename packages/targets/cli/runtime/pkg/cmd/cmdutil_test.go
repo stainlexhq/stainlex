@@ -39,6 +39,8 @@ func TestMain(m *testing.M) {
 			os.Exit(1)
 		}
 		os.Exit(0)
+	case "broken pager":
+		os.Exit(3)
 	case "endless":
 		if err := ShowJSONIterator(endlessItems(new(int)), 0, DisplayOptions{Output: os.Stdout, Format: "jsonl"}); err != nil {
 			os.Stderr.WriteString(err.Error())
@@ -62,10 +64,16 @@ func playStalledList() {
 			}
 		}
 		os.Stdout.WriteString("stalled\n")
-		time.Sleep(time.Minute)
+		if os.Getenv("CMDUTIL_TEST_ENDS") == "" {
+			time.Sleep(time.Minute)
+		}
 	}
 	target := screen{isTerminal: true, width: 80, height: pagerMargin + pagerMargin + 1}
-	_ = showItems(items, DisplayOptions{Output: os.Stdout}, target)
+	if err := showItems(items, DisplayOptions{Output: os.Stdout}, target); err != nil {
+		os.Stderr.WriteString(err.Error())
+		os.Exit(1)
+	}
+	os.Exit(0)
 }
 
 // clearColorSettings gives a test an environment that says nothing about colour or pagers.
@@ -352,6 +360,21 @@ func TestLeavingThePagerEndsTheList(t *testing.T) {
 	terminal := screen{isTerminal: true, width: 80, height: pagerMargin + 1}
 	require.NoError(t, showItems(endlessItems(&asked), DisplayOptions{Format: "jsonl", Output: &output}, terminal))
 	assert.Less(t, asked, 1_000_000)
+}
+
+func TestAPagerThatFailsIsAnError(t *testing.T) {
+	clearColorSettings(t)
+	usePager(t, 0)
+	t.Setenv("CMDUTIL_TEST_ROLE", "broken pager")
+	terminal := screen{isTerminal: true, width: 80, height: pagerMargin + 1}
+	for _, failure := range []error{nil, assert.AnError} {
+		err := showItems(listItems(failure, "1", "2", "3"), DisplayOptions{Output: io.Discard}, terminal)
+		assert.ErrorContains(t, err, "the list may be cut short")
+		assert.ErrorContains(t, err, "exit status 3")
+		if failure != nil {
+			assert.ErrorIs(t, err, failure)
+		}
+	}
 }
 
 func TestPrintsOnWithoutAPager(t *testing.T) {
