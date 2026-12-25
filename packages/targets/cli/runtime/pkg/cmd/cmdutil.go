@@ -13,9 +13,9 @@ import (
 	"os/signal"
 	"regexp"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
+	"stainlex.invalid/cli/internal/jsonview"
 	"stainlex.invalid/runtime/option"
 
 	"github.com/charmbracelet/x/term"
@@ -37,14 +37,15 @@ type DisplayOptions struct {
 	Transform        string    // a GJSON path applied to the response, or to each item of a list
 }
 
-// The interactive viewers, which open only on a terminal. While one is nil, JSON is printed instead.
+// The viewers of a response.
 var (
-	// exploreValue lets the user browse one response.
-	exploreValue func(value gjson.Result) error
-	// exploreItems lets the user browse a list, whose items are fetched as they are needed.
-	exploreItems func(items iter.Seq2[gjson.Result, error]) error
+	// exploreValue lets the user browse one response. It opens only on a terminal.
+	exploreValue = jsonview.ExploreValue
+	// exploreItems lets the user browse a list, whose items are fetched as they are needed. It opens only on a
+	// terminal.
+	exploreItems = jsonview.ExploreItems
 	// renderPretty lays a value out for reading, in the width of the terminal, or 0 when there is none.
-	renderPretty func(value gjson.Result, width int, isColored bool) string
+	renderPretty = jsonview.RenderPretty
 )
 
 // ValidateBaseURL checks the address requests are sent to. source names where it was given, for the error,
@@ -86,7 +87,7 @@ func getDefaultRequestOptions(cmd *cli.Command) []option.RequestOption {
 // ShowJSON prints one response.
 func ShowJSON(result gjson.Result, options DisplayOptions) error {
 	target := describeScreen(options.Output)
-	if target.canExplore(options, exploreValue != nil) {
+	if target.canExplore(options) {
 		return exploreValue(transform(result, options.Transform))
 	}
 	text, err := formatValue(result, options, target)
@@ -102,7 +103,7 @@ func ShowJSON(result gjson.Result, options DisplayOptions) error {
 func ShowJSONIterator(items iter.Seq2[gjson.Result, error], maxItems int64, options DisplayOptions) error {
 	target := describeScreen(options.Output)
 	items = limitItems(items, maxItems)
-	if target.canExplore(options, exploreItems != nil) {
+	if target.canExplore(options) {
 		return exploreItems(transformItems(items, options.Transform))
 	}
 	return showItems(items, options, target)
@@ -121,7 +122,7 @@ func ShowJSONStream(events iter.Seq2[gjson.Result, error], options DisplayOption
 // the API put in it cannot control the terminal.
 func ShowText(output io.Writer, text string) error {
 	if describeScreen(output).isTerminal {
-		text = escapeControls(text)
+		text = jsonview.EscapeControls(text)
 	}
 	return ignoreClosedReader(writeText(output, strings.TrimSuffix(text, "\n")+"\n"))
 }
@@ -226,11 +227,8 @@ func formatValue(value gjson.Result, options DisplayOptions, target screen) (str
 		}
 		return strings.TrimSuffix(target.protect(text.String()), "\n") + "\n", nil
 	case "pretty":
-		if renderPretty != nil {
-			safe := gjson.Parse(target.protect(source))
-			return strings.TrimSuffix(renderPretty(safe, target.width, target.isColored), "\n") + "\n", nil
-		}
-		format = "json"
+		text := renderPretty(gjson.Parse(source), target.width, target.isColored)
+		return strings.TrimSuffix(text, "\n") + "\n", nil
 	}
 	text := []byte(source)
 	switch format {
@@ -286,11 +284,11 @@ func wantsColor(isTerminal bool) bool {
 
 // canExplore tells whether to open a viewer. When the user asked for it and it cannot open, a warning says
 // what is printed instead.
-func (s screen) canExplore(options DisplayOptions, hasViewer bool) bool {
+func (s screen) canExplore(options DisplayOptions) bool {
 	if !strings.EqualFold(options.Format, "explore") {
 		return false
 	}
-	if hasViewer && s.isTerminal && term.IsTerminal(os.Stdin.Fd()) {
+	if s.isTerminal && term.IsTerminal(os.Stdin.Fd()) {
 		return true
 	}
 	if options.IsFormatExplicit {
@@ -302,36 +300,9 @@ func (s screen) canExplore(options DisplayOptions, hasViewer bool) bool {
 // protect returns text that is safe to print here. Text for a file or another program stays as it is.
 func (s screen) protect(text string) string {
 	if s.isTerminal || s.isColored {
-		return escapeControls(text)
+		return jsonview.EscapeControls(text)
 	}
 	return text
-}
-
-// escapeControls writes each character that could control a terminal as its JSON escape, such as \u001b, so
-// that text from an API cannot move the cursor, change the window or reorder what is read. Line ends and tabs
-// stay.
-func escapeControls(text string) string {
-	if utf8.ValidString(text) && !strings.ContainsFunc(text, isControl) {
-		return text
-	}
-	var safe strings.Builder
-	for _, char := range text {
-		if isControl(char) {
-			fmt.Fprintf(&safe, `\u%04x`, char)
-		} else {
-			// A byte that is not UTF-8 arrives here as the replacement character.
-			safe.WriteRune(char)
-		}
-	}
-	return safe.String()
-}
-
-// isControl tells whether a character controls a terminal, or changes the direction text is shown in.
-func isControl(char rune) bool {
-	if char == '\n' || char == '\t' {
-		return false
-	}
-	return unicode.IsControl(char) || char >= '\u202a' && char <= '\u202e' || char >= '\u2066' && char <= '\u2069'
 }
 
 // writeText writes a text.
