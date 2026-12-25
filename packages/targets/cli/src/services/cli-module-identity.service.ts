@@ -1,5 +1,5 @@
 import type { ICliTargetModel, ISdkModel } from '@stainlex/sdk-model';
-import type { ModulePathService } from '@stainlex/target-go/naming';
+import { defaultGoLanguageVersion, type ModulePathService } from '@stainlex/target-go/naming';
 import {
   goTarget,
   type IDependencyRelease,
@@ -8,7 +8,7 @@ import {
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
-import { minimumCliGoVersion } from '../constants/cli-go-version.constant.js';
+import { toDefaultCliGoVersion } from '../constants/cli-go-version.constant.js';
 import {
   describeVersionsOfPath,
   isVersionOfPath,
@@ -125,8 +125,19 @@ export class CliModuleIdentityService {
       sdkModulePath,
       sdkPackageName,
       sdkVersion: this.resolveSdkVersion(cliTargetModel, dependencyReleases, sdkModulePath),
-      goVersion: cliTargetModel.goLanguageVersion ?? minimumCliGoVersion,
+      goVersion: this.resolveGoVersion(model),
     };
+  }
+
+  /** The CLI's `go` directive: `go_language_version`, else the later of what its modules and the Go SDK need. */
+  private resolveGoVersion({
+    cliTarget: cliTargetModel,
+    goTarget: goTargetModel,
+  }: ISdkModel): string {
+    return (
+      cliTargetModel?.goLanguageVersion ??
+      toDefaultCliGoVersion(goTargetModel?.goLanguageVersion ?? defaultGoLanguageVersion)
+    );
   }
 
   /** Adds `/vN` from major version 2 to a path that has none. */

@@ -92,6 +92,25 @@ describe('CliWriter (M10 task 816)', () => {
     expect(new Set(paths).size).toBe(paths.length);
   });
 
+  it('checks the CLI in a workspace outside it, with the Go SDK beside it (M10 task 815)', () => {
+    const { cliWriter } = createCliModule(new ModelNamingService());
+    const [workspace, ...others] = cliWriter.buildCheckConfigFiles(model, {
+      sdkPath: '/out/petstore-cli',
+      configDirectory: '/tmp/check',
+      resolvePackageDirectory: () => '',
+      resolveDependencyOutputPath: (target) => `/out/petstore-${target}`,
+    });
+
+    expect(others).toEqual([]);
+    expect(workspace?.path).toBe('go.work');
+    expect(workspace?.content).toContain('use (\n\t"/out/petstore-cli"\n\t"/out/petstore-go"\n)\n');
+    expect(cliWriter.checkCommands.map(({ args }) => args.slice(2).join(' '))).toEqual([
+      'build ./...',
+      'vet ./...',
+      'test ./...',
+    ]);
+  });
+
   it('is byte-identical across two runs, with LF line ends only', async () => {
     const files = await writeCli(model, GoSurface.v2);
 

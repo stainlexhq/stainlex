@@ -17,6 +17,27 @@ const parseGoVersion = (version: string): number[] | null =>
     ?.slice(1)
     .map((part: string | undefined) => Number(part ?? 0)) ?? null;
 
+/** How two Go versions compare: above 0 when the first is later. */
+const compareGoVersions = (first: readonly number[], second: readonly number[]): number =>
+  first.map((part, index) => part - (second[index] ?? 0)).find((difference) => difference !== 0) ??
+  0;
+
+/**
+ * The `go` directive of a CLI whose config names none: `minimumCliGoVersion`, or the Go SDK's when that is
+ * later, since Go refuses a module that declares a lower version than one it requires.
+ *
+ * @param sdkGoVersion - the Go SDK's `go` directive.
+ * @returns the version.
+ */
+export const toDefaultCliGoVersion = (sdkGoVersion: string): string => {
+  const isSdkLater =
+    compareGoVersions(
+      parseGoVersion(sdkGoVersion) ?? [],
+      parseGoVersion(minimumCliGoVersion) ?? [],
+    ) > 0;
+  return isSdkLater ? sdkGoVersion : minimumCliGoVersion;
+};
+
 /**
  * Whether a CLI that declares a Go version builds: it is `minimumCliGoVersion` or later. `1.24` is
  * `1.24.0`, which is lower.
@@ -26,9 +47,5 @@ const parseGoVersion = (version: string): number[] | null =>
  */
 export const isGoVersionSupported = (version: string): boolean => {
   const parts = parseGoVersion(version);
-  const minimum = parseGoVersion(minimumCliGoVersion) ?? [];
-  const difference = parts
-    ?.map((part, index) => part - (minimum[index] ?? 0))
-    .find((partDifference) => partDifference !== 0);
-  return parts !== null && (difference ?? 0) >= 0;
+  return parts !== null && compareGoVersions(parts, parseGoVersion(minimumCliGoVersion) ?? []) >= 0;
 };

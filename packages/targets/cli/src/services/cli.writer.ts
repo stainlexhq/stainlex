@@ -1,5 +1,7 @@
 import { compareOrdinal, type ISdkModel } from '@stainlex/sdk-model';
 import {
+  goTarget,
+  type ICheckConfigContext,
   type ILanguageProfile,
   type IOutputFile,
   type ISdkTargetWriter,
@@ -10,6 +12,11 @@ import {
   TargetReleaseState,
 } from '@stainlex/writer-kit';
 
+import { cliCheckCommands } from '../constants/cli-check-commands.constant.js';
+import {
+  checkWorkspaceFileName,
+  renderCheckWorkspace,
+} from '../constants/cli-check-workspace.constant.js';
 import { cliTarget } from '../constants/cli-target.constant.js';
 import type { ICliWriterParts } from '../interfaces/i-cli-writer-parts.js';
 
@@ -34,8 +41,7 @@ export class CliWriter implements ISdkTargetWriter {
   /** {@inheritDoc ITargetWriter.ownedPaths} `null`, as every SDK writer's. */
   readonly ownedPaths = null;
 
-  /** None yet: M10 task 815 adds them. */
-  readonly checkCommands: readonly ITargetCheckCommand[] = [];
+  readonly checkCommands: readonly ITargetCheckCommand[] = cliCheckCommands;
 
   /** None: a CLI README holds shell commands, which no compiler checks. */
   readonly readmeCheckCommand: IToolCommand | null = null;
@@ -93,9 +99,26 @@ export class CliWriter implements ISdkTargetWriter {
     return Promise.resolve(files.sort((first, second) => compareOrdinal(first.path, second.path)));
   }
 
-  /** {@inheritDoc ISdkTargetWriter.buildCheckConfigFiles} None until the CLI has checks (M10 task 815). */
-  buildCheckConfigFiles(_model: ISdkModel): readonly IOutputFile[] {
-    return [];
+  /**
+   * {@inheritDoc ISdkTargetWriter.buildCheckConfigFiles}
+   *
+   * @remarks
+   * The CLI: the `go.work` that gives it the Go SDK written beside it, which may not be published yet, so
+   * the CLI's own `go.mod` holds no local path (M10 task 815).
+   */
+  buildCheckConfigFiles(model: ISdkModel, context: ICheckConfigContext): readonly IOutputFile[] {
+    // No file it writes has a header, so the generator's version is not read.
+    const { identity } = this.parts.cliWriteContextService.buildContext(model, '');
+    return [
+      {
+        path: checkWorkspaceFileName,
+        content: renderCheckWorkspace(
+          identity,
+          context.sdkPath,
+          context.resolveDependencyOutputPath(goTarget),
+        ),
+      },
+    ];
   }
 
   /**

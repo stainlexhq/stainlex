@@ -47,6 +47,10 @@ export {
   steadyPackage,
 } from './constants/steady-mock-scripts.constant.js';
 export { readmeBlockOmittedCode } from './constants/readme-block-omitted-code.constant.js';
+export {
+  checkConfigDirectoryToken,
+  checkedSdkPathToken,
+} from './constants/check-path-token.constant.js';
 export { testValueOmittedCode } from './constants/test-value-omitted-code.constant.js';
 export {
   describeUndeclaredRequired,
