@@ -45,6 +45,8 @@ export const seedCacheKeyInputs = [
   'packages/targets/typescript/src/constants/sdk-dev-dependencies.constant.ts',
   'packages/targets/typescript/src/constants/mcp-server-dependencies.constant.ts',
   'tools/seeds/mcp-server-pnpm-lock.yaml',
+  // It fills the caches of npm and Yarn beside the store, in the same cache entry.
+  'tools/seed-mcp-package.mjs',
   // The docs site seed (M20 task 1541) fills the same store, so its inputs decide the same cache entry.
   ...docsSiteSeedCacheKeyInputs,
 ];

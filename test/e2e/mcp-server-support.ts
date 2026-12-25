@@ -145,18 +145,20 @@ function requireSuccess(
  * @param serverDirectory - the server's package directory.
  * @param args - Node's arguments: `dist/index.js` and the server's options.
  * @param env - the environment variables the server has besides the system's; none by default.
+ * @param requestTimeoutMs - how long the connection and each request may take; a minute by default.
  * @returns the connected session.
  */
 export function openMcpSession(
   serverDirectory: string,
   args: readonly string[],
   env: Readonly<Record<string, string>> = {},
+  requestTimeoutMs = 60_000,
 ): Promise<IMcpStdioSession> {
   return createMcpStdioSession({
     command: process.execPath,
     args: [...args],
     cwd: serverDirectory,
     env,
-    requestTimeoutMs: 60_000,
+    requestTimeoutMs,
   });
 }
