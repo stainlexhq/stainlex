@@ -125,6 +125,15 @@ describe('CodeSnippetService', () => {
     expect(snippets?.defaultSnippet).toContain('client.orders.update(0, [photoUrls])');
   });
 
+  it('sends the required fields of a model the body composes', () => {
+    const snippets = codeSnippetService.renderMethodSnippets(
+      snippetsModel,
+      locate(snippetsModel, 'orders', 'amend'),
+    );
+
+    expect(snippets?.defaultSnippet).toContain('client.orders.amend(id)');
+  });
+
   it('warns, never throws, when that optional positional body cannot be derived', () => {
     const located = locate(snippetsModel, 'orders', 'import_all');
     const method = {

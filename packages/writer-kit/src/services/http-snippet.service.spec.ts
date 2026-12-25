@@ -139,12 +139,13 @@ describe('HttpSnippetService (M8 task 716)', () => {
     );
   });
 
-  it('sends an optional array body, as the language snippets do', async () => {
+  it('sends an optional array body and a composed body, as the language snippets do', async () => {
     const snippetsModel = await buildFixtureModel(snippetsDirectory, ['typescript']);
     const orders = snippetsModel.resources.find(({ name }) => name === 'orders');
     const importAll = orders?.methods.find(({ name }) => name === 'import_all');
-    if (importAll === undefined) {
-      throw new Error('no method orders.import_all');
+    const amend = orders?.methods.find(({ name }) => name === 'amend');
+    if (importAll === undefined || amend === undefined) {
+      throw new Error('no method orders.import_all or orders.amend');
     }
 
     expect(
@@ -153,6 +154,9 @@ describe('HttpSnippetService (M8 task 716)', () => {
         method: importAll,
       }),
     ).toMatch(/ -d '\[\s+\{\s+"id": "id"\s+\}\s+\]'$/u);
+    expect(
+      httpSnippetService.renderCurl(snippetsModel, { resourcePath: ['orders'], method: amend }),
+    ).toContain('"id": "id"');
   });
 
   it('warns once for a hostile basic username', () => {

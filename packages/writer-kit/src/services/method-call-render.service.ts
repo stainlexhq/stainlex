@@ -73,6 +73,8 @@ export class MethodCallRenderService {
    * @param model - the SDK model, which holds the method called.
    * @param target - the method, by its resource path and name.
    * @param readValue - gives each parameter its value.
+   * @param composedNames - the fields of the models the body composes the call sets, by wire name,
+   *   which no parameter lists; none by default.
    * @returns the call, as `build` returns it.
    * @throws Error as `build` does.
    */
@@ -80,6 +82,7 @@ export class MethodCallRenderService {
     model: ISdkModel,
     target: IMethodCallTarget,
     readValue: MethodCallValueReader,
+    composedNames: readonly string[] = [],
   ): IMethodCall {
     const method = this.requireMethod(model, target);
     const parameters = this.languageProfile.listCallParameters(method);
@@ -92,7 +95,7 @@ export class MethodCallRenderService {
       }
       return value;
     });
-    const fields = this.buildFields(method, parameters, readValue);
+    const fields = this.buildFields(method, parameters, readValue, composedNames);
     const callee = [
       model.readme.clientVariableName,
       ...[...target.resourcePath, method.name].map((name) =>
@@ -139,9 +142,10 @@ export class MethodCallRenderService {
 
   /**
    * Builds the params object literal from the target's non-positional parameters
-   * (`ILanguageProfile.listCallParameters`): each value as `readValue` gives it, and keyed by the name the target gives it. A
-   * body that spreads into its variants (`IMethodModel.isBodySpread`) gives its variants' fields
-   * instead of the body field (`listSpreadBodyFieldNames`), as the spread params type takes them.
+   * (`ILanguageProfile.listCallParameters`): each value as `readValue` gives it, keyed by the name
+   * the target gives it. A body that spreads into its variants (`IMethodModel.isBodySpread`) gives
+   * its variants' fields instead of the body field (`listSpreadBodyFieldNames`), as the spread
+   * params type takes them; the composed models' fields follow.
    *
    * @returns the object literal; `{}` when the method has a params object and the values set no
    *   field, so a per-request options argument still lands in the right position; or `null` when the
@@ -151,6 +155,7 @@ export class MethodCallRenderService {
     method: IMethodModel,
     parameters: readonly IParameterModel[],
     readValue: MethodCallValueReader,
+    composedNames: readonly string[],
   ): string | null {
     const spreadBody = method.parameters.find((parameter) => isSpreadBody(method, parameter));
     const isSpread = ({ wireName, location }: IParameterModel): boolean =>
@@ -158,15 +163,17 @@ export class MethodCallRenderService {
     const named = parameters
       .filter((parameter) => isParamsField(parameter) && !isSpread(parameter))
       .map(({ wireName, location, name }) => ({ wireName, location, name }));
-    const spread = listSpreadBodyFieldNames(method).map((name) => ({
+    const unlisted = [...listSpreadBodyFieldNames(method), ...composedNames].map((name) => ({
       wireName: name,
       location: ParameterLocation.body,
       name,
     }));
-    const fields = [...named, ...spread].flatMap(({ name, ...parameter }): IRenderedArgument[] => {
-      const value = readValue(parameter);
-      return value === null ? [] : [{ name, valueSource: value, comment: null }];
-    });
+    const fields = [...named, ...unlisted].flatMap(
+      ({ name, ...parameter }): IRenderedArgument[] => {
+        const value = readValue(parameter);
+        return value === null ? [] : [{ name, valueSource: value, comment: null }];
+      },
+    );
     const hasParamsObject =
       method.paramsComposedModels.length > 0 || parameters.some(isParamsField);
     return fields.length > 0 || hasParamsObject

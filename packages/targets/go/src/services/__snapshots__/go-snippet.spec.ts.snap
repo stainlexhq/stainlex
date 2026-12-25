@@ -135,6 +135,7 @@ func main() {
     "language": "go",
     "warnings": [],
   },
+  "orders.amend": null,
   "orders.import_all": {
     "customSnippets": [],
     "defaultSnippet": "package main

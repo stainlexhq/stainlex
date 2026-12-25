@@ -172,7 +172,14 @@ export class HttpSnippetService {
       }
       values.push({ parameter, value: entry.value });
     }
-    return values;
+    const composed = snippetValueService.deriveComposedEntries(located.method, context);
+    return [
+      ...values,
+      ...composed.map(({ wireName, value }) => ({
+        parameter: { wireName, location: ParameterLocation.body },
+        value,
+      })),
+    ];
   }
 
   /**

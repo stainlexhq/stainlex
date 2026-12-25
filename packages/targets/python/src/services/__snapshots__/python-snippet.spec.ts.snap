@@ -72,6 +72,7 @@ print(response)",
     "language": "python",
     "warnings": [],
   },
+  "orders.amend": null,
   "orders.import_all": {
     "customSnippets": [],
     "defaultSnippet": "import os

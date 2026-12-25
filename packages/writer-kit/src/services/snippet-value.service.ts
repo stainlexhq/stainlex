@@ -144,6 +144,24 @@ export class SnippetValueService {
   }
 
   /**
+   * Derives the required fields of the declared models a body composes
+   * (`IMethodModel.paramsComposedModels`), which the params object holds beside its own fields and
+   * no parameter lists.
+   *
+   * @param method - the method.
+   * @param context - the method's context (`buildValueContext`).
+   * @returns one entry per field, in composition order, without those a body parameter already sets.
+   */
+  deriveComposedEntries(method: IMethodModel, context: ITestValueContext): ITestValueEntry[] {
+    const ownNames = method.parameters
+      .filter(({ location }) => location === ParameterLocation.body)
+      .map(({ wireName }) => wireName);
+    return this.testValueDeriverService
+      .collectComposedEntries(method.paramsComposedModels, context)
+      .filter(({ wireName }) => !ownNames.includes(wireName));
+  }
+
+  /**
    * Derives a parameter's value as entries: its own, or a spread body's fields, as its params type
    * takes them.
    *

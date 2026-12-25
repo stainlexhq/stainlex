@@ -11,6 +11,8 @@ export interface ISnippetValues {
   exampleValues: MethodCallValues | null;
   /** The derived values, for the shared call; none for an example. */
   derivedValues: IDerivedCallValue[];
+  /** The derived fields of the models the body composes, which no parameter lists, by wire name. */
+  composedNames: string[];
   /** The required values no snippet can send, which leave the snippet out, in the order met. */
   blocking: ITestOmittedValue[];
 }
