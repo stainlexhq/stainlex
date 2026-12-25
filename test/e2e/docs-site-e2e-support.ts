@@ -136,8 +136,8 @@ export default defineConfig({
 });
 `;
 
-/** A site's TypeScript config, which checks the runtime with Astro's strict settings. */
-const tsconfig = `{ "extends": "astro/tsconfigs/strict", "include": [".astro/types.d.ts", "src/stainlex/**/*.ts"], "compilerOptions": { "noEmit": true } }\n`;
+/** A site's TypeScript config, which checks the runtime, its components included, with Astro's strict settings. */
+const tsconfig = `{ "extends": "astro/tsconfigs/strict", "include": [".astro/types.d.ts", "src/stainlex/**/*"], "compilerOptions": { "noEmit": true } }\n`;
 
 /**
  * Lays out a site that calls `stainlexDocs()` over an SDK document, with the runtime copied into `src/stainlex/`, and
