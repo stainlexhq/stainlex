@@ -450,6 +450,29 @@ describe.skipIf(!isMcpInstallExpected)('the generated MCP server options (M9 tas
     expect(detail).toMatch(/^\S+Z DEBUG detail\n$/u);
   });
 
+  it.each(['json', 'pretty'])(
+    'never logs a credential, wherever it sits in a %s line',
+    (logFormat) => {
+      const lines: string[] = [];
+      const destination = { write: (text: string): void => void lines.push(text) };
+      const logger = loggerModule.createLogger({ isDebug: true, logFormat }, destination);
+      const headers = {
+        authorization: 'Bearer secret-value',
+        cookie: 'secret-value',
+        'x-acme-api-key': 'secret-value',
+        'x-stainless-mcp-client-envs': '{"ACME_API_KEY":"secret-value"}',
+        accept: 'text/plain',
+      };
+      logger.info({ req: { headers }, clientOptions: { apiKey: 'secret-value' } }, 'request');
+      logger.child({ access_token: 'secret-value', password: ['secret-value'] }).debug('child');
+
+      expect(lines).toHaveLength(2);
+      expect(lines.join('')).not.toContain('secret-value');
+      expect(lines[0]).toContain('text/plain');
+      expect(lines[0]).toContain('[redacted]');
+    },
+  );
+
   it('writes its log to stderr, never to stdout', async () => {
     const path = join(serverDirectory, 'log-once.cjs');
     writeFileSync(

@@ -46,8 +46,9 @@ export interface IMcpMethodsResolverModule {
 
 /** The part of a pino logger the suite calls. */
 export interface IMcpLogger {
-  info(fields: Readonly<Record<string, string>>, message: string): void;
+  info(fields: Readonly<Record<string, object | string>>, message: string): void;
   debug(message: string): void;
+  child(bindings: Readonly<Record<string, object | string>>): IMcpLogger;
 }
 
 /** `dist/logger.js`. */
