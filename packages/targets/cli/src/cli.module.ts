@@ -7,7 +7,9 @@ import {
 
 import type { ICliModule } from './interfaces/i-cli-module.js';
 import { CliConformanceDriver } from './services/cli.conformance-driver.js';
+import { CliModuleIdentityService } from './services/cli-module-identity.service.js';
 import { CliLanguageProfile } from './services/cli.language-profile.js';
+import { CliShapeFinder } from './services/cli-shape-finder.service.js';
 import { CliSkeletonService } from './services/cli-skeleton.service.js';
 import { CliWriter } from './services/cli.writer.js';
 
@@ -35,7 +37,11 @@ export function createCliModule(
     modulePathService,
   );
   return {
-    cliWriter: new CliWriter(new CliLanguageProfile(), cliSkeletonService),
+    cliWriter: new CliWriter(
+      new CliLanguageProfile(),
+      new CliShapeFinder(new CliModuleIdentityService(modulePathService)),
+      cliSkeletonService,
+    ),
     cliConformanceDriver: new CliConformanceDriver(
       goToolchain ?? null,
       repositoryDirectory ?? null,
