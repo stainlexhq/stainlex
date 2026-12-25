@@ -1,0 +1,201 @@
+package requestflag
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"github.com/urfave/cli/v3"
+)
+
+// filterCommand is an update command whose `--filter` object has two inner flags, as a generated
+// command declares them.
+func filterCommand() (cli.Command, *Flag[map[string]any]) {
+	filter := &Flag[map[string]any]{Name: "filter", BodyPath: "filter"}
+	cmd := WithInnerFlags(cli.Command{
+		Name:  "update",
+		Flags: []cli.Flag{&Flag[string]{Name: "id", PathParam: "id"}, filter},
+	}, map[string][]HasOuterFlag{
+		"filter": {
+			&InnerFlag[string]{Name: "filter.path", InnerField: "path", DataAliases: []string{"attributePath"}},
+			&InnerFlag[int64]{Name: "filter.limit", InnerField: "limit"},
+		},
+	})
+	return cmd, filter
+}
+
+func TestWithInnerFlagsPlacesInnerFlagsAfterTheirOuterFlag(t *testing.T) {
+	cmd, filter := filterCommand()
+
+	var names []string
+	for _, flag := range cmd.Flags {
+		names = append(names, flag.Names()[0])
+	}
+	assert.Equal(t, []string{"id", "filter", "filter.path", "filter.limit"}, names)
+	assert.Same(t, filter, cmd.Flags[2].(HasOuterFlag).GetOuterFlag())
+	assert.NoError(t, CheckInnerFlags(cmd))
+}
+
+func TestWithInnerFlagsMatchesAnOuterAlias(t *testing.T) {
+	outer := &Flag[map[string]any]{Name: "filter", Aliases: []string{"f"}}
+	cmd := WithInnerFlags(cli.Command{Flags: []cli.Flag{outer}}, map[string][]HasOuterFlag{
+		"f": {&InnerFlag[string]{Name: "f.path", InnerField: "path"}},
+	})
+	assert.Len(t, cmd.Flags, 2)
+	assert.NoError(t, CheckInnerFlags(cmd))
+}
+
+func TestWithInnerFlagsWithNoneLeavesTheCommand(t *testing.T) {
+	cmd := cli.Command{Name: "plain", Flags: []cli.Flag{&Flag[string]{Name: "id"}}}
+	assert.Equal(t, cmd.Flags, WithInnerFlags(cmd, nil).Flags)
+}
+
+func TestWithInnerFlagsPanicsOnAnUnknownOuterFlag(t *testing.T) {
+	assert.PanicsWithValue(t, "inner flags name no outer flag: [a b]", func() {
+		WithInnerFlags(cli.Command{Flags: []cli.Flag{&Flag[string]{Name: "id"}}}, map[string][]HasOuterFlag{
+			"b": {&InnerFlag[string]{Name: "b.x"}},
+			"a": {&InnerFlag[string]{Name: "a.x"}},
+		})
+	})
+}
+
+func TestCheckInnerFlagsReportsAMissingOuterFlagAndABadPrefix(t *testing.T) {
+	outer := &Flag[map[string]any]{Name: "filter"}
+	cmd := cli.Command{Flags: []cli.Flag{
+		outer,
+		&InnerFlag[string]{Name: "orphan.x"},
+		&InnerFlag[string]{Name: "other.x", OuterFlag: outer},
+	}}
+	err := CheckInnerFlags(cmd)
+	require.Error(t, err)
+	assert.Equal(t,
+		"inner flag orphan.x has no outer flag; inner flag other.x is not named after its outer flag",
+		err.Error())
+}
+
+func TestInnerFlagsSetFieldsOnTheOuterObject(t *testing.T) {
+	cmd, filter := filterCommand()
+	parsed := runCommand(t, cmd.Flags, "--filter.path", "a.b", "--filter.limit", "3")
+
+	assert.True(t, filter.IsSet())
+	assert.Equal(t, map[string]any{"path": "a.b", "limit": int64(3)}, filter.Get())
+	assert.Equal(t, map[string]any{"filter": map[string]any{"path": "a.b", "limit": int64(3)}},
+		ExtractRequestContents(parsed).Body)
+}
+
+func TestInnerFlagsMergeIntoAnOuterValue(t *testing.T) {
+	cmd, filter := filterCommand()
+	runCommand(t, cmd.Flags, "--filter", "{path: old, mode: any}", "--filter.path", "new")
+	assert.Equal(t, map[string]any{"path": "new", "mode": "any"}, filter.Get())
+}
+
+func TestInnerFlagsOnAListStartANewObjectWhenAFieldRepeats(t *testing.T) {
+	items := &Flag[[]map[string]any]{Name: "item", BodyPath: "items"}
+	cmd := WithInnerFlags(cli.Command{Flags: []cli.Flag{items}}, map[string][]HasOuterFlag{
+		"item": {
+			&InnerFlag[string]{Name: "item.name", InnerField: "name"},
+			&InnerFlag[int64]{Name: "item.qty", InnerField: "qty"},
+		},
+	})
+	runCommand(t, cmd.Flags, "--item.name", "a", "--item.qty", "1", "--item.name", "b")
+	assert.Equal(t, []map[string]any{{"name": "a", "qty": int64(1)}, {"name": "b"}}, items.Get())
+}
+
+func TestInnerFlagsSeedAnUntypedOuterFlag(t *testing.T) {
+	object := &Flag[any]{Name: "meta", BodyPath: "meta"}
+	list := &Flag[any]{Name: "rows", BodyPath: "rows"}
+	cmd := WithInnerFlags(cli.Command{Flags: []cli.Flag{object, list}}, map[string][]HasOuterFlag{
+		"meta": {&InnerFlag[string]{Name: "meta.key", InnerField: "key"}},
+		"rows": {&InnerFlag[bool]{Name: "rows.on", InnerField: "on", OuterIsArrayOfObjects: true}},
+	})
+	runCommand(t, cmd.Flags, "--meta.key", "k", "--rows.on", "--rows.on")
+
+	assert.Equal(t, map[string]any{"key": "k"}, object.Get())
+	assert.Equal(t, []map[string]any{{"on": true}, {"on": true}}, list.Get())
+}
+
+func TestInnerFlagRejectsABadValueAndAnOuterFlagWithoutFields(t *testing.T) {
+	cmd, _ := filterCommand()
+	limit := cmd.Flags[3]
+	assert.Error(t, limit.Set("filter.limit", "lots"))
+
+	orphan := &InnerFlag[string]{Name: "x.y", InnerField: "y", OuterFlag: &cli.StringFlag{Name: "x"}}
+	assert.Error(t, orphan.Set("x.y", "v"))
+}
+
+func TestInnerFlagIsNeverItselfSet(t *testing.T) {
+	inner := &InnerFlag[string]{Name: "filter.path", Usage: "the path", DefaultText: "none"}
+	assert.False(t, inner.IsSet())
+	assert.Equal(t, "", inner.Get())
+	assert.Equal(t, "the path", inner.GetUsage())
+	assert.Equal(t, "none", inner.GetDefaultText())
+	assert.Equal(t, "", inner.GetValue())
+	assert.Nil(t, inner.GetEnvVars())
+	assert.False(t, inner.IsMultiValueFlag())
+	assert.True(t, inner.TakesValue())
+	assert.False(t, (&InnerFlag[bool]{}).TakesValue())
+}
+
+func TestApplyStdinDataToFlagsSetsAnInnerFlagFromTheNestedObject(t *testing.T) {
+	cmd, filter := filterCommand()
+	parsed := runCommand(t, cmd.Flags)
+
+	require.NoError(t, ApplyStdinDataToFlags(parsed, map[string]any{
+		"filter": map[string]any{"attributePath": "by-alias", "limit": uint64(9)},
+	}))
+	assert.Equal(t, map[string]any{"path": "by-alias", "limit": int64(9)}, filter.Get())
+}
+
+func TestAFieldSetOnTheCommandLineWinsOverPipedData(t *testing.T) {
+	for _, args := range [][]string{{"--filter.path", "flag"}, {"--filter", "{path: flag}"}} {
+		cmd, filter := filterCommand()
+		parsed := runCommand(t, cmd.Flags, args...)
+		require.NoError(t, ApplyStdinDataToFlags(parsed, map[string]any{
+			"filter": map[string]any{"path": "piped", "limit": uint64(9)},
+		}))
+		assert.Equal(t, map[string]any{"path": "flag", "limit": int64(9)}, filter.Get())
+	}
+}
+
+func TestApplyStdinDataToFlagsIgnoresANonObjectUnderTheOuterKey(t *testing.T) {
+	cmd, filter := filterCommand()
+	parsed := runCommand(t, cmd.Flags)
+	require.NoError(t, ApplyStdinDataToFlags(parsed, map[string]any{"filter": "scalar"}))
+	assert.False(t, filter.IsSet())
+}
+
+func TestAnExplicitNullOuterFlagWinsOverPipedData(t *testing.T) {
+	piped := map[string]any{"filter": map[string]any{"path": "piped", "limit": uint64(9)}}
+
+	cmd, filter := filterCommand()
+	parsed := runCommand(t, cmd.Flags, "--filter", "null")
+	require.NoError(t, ApplyStdinDataToFlags(parsed, piped))
+	assert.True(t, filter.IsSet())
+	assert.Nil(t, filter.Get())
+
+	untyped := &Flag[any]{Name: "filter", BodyPath: "filter"}
+	cmd = WithInnerFlags(cli.Command{Flags: []cli.Flag{untyped}}, map[string][]HasOuterFlag{
+		"filter": {&InnerFlag[string]{Name: "filter.path", InnerField: "path"}},
+	})
+	parsed = runCommand(t, cmd.Flags, "--filter", "null")
+	require.NoError(t, ApplyStdinDataToFlags(parsed, piped))
+	assert.True(t, untyped.IsSet())
+	assert.Nil(t, untyped.Get())
+}
+
+func TestInnerFlagValidatorRejectsAValue(t *testing.T) {
+	outer := &Flag[map[string]any]{Name: "filter"}
+	inner := &InnerFlag[int64]{
+		Name: "filter.limit", InnerField: "limit", OuterFlag: outer,
+		Validator: func(limit int64) error {
+			if limit > 10 {
+				return assert.AnError
+			}
+			return nil
+		},
+	}
+	assert.ErrorIs(t, inner.Set("filter.limit", "11"), assert.AnError)
+	assert.False(t, outer.IsSet())
+	require.NoError(t, inner.Set("filter.limit", "10"))
+	assert.Equal(t, map[string]any{"limit": int64(10)}, outer.Get())
+}

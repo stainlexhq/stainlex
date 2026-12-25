@@ -1,0 +1,360 @@
+package requestflag
+
+import (
+	"context"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"github.com/urfave/cli/v3"
+)
+
+// runCommand parses args against flags the way a generated command does, and returns the command.
+func runCommand(t *testing.T, flags []cli.Flag, args ...string) *cli.Command {
+	t.Helper()
+	var parsed *cli.Command
+	cmd := &cli.Command{
+		Name:  "test",
+		Flags: flags,
+		Action: func(_ context.Context, cmd *cli.Command) error {
+			parsed = cmd
+			return nil
+		},
+	}
+	require.NoError(t, cmd.Run(context.Background(), append([]string{"test"}, args...)))
+	require.NotNil(t, parsed)
+	return parsed
+}
+
+func TestScalarValues(t *testing.T) {
+	text := &Flag[string]{Name: "text"}
+	count := &Flag[int64]{Name: "count"}
+	ratio := &Flag[float64]{Name: "ratio"}
+	enabled := &Flag[bool]{Name: "enabled"}
+	runCommand(t, []cli.Flag{text, count, ratio, enabled},
+		"--text", "{not yaml", "--count", "0x10", "--ratio", "2.5", "--enabled")
+
+	assert.Equal(t, "{not yaml", text.Get())
+	assert.Equal(t, int64(16), count.Get())
+	assert.Equal(t, 2.5, ratio.Get())
+	assert.Equal(t, true, enabled.Get())
+}
+
+func TestScalarParseErrors(t *testing.T) {
+	assert.Error(t, (&Flag[int64]{Name: "count"}).Set("count", "ten"))
+	assert.Error(t, (&Flag[float64]{Name: "ratio"}).Set("ratio", "half"))
+	assert.Error(t, (&Flag[bool]{Name: "enabled"}).Set("enabled", "maybe"))
+}
+
+func TestNullableValues(t *testing.T) {
+	name := &Flag[*string]{Name: "name"}
+	require.NoError(t, name.Set("name", "null"))
+	assert.Nil(t, name.Get())
+	assert.True(t, name.IsSet())
+
+	limit := &Flag[*int64]{Name: "limit"}
+	require.NoError(t, limit.Set("limit", "5"))
+	assert.Equal(t, int64(5), *limit.Get().(*int64))
+	assert.Equal(t, "5", limit.GetValue())
+
+	unset := &Flag[*bool]{Name: "unset"}
+	require.NoError(t, unset.PreParse())
+	assert.False(t, unset.IsSet())
+	assert.Equal(t, "null", unset.GetValue())
+
+	word := &Flag[*string]{Name: "word"}
+	require.NoError(t, word.Set("word", "nullable"))
+	assert.Equal(t, "nullable", *word.Get().(*string))
+}
+
+func TestObjectAndAnyValuesAcceptRelaxedYAMLOrJSON(t *testing.T) {
+	object := &Flag[map[string]any]{Name: "object"}
+	require.NoError(t, object.Set("object", `{"a": 1, "b": [true]}`))
+	assert.Equal(t, map[string]any{"a": uint64(1), "b": []any{true}}, object.Get())
+
+	relaxed := &Flag[map[string]any]{Name: "relaxed"}
+	require.NoError(t, relaxed.Set("relaxed", "{name: x, size: 2}"))
+	assert.Equal(t, "x", relaxed.Get().(map[string]any)["name"])
+
+	null := &Flag[map[string]any]{Name: "null"}
+	require.NoError(t, null.Set("null", "null"))
+	assert.Nil(t, null.Get())
+
+	anything := &Flag[any]{Name: "anything"}
+	require.NoError(t, anything.Set("anything", "[1, two]"))
+	assert.Equal(t, []any{uint64(1), "two"}, anything.Get())
+}
+
+func TestPlainWordsAndFileReferencesStayStrings(t *testing.T) {
+	for _, raw := range []string{"0b7d-41fe-a9", "c3RhaW4=", "size.large", "@notes.txt", "...draft"} {
+		flag := &Flag[any]{Name: "value"}
+		require.NoError(t, flag.Set("value", raw), raw)
+		assert.Equal(t, raw, flag.Get(), raw)
+	}
+
+	broken := &Flag[any]{Name: "broken"}
+	err := broken.Set("broken", "{key: [")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "not valid YAML or JSON")
+}
+
+func TestNullInUntypedValues(t *testing.T) {
+	list := &Flag[[]any]{Name: "list"}
+	require.NoError(t, list.Set("list", "null"))
+	assert.Equal(t, []any{nil}, list.Get())
+
+	validated := &Flag[any]{Name: "value", BodyPath: "value", Validator: func(any) error { return nil }}
+	require.NoError(t, validated.Set("value", "null"))
+	assert.Nil(t, validated.Get())
+	assert.True(t, validated.IsSet())
+}
+
+func TestObjectFlagRejectsAScalar(t *testing.T) {
+	assert.Error(t, (&Flag[map[string]any]{Name: "object"}).Set("object", "word"))
+}
+
+func TestRepeatedFlagsBuildAList(t *testing.T) {
+	tags := &Flag[[]string]{Name: "tag", Default: []string{"default"}}
+	ids := &Flag[[]int64]{Name: "id"}
+	items := &Flag[[]map[string]any]{Name: "item"}
+	values := &Flag[[]any]{Name: "value"}
+	runCommand(t, []cli.Flag{tags, ids, items, values},
+		"--tag", "a", "--tag", "b", "--id", "1", "--id", "2",
+		"--item", "{x: 1}", "--item", `{"y": 2}`, "--value", "1", "--value", "[2, 3]")
+
+	assert.Equal(t, []string{"a", "b"}, tags.Get())
+	assert.Equal(t, []int64{1, 2}, ids.Get())
+	assert.Equal(t, []map[string]any{{"x": uint64(1)}, {"y": uint64(2)}}, items.Get())
+	assert.Equal(t, []any{uint64(1), []any{uint64(2), uint64(3)}}, values.Get())
+	assert.Equal(t, 2, tags.Count())
+	assert.True(t, tags.IsMultiValueFlag())
+}
+
+func TestUnsetListKeepsItsDefault(t *testing.T) {
+	tags := &Flag[[]string]{Name: "tag", Default: []string{"default"}}
+	runCommand(t, []cli.Flag{tags})
+	assert.Equal(t, []string{"default"}, tags.Get())
+	assert.False(t, tags.IsSet())
+}
+
+func TestDateAndTimeValuesAreNormalised(t *testing.T) {
+	date := &Flag[DateValue]{Name: "date"}
+	require.NoError(t, date.Set("date", "Jan 2, 2006"))
+	assert.Equal(t, DateValue("2006-01-02"), date.Get())
+
+	dateTime := &Flag[DateTimeValue]{Name: "at"}
+	require.NoError(t, dateTime.Set("at", "2006-01-02 15:04:05"))
+	assert.Equal(t, DateTimeValue("2006-01-02T15:04:05Z"), dateTime.Get())
+
+	clock := &Flag[*TimeValue]{Name: "clock"}
+	require.NoError(t, clock.Set("clock", "3:04 PM"))
+	assert.Equal(t, TimeValue("15:04:00"), *clock.Get().(*TimeValue))
+
+	dates := &Flag[[]DateValue]{Name: "dates"}
+	require.NoError(t, dates.Set("dates", "01/02/2006"))
+	assert.Equal(t, []DateValue{"2006-01-02"}, dates.Get())
+
+	assert.Error(t, (&Flag[DateValue]{Name: "bad"}).Set("bad", "yesterday"))
+}
+
+func TestTypeNames(t *testing.T) {
+	assert.Equal(t, "string", (&Flag[string]{}).TypeName())
+	assert.Equal(t, "string", (&Flag[*string]{}).TypeName())
+	assert.Equal(t, "int", (&Flag[[]int64]{}).TypeName())
+	assert.Equal(t, "float", (&Flag[float64]{}).TypeName())
+	assert.Equal(t, "boolean", (&Flag[*bool]{}).TypeName())
+	assert.Equal(t, "datetime", (&Flag[DateTimeValue]{}).TypeName())
+	assert.Equal(t, "date", (&Flag[[]DateValue]{}).TypeName())
+	assert.Equal(t, "time", (&Flag[TimeValue]{}).TypeName())
+	assert.Equal(t, "string=any", (&Flag[map[string]any]{}).TypeName())
+	assert.Equal(t, "", (&Flag[any]{}).TypeName())
+	assert.Equal(t, "string", (&InnerFlag[string]{}).TypeName())
+}
+
+func TestBooleanFlagsTakeNoValueButNullableBooleansDo(t *testing.T) {
+	assert.True(t, (&Flag[bool]{}).IsBoolFlag())
+	assert.False(t, (&Flag[bool]{}).TakesValue())
+	assert.False(t, (&Flag[*bool]{}).IsBoolFlag())
+	assert.True(t, (&Flag[*bool]{}).TakesValue())
+}
+
+func TestRequiredRequestFlagsAreLeftToTheStdinCheck(t *testing.T) {
+	assert.False(t, (&Flag[string]{Required: true, PathParam: "id"}).IsRequired())
+	assert.True(t, (&Flag[string]{Required: true, PathParam: "id"}).IsRequiredAsFlagOrStdin())
+	assert.True(t, (&Flag[string]{Required: true}).IsRequired())
+	assert.False(t, (&Flag[string]{Required: true, Const: true}).IsRequiredAsFlagOrStdin())
+}
+
+func TestConstFlagIsAlwaysSent(t *testing.T) {
+	kind := &Flag[string]{Name: "kind", Default: "fixed", Const: true, BodyPath: "kind"}
+	cmd := runCommand(t, []cli.Flag{kind})
+	assert.Equal(t, map[string]any{"kind": "fixed"}, ExtractRequestContents(cmd).Body)
+}
+
+func TestLocalIsTheFlagsOwnSetting(t *testing.T) {
+	assert.False(t, (&Flag[string]{}).IsLocal())
+	assert.True(t, (&Flag[string]{Local: true}).IsLocal())
+}
+
+func TestEnvironmentSourceFillsAnUnsetFlag(t *testing.T) {
+	t.Setenv("REQUESTFLAG_TEST_KEY", "from-env")
+	t.Setenv("REQUESTFLAG_TEST_EMPTY", "")
+	key := &Flag[string]{Name: "key", Sources: cli.EnvVars("REQUESTFLAG_TEST_KEY"), HeaderPath: "X-Key"}
+	empty := &Flag[int64]{Name: "empty", Sources: cli.EnvVars("REQUESTFLAG_TEST_EMPTY"), Default: 3}
+	cmd := runCommand(t, []cli.Flag{key, empty})
+
+	assert.Equal(t, "from-env", key.Get())
+	assert.Equal(t, int64(3), empty.Get())
+	assert.Equal(t, []string{"REQUESTFLAG_TEST_KEY"}, key.GetEnvVars())
+	assert.Equal(t, map[string]any{"X-Key": "from-env"}, ExtractRequestContents(cmd).Headers)
+
+	overridden := &Flag[string]{Name: "key", Sources: cli.EnvVars("REQUESTFLAG_TEST_KEY")}
+	runCommand(t, []cli.Flag{overridden}, "--key", "from-flag")
+	assert.Equal(t, "from-flag", overridden.Get())
+}
+
+func TestValidatorRunsOnEachValue(t *testing.T) {
+	flag := &Flag[int64]{Name: "n", Validator: func(n int64) error {
+		if n < 0 {
+			return assert.AnError
+		}
+		return nil
+	}}
+	require.NoError(t, flag.Set("n", "1"))
+	assert.ErrorIs(t, flag.Set("n", "-1"), assert.AnError)
+}
+
+func TestExtractRequestContentsRoutesEachFlag(t *testing.T) {
+	flags := []cli.Flag{
+		&Flag[string]{Name: "id", PathParam: "id"},
+		&Flag[int64]{Name: "limit", QueryPath: "limit"},
+		&Flag[string]{Name: "trace", HeaderPath: "X-Trace"},
+		&Flag[string]{Name: "name", BodyPath: "name"},
+		&Flag[string]{Name: "unset", BodyPath: "unset"},
+		&cli.StringFlag{Name: "plain"},
+	}
+	cmd := runCommand(t, flags, "--id", "a", "--limit", "2", "--trace", "t", "--name", "n", "--plain", "p")
+	contents := ExtractRequestContents(cmd)
+
+	assert.Equal(t, map[string]any{"limit": int64(2)}, contents.Queries)
+	assert.Equal(t, map[string]any{"X-Trace": "t"}, contents.Headers)
+	assert.Equal(t, map[string]any{"name": "n"}, contents.Body)
+}
+
+func TestBodyRootReplacesTheBody(t *testing.T) {
+	cmd := runCommand(t, []cli.Flag{&Flag[[]string]{Name: "items", BodyRoot: true}}, "--items", "a")
+	assert.Equal(t, []string{"a"}, ExtractRequestContents(cmd).Body)
+}
+
+func TestApplyStdinDataToFlagsFillsUnsetLocationsByKeyOrAlias(t *testing.T) {
+	id := &Flag[string]{Name: "id", PathParam: "item_id", DataAliases: []string{"itemId"}}
+	limit := &Flag[int64]{Name: "limit", QueryPath: "limit"}
+	trace := &Flag[string]{Name: "trace", HeaderPath: "X-Trace"}
+	tags := &Flag[[]string]{Name: "tag", QueryPath: "tags"}
+	name := &Flag[string]{Name: "name", BodyPath: "name"}
+	cmd := runCommand(t, []cli.Flag{id, limit, trace, tags, name}, "--trace", "from-flag")
+
+	require.NoError(t, ApplyStdinDataToFlags(cmd, map[string]any{
+		"itemId":  "from-alias",
+		"limit":   uint64(7),
+		"X-Trace": "from-stdin",
+		"tags":    "solo",
+		"name":    "body-is-merged-by-the-caller",
+	}))
+
+	assert.Equal(t, "from-alias", id.Get())
+	assert.Equal(t, int64(7), limit.Get())
+	assert.Equal(t, "from-flag", trace.Get(), "a flag wins over the same stdin key")
+	assert.Equal(t, []string{"solo"}, tags.Get())
+	assert.False(t, name.IsSet())
+}
+
+func TestApplyStdinDataToFlagsReportsAnUnparsableValue(t *testing.T) {
+	limit := &Flag[int64]{Name: "limit", QueryPath: "limit"}
+	cmd := runCommand(t, []cli.Flag{limit})
+	err := ApplyStdinDataToFlags(cmd, map[string]any{"limit": "many"})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "--limit")
+}
+
+func TestApplyStdinDataToFlagsEncodesStructuredValuesAsJSON(t *testing.T) {
+	filter := &Flag[map[string]any]{Name: "filter", QueryPath: "filter"}
+	cmd := runCommand(t, []cli.Flag{filter})
+	require.NoError(t, ApplyStdinDataToFlags(cmd, map[string]any{"filter": map[string]any{"a": "b"}}))
+	assert.Equal(t, map[string]any{"a": "b"}, filter.Get())
+}
+
+func TestGetMissingRequiredFlags(t *testing.T) {
+	id := &Flag[string]{Name: "id", Required: true, PathParam: "id"}
+	name := &Flag[string]{Name: "name", Required: true, BodyPath: "name"}
+	size := &Flag[int64]{Name: "size", Required: true, BodyPath: "size"}
+	root := &Flag[any]{Name: "root", Required: true, BodyRoot: true}
+	cmd := runCommand(t, []cli.Flag{id, name, size, root}, "--size", "1")
+
+	missing := GetMissingRequiredFlags(cmd, map[string]any{"name": "piped"})
+	assert.Equal(t, []cli.Flag{id}, missing)
+
+	missing = GetMissingRequiredFlags(cmd, nil)
+	assert.Equal(t, []cli.Flag{id, name, root}, missing)
+}
+
+func TestGetMissingRequiredFlagsSkipsConstFlags(t *testing.T) {
+	kind := &Flag[string]{Name: "kind", Required: true, Const: true, BodyPath: "kind"}
+	cmd := runCommand(t, []cli.Flag{kind})
+	assert.Empty(t, GetMissingRequiredFlags(cmd, nil))
+}
+
+func TestRenderPipedValue(t *testing.T) {
+	for _, tc := range []struct {
+		piped any
+		want  string
+	}{
+		{"text", "text"},
+		{true, "true"},
+		{uint64(3), "3"},
+		{1.5, "1.5"},
+		{[]any{"a", uint64(1)}, `["a",1]`},
+		{map[string]any{"k": "v"}, `{"k":"v"}`},
+	} {
+		got, err := renderPipedValue(tc.piped)
+		require.NoError(t, err)
+		assert.Equal(t, tc.want, got)
+	}
+	_, err := renderPipedValue(func() {})
+	assert.Error(t, err)
+}
+
+func TestPtr(t *testing.T) {
+	assert.Equal(t, "x", *Ptr("x"))
+}
+
+func TestPipedDataFillsAnUnsetHeaderFlag(t *testing.T) {
+	trace := &Flag[string]{Name: "trace", HeaderPath: "X-Trace", DataAliases: []string{"trace_id"}}
+	cmd := runCommand(t, []cli.Flag{trace})
+	require.NoError(t, ApplyStdinDataToFlags(cmd, map[string]any{"X-Trace": "piped", "trace_id": "alias"}))
+	assert.Equal(t, "piped", trace.Get())
+}
+
+func TestTheDefaultIsValidated(t *testing.T) {
+	flag := &Flag[int64]{Name: "n", Default: -1, Validator: func(n int64) error {
+		if n < 0 {
+			return assert.AnError
+		}
+		return nil
+	}}
+	assert.ErrorIs(t, flag.PreParse(), assert.AnError)
+}
+
+func TestAPipedNullSuppliesOnlyANullableFlag(t *testing.T) {
+	id := &Flag[string]{Name: "id", Required: true, PathParam: "id"}
+	limit := &Flag[int64]{Name: "limit", QueryPath: "limit"}
+	cursor := &Flag[*string]{Name: "cursor", QueryPath: "cursor"}
+	cmd := runCommand(t, []cli.Flag{id, limit, cursor})
+	require.NoError(t, ApplyStdinDataToFlags(cmd, map[string]any{"id": nil, "limit": nil, "cursor": nil}))
+
+	assert.False(t, id.IsSet())
+	assert.False(t, limit.IsSet())
+	assert.Equal(t, []cli.Flag{id}, GetMissingRequiredFlags(cmd, nil))
+	assert.True(t, cursor.IsSet())
+	assert.Nil(t, cursor.Get())
+}
