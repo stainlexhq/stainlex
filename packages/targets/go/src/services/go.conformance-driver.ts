@@ -10,6 +10,7 @@ import {
   type IOutputFile,
   type IToolCommand,
   type IToolEnvironmentVariable,
+  goCacheMissPattern,
   singleConformanceRunVariants,
   ToolchainKind,
 } from '@stainlex/writer-kit';
@@ -21,8 +22,7 @@ import {
   goDriverModulePath,
   goEnvironmentFilePath,
   goFixtureModulePathPrefix,
-  goCacheMissPattern,
-  goOfflineProxy,
+  goOfflineVariables,
   goPackageEnvironment,
   goSdkDirectoryName,
 } from '../constants/go-conformance-driver.constant.js';
@@ -123,7 +123,7 @@ export class GoConformanceDriver implements IConformanceDriver {
     const isSourceCheckout = this.isSourceCheckout();
     const env = [
       ...(isSourceCheckout ? this.resolveGoEnvironment() : goPackageEnvironment),
-      ...(!isSourceCheckout && isOffline ? [goOfflineProxy] : []),
+      ...(!isSourceCheckout && isOffline ? goOfflineVariables : []),
       { name: 'GOTOOLCHAIN', value: this.goToolchain },
     ];
     const build: IConformancePrepareCommand = {

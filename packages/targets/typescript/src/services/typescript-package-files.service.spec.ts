@@ -306,6 +306,7 @@ describe('TypeScriptPackageFilesService', () => {
           sdkPath: join(tmpdir(), 'acme sdk'),
           configDirectory: join(tmpdir(), 'acme check'),
           resolvePackageDirectory: (packageName) => join(tmpdir(), 'toolchain', packageName),
+          resolveDependencyOutputPath: (target) => join(tmpdir(), target),
         },
       );
       const tsconfig = checkFiles.find(({ path }) => path === 'tsconfig.json')?.content ?? '{}';
@@ -396,6 +397,7 @@ describe('TypeScriptPackageFilesService', () => {
           sdkPath,
           configDirectory: join(tmpdir(), 'acme check'),
           resolvePackageDirectory: (packageName) => join(toolchain, packageName),
+          resolveDependencyOutputPath: (target) => join(tmpdir(), target),
         },
       );
       const readCheckFile = (path: string): IParsedTsconfig =>
@@ -524,6 +526,7 @@ describe('TypeScriptPackageFilesService', () => {
       sdkPath,
       configDirectory,
       resolvePackageDirectory: (packageName) => installed.get(packageName) ?? '',
+      resolveDependencyOutputPath: (target) => join(tmpdir(), target),
     });
 
     /**

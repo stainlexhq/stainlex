@@ -13,7 +13,10 @@ export {
 export { toPropertySnakeName } from './constants/property-snake-name.constant.js';
 export { defaultInitialisms } from './constants/default-initialisms.constant.js';
 export { defaultLicenseName } from './constants/default-license-name.constant.js';
-export { sharedResourceName } from './constants/reserved-resource-names.constant.js';
+export {
+  clientResourceName,
+  sharedResourceName,
+} from './constants/reserved-resource-names.constant.js';
 export {
   bodilessHttpMethods,
   declaresSuccessResponse,

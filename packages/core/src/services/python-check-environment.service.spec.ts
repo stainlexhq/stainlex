@@ -34,6 +34,7 @@ import { TargetCheckService } from './target-check.service.js';
 import { ToolchainService } from './toolchain.service.js';
 
 import { devLock, FakeProcessRunner } from './python-check-environment.spec-support.js';
+import { refuseDependencyOutputPath } from './refuse-dependency-output-path.function.js';
 
 describe('PythonCheckEnvironmentService (M18 task 1350)', () => {
   const temporaryRoot = mkdtempSync(join(tmpdir(), 'stainlex-python-check-environment-'));
@@ -120,6 +121,7 @@ describe('PythonCheckEnvironmentService (M18 task 1350)', () => {
         readmeContent: null,
         isTestStepSkipped: false,
         isOffline: false,
+        resolveDependencyOutputPath: refuseDependencyOutputPath,
       },
       collector,
     );

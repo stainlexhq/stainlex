@@ -154,7 +154,11 @@ describe('RuffFormatter', () => {
 
   it('is a no-op on its own output over the whole skeleton SDK', async () => {
     const model = await buildFixtureModel(skeletonFixtureDirectory, ['python']);
-    const files = await createTestPythonModule().pythonWriter.write(model, { generatorVersion });
+    const files = await createTestPythonModule().pythonWriter.write(model, {
+      generatorVersion,
+      sdkJson: null,
+      dependencyReleases: new Map(),
+    });
     const pythonFiles = files.filter(({ path }) => path.endsWith('.py'));
 
     const again = await Promise.all(pythonFiles.map((file) => formatter.format(file)));
@@ -169,7 +173,11 @@ describe('RuffFormatter', () => {
     );
     const findings: string[] = [];
     for (const model of await buildFixtureModels()) {
-      const files = await createTestPythonModule().pythonWriter.write(model, { generatorVersion });
+      const files = await createTestPythonModule().pythonWriter.write(model, {
+        generatorVersion,
+        sdkJson: null,
+        dependencyReleases: new Map(),
+      });
       for (const { path, content } of files.filter((file) => file.path.endsWith('.py'))) {
         const diagnostics = unusedImportWorkspace.check(content) as Diagnostic[];
         findings.push(...diagnostics.map(({ code, message }) => `${path}: ${code} ${message}`));
@@ -181,7 +189,11 @@ describe('RuffFormatter', () => {
 
   it('gives the recorded bytes for the client-core SDK _client.py (the cross-OS check, task 520)', async () => {
     const model = await buildFixtureModel(skeletonFixtureDirectory, ['python']);
-    const files = await createTestPythonModule().pythonWriter.write(model, { generatorVersion });
+    const files = await createTestPythonModule().pythonWriter.write(model, {
+      generatorVersion,
+      sdkJson: null,
+      dependencyReleases: new Map(),
+    });
     const clientFile = files.find(({ path }) => path.endsWith('/_client.py'));
 
     expect(
