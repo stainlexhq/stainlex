@@ -14,7 +14,7 @@ import { ReleaseDoctorService } from '@stainlex/release';
 import {
   ArtefactKind,
   createWriterKitModule,
-  type ITargetWriter,
+  type ISdkTargetWriter,
   TargetReleaseState,
 } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -41,12 +41,14 @@ import { UnsupportedSkipService } from './unsupported-skip.service.js';
  * A writer whose language profile provides only the language-neutral artefacts, as the Python
  * skeleton's does (ruling ON-25): one source file, no checks.
  */
-const neutralWriter: ITargetWriter = {
+const neutralWriter: ISdkTargetWriter = {
   target: 'neutral',
   releaseState: TargetReleaseState.preview,
   reservedTypeNames: [],
   checkCommands: [],
   readmeCheckCommand: null,
+  ownedPaths: null,
+  isSdkJsonNeeded: () => false,
   languageProfile: {
     ...createStubLanguageProfile('neutral'),
     artefactSupport: {

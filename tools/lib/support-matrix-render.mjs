@@ -25,6 +25,8 @@ const artefactFiles = {
 };
 
 const migrationGuideKind = 'migrationGuide';
+/** The artefact cells of a target with no language profile: the SDK artefacts do not apply to it. */
+const notApplicableCell = 'not applicable: no language profile';
 const paginationPattern = /paginat/iu;
 const ordinal = (left, right) => (left < right ? -1 : left > right ? 1 : 0);
 
@@ -106,6 +108,10 @@ function toArtefactCell(kinds) {
  */
 function renderTargetTable(input) {
   const rows = input.targets.map((target) => {
+    if (target.writtenArtefacts === null) {
+      return `| \`${target.name}\` | ${target.releaseState} | ${notApplicableCell} | ${notApplicableCell} |`;
+    }
+
     const unwritten = input.artefactKinds.filter((kind) => !target.writtenArtefacts.includes(kind));
 
     return `| \`${target.name}\` | ${target.releaseState} | ${toArtefactCell(target.writtenArtefacts)} | ${toArtefactCell(unwritten)} |`;
@@ -192,10 +198,11 @@ function renderPagination(targets) {
  * @returns {string[]} the lines
  */
 function renderCaveats(input) {
-  const writers = input.targets.filter((target) =>
+  const sdkTargets = input.targets.filter((target) => target.writtenArtefacts !== null);
+  const writers = sdkTargets.filter((target) =>
     target.writtenArtefacts.includes(migrationGuideKind),
   );
-  const others = input.targets.filter((target) => !writers.includes(target));
+  const others = sdkTargets.filter((target) => !writers.includes(target));
   const toKeys = (target) =>
     input.migrationKeys
       .filter((entry) => entry.target === target.name)
@@ -214,6 +221,23 @@ function renderCaveats(input) {
     '- **Skipping members.** By default a shape a target cannot write stops that target. With `stainlex build --skip-unsupported`, each method or model with such a shape is left out instead, exactly as a `skip: [<target>]` on it in `stainless.yml` would leave it out: it is absent from the code, `api.md` and the README, and one `Unsupported/Skipped` Warning names it. A model that a written type still uses takes the methods that use it with it, and a pagination scheme takes every method that uses it. A shape of the client itself still blocks the target. The build exits 0 when the rest is written and passes its checks, and 1 with `--fail-on warning`.',
     '',
   ];
+}
+
+/**
+ * Reads one registered writer and its refusal registry as a row of the support matrix.
+ *
+ * @param {import('../interfaces/support-matrix.interface.ts').ISupportMatrixWriter} writer the writer
+ * @param {readonly import('../interfaces/support-matrix.interface.ts').ISupportMatrixEntry[]} registry its refusal registry
+ * @returns {import('../interfaces/support-matrix.interface.ts').ISupportMatrixTarget} the row: a writer
+ *   with no language profile (M20's docs and OpenAPI targets) writes no SDK artefacts, so `null`
+ */
+export function toSupportMatrixTarget(writer, registry) {
+  return {
+    name: writer.target,
+    releaseState: writer.releaseState,
+    writtenArtefacts: writer.languageProfile?.artefactSupport.writtenArtefacts ?? null,
+    registry,
+  };
 }
 
 /**

@@ -6,7 +6,7 @@ import {
   type ILanguageProfile,
   type IOutputFile,
   type ITargetCheckCommand,
-  type ITargetWriter,
+  type ISdkTargetWriter,
   type ITargetWriterContext,
   TargetReleaseState,
   type ITargetInspection,
@@ -64,12 +64,15 @@ const isShippedAsWritten = ({ path }: IOutputFile): boolean => !path.endsWith('.
  * 6 or more CPUs and never raises it above Jest's default on smaller ones; it changes nothing the
  * SDK ships.
  */
-export class TypeScriptWriter implements ITargetWriter {
+export class TypeScriptWriter implements ISdkTargetWriter {
   readonly releaseState = TargetReleaseState.shipped;
 
   readonly target = typescriptTarget;
 
   readonly reservedTypeNames = reservedTypeNames;
+
+  /** {@inheritDoc ITargetWriter.ownedPaths} The SDK writer owns its whole output path. */
+  readonly ownedPaths = null;
 
   readonly checkCommands: readonly ITargetCheckCommand[] = [
     {
@@ -102,6 +105,16 @@ export class TypeScriptWriter implements ITargetWriter {
     private readonly parts: ITypeScriptWriterParts,
     readonly languageProfile: ILanguageProfile,
   ) {}
+
+  /**
+   * {@inheritDoc ITargetWriter.isSdkJsonNeeded}
+   *
+   * @returns `false`: the TypeScript SDK reads no SDKJSON yet. M8 tasks 706 and 720 make it
+   *   `true` when `typescriptTarget.mcpServer` is set, for the MCP server's docs index (M9).
+   */
+  isSdkJsonNeeded(): boolean {
+    return false;
+  }
 
   /** {@inheritDoc ITargetWriter.inspect} */
   inspect(model: ISdkModel): ITargetInspection {
@@ -245,7 +258,7 @@ export class TypeScriptWriter implements ITargetWriter {
     );
   }
 
-  /** {@inheritDoc ITargetWriter.buildCheckConfigFiles} */
+  /** {@inheritDoc ISdkTargetWriter.buildCheckConfigFiles} */
   buildCheckConfigFiles(model: ISdkModel, context: ICheckConfigContext): readonly IOutputFile[] {
     return this.parts.typeScriptPackageFilesService.buildCheckConfigFiles(model, context);
   }

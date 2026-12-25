@@ -23,7 +23,7 @@ import type { ISdkJsonDeclarationWriter } from './sdk-json-declaration-writer.po
  * language: how it names things, how it writes a literal, and what it writes and where.
  *
  * @remarks
- * Each target writer provides one (`ITargetWriter.languageProfile`), so the artefacts read a
+ * Each target writer provides one (`ISdkTargetWriter.languageProfile`), so the artefacts read a
  * target's rules through this port and never import a target package. Every answer is the one the
  * target's own writer gives, so a README or `api.md` line never names a member the SDK lacks.
  */

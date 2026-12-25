@@ -1,4 +1,4 @@
-import type { ITargetWriter } from '@stainlex/writer-kit';
+import { isSdkTargetWriter, type ITargetWriter } from '@stainlex/writer-kit';
 
 import type { IBuildParts } from './interfaces/i-build-parts.js';
 import type { IBuildPipeline } from './interfaces/i-build-pipeline.js';
@@ -110,8 +110,11 @@ function createBuildService(
     buildSourceService: new BuildSourceService({
       ...sourceParts,
       shippedTargets: writers.map((writer) => writer.target),
+      // A writer with no language profile declares no type names, so it reserves none.
       reservedTypeNamesByTarget: new Map(
-        writers.map((writer) => [writer.target, writer.reservedTypeNames]),
+        writers
+          .filter(isSdkTargetWriter)
+          .map((writer) => [writer.target, writer.reservedTypeNames]),
       ),
       workspaceRelativePathService,
       buildInputService,

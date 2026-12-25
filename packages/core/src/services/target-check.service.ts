@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 import type { DiagnosticCollector } from '@stainlex/diagnostics';
 import { mockServerHost, testBaseUrlVariable } from '@stainlex/sdk-model';
-import { ArtefactKind, TargetCheckStep } from '@stainlex/writer-kit';
+import { ArtefactKind, isSdkTargetWriter, TargetCheckStep } from '@stainlex/writer-kit';
 
 import { checkEnvironmentToolchains } from '../constants/python-check-environment.constant.js';
 import { CheckEnvironmentState } from '../enums/check-environment-state.enum.js';
@@ -117,17 +117,17 @@ export class TargetCheckService {
     collector: DiagnosticCollector,
   ): Promise<boolean> {
     const { selectedTarget, model, sdkPath } = request;
+    const { writer } = selectedTarget;
     const configDirectory = await mkdtemp(join(tmpdir(), checkDirectoryPrefix));
     try {
-      const configFiles = selectedTarget.writer.buildCheckConfigFiles(model, {
-        sdkPath,
-        configDirectory,
-        resolvePackageDirectory: (packageName) =>
-          this.parts.checkCommandRunnerService.resolveInstalledPath(
-            selectedTarget.writer.target,
-            packageName,
-          ),
-      });
+      const configFiles = isSdkTargetWriter(writer)
+        ? writer.buildCheckConfigFiles(model, {
+            sdkPath,
+            configDirectory,
+            resolvePackageDirectory: (packageName) =>
+              this.parts.checkCommandRunnerService.resolveInstalledPath(writer.target, packageName),
+          })
+        : [];
       for (const file of configFiles) {
         await writeFile(join(configDirectory, file.path), file.content, 'utf8');
       }
@@ -158,7 +158,9 @@ export class TargetCheckService {
     checkEnvironment: ICheckEnvironment | undefined,
     collector: DiagnosticCollector,
   ): Promise<boolean> {
-    const { target, readmeCheckCommand } = request.selectedTarget.writer;
+    const { writer } = request.selectedTarget;
+    const { target } = writer;
+    const readmeCheckCommand = isSdkTargetWriter(writer) ? writer.readmeCheckCommand : null;
     const { checkCommandRunnerService } = this.parts;
     const lintPassed = await checkCommandRunnerService.run(
       { target, step: TargetCheckStep.lint, workingDirectory, environment: {}, checkEnvironment },
@@ -214,8 +216,10 @@ export class TargetCheckService {
       workingDirectory,
       checkEnvironment,
     };
-    const { writtenArtefacts } = writer.languageProfile.artefactSupport;
-    if (!writtenArtefacts.includes(ArtefactKind.mockSpec)) {
+    const isMockSpecWritten =
+      isSdkTargetWriter(writer) &&
+      writer.languageProfile.artefactSupport.writtenArtefacts.includes(ArtefactKind.mockSpec);
+    if (!isMockSpecWritten || request.mockSpecPath === null) {
       return this.parts.checkCommandRunnerService.run({ ...testStep, environment: {} }, collector);
     }
     const mockServerHandle = await this.parts.mockServer.start(
