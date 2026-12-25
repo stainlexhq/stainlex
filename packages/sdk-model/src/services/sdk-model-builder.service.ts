@@ -186,6 +186,7 @@ export class SdkModelBuilderService {
     | 'pythonTarget'
     | 'goTarget'
     | 'cliTarget'
+    | 'openapiPublication'
     | 'organizationName'
     | 'docsUrl'
     | 'readmeExamples'
@@ -209,6 +210,10 @@ export class SdkModelBuilderService {
         cliEdition:
           source.editions.byTarget.find(({ target }) => target === 'cli')?.edition ?? null,
       }),
+      openapiPublication: this.parts.openApiPublicationModelService.buildPublication(
+        context.config,
+        source.spec,
+      ),
       organizationName: context.config.organization.name,
       docsUrl: context.config.organization.docs ?? null,
       readme: this.parts.readmeModelService.buildReadmeModel(context.config),

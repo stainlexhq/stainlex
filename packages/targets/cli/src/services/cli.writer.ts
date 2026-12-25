@@ -10,6 +10,7 @@ import {
 
 import { cliTarget } from '../constants/cli-target.constant.js';
 import type { CliLanguageProfile } from './cli.language-profile.js';
+import type { CliSkeletonService } from './cli-skeleton.service.js';
 
 /**
  * The CLI target's writer (F30; M8 task 713): a preview scaffold registered so `targets.cli` has a
@@ -19,8 +20,8 @@ import type { CliLanguageProfile } from './cli.language-profile.js';
  * - `preview`: `build`, `lint` and `watch` leave the target as it was before the writer existed, one
  *   `Config/NotYetHonoured` Warning and nothing built (ruling ON-22). M10 moves it to `shipped` at its
  *   gate.
- * - It writes no file and refuses no shape yet: M10 writes the Go program (tasks 792 onward) and its
- *   shape finder (task 793). Core already gives it the Go SDK's skips (M8 task 733) and the Go SDK's
+ * - It writes the walking skeleton's one command (`CliSkeletonService`, M8 task 728) and refuses no shape
+ *   yet: M10 writes the real Go program (tasks 792 onward) and its shape finder (task 793). Core already gives it the Go SDK's skips (M8 task 733) and the Go SDK's
  *   output path and release (`resolveDependencyOutputPath`, `dependencyReleases`).
  */
 export class CliWriter implements ISdkTargetWriter {
@@ -39,10 +40,17 @@ export class CliWriter implements ISdkTargetWriter {
   /** None: a CLI README holds shell commands, which no compiler checks. */
   readonly readmeCheckCommand: IToolCommand | null = null;
 
+  /** None: a CLI snippet is a shell command, which no compiler checks (M8 task 717, ruling below). */
+  readonly snippetCheckCommand: IToolCommand | null = null;
+
   /**
    * @param languageProfile - the CLI's language profile, which writes its snippets.
+   * @param cliSkeletonService - writes the one command the skeleton has.
    */
-  constructor(readonly languageProfile: CliLanguageProfile) {}
+  constructor(
+    readonly languageProfile: CliLanguageProfile,
+    private readonly cliSkeletonService: CliSkeletonService,
+  ) {}
 
   /** {@inheritDoc ITargetWriter.isSdkJsonNeeded} The CLI reads no SDKJSON. */
   isSdkJsonNeeded(): boolean {
@@ -54,13 +62,18 @@ export class CliWriter implements ISdkTargetWriter {
     return { shapes: [], warnings: [] };
   }
 
-  /** {@inheritDoc ITargetWriter.write} No file yet: M10 writes the Go program. */
-  write(): Promise<readonly IOutputFile[]> {
-    return Promise.resolve([]);
+  /** {@inheritDoc ITargetWriter.write} The skeleton's `go.mod` and `main.go`; M10 writes the real program. */
+  write(model: ISdkModel): Promise<readonly IOutputFile[]> {
+    return Promise.resolve(this.cliSkeletonService.buildFiles(model));
   }
 
   /** {@inheritDoc ISdkTargetWriter.buildCheckConfigFiles} None until the CLI has checks. */
   buildCheckConfigFiles(_model: ISdkModel): readonly IOutputFile[] {
+    return [];
+  }
+
+  /** {@inheritDoc ISdkTargetWriter.buildSnippetCheckFiles} None: the CLI's snippets are not compiled. */
+  buildSnippetCheckFiles(_model: ISdkModel): readonly IOutputFile[] {
     return [];
   }
 }

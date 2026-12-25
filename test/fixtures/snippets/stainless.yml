@@ -1,6 +1,7 @@
 # The snippet fixture (M8 task 715): a list, a create with a body, a paginated list and a streamed method, built for
 # TypeScript, Python and Go, with one README example so a snippet's values come from it (accounts.retrieve) and the
-# others' are derived. Not a conformance or determinism fixture.
+# others' are derived. The `orders` methods hold the shapes Petstore and honcho showed a snippet can get wrong (fix
+# round 3). Not a conformance or determinism fixture.
 organization: { name: acme }
 environments:
   production: https://api.acme.example
@@ -28,8 +29,17 @@ resources:
     models: { message: Message }
     methods:
       create: { endpoint: post /messages, streaming: { param_discriminator: stream } }
+  orders:
+    models: { order: Order }
+    methods:
+      import_all: post /orders/import
+      update: put /orders/{userName}
+      place: post /orders
+      amend: { endpoint: post /orders/amend, skip: [python, go] }
 readme:
   example_requests:
+    # Leaves out the optional array body on purpose: the SDK model drops it (`ReadmeExample/MissingParam`).
+    headline: { endpoint: post /orders/import, params: {} }
     default: { endpoint: 'get /accounts/{account_id}', params: { account_id: acc_123 } }
 targets:
   typescript: { package_name: acme }

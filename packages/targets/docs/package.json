@@ -1,0 +1,22 @@
+{
+  "name": "@stainlex/target-docs",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --root ../../.. --project unit packages/targets/docs/"
+  },
+  "dependencies": {
+    "@stainlex/sdk-model": "workspace:*",
+    "@stainlex/writer-kit": "workspace:*"
+  }
+}

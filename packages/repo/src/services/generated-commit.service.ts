@@ -61,14 +61,15 @@ export class GeneratedCommitService {
    * (never moving an existing local branch, ON-39). With neither, this commit is the root of a new
    * branch: no previous tree, so nothing is carried forward, and nothing is compared with a tip.
    * Trailer values come only from the request, never from the clock (P3), so the same inputs give
-   * the same commit. `examples/` is protected like a `keep_files` path (F37). A protected path that
-   * the previous tree lacks is not invented: the generator's own output for it stays.
+   * the same commit. `examples/` and each scaffold path are protected like a `keep_files` path (F37,
+   * M20 D222). A protected path that the previous tree lacks is not invented: the generator's own
+   * output for it stays, so a scaffold file is committed the first time and kept after that.
    */
   async commit(
     request: IGeneratedCommitRequest,
     collector: DiagnosticCollector,
   ): Promise<string | null> {
-    const protectedPaths = this.resolveProtectedPaths(request.keepFiles);
+    const protectedPaths = this.resolveProtectedPaths(request.keepFiles, request.scaffoldPaths);
     const trailers = this.buildTrailers(request);
     const { repositoryPath, branch } = request;
     const hasBranch = await this.generatedBranchService.ensureLocalBranch(
@@ -139,7 +140,7 @@ export class GeneratedCommitService {
    * (absent for a new branch, so nothing is carried).
    *
    * @param request - the build's request.
-   * @param protectedPaths - the validated keep_files and `examples/`.
+   * @param protectedPaths - the validated keep_files, `examples/` and the scaffold paths.
    * @param scratchRoot - an empty directory this call may fill.
    * @param collector - receives one note per path carried forward.
    * @returns once `<scratchRoot>/staged` holds the commit's tree.
@@ -161,13 +162,17 @@ export class GeneratedCommitService {
   }
 
   /**
-   * Validates the keep_files paths and adds `examples/`.
+   * Validates the keep_files paths and adds `examples/` and the scaffold paths.
    *
    * @param keepFiles - the paths as the config wrote them.
+   * @param scaffoldPaths - the target's scaffold files, POSIX paths its writer already validated.
    * @returns the normalised, de-duplicated paths in sorted order.
    * @throws KeepFilePathInvalidException for a path that is not plain and repo-relative.
    */
-  private resolveProtectedPaths(keepFiles: readonly string[]): readonly string[] {
+  private resolveProtectedPaths(
+    keepFiles: readonly string[],
+    scaffoldPaths: readonly string[],
+  ): readonly string[] {
     const normalised = keepFiles.map((keepFile) => {
       const path = posix.normalize(keepFile.replaceAll('\\', '/')).replace(/\/$/, '');
       const [firstSegment] = path.split('/');
@@ -182,7 +187,7 @@ export class GeneratedCommitService {
       }
       return path;
     });
-    return [...new Set([...normalised, examplesDirectory])].sort();
+    return [...new Set([...normalised, examplesDirectory, ...scaffoldPaths])].sort();
   }
 
   /**
