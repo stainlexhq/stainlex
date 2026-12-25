@@ -1,11 +1,13 @@
 import type { ModelNamingService } from '@stainlex/sdk-model';
-import { createCodeSnippetService, ModelRenameService } from '@stainlex/writer-kit';
+import { ModelRenameService, SnippetCheckUnitService } from '@stainlex/writer-kit';
 
-import { TypePosition } from './enums/type-position.enum.js';
 import type { IResourceServices } from './interfaces/i-resource-services.js';
 import type { ITypeServices } from './interfaces/i-type-services.js';
 import type { ITypescriptModule } from './interfaces/i-typescript-module.js';
-import type { ITypeScriptWriterParts } from './interfaces/i-typescript-writer-parts.js';
+import type {
+  ITypeScriptWriterParts,
+  TypeScriptBaseWriterParts,
+} from './interfaces/i-typescript-writer-parts.js';
 import type { IUnwritableShapeFinderParts } from './interfaces/i-unwritable-shape-finder-parts.js';
 import { ClientAuthHeaderService } from './services/client-auth-header.service.js';
 import { ClientBaseUrlService } from './services/client-base-url.service.js';
@@ -37,20 +39,19 @@ import { MultipartFormatFillService } from './services/multipart-format-fill.ser
 import { StreamingHandlerFillService } from './services/streaming-handler-fill.service.js';
 import { SecuritySchemeShapeService } from './services/security-scheme-shape.service.js';
 import { SourceFileRendererService } from './services/source-file-renderer.service.js';
-import { TypeScriptDeclarationWriter } from './services/typescript-declaration.writer.js';
 import { TypeScriptExportsMapService } from './services/typescript-exports-map.service.js';
 import { TypeScriptNamingService } from './services/typescript-naming.service.js';
 import { TypeScriptPackageFilesService } from './services/typescript-package-files.service.js';
 import type { TypeShapeService } from './services/type-shape.service.js';
-import { TypeScriptSourceReaderService } from './services/typescript-source-reader.service.js';
-import { TypeScriptTypeReaderService } from './services/typescript-type-reader.service.js';
 import { TypeScriptConformanceDriver } from './services/typescript.conformance-driver.js';
 import { TypeScriptApiMdLineService } from './services/typescript-api-md-line.service.js';
 import { TypeScriptLanguageProfile } from './services/typescript.language-profile.js';
-import { TypeScriptTestValueTypeReader } from './services/typescript.test-value-type-reader.js';
 import { TypeScriptWriter } from './services/typescript.writer.js';
 import { UnwritableShapeFinderService } from './services/unwritable-shape-finder.service.js';
+import { createMcpServerWriterService } from './typescript-mcp.module.js';
+import { createDeclarationWriter } from './typescript-declaration.module.js';
 import { createResourceFileParts, createResourceServices } from './typescript-resource.module.js';
+import { createTypeScriptSnippetService } from './typescript-snippet.module.js';
 import { createTypeServices } from './typescript-type.module.js';
 
 /**
@@ -89,25 +90,30 @@ export function createTypescriptModule(modelNamingService: ModelNamingService): 
       literalTypeService: new LiteralTypeService(),
       typeScriptApiMdLineService: new TypeScriptApiMdLineService(typeScriptNamingService),
       namingOverrideService: writerParts.namingOverrideService,
-      declarationWriter: new TypeScriptDeclarationWriter(
-        (model) => typeScriptWriter.buildDeclarationSource(model),
-        new TypeScriptSourceReaderService(new TypeScriptTypeReaderService()),
-        typeScriptNamingService,
-      ),
+      declarationWriter: createDeclarationWriter(typeScriptNamingService, () => typeScriptWriter),
     },
+  );
+  const codeSnippetService = createTypeScriptSnippetService(
+    typeScriptLanguageProfile,
+    typeServices,
   );
   const typeScriptWriter: TypeScriptWriter = new TypeScriptWriter(
     {
       ...writerParts,
+      snippetCheckUnitService: new SnippetCheckUnitService(codeSnippetService),
       formatter: prettierFormatter,
       typeScriptPackageFilesService: new TypeScriptPackageFilesService(
         writerParts.fileHeaderService,
         new TypeScriptExportsMapService(),
       ),
+      mcpServerWriterService: createMcpServerWriterService({
+        fileHeaderService: writerParts.fileHeaderService,
+        formatter: prettierFormatter,
+        typeScriptNamingService,
+      }),
     },
     typeScriptLanguageProfile,
   );
-  const { typePositionService, composedTypeService } = typeServices;
   return {
     typeScriptWriter,
     prettierFormatter,
@@ -117,21 +123,14 @@ export function createTypescriptModule(modelNamingService: ModelNamingService): 
       writerParts.resourceLayoutService,
       writerParts.memberExclusionService,
     ),
-    codeSnippetService: createCodeSnippetService(
-      typeScriptLanguageProfile,
-      (model) =>
-        new TypeScriptTestValueTypeReader(
-          typePositionService,
-          composedTypeService,
-          typePositionService.buildScope(TypePosition.request, model.models),
-        ),
-    ),
+    codeSnippetService,
   };
 }
 
 /**
- * Wires every service the writer is built from except its formatter and its package files service:
- * the resource services, which it builds around the type services the module has already built.
+ * Wires every service the writer is built from except its formatter, its package files service and
+ * its MCP server writer: the resource services, which it builds around the type services the module
+ * has already built.
  *
  * @param typeScriptNamingService - cases the names every writer service uses.
  * @param sourceFileRendererService - renders the declarations every file writer uses.
@@ -144,7 +143,7 @@ function createWriterParts(
   typeScriptNamingService: TypeScriptNamingService,
   sourceFileRendererService: SourceFileRendererService,
   typeServices: ITypeServices,
-): Omit<ITypeScriptWriterParts, 'formatter' | 'typeScriptPackageFilesService'> {
+): TypeScriptBaseWriterParts {
   const {
     typeDeclarationService,
     endpointTestFileService,

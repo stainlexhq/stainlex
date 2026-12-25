@@ -1,6 +1,9 @@
+import { join } from 'node:path';
+
 import type { ISdkModel } from '@stainlex/sdk-model';
 import {
   buildSourceFileHeader,
+  type ICheckConfigContext,
   type IFormatter,
   type ILanguageProfile,
   type IOutputFile,
@@ -9,11 +12,17 @@ import {
   type ISdkTargetWriter,
   type ITargetWriterContext,
   type IToolCommand,
+  snippetUnitDirectory,
   TargetReleaseState,
+  ToolchainKind,
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
 import { hasPerEndpointSecurity } from '../constants/auth-scheme-shapes.constant.js';
+import {
+  buildSnippetCheckPyrightConfig,
+  snippetCheckPyrightConfigFileName,
+} from '../constants/snippet-check-pyright-config.constant.js';
 import { pythonCheckCommands } from '../constants/python-check-commands.constant.js';
 import { reservedTypeNames } from '../constants/python-keywords.constant.js';
 import { hasJsonLinesMethod } from '../constants/runtime-templates.constant.js';
@@ -65,6 +74,13 @@ export class PythonWriter implements ISdkTargetWriter {
   /** No README check yet: the README block check is TypeScript-shaped (M5 task 423). */
   readonly readmeCheckCommand: IToolCommand | null = null;
 
+  /** pyright over the snippet units, with the check-only `pyrightconfig.json` (F36, task 717). */
+  readonly snippetCheckCommand: IToolCommand | null = {
+    command: 'pyright',
+    toolchain: ToolchainKind.pyright,
+    args: ['-p', snippetCheckPyrightConfigFileName],
+  };
+
   /**
    * @param parts - the layout, the scope check, the file builders, the runtime and the formatter.
    * @param languageProfile - the Python language profile, built from the same layout.
@@ -83,6 +99,27 @@ export class PythonWriter implements ISdkTargetWriter {
    */
   buildCheckConfigFiles(): readonly IOutputFile[] {
     return [];
+  }
+
+  /**
+   * {@inheritDoc ISdkTargetWriter.buildSnippetCheckFiles}
+   *
+   * @remarks One `snippets/<stem>.py` per snippet, and the pyright config that finds the SDK.
+   */
+  buildSnippetCheckFiles(model: ISdkModel, context: ICheckConfigContext): readonly IOutputFile[] {
+    const units = this.parts.snippetCheckUnitService.buildUnits(model).map(({ stem, content }) => ({
+      path: `${snippetUnitDirectory}/${stem}.py`,
+      content: `${content}\n`,
+    }));
+    return units.length === 0
+      ? []
+      : [
+          ...units,
+          {
+            path: snippetCheckPyrightConfigFileName,
+            content: buildSnippetCheckPyrightConfig(join(context.sdkPath, 'src')),
+          },
+        ];
   }
 
   /**

@@ -1,4 +1,5 @@
 import { type ModelNamingService, ModelWireUseService } from '@stainlex/sdk-model';
+import { SnippetCheckUnitService } from '@stainlex/writer-kit';
 
 import { defaultGoToolchain } from './constants/go-conformance-driver.constant.js';
 import type { IGoModule } from './interfaces/i-go-module.js';
@@ -76,6 +77,16 @@ export function createGoModule(
   const modulePathService = new ModulePathService();
   const surfaceSelectionService = new SurfaceSelectionService();
   const testServices = createGoTestServices(shared);
+  const goLanguageProfile = createGoLanguageProfile(
+    shared,
+    modulePathService,
+    surfaceSelectionService,
+    {
+      goReadmeExampleService: testServices.goReadmeExampleService,
+      declarationWriter: createGoDeclarationWriter(shared.goNamingService, () => goWriter),
+    },
+  );
+  const codeSnippetService = createGoCodeSnippetService(goLanguageProfile);
   const goWriter: GoWriter = new GoWriter({
     goUnwritableShapeFinder: createUnwritableShapeFinder(shared, {
       sharedFileService,
@@ -90,25 +101,14 @@ export function createGoModule(
     sharedFileService,
     goStreamHandlerRenderer: new GoStreamHandlerRenderer(),
     modelWireUseService: new ModelWireUseService(),
-    goSurfacePositionService: new GoSurfacePositionService({
-      ...shared,
-      goV1DeclaredNameService: new GoV1DeclaredNameService(
-        shared.v1TypeService,
-        shared.goNamingService,
-        shared.goTypeService,
-      ),
-    }),
-    goLanguageProfile: createGoLanguageProfile(shared, modulePathService, surfaceSelectionService, {
-      goReadmeExampleService: testServices.goReadmeExampleService,
-      declarationWriter: createGoDeclarationWriter(shared.goNamingService, (model) =>
-        goWriter.buildDeclarationSource(model),
-      ),
-    }),
+    goSurfacePositionService: createSurfacePositionService(shared),
+    goLanguageProfile,
+    snippetCheckUnitService: new SnippetCheckUnitService(codeSnippetService),
     ...testServices,
   });
   return {
     goWriter,
-    codeSnippetService: createGoCodeSnippetService(goWriter.languageProfile),
+    codeSnippetService,
     goConformanceDriver: createConformanceDriver(
       { ...shared, surfaceSelectionService, goWriter },
       modulePathService,
@@ -116,6 +116,23 @@ export function createGoModule(
       repositoryDirectory,
     ),
   };
+}
+
+/**
+ * Builds the writer of the surface-positions sidecar, which names v1's types as v1 declares them.
+ *
+ * @param shared - the shared services.
+ * @returns the writer.
+ */
+function createSurfacePositionService(shared: IGoSharedServices): GoSurfacePositionService {
+  return new GoSurfacePositionService({
+    ...shared,
+    goV1DeclaredNameService: new GoV1DeclaredNameService(
+      shared.v1TypeService,
+      shared.goNamingService,
+      shared.goTypeService,
+    ),
+  });
 }
 
 /**

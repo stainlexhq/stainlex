@@ -1,0 +1,9 @@
+organization:
+  name: acme
+targets:
+  typescript:
+    package_name: acme-sdk
+  docs:
+    production_repo: acme/acme-docs
+    skip: false
+    keep_files: [public/logo.svg]

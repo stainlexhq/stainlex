@@ -315,7 +315,10 @@ describe('petstore-v3 (M20 task 1570)', () => {
       ...petstore,
       models: petstore.models.map((definition) => ({ ...definition, resourcePath: ['pets'] })),
     };
-    const petstoreDecls = { ...buildDecls(petstore), go: buildDecls(goPetstore).go };
+    const petstoreDecls: Readonly<Record<string, Declarations>> = {
+      ...buildDecls(petstore),
+      go: buildDecls(goPetstore).go ?? {},
+    };
     const outline = languages.map((language) =>
       Object.values(petstoreDecls[language] ?? {})
         .map((declaration) => {

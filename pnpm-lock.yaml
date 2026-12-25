@@ -338,6 +338,9 @@ importers:
       '@stainlex/target-cli':
         specifier: workspace:*
         version: link:../targets/cli
+      '@stainlex/target-docs':
+        specifier: workspace:*
+        version: link:../targets/docs
       '@stainlex/target-go':
         specifier: workspace:*
         version: link:../targets/go
@@ -677,6 +680,15 @@ importers:
       '@stainlex/target-go':
         specifier: workspace:*
         version: link:../go
+      '@stainlex/writer-kit':
+        specifier: workspace:*
+        version: link:../../writer-kit
+
+  packages/targets/docs:
+    dependencies:
+      '@stainlex/sdk-model':
+        specifier: workspace:*
+        version: link:../../sdk-model
       '@stainlex/writer-kit':
         specifier: workspace:*
         version: link:../../writer-kit

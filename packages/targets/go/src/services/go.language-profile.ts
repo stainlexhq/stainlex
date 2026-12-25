@@ -3,6 +3,7 @@ import {
   type IMethodModel,
   type IMethodStreamingModel,
   type IModelDefinition,
+  type IParameterModel,
   type ISdkModel,
   type IWebhookUnwrapMethodModel,
   defaultInitialisms,
@@ -291,6 +292,17 @@ export class GoLanguageProfile implements ILanguageProfile {
    */
   listWrittenMethods(methods: readonly IMethodModel[]): IMethodModel[] {
     return listWrittenMethods(methods).filter((method) => !isStreamOnly(method));
+  }
+
+  /**
+   * {@inheritDoc ILanguageProfile.listCallParameters}
+   *
+   * @remarks
+   * Go: the SDK model's own, those excluded from Go left out. The Go README and snippets write their
+   * own calls, whose names `GoTestCallService` gives.
+   */
+  listCallParameters(method: IMethodModel): IParameterModel[] {
+    return method.parameters.filter(({ excludedTargets }) => !excludedTargets.includes(goTarget));
   }
 
   /** {@inheritDoc ILanguageProfile.listWrittenWebhookMethods} */

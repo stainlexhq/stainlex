@@ -95,6 +95,18 @@ export class CliLanguageProfile implements ILanguageProfile {
     return methods.filter(({ excludedTargets }) => !excludedTargets.includes(cliTarget));
   }
 
+  /**
+   * {@inheritDoc ILanguageProfile.listCallParameters}
+   *
+   * @remarks
+   * The CLI: the SDK model's own parameters, those excluded from the CLI left out, as Go's. The CLI
+   * writes its own call (`hasOwnSnippetCall`), so the shared call renderer never reads this; it is
+   * the parameter set the command's flags are written from.
+   */
+  listCallParameters(method: IMethodModel): IParameterModel[] {
+    return method.parameters.filter(({ excludedTargets }) => !excludedTargets.includes(cliTarget));
+  }
+
   /** No streamed command yet: M10 task 794's `streaming` handler writes one. */
   findWrittenStreaming(): IMethodStreamingModel | null {
     return null;

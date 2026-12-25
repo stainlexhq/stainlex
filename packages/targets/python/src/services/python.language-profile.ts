@@ -3,6 +3,7 @@ import type {
   IMethodModel,
   IMethodStreamingModel,
   IModelDefinition,
+  IParameterModel,
   ISdkModel,
   IWebhookUnwrapMethodModel,
   ModelNamingService,
@@ -220,6 +221,11 @@ export class PythonLanguageProfile implements ILanguageProfile {
   /** {@inheritDoc PythonLayoutService.listWrittenMethods} */
   listWrittenMethods(methods: readonly IMethodModel[]): IMethodModel[] {
     return this.pythonLayoutService.listWrittenMethods(methods);
+  }
+
+  /** {@inheritDoc PythonLayoutService.listWrittenParameters} */
+  listCallParameters(method: IMethodModel): IParameterModel[] {
+    return this.pythonLayoutService.listWrittenParameters(method);
   }
 
   /**

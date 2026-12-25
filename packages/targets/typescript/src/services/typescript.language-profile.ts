@@ -4,6 +4,7 @@ import {
   type IMethodModel,
   type IMethodStreamingModel,
   type IModelDefinition,
+  type IParameterModel,
   type IResourceModel,
   type ISdkModel,
   type IWebhookUnwrapMethodModel,
@@ -29,6 +30,7 @@ import {
   constructorOptionNames,
   tokenReplayMemberNames,
 } from '../constants/client-member-names.constant.js';
+import { toCallArguments } from '../constants/params-argument.constant.js';
 import { topLevelFilePath } from '../constants/resource-file-paths.constant.js';
 import { findWrittenStreaming } from '../constants/streaming-method.constant.js';
 import { toBaseClassName } from '../constants/tree-shaking.constant.js';
@@ -257,6 +259,19 @@ export class TypeScriptLanguageProfile implements ILanguageProfile {
   }
 
   /**
+   * {@inheritDoc ILanguageProfile.listCallParameters}
+   *
+   * @remarks
+   * TypeScript: the SDK model's own, those excluded from TypeScript left out. The writer names and
+   * places them as the model does; a rule it gains for that belongs here too.
+   */
+  listCallParameters(method: IMethodModel): IParameterModel[] {
+    return method.parameters.filter(
+      ({ excludedTargets }) => !excludedTargets.includes(this.target),
+    );
+  }
+
+  /**
    * {@inheritDoc ILanguageProfile.listWrittenWebhookMethods}
    *
    * @remarks
@@ -434,7 +449,7 @@ export class TypeScriptLanguageProfile implements ILanguageProfile {
    * TypeScript: the README's usage form (E-10) with a top-level `await`: the default import, the
    * client, then the call with its result logged, its items looped over when it returns a page, or
    * its events when it streams. An empty params object, which the README keeps so an options
-   * argument lands in place, is left off.
+   * argument lands in place, is left off unless the signature requires it (`toCallArguments`).
    * @throws UnwritableSdkModelException, as an internal guard, when the shared call is missing.
    */
   renderSnippet({
@@ -451,8 +466,9 @@ export class TypeScriptLanguageProfile implements ILanguageProfile {
         'a snippet without the shared call, which hasOwnSnippetCall: false always gives',
       );
     }
-    const hasEmptyParams = call.args.at(-1) === this.renderParamsObject([]);
-    const args = hasEmptyParams ? call.args.slice(0, -1) : call.args;
+    const args = call.isParamsEmpty
+      ? toCallArguments(call.method, call.args.slice(0, -1), [])
+      : call.args;
     const callSource = `${call.callee}(${args.join(', ')})`;
     return [
       `import ${model.client.className} from '${requirePackageName(model, this.target)}';`,

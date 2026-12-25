@@ -1,4 +1,3 @@
-import type { ISdkModel } from '@stainlex/sdk-model';
 import {
   type CodeSnippetService,
   createCodeSnippetService,
@@ -14,7 +13,7 @@ import { GoSourceReaderService } from './services/go-source-reader.service.js';
 import { GoTypeReaderService } from './services/go-type-reader.service.js';
 import { GoServiceRenderer } from './services/go-service-renderer.service.js';
 import { GoLanguageProfile } from './services/go.language-profile.js';
-import type { IGoDeclarationSource } from './interfaces/i-go-declaration-source.js';
+import type { GoWriter } from './services/go.writer.js';
 import type { IGoDocumentationParts } from './interfaces/i-go-documentation-parts.js';
 import type { IGoSharedServices } from './interfaces/i-go-shared-services.js';
 import type { ModulePathService } from './services/module-path.service.js';
@@ -59,15 +58,16 @@ export function createGoLanguageProfile(
  * Builds the Go SDKJSON declaration writer (F45, M20 task 1570).
  *
  * @param goNamingService - finds a method and an argument by the name the writer gives it.
- * @param buildSource - writes the source to read, `GoWriter.buildDeclarationSource`.
+ * @param getWriter - gives the Go writer, whose source is read; a function, because the writer is
+ *   built with the profile this writer is reached through.
  * @returns the writer.
  */
 export function createGoDeclarationWriter(
   goNamingService: GoNamingService,
-  buildSource: (model: ISdkModel) => IGoDeclarationSource | null,
+  getWriter: () => GoWriter,
 ): GoDeclarationWriter {
   return new GoDeclarationWriter(
-    buildSource,
+    (model) => getWriter().buildDeclarationSource(model),
     new GoSourceReaderService(new GoTypeReaderService()),
     goNamingService,
   );

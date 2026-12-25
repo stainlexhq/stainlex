@@ -1,6 +1,7 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
 import {
   buildSourceFileHeader,
+  type ICheckConfigContext,
   type ILanguageProfile,
   type IOutputFile,
   type ITargetCheckCommand,
@@ -9,9 +10,18 @@ import {
   type ITargetWriterContext,
   type IToolCommand,
   TargetReleaseState,
+  ToolchainKind,
 } from '@stainlex/writer-kit';
 
-import { goCheckCommands } from '../constants/go-check-commands.constant.js';
+import {
+  buildSnippetCheckModuleFiles,
+  buildSnippetUnitPath,
+  snippetCheckWorkspaceVariable,
+} from '../constants/snippet-check-module-files.constant.js';
+import {
+  goCheckCommands,
+  goReadonlyModulesVariable,
+} from '../constants/go-check-commands.constant.js';
 import {
   streamUnconfiguredEventStream,
   streamUnconfiguredEventStreams,
@@ -74,6 +84,19 @@ export class GoWriter implements ISdkTargetWriter {
 
   /** The skeleton writes no README, so there are no README code blocks to check. */
   readonly readmeCheckCommand: IToolCommand | null = null;
+
+  /**
+   * `go vet` over the snippet units (F36, task 717), which build them against the SDK first. Like the
+   * SDK's own checks it resolves no module the written `go.sum` does not hold, and it names the
+   * check-only `go.work` that joins the units to the SDK, which a `GOWORK=off` in the environment
+   * would otherwise hide (an empty `GOWORK` means: look for it).
+   */
+  readonly snippetCheckCommand: IToolCommand | null = {
+    command: 'go',
+    toolchain: ToolchainKind.go,
+    args: ['vet', './snippets/...'],
+    env: [goReadonlyModulesVariable, snippetCheckWorkspaceVariable],
+  };
 
   /**
    * @param parts - the writer's services and its language profile.
@@ -261,6 +284,24 @@ export class GoWriter implements ISdkTargetWriter {
    */
   buildCheckConfigFiles(): readonly IOutputFile[] {
     return [];
+  }
+
+  /**
+   * {@inheritDoc ISdkTargetWriter.buildSnippetCheckFiles}
+   *
+   * @remarks
+   * One `snippets/<stem>/main.go` per snippet, and a `go.mod` and `go.work` that join them to the SDK.
+   */
+  buildSnippetCheckFiles(model: ISdkModel, context: ICheckConfigContext): readonly IOutputFile[] {
+    const units = this.parts.snippetCheckUnitService.buildUnits(model).map(({ stem, content }) => ({
+      path: buildSnippetUnitPath(stem),
+      content: `${content}\n`,
+    }));
+    if (units.length === 0) {
+      return [];
+    }
+    const { goVersion } = this.parts.modulePathService.requireModuleIdentity(model.goTarget);
+    return [...units, ...buildSnippetCheckModuleFiles(goVersion, context.sdkPath)];
   }
 
   /**
