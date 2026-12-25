@@ -33,10 +33,13 @@ func RenderPretty(value gjson.Result, width int, isColored bool) string {
 	return display.text.String()
 }
 
-// IndentJSON returns JSON with a line for each value, or as it was sent when it is deeper than maxDisplayDepth: each
-// line is indented by its depth, which would make a very deep value many times as long.
+// IsTooDeep tells whether JSON is deeper than maxDisplayDepth. A format that indents each line by its depth would make
+// it many times as long.
+func IsTooDeep(raw string) bool { return isDeeper(raw, maxDisplayDepth) }
+
+// IndentJSON returns JSON with a line for each value, or as it was sent when it is too deep.
 func IndentJSON(raw string) string {
-	if isDeeper(raw, maxDisplayDepth) {
+	if IsTooDeep(raw) {
 		return raw
 	}
 	return string(pretty.Pretty([]byte(raw)))

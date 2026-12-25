@@ -222,6 +222,9 @@ func formatValue(value gjson.Result, options DisplayOptions, target screen) (str
 	case "raw":
 		return target.protect(source) + "\n", nil
 	case "yaml":
+		if jsonview.IsTooDeep(source) {
+			return target.protect(toFlowYAML(source)) + "\n", nil
+		}
 		var text strings.Builder
 		if err := json2yaml.Convert(&text, strings.NewReader(source)); err != nil {
 			return "", fmt.Errorf("the response cannot be written as YAML: %w", err)
@@ -246,6 +249,20 @@ func formatValue(value gjson.Result, options DisplayOptions, target screen) (str
 	}
 	// In JSON, an escape stands for the same character.
 	return string(pretty.Color([]byte(jsonview.EscapeControls(string(text))), nil)) + "\n", nil
+}
+
+// jsonEscape matches an escape in a JSON text: a pair that stands for one character, half of such a pair, or another.
+var jsonEscape = regexp.MustCompile(`\\(?:u[dD][89abAB][[:xdigit:]]{2}\\u[dD][c-fC-F][[:xdigit:]]{2}|u[dD][89a-fA-F][[:xdigit:]]{2}|.)`)
+
+// toFlowYAML writes JSON on one line of YAML. YAML reads JSON as it is, except for the escapes of half characters.
+func toFlowYAML(source string) string {
+	return jsonEscape.ReplaceAllStringFunc(string(pretty.Ugly([]byte(source))), func(escape string) string {
+		if len(escape) == len(`\u0000`) || len(escape) == len(`\u0000\u0000`) {
+			// gjson gives half a character the replacement character, as other readers do.
+			return gjson.Parse(`"` + escape + `"`).String()
+		}
+		return escape
+	})
 }
 
 // screen is what is known of the place output goes to.

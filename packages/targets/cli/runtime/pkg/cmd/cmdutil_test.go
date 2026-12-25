@@ -3,6 +3,7 @@ package cmd
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"iter"
@@ -18,6 +19,8 @@ import (
 
 	"stainlex.invalid/runtime/option"
 
+	"github.com/goccy/go-yaml"
+	"github.com/itchyny/json2yaml"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/tidwall/gjson"
@@ -167,6 +170,35 @@ func TestVeryDeepJSONIsPrintedAsSent(t *testing.T) {
 	// Up to the limit, and with brackets in a text, it is laid out as before.
 	for _, value := range []string{nest(100), `{"b": [1, {"c": null}],"a":"` + nest(500) + `"}`, ` [ ] `, `"x"`, "1.0"} {
 		assert.Equal(t, strings.TrimSpace(string(pretty.Pretty([]byte(value))))+"\n", show(t, value, DisplayOptions{Format: "json"}))
+	}
+}
+
+// TestVeryDeepYAMLIsCompactJSON has a small response that would be many times as long with each line indented.
+func TestVeryDeepYAMLIsCompactJSON(t *testing.T) {
+	clearColorSettings(t)
+	const inner = `{"text": "a: \"b - #\n \\ud83d \/ é", "face": "\ud83d\uDE00", "half": "\ud83d", "n": [1.5, true, null, {}]}`
+	nest := func(levels int, inner string) string {
+		return strings.Repeat("{\r\n\t\"a\": [", levels/2) + inner + strings.Repeat("]}", levels/2)
+	}
+	for _, levels := range []int{100, 1_000, 20_000} {
+		value := nest(levels, inner)
+		assert.Less(t, len(show(t, value, DisplayOptions{Format: "yaml"})), len(value)+100, "%d levels", levels)
+	}
+	var want, got any
+	value := nest(100, inner)
+	require.NoError(t, json.Unmarshal([]byte(value), &want))
+	require.NoError(t, yaml.Unmarshal([]byte(show(t, value, DisplayOptions{Format: "yaml"})), &got))
+	text, err := json.Marshal(got)
+	require.NoError(t, err)
+	wantText, err := json.Marshal(want)
+	require.NoError(t, err)
+	assert.JSONEq(t, string(wantText), string(text))
+
+	// Up to the limit it is written as before.
+	for _, value := range []string{nest(96, inner), inner, nest(100, "1"), "[]", `"x"`} {
+		var before strings.Builder
+		require.NoError(t, json2yaml.Convert(&before, strings.NewReader(value)))
+		assert.Equal(t, strings.TrimSuffix(before.String(), "\n")+"\n", show(t, value, DisplayOptions{Format: "yaml"}))
 	}
 }
 
