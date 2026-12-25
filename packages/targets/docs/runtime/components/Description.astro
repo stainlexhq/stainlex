@@ -4,9 +4,12 @@ import { renderDescription } from '../lib/description-html.js';
 interface Props {
   /** The description, untrusted Markdown from the spec. */
   readonly text: string;
+  /** The method or model it belongs to. */
+  readonly owner: string;
 }
 
-const html = renderDescription(Astro.props.text);
+const { text, owner } = Astro.props;
+const html = renderDescription(text, owner, import.meta.env.BASE_URL);
 ---
 
 {/* The one place of the runtime that writes HTML as it is. `renderDescription` sanitises it. */}

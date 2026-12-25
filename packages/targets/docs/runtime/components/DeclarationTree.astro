@@ -5,6 +5,8 @@ import Description from './Description.astro';
 interface Props {
   /** The rows of this level. */
   readonly nodes: readonly IDeclarationNode[];
+  /** The method or model the rows belong to. */
+  readonly owner: string;
   /** Whether the rows are what a caller sends, where a required one is marked; a response marks the optional ones. */
   readonly isInput: boolean;
   /** Whether the rows are a union's variants, which are neither required nor optional. */
@@ -13,7 +15,7 @@ interface Props {
   readonly depth?: number;
 }
 
-const { nodes, isInput, isVariantList = false, depth = 0 } = Astro.props;
+const { nodes, owner, isInput, isVariantList = false, depth = 0 } = Astro.props;
 
 /** Says in words what a row's type does not. */
 function listFlags(node: IDeclarationNode): string[] {
@@ -43,10 +45,10 @@ function listFlags(node: IDeclarationNode): string[] {
           {listFlags(node).length > 0 && <span class="flags">{listFlags(node).join(', ')}</span>}
         </p>
         {node.deprecationMessage !== undefined && <p>Deprecated: {node.deprecationMessage}</p>}
-        {node.description !== undefined && <Description text={node.description} />}
+        {node.description !== undefined && <Description text={node.description} owner={owner} />}
         {node.constraints.length > 0 && (
           <p class="limits">
-            Limits:{' '}
+            Constraints:{' '}
             {node.constraints.map((constraint) => (
               <>
                 <code>{constraint}</code>{' '}
@@ -77,6 +79,7 @@ function listFlags(node: IDeclarationNode): string[] {
             </summary>
             <Astro.self
               nodes={node.children}
+              owner={owner}
               isInput={isInput}
               isVariantList={node.isUnion}
               depth={depth + 1}

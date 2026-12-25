@@ -1,14 +1,9 @@
 import type { IDeclarationNode } from '../interfaces/i-declaration-node.js';
+import type { IDeclarationWalk, ModelHrefResolver } from '../interfaces/i-declaration-walk.js';
 import type { IDocsDeclaration } from '../interfaces/i-docs-sdk-json.js';
 
-/** Finds the link to a model's section, or `undefined` when no page shows the model. */
-export type ModelHrefResolver = (modelPath: string) => string | undefined;
-
-/** What the tree walk carries down. */
-interface ITreeWalk {
-  readonly declarations: Readonly<Record<string, IDocsDeclaration>>;
-  readonly resolveModelHref: ModelHrefResolver;
-}
+/** What ends the path of a model's own declaration, after the model's path. */
+export const modelDeclarationSuffix = ' > (schema)';
 
 /**
  * Writes an enum value as the language does: its type text, or a constant with its value.
@@ -27,6 +22,17 @@ function toEnumValue(declaration: IDocsDeclaration): string {
 }
 
 /**
+ * Says whether a declaration is a model: a model's own, or one typed by a model, whose fields it shows.
+ *
+ * @param walk - the declarations.
+ * @param path - the declaration's path.
+ * @returns `true` when it is.
+ */
+function isModel(walk: IDeclarationWalk, path: string): boolean {
+  return path.endsWith(modelDeclarationSuffix) || walk.declarations[path]?.modelPath !== undefined;
+}
+
+/**
  * Builds the row of one declaration, and the rows below it.
  *
  * @param walk - the declarations and the model links.
@@ -35,7 +41,7 @@ function toEnumValue(declaration: IDocsDeclaration): string {
  * @returns the row, or `undefined` for a path that is not declared.
  */
 function toNode(
-  walk: ITreeWalk,
+  walk: IDeclarationWalk,
   path: string,
   ancestors: readonly string[],
 ): IDeclarationNode | undefined {
@@ -45,9 +51,10 @@ function toNode(
   }
   const { childrenParentSchema, children = [], deprecated, modelPath } = declaration;
   const isEnum = childrenParentSchema === 'enum';
-  // A model below the top row is linked, never expanded: a page then holds its own fields only, however the models
-  // of a large API refer to one another.
-  const isExpanded = !isEnum && (modelPath === undefined || ancestors.length === 0);
+  // Only the first model on the way down is expanded. A model inside a model is linked, so a field opens one model at
+  // most, however the models of a large API refer to one another.
+  const isInsideModel = ancestors.some((ancestor) => isModel(walk, ancestor));
+  const isExpanded = !isEnum && (modelPath === undefined || !isInsideModel);
   return {
     name: declaration.key ?? declaration.ident,
     typeText: declaration.typeText,
@@ -80,7 +87,7 @@ function toNode(
  * @returns the rows.
  */
 function toNodes(
-  walk: ITreeWalk,
+  walk: IDeclarationWalk,
   paths: readonly string[],
   ancestors: readonly string[],
 ): IDeclarationNode[] {
@@ -95,8 +102,9 @@ function toNodes(
  * children, which is the SDKs' shared field order.
  *
  * @remarks
- * A named model is expanded only as a top row, such as the type a method responds with. Below that it is a link to
- * the model's own section, so the pages of an API grow with its size and not with how its models refer to each other.
+ * A named model is expanded where it is met first: the type a method responds with, or a field of its body. Inside a
+ * model, another one is a link to its own section, so the pages of an API grow with its size and not with how its
+ * models refer to each other.
  *
  * @param paths - the top rows' paths: a method's `paramsChildren` or `responseChildren`, or a model's own path.
  * @param declarations - `decls` of the page's language.

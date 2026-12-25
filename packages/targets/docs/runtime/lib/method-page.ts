@@ -1,4 +1,4 @@
-import type { IDocsMethod } from '../interfaces/i-docs-sdk-json.js';
+import type { IDocsMethod, IDocsResource } from '../interfaces/i-docs-sdk-json.js';
 import type {
   IAuthenticationEntry,
   IEndpoint,
@@ -30,6 +30,18 @@ export const methodSections = {
 export function splitEndpoint(endpoint: string): IEndpoint {
   const [verb = '', ...pathParts] = endpoint.split(' ');
   return { verb: verb.toUpperCase(), path: pathParts.join(' ') };
+}
+
+/**
+ * Gives the heading of a method's page: its title, with the resource before it when the title is only the method's name,
+ * as `create` alone does not say what is created, on the page, in a browser tab or in the search results.
+ *
+ * @param method - the method.
+ * @param resource - its resource.
+ * @returns the heading.
+ */
+export function resolveMethodHeading(method: IDocsMethod, resource: IDocsResource): string {
+  return method.title === method.name ? `${resource.title}: ${method.title}` : method.title;
 }
 
 /**

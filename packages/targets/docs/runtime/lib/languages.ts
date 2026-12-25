@@ -1,3 +1,5 @@
+import type { ILanguageSearchTag } from '../interfaces/i-language-search-tag.js';
+
 /**
  * The names the site shows for the languages SDKs are written in, and `http` for the language-neutral page.
  * A language not listed shows its key with the first letter capitalised.
@@ -35,4 +37,18 @@ export function resolveLanguageLabel(language: string): string {
  */
 export function resolveFenceLanguage(language: string): string {
   return language === 'cli' ? 'bash' : language;
+}
+
+/**
+ * Lists the head tags that put a page into the search results of every language: a guide belongs to all of them, so
+ * the language filter that is on by default on a reference page does not hide it.
+ *
+ * @param languages - the site's languages.
+ * @returns one tag per language, as Starlight's `head` takes them; Pagefind reads the filter's value in `content`.
+ */
+export function listLanguageSearchTags(languages: readonly string[]): ILanguageSearchTag[] {
+  return languages.map((language) => ({
+    tag: 'meta',
+    attrs: { 'data-pagefind-filter': 'language[content]', content: language },
+  }));
 }

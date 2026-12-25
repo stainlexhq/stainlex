@@ -101,7 +101,7 @@ function expectTwinsAndLlms(siteRoot: string): void {
     expect(existsSync(join(siteRoot, 'dist', twin))).toBe(true);
   }
   const method = readDist(siteRoot, 'api/resources/pets/methods/create/index.md');
-  expect(method).toContain('# create (HTTP)');
+  expect(method).toContain('# pets: create (HTTP)');
   expect(method).toContain('```bash');
   expect(readDist(siteRoot, 'api/resources/pets/methods/create.md')).toBe(method);
   const guide = readDist(siteRoot, 'guides/setup.md');
@@ -152,9 +152,11 @@ describe('the stainlexDocs() runtime (M20 task 1548)', () => {
           shell,
           env: { ...buildEnvironment, ASTRO_TELEMETRY_DISABLED: '1' },
         });
-        await runFile('pnpm', ['exec', 'tsc', '-p', join(siteRoot, 'tsconfig.json')], {
-          cwd: repositoryRoot,
+        // `tsc` reads no component. The checker is the repository's: a user's site does not install it.
+        await runFile('pnpm', ['exec', 'astro-check', '--root', siteRoot], {
+          cwd: join(repositoryRoot, 'packages/targets/docs'),
           shell,
+          env: { ...buildEnvironment, ASTRO_TELEMETRY_DISABLED: '1' },
         });
         await buildDocsSite(siteRoot);
         const site = readTextTree(join(siteRoot, 'dist'));

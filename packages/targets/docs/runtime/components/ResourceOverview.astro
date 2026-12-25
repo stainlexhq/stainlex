@@ -49,7 +49,9 @@ const { page, languageLabel } = Astro.props;
       {page.models.map(({ title, anchor, declaration }) => (
         <section aria-labelledby={anchor}>
           <h3 id={anchor}>{title}</h3>
-          {declaration !== undefined && <DeclarationTree nodes={[declaration]} isInput={false} />}
+          {declaration !== undefined && (
+            <DeclarationTree nodes={[declaration]} owner={title} isInput={false} />
+          )}
         </section>
       ))}
     </>

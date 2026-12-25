@@ -38,6 +38,9 @@ const declarations: Readonly<Record<string, IDocsDeclaration>> = {
   cat: { typeText: "'cat'" },
   dog: { ident: 'KindDog', value: 'dog' },
   parent: { key: 'parent', typeText: 'Pet', modelPath: petModel, children: ['name', 'parent'] },
+  [`${petModel} > (schema)`]: { ident: 'Pet', children: ['name', 'parent'] },
+  adoption: { ident: 'body', typeText: 'PetAdoptParams', children: ['pet'] },
+  pet: { key: 'pet', typeText: 'PetParam', modelPath: petModel, children: ['name', 'parent'] },
   response: { typeText: 'Pet', modelPath: petModel, children: ['name', 'parent'] },
   union: { ident: 'Animal', childrenParentSchema: 'union', children: ['parent', 'owner'] },
   loop: { key: 'loop', typeText: 'Loop', children: ['loop', 'name'] },
@@ -76,6 +79,19 @@ describe('buildDeclarationNodes (M20 task 1549)', () => {
     const kind = build('kind')[0];
     expect(kind?.enumValues).toEqual(["'cat'", 'KindDog = "dog"']);
     expect(kind?.children).toEqual([]);
+  });
+
+  it('expands a model below the top row, and links the models inside it', () => {
+    const pet = build('adoption')[0]?.children[0];
+    expect(pet?.typeHref).toBe('/api/typescript/resources/pets/#model-pet');
+    expect(names(pet?.children ?? [])).toEqual(['name', 'parent']);
+    expect(pet?.children[1]).toMatchObject({ name: 'parent', children: [] });
+  });
+
+  it('links the models inside a model’s own section', () => {
+    const [pet] = build(`${petModel} > (schema)`);
+    expect(names(pet?.children ?? [])).toEqual(['name', 'parent']);
+    expect(pet?.children[1]?.children).toEqual([]);
   });
 
   it('expands the model a method responds with, and links the models inside it', () => {
